@@ -1,0 +1,382 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain } from './src/sim/palms'
+      export { hasTreeRoots } from './src/sim/tree-roots'
+      export { buildPalms } from './src/gpu/palm-mesh'
+      export { kindRows, kindTable, palmForms } from './src/gpu/palm-kinds'
+      export { palmBreeze } from './src/gpu/palm-grove'
+      export { growPalms, standPalms, underPalms } from './src/gpu/palm-sites'
+      export { PalmGrove } from './src/gpu/palm-grove'
+      export { palmLooks } from './src/ui/frondz-settings'
+      export { rootedPatches } from './src/gpu/planting'
+      export { waterMark } from './src/sim/shot'
+      export { palmBank } from './src/ui/palms'
+      export { searchSettings } from './src/ui/catalog'
+      export { settingLocations } from './src/ui/setting-locations'
+      export { lockGroups, shuffleDefaults } from './src/sim/random'
+      export { randomScene } from './src/sim/config'
+      export { assignable } from './src/sim/destinations'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain, hasTreeRoots, buildPalms, kindRows, kindTable,
+  palmForms, palmBreeze, growPalms, standPalms, underPalms, PalmGrove, palmLooks, rootedPatches, waterMark, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
+  randomScene, assignable } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const keys = Object.keys(palmDefaults)
+const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
+/** Each new setting, moved off its start on its own. */
+const moves = [{ palmKind: 'Royal' }, { palmPlace: 'In groves' }, { palmShare: 40 }, { palmUnder: 60 }, { palmSkirt: .5 }, { palmFruit: 6 },
+  { palmShade: 1 }, { palmSnow: .7 }, { palmWind: 30 }, { palmSide: -.3 }, { palmDistance: .4 }, { palmSpread: 1.3 }, { palmSeed: 2 }]
+
+test('every scene keeps the palms it has', () => {
+  const order = Object.keys(m.defaults), start = order.indexOf(keys[0])
+  assert.deepEqual(order.slice(start, start + keys.length), keys, 'links count on the order')
+  assert.ok(order.slice(start + keys.length).every((key) => key.startsWith('redwood')), 'so newer settings go behind')
+  for (let i = 0; i < m.presets.length; i++) {
+    const s = m.preset(i)
+    for (const key of keys) assert.equal(s[key], palmDefaults[key], m.presets[i].name + ' ' + key)
+    assert.equal(palmGrove(s), false)
+  }
+  for (const patch of moves) {
+    assert.equal(palmGrove({ ...scene, ...patch }), true, Object.keys(patch)[0])
+    assert.equal(palmGrove({ ...scene, ...patch, palms: 0 }), false)
+  }
+  assert.equal(palmGrove({ ...scene, palmOther: 'Date' }), false, 'a second kind needs a share')
+  assert.equal(palmGrove({ ...scene, routes: { palmWind: 1 } }), true, 'wind that is automated through 0 changes no palm')
+})
+
+test('saved scenes keep their bytes, and older ones open with their palms', () => {
+  const index = m.presets.findIndex((p) => p.name === 'Palm Spring'), rig = new m.CameraRig()
+  rig.frame(scene)
+  const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), index)
+  const text = save(scene)
+  for (const key of keys) assert.ok(!text.includes(`"${key}"`), key)
+  assert.deepEqual(m.validateSettings(JSON.parse(text).settings), scene)
+  const grown = { ...scene, palmKind: 'Jungle', palmPlace: 'Framing the falls', palmSide: -.5, palmSeed: 3, palmSkirt: .5, palmWind: 30 }
+  assert.deepEqual(m.validateSettings(JSON.parse(save(grown)).settings), grown)
+  assert.throws(() => m.validateSettings({ ...scene, palmKind: 'Plastic' }))
+})
+
+test('the folder holds every palm setting once, and search finds them', () => {
+  const all = Object.keys(m.defaults).filter((key) => /^palm(s$|[A-Z])/.test(key)).sort()
+  const shown = [...palmBank.fields, ...palmBank.groups.flatMap((group) => group.fields)]
+  assert.deepEqual([...shown].sort(), all)
+  const placed = Object.entries(settingLocations).filter(([path]) => path.startsWith('World › Palm trees')).flatMap(([, list]) => list.split(' '))
+  assert.deepEqual(placed.sort(), all)
+  assert.equal(searchSettings('palm trees')[0], 'palms')
+  assert.ok(searchSettings('coconut').includes('palmFruit'))
+})
+
+test('Plants locks them, random scenes leave them out, and only their places cannot be automated', () => {
+  assert.ok(keys.every((key) => lockGroups.Plants.includes(key)))
+  for (const wild of [true, false]) {
+    const { settings } = randomScene(m.preset(3), { ...shuffleDefaults, seed: 'waterfall', wild })
+    for (const key of keys) assert.equal(settings[key], palmDefaults[key], key)
+  }
+  const fixed = Object.keys(palmDials.controls).filter((key) => !assignable(key))
+  assert.deepEqual(fixed, [...palmTerrain], 'automation never makes trees jump')
+})
+
+/** A live scene that keeps a list of the passes built inside its frames. */
+async function running(patch = {}) {
+  const w = setup({ ...scene, ...patch }), { device, output, rig, sim, renderer } = w, late = []
+  const make = device.createRenderPipeline
+  let inside = false, s = w.s
+  device.createRenderPipeline = (spec) => {
+    if (inside) late.push(spec.label ?? spec.vertex.entryPoint)
+    return make(spec)
+  }
+  device.createRenderPipelineAsync = async (spec) => make(spec)
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  return { ...w, late, frame(next = {}) {
+    s = { ...s, ...next }
+    device.log.draws.length = 0
+    inside = true
+    try { renderer.render(output, rig, sim, s, 0) } finally { inside = false }
+    const drawn = (name) => device.log.draws.some((entry) => entry.includes(name))
+    return { plain: drawn('palmVS'), grove: drawn('groveVS'), shade: drawn('groveSun') }
+  }, end() {
+    renderer.destroy()
+    output.destroy()
+    w.maps.destroy()
+  } }
+}
+const plain = { plain: true, grove: false, shade: false }
+
+test('the plain palms stay up until the grove is compiled, and come back at once', async () => {
+  const w = await running()
+  assert.deepEqual(w.frame(), plain)
+  assert.equal(w.renderer.grove, undefined)
+  for (const patch of [{ palmWind: 25 }, { palmShade: .8 }]) assert.deepEqual(w.frame(patch), plain, 'it waits')
+  await w.renderer.looks.pending
+  assert.deepEqual(w.frame(), { plain: false, grove: true, shade: true })
+  assert.deepEqual(w.frame({ palmShade: 0 }), { plain: false, grove: true, shade: false })
+  assert.deepEqual(w.frame({ palmWind: 0 }), plain)
+  assert.equal(w.renderer.grove, undefined, 'and nothing is kept')
+  await w.renderer.looks.pending
+  w.frame({ palmWind: 5, routes: { palms: 1 } })
+  const { grove } = w.renderer
+  assert.deepEqual(w.frame({ palms: 0 }), { ...plain, plain: false })
+  w.frame({ palms: 6 })
+  assert.ok(grove && w.renderer.grove === grove, 'automated palms keep their mesh')
+  assert.deepEqual(w.late, [], 'nothing is compiled inside a frame')
+  w.end()
+})
+
+test('a scene that opens with a grove draws it in its first frame', async () => {
+  const w = await running({ palmKind: 'Jungle', palmShade: 1 })
+  assert.deepEqual(w.frame(), { plain: false, grove: true, shade: true })
+  assert.deepEqual(w.late, [])
+  w.end()
+})
+
+/** The ground of a scene, the places its palms always had, and where the camera opens. */
+function land(name, patch = {}) {
+  const { s, rig, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), palms: 12, palmLean: .3, ...patch })
+  const { terrain } = renderer, roots = new Float32Array(32 * 4)
+  rootedPatches(s, terrain, roots)
+  rig.frame(s)
+  const { target, radius, yaw, pitch } = rig, eye = [target.x + radius * Math.cos(pitch) * Math.sin(yaw), target.z + radius * Math.cos(pitch) * Math.cos(yaw)]
+  renderer.destroy()
+  return { s, terrain, roots, eye, stand: (next = {}) => growPalms({ ...s, ...next }, standPalms({ ...s, ...next }, terrain, roots)) }
+}
+const middle = -.5
+/** Formations that share little: a gorge, a wide horseshoe, a cave, spires, ruins and bent space. */
+const lands = ['Palm Spring', 'Iguazú Falls', 'Ember Grotto', 'Hailstone', 'Temple of Tides', 'Infinite Fold']
+const sliders = [{ palmSeed: 1 }, { palmSeed: 6, palmSide: 1 }, { palmSide: -1, palmDistance: -1 }, { palmDistance: 1, palmSpread: 2 }, { palmSpread: .4, palmSeed: 9 }]
+
+/** Whether a place lies behind the front of the falling water, as the scene has it. */
+function inWater(s) {
+  const marks = Array.from({ length: 41 }, (_, i) => i / 20 - 1).flatMap((across) => [waterMark(s, 'Lip', across), waterMark(s, 'Impact', across)])
+  const left = Math.min(...marks.map(({ x }) => x)), right = Math.max(...marks.map(({ x }) => x))
+  return (x, z) => x > left && x < right && marks.some((mark) => Math.abs(mark.x - x) < .3 && z < mark.z)
+}
+
+test('every palm finds dry, firm ground, clear of the falls and of the camera', () => {
+  for (const name of lands) {
+    const { s, terrain, eye, stand } = land(name), wet = inWater(s)
+    for (const palmPlace of palmPlaces) for (const patch of sliders) {
+      const palms = stand({ palmPlace, ...patch }), told = `${name} · ${palmPlace} · ${JSON.stringify(patch)}`
+      assert.equal(palms.length, 12, told)
+      for (const [i, { x, y, z, lean, height, bend }] of palms.entries()) {
+        const ground = terrain.at(x, z)
+        assert.ok(!wet(x, z), `${told}: not under the falling water`)
+        assert.ok(y > 3 || !wet(x + lean[0] * height, z + lean[1] * height), `${told}: with its crown beside it`)
+        assert.ok(ground > .05 && Math.abs(ground - .18 - y) < .01, `${told}: on the ground`)
+        for (const way of [.12, .25, .4, .55, .7, .85, 1]) {
+          const run = way + bend * way * (1 - way)
+          assert.ok(terrain.at(x + lean[0] * height * run, z + lean[1] * height * run) < y + height * way + .05, `${told}: its trunk grows into no rock`)
+        }
+        assert.ok(z >= -1 || Math.abs(x - middle) >= 2.7, `${told}: beside the falls`)
+        assert.ok(z >= -3 || Math.abs(x - middle) >= 4.1, `${told}: beside the river above them`)
+        assert.ok(Math.hypot(x - eye[0], z - eye[1]) >= 1.8, `${told}: clear of the camera`)
+        for (const other of palms.slice(0, i)) assert.ok(Math.hypot(x - other.x, z - other.z) > .7, `${told}: apart`)
+      }
+    }
+  }
+})
+
+/** The share of the falls that lies behind a crown when the scene opens. */
+function hidden({ s, stand }, patch) {
+  const look = { ...s, ...patch }, rig = new m.CameraRig(), sum = (a, b) => a.reduce((total, value, i) => total + value * b[i], 0)
+  rig.frame(look)
+  const { target, radius, yaw, pitch } = rig, out = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)]
+  const right = [Math.cos(yaw), 0, -Math.sin(yaw)], up = [-out[1] * right[2], out[2] * right[0] - out[0] * right[2], out[1] * right[0]].map((v, i) => i === 1 ? v : -v)
+  const zoom = 1 / Math.tan(look.fov * Math.PI / 360)
+  const seen = (x, y, z) => {
+    const way = [x - target.x - radius * out[0], y - target.y - radius * out[1], z - target.z - radius * out[2]], far = -sum(way, out)
+    return { x: zoom * sum(way, right) / far, y: zoom * sum(way, up) / far, far }
+  }
+  const falls = Array.from({ length: 21 }, (_, i) => i / 10 - 1).flatMap((across) => {
+    const lip = waterMark(look, 'Lip', across), foot = waterMark(look, 'Impact', across)
+    return Array.from({ length: 11 }, (_, i) => seen(...['x', 'y', 'z'].map((axis) => lip[axis] + (foot[axis] - lip[axis]) * i / 10)))
+  }).filter(({ x, y, far }) => far > 0 && Math.abs(x) < 16 / 9 && Math.abs(y) < 1)
+  const crowns = stand(patch).map(({ kind, x, y, z, lean, height }) => {
+    const wide = .62 * palmForms[kind].frond * look.palmReach * look.palmHeight, at = seen(x + lean[0] * height, y + height + .1 * wide, z + lean[1] * height)
+    return { ...at, wide: zoom * wide / at.far }
+  }).filter(({ far }) => far > .3)
+  return falls.filter((at) => crowns.some((crown) => crown.far < at.far && Math.hypot(at.x - crown.x, (at.y - crown.y) / .75) < crown.wide)).length / falls.length
+}
+test('no look hides the falls when its scene opens', () => {
+  for (const name of ['Palm Spring', 'Iguazú Falls', 'Dune Builder']) {
+    const ground = land(name)
+    for (const [look, patch] of Object.entries(palmLooks)) assert.ok(hidden(ground, patch) < .2, `${name} · ${look}: ${hidden(ground, patch)}`)
+  }
+})
+
+test('trunks that grow with an LFO stay on the ground that was found once', () => {
+  const { s, terrain, roots } = land('Palm Spring', { palmPlace: 'In groves', palmUnder: 60 }), { device } = setup(s)
+  let asked = 0
+  const ground = Object.create(terrain, { at: { value: (x, z) => { asked++; return terrain.at(x, z) } } })
+  const grove = new PalmGrove(device, {}), where = () => grove.palms.map(({ x, y, z }) => [x, y, z].join())
+  grove.plant(s, ground, '', roots)
+  const before = where(), height = grove.palms[0].height, first = asked
+  assert.ok(first > 1000)
+  for (const patch of [{ palmHeight: 1.3 }, { palmLean: .9 }, { palmCurve: 1.8 }, { palmShare: 45 }, { palms: 12.7 }]) {
+    grove.plant({ ...s, ...patch }, ground, '', roots)
+    assert.deepEqual(where(), before)
+  }
+  assert.equal(asked, first, 'nothing looks for ground again')
+  grove.plant({ ...s, palmHeight: 1.3 }, ground, '', roots)
+  assert.ok(Math.abs(grove.palms[0].height / height - 1.3) < 1e-9, 'and still they grow')
+  grove.plant({ ...s, palmDistance: .5 }, ground, '', roots)
+  assert.ok(asked > first)
+  grove.destroy()
+})
+
+test('each slider of the grove does what it says', () => {
+  const { stand } = land('Palm Spring'), mean = (list, of) => list.reduce((sum, item) => sum + of(item), 0) / list.length
+  const left = (list) => list.filter(({ x }) => x < middle).length
+  for (const palmPlace of palmPlaces.filter((place) => place !== 'Framing the falls')) {
+    const across = [-1, -.5, 0, .5, 1].map((palmSide) => left(stand({ palmPlace, palmSide, palmSeed: 2 })))
+    assert.ok(across.every((count, i) => !i || count <= across[i - 1]), `${palmPlace}: ${across}`)
+    assert.ok(across[0] >= 11 && across[4] <= 1, `${palmPlace}: ${across}`)
+  }
+  const out = (palmDistance) => mean(stand({ palmDistance, palmSeed: 2 }), ({ x }) => Math.abs(x - middle))
+  assert.ok(out(-1) < out(0) && out(0) < out(1), [-1, 0, 1].map(out).join(' '))
+  const apart = (palmSpread) => { const list = stand({ palmSpread, palmSeed: 2 }), z = mean(list, (p) => p.z); return mean(list, (p) => Math.abs(p.z - z)) }
+  assert.ok(apart(.4) < apart(1) && apart(1) < apart(2), [.4, 1, 2].map(apart).join(' '))
+  const orders = Array.from({ length: 16 }, (_, palmSeed) => stand({ palmPlace: 'In groves', palmSeed }).map(({ x, z }) => [x, z].join()).join(' '))
+  assert.equal(new Set(orders).size, 16)
+  const heights = Object.fromEntries(palmPlaces.map((palmPlace) => [palmPlace, mean(stand({ palmPlace, palmSeed: 1 }), ({ y }) => y)]))
+  assert.ok(heights['On the cliff'] > 3 && Object.entries(heights).every(([place, y]) => place === 'On the cliff' || y < 3), JSON.stringify(heights))
+  assert.ok(mean(stand({ palmPlace: 'Far shore' }), ({ z }) => z) < 0)
+  // Nothing else moves a tree that stands, and raising Palms only adds to them.
+  for (const palmPlace of palmPlaces) {
+    const palms = stand({ palmPlace, palmSeed: 3 }), at = ({ x, y, z }) => [x, y, z].join()
+    assert.deepEqual(stand({ palmPlace, palmSeed: 3, palmWind: 90, palmFruit: 9, palmKind: 'Date', palmHeight: 1.2 }).map(at), palms.map(at))
+    assert.deepEqual(stand({ palmPlace, palmSeed: 3, palms: 5 }).map(at), palms.slice(0, 5).map(at))
+  }
+})
+
+test('the falls push a palm aside only where they are, and never with their flow', () => {
+  const { s, roots, stand } = land('Iguazú Falls'), wet = inWater(s), kind = { palmKind: 'Jungle' }, palms = stand(kind)
+  const old = palms.map((_, i) => roots.subarray(4 * i, 4 * i + 3)), at = ({ x, z }) => [x, z]
+  assert.ok(old.filter(([x, , z]) => wet(x, z)).length > 2, 'some of the places it had lie in the falls')
+  assert.ok(palms.every(({ x, z }) => !wet(x, z)))
+  const kept = palms.filter(({ x, z }) => old.some((spot) => spot[0] === x && spot[2] === z))
+  assert.ok(kept.length >= 6, `${kept.length} palms stay`)
+  assert.deepEqual(stand({ ...kind, flow: 4, wind: 1 }).map(at), palms.map(at))
+  assert.deepEqual(stand({ ...kind, palms: 4 }).map(at), palms.slice(0, 4).map(at))
+})
+
+test('a kind, wind or fruit leaves the palms of a scene where they stand', () => {
+  const { s, roots, stand } = land('Palm Spring'), before = []
+  for (let i = 0; i < 4 * s.palms; i += 4) if (roots[i + 1] > -50) before.push([roots[i], roots[i + 1], roots[i + 2]].join())
+  assert.ok(before.length > 8)
+  assert.deepEqual(stand({ palmKind: 'Jungle', palmWind: 40, palmFruit: 6 }).map(({ x, y, z }) => [x, y, z].join()), before)
+})
+
+test('two kinds share the grove, and plants only join it', () => {
+  const { s, terrain, stand } = land('Palm Spring'), palms = stand({ palmShare: 50, palmKind: 'Royal' })
+  assert.ok(palms.some(({ kind }) => kind === 'Royal') && palms.some(({ kind }) => kind === 'Fan'))
+  const some = underPalms({ ...s, palmUnder: 40 }, terrain, palms), all = underPalms({ ...s, palmUnder: 100 }, terrain, palms)
+  assert.ok(some.length > 20 && all.length > some.length)
+  assert.deepEqual(all.slice(0, some.length), some)
+})
+
+test('the lists of faces fit their short numbers, and the kinds fit the shader', () => {
+  const { indices, frond } = buildPalms(110)
+  assert.ok(indices.every((i) => i < 65536) && indices.length % 3 === 0)
+  assert.ok(frond(110, true).first + frond(110, true).count <= indices.length)
+  assert.equal(kindTable(palmKinds).length, 4 * kindRows * palmKinds.length)
+  assert.ok(kindTable(palmKinds).every(Number.isFinite))
+  for (const kind of palmKinds) assert.ok(60 * palmForms[kind].pairs <= 110, kind)
+})
+
+test('wind starts at nothing and only grows, and still crowns keep their shade', () => {
+  assert.deepEqual(palmBreeze({ palmWind: 0 }), [0, 0, 0])
+  const pushes = [10, 25, 50, 75, 100].map((palmWind) => palmBreeze({ palmWind })).map(([steady, gusts]) => steady + gusts)
+  assert.ok(pushes.every((push, i) => !i || push > pushes[i - 1]))
+  const shaded = { ...scene, palmShade: 1, sway: 1, palmSway: 1, palmTempo: 1 }
+  assert.equal(palmsMove(shaded), true)
+  assert.equal(palmsMove({ ...shaded, sway: 0 }), false)
+  assert.equal(palmsMove({ ...shaded, sway: 0, palmWind: 10 }), true)
+  assert.equal(palmsMove({ ...shaded, palmShade: 0 }), false)
+  assert.equal(hasTreeRoots({ ...scene, mangroves: 0, palmRoots: 1 }), true)
+  assert.equal(hasTreeRoots({ ...scene, mangroves: 0, palmRoots: 1, palmWind: 10 }), false, 'the grove has feet of its own')
+})
+
+test('every kind keeps its shape over the whole range of its settings', {
+  skip: !process.env.CASCADE_DAWN, timeout: 120000,
+}, async () => {
+  const { gpu, globals } = nativeGpu()
+  const { GPUBufferUsage: B, GPUMapMode } = globals
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  const w = await running({ palmKind: 'Jungle' }), { renderer, device: audit } = w
+  try {
+    const module = device.createShaderModule({
+      code: renderer.p.grove.vertex.module.code + `
+        @group(0) @binding(22) var<storage,read_write> points:array<vec4f>;
+        @group(0) @binding(23) var<storage,read> drawn:array<vec2u>;
+        @compute @workgroup_size(64) fn inspect(@builtin(global_invocation_id) id:vec3u) {
+          let i=id.x;
+          if(i<arrayLength(&points)){let v=gvPoint(GroveIn(drawn[i].x,drawn[i].y),false);points[i]=vec4f(v.p,length(v.n));}
+        }`,
+    })
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'inspect' } })
+    const dials = Object.keys(m.defaults).filter((k) => /^palm[A-Z]/.test(k) && typeof m.defaults[k] === 'number')
+    const [low, high] = [1, 2].map((n) => Object.fromEntries(dials.map((k) => [k, m.controls[k][n]])))
+    for (const palmKind of palmKinds) for (const patch of [{ palmWind: 25 }, { palmWind: 100, palmSnow: 1, palmSkirt: 1, palmFruit: 12, palmUnder: 100 }, { ...low, palmWind: 1 }, high]) {
+      const written = new Map(), write = audit.queue.writeBuffer
+      audit.queue.writeBuffer = (buffer, at, data, ...rest) => {
+        written.set(buffer, data.slice())
+        return write.call(audit.queue, buffer, at, data, ...rest)
+      }
+      audit.log.uniforms.length = 0
+      w.frame({ ...scene, palmKind, ...patch, palms: 6 })
+      audit.queue.writeBuffer = write
+      // Each list the camera and the sun draw: some of its parts, and some of the points of each.
+      const { look, lists, mesh: { plan } } = renderer.grove, drawn = []
+      for (const { buffer, runs } of [lists.camera, lists.all]) for (const { first, count, from, many } of runs) {
+        const ids = [...new Set(plan.indices.subarray(first, first + count))], words = written.get(buffer)
+        for (let i = 0; i < many; i += Math.ceil(many / 6)) for (let j = i % 5; j < ids.length; j += Math.ceil(ids.length / 250)) drawn.push(ids[j], words[from + i])
+      }
+      const some = new Uint32Array(drawn), total = some.length / 2
+      assert.ok(total > 2000, `${palmKind}: ${total} points`)
+      const upload = (data, usage) => {
+        const buffer = device.createBuffer({ size: data.byteLength, usage: usage | B.COPY_DST })
+        device.queue.writeBuffer(buffer, 0, data)
+        return buffer
+      }
+      const size = 16 * total
+      const points = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC }), read = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
+      const frame = upload(audit.log.uniforms.find((data) => data.length === globalsLength), B.UNIFORM)
+      const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 0, resource: { buffer: frame } }, { binding: 22, resource: { buffer: points } },
+        { binding: 23, resource: { buffer: upload(some, B.STORAGE) } }] }))
+      pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries: [
+        { binding: 0, resource: { buffer: upload(written.get(look), B.UNIFORM) } }] }))
+      pass.dispatchWorkgroups(Math.ceil(total / 64))
+      pass.end()
+      cmd.copyBufferToBuffer(points, 0, read, 0, size)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(GPUMapMode.READ)
+      const v = new Float32Array(read.getMappedRange())
+      for (let i = 0; i < v.length; i += 4) {
+        const told = `${palmKind} ${JSON.stringify(patch)} part ${some[i / 2 + 1] & 7} point ${some[i / 2]}: ${v.slice(i, i + 4).join(' ')}`
+        assert.ok(Math.hypot(v[i], v[i + 1], v[i + 2]) < 45, told)
+        assert.ok(v[i + 1] > -6 && v[i + 1] < 24, told)
+        assert.ok(v[i + 3] > .4 && v[i + 3] < 1.6, told + ' has a normal')
+      }
+      points.destroy()
+      read.destroy()
+    }
+  } finally {
+    w.end()
+    device.destroy()
+  }
+})

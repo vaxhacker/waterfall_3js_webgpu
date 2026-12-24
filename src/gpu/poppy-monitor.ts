@@ -1,7 +1,8 @@
-import type { Settings } from '../sim/settings'
-import { type ExampleFrame, ExampleView, fastest, plainPrint } from './example-view'
+import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
+import { draftFrame, type Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
+import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
 
 /** What a window asks for with every picture of the poppies. */
 export interface PoppyShot {
@@ -15,31 +16,24 @@ export interface PoppyShot {
   refresh?: () => void
 }
 
-/** The frame of the scene, and what its poppies are drawn with. */
-export interface PoppyFrame extends ExampleFrame {
+export interface PoppyFrame extends WindowFrame {
   layout: GPUBindGroupLayout
   pipeline: GPURenderPipeline
 }
 
 // Two samples each way soften thin stems and petals: for every CSS pixel in
-// the example, and for every pixel of the screen in the row, which is seldom
-// drawn. Neither has a scene around it, so a plain print is enough.
-const shader = `
+// the example, and for every pixel of the screen in the row, which is seldom drawn.
+const shader = `${samplePrint}
 @fragment fn fragment(p:Point)->@location(0) vec4f {
-  let step=.25*fwidth(p.uv);
   var sum=vec3f(0.);
-  for(var i=0u;i<4u;i++){
-    let c=max(vec3f(0.),textureSampleLevel(picture,linear,p.uv+step*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.).rgb);
-    sum+=${plainPrint};
-  }
+  for(var i=0u;i<4u;i++){sum+=printed(sampled(p.uv,i).rgb);}
   return vec4f(sum*.25,1.);
 }
 `
+const widest = 4096
 const backdrop = [.0075, .0052, .0085, 1]
 /** How far a young bud hangs below the top of its stem. */
 const hang = ({ stage, scale }: Stem) => .06 * scale * Math.min(1, Math.max(0, (24 - stage) / 8))
-/** Far above the scene, clear of its shadows and its air. */
-const aloft = 60
 /** The plants of the example: how far each head stands from the middle one,
  * which way the stem leans and the flower turns, and where it stands in Mixed
  * ages, Second share and Marked pods. */
@@ -55,7 +49,9 @@ const examples = [
  * picture back. */
 export class PoppyMonitor {
   private readonly display: InstrumentDisplay
-  private readonly view = new ExampleView('the poppies')
+  private readonly camera = new PerspectiveCamera()
+  private readonly stage = new WindowStage('poppies')
+  private device: GPUDevice | undefined
   private bed: PoppyBed | undefined
   private bedKey = ''
   private last = -Infinity
@@ -65,11 +61,14 @@ export class PoppyMonitor {
   deferred = false
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: PoppyShot) {
+    this.camera.coordinateSystem = WebGPUCoordinateSystem
     this.display = new InstrumentDisplay(canvas, 'Poppies', shader)
   }
 
   paint(device: GPUDevice, frame: PoppyFrame, force: boolean) {
     if (this.stopped) return
+    if (this.device !== device) this.release()
+    this.device = device
     const example = this.shot.poppies === 'example', { across, down, density, inset } = this.shot.size()
     const key = [across, down, density, inset, (example ? exampleKey : rowKey)(frame.s)].join(), same = key === this.bedKey
     this.waited++
@@ -80,28 +79,21 @@ export class PoppyMonitor {
     this.waited = 0
     try {
       if (!(across > 0 && down > 0)) return
-      const { view } = this
-      if (!view.on(device)) this.release()
-      const { color, depth } = view.open(device, across, down, example ? 2 / density : 2)
+      const scale = Math.min(example ? 2 / density : 2, widest / Math.max(across, down))
+      const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
+      const { camera, stage } = this
       this.bed ??= new PoppyBed(device, frame.layout)
       if (example) this.example(this.bed, frame.s, across / down, same)
       else this.ages(this.bed, frame.s, across, down, inset, same)
-      // Plain daylight from the left, so the poppies read the same in every scene.
-      view.aim(frame, color)
-      if (example && same && !force && view.rests(frame)) return
+      camera.aspect = across / down
+      camera.updateProjectionMatrix()
+      if (!stage.light(frame, camera, width, height) && example && same && !force) return
       this.bedKey = key
-      const { group } = view.load(frame)
-
-      const cmd = device.createCommandEncoder({ label: 'Poppies in a window' })
-      const pass = cmd.beginRenderPass({
-        colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: backdrop }],
-        depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'discard' },
+      const { bed } = this
+      const color = stage.draw(device, frame, width, height, backdrop, (pass) => {
+        pass.setPipeline(frame.pipeline)
+        bed.draw(pass, 'all', frame.s.poppyDew > 0, example ? 3 : 2)
       })
-      pass.setBindGroup(0, group)
-      pass.setPipeline(frame.pipeline)
-      this.bed.draw(pass, 'all', frame.s.poppyDew > 0, example ? 3 : 2)
-      pass.end()
-      device.queue.submit([cmd.finish()])
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
     } catch (error) {
@@ -115,10 +107,11 @@ export class PoppyMonitor {
   /** A few plants as the settings grow them, close enough to see the petals.
    * They need no planted bank. */
   private example(bed: PoppyBed, s: Settings, aspect: number, same: boolean) {
-    const { view: { camera } } = this, tall = .44 * Math.sqrt(Math.max(1, s.poppySize)), wide = Math.min(1.25, aspect * tall / 1.42)
+    const { camera } = this, tall = .44 * Math.sqrt(Math.max(1, s.poppySize)), wide = Math.min(1.25, aspect * tall / 1.42)
     if (!same) {
       const roots = examples.map(({ lean, turn, ...one }) => ({ ...one, lean: [lean, 0] as const, yaw: Math.PI / 2 - turn, height: .5, wax: .5 }))
-      bed.stand(poppyStems({ ...s, poppies: 100, poppySide: 0 }, [roots]).map((stem, i) => {
+      // An automated scene arrives as a frame, which would lose its values in a spread.
+      bed.stand(poppyStems(Object.assign(draftFrame(s), { poppies: 100, poppySide: 0 }), [roots]).map((stem, i) => {
         const { x, y, z } = examples[i]!
         // A nodding bud is seen with the bend above it.
         return { ...stem, x: x * wide - stem.lean[0] * stem.height, z, y: aloft + y * s.poppyHeight - stem.height + hang(stem) / 2 }
@@ -134,10 +127,10 @@ export class PoppyMonitor {
 
   /** One stem of each age in a row, every flower above its place on the strip. */
   private ages(bed: PoppyBed, s: Settings, across: number, down: number, inset: number, same: boolean) {
-    const { view: { camera } } = this, room = across - 2 * inset
+    const { camera } = this, room = across - 2 * inset
     const tall = .355, metre = down / tall, count = Math.max(3, Math.round(room / down / .8))
     if (!same) {
-      const look = { ...s, poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 }
+      const look = Object.assign(draftFrame(s), { poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 })
       const roots = Array.from({ length: count }, (_, i) => ({
         x: ((i + .5) / count - .5) * room / metre, y: 0, z: 0, lean: [0, 0] as const, yaw: Math.PI / 2 + (i % 2 ? .35 : -.35), seed: (i * .37 + .11) % 1,
         ahead: ((i + .5) / count * 100 - 50) / 85, size: .5, kind: 1, height: .5, cut: 0, wax: .5,
@@ -153,7 +146,7 @@ export class PoppyMonitor {
   }
 
   private release() {
-    this.view.close()
+    this.stage.release()
     this.bed?.destroy()
     this.bed = undefined
     this.bedKey = ''

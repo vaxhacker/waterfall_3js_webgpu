@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkMovedLevels } from './moved-levels.mjs'
 
 export async function checkOldGrowth(page) {
   const original = page.viewportSize()
@@ -95,12 +96,11 @@ export async function checkOldGrowth(page) {
     const stout = await drawing()
     assert.ok(stout.ink > slim.ink * 1.1, 'more girth, more bark')
     await asked()
-    // Automation stretches the drawing. The settings and the number under the hand stay.
+    // A morph stretches the drawing. The settings and the number under the hand stay.
     await host.evaluate(el => { el.settings = { ...el.base, redwoodHeight: 93, redwoodGirth: 5 } })
     await wait()
     assert.equal((await drawing()).stretch, 1.5)
     assert.equal(await height.inputValue(), '62')
-    assert.equal(await panel.getByLabel('Live Girth').textContent(), '→ 5 m')
     await host.evaluate(el => { el.settings = el.base })
 
     // One undoable edit for a look. A change afterwards says so.
@@ -137,7 +137,7 @@ export async function checkOldGrowth(page) {
       ['pin-setting', 'redwoodLog'], ['pin-setting', 'redwoodHeight'], ['map-lfo', { key: 'redwoodFog', bit: 1 }],
     ])
     await button('Map LFO · Fog').click()
-    assert.equal(await panel.getByRole('button', { name: /^Map LFO/ }).count(), 15)
+    assert.equal(await panel.getByRole('button', { name: /^Map LFO/ }).count(), 5, 'only what does not grow the trees again')
     assert.equal(await panel.getByRole('button', { name: /^(Pin|Unpin) / }).count(), 18)
 
     const missing = await host.evaluate(async el => {
@@ -148,6 +148,8 @@ export async function checkOldGrowth(page) {
     assert.deepEqual(missing, [], 'search reaches every control')
     assert.deepEqual(await asked(), [])
 
+    await checkMovedLevels(page, shell, panel, { redwoods: 9 })
+    assert.deepEqual(await asked(), [])
     // A laptop shows every control without scrolling.
     await page.setViewportSize({ width: 1366, height: 768 })
     await wait()

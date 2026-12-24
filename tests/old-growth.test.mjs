@@ -57,9 +57,6 @@ test('a slider rests, and says why, only while it would change nothing', () => {
   const idle = patch => oldGrowthKeys.filter(key => oldGrowthIdle(key, { ...defaults, ...patch })).sort()
   assert.deepEqual(idle({}), ['redwoodSeed'])
   assert.deepEqual(idle({ redwoods: 1 }), [])
-  // Automation can bring the trees up from zero.
-  assert.ok(planted({ ...defaults, routes: { redwoods: 1 } }))
-  assert.deepEqual(idle({ routes: { redwoods: 1 } }), [])
 })
 
 test('the tall letters cover the name and every number', () => {

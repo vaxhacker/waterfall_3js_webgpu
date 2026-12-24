@@ -50,7 +50,7 @@ export class OldGrowthStudio extends InstrumentPanel {
     if (changes.has('settings') && !planted(this.settings)) this.chosen = undefined
   }
   private slide(key: Parameter, name: string) {
-    return this.liveLevel(key, { name, live: this.live, idle: oldGrowthIdle(key, this.settings) })
+    return this.liveLevel(key, { name, live: this.live, idle: oldGrowthIdle(key, this.settings), inPlace: true })
   }
   private pick(key: TreeChoice, name: string) {
     return html`<div class="pick"><span>${name}</span>${this.pin(key, name)}

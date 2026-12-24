@@ -1,12 +1,13 @@
+import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import { draftFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
-import { daylight, type ExampleFrame, type ExampleLight, ExampleView, fastest, plainPrint } from './example-view'
 import { InstrumentDisplay } from './instrument-display'
 import { crownWood, redwoodTop } from './redwoods/crown'
 import { patience, type Clearing, type RedwoodGrove } from './redwoods/grove'
 import type { Redwood } from './redwoods/sites'
 import fogShader from './redwoods/window.wgsl'
 import { FLOAT } from './vertex-layouts'
+import { daylight, fastest, samplePrint, type WindowFrame, type WindowLight, WindowStage } from './window-stage'
 
 interface RedwoodSize {
   /** The canvas in device pixels, and how many of them make a CSS pixel. */
@@ -30,7 +31,7 @@ export interface RedwoodShot {
   refresh?: () => void
 }
 /** The frame of the scene, and what its trees are drawn with. */
-export interface RedwoodFrame extends ExampleFrame {
+export interface RedwoodFrame extends WindowFrame {
   /** Bark for this kind of tree, and in full detail. */
   sequoia: boolean
   fine: boolean
@@ -41,14 +42,12 @@ export interface RedwoodFrame extends ExampleFrame {
 
 // Four samples soften every pixel. Around a whole tree the picture is clear,
 // and the top of a very high one fades into the fog.
-const samples = (add: string, finish: string) => `
+const samples = (add: string, finish: string) => `${samplePrint}
 @fragment fn fragment(p:Point)->@location(0) vec4f {
-  let near=.25*fwidth(p.uv);
   var sum=vec4f(0.);
   for(var i=0u;i<4u;i++){
-    let texel=textureSampleLevel(picture,linear,p.uv+near*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.);
-    let c=max(vec3f(0.),texel.rgb);
-    sum+=vec4f(${plainPrint},1.)*${add};
+    let texel=sampled(p.uv,i);
+    sum+=vec4f(printed(texel.rgb),1.)*${add};
   }
   ${finish}
 }
@@ -65,10 +64,10 @@ const near = 12.5
 /** So far away that the whole tree shows without perspective. */
 const away = 900
 /** Low light from the left rakes across the ridges of the bark. */
-const raking: ExampleLight = { ...daylight, sun: [-.74, .50, .45] }
+const raking: WindowLight = { ...daylight, sun: [-.74, .50, .45] }
 /** At the foot it comes through the crowns of the forest behind the fog. */
-const filtered: ExampleLight = { ...raking, day: .42, shade: .9 }
-const facing = Math.PI / 2
+const filtered: WindowLight = { ...raking, day: .42, forest: .9 }
+const facing = Math.PI / 2, widest = 4096
 
 /** All that one tree is drawn from, and the way the scene is painted. */
 const looks = ['redwoodKind', 'redwoodHeight', 'redwoodGirth', 'redwoodLimbs', 'redwoodCrown', 'redwoodLean', 'redwoodFlare', 'redwoodHollow',
@@ -98,7 +97,9 @@ function fogPipeline(device: GPUDevice) {
  * scene, stops with its canvas and never reads a picture back. */
 export class RedwoodMonitor {
   private readonly display: InstrumentDisplay
-  private readonly view: ExampleView
+  private readonly camera = new PerspectiveCamera()
+  private readonly stage: WindowStage
+  private device: GPUDevice | undefined
   private readonly land = new Terrain(new Float32Array(), 0, 1000, -field.y)
   private grove: RedwoodGrove | undefined
   /** The one tree. The grove grows again for another. */
@@ -115,9 +116,10 @@ export class RedwoodMonitor {
   deferred = false
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: RedwoodShot) {
-    const foot = shot.redwood === 'foot', name = foot ? 'the foot of a redwood' : 'a whole redwood'
-    this.display = new InstrumentDisplay(canvas, name, prints[shot.redwood], foot ? 'opaque' : 'premultiplied')
-    this.view = new ExampleView(name)
+    const foot = shot.redwood === 'foot', name = foot ? 'foot of a redwood' : 'whole redwood'
+    this.camera.coordinateSystem = WebGPUCoordinateSystem
+    this.display = new InstrumentDisplay(canvas, `The ${name}`, prints[shot.redwood], !foot)
+    this.stage = new WindowStage(name)
   }
 
   paint(device: GPUDevice, frame: RedwoodFrame, force: boolean) {
@@ -128,34 +130,28 @@ export class RedwoodMonitor {
     const key = [across, down, density, metres, left, fine, ...looks.map((name) => s[name])].join(), same = key === this.key
     this.waited++
     // The whole tree stands still. So does the foot, unless the wind reaches its ferns.
-    if (same && !force && !(foot && s.redwoodSway > 0) && this.view.on(device)) return
+    if (same && !force && !(foot && s.redwoodSway > 0) && this.device === device) return
     this.deferred = !force && (performance.now() - this.last < 1000 / fastest || this.waited < 3)
     if (this.deferred) return
     this.waited = 0
     try {
-      const { view } = this
-      if (!view.on(device) || this.grove?.fine !== fine || this.grove.sequoia !== sequoia) this.release()
-      const images = view.open(device, across, down, foot ? 2 / density : 2), { color, depth } = images
+      if (this.device !== device || this.grove?.fine !== fine || this.grove.sequoia !== sequoia) this.release()
+      this.device = device
+      const { camera, stage } = this, scale = Math.min(foot ? 2 / density : 2, widest / Math.max(across, down))
+      const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       this.grove ??= frame.clear()
+      const { grove } = this
       if (!same || !this.tree) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0 }
-      this.grove.plant(Object.assign(draftFrame(s), { redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', patience.picture, this.tree)
+      grove.plant(Object.assign(draftFrame(s), { redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', patience.picture, this.tree)
       const shown = foot ? this.stand(across / down, s.redwoodHeight) : this.stepBack(across / down, metres, left, s.redwoodHeight)
-      view.aim(frame, color, foot ? filtered : raking)
-      if (!foot || !s.redwoodSway) view.freeze()
+      camera.aspect = across / down
+      camera.updateProjectionMatrix()
+      stage.light(frame, camera, width, height, { ...foot ? filtered : raking, still: !foot || !s.redwoodSway })
       this.key = key
-      const { group, uniform } = view.load(frame)
-
-      const cmd = device.createCommandEncoder({ label: 'Redwood in a window' })
-      const pass = cmd.beginRenderPass({
-        colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }],
-        depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: foot ? 'store' : 'discard' },
-      })
-      pass.setBindGroup(0, group)
-      this.grove.aim('camera', s, view.vp, view.camera.position, view.pixels, 2)
-      this.grove.draw(pass, 'camera', frame.pipeline)
-      pass.end()
-      if (foot) this.layFog(device, cmd, uniform, color, depth, s.redwoodFog)
-      device.queue.submit([cmd.finish()])
+      const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
+        grove.aim('camera', s, stage.vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2)
+        grove.draw(pass, 'camera', frame.pipeline)
+      }, undefined, foot ? (cmd, numbers, images) => this.layFog(device, cmd, numbers, images.color, images.depth, s.redwoodFog) : undefined)
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
       this.tell(shown)
@@ -170,7 +166,7 @@ export class RedwoodMonitor {
   /** Stand before the foot. A tall picture looks up the trunk, a wide one shows
    * the ground around it. The answer is the metres of the trunk in sight. */
   private stand(shape: number, height: number) {
-    const { camera } = this.view, rise = Math.min(.95, Math.max(.34, .66 / shape)), pitch = Math.atan(rise * (shape < 1 ? .62 : .45)), eye = 1.7
+    const { camera } = this, rise = Math.min(.95, Math.max(.34, .66 / shape)), pitch = Math.atan(rise * (shape < 1 ? .62 : .45)), eye = 1.7
     camera.fov = 2 * Math.atan(rise) * 180 / Math.PI
     camera.near = .2
     camera.far = 400
@@ -180,7 +176,7 @@ export class RedwoodMonitor {
   }
   /** The whole tree without perspective. */
   private stepBack(shape: number, metres: number, left: number, height: number) {
-    const { camera } = this.view
+    const { camera } = this
     camera.fov = 2 * Math.atan(metres / 2 / away) * 180 / Math.PI
     camera.near = away - 60
     camera.far = away + 60
@@ -212,7 +208,7 @@ export class RedwoodMonitor {
     this.shot.shown(metres)
   }
   private release() {
-    this.view.close()
+    this.stage.release()
     this.grove?.destroy()
     this.fog?.uniform.destroy()
     this.grove = this.fog = this.tree = undefined

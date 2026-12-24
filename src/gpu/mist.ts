@@ -77,19 +77,20 @@ export function mistPlan(device: GPUDevice, source: ShaderSource) {
     return { label: entryPoint, layout, compute: { module: source.module(entryPoint), entryPoint } }
   }
   const built: Partial<Record<Step, GPUComputePipeline>> = {}
-  let preparing = false
+  let preparing: Promise<unknown> | undefined
   return {
     frame, work, view, spray, calm: settle,
     step: (step: Step) => (built[step] ??= device.createComputePipeline(spec(step))),
     /** Compile ahead of the first frame with mist. That frame builds whatever is still missing. */
     warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
-      if (preparing || !device.createComputePipelineAsync) return
-      preparing = true
-      return Promise.all((Object.keys(steps) as Step[]).filter((step) => !built[step]).map((step) =>
+      const missing = (Object.keys(steps) as Step[]).filter((step) => !built[step])
+      if (!missing.length || !device.createComputePipelineAsync) return
+      preparing ??= Promise.all(missing.map((step) =>
         inTurn(() => device.createComputePipelineAsync(spec(step))).then(
           (pipeline) => { built[step] ??= pipeline },
-          () => { preparing = false },
-        )))
+          () => {},
+        ))).finally(() => { preparing = undefined })
+      return preparing
     },
   }
 }

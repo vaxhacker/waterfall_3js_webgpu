@@ -3,10 +3,9 @@ import type { BoulderShape } from '../sim/boulder-shapes'
 import { rockMaterialNames, type Boulder, type RockMaterial } from '../sim/placed-rocks'
 import { BoulderBench, type Point } from './boulder-bench'
 import { BoulderPainter, outline, type CliffLook } from './boulder-painter'
-import { placeNames, seated } from './boulder-poses'
+import { placeNames } from './boulder-poses'
 import { screen, type BoulderLayout } from './boulder-view'
 import { emit } from './events'
-import type { MovingBoulder } from './moving-boulder'
 import { eachFrame } from './each-frame'
 import { stoneWord, wordFeet, wordRatio } from './stone-word'
 import styles from './styles/boulder-falls.css'
@@ -22,7 +21,6 @@ export interface BoulderStatus {
   /** A boulder from the falls is over the ledge and leaves them if let go. */
   returning: boolean
 }
-interface Press { id: number; at: Point; touch: boolean; piece?: MovingBoulder; shape?: BoulderShape; again: boolean }
 
 const arrows: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
@@ -50,7 +48,8 @@ export class BoulderFalls extends LitElement {
   private bench: BoulderBench | undefined
   private painter: BoulderPainter | undefined
   private worded = ''
-  private press: Press | undefined
+  /** The pointer that is followed. */
+  private pointer: number | undefined
   /** Texts this element has sent that have not come back yet. */
   private readonly sent = new Set<string>()
   /** Seconds left in which something may still move. */
@@ -99,7 +98,7 @@ export class BoulderFalls extends LitElement {
   }
   /** Picks up a new boulder from the shelf, or puts it in the next free place if the pointer never moves. */
   fetch(event: PointerEvent, shape: BoulderShape) {
-    if (!this.press && !this.closed) this.begin(event, { shape })
+    if (this.pointer === undefined && !this.closed) this.begin(event, shape)
   }
   /** Puts a new boulder in the next free place. False when all are taken. */
   add(shape: BoulderShape) {
@@ -136,7 +135,7 @@ export class BoulderFalls extends LitElement {
       }
     }
     // The boulders are out of reach, so nothing may stay in the hand.
-    if (this.press && this.closed) {
+    if (this.pointer !== undefined && this.closed) {
       this.drop(false)
       this.sent.clear()
       bench.load(this.rocks)
@@ -198,7 +197,7 @@ export class BoulderFalls extends LitElement {
       this.failed = true
     }
     if (bench.holding) this.awake = 1.2
-    else if (this.awake > 0) {
+    else if (this.awake > 0 && bench.resting) {
       this.awake -= dt
       // Lets the meter see that nothing moves any more.
       if (this.awake <= 0) this.requestUpdate()
@@ -210,17 +209,15 @@ export class BoulderFalls extends LitElement {
     const { left, top } = this.getBoundingClientRect()
     return { x: clientX - left, y: clientY - top }
   }
-  private begin(event: PointerEvent, what: { piece?: MovingBoulder | undefined; shape?: BoulderShape }) {
-    const { piece, shape } = what
-    this.press = {
-      id: event.pointerId, at: this.point(event), touch: event.pointerType === 'touch', again: !!piece && this.bench?.chosen === piece,
-      ...piece && { piece }, ...shape && { shape },
-    }
+  private begin(event: PointerEvent, shape?: BoulderShape) {
+    this.pointer = event.pointerId
+    this.bench?.down(this.point(event), event.pointerType === 'touch', shape)
     for (const [name, run] of this.following) addEventListener(name, run as EventListener, true)
+    this.wake()
   }
   private readonly following = [
     ['pointermove', (e: PointerEvent) => this.move(e)], ['pointerup', (e: PointerEvent) => this.up(e)],
-    ['pointercancel', (e: PointerEvent) => { if (e.pointerId === this.press?.id) this.drop(true) }],
+    ['pointercancel', (e: PointerEvent) => { if (e.pointerId === this.pointer) this.drop(true) }],
     ['blur', (e: Event) => { if (e.target === window) this.drop(true) }],
     ['keydown', (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !this.bench?.holding) return
@@ -231,59 +228,38 @@ export class BoulderFalls extends LitElement {
   ] as const
   /** Forgets the pointer. With `back` a boulder in the hand returns to where it was. */
   private drop(back: boolean) {
-    const { press } = this
-    if (!press) return
-    this.press = undefined
-    if (press.piece) press.piece.pressed = false
+    if (this.pointer === undefined) return
+    this.pointer = undefined
     for (const [name, run] of this.following) removeEventListener(name, run as EventListener, true)
     this.toggleAttribute('held', false)
-    if (back) this.bench?.release(true)
+    if (back) this.bench?.cancel()
   }
   private readonly down = (event: PointerEvent) => {
-    const { bench } = this, at = this.point(event)
-    if (!bench || event.button || this.press || this.closed || at.y > bench.view.floor) return
-    const piece = bench.hit(at, event.pointerType === 'touch' ? 6 : 1)
-    this.begin(event, { piece })
-    if (!piece) return
-    bench.choose(piece)
-    piece.pressed = true
-    this.wake()
+    const { bench } = this
+    if (bench && !event.button && this.pointer === undefined && !this.closed && this.point(event).y <= bench.view.floor) this.begin(event)
   }
   /** A finger on a boulder moves it. Anywhere else it scrolls the page. */
   private readonly touched = (event: TouchEvent) => {
-    if (this.press?.piece) event.preventDefault()
+    if (this.bench?.touched) event.preventDefault()
   }
   private readonly hover = (event: PointerEvent) => {
     const { bench } = this
-    if (!this.press && bench) this.toggleAttribute('over', !this.closed && !!bench.hit(this.point(event)))
+    if (this.pointer === undefined && bench) this.toggleAttribute('over', !this.closed && !!bench.hit(this.point(event), 5))
   }
   private move(event: PointerEvent) {
-    const { press, bench } = this
-    if (!bench || !press || event.pointerId !== press.id) return
-    const to = this.point(event)
-    if (!bench.holding) {
-      if (Math.hypot(to.x - press.at.x, to.y - press.at.y) < (press.touch ? 8 : 4)) return
-      if (press.shape) bench.fetch(press.shape, press.at, press.touch)
-      else if (press.piece) {
-        press.piece.pressed = false
-        bench.lift(press.piece, press.at, press.touch)
-      }
-      if (!bench.holding) return
-      this.toggleAttribute('held', true)
-      this.wake()
-    }
-    bench.move(to)
+    const { bench } = this
+    if (!bench || event.pointerId !== this.pointer) return
+    bench.move(this.point(event))
+    if (bench.holding) this.toggleAttribute('held', true)
+    this.wake()
   }
   private up(event: PointerEvent) {
-    const { press, bench } = this
-    if (!bench || !press || event.pointerId !== press.id) return
-    const { holding } = bench
+    const { bench } = this
+    if (!bench || event.pointerId !== this.pointer) return
     this.drop(false)
-    if (holding) bench.release()
-    else if (press.shape) emit(this, 'shape-tap', press.shape)
-    else if (!press.piece) bench.choose(undefined)
-    else if (press.again) bench.turn(press.piece)
-    else press.piece.hop(.9)
+    bench.move(this.point(event))
+    const shape = bench.up()
+    if (shape) emit(this, 'shape-tap', shape)
     this.wake()
   }
 
@@ -325,14 +301,14 @@ export class BoulderFalls extends LitElement {
 
   protected override render() {
     if (!this.layout) return
-    const { falls: view, w, h } = this.layout, standing = this.closed ? [] : this.bench?.standing ?? []
+    const { falls: view, w, h } = this.layout, { bench } = this, standing = this.closed ? [] : bench?.standing ?? []
     return html`<canvas aria-hidden="true" style="width:${w}px;height:${h}px" @pointerdown=${this.down} @pointermove=${this.hover}
         @touchstart=${this.touched} @webglcontextlost=${this.lost} @webglcontextrestored=${this.restored}></canvas>
       ${this.failed ? html`<p role="alert">This drawing needs WebGL2, which this browser does not offer. The shelf and the stones still work.</p>` : ''}
       <div role="group" aria-label="Boulders in the falls" @keydown=${this.keys} @focusin=${this.focused}>${standing.map(({ boulder: b, place }, n) => {
-        const { at: [x, y, z], by, cut, yaw } = seated(place, b), { X, Y } = outline(b.shape, cut > .5, yaw)
+        const { at: [x, y, z], by, cut, yaw } = bench!.seated(place), { X, Y } = outline(b.shape, cut > .5, yaw)
         const a = screen(view, x + by[0] * X[0], y + by[1] * Y[1], z), c = screen(view, x + by[0] * X[1], 0, z)
-        return html`<button type="button" class="seat" data-seat=${n} aria-pressed=${b === this.bench?.chosen}
+        return html`<button type="button" class="seat" data-seat=${n} aria-pressed=${b === bench?.chosen}
           aria-label="${b.shape}, ${b.material.toLowerCase()}, ${placeNames[place]!}"
           aria-description="Arrow keys move it, R turns it, Delete puts it back."
           style="left:${a.x}px;top:${a.y}px;width:${c.x - a.x}px;height:${c.y - a.y}px"></button>`

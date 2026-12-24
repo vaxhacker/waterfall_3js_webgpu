@@ -1,5 +1,6 @@
 import { poolAxis } from '../sim/resort'
-import { regions, type Settings } from '../sim/settings'
+import { regions } from '../sim/setting-options'
+import type { Settings } from '../sim/settings'
 import { poolSite } from './pool-site'
 
 type Point = [number, number, number]

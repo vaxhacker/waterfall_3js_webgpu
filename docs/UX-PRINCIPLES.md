@@ -43,14 +43,14 @@ Every value has one owner. The title tells you **what you are editing**. The con
 
 | Task | Expected workflow |
 | --- | --- |
-| See how a scene was made | Simulation → Quick shows just the scene recipe. Show authored values, including starting points for animated controls. Keep shortcuts to other windows out of the recipe. Each preset must be reproducible from exposed settings. |
+| See how a scene was made | Explorer → This scene shows just the scene recipe. Show authored values, including starting points for animated controls. Keep shortcuts to other windows out of the recipe. Each preset must be reproducible from exposed settings. |
 | Inspect grass | Probe shows the sample, the detected material and local adjustments. Explain that **Vegetation** includes other plants. A pixel sample cannot isolate one blade. Copying a color elsewhere requires an explicit destination. Keep unrelated surfaces and global editors out of the way. |
 | Color the waterfall | Keep shared grading in Color. The seven material groups are fixed. Put direct brightness, hue and saturation on the selected material. Separate a temporary mask preview from a change to material levels. An edit to one material preserves the shared palette and the six other levels. |
 | Set the sky’s share of bloom | Keep it beside Bloom. A 50% sky level scales a 20% effect to 10% strength on eligible highlights. Light can spill across edges. A sky tint changes color directly. |
 | Hear Chant | Select the strip, turn the instrument on and watch the meter. State what is blocking sound. Mute silences the strip and its sends while preserving levels. Solo changes which channels can be heard. Dry leaves independent sends audible. |
 | Process one channel | Keep Master pinned and one shared device editor labeled **Chant / EQ** or **Master / Tape**. Put sends on the source. A device owns its power, meters and controls. In Mid/Side mode show both curves, distinguish the editable one and give temporary listening its own state. |
 | Use music to move water | In Input, select a source, connect deliberately, test silently and assign a target. Show input level, detector response and resulting motion separately. Explain silence, thresholds, missing targets and pauses. A test leaves the scene and routes intact. |
-| Choose a macro preset | Keep Macros separate from Simulation. Show the target fader positions in the dropdown. Browsing keeps current values, selection changes them. Separate positions from saved setups. Show the authored value and the live result when modulation moves a control. |
+| Choose a macro preset | Keep Macros separate from Explorer. Show the target fader positions in the dropdown. Browsing keeps current values, selection changes them. Separate positions from saved setups. Show the authored value and the live result when modulation moves a control. |
 | Find and play a scene | Reopen the library at the current scene. Search, filters and previews preserve the playing scene. **Load**, **Morph** and **Use as B** each say what will happen. Keep the edited A/B side visible during a blend. |
 | Take a tour | Make playback easy to start. Keep editing optional. Name the cue and show loop, timing and playback state. Transitions respect the chosen cut or morph. Give audio-dependent waits a time limit and a way to advance. Preserve drafts when browsing. |
 
@@ -64,7 +64,7 @@ Keep automation beside the original control. Reserve room for A–D and SC under
 
 ## Keep the workspace still
 
-- Use the same Lit window launcher and title-bar behavior for Simulation and its peers. Preserve selection, search, scroll and focus across hiding, moving and reopening. A title bar is a safe place to grab.
+- Use the same Lit window launcher and title-bar behavior for Explorer and its peers. Preserve selection, search, scroll and focus across hiding, moving and reopening. A title bar is a safe place to grab.
 - Reserve space for the owner, navigation, editor and feedback. Scroll the detail area. Keep the selected material or strip visible. A meter, warning, longer number, mapping, preset or theme change must leave targets in place.
 - Use one reusable Lit control per interaction pattern. Graphs, exact entry, search, pins and mappings share the same bounds, value, owner and change handler. Keep controls keyed by identity. Update the changing value without rebuilding the editor.
 - Derive search paths, everyday synonyms, units, prerequisites, lifetime and tooltips from the [parameter catalog](PARAMETER-CATALOG-PLAN.md). Help should explain consequences. Put essential warnings on screen before the action.

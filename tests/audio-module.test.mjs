@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({ entryPoints: ['src/sim/audio-module.ts'], bundle: true, write: false, format: 'esm', platform: 'node' })
-const { audioModule } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { audioModule, nextScene, sceneFailure } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('audio modules load through one helper, which alone knows about pages opened as files', async () => {
   const files = (await readdir('src', { recursive: true })).filter(name => name.endsWith('.ts'))
@@ -36,11 +36,42 @@ test('a module is loaded once per context, from a blob online and from its own t
   }
 })
 
-test('a refused module stays refused and does not ask again', async () => {
-  let attempts = 0
-  const load = audioModule(() => ''), ctx = { audioWorklet: { async addModule() { attempts++; throw Error('No') } } }
-  await assert.rejects(load(ctx))
-  await assert.rejects(load(ctx))
-  assert.equal(attempts, 1)
-  await assert.rejects(load({}), TypeError)
+test('a refused module is asked for once in each scene, at a new address, until it loads', async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'origin')
+  // A page opened as a file, where the address is the code itself.
+  Object.defineProperty(globalThis, 'origin', { value: 'null', configurable: true })
+  try {
+    let refused = true
+    const urls = [], ctx = { audioWorklet: { async addModule(url) { urls.push(url); if (refused) throw Error('No') } } }
+    const load = audioModule(() => 'code()'), other = { audioWorklet: { async addModule() {} } }
+    for (let scenes = 1; scenes <= 3; scenes++) {
+      for (let frame = 0; frame < 50; frame++) await assert.rejects(load(ctx))
+      assert.equal(urls.length, scenes)
+      await load(other)
+      nextScene(ctx)
+    }
+    refused = false
+    for (let i = 0; i < 3; i++) {
+      await load(ctx)
+      nextScene(ctx)
+    }
+    assert.equal(urls.length, 4)
+    assert.equal(new Set(urls).size, 4, 'a browser can call an address that failed loaded')
+    for (const url of urls) assert.match(await (await fetch(url)).text(), /^code\(\)/)
+    await assert.rejects(load({}), TypeError)
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'origin', before)
+    else delete globalThis.origin
+  }
+})
+
+test('an effect that failed waits for the next scene', () => {
+  const ctx = {}, failure = sceneFailure(ctx)
+  assert.equal(failure.lasts, false)
+  failure.note()
+  assert.equal(failure.lasts, true)
+  nextScene({})
+  assert.equal(failure.lasts, true)
+  nextScene(ctx)
+  assert.equal(failure.lasts, false)
 })

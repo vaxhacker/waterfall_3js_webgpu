@@ -19,11 +19,10 @@ export async function profileInterface(page) {
       const percentile = (p) => Number(samples[Math.floor(count * p)].toFixed(3))
       results[name] = { samples: count, batch, medianMs: percentile(0.5), p95Ms: percentile(0.95) }
     }
-    const panel = document.querySelector('flow-inspector')
-    panel.tab = 'World'
-    panel.expanded = 'Palm trees'
-    await panel.updateComplete
-    const slider = [...panel.shadowRoot.querySelectorAll('flow-slider')].find((s) => s.param === 'wind')
+    const { defaults, readFolder, show } = window.model
+    const panel = document.querySelector('settings-explorer')
+    const drawn = await readFolder(panel, 'World › Palm trees')
+    const slider = drawn.flatMap((root) => [...root.querySelectorAll('flow-slider')]).find((s) => s.param === 'wind')
     const input = slider.shadowRoot.querySelector('input')
     let direction = true
     await measure(
@@ -52,11 +51,8 @@ export async function profileInterface(page) {
       10,
     )
     rack.remove()
-    panel.tab = 'Quick'
-    panel.settings = { ...window.model.defaults }
-    panel.expanded = ''
-    panel.time = 1
-    await panel.updateComplete
+    show(panel, { ...defaults })
+    await readFolder(panel, '~scene')
     let library
     await measure('Open gallery', async () => {
       library = document.createElement('preset-browser')
@@ -71,14 +67,15 @@ export async function profileInterface(page) {
     await measure(
       'Gallery hover',
       async () => {
-        cards[i % 6].dispatchEvent(new PointerEvent('pointerleave'))
-        cards[++i % 6].dispatchEvent(new PointerEvent('pointerenter'))
+        // One column. A card further right waits before it takes over the details.
+        cards[(i % 3) * 3].dispatchEvent(new PointerEvent('pointerleave'))
+        cards[(++i % 3) * 3].dispatchEvent(new PointerEvent('pointerenter'))
         await library.updateComplete
       },
       25,
       10,
     )
-    if (library.inspected !== cards[i % 6].querySelector('scene-thumb').index)
+    if (library.inspected !== cards[(i % 3) * 3].querySelector('scene-thumb').index)
       throw Error('Hover benchmark did not inspect the requested card')
     const search = root.querySelector('input')
     await measure('Filter and clear', async () => {

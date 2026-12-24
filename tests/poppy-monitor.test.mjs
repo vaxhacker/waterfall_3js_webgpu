@@ -14,11 +14,11 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene and the example poppies of the OPIUM window beside it. */
-async function window(base) {
+async function window(base, poppies = 'example') {
   const scene = setup({ poppies: 60, ...base }), { device, output, rig, sim, renderer } = scene, writes = []
   const screen = { density: 1, configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [904, 280], format: 'bgra8unorm' }) }
   const monitor = new PoppyMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    poppies: 'example', size: () => ({ across: 904, down: 280, density: screen.density, inset: 0 }), failed: () => assert.fail('the example stopped'),
+    poppies, size: () => ({ across: 904, down: 280, density: screen.density, inset: 0 }), failed: () => assert.fail('the example stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
   device.queue.writeBuffer = (buffer, ...rest) => {
@@ -30,7 +30,7 @@ async function window(base) {
     return { ...encoder, beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }) }
   }
   let s = scene.s
-  return { ...scene, monitor, screen, writes, tune(patch) { s = { ...s, ...patch } }, async pictures(frames, force = false) {
+  return { ...scene, monitor, screen, writes, tune(patch) { s = { ...s, ...patch } }, settings: () => s, use(next) { s = next }, async pictures(frames, force = false) {
     writes.length = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, s, 0)
@@ -61,6 +61,24 @@ test('the example rests while only the camera of the scene moves', async () => {
   w.tune({ poppyStage: 80 })
   assert.equal(await w.pictures(3), 1)
   w.end()
+})
+
+test('an automated scene has the same flowers in its window', async () => {
+  for (const poppies of ['example', 'ages']) {
+    const w = await window({}, poppies), stems = []
+    const still = await w.pictures(3, true), { bed } = w.monitor, { stand } = bed
+    bed.stand = (list) => { stems.push(structuredClone(list)); stand.call(bed, list) }
+    const steady = w.settings()
+    w.tune({ poppyWax: 80 })
+    assert.ok(still > 0 && await w.pictures(3, true) > 0)
+    // The frame that the simulation hands on inherits every value it has not changed.
+    w.use(Object.assign(m.draftFrame({ ...steady, poppyWax: 80 }), { wind: 1, poppyDew: 40 }))
+    assert.ok(await w.pictures(3, true) > 0)
+    const [first, second] = stems
+    assert.ok(first.length > 0 && stems.length === 2)
+    assert.deepEqual(second, first, poppies)
+    w.end()
+  }
 })
 
 test('every flower of the example is in the picture, at any age and size, planted or not', async () => {
@@ -97,7 +115,7 @@ test('the example stands in a straight space, however the scene is bent', async 
   await bent.pictures(4)
   const { frameData } = bent.renderer, differ = [...frameData.keys()].filter((i) => frameData[i] !== straight.renderer.frameData[i])
   assert.ok(differ.includes(70) && differ.includes(180), 'where the shaders keep the space and the pattern')
-  assert.deepEqual([70, 180].map((i) => bent.monitor.view.shown[i]), [0, 0])
+  assert.deepEqual([70, 180].map((i) => bent.monitor.stage.shown[i]), [0, 0])
   straight.end()
   bent.end()
 })

@@ -1,3 +1,4 @@
+import { explorerRows } from './explorer-rows.mjs'
 import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 
@@ -105,9 +106,8 @@ export async function checkActions(page) {
   assert.equal(await index(),start)
   await query.press('Escape')
   // Quick changes with each cue. Hydrodynamics keeps the same controls across scenes.
-  const inspector = page.locator('flow-inspector')
-  await inspector.getByRole('button', { name: 'Fluid', exact: true }).click()
-  await inspector.getByRole('button', { name: 'Hydrodynamics', exact: true }).click()
+  const explorer = explorerRows(app)
+  await explorer.open('Fluid › Hydrodynamics')
   await button('Orbit').click()
   await button('Choose a tour').click()
   await page.getByRole('option', { name: 'In One Breath', exact: true }).click()
@@ -118,7 +118,7 @@ export async function checkActions(page) {
   assert.equal((await player()).index, 1)
   await press('ArrowLeft')
   assert.equal((await player()).index, 0)
-  const slider = inspector.getByRole('slider', { name: 'Impact impulse', exact: true })
+  const slider = explorer.el.getByRole('slider', { name: 'Impact impulse', exact: true })
   // Native inputs retain the keys. A real edit also dismisses playback.
   const previous = await slider.inputValue()
   await slider.press('ArrowRight')

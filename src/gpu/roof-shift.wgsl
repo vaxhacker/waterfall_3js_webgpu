@@ -203,7 +203,7 @@ fn roofContact(point:vec3f)->f32{
   }else if(id==10u){
     c+=stationColor(g.stationYard.y)*g.stationYard.x*.91;
   }
-  return gradeSample(vec4f(atmospheric(p,c),41.),Z_PROPS,p.y,0.,v.info.z,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(p,c),116.),Z_PROPS,p.y,0.,v.info.z,v.pos.xy);
 }
 
 // A conductor is often less than a pixel across. Keep a narrow fringe

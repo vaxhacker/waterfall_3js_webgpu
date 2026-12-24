@@ -43,6 +43,9 @@ export class CoveragePipelines {
   private readonly queued = new Set<Promise<unknown>>()
   private needed: Set<Promise<unknown>> | undefined
   private turn: Promise<unknown> | undefined
+  // Set only while looking ahead: how many more effects may start.
+  private spare: number | undefined
+  private readonly begun = new Set<string>()
   constructor(private readonly device: GPUDevice) {}
   /** From here on, compile one pipeline after another, for a phone's memory. */
   takeTurns() {
@@ -85,14 +88,50 @@ export class CoveragePipelines {
    * finish every scene passed by, so nothing waits for them. */
   gather(hints: () => void) {
     if (this.turn) return void hints()
+    const outer = this.needed
     const needed = new Set<Promise<unknown>>()
     this.needed = needed
     try {
       hints()
     } finally {
-      this.needed = undefined
+      this.needed = outer
     }
+    if (outer) for (const job of needed) outer.add(job)
     return needed.size ? Promise.allSettled(needed) : undefined
+  }
+  /** Give the hints of a look that a live scene waits for, and wait for just
+   * those. What is being prepared for another scene has no part in it. */
+  async ready(hints: () => void) {
+    const jobs = this.gather(hints)
+    await (this.turn ? this.settled() : jobs)
+  }
+  /** Start one effect of a scene that nobody has asked for yet. Resolves when
+   * it has compiled. Gives nothing once the scene has all it needs. One that
+   * failed is not tried again, and phones do not look ahead. */
+  lookAhead(hints: () => void) {
+    if (this.turn) return
+    this.spare = 1
+    try {
+      return this.gather(hints)
+    } finally {
+      this.spare = undefined
+    }
+  }
+  /** Whether hints are for a scene that nobody has asked for yet. */
+  get ahead() { return this.spare !== undefined }
+  /** Start a missing effect. Looking ahead starts each only once, and one at a time. */
+  begin<T>(key: string, start: () => Promise<T> | undefined) {
+    if (this.spare !== undefined && (!this.spare || this.begun.has(key))) return
+    const job = start()
+    if (job && this.spare) {
+      this.begun.add(key)
+      this.spare--
+    }
+    return job
+  }
+  /** A scene that waits for its effects waits for this one too. */
+  need(job: Promise<unknown>) {
+    this.needed?.add(job)
   }
   /** Wait for every hint, and for those queued meanwhile. A pipeline that
    * failed is built when it is drawn. */
@@ -111,7 +150,8 @@ export class CoveragePipelines {
   warm(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants
     const pending = this.pending[+shaped]!
-    if (cache.has(original)) return
+    // Few scenes use zones, so looking ahead leaves their masks alone.
+    if (cache.has(original) || this.spare !== undefined) return
     let job = pending.get(original)
     if (!job) {
       job = this.compile(this.descriptor(original, shaped)).then(

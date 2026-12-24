@@ -8,7 +8,7 @@
 
 This is a design study for 1.3, dated 20 December 2026. The recommendations and test targets below are proposals. I compared the Live 12 online manual with screenshots in Ableton’s [30 April 2026 PDF](https://cdn-resources.ableton.com/resources/pdfs/live-manual/12/2026-04-30/live12-manual-en.pdf#page=1), interviews, WaterfallSim source and the existing [1.3 workflow study](WORKFLOWS-13.md). PDF links identify the exact figures inspected. The online edition has different chapter numbers. This review involved no hands-on Live session, listening trial or new participant test.
 
-[Live examples](#how-live-makes-a-dense-interface-readable) · [Interaction contract](#proposed-interaction-contract) · [Mixer](#mixer-and-device-workflows) · [Color](#color-as-a-material-mixer) · [Input](#input-as-a-signal-path) · [Simulation and Lit](#simulation-and-shared-lit-controls) · [Release checks](#release-checks)
+[Live examples](#how-live-makes-a-dense-interface-readable) · [Interaction contract](#proposed-interaction-contract) · [Mixer](#mixer-and-device-workflows) · [Color](#color-as-a-material-mixer) · [Input](#input-as-a-signal-path) · [Explorer and Lit](#explorer-and-shared-lit-controls) · [Release checks](#release-checks)
 
 ## What the existing controls tell a first-time user
 
@@ -60,7 +60,7 @@ Three examples help decide how much complexity to expose.
 
 ### Put each decision in one place
 
-Keep a stable group of named window launchers for **Simulation**, **Color**, **Input**, **Mixer** and **Macros**. Separate the scene chooser and playback controls visually and structurally. A launcher reveals or focuses its window and reports whether it is open. Preserve existing shortcuts, alternate search terms and a separate close control. When space runs out, use a labeled **Tools** menu for lower-priority launchers. Keep their order predictable. A long scene title or a connection error must never push a launcher to another row.
+Keep a stable group of named window launchers for **Explorer**, **Color**, **Input**, **Mixer** and **Macros**. Separate the scene chooser and playback controls visually and structurally. A launcher reveals or focuses its window and reports whether it is open. Preserve existing shortcuts, alternate search terms and a separate close control. When space runs out, use a labeled **Tools** menu for lower-priority launchers. Keep their order predictable. A long scene title or a connection error must never push a launcher to another row.
 
 | Intent | Appearance and input | Permitted consequence |
 | --- | --- | --- |
@@ -188,9 +188,9 @@ The values illustrate a layout. In the [current detector](../../src/sim/sidechai
 
 The baseline **Test quiet audio** writes detector settings and proposes four routes. A useful name is **Apply quiet input response**. Keep detector presets, suggested destinations and audiovisual looks distinct. Each needs its own scope summary. Protect existing manual connections, report skipped targets, and make resetting the detector independent of removing routes.
 
-## Simulation and shared Lit controls
+## Explorer and shared Lit controls
 
-Keep search and Favorites fixed above the compact Simulation inspector. A new user can browse **World → Lighting → Sky & sunlight** with a short description of each group. A returning user can search **Sun azimuth**, edit the result directly or follow the path. Preserve query, scroll and focus on return. A blocked path such as river velocity while linked explains the prerequisite without unlinking anything. The [Simulation study](../PARAMETERS.md) measured a long scroll to sunlight and proposed categories. Test that approach with users before extending it to every group.
+Keep search and Favorites in reach at the top of Explorer. A new user can browse the folders with a short description of each group. A returning user can search **Sun azimuth**, edit the result directly or follow the path. Preserve query, scroll and focus on return. A blocked path such as river velocity while linked explains the prerequisite without unlinking anything. The [study of the panel before it](../PARAMETERS.md#what-fits) measured a long scroll to sunlight and proposed categories. Test that approach with users before extending it to every group.
 
 ### One definition per setting
 

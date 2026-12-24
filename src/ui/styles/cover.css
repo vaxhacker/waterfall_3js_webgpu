@@ -129,7 +129,7 @@
 @media (max-width: 1010px), (max-height: 550px) {
   .boot { font-size: 13px; }
 }
-/* Leave the two toolbars, readout row and inspector in place. */
+/* Leave the two toolbars, readout row and Explorer in place. */
 @media (min-width: 811px) and (max-width: 1310px) and (min-height: 551px) {
   .boot {
     --art: clamp(152px, min(23vw, 30dvh), 282px);

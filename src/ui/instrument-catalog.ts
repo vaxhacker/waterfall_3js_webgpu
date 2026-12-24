@@ -44,6 +44,7 @@ import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
 import { detailGate, growroomKeys } from './growroom-settings'
+import { frondzKeys } from './frondz-settings'
 import { oldGrowthKeys } from './old-growth-settings'
 import { opiumKeys } from './opium-settings'
 import { chromaKeys, gripKeys } from './motion-layout'
@@ -123,6 +124,7 @@ export const instruments = {
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   opium: { title: 'OPIUM', group: 'World', keys: opiumKeys },
+  frondz: { title: 'FRONDZ', group: 'World', keys: frondzKeys },
   oldgrowth: { title: 'OLD GROWTH', group: 'World', keys: oldGrowthKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
@@ -130,7 +132,6 @@ export const instruments = {
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
   onair: { title: 'ON AIR', group: 'Interface', keys: [] },
-  legend: { title: 'LEGEND', group: 'Interface', keys: [] },
   hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },
   lens: { title: 'LENS', group: 'Video', keys: lensKeys },
   darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },

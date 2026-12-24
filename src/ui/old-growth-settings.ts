@@ -17,8 +17,7 @@ export const oldGrowthKeys = [
   'redwoodLog', 'redwoodSeed', 'redwoodKind', 'redwoodPlace',
 ] as const satisfies readonly Field[]
 
-/** Automation can bring the trees up from zero, so it counts as planted. */
-export const planted = (s: Settings) => s.space === 'Gorge' && (!!s.redwoods || !!s.routes.redwoods)
+export const planted = (s: Settings) => s.space === 'Gorge' && !!s.redwoods
 /** What brings up trees that can be seen, those of a look or a few. They grow in the open gorge and in no other space. */
 export const plantTrees = (s: Settings, look: LookPatch = { redwoods: s.redwoods || 9 }): Partial<Settings> =>
   ({ ...look, ...(s.space !== 'Gorge' && { space: 'Gorge' }) })

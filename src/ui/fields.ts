@@ -51,7 +51,7 @@ export interface SliderDress {
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
-    text: {}, count: {type:Number}, hint: {},
+    text: {}, live: {type:Number}, count: {type:Number}, hint: {},
   }
   declare rotary: boolean
   declare dress?: SliderDress | undefined
@@ -60,6 +60,9 @@ export class FlowSlider extends ParameterRoutes {
   declare idleHint?: string
   /** The value in words, where its number says little. */
   declare text?: string
+  /** What automation makes of the value right now. The figure shows it, except
+   * while the slider is held: then it shows what is being set. */
+  declare live?: number | undefined
   /** See PreciseValue. The slider then moves by one whole thing at a time. */
   declare count?: number
   /** Says what this control does when the setting's own help would mislead. */
@@ -118,7 +121,9 @@ export class FlowSlider extends ParameterRoutes {
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const digits = String(fine).split('.')[1]?.length ?? 0
-    const display = this.text ?? value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const words = (amount: number) => amount.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const display = this.text ?? words(value)
+    const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
       const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
@@ -184,7 +189,7 @@ export class FlowSlider extends ParameterRoutes {
     return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .count=${count} .label=${label}></precise-value>
+        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .live=${live} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing
@@ -264,7 +269,7 @@ export class FlowSelect extends LitElement {
     return html`<div class="row">
         <label part="label" data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
       </div>
-      <div class="input" data-tip=${advice[this.field]}>
+      <div class="input" part="input" data-tip=${advice[this.field]}>
         ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
         <select ?data-swatches=${!!this.swatches} ?data-themes=${this.field === 'theme'}
           id="v"
@@ -365,7 +370,7 @@ export abstract class SettingsPanel extends LitElement {
   protected get dialValues(): Settings { return this.settings }
 
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
-    dress?: SliderDress) {
+    dress?: SliderDress, live?: number) {
     return html`<flow-slider
       .param=${key}
       .label=${label}
@@ -379,6 +384,7 @@ export abstract class SettingsPanel extends LitElement {
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
       .value=${this.dialValues[key]}
+      .live=${live}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }

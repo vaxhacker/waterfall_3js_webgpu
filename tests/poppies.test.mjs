@@ -27,9 +27,17 @@ const { poppies, poppyChoices, poppyKinds, poppyLife, stemStage, PoppyBed, poppy
 const off = { ...poppies.defaults, ...poppyChoices }
 const keys = Object.keys(off)
 
-test('every scene starts without poppies', () => {
+// Scenes planted on purpose. Any other scene must not get poppies by accident.
+const planted = new Set(['Flowers for the Blue One'])
+
+test('every scene starts without poppies, except those planted on purpose', () => {
+  for (const name of planted) assert.ok(m.presets.some((scene) => scene.name === name), name)
   for (let i = 0; i < m.presets.length; i++) {
     const s = m.preset(i)
+    if (planted.has(m.presets[i].name)) {
+      assert.ok(s.poppies > 0, m.presets[i].name)
+      continue
+    }
     for (const key of keys) assert.equal(s[key], off[key], m.presets[i].name + ' ' + key)
   }
 })

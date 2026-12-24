@@ -5,10 +5,11 @@ import type { Field } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import './setting-jump'
+import { settingPlace } from './setting-place'
 import styles from './styles/setting-marks.css'
 
-/** The small buttons beside a setting: open its window, tag it, and put it
- * back. The first two show on the selected setting only.
+/** The small buttons beside a setting: open its window, if it has another than
+ * Explorer, tag it, and put it back. The first two show on the selected setting only.
  *
  * @fires edit-tags the field
  * @fires reset-setting the field, when `was` is set
@@ -55,7 +56,8 @@ export class SettingMarks extends LitElement {
   }
   protected override render() {
     const { field, label, tags, was } = this
-    return html`<setting-jump look="compact" .scene=${this.scene} .field=${field} .label=${label}></setting-jump>
+    return html`${settingPlace(field, this.scene).window === 'explorer' ? nothing
+        : html`<setting-jump look="compact" .scene=${this.scene} .field=${field} .label=${label}></setting-jump>`}
       ${was !== undefined ? html`<button type="button" class="reset" aria-label=${`Reset ${label}`}
         data-tip=${`Back to ${was}, as in the loaded scene.`} @click=${this.reset}>${icon('reset', 14)}</button>` : nothing}
       <button type="button" class="tag" aria-label=${`Tags for ${label}`} aria-pressed=${tags.length > 0}

@@ -231,16 +231,24 @@ struct FlameSample {
     // viewing direction even in the mirrored pass and with camera roll.
     let lateral=(.28+1.1*r.z)*damp;
     let velocity=vec3f(wind*(1.-damp)+radial.x*lateral,(launch+g0/drag)*damp-g0/drag,radial.y*lateral);
-    let tail=velocity*min(age,g.fireTrail.y);
+    let scale=vec2f(length(vec3f(g.vp[0].x,g.vp[1].x,g.vp[2].x)),length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+    // An upright picture shows the same shower across a fraction of the width.
+    // Every spark covers more of it there, and the whole picture flickers.
+    // Fewer and smaller ones fly, by the same rule as the streaks in the
+    // falls: no change where it is at least as wide as it is high, all of it
+    // from 3:5 on.
+    let upright=1.-smoothstep(.6,1.,scale.y/scale.x);
+    let share=sat(200.*(1.-.65*upright)-f32(i));
+    let small=1.-.5*upright;
+    let tail=velocity*min(age,small*g.fireTrail.y);
     let p=warp(pos-.5*tail);
     let a=clip(warp(pos));
     let b=clip(warp(pos-tail));
-    let scale=vec2f(length(vec3f(g.vp[0].x,g.vp[1].x,g.vp[2].x)),length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
     let streak=(a.xy-b.xy*a.w/max(.07,b.w))/scale;
     let rotation=atan2(-streak.x,streak.y+1e-7)+radians(g.flags.y)+g.lens.w*PI;
-    let width=g.fireTrail.x*(.55+.9*r.x);
-    let size=vec2f(width,width+.5*min(.65,length(streak)));
-    let alpha=g.smoke.w*g.smoke.x*smoothstep(0.,.07,u)*(1.-smoothstep(.44,1.,u))*smoothstep(0.,.04,rise);
+    let width=small*g.fireTrail.x*(.55+.9*r.x);
+    let size=vec2f(width,width+.5*min(.65,length(streak)))*step(.001,share);
+    let alpha=share*g.smoke.w*g.smoke.x*smoothstep(0.,.07,u)*(1.-smoothstep(.44,1.,u))*smoothstep(0.,.04,rise);
     var spark=billboard(id,p,size,2.,alpha,rotation);
     spark.attrs.z=exp(-g.fireTrail.z*age);
     spark.speed=length(velocity);

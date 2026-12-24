@@ -5,6 +5,7 @@ import { resortTerrain } from './resort'
 import { machineTerrain } from './machines'
 import { maskTerrain } from './mask'
 import { palaceTerrain } from './palace'
+import { palmTerrain } from './palms'
 import { redwoodTerrain } from './redwoods'
 import { terraceTerrain } from './terraces'
 import { relicTerrain } from './relics'
@@ -19,6 +20,7 @@ const terrain = new Set<Parameter>([
   ...machineTerrain,
   ...maskTerrain,
   ...palaceTerrain,
+  ...palmTerrain,
   ...redwoodTerrain,
   ...terraceTerrain,
   ...relicTerrain,
