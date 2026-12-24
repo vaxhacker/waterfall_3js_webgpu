@@ -56,9 +56,11 @@ export abstract class InstrumentPanel extends SettingsPanel {
     if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
     return { [key]: left[key] || usual }
   }
-  /** Raising the volume here turns it on again, whichever control does it. */
+  /** Raising the volume here turns it on again, whichever control does it.
+   * The scene itself tells after Redo or a reload, `silenced` once the LFO is gone. */
   protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {
-    if (patch[key] && patch[mute] === undefined && silenced.has(key) && !this.own[key] && this.own[mute]) this.tune({ [mute]: 0 })
+    const { own } = this
+    if (patch[key] && patch[mute] === undefined && !own[key] && own[mute] && (silenced.has(key) || mapped(own, key))) this.tune({ [mute]: 0 })
   }
   /** One slider, with the value it has right now beside the one it was given,
    * or `inPlace` of it where a row has no room for both. `idle` says why the

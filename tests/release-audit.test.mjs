@@ -3164,6 +3164,24 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
     press(studio)
     studio.tune({ [volume]: 25 })
     assert.deepEqual([base[volume], base[mute]], [25, 0], `${name} raised by hand`)
+    // Undo and Redo, or a saved scene, bring back an instrument that is off.
+    const on = base
+    press(studio)
+    const off = base
+    for (const scene of [on, off]) { base = scene; show() }
+    studio.tune({ [volume]: 30 })
+    assert.deepEqual([base[volume], base[mute]], [30, 0], `${name} raised by hand after Redo`)
+    // Off, then the LFO taken away.
+    press(studio)
+    base = { ...base, routes: {} }
+    show()
+    studio.tune({ [volume]: 35 })
+    assert.deepEqual([base[volume], base[mute]], [35, 0], `${name} raised by hand without the LFO`)
+    // A mute set by hand is nobody else's to take away.
+    base = { ...base, [volume]: 0, [mute]: 1 }
+    show()
+    studio.tune({ [volume]: 45 })
+    assert.deepEqual([base[volume], base[mute]], [45, 1], `${name} muted by hand`)
   }
   // The LFO has it at zero when another sound is chosen. The scene keeps its own volume.
   const studio = new Wf2080Studio(), base = { ...m.preset(0), audioLevel: 60, audioWf2080: 10, routes: { audioWf2080: 1 } }, sent = []
