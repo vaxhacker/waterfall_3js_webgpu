@@ -2145,4 +2145,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['poppyBloom', 'snow', 'icesignal', 'poppyBreeze', 'ice', 'horizon', 'grade', 'glow'],
     'nocturne', { poppyBloom: 'phrases', snow: 'hall', icesignal: 'bubbles' },
   ),
+  'The Ceiling Needs Watering': cast(
+    ['poppyBreeze', 'poppySilk', 'closeflow', 'poppyBloom', 'dusk', 'fan', 'horizon', 'glow'],
+    'orbit', { poppyBreeze: 'chords', closeflow: 'reverse', horizon: 'hall' },
+  ),
 }

@@ -209,6 +209,29 @@ export const scenes: ReelScene[] = [
     stay(60, 5, 2),
     ['poppies', 'snow', 'ice', 'icicles', 'red', 'white', 'felt piano'],
   ),
+  lost(
+    'The Ceiling Needs Watering',
+    'Upside down · Himalayan blue poppies',
+    'The meadow went up the wrong way round. The river climbs, the poppies hang, and the sound of the falls runs backwards.',
+    'Falls',
+    {
+      audioTempo: 72,
+      tempo: 72,
+      audioGrains: 64,
+      audioGrainLive: 100,
+      audioReverse: 100,
+      audioGrainSize: 460,
+      audioGrainRise: 86,
+      audioDensity: 9,
+      audioPitch: 0,
+      audioWf2080: 60,
+      audioWf2080Sound: 1,
+      audioWf2080Bright: 4,
+      audioWf2080Bloom: 180,
+    },
+    dark(72, 6),
+    ['poppies', 'blue', 'upside down', 'sunset', 'reversed sound', 'strings'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

@@ -423,4 +423,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   pondwater: [36, ['Old pond', 'turn the water a mossy green'], ['Cold lake', 'turn the water deep blue']],
   poppyBloom: [36, ['Tight buds', 'close the flowers back into bud'], ['Bare pods', 'let the petals go and leave the pods standing']],
   poppyBreeze: [34, ['Straight stems', 'stand the stems up in still air'], ['Bowed heads', 'bend the long stems over the bank']],
+  poppySilk: [35, ['Paper petals', 'flatten the light in the petals'], ['Lit from behind', 'let the sun through every petal']],
 }
