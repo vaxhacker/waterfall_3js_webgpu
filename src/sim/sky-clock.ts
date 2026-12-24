@@ -87,9 +87,11 @@ function* turningPoints(gap: (day: number) => number, from: number, direction: 1
   const reach = searchDays + step
   // Leave the event under the hand instead of finding it again.
   const start = from + direction * step * .02
-  let a = gap(start), b = gap(start + direction * step)
+  // One step back, or an event within the first step would have nothing
+  // behind it to turn from.
+  let a = gap(start - direction * step), b = gap(start)
   const budget = Math.min(6000, Math.ceil(reach / step))
-  for (let i = 2; i < budget; i++) {
+  for (let i = 1; i < budget; i++) {
     const c = gap(start + direction * step * i)
     if (b <= a && b < c) {
       let lo = start + direction * step * (i - 2), hi = start + direction * step * i
@@ -99,7 +101,7 @@ function* turningPoints(gap: (day: number) => number, from: number, direction: 1
         else lo = x
       }
       const day = (lo + hi) / 2
-      yield { day, gap: gap(day) }
+      if (direction * (day - start) > 0) yield { day, gap: gap(day) }
     }
     a = b
     b = c
