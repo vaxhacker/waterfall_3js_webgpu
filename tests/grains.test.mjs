@@ -369,3 +369,21 @@ test('asymmetric windows trim to the selected history and the tuned filter passe
   near(energy(660), energy(0), 0.002)
   assert.ok(energy(660) > 20 * energy(330))
 })
+
+test('a reversed grain that ends on the first sample of the ring never reads past its end', () => {
+  const water = new Float32Array(128).fill(0.5), l = new Float32Array(128), r = new Float32Array(128)
+  for (const rate of [44100, 48000, 96000]) for (const semitones of [-19, -17, -7, -5, 3, 7]) {
+    const speed = 2 ** (semitones / 12)
+    for (let head = 384; head <= 5184; head += 160) {
+      const kernel = m.grainKernel(rate), length = 1 + Math.floor((head - 1) / speed)
+      kernel.schedule({ frame: head, length, speed: -speed, position: 0, pan: 0, level: 1,
+        rise: 0.5, hold: 0, hz: 0, q: 18, key: 0 })
+      for (let frame = 0; frame < head + length + 128; frame += 128) {
+        l.fill(0)
+        r.fill(0)
+        kernel.process(frame, water, water, l, r, false, 4000)
+        assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite), `${rate} Hz, ${semitones}, ${head}`)
+      }
+    }
+  }
+})
