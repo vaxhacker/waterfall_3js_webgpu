@@ -33,4 +33,4 @@
 
 ## Follow the release
 
-[Roadmap](release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Scene-by-scene review](reviews/CATALOG-14.md) · [Test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md) · [Release checks](release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)
+[Roadmap](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Scene-by-scene review](reviews/CATALOG-14.md) · [Test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md) · [Release checks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)

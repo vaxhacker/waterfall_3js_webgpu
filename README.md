@@ -268,7 +268,7 @@ A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compu
 
 The falling sheet is a parameterized flow model. The pool solves surface waves. [Fidelity limits](docs/FEATURES.md#fidelity-and-validation-limits) explain the approximations, including screen-space optics and what resets on replay.
 
-[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
+[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 

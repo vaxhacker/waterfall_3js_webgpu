@@ -4,11 +4,11 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 **Live** means available in public 1.3. **Local** means implemented in the working copy with further checks possible. **Requested** means work is agreed and still open. **Pick** is an option for your approval. **Study** is research only. **Parked** and **Removed** record decisions to leave things out.
 
-[Play 1.3](https://thewaterfall.co/) · [Release checklist](release/STUDIO-CHECKLIST.md) · [Studies and findings](REVIEW-IDEAS.md) · [Detailed features and limits](FEATURES.md) · [Library](CATALOG.md) · [Guide](GUIDE.md)
+[Play 1.3](https://thewaterfall.co/) · [Release checklist](release/STUDIO-CHECKLIST.md) · [Studies and findings](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/REVIEW-IDEAS.md) · [Detailed features and limits](FEATURES.md) · [Library](CATALOG.md) · [Guide](GUIDE.md)
 
 ## A • A/B performance
 
-[A/B study and recorded interactions](reviews/AB-PERFORMANCE.md) · [Match cuts](MATCH-CUTS.md) · [Seven performance ideas](reviews/AB-EXPRESSIVE.md)
+[A/B study and recorded interactions](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/AB-PERFORMANCE.md) · [Match cuts](MATCH-CUTS.md) · [Seven performance ideas](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/AB-EXPRESSIVE.md)
 
 - A01 | Live | Scrub two running scenes, swap sides, change the transition, sweep and return to either end.
 - A02 | Pick | Pin the edit target. Move the fader across halfway without sending the next edit to a different scene.
@@ -34,7 +34,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## W • Waterfall and river
 
-[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md) · [Contact data](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ROCK-IMPACT.md)
+[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/RIVER-FLIGHT.md) · [Designer playtest](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-PLAY.md) · [First impression with playable links](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md) · [Contact data](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ROCK-IMPACT.md)
 
 - W01 | Live | Shape width, crest, fall direction, flow, attack, decay, sustain, taper, breakup, thickness and travel. Reverse or suspend the falling water.
 - W02 | Live | Use the optional river with shared discharge or independent depth, grade, velocity, meanders, rapids and width. Drop onto the riverbed.
@@ -59,7 +59,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## K • Skipping and contact
 
-[Skip study and two playable scenes](reviews/SKIP-QUALITY.md)
+[Skip study and two playable scenes](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SKIP-QUALITY.md)
 
 - K00 | Live | Throw stones manually or on a schedule. Pick profiles, radius, color, English, release, aim, group spacing, glow and ring density.
 - K01 | Pick | Grow each wave from its footprint. Keep the first ripple close to the stone until it travels outward.
@@ -77,7 +77,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## F • Dropped objects and filling
 
-[Collision and filling study](reviews/DROP-FILL.md)
+[Collision and filling study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/DROP-FILL.md)
 
 - F00 | Live | Drop cork, rubber, steel, beach balls, wood, doors, crates, tennis balls, basketballs, plain balls, drums or a persistent stick.
 - F01 | Pick | Track water blocked by rock and redirect it to the nearest open channel. Record overflow and drainage separately.
@@ -113,7 +113,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## M • Materials and fidelity
 
-[Rendering limits](FEATURES.md#fidelity-and-validation-limits) · [Realism study](REALISM-REVIEW.md) · [WebGPU review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/WEBGPU-AUDIT.md)
+[Rendering limits](FEATURES.md#fidelity-and-validation-limits) · [Realism study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/REALISM-REVIEW.md) · [WebGPU review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/WEBGPU-AUDIT.md)
 
 - M01 | Live | Blend two of 17 liquids. Explore honey, syrup, molasses, mercury, oil, magma, ice, sand, mud, methane, blood and unusual mixtures.
 - M02 | Live | Tune refractive index, depth absorption, Fresnel reflection, caustics, wetness, foam, surface detail and metallic response.
@@ -135,7 +135,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## S • Sound, mixer and reliability
 
-[Workflow study](audio/WORKFLOWS-13.md) · [Routing](audio/ABLETON-UX.md) · [EQ](audio/EQ.md) · [Tape](audio/TAPE.md)
+[Workflow study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/WORKFLOWS-13.md) · [Routing](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/ABLETON-UX.md) · [EQ](audio/EQ.md) · [Tape](audio/TAPE.md)
 
 - S01 | Live | Mix waterfall, drops, synth, drone, grains, drums, chanting, environment, wildlife, carrier and other channels. Mute and solo are independent of source levels.
 - S02 | Local | Put every source, return and pinned Master on matching vertical strips. Identify the owner beside one shared editor. Keep the fader in one place.
@@ -192,7 +192,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## E • Environmental sound and input
 
-[Four patches to try](audio/ENVIRONMENT-INSTRUMENT.md) · [Recreate Living Score](LIVING-SCORE.md)
+[Four patches to try](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/ENVIRONMENT-INSTRUMENT.md) · [Recreate Living Score](LIVING-SCORE.md)
 
 - E01 | Live | Use a shared browser tab with audio, mic, loopback or file to drive the picture. Simulator sound can stay off.
 - E02 | Live | Use gate, thresholds, attack, hold, release, compression, equalization, band selection and adaptive music sensitivity.
@@ -225,7 +225,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## C • Color, eyedropper and zones
 
-[Color guide](COLOR.md) · [Eyedropper walkthrough](reviews/EYEDROPPER.md)
+[Color guide](COLOR.md) · [Eyedropper walkthrough](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/EYEDROPPER.md)
 
 - C01 | Live | Use hue bands, curves, palette ramps, indexed colors, scope, masks, saturation, luminance and the color probe.
 - C02 | Local | Pin a pixel and see the actual material, original color, three corrections and restore. Keep the sampled surface selected until another pin.
@@ -240,7 +240,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## T • Tours, cinematography and capture
 
-[Tour design](TOUR-TIMELINE.md) · [Streaming study](TWITCH.md) · [Album and live music](REVERSE-LABEL.md)
+[Tour design](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TOUR-TIMELINE.md) · [Streaming study](TWITCH.md) · [Album and live music](REVERSE-LABEL.md)
 
 - T01 | Live | Run Showcase, a tour, presentation or slideshow. Loop by default, shuffle, navigate with arrows and adjust cue duration, hold, fade and transition style.
 - T02 | Live | Edit cues, save and share a tour. Program a route through macros, framing, match cuts, camera moves and optional musical timing.
@@ -260,7 +260,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## N • Land, sky and life
 
-[Plant and water review](REALISM-REVIEW.md) · [25 new references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md) · [Art study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ART-PASS.md)
+[Plant and water review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/REALISM-REVIEW.md) · [25 new references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md) · [Art study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ART-PASS.md)
 
 - N01 | Live | Use rain, hail, snow, wind, blizzard, fog, mist, chain and sheet lightning, pollen, ash, insects, storm direction and wind machines.
 - N02 | Requested | Let reproducible weather gather, move across the valley and pass. Tie together cloud, wind, light, rain, runoff and sound.
@@ -330,5 +330,5 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - X01 | Parked | Slit scan, ghost river and a second moving world inside stopped time. Preserve the existing pause and camera workflow.
 - X02 | Removed | Standalone note editor, the phase experiment, satellite dishes and clockwork props.
 - X03 | Removed | Train and plumbing scenes, the maze and bouncing lasers. Leave old saves readable where possible.
-- X04 | Scheduled | [1.5](release/ROADMAP.md#15) includes branching undo, the tour timeline editor and living weather. [1.6](release/ROADMAP.md#16) covers Twitch and social sharing.
+- X04 | Scheduled | [1.5](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/ROADMAP.md#15) includes branching undo, the tour timeline editor and living weather. [1.6](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/ROADMAP.md#16) covers Twitch and social sharing.
 - X05 | Parked | Automatic audio enable when opening an instrument. Playback requires the listener’s explicit choice.
