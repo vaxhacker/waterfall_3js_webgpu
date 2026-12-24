@@ -36,7 +36,7 @@ fn footPool(white:vec3f,foam:f32,line:f32,at:vec2f,roller:vec2f,lane:f32,froth:v
 // The broad froth above it gives way to the strands.
 fn footSheet(bare:vec3f,frothed:vec3f,line:f32,p:vec3f,froth:vec3f,n:vec3f,visibility:f32,power:f32)->vec3f{
   let along=dot(p.xz,g.impactAxis.xy);
-  let landed=1.-g.cascadePhase.y;
+  let landed=1.-g.fallPace.y;
   let height=max(0.,p.y-poolStage());
   let crown=.55*smoothCell(vec2f(4.3*along+3.,8.*landed))+.45*smoothCell(vec2f(13.*along,15.*landed+5.));
   let clump=.6*smoothCell(vec2f(23.*along,17.*height+24.*landed))+.4*smoothCell(vec2f(51.*along,39.*height+41.*landed));

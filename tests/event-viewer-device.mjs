@@ -111,25 +111,48 @@ export async function checkWindowSize(page) {
     const { x, y, width, height } = await pane.boundingBox()
     assert.ok(x + width <= 1272 && y + height <= 792, 'it stays on the screen')
     await drag(-3000, -3000)
-    assert.deepEqual(await size(), [320, 240], 'and never gets too small to use')
+    assert.deepEqual(await size(), [320, 320], 'and never gets too small to use')
     assert.equal(await pane.locator('event-viewer').evaluate((el) => el.scrollWidth <= el.clientWidth + 1), true, 'its smallest size fits')
+    // With an event open, the list, its details and the corner all keep their place.
+    await pane.locator('tbody tr').first().click()
+    assert.deepEqual(await pane.locator('event-viewer').evaluate((el) => {
+      const [table, article, footer] = ['.table', 'article', 'footer'].map((part) => el.renderRoot.querySelector(part).getBoundingClientRect())
+      return [table.height >= 70, table.bottom <= article.top, article.bottom <= footer.top, footer.bottom <= el.getBoundingClientRect().bottom]
+    }), [true, true, true, true])
     await grip.focus()
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Shift+ArrowDown')
-    assert.deepEqual(await size(), [328, 288])
+    assert.deepEqual(await size(), [328, 368])
 
     await pane.evaluate((el) => el.remove())
     await open()
-    assert.deepEqual(await size(), [328, 288], 'it opens at the size it had')
+    assert.deepEqual(await size(), [328, 368], 'it opens at the size it had')
+    const { y: at } = await pane.boundingBox()
     await page.setViewportSize({ width: 390, height: 270 })
     assert.ok((await size())[1] <= 254, 'a smaller screen holds it')
     await page.setViewportSize({ width: 1280, height: 800 })
+    await page.waitForFunction((y) => document.querySelector('studio-window#events').getBoundingClientRect().y === y, at)
     await pane.getByRole('button', { name: 'Fold Event Viewer' }).click()
     assert.ok((await size())[1] < 60, 'folding leaves the title bar')
     await pane.getByRole('button', { name: 'Expand Event Viewer' }).click()
     await grip.dblclick()
     assert.deepEqual(await size(), usual, 'a double click goes back')
     assert.equal(await page.evaluate(() => localStorage.getItem('cascade.window-sizes.v1')), '{}')
+
+    // A damaged size is left out, and any window with a corner can be resized.
+    await pane.evaluate((el) => el.remove())
+    await page.evaluate(() => localStorage.setItem('cascade.window-sizes.v1', '{"events":[1,1],"history":[500,400]}'))
+    await open()
+    assert.deepEqual(await size(), usual)
+    assert.deepEqual(await page.evaluate(() => {
+      const other = Object.assign(document.createElement('studio-window'), { id: 'history', className: 'instrument', heading: 'History' })
+      document.body.append(other)
+      return other.updateComplete.then(() => {
+        const { width, height } = other.getBoundingClientRect()
+        other.remove()
+        return [width, height]
+      })
+    }), [500, 400])
   } finally {
     await pane.evaluate((el) => el.remove())
     await page.evaluate(() => localStorage.removeItem('cascade.window-sizes.v1'))

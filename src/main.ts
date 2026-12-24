@@ -136,6 +136,7 @@ import { instrumentEntry, instrumentFor, instruments, isInstrument, isOpaque, ty
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
+import { shippedPicture } from './sim/shipped-pictures'
 import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
 import './ui/math'
 import './ui/browser'
@@ -211,7 +212,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
   private readonly lab = new Lab()
  private readonly pictures = new ScenePictures(
-   new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? ''),
+   new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
  )
  private readonly requestPicture = (event: Event) => {
    this.pictures.request((event as CustomEvent<PictureRequest>).detail)
@@ -2382,7 +2383,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // While muted a scene shows the volume it was saved with. Turning the
       // sound on keeps the quieter of that and the listener's own.
       if (!audio.enabled && audio.ceiling !== undefined) audio.ceiling = Math.min(audio.ceiling, this.editable.audioLevel)
-      if (audio.enabled && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
+      if (audio.enabled && !audio.lost && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
       this.lab.holdVolume()
       if (audio.enabled) this.achievements.did('sound')
@@ -2396,8 +2397,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
     const { audio, sim } = this.lab
     if (sim.paused) this.pause()
-    // While it starts, the speaker's own press would mute it again.
-    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
+    // While it starts or waits for an output, the speaker's own press would mute it again.
+    if (audio.state !== 'running' && audio.state !== 'starting' && !audio.lost) await this.sound()
     audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
