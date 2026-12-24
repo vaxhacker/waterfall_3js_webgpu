@@ -17,7 +17,9 @@ import { vertexLayout as poppyLayout } from './poppy-mesh'
 import deerShader from './deer.wgsl'
 import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
+import deerAntlerShader from './deer-antlers.wgsl'
 import { deerLayout } from './deer-form'
+import { hairLayout, skinLayout } from './deer-head'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -260,7 +262,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let deer: ShaderSource | undefined
   function deerModule() {
-    deer ??= shader('Deer', airjetShader, scene, deerShader, deerCoatShader, deerHeadShader)
+    deer ??= shader('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader)
     return deer
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
@@ -293,6 +295,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       scanned?: boolean
       stems?: boolean
       vertices?: GPUVertexBufferLayout
+      strip?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -333,6 +336,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           },
         ],
       },
+      ...(opts.strip ? { primitive: { topology: 'triangle-strip' } } : {}),
       ...(opts.depth
         ? {
             depthStencil: {
@@ -369,6 +373,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       },
     }
   }
+  const deerSun = (vs: string, buffer: GPUVertexBufferLayout): GPURenderPipelineDescriptor => ({
+    ...shadowDescriptor(false),
+    label: 'Deer sun shadow',
+    layout: layout(sunFrame, deerFrame),
+    vertex: { module: deerModule().module(vs), entryPoint: vs, buffers: [buffer] },
+  })
   // Keep optional effects out of the first frame. Each pipeline is compiled
   // once per device and shared with previews and incoming worlds.
   const cache = new Map<string, GPURenderPipeline>()
@@ -460,12 +470,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
     deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
-    deerShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Deer sun shadow',
-      layout: layout(sunFrame, deerFrame),
-      vertex: { module: deerModule().module('deerSun'), entryPoint: 'deerSun', buffers: [deerLayout] },
-    }),
+    deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
+    deerHair: () => descriptor(deerModule(), 'deerHairVS', 'deerHairFS', { vertices: hairLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deerShadow: () => deerSun('deerSun', deerLayout),
+    deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -613,8 +621,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get deer() {
       return effect('deer')
     },
+    get deerHead() {
+      return effect('deerHead')
+    },
+    get deerHair() {
+      return effect('deerHair')
+    },
     get deerShadow() {
       return effect('deerShadow')
+    },
+    get deerHeadShadow() {
+      return effect('deerHeadShadow')
     },
     get scanShadow() {
       return effect('scanShadow')

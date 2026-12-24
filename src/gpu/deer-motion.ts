@@ -17,7 +17,7 @@ export function deerMotion(deer: Deer, _s: Settings, time: number): DeerPose {
   const breath = .5 - .5 * Math.cos(time * (1.9 + .5 * seed) + 9 * seed)
   return {
     x, z, y: Math.min(y, (front + back) / 2 + .02), heading, rise: -.012, pitch: .7 * Math.atan((front - back) / (.75 * size)), roll: 0, bend: 0,
-    neck: [-.12 * seed, .3 * (seed - .5)], head: [-.42, .5 * (seed - .5), 0], jaw: 0, ears: [[.2, 0], [.2, 0]],
+    neck: [-.12 * seed, .3 * (seed - .5)], head: [-.42, .5 * (seed - .5), 0], jaw: 0, ears: [[0, 0], [0, 0]],
     gaze: [0, 0], blink: 0, tail: [0, .1 * Math.sin(time)], breath, feet,
   }
 }

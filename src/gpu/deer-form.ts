@@ -1,7 +1,7 @@
 import { jointIndex, joints, type Joint, type Point3 } from './deer-rig'
 
 /** What a patch of skin is. The shader paints by it. */
-export const skins = { fur: 0, horn: 1, nose: 2, eye: 3, antler: 4, ear: 5, lip: 6, gland: 7 } as const
+export const skins = { fur: 0, horn: 1, antler: 2, gland: 3 } as const
 export type Skin = keyof typeof skins
 
 /** x, y, z, half width, and the reach above and below the axis. "Above" is
@@ -78,7 +78,6 @@ export class Form {
     }
     this.data = new Float32Array(rows)
     this.owner = new Int32Array(owner)
-    this.reach = this.owner.map(() => 0) as unknown as Float32Array
     this.reach = new Float32Array(owner.length)
     for (let i = 0; i < owner.length; i++) {
       const k = i * stride, d = this.data

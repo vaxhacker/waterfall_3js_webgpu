@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from 'three'
-import { jointIndex, joints, rigOf, type Joint, type Point3, type Rig } from './deer-rig'
+import { jointIndex, joints, type Joint, type Point3, type Rig } from './deer-rig'
 
 /** One hoof: where the middle of its sole is in the world, how far the toe
  * tips down, how far knee and hock fold beyond what the reach asks for, and
@@ -17,8 +17,8 @@ export interface DeerPose {
   /** The skull against the horizon: nose up, turned to the left of the body, tilted. */
   head: readonly [up: number, left: number, tilt: number]
   jaw: number
-  /** Left and right ear: turned forward (1) or back (-1), and how far it droops. */
-  ears: readonly (readonly [turn: number, droop: number])[]
+  /** Left and right ear: turned about its length, and laid back. */
+  ears: readonly [left: readonly [turn: number, back: number], right: readonly [turn: number, back: number]]
   /** Eyes: looking up and to the left, and how far the lids are shut. */
   gaze: readonly [up: number, left: number]
   blink: number
@@ -73,12 +73,6 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
   const skull = facing.clone().multiply(turn(Y, pose.head[1])).multiply(turn(X, -pose.head[0])).multiply(turn(Z, pose.head[2]))
   set('neck3', 'neck2', lift(1, spin.chest).slerp(skull, .3))
   set('head', 'neck3', skull)
-  set('jaw', 'head', skull.clone().multiply(turn(X, pose.jaw)))
-  for (const [i, side] of (['L', 'R'] as const).entries()) {
-    const sign = i ? -1 : 1, [forward, droop] = pose.ears[i]!
-    set(`ear${side}`, 'head', skull.clone().multiply(turn(Y, -sign * forward)).multiply(turn(Z, -sign * droop)))
-    set(`eye${side}`, 'head', skull.clone().multiply(turn(Y, pose.gaze[1])).multiply(turn(X, -pose.gaze[0])))
-  }
   const [raise, swing] = pose.tail
   const wag = (share: number) => spin.pelvis.clone().multiply(turn(Y, -swing * share)).multiply(turn(X, raise * share))
   set('tail1', 'pelvis', wag(.75))

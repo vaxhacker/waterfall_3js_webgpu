@@ -7,9 +7,10 @@ export interface Animal { kind: DeerKind; role: DeerRole }
 export type Point3 = readonly [x: number, y: number, z: number]
 
 /** Metres. X is the animal's left, Y up, Z forward. The origin is on the
- * ground, midway between shoulders and hips. */
+ * ground, midway between shoulders and hips. Jaw, ears and eyes belong to the
+ * head and move in deer-head.wgsl. */
 export const joints = [
-  'pelvis', 'loin', 'chest', 'neck1', 'neck2', 'neck3', 'head', 'jaw', 'earL', 'earR', 'eyeL', 'eyeR',
+  'pelvis', 'loin', 'chest', 'neck1', 'neck2', 'neck3', 'head',
   'tail1', 'tail2',
   'bladeL', 'armL', 'forearmL', 'cannonL', 'pasternL', 'hoofL',
   'bladeR', 'armR', 'forearmR', 'cannonR', 'pasternR', 'hoofR',
@@ -56,7 +57,7 @@ const grow = (b: Build, k: number, girth: number, skull: number): Build => {
   return {
     spine: all(b.spine) as unknown as Build['spine'], tail: all(b.tail) as unknown as Build['tail'],
     fore: all(b.fore) as unknown as Build['fore'], hind: all(b.hind) as unknown as Build['hind'],
-    skull, ring: b.ring.map((r) => r * skull / b.skull * girth) as unknown as Build['ring'],
+    skull, ring: b.ring.map((r) => r * skull / b.skull) as unknown as Build['ring'],
   }
 }
 const builds: Record<DeerKind, Record<DeerRole, Build>> = {
@@ -77,17 +78,12 @@ function makeRig(animal: Animal, b: Build): Rig {
   const at = {} as Record<Joint, Point3>
   const [pelvis, loin, chest, neck1, neck2, neck3, head] = b.spine
   Object.assign(at, { pelvis, loin, chest, neck1, neck2, neck3, head, tail1: b.tail[0], tail2: b.tail[1] })
-  // The head's own joints are placed relative to the skull until HEAD measures them.
-  const s = b.skull, skull = (x: number, y: number, z: number): Point3 => [head[0] + x * s, head[1] + y * s, head[2] + z * s]
-  Object.assign(at, {
-    jaw: skull(0, -.08, .2), earL: skull(.17, .2, .06), earR: skull(-.17, .2, .06), eyeL: skull(.19, .1, .38), eyeR: skull(-.19, .1, .38),
-  })
   for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
     const name = (names: readonly string[], points: readonly Point3[]) =>
       names.forEach((n, i) => { const [x, y, z] = points[i]!; at[(n + side) as Joint] = [sign * x, y, z] })
     name(['blade', 'arm', 'forearm', 'cannon', 'pastern', 'hoof'], b.fore)
     name(['thigh', 'gaskin', 'shank', 'fetlock', 'claw'], b.hind)
   }
-  const [wide, nape, throat] = b.ring
+  const [wide, nape, throat] = b.ring, s = b.skull
   return { animal, at, skull: s, ring: { middle: [0, -.09 * s, -.06 * s], axis: [0, .78, .626], wide, nape, throat } }
 }

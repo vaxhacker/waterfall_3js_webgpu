@@ -11,15 +11,16 @@ export function bodyForms(animal: Animal): Tube[] {
   const k = at.bladeL[1] / .865, r = (x: number) => x * k
   const spine = (z: number, y: number, wide: number, above: number, below: number): Station => [0, r(y), r(z), r(wide), r(above), r(below)]
   const [mx, my, mz] = throat.middle, neckEnd: Point3 = [at.head[0] + mx, at.head[1] + my, at.head[2] + mz]
-  const beyond: Point3 = [0, neckEnd[1] + r(.05) * throat.axis[1], neckEnd[2] + r(.05) * throat.axis[2]]
+  const beyond: Point3 = [0, neckEnd[1] + r(.05) * throat.axis[1], neckEnd[2] + r(.05) * throat.axis[2]], under = .93
   return [
     { joint: ['pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest'], lay: -1, soft: .05, breath: .5, stations: [
       spine(-.50, .79, .05, .05, .07), spine(-.40, .78, .125, .135, .13), spine(-.24, .775, .135, .15, .165),
       spine(-.02, .755, .155, .15, .205), spine(.18, .735, .15, .175, .205), spine(.34, .725, .115, .175, .19), spine(.45, .71, .06, .09, .13),
     ] },
-    { joint: ['chest', 'neck1', 'neck2', 'neck3', 'neck3'], lay: -1, blend: .07, soft: .05, stations: [
+    // At the ring the skin belongs to the skull, as the head's own does. Past it the neck slips under the head's skin.
+    { joint: ['chest', 'neck1', 'neck2', 'head', 'head'], lay: -1, blend: .07, soft: .05, stations: [
       ring(mix(at.chest, at.neck1, .5), r(.09), r(.12), r(.13)), ring(at.neck1, r(.075), r(.09), r(.12)), ring(at.neck2, r(.06), r(.07), r(.095)),
-      ring(neckEnd, throat.wide, throat.nape, throat.throat), ring(beyond, throat.wide, throat.nape, throat.throat),
+      ring(neckEnd, throat.wide, throat.nape, throat.throat), ring(beyond, under * throat.wide, under * throat.nape, under * throat.throat),
     ] },
     { joint: ['tail1', 'tail1', 'tail2', 'tail2'], blend: .03, fur: .07, stations: [
       ring(at.tail1, r(.03), r(.02), r(.02)), ring(mix(at.tail1, at.tail2, .5), r(.034), r(.014), r(.018)),

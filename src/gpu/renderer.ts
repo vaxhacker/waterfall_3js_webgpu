@@ -630,10 +630,10 @@ export class Renderer {
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
-      if (s.deer > 0) p.warm('deerShadow')
+      if (s.deer > 0) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.deer > 0) p.warm('deer', shaped)
+    if (s.deer > 0) for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -2187,9 +2187,8 @@ export class Renderer {
       }
       if (deer) {
         this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
-        pass.setPipeline(p.deerShadow)
         pass.setBindGroup(0, this.deerSun)
-        deer.draw(pass, () => 2)
+        deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, () => 2)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2418,8 +2417,7 @@ export class Renderer {
           poppies.draw(pass, 'all', false, 0)
         }
         if (deer) {
-          pass.setPipeline(p.deer)
-          deer.draw(pass, () => 3)
+          deer.draw(pass, { body: p.deer, head: p.deerHead }, () => 3)
         }
         pass.setPipeline(p.sky)
         pass.draw(3)
@@ -2512,9 +2510,8 @@ export class Renderer {
       if (deer) {
         const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
         const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
-        pass.setPipeline(variant(p.deer))
         // The height of the animal in pixels chooses its skin.
-        deer.draw(pass, ({ x, y, z, size }) => {
+        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair) }, ({ x, y, z, size }) => {
           const tall = size * pixels / Math.max(.3, Math.hypot(x - eye.x, y + .7 - eye.y, z - eye.z))
           return Math.max(coarsest, i, tall > 700 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
         })

@@ -14,7 +14,13 @@ struct DeerPose {
   earFace:vec4f, // out of its opening
   jaw:vec4f, // hinge of the jaw
 }
+// Alone in a studio there is one head and no neck. In a herd, deer.wgsl
+// replaces these three by name: the pose, the choice of the deer, and the fur
+// that the face shares with the neck.
 @group(1) @binding(0) var<uniform> deer:DeerPose;
+fn deerChoose(_id:u32){}
+/** Color and length of the fur at a point of the head, in metres from the atlas. */
+fn deerNeck(_id:u32,_p:vec3f,_n:vec3f,paint:vec3f,long:f32)->vec4f{return vec4f(paint,long);}
 
 struct DeerSkin {
   @location(0) p:vec3f,
@@ -42,7 +48,7 @@ struct DeerPoint {
   @location(4) uv:vec2f,
   @location(5) paint:vec3f,
   @location(6) sky:vec2f, // open sky, fur
-  @location(7) @interpolate(flat) kind:vec2u, // part, stuff
+  @location(7) @interpolate(flat) kind:vec3u, // part, stuff, which deer
 }
 struct DeerStrand {
   @builtin(position) pos:vec4f,
@@ -115,11 +121,18 @@ fn deerMove(point:vec3f,normal:vec3f,flow:vec3f,part:u32,share:f32,left:bool)->D
 fn deerWorld(v:vec3f)->vec3f{return (deer.frame*vec4f(v,1.)).xyz;}
 fn deerTurn(v:vec3f)->vec3f{return normalize((deer.frame*vec4f(v,0.)).xyz);}
 
-@vertex fn deerHeadVS(v:DeerSkin)->DeerPoint{
+@vertex fn deerHeadVS(v:DeerSkin,@builtin(instance_index) id:u32)->DeerPoint{
+  deerChoose(id);
   let joint=deerMove(v.p,v.normal.xyz,v.flow.xyz,v.kind.x,f32(v.kind.z)/255.,v.kind.w==0u);
   let p=warp(deerWorld(joint.p));
-  let paint=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
-  return DeerPoint(clip(p),p,deerTurn(joint.n),deerTurn(joint.t),v.p,v.uv,paint*paint,vec2f(v.normal.w,v.flow.w),v.kind.xy);
+  let own=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
+  let paint=select(own*own,deerNeck(id,v.p,v.normal.xyz,own*own,0.).rgb,v.kind.y==0u);
+  return DeerPoint(clip(p),p,deerTurn(joint.n),deerTurn(joint.t),v.p,v.uv,paint,vec2f(v.normal.w,v.flow.w),vec3u(v.kind.xy,id));
+}
+@vertex fn deerHeadSun(v:DeerSkin,@builtin(instance_index) id:u32)->@builtin(position) vec4f{
+  deerChoose(id);
+  let joint=deerMove(v.p,v.normal.xyz,v.flow.xyz,v.kind.x,f32(v.kind.z)/255.,v.kind.w==0u);
+  return g.light*vec4f(warp(deerWorld(joint.p)),1.);
 }
 
 /** Skin and fur under the sky, the sun and every lamp of the scene. Light
@@ -229,7 +242,9 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   return color;
 }
 
-@fragment fn deerHeadFS(v:DeerPoint,@builtin(front_facing) front:bool)->ZonePixel{
+@fragment fn deerHeadFS(v:DeerPoint)->ZonePixel{
+  deerChoose(v.kind.z);
+  if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   var n=normalize(v.normal);
   let pixel=length(fwidth(v.local))*1000.*g.sampling.x; // millimetres
@@ -275,17 +290,21 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
 }
 
 /** A hair is a bent blade that faces the camera. It is never narrower than
- * a pixel. Far away fewer are drawn, and each is wider. */
-@vertex fn deerHairVS(v:DeerHair,@builtin(vertex_index) id:u32)->DeerStrand{
-  let length2=v.summer.w*v.summer.w*.1;
+ * a pixel. Far away fewer are drawn, and each is wider. The first vertex of a
+ * draw is eight times the number of the deer. */
+@vertex fn deerHairVS(v:DeerHair,@builtin(vertex_index) index:u32)->DeerStrand{
+  let id=index&7u;
+  deerChoose(index>>3u);
   let t=array<f32,3>(0.,.55,1.)[id/2u];
   let edge=select(-1.,1.,(id&1u)==1u)*select(1.,0.,id==4u);
   let joint=deerMove(v.p,v.normal.xyz,v.flow.xyz,v.kind.x,f32(v.kind.y)/255.,v.p.x>0.);
   let side=normalize(cross(joint.n,joint.t));
+  let own=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
+  let look=deerNeck(index>>3u,v.p,v.normal.xyz,own*own,v.summer.w*v.summer.w*.1);
   let rise=v.flow.w*(t-.62*t*t);
   let reach=joint.t*t+joint.n*rise+side*v.normal.w*.5*t*t;
   let scale=length(deer.frame[0].xyz);
-  let p=deerWorld(joint.p+length2*reach-joint.n*.0002);
+  let p=deerWorld(joint.p+look.w*reach-joint.n*.0002);
   let tangent=deerTurn(joint.t+joint.n*v.flow.w*(1.-1.24*t)+side*v.normal.w*t);
   let toEye=scenePoint(g.eye.xyz)-p;
   let away=length(toEye);
@@ -293,8 +312,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let width=max(.5*v.winter.w*.001*scale*(1.-.35*t),.45*pixel);
   let blade=normalize(cross(tangent,toEye));
   let at=warp(p+blade*edge*width);
-  let paint=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
-  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,paint*paint,vec2f(t,f32(v.kind.z)/255.));
+  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb,vec2f(t,f32(v.kind.z)/255.));
 }
 @fragment fn deerHairFS(v:DeerStrand)->ZonePixel{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
