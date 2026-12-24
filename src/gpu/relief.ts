@@ -1,22 +1,25 @@
-import source from './pop.wgsl'
+import source from './relief.wgsl'
 import { FLOAT } from './vertex-layouts'
 
 const LEVELS = 6
 
-/** Contact shade, glow and local contrast on the finished scene, before the print.
- * A scene that leaves Pop at zero never creates any of this. */
-export class Pop {
+/** Each amount is 1 at the top of its slider. Bloom scales the reach. */
+export interface ReliefAmounts { contact: number; local: number; reach: number }
+
+/** Contact shade, local contrast and far glow on the finished scene, before the print.
+ * A scene that leaves all three at zero never creates any of this. */
+export class Relief {
   private readonly module: GPUShaderModule
   private readonly sampler: GPUSampler
   private readonly strength: GPUBuffer
   private readonly pipelines = new Map<string, GPURenderPipeline>()
-  private held?: ReturnType<Pop['build']> | undefined
+  private held?: ReturnType<Relief['build']> | undefined
 
   constructor(private readonly device: GPUDevice, private readonly frame: GPUBuffer) {
-    this.module = device.createShaderModule({ label: 'Pop', code: source })
+    this.module = device.createShaderModule({ label: 'Relief', code: source })
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.strength = device.createBuffer({
-      label: 'Pop strength', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      label: 'Relief amounts', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
   }
   private pipeline(entryPoint: string, format: GPUTextureFormat = FLOAT) {
@@ -25,14 +28,14 @@ export class Pop {
       pipeline = this.device.createRenderPipeline({
         label: entryPoint,
         layout: 'auto',
-        vertex: { module: this.module, entryPoint: 'popVS' },
+        vertex: { module: this.module, entryPoint: 'reliefVS' },
         fragment: { module: this.module, entryPoint, targets: [{ format }] },
       })
       this.pipelines.set(entryPoint, pipeline)
     }
     return pipeline
   }
-  private build(color: GPUTexture, depth: GPUTexture) {
+  private build(color: GPUTexture, depth: GPUTexture, creases: boolean, chain: boolean) {
     const { device } = this
     const image = (label: string, divisor: number) => device.createTexture({
       label,
@@ -40,20 +43,22 @@ export class Pop {
       format: FLOAT,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
-    const down = Array.from({ length: LEVELS }, (_, i) => image('Pop gather', 2 << i))
-    const up = Array.from({ length: LEVELS - 1 }, (_, i) => image('Pop spread', 2 << i))
-    const contact = image('Contact shade', 2)
+    // The last pass binds every input. One pixel stands in for an unused one.
+    const unused = color.width + color.height
+    const down = Array.from({ length: LEVELS }, (_, i) => image('Glow gather', chain ? 2 << i : unused))
+    const up = Array.from({ length: LEVELS - 1 }, (_, i) => image('Glow spread', chain ? 2 << i : unused))
+    const contact = image('Contact shade', creases ? 2 : unused)
     const group = (pipeline: GPURenderPipeline, index: number, entries: [number, GPUBindingResource][]) =>
       device.createBindGroup({
         layout: pipeline.getBindGroupLayout(index),
         entries: entries.map(([binding, resource]) => ({ binding, resource })),
       })
     const gather = this.pipeline('gatherFS'), spread = this.pipeline('spreadFS')
-    const shade = this.pipeline('contactFS'), finish = this.pipeline('popFS')
+    const shade = this.pipeline('contactFS'), finish = this.pipeline('reliefFS')
     const sampler: [number, GPUBindingResource] = [1, this.sampler]
     const lens: [number, GPUBindingResource] = [0, { buffer: this.frame }]
     const steps = [
-      ...down.map((target, i) => ({
+      ...!chain ? [] : [...down.map((target, i) => ({
         target, pipeline: gather, level: i, frame: group(gather, 0, [sampler]),
         inputs: group(gather, 1, [[0, (down[i - 1] ?? color).createView()]]),
       })),
@@ -63,14 +68,14 @@ export class Pop {
           target: up[i]!, pipeline: spread, level: i, frame: group(spread, 0, [sampler]),
           inputs: group(spread, 1, [[0, (up[i + 1] ?? down[i + 1]!).createView()], [1, down[i]!.createView()]]),
         }
-      }),
-      {
+      })],
+      ...!creases ? [] : [{
         target: contact, pipeline: shade, level: 0, frame: group(shade, 0, [lens]),
         inputs: group(shade, 1, [[2, depth.createView()]]),
-      },
+      }],
     ]
     return {
-      color, depth, steps, images: [...down, ...up, contact], finish,
+      color, depth, creases, chain, steps, images: [...down, ...up, contact], finish,
       frame: group(finish, 0, [lens, sampler, [2, { buffer: this.strength }]]),
       inputs: group(finish, 1, [
         [0, color.createView()], [2, depth.createView()], [3, up[0]!.createView()], [4, contact.createView()],
@@ -78,13 +83,18 @@ export class Pop {
     }
   }
   /** Draw the scene in `color` with more depth into `target`. */
-  draw(cmd: GPUCommandEncoder, color: GPUTexture, depth: GPUTexture, target: GPUTexture, amount: number) {
-    if (this.held?.color !== color || this.held.depth !== depth) {
+  draw(cmd: GPUCommandEncoder, color: GPUTexture, depth: GPUTexture, target: GPUTexture, amounts: ReliefAmounts) {
+    const { contact, local, reach } = amounts
+    // Keep an image once it is made. A slider that swings through zero
+    // must not allocate it again on every pass.
+    const creases = contact > 0 || !!this.held?.creases
+    const chain = local > 0 || reach > 0 || !!this.held?.chain
+    if (this.held?.color !== color || this.held.depth !== depth || this.held.creases !== creases || this.held.chain !== chain) {
       this.release()
-      this.held = this.build(color, depth)
+      this.held = this.build(color, depth, creases, chain)
     }
     const held = this.held
-    this.device.queue.writeBuffer(this.strength, 0, new Float32Array([amount, 0, 0, 0]))
+    this.device.queue.writeBuffer(this.strength, 0, new Float32Array([contact, local, reach, 0]))
     const pass = (view: GPUTexture, pipeline: GPURenderPipeline, frame: GPUBindGroup, inputs: GPUBindGroup, level = 0) => {
       const p = cmd.beginRenderPass({
         label: pipeline.label,

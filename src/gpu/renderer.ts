@@ -8,7 +8,7 @@ import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
-import { Pop } from './pop'
+import { Relief } from './relief'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -79,6 +79,7 @@ import {
   skies,
   spaces,
   type Settings,
+  defaults,
 } from '../sim/settings'
 import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
@@ -426,7 +427,7 @@ export class Renderer {
   /** The sheet of water that the last frame drew. */
   private sheet: FallsLook = ''
   private readonly looks: Looks
-  private pop?: Pop
+  private relief?: Relief
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -1006,7 +1007,7 @@ export class Renderer {
     this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
-    this.pop?.destroy()
+    this.relief?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -1021,7 +1022,7 @@ export class Renderer {
       item.destroy()
   }
   releaseTargets() {
-    this.pop?.release()
+    this.relief?.release()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -1838,7 +1839,7 @@ export class Renderer {
         moonBounce,
         orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
         moonBeam,
-        s.pop / 100,
+        s.sunRelief / 100,
         ...fixtureData(s,clock,camera.reducedMotion),
         s.batSpeed,
         s.batSize,
@@ -2711,6 +2712,19 @@ export class Renderer {
       }
       pass.end()
     }
+    // Glass has finished reading the opaque target. Shade and glow go on
+    // before a second scene is handed over, so a transition shows them too.
+    const maskPreview = inspecting && inspecting.kind !== 'original'
+    const relief = {
+      contact: s.contactShade / 100,
+      local: (s.localContrast / 100) * filmWet,
+      reach: (s.bloomReach / 100) * (s.bloom / defaults.bloom),
+    }
+    if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
+      this.relief ??= new Relief(device, this.uniforms[0]!)
+      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+    }
     // Refraction samples the second world's linear radiance directly.
     // Avoid a spare full-size texture, second shutter and double tonemapping.
     if (layer?.source) {
@@ -2722,9 +2736,8 @@ export class Renderer {
       else if (mirrorPass) this.photoMirror = { batch, target: rt.mirror, time: sim.time }
       return rt.color
     }
-    // Glass has finished reading the opaque target. Reuse it as the
-    // graded input to the optional pixel format pass, even at 16K.
-    const maskPreview = inspecting && inspecting.kind !== 'original'
+    // Reuse the opaque target as the graded input to the optional pixel
+    // format pass, even at 16K.
     const filtered = !maskPreview && displayActive(s)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({
@@ -2736,11 +2749,6 @@ export class Renderer {
       pass.setBindGroup(1, inputs)
       pass.draw(3)
       pass.end()
-    }
-    if (s.pop && !maskPreview) {
-      this.pop ??= new Pop(device, this.uniforms[0]!)
-      this.pop.draw(cmd, rt.color, rt.depth, rt.opaque, s.pop / 100)
-      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     }
     if (!film && !inspecting && this.history && bindings.shutter) {
       postPass(rt.opaque, p.shutter, bindings.shutter)

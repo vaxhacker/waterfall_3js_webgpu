@@ -4,14 +4,14 @@
 struct Lens { vp:mat4x4f, inv:mat4x4f, light:mat4x4f, eye:vec4f }
 @group(0) @binding(0) var<uniform> lens:Lens;
 @group(0) @binding(1) var blend:sampler;
-@group(0) @binding(2) var<uniform> amount:vec4f; // strength
+@group(0) @binding(2) var<uniform> amount:vec4f; // contact, local, reach
 
 @group(1) @binding(0) var source:texture_2d<f32>;
 @group(1) @binding(1) var finer:texture_2d<f32>;
 @group(1) @binding(2) var distances:texture_depth_2d;
 
 struct Pixel { @builtin(position) at:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) level:u32 }
-@vertex fn popVS(@builtin(vertex_index) id:u32,@builtin(instance_index) level:u32)->Pixel{
+@vertex fn reliefVS(@builtin(vertex_index) id:u32,@builtin(instance_index) level:u32)->Pixel{
   let p=vec2f(f32((id<<1u)&2u),f32(id&2u));
   return Pixel(vec4f(p*2.-1.,0.,1.),vec2f(p.x,1.-p.y),level);
 }
@@ -100,24 +100,21 @@ fn contactShade(uv:vec2f,at:vec2f)->f32{
   }}
   return select(1.,sum/weight,weight>.02);
 }
-@fragment fn popFS(q:Pixel)->@location(0) vec4f{
+@fragment fn reliefFS(q:Pixel)->@location(0) vec4f{
   let scene=textureLoad(source,vec2i(q.at.xy),0);
-  let k=amount.x;
   let halo=textureSampleLevel(glow,blend,q.uv,0.);
   var c=max(scene.rgb,vec3f(0.));
   let y=luma(c);
   // Lamps, fire and white water light themselves.
-  let shade=mix(contactShade(q.uv,q.at.xy),1.,smoothstep(.45,1.5,y));
-  c*=pow(vec3f(shade),k*vec3f(.8,.82,.78));
+  if(amount.x>0.){
+    let shade=mix(contactShade(q.uv,q.at.xy),1.,smoothstep(.45,1.5,y));
+    c*=pow(vec3f(shade),amount.x*vec3f(.8,.82,.78));
+  }
   // Lift each part away from its surroundings, never by more than half a stop.
   let apart=clamp(log2(y+.012)-halo.a,-1.8,1.8);
   // Shade gives way sooner than light, so dark places keep their detail.
-  c*=exp2(select(.27,.17,apart<0.)*k*apart*(1.-.22*abs(apart)));
-  // Dull colors gain most. Strong ones are left alone, and so is gray.
-  let top=max(c.r,max(c.g,c.b)); let low=min(c.r,min(c.g,c.b));
-  let rich=(top-low)/max(top,.0001);
-  c=max(vec3f(0.),mix(vec3f(luma(c)),c,1.+.34*k*(1.-rich)));
+  c*=exp2(select(.27,.17,apart<0.)*amount.y*apart*(1.-.22*abs(apart)));
   // Shade takes light away overall. Give that much back.
-  c=c*exp2(.14*k)+halo.rgb*k*.16;
+  c=c*exp2(.07*(amount.x+amount.y))+halo.rgb*amount.z*.16;
   return vec4f(c,scene.a);
 }
