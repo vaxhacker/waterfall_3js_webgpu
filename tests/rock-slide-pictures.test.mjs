@@ -102,7 +102,70 @@ test('the dials that rest on a slide change nothing there', when, async () => {
     for (const key of resting) for (const end of controls[key].slice(1, 3))
       // Wave still moves a loose drop or two.
       assert.ok(differs(await w.draw({ [key]: end, ...(key.startsWith('laminarR') ? { laminar: 100 } : {}) }), still, 0).length < 10, `${key} ${end}`)
-    // These two move the foam at the foot and the throw at the lip.
-    for (const patch of [{ fallStrength: 2 }, { reach: 2 }]) assert.ok(differs(await w.draw(patch), still).length > 100, JSON.stringify(patch))
+    // This one moves the foam at the foot, and the jets still follow a free fall.
+    assert.ok(differs(await w.draw({ fallStrength: 2 }), still).length > 100)
+    assert.ok(!slideIdles('fallBend', { ...m.defaults, slideRun: 3, jetSpray: 40 }))
   } finally { w.end() }
+})
+
+test('mist rises where a slide meets the pool, and dry rock beside it stays clear', when, async () => {
+  const w = await studio('Through the Ferns', { ...steps, slideRun: .8, mistOpacity: 1 })
+  try {
+    for (let i = 0; i < 4; i++) await w.draw()
+    const mist = differs(await w.draw(), await w.draw({ mistOpacity: 0 }), 6), { x, half } = w.renderer.slide.flow.foot
+    const p = w.camera.camera.position.clone(), seen = (at) => (p.set(...at).project(w.camera.camera).x + 1) / 2 * width
+    const z = w.renderer.slide.flow.foot.z, left = seen([x - half - .8, .3, z]), right = seen([x + half + .8, .3, z])
+    const beside = mist.filter((i) => i % width < left || i % width > right)
+    assert.ok(mist.length > 100 && beside.length < .05 * mist.length, `${beside.length} of ${mist.length} pixels of mist lie beside the water`)
+  } finally { w.end() }
+})
+
+test('liquid metal on a slide mirrors smoothly', when, async () => {
+  const w = await studio('Nickel Orchard', { ...steps, slideGather: .1 })
+  try {
+    // Its beds mirror the sky and the ground by turns, in bands across the
+    // water. A ring around every grain turned the color as often across them.
+    const data = await w.draw(), hue = (x, y) => data[4 * (y * width + x)] - data[4 * (y * width + x) + 2]
+    let across = 0, down = 0
+    for (let y = 60; y < 117; y++) for (let x = 214; x < 265; x++) {
+      across += Math.abs(hue(x + 1, y) - hue(x, y))
+      down += Math.abs(hue(x, y + 1) - hue(x, y))
+    }
+    assert.ok(down > 20000 && across < .62 * down, `${(across / down).toFixed(2)}`)
+  } finally { w.end() }
+})
+
+test('a rock rises under a hand at once, and the worker brings its land later', when, async () => {
+  const w = await studio('Through the Ferns'), { renderer } = w, { landscapes } = m, { read, request } = landscapes
+  const scene = (patch) => m.validateSettings({ ...m.preset(m.presets.findIndex((p) => p.name === 'Through the Ferns')), quality: 'High', ...patch })
+  let built = 0, busy = true
+  try {
+    const free = await w.draw()
+    landscapes.read = (...given) => { built++; return read.apply(landscapes, given) }
+    landscapes.request = () => () => busy
+    // The part of the lab that chooses what to draw, over a real renderer.
+    const parts = { ready: true, renderer, rock: new m.SlideDrag(), settings: scene({}), onStats() {}, waitingForScene: undefined, capture: undefined, following: undefined, dirty: false }
+    const lab = Object.create(m.Lab.prototype, Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, { value, writable: true }])))
+    const turn = (patch) => { const before = lab.settings; lab.settings = scene(patch); lab.follow(before); return lab.settingsToDraw() }
+    assert.equal(turn(steps), lab.settings, 'the new rock, not the scene before it')
+    assert.ok(renderer.keepsLand)
+    const early = await w.draw(steps)
+    assert.equal(built, 0, 'no land is built in this frame')
+    assert.ok(differs(early, free).length > .05 * pixels.length)
+    busy = false
+    landscapes.request = () => undefined
+    assert.equal(lab.settingsToDraw(), lab.settings)
+    assert.ok(!renderer.keepsLand)
+    await w.draw(steps)
+    assert.equal(built, 1, 'then the land with its stones at rest comes in')
+    // Any other land still waits, and the scene before it stays.
+    busy = true
+    landscapes.request = () => () => busy
+    const stands = lab.settings
+    assert.equal(turn({ ...steps, terrainSeed: 5 }), stands)
+    assert.ok(!renderer.keepsLand)
+  } finally {
+    Object.assign(landscapes, { read, request })
+    w.end()
+  }
 })
