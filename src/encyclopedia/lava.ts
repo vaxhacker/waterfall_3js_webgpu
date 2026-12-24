@@ -833,7 +833,7 @@ const dams: Entry = {
       title: 'Lakes, for a while',
       text: [
         'A small dam from a single flow was a matter of days. Then the Colorado backed up behind it. Hamblin worked out that the highest dam could have made a lake reaching into Utah, that it would have filled in a few decades, and that the river then went over the end of the lava in falls that may have been hundreds of meters high. Such a [fall eats its way back](retreat) until there is no dam left.',
-        'Crow’s group doubts the great lakes. Where the lava met the river it broke into rubble, and rubble leaks and gives way. The upstream ends failed fast. The long tongues farther down the canyon held better, and the river took them apart in anything from tens of years to thousands.',
+        'The great lakes are in doubt. Some of the dams probably leaked, and deposits that had been taken for lake beds turned out to be the work of springs. In the account of Crow’s group the upstream ends of the dams were unstable and failed fast. The parts farther down the canyon held better, and the river took them apart in anything from tens of years to thousands.',
       ],
     },
     {
