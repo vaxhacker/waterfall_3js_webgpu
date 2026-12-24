@@ -146,10 +146,13 @@ fn deerAxes()->mat3x3f{return mat3x3f(deerTurn(vec3f(1.,0.,0.)),deerTurn(vec3f(0
 fn deerLight(p:vec3f,n:vec3f,v:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thin:vec3f)->vec3f{
   let facing=dot(n,g.sun.xyz);
   let day=lightColor()*shadow(p+g.sun.xyz*.03)*smoothstep(.1,.75,open);
-  let hemi=skyTint()*(.31+.15*n.y)*(.33+.67*g.ambient.x)+vec3f(.137,.143,.117)*(.76+.24*n.y);
+  let hemi=skyTint()*(.31+.20*n.y)*(.33+.67*g.ambient.x)+vec3f(.137,.143,.117)*(.76+.24*n.y);
+  // The outside of a hair takes no color from its pigment, so in the shade a
+  // coat shows some plain sky, most of all along the back.
+  let sheen=.022+.022*sat(n.y);
   let sun=.34*max(0.,(facing+wrap)/(1.+wrap));
   let through=thin*max(0.,.25-facing)*.8;
-  return paint*(hemi*open+day*sun)+day*through+(rig(p,n,v,paint,rough)+fireLight(p,n,v,paint,rough))*open;
+  return (paint+sheen)*hemi*open+paint*day*sun+day*through+(rig(p,n,v,paint,rough)+fireLight(p,n,v,paint,rough))*open;
 }
 fn deerShine(n:vec3f,v:vec3f,rough:f32,f0:f32,open:f32)->vec3f{
   let sky=environment(reflect(-v,n),rough);

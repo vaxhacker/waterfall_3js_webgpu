@@ -73,7 +73,8 @@ function carries(splash: Splash, ground: Deer['ground'], body: Body, spot: Spot,
   if (long > .52 || across > .28 || bulge > .3 * tall || (!passing && holds.some(({ firm }) => !firm))) return false
   if (stance !== 'Drinking') return true
   const [wx, wz] = ahead(spot, .95 * tall), [fx, fz] = ahead(spot, .35 * tall)
-  return ground(wx, wz) < -.04 && ground(fx, fz) > -.14 * tall
+  // The mouth comes down to the water only from a low bank.
+  return ground(wx, wz) < -.04 && ground(fx, fz) > -.14 * tall && Math.max(heights[0]!, heights[1]!) < .24 * tall
 }
 
 /** The place itself if it carries the animal as it faces now, or else the
@@ -163,7 +164,8 @@ export function settle(s: Settings, ground: Deer['ground'], { x, z, heading, rol
     const walk = roomToWalk(splash, ground, body, wish, others)
     if (walk) return stand(walk.home, stance, walk.route)
   }
-  const spot = nearestSpot(splash, ground, body, wish, stance, others)
+  // Water or a level bed is worth a few steps, and no more.
+  const spot = nearestSpot(splash, ground, body, wish, stance, others, stance === 'Drinking' || stance === 'Lying down' ? 2.5 : 8)
   if (spot) return stand(spot, stance)
   // With no water in reach a thirsty deer grazes, and one that finds no level bed stays on its feet.
   const second: DeerStance = stance === 'Drinking' ? 'Grazing' : 'Standing', other = nearestSpot(splash, ground, body, wish, second, others)

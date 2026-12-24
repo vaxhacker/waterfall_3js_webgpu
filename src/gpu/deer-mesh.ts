@@ -24,9 +24,9 @@ function body(animal: Animal, level: number): Mesh {
   const { trunk, leg: [across, along] } = levels[level]!
   const past = pastRing(animal), overlap = .3 * trunk, knee = at.forearmL[1] - .07 * deep, tail = -.72 * long
   const mesh = new DeerMesh(), markings = markingsOf(animal)
-  const mark = (p: Point3, n: Point3) => {
-    const { white, dark, down } = markings(p, n)
-    return { thin: dark, spare: white, own: down }
+  const mark = (p: Point3, n: Point3, fur: number) => {
+    const { white, dark, down, longer } = markings(p, n)
+    return { thin: dark, spare: white, own: down, fur: fur * longer }
   }
   drawSkin(form, {
     min: [0, knee - .08, tail], max: [.34 * wide, at.head[1] + .3 * skull, at.head[2] + .7 * skull], cell: [trunk, trunk, trunk],
