@@ -17,6 +17,7 @@ import { explorerRows } from './explorer-rows.mjs'
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   plugins: [litStyles],
+  loader: { '.wgsl': 'text' },
   stdin: {
     resolveDir: process.cwd(),
     contents: `
