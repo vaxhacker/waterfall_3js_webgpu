@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { deer, deerChoices } from './src/sim/deer'
+      export { deer } from './src/sim/deer'
       export * from './src/sim/placed-deer'
       export { validateSettings } from './src/sim/config'
       export { groundUnder, landOf } from './src/gpu/deer-sites'

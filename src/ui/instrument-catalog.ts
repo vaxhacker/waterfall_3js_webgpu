@@ -44,9 +44,8 @@ import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
 import { detailGate, growroomKeys } from './growroom-settings'
-import { frondzKeys } from './frondz-settings'
+import { definedSpecs } from './apps'
 import { oldGrowthKeys } from './old-growth-settings'
-import { opiumKeys } from './opium-settings'
 import { peltKeys } from './pelt-settings'
 import { hushKeys } from './hush-settings'
 import { tinselKeys } from './tinsel-settings'
@@ -126,8 +125,7 @@ export const instruments = {
   wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
-  opium: { title: 'OPIUM', group: 'World', keys: opiumKeys },
-  frondz: { title: 'FRONDZ', group: 'World', keys: frondzKeys },
+  ...definedSpecs,
   pelt: { title: 'PELT', group: 'World', keys: peltKeys, opaque: true },
   hush: { title: 'HUSH', group: 'World', keys: hushKeys, opaque: true },
   oldgrowth: { title: 'OLD GROWTH', group: 'World', keys: oldGrowthKeys },

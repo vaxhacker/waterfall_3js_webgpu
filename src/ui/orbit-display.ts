@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { orbitDials } from '../sim/post-programs'
-import { draftFrame, type Settings } from '../sim/settings'
+import { draftFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { type OrbitPixels, OrbitRaster } from './orbit-raster'
 import { budget, dragScreen, orbitGrid, orbitPlan, reshape, ScreenStudy } from './post-study'

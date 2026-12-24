@@ -65,13 +65,14 @@ function language() {
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, scene: { attribute: false }, history: { attribute: false }, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    settings: { attribute: false }, scene: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
   /** Stands for that scene. Another one takes its place when it loads. */
   declare scene: object | undefined
   declare history: EditHistory | undefined
+  declare moving: AppView['moving']
   declare readOpenApps: (() => ReadonlySet<AppId>) | undefined
   /** Why HDR can't be turned on here, when it can't. */
   declare noHdr: string | undefined
@@ -85,8 +86,8 @@ class LispListener extends LitElement {
     this.text = ''
   }
   private get app(): AppView {
-    const { noHdr, history } = this
-    return { noHdr, history, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
+    const { noHdr, history, moving } = this
+    return { noHdr, history, moving, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
   }
   private get prompt() {
     return this.renderRoot.querySelector<CommandPrompt>('command-prompt')

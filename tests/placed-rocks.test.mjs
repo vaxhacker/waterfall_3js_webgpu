@@ -205,6 +205,11 @@ test('a boulder never rebuilds the land, and stays put under an LFO, a morph, in
   const key = (scene) => r.seatKey(r.seatRocks(scene)), home = key(s)
   assert.equal(key(blown), home)
   assert.equal(r.seatRocks(blown), r.seatRocks(s), 'the next frame of a scene lays nothing again')
+  // They lie under the average flow, whatever shuts it off for a moment.
+  for (const valve of [{ pulse: 100 }, { sputter: 100 }, { sputter: 100, sputterHz: 4, sputterDuty: 90 }]) {
+    assert.equal(key({ ...s, ...valve }), home, JSON.stringify(valve))
+    assert.deepEqual(contacts({ ...s, ...valve }).strikes, contacts(s).strikes, JSON.stringify(valve))
+  }
   assert.notEqual(key(Object.assign(Object.create(s), { rocks: r.writeRocks(pile({ 1: rock('Dome') })) })), home, 'another pile in the same scene')
   // A morph moves the water of both sides, and each keeps its own boulders where they are.
   const to = { ...withRocks({ 1: rock('Dome') }), lip: s.lip + .3, wind: s.wind + 1 }

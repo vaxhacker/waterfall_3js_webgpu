@@ -102,6 +102,25 @@ test('a scene that opens with fire burns in its first frame', () => {
   }
 })
 
+test('no flames hang where the falls were when the lava runs down a rock slope', () => {
+  for (const slideRun of [0, 1]) {
+    const { device, output, rig, renderer, sim, maps, s } = setup({ ...m.withLiquid('Magma'), magmaFire: 50, slideRun })
+    try {
+      renderer.render(output, rig, sim, s, 0)
+      const drawn = (pass) => device.log.draws.filter(([vertex]) => vertex === pass), flames = drawn('lavaFlameVS').map((draw) => draw.at(-1))
+      assert.equal(drawn('slideStoneVS').length > 0, slideRun > 0)
+      assert.equal(flames.includes(f.ventRanges.falls), !slideRun)
+      assert.equal(drawn('lavaStrandVS').length > 0, !slideRun)
+      // The pool burns on, and lava still spatters where it lands.
+      for (const range of ['pool', 'spatter']) assert.ok(flames.includes(f.ventRanges[range]), range)
+    } finally {
+      renderer.destroy()
+      output.destroy()
+      maps.destroy()
+    }
+  }
+})
+
 // Scenes that were made to burn. The fire stays out in every other one.
 const burning = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
 

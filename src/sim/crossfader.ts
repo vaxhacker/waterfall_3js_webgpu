@@ -2,7 +2,8 @@ import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sw
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
-import { initialClock, keepBlend, preset, presets, type Settings } from './settings'
+import { keepBlend } from './frames'
+import { initialClock, preset, presets, type Settings } from './settings'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
@@ -10,8 +11,9 @@ export type Side = 'A' | 'B'
 export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
 /** The marks are those of SceneOwner. They are never saved with the mix. */
 export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined
-  /** The scene chosen for this deck, while its land is on its way. */
-  next?: { index: number; waiting: () => boolean } | undefined }
+  /** The scene before, which the picture shows until this one can be shown. */
+  before?: SceneSlot | undefined
+  waiting?: (() => boolean) | undefined }
 
 type SavedSlot = { preset: string; patch: Partial<Settings> }
 export interface CrossfaderState {
@@ -142,10 +144,10 @@ export class Crossfader {
   slot(side: Side) {
     return (side === 'A') !== this.swapped ? this.left : this.right
   }
-  /** The scene that the name of a deck tells, also before the picture shows it. */
-  chosen(side: Side) {
-    const { index, next } = this.slot(side)
-    return next?.index ?? index
+  /** The scene of a deck that the picture shows. */
+  shown(side: Side) {
+    const slot = this.slot(side)
+    return slot.before ?? slot
   }
   /** The picture shows something of this deck. */
   shows(side: Side) {
@@ -161,29 +163,36 @@ export class Crossfader {
     else this.right = slot
   }
 
-  /** Put a scene on a deck. While something of it is missing, the deck plays on
-   * with the one before, until `arrive`. A newer choice takes its place. */
-  choose(side: Side, index: number, waiting?: () => boolean) {
+  /** Put a scene on a deck. Everything edits and saves it from now on. A deck on
+   * screen can play on with the one before, until `arrive`. */
+  choose(side: Side, index: number, playOn = false) {
     this.stop()
-    if (waiting) this.slot(side).next = { index, waiting }
-    else this.assign(side, { index, settings: preset(index, this.active.settings) })
+    const before = playOn ? this.shown(side) : undefined
+    this.assign(side, { index, settings: preset(index, this.active.settings), before })
   }
-  /** Put the chosen scenes on their decks that are ready, or all of them. */
+  /** Show a chosen scene that is ready, or all of them. One at a time, since
+   * what the second one needs depends on the first. */
   arrive(all = false) {
-    return (['A', 'B'] as const).filter((side) => {
-      const { next } = this.slot(side)
-      if (!next || (!all && next.waiting())) return false
-      this.assign(side, { index: next.index, settings: preset(next.index, this.active.settings) })
-      return true
-    })
+    const arrived: Side[] = []
+    for (const side of ['A', 'B'] as const) {
+      const slot = this.slot(side)
+      if (!slot.before || (!all && (arrived.length || slot.waiting?.()))) continue
+      slot.before = slot.waiting = undefined
+      arrived.push(side)
+    }
+    return arrived
   }
 
   // The quality and output format are properties of one shared display.
   display({ quality, size, hdr }: Settings) {
-    for (const scene of [this.left, this.right]) {
-      const old = scene.settings
-      if (old.quality !== quality || old.size !== size || old.hdr !== hdr)
-        scene.settings = carryFeedback(old, { ...old, quality, size, hdr })
+    for (const deck of [this.left, this.right]) {
+      // What still plays on is as loud as the slider says.
+      const { audioLevel } = deck.settings
+      for (const scene of deck.before ? [deck, deck.before] : [deck]) {
+        const old = scene.settings
+        if (old.quality !== quality || old.size !== size || old.hdr !== hdr || old.audioLevel !== audioLevel)
+          scene.settings = carryFeedback(old, { ...old, quality, size, hdr, audioLevel })
+      }
     }
   }
 
@@ -204,7 +213,7 @@ export class Crossfader {
         ? keepBlend(settings)
         : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
     // It holds something of both, so it is someone else's if either is.
-    const shared = !!(this.left.shared || this.right.shared)
+    const shared = !!(this.shown('A').shared || this.shown('B').shared)
     this.assign(side, { index, settings: captured, shared, edited: true })
     this.seek(side === 'A' ? 0 : 1)
   }
@@ -301,9 +310,10 @@ export class Crossfader {
   }
 
   frame(audition?: Settings): SlideFrame {
-    const a = audition && !this.reverse ? audition : this.left.settings
-    const b = audition && this.reverse ? audition : this.right.settings
-    const { mode, shape, phase, active } = this
+    const from = this.left.before ?? this.left, to = this.right.before ?? this.right
+    const a = audition && !this.reverse ? audition : from.settings
+    const b = audition && this.reverse ? audition : to.settings
+    const { mode, shape, phase } = this, active = this.reverse ? to : from
     if (this.coverage)
       return {
         coverage: this.coverage,
@@ -348,14 +358,14 @@ export class Crossfader {
         if (saved.patch.lfoClock?.time) delete saved.patch.lfoClock
         return saved
       }
-      if (signalTime === undefined) return saveSlot(slot)
+      if (signalTime === undefined || slot.before) return saveSlot(slot)
       const frame = snapshotLfo(this.frame().settings, signalTime)
       return saveSlot({ index: slot.index, settings: { ...slot.settings, lfoClock: frame.lfoClock } })
     }
     return {
       a: save('A'),
       b: save('B'),
-      position: this.position,
+      position: this.later === undefined ? this.position : this.dial,
       swapped: this.swapped,
       ...(this.coverage ? { coverage: this.coverage } : {}),
       mode: this.mode,

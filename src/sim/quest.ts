@@ -54,6 +54,11 @@ export const questScenes: QuestScene[] = [
     scene: 'The Sunken Forum',
     options: {
       ...guild,
+      contactShade: 0,
+      sunRelief: 0,
+      localContrast: 0,
+      bloomReach: 0,
+      vibrance: 96,
       guildMoss: 1.42,
       guildOre: 0.8,
       guildMist: 0.42,

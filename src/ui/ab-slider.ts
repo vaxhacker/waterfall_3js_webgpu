@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import './span-slider'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import slider from './styles/ab-slider.css'
 

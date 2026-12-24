@@ -51,6 +51,9 @@ export class StacksStudio extends SettingsPanel {
   private ready?: string | undefined
   /** What this window has changed in the scene, as it was before. */
   private original: Partial<Settings> = {}
+  /** The widths that named falls found and left, each with the width without a
+   * thin one. A width set anywhere else is not among them. */
+  private widths = new Map<number, number>()
   /** Set while the falls keep a slower pace than the one pulled here. */
   private held?: HeldPace | undefined
   /** The same for a tail and a size that would flicker. */
@@ -103,6 +106,7 @@ export class StacksStudio extends SettingsPanel {
     super.willUpdate(changed)
     if (!changed.has('sceneName') && !changed.has('scene')) return
     this.original = {}
+    this.widths.clear()
     this.held = this.heldShape = undefined
     this.laid = { placed: '', moved: '' }
     this.placing = false
@@ -134,7 +138,16 @@ export class StacksStudio extends SettingsPanel {
   private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
   /** The width of the falls without the thin ones among the real falls. A
    * window that was closed in between does not remember it. */
-  private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
+  private get lip() {
+    const { widths, settings: s } = this
+    return widths.get(s.lip) ?? (widths.size ? s.lip : fullLip(s, this.asked()))
+  }
+  /** Lay a patch that sets the width too. */
+  private widen(patch: (lip: number) => Partial<Settings>) {
+    const { lip } = this, next = patch(lip)
+    this.widths.set(this.settings.lip, lip).set(next.lip ?? lip, lip)
+    this.tune(next)
+  }
   /** The same list until one of the times changes, so that its bar can rest. */
   private span(s: Settings): TimeSpan {
     const next: TimeSpan = [askedTime({ ...s, realPace: 0 }), askedTime({ ...s, realPace: 1 }), leastFallTime, calmTime(s)]
@@ -154,7 +167,7 @@ export class StacksStudio extends SettingsPanel {
   private pattern(name: PatternName) { return layPattern(name, this.readTurn?.() ?? 0, this.settings.surgeRound / clockSpeed(this.settings)) }
   private readonly make = ({ detail: name }: CustomEvent<string>) => {
     this.fold = undefined
-    this.tune(fallPatch(this.settings, name, this.live, this.lip))
+    this.widen(lip => fallPatch(this.settings, name, this.live, lip))
   }
   private readonly startOver = () => {
     const back = this.original
@@ -163,6 +176,7 @@ export class StacksStudio extends SettingsPanel {
     this.passed = back
     if (Object.keys(back).length) this.tune(back)
     this.original = {}
+    this.widths.clear()
     this.placing = false
   }
 
@@ -186,7 +200,7 @@ export class StacksStudio extends SettingsPanel {
         <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${this.span(s)}></surge-bar>
       </div>
       <div class="deeds">
-        <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live, this.lip))}></ink-button>
+        <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.widen(lip => surprisePatch(s, live, lip))}></ink-button>
         <ink-button label="Start over" hint="Bring back the scene as it was before this window changed it." @click=${this.startOver}></ink-button>
         <company-seal></company-seal>
       </div>

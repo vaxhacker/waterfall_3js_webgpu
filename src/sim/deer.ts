@@ -1,10 +1,11 @@
+/**
+ * How the deer of a scene look and live. Where they stand is in
+ * placed-deer.ts, which also describes both to the rest of the app.
+ */
 import { defineDials } from './dials'
 
 export const deerKinds = ['White-tailed deer', 'Red deer', 'Fallow deer'] as const
 export type DeerKind = (typeof deerKinds)[number]
-export const deerChoices = {
-  deerKind: 'White-tailed deer' as DeerKind,
-}
 
 /** How all deer of a scene look and live. Which ones there are, and where, is
  * one text of its own: see placed-deer.ts. */

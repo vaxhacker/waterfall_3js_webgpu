@@ -1,12 +1,15 @@
+/**
+ * Every setting of a scene: where it starts, its range, and the scenes that
+ * come with the app. Whoever imports a value from here gets all of them along.
+ */
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
-import { authored, authoredSettings } from './authored-settings'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
 import { performances } from './collections'
 import { suspension } from './suspended'
 import { mercuryLoop, sanctuaryOpening } from './studio-materials'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import { carryForecast, cycleDefaults, schedule } from './forecast-cycle'
+import { cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
@@ -34,11 +37,7 @@ import { neon } from './neon'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
-import { poppies, poppyChoices, type PoppyKind } from './poppies'
-import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
-import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
-import { deer, deerChoices, type DeerKind } from './deer'
-import { redwoodChoices, redwoods, type RedwoodKind, type RedwoodLog, type RedwoodPlace } from './redwoods'
+import { poppies, poppyChoices } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -57,16 +56,12 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
-import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
-import { repeatDefaults, surgeRepeat } from './surge-pattern'
+import { groupControls, groupDefaults } from './setting-groups'
+import { surgeChoices, surgeShape } from './surge-kinds'
+import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
-import { waterStain } from './water-stain'
-import { placedDeerDefaults } from './placed-deer'
-import { placedTreesDefaults } from './placed-trees'
-import { xmas, xmasChoices, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from './christmas'
-import { placedDefaults } from './placed-rocks'
+import { rockSettings } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
-import { rockSlide } from './rock-slide'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -75,7 +70,6 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
-import { lakeCliff } from './lake-cliff'
 import { landParts } from './land-parts'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
@@ -91,8 +85,7 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
-import { carryWorks } from './headworks'
-import { carryIce, iceCone, settleIce } from './ice-cone'
+import { draftFrame, knownNames } from './frames'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -150,6 +143,7 @@ import {
   type weatherTypes,
 } from './setting-options'
 export * from './setting-options'
+export { authoredSettings, copySettings, draftFrame, isFrame, keepBlend, materializeFrame } from './frames'
 const lfoControls = Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
@@ -217,7 +211,7 @@ export const motionDefaults = {
   ...nappe.defaults,
   ...rockSpray.defaults,
   ...realFalls.defaults,
-  ...placedDefaults,
+  ...rockSettings.defaults,
   ...scriptureWordsDefaults,
   ...flightControls.defaults,
   ...dyeDefaults,
@@ -1065,24 +1059,14 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...surgeShape.controls,
-  ...surgeRepeat.controls,
-  ...palmDials.controls,
-  ...mossDials.controls,
-  ...deer.controls,
-  ...rockSlide.controls,
-  ...lakeCliff.controls,
-  ...waterStain.controls,
-  ...iceCone.controls,
-  ...redwoods.controls,
-  ...xmas.controls,
+  ...groupControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
-export type Settings = Record<Parameter, number> & GradeSettings &
+export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     effectChains: EffectChains
@@ -1130,39 +1114,13 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     horizonStyle: (typeof horizonStyles)[number]
     plantLayout: (typeof plantLayouts)[number]
     hempForm: (typeof hempForms)[number]
-    poppyKind: PoppyKind
-    poppyOther: PoppyKind
-    surgeKind: SurgeKind
-    palmKind: PalmKind
-    palmOther: PalmKind
-    palmPlace: PalmPlace
-    mossKind: MossKind
-    lichenKind: LichenKind
-    deerKind: DeerKind
-    redwoodKind: RedwoodKind
-    redwoodPlace: RedwoodPlace
-    redwoodLog: RedwoodLog
-    xmasKind: XmasKind
-    xmasLightColor: XmasLightColor
-    xmasLightShow: XmasLightShow
-    xmasTheme: XmasTheme
-    xmasTopper: XmasTopper
-    xmasGarland: XmasGarland
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
-    /** Placed rocks as one short text, see placed-rocks.ts. */
-    rocks: string
-    /** Repeating pushes as one short text, see surge-pattern.ts. */
-    surgePattern: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
-    /** Placed deer as one short text, see placed-deer.ts. */
-    deer: string
-    /** Placed Christmas trees as one short text, see placed-trees.ts. */
-    xmasTrees: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1311,68 +1269,20 @@ export const defaults: Settings = {
   ao: true,
   shadows: true,
   foliage: true,
+  // Links and saved work count on the order of settings. The older groups are
+  // named above and here to keep their places. New ones follow by themselves.
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
+  ...groupDefaults,
   // Links and saved work count on the order of settings. New ones go last.
-  ...palmDefaults,
-  ...mossDefaults,
-  ...placedDeerDefaults,
-  ...deer.defaults,
-  ...deerChoices,
-  ...rockSlide.defaults,
-  ...lakeCliff.defaults,
-  ...waterStain.defaults,
-  ...iceCone.defaults,
-  ...redwoods.defaults,
-  ...redwoodChoices,
-  ...placedTreesDefaults,
-  ...xmas.defaults,
-  ...xmasChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
  * as long as copying their values. */
 export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
 
-// The simulation and renderer read a few hundred out of thousands of
-// settings. On the hot path, store only the changes to an immutable scene.
-// A frame stays internal. Flatten it before spreading or sending to a worker.
-const frames = new WeakSet<Settings>()
-export const isFrame = (s: Settings) => frames.has(s)
-export function draftFrame(source: Settings): Settings {
-  if (Object.isFrozen(source)) return copySettings(source)
-  const frame = Object.create(source) as Settings
-  frames.add(frame)
-  carryForecast(source, frame)
-  carryWorks(source, frame)
-  carryIce(source, frame)
-  return frame
-}
-
-export { authoredSettings }
-/** A blend that is kept is a scene of its own from now on. */
-export function keepBlend(s: Settings) {
-  authored.delete(s)
-  settleIce(s)
-  return s
-}
-
-export function copySettings(source: Settings) {
-  const result: Record<string, unknown> = {}
-  let base = source
-  while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
-  carryForecast(source, result as Settings)
-  carryWorks(source, result as Settings)
-  carryIce(source, result as Settings)
-  authored.set(result as Settings, authoredSettings(source))
-  return result as Settings
-}
-
-export function materializeFrame(frame: Settings) {
-  return frames.has(frame) ? copySettings(frame) : frame
-}
+knownNames(defaults, settingNames)
 
 export interface Preset {
   name: string
@@ -3467,6 +3377,11 @@ const sources: Preset[] = [
       audioCalls: 19,
       audioCallGap: 16,
       audioTapeBLevel: -2.7,
+      contactShade: 100,
+      sunRelief: 100,
+      localContrast: 100,
+      bloomReach: 60,
+      vibrance: 104,
       propGrowth: 0.54,
       mossCover: 1.08,
       lichen: 0.23,
@@ -3559,6 +3474,7 @@ const sources: Preset[] = [
       fov: 55,
       intro: 0.23,
       zoomRise: 0,
+      elevation: 50,
       moon: 0,
       moonX: -35,
       moonY: 22,

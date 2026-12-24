@@ -83,7 +83,7 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--background --window-performance --source-windows', '--background --two-cores --window-performance --tool-windows',
     '', '--tools', '--background --tools', '--background --loupe', '--smoke-only --first-visit', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --history', '--smoke-only --photo --sessions',
     '--background --audio --environmental', '--audio-soak', '--audio-soak --steady=Hydrogen', '--audio-soak --reported-cpus=8 --seconds=25', '--audio-soak --reported-cpus=2', '--background --audio-soak --seconds=15', '--background --two-cores --switch --opening',
-    '--artwork --cover=custom.webp', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
+    '--artwork', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study',
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
@@ -95,7 +95,7 @@ test('browser selectors keep intentional combinations and reject shadowed or mis
     '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
     '--audio-soak --audio', '--audio-soak --seconds=no', '--audio --seconds=120', '--interface --smoke-only', '--audio --toolbar', '--balance --audio', '--interface --capture',
     '--smoke-only --write-paths', '--smoke-only --links --capture', '--quality --probe',
-    '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=a --cover=b',
+    '--quality --scenes=0 --scenes=1', '--balance --library --scenes=3 --scenes=7', '--artwork --cover=custom.webp',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
   ]) assert.throws(() => checkTestSelection(options.split(' ')), /--/, options)
 })

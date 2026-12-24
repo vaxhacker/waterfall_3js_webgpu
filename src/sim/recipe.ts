@@ -2,7 +2,8 @@ import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
-import { controls, defaults, draftFrame, palette, withLiquid, type Settings, type Parameter } from './settings'
+import { draftFrame } from './frames'
+import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
  * With a route present a drum or grain pattern could be driving the image.
@@ -50,7 +51,8 @@ export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
 export type EditableKey = {
   [K in keyof Settings]: Settings[K] extends number | string | boolean ? K : never
 }[keyof Settings]
-const selectors = ['theme', 'liquid', 'path'] as const
+/** Choosing one of these sets other settings as well. */
+export const selectors = ['theme', 'liquid', 'path'] as const
 const editable = (Object.keys(defaults) as (keyof Settings)[]).filter(
   (key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !selectors.some((id) => id === key),
 )

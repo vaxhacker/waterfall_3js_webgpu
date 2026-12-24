@@ -60,7 +60,7 @@ export async function checkDarkroom(page) {
     await stock.press('Escape')
     assert.equal(await count(), 0)
     assert.equal(await read('stock'), 'Neutral')
-    const blend = host.locator('.develop flow-slider input[type=range]')
+    const blend = host.locator('.stock .develop flow-slider input[type=range]')
     await blend.press('Home')
     assert.equal(await read('filmWet'), 0)
     assert.equal(await host.locator('figcaption span').first().textContent(), 'Dry')

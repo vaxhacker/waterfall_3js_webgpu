@@ -85,7 +85,7 @@ Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at
 
 ### Read about them
 
-Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 72 more waterfalls, how falls form and work, and lava. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
+Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 78 more waterfalls, how falls form and work, and lava. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
 
 ## Impossible atlas
 
@@ -147,6 +147,8 @@ The next tour comes in with a morph. Open **Morph settings** to choose another t
 [![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 
 [Phone layout](studio/tours-390.webp) · [Live tile example](../renders/Live-tiles.webp)
+
+Change any setting while a tour plays. The tour goes on and leaves that one setting to you until its next scene. An LFO on it waits while you hold the slider, then moves around the value you chose. If a setting and a macro that moves it both change slowly, the setting goes its own way until it arrives. The macro moves it on from there. A slider that you move during a morph keeps its value through the scene that arrives. Rock and framing are the exception, and so is everything that picks a pattern: seeds, counts and how often a pattern is dealt again. The next scene brings its own. A liquid or a camera path that you choose also stays in its scene, with every setting that came with it.
 
 Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with still pictures from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
@@ -555,7 +557,7 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 
 For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon: drag them from above in **Orbit** or, on **Manual**, across the sky in **Observatory**.
 
-For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the live picture to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
+For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the example waterfall to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
 
 Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
 
@@ -994,6 +996,28 @@ The browser test requires a locally installed Google Chrome. It launches an isol
 The [test audit](TEST-AUDIT.md) lists the edge cases that escaped earlier runs and the newly added checks. Use `npm run play -- --test --quality --gallery --scenes=0,97,232,328,407` for five paused WebGPU views. Indices here are zero-based. Omit `--scenes` to run the full gallery. The test checks the selected scene, detail, pixel range and errors, then writes screenshots into `.cache/gallery-review`. Inspect the screenshots for composition. On a software renderer a full run can take a long time.
 
 Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
+
+### Check the sound
+
+These need Chrome and FFmpeg. Run them one at a time. The first pair records every scene and every tour, and the third measures loudness and peaks in the recordings.
+
+```sh
+npm run play -- --test --background --balance --library --listen
+npm run play -- --test --background --balance --sound-tours --full --listen
+node tests/studio-levels.mjs
+npm run play -- --test --background --balance --studio-controls
+npm run play -- --test --background --audio
+```
+
+Append `--scenes=3,18` to a scene command or `--tour="Title"` to a tour command to check only those. Scene numbers start at zero. Add `--long-listen` to both the recording and `studio-levels.mjs` for longer takes, or `--rate=44100` for another sample rate. Recordings are in `.cache/listening*`, tables in `.cache/levels*.csv`. Use `--resume` only after an interruption, because matching names can reuse old settings.
+
+For sound that breaks up after a while, play one scene for several minutes and count missed notes and gaps:
+
+```sh
+npm run play -- --test --background --audio-soak --seconds=320 --steady='Into K-Space'
+```
+
+`--two-cores` limits the processors. `--reported-cpus=2` changes only the number the player is told.
 
 ## License
 

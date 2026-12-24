@@ -32,6 +32,8 @@ function barsOf(measure: Measure, region: Region | ''): Bar[] {
 const steps = 100
 const topAt = (step: number, most: number) => Number((10 * (most / 10) ** (step / steps)).toPrecision(2))
 const stepOf = (top: number, most: number) => Math.round((steps * Math.log(top / 10)) / Math.log(most / 10))
+/** Values to print under the slider. The greatest one comes after these. */
+const marks: Record<Measure, readonly number[]> = { height: [10, 100, 1000], width: [10, 100, 1000], flow: [10, 1000, 100_000] }
 
 /** The falls side by side at one scale. */
 export class ScalePage extends BookPage {
@@ -61,7 +63,8 @@ export class ScalePage extends BookPage {
           ></option-set>
           <choice-box label="Place" .options=${places} .value=${region} hint="Keeps the falls of one part of the world" @choose=${(e: CustomEvent<Region | ''>) => this.amend({ region: e.detail, chosen: '' })}></choice-box>
           ${bars.length ? html`<track-bar
-            label="Top of the chart" .min=${0} .max=${steps} .step=${1} .value=${stepOf(top, most)} text=${`${top.toLocaleString('en-US')} ${unit}`} hint="Stretches the chart to compare small falls, or shrinks it to fit great ones"
+            label="Top of the chart" .min=${0} .max=${steps} .step=${1} .value=${stepOf(top, most)} text=${`${top.toLocaleString('en-US')} ${unit}`}
+            .ticks=${[...marks[measure], topAt(steps, most)].map((value) => ({ at: stepOf(value, most), label: value.toLocaleString('en-US') }))} hint="Stretches the chart to compare small falls, or shrinks it to fit great ones"
             @adjust=${(e: CustomEvent<number>) => this.amend({ top: topAt(e.detail, most) })}
           ></track-bar>` : ''}
         </div>

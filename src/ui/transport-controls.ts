@@ -1,6 +1,7 @@
 import { html, svg } from 'lit'
 import type { CameraRig } from '../sim/camera'
-import { draftFrame, type Settings } from '../sim/settings'
+import { draftFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { framing } from './shot-scope'
 import { ToolControls } from './tool-face'

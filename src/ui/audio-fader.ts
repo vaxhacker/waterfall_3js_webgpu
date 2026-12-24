@@ -1,5 +1,5 @@
 import { LitElement, html } from 'lit'
-import { emit } from './fields'
+import { emit } from './events'
 import { mixKey, type Strip } from '../sim/mixer'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
 import { controls, defaults } from '../sim/settings'

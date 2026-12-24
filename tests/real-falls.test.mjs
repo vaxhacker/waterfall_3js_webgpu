@@ -172,7 +172,7 @@ const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tic
 const wgsl = async (file) => (await readFile(`src/gpu/${file}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '')
 const builtin = {
   select: (no, yes, when) => (when ? yes : no), mix: (a, b, u) => a + (b - a) * u, fract: (x) => x - Math.floor(x),
-  length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, openWater: () => 1,
+  length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, round: Math.round, openWater: () => 1,
 }
 builtin.clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 builtin.smoothstep = (a, b, x) => { const u = builtin.sat((x - a) / (b - a)); return u * u * (3 - 2 * u) }
@@ -724,6 +724,30 @@ test('the noise of each kind meets itself when its clock starts again', () => {
   // Holes and stripes are counted in cells of the noise, 512 across.
   for (const kind of surgeKinds.slice(1)) for (const [spacing] of [surgeLooks[kind].small, surgeLooks[kind].large])
     if (kind === 'Tears') assert.equal(1 / spacing % 1, 0, kind)
+})
+
+test('the net of Tears and its glints stay where they are when the clock starts again, with every tail', async () => {
+  const text = await wgsl('surge'), g = { surgeForm: { x: 1 } }, [, min, max, step] = surgeShape.controls.surgeTail
+  /** Where a function reads the noise. */
+  const places = (name, names) => {
+    const body = text.slice(text.indexOf(`fn ${name}(`)).split('\n}')[0]
+    const reads = [...body.matchAll(/(?:realGrain|surgeTear)\(vec2f\((.*?)\)\)[.;]/g)]
+    return evaluate(`return [${reads.map(([, at]) => at)}]`, names)
+  }
+  const net = places('surgeNet', ['g', 'k', 'rows', 'release', 'track', 'p']), glints = places('surgeGlints', ['x', 'release', 'lanes', 'rows'])
+  const rowsOf = shaderLine(text, 'surgeNet', 'rows')
+  for (let i = 0; i <= Math.round((max - min) / step); i++) {
+    const surgeTail = min + i * step, look = surgeLook({ ...water, surgeKind: 'Tears', surgeTail })
+    const k = { small: { x: look[4], y: look[5] }, large: { x: look[8], y: look[9] }, tail: { x: look[16] } }
+    const rows = rowsOf(g, { k })
+    const at = (release) => [...net(g, k, rows, release, .7, { x: 3.1, y: rows * release }), ...glints(.7, release, 33, 3 * rows)]
+    const before = at(511.75), after = at(-.25)
+    assert.equal(before.length, 12)
+    before.forEach((place, j) => {
+      const blocks = (place - after[j]) / 512
+      assert.ok(Math.abs(blocks - Math.round(blocks)) < 1e-9, `tail ${surgeTail.toFixed(2)}, place ${j} moves ${blocks} blocks`)
+    })
+  }
 })
 
 test('a push falls at the pace of its kind', () => {

@@ -1,180 +1,118 @@
-import { readTourPatch } from '../sim/config'
-import { sceneCatalog, sceneFilter } from '../sim/scene-search'
+import { sceneCatalog } from '../sim/scene-search'
 import { maxDocument, tooLarge } from '../sim/shared-document'
-import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { searchTours } from '../sim/tour-search'
-import { tourDuration, tours, type Tour } from '../sim/tours'
+import { tourDuration, tours } from '../sim/tours'
 import { appDirectory, findApps, type AppId } from '../ui/app-directory'
 import { appNotes } from '../ui/app-notes'
-import { choices, isChoice, isField, searchSettings, settingLabel } from '../ui/catalog'
+import { searchSettings } from '../ui/catalog'
+import type { Glide } from '../ui/setting-glides'
+import { hears } from './automation'
+import { automationTools } from './automation-tools'
+import { bookTools } from './book-tools'
+import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
+import { describe, editable, limit, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
+import { logTools } from './log-tools'
+import { macroTools } from './macro-tools'
+import { mixTools } from './mix-tools'
+import { musicTools } from './music-tools'
+import { sceneTools } from './scene-tools'
+import { tourTools } from './tour-tools'
+import { viewTools } from './view-tools'
+import { waterTools } from './water-tools'
 
-const sceneActions = [
-  'splash', 'skip', 'drop', 'pause', 'resume', 'step', 'sound_on', 'sound_off', 'douse', 'relight', 'reset_view', 'undo', 'redo',
-] as const
-const tourActions = ['next', 'previous', 'hold', 'resume', 'stop'] as const
-export type SceneAction = (typeof sceneActions)[number]
-export type TourAction = (typeof tourActions)[number]
-/** Degrees and metres. */
-export interface View {
-  azimuth: number
-  elevation: number
-  distance: number
-  target: [number, number, number]
-}
-/** What an agent may do. The shell implements it with the same methods its
- * own buttons and keys call. */
-export interface AgentHost {
-  /** Why nothing can change now, if so. */
-  readonly blocked: string | undefined
-  readonly scene: string
-  /** The last picture is standing still until the next scene is ready. */
-  readonly loading: boolean
-  readonly paused: boolean
-  readonly sound: string
-  readonly tour: { name: string; scene: number; scenes: number; held: boolean } | undefined
-  /** Saved values of the scene being edited, and the values playing now. */
-  readonly settings: Settings
-  readonly live: Settings
-  readonly apps: ReadonlySet<AppId>
-  view: View
-  change(patch: Partial<Settings>): void
-  loadScene(index: number): void
-  json(): string
-  openScene(json: string): void
-  playTour(tour: Tour): void
-  controlTour(action: TourAction): void
-  setApp(id: AppId, open: boolean): void
-  act(action: SceneAction, x?: number, z?: number): void | Promise<void>
-}
-type Args = Record<string, unknown>
-export interface AgentTool {
-  name: string
-  title: string
-  description: string
-  inputSchema: { type: 'object'; properties: Record<string, object>; required?: readonly string[]; additionalProperties: false }
-  annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
-  run(host: AgentHost, args: Args): unknown
-}
-
-const text = (args: Args, key: string) => {
-  const value = args[key] ?? ''
-  if (typeof value !== 'string') throw Error(`${key} must be text.`)
-  return value
-}
-const number = (args: Args, key: string, min: number, max: number) => {
-  const value = args[key]
-  if (value === undefined) return
-  if (typeof value !== 'number' || !(value >= min && value <= max)) throw Error(`${key} must be a number from ${min} to ${max}.`)
-  return value
-}
-const oneOf = <T extends string>(args: Args, key: string, options: readonly T[]) => {
-  const value = options.find((option) => option === args[key])
-  if (!value) throw Error(`${key} must be one of: ${options.join(', ')}.`)
-  return value
-}
-const page = <T>(found: readonly T[], args: Args, show: (item: T) => unknown) =>
-  ({ found: found.length, results: found.slice(0, Math.round(number(args, 'limit', 1, 50) ?? 10)).map(show) })
-/** The one with this exact name, or an error that offers what a search finds. */
-function named<T extends { name: string }>(list: readonly T[], name: string, kind: string, search: (query: string) => readonly T[]) {
-  const item = list.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
-  if (item) return item
-  const near = name.trim() ? search(name).slice(0, 5).map((item) => item.name) : []
-  throw Error(`There is no ${kind} called “${name}”. ${near.length ? `Is it one of these: ${near.join(', ')}?` : `Search with find_${kind}s.`}`)
-}
-const searchScenes = (query: string) => query.trim() ? sceneCatalog().filter(sceneFilter(query)) : sceneCatalog()
-
-const editable = (key: string): key is keyof Settings =>
-  Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
-function allowed(key: string) {
-  if (Object.hasOwn(controls, key)) {
-    const [, min, max, , unit] = controls[key as Parameter] as readonly [string, number, number, number, string?]
-    return { min, max, ...(unit ? { unit } : {}) }
+function findSettings(host: AgentHost, args: Args) {
+  const words = text(args, 'query').trim().toLowerCase()
+  const search = (query: string) => searchSettings(query, host.settings).filter(editable)
+  let found = search(words), part = ''
+  // “time of day” finds nothing as a whole.
+  if (!found.length) for (const word of words.split(/\s+/).filter((word) => word.length > 3)) {
+    if (found.length) break
+    found = search(word)
+    part = word
   }
-  if (typeof defaults[key as keyof Settings] === 'boolean') return { options: [true, false] }
-  return isField(key) && isChoice(key) ? { options: choices[key][1] } : {}
-}
-function describe(host: AgentHost, key: string) {
-  if (!editable(key)) throw Error(`There is no setting “${key}”. Search with find_settings.`)
-  const value = host.settings[key]
-  const live = host.live[key]
-  return { key, ...(isField(key) ? { label: settingLabel(key) } : {}), value, ...(live !== value ? { live } : {}), ...allowed(key) }
-}
-/** Check everything before changing anything. */
-function readPatch(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('settings must be an object of keys and values.')
-  const patch: Record<string, unknown> = {}
-  const problems: string[] = []
-  for (const [key, wanted] of Object.entries(value)) {
-    if (!editable(key)) {
-      problems.push(`There is no setting “${key}”. Search with find_settings.`)
-      continue
-    }
-    let read: unknown
-    try {
-      read = readTourPatch({ $mix: 1, [key]: wanted })[key]
-    } catch { /* Reported below, with what it does accept. */ }
-    if (read === undefined) problems.push(`${key} does not accept ${JSON.stringify(wanted)}. It accepts ${JSON.stringify(allowed(key))}.`)
-    else patch[key] = read
+  // An agent often asks by the key itself, such as “rain”.
+  const exact = found.filter((key) => key.toLowerCase() === words)
+  return {
+    ...page([...exact, ...found.filter((key) => !exact.includes(key))], args, (key) => describe(host, key)),
+    ...(found.length ? part ? { note: `Nothing has all of these words. These have “${part}”.` } : {}
+      : { note: 'No setting has these words. Try one plain word for the thing itself, such as sunset, lightning, fog, colour or volume.' }),
   }
-  if (problems.length) throw Error(`${problems.join(' ')} Nothing was changed.`)
-  if (!Object.keys(patch).length) throw Error('settings is empty.')
-  return patch as Partial<Settings>
 }
-
-const object = (properties: Record<string, object> = {}, required: readonly string[] = []): AgentTool['inputSchema'] =>
-  ({ type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false })
-const limit = { type: 'integer', minimum: 1, maximum: 50, default: 10 }
-const query = (description: string) => ({ type: 'string', description })
-const reads = { readOnlyHint: true }
-/** A scene or tour from a link carries words that someone else wrote. */
-const readsShared = { readOnlyHint: true, untrustedContentHint: true }
 
 export const agentTools: readonly AgentTool[] = [
   {
     name: 'get_status',
     title: 'Read the simulator',
-    description: 'What WaterfallSim is showing now: scene, tour, pause, sound, camera and open apps. loading is true until a new scene is on screen.',
+    description: 'What WaterfallSim is showing now: scene, tour, A/B mix, pause, sound, camera and open apps. loading is true until a new scene is on screen. morphingInto is the scene a morph leads to. moving lists settings on their way to a value. screen tells which controls and panels show.',
     inputSchema: object(),
     annotations: readsShared,
-    run: ({ scene, loading, tour, paused, sound, view, apps }) =>
-      ({ scene, loading, tour: tour ?? null, paused, sound, camera: view, openApps: [...apps] }),
+    run: ({ scene, loading, tour, mix, paused, orbiting, sound, view, apps, gliding, settings, input, screen, morphingInto }) => ({
+      scene, loading, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound,
+      // The speed of a camera path can follow a microphone too.
+      camera: hears({ settings, input }) && (orbiting || settings.path !== 'Manual') ? null : view, openApps: [...apps],
+      ...(morphingInto ? { morphingInto } : {}), screen,
+      moving: Object.fromEntries([...gliding].map(([key, { to }]) => [key, to])),
+    }),
   },
   {
     name: 'find_settings',
     title: 'Search settings',
-    description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its value and its range or options, for change_settings.',
+    description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its place in the app, what it does, its value and its range or options, for change_settings. If the first ones don’t fit, raise limit.',
     inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), limit }, ['query']),
     annotations: readsShared,
-    run: (host, args) => page(searchSettings(text(args, 'query'), host.settings).filter(editable), args, (key) => describe(host, key)),
+    run: findSettings,
   },
   {
     name: 'get_settings',
     title: 'Read settings',
-    description: 'Read settings by key. live is given where something such as an LFO or a macro is moving the value now.',
+    description: 'Read settings by key. live is given where something such as an LFO or a macro is moving the value now, except while settings follow a microphone or other audio.',
     inputSchema: object({ keys: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50 } }, ['keys']),
     annotations: readsShared,
     run(host, { keys }) {
       if (!Array.isArray(keys) || !keys.length || keys.length > 50) throw Error('keys must be a list of 1 to 50 setting keys.')
-      return keys.map((key) => describe(host, String(key)))
+      return keys.map((key) => {
+        try {
+          return describe(host, String(key))
+        } catch (error) {
+          return { key: String(key), error: error instanceof Error ? error.message : String(error) }
+        }
+      })
     },
   },
   {
     name: 'change_settings',
     title: 'Change settings',
-    description: 'Change one or more settings of the scene on screen. Nothing changes if any key or value is invalid. Returns the values afterwards. This usually ends a tour that is playing.',
+    description: 'Change one or more settings of the scene on screen. Nothing changes if any key or value is invalid. Returns the values afterwards. A tour that is playing goes on and takes these settings back at a later scene.',
     inputSchema: object({
       settings: {
         type: 'object', additionalProperties: { type: ['number', 'string', 'boolean'] }, minProperties: 1,
-        description: 'Keys from find_settings with their new values, for example {"flow": 18, "rain": 0.4}.',
+        description: 'Keys from find_settings with their new values, for example {"flow": 18, "rain": 40}.',
       },
+      seconds: { type: 'number', minimum: 0, maximum: 600, description: 'Move numbers there gradually in this time. Everything else changes at once. Leave it out for no delay.' },
     }, ['settings']),
     annotations: {},
     run(host, args) {
       const patch = readPatch(args.settings)
-      host.change(patch)
+      const seconds = number(args, 'seconds', 0, 600) ?? 0
+      const gradual = new Map<Parameter, Glide>()
+      const now: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(patch)) {
+        if (seconds && typeof value === 'number' && Object.hasOwn(controls, key)) gradual.set(key as Parameter, { to: value, seconds })
+        else now[key] = value
+      }
+      const rest = Object.keys(now).length ? now : undefined
+      if (gradual.size) host.glide(gradual, rest)
+      else if (rest) host.change(rest)
       const keys = Object.keys(patch) as (keyof Settings)[]
-      const refused = keys.filter((key) => host.settings[key] !== patch[key])
-      return { values: Object.fromEntries(keys.map((key) => [key, host.settings[key]])), ...(refused.length ? { notApplied: refused } : {}) }
+      const refused = keys.filter((key) => Object.hasOwn(now, key) && host.settings[key] !== patch[key])
+      const automated = keys.filter((key) => host.settings.routes[key as Parameter])
+      return {
+        values: Object.fromEntries(keys.map((key) => [key, host.settings[key]])),
+        ...(gradual.size ? { moving: Object.fromEntries([...gradual].map(([key, { to }]) => [key, to])), seconds } : {}),
+        ...(refused.length ? { notApplied: refused } : {}),
+        ...(automated.length ? { automated, note: 'Automation still moves these. stop_automation ends it.' } : {}),
+      }
     },
   },
   {
@@ -242,13 +180,19 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'control_tour',
     title: 'Control the tour',
-    description: 'Move through the tour that is playing. hold stays at the current scene, resume carries on and stop ends the tour.',
-    inputSchema: object({ action: { type: 'string', enum: tourActions } }, ['action']),
+    description: 'Move through the tour that is playing. hold stays at the current scene, resume carries on and stop ends the tour. go_to cuts to a scene by its number in read_tour.',
+    inputSchema: object({
+      action: { type: 'string', enum: tourActions },
+      scene: { type: 'integer', minimum: 1, description: 'The number of the scene, for go_to. The first is 1.' },
+    }, ['action']),
     annotations: { untrustedContentHint: true },
     run(host, args) {
       const action = oneOf(args, 'action', tourActions)
       if (!host.tour) throw Error('No tour is playing.')
-      host.controlTour(action)
+      const scene = number(args, 'scene', 1, host.tour.scenes)
+      if ((action === 'go_to') !== (scene !== undefined) || (scene !== undefined && !Number.isInteger(scene)))
+        throw Error(`go_to, and no other action, takes scene: a whole number from 1 to ${host.tour.scenes}.`)
+      host.controlTour(action, scene === undefined ? undefined : scene - 1)
       return { tour: host.tour ?? null }
     },
   },
@@ -277,19 +221,23 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'do_action',
     title: 'Do something in the scene',
-    description: 'splash, skip (a stone) and drop (the object in the “ball” setting) play in the pool. pause, resume and step control time. sound_on and sound_off control sound. douse and relight control the fire. reset_view returns to the scene’s own camera. undo and redo go through the changes to the scene.',
+    description: 'splash, skip (a stone) and drop (the object in the “ball” setting) play in the pool. pause, resume and step control time. sound_on and sound_off control sound. douse and relight control the fire. reset_view returns to the scene’s own camera. undo and redo go through the changes to the scene. orbit_on freezes the water and circles the camera around it. orbit_off stops the camera, and resume starts the water again.',
     inputSchema: object({
       action: { type: 'string', enum: sceneActions },
       x: { type: 'number', minimum: -10, maximum: 10, description: 'Metres right of the falls, for splash and drop.' },
       z: { type: 'number', minimum: -3, maximum: 15, description: 'Metres in front of the falls, for splash and drop.' },
     }, ['action']),
-    annotations: {},
+    annotations: { untrustedContentHint: true },
     async run(host, args) {
       const action = oneOf(args, 'action', sceneActions)
-      await host.act(action, number(args, 'x', -10, 10), number(args, 'z', -3, 15))
+      const did = await host.act(action, number(args, 'x', -10, 10), number(args, 'z', -3, 15))
       if (action === 'sound_on' && host.sound !== 'running')
         throw Error('The browser has not started the sound. The person has to click the page once first.')
-      return { done: action, scene: host.scene, paused: host.paused, sound: host.sound }
+      return {
+        done: action, scene: host.scene, paused: host.paused, sound: host.sound,
+        ...(did ? { result: did } : action === 'undo' || action === 'redo'
+          ? { note: `Nothing changed. There is nothing to ${action}, or the person is changing something right now.` } : {}),
+      }
     },
   },
   {
@@ -322,6 +270,16 @@ export const agentTools: readonly AgentTool[] = [
       return host.view
     },
   },
+  ...automationTools,
+  ...tourTools,
+  ...mixTools,
+  ...sceneTools,
+  ...waterTools,
+  ...macroTools,
+  ...musicTools,
+  ...viewTools,
+  ...bookTools,
+  ...logTools,
 ]
 
 /** An answer for the agent. Chrome drops the message of an error that a tool

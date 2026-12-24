@@ -315,7 +315,7 @@ export const bank01 = {
   'Sandstone Oasis': {
     reflection: 58, normal: 36, caustics: 1.03, swell: 0.22, tintWaterHue: 186,
     tintWaterAmount: 49, palmLight: 0.74, palmRibs: 43, palmSplits: 1.55, palmDroop: 1.18,
-    skyPower: 0.49, framePitch: 7.2, frameX: 0.94, fov: 49, depth: 2.1, clearWater: 1.9,
+    skyPower: 0.7, framePitch: 7.2, frameX: 0.94, fov: 49, depth: 2.1, clearWater: 1.9,
     zonePoolSaturation: 24, zonePoolBrightness: -0.46, zonePlantsBrightness: -0.48,
     palmWidth: 0.54, palmFronds: 11,
     audioBirdsong: 46, audioNatureDistance: 36, audioCrickets: 27, audioCricketCount: 3,

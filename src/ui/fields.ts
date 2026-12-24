@@ -3,6 +3,7 @@ import { findMarks, type ControlMarks } from './control-marks'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
+import type { SettingHold } from '../sim/drivers'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
@@ -28,6 +29,7 @@ import { advice } from './advice'
 import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
+import { goesAlong } from '../sim/slides'
 import { icon, type Icon } from './icons'
 import { updateWindowStyle } from './window-theme'
 
@@ -48,6 +50,7 @@ export interface SliderDress {
   seed: string
 }
 
+/** @fires hold-setting when a hand takes the slider and when it lets go */
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
@@ -71,7 +74,7 @@ export class FlowSlider extends ParameterRoutes {
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
-  private readonly hand = new HeldValue(this)
+  private readonly hand = new HeldValue(this, () => emit<SettingHold>(this, 'hold-setting', { key: this.param, hold: this.hand }))
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
@@ -100,7 +103,12 @@ export class FlowSlider extends ParameterRoutes {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     // A hold belongs to one setting of one scene. Each scene has its own routes.
-    if (changed.has('param') || (changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes)) this.hand.end()
+    // A tour that moves on leaves a held setting where it is, so the hold goes on.
+    // Rock, framing, seeds and counts cannot go along. They let go and show the
+    // next scene's own, also when it is only one step away.
+    const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3] / 2
+    const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
+    if (changed.has('param') || (away && (other || !goesAlong(this.param)))) this.hand.end()
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)

@@ -171,6 +171,10 @@ export class FallsAudio {
     if (this.enabled) this.studio?.transition(from, frame)
   }
 
+  retarget(from: Settings, to: Settings) {
+    this.studio?.retarget(from, to)
+  }
+
   jump(from: Settings, to: Settings) {
     if (this.enabled) this.studio?.jump(from, to)
   }

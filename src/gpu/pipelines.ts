@@ -26,10 +26,11 @@ import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
 import { deerLayout } from './deer-form'
-import { xmasLayout, xmasPasses, xmasShaders } from './christmas/trees'
+import { xmasPasses, xmasShaders } from './christmas/passes'
 import { furLayout } from './deer-fur'
 import { hairLayout, skinLayout } from './deer-head'
-import { redwoodPasses, redwoodShaders, rowLayout } from './redwoods/grove'
+import { redwoodPasses, redwoodShaders } from './redwoods/passes'
+import { rowLayout } from './part-passes'
 import { redwoodBake } from './redwoods/materials'
 import { airPlan } from './redwoods/air'
 import redwoodAirShader from './redwoods/air.wgsl'
@@ -804,7 +805,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   const xmas = (key: string) => () => {
     const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
-    return descriptor(xmasModule(), vertex, fragment, { vertices: xmasLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
+    return descriptor(xmasModule(), vertex, fragment, { vertices: rowLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
   }
   const xmasSun = (key: string) => (): GPURenderPipelineDescriptor => {
     const { sun = '', sunCut, rows } = xmasPasses.get(key)!, module = xmasModule().module(...sunCut ? [sun, sunCut] : [sun])
@@ -812,7 +813,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       ...shadowDescriptor(false),
       label: `Christmas shadow, ${key}`,
       layout: layout(sunFrame, xmasFrame),
-      vertex: { module, entryPoint: sun, buffers: [xmasLayout(rows)] },
+      vertex: { module, entryPoint: sun, buffers: [rowLayout(rows)] },
       ...(sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {}),
     }
   }
