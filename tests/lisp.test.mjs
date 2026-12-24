@@ -230,8 +230,10 @@ test('a function remembers the (let) around it, also after a reload', () => {
   const again = new m.SceneLisp()
   again.restore(lisp.sources.values())
   assert.deepEqual([run('(five)', again), run('(next)', again)], ['5', '3'])
-  assert.match(run('(let ((me nil)) (setq me (lambda (n) (me n))) (defun around () (me 1)))'), /can’t be saved/)
-  assert.ok(!lisp.sources.has('defun around'))
+  // It can even remember itself.
+  assert.equal(run('(let ((me nil)) (setq me (lambda (n) (if (= n 0) "done" (me (- n 1))))) (defun around () (me 3)))'), 'AROUND')
+  again.restore([lisp.sources.get('defun around')])
+  assert.equal(run('(around)', again), '"done"')
 })
 test('a line that fails puts back what functions in a list or in another function remember', () => {
   const lisp = new m.SceneLisp()

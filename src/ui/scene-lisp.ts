@@ -140,7 +140,7 @@ export class SceneLisp {
     if (Object.hasOwn(things, name)) return (args, spend) => this.thing(name, args, spend)
     const key = fieldNamed(name)
     return key && ((args, spend) => this.setting(key, args, spend))
-  })
+  }, (name) => !!fieldNamed(name))
 
   /** Functions and globals people made, as text that makes them again. */
   get sources() {

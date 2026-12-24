@@ -9,6 +9,8 @@ export class Pair {
 }
 export interface Lambda {
   readonly params: readonly string[]
+  /** For the last of them, what they are when nothing is given. */
+  readonly defaults: readonly Value[]
   readonly body: readonly Value[]
   /** What it remembers from where it was made. */
   readonly scope: Scope | undefined
@@ -25,8 +27,9 @@ export type Spend = (steps: number) => void
 type Work = (args: readonly Value[], spend: Spend) => Value
 /** Functions that come from outside. Undefined means there is no such name. */
 export type World = (name: string) => Work | undefined
+type Values = Map<string, Value>
 interface Scope {
-  readonly values: Map<string, Value>
+  readonly values: Values
   readonly above: Scope | undefined
 }
 
@@ -59,6 +62,16 @@ export function show(value: Value): string {
   }
   return text(value)
 }
+/** What a function takes and does, as it stands after its name. */
+function code({ params, defaults, body }: Lambda, show: (value: Value) => string): string {
+  const needed = params.length - defaults.length
+  const names = params.map((name, i) => {
+    const otherwise = defaults[i - needed] ?? null
+    return otherwise === null ? name : `(${name} ${show(otherwise)})`
+  })
+  if (defaults.length) names.splice(needed, 0, '&optional')
+  return `(${names.join(' ')}) ${body.map(show).join(' ')}`
+}
 function written(value: Value, show: (value: Value) => string): string {
   if (value === null || (isList(value) && !value.length)) return 'nil'
   if (value === true) return 't'
@@ -72,7 +85,7 @@ function written(value: Value, show: (value: Value) => string): string {
     for (; cdr instanceof Pair; cdr = cdr.cdr) parts.push(show(cdr.car))
     return `(${parts.join(' ')} . ${show(cdr)})`
   }
-  return `(lambda (${value.params.join(' ')}) ${value.body.map(show).join(' ')})`
+  return `(lambda ${code(value, show)})`
 }
 
 const token = /\s+|;[^\n]*|"((?:\\[\s\S]|[^"\\])*)"?|([()]|#?')|([^\s()'";]+)/g
@@ -215,7 +228,32 @@ function same(a: Value, b: Value, spend: Spend): boolean {
   if (typeof a === 'number' && typeof b === 'number') return rounded(a) === rounded(b)
   if (isName(a) && isName(b)) return a.text === b.text
   if (a instanceof Pair && b instanceof Pair) return same(a.car, b.car, spend) && same(a.cdr, b.cdr, spend)
+  if (isLambda(a) && isLambda(b)) return alike(a, b, spend)
   return isList(a) && isList(b) && a.length === b.length && a.every((item, i) => same(item, b[i] ?? null, spend))
+}
+/** The variables a function uses from around it, by scope, from the inside out. */
+function remembered({ params, defaults, body, scope }: Lambda, end?: Scope): (readonly [Values, readonly string[]])[] {
+  const used = new Set<string>()
+  const look = (form: Value, own: readonly string[]) => {
+    if (isName(form)) { if (!own.includes(form.text)) used.add(form.text) }
+    else if (isList(form)) for (const item of form) look(item, own)
+  }
+  for (const form of body) look(form, params)
+  // A default sees only the names before its own.
+  for (const [i, form] of defaults.entries()) look(form, params.slice(0, params.length - defaults.length + i))
+  const found: (readonly [Values, readonly string[]])[] = []
+  for (let at = scope; at && at !== end; at = at.above) {
+    const names = [...at.values.keys()].filter((name) => used.delete(name))
+    if (names.length) found.push([at.values, names])
+  }
+  return found
+}
+/** A function never changes, only the variables it remembers do. So two are the
+ * same when they read the same and share those, as after a reload. */
+function alike(a: Lambda, b: Lambda, spend: Spend): boolean {
+  if (a.params.join(' ') !== b.params.join(' ') || !same(a.defaults, b.defaults, spend) || !same(a.body, b.body, spend)) return false
+  const [ours, theirs] = [remembered(a), remembered(b)]
+  return ours.length === theirs.length && ours.every(([values], i) => values === theirs[i]?.[0])
 }
 
 const builtins: Record<string, Work> = {
@@ -285,12 +323,16 @@ const most: ReadonlyMap<string, number> = new Map([
     'car', 'cdr', 'first', 'rest', 'last', 'reverse', ...paths.map((path) => `c${path}r`)].map((name) => [name, 1] as const),
   ...['mod', 'eq', 'equal', 'cons', 'member', 'assoc', 'nth'].map((name) => [name, 2] as const),
 ])
-const takes = (title: string, count: number, given: number) => Error(`${title} takes ${count || 'no'} value${count === 1 ? '' : 's'}, not ${given}.`)
+const takes = (title: string, most: number, given: number, least = most) =>
+  Error(`${title} takes ${least === most ? most || 'no' : least ? `${least} to ${most}` : `up to ${most}`} value${most === 1 ? '' : 's'}, not ${given}.`)
 /** These run a function they are given, by name or as a (lambda). */
 const callers = ['funcall', 'apply', 'mapcar', 'reduce', 'remove-if', 'remove-if-not'] as const
 type Caller = typeof callers[number]
-const forms = ['quote', 'function', 'if', 'cond', 'when', 'unless', 'and', 'or', 'let', 'let*', 'progn', 'dotimes', 'dolist', 'setq', 'defvar', 'lambda', 'defun'] as const
+const forms = ['quote', 'function', 'if', 'cond', 'when', 'unless', 'and', 'or', 'let', 'let*', 'progn', 'dotimes', 'dolist', 'setq', 'setf', 'incf', 'decf', 'defvar', 'lambda', 'defun'] as const
 type Form = typeof forms[number]
+/** These came later. What people had made by such a name stays theirs, until they forget it. */
+const later: readonly string[] = ['setf', 'incf', 'decf']
+const examples = { setf: '(setf (flow) 18)', incf: '(incf (flow) 2)', decf: '(decf (flow) 2)' } as const
 /** The names that belong to the language. */
 export const words: readonly string[] = [...forms, ...callers, ...Object.keys(builtins)]
 
@@ -299,21 +341,91 @@ export const steps = 300_000
 const tooLong = `That was still going after ${steps.toLocaleString('en')} steps, so I stopped it.`
 const depth = 1000
 
+/** Writes functions and values as text that makes them again.
+ *
+ * Every function and global is saved apart, because another tab may forget or
+ * replace one of them. Those that share a variable say so with a mark:
+ * (let (:k3f9x2 (n 3)) …) makes n in the scope of that mark, and every text with
+ * the mark means the same scope. */
+class Writer {
+  /** The text that last said what a variable holds. */
+  private readonly said = new Map<Values, Map<string, string>>()
+  private readonly marks: Map<Values, string>
+  private name = ''
+  constructor(private readonly shared: Map<string, Values>, private readonly locals: Scope) {
+    this.marks = new Map([...shared].map(([mark, values]) => [values, mark]))
+  }
+  defun(name: string, made: Lambda) {
+    this.name = `defun ${name}`
+    return this.around(made, `(defun ${name} ${code(made, show)})`)
+  }
+  defvar(name: string, value: Value) {
+    this.name = `defvar ${name}`
+    return `(defvar ${name} ${this.value(value)})`
+  }
+  value(value: Value): string {
+    if (isLambda(value)) return this.around(value, show(value))
+    if (!holdsLambda(value)) return (value && typeof value === 'object' ? "'" : '') + show(value)
+    // A list with functions in it is built again. A quote would leave only their text.
+    let left = longest
+    const text = (item: Value): string => {
+      if (--left < 0) throw Error('That is too long to write out.')
+      if (item instanceof Pair) return `(cons ${text(item.car)} ${text(item.cdr)})`
+      return isList(item) ? `(list ${item.map(text).join(' ')})` : this.value(item)
+    }
+    return text(value)
+  }
+  /** Puts a function into a (let) with the variables it remembers. */
+  private around(made: Lambda, text: string): string {
+    const own: string[] = [], shared: string[] = []
+    for (const [values, names] of remembered(made, this.locals)) {
+      const pairs = names.filter((name) => this.isNew(values, name)).map((name) => `(${name} ${this.value(values.get(name) ?? null)})`)
+      const mark = this.marks.get(values)
+      if (mark) shared.unshift(mark, ...pairs)
+      else own.push(...pairs)
+    }
+    return own.length + shared.length ? `(let (${[...own, ...shared].join(' ')}) ${text})` : text
+  }
+  /** Whether this text has yet to say what a variable holds. A second one that
+   * uses it, or a second place in this one, gives its scope a mark. */
+  private isNew(values: Values, name: string) {
+    const said = this.said.get(values) ?? new Map<string, string>()
+    this.said.set(values, said)
+    const last = said.get(name)
+    if (last !== undefined && !this.marks.has(values)) this.mark(values)
+    said.set(name, this.name)
+    return last !== this.name
+  }
+  private mark(values: Values) {
+    // Another tab makes marks too, so they are not counted up.
+    const mark = `:${Math.random().toString(36).slice(2, 8)}`
+    this.marks.set(values, mark)
+    this.shared.set(mark, values)
+  }
+}
+
 export class Lisp {
   readonly functions = new Map<string, Lambda>()
   private readonly globals: Scope = { values: new Map(), above: undefined }
   private readonly locals: Scope = { values: new Map(), above: this.globals }
   /** Locals of scenes before this one, to say where they went. */
   private readonly gone = new Map<string, Value>()
+  /** Scopes that several saved functions or globals use, by their mark. */
+  private readonly shared = new Map<string, Values>()
+  /** Functions from a save of an older version, which wrote all of one (let)
+   * into the text of each. */
+  private readonly together = new Set<string>()
   private restoring = false
   private left = 0
   private deep = 0
-  constructor(private readonly world: World) {}
+  /** `isPlace` tells which names of the world (setf) can change. */
+  constructor(private readonly world: World, private readonly isPlace: (name: string) => boolean = () => false) {}
 
   /** The value of the last form. `after` hears about each one in turn. */
   run(program: readonly Value[], after?: (form: Value, value: Value) => void): Value {
     this.left = steps
     this.deep = 0
+    if (!this.restoring) this.together.clear()
     let last: Value = null
     for (const form of program) {
       last = this.value(form, this.locals)
@@ -324,8 +436,14 @@ export class Lisp {
   /** Make again what was saved. A name that has come to mean something since
    * stays theirs, until they forget it. */
   restore(program: readonly Value[]) {
+    const before = new Map(this.functions)
     this.restoring = true
     try { this.run(program) } finally { this.restoring = false }
+    const made = [...this.functions].filter(([name, one]) => before.get(name) !== one)
+    for (const [name] of made) {
+      if (made.length > 1) this.together.add(name)
+      else this.together.delete(name)
+    }
   }
   /** What (defvar) made. */
   get globalNames(): readonly string[] {
@@ -363,54 +481,26 @@ export class Lisp {
       else if (isList(value)) for (const item of value) left.push(item)
       else if (value instanceof Pair) left.push(value.car, value.cdr)
     }
-    return [this.functions, this.gone, ...all]
+    return [this.functions, this.gone, this.shared, ...all]
   }
   /** Text that makes every function and global again, by name. The names say
    * setq because that made globals once. */
   get sources(): ReadonlyMap<string, string> {
-    const all = new Map<string, string>()
-    for (const [name, made] of this.functions) all.set(`defun ${name}`, this.source(name, made))
-    for (const [name, value] of this.globals.values) try { all.set(`setq ${name}`, `(defvar ${name} ${this.again(value)})`) } catch { /* It can't be written down. */ }
-    return all
+    return this.write((writer) => {
+      const all = new Map<string, string>()
+      // The next line changes this text of an old one, so that it is saved anew
+      // without the others. Else it would bring them back after they are forgotten.
+      for (const [name, made] of this.functions) all.set(`defun ${name}`, writer.defun(name, made) + (this.together.has(name) ? ' ; from an older version' : ''))
+      for (const [name, value] of this.globals.values) try { all.set(`setq ${name}`, writer.defvar(name, value)) } catch { /* It can't be written down. */ }
+      return all
+    })
   }
-  /** Functions from one (let) share what it holds, so each is written down
-   * with the others. */
-  private source(name: string, made: Lambda) {
-    const all = made.scope === this.locals ? [[name, made] as const]
-      : [...new Map(this.functions).set(name, made)].filter(([, { scope }]) => scope === made.scope)
-    return this.remembering(all.map(([, one]) => one), all.map(([own, { params, body }]) => `(defun ${own} (${params.join(' ')}) ${body.map(show).join(' ')})`).join(' '))
-  }
-  private again(value: Value, inside: readonly Lambda[] = []): string {
-    if (isLambda(value)) return this.remembering([value], show(value), inside)
-    if (holdsLambda(value)) return this.remade(value, inside)
-    return (value && typeof value === 'object' ? "'" : '') + show(value)
-  }
-  /** A list with functions in it is built again. A quote would leave only their text. */
-  private remade(value: Value, inside: readonly Lambda[]): string {
-    let left = longest
-    const text = (item: Value): string => {
-      if (--left < 0) throw Error('That is too long to write out.')
-      if (item instanceof Pair) return `(cons ${text(item.car)} ${text(item.cdr)})`
-      return isList(item) ? `(list ${item.map(text).join(' ')})` : this.again(item, inside)
-    }
-    return text(value)
-  }
-  /** Puts the text of functions from one place into a (let) with the values
-   * they remember. */
-  private remembering(made: readonly Lambda[], text: string, inside: readonly Lambda[] = []): string {
-    if (made.some((one) => inside.includes(one))) throw Error('That function remembers itself, so it can’t be saved. Use (defun).')
-    const used = new Set<string>()
-    for (const { params, body } of made) {
-      const look = (value: Value) => {
-        if (isName(value)) { if (!params.includes(value.text)) used.add(value.text) }
-        else if (isList(value)) value.forEach(look)
-      }
-      body.forEach(look)
-    }
-    const kept: string[] = []
-    for (let at = made[0]?.scope; at && at !== this.locals; at = at.above)
-      for (const [name, value] of at.values) if (used.delete(name)) kept.push(`(${name} ${this.again(value, [...inside, ...made])})`)
-    return kept.length ? `(let (${kept.join(' ')}) ${text})` : text
+  /** Only at the end is it known which scopes need a mark. If there are new
+   * ones, everything is written once more with them. */
+  private write<T>(work: (writer: Writer) => T): T {
+    const { size } = this.shared
+    const written = work(new Writer(this.shared, this.locals))
+    return this.shared.size === size ? written : this.write(work)
   }
   private readonly spend: Spend = (count) => {
     this.left -= count
@@ -439,10 +529,11 @@ export class Lisp {
     return all
   }
   private define(name: string, params: Value | undefined, body: readonly Value[], scope: Scope) {
-    if (words.includes(name) || (!this.restoring && !this.functions.has(name) && this.world(name))) throw Error(`${name} already means something. Pick another name.`)
+    const theirs = this.restoring || this.functions.has(name)
+    if (theirs ? words.includes(name) && !later.includes(name) : this.has(name)) throw Error(`${name} already means something. Pick another name.`)
     const made = this.lambda(params, body, scope)
     // It is saved as text, so it has to fit.
-    this.source(name, made)
+    this.write((writer) => writer.defun(name, made))
     this.functions.set(name, made)
   }
   /** Why a name means nothing here. It may have gone with its scene. */
@@ -450,7 +541,7 @@ export class Lisp {
     const last = this.gone.get(name)
     if (last === undefined) return otherwise
     let text = '…'
-    try { text = this.again(last) } catch { /* It can't be written down. */ }
+    try { text = this.write((writer) => writer.value(last)) } catch { /* It can't be written down. */ }
     return Error(`${name} belonged to the last scene. (defvar ${name} ${text.length > 60 ? '…' : text}) keeps it.`)
   }
 
@@ -464,9 +555,21 @@ export class Lisp {
     return step instanceof Rest ? this.value(step.form, step.scope) : step
   }
   private lambda(params: Value | undefined, body: readonly Value[], scope: Scope | undefined): Lambda {
-    const names = listOf('defun', params)
-    if (!names.every(isName)) throw Error('The names it takes go in parentheses, such as (defun rush (n) (flow n)).')
-    return { params: names.map((name) => name.text), body, scope }
+    const names: string[] = [], defaults: Value[] = []
+    let optional = false
+    for (const item of listOf('defun', params)) {
+      const [name, otherwise = null, ...more] = optional && isList(item) ? item : [item]
+      if (!isName(name) || more.length) throw Error(optional ? 'After &optional goes a name, or a name and its value, such as (defun rush (n &optional (m 2)) (flow (* n m))).'
+        : 'The names it takes go in parentheses, such as (defun rush (n) (flow n)).')
+      if (name.text === '&optional' && !optional) optional = true
+      // Older versions took any such word for a name.
+      else if (name.text.startsWith('&') && !this.restoring) throw Error(`${name.text} can’t go there. A function can have one &optional, such as (defun rush (n &optional (m 2)) (flow (* n m))).`)
+      else {
+        names.push(name.text)
+        if (optional) defaults.push(otherwise)
+      }
+    }
+    return { params: names, defaults, body, scope }
   }
   private find(name: string, scope: Scope | undefined): Scope | undefined {
     for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
@@ -491,14 +594,38 @@ export class Lisp {
     }
     if (!isList(form) || !form.length) return form
     const [head = null, ...rest] = form
-    if (isName(head) && among(forms, head.text)) return this.special(head.text, rest, scope)
+    if (isName(head) && among(forms, head.text) && !(later.includes(head.text) && this.made(head.text, scope))) return this.special(head.text, rest, scope)
     const args = () => rest.map((item) => this.value(item, scope))
     if (!isName(head)) return this.apply(this.value(head, scope), args(), 'It')
     const { text } = head
-    const local = this.find(text, scope)?.values.get(text)
-    if (isLambda(local)) return this.apply(local, args(), `(${text})`)
+    const own = this.made(text, scope)
+    if (own) return this.apply(own, args(), `(${text})`)
     if (!this.has(text)) throw this.missing(text, new UnknownName(text))
     return this.call(text, args())
+  }
+  /** The function people made by that name: in a variable, or with (defun). */
+  private made(name: string, scope: Scope): Lambda | undefined {
+    // What was saved is put together by the language itself, whatever they call (list).
+    const held = this.restoring ? undefined : this.find(name, scope)?.values.get(name)
+    return isLambda(held) ? held : this.functions.get(name)
+  }
+  /** Changes what a place holds: a name, or a call such as (flow) that takes the
+   * new value last. What stands in the call is worked out once. */
+  private change(form: 'setf' | 'incf' | 'decf', place: Value, scope: Scope, next: (now: () => Value) => Value): Value {
+    if (isName(place) && !place.text.startsWith(':')) {
+      const value = next(() => this.value(place, scope))
+      ;(this.find(place.text, scope) ?? this.locals).values.set(place.text, value)
+      return value
+    }
+    const [head = null, ...rest] = isList(place) ? place : []
+    const name = isName(head) ? head.text : ''
+    if (!name || (this.has(name) && !this.made(name, scope) && !this.isPlace(name)))
+      throw Error(`(${form}) can’t change ${name ? `(${name})` : isList(place) ? 'that' : show(place)}. It takes a name or a setting, as in ${examples[form]}.`)
+    const args = rest.map((item) => this.value(item, scope))
+    const run = (...more: readonly Value[]) => this.value([head, ...[...args, ...more].map((item) => [new Name('quote'), item])], scope)
+    const value = next(() => run())
+    run(value)
+    return value
   }
   private call(name: string, args: readonly Value[]): Value | Rest {
     const made = this.functions.get(name)
@@ -532,9 +659,13 @@ export class Lisp {
   private apply(fn: Value, args: readonly Value[], title: string): Value | Rest {
     if (isName(fn)) return this.call(fn.text, args)
     if (!isLambda(fn)) throw Error(`${show(fn)} is not a function.`)
-    const { params, body, scope } = fn
-    if (args.length !== params.length) throw takes(title, params.length, args.length)
-    return this.body(body, { values: new Map(params.map((name, i) => [name, args[i] ?? null])), above: scope ?? this.locals })
+    const { params, defaults, body, scope } = fn
+    const needed = params.length - defaults.length
+    if (args.length < needed || args.length > params.length) throw takes(title, params.length, args.length, needed)
+    const inner: Scope = { values: new Map(), above: scope ?? this.locals }
+    // A default can use the values before it.
+    for (const [i, name] of params.entries()) inner.values.set(name, i < args.length ? args[i] ?? null : this.value(defaults[i - needed] ?? null, inner))
+    return this.body(body, inner)
   }
   private special(form: Form, rest: readonly Value[], scope: Scope): Value | Rest {
     const [first = null, second = null, ...more] = rest
@@ -568,17 +699,28 @@ export class Lisp {
         return this.lambda(first, rest.slice(1), scope)
       case 'let': case 'let*': {
         if (isName(first)) throw new UnknownName(first.text, 'let')
-        // In let* each value can use the ones before it.
-        const inner: Scope = { values: new Map(), above: scope }
-        const values = listOf(form, first).map((pair): [string, Value] => {
+        const found: [Values, string, Value][] = []
+        const own: Values = new Map()
+        let values = own, above = scope
+        for (const pair of listOf(form, first)) {
           const [name, value = null] = isList(pair) ? pair : [pair]
           if (!isName(name)) throw Error(`(${form}) looks like (${form} ((n 5)) (flow n)).`)
-          const found = this.value(value, form === 'let' ? scope : inner)
-          if (form === 'let*') inner.values.set(name.text, found)
-          return [name.text, found]
-        })
-        for (const [name, value] of values) inner.values.set(name, value)
-        return this.body(rest.slice(1), inner)
+          if (pair === name && name.text.startsWith(':')) {
+            // A mark: what comes after it belongs to a scope that others share (see Writer).
+            values = this.shared.get(name.text) ?? new Map()
+            this.shared.set(name.text, values)
+            above = { values, above }
+            continue
+          }
+          // In let* each value can use the ones before it.
+          const made = this.value(value, form === 'let' ? scope : { values: own, above })
+          if (form === 'let*') values.set(name.text, made)
+          found.push([values, name.text, made])
+        }
+        // When saves of two tabs differ, the oldest one is right: both tabs know it
+        // and write it anew with every change.
+        for (const [home, name, value] of found) if (!this.restoring || !home.has(name)) home.set(name, value)
+        return this.body(rest.slice(1), { values: own, above })
       }
       case 'dolist': {
         const [name, list = null] = listOf('dolist', first)
@@ -610,6 +752,19 @@ export class Lisp {
           ;(this.find(name.text, scope) ?? this.locals).values.set(name.text, value)
         }
         return value
+      }
+      case 'setf': {
+        if (!rest.length || rest.length % 2) throw Error(`(setf) looks like ${examples.setf}.`)
+        let value: Value = null
+        for (let i = 0; i < rest.length; i += 2) value = this.change(form, rest[i] ?? null, scope, () => this.value(rest[i + 1] ?? null, scope))
+        return value
+      }
+      case 'incf': case 'decf': {
+        if (!rest.length || rest.length > 2) throw Error(`(${form}) looks like ${examples[form]}.`)
+        return this.change(form, first, scope, (now) => {
+          const by = rest.length > 1 ? number(form, this.value(second, scope)) : 1
+          return number(form, now()) + (form === 'incf' ? by : -by)
+        })
       }
       case 'defvar': {
         if (!isName(first) || rest.length !== 2) throw Error('(defvar) looks like (defvar calm 4).')
