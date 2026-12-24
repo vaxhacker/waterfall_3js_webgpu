@@ -62,7 +62,7 @@ const angel: readonly Form[] = [
   ...[-1, 1].flatMap((side) => [
     ...wing(side),
     shape('sleeve', [16, 14], [.07 * side, .742, 0], [.132 * side, .6, .035], side, [.02 * side, .634, .125]),
-    shape('ball', [10, 8], [.0085 * side, .665, .139], [.008, .034, .011], .25),
+    shape('ball', [10, 8], [.0095 * side, .676, .142], [.0095, .041, .013], .3),
   ]),
   shape('ball', [12, 8], [0, .806, .002], [.019, .05, .019], 0),
   shape('ball', [24, 16], [0, .876, .016], [.041, .054, .046], .16),
@@ -96,10 +96,10 @@ export function bowLines(tree: ChristmasTree, size: number) {
   for (const [turn, share] of [[-.36, .3], [.44, .25], [-1.3, .22], [1.42, .26], [2.8, .24]] as const) {
     const length = share * tree.height * Math.min(1.3, .4 + .6 * size / topperSize(tree.height, 1)), phase = 6.3 * roll(), marks = 18
     lines.push({
-      full: .8 * wide, notch: .8, line: Array.from({ length: marks + 1 }, (_, i) => {
-        const t = i / marks, angle = Math.PI / 2 - turn + .16 * Math.sin(5 * t + phase) * t, down = y - .1 * long - length * t, open = Math.min(1, 5 * t)
-        const r = .1 * long * (1 - t) + open * (skinAt(tree, down, angle) + wide * (.24 + .2 * Math.sin(13 * t + phase)))
-        return { at: [r * Math.cos(angle), down, r * Math.sin(angle)], out: [Math.cos(angle), .3, Math.sin(angle)], wide: .8 * wide * (.4 + .6 * Math.min(1, 6 * t)) }
+      full: .56 * wide, notch: .8, line: Array.from({ length: marks + 1 }, (_, i) => {
+        const t = i / marks, angle = Math.PI / 2 - turn + .3 * Math.sin(5 * t + phase) * t, down = y - .1 * long - length * t, open = Math.min(1, 5 * t)
+        const r = .1 * long * (1 - t) + open * (skinAt(tree, down, angle) + wide * (.26 + .22 * Math.sin(15 * t + phase)))
+        return { at: [r * Math.cos(angle), down, r * Math.sin(angle)], out: [Math.cos(angle), .3, Math.sin(angle)], wide: .56 * wide * (.4 + .6 * Math.min(1, 6 * t)) }
       }),
     })
   }
@@ -156,7 +156,7 @@ export const topper: XmasPart = {
         } else if (kind === 'Angel') for (const one of angel) put(one, tall.Angel * size)
         else put(shape('spire', [44, 96], [0, 0, 0]), tall['Glass spire'] * size)
         if (view === 'camera' || view === 'mirror') {
-          const middle = kind === 'Star' ? .46 : kind === 'Bow' ? .1 : kind === 'Angel' ? 2.1 : .55
+          const middle = kind === 'Star' ? .6 : kind === 'Bow' ? .1 : kind === 'Angel' ? 2.1 : .55
           draw('halo', { quads: 1 }, [at, size, middle, kind === 'Star' ? 1 : kind === 'Bow' ? .35 : .6])
         }
       },

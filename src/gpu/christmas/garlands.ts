@@ -48,10 +48,10 @@ export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarlan
   const rests: { angle: number; y: number; r: number }[] = []
   for (let u = 0; ;) {
     const angle = start + way * u, y = low + (high - low) * u, r = skinAt(tree, y, angle)
-    const span = (.1 + .078 * height) * (.4 + .6 * r / radius) * (.82 + .36 * roll()), step = Math.min(.85 / way, span / Math.hypot(way * r, high - low))
+    const span = (.13 + .115 * height) * (.4 + .6 * r / radius) * (.85 + .3 * roll()), step = Math.min(.85 / way, span / Math.hypot(way * r, high - low))
     let near: typeof tips[number] | undefined, turn = 0, least = 1
     for (const tip of tips) {
-      const up = (tip.y - y) / Math.min(.42 * (high - low) / turns, .5 * span)
+      const up = (tip.y - y) / Math.min(.3 * (high - low) / turns, .3 * span)
       if (Math.abs(up) > 1) continue
       const da = Math.atan2(Math.sin(tip.angle - angle), Math.cos(tip.angle - angle)), far = up * up + (da / (.36 * step * way)) ** 2
       if (far < least) { least = far; near = tip; turn = da }
@@ -66,7 +66,7 @@ export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarlan
   for (let swag = 0; swag + 1 < rests.length; swag++) {
     const a = rests[swag]!, b = rests[swag + 1]!, turn = b.angle - a.angle, level = turn * .5 * (a.r + b.r)
     // A steep piece hangs nearly straight. All go over the needles in front of them.
-    const sag = slack[kind] * (.65 + .7 * roll()) * level * level / Math.hypot(level, b.y - a.y), out = height ** .5 * (.004 + .012 * roll())
+    const sag = slack[kind] * (.65 + .7 * roll()) * level * level / Math.hypot(level, b.y - a.y), out = height ** .5 * (.01 + .014 * roll())
     const middle = skinAt(tree, .5 * (a.y + b.y) - sag, a.angle + .5 * turn) - .5 * (a.r + b.r)
     for (let i = 0; i < steps + (swag + 2 === rests.length ? 1 : 0); i++) {
       const t = i / steps, hang = hangAt(t), angle = a.angle + t * (b.angle - a.angle), y = a.y + t * (b.y - a.y) - sag * hang
@@ -151,7 +151,7 @@ export function drape(line: readonly SwagMark[], full: number, seed: number): Ma
 
 /** Sizes for a tree of this height, in meters. */
 export const garlandSize = (kind: XmasGarland, height: number) =>
-  kind === 'Tinsel' ? .02 + .0058 * height : kind === 'Beads' ? .0105 + .002 * height : .03 + .009 * height
+  kind === 'Tinsel' ? .02 + .0058 * height : kind === 'Beads' ? .011 + .0026 * height : .034 + .0105 * height
 /** A group of beads is one large and three small ones. Keep in step with xmasBead. */
 const beadGroup = 6.1
 

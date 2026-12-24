@@ -16,7 +16,7 @@ fn xmasTopTurned(q:vec3f,id:u32)->vec3f{
 // star, a cut line that lets the light out, and the bevel of the frame.
 const XMAS_STAR_K=array<f32,7>(0.,.5,.525,.59,.615,.93,1.);
 const XMAS_STAR_Z=array<f32,7>(.25,.12,.055,.055,.135,.07,.032);
-const XMAS_STAR_LIFT=.46; // its middle above the tip
+const XMAS_STAR_LIFT=.6; // its middle above the tip
 const XMAS_STAR_NOTCH=.42; // the inner corners
 fn xmasStarHigh(k:f32)->f32{
   var z=XMAS_STAR_Z[0];
@@ -78,7 +78,7 @@ fn xmasStarLocal(q:vec3f,id:u32,size:f32)->vec3f{return xmasTopPlace(id,xmasTopT
   // Light in the cuts, and what of it spills over the faces beside them.
   let spill=.2*exp(-abs(k-.557)*13.)+.1*exp(-abs(f.x)*26.)*smoothstep(.62,.2,k)+.035;
   m.glow=light*(open*mix(vec3f(2.6),vec3f(4.6,3.9,3.1),cut)+spill*gold*2.2)
-    +gold*xmasFill(v.local,id)*xmasSpark(v.local,m.n,xmasView(v.p),.21,10.)*.8*(1.-open);
+    +gold*(xmasFill(v.local,id)*.7+light*.3)*xmasRoom(reflect(-xmasView(v.p),m.n))*(1.-open);
   return xmasPixel(m,v.p,v.local,id,41.,v.pos);
 }
 
@@ -140,7 +140,7 @@ fn xmasFormAt(v:XmasForm,u:f32,t:f32)->vec3f{
       let c=v.at.xyz*s*s+2.*v.a.xyz*s*t+v.b.xyz*t*t;
       let frame=xmasFrame(normalize(2.*(v.a.xyz-v.at.xyz)*s+2.*(v.b.xyz-v.a.xyz)*t));
       let ring=frame*vec3f(cos(a),0.,sin(a));
-      let r=mix(.036,.034,t)*mix(.86,1.,smoothstep(0.,.3,t))*(1.+.06*cos(7.*a+9.*t)*t);
+      let r=mix(.037,.027,t)*mix(.86,1.,smoothstep(0.,.3,t))*(1.+.06*cos(7.*a+9.*t)*t);
       return c+ring*r+vec3f(0.,-.075*t*t*smoothstep(.1,-1.,ring.y),0.);
     }
     case XMAS_BALL:{
@@ -152,7 +152,7 @@ fn xmasFormAt(v:XmasForm,u:f32,t:f32)->vec3f{
     case XMAS_HAIR:{
       let b=3.14159*t;
       let d=vec3f(round.x*sin(b),cos(b),round.z*sin(b));
-      let face=smoothstep(.1,.5,d.z)*smoothstep(.72,.42,d.y);
+      let face=smoothstep(.5,.72,d.z)*smoothstep(.74,.56,d.y);
       let low=sat(-d.y);
       let wave=1.+.035*sin(11.*a)*sin(b);
       return v.at.xyz+vec3f(d.x*.055*(1.-.12*low),d.y*.06*(1.+1.9*low),d.z*.056*(1.-.35*low)-.012-.012*low)*wave*(1.-.42*face);
@@ -169,6 +169,15 @@ fn xmasFormAt(v:XmasForm,u:f32,t:f32)->vec3f{
       return v.at.xyz+vec3f(q.x,q.y*cos(v.a.w)-q.z*sin(v.a.w),q.z*cos(v.a.w)+q.y*sin(v.a.w));
     }
   }
+}
+/** Relief of the angel's face, seen from the front: brow, nose, closed lids and lips. */
+fn xmasFace(d:vec2f)->f32{
+  let x=abs(d.x);
+  let nose=.0075*exp(-pow(d.x/.0052,2.))*smoothstep(-.013,-.008,d.y)*smoothstep(.02,.0,d.y);
+  let eye=vec2f((x-.0155)/.0095,(d.y-.006)/.0062);
+  let lid=vec2f((x-.0155)/.0065,(d.y-.0045)/.0034);
+  let lips=vec2f(d.x/.0085,(d.y+.0225)/.0032);
+  return nose-.0055*exp(-dot(eye,eye))+.003*exp(-dot(lid,lid))+.0022*exp(-dot(lips,lips))*(1.-.7*exp(-pow((d.y+.0225)/.0008,2.)));
 }
 struct XmasFormOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) along:vec3f, @location(4) q:vec3f, @location(5) uv:vec2f, @location(6) @interpolate(flat) what:vec4f, @location(7) @interpolate(flat) size:vec2f }
 fn xmasFormUv(v:XmasForm)->vec2f{
@@ -232,6 +241,8 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       let radial=(level*h.x+cross(n,level)*h.y)/max(.05,r);
       m.n=normalize(mix(n,n-radial*(.75*r+.1)+cross(n,radial)*.4*sin(8.*spoke)*r,hollow));
       m.paint=mix(m.paint,metal,hollow*.8);
+      // The long point is twisted while it is soft.
+      m.n=normalize(m.n+level*.5*point*sin(6.*a+70.*y)*smoothstep(.02,.004,pixel));
       // Bands of fine white frost beside the bulbs' widest place.
       let frost=smoothstep(.004,.001,abs(abs(y-.375)-.034)-.003)+smoothstep(.004,.001,abs(abs(y-.175)-.078)-.004);
       m.metal=mix(.94,.1,sat(frost));
@@ -241,7 +252,7 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       let clear=1.-sat(frost);
       let to=reflect(-view,m.n);
       let below=xmasFill(v.local,id)*smoothstep(.15,-.7,to.y)*1.4;
-      m.glow=m.paint*(below*clear+light*(.05+.75*pow(1.-nv,3.)+.35*point*smoothstep(1.05,.5,y)))
+      m.glow=m.paint*((below+(xmasFill(v.local,id)+light*.4)*.5*xmasRoom(to))*clear+light*(.05+.75*pow(1.-nv,3.)+.35*point*smoothstep(1.05,.5,y)))
         +mix(vec3f(1.),m.paint,.4)*(light*.7+below)*2.4*xmasSpark(v.local,m.n,view,.61,90.)*clear;
     }
     case XMAS_GOWN:{
@@ -258,22 +269,33 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       m.thin=.35*(1.-trim);
       m.open=mix(1.,.45+.55*fold,sat(3.*fall));
       // The lamp is under her skirt, and the cloth glows where it is single.
-      m.glow=light*(1.-trim)*vec3f(1.,.8,.55)*(.12+.95*fold*fold*smoothstep(0.,.5,fall)*(1.-.45*fall)+.25*(1.-nv))
-        +light*metal*trim*.35;
+      let skirt=smoothstep(0.,.5,fall);
+      // Her sleeves shade what is under them.
+      let under=1.-.6*smoothstep(.5,.6,y)*smoothstep(.76,.7,y)*smoothstep(-.02,.05,v.q.z);
+      m.open*=under;
+      m.glow=light*(1.-trim)*vec3f(1.,.8,.55)*(.95*fold*fold*skirt*(1.-.45*fall)+(.05+.14*xmasRoom(reflect(-view,n)))*under)
+        +light*metal*trim*.45*xmasRoom(reflect(-view,n));
     }
     case XMAS_SLEEVE:{
       m.paint=mix(ivory,metal,smoothstep(.93,.95,v.uv.y));
       m.metal=mix(.12,.95,smoothstep(.93,.95,v.uv.y));
       m.rough=.42;
       m.coat=.8;
-      m.glow=light*ivory*(.14+.3*(1.-nv));
+      m.glow=light*mix(ivory*(.05+.16*xmasRoom(reflect(-view,n))),metal*.4,smoothstep(.93,.95,v.uv.y));
     }
     case XMAS_BALL:{
       m.paint=vec3f(.86,.66,.5);
       m.metal=0.;
       m.rough=.45;
       m.coat=.7;
-      m.glow=light*m.paint*(.16+.25*pow(1.-nv,2.));
+      // The head, the one with a lean of its own, has a calm carved face with closed eyes.
+      if(v.size.x>.1&&v.size.x<.2){
+        let d=v.q-vec3f(0.,.876,.016);
+        let w=max(.0012,pixel);
+        let bend=vec2f(xmasFace(d.xy+vec2f(w,0.))-xmasFace(d.xy-vec2f(w,0.)),xmasFace(d.xy+vec2f(0.,w))-xmasFace(d.xy-vec2f(0.,w)))/(2.*w);
+        m.n=normalize(m.n-xmasTopTurned(vec3f(bend,0.),id)*smoothstep(.01,.03,d.z));
+      }
+      m.glow=light*m.paint*(.05+.17*xmasRoom(reflect(-view,m.n))+.12*sat(m.n.y));
     }
     case XMAS_HAIR:{
       let strand=(noise(vec2f(v.uv.x*300.,v.uv.y*14.))-.5)*smoothstep(.01,.002,pixel);
@@ -281,7 +303,7 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       m.rough=.38;
       m.metal=.8;
       m.n=normalize(n+across*strand*.8);
-      m.glow=light*metal*(.1+.3*pow(1.-nv,2.));
+      m.glow=light*metal*(.05+.35*xmasRoom(reflect(-view,m.n)));
     }
     case XMAS_FEATHER:{
       let x=2.*v.uv.x-1.;
@@ -298,7 +320,7 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       m.n=normalize(n+along*.16*barb+across*.35*x);
       // Each lies partly under the ones above it.
       m.open=mix(.35,1.,smoothstep(.05,.6,t))*(1.-.2*abs(x));
-      m.glow=light*mix(ivory,metal,.4)*(.1+.3*t*t)*m.open;
+      m.glow=light*mix(ivory,metal,.4)*(.05+.2*t*t+.14*xmasRoom(reflect(-view,m.n)))*m.open;
     }
     case XMAS_RING:{m.glow=light*vec3f(3.4,3.,2.4)*(.4+.6*nv);}
     default:{m.glow=light*metal*.12*smoothstep(-.3,.1,v.q.y);}

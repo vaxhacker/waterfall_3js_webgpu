@@ -46,6 +46,23 @@ fn xmasSpark(local:vec3f,n:vec3f,view:vec3f,seed:f32,tight:f32)->f32{
   return sum;
 }
 
+/** What polished metal sees around a tree at night: the lit boughs below it and
+ * three broad pools of light, so that every face has a tone of its own. */
+fn xmasRoom(to:vec3f)->f32{
+  return .1+.5*smoothstep(.2,-.7,to.y)+1.1*pow(sat(dot(to,vec3f(.61,.4,.68))),5.)
+    +.8*pow(sat(dot(to,vec3f(-.86,.2,.47))),7.)+.8*pow(sat(dot(to,vec3f(.12,.35,-.93))),5.);
+}
+/** Satin shines in bands across its threads, where it bends. */
+fn xmasSheen(n:vec3f,along:vec3f,view:vec3f)->f32{
+  var sum=0.;
+  for(var i=0.;i<3.;i+=1.){
+    let to=vec3f(.9*sin(.7+2.1*i),.44,.9*cos(.7+2.1*i));
+    let t=dot(along,normalize(to+view));
+    sum+=pow(max(0.,1.-t*t),22.)*sat(.15+dot(n,to));
+  }
+  return sum;
+}
+
 struct XmasTinselOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) around:vec3f, @location(4) up:f32, @location(5) @interpolate(flat) id:u32, @location(6) @interpolate(flat) seed:f32 }
 /** A strip of foil that stands out from the thread. */
 @vertex fn xmasTinselVS(v:XmasPiece)->XmasTinselOut{
@@ -123,7 +140,7 @@ struct XmasBeadOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   // The lamps around it lie as bright points on a body that is lightest at its rim.
   let nv=sat(dot(n,view));
   let fill=xmasFill(v.local,v.id)*m.open;
-  m.glow=fill*(own.rgb*(.1+.5*(1.-nv)*(1.-nv)+.55*xmasSpark(v.local,n,view,v.seed,5.))+mix(vec3f(1.),own.rgb,.5)*3.2*xmasSpark(v.local,n,view,v.seed,mix(70.,16.,own.w)));
+  m.glow=fill*(own.rgb*(.2+.35*xmasRoom(reflect(-view,n))+.4*(1.-nv)*(1.-nv)+.4*xmasSpark(v.local,n,view,v.seed,5.))+mix(vec3f(1.),own.rgb,.5)*3.2*xmasSpark(v.local,n,view,v.seed,mix(70.,16.,own.w)));
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
@@ -184,7 +201,9 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   let velvet=cloth.rgb*(.42+1.5*pow(1.-nv,1.7)+.5*nap*smoothstep(.004,.001,pixel));
   // Threads of satin run along it and stretch its shine across.
   let thread=(noise(vec2f(v.uv.x*full*2600.,v.uv.y*90.))-.5)*smoothstep(.0011,.0003,pixel);
-  let satin=cloth.w<.5;
+  // A bow is satin on both sides.
+  let bow=v.what.y;
+  let satin=cloth.w<.5||bow>0.;
   m.paint=select(velvet,cloth.rgb*(1.+.25*thread),satin);
   m.rough=select(.95,.34,satin);
   m.metal=select(0.,.6,satin);
@@ -192,7 +211,7 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   m.thin=.2;
   if(satin){m.n=normalize(n+across*thread*.35);}
   let weave=sin(v.uv.y*3900.)*sin(v.uv.x*full*2300.)*smoothstep(.0008,.0002,pixel);
-  let metal=max(band,select(1.,0.,face));
+  let metal=max(band,select(1.-bow,0.,face));
   let bump=select(-1.,1.,v.uv.x>0.)*band*smoothstep(1.-.6*edge,1.,u)*.9;
   m.paint=mix(m.paint,trim*(1.+.3*weave),metal);
   m.metal=mix(m.metal,.95,metal);
@@ -200,6 +219,8 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   m.coat=mix(m.coat,1.,metal);
   m.n=normalize(m.n+across*bump+along*.18*weave*metal);
   m.open=xmasFree(n,v.local)*(1.-.45*sat(v.uv.z)*(.5+.5*cos(8.6*v.uv.x)));
-  m.glow=m.paint*xmasFill(v.local,v.id)*m.open*(.1+metal*xmasSpark(v.local,m.n,view,.37,8.))+m.paint*xmasTopLight()*v.what.y*(.25+.5*metal);
+  let fill=xmasFill(v.local,v.id)+xmasTopLight()*bow*.55;
+  let shine=select(0.,.75*xmasSheen(m.n,along,view),satin)*(1.-metal);
+  m.glow=fill*m.open*(m.paint*(.1+.8*metal*xmasRoom(reflect(-view,m.n)))+mix(vec3f(.5),m.paint,.75)*shine);
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
