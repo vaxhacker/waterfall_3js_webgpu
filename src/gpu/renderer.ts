@@ -114,6 +114,8 @@ import { deerLimit } from '../sim/placed-deer'
 import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/air'
 import { patience, RedwoodGrove } from './redwoods/grove'
 import { wooded } from './redwoods/sites'
+import { ChristmasTrees } from './christmas/trees'
+import type { TreeMonitor } from './christmas/monitor'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -221,6 +223,7 @@ function softBamboo(s: Settings) {
 }
 
 const noSphereCasts = new Float32Array(20)
+const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
 
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
 
@@ -415,6 +418,8 @@ export class Renderer {
   /** The deer, while a scene has any. */
   deer?: DeerHerd
   private redwoods?: RedwoodGrove
+  /** The Christmas trees, while a scene has any. */
+  christmas?: ChristmasTrees
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -753,6 +758,7 @@ export class Renderer {
       this.looks.prepare(giant ? 'sequoias' : 'redwoods', ` ${shaped}`, done)
       if (shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
     }
+    if (s.xmasTrees) p.warmXmas(!edit && s.shadows, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1119,6 +1125,13 @@ export class Renderer {
     }))
     if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
   }
+  /** One Christmas tree of its own, for a window. */
+  paintTree(screen: TreeMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false)))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: p.xmas }, force)
+  }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
@@ -1140,7 +1153,7 @@ export class Renderer {
   }
   /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1189,6 +1202,7 @@ export class Renderer {
     this.moss?.destroy()
     this.deer?.destroy()
     this.redwoods?.destroy()
+    this.christmas?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1767,6 +1781,14 @@ export class Renderer {
     // Where shadows are turned on later, the trees stay as they are until theirs can be drawn.
     const shaded = shows('redwood shadows', wooded && s.shadows, '', () => p.warmRedwoodShadows())
     const grain = this.miniature ? 0 : q + 1
+    if (s.xmasTrees) this.christmas ??= new ChristmasTrees(device, p.xmasFrame)
+    else if (this.christmas) {
+      this.christmas.destroy()
+      delete this.christmas
+    }
+    this.christmas?.plant(s, this.land, this.area)
+    const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
+    christmas?.update(s, sim.time, wait || opening)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2349,7 +2371,7 @@ export class Renderer {
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0])
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2415,6 +2437,7 @@ export class Renderer {
         iceCone?.revision,
         deer?.revision,
         redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
+        christmas?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2559,6 +2582,11 @@ export class Renderer {
         pass.setBindGroup(0, this.plantSun)
         redwoods.shine(light, grain)
         redwoods.draw(pass, 'sun', (key, { sun }) => sun ? p.redwoodSun(key) : undefined)
+      }
+      if (christmas) {
+        pass.setBindGroup(0, this.plantSun)
+        christmas.all('sun', this.miniature ? 0 : q + 1)
+        christmas.draw(pass, 'sun', (key, { sun }) => sun ? p.xmasSun(key) : undefined)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2766,6 +2794,8 @@ export class Renderer {
           deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
         redwoods?.draw(pass, 'around', (key) => p.redwood(key))
+        christmas?.all('around', 0)
+        christmas?.draw(pass, 'around', (key) => p.xmas(key))
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
@@ -2889,10 +2919,14 @@ export class Renderer {
         redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
         redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)))
       }
+      const trimmed = i ? 'mirror' : 'camera'
+      christmas?.aim(trimmed, s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)), true)
       // Soft edges of moss blend over the stone and the sky behind it.
       if (this.moss) {
         pass.setBindGroup(1, this.moss.groups[i]!)

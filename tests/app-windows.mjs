@@ -39,6 +39,7 @@ export const apps = {
   pelt: 'pelt-studio',
   hush: 'hush-studio',
   oldgrowth: 'old-growth-studio',
+  tinsel: 'tinsel-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',
   birds: 'aviary-studio',

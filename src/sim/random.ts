@@ -60,6 +60,8 @@ import { palmChoices, palmDefaults, palmDials } from './palms'
 import { mossChoices, mossDefaults, mossDials } from './moss'
 import { deer, deerChoices } from './deer'
 import { redwoodChoices, redwoods } from './redwoods'
+import { xmas, xmasChoices } from './christmas'
+import { placedTreesDefaults } from './placed-trees'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -415,6 +417,9 @@ export const lockGroups = {
     ...keys(placedDeerDefaults),
     ...keys(deer.defaults),
     ...keys(deerChoices),
+    ...keys(placedTreesDefaults),
+    ...keys(xmas.defaults),
+    ...keys(xmasChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -944,6 +949,8 @@ const fixed = new Set<keyof Settings>([
   ...keys(placedDeerDefaults),
   ...keys(deer.defaults),
   ...keys(redwoods.defaults),
+  ...keys(placedTreesDefaults),
+  ...keys(xmas.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -1143,7 +1150,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
         !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key) &&
-        !Object.hasOwn(redwoodChoices, key))
+        !Object.hasOwn(redwoodChoices, key) && !Object.hasOwn(xmasChoices, key))
         // Without the newest formation, so that a seed keeps making the scene it always made.
         Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)

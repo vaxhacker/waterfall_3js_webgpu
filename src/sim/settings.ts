@@ -62,6 +62,8 @@ import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { waterStain } from './water-stain'
 import { placedDeerDefaults } from './placed-deer'
+import { placedTreesDefaults } from './placed-trees'
+import { xmas, xmasChoices, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from './christmas'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { rockSlide } from './rock-slide'
@@ -1072,6 +1074,7 @@ export const controls = {
   ...waterStain.controls,
   ...iceCone.controls,
   ...redwoods.controls,
+  ...xmas.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1138,6 +1141,12 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     redwoodKind: RedwoodKind
     redwoodPlace: RedwoodPlace
     redwoodLog: RedwoodLog
+    xmasKind: XmasKind
+    xmasLightColor: XmasLightColor
+    xmasLightShow: XmasLightShow
+    xmasTheme: XmasTheme
+    xmasTopper: XmasTopper
+    xmasGarland: XmasGarland
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1151,6 +1160,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     scriptureWords: string
     /** Placed deer as one short text, see placed-deer.ts. */
     deer: string
+    /** Placed Christmas trees as one short text, see placed-trees.ts. */
+    xmasTrees: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1314,6 +1325,9 @@ export const defaults: Settings = {
   ...iceCone.defaults,
   ...redwoods.defaults,
   ...redwoodChoices,
+  ...placedTreesDefaults,
+  ...xmas.defaults,
+  ...xmasChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

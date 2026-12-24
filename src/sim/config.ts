@@ -44,6 +44,8 @@ import { palmKinds, palmPlaces } from './palms'
 import { lichenKinds, mossKinds } from './moss'
 import { deerKinds } from './deer'
 import { redwoodKinds, redwoodLogs, redwoodPlaces } from './redwoods'
+import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from './christmas'
+import { readTrees } from './placed-trees'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -134,6 +136,12 @@ const choices = {
   redwoodKind: redwoodKinds,
   redwoodPlace: redwoodPlaces,
   redwoodLog: redwoodLogs,
+  xmasKind: xmasKinds,
+  xmasLightColor: xmasLightColors,
+  xmasLightShow: xmasLightShows,
+  xmasTheme: xmasThemes,
+  xmasTopper: xmasToppers,
+  xmasGarland: xmasGarlands,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -311,9 +319,10 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks' || key === 'deer' || key === 'surgePattern') {
+    if (key === 'rocks' || key === 'deer' || key === 'xmasTrees' || key === 'surgePattern') {
       if (key === 'rocks') readRocks(value)
       else if (key === 'deer') readDeer(value)
+      else if (key === 'xmasTrees') readTrees(value)
       else readPattern(value)
       result[key] = value
     } else if (key === 'scriptureWords') {

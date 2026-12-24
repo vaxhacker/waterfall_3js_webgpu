@@ -22,6 +22,7 @@ import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
 import { deer, deerChoices, deerKinds } from '../sim/deer'
 import { redwoodChoices, redwoodKinds, redwoodLogs, redwoodPlaces, redwoods } from '../sim/redwoods'
+import { xmas, xmasChoices, xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from '../sim/christmas'
 import {
   themes,
   planetTypes,
@@ -109,6 +110,12 @@ export const choices = {
   redwoodKind: ['Kind of redwood', redwoodKinds],
   redwoodPlace: ['Where they stand', redwoodPlaces],
   redwoodLog: ['Fallen log', redwoodLogs],
+  xmasKind: ['Kind of Christmas tree', xmasKinds],
+  xmasLightColor: ['Color of the tree lights', xmasLightColors],
+  xmasLightShow: ['Movement of the tree lights', xmasLightShows],
+  xmasTheme: ['Colors of the decorations', xmasThemes],
+  xmasTopper: ['Tree topper', xmasToppers],
+  xmasGarland: ['Garland', xmasGarlands],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -227,7 +234,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -336,6 +343,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ])),
   ...Object.fromEntries(Object.keys(mossDefaults).map(key => [
     key, 'moss lichen peat feather cushion old man beard crust green damp stone growth',
+  ])),
+  ...Object.fromEntries(['xmasTrees', ...Object.keys(xmasChoices), ...Object.keys(xmas.controls)].map(key => [
+    key, 'christmas tree xmas holiday noel yule fir spruce decorations ornaments baubles fairy lights tinsel garland star angel presents gifts',
   ])),
   growthWet: 'dampness wet shade moss lichen mold',
   propGrowth: 'overgrown structures ruins walls masonry moss lichen',

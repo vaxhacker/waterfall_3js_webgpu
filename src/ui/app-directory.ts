@@ -183,6 +183,10 @@ const entries = {
     'old growth redwoods giant redwood sequoia sequoias big trees tall trees forest grove plants trunk bark log heartwood',
     'M9 22q1.5-3 1.5-9V2h3v11q0 6 1.5 9M4 22h16M10.5 6 6 8M13.5 5l4.5 2M10.5 10l-3.5 1.5M13.5 9l3.5 1.5',
   ],
+  tinsel: [
+    'christmas tree trees xmas noel tannenbaum weihnachten yule navidad holiday holidays fairy lights string lights baubles bauble ornaments ornament decorations garland beads ribbon star angel bow topper presents gifts toy train fir spruce snow santa advent december',
+    'M12 1.5V5M12 5 6.5 11H9L4.5 17H19.5L15 11H17.5ZM12 17v5M9 22h6',
+  ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning thunderstorm wind windy clouds winter',
     'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
@@ -306,7 +310,7 @@ const columns = [
     ['Tools', toolAppIds],
   ],
   [
-    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'oldgrowth', 'pelt', 'hush', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
     ['Video', ['bash', 'demo', 'julia', 'saver']],
   ],

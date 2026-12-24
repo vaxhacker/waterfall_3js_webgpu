@@ -152,6 +152,7 @@ export async function checkLauncher(root, page, apps) {
     ['lichen', 'pelt'],
     ['antlers', 'hush'],
     ['giant redwood', 'oldgrowth'],
+    ['tannenbaum', 'tinsel'],
     ['steel pan', 'steel'],
     ['ambient chord', 'drone'],
   ]) {

@@ -9,6 +9,8 @@ import { mixerDefaults } from './mixer'
 import { palmDefaults } from './palms'
 import { mossDefaults } from './moss'
 import { placedDeerDefaults } from './placed-deer'
+import { placedTreesDefaults } from './placed-trees'
+import { xmas, xmasChoices } from './christmas'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { redwoodChoices, redwoods } from './redwoods'
@@ -61,4 +63,7 @@ export const laterDefaults = {
   ...iceCone.defaults,
   ...redwoods.defaults,
   ...redwoodChoices,
+  ...placedTreesDefaults,
+  ...xmas.defaults,
+  ...xmasChoices,
 }

@@ -300,6 +300,7 @@ struct Globals {
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
   redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
+  treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
@@ -725,7 +726,38 @@ fn gradeTarget(c:vec3f,grade:vec4f)->vec3f{
  let painted=grade.rgb*(.018+light*2.4)+c*.07;
  return mix(c,painted,grade.w);
 }
+// Christmas trees glow over their whole height. The nearest part of the glow
+// lights what is around them for a few meters, and smooth things mirror all of it.
+fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
+  let ray=reflect(-view,n);
+  let level=dot(ray.xz,ray.xz)+1e-5;
+  let mirror=(1.-rough)*(1.-rough)*(.05+.95*pow(1.-sat(dot(n,view)),5.));
+  // Light goes into clear water and glass and mostly stays there.
+  let paint=albedo*(.2+.8*smoothstep(.12,.4,rough));
+  var sum=vec3f(0.);
+  for(var i=0u;i<7u;i++){
+    let foot=g.treeLamps[2u*i];
+    if(foot.w<=0.){break;}
+    let lamp=g.treeLamps[2u*i+1u];
+    let d=warp(vec3f(foot.x,clamp(p.y+.8*lamp.w,foot.y,foot.y+foot.w),foot.z))-p;
+    let far=length(d);
+    let gap=max(0.,far-lamp.w);
+    let near=1./((.4+gap*gap)*(1.+.08*gap*gap));
+    // How high the mirrored ray passes the tree, and how far beside its middle.
+    let along=max(0.,dot(d.xz,ray.xz))/level;
+    let up=(p.y+ray.y*along-foot.y)/foot.w;
+    let miss=distance(d.xz,ray.xz*along)/(lamp.w*max(.3,1.3-up)+.5*rough*far);
+    let image=exp(-2.5*miss*miss)*smoothstep(-.35,.05,up)*smoothstep(1.3,.7,up);
+    sum+=lamp.rgb*(paint*near*(.1+.9*sat(.25+.75*dot(n,d)/max(.001,far)))+mirror*image*2.4/foot.w);
+  }
+  // The brighter the day, the less of it the eye sees.
+  return sum/(1.+.16*max(0.,solarColor().g*g.droplet.w-1.3));
+}
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
+  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return hearthLight(p,n,view,albedo,rough);}
+  return hearthLight(p,n,view,albedo,rough)+treeLight(p,n,view,albedo,rough);
+}
+fn hearthLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
   let h=g.fire.y*max(.03,g.smoke.w);
   let speed=g.combustion.y*sqrt(g.physics.x*h);

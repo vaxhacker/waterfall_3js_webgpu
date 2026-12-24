@@ -1,0 +1,19 @@
+.exact {
+  flex: none;
+  box-sizing: border-box;
+  width: 9ch;
+  height: auto;
+  margin: 0;
+  padding: var(--value-pad, 2px 3px);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--aqua);
+  background: none;
+  font: 550 var(--value-size, 12px)/15px var(--desk-font, inherit);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: text;
+}
+.exact:hover { border-color: color-mix(in srgb, var(--aqua) 55%, transparent); }
+.exact:focus { background: var(--desk-field-bg, #0006); color: var(--desk-field-ink, var(--aqua)); }
+.exact:disabled { opacity: 1; cursor: default; }
