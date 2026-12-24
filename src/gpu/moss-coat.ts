@@ -103,7 +103,7 @@ export class MossCoat {
       ] }))
     }
     this.strands.survey(cmd, key, supports, this.scenes[0]!)
-    views.forEach((_, i) => this.strands!.pick(cmd, i, this.scenes[i]!))
+    views.forEach((_, i) => { this.strands!.pick(cmd, i, this.scenes[i]!) })
   }
   /** Draw what stands off the coat, once `stand` has placed it. */
   drawStrands(pass: GPURenderPassEncoder, pipeline: () => GPURenderPipeline, view: number) {

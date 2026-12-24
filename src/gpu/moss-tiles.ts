@@ -80,8 +80,9 @@ export class MossTiles {
     }
     const { device, side } = this
     const passes = passesFor(device)
-    const scratch = this.scratch ??= device.createTexture({ label: 'Moss heights', size: [side, side], format: rough,
+    this.scratch ??= device.createTexture({ label: 'Moss heights', size: [side, side], format: rough,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
+    const { scratch } = this
     const paint = (view: GPUTextureView, pipeline: GPURenderPipeline, layer: number, group?: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({ label: 'Moss tiles', colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store' }] })
       pass.setPipeline(pipeline)
