@@ -96,24 +96,22 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   let n=lay.n;
   let m=lay.m;
   let facing=max(.05,-dot(ray,n));
-  let up=mossUp(n);
-  let side=cross(n,up);
   var out=Shoots(false,start,n,n,.5,.5,1.,1.,0.,0.,start,start,0.);
-  let steps=max(1.,round(moss.detail.x*lay.coarse));
   // On a round stone the ray may miss the ground, and leaves the raised surface
   // again as far behind its nearest point as that lies ahead.
   let meets=facing*facing-2.*bend*lift;
   let run=min(.6,select(2.*facing/max(bend,1e-3),2.*lift/(facing+sqrt(max(0.,meets))),meets>0.));
+  // A ray that comes straight down passes few cushions.
+  let steps=max(1.,min(moss.detail.x,2.+run*sqrt(max(0.,1.-facing*facing))/(.09*m.cell))*lay.coarse);
   let way=Way(start,ray,n,normalize(ray+n*facing+1e-6),lift,facing,bend);
   var t=0.;
   var before=0.;
   var gap=lift;
-  var pile=Pile(0.,0.,0.,0.,start);
+  var pile=Pile(0.,0.,0.,0.,vec3f(0.),start);
   var found=false;
-  for(var i=1.;i<=steps;i+=1.){
-    // Steps shorten toward the stone, where the lower cushions stand.
-    let next=run*select(i/steps,.62,steps==1.);
-    pile=mossPile(wayFoot(way,next),lay);
+  for(var i=1.;i<steps+1.;i+=1.){
+    let next=run*select(min(1.,i/steps),.62,steps==1.);
+    pile=mossHeap(wayFoot(way,next),lay,false);
     let g1=wayHigh(way,next)-pile.high;
     if(g1<=0.||steps==1.){
       found=pile.high>-m.shoot*.8*lay.depth;
@@ -136,10 +134,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   }
   let hit=start+ray*t;
   let foot=wayFoot(way,t);
-  let e=max(pixel*1.5,m.cell*.045);
-  let a=mossPile(foot+up*e,lay).high-pile.high;
-  let b=mossPile(foot+side*e,lay).high-pile.high;
-  let dome=normalize(n-(up*a+side*b)/e);
+  let dome=normalize(n-pile.slope);
   out.pile=dome;
   out.foot=foot;
   out.home=pile.home;
@@ -162,7 +157,8 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   let skim=ray-dome*dot(ray,dome);
   let slide=vec2f(dot(skim,across),-dot(skim,along));
   let slant=max(.2,-dot(ray,dome));
-  let hops=select(1.,moss.detail.x,near>.05);
+  // Shoots a pixel or two wide need few looks.
+  let hops=max(1.,ceil(moss.detail.x*smoothstep(.05,.8,near)));
   // Shoots a few pixels wide are soft to the eye, with no black between them.
   let crisp=1.-smoothstep(.04,.2,pixel/(m.shoot*moss.form.y));
   var s=0.;
@@ -318,8 +314,9 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   // marks that are a few pixels wide.
   let level=log2(max(pixel,.0004)*3./.004);
   let octave=floor(level);
-  let grown=mix(faceNoise(s.p,n,250.*exp2(-octave),19.),faceNoise(s.p,n,125.*exp2(-octave),19.),level-octave)-.5;
   let far=smoothstep(.12,.5,pixel/(m.shoot*moss.form.y));
+  var grown=0.;
+  if(far>0.){grown=mix(faceNoise(s.p,n,250.*exp2(-octave),19.),faceNoise(s.p,n,125.*exp2(-octave),19.),level-octave)-.5;}
   let young=sat(mix(.42,s.young,near)+.8*far*grown);
   let high=sat(mix(.6,s.high,near)+.45*far*grown);
   var color=mossPigment(m,high,young,s.round,own,other,broad,red,dry);
@@ -334,7 +331,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
     let toward=g.sun.xyz-n*dot(g.sun.xyz,n);
     let rise=max(.12,dot(g.sun.xyz,n));
     let foot=s.p-n*dot(s.p-s.foot,n);
-    let ahead=mossPile(foot+toward*reach,lay).high-dot(s.p-s.foot,n)-rise*reach;
+    let ahead=mossHeap(foot+toward*reach,lay,false).high-dot(s.p-s.foot,n)-rise*reach;
     shade*=1.-.8*lay.coarse*smoothstep(.0,.012,ahead);
   }
   let snow=unmelted(s.p)*g.ice.z*smoothstep(.31,.93,s.normal.y+.42*broad);
@@ -372,7 +369,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   // Seen edge-on a pixel is long. Shoots are filtered between its two sides,
   // or they would break up into streaks.
   let long=sqrt(pixel*clamp(max(length(across),length(down))*g.sampling.x,pixel,9.*pixel));
-  if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
+  if(v.ground.y<=0.||(g.detail.z>0.&&v.p.y<poolStage())){discard;}
   let n=normalize(v.normal);
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let facing=dot(n,view);

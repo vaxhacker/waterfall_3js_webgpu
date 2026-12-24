@@ -24,7 +24,19 @@ fn mossBuild(kind:u32)->Moss{
 
 // The pile: cushions that lean on each other, with lumps on them.
 
-struct Dome { high:f32, seed:f32, home:vec3f }
+struct Dome {
+  high:f32, seed:f32,
+  slope:vec3f, // how the height climbs along the stone
+  home:vec3f,
+}
+// Three chances from one seed.
+fn mossChance(x:f32)->vec3f{
+  var p=fract(vec3f(x)*vec3f(.1031,.1030,.0973));
+  p+=dot(p,p.yzx+33.33);
+  return fract((p.xxy+p.yzz)*p.zyx);
+}
+// smoothstep over the next third
+fn mossRise(start:f32,x:f32)->f32{let t=sat((x-start)*2.94);return t*t*(3.-2.*t);}
 fn mossUp(n:vec3f)->vec3f{
   let up=vec3f(.02,1.,.013);
   return normalize(up-n*dot(up,n)+n.zxy*.02);
@@ -33,44 +45,54 @@ fn mossUp(n:vec3f)->vec3f{
 // comes up as a dot when its own chance arrives, and swells. No dome is cut
 // off by the border of the region where moss holds.
 fn mossDomes(at:vec3f,n:vec3f,cell:f32,hang:f32,hold:f32,salt:f32,bulge:f32)->Dome{
-  let q=shellTurn*(at/vec3f(cell,cell*(1.+1.4*hang),cell));
+  let size=vec3f(cell,cell*(1.+1.4*hang),cell);
+  let q=shellTurn*(at/size);
   let corner=floor(q-.5);
-  var top=Dome(0.,.4,vec3f(0.));
+  var top=Dome(0.,.4,vec3f(0.),vec3f(0.));
   for(var i=0u;i<8u;i++){
     let c=corner+vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u));
-    let seed=hash(dot(c,vec3f(17.31,59.73,31.17))+salt);
-    let turn=hash(seed*71.3+4.7);
-    let size=hash(seed*37.9+9.1);
-    let d=(q-(c+.2+.6*vec3f(seed,turn,size)))*shellTurn;
+    let seed=mossChance(dot(c,vec3f(17.31,59.73,31.17))+salt);
+    let young=mossRise(.66*seed.y,hold);
+    if(young<.08){continue;}
+    let d=(q-(c+.2+.6*seed))*shellTurn;
     let out=dot(d,n);
-    let grown=smoothstep(.66*turn,.66*turn+.34,hold)*sqrt(max(0.,1.-2.2*out*out));
+    let grown=young*sqrt(max(0.,1.-2.2*out*out));
     if(grown<.08){continue;}
-    let wide=.7*(.5+.5*size)*(.4+.6*grown);
-    let bow=1.-(dot(d,d)-out*out)/(wide*wide);
+    let reach=.7*(.5+.5*seed.z)*(.4+.6*grown);
+    let narrow=1./(reach*reach);
+    let aside=d-n*out;
+    let bow=1.-dot(aside,aside)*narrow;
     if(bow<=0.){continue;}
-    let h=grown*(.55+.45*turn)*pow(bow,bulge);
+    let h=grown*(.55+.45*seed.y)*pow(bow,bulge);
+    let climb=aside*(-2.*bulge*narrow*h/max(bow,.06));
     // Neighbours press into each other, and only the crease stays between them.
     let k=.45*min(h,top.high)+1e-4;
-    let w=sat(.5+.5*(h-top.high)/k);
-    if(h>top.high){top.seed=seed;top.home=at-(d-n*out)*vec3f(cell,cell*(1.+1.4*hang),cell);}
+    let lead=.5*(h-top.high)/k;
+    let w=sat(.5+lead);
+    if(h>top.high){top.seed=seed.x;top.home=at-aside*size;}
+    top.slope=mix(top.slope,climb,sat(.5+1.5*lead));
     top.high=mix(top.high,h,w)+k*w*(1.-w)*.5;
   }
+  top.slope/=size;
   return top;
 }
-struct Pile { high:f32, round:f32, seed:f32, own:f32, home:vec3f }
+struct Pile { high:f32, round:f32, seed:f32, own:f32, slope:vec3f, home:vec3f }
 // `hang` draws the cushions out downward, all of a kind alike: a lattice that
 // changed from place to place would tear.
 struct Lay { m:Moss, n:vec3f, hang:f32, hold:f32, coarse:f32, fine:f32, depth:f32 }
 // Height of the tips above the stone. Below zero nothing stands there.
-fn mossPile(at:vec3f,lay:Lay)->Pile{
+fn mossPile(at:vec3f,lay:Lay)->Pile{return mossHeap(at,lay,true);}
+// Without `lumps` the cushions are smooth, as a ray first looks for them.
+fn mossHeap(at:vec3f,lay:Lay,lumps:bool)->Pile{
   let m=lay.m;
   let big=mossDomes(at,lay.n,m.cell,lay.hang,lay.hold,3.,.75);
-  var small=Dome(.4,.5,at);
-  if(lay.fine>0.){small=mossDomes(at,lay.n,m.cell*.37,lay.hang,lay.hold,41.,1.05);}
+  var small=Dome(.4*lay.hold,.5,vec3f(0.),at);
+  if(lumps&&lay.fine>0.){small=mossDomes(at,lay.n,m.cell*.37,lay.hang,lay.hold,41.,1.05);}
   let bh=mix(.42*lay.hold,big.high,lay.coarse);
   let sh=mix(.4*lay.hold,small.high,lay.fine);
   let mat=mix(-m.shoot,m.sheet,smoothstep(.12,.7,lay.hold));
-  return Pile((mat+m.tall*bh+m.lump*sh)*lay.depth,sat(.6+1.1*(bh-.42*lay.hold)+.7*(sh-.4*lay.hold)),big.seed,small.seed,big.home);
+  return Pile((mat+m.tall*bh+m.lump*sh)*lay.depth,sat(.6+1.1*(bh-.42*lay.hold)+.7*(sh-.4*lay.hold)),big.seed,small.seed,
+    (m.tall*lay.coarse*big.slope+m.lump*lay.fine*small.slope)*lay.depth,big.home);
 }
 
 // How firmly growth holds a spot, from 0 at its margin to 1 well inside.
@@ -129,17 +151,15 @@ fn lichenColony(p:vec3f,n:vec3f,cell:f32,least:f32,hold:f32,salt:f32)->Colony{
     let corner=floor(q-.5);
     for(var i=0u;i<8u;i++){
       let c=corner+vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u));
-      let seed=hash(dot(c,vec3f(23.17,47.9,71.3))+salt+f32(layer)*19.);
-      let turn=hash(seed*83.1+2.9);
-      let big=hash(seed*41.3+6.1);
-      let d=(q-(c+.2+.6*vec3f(seed,turn,big)))*shellTurn*size;
+      let seed=mossChance(dot(c,vec3f(23.17,47.9,71.3))+salt+f32(layer)*19.);
+      let d=(q-(c+.2+.6*seed))*shellTurn*size;
       let out=dot(d,n);
       // It starts as a dot when its own chance comes up, and widens for good.
-      let reach=size*.7*mix(least,1.,big*big)*smoothstep(.72*turn,.72*turn+.4,hold)*sqrt(max(0.,1.-3.*out*out/(size*size)));
+      let reach=size*.7*mix(least,1.,seed.z*seed.z)*smoothstep(.72*seed.y,.72*seed.y+.4,hold)*sqrt(max(0.,1.-3.*out*out/(size*size)));
       if(reach<size*.03){continue;}
       let side=d-n*out;
       let inside=reach-length(side);
-      if(inside>top.inside){next=top.inside;top=Colony(inside,0.,seed,side,side-(at-p),reach);}
+      if(inside>top.inside){next=top.inside;top=Colony(inside,0.,seed.x,side,side-(at-p),reach);}
       else{next=max(next,inside);}
     }
   }
@@ -200,8 +220,6 @@ fn mossSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,scale:f32,seed
   let pile=mossPile(p,lay);
   s.cover=smoothstep(-m.shoot*scale*.8,m.shoot*scale*.2,pile.high)*mix(.6,1.,smoothstep(0.,.3,pile.round));
   if(s.cover<=0.){return s;}
-  let e=max(pixel*1.5,m.cell*.045);
-  let slope=vec2f(mossPile(p+up*e,lay).high,mossPile(p+side*e,lay).high)-pile.high;
   let grain=faceNoise3(p,n,1./max(.0022*scale,pixel*2.6),seed)-.5;
   let own=hash(pile.seed*91.7+.3);
   let other=hash(pile.own*53.1+7.);
@@ -210,7 +228,7 @@ fn mossSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,scale:f32,seed
   s.color=mossPigment(m,sat(.6+.9*grain.y),young,pile.round,own,other,broad,0.,0.)*mix(1.,.66,wet);
   s.color*=mix(.85,1.,smoothstep(0.,.55,pile.round))*(1.+.6*grain.z);
   s.height=max(0.,pile.high);
-  s.normal=normalize(n-(up*(slope.x/e+.5*grain.x)+side*(slope.y/e+.5*grain.y)));
+  s.normal=normalize(n-pile.slope-.5*(up*grain.x+side*grain.y));
   s.rough=mix(.92,.42,wet);
   s.glow=m.tip*vec3f(1.25,1.3,.5)*(.25+.75*young)*smoothstep(.2,.7,pile.round)*.5;
   s.place=vec2f(dot(p-pile.home,side),dot(p-pile.home,up));
