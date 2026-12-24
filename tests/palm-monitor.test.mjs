@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: { contents: `export { PalmMonitor } from './src/gpu/palm-monitor'\nexport { palmKinds } from './src/sim/palms'`, resolveDir: process.cwd() },
@@ -52,7 +52,7 @@ async function window(base, [across, down] = wide, live = (s) => s) {
 test('the example rests while only the camera of the scene moves', async () => {
   const w = await window()
   assert.ok(await w.pictures(9) > 0)
-  assert.equal(w.renderer.grove, undefined, 'the scene itself has no palms')
+  assert.equal(standing(w.renderer, 'palm grove'), undefined, 'the scene itself has no palms')
   assert.equal(await w.pictures(9), 0)
   w.rig.camera.position.x += .5
   w.rig.camera.updateMatrixWorld()
