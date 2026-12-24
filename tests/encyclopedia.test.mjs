@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { appDirectory } from './src/ui/app-directory'
       export { splitLinks, plainText } from './src/ui/reference/links'
       export { Trail } from './src/ui/reference/trail'
+      export { spread } from './src/ui/reference/time-lanes'
       export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
     `,
     resolveDir: process.cwd(),
@@ -31,7 +32,7 @@ const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
   contents, topics, places, find, fold, letterOf, written, earth, coasts, workedFor, leapOf,
-  controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
+  controls, presets, appDirectory, splitLinks, plainText, Trail, spread, project, mapWidth, mapHeight,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const sections = (entry) => [...entry.text, ...(entry.technical ?? [])]
@@ -315,4 +316,26 @@ test('the guides give the numbers of articles that the book has', async () => {
     const text = await readFile(file, 'utf8')
     for (const part of words) assert.ok(text.includes(part), `${file} does not say “${part}”`)
   }
+})
+
+test('the timeline opens up where dates crowd and nowhere else', () => {
+  const room = { card: 162, rows: 5 }
+  const quiet = [0, 0.2, 0.5, 0.9].map((at) => ({ at }))
+  assert.deepEqual(spread(quiet, 1000, room).places, [0, 200, 500, 900])
+  // Eight cards in one month, long after the first.
+  const crowded = [{ at: 0 }, { at: 0.5 }, ...Array.from({ length: 8 }, () => ({ at: 0.8 })), { at: 0.9 }]
+  const { places, lanes, placeOf, length } = spread(crowded, 1000, room)
+  assert.equal(places[1], 500, 'nothing moves before the crowd')
+  assert.ok(length < 1400, `${length} px`)
+  assert.ok(Math.max(...lanes) < room.rows)
+  for (let i = 0; i < places.length; i++) {
+    if (i) assert.ok(places[i] >= places[i - 1], 'in order')
+    for (let j = 0; j < i; j++) assert.ok(lanes[i] !== lanes[j] || places[i] - places[j] >= room.card - 0.01, 'no card covers another')
+  }
+  let before = -Infinity
+  for (let at = 0; at <= 1; at += 0.01) {
+    assert.ok(placeOf(at) >= before, 'the ruler never runs backward')
+    before = placeOf(at)
+  }
+  for (const list of [written, earth]) assert.equal(new Set(list.map(({ entry, at }) => `${entry}-${at}`)).size, list.length, 'a card twice')
 })

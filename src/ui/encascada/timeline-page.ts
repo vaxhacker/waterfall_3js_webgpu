@@ -19,7 +19,7 @@ const since = (year: number) => year < turn ? (0.12 * (year - 1530)) / (turn - 1
 const before = (ago: number) => 1 - Math.log(ago / 1500) / Math.log(3e9 / 1500)
 const rulers: Record<Era, { events: readonly Dated[]; place: (at: number) => number; marks: readonly DateMark[]; note: string }> = {
   written: {
-    events: written, place: since, note: 'Years before 1740 are drawn closer together.',
+    events: written, place: since, note: 'Years before 1740 are drawn closer together, and crowded years farther apart.',
     marks: [1550, 1600, 1650, 1700, 1750, 1800, 1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025].map((year) => ({ at: since(year), label: String(year) })),
   },
   earth: {
