@@ -26,6 +26,7 @@ const niagara: Fall = {
       text: [
         'The Niagara River carries the water of Lake Erie north to Lake Ontario, 58 km in all. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest.',
         'The American Falls stand 59 m high, but fallen blocks are piled at their foot, so the clear drop is only 21 to 34 m. At Horseshoe Falls the water lands in a [plunge pool](plunge-pool) at least as deep as the falls are high.',
+        'The name is Indigenous, probably Iroquoian, and nobody is sure what it meant. “Thundering waters” and “neck” are the usual readings.',
       ],
     },
     {
@@ -39,15 +40,15 @@ const niagara: Fall = {
     {
       title: 'Sharing the water',
       text: [
-        'Power came early here. On 26 August 1895 the first generators of the Adams plant began to feed an aluminum works nearby. By the 1920s the plants along the gorge were together taking more water than the law allowed.',
+        'The Adams plant, the first large power station here, began work on 26 August 1895. By the 1920s the plants along the gorge were together taking more water than the law allowed.',
         'The 1950 Niagara Treaty sets the least that must go over the falls. From April through October it is 2,832 m³/s from 8 in the morning until 8 or 10 at night. At all other times it is 1,416 m³/s. The rest may go to the [power stations](hydropower) on both banks. Come back late on a summer night and half of the afternoon’s water is gone.',
       ],
     },
     {
       title: 'The curtain is adjusted',
       text: [
-        'Less water would have left the edges of the Horseshoe bare. So in the 1950s the two countries trimmed the falls to fit. They filled in the flanks, which made the crest 108 m shorter, dug some 76,000 m³ of rock out of the river bed and the lip, and built a gated dam upstream to spread the flow. The parks turned the filled ground into viewing terraces.',
-        'Color had been studied too. The river is green where it goes over the edge in one thick piece, and [white](white-water) where it breaks up. In the 1920s the physicist A. B. Clark built a telecolorimeter, an instrument on a tripod that rated the green of the Horseshoe point by point. A board of engineers could then say how much water the color needed: at least 5 feet of it, going no faster than 15 feet a second.',
+        'Less water would have left the edges of the Horseshoe bare. So in the 1950s the two countries trimmed the falls to fit. They filled in the flanks, which made the crest 108 m shorter, dug some 76,000 m³ of rock out of the river bed and the lip, and built a gated dam upstream to spread the flow.',
+        'They also had the color to think of. The river is green where it goes over the edge in one thick piece, and [white](white-water) where it breaks up. A board of engineers had worked out how much water the green needs: at least 5 feet of it, or 1.5 m, going no faster than 15 feet a second.',
       ],
     },
     {
@@ -60,30 +61,8 @@ const niagara: Fall = {
     {
       title: 'Mist and ice',
       text: [
-        'The cloud over the falls is tallest in fall and winter. Many people blamed the new hotels for thicker mist. Geologists at the University at Buffalo, led by a man who usually studies volcanic plumes, measured it against the Skylon Tower and found another cause. The colder the air is than the water, the higher the warm damp column climbs.',
-        'Ice from the lake can pack together below the falls into a bridge from shore to shore. For decades people walked out on it, tobogganed on the ice hills and bought drinks from huts. On 4 February 1912 it broke up with about 35 people on it. Three were carried down the river and died. One of them, Burrell Hecock, was 17, and had turned back to help the other two.',
-      ],
-    },
-    {
-      title: 'What lives there',
-      text: [
-        'From November into the winter the gorge belongs to gulls. Nineteen species have been seen along the river, and between 10,000 and 50,000 Bonaparte’s gulls have been counted in a day. Maidenhair fern, rock polypody and scented liverwort grow in the cool, dripping ground near the falls. Lake sturgeon, which New York lists as endangered, live in the river below.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'The name comes from an Indigenous word, probably Iroquoian. Its meaning is not certain. “Thundering waters” and “neck” are the two usual readings. Louis Hennepin, who saw the falls in 1678, wrote that they were “above six hundred foot” high. That is more than three times too much.',
-        'A popular story, the Maid of the Mist, has a maiden sacrificed to the falls. Tuscarora elder Rick Hill has said that it never made sense to him. In the account he had from Seneca chief Corbett Sundown, a despairing young woman went over in a canoe, and the Thunder Beings who lived behind the falls rescued and cured her.',
-        'After the War of 1812 Tuscarora families were licensed to sell their work beside the American Falls, in return for their service. Tuscarora women are still known for raised beadwork.',
-      ],
-    },
-    {
-      title: 'Showmen',
-      text: [
-        'On 8 September 1827 hotel keepers sent an old schooner, the Michigan, over the falls with two bears, a buffalo, a raccoon and a flock of geese on board, and ten thousand people or more came to watch. Sam Patch jumped from a platform off Goat Island in 1829 and lived. Blondin walked a rope across the gorge in 1859, and later carried his manager over on his back.',
-        'Annie Edson Taylor, a schoolteacher of 63, rode a barrel over the falls on 24 October 1901 and lived. In 1930 George Stathakis went over in a barrel with his pet turtle. The whirlpool downstream held them for twenty hours, and it killed him. Stunts had by then been against the law for 18 years.',
-        'Others fought to clear the banks. In 1880 a New York commission reported that along the American rapids not a foot of the shore kept its natural character. The state bought the land and had the buildings pulled down. In 1885 parks were created on both sides.',
+        'The cloud over the falls is tallest in fall and winter. The colder the air is than the water, the higher the warm, damp column climbs.',
+        'Ice from the lake can pack together below the falls into a bridge from shore to shore. People used to walk out on it. On 4 February 1912 it broke up under them, and three were lost.',
       ],
     },
     {
@@ -128,17 +107,10 @@ const niagara: Fall = {
     { title: 'The 1954 Prospect Point rockfall at Niagara Falls', publisher: 'The Landslide Blog (American Geophysical Union)', url: 'https://blogs.agu.org/landslideblog/2020/02/26/niagara-falls/' },
     { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist', publisher: 'University at Buffalo (EurekAlert)', url: 'https://www.eurekalert.org/news-releases/846512' },
     { title: 'Niagara Falls: a winter wonderland', publisher: 'Toronto Public Library', url: 'https://tpl.ca/blogs/post/niagara-falls-a-winter-wonderland/' },
-    { title: 'Gorge-ous gulls of the Niagara in winter', publisher: 'New York State Parks', url: 'https://nystateparks.blog/2019/11/26/gorge-ous-gulls-of-the-niagara-in-winter/' },
-    { title: 'Affected Environment Part Two (planning document)', publisher: 'U.S. National Park Service', url: 'https://parkplanning.nps.gov/showFile.cfm?sfid=18321&projectID=13344' },
     { title: 'Niagara Falls, Ontario, Canada', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Niagara-Falls-106' },
     { title: 'History of Niagara Falls', publisher: 'City of Niagara Falls, Ontario', url: 'https://niagarafalls.ca/recreation-culture-and-community/history-and-heritage/history-of-niagara-falls/' },
     { title: 'Niagara Falls is rich with Indigenous history — a legacy these Haudenosaunee people want recognized', publisher: 'CBC Radio', url: 'https://www.cbc.ca/radio/unreserved/unmapped-niagara-falls-history-1.7175230' },
-    { title: 'Hennepin’s account of the falls, in Epochs of American History', publisher: 'USGenNet', url: 'https://usgennet.org/usa/topic/preservation/epochs/vol1/pg196.htm' },
-    { title: 'The Michigan spectacle: a tale of early Niagara Falls tourism', publisher: 'Network in Canadian History and Environment', url: 'https://niche-canada.org/2026/07/07/the-michigan-spectacle-a-tale-of-early-niagara-falls-tourism/' },
-    { title: 'The Daredevils of Niagara Falls', publisher: 'Library of Congress', url: 'https://blogs.loc.gov/headlinesandheroes/2019/09/the-daredevils-of-niagara-falls/' },
-    { title: 'First barrel ride down Niagara Falls', publisher: 'History.com', url: 'https://www.history.com/this-day-in-history/october-24/first-barrel-ride-down-niagara-falls' },
     { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
-    { title: 'Amazing Niagara Facts', publisher: 'Niagara Falls State Park', url: 'https://www.niagarafallsstatepark.com/park-information/amazing-niagara-facts/' },
   ],
 }
 
@@ -160,8 +132,9 @@ const multnomah: Fall = {
     {
       title: 'Two steps',
       text: [
-        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m, and Benson Bridge crosses the creek between the two. Old photographs were sold with a height of over 800 ft printed on them. In 1916 the U.S. Geological Survey measured 620 ft in all.',
+        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m. Benson Bridge, a concrete arch of 1914, crosses the creek between the two. Old photographs were sold with a height of over 800 ft printed on them. In 1916 the U.S. Geological Survey measured 620 ft in all.',
         'Most falls in this book live on snow or storms. This one has springs on Larch Mountain behind it, so it never stops. It is fullest in winter and spring.',
+        'Multnomah is the name of a Chinookan people who lived on Sauvie Island, down the river.',
       ],
     },
     {
@@ -175,22 +148,7 @@ const multnomah: Fall = {
     {
       title: 'The rock that fell',
       text: [
-        'On Labor Day, 4 September 1995, people heard a crack, and a block 12 m long left the face behind the upper fall. It fell 69 m into the pool. About sixty people were near, thirty of them a wedding party having pictures taken on the bridge. Water and splinters flew up over the bridge from below and hurt twenty people. Thirteen went to hospital. The day was cool, which was lucky. On a hot one there would have been swimmers in the pool. The upper pool has been closed ever since.',
-        'In January 2014 another rock came down in the night and went straight through the deck of the bridge. Nobody was on it. The bridge was shut for four months.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'Multnomah is the name of a Chinookan people who lived on Sauvie Island, down the river. Nobody knows who first gave it to the falls.',
-        'Simon Benson had made his money in timber, and in rafts of logs fit to go to sea. He paid for the concrete arch of 1914, 14 m long, that replaced a wooden bridge, and in 1915 he gave the falls to the city of Portland. The lodge followed in 1925. More than two million people come each year, and the railway used to stop here.',
-        'In September 2017 the Eagle Creek fire came close. Crews from several parts of the state stayed at the foot of the falls to keep the lodge from burning, and it did not burn. “It’s still green,” one of the fire officers told the radio.',
-      ],
-    },
-    {
-      title: 'What lives in the rubble',
-      text: [
-        'The Larch Mountain salamander is named for the mountain that feeds the falls. It has no lungs and breathes through its skin, which must therefore stay damp. It lives in the heaps of broken basalt at the foot of slopes in and near the gorge, under moss, and nowhere outside Oregon and Washington. A cliff that drops a rock now and then is what it needs.',
+        'On 4 September 1995 a block 12 m long left the face behind the upper fall and dropped 69 m into the pool. The splash went up over the bridge, and the splinters in it hurt twenty people. In January 2014 another rock came down in the night and went straight through the deck of the bridge, with nobody on it. That is how the alcove grows.',
       ],
     },
     {
@@ -209,14 +167,11 @@ const multnomah: Fall = {
     { title: 'Multnomah Falls Area', publisher: 'U.S. Forest Service', url: 'https://www.fs.usda.gov/r06/columbiarivergorge/recreation/multnomah-falls-area' },
     { title: 'Multnomah Falls', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/multnomah-falls/' },
     { title: 'Multnomah Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Multnomah-Falls-4051' },
-    { title: 'National Historic Landmark nomination: Columbia River Highway', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/51ba64ac-e576-44cf-b3a4-11ce51588267' },
     { title: 'National Register nomination: Multnomah Falls Lodge and Footpath', publisher: 'National Park Service (National Register of Historic Places)', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NRHP/81000512_text' },
     { title: 'HAER No. OR-36-I, Historic Columbia River Highway, Multnomah Falls Footbridge', publisher: 'Historic American Engineering Record (Library of Congress)', url: 'https://tile.loc.gov/storage-services/master/pnp/habshaer/or/or0300/or0369/data/or0369data.pdf' },
     { title: 'First Peoples in the Portland Basin', publisher: 'Oregon History Project (Oregon Historical Society)', url: 'https://www.oregonhistoryproject.org/narratives/commerce-climate-and-community-a-history-of-portland-and-its-people/introduction-3/first-peoples-in-the-portland-basin/' },
     { title: 'Slide injures 20 people at Multnomah Falls (5 September 1995)', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/1995/sep/05/slide-injures-20-people-at-multnomah-falls/' },
     { title: 'Historic Multnomah Falls footbridge reopens after repairs (20 May 2014)', publisher: 'The Columbian', url: 'https://www.columbian.com/news/2014/may/20/multnomah-falls-footbridge-reopens-repairs/' },
-    { title: 'Fire Crews Fight To Preserve Multnomah Falls (6 September 2017)', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/news/series/wildfires/oregon-wildfire-multnomah-falls-safe-green-lodge/' },
-    { title: 'Larch Mountain salamander', publisher: 'Oregon Department of Fish and Wildlife', url: 'https://myodfw.com/wildlife-viewing/species/larch-mountain-salamander' },
   ],
 }
 
@@ -238,7 +193,7 @@ const latourell: Fall = {
       title: 'Clear of the wall',
       text: [
         'Latourell drops 68 m without touching the rock. The lava behind it is cut back into a deep recess, so there is open air [behind the water](behind-the-fall).',
-        'It was long said to be 249 ft high, and the National Park Service’s papers on the highway say so too. In 2009 somebody from the Northwest Waterfall Survey, who thought that it looked shorter, stood below it with a rangefinder and read 224 ft. An early survey had given the same figure.',
+        'It was long said to be 249 ft high, and the National Park Service’s papers on the highway say so too. In 2009 the Northwest Waterfall Survey stood below it with a rangefinder and read 224 ft. An early survey had given the same figure.',
         'Coming from Portland on the old Columbia River Highway, it is the first of the gorge’s high falls. The creek is small. What makes it a sight is a thin stream in front of a very large wall.',
       ],
     },
@@ -253,13 +208,6 @@ const latourell: Fall = {
       title: 'The yellow patch',
       text: [
         'Beside the water the rock is a strong yellow-green. The color is a crust of lichen, and it can look as if it were lit from behind. It grows on the wall to the right of the fall, and the Northwest Waterfall Survey says that it is what most people remember.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'The falls and the village below are named for the Latourell family. The Talbots of Portland had their summer place here and gave it to the state in 1929.',
-        'The highway crosses the creek on a concrete bridge of 1914, three arches of 24 m each. Its engineer, K. P. Billner, drew several of the bridges on this road, the footbridge at [Multnomah](multnomah) among them. The path to the foot of the fall goes under it.',
       ],
     },
     {
@@ -278,7 +226,6 @@ const latourell: Fall = {
     { title: 'Latourell Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Latourell-Falls-4061' },
     { title: 'Oregon Geology, vol. 46, no. 9 (field trip guide)', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/og/OGv46n09.pdf' },
     { title: 'Latourell Falls Loop', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/latourell-falls-loop/' },
-    { title: 'Latourell Falls Trailhead (Guy W. Talbot)', publisher: 'Oregon State Parks', url: 'https://stateparks.oregon.gov/index.cfm?do=park.profile&parkId=112' },
     { title: 'Columnar jointing in the basalt cliffs at Latourell Falls', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/media/images/columnar-jointing-basalt-cliffs-latourell-falls-or' },
     { title: 'Latourell Falls', publisher: 'Travel Oregon', url: 'https://traveloregon.com/things-to-do/destinations/waterfalls/latourell-falls/' },
   ],
@@ -303,7 +250,7 @@ const yosemite: Fall = {
     {
       title: 'Three stages',
       text: [
-        'The Upper Fall drops 436 m. The middle cascades add 206 m. The Lower Fall ends it with 98 m, a short walk from the bus stop.',
+        'The Upper Fall drops 436 m. The middle cascades add 206 m. The Lower Fall ends it with 98 m, a short walk from the bus stop. The Ahwahneechee name Cholok is said to mean simply “the fall”.',
         'Snow runs this fall. It wakes with the storms of November, peaks in May or June and is often a trickle or nothing at all by August. Visitors in the summer holidays often look up at a bare wall. [A year of water](seasons) shows the same pattern in the river below.',
       ],
     },
@@ -312,7 +259,7 @@ const yosemite: Fall = {
       text: [
         'The granite cooled deep underground, most of it 105 to 85 million years ago. Glaciers later deepened the main valley far faster than its side valleys, and the side streams were left up on the walls in [hanging valleys](hanging-valley). At their largest they filled the valley to the rim. The last one, about 20,000 years ago, reached only two thirds of the way up.',
         'Yosemite Creek did not always leap here. It once ran down the steep gully to the left of the falls. Some hundreds of thousands of years ago a glacier left a ridge of rubble across its path. The creek went around, and came to the edge of a cliff.',
-        'The wall still lets go of pieces. At noon on 16 November 1980 a slab of some 4,000 tons fell beside the upper fall and tore out 48 turns of the trail. Three people were killed and 19 hurt. It had been heard cracking the day before, and was taken for gunfire.',
+        'The wall still lets go of pieces. At noon on 16 November 1980 a slab of some 4,000 tons fell beside the upper fall, tore out 48 turns of the trail and killed three people.',
       ],
     },
     {
@@ -325,17 +272,8 @@ const yosemite: Fall = {
     {
       title: 'What the wind can do',
       text: [
-        'Muir lived in the valley and watched the falls as other people watch a neighbor. In one gale the whole Upper Fall was blown into ribbons and driven back up over the brow of the cliff. On another winter afternoon it stopped halfway down. It was not blown aside. It hung in the air on the wind that came up the wall, while more water poured over the edge and piled up on it, and he counted to one hundred and ninety before it let go.',
-        'One moonlit night he crept in [behind the fall](behind-the-fall) to look at the moon through the water. Then the wind dropped and the fall came back to its place, which was where he was standing. He got down on his knees and held on to the rock until it swung away again.',
+        'John Muir, who lived in the valley, watched a gale blow the whole Upper Fall into ribbons and drive it back up over the brow of the cliff. On another winter afternoon it stopped halfway down. It hung in the air on the wind that came up the wall, while more water poured over the edge and piled up on it, and he counted to one hundred and ninety before it let go.',
         'In April and May, with strong flow and a full moon, the spray at the foot can show a [moonbow](spray-bow).',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'People have lived in the valley for some 8,000 years, and had villages that stood year after year for the last 4,000. The Ahwahneechee name Cholok is said to mean simply “the fall”.',
-        'Southern Sierra Miwok narrators told S. A. Barrett in 1906 of the po’lotī, dangerous spirit women who live in the water just below it. A girl from a village near the foot went to fetch water, and her basket came up full of snakes. She tried farther up the stream, and farther, and drew snakes each time, until she stood at the pool itself and a wind blew her in. She came home the next morning with a child wrapped in a blanket. Her mother could not wait and lifted the blanket. The wind rose again and blew the village and everyone in it into the pool.',
-        'On 27 March 1851 a militia of miners came into the valley to drive the Ahwahneechee out. Many escaped up Indian Canyon, just east of the falls.',
       ],
     },
     {
@@ -368,9 +306,7 @@ const yosemite: Fall = {
     { title: 'Yosemite rock-fall database, narratives 1857–2011 (Data Series 746)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/ds/746/Yosemite_rock_fall_database_narratives_1857-2011.pdf' },
     { title: 'Frazil Ice', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/frazilice.htm' },
     { title: 'John Muir, The Yosemite (1912)', publisher: 'The Century Co. (Project Gutenberg)', url: 'https://www.gutenberg.org/ebooks/7091' },
-    { title: 'Cook\'s Meadow Tour, First People', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/cooks-meadow-tour-first-people-stop-3.htm' },
     { title: 'R. J. Hartesveldt, Yosemite Valley Place Names (1955)', publisher: 'Yosemite Online Library (reprint of Hartesveldt)', url: 'http://www.yosemite.ca.us/library/yosemite_valley_place_names/' },
-    { title: 'S. A. Barrett, Myths of the Southern Sierra Miwok (1919)', publisher: 'University of California Publications in American Archaeology and Ethnology', url: 'http://www.yosemite.ca.us/library/myths_of_the_southern_sierra_miwok/' },
   ],
 }
 
@@ -401,23 +337,16 @@ const havasu: Fall = {
     {
       title: 'Built up and torn down',
       text: [
-        'The oldest pictures of the fall, from June 1885, show another one. The creek went over a broad lip into a pool 8 to 10 m higher than today’s. Then came 2 January 1910. Rain fell on snow, some earth dams on the plateau gave way, and the flood took away the village of Supai and cut a notch 9 m deep in the lip of the fall. Nearly everybody was up on the plateau for the winter. One person died. The notch has been there ever since, and through it the creek began to gnaw its own bed back toward the village.',
-        'In September 1990 a flood of 575 m³/s came down, two or three hundred times the everyday creek, and killed hundreds of ash trees. In August 2008 the water rose 2.5 m in a night. It left its bed, went around old Navajo Falls and made two new falls. Havasu lost its famous pair of jets and came down as one.',
-        'What the picture on the wall shows depends on when it was taken. The builder never stops, and the floods come when they like.',
+        'The oldest pictures of the fall, from June 1885, show another one. The creek went over a broad lip into a pool 8 to 10 m higher than today’s. Then came 2 January 1910. Rain fell on snow, some earth dams on the plateau gave way, and the flood cut a notch 9 m deep in the lip. The notch has been there ever since, and through it the creek began to gnaw its own bed back toward the village of Supai.',
+        'In September 1990 a flood of 575 m³/s came down, two or three hundred times the everyday creek. In August 2008 the water rose 2.5 m in a night, left its bed, went around old Navajo Falls and made two new falls. Havasu lost its famous pair of jets and came down as one.',
+        'What the picture on the wall shows depends on when it was taken. The builder never stops, and the floods come when they like. The next fall downstream, Mooney, is twice as high, and the way to its foot goes through tunnels in the travertine.',
       ],
     },
     {
-      title: 'Whose canyon',
+      title: 'When to go',
       text: [
-        'This is Havasupai land. The village has been home for over 1,000 years. In summer the people grew corn, beans and squash beside the creek, and in winter they lived up on the plateau. In 1882 the government drew a reservation around 519 acres of canyon floor and took the rest. They got 185,000 acres back in 1975, most of it on the rim. It took them 93 years.',
-        'There is no road. The mail for Supai still travels by mule, 8 miles down the trail. Visitors need a reservation and walk the same way, then 2 miles more to the campground. The tribe asks them to treat the land and water as sacred. Its rules forbid jumping from the falls, flying drones and photographing people or sacred places.',
-        'The next fall downstream, Mooney, is twice as high. The way to its foot goes through tunnels in the travertine and down chains.',
-      ],
-    },
-    {
-      title: 'Flood season',
-      text: [
-        'The danger is a storm somewhere else. From about July to September rain that falls far off on the plateau can come down the canyon as a flood. One on 22 August 2024 killed a woman and stranded more than a hundred people. Since 2008 the village has had a warning system.',
+        'The creek runs blue all year. From about July to September rain that falls far off on the plateau can come down the canyon as a flood, as it did on 22 August 2024.',
+        'This is Havasupai land, and the people’s own name comes from the blue-green water. In 2026 visitors needed a reservation from the tribe, and walked in: 8 miles down to Supai and 2 more to the campground, 16 km in all.',
       ],
     },
     {
@@ -437,15 +366,10 @@ const havasu: Fall = {
     { title: 'USGS Annual Statistics: 09404115 Havasu Creek above the mouth, near Supai, AZ', publisher: 'U.S. Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=09404115&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
     { title: 'About Supai', publisher: 'Havasupai Tribe', url: 'https://theofficialhavasupaitribe.com/About-Supai/about-supai.html' },
     { title: 'Havasupai Falls', publisher: 'Arizona Geological Survey', url: 'https://azgs.arizona.edu/havasupai-falls' },
-    { title: 'Havasupai Tribe', publisher: 'Inter Tribal Council of Arizona', url: 'https://itcaonline.com/member-tribes/havasupai-tribe/' },
     { title: 'Havasupai Tribe Reservation', publisher: 'National Park Service (Grand Canyon)', url: 'https://www.nps.gov/grca/planyourvisit/havasupai.htm' },
     { title: 'Terms & Conditions', publisher: 'Havasupai Tribe', url: 'https://havasupaireservations.com/terms-conditions/' },
-    { title: 'Havasupai Entrance Permit Rules and Regulations', publisher: 'Havasupai Tribe', url: 'https://havasupaireservations.com/havasupai-entrance-permit-rules-and-regulations/' },
-    { title: 'FAQs', publisher: 'Havasupai Tribe', url: 'https://havasupaireservations.com/faqs/' },
-    { title: 'Grand Canyon National Park Reports Discovery of Deceased Individual Following Flash Flood', publisher: 'National Park Service (Grand Canyon)', url: 'https://www.nps.gov/grca/learn/news/recovery-of-chenoa-nickerson.htm' },
     { title: 'Woman swept away in Grand Canyon flash flood found dead; Havasupai indefinitely closed', publisher: 'KNAU Arizona Public Radio', url: 'https://www.knau.org/knau-and-arizona-news/2024-08-26/woman-swept-away-in-grand-canyon-flash-flood-found-dead-havasupai-indefinitely-closed' },
     { title: 'Seasonal record from annually banded travertine, Grand Canyon (O\'Brien and others, 2005 Annual Meeting)', publisher: 'Geological Society of America', url: 'https://gsa.confex.com/gsa/2005AM/webprogram/Paper94345.html' },
-    { title: 'Land Near Grand Canyon Restored to Havasupai Indians (17 January 1975)', publisher: 'Bureau of Indian Affairs', url: 'https://www.bia.gov/as-ia/opa/online-press-release/land-near-grand-canyon-restored-havasupai-indians' },
   ],
 }
 
@@ -669,21 +593,14 @@ const horsetailYosemite: Fall = {
       title: 'Sunlight, not fire',
       text: [
         'For fifty weeks of the year nobody looks at it. Horsetail Fall slips over the east edge of El Capitan from December to April, a few meters wide, and is easy to miss. Then, for about two weeks in mid to late February, the setting sun lines up with that edge. The rest of the cliff is already in shadow. If the sky is clear and the water is running, light comes through the spray from the side and the fall glows orange, for a few minutes, as if something were burning up there.',
-        'It fails more often than it works. A little haze in the west is enough to spoil it. So is a cold week, since the stream is then ice, or a dry one, since it is fed by a very small patch of snow. In some years it happens on one evening or two. Warmer winters bring less snow to that patch, and the park expects the sight to become rarer.',
-      ],
-    },
-    {
-      title: 'The other Firefall',
-      text: [
-        'Many people call the glow a “firefall”. The park keeps that word for something else. From about 1872 the owner of a hotel at Glacier Point, across the valley, built a bonfire on the edge at dusk and pushed the embers over. Later it became a nightly show. A voice from the camp below called up, “Let the fire fall”, and it came down the cliff in a long red stream while the guests sang.',
-        'It was a great success, which was the trouble with it. The meadows were trampled and the roads were jammed. The director who stopped it wrote that it suited the valley as well as horns would suit a rabbit. The last one was on 25 January 1968.',
-        'Five years later the photographer Galen Rowell caught the water on El Capitan in color at sunset, and the valley had a firefall again. This one needs nobody to light it.',
+        'It fails more often than it works. A little haze in the west is enough to spoil it. So is a dry winter, since the stream is fed by a very small patch of snow. In some years it happens on one evening or two. Warmer winters bring less snow to that patch, and the park expects the sight to become rarer.',
+        'Many people call the glow a “firefall”. The park keeps that word for the bonfire that used to be pushed off Glacier Point, across the valley, for the guests below. That ended in 1968. This one needs nobody to light it.',
       ],
     },
     {
       title: 'Crowds',
       text: [
-        'On 19 February 2022 the park counted 2,433 people there to watch. Few of the places they stood in had room for them. In other years people had trampled the river banks and then stood in the river, and in 2017 a piece of bank gave way under them. Now a lane of the road is closed in those weeks, parking is moved more than 2 km away, and whole stretches of the river are shut. Bring a lamp for the walk back.',
+        'Galen Rowell’s color photograph of 1973 began it. On 19 February 2022 the park counted 2,433 people there to watch. In February 2026 most of them had to park 1.5 miles, or 2.4 km, away, and whole stretches of the river bank were shut. Bring a lamp for the walk back.',
       ],
     },
   ],
@@ -704,7 +621,6 @@ const horsetailYosemite: Fall = {
     { title: 'Yosemite Horsetail Fall \'Firefall\': What you need to know', publisher: 'Yosemite Conservancy', url: 'https://yosemite.org/horsetail-fall/' },
     { title: 'Horsetail Falls, California, United States', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Horsetail-Falls-90' },
     { title: 'The original Yosemite Firefall', publisher: 'History.com', url: 'https://www.history.com/articles/firefall-yosemite-national-park' },
-    { title: 'Encroaching Civilization - Visitor Services', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/historyculture/encroaching-civilization-visitor-services.htm' },
     { title: 'Geology', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
   ],
 }
@@ -740,9 +656,7 @@ const bridalveil: Fall = {
     {
       title: 'Pohono',
       text: [
-        'The Southern Sierra Miwuk name is Pohono. Lafayette Bunnell, who rode in with the militia of 1851, understood it to mean a huckleberry patch and was never sure. Others rendered it as “puffing wind”. James Hutchings gave “spirit of the evil wind”, and Bunnell said that he had never heard that before Hutchings used it.',
-        'There is a story with a wind in it all the same. Southern Sierra Miwok narrators told S. A. Barrett in 1906 of a lake a short way above the fall where women live who are white and beautiful, with hair down to their feet. They can smell a person coming. They raise a gale to blow him into the lake, drown him and eat him. Not much was known of their looks, they said, because anyone who saw one left at top speed.',
-        'The veil was put on in 1856, when a newspaper editor from Mariposa, Warren Baer, suggested the English name for the lacy look of late summer. Hutchings said that it had been his idea.',
+        'The Southern Sierra Miwuk name is Pohono. A huckleberry patch, a puffing wind and the spirit of an evil wind have all been offered as its meaning. The English name was suggested in 1856, for the lacy look of late summer.',
       ],
     },
   ],
@@ -763,7 +677,6 @@ const bridalveil: Fall = {
     { title: 'Geology Tour, Origin of Yosemite Falls', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/geology-tour-origin-of-yosemite-falls-stop-2.htm' },
     { title: 'Protecting Pohono: The Restoration of Bridalveil Fall', publisher: 'Yosemite Conservancy', url: 'https://yosemite.org/protecting-pohono-bridalveil-fall/' },
     { title: 'John Muir, The Yosemite (1912)', publisher: 'The Century Co. (Project Gutenberg)', url: 'https://www.gutenberg.org/ebooks/7091' },
-    { title: 'S. A. Barrett, Myths of the Southern Sierra Miwok (1919)', publisher: 'University of California Publications in American Archaeology and Ethnology', url: 'http://www.yosemite.ca.us/library/myths_of_the_southern_sierra_miwok/' },
     { title: 'R. J. Hartesveldt, Yosemite Valley Place Names (1955)', publisher: 'Yosemite Online Library (reprint of Hartesveldt)', url: 'http://www.yosemite.ca.us/library/yosemite_valley_place_names/' },
   ],
 }
@@ -772,7 +685,7 @@ const akaka: Fall = {
   id: 'akaka',
   title: 'ʻAkaka Falls',
   subject: 'falls',
-  summary: 'One free drop of 135 m, climbed by a fish 7 cm long.',
+  summary: 'One free drop of 135 m down the side of a young volcano.',
   place: 'Near Honomū, Hawaiʻi, United States',
   region: 'north-america',
   at: [19.854, -155.154],
@@ -784,30 +697,15 @@ const akaka: Fall = {
     {
       title: 'One long drop',
       text: [
-        'The stream falls 135 m at a single step. That is about 35 percent of all the height it loses from there to the sea. A paved loop of 0.4 mile leads to views of it and of Kahūnā Falls, a little way downstream.',
+        'The stream falls 135 m at a single step. That is about 35 percent of all the height it loses from there to the sea. A paved loop of 0.4 mile, or 640 m, leads to views of it and of Kahūnā Falls, a little way downstream.',
         'Kolekole Stream never dries up. Its name means “raw, scarred”. It gathers the water of 60 square km, a long narrow strip that starts at 3,449 m, high on the volcano.',
+        'A native goby 7 cm long, the ʻoʻopu ʻalamoʻo, climbs the wet rock beside the water and lives above the falls.',
       ],
     },
     {
       title: 'A young mountain, already cut',
       text: [
         'Mauna Kea built most of the ground here with lava between about 250,000 and 65,000 years ago. By the standards of this book that is yesterday. [Jog Falls](jog) drops past rock ten thousand times older. Up to 7.6 m of rain a year falls on the slope above Hilo, a few miles south, and the streams have sawn this side of the mountain into deep channels that end at the sea cliffs.',
-        'The old railroad needed 35 trestles to get along the coast. On 1 April 1946 a tsunami took out the one at the Kolekole, and the line never ran again.',
-      ],
-    },
-    {
-      title: 'A fish that climbs',
-      text: [
-        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. The moʻo in its name means “lizard-like”, for its head. It hatches in the stream, is washed out to sea at once and drifts there for three to six months. Then, 12 to 16 mm long, it finds fresh water, turns inland and goes up.',
-        'It climbs in bursts. A flick of the front fins, a wriggle lasting less than a tenth of a second, and it is a couple of body lengths higher on the wet rock. Then it holds on with a sucking disk made from its pelvic fins and rests. A cousin, the ʻoʻopu nōpili, does it another way. It grips by turns with its mouth and its belly and inches up like a caterpillar.',
-        'The climb gets it away from the hunters that wait in the river mouths. Two other native fish of these streams cannot do it and stay near the sea. One of them eats small fish.',
-      ],
-    },
-    {
-      title: 'The stone that calls rain',
-      text: [
-        'The Place Names of Hawaiʻi, by Mary Kawena Pukui, Samuel Elbert and Esther Mookini, records a stone at the falls called Pōhaku-a-Pele. Struck with a branch of lehua ʻāpane, the dark-red ʻōhiʻa, it darkens the sky and brings rain. A second stone, Pōhaku-o-Kāloa, lies in the stream a little above the lip.',
-        'Visitors are more often told of ʻAkaka, a chief with a wife and two lovers, who was found out, fled and fell from the cliff. Tellers disagree about nearly all the rest. No version of it in Hawaiian is known from the old newspapers and books. The stones have the better papers.',
       ],
     },
     {
@@ -825,12 +723,6 @@ const akaka: Fall = {
         'At 1.1 m³/s the fall carries 1,000 × 9.81 × 1.1 × 135 = 1.5 MW.',
       ],
     },
-    {
-      title: 'The climb, to scale',
-      text: [
-        'For a goby 14 mm long, 135 m is 9,600 body lengths. For a person 1.7 m tall the same climb would be 16 km. In the laboratory the bursts ran at about 190 mm a second and lasted 0.07 seconds, which is 13 mm each time. From foot to lip that takes some 10,000 bursts, if the fish never slips.',
-      ],
-    },
   ],
   see: ['falling', 'measuring', 'ruby-falls', 'wallaman', 'behind-the-fall', 'jog'],
   sources: [
@@ -841,12 +733,6 @@ const akaka: Fall = {
     { title: 'Atlas of natural hazards in the Hawaiian coastal zone: Hawaii (Map I-2761)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/imap/i2761/sections/6_Hawaii.pdf' },
     { title: 'Lentipes concolor, Oopu Alamoo', publisher: 'FishBase', url: 'https://www.fishbase.se/summary/6343' },
     { title: 'Adaptation (About Streams)', publisher: 'Hawaiʻi Division of Aquatic Resources', url: 'https://dlnr.hawaii.gov/dar/habitat/about-streams/adaptation/' },
-    { title: 'Native Animals (About Streams)', publisher: 'Hawaiʻi Division of Aquatic Resources', url: 'https://dlnr.hawaii.gov/dar/habitat/about-streams/native-animals/' },
-    { title: 'H. L. Schoenfuss and R. W. Blob, Kinematics of vertical climbing in Hawaiian freshwater gobies', publisher: 'Society for Integrative and Comparative Biology', url: 'https://sicb.org/abstracts/kinematics-of-vertical-climbing-in-hawaiian-freshwater-gobies/' },
-    { title: 'H. L. Schoenfuss and R. W. Blob, Kinematics of waterfall climbing in Hawaiian freshwater fishes (2003)', publisher: 'Journal of Zoology', url: 'https://www.cambridge.org/core/journals/journal-of-zoology/article/kinematics-of-waterfall-climbing-in-hawaiian-freshwater-fishes-gobiidae-vertical-propulsion-at-the-aquaticterrestrial-interface/502143DA514EE2B1E0C194125C13960D' },
-    { title: 'The legend of ʻAkaka Falls', publisher: 'Love Big Island', url: 'https://www.lovebigisland.com/big-island-mythology/akaka-falls/' },
-    { title: 'Waterfalls of the Hāmākua Coast', publisher: 'Ke Ola Magazine', url: 'https://keolamagazine.com/land/waterfalls-hamakua-coast/' },
-    { title: 'Then & Now: “Dillingham’s Folly,” or how the railroad came to Hawaiʻi', publisher: 'Ke Ola Magazine', url: 'https://keolamagazine.com/then-now/dillinghams-folly/' },
   ],
 }
 
