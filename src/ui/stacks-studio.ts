@@ -4,6 +4,7 @@ import type { CameraRig } from '../sim/camera'
 import { airTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
+import { calmPattern } from '../sim/surge-pattern'
 import './company-seal'
 import './falls-names'
 import { emit, type Field, SettingsPanel } from './fields'
@@ -160,7 +161,7 @@ export class StacksStudio extends SettingsPanel {
     return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing} ?data-board=${board}>
       <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
       <ink-button class="repeat" data-setting="surgePattern" label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
-      ${board ? html`<pattern-tools .round=${s.surgeRound} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
+      ${board ? html`<pattern-tools .round=${calmPattern(s.surgePattern, s.surgeRound).round} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
       <height-scale .value=${s.realHeight}></height-scale>
       <falls-names .falls=${namedFalls} .value=${likeWhich(s, this.asked())} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>

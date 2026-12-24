@@ -23,7 +23,7 @@ const { outputFiles } = await build({
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { endsOf, shareOf, timeAt } from './src/ui/time-span'
       export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
-      export { patternLimit, readPattern, writePattern } from './src/sim/surge-pattern'
+      export { calmPattern, patternLimit, patternPushes, readPattern, writePattern } from './src/sim/surge-pattern'
       export { word, wordWidth } from './src/ui/stacks-letters'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
@@ -349,6 +349,20 @@ test('the three patterns come at once, and far enough apart at every pace', () =
   }
   const sides = m.patterns.Zigzag.map(({ across }) => Math.sign(across))
   assert.deepEqual(sides, [-1, 1, -1, 1, -1, 1], 'a zigzag steps from side to side')
+})
+
+test('the falls bring what Stacks lays exactly as it lies', () => {
+  const asLaid = (text, round) => assert.deepEqual(m.calmPattern(text, round), { pushes: m.patternPushes(text), round }, `${text} in ${round} s`)
+  for (let tenth = 30; tenth <= 120; tenth++) {
+    const round = tenth / 10
+    asLaid('', round)
+    for (const name of Object.keys(m.patterns)) for (let turn = 0; turn < 1; turn += .053) {
+      const text = m.layPattern(name, turn, 12)
+      asLaid(m.layPattern(name, turn, round), round)
+      const moved = m.roundPatch(text, round)
+      asLaid(moved.surgePattern, moved.surgeRound)
+    }
+  }
 })
 
 test('a push finds the nearest moment with room', () => {

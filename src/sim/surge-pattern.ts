@@ -32,6 +32,22 @@ export function patternPushes(text: string) {
   return held.pushes
 }
 
+/** Fronts that follow each other faster than this flicker, in seconds. So two
+ * pushes come over the lip at the same moment or at least this far apart. */
+export const pushesApart = .45
+/** The pushes as the falls bring them, and the seconds of their round. A slider,
+ * an LFO or a macro can make a round so short that they come too close. A push
+ * that would then come too soon waits for its turn, and a round without room
+ * for all of them stays longer. */
+export function calmPattern(text: string, round: number): { pushes: readonly PatternPush[], round: number } {
+  const pushes = patternPushes(text), moments = [...new Set(pushes.map(({ moment }) => moment))]
+  const kept = Math.max(round, pushesApart * moments.length), gap = 100 * pushesApart / kept
+  // Each comes after all the others, those of the round before included.
+  const free = moments.map((_, i) => Math.max(...moments.map((moment, j) => moment + (j > i ? (i - j + moments.length) * gap - 100 : (i - j) * gap))))
+  if (free.every((moment, i) => moment < moments[i]! + 1e-9)) return { pushes, round: kept }
+  return { pushes: pushes.map(({ across, moment }) => ({ across, moment: free[moments.indexOf(moment)]! })), round: kept }
+}
+
 export const surgeRepeat = defineDials({
   surgeRound: [6, 'Round', 3, 12, .1, 's', 'Set how long a repeating pattern of pushes takes before it starts again. Needs Repeating pushes.'],
 })

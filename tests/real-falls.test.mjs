@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
-      export { readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
+      export { calmPattern, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
       export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
       export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, calmSurges, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
+const { calmPace, calmPattern, calmSurges, pushesApart, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -734,6 +734,36 @@ test('a pattern is kept as one short text, and nothing else is taken for one', (
   for (const bad of ['70:17 -70:0', '101:0', '0:100', '0:-1', '0:0 0:0', '1.5:3', ' 0:0', '0', '0:0:0', 'x:1', '-0:5', 7, null])
     assert.throws(() => readPattern(bad), undefined, String(bad))
   assert.throws(() => m.validateSettings({ ...m.preset(0), surgePattern: '0:100' }))
+})
+
+test('a round made shorter keeps the pushes apart, whatever made it shorter', () => {
+  const gaps = ({ pushes, round }) => {
+    const moments = [...new Set(pushes.map(({ moment }) => moment))]
+    return moments.map((moment, i) => ((moments[i + 1] ?? moments[0] + 100) - moment) * round / 100)
+  }
+  const text = '-70:0 70:5 -35:10 35:60 0:97'
+  // Laid for the longest round, then the round is pulled in, a little at a time.
+  let before
+  for (let round = 12; round >= 3; round = Math.round(100 * round - 1) / 100) {
+    const calm = calmPattern(text, round)
+    assert.equal(calm.round, round, 'there is room for five')
+    assert.ok(gaps(calm).every((gap) => gap > pushesApart - 1e-6), `${round} s: ${gaps(calm)}`)
+    assert.deepEqual(calm.pushes.map(({ across }) => across), [-70, 70, -35, 35, 0])
+    if (before) for (const [i, { moment }] of calm.pushes.entries()) assert.ok(Math.abs(moment - before[i].moment) < .4, 'none of them jumps')
+    before = calm.pushes
+  }
+  const eight = calmPattern(writePattern(Array.from({ length: 8 }, (_, i) => ({ across: i, moment: 12 * i }))), 3)
+  assert.ok(Math.abs(eight.round - 8 * pushesApart) < 1e-9, 'a round without room for eight stays longer')
+  assert.ok(gaps(eight).every((gap) => gap > pushesApart - 1e-6))
+  const pair = calmPattern('-50:10 50:10 0:12', 6).pushes.map(({ moment }) => moment)
+  assert.equal(pair[0], pair[1], 'two at the same moment stay together')
+  // What the falls get, in seconds since each left.
+  const surges = new Surges(), s = { ...water, surgeKind: 'Rolls', surgePattern: text, surgeRound: 3 }
+  surges.advance(s, 60)
+  const data = surges.uniforms(s, 0, 60).slice(8, 8 + 4 * Surges.most), flown = []
+  for (let i = 0; i < Surges.most && data[4 * i + 2] > 0; i++) flown.push(data[4 * i + 1] * surgeLooks.Rolls.seconds)
+  assert.ok(flown.length > 4)
+  for (let i = 1; i < flown.length; i++) assert.ok(flown[i - 1] - flown[i] > pushesApart - 1e-6, `${flown}`)
 })
 
 test('repeating pushes come at their moment in every round, with reverse and a photo', () => {
