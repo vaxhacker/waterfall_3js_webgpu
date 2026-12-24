@@ -1,4 +1,5 @@
-:host { display: block; height: 100%; container-type: inline-size; }
+:host { display: block; height: 100%; container-type: size; }
+:host([preview]) { height: 690px; }
 /* One flat colour, cut open where the water shows. The picture lies under all
    of it down to the foot of the letters. On a low screen the falls give way,
    never the controls. */
@@ -13,18 +14,22 @@ article {
   --aqua: currentColor;
   --value-weight: 700;
   --value-pad: 0;
+  --value-size: 13px;
   --input-width: 52px;
+  /* The scale and the names share one length, so that they agree. */
+  --scale: 54px 0 24px;
   --side: 64px;
-  /* The letters keep their shape, and the tag under them its height. */
+  /* The letters keep their shape. */
   --letters: calc(100cqw * 116 / 528);
   --stop: 0px;
   --free-side: var(--side);
   --free-foot: calc(var(--letters) + var(--stop));
   position: relative;
   display: grid;
-  grid-template: minmax(0, 1fr) var(--stop) var(--letters) 24px auto / minmax(0, 1fr) var(--side);
+  grid-template: minmax(0, 1fr) var(--stop) var(--letters) 80px 62px / minmax(0, 1fr) var(--side);
   height: 100%;
   min-height: 320px;
+  overflow: hidden;
   color: var(--stack-ink);
   color-scheme: light;
   background: var(--stack-face);
@@ -35,25 +40,76 @@ article {
   user-select: none;
   -webkit-user-select: none;
 }
-:host([preview]) article { height: 650px; }
 article[data-stopped] { --stop: 50px; }
 stacks-picture { grid-area: 1 / 1 / 4 / 3; }
-height-scale, surge-word, .stop { position: relative; }
+height-scale, falls-names, surge-word, .stop, .bars, .deeds, .folds { position: relative; }
+/* A pixel over the next part leaves no line of water between them. */
 height-scale { grid-area: 1 / 2; margin-bottom: -1px; }
-surge-word { grid-area: 3 / 1 / 5 / 3; }
-.stop { grid-area: 2 / 1 / 3 / 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: -1px; padding: 8px 20px 0; background: var(--stack-face); }
+surge-word { grid-area: 3 / 1 / 4 / 3; }
+kind-list { grid-area: 4 / 1 / 5 / 3; }
+.stop { grid-area: 2 / 1 / 3 / 3; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: -1px; padding: 6px 20px; background: var(--stack-face); }
 .stop output { font-size: 17px; line-height: 20px; }
-.stop button {
-  flex: none;
-  height: 40px;
-  padding: 0 18px;
-  color: #fff;
-  background: var(--stack-ink);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  font: 700 16px/40px var(--desk-font);
+.stop ink-button { flex: none; --ink-side: 18px; font-size: 16px; }
+ink-button { font-size: 14px; }
+
+.bars { grid-area: 5 / 1 / 6 / 3; display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; padding: 12px 188px 0 20px; }
+surge-bar:nth-child(n + 3) { display: none; }
+.folds { grid-area: 5 / 1 / 6 / 3; justify-self: end; align-self: center; display: flex; gap: 6px; padding-right: 20px; }
+.folds ink-button { width: 70px; text-align: center; }
+.deeds { grid-area: 5 / 1 / 6 / 3; justify-self: start; align-self: center; display: none; gap: 6px; padding-left: 20px; }
+company-seal { display: none; margin: 0; }
+
+/* The names slide out beside the scale. Until then they are not there. */
+falls-names { grid-area: 1 / 1; justify-self: end; width: 138px; margin-bottom: -1px; display: none; }
+[data-fold=falls] falls-names { display: block; }
+/* All nine cover the word, and grow over the foot of the falls. */
+[data-fold=shape] surge-word { visibility: hidden; }
+[data-fold=shape] .deeds { display: flex; }
+[data-fold=shape] .bars {
+  grid-area: 1 / 1 / 4 / 3;
+  align-self: end;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: var(--letters);
+  grid-template-columns: repeat(3, 1fr);
+  align-content: space-evenly;
+  gap: 6px 24px;
+  padding: 10px 20px 8px;
+  background: var(--stack-face);
 }
-.stop button:is(:hover, :focus-visible) { color: var(--stack-ink); background: #fff; }
-footer { grid-area: 5 / 1 / 6 / 3; display: grid; grid-template-columns: 1fr 1fr 70px; align-items: center; gap: 28px; padding: 9px 20px 11px; }
-company-seal { width: 70px; margin: 0; }
+[data-fold=shape] surge-bar { display: block; }
+
+@container (width < 420px) {
+  .bars { gap: 0 14px; padding: 12px 156px 0 14px; }
+  .folds { padding-right: 12px; }
+  .folds ink-button { width: 62px; }
+  .deeds { padding-left: 14px; }
+  .stop { padding-inline: 14px; }
+  [data-fold=shape] .bars { gap: 8px 12px; grid-template-columns: 1fr 1fr 1.14fr; padding: 12px 14px 10px; font-size: 12px; }
+}
+
+/* Room for all of it: the falls and the word, the scale, the names, the kinds. */
+@container (width >= 1040px) {
+  article {
+    --names: 138px;
+    --more: 250px;
+    --letters: calc((100cqw - var(--side) - var(--names) - var(--more)) * 116 / 528);
+    --free-side: 0px;
+    --kinds: auto-flow minmax(0, 1fr) / 1fr 1fr;
+    --odd-kind: span 2;
+    --kind-name: 26px;
+    --bar: 20px;
+    grid-template: minmax(0, 1fr) var(--stop) var(--letters) / minmax(0, 1fr) var(--side) var(--names) var(--more);
+  }
+  stacks-picture { grid-area: 1 / 1 / 4 / 2; }
+  height-scale { grid-area: 1 / 2 / 3 / 3; }
+  .stop { grid-area: 2 / 1; }
+  falls-names, [data-fold=falls] falls-names { grid-area: 1 / 3 / 3 / 4; justify-self: stretch; width: auto; display: block; }
+  kind-list { grid-area: 1 / 4 / 3 / 5; font-size: 15px; }
+  surge-word, [data-fold=shape] surge-word { grid-area: 3 / 1; visibility: visible; }
+  .bars, [data-fold=shape] .bars { grid-area: 3 / 2 / 4 / 5; align-self: stretch; grid-template-columns: repeat(3, 1fr); align-content: space-evenly; gap: 0 24px; padding: 10px 18px 8px 10px; }
+  surge-bar:nth-child(n + 3) { display: block; }
+  .folds { display: none; }
+  .deeds, [data-fold=shape] .deeds { grid-area: 1 / 3 / 3 / 4; align-self: end; z-index: 1; display: grid; --ink-height: 34px; padding: 0 12px 17px 10px; }
+  company-seal { display: block; width: 74px; margin: 8px 0 0; }
+}

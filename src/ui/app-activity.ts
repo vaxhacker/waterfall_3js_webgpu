@@ -96,7 +96,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
     case 'flood': return s.floodEnabled && !s.hardFloor ? 'Flood cycle' : ''
     case 'whitewater': return s.flow ? 'Falling water' : ''
-    case 'stacks': return fallsLook(s) === 'Surge' ? 'Surges' : ''
+    case 'stacks': return ['Surge', 'Kinds'].includes(fallsLook(s)) ? 'Surges' : ''
     case 'foam': return s.flow && s.foam ? 'Pool foam' : ''
     case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
     case 'icicle': return s.freeze > 0 ? 'Ice' : ''

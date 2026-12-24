@@ -1,0 +1,32 @@
+:host { display: block; min-width: 0; min-height: 0; }
+button {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: minmax(0, 1fr) var(--kind-name, 24px) / 100%;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* Printed in ink on whatever lies behind it. */
+svg { display: block; width: 100%; height: 100%; filter: grayscale(1) brightness(.84) contrast(1.9); mix-blend-mode: multiply; }
+:host([chosen]) svg, button:hover svg { filter: none; mix-blend-mode: normal; }
+b { padding-left: 9px; font: inherit; line-height: var(--kind-name, 24px); }
+:host([chosen]) b { color: #fff; background: var(--stack-ink); }
+/* A notch points from the name into the picture. */
+:host([chosen]) b::before { content: ""; position: absolute; left: calc(50% - 8px); bottom: var(--kind-name, 24px); border: 8px solid transparent; border-top: 0; border-bottom-color: var(--stack-ink); }
+button:is(:hover, :focus-visible) b { color: var(--stack-ink); background: #fff; }
+button:is(:hover, :focus-visible) b::before { border-bottom-color: #fff; }
+@media (forced-colors: active) {
+  svg { forced-color-adjust: none; }
+  :host([chosen]) b { color: HighlightText; background: Highlight; }
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}

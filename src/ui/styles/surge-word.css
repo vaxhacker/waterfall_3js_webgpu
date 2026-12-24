@@ -1,4 +1,4 @@
-/* The letters take the width, and the value hangs in a strip under them. */
+/* The letters take the width, and the value stands on them, over the falls. */
 :host { display: block; min-height: 0; }
 drawn-slider { height: 100%; }
 svg { display: block; width: 100%; height: auto; overflow: hidden; }
@@ -6,9 +6,9 @@ svg { display: block; width: 100%; height: auto; overflow: hidden; }
 .shut { fill: var(--stack-shut); }
 /* The edge between the water and the closed letters, 1/32 in from each side. */
 i, p { position: absolute; left: calc(3.125% + var(--value) * 93.75%); }
-i { top: 3px; bottom: 24px; width: 5px; margin-left: -2.5px; background: var(--stack-ink); }
+i { top: 0; bottom: 3.5%; width: 5px; margin-left: -2.5px; background: var(--stack-ink); }
 p {
-  bottom: 0;
+  bottom: 100%;
   display: flex;
   align-items: baseline;
   gap: 7px;

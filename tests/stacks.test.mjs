@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
@@ -15,6 +16,11 @@ const { outputFiles } = await build({
       export { fallsLook } from './src/sim/real-falls'
       export { realFallsBank } from './src/ui/real-falls'
       export { surgeStop } from './src/ui/surge-start'
+      export { surgeKinds, surgeShape } from './src/sim/surge-kinds'
+      export { controls } from './src/sim/settings'
+      export { placeNames } from './src/ui/falls-names'
+      export { fallPatch, kindPatch, likeWhich, namedFalls, surprisePatch } from './src/ui/surge-patches'
+      export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { word, wordWidth } from './src/ui/stacks-letters'
       export { otherLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
@@ -141,6 +147,92 @@ test('a curved brink bends the marker the way it bends the water', () => {
   assert.ok(m.designSurface(s, 1))
 })
 
+const plain = { ...m.defaults, freeze: 0, liquid: 'Water', look: 'Ultra photorealistic', region: 'Cedar ravine' }
+
+test('a kind comes as its picture shows it, in one step', () => {
+  const bent = { ...tall, surgeSize: 1.7, surgeRate: .4, surgeWidth: 3, surgeEdge: 0, surgeTail: 2, surgeBetween: .2, surgeBreak: .6, surgeSway: 1, realHeight: 140 }
+  for (const kind of m.surgeKinds) {
+    const next = { ...bent, ...m.kindPatch(bent, kind) }
+    assert.equal(next.surgeKind, kind)
+    assert.equal(next.realHeight, 140, 'the height stays')
+    for (const key of m.surgeKeys) assert.equal(next[key], m.defaults[key], key)
+    // A scene without surges gets them in the same step.
+    const started = { ...plain, ...m.kindPatch(plain, kind) }
+    assert.equal(m.surgeStop(started), undefined, kind)
+    assert.equal(m.fallsLook(started), kind === m.surgeKinds[0] ? 'Surge' : 'Kinds')
+  }
+})
+
+test('a real fall is a whole mix, and its name shows while the scene is like it', () => {
+  assert.ok(m.namedFalls.length >= 6)
+  for (const [i, { name, height }] of m.namedFalls.entries()) {
+    assert.ok(!i || height <= m.namedFalls[i - 1].height, 'the tallest first')
+    const next = { ...plain, realGlow: 1, surgeSway: 1, ...m.fallPatch(plain, name) }
+    assert.equal(next.realHeight, height)
+    assert.equal(m.surgeStop(next), undefined, name)
+    assert.equal(m.likeWhich(next), name)
+    assert.equal(m.likeWhich({ ...next, realHeight: height + 1 }), '')
+    assert.equal(m.likeWhich({ ...next, surgeSize: .5 }), '')
+  }
+  assert.equal(m.likeWhich(plain), '')
+})
+
+test('a surprise is always another kind, and stays inside every range', () => {
+  let seed = 1
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const seen = new Set()
+  let s = plain
+  for (let i = 0; i < 300; i++) {
+    const patch = m.surprisePatch(s, s, random)
+    assert.notEqual(patch.surgeKind, s.surgeKind)
+    for (const key of [...m.surgeKeys, 'realHeight', 'realSurges']) {
+      const [, low, high] = m.controls[key]
+      assert.ok(patch[key] >= low && patch[key] <= high, `${key} ${patch[key]}`)
+    }
+    s = { ...s, ...patch }
+    assert.equal(m.surgeStop(s), undefined)
+    seen.add(s.surgeKind)
+  }
+  assert.equal(seen.size, m.surgeKinds.length)
+})
+
+test('names of falls make room for each other, and the chosen one stays at its height', () => {
+  const on = length => m.namedFalls.map(({ height }) => length * (1 - Math.log(height / 6) / Math.log(500 / 6)))
+  for (const length of [500, 240]) for (let chosen = -1; chosen < m.namedFalls.length; chosen++) {
+    const places = on(length), at = m.placeNames(places, chosen, length)
+    assert.equal(at.length, places.length)
+    if (chosen >= 0 && length === 500) assert.equal(at[chosen], places[chosen])
+    assert.ok(at[0] >= 0, 'none stands over the heading')
+    for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= (i === chosen || i - 1 === chosen ? 28 : 24) - 1e-9, `${chosen}: ${at}`)
+  }
+  const low = m.placeNames(on(110), -1, 110)
+  assert.ok(low[0] >= 0 && low.at(-1) <= 122, `all of them fit a low window: ${low}`)
+  assert.deepEqual(m.placeNames([10, 200, 400], 1, 500), [10, 200, 400], 'names with room stay where they are')
+  assert.deepEqual(m.placeNames([], -1, 500), [])
+})
+
+test('every slider draws its whole range', () => {
+  const words = part => Array.isArray(part) ? part.map(words).join('') : part?.values ? part.strings.map((text, i) => text + words(part.values[i] ?? '')).join('') : String(part ?? '')
+  for (const key of m.surgeKeys) {
+    const [, low, high] = m.controls[key], { draw, at, label } = m.surgeDrawings[key], looks = new Set()
+    for (let i = 0; i <= 8; i++) {
+      const drawn = words(draw(low + (high - low) * i / 8, i / 8))
+      assert.doesNotMatch(drawn, /NaN|undefined|Infinity/, `${key} at ${i / 8}`)
+      looks.add(drawn)
+    }
+    assert.ok(looks.size > 6, `${label} shows where it stands`)
+    if (at) assert.ok(Math.abs(at(1) - 1) < 1e-9)
+  }
+  for (const key of Object.keys(m.surgeShape.defaults)) assert.ok(m.surgeKeys.includes(key), key)
+})
+
+test('there is a picture for every kind', async () => {
+  const file = await readFile('src/ui/samples/surges.webp')
+  const at = file.indexOf('VP8 ') + 14
+  assert.equal(file.readUInt16LE(at) & 0x3fff, 256)
+  assert.equal(file.readUInt16LE(at + 2) & 0x3fff, 232 * m.surgeKinds.length)
+})
+
 test('the letters stay inside their line', () => {
   assert.equal(m.wordWidth, 495)
   assert.equal(m.word.match(/M/g).length, 6)
@@ -148,9 +240,9 @@ test('the letters stay inside their line', () => {
 })
 
 test('search and jumps find the app', () => {
-  for (const key of ['realSurges', 'surgeSize', 'surgeRate', 'realHeight']) {
+  for (const key of ['realSurges', 'realHeight', 'surgeKind', ...m.surgeKeys]) {
     assert.ok(m.otherLocations[key].includes('Apps › Stacks'), key)
     assert.equal(m.settingPlace(key).app, 'stacks', key)
   }
-  for (const words of ['stacks', 'surges', 'skogafoss']) assert.ok(JSON.stringify(m.findApps(words)).includes('"stacks"'), words)
+  for (const words of ['stacks', 'surges', 'skogafoss', 'yosemite', 'billows']) assert.ok(JSON.stringify(m.findApps(words)).includes('"stacks"'), words)
 })

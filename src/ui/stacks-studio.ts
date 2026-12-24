@@ -2,21 +2,32 @@ import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
 import type { Settings } from '../sim/settings'
+import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
 import './company-seal'
+import './falls-names'
 import { emit, SettingsPanel } from './fields'
 import './height-scale'
+import './ink-button'
+import './kind-list'
 import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
+import { surgeKeys } from './surge-drawings'
+import { fallPatch, kindPatch, likeWhich, namedFalls, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 
-/** Stacks: heavy pushes of water, sent over the lip by hand. The parts do the
- * work. This only connects them to the scene. */
+/** What a small window opens over the falls when asked. A wide one has room for all of it. */
+type Fold = 'shape' | 'falls'
+
+/** Stacks: heavy pushes of water, sent over the lip by hand, in every kind
+ * that real falls have. The parts do the work. This only lays them out and
+ * connects them to the scene. */
 export class StacksStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false },
+    fold: { state: true },
   }
   declare live?: Settings
   declare sceneName?: string | undefined
@@ -24,32 +35,68 @@ export class StacksStudio extends SettingsPanel {
   declare preview?: boolean
   declare rig?: CameraRig | undefined
   declare watchVideo?: VideoFeed | undefined
-  /** The scene, and what stops its surges, that the button was made ready for. */
+  declare private fold: Fold | undefined
+  /** The scene, and what its falls wait for, that shaders were prepared for. */
   private ready?: string | undefined
+  /** What this window has changed in the scene, as it was before. */
+  private original: Partial<Settings> = {}
 
+  constructor() {
+    super()
+    this.addEventListener('tune', event => {
+      const keys = Object.keys((event as CustomEvent<Partial<Settings>>).detail) as (keyof Settings)[]
+      this.original = { ...Object.fromEntries(keys.map(key => [key, this.settings[key]])), ...this.original }
+    })
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    if (changed.has('sceneName')) this.original = {}
+  }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
-    // The first surges take a while to compile. Started now, they come soon
-    // after the button is pressed.
-    const stop = this.preview ? undefined : surgeStop(this.settings, this.live ?? this.settings)
-    const ready = stop && `${this.sceneName} ${stop.text}`
-    if (stop && ready !== this.ready) emit(this, 'prepare-surges', stop.patch)
+    this.prepare()
+  }
+  /** The first surges take a while to compile, and so does the first other
+   * kind. Started now, they come soon after they are asked for. */
+  private prepare() {
+    const { settings: s } = this, live = this.live ?? s
+    const stop = this.preview ? undefined : surgeStop(s, live)
+    const kinds = !this.preview && !stop && surgesArePlain(s)
+    const ready = stop ? `${this.sceneName} ${stop.text}` : kinds ? `${this.sceneName} kinds` : undefined
+    if (ready && ready !== this.ready) emit(this, 'prepare-surges', stop ? stop.patch : { surgeKind: surgeKinds.find(kind => kind !== s.surgeKind) })
     this.ready = ready
+  }
+  private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
+  private readonly make = ({ detail: name }: CustomEvent<string>) => {
+    this.fold = undefined
+    this.tune(fallPatch(this.settings, name, this.live))
+  }
+  private readonly startOver = () => {
+    const back = this.original
+    if (Object.keys(back).length) this.tune(back)
+    this.original = {}
   }
 
   protected override render() {
-    const { settings: s } = this, live = this.live ?? s, stop = surgeStop(s, live)
-    return html`<article aria-label="Stacks" ?data-stopped=${!!stop}>
+    const { settings: s, fold } = this, live = this.live ?? s, stop = surgeStop(s, live)
+    return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing}>
       <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .rig=${this.rig} .watchVideo=${this.watchVideo}></stacks-picture>
       <height-scale .value=${s.realHeight}></height-scale>
+      <falls-names .falls=${namedFalls} .value=${likeWhich(s)} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>
-        <button type="button" @click=${() => this.tune(stop.patch)}>${stop.label}</button></div>` : nothing}
+        <ink-button @click=${() => this.tune(stop.patch)}>${stop.label}</ink-button></div>` : nothing}
+      <kind-list .value=${s.surgeKind} @choose=${({ detail: kind }: CustomEvent<Settings['surgeKind']>) => this.tune(kindPatch(s, kind, live))}></kind-list>
       <surge-word .value=${s.realSurges}></surge-word>
-      <footer>
-        <surge-bar .param=${'surgeSize'} label="Surge size" .value=${s.surgeSize}></surge-bar>
-        <surge-bar .param=${'surgeRate'} label="Surge pace" .value=${s.surgeRate}></surge-bar>
+      <div class="bars">${surgeKeys.map(key => html`<surge-bar .param=${key} .value=${s[key]}></surge-bar>`)}</div>
+      <div class="deeds">
+        <ink-button @click=${() => this.tune(surprisePatch(s, live))}>Surprise me</ink-button>
+        <ink-button @click=${this.startOver}>Start over</ink-button>
         <company-seal></company-seal>
-      </footer>
+      </div>
+      <div class="folds">
+        <ink-button .expanded=${fold === 'shape'} @click=${() => this.open('shape')}>Shape</ink-button>
+        <ink-button .expanded=${fold === 'falls'} @click=${() => this.open('falls')}>Falls</ink-button>
+      </div>
     </article>`
   }
 }

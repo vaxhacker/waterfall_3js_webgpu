@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 
 /** Stacks in its window: the one step that brings the surges, taps and drags
- * along the lip, the letters as a slider, the bars, the scale and a phone. */
+ * along the lip, the letters as a slider, the bars, the scale, the kinds, the
+ * real falls by name, what a small window opens, and the wide one. */
 export async function checkStacks(page) {
   const viewport = page.viewportSize()
   const view = page.locator('#stacks-test')
@@ -24,7 +25,7 @@ export async function checkStacks(page) {
     const { defaults, applyPatch, updateWindowStyle } = window.model
     const el = document.createElement('instrument-view')
     el.id = 'stacks-test'
-    el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:640px;height:650px;z-index:9999'
+    el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:640px;height:690px;z-index:9999'
     // A camera 20 m in front of the falls, level with their middle.
     const rig = { camera: {
       matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -.72, 3.24, 17, 1] },
@@ -53,19 +54,22 @@ export async function checkStacks(page) {
     document.body.append(el)
   })
   try {
+    const edits = () => view.evaluate(el => el.edits.splice(0))
+    const ready = () => view.evaluate(el => el.prepared.splice(0))
     // Opening it changes nothing. One button brings the whole look, in one edit.
     const start = role('button', 'Start the surges')
     await start.waitFor()
     assert.equal(await view.evaluate(el => el.edits.length), 0)
-    assert.deepEqual(await view.evaluate(el => el.prepared.map(patch => patch.realSurges)), [1], 'the button is made ready once')
+    assert.deepEqual((await ready()).map(patch => patch.realSurges), [1], 'the button is made ready once')
     assert.equal(await view.evaluate(el => el.glasses), 1, 'one live picture for the falls and the letters')
     assert.equal(await view.locator('lip-launcher').count(), 0)
     await start.click()
-    const edits = await view.evaluate(el => el.edits.splice(0))
-    assert.equal(edits.length, 1, 'one step for Undo')
-    assert.equal(edits[0].realSurges, 1)
-    assert.equal(edits[0].realHeight, 60)
+    const first = await edits()
+    assert.equal(first.length, 1, 'one step for Undo')
+    assert.equal(first[0].realSurges, 1)
+    assert.equal(first[0].realHeight, 60)
     assert.equal(await start.count(), 0)
+    assert.deepEqual((await ready()).map(patch => Object.keys(patch)), [['surgeKind']], 'then the other kinds are made ready')
 
     // Tap the falls anywhere: the push comes from the lip above.
     await view.evaluate(el => el.draw())
@@ -149,11 +153,67 @@ export async function checkStacks(page) {
     assert.equal(await base('surgeSize'), 2)
     await drag([bar.x + 3, bar.y + 8], [bar.x + bar.width / 2, bar.y + 8])
     assert.equal(await base('surgeSize'), .5)
-    const strokes = () => view.locator('surge-bar path').last().evaluate(el => el.getAttribute('d').split('M').length - 1)
-    assert.equal(await strokes(), 12)
+    const strokes = () => view.locator('surge-bar').nth(1).locator('rect').count()
+    assert.equal(await strokes(), 11)
     await role('slider', 'Surge pace').press('Shift+ArrowRight')
     assert.ok(await base('surgeRate') > 1.2)
-    assert.ok(await strokes() > 13)
+    assert.ok(await strokes() > 12)
+
+    // A kind comes as its picture shows it. The arrows go round the list.
+    await edits()
+    const kind = name => role('radio', name)
+    await kind('Billows').click()
+    const [chosen, ...rest] = await edits()
+    assert.equal(rest.length, 0)
+    assert.equal(chosen.surgeKind, 'Billows')
+    assert.equal(await base('surgeRate'), 1, 'with its own pace')
+    assert.equal(await kind('Billows').getAttribute('aria-checked'), 'true')
+    await kind('Billows').press('ArrowLeft')
+    assert.equal(await base('surgeKind'), 'Rockets')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await base('surgeKind'), 'Beats', 'the focus follows')
+    await kind('Tongues').press('ArrowUp')
+    const kinds = await view.locator('kind-list > *, kind-picture').evaluateAll(all => all.map(el => el.kind))
+    assert.equal(await base('surgeKind'), kinds.at(-1))
+    const list = await box(view.locator('kind-list')), last = await box(kind(kinds.at(-1)))
+    assert.ok(last.right <= list.right + 1, 'the last one slides into view')
+
+    // The real falls slide out beside the scale, and go after a choice.
+    const falls = role('button', 'Falls'), shape = role('button', 'Shape'), names = view.locator('falls-names')
+    assert.equal(await names.isVisible(), false)
+    await falls.click()
+    assert.equal(await falls.getAttribute('aria-expanded'), 'true')
+    await edits()
+    await names.getByRole('button', { name: /^Skógafoss/ }).click()
+    assert.equal((await edits()).length, 1)
+    assert.equal(await base('realHeight'), 60)
+    assert.equal(await base('surgeKind'), 'Tongues')
+    assert.equal(await names.isVisible(), false)
+
+    // Every slider covers the word when it is asked for, whole and in reach.
+    const bars = view.locator('surge-bar:visible'), cover = view.locator('surge-word')
+    assert.equal(await bars.count(), 2)
+    await shape.click()
+    const all = await view.locator('surge-bar').count()
+    assert.equal(await bars.count(), all)
+    assert.equal(await cover.isVisible(), false)
+    await role('slider', 'Sway').press('Shift+ArrowRight')
+    assert.equal(await base('surgeSway'), .1)
+
+    // Surprise me is one step, and Start over brings back the scene as it was.
+    await edits()
+    await role('button', 'Surprise me').click()
+    assert.equal((await edits()).length, 1)
+    assert.notEqual(await base('surgeKind'), 'Tongues')
+    await role('button', 'Start over').click()
+    assert.equal((await edits()).length, 1)
+    assert.deepEqual(await view.evaluate(el => ['realSurges', 'realHeight', 'surgeKind', 'surgeSway'].map(key => el.base[key] === window.model.defaults[key])), [true, true, true, true])
+    await role('button', 'Start over').click()
+    assert.equal((await edits()).length, 0, 'there is nothing left to bring back')
+    await shape.click()
+    assert.ok(await cover.isVisible())
+    await start.click()
 
     // Where nothing can come down it says why, and mends it.
     await patch({ freeze: 100 })
@@ -163,11 +223,11 @@ export async function checkStacks(page) {
     assert.equal(await view.locator('.stop').count(), 0)
 
     // On a low screen the falls give way and the controls stay whole.
-    const controls = async () => ({ word: (await box(view.locator('surge-word'))).height, foot: (await box(view.locator('footer'))).height, falls: (await box(view.locator('.free'))).height })
+    const controls = async () => ({ word: (await box(view.locator('surge-word'))).height, foot: (await box(view.locator('.bars'))).height, kinds: (await box(view.locator('kind-list'))).height, falls: (await box(view.locator('.free'))).height })
     const roomy = await controls()
-    await view.evaluate(el => { el.style.height = '480px' })
+    await view.evaluate(el => { el.style.height = '560px' })
     const low = await controls()
-    assert.deepEqual([low.word, low.foot], [roomy.word, roomy.foot])
+    assert.deepEqual([low.word, low.foot, low.kinds], [roomy.word, roomy.foot, roomy.kinds])
     assert.ok(low.falls > 200 && low.falls < roomy.falls)
     await view.evaluate(el => { el.style.width = '360px' })
     const narrow = await view.evaluate(el => {
@@ -175,10 +235,25 @@ export async function checkStacks(page) {
       return [studio.scrollWidth <= studio.clientWidth, studio.scrollHeight <= studio.clientHeight]
     })
     assert.deepEqual(narrow, [true, true], 'nothing hangs over at phone width')
+
+    // With room for all of it nothing is folded away, and nothing overlaps.
+    await page.setViewportSize({ width: 1300, height: 860 })
+    await view.evaluate(el => { el.style.cssText += ';width:1262px;height:757px' })
+    assert.equal(await shape.isVisible(), false)
+    assert.equal(await bars.count(), all)
+    const places = Object.fromEntries(await Promise.all(['stacks-picture', 'height-scale', 'falls-names', 'kind-list', '.bars'].map(async part => [part, await box(view.locator(part))])))
+    assert.ok(places['stacks-picture'].right <= places['height-scale'].x + 1 && places['height-scale'].right <= places['falls-names'].x + 1 && places['falls-names'].right <= places['kind-list'].x + 1)
+    assert.ok(places['kind-list'].bottom <= places['.bars'].y + 1)
+    const named = await names.getByRole('button').evaluateAll(all => all.map(el => el.scrollWidth <= el.clientWidth))
+    assert.ok(named.length >= 6 && named.every(Boolean), 'every name fits its column')
+    // The chosen one and the height are one bar.
+    await names.getByRole('button', { name: /^Victoria/ }).click()
+    const held = await box(view.locator('height-scale p')), like = await box(names.locator('[aria-pressed=true]'))
+    assert.ok(Math.abs(held.y - like.y) < .6 && Math.abs(held.bottom - like.bottom) < .6 && Math.abs(held.right - like.x) < 1.5, JSON.stringify([held, like]))
     await view.evaluate(el => el.remove())
   } finally {
     await page.evaluate(() => document.querySelector('#stacks-test')?.remove())
     await page.setViewportSize(viewport)
   }
-  console.log('Stacks taps, letters, bars, scale, reasons and sizes passed')
+  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, reasons and sizes passed')
 }

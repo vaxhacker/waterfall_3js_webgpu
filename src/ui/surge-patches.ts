@@ -1,0 +1,40 @@
+import { defaults, type Settings } from '../sim/settings'
+import { surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
+import type { NamedFall } from './falls-names'
+import { realFallsBank, surgeMixes } from './real-falls'
+import { surgeStop } from './surge-start'
+
+type Patch = Partial<Settings>
+/** Size, pace and the six that bend a kind, as each kind comes. */
+const asItComes = { surgeSize: defaults.surgeSize, surgeRate: defaults.surgeRate, ...surgeShape.defaults }
+
+/** What else a choice needs before it shows: nothing where surges come down. */
+const start = (s: Settings, live: Settings): Patch => surgeStop(s, live)?.patch ?? {}
+
+/** Another kind comes as its picture shows it. */
+export const kindPatch = (s: Settings, kind: SurgeKind, live = s): Patch => ({ ...start(s, live), ...asItComes, surgeKind: kind })
+
+/** The real falls that have a mix, the tallest first. */
+export const namedFalls: readonly NamedFall[] = Object.entries(surgeMixes)
+  .map(([name, mix]) => ({ name, height: mix.realHeight ?? defaults.realHeight })).sort((a, b) => b.height - a.height)
+const whole = (name: string): Patch => ({ ...realFallsBank.base, ...surgeMixes[name] })
+export const fallPatch = (s: Settings, name: string, live = s): Patch => ({ ...start(s, live), ...whole(name) })
+/** The real fall that a scene is like in everything, or an empty name. */
+export const likeWhich = (s: Settings) => namedFalls.find(({ name }) =>
+  Object.entries(whole(name)).every(([key, value]) => s[key as keyof Settings] === value))?.name ?? ''
+
+/** Another kind, amount, height and shape, all inside what looks good. */
+export function surprisePatch(s: Settings, live = s, random = Math.random): Patch {
+  const near = (low: number, high: number) => Number((low + random() * (high - low)).toFixed(2))
+  /** Most falls keep the shape of their kind. */
+  const seldom = (key: keyof typeof surgeShape.defaults, low: number, high: number) => random() < .67 ? asItComes[key] : near(low, high)
+  const others = surgeKinds.filter(kind => kind !== s.surgeKind)
+  return {
+    ...start(s, live),
+    surgeKind: others[Math.floor(random() * others.length)] ?? s.surgeKind,
+    realSurges: near(.6, 1), realHeight: Math.round(20 * 22 ** random()),
+    surgeSize: near(.7, 1.6), surgeRate: near(.6, 1.4), surgeEdge: near(.3, 1.8), surgeTail: near(.6, 2.2),
+    surgeWidth: seldom('surgeWidth', .5, 2.4), surgeBetween: seldom('surgeBetween', .2, 1),
+    surgeBreak: seldom('surgeBreak', .2, .7), surgeSway: seldom('surgeSway', .2, .8),
+  }
+}

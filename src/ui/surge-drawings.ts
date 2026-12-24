@@ -1,0 +1,92 @@
+import { svg, type TemplateResult } from 'lit'
+import type { surgeShape } from '../sim/surge-kinds'
+
+export type SurgeKey = 'surgeSize' | 'surgeRate' | keyof typeof surgeShape.defaults
+/** A slider drawn as what it means. */
+export interface SurgeDrawing {
+  label: string
+  /** Every doubling takes the same room. */
+  log?: boolean
+  draw(value: number, position: number): TemplateResult | TemplateResult[]
+  /** What a place on the drawing means along the scale, both from 0 to 1. */
+  at?: (across: number) => number
+}
+
+export const wide = 160, tall = 20
+const line = (y: number) => svg`<path class="line" d="M0 ${y}h${wide}"/>`
+const block = (x: number, width: number, height = tall, look = '') =>
+  svg`<rect class=${look} x=${x.toFixed(2)} width=${Math.max(0, width).toFixed(2)} height=${height}/>`
+const many = <T>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i))
+
+/** The smallest surge takes this much of the line. */
+const least = .3
+/** How deep the points of a torn edge hang, and where they rise again. */
+const points = [1, .55, .85, .4, 1, .65, .9, .5, .75, 1]
+
+export const surgeDrawings: Record<SurgeKey, SurgeDrawing> = {
+  /** One surge, as wide as they come. Either end follows the hand. */
+  surgeSize: {
+    label: 'Size', log: true,
+    draw: (_, position) => {
+      const width = wide * (least + (1 - least) * position)
+      return [line(tall / 2), block((wide - width) / 2, width)]
+    },
+    at: across => (2 * Math.abs(across - .5) - least) / (1 - least),
+  },
+  /** One stroke for every surge. They crowd together as the pace goes up. */
+  surgeRate: {
+    label: 'Pace', log: true,
+    draw: rate => {
+      const step = 14.36 / rate, width = Math.min(6, .45 * step)
+      return many(Math.floor((wide - width) / step + 1.001), i => block(i * step, width))
+    },
+  },
+  /** From many thin spears to one curtain. */
+  surgeWidth: {
+    label: 'Width', log: true,
+    draw: (_, position) => {
+      const count = Math.max(1, Math.round(13 * (1 - position) ** 1.25)), step = wide / count
+      const width = step * (.34 + .66 * position), tip = Math.min(13, .55 * width) * Math.sqrt(1 - position)
+      return [line(1), ...many(count, i => svg`<path d="M${(i * step + (step - width) / 2).toFixed(1)} 0h${width.toFixed(1)}v${(tall - tip).toFixed(1)}l${(-width / 2).toFixed(1)} ${tip.toFixed(1)}l${(-width / 2).toFixed(1)} ${(-tip).toFixed(1)}z"/>`)]
+    },
+  },
+  /** The lower side goes from smooth to torn. */
+  surgeEdge: {
+    label: 'Edge',
+    draw: (_, position) => {
+      const high = tall - 13 * position, step = wide / points.length
+      return svg`<path d="M0 0V${high}${points.map((deep, i) => `L${(i + .5) * step} ${(high + 13 * position * deep).toFixed(1)}L${(i + 1) * step} ${high.toFixed(1)}`).join('')}V0z"/>`
+    },
+  },
+  /** One surge on its side, with what it trails behind it. */
+  surgeTail: {
+    label: 'Tail', log: true,
+    draw: (_, position) => {
+      const end = Math.max(26, wide * position).toFixed(1)
+      return [line(tall / 2), svg`<path d="M0 10L16 0Q24 6 ${end} 9V11Q24 14 16 20z"/>`]
+    },
+  },
+  /** Surges, and the water that stays between them. */
+  surgeBetween: {
+    label: 'Water between',
+    draw: (_, position) => [...many(4, i => block(45.33 * i, 24)), ...many(3, i => block(45.33 * i + 24, 21.33, tall * position, 'faint'))],
+  },
+  /** The solid part turns to drops. */
+  surgeBreak: {
+    label: 'Break-up',
+    draw: (_, position) => {
+      const end = wide * position
+      const drops = many(160, i => ({ x: 4.2 * (i >> 2) + 2.1 * (i & 1), y: 2.6 + 4.95 * (i & 3) })).filter(({ x }) => x < end - 1)
+      return [block(end, wide - end), ...drops.map(({ x, y }) => svg`<circle cx=${x.toFixed(1)} cy=${y} r=${(.5 + 1.9 * (x / end) ** 1.3).toFixed(2)}/>`)]
+    },
+  },
+  /** The whole stream, on its side. */
+  surgeSway: {
+    label: 'Sway',
+    draw: (_, position) => {
+      const bend = (14.4 * position).toFixed(1)
+      return svg`<path class="stream" d="M0 10${`q10 -${bend} 20 0q10 ${bend} 20 0`.repeat(4)}"/>`
+    },
+  },
+}
+export const surgeKeys = Object.keys(surgeDrawings) as SurgeKey[]

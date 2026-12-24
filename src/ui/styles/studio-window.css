@@ -393,6 +393,14 @@ small {
     --window-height: clamp(400px, 100dvh - 294px, 760px);
   }
 }
+/* Room for the falls and every control beside them. */
+@media (width >= 1300px) and (height >= 860px) {
+  :host(#stacks) {
+    --window-width: 1264px;
+    --window-height: min(800px, 100dvh - 100px);
+    left: 18px;
+  }
+}
 @media (max-height: 550px) {
   :host(#stacks) {
     --window-width: 400px;
@@ -403,7 +411,7 @@ small {
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#stacks) {
     --window-width: 100vw;
-    --window-height: clamp(400px, 62dvh, 620px);
+    --window-height: clamp(400px, 100dvh - 176px, 732px);
     left: 8px;
     top: 104px;
   }

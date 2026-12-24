@@ -74,7 +74,7 @@ const entries = {
     'M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2',
   ],
   stacks: [
-    'stacks surges surge pushes heavy falls stacked lip brink tap send waves pulses tall height skogafoss gullfoss crash weight pace',
+    'stacks surges surge pushes heavy falls stacked lip brink tap send waves pulses tall height crash weight pace skogafoss gullfoss yosemite bridalveil staubbach victoria niagara iguazu thruscross tongues rockets billows beats rolls tears smoke beads',
     'M4 3h16M4 3q1 6 3.5 6T10 3M10 3q0 11 3.5 11T17 3M7 9q0 12 3 12t3.2-7',
   ],
   ripplez: [
@@ -288,7 +288,6 @@ const columns = [
   [
     ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Tools', toolAppIds],
-    ['Timekeeping', ['orbita']],
   ],
   [
     ['Scene', ['boulder', 'growroom', 'opium', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
@@ -300,6 +299,7 @@ const columns = [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
     ['Editors', ['timeline']],
+    ['Timekeeping', ['orbita']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
