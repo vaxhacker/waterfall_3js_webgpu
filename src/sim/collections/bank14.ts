@@ -469,9 +469,9 @@ export const bank14 = {
     foliage: false,
     wetness: 0,
     zoneStoneBrightness: -2.6,
-    // Seven round boulders: rubber, ice, sandstone, jade, rubber, sandstone
-    // and copper.
-    rocks: '2BsBUBIBkBtBJAABY',
+    // Seven round boulders: rubber, jade, sandstone, rubber, copper, ice and
+    // ice. No two of one color touch.
+    rocks: '2BsBkBIBsBZBVAABU',
     rockSpray: 1,
     // Thin water, so the colors come through it.
     flow: 5,
@@ -496,12 +496,12 @@ export const bank14 = {
     exposure: -1.4,
     contrast: 1.25,
     // Low over the pool, so every sweet has a second one under it.
-    frameX: -0.1,
+    frameX: 0.1,
     frameY: 0.55,
     frameZ: 0.1,
     frameYaw: 14,
     framePitch: -8,
-    frameRadius: 1.3,
+    frameRadius: 1.5,
     fov: 54,
     panArc: 3,
   },

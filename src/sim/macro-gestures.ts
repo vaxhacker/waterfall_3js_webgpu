@@ -458,7 +458,7 @@ export const gestures = {
   rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootReach', -1.4, 1.08], ['rootDensity', -0.9, 1.18]],
   rinse: ['Rinse the sweets', ['rockSpray', 0.7, 0.94], ['spray', 44, 1.08], ['impactSurge', 0.62, 1.18], ['toeLift', 0.7, 1.31]],
   flavors: ['Flavor the water', ['zoneSheetShift', 120, 0.96], ['zoneSheetSaturation', 60, 1.08]],
-  funsize: ['Pick a size', ['fallFlare', 0.32, 0.92], ['fallWaist', 0.25, 1.08], ['fallSpread', 0.18, 1.18]],
+  funsize: ['Pick a size', ['fov', -15, 0.96], ['fallFlare', 0.12, 1.08], ['fallWaist', 0.08, 1.18]],
   holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
   tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
 } as const satisfies Record<string, Gesture>

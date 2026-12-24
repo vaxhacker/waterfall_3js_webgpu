@@ -437,7 +437,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   rootStep: [34, ['Feet together', 'pull a thick bundle of roots in under the trunk'], ['Long stride', 'stand the tree wide on a few thin legs']],
   rinse: [37, ['Just a lick', 'let the water slide over the sweets without a splash'], ['Proper rinse', 'throw the whole fall at them']],
   flavors: [36, ['Vanilla', 'take the blue out of the falls'], ['Violet', 'tint the falls a strong violet']],
-  funsize: [35, ['Fun size', 'narrow the falls and shrink the sweets with them'], ['Family pack', 'widen the falls and let the sweets grow']],
+  funsize: [35, ['Fun size', 'zoom out until the sweets are small'], ['Family pack', 'zoom in until the sweets fill the picture']],
   holdup: [36, ['Back in the bag', 'take most of the light away'], ['Up to the light', 'shine a low, strong sun straight into the sweets']],
   tally: [36, ['Early days', 'leave two lines on each dull pod'], ['A long wait', 'cut six lines into each one and polish the pods']],
 }
