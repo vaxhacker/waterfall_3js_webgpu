@@ -1,24 +1,50 @@
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import type { ScopeReader } from '../gpu/color-scope'
-import type { Settings } from '../sim/settings'
-import type { AppId } from './app-directory'
-import './app-finder'
-import type { AppFinder, AppLook } from './app-finder'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
-import './app-showcase'
+import './app-preview'
+import { launcherFinish } from './waterfall-orb'
+import { appDirectory, findApps, savedApps, type AppId } from './app-directory'
+import { toggleTag } from '../sim/library-search'
+import { appNotes } from './app-notes'
+import { favoriteButton, favoritesOnly, loadStars, toggleStar } from './library-controls'
+import './app-caption'
+import type { ScopeReader } from '../gpu/color-scope'
+import './kolors-mark'
+import './suno-mark'
+import { loadView, saveView, type View } from './view-switch'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import type { MenuAudio } from './menu-meters'
-import looks from './styles/app-menu-looks.css'
+import { appBus, appIcon, sceneActivity, sourceStatus } from './app-activity'
+import { menuMeter, MenuMeters, type MenuAudio } from './menu-meters'
+import type { Settings } from '../sim/settings'
+import { anySolo } from '../sim/mixer'
+import meterStyles from './styles/menu-meters.css'
 import styles from './styles/instrument-menu.css'
-import { launcherFinish } from './waterfall-orb'
 
-const studios = ['color', 'timeline', 'mixer', 'input'] as const
-const studioKeys = studios.map((id) => `${id}Open` as const)
+/** The launcher owns navigation only. All sound state belongs to the deck. */
+// Text mode's empty preview occupies the same footprint as the live panel.
+const falls = html`<pre class="ascii">
+                  ·              ░░░░░░░              ·
+          ░                   ░▒▒▒▒▒▒▒▒▒▒░
+             ░░           ░░░▒▓▓▓▓▓▓▓▓▓▓▓▓▒
+                       ░░░░░░░░░░░░▓▓▓▓▓▓▓▓░   ░░░░░░░
+              ▄███▄    ░▒▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▒
+       ▄█▄  ▄███▓███▄ ▄▄<b>══════════╗</b>▒▒▒▒▓▓▓▓▓▓▓▄
+      ▄███▄  ▒██▓██▒▓██<b>┊ │┊│┊││   ║</b>▓▓▒░░░░░░▄██▄   ▄
+     ▄█████▄ ▓▓▒░██▄██▓<b>│╎│ ║ │╎│  ║</b>████▓▒  ▄████▄ ▄█▄
+    ▀▀▀██▀▀▀ ▀▀▄██▓▒██<b>╎│┊│ ː ║ │  ╎│</b>▓▓███▄  ▓██▓ ▄███▄
+     ▄▄███▓▓▓██▓▓▒▄██▓<b>││ ║┊╎ │┊║   ╚╗</b>▒▒███▓▄ ▐▌ ▀▀▀█▀▀▀
+   ▄██▓▒▒░░░░▓██▓██▓▓▒<b>│┊ ║ │ │ ╚═╗  ╚╗</b>░░▒▓████▓▒▄▄▄██▄▄
+  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀<b>░▒▓▒▓▒░░▒▓▓▒░▒▒▒▓▓▒░▒▒░</b>▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+   ──────   ───────<b>───≈≈──≈≈≈≈───≈≈────</b>────     ──────
+          ──────   ───  ──────────────     ─────
+              ───         ─────        ───
+</pre>`
 
-/** The Apps button and its menu: a finder on the left, a preview on the right.
- * The launcher owns navigation only. All sound state belongs to the deck. */
+const storageKey = 'waterfallsim.app-stars.v1'
+const viewKey = 'waterfallsim.app-view.v1'
+
 export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
@@ -30,12 +56,15 @@ export class InstrumentMenu extends LitElement {
     mixerOpen: { type: Boolean },
     inputOpen: { type: Boolean },
     preview: { attribute: false },
+    shown: { state: true },
     expanded: { type: Boolean, reflect: true },
-    look: { state: true },
+    current: { state: true },
+    stars: { state: true },
+    starred: { state: true },
     query: { state: true },
-    roomy: { state: true },
+    view: { state: true },
   }
-  static override styles = [...foundation, styles, looks]
+  static override styles = [...foundation, meterStyles, styles]
   declare settings?: Settings
   declare audio?: MenuAudio
   declare scope?: ScopeReader
@@ -44,41 +73,61 @@ export class InstrumentMenu extends LitElement {
   declare mixerOpen?: boolean
   declare inputOpen?: boolean
   declare open?: ReadonlySet<AppId>
-  declare preview?: AppPreviewRenderer
   declare private expanded: boolean
-  /** Kept between visits, so the menu opens on the last app it showed. */
-  declare private look: AppLook | undefined
-  /** The last one with something in it. A search that finds nothing has none. */
-  private last: AppLook = { app: 'designer' }
+  declare private stars: ReadonlySet<AppId>
+  declare private starred: boolean
+  declare private current: number
   declare private query: string
-  declare private roomy: boolean
-  private opened: ReadonlySet<AppId> = new Set()
-  private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px) and (min-width: 700px)')
+  declare private view: View
+  declare preview?: AppPreviewRenderer
+  declare private shown: AppId | undefined
+  private previewDelay = 0
+  private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
+  private results = findApps()
+
+  private peek(id?: AppId) {
+    clearTimeout(this.previewDelay)
+    if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
+      this.shown = undefined
+      return
+    }
+    if (this.shown !== id)
+      this.previewDelay = window.setTimeout(() => {
+        if (this.expanded && this.results.ids.includes(id)) this.shown = id
+      }, 135)
+  }
 
   constructor() {
     super()
+    new MenuMeters(this, () => this.expanded ? this.audio : undefined)
     this.expanded = false
-    this.look = this.last
+    this.stars = loadStars(storageKey, savedApps)
+    this.starred = false
+    this.current = -1
     this.query = ''
-    this.roomy = this.canPreview.matches
+    this.view = loadView(viewKey)
   }
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
     const before = changes.get('settings') as Settings | undefined
-    return this.expanded || before?.theme !== this.settings?.theme
-  }
-  protected override willUpdate(changes: PropertyValues) {
-    if (changes.has('open') || studioKeys.some((key) => changes.has(key)))
-      this.opened = new Set([...this.open ?? [], ...studios.filter((id) => this[`${id}Open`])])
+    if (before?.theme !== this.settings?.theme) return true
+    if (!this.expanded) return false
+    if (!before || !this.settings) return true
+    // A changing level belongs to the small meter. Keep the search cursor
+    // and the faceplate untouched when the set of enabled apps is stable.
+    const previousSolo = anySolo(before)
+    const nextSolo = anySolo(this.settings)
+    return this.results.ids.some(id => {
+      const bus = appBus(id)
+      return bus ? sourceStatus(before, bus, previousSolo, id) !== sourceStatus(this.settings, bus, nextSolo, id)
+        : sceneActivity(id, before) !== sceneActivity(id, this.settings)
+    })
   }
   private get drawer() {
     return this.renderRoot.querySelector<HTMLElement>('#launcher')!
   }
   private get trigger() {
     return this.renderRoot.querySelector<HTMLButtonElement>('.trigger')!
-  }
-  private get finder() {
-    return this.renderRoot.querySelector<AppFinder>('app-finder')
   }
   override focus(options?: FocusOptions) {
     this.trigger.focus(options)
@@ -91,6 +140,7 @@ export class InstrumentMenu extends LitElement {
   }
   override disconnectedCallback() {
     this.listen(false)
+    this.peek()
     this.expanded = false
     super.disconnectedCallback()
   }
@@ -109,72 +159,235 @@ export class InstrumentMenu extends LitElement {
     // The mobile launcher may be low in the controls sheet. Fill the
     // visual viewport when a keyboard or landscape orientation leaves no room.
     const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
-    const room = Math.max(95, top + height - y - 9)
-    this.roomy = !!this.preview && this.canPreview.matches
-    // The preview keeps the shape of a typical face at every size.
-    const w = Math.min(this.roomy ? 400 + Math.min(920, Math.max(300, (Math.min(room, 900) - 190) * 1.27)) : 460, width - 16)
+    const w = Math.min(this.preview && this.canPreview.matches ? 1560 : 760, width - 16)
+    if (!this.canPreview.matches) this.peek()
+    else if (!this.shown) this.peek(this.results.ids[Math.max(0, this.current)])
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
-    style.setProperty('--room', `${room}px`)
+    style.setProperty('--room', `${Math.max(95, top + height - y - 9)}px`)
   }
   private async show(event?: MouseEvent) {
     if (this.drawer.matches(':popover-open')) {
       this.dismiss()
       return
     }
-    this.query = ''
-    this.look ??= this.last
+    this.starred = false
+    this.filter('')
     this.expanded = true
     this.drawer.showPopover()
+    this.peek(this.results.ids[0])
     this.place()
     this.listen(true)
     await this.updateComplete
-    // Tapping the orb must not summon the phone keyboard. Keyboard users
-    // can type straight away, including on a tablet.
-    const touch = event?.detail && matchMedia('(hover: none) and (pointer: coarse)').matches
-    ;(touch ? this.drawer : this.finder)?.focus({ preventScroll: true })
+    this.focusSearch(event)
   }
   private toggle(e: ToggleEvent) {
     if (e.newState === 'closed' && !this.drawer.matches(':popover-open')) {
       this.expanded = false
+      this.peek()
       this.listen(false)
     }
   }
   private dismiss() {
     this.drawer.hidePopover()
+    this.peek()
     this.expanded = false
     this.listen(false)
     this.focus({ preventScroll: true })
   }
-  private choose(event: CustomEvent<AppId>) {
-    event.stopPropagation()
+  private choose(id: AppId) {
     this.dismiss()
-    emit(this, 'open-instrument', event.detail)
+    emit(this, 'open-instrument', id)
+  }
+  private focusSearch(event?: MouseEvent) {
+    // Tapping the orb or a star must not summon the phone keyboard.
+    // Keyboard users can type straight away, including on a tablet.
+    const touch = event?.detail && matchMedia('(hover: none) and (pointer: coarse)').matches
+    const target = touch ? this.drawer : this.renderRoot.querySelector('input')
+    target?.focus({ preventScroll: true })
+  }
+  private filterFavorites(event?: MouseEvent) {
+    this.starred = !this.starred
+    this.filter(this.query)
+    this.focusSearch(event)
+  }
+  private favorite(id: AppId, event?: MouseEvent) {
+    this.stars = toggleStar(storageKey, this.stars, id, savedApps)
+    if (this.starred) {
+      const position = this.results.ids.indexOf(id)
+      this.results = findApps(this.query, this.stars)
+      this.current = Math.min(position, this.results.ids.length - 1)
+      this.peek(this.results.ids[this.current])
+    }
+    this.focusSearch(event)
+  }
+  private changeView(event: CustomEvent<View>) {
+    this.view = event.detail
+    saveView(viewKey, this.view)
+    // Keep the app under the search cursor in sight as the rows move.
+    const id = this.results.ids[this.current]
+    if (id) void this.updateComplete.then(() => this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' }))
+  }
+  private keyword(event: CustomEvent<string>) {
+    this.filter(toggleTag(this.query, event.detail))
+    this.focusSearch()
+  }
+  private filter(value: string) {
+    this.query = value
+    this.results = findApps(value, this.starred ? this.stars : undefined)
+    this.current = value.trim() && this.results.ids.length ? 0 : -1
+    this.peek(this.results.ids[Math.max(0, this.current)])
+    this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
   }
   private key(e: KeyboardEvent) {
     e.stopPropagation()
-    if (e.isComposing || e.key !== 'Escape') return
+    if (e.isComposing) return
+    const { ids } = this.results
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      if (this.query) {
+        this.filter('')
+        this.focusSearch()
+      } else if (this.starred) this.filterFavorites()
+      else this.dismiss()
+      return
+    }
+    // Native buttons keep their own Space and Enter behavior. Only the
+    // combobox should interpret Enter as a request to launch an app.
+    if (!(e.target instanceof HTMLInputElement) || !ids.length) return
+    if (e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      const id = ids[this.current] ?? this.shown
+      if (!e.repeat && id && ids.includes(id)) this.favorite(id)
+      return
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      const id = ids[this.current]
+      if (id) this.choose(id)
+      return
+    }
+    // Left and right still move through typed text, and with Alt through the browser's pages.
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey
+    if (plain && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.query && this.view !== 'list') {
+      e.preventDefault()
+      this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1))
+      return
+    }
+    const up = e.key === 'ArrowUp'
+    if (!up && e.key !== 'ArrowDown') return
     e.preventDefault()
-    if (!this.finder?.back()) this.dismiss()
+    this.select(this.current < 0 ? (up ? ids.length - 1 : 0) : (this.current + (up ? -1 : 1) + ids.length) % ids.length)
+  }
+  private select(position: number) {
+    const id = this.results.ids[position]
+    if (!id) return
+    this.current = position
+    this.peek(id)
+    this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' })
+  }
+  /** The app at the same height in the next column, however many columns fit. */
+  private beside(direction: 1 | -1) {
+    const place = (id: AppId | undefined) => this.renderRoot.querySelector(`#app-${id}`)?.getBoundingClientRect()
+    const from = place(this.results.ids[this.current])
+    if (!from) return 0
+    let next = this.current
+    let nearest = [Infinity, Infinity] as const
+    for (const [i, id] of this.results.ids.entries()) {
+      const box = place(id)
+      if (!box) continue
+      const across = Math.round((box.left - from.left) * direction)
+      const down = Math.abs(box.top - from.top)
+      if (across > 0 && (across < nearest[0] || (across === nearest[0] && down < nearest[1]))) {
+        next = i
+        nearest = [across, down]
+      }
+    }
+    return next
+  }
+  private row(id: AppId) {
+    const active = this.results.ids[this.current] === id
+    const shown = id === 'color' || id === 'timeline' || id === 'mixer' || id === 'input'
+      ? this[`${id}Open`] : this.open?.has(id)
+    const bus = appBus(id)
+    const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''
+    const effect = sceneActivity(id, this.settings)
+    // The mixer has no source of its own. It is on while sound plays.
+    const enabled = id === 'mixer' ? !!this.audio : bus ? !!this.settings && !reason : !!effect
+    const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
+    const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
+      : effect ? effect + ' active.' : ''
+    const hint = [action, detail].filter(Boolean).join(' ')
+    return html`<div class="entry" @pointerenter=${(e: PointerEvent) => {
+        if (e.pointerType !== 'touch') this.peek(id)
+      }}>
+      <div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
+      ?data-on=${enabled} ?data-shown=${shown} ?data-peek=${this.shown === id}
+      aria-description=${[hint, appNotes[id].use, this.stars.has(id) ? 'Saved in favorites.' : ''].join(' ')}
+      @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
+      ${appIcon(id)}
+      ${id === 'suno' ? html`<suno-mark></suno-mark>`
+        : id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>`
+        : html`<span class="name">${appDirectory[id].title}</span>`}
+      ${this.view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
+      ${bus && enabled ? menuMeter(bus) : nothing}
+      ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
+      </div>
+      ${favoriteButton(appDirectory[id].title, this.stars.has(id), (event) => this.favorite(id, event), active ? 0 : -1)}
+    </div>`
   }
   private directory() {
-    // The bar, the strip and the key list belong to the desktops that have
-    // them. app-menu-looks.css decides which to show.
+    const { ids, groups } = this.results
+    const id = ids[this.current]
     return html`
-      <header class="cap"><button type="button" class="box" aria-label="Close Apps" title="Close" tabindex="-1"
-        @click=${this.dismiss}>${icon('close', 14)}</button><b>Apps</b></header>
-      <div class="side" aria-hidden="true"><b>Waterfall</b><span>Sim</span></div>
-      <app-finder .settings=${this.settings} .audio=${this.audio} .scope=${this.scope} .opened=${this.opened} .look=${this.look}
-        @app-query=${(e: CustomEvent<string>) => { this.query = e.detail }}></app-finder>
-      ${this.roomy ? html`<app-showcase .look=${this.look} .preview=${this.preview} .query=${this.query}
-        @pointerenter=${() => this.finder?.settle()}
-        @keyword=${(e: CustomEvent<string>) => {
-          this.finder?.toggleKeyword(e.detail)
-          this.finder?.focus({ preventScroll: true })
-        }}></app-showcase>` : nothing}
-      <footer class="foot" aria-hidden="true"><span><kbd>↑↓</kbd> Look</span><span><kbd>←→</kbd> Fold</span><span><kbd>Enter</kbd>
-        Open</span><span><kbd>Alt+S</kbd> Star</span><span><kbd>Esc</kbd> Close</span></footer>`
+      <div class="find">
+      <label data-no-tips>
+        ${icon('search', 18)}
+        <input type="search" role="combobox" aria-label="Find an app" placeholder="Search apps"
+          autocomplete="off" spellcheck="false" .value=${this.query}
+          aria-autocomplete="list" aria-expanded="true" aria-controls="choices"
+          aria-description="Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"
+          aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
+          @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
+        ${this.query ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
+        <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>
+      </label>
+      ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
+      <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
+      </div>
+      <div class="browser" data-view=${this.view}>
+      <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups">
+        ${groups.map(
+          (column) => html`<div class="column">
+          ${column.map(
+            ({ label, ids }) => html`<div role="group" aria-label=${label}>
+            <h3>${label}</h3>${ids.map((id) => this.row(id))}
+          </div>`,
+          )}
+        </div>`,
+        )}
+      </div>
+        ${ids.length ? nothing : html`<p role="status">${this.starred && !this.query ? 'No favorite apps yet' : 'No matching apps'}</p>`}
+      </div>
+      ${
+        this.preview
+          ? html`<div class="preview" @pointerenter=${() => {
+            // Crossing the last row on the way to a tag must not change
+            // the label under the pointer. Let the first preview finish.
+            if (this.shown && ids.includes(this.shown)) clearTimeout(this.previewDelay)
+          }}>
+        ${this.shown && ids.includes(this.shown) ? html`
+          <app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>
+          <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}
+            @mousedown=${(event: MouseEvent) => event.preventDefault()}
+            @click=${() => this.shown && this.choose(this.shown)}></app-preview>
+        ` : falls}
+      </div>`
+          : nothing
+      }
+      </div>
+    `
   }
   protected override render() {
     const finish = launcherFinish(this.settings?.theme ?? '')
@@ -192,12 +405,8 @@ export class InstrumentMenu extends LitElement {
         }}>
         <waterfall-orb finish=${finish} aria-hidden="true" ?flow=${this.expanded}></waterfall-orb>
       </button>
-      <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1" ?data-roomy=${this.roomy}
-          @toggle=${this.toggle} @keydown=${this.key} @open-app=${this.choose}
-          @app-look=${(e: CustomEvent<AppLook | undefined>) => {
-            this.look = e.detail
-            this.last = e.detail ?? this.last
-          }}>
+      <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
+          @toggle=${this.toggle} @keydown=${this.key}>
         ${this.expanded ? this.directory() : nothing}
       </div>`
   }
