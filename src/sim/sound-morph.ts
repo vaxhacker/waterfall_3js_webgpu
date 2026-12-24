@@ -500,6 +500,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     if (p.complete) this.settle(true, p.kind === 'cut' ? 0.22 : 0.055)
     else this.fade.move(this.active ? 1 - p.progress : p.progress, 0.045)
+    this.begins()
     this.view.refresh()
   }
   private render(

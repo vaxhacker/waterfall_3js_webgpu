@@ -284,6 +284,26 @@ test('a volume that moves before the cut of a tour leaves the old scene in its b
   assert.ok(mixer.readStep() < 8, 'the cut was kept for the next scene')
 })
 
+test('PAN•FORD plays its first note at once in an A/B mix too', t => {
+  const off = { ...m.defaults, ...silent, audioPanFordBars: 24, audioPanFordNotes: 1 }, on = { ...off, audioPanFord: 80 }
+  for (const position of [undefined, .3, .7]) {
+    const { ctx, mixer, run } = desk(t)
+    let mix
+    if (position !== undefined) {
+      mix = new m.Crossfader({ index: 0, settings: off }, 1)
+      mix.slot('B').settings = { ...off, audioRoar: off.audioRoar + 9 }
+      mix.seek(position)
+    }
+    run(3, off, mix)
+    if (mix) mix.active.settings = on
+    const from = ctx.currentTime
+    mixer.beginVoice('PanFord')
+    run(1, on, mix)
+    const at = mixer.readVoice('PanFord')?.points?.[0][1]
+    assert.ok(at - from < .2, `first note after ${at - from} s with the fader at ${position}`)
+  }
+})
+
 test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
   const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
   const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })
