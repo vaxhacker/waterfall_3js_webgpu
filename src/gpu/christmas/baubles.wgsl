@@ -57,15 +57,15 @@ fn xmasAround(dir:vec3f,local:vec3f,seed:f32,rough:f32,blur:f32,open:f32)->vec3f
   let wide=sqrt(blur*blur+rough*rough*.8);
   let level=log2(max(1.,blur*f32(textureDimensions(radianceMap).y)/PI))/7.;
   // A little soft at the least: the ball draws half the sky together, and thin clouds would look like scratches.
-  let sky=environment(dir,max(.28,max(rough,level)))*mix(1.6,.4,smoothstep(.1+wide,-.25-wide,dir.y));
+  let sky=environment(dir,max(.28,max(1.8*rough,level)))*mix(1.6,.4,smoothstep(.1+wide,-.25-wide,dir.y));
   let out=normalize(vec3f(local.x,.3*length(local.xz)+.001,local.z));
-  // Boughs lie in layers, and their tips stand out against the sky.
-  let at=vec2f(dir.x+1.7*dir.z,dir.y)+7.*seed;
-  let tips=noise(vec2f(at.x*7.,at.y*13.))-.5;
+  // The tips of the boughs stand out against the sky.
+  let at=dir*9.+61.*seed;
+  let tips=.7*(noise(at.xy)+noise(at.zy)-1.);
   let soft=1./(1.+170.*blur*blur+130.*pow(rough,3.));
   let depth=dot(dir,out)-.7*(1.-open)+.6*tips*soft;
   let boughs=max(smoothstep(.1+wide,-.1-wide,depth),.85*smoothstep(.6,.86,dir.y+.5*tips*soft));
-  let snow=xmas.more.x*mix(.4,smoothstep(.35,.7,noise(vec2f(at.x*8.,at.y*15.))),soft);
+  let snow=xmas.more.x*mix(.4,smoothstep(.35,.7,noise(at.zx*1.3+at.y)),soft);
   let relief=.35+3.2*(tips+.5)*(tips+.5)*soft+.8*(1.-soft);
   let green=(mix(vec3f(.02,.07,.028),XMAS_SNOW*.45,snow)*skyTint()*.5*open+mix(vec3f(.17,.21,.09),XMAS_SNOW*.5,snow)*xmasLampsMean())*relief;
   var seen=mix(sky,green,boughs);
@@ -212,7 +212,7 @@ fn xmasGlassPoint(v:XmasHung)->array<vec3f,3>{
   let pressed=f32(u32(v.more.x)==3u)*trim;
   let grain=max(all*(1.-trim),trim*(1.-pressed)*(1.-.8*all));
   let n=normalize(v.n);
-  var z=XmasGlaze(paint,n,mix(mix(.03,.34,satin),.6,grain),mix(mix(.95,.62,satin),.3,grain),mix(mix(1.,.35,satin),.1,grain),mix(mix(.2,.45,satin),.65,grain),0.);
+  var z=XmasGlaze(paint,n,mix(mix(.03,.34,satin),.6,grain),mix(mix(.95,.62,satin),.3,grain),mix(mix(1.,.35,satin),.1,grain),mix(mix(.3,.5,satin),.7,grain),0.);
   if(grain>.01){
     let flakes=xmasGlitter(q,n,xmasView(v.p),pixel,v.more.y);
     let light=dot(skyTint()*.3+xmasLampsMean()*.8+lightColor()*.05,vec3f(.33));

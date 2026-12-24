@@ -120,7 +120,7 @@ function placeAt({ at, bough: { tier }, room, out, dice: seed }: Hook, tree: Chr
     /** Its size, when it would be `long` at size 1. */
     sized: (long: number) => grown * Math.min(most, Math.max(least, (room - .014) / (long * grown))),
     /** Deep in the tree or close above the next twig: only when nothing better is left. */
-    poor: depth > .38 || room < 2.4 * least * grown,
+    poor: depth > .28 || room < 2.4 * least * grown,
   }
 }
 type Place = ReturnType<typeof placeAt>
