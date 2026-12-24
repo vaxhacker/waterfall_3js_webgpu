@@ -166,6 +166,8 @@ export function surveyed(height: Land): Land {
   }
 }
 
+/** Metres from the middle of a foot to its last toe, at the greatest girth and flare. */
+const widestFoot = 8.2
 const compass = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)] as const)
 const winds = compass.filter((_, i) => i % 3 === 0)
 
@@ -202,16 +204,16 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   /** Level ground on top of a lake cliff, far enough from its edge for a foot. */
   const firm = (x: number, z: number, room: number) => {
     const y = land(x, z)
-    return y > .08 && winds.every(([cx, cz]) => land(x + room * cx, z + room * cz) > y - 1.2)
+    return y > .08 && compass.every(([cx, cz]) => [.7, 1].every((far) => land(x + room * far * cx, z + room * far * cz) > y - 1.2))
   }
-  /** A giant that would stand in the lake moves straight back onto the cliff, clear of the others. The first
-   * two stand beside the lip there, and the rest leave the view over it open. */
+  /** A giant that would stand in the lake moves back onto the cliff, clear of the others. The first two
+   * stand beside the lip there, a few steps aside if need be, and the rest leave the view over it open. */
   const ashore = (spot: Spot) => {
-    const x = spot.x + (spot.shore ? .62 * s.redwoodGirth * spot.girth * Math.sign(spot.x) : 0)
-    for (let back = 0; back < 44; back++) {
-      const at: Spot = { ...spot, x, z: spot.z - back }
-      if (firm(x, at.z, 6.2) && !(back && !spot.shore && glade(at, 2 * at.girth)) &&
-        taken.every((one) => Math.hypot(one.x - x, one.z - at.z) > 3.4 * (one.girth + at.girth))) return at
+    const side = Math.sign(spot.x), near = spot.x + (spot.shore ? .62 * s.redwoodGirth * spot.girth * side : 0)
+    for (let back = 0; back < 44; back++) for (const aside of spot.shore ? [0, 1.5, 3, 4.5] : [0]) {
+      const at: Spot = { ...spot, x: near + aside * side, z: spot.z - back }
+      if (firm(at.x, at.z, widestFoot * at.girth) && !(back && !spot.shore && glade(at, 2 * at.girth)) &&
+        taken.every((one) => Math.hypot(one.x - at.x, one.z - at.z) > 3.4 * (one.girth + at.girth))) return at
     }
   }
   const stand = (spot: Spot, order: number, young: boolean): Redwood | undefined => {
@@ -231,7 +233,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     }
     const shore = best < 40
     if (lake && !shore) {
-      const at = order < most ? ashore(spot) : firm(x, z, spot.family ? 2.4 : 6.2 * spot.girth) ? spot : undefined
+      const at = order < most ? ashore(spot) : firm(x, z, spot.family ? 2.4 : widestFoot * spot.girth) ? spot : undefined
       if (!at) return
       best = 0
       x = at.x
