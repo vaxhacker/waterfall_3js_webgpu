@@ -11,8 +11,8 @@ const victoria: Fall = {
   river: 'Zambezi',
   height: [61, 108],
   width: [1690, 1708],
-  flow: 1171,
-  notes: { width: 'UNESCO’s record gives 1,708 m and the UNEP-WCMC datasheet 1,690.', height: 'It changes along the lip, from 61 m at the Devil’s Cataract to 108 m at the deepest.', flow: 'Mean of the years 1951 to 2002' },
+  flow: [1100, 1171],
+  notes: { width: 'UNESCO’s record gives 1,708 m and the UNEP-WCMC datasheet 1,690.', height: 'It changes along the lip, from 61 m at the Devil’s Cataract to 108 m at the deepest.', flow: 'The river authority’s long-term mean is 1,100. A study gives 1,171 for the years 1951 to 2002.' },
   kind: 'Curtain into a chasm',
   rock: 'Jurassic basalt, more than 300 m thick',
   names: 'Mosi-oa-Tunya, “the smoke that thunders” (Kololo and Lozi). Syuungwe na mutitima (Leya)',
@@ -20,40 +20,76 @@ const victoria: Fall = {
     {
       title: 'Into a crack',
       text: [
-        'The Zambezi does not run off the end of its bed here. It falls sideways into a deep, narrow chasm that lies across its path. The falls are about 1.7 km from end to end and drop as much as 108 m. UNESCO calls it the largest curtain of falling water in the world.',
-        'The spray can rise 500 m and be seen from more than 20 km away.',
+        'The Zambezi does not run off the end of its bed here. The bed goes on, at the same level, on the far side of a chasm that lies square across the river. All the water falls into that chasm, is pushed together from both ends and leaves by a single gap. Below the gap it turns, and turns again, through one narrow gorge after another.',
+        'The falls are about 1.7 km from end to end and drop as much as 108 m. UNESCO calls it the largest curtain of falling water in the world. There are taller falls, wider ones and some with more water.',
       ],
     },
     {
       title: 'Eight falls in turn',
       text: [
-        'The rock is [basalt](basalt-columns), 180 to 200 million years old, with long cracks running east and west. Over about two million years the river has worked its way back from one crack to the next. The zigzag gorges below mark seven earlier falls. The Devil’s Cataract has begun to cut the eighth. See [How a waterfall moves upstream](retreat).',
+        'The rock is [basalt](basalt-columns), 180 to 200 million years old. The park’s plan counts up to 13 flows, one on another, 10 to 80 m thick. Long cracks run through it from east to west. The river works its way back into one of them, opens it from side to side and falls over its edge along the whole width. Then it finds the next. Each leg of the zigzag below marks an earlier fall, seven in all. At the west end, at the Devil’s Cataract, the drop is already the shortest. There the river has begun on the eighth.',
+        'How fast this goes is read from stone tools. People left them in the sediments the river laid down as the falls passed. The dates allow either 4 to 5 cm a year or 7 to 8. At the faster rate the last 20 km of gorge took 250,000 to 300,000 years, so all of it happened with somebody there to look. The river’s turn into its present course is put much further back, about two million years. See [How a waterfall moves upstream](retreat).',
       ],
     },
     {
       title: 'High water and low',
       text: [
-        'The flow averages about 1,170 m³/s. It peaks between March and May. By October and November the park gives about 262, and long stretches of bare rock show between separate falls. The highest flood on record came in March 1958, near 10,000 m³/s.',
+        'The rain falls from December to March. The flood follows, peaks between March and May and hides everything in spray. By October and November the park gives about 262 m³/s, and long stretches of bare rock stand between separate falls. The eastern end, on the Zambian side, gets the least, and the power station takes some of that.',
+        'The highest flood on record passed in March 1958, while Kariba Dam was being built downstream. The river authority says 10,000 m³/s in one place and 9,436 in another. Its lowest season, 1995 to 1996, averaged 390. See [Discharge](discharge).',
       ],
     },
     {
-      title: 'Spray and moonbow',
+      title: 'Rain that falls up',
       text: [
-        'Opposite the falls the spray comes down like rain and keeps a strip of forest alive.',
-        'Around full moon in the months of high water the spray shows a [moonbow](spray-bow), and the park opens in the evening for it.',
+        'The chasm is narrow, so the air that the water drags down has to come up again. It brings the [spray](spray) with it. The cloud can rise 500 m and shows from more than 20 km away. Livingstone, in a canoe five or six miles off, thought of the smoke when large tracts of grass burn. Close by, he watched little streams run back over the opposite edge and never arrive: the wind from below licked them off the wall.',
+        'What comes down again keeps a strip of forest alive on dry land that gets about 730 mm of rain a year. Ebony, figs, wild date palms and ferns grow in it, with some 150 kinds of herbs. The Leya called it the place where the rain was born. It stands on sandy soil and does not mend well where it is trampled.',
+        'In the months of high water, around full moon, the spray shows a [moonbow](spray-bow). The park opens in the evening for it.',
       ],
     },
     {
-      title: 'Names and people',
+      title: 'The drum under the water',
       text: [
-        'Mosi-oa-Tunya means “the smoke that thunders”. The Leya name, Syuungwe na mutitima, means the heavy mist that resounds, and hints at rainbows. For the Leya of Chief Mukuni the falls are holy. Water is drawn here, and rain is asked for at the yearly Lwiindi ceremony.',
-        'Stone tools show that people have been near the falls for a very long time. David Livingstone reached them on 16 November 1855 and named them for Queen Victoria. The bridge over the gorge dates from 1905. [Power](hydropower) was first made here in 1938.',
+        'Mosi-oa-Tunya, “the smoke that thunders”, is the name given by the Kololo, who came in the 19th century. The Leya were there before them and ran the ferries. Their name, Syuungwe na mutitima, means the heavy mist that resounds, and syuungwe hints at rain and rainbows. There is no smoke in it.',
+        'Chief Mukuni of the Leya told the historian JoAnn McGregor in 2001 where the sound comes from. Two chiefs, Sekute and Mukuni, fought, and Sekute’s drum went over the edge. It lies at the foot, and the water beats it.',
+        'For Mukuni’s people the falls are holy. Offerings were carried down to the Boiling Pot, where one could hear drumming, children at play and women stamping grain. Water from the falls is used when rain is asked of Leza, God, at the yearly Lwiindi ceremony.',
+      ],
+    },
+    {
+      title: 'A foot of white cotton',
+      text: [
+        'David Livingstone came down by canoe on 16 November 1855 and was put ashore on an island at the very lip. He guessed the drop at 100 feet and the width of the river at 1,000 yards, and wrote that he was a poor judge of distance over water. Both were far too small. He named the falls for Queen Victoria, planted a hundred peach and apricot stones, cut his initials in a tree and worried about hippopotamuses.',
+        'He came back in 1860 with a line. He tied a few bullets and a foot of white cotton cloth to it and lay with others at the edge while it ran out. It stopped on a ledge at 310 feet, perhaps 50 feet above the water. That is close to the [figure](measuring) used now. The river measured a little over 1,860 yards. The party settled on 1,860, to match the year.',
+      ],
+    },
+    {
+      title: 'Bridge, park and power',
+      text: [
+        'The bridge over the gorge was finished in 1905 and is now protected itself. [Power](hydropower) was first made on the Zambian side in 1938, and the station now has 108 MW. Another dam has long been planned in the Batoka Gorge downstream. Its lake would reach back into the gorges below the falls.',
+        'Those gorges are full of birds of prey, some 35 kinds. Ten pairs of the small and rare Taita falcon were counted there. The falls themselves are a border for fish: 84 kinds above, 39 below.',
       ],
     },
     {
       title: 'On the set',
       text: [
         '[Victoria Falls](scene:Victoria Falls) is an interpretation. Dark ribs of rock divide a wide curtain at sundown, and mist fills the gorge. The drop is 6.5 m. The deepest real one is almost 17 times that.',
+        'For the dry season turn [Flow rate](control:flow) down until the ribs show. For April turn it up, with [Mist density](control:mist), until they are gone. The [Moonbow](control:bowMoon) wants a high moon and patience.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Two bows at noon',
+      formula: 'bow',
+      text: [
+        'Livingstone saw two rainbows in the chasm at midday, and noted that the sun was overhead. He was right about both. The falls lie at 17.9° south. In mid-November the sun stands over 18.7° south, so at noon it is less than 1° from straight up.',
+        'A bow is a ring of 42° around the shadow of your head. With the sun overhead that shadow is at your feet, and in open country the ring lies in the ground. At the edge of a chasm full of drops there is room for it. He had to look down for his rainbows.',
+      ],
+    },
+    {
+      title: 'Depth at the edge',
+      formula: 'critical-depth',
+      text: [
+        'At the mean flow each meter of lip gets 1,100 / 1,700 = 0.65 m³/s. The critical depth is (0.65² / 9.81)^⅓ = 0.35 m, and the sheet at the edge is about 25 cm thick. In the flood of 1958 the same sum gives 1.1 m. In truth the lip is uneven, and the deep channels take more than their share.',
       ],
     },
   ],
@@ -64,12 +100,14 @@ const victoria: Fall = {
     { title: 'World Heritage List record 509, Mosi-oa-Tunya / Victoria Falls (open data)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D509&limit=1' },
     { title: 'Mosi-oa-Tunya / Victoria Falls datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/mosi-oa-tunya-victoria-falls/' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
+    { title: 'Chapter 15: Victoria Falls: Mosi-oa-Tunya, The Smoke That Thunders (abstract)', publisher: 'Environmental Information Service, Namibia', url: 'https://the-eis.com/elibrary/search/12709' },
     { title: 'Assessment of source regions of the Zambezi River (2025)', publisher: 'Hydrology and Earth System Sciences (Copernicus)', url: 'https://hess.copernicus.org/articles/29/4557/2025/' },
-    { title: 'Hydrology', publisher: 'Keep Victoria Falls Wild', url: 'http://keepvictoriafallswild.com/victoria-falls/conservation/hydrology.html' },
     { title: 'River Flows', publisher: 'Zambezi River Authority', url: 'https://www.zambezira.org/hydrology/river-flows' },
     { title: 'Vic Falls records highest flows in a decade (2020)', publisher: 'Sunday Times (TimesLIVE)', url: 'https://www.timeslive.co.za/sunday-times/lifestyle/travel/2020-04-22-vic-falls-records-highest-flows-in-a-decade-but-covid-19-lockdown-means-tourists-cant-see-it-first-hand/' },
     { title: 'J. McGregor, The Victoria Falls 1900-1940: landscape, tourism and the geographical imagination (2003)', publisher: 'Journal of Southern African Studies', url: 'https://keepvictoriafallswild.com/downloads/McGregor(2003)VictoriaFalls1900-1940.pdf' },
     { title: 'Batoka Gorge scheme, Annex M: Cultural Heritage Report (Zambia)', publisher: 'ERM', url: 'https://www.erm.com/contentassets/6bdbb76b347f4e9fb9b9c14054806210/annexes/annex-m---zam-cultural-heritage-report.pdf' },
+    { title: 'Missionary Travels and Researches in South Africa (1857), Project Gutenberg eBook 1039', publisher: 'David Livingstone (primary account)', url: 'https://www.gutenberg.org/cache/epub/1039/pg1039.txt' },
+    { title: 'A Popular Account of Dr. Livingstone’s Expedition to the Zambesi and Its Tributaries, Project Gutenberg eBook 2519', publisher: 'David Livingstone (primary account)', url: 'https://www.gutenberg.org/cache/epub/2519/pg2519.txt' },
     { title: 'David Livingstone reaches the Victoria Falls', publisher: 'South African History Online', url: 'https://sahistory.org.za/dated-event/david-livingstone-reaches-victoria-falls' },
     { title: 'About us', publisher: 'ZESCO Limited', url: 'https://www.zesco.co.zm/about' },
     { title: 'Guide to Victoria Falls National Park', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/everything-you-need-to-know-victoria-falls-national-park-zimbabwe' },
@@ -95,26 +133,57 @@ const tugela: Fall = {
     {
       title: 'The Amphitheatre',
       text: [
-        'The stream runs to the edge of a curved wall of basalt, 5 km long and more than 600 m high, and goes down it in leaps. Most people count five. Up to eight can be picked out.',
-        'It is a small stream, and it follows the rain. Most of that falls from November to March. Winter is dry, with frost and snow on the heights.',
+        'The largest river of KwaZulu-Natal starts as a brook on a plateau 3,050 m up. It has drained about 3 km² when the ground stops. In front of it is the Amphitheatre, a curved wall of basalt 5 km long and more than 600 m high. The brook goes down that in leaps, the first of about 180 m and the second of some 410. Most people count five. Up to eight can be picked out, and the lower ones hide in a canyon where neither the top nor the valley has a view of them.',
+        'Then it is a river, with 502 km to go to the Indian Ocean.',
       ],
     },
     {
       title: 'Highest or second?',
       text: [
-        '[Angel Falls](angel) is listed first at 979 m. In 2016 a Czech party measured Tugela and announced 983. The World Waterfall Database says they took the foot more than a kilometer from the falls. It thinks the figure for Angel was taken nearly 2 km out, and calls Tugela extremely likely to be the taller. The quarrel is about where a fall ends, and [no tape measure can settle that](measuring).',
+        '[Angel Falls](angel) is listed first at 979 m. In November 2016 a party of Czech surveyors measured Tugela and announced 983. They said the old figures were made by reading heights off a barometer and subtracting. Their count takes in a last drop of 10 m, about a kilometer of steep cascades farther on.',
+        'The World Waterfall Database did not accept that foot, since it lies more than a kilometer from the cliff. It also thinks the figure for Angel was taken nearly 2 km out, and calls Tugela extremely likely to be the taller. So the four meters between them are not the point. The quarrel is about where a fall ends, and [no tape measure can settle that](measuring).',
       ],
     },
     {
       title: 'Lava on desert sand',
       text: [
-        'The cliffs are Jurassic lava on top of golden sandstone that was once desert sand. The land was lifted as the continent rifted, and erosion has eaten the edge back ever since.',
+        'The wall is Jurassic lava. Below it stands a band of cream and golden sandstone, the Clarens Formation, laid down as desert sand before the lava came. The land was lifted as the continents broke apart. Since then the edge has been worn back from the coast to where it is now.',
+      ],
+    },
+    {
+      title: 'Summer water, winter white',
+      text: [
+        'The heights get between 1,000 and 2,000 mm a year, much of it in thunderstorms. Seven tenths falls from November to March, less than a tenth in winter. July and August are dry, cold and clear, with frost and snow on top. A stream with so small a basin has nothing in store. It lives from one storm to the next. See [A year at a waterfall](seasons).',
+      ],
+    },
+    {
+      title: 'The mountain of the eland',
+      text: [
+        'Thomas Arbousset and François Daumas, missionaries from France, came to this mountain from the Lesotho side in 1836. They wrote that its people called it Pofung, for the eland that were hunted there. They saw how many rivers start on it and put Mont-aux-Sources on their map.',
+        'The San had lived in these mountains for more than 4,000 years. Some 600 sites with their paintings are known in the park. The province made the land below the falls a park in 1916. It became Royal in 1947, after a visit by the British royal family.',
+        'Bearded vultures nest on the cliffs, and Cape vultures come to feed. On foot there are two ways: up the gorge to look at the falls from below, or around the back and up chain ladders to stand where they start.',
+      ],
+    },
+    {
+      title: 'Up the wall again',
+      text: [
+        'Some of this water goes back up. Since 1982 a pumping station hidden inside the mountains has lifted water of the Tugela over the escarpment to the Vaal, for the cities around Johannesburg. When power is short the water runs down again [through turbines](hydropower).',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Tugela Falls](scene:Tugela Falls) is an interpretation. A thin stream crosses a broad sunlit cliff and gusts pull the threads apart. It has one drop.',
+        '[Tugela Falls](scene:Tugela Falls) is an interpretation. A thin stream crosses a broad sunlit cliff and gusts pull the threads apart. It has one drop of 6.5 m, and 146 of those would make the real thing.',
+        'The wind does the work here. Raise [Gust strength](control:gust) and lower [Flow rate](control:flow), and the foot of the stream wanders off by itself.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How much can 3 km² give?',
+      formula: 'discharge',
+      text: [
+        'Take 1,500 mm of rain a year on 3 km² and let all of it run off. That is 4.5 million m³, or 0.14 m³/s on average, about a bathtub every second. In truth some of it goes back into the air. The Zambezi carries some 8,000 times as much over [Victoria Falls](victoria), and at 108 m that is still short of one tier here.',
       ],
     },
   ],
@@ -127,8 +196,8 @@ const tugela: Fall = {
     { title: 'Tugela Falls, South Africa', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Tugela-Falls-2' },
     { title: 'Canaima National Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'http://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'Maloti-Drakensberg Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/maloti-drakensberg-park/' },
-    { title: 'World Heritage List open data, Maloti-Drakensberg Park (id 985)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D985&limit=1' },
-    { title: 'Modelling Zulu ceramic traditions in the Upper and Lower uThukela Basin, KwaZulu-Natal (manuscript)', publisher: 'University of Pretoria repository', url: 'https://repository.up.ac.za/server/api/core/bitstreams/b8b71f1d-cc07-47fb-8edd-6a63af2b3923/content' },
+    { title: 'Relation d’un voyage d’exploration au nord-est de la colonie du Cap de Bonne-Espérance (1842)', publisher: 'Arbousset and Daumas, via the Five Hundred Year Archive, University of Cape Town', url: 'https://emandulo.cs.uct.ac.za/collection/FHYA%20Depot/Arbousset_Relation_d_un_voyage_d_exploration_au_no.pdf' },
+    { title: 'Drakensberg Pumped Storage Scheme', publisher: 'Eskom', url: 'https://www.eskom.co.za/wp-content/uploads/2021/08/HY-0007-Drakensberg-Pumped-Storage-Scheme-Rev-6.pdf' },
   ],
 }
 
@@ -142,23 +211,52 @@ const augrabies: Fall = {
   at: [-28.591, 20.341],
   river: 'Orange River (Gariep)',
   height: [56, 60],
-  flow: [30, 60],
-  notes: { height: 'The main fall. Most sources give 56 m and some round it to 60.', flow: 'On an ordinary day. The flood of 1988 reached about 7,800.' },
+  flow: [30, 79],
+  notes: { height: 'The main fall. Most sources give 56 m and some round it to 60.', flow: 'The park’s volunteers give 30 to 60 for an ordinary day. The mean of 2016 to 2020 was 79. The flood of 1988 reached about 7,800.' },
   kind: 'Plunge into a slot',
   rock: 'Pink gneiss',
   names: 'Aukoerebis, “place of great noise” (Khoekhoe)',
   text: [
     {
-      title: 'Noise in the desert',
+      title: 'Water from another country',
       text: [
-        'About 125 mm of rain falls here in a year. About half of the water comes from the highlands of Lesotho, far to the east. The Khoekhoe name Aukoerebis means the place of great noise.',
-        'Below the fall the river runs through a gorge about 18 km long and 240 m deep, cut into pink gneiss. The falls are thought to have started about 1.8 million years ago, and have worked east along faults since.',
+        'It hardly rains at Augrabies. The long-term mean is 125 mm a year, and in 2020 it was 41. The river comes from elsewhere. It rises some 3,300 m up in Lesotho, which is 3 percent of its basin and has much more than its share of the rain. By the time it gets here it has crossed most of South Africa.',
+        'So a flood can arrive under a blue sky, with the park in drought. The Khoekhoe name says what that is like: Aukoerebis, the place of great noise. Farmers who trekked in later made Augrabies of it.',
+      ],
+    },
+    {
+      title: 'A slot in pink gneiss',
+      text: [
+        'Above the falls the Orange is broad and runs over rapids. Then it finds a crack. It drops 56 m into a deep pool and goes on through a gorge 18 to 20 km long and up to 240 m deep. The rock is a pink gneiss, hard and bare. It gives way along faults, so the falls are thought to have worked eastward along them, starting about 1.8 million years ago. The geologist who quotes that date adds that nobody has properly explained how it all began. See [How a waterfall moves upstream](retreat).',
       ],
     },
     {
       title: 'A hundred times the water',
       text: [
-        'In 1988 a flood of about 7,800 m³/s took out the bridge by the gate and cut the park off for at least three weeks. That is a hundred times the everyday flow or more. An account of the flood of 1974 puts it higher still.',
+        'Between 2016 and 2020 the river averaged 79 m³/s here. In 1988 it carried about 7,800, took out the bridge by the gate and cut the park off for at least three weeks. The Water Research Commission’s magazine puts 1974 higher still, at just over 8,000. Dams upstream have cut the top off smaller floods since. Even so 2011, 2022 and 2023 brought between 3,500 and 4,800.',
+        'The park knows the steps by heart. At 1,900 m³/s waves wash over the first lookout. At 2,500 the path to the walkways is under water. Above 3,000 the river runs between the second and third decks, and the fourth is too slippery to stand on. In January 2022 the spray could be seen 15 km away, and the wind from the gorge was so strong that people could not look down with their eyes open. A row of extra falls came down the northern bank. It is one of the places where [discharge](discharge) can be read off the furniture.',
+      ],
+    },
+    {
+      title: 'The snake with a diamond',
+      text: [
+        'In stories told by Khoi and San people along the river a great snake lives at the foot of the falls. It has a flawless diamond on its head and eyes that hold you. Whoever outwits it is happy for life. Nobody has. Older people along the rivers of the Karoo still speak of the Watersnake with care, and some have told of meeting it.',
+      ],
+    },
+    {
+      title: 'Lizard for lunch',
+      text: [
+        'The rocks by the falls have a lizard of their own, the Augrabies flat lizard. Kestrels, eagles and sand snakes hunt it. On an August afternoon in 2018 researchers saw a hamerkop, a bird that lives on frogs, insects and fish, hunt along a shelf halfway down the cliff and swallow one. As far as they knew, nobody had recorded a hamerkop eating a reptile before.',
+        'The falls have been a national park since 1966.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The power of a bad week',
+      formula: 'power',
+      text: [
+        'At 79 m³/s the main fall carries 1,000 × 9.81 × 79 × 56 = 43 MW. At 7,800 m³/s the same sum gives 4,300 MW, more than twice what the two plants at [Inga](inga) can make. A gorge in hard rock is mostly dug in weeks like that. In the years between, the river only keeps it clean.',
       ],
     },
   ],
@@ -170,6 +268,8 @@ const augrabies: Fall = {
     { title: 'Seismicity and neotectonic uplift in the Augrabies Falls National Park, Namaqualand, Northern Cape, South Africa (Earthq Sci 29(5), 2016)', publisher: 'Earthquake Science (open access; Kakaba Madi, University of Fort Hare)', url: 'https://d-nb.info/1119895715/34' },
     { title: 'Lower Orange\'s spectacular summer show draws attention to the plight of SA rivers (The Water Wheel, March/April 2022)', publisher: 'Water Research Commission', url: 'https://www.wrc.org.za/wp-content/uploads/mdocs/WW%20March2022_SOUTH%20AFRICAN%20RIVERS.pdf' },
     { title: 'A Spectacular Show (SANParks Honorary Rangers Newsletter, Edition 1, 2023)', publisher: 'SANParks Honorary Rangers', url: 'https://www.sanparksvolunteers.org/newsletter-vol1-2023/62-63/' },
+    { title: 'Water Stories of the Karoo (5 March 2025)', publisher: 'Daily Maverick', url: 'https://www.dailymaverick.co.za/article/2025-03-05-water-stories-of-the-karoo.md' },
+    { title: 'Hamerkop (Scopus umbretta) predation on an Augrabies flat lizard (Platysaurus broadleyi)', publisher: 'Stellenbosch University (SUNScholar)', url: 'https://scholar.sun.ac.za/items/529394d4-d9a5-40c5-aeb9-292e0cd83984' },
   ],
 }
 
@@ -239,14 +339,14 @@ const blueNile: Fall = {
       title: 'Turbines larger than the river',
       formula: 'power',
       text: [
-        'One cubic meter a second falling 46 m carries 1,000 × 9.81 × 46 = 0.45 MW. The two stations are built for 83 MW together. At an efficiency of 90 percent they can swallow 83.4 / (0.451 × 0.9) = 205 m³/s. The old mean over the falls was 128. Whenever the machines ran flat out, there was nothing left to look at.',
+        'One cubic meter a second falling 46 m carries 1,000 × 9.81 × 46 = 0.45 MW. The two stations are built for 83 MW together. At an efficiency of 90 percent they can swallow 83.4 / (0.451 × 0.9) = 205 m³/s. The old mean over the falls was 128. With every machine running, an average river left nothing to look at.',
       ],
     },
     {
       title: 'How thin is a curtain?',
       formula: 'critical-depth',
       text: [
-        'Spread 128 m³/s evenly over 400 m, and each meter of edge gets 0.32 m³/s. The critical depth is (0.32² / 9.81)^⅓ = 0.22 m, and the water at the edge is about 16 cm deep. The mean of 2004, 4.7 m³/s, gives less than 2 cm. In truth it shrank to a few threads.',
+        'Spread 128 m³/s evenly over 400 m, and each meter of edge gets 0.32 m³/s. The critical depth is (0.32² / 9.81)^⅓ = 0.22 m, and the water at the edge is about 16 cm deep. The mean of 2004, 4.7 m³/s, gives less than 2 cm. Real water gathers into threads long before that.',
       ],
     },
   ],
@@ -286,13 +386,36 @@ const boyoma: Fall = {
     {
       title: 'Seven steps',
       text: [
-        'None of the seven drops more than 5 m. Over the whole 100 km chain the river falls about 60 m, and no boat can pass. A railway carries goods around them. Above the falls the river is the Lualaba, and below them it is the Congo.',
+        'The word “falls” promises too much. Boyoma is a chain of seven cataracts between Ubundu and Kisangani, spread over some 100 km of river just south and north of the equator. None of them drops more than 5 m. Add them up and you have less than 35. The whole chain loses about 60, so nearly half of the descent happens in between, where nobody looks.',
+        'No boat can pass. A railway was built around the falls to carry goods from one stretch of water to the next. Above them the river is called the Lualaba, and below them it is the Congo.',
+      ],
+    },
+    {
+      title: 'Twenty-two days',
+      text: [
+        'Henry Morton Stanley found out by going down it. His party reached the first cataract on 6 January 1877 and needed 22 days for the seven. Where the water could not be used they cut roads through the forest and dragged the canoes along them, fighting much of the way with the people who lived there. At the last cataract he put the drop at 10 feet, about 3 m. The falls were named for him, and no longer are. Some days later he asked a chief downstream what this river was called. “Ikutu ya Kongo,” said the chief, and that settled which river he was on.',
       ],
     },
     {
       title: 'Baskets in the rapids',
       text: [
-        'At the last cataract the people known as Wagenia plant heavy poles in the rapids and lash huge basket traps to them. H. M. Stanley came through in 1877. He wrote that Wagenya was the Arabs’ name for them, and that they called themselves Wenya. They still fish this way.',
+        'At the seventh cataract Stanley saw a line of tall poles standing in white water. The fishermen had set them 100 yards out from each bank, wherever a rock gave hold, and tied enormous baskets to them with ropes of rattan. He guessed at sixty or seventy baskets a side. His boatmen lifted half a dozen and found 28 big fish in them.',
+        'He noted that the Arab traders called these people Wagenya and that they called themselves Wenya. Enya is the usual form now. Farther up the river the anthropologist Yuji Ankei found in 1978 that anyone who lived by fishing could be called Wagenia. “The market is our field,” the fishermen told him.',
+        'They still fish from wooden tripods over the rapids at Kisangani. The baskets come up emptier. A man of the community told a reporter that he used to take ten fish a day and is now lucky to take one. Officials blame the fishing. The fishermen point at a city of over a million that eats from the same water. Part of the living comes from visitors, and carved models of the scaffolds are sold for ten dollars.',
+      ],
+    },
+    {
+      title: 'A wall for fish, less so for snails',
+      text: [
+        'The last cataract, named for the Wagenia, is the strongest on this stretch, and it is a border. Several studies hold that fish from below do not get past it. Biologists from Kisangani and Giessen tested the idea on snails and mussels at 51 places. Only four of 19 kinds kept to one side. Going down is easy, and most of the traffic is in that direction.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Steep or not?',
+      text: [
+        'Sixty meters over 100 km is a slope of 0.6 m in every kilometer. Seven steps of 5 m at most take up to 35 of them. The rest, 25 m or more, is spread over nearly 100 km, about 25 cm to the kilometer. That is a calm river that trips seven times. [Khone](khone) on the Mekong is built the same way.',
       ],
     },
   ],
@@ -304,6 +427,8 @@ const boyoma: Fall = {
     { title: 'Through the Dark Continent, Volume 2 (1878), Project Gutenberg eBook 76825', publisher: 'Henry M. Stanley (primary account)', url: 'https://www.gutenberg.org/files/76825/76825-h/76825-h.htm' },
     { title: 'The Main Road Through the Heart of Africa Is the Congo River—For Those Who Dare to Take It', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/magazine/article/congo-river-central-africas-water-highway' },
     { title: 'Fish as "Primitive Money": Barter Markets of the Songola (Yuji Ankei, Senri Ethnological Studies)', publisher: 'National Museum of Ethnology, Japan', url: 'https://minpaku.repo.nii.ac.jp/record/3324/files/SES15_002.pdf' },
+    { title: 'Net Loss: DRC’s Artisanal Fishing Methods Come Up Short', publisher: 'Global Press Journal', url: 'https://globalpressjournal.com/africa/democratic-republic-of-congo/net-loss-drcs-artisanal-fishing-methods-come-short/' },
+    { title: 'Photos: DRC fishing community turns to tourism as stocks dwindle (15 September 2022)', publisher: 'Al Jazeera, AFP', url: 'https://www.aljazeera.com/gallery/2022/9/15/photos-dr-congo-fishing-community-turns-to-tourism-as-stocks-dwindle' },
   ],
 }
 
@@ -324,13 +449,29 @@ const inga: Fall = {
     {
       title: 'No single drop',
       text: [
-        'This is a stretch of rapids, about 32 km long. It counts because of the water. The Congo averages about 40,000 m³/s, second only to the Amazon. That is roughly a hundred times the [Rhine Falls](rhine).',
+        'Nobody has gone over Inga Falls in a barrel, because there is nothing to go over. It is a stretch of rapids about 32 km long in which the river comes down 97 m. It counts because of the water. The Congo averages about 40,000 m³/s, second only to the Amazon. That is roughly a hundred times the [Rhine Falls](rhine).',
+        'Between Kinshasa and the port of Matadi there are 32 such rapids, the Livingstone Falls, and together they lose 260 m. The rest of the Congo is a calm river, wide enough for islands and markets on barges. All of its hurry is saved for the last few hundred kilometers.',
+        'The level changes little over the year. The basin lies on both sides of the equator, so when it is dry in one half it rains in the other.',
+      ],
+    },
+    {
+      title: 'Names on a rock',
+      text: [
+        'Not far below, at the Yellala rapids, Portuguese sailors gave up. They had come about 160 km from the sea in or after 1485, on the orders of King John II, and hoped to go on. They cut his arms, a cross and the names of their captains into an overhanging rock. Next to those, in another hand, are the names of other men, probably the ones who made the climb. Beside one is a cross with the words “of sickness”. Portuguese chronicles say nothing of the trip.',
+      ],
+    },
+    {
+      title: 'The fish that gets the bends',
+      text: [
+        'In this lowest part of the river the bed has canyons more than 220 m deep right next to shallow rapids. Around Bulu and Luozi people sometimes find a small pale fish at the surface, dead or dying. It has no working eyes and no color, like a fish from a cave. Some have bubbles of gas under the skin.',
+        'Biologists think that Lamprologus lethops lives in the dark at the bottom of those holes, and that these were caught in a current going up. They died the way divers do who come up too fast. Nobody has seen one at home.',
       ],
     },
     {
       title: 'Power in waiting',
       text: [
-        'Two plants stand here: Inga 1 of 1972, at 351 MW, and Inga 2 of 1982, at 1,424 MW. The site could give about 40,000 MW or more.',
+        'Two plants stand here: Inga 1 of 1972, at 351 MW, and Inga 2 of 1982, at 1,424 MW. They take less than a tenth of the river. The site could give about 40,000 MW or more, and plans for that have been drawn and redrawn for decades.',
+        'The next step is called Inga 3 and would make 3,000 to 11,000 MW. The World Bank put money into it in 2014, withdrew in 2016 over “strategic differences”, and came back. In June 2025 it approved 250 million dollars. None of that is for concrete. It goes to studies and to some 100 communities near the site, in a country where one person in five has electricity. Opponents say the lake could displace over 30,000 people. Some of them lost their land to the first two dams and are still waiting to be paid.',
       ],
     },
   ],
@@ -339,7 +480,7 @@ const inga: Fall = {
       title: 'Where 40,000 MW comes from',
       formula: 'power',
       text: [
-        '1,000 × 9.81 × 40,000 m³/s × 97 m = 38,000 MW with no losses at all. One study says works on the river could raise the head to 150 m. That would hold 59,000 MW. The study’s plan sends 36,800 m³/s through the turbines and gets about 47,500 MW.',
+        '1,000 × 9.81 × 40,000 m³/s × 97 m = 38,000 MW with no losses at all. One study says works on the river could raise the head to 150 m. That would hold 59,000 MW. The study’s plan sends 36,800 m³/s through the turbines and gets about 47,500 MW. It leaves a tenth of the mean flow in the bed.',
       ],
     },
   ],
@@ -349,6 +490,11 @@ const inga: Fall = {
     { title: 'Questions and answers on World Bank support for the Grand Inga development programme (2024)', publisher: 'World Bank', url: 'https://www.worldbank.org/en/news/factsheet/2024/10/09/questions-and-answers-on-world-bank-support-for-the-democratic-republic-of-congos-afe-drc-grand-inga-development-program' },
     { title: 'Project Information Document P144712 (2013)', publisher: 'World Bank', url: 'https://documents1.worldbank.org/curated/en/771081468230086348/pdf/PID-Print-P144712-07-31-2013-1375288541313.pdf' },
     { title: 'Salumu Zahera et al. (2025), multi-input modelling of climate impacts at Inga', publisher: 'Polytechnique Montréal (PolyPublie repository)', url: 'https://publications.polymtl.ca/64453/1/2025_Salumu-Zahera_Multi-input_Modeling_Approach_Assess_Impacts.pdf' },
+    { title: 'New Inga 3 Development Program to Start With Investments in Local Congolese Communities (3 June 2025)', publisher: 'World Bank', url: 'https://www.worldbank.org/en/news/press-release/2025/06/03/new-inga-3-development-program-to-start-with-investments-in-local-afe-congolese-communities' },
+    { title: 'World Bank Approves Controversial Inga 3 Dam in DRC (2025)', publisher: 'International Rivers', url: 'https://www.internationalrivers.org/news/world-bank-approves-controversial-inga-3-dam-in-drc-despite-steep-human-and-environmental-cost/' },
+    { title: 'Genomic Analysis of the Only Blind Cichlid Reveals Extensive Inactivation in Eye and Pigment Formation Genes (2020)', publisher: 'Genome Biology and Evolution, via the NSF Public Access Repository', url: 'https://par.nsf.gov/servlets/purl/10327575' },
+    { title: 'Scratchings on a rock (Diogo Cão at Yellala)', publisher: 'Roger Crowley, historian', url: 'https://rogercrowley.blogspot.com/2013/02/scratchings-on-rock.html' },
+    { title: 'E. G. Ravenstein on the voyages of Diogo Cão', publisher: 'University Library Freiburg', url: 'https://dl.ub.uni-freiburg.de/diglit/ravenstein1908/0033/ocr' },
   ],
 }
 
@@ -363,21 +509,58 @@ const murchison: Fall = {
   river: 'Victoria Nile',
   height: [43, 45],
   width: [6, 8],
-  notes: { height: 'Sources give 43 and 45 m.', width: 'The gap in the rock' },
+  flow: [1100, 1700],
+  notes: { height: 'Sources give 43 and 45 m. Baker guessed 120 feet, 37 m.', width: 'The gap in the rock', flow: 'The Victoria Nile as a whole, from a UN report of 1979. Part of it goes over Uhuru Falls.' },
   kind: 'Chute through a slot',
   names: 'Kabalega Falls in the 1970s',
   text: [
     {
       title: 'Squeezed',
       text: [
-        'After long rapids the Nile reaches a gap 6 to 8 m wide and bursts through it, down about 43 m. Where a river narrows it must run [deeper or faster](discharge).',
-        'In the floods of 1962, the year of Uganda’s independence, the river broke over at a second place beside the first. That one is called Uhuru Falls, for freedom.',
+        'The Victoria Nile comes to Murchison Falls out of 80 km of rapids. In that stretch it goes down 350 m. Then it reaches the broken edge of the Rift Valley, and there the whole river is offered a gap 6 to 8 m wide. It takes it. The water bursts through, falls about 43 m into a pool called the Devil’s Cauldron and throws up spray that nearly always has a rainbow in it.',
+        'Below, the hurry is over. The Nile spreads out, slows down and wanders across the valley floor to Lake Albert. Where a river narrows it must run [deeper or faster](discharge), and this one does both.',
+      ],
+    },
+    {
+      title: 'The second fall of 1962',
+      text: [
+        'In 1962 it rained in Uganda for weeks. The Nile rose, broke out of its bed above the gap and made itself a second fall a few hundred meters away. It was also the year of independence, so the new one was called Uhuru Falls, for freedom.',
+      ],
+    },
+    {
+      title: 'Baker counts crocodiles',
+      text: [
+        'Samuel and Florence Baker came up from Lake Albert by canoe in 1864. The roar had woken Samuel Baker that morning, and he had taken it for thunder. On one sandbank he counted 27 large crocodiles, lying “like logs of timber”. Round the last bend he saw the river leap out of the rock, “snow white” against dark cliffs. He named it for the president of the Royal Geographical Society, Roderick Murchison, who was never there.',
+        'Then he shot a crocodile from the canoe. The boatmen threw themselves flat and lost a paddle, the current took the boat into the reeds, and a hippopotamus came up underneath. Baker put the gap at 50 yards. That is some six times too wide.',
       ],
     },
     {
       title: 'Named twice',
       text: [
-        'Samuel Baker, who came with Florence Baker in 1864, named it for the president of the Royal Geographical Society. Under Idi Amin it was called Kabalega Falls, for the king of Bunyoro who fought colonial rule. One account ties the change to a proclamation of December 1972. Another says it was never made official. After Amin fell in 1979 the old name came back.',
+        'Under Idi Amin it was called Kabalega Falls, for the king of Bunyoro who fought colonial rule. One account ties the change to a proclamation of December 1972. Another says it was never made official. After Amin fell in 1979 the old name came back.',
+      ],
+    },
+    {
+      title: 'Hemingway and the telephone wire',
+      text: [
+        'In January 1954 Ernest and Mary Hemingway flew over the falls to see them from the air. The tail wheel of their small plane caught an abandoned telephone line that ran across the falls, and they came down in the bush. A park warden walked to the wreck and found the doors shut and nobody in it. They had spent the night there with elephants for company, and a launch on its trip to the falls had taken them off in the morning.',
+        'The plane sent to fetch them hit an anthill as it took off, nosed over and burned. That crash hurt Hemingway badly. It also, the warden adds, emptied the hotel at Masindi of gin. Newspapers printed Hemingway’s obituary, and he read them.',
+      ],
+    },
+    {
+      title: 'The dam that went away and came back',
+      text: [
+        'In June 2019 a South African company asked for a license to build a dam of 360 MW at Uhuru Falls. Boat crews, guides and conservation groups objected. In August the cabinet said there would be no dam in the park. In December it let a study go ahead after all. The company had no dam to its name.',
+        'The park around the falls has been protected since 1926 and a national park since 1952. The river below still has hippos, crocodiles, elephants on the banks and Nile perch in the deep water.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How deep is the gap?',
+      formula: 'critical-depth',
+      text: [
+        'Push 1,100 m³/s through a gap 7 m wide, and each meter of it must pass 157 m³/s. The critical depth is (157² / 9.81)^⅓ = 13.6 m. So the river has to stand nearly 14 m deep in the slot, at 11.5 m/s, just to get through. At 1,700 m³/s it needs 18 m. A broad river turned on its side is about what it looks like.',
       ],
     },
   ],
@@ -391,6 +574,10 @@ const murchison: Fall = {
     { title: 'How dropping abhorrent colonial names will change Uganda', publisher: 'The Observer (Uganda)', url: 'https://observer.ug/news/how-dropping-abhorrent-colonial-names-will-change-uganda/' },
     { title: 'Report of the Sub-Committee for the Development and Management of the Fisheries of Lake Victoria (annex)', publisher: 'Food and Agriculture Organization of the United Nations', url: 'https://www.fao.org/fishery/docs/CDrom/aquaculture/a0844t/docrep/008/AD864E/AD864E07.htm' },
     { title: 'Origin of Uhuru Falls', publisher: 'New Vision', url: 'https://www.newvision.co.ug/category/travel/origin-of-uhuru-falls-102987' },
+    { title: 'In a flip-flop, Uganda says it’ll allow a study for a dam at Murchison Falls (December 2019)', publisher: 'Mongabay', url: 'https://news.mongabay.com/2019/12/in-a-flip-flop-uganda-says-itll-allow-a-study-for-a-dam-at-murchison-falls/' },
+    { title: 'Hemingway Lost in Uganda (account by a park warden)', publisher: 'British Empire', url: 'https://britishempire.co.uk/article/hemingwaylostinuganda.htm' },
+    { title: 'Michael Palin’s Hemingway Adventure: The crash', publisher: 'PBS', url: 'https://www.pbs.org/hemingwayadventure/crash.html' },
+    { title: 'Uganda: geography and climate (after Welcomme, 1979)', publisher: 'FAO', url: 'https://www.fao.org/3/t0473e/T0473E11.htm' },
   ],
 }
 
@@ -403,29 +590,50 @@ const ouzoud: Fall = {
   region: 'africa',
   at: [32.015, -6.719],
   river: 'Oued Tissakht',
-  height: 110,
+  height: [100, 110],
+  notes: { height: 'The geopark and its geologists say 110 m, a guide to show caves 100.' },
   kind: 'Tiered, three steps',
   rock: 'Jurassic limestone hung with travertine',
+  names: 'Ouzoud, Amazigh for the small mills at the top, or for the act of grinding grain',
   text: [
     {
-      title: 'Three steps of limestone',
+      title: 'A river that builds and digs',
       text: [
-        'The stream drops 110 m in three steps off Jurassic limestone. [Travertine](travertine) hangs from the walls, laid down by the water as carbon dioxide escapes from it. The falls are one of the sites of the M’Goun geopark, which has been on UNESCO’s list since 2015.',
+        'The Oued Tissakht gets much of its water from springs 2.8 km above the falls. It comes out of limestone, crosses a plain and drops 110 m in three steps into a side gorge. The main gorge, of the Oued el Abid, lies 1.6 km farther down. The falls began there and have worked their way back.',
+        'At the same time the river builds. Spring water from limestone carries lime, and it can hold that only as long as it holds its carbon dioxide. On the way across the plain and in the splash of the falls the gas escapes, and the lime comes out as [travertine](travertine). It hangs from the walls in curtains, forms small caves and drips. The oldest of it has the prints of leaves, roots and twigs from plants that grew here long before there was anybody to press them.',
       ],
     },
     {
-      title: 'Mills and macaques',
+      title: 'Named for a mill',
       text: [
-        'At the top small watermills still grind grain, turned by the stream before it falls. The name is Amazigh. One account takes it from the mills. Barbary macaques live in the trees around the falls.',
+        'At the top the stream runs through a row of small stone mills before it falls. In Amazigh ouzoud is the word for these mills, says one source, and for the grinding of grain, says another. Some still turn. It is about the oldest way to use a waterfall: take a little of the water from the side, a few meters before the edge, and send it back when it is done. See [Hydropower](hydropower).',
+        'Around the falls grow olives, and in the trees and rocks live Barbary macaques. They wait for the people, who wait for the monkeys.',
+      ],
+    },
+    {
+      title: 'The small twin',
+      text: [
+        'Downstream the river makes a second fall that looks like the first and is 15 m high. Most visitors never see it. They stay in the tea houses that face the big one. Geologists who scored the sites of the region gave Ouzoud the most points for science. They also put it among the most vulnerable, because of the crowds in summer.',
+        'It is part of the M’Goun geopark, which has been on UNESCO’s list since 2015. The same park has the footprints of dinosaurs.',
       ],
     },
   ],
-  see: ['travertine', 'hydropower', 'plitvice'],
+  technical: [
+    {
+      title: 'Backward by 1.6 km',
+      formula: 'travertine',
+      text: [
+        'Two things decide where such a fall stands. The river saws at the limestone and moves the edge upstream. The lime it drops adds a crust on the outside and moves the face the other way. Over the long run the saw has won here by 1,600 m. In [Plitvice](plitvice) and [Havasu](havasu) the crust often wins, and the falls grow taller.',
+      ],
+    },
+  ],
+  see: ['travertine', 'hydropower', 'plitvice', 'kuang-si'],
   sources: [
     { title: 'Géoparc Mondial UNESCO du M\'Goun (site text for Ouzoud Waterfalls, read from the site\'s script file)', publisher: 'M\'Goun UNESCO Global Geopark', url: 'https://www.geoparcmgoun.ma/discover' },
     { title: 'Inventory and Enhancement of Geological Heritage in the Ouzoud Syncline (M\'Goun UNESCO Geopark, Central High Atlas, Morocco)', publisher: 'MDPI Proceedings', url: 'https://www.mdpi.com/2504-3900/87/1/12' },
     { title: 'Revived by rainfall, Morocco\'s 10 most breathtaking waterfalls', publisher: 'Yabiladi', url: 'https://en.yabiladi.com/articles/details/185192/revived-rainfall-morocco-s-most-breathtaking.html' },
     { title: 'International Geoscience and Geoparks Programme - List', publisher: 'UNESCO', url: 'https://www.unesco.org/en/iggp/list' },
+    { title: 'Cascades d’Ouzoud', publisher: 'Showcaves of the World', url: 'https://showcaves.com/english/ma/karst/Ouzoud.html' },
   ],
 }
 
