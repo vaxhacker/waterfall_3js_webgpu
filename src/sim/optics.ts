@@ -1,3 +1,4 @@
+import { freeMetal, type MetalTrail } from './calm-metal'
 import { advanceInks, stillInks } from './paint-cycle'
 import type { Settings } from './settings'
 
@@ -104,6 +105,8 @@ export class OpticalClock {
   private recording = false
   private step = 0
   private streaks?: number
+  private flights?: number
+  private metal = freeMetal
   fork() {
     return Object.assign(new OpticalClock(), this)
   }
@@ -111,6 +114,8 @@ export class OpticalClock {
     this.previous = -1
     this.recording = this.active = false
     delete this.streaks
+    delete this.flights
+    this.metal = freeMetal
   }
   /** What is left of the streaks in the falling water, see calm-streaks.ts.
    * It follows its aim over about a second, so that they never pump with the
@@ -119,6 +124,16 @@ export class OpticalClock {
     const behind = paused || this.streaks === undefined ? 0 : (this.streaks - aim) * Math.exp(-this.step / .4)
     this.streaks = Math.abs(behind) < .002 ? aim : aim + behind
     return this.streaks
+  }
+  /** Let the beads in liquid metal fall behind the water, see calm-metal.ts.
+   * `cycles` are the flights of the water up to this picture. They stand in a
+   * pause and run back in reverse, and the beads with them. A photo gives no
+   * pace and keeps that of the view, whatever its own shape. */
+  trailMetal(cycles: number, pace = 1 - this.metal.held): MetalTrail {
+    const held = 1 - pace
+    this.metal = { behind: this.metal.behind + (cycles - (this.flights ?? cycles)) * held, held }
+    this.flights = cycles
+    return this.metal
   }
   tick(time: number, s: Settings) {
     const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous

@@ -101,6 +101,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
+import { metalPace, metalUniforms } from '../sim/calm-metal'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
@@ -1314,6 +1315,7 @@ export class Renderer {
     }
     const discharge = riverFlow(s)
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
+    const metal = clock.trailMetal(transit[1]!, film ? undefined : metalPace(camera.camera, s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
@@ -1332,7 +1334,7 @@ export class Renderer {
     if (shows(waters[wanted], true, rock)) this.sheet = wanted
     const look = this.sheet
     for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
-    grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
+    grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
     if (!film) {
@@ -1916,6 +1918,7 @@ export class Renderer {
         ...nappeUniforms(s),
         ...cityService,
         ...waterLightUniforms(s, orbit?.star),
+        ...metalUniforms(transit[1]!, metal),
         macroAmount(s),
         s.macroStack / 2000,
         s.macroVignette,

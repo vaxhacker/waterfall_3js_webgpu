@@ -174,6 +174,7 @@ struct Globals {
   prismWave:vec4f, // fringe amount, Airy scale, dispersion loss, fog
   prismColor:vec4f, // saturation, hue, polarization and filter angle
   metalFoot:vec4f, // terminal flare, meniscus height, collar width, wave transfer
+  metalClock:vec4f, // flights of the beads, what is missing from the speed of the water
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
   sphereCenters:array<vec4f,4>, // center and resting radius
