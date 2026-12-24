@@ -33,6 +33,7 @@ article {
 
 .picture {
   --ground: 12px;
+  grid-area: picture;
   position: relative;
   background: linear-gradient(#123a42, #2d6a6c 46%, #8aa88c 76%, #ecb673 calc(100% - var(--ground)), var(--deep) 0);
 }
@@ -79,21 +80,25 @@ program-bar {
 }
 .plant:is(:hover, :focus-visible) { background: #ffcf97; }
 
-/* One sky behind the palms and the fronds. */
+/* One sky behind the palms and the fronds. Without room for both, the fronds
+   go below and the sky begins again there. */
 .strip {
-  --dusk: linear-gradient(#123137, #2f5f60 45%, #b98a5f 78%, #f0b56c) 0 0 no-repeat;
+  grid-area: strip;
   position: relative;
   isolation: isolate;
-  display: grid;
-  grid-template-columns: minmax(0, 600fr) minmax(0, 330fr);
+  display: flex;
+  flex-wrap: wrap;
   overflow: clip;
-  background: var(--dusk);
-  background-size: 100% var(--sky);
+  background: linear-gradient(#123137, #2f5f60 calc(.45 * var(--sky)), #b98a5f calc(.78 * var(--sky)), #f0b56c var(--sky), var(--deep) 0)
+    0 0 / 100% calc(var(--sky) + var(--names));
 }
+palm-horizon { flex: 600 1 361px; overflow-y: clip; }
+wind-fronds { flex: 330 1 199px; }
 /* The kinds have no label, so their pin has a corner of the sky. */
-.mark { position: absolute; z-index: 1; top: 6px; left: 8px; }
+.mark { position: absolute; z-index: 1; top: 6px; left: 8px; border-radius: 50%; background: #0b1a1c99; }
 
 .groups {
+  grid-area: groups;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0 26px;
@@ -113,6 +118,7 @@ face-picker::part(trigger) { min-height: 30px; border: 0; font-family: var(--des
 face-picker::part(trigger):is(:hover, :focus-visible) { background: #29423f; }
 
 maker-mark {
+  grid-area: maker;
   justify-self: end;
   margin: 4px var(--side) 12px 0;
   --maker-ink: #7f958e;
@@ -120,15 +126,20 @@ maker-mark {
   --maker-spacing: 0;
 }
 
-/* A laptop gives the sliders more of its height. */
-@media (height < 850px) {
-  article { --picture: 190px; --sky: 140px; }
+/* On a laptop the example and the strip share the width, so nothing scrolls. */
+@media (height < 940px) {
+  @container frondz (width >= 880px) {
+    article {
+      --sky: clamp(76px, (100dvh - 572px) / 2, 162px);
+      grid-template: "picture strip" auto "groups groups" 1fr "maker maker" auto / minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
 }
 @container frondz (width < 880px) {
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
 }
 @container frondz (width < 560px) {
-  article { --picture: 316px; --sky: 108px; --side: 14px; font-size: 14px; }
+  article { --picture: 316px; --sky: 96px; --side: 14px; font-size: 14px; }
   /* The names of the looks need the whole width, so the list lies on the ground below the palms. */
   .picture { --ground: 64px; }
   header {
@@ -141,9 +152,6 @@ maker-mark {
   }
   h2 svg { height: 24px; }
   program-bar { --bar: 44px; --panel-corner: 22px; flex: none; }
-  .strip { grid-template-columns: minmax(0, 1fr); background: none; }
-  .strip > :not(.mark) { isolation: isolate; overflow: clip; background: var(--dusk); background-size: 100% var(--sky); }
-  .strip wind-fronds { --sky: 76px; }
   .groups { grid-template-columns: minmax(0, 1fr); }
   flow-slider { font-size: 14px; }
   flow-slider::part(track) { margin-top: 2px; }

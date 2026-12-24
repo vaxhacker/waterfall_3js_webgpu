@@ -81,7 +81,8 @@ export class PalmMonitor {
       this.device = device
       const scale = Math.min(2 / density, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const grove = this.grove ??= new PalmGrove(device, frame.layout), { camera, vp } = this
+      this.grove ??= new PalmGrove(device, frame.layout)
+      const { camera, grove, vp } = this
       const key = [width, height, palmKey(frame.s)].join(), same = key === this.key
       if (!same) this.stand(grove, frame.s, across / down)
       if (!this.stage.light(frame, camera, width, height, sun) && same && !force) return

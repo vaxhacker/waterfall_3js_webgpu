@@ -125,6 +125,15 @@ export async function checkFrondz(page) {
     assert.deepEqual(missing, [], 'search reaches every control')
     assert.deepEqual(await asked(), [])
 
+    for (const [width, height] of [[1600, 1000], [1440, 900], [1366, 768], [1280, 720]]) {
+      await page.setViewportSize({ width, height })
+      await wait()
+      const [room, content] = await page.locator('studio-window#frondz').evaluate(el => {
+        const box = el.shadowRoot.querySelector('#content')
+        return [box.clientHeight, box.scrollHeight]
+      })
+      assert.ok(content <= room, `at ${width} × ${height} everything is on one page: ${content} px in ${room}`)
+    }
     for (const width of [920, 768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()
