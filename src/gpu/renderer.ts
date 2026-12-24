@@ -631,7 +631,7 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.redwoods > 0) p.warmRedwoods(s.redwoodKind === 'Giant sequoia', !edit && s.shadows, photographic(s), shaped)
+    if (s.redwoods > 0) p.warmRedwoods(s.redwoodKind === 'Giant sequoia', !edit && s.shadows, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1425,8 +1425,11 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
-    const sequoia = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
-    const wooded = shows('redwoods', s.redwoods > 0 && s.space === 'Gorge', `${sequoia} ${s.shadows}`)
+    // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
+    const grown = s.redwoods > 0 && s.space === 'Gorge', giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
+    const coast = shows('redwoods', grown && !giant, `${s.shadows}`), sierra = shows('sequoias', grown && giant, `${s.shadows}`)
+    const wooded = coast || sierra || (grown && !!this.redwoods)
+    const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
     if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || (!s.redwoods && !s.routes.redwoods))) {
       this.redwoods.destroy()
       delete this.redwoods
