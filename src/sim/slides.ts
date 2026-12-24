@@ -1,6 +1,6 @@
 import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
-import { slideHolds } from './rock-slide'
+import { landHolds } from './destinations'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
@@ -224,8 +224,8 @@ function interpolate(
     // increment. Applying it to animation makes light and focus visibly hop.
     const discrete = step === 1 && unit !== '%' && unit !== '°' && unit !== 'mm'
     const next = Math.max(min, Math.min(max, discrete ? Math.round(value) : value))
-    if (!slideHolds(key, s)) s[key] = next
-    if (other && !slideHolds(key, other)) other[key] = next
+    if (!landHolds(key, s)) s[key] = next
+    if (other && !landHolds(key, other)) other[key] = next
   }
 }
 
