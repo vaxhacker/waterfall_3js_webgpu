@@ -116,7 +116,7 @@ test('no palm and no deer stands in a trunk, and both hear of every setting that
   const groups = Object.values(deerGroups)
   let palms = 0, deer = 0
   for (const index of [0, 45, 163, 301]) {
-    const s = { ...m.preset(index), space: 'Gorge', redwoods: 9 }, { terrain } = setup(s), roots = new Float32Array(128), wood = redwoodSites(s, terrain)
+    const { s, renderer: { land: terrain } } = setup({ ...m.preset(index), space: 'Gorge', redwoods: 9 }), roots = new Float32Array(128), wood = redwoodSites(s, terrain)
     rootedPatches(s, terrain, roots)
     for (const palmPlace of ['Along the banks', 'In groves']) for (const palm of standPalms({ ...s, palms: 16, palmPlace }, terrain, roots)) if (palm) {
       palms++
@@ -129,7 +129,7 @@ test('no palm and no deer stands in a trunk, and both hear of every setting that
   }
   assert.ok(palms > 60 && deer > 20, `${palms} palms and ${deer} deer`)
 
-  const s = { ...m.preset(0), redwoods: 9 }, { terrain } = setup(s)
+  const { s, renderer: { land: terrain } } = setup({ ...m.preset(0), redwoods: 9 })
   const feet = (s) => redwoodSites(s, terrain).filter(({ wood }) => wood !== 'leader').map(({ x, z, radius }) => [x, z, radius]).join()
   for (const patch of [{ redwoods: 5 }, { redwoodSeed: 3 }, { redwoodGirth: 6 }, { redwoodHeight: 60 }, { redwoodLean: 1 }, { redwoodHollow: 0 }, { redwoodLimbs: 0 }, { redwoodCrown: .4 },
     { redwoodFerns: 0 }, { redwoodKind: 'Giant sequoia' }, { redwoodPlace: 'Along the banks' }, { redwoodLog: 'None' }]) {
@@ -140,7 +140,7 @@ test('no palm and no deer stands in a trunk, and both hear of every setting that
 })
 
 test('both groves of a mix are found once', () => {
-  const a = { ...m.preset(0), redwoods: 9 }, b = { ...a, redwoodSeed: 3 }, { terrain } = setup(a), [first, second] = [redwoodStand(a, terrain), redwoodStand(b, terrain)]
+  const { s: a, renderer: { land: terrain } } = setup({ ...m.preset(0), redwoods: 9 }), b = { ...a, redwoodSeed: 3 }, [first, second] = [redwoodStand(a, terrain), redwoodStand(b, terrain)]
   assert.notEqual(first, second)
   for (let frame = 0; frame < 3; frame++) {
     assert.equal(redwoodStand(a, terrain), first)
@@ -150,7 +150,7 @@ test('both groves of a mix are found once', () => {
 
 test('closing the burnt hollows changes nothing else about a tree', () => {
   for (const redwoodSeed of [0, 5, 11]) {
-    const s = { ...m.preset(0), redwoods: 12, redwoodSeed }, { terrain } = setup(s), form = (redwoodHollow) => redwoodSites({ ...s, redwoodHollow }, terrain).map(({ x, z, radius, bend, seed }) => [x, z, radius, bend, seed])
+    const { s, renderer: { land: terrain } } = setup({ ...m.preset(0), redwoods: 12, redwoodSeed }), form = (redwoodHollow) => redwoodSites({ ...s, redwoodHollow }, terrain).map(({ x, z, radius, bend, seed }) => [x, z, radius, bend, seed])
     assert.deepEqual(form(0), form(.05))
   }
 })

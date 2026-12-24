@@ -290,7 +290,7 @@ export const appNotes = {
     'Read frame timing, rendering load and audio latency while the scene runs.',
     'The control room keeps this gauge in sight of the red telephone.'),
   encascada: note('waterfall facts', ['educational', 'encyclopedia', 'nature'],
-    'Look up famous waterfalls, work the diagrams and load a matching scene.',
+    'Look up waterfalls and lava flows, work the diagrams and load a matching scene.',
     'Volume W is the only one in the company library with water damage.'),
   achievements: note('trophies', ['system', 'achievements', 'progress'],
     'See what you have unlocked, read its lore and find what to try next.',

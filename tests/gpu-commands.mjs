@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       'gpu/photo',
       'sim/slide-levels',
       'lab',
+      'sim/placed-rocks',
       'sim/rock-slide',
       'sim/slide-drag',
       'sim/photo',

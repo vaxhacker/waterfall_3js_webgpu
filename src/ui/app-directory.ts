@@ -35,7 +35,7 @@ const entries = {
   speed: ['simulation speed slow motion time rate faster slower', toolGlyphs.step],
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story intro text title card', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
-    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study niagara wiki',
+    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls lava magma volcanoes facts atlas world map timeline diagrams physics geology history learn education study niagara wiki',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
   ],
   achievements: [
