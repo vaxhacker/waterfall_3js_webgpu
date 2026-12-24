@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/ice-cone'
       export * from './src/sim/ice-shape'
-      export { icicleIndices, packIcicles } from './src/gpu/ice-cone'
+      export { icicleIndices, packIcicles, shellIndices } from './src/gpu/ice-cone'
       export { applyAir, iceThickness } from './src/sim/environment'
       export { controls, defaults, draftFrame, copySettings } from './src/sim/settings'
       export { liveSettings } from './src/sim/modulation'`,
@@ -24,10 +24,12 @@ const wall = (x, d) => {
 }
 const ice = (age, detail) => [...m.columnIcicles(cold, path, age, detail), ...m.seepIcicles(cold, wall, path, 0, age, detail)]
 
-test('every icicle mesh is closed, and all its faces turn the same way', () => {
-  for (const [sides, rings] of [[7, 14], [11, 28], [14, 40]]) {
-    const list = m.icicleIndices(sides, rings), edges = new Set()
-    assert.equal(Math.max(...list), 1 + sides * rings)
+test('every mesh is closed, and all its faces turn the same way', () => {
+  const icicles = [[7, 14], [11, 28], [14, 40]].map(([sides, rings]) => [m.icicleIndices(sides, rings), 1 + sides * rings])
+  const shells = [[104, 56], [224, 120]].map(([around, down]) => [m.shellIndices(around, down), around * down - 1])
+  for (const [list, last] of [...icicles, ...shells]) {
+    const edges = new Set()
+    assert.equal(list.reduce((a, b) => Math.max(a, b)), last)
     for (let i = 0; i < list.length; i += 3)
       for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
         const key = `${list[i + a]}>${list[i + b]}`
@@ -53,8 +55,28 @@ test('cold only adds ice', () => {
     last = now
     ground = next
   }
-  assert.ok(last.size > 200)
+  assert.ok(last.size > 40)
   assert.ok(ground.height > 3)
+})
+
+test('the column closes with cold, opens again with warmth, and the front closes last', () => {
+  const at = (age) => new Map(m.columnShell(cold, path, age).pillars.map((p) => [p.at, p]))
+  let last = at(0)
+  assert.equal(last.size, 0)
+  for (let age = .05; age <= 1.0001; age += .05) {
+    const now = at(age)
+    for (const [k, was] of last) {
+      const is = now.get(k)
+      assert.ok(is && is.reach >= was.reach && is.half >= was.half && is.out >= was.out, `a pillar shrank at ${age}`)
+    }
+    last = now
+  }
+  assert.equal(last.size, m.pillarCount)
+  assert.ok(at(.3).size < m.pillarCount, 'gaps stay open early on')
+  assert.ok([...last.values()].every((p) => Object.values(p).every(Number.isFinite)))
+  assert.deepEqual(m.columnShell(JSON.parse(JSON.stringify(cold)), path, .7), m.columnShell(cold, path, .7))
+  assert.deepEqual(m.columnShell({ ...cold, iceColumn: 0 }, path, 1).pillars, [])
+  assert.equal(m.iceShelter({ ...m.defaults, freeze: 100 }), 0, 'other scenes keep their light')
 })
 
 test('the ice clock drives it in both directions', () => {

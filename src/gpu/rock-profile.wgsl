@@ -20,6 +20,15 @@ fn rockWander(i:u32,u:f32,amount:f32,seed:i32)->f32 {
   if(i==0u){return 0.;}
   return amount*(2.*rockGrain(vec2f(.83*u+3.7*f32(i),1.5+f32(i)),seed)-1.);
 }
+// What the stone in the front adds: a flat top and a longer, ragged foot.
+fn rockBoss(u:f32,y:f32,boss:vec3f,seed:i32)->f32 {
+  if(boss.z<=0.){return 0.;}
+  let a=(u-boss.x)/boss.z;
+  let b=(y-boss.y)/boss.z;
+  let d=a*a+select(.6,4.,b>0.)*b*b+.5*(rockGrain(vec2f(2.1*u/boss.z+50.,2.3*y/boss.z),seed)-.5);
+  if(d>=1.){return 0.;}
+  return .95*boss.z*pow(min(1.,1.-d),.6);
+}
 // How far the stone stands out in z, at x and a height over the pool.
 fn rockOut(x:f32,y:f32)->f32 {
   let place=rockPart(0u);
@@ -39,7 +48,7 @@ fn rockOut(x:f32,y:f32)->f32 {
     let drop=a.x+rockWander(i,u,lean.w,seed)-y;
     if(drop<=0.){break;}
     let s=1.-pow(1.-min(1.,drop/a.y),a.w);
-    z+=a.z*select(1.,.8+.4*rockGrain(vec2f(1.17*u,9.5+f32(i)),seed),i>0u)*s;
+    z+=a.z*select(1.,1.+(.4+2.*lean.w)*(rockGrain(vec2f(1.17*u,9.5+f32(i)),seed)-.5),i>0u)*s;
     var next=place.w;
     if(i+1u<count){next=rockPart(7u+2u*i).x;}
     let r=(drop-a.y)/max(.05,a.x-a.y-next);
@@ -54,7 +63,7 @@ fn rockOut(x:f32,y:f32)->f32 {
   z+=grain_.x*beds*(.3+1.4*rockGrain(vec2f(.9*u,.7*bed),seed));
   z+=grain_.z*(rockGrain(vec2f(.71*u+40.,.93*y),seed)+.4*rockGrain(vec2f(2.3*u,2.9*y+20.),seed)-.7);
   let across=min(1.,abs(u)/side.x);
-  z+=grain_.w*(1.-across*across);
+  z+=grain_.w*(1.-across*across)+rockBoss(u,y,rockPart(4u).yzw,seed);
   return place.z-first.z+mix(z,first.z-side.z,smoothstep(side.x,side.x+side.y,abs(u)));
 }
 // The way the stone faces, measured over a span of 2 r metres.

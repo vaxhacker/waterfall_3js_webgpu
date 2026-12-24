@@ -214,6 +214,11 @@ fn iceSkin(k:IceSkin,pixel:f32)->vec3f{
   return gradeSample(vec4f(atmospheric(v.p,color),1.),Z_SHEET,v.p.y,1.,0.,v.pos.xy);
 }
 
+// Snow glows from inside, so its shaded side keeps some of the sun.
+fn iceSnow(sky:vec3f,sun:vec3f,ndl:f32)->vec3f{
+  return vec3f(.88,.91,.94)*(sky+sun*(.33*sat(.12+.88*ndl))+lightColor()*.012);
+}
+
 // The column: one shell of ice around the falls. Its pillars overlap, so they
 // melt into each other with folds between, and each ends in a point of its own.
 fn meltMax(a:f32,b:f32,k:f32)->f32{
@@ -279,7 +284,10 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   var p=vec3f(mix(ends.x,ends.z,x+.5),0.,mix(ends.y,ends.w,x+.5)+(middle-.5*(ends.y+ends.w))*(1.-4.*x*x));
   p.z+=deep*sign(c.y)*pow(abs(c.y),.75);
   // It begins behind the edge and rolls over it in an uneven brow.
-  let brow=(.04+.17*noise(vec2f(s*1.6,8.))+.05*noise(vec2f(s*5.3,2.)))*(1.-smoothstep(0.,.45,y))*smoothstep(0.,.05,y);
+  let lump=noise(vec2f(s*1.25,8.));
+  let brow=(.05+.52*lump*lump+.13*noise(vec2f(s*3.9,2.)))*(1.-smoothstep(0.,.75,y))*smoothstep(0.,.07,y);
+  // It spreads over the rock on both sides of the lip, further on one than on the other.
+  p.x+=sign(c.x)*pow(abs(c.x),1.5)*(.12+.42*noise(vec2f(4.*sign(c.x),1.7)))*(1.-smoothstep(.05,1.1+.5*lump,y));
   p.z-=.34*sat(c.y)*(1.-smoothstep(0.,.32,y));
   // Behind, it hangs from under the edge, so nobody looks into it from above.
   p.y=BRINK_Y+brow-y-.5*(1.-smoothstep(-.5,.1,c.y))*(1.-smoothstep(.5,1.4,y));
@@ -331,11 +339,14 @@ fn shellPlace(id:u32)->vec3f{
   let thick=v.look.x;
   // What the stream carries gathers in long stripes and in the folds.
   let stripe=smoothstep(.36,.72,noise(vec2f(v.st.x*2.1+.3*sin(v.st.y*1.7),v.st.y*.33+5.)));
-  let amber=smoothstep(.03,.2,thick)*(.04+.62*stripe*stripe)+.22*(1.-v.look.y)*smoothstep(.02,.07,thick);
-  let fold=mix(.42,1.,smoothstep(.04,.6,v.look.y+.7*v.look.z));
-  let color=iceSkin(IceSkin(v.p,n,normalize(vec3f(-n.z,0.,n.x)+vec3f(1e-6)),v.st,thick,
+  let amber=smoothstep(.03,.2,thick)*(.015+.5*stripe*stripe)+.13*(1.-v.look.y)*smoothstep(.02,.07,thick);
+  let fold=mix(.5,1.,smoothstep(.04,.6,v.look.y+.7*v.look.z));
+  var color=iceSkin(IceSkin(v.p,n,normalize(vec3f(-n.z,0.,n.x)+vec3f(1e-6)),v.st,thick,
     (1.-smoothstep(.02,.085,thick))*(1.-v.look.z),fold*mix(1.,.3,v.look.w),amber,
     .3*exp(-v.st.y*3.5)-.3*v.look.w,.085),pixel);
+  // Snow stays on the brow and on the shoulders below it.
+  let lies=g.ice.z*(1.-v.look.w)*unmelted(v.p)*smoothstep(.42,.78,n.y+.3*(noise(v.p.xz*7.+v.p.y*3.)-.5));
+  if(lies>0.){color=mix(color,iceSnow(skyOn(n),lightColor()*shadow(v.p+n*.03),dot(n,g.sun.xyz)),lies);}
   return gradeSample(vec4f(atmospheric(v.p,color),1.),Z_SHEET,v.p.y,1.,0.,v.pos.xy);
 }
 
@@ -508,8 +519,7 @@ fn groundAt(id:u32)->vec2f{
   // Hollows between the knobs see less sky.
   let hollow=mix(.5,1.,smoothstep(-.13,.09,v.look.z+.1*(1.-smoothstep(0.,.02,abs(v.look.z)))))*mix(1.,.12,v.look.w);
   let sky=skyOn(n)*hollow;
-  // Snow glows from inside, so its shaded side keeps some of the sun.
-  let snow=vec3f(.88,.91,.94)*(sky+sun*(.33*sat(.12+.88*ndl))+lightColor()*.012);
+  let snow=iceSnow(sky,sun,ndl);
   // Spray that froze near the falls holds the most of what they carry.
   let bands=smoothstep(.38,.72,noise(q*.9+vec2f(3.,9.)));
   let tint=iceTint(.1+.5*cloud+1.1*bands*v.look.x);
@@ -527,6 +537,10 @@ fn groundAt(id:u32)->vec2f{
   let rough=mix(.75,.24,wet);
   color+=environment(reflect(-view,n),rough)*schlick(.018,mu)*wet*hollow;
   color+=sun*ggx(n,view,rough,.018)*mix(.1,.7,wet);
+  // The far rim of the cone stands in the shade of the column.
+  let behind=1.-smoothstep(.1,.55,p.z-ice.path[22].y);
+  let under=1.-smoothstep(.7,1.15,abs(p.x-.5*(ice.path[22].x+ice.path[22].z))/max(.1,.5*(ice.path[22].z-ice.path[22].x)+.25));
+  color*=1.-.8*g.lavaFire.w*behind*under;
   // Down in the hole there is only wet rock and running water.
   color*=mix(1.,.16,v.look.w);
   let base=mix(vec3f(.84,.89,.94),vec3f(.8,.85,.88)*tint,icy);
