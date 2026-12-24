@@ -1,17 +1,19 @@
 # LEGEND
 
-**Apps → LEGEND** shows the name of each new scene over the picture, on your screen and in your stream. While a tour plays, its name stands below. It is off until you turn it on.
+**Apps → LEGEND** shows the names of scenes and tours over the picture, on your screen and in your stream. A tour shows its own name when it starts, and its later stops show none. A scene that you open by itself shows its name. LEGEND is off until you turn it on.
 
 | To | Do this |
 | --- | --- |
 | Turn names on or off | The switch at the top |
 | See the name again | **Show now**. It works while names are off, too |
+| Name every stop of a tour | **During a tour → Every scene**. The name of the tour stands below |
+| Leave one scene without a name | Go to it and set **This scene** to **No name** |
 | Change the look | Click a style. Point at one to see it arrive |
 | Move it | **Position**. Every style has a place it was designed for |
 | Make it smaller or larger | **Size** |
 | Keep it up | **Time**. **Stays on** is for viewers who join in the middle |
 
-A name comes when the new scene has arrived, not when the transition starts. If the next transition begins while it is up, it leaves early.
+A name comes when the new scene has arrived, not when the transition starts. The name of a scene leaves early if the next transition begins. The name of a tour stays for its time, whatever stop is on. With **Stays on** it stays until the tour ends, and then the scene on screen shows its name.
 
 ## The styles
 
@@ -28,6 +30,7 @@ A name comes when the new scene has arrived, not when the transition starts. If 
 
 ## Good to know
 
+- A scene set to **No name** can still show the name of its tour. **Show now** works there too.
 - Your choices stay on this device. They are no part of a scene, a link, a tour or the history.
 - In [ON AIR](TWITCH.md), **Scene only** and **With the UI** both show the names. The small picture in ON AIR shows them, too.
 - Photos, videos and replays stay without names.
@@ -40,7 +43,7 @@ One painter draws the names for the page, the stream and the samples in the wind
 
 | File | Purpose |
 | --- | --- |
-| [scene-titles.ts](../src/ui/titles/scene-titles.ts) | Compares the app after each update and decides what is announced, and when |
+| [scene-titles.ts](../src/ui/titles/scene-titles.ts) | Compares the app after each update and decides which name comes, and when |
 | [timeline.ts](../src/ui/titles/timeline.ts) | Arrival, rest and leaving, on a clock that a hidden page keeps too |
 | [layout.ts](../src/ui/titles/layout.ts) | Safe edges, places, and names broken and shrunk until they fit |
 | [styles.ts](../src/ui/titles/styles.ts) | The styles, one file for each |

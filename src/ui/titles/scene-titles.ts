@@ -16,22 +16,28 @@ export interface TitledScene {
   /** The person asked for less motion. */
   readonly calm: boolean
 }
+/** What a name is about. A tour that shows only its own name has it as the main line. */
+interface Subject extends TitleWords {
+  readonly of: 'scene' | 'tour'
+  /** The person wants no name for this scene. */
+  readonly silent: boolean
+}
 /** A name waits for the new scene to stand for a moment. A cold scene is
  * reported as loading only after a while, and this is longer than that. */
 const pauseBefore = 450
-/** How long a name shows while names are off and "stays on" is chosen. */
+/** How long a name shows when "stays on" is chosen but names are off here. */
 const briefly = 8
 
-/** Shows the name of a scene once its transition has landed. It compares the
- * app after each update, so the places that open scenes need no code for it.
- * Everyone who paints a name asks this for the moment and fires `change`. */
+/** Shows the name of a scene or a tour once its transition has landed. It
+ * compares the app after each update, so the places that open scenes need no
+ * code for it. Everyone who paints a name asks this for the moment and fires
+ * `change`. */
 export class SceneTitles extends EventTarget implements ReactiveController {
   choices: TitleChoices
   private showing: Showing | undefined
-  private shown: TitleWords = { scene: '' }
-  /** What was announced last. */
-  private known: TitleWords | undefined
-  private moving = false
+  private shown: Subject = { scene: '', of: 'scene', silent: false }
+  /** The scene and the tour that stood here last. */
+  private known: Pick<TitledScene, 'scene' | 'tour'> | undefined
   /** Show now was pressed during a transition. */
   private wanted = false
   private revision = 0
@@ -45,37 +51,54 @@ export class SceneTitles extends EventTarget implements ReactiveController {
     this.revision++
     this.dispatchEvent(new Event('change'))
   }
-  private get words(): TitleWords | undefined {
-    const { scene, tour } = this.read()
-    return scene ? { scene, tour } : undefined
+  /** The scene on screen shows no name. */
+  get silent() {
+    const { scene } = this.read()
+    return scene !== undefined && this.choices.silent.includes(scene)
+  }
+  private get subject(): Subject | undefined {
+    const { scene, tour } = this.read(), { silent } = this
+    if (!scene) return undefined
+    // A tour can still say its own name at a scene that shows none.
+    if (tour && (silent || this.choices.tours === 'Only its name')) return { scene: tour, of: 'tour', silent: false }
+    return { scene, tour, of: 'scene', silent }
+  }
+  /** A transition is about to change what a name says. From one stop of a tour
+   * to the next, the name of the tour stays as true as it was. */
+  private get passing() {
+    const { moving, tour } = this.read()
+    return moving && !(this.choices.tours === 'Only its name' && tour && tour === this.known?.tour)
   }
   hostUpdated() {
-    const { ready, moving } = this.read(), { words, known } = this
-    if (!ready || !words) return
+    const { ready, scene, tour, moving } = this.read(), { known, subject, shown } = this
+    if (!ready || !subject) return
     if (moving) {
-      if (!this.moving) this.leave()
-      this.moving = true
+      if (this.passing || this.showing && this.clock() < this.showing.from) this.leave()
       return
     }
-    const landed = this.moving
-    this.moving = false
-    const news = words.scene !== known?.scene || !!words.tour && words.tour !== known.tour
-    this.known = words
+    const starts = !!tour && tour !== known?.tour
+    const news = starts || subject.of === 'scene' && scene !== known?.scene
+    this.known = { scene, tour }
     if (this.wanted) this.showNow()
-    else if (this.choices.on && (news || landed && !this.choices.hold)) this.show(pauseBefore)
+    else if (this.choices.on && !subject.silent && (news || this.missing)) this.show(pauseBefore)
+    else if (!this.up) return
+    // What it names is over, or shows no name of its own.
+    else if (subject.of !== shown.of || subject.scene !== shown.scene) this.leave()
     // A tour that ends takes its line with it. That is no news.
-    else if (this.up && words.tour !== this.shown.tour) {
-      this.shown = words
+    else if (subject.tour !== shown.tour) {
+      this.shown = subject
       this.changed()
     }
   }
   private get pace() { return titleStyles[this.choices.style] }
   private get up() { return !!this.showing && this.showing.cut === undefined && this.clock() < leavesAt(this.showing, this.pace) }
-  private show(delay: number, hold: number = this.choices.hold || Infinity) {
-    const { words } = this
-    if (!words) return
-    this.shown = words
-    this.showing = { from: this.clock() + delay, hold }
+  /** A name stays on, and none is there. */
+  private get missing() { return !this.choices.hold && !this.up && !this.picture }
+  private show(delay: number) {
+    const { subject, choices: { on, hold } } = this
+    if (!subject) return
+    this.shown = subject
+    this.showing = { from: this.clock() + delay, hold: hold || (on && !subject.silent ? Infinity : briefly) }
     this.changed()
   }
   private leave() {
@@ -89,19 +112,31 @@ export class SceneTitles extends EventTarget implements ReactiveController {
 
   /** Play the name again, also while names are off. */
   showNow() {
-    this.wanted = this.read().moving
-    if (!this.wanted) this.show(0, this.choices.hold || (this.choices.on ? Infinity : briefly))
+    this.wanted = this.passing
+    if (!this.wanted) this.show(0)
+  }
+  private save(change: Partial<TitleChoices>) {
+    this.choices = { ...this.choices, ...change }
+    writeChoices(this.choices)
   }
   choose(change: Partial<TitleChoices>) {
-    const was = this.choices
-    this.choices = { ...was, ...change }
-    writeChoices(this.choices)
-    if (this.choices.on !== was.on) {
-      if (!this.choices.on) this.leave()
-      else if (!this.read().moving) this.show(0)
-    } else if (this.choices.on && this.choices.style !== was.style && !this.read().moving) this.show(0)
-    // Another place, size or time shows at once on a name that is there.
-    else if (this.up || this.choices.on && !this.read().moving) this.show(-this.pace.enter * 1000)
+    const was = this.choices, { up } = this
+    this.save(change)
+    const { on, style } = this.choices
+    if (was.on && !on) this.leave()
+    // It arrives again in another style. Another place, size or time shows at once.
+    else if (up || on && !this.passing && !this.subject?.silent) this.show(on !== was.on || style !== was.style ? 0 : -this.pace.enter * 1000)
+    this.changed()
+  }
+  /** Show no name for the scene on screen from now on, or show it again. */
+  silence(silent: boolean) {
+    const { scene } = this.read()
+    if (!scene) return
+    const others = this.choices.silent.filter(name => name !== scene)
+    this.save({ silent: silent ? [...others, scene] : others })
+    if (silent) {
+      if (this.shown.of === 'scene') this.leave()
+    } else if (this.choices.on && !this.passing && this.subject?.of === 'scene') this.show(0)
     this.changed()
   }
 

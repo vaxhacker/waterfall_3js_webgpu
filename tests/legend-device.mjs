@@ -66,7 +66,7 @@ export async function checkLegend(browser) {
     return page
   }
   const page = await open(), studio = page.locator('legend-studio')
-  const toggle = studio.getByRole('switch', { name: 'Show the names of scenes' })
+  const toggle = studio.getByRole('switch', { name: 'Show names' })
 
   // Off at first: no pixels and no frames.
   assert.equal(await toggle.getAttribute('aria-checked'), 'false')
@@ -106,6 +106,22 @@ export async function checkLegend(browser) {
   assert.equal(await page.evaluate(() => counted()), rest, 'a name that stands still needs no frames')
   assert.notEqual(await page.evaluate(() => document.elementFromPoint(900, 560)?.localName), 'title-overlay', 'pointers go through it')
 
+  // One switch for the scene on screen, and one choice for tours.
+  const none = studio.getByRole('switch', { name: 'No name for this scene' })
+  await none.click()
+  await page.waitForFunction(() => canvas().width === 0)
+  assert.deepEqual(await page.evaluate(() => titles.choices.silent), ['Golden Hour'])
+  // It says how things are for the next scene, too.
+  await page.evaluate(() => { app.scene = 'Red Maple'; studio.scene = 'Red Maple' })
+  await page.waitForFunction(() => !studio.shadowRoot.querySelector('.scene slide-switch').checked)
+  await page.evaluate(() => { app.scene = 'Golden Hour'; studio.scene = 'Golden Hour' })
+  await page.waitForFunction(() => studio.shadowRoot.querySelector('.scene slide-switch').checked)
+  await none.click()
+  await page.waitForFunction(() => ink().count > 2000)
+  assert.equal(await studio.getByLabel('During a tour').inputValue(), 'Only its name')
+  await studio.getByLabel('During a tour').selectOption('Every scene')
+  await page.waitForTimeout(100)
+
   // Another place and size show on the name that is up.
   const middle = await page.evaluate(() => ink())
   await studio.getByRole('button', { name: 'Evening Bulletin' }).click()
@@ -123,7 +139,7 @@ export async function checkLegend(browser) {
   // The choices belong to this device.
   await page.reload()
   await page.locator('title-sample canvas').nth(7).waitFor()
-  assert.deepEqual(await page.evaluate(() => titles.choices), { on: true, style: 'bulletin', place: 'Top left', size: 'Large', hold: 0 })
+  assert.deepEqual(await page.evaluate(() => titles.choices), { on: true, style: 'bulletin', place: 'Top left', size: 'Large', hold: 0, tours: 'Every scene', silent: [] })
   assert.equal(await toggle.getAttribute('aria-checked'), 'true')
   assert.equal(await studio.getByRole('button', { name: 'Evening Bulletin' }).getAttribute('aria-pressed'), 'true')
   await studio.getByRole('button', { name: 'Show now' }).click()

@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export { leavesAt, momentAt, resting } from './src/ui/titles/timeline'
       export { fitName, places, safeArea, unitOf } from './src/ui/titles/layout'
-      export { firstChoices, holds, readChoices, sizes, writeChoices } from './src/ui/titles/choices'
+      export { firstChoices, holds, readChoices, sizes, tourNames, writeChoices } from './src/ui/titles/choices'
       export { SceneTitles } from './src/ui/titles/scene-titles'
       export { styleIds } from './src/ui/titles/style-list'
       export { titleStyles } from './src/ui/titles/styles'
@@ -132,15 +132,106 @@ test('a scene that turns out to be loading shows its name only when it is there'
   assert.equal(words(), 'First Snow')
 })
 
-test('a tour adds its name when it starts and at every stop', () => {
-  const { titles, update, wait, words } = stage()
+/** The next scene, with a transition before it. */
+function go({ update, wait }, change, seconds = 1) {
+  update({ moving: true })
+  wait(1)
+  update({ moving: true, ...change })
+  wait(.5)
+  update({ moving: false })
+  wait(seconds)
+  update()
+}
+
+test('a tour shows its own name once, when its first scene has arrived', () => {
+  const show = stage(), { titles, update, wait, words } = show
+  update()
+  wait(20)
+  // A cold first scene is reported as loading only after a moment.
+  update({ tour: 'Night Bus' })
+  wait(.2)
+  update({ moving: true })
+  wait(3)
+  assert.equal(words(), undefined, 'its first scene is still on its way')
+  update({ moving: false, scene: 'Red Maple' })
+  wait(1)
+  assert.equal(words(), 'Night Bus', 'the tour is the main line, and the only one')
+  // The first stop is short. The name of the tour is no less true at the second.
+  update({ moving: true })
+  wait(1)
+  assert.equal(words(), 'Night Bus')
+  assert.equal(titles.picture.moment.gone, 0)
+  update({ moving: false, scene: 'First Snow' })
+  wait(20)
+  for (const scene of ['After Midnight', 'Red Maple', 'Red Maple']) {
+    go(show, { scene })
+    assert.equal(words(), undefined, 'a later stop shows nothing, nor does a loop that starts again')
+  }
+  titles.showNow()
+  assert.equal(words(), 'Night Bus', 'Show now says what is on')
+})
+
+test('the next tour shows its name, and so does a scene after a tour', () => {
+  const show = stage(), { update, wait, words } = show
+  update()
+  go(show, { tour: 'Night Bus', scene: 'Red Maple' })
+  assert.equal(words(), 'Night Bus')
+  // One tour leads into the next while the old name is still up.
+  update({ moving: true, tour: 'Chasing daylight' })
+  wait(.1)
+  assert.equal(words(), 'Night Bus')
+  wait(.5)
+  update({ moving: true })
+  assert.equal(words(), undefined, 'the old one leaves with its tour')
+  update({ moving: false, scene: 'First Snow' })
+  wait(1)
+  assert.equal(words(), 'Chasing daylight')
+  go(show, { tour: undefined, scene: 'After Midnight' })
+  assert.equal(words(), 'After Midnight')
+  wait(20)
+  go(show, { tour: 'Chasing daylight', scene: 'First Snow' })
+  assert.equal(words(), 'Chasing daylight', 'played again after something else, it is news again')
+  // It ends where it is.
+  update({ tour: undefined })
+  wait(1)
+  update()
+  wait(1)
+  assert.equal(words(), undefined, 'its last scene is no news')
+})
+
+test('the name of a tour that stays on does not come in again at each stop', () => {
+  const show = stage({ hold: 0 }), { titles, update, wait, words } = show
+  update()
+  go(show, { tour: 'Night Bus', scene: 'Red Maple' }, 10)
+  assert.equal(words(), 'Night Bus')
+  const { stamp } = titles
+  for (const scene of ['First Snow', 'After Midnight', 'Red Maple']) {
+    update({ moving: true })
+    wait(1)
+    assert.equal(titles.stamp, stamp, 'it stands still through the transition')
+    update({ moving: false, scene })
+    wait(5)
+    update()
+    assert.equal(titles.stamp, stamp, 'and at the stop')
+  }
+  update({ tour: undefined })
+  wait(.6)
+  assert.equal(words(), undefined)
+  update()
+  wait(1)
+  assert.equal(words(), 'Red Maple', 'after the tour the scene has its name')
+})
+
+test('with Every scene a tour adds its name when it starts and at every stop', () => {
+  const { titles, update, wait, words } = stage({ tours: 'Every scene' })
   update()
   wait(20)
   update({ tour: 'Night Bus' })
   wait(1)
   assert.equal(words(), 'Golden Hour / Night Bus', 'the tour is news on the same scene')
-  wait(20)
   update({ moving: true })
+  wait(.5)
+  assert.equal(words(), undefined, 'the name of a scene leaves with it')
   update({ moving: false, scene: 'Red Maple' })
   wait(5)
   assert.equal(words(), 'Red Maple / Night Bus')
@@ -150,6 +241,71 @@ test('a tour adds its name when it starts and at every stop', () => {
   wait(20)
   update()
   assert.equal(words(), undefined, 'and is not announced')
+})
+
+test('a scene can go without a name, however names are shown', () => {
+  for (const tours of m.tourNames) for (const hold of [8, 0]) {
+    const show = stage({ tours, hold, silent: ['Red Maple'] }), { titles, update, wait, words } = show
+    update()
+    wait(1)
+    assert.equal(titles.silent, false)
+    go(show, { scene: 'Red Maple' }, 3)
+    assert.equal(titles.silent, true)
+    assert.equal(words(), undefined, tours)
+    // A cut with no transition takes the name before it away.
+    go(show, { scene: 'First Snow' })
+    assert.equal(words(), 'First Snow')
+    update({ scene: 'Red Maple' })
+    wait(1)
+    update()
+    wait(1)
+    assert.equal(words(), undefined)
+    // Other choices do not bring it back. Show now does, for a while.
+    titles.choose({ size: 'Large' })
+    assert.equal(words(), undefined)
+    titles.showNow()
+    wait(4)
+    update()
+    assert.equal(words(), 'Red Maple')
+    wait(20)
+    update()
+    wait(1)
+    assert.equal(words(), undefined, 'it does not stay on here')
+    // The tour still says its own name.
+    go(show, { tour: 'Night Bus' })
+    assert.equal(words(), 'Night Bus')
+    go(show, { scene: 'After Midnight' })
+    assert.equal(words(), tours === 'Every scene' ? 'After Midnight / Night Bus' : 'Night Bus')
+  }
+})
+
+test('the switch for a scene works at once and is remembered', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) }
+  try {
+    const { titles, update, wait, words } = stage()
+    update()
+    wait(4)
+    titles.silence(true)
+    titles.silence(true)
+    wait(1)
+    update()
+    wait(1)
+    assert.equal(words(), undefined)
+    assert.deepEqual(m.readChoices().silent, ['Golden Hour'])
+    titles.silence(false)
+    wait(.1)
+    assert.equal(words(), 'Golden Hour')
+    assert.deepEqual(m.readChoices().silent, [])
+    // A tour that shows its name is not touched by it.
+    update({ tour: 'Night Bus' })
+    wait(1)
+    titles.silence(true)
+    assert.equal(words(), 'Night Bus')
+    assert.equal(titles.picture.moment.gone, 0)
+  } finally {
+    delete globalThis.localStorage
+  }
 })
 
 test('nothing shows while names are off, and turning them on shows the scene that is there', () => {
@@ -177,6 +333,11 @@ test('Show now plays the name, also while names are off or a scene is on its way
   assert.equal(words(), 'Golden Hour')
   wait(20)
   assert.equal(words(), undefined, 'it cannot stay on while names are off')
+  titles.showNow()
+  wait(1)
+  titles.choose({ size: 'Large' })
+  wait(20)
+  assert.equal(words(), undefined, 'nor by a change of size')
   update({ moving: true })
   titles.showNow()
   wait(1)
@@ -212,16 +373,21 @@ test('saved choices survive nonsense', () => {
   try {
     assert.deepEqual(m.readChoices(), m.firstChoices)
     assert.equal(m.readChoices().on, false, 'names are off until somebody asks for them')
-    const mine = { on: true, style: 'trail', place: 'Top', size: 'Large', hold: 0 }
+    const mine = { on: true, style: 'trail', place: 'Top', size: 'Large', hold: 0, tours: 'Every scene', silent: ['Red Maple'] }
     m.writeChoices(mine)
     assert.deepEqual(m.readChoices(), mine)
     const [key] = store.keys()
-    for (const text of ['{', 'null', '7', '[]', '"on"', '{"on":"yes","style":"toString","place":"Moon","size":"__proto__","hold":"4"}']) {
+    for (const text of ['{', 'null', '7', '[]', '"on"', '{"on":"yes","style":"toString","place":"Moon","size":"__proto__","hold":"4","tours":1,"silent":"Red Maple"}', '{"silent":{"length":2}}', '{"silent":[1,null,["Red Maple"]]}']) {
       store.set(key, text)
       assert.deepEqual(m.readChoices(), m.firstChoices, text)
     }
     store.set(key, '{"on":true,"style":"gone","size":"Small"}')
     assert.deepEqual(m.readChoices(), { ...m.firstChoices, on: true, size: 'Small' }, 'what still makes sense is kept')
+    // As they were saved before there was a choice for tours, or for one scene.
+    store.set(key, '{"on":true,"style":"trail","place":"Top","size":"Large","hold":0}')
+    assert.deepEqual(m.readChoices(), { ...mine, tours: 'Only its name', silent: [] })
+    store.set(key, '{"silent":["Red Maple",7,"Red Maple","A scene that is gone"]}')
+    assert.deepEqual(m.readChoices().silent, ['Red Maple', 'A scene that is gone'])
     globalThis.localStorage = { getItem() { throw new Error('denied') }, setItem() { throw new Error('denied') } }
     assert.deepEqual(m.readChoices(), m.firstChoices)
     m.writeChoices(mine)
@@ -266,8 +432,8 @@ test('every name fits in every style, inside the safe edges and large enough to 
     assert.equal(letters(lines.join('')), letters(words.scene), `${where} is complete`)
   }
   const [tour] = longest(tours, 1), hard = [...longest(scenes, 5), 'Seljalandsfoss', 'Brïn Éo']
-  // Long names, long words and every accent.
-  const some = new Set([...longest(scenes, 40), ...scenes.filter(name => /[^ -~·’–]|\S{11}/.test(name)), 'Brïn Éo'])
+  // Long names, long words and every accent, and tours, which can stand alone.
+  const some = new Set([...longest(tours, 8), ...longest(scenes, 40), ...scenes.filter(name => /[^ -~·’–]|\S{11}/.test(name)), 'Brïn Éo'])
   for (const id of m.styleIds) for (const frame of frames) for (const ruler of rulers) {
     for (const scene of some) check(id, { scene, tour }, frame, undefined, 1, ruler)
     for (const scene of hard) for (const place of m.places) for (const scale of Object.values(m.sizes)) {

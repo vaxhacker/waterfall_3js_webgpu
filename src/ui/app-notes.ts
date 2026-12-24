@@ -267,7 +267,7 @@ export const appNotes = {
     'Stream the falls to your Twitch channel straight from this browser.',
     'The red lamp came from the station that covered the 1962 flood.'),
   legend: note(['system', 'titles', 'streaming'],
-    'Show the name of each new scene over the picture, in one of eight styles.',
+    'Show the names of scenes and tours over the picture, in one of eight styles.',
     'The sign painter was paid by the letter and never once shortened a name.'),
   orbita: note(['audio', 'tempo', 'tuning'],
     'Set the shared tempo, swing, root note and tuning.',

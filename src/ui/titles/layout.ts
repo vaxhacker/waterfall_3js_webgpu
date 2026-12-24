@@ -1,4 +1,5 @@
 export interface TitleWords {
+  /** The main line: a scene, or a tour that shows its name alone. */
   readonly scene: string
   /** The tour that plays, as a second line. */
   readonly tour?: string | undefined

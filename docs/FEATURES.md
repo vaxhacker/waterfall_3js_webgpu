@@ -8,7 +8,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Stream to Twitch](TWITCH.md) from **Apps → ON AIR**, without OBS. Send the scene alone or the whole tab, with the simulator’s sound.
 
-- [x] [LEGEND](LEGEND.md). The name of each new scene over the picture, on your screen and in the stream, in eight title styles.
+- [x] [LEGEND](LEGEND.md). The names of scenes and tours over the picture, on your screen and in the stream, in eight title styles.
 
 - [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
 

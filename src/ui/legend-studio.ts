@@ -5,7 +5,7 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import './slide-switch'
 import './title-sample'
-import { firstChoices, holds, sizes, type TitleChoices, type TitleSize } from './titles/choices'
+import { firstChoices, holds, sizes, tourNames, type TitleChoices, type TitleSize } from './titles/choices'
 import { places } from './titles/layout'
 import type { SceneTitles } from './titles/scene-titles'
 import { styleIds, type StyleId } from './titles/style-list'
@@ -20,8 +20,8 @@ interface Option {
   readonly change: Partial<TitleChoices>
 }
 
-/** Names of scenes over the picture: on or off, and how they look. Nothing
- * here belongs to a scene, so it changes no settings. */
+/** Names over the picture: on or off, which, and how they look. Nothing here
+ * belongs to a scene, so it changes no settings. */
 export class LegendStudio extends LitElement {
   static override properties = { titles: { attribute: false }, scene: {}, preview: { type: Boolean, reflect: true } }
   static override styles = [...foundation, select, styles]
@@ -62,14 +62,14 @@ export class LegendStudio extends LitElement {
   }
 
   protected override render() {
-    const { on, style, place, size, hold } = this.titles?.choices ?? firstChoices, home = titleStyles[style].home
+    const { on, style, place, size, hold, tours } = this.titles?.choices ?? firstChoices, home = titleStyles[style].home
     const looks: Choice[] = styleIds.map(id => ({
       id, label: titleStyles[id].name, help: titleStyles[id].note,
       art: html`<title-sample .kind=${id} .scene=${this.scene} .still=${this.preview}></title-sample>`,
     }))
     return html`<header>
-        <slide-switch label="Show the names of scenes" .checked=${on} @switch-change=${(e: CustomEvent<boolean>) => this.titles?.choose({ on: e.detail })}></slide-switch>
-        <p>The name of each new scene appears over it, also in your stream.</p>
+        <slide-switch label="Show names" .checked=${on} @switch-change=${(e: CustomEvent<boolean>) => this.titles?.choose({ on: e.detail })}></slide-switch>
+        <p>New scenes and tours show their name, also in your stream.</p>
         <button class="show" @click=${() => this.titles?.showNow()}>Show now</button>
       </header>
       <choice-list look="grid" wide label="Style" .choices=${looks} .selected=${style}
@@ -79,6 +79,9 @@ export class LegendStudio extends LitElement {
           ({ name: option ?? `As designed (${home.toLowerCase()})`, on: option === place, change: { place: option } })))}
         ${this.pick('Size', sizeNames.map(option => ({ name: option, on: option === size, change: { size: option } })))}
         ${this.pick('Time', holds.map(option => ({ name: option ? `${option} seconds` : 'Stays on', on: option === hold, change: { hold: option } })))}
+        ${this.pick('During a tour', tourNames.map(option => ({ name: option, on: option === tours, change: { tours: option } })))}
+        <div class="scene"><span aria-hidden="true">This scene</span><slide-switch label="No name for this scene" off="Named" on="No name" .checked=${!!this.titles?.silent}
+          @switch-change=${(e: CustomEvent<boolean>) => this.titles?.silence(e.detail)}></slide-switch></div>
       </footer>`
   }
 }
