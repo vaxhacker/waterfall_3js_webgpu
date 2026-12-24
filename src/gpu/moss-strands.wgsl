@@ -97,6 +97,8 @@ fn addStrand(item:Item){
   let n=site.face.xyz;
   let chance=site.at.w;
   let seed=site.face.w;
+  // Low quality and the mirror show half of them.
+  if(moss.detail.x<5.&&fract(seed*91.)>.5){return;}
   let pixel=strandPixel(p);
   if(pixel<=0.||p.y<poolStage()+.03){return;}
   let place=mossGround(p,n);
@@ -145,6 +147,38 @@ fn addStrand(item:Item){
   addStrand(Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1.)));
 }
 
+// A ribbon that hangs in the wind: a point `t` of the way down.
+fn hangPoint(item:Item,own:f32,part:f32,long:f32,t:f32)->vec3f{
+  let n=item.face.xyz;
+  let turn=6.2832*own;
+  let away=vec3f(cos(turn),0.,sin(turn));
+  let loose=normalize(vec3f(n.x,0.,n.z)+away*.35);
+  let p=item.root.xyz-n*.006+loose*(.026*smoothstep(0.,.18,t)+.03*long*sin(t*4.+turn)*t)+away*.012*part-vec3f(0.,long*t,0.);
+  return p+windSample(p,t*t*min(1.,long*1.6)*.55,item.face.w*9.).xyz;
+}
+const dropSize=.0027;
+// A drop gathers at the tip of hanging moss, lets go and falls to the pool.
+fn dropPoint(item:Item,corner:vec2u)->Strand{
+  let seed=item.face.w;
+  let own=hash(seed*61.);
+  let period=mix(11.,3.,moss.tone.w)*(.7+.6*own);
+  let clock=fract(g.eye.w/period+own*7.)*period;
+  let gather=period*.72;
+  let fall=max(0.,clock-gather);
+  let speed=9.8*fall;
+  var p=hangPoint(item,own,0.,item.root.w,.97)-vec3f(0.,4.9*fall*fall,0.);
+  let wanted=step(fract(seed*23.),moss.tone.w)*(1.-moss.kind.w)*step(item.make.x,.5)*step(poolStage(),p.y);
+  let round=dropSize*smoothstep(0.,gather*.8,clock)*wanted;
+  let half=max(round,.5*item.make.z)*step(1e-5,round);
+  let view=normalize(scenePoint(g.eye.xyz)-p);
+  let side=normalize(cross(vec3f(0.,1.,0.),view));
+  let up=cross(view,side);
+  let at=2.*vec2f(corner)-1.;
+  p+=half*(side*at.x+up*at.y*(1.+min(5.,speed*.008/dropSize)));
+  let make=vec4f(4.,0.,item.make.z,sat(round*round/(half*half+1e-9)));
+  return Strand(clip(p),p,view,side,vec4f(at,0.,half),make,seed);
+}
+
 struct Strand {
   @builtin(position) pos:vec4f,
   @location(0) p:vec3f,
@@ -163,6 +197,7 @@ const quadStep=array<vec2u,6>(vec2u(0u,0u),vec2u(1u,0u),vec2u(0u,1u),vec2u(0u,1u
   let quad=id/6u;
   let pixel=item.make.z;
   if(item.make.x==3.){return cupPoint(item,quad,corner);}
+  if(quad==24u){return dropPoint(item,corner);}
   let toEye=normalize(scenePoint(g.eye.xyz)-item.root.xyz);
   var out:Strand;
   out.make=item.make;
@@ -195,12 +230,8 @@ const quadStep=array<vec2u,6>(vec2u(0u,0u),vec2u(1u,0u),vec2u(0u,1u),vec2u(0u,1u
     let own=hash(seed*61.+f32(part)*5.3);
     let t=f32(quad%12u+corner.y)/12.;
     let long=item.root.w*select(1.,.45+.4*own,part==1u);
-    let turn=6.2832*own;
-    let away=vec3f(cos(turn),0.,sin(turn));
-    let loose=normalize(vec3f(n.x,0.,n.z)+away*.35);
-    let drop=long*t;
-    var p=item.root.xyz-n*.006+loose*(.026*smoothstep(0.,.18,t)+.03*long*sin(t*4.+turn)*t)+away*.012*f32(part)-vec3f(0.,drop,0.);
-    p+=windSample(p,t*t*min(1.,long*1.6)*.55,seed*9.).xyz;
+    let away=vec3f(cos(6.2832*own),0.,sin(6.2832*own));
+    let p=hangPoint(item,own,f32(part),long,t);
     let half=select(.02+.03*own,.016+.026*own,item.make.x==1.)*min(1.,.45+long*2.5)*(1.-.42*t)*smoothstep(-.08,.1,t);
     let side=normalize(normalize(cross(vec3f(0.,1.,0.),toEye))+.55*(own-.5)*2.*away);
     let x=2.*f32(corner.x)-1.;
@@ -208,7 +239,7 @@ const quadStep=array<vec2u,6>(vec2u(0u,0u),vec2u(1u,0u),vec2u(0u,1u),vec2u(0u,1u
     out.normal=normalize(cross(side,vec3f(0.,1.,0.)));
     out.normal*=sign(dot(out.normal,toEye)+1e-4);
     out.side=side;
-    out.uv=vec4f(x,drop,t,half);
+    out.uv=vec4f(x,long*t,t,half);
     out.seed=own;
   }
   out.pos=clip(out.p);
@@ -249,7 +280,11 @@ fn cupPoint(item:Item,quad:u32,corner:vec2u)->Strand{
   var young=.5;
   var open=1.;
   var rough=.85;
-  if(what==3u){
+  if(what==4u){
+    let ball=length(v.uv.xy);
+    alpha*=1.-smoothstep(.8,1.,ball);
+    n=normalize(v.side*v.uv.x+cross(view,v.side)*v.uv.y+view*sqrt(max(.02,1.-ball*ball)));
+  }else if(what==3u){
     let red=smoothstep(.5,.6,v.uv.z)*(1.-smoothstep(.72,.86,v.uv.z));
     let bead=.5+.5*sin(v.uv.x*6.2832*7.+v.seed*20.);
     let scale=faceNoise(v.p,n,900.,v.seed*50.)-.5;
@@ -296,13 +331,14 @@ fn cupPoint(item:Item,quad:u32,corner:vec2u)->Strand{
       color=mossHue(color,moss.tone.x)*mix(1.,.66,moist);
     }
   }
-  let s=Shoots(true,v.p,n,n,1.,young,1.,open,v.seed,v.seed,v.p,0.);
+  let s=Shoots(true,v.p,n,n,1.,young,1.,open,v.seed,v.seed,v.p,v.p,0.);
   let shade=shadow(v.p+n*.01);
   var lit=mossLight(v.p,s,n,view,color,young,mix(rough,.45,moist),moist,shade,pixel);
+  if(what==4u){lit=waterBead(v.p,n,view,vec3f(.03,.045,.02),shade);}
   if(g.style.w==2.){lit*=.34;}
   lit+=open*(rig(v.p,n,view,color,.9)+strike(v.p,n,view,color)+fireLight(v.p,n,view,color,.9));
   if(modelView()){lit=modelSurface(v.p,n,view,color,lit,vec3f(1.));}
-  if(alpha<.2){discard;}
+  if(alpha<select(.2,.03,what==4u)){discard;}
   if(g.neon.y>0.){lit=neonBanks(lit,v.p,pixel);}
   return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit,g.plantGrade)),alpha),Z_PLANTS,v.p.y,moist,0.,v.pos.xy);
 }

@@ -68,6 +68,7 @@ struct Shoots {
   open:f32,     // light that reaches down between the shoots
   seed:f32, own:f32,
   foot:vec3f,   // on the stone below
+  home:vec3f,   // where its cushion is seated
   shade:f32,    // beside a cushion, how dark the bare stone is
 }
 // Follow the ray from the raised surface to the pile, then down between the
@@ -78,7 +79,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
   let facing=max(.05,-dot(ray,n));
   let up=mossUp(n);
   let side=cross(n,up);
-  var out=Shoots(false,start,n,n,.5,.5,1.,1.,0.,0.,start,0.);
+  var out=Shoots(false,start,n,n,.5,.5,1.,1.,0.,0.,start,start,0.);
   let steps=max(1.,round(moss.detail.x*lay.coarse));
   let run=min(lift/facing,.42);
   var t=0.;
@@ -120,6 +121,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,lay:Lay,layer:u32,near:f32,lod:f32,pi
   let dome=normalize(n-(up*a+side*b)/e*.9);
   out.pile=dome;
   out.foot=foot;
+  out.home=pile.home;
   out.round=pile.round;
   out.seed=pile.seed;
   out.own=pile.own;
@@ -241,6 +243,14 @@ fn mossLight(p:vec3f,s:Shoots,n:vec3f,view:vec3f,color:vec3f,young:f32,rough:f32
   }
   return lit;
 }
+// Water that beads: the sky turned upside down in it, and one glint.
+fn waterBead(p:vec3f,n:vec3f,view:vec3f,behind:vec3f,shade:f32)->vec3f{
+  let bent=refract(-view,n,.75);
+  let through=.55*environment(normalize(vec3f(bent.x,-bent.y+.25,bent.z)),.5)+behind;
+  let mirror=reflect(-view,n);
+  return mix(through,environment(mirror,.15),schlick(.02,sat(dot(view,n))))
+    +lightColor()*shade*(.5*ggx(n,view,.16,.04)+.25*pow(sat(dot(bent,g.sun.xyz)),6.));
+}
 struct Lit { lit:vec3f, color:vec3f, damp:f32 }
 fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   var s=hit;
@@ -252,7 +262,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   let damp=g.fx.x*max(g.weather.z*.83,1.-smoothstep(.0,.35+.3*broad,s.p.y-poolStage()));
   let dry=moss.kind.w*(1.-.6*damp);
   // Peat moss reddens from the top of a cushion down.
-  let red=select(0.,smoothstep(1.4-moss.tone.y,1.75-moss.tone.y,.5*own+.7*broad+.45*s.round+.25*s.young),kind==PEAT);
+  let red=select(0.,smoothstep(1.55-moss.tone.y,1.95-moss.tone.y,.5*own+.7*broad+.45*s.round+.25*s.young),kind==PEAT);
   // Far shoots run together, but moss is uneven at every scale: keep the
   // marks that are a few pixels wide.
   let level=log2(max(pixel,.0004)*3./.004);
@@ -264,7 +274,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   var color=mossPigment(m,high,young,s.round,own,other,broad,red,dry);
   color=mossHue(color,moss.tone.x);
   color*=mix(1.,.66,damp);
-  s.open*=mix(.4,1.,smoothstep(.0,.55,s.round))*(1.+.7*far*grown);
+  s.open*=mix(.52,1.,smoothstep(.0,.55,s.round))*(1.+.7*far*grown);
   let rough=mix(.92,.42,damp);
   var shade=shadow(s.p+n*.006);
   if(moss.detail.x>4.&&shade>0.){
@@ -282,6 +292,23 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   if(g.style.w==2.){lit*=.34;}
   if(finishShare(5.)>0.){lit+=lavaBounce(s.p,s.normal,view,color,rough)*finishShare(5.);}
   if(g.style.w==12.){lit+=sluiceLight(s.p,s.normal,view,color,rough,false);}
+  // Beads sit on the tips, a few to a cushion, while they are wide enough to be round.
+  let beads=moss.tone.w*(.3+.7*damp)*(1.-dry)*(1.-snow)*(1.-smoothstep(.0005,.0011,pixel));
+  if(beads>0.){
+    let up=mossUp(s.pile);
+    let side=cross(s.pile,up);
+    let q=vec2f(dot(s.p-s.home,side),dot(s.p-s.home,up))/.0125;
+    let cell=floor(q);
+    let first=hash(dot(cell,vec2f(12.99,78.23))+s.seed*61.);
+    let r=vec3f(first,hash(first*91.3),hash(first*57.7+3.));
+    let size=(.09+.12*fract(r.x*17.))*step(r.z,.5*beads)*smoothstep(.35,.7,s.round);
+    let d=(fract(q)-.5-.5*(r.xy-.5))/max(size,1e-3);
+    let far=dot(d,d);
+    if(far<1.){
+      let round=normalize(side*d.x+up*d.y+s.pile*sqrt(1.-far));
+      lit=mix(lit,waterBead(s.p,round,view,.5*lit,shade),(1.-smoothstep(.7,1.,far))*smoothstep(0.,.4,beads));
+    }
+  }
   lit+=s.open*(rig(s.p,s.normal,view,color,.9)+strike(s.p,s.normal,view,color)+fireLight(s.p,s.normal,view,color,.9));
   return Lit(lit,color,damp);
 }

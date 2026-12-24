@@ -14,11 +14,11 @@ struct Moss {
 }
 fn mossBuild(kind:u32)->Moss{
   switch kind {
-    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.01,.016,.004),vec3f(.066,.118,.017),vec3f(.26,.36,.055));}
-    case FEATHER:{return Moss(.26,.022,.012,.01,.012,.19,vec3f(.016,.017,.004),vec3f(.084,.118,.014),vec3f(.31,.36,.05));}
-    case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,vec3f(.024,.018,.006),vec3f(.125,.145,.03),vec3f(.4,.4,.11));}
-    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.01,.014,.004),vec3f(.052,.082,.01),vec3f(.2,.26,.03));}
-    default:{return Moss(.24,.02,.012,.014,.018,.17,vec3f(.007,.012,.004),vec3f(.026,.075,.018),vec3f(.12,.24,.04));}
+    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.24,.33,.055));}
+    case FEATHER:{return Moss(.31,.02,.009,.016,.014,.29,vec3f(.022,.022,.006),vec3f(.066,.09,.013),vec3f(.225,.265,.04));}
+    case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,vec3f(.026,.021,.008),vec3f(.1,.118,.028),vec3f(.31,.32,.1));}
+    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.015,.02,.006),vec3f(.05,.077,.011),vec3f(.185,.24,.032));}
+    default:{return Moss(.24,.02,.012,.014,.018,.17,vec3f(.011,.018,.006),vec3f(.028,.075,.019),vec3f(.12,.23,.045));}
   }
 }
 
@@ -83,14 +83,14 @@ fn patchHold(p:vec3f,n:vec3f,ground:f32,reach:f32,wide:f32,salt:f32)->f32{
 // `high` is the height within the shoots, `young` how near a tip, `round` the
 // height on the cushion. The rest are chances of the cushion and the place.
 fn mossPigment(m:Moss,high:f32,young:f32,round:f32,own:f32,other:f32,broad:f32,red:f32,dry:f32)->vec3f{
-  let body=mix(m.body,vec3f(.1,.022,.016),red);
-  let tip=mix(m.tip,mix(vec3f(.2,.016,.022),vec3f(.3,.07,.05),other),red);
+  let body=mix(m.body,vec3f(.07,.017,.013),red);
+  let tip=mix(m.tip,mix(vec3f(.13,.013,.018),vec3f(.2,.05,.036),other),red);
   var color=mix(m.deep,body,smoothstep(.0,.62,high));
   color=mix(color,tip,sat(young*1.1-.08)*mix(.55,1.,high)*(.5+.5*smoothstep(.1,.75,round)));
   // Patches differ in age: fresh yellow, deep green, and olive where it is old.
   color*=mix(vec3f(.76,.89,.86),vec3f(1.18,1.08,.8),smoothstep(.25,.75,.6*broad+.4*own));
   color*=.78+.44*other;
-  color=mix(color*vec3f(.62,.5,.42),color,smoothstep(.02,.4,round));
+  color=mix(color*vec3f(.8,.67,.55),color,smoothstep(.02,.4,round));
   let straw=mix(vec3f(.16,.13,.065),vec3f(.43,.39,.23),young);
   return mix(color,straw*(.7+.5*own),sat(1.25*dry-.35*own+.1*young));
 }
@@ -196,7 +196,7 @@ fn mossSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,shade:f32,amount:f32,scale:f32,seed
   let up=mossUp(n);
   let side=cross(n,up);
   let pile=mossPile(p,lay);
-  s.cover=smoothstep(-m.shoot*scale*.8,m.shoot*scale*.2,pile.high);
+  s.cover=smoothstep(-m.shoot*scale*.8,m.shoot*scale*.2,pile.high)*mix(.6,1.,smoothstep(0.,.3,pile.round));
   if(s.cover<=0.){return s;}
   let e=max(pixel*1.5,m.cell*.045);
   let slope=vec2f(mossPile(p+up*e,lay).high,mossPile(p+side*e,lay).high)-pile.high;
@@ -236,8 +236,8 @@ fn lichenSkin(kind:u32,p:vec3f,n:vec3f,wet:f32,dry:f32,hold:f32,wide:f32,relief:
     let line=.0007+.0018*(.5+broad.x)+.0005*own;
     let edge=min(c.inside,c.seam);
     let ink=(1.-smoothstep(line-soft,line+soft,edge))*min(1.,2.*line/max(pixel,1e-5));
-    var crust=mix(vec3f(.38,.385,.05),vec3f(.3,.33,.1),fract(own*5.));
-    if(own>.6){crust=mix(vec3f(.42,.43,.37),vec3f(.29,.3,.27),fract(own*7.));}
+    var crust=mix(vec3f(.29,.325,.06),vec3f(.215,.26,.085),fract(own*5.));
+    if(own>.6){crust=mix(vec3f(.33,.345,.3),vec3f(.225,.24,.215),fract(own*7.));}
     if(own>.86){crust=vec3f(.17,.125,.085);}
     let rings=.5+.5*sin(c.inside*760.+4.*broad.y+own*9.);
     crust*=.86+.12*rings*mid+.4*broad.z*mid+.12*grit.x*clear;

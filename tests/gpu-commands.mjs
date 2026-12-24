@@ -232,6 +232,7 @@ export function deviceForAudit() {
       setIndexBuffer: (buf) => buf.use(),
       draw,
       drawIndexed: draw,
+      drawIndirect: draw,
       dispatchWorkgroups(...args) {
         log.dispatches.push([current.compute.entryPoint, ...args])
       },

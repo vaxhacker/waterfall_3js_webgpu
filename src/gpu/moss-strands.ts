@@ -5,7 +5,7 @@ const sites = 16384 + 32768 + 16384
 const strands = 32768, cups = 8192
 const siteBytes = 32, itemBytes = 48
 /** Corners of one strand and of one cup. */
-const corners = { strand: 144, cup: 384 }
+const corners = { strand: 150, cup: 384 }
 const triangleGroup = 64
 
 export type StrandPlan = ReturnType<typeof strandPlan>
@@ -70,6 +70,7 @@ export class MossStrands {
   private readonly unused: GPUBuffer
   /** Two draws of nothing, copied over the counts before each choice. */
   private readonly empty: GPUBuffer
+  private counts: GPUBuffer[] = []
   private surveyed = ''
   constructor(
     private readonly device: GPUDevice, private readonly plan: StrandPlan, drawing: GPUBindGroupLayout,
@@ -97,6 +98,7 @@ export class MossStrands {
   survey(cmd: GPUCommandEncoder, key: string, supports: readonly Support[], scene: GPUBindGroup) {
     if (key === this.surveyed) return
     this.surveyed = key
+    for (const buffer of this.counts.splice(0)) buffer.destroy()
     cmd.clearBuffer(this.tally)
     const pass = cmd.beginComputePass({ label: 'Moss survey' })
     pass.setPipeline(this.plan.step('mossSurvey'))
@@ -105,6 +107,7 @@ export class MossStrands {
       const count = this.device.createBuffer({ label: 'Moss survey', size: 16, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
       new Uint32Array(count.getMappedRange()).set([triangles, +!!indices, +!!rooted, 0])
       count.unmap()
+      this.counts.push(count)
       pass.setBindGroup(1, this.device.createBindGroup({ layout: this.plan.survey, entries:
         [count, vertices, indices ?? this.unused, this.sites, this.tally].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) }))
       pass.dispatchWorkgroups(Math.ceil(triangles / triangleGroup))
@@ -132,6 +135,6 @@ export class MossStrands {
   }
   destroy() {
     for (const { strands, cups, order } of this.views) for (const buffer of [strands, cups, order]) buffer.destroy()
-    for (const buffer of [this.sites, this.tally, this.unused, this.empty]) buffer.destroy()
+    for (const buffer of [this.sites, this.tally, this.unused, this.empty, ...this.counts]) buffer.destroy()
   }
 }
