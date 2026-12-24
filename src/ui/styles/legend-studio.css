@@ -1,0 +1,30 @@
+:host {
+  display: grid;
+  gap: 16px;
+  padding: 6px 6px 4px;
+  container: legend / inline-size;
+  /* The shared parts take the colors of the window around them. */
+  --ink: var(--desk-face, #f3fbfc);
+  --soft: var(--ui-muted);
+  --accent: var(--aqua);
+  --hover: var(--desk-face, #ffffff);
+  --face-sans: inherit;
+}
+:host([preview]) { width: 760px; }
+header { display: flex; align-items: center; gap: 14px; }
+header p { flex: 1; margin: 0; color: var(--ui-muted); line-height: 1.35; }
+.show { min-height: 40px; padding: 0 18px; font-weight: 650; background: var(--aqua); color: var(--ui-on-accent); }
+.show:enabled:hover { background: color-mix(in srgb, var(--aqua) 85%, white); color: var(--ui-on-accent); }
+choice-list { --choice-columns: 4; --choice-gap: 16px; }
+footer { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 12px; }
+footer label, .scene > span { font-weight: 600; font-size: 13px; }
+footer .input { margin-top: 5px; }
+.scene slide-switch { display: block; margin-top: 3px; }
+@container legend (width < 560px) {
+  header { flex-wrap: wrap; }
+  header p { order: 1; flex-basis: 100%; }
+  header .show { margin-left: auto; }
+  choice-list { --choice-columns: 2; }
+  footer { grid-template-columns: 1fr 1fr; }
+  footer > :is(:first-child, :nth-child(n + 4)) { grid-column: 1 / -1; }
+}

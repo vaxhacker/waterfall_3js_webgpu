@@ -48,9 +48,12 @@ import { dyeAdvice } from '../sim/dye'
 import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
 import { realFalls } from '../sim/real-falls'
+import { surgeAdvice } from '../sim/surge-kinds'
+import { repeatAdvice } from '../sim/surge-pattern'
 import { rockSpray } from '../sim/rock-spray'
 import { waterStain } from '../sim/water-stain'
 import { placedAdvice } from '../sim/placed-rocks'
+import { scriptureWordsAdvice } from '../sim/scripture-words'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
 import { sandAdvice } from '../sim/sand'
@@ -173,8 +176,11 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...nappe.advice,
   ...rockSpray.advice,
   ...realFalls.advice,
+  ...surgeAdvice,
+  ...repeatAdvice,
   ...waterStain.advice,
   ...placedAdvice,
+  ...scriptureWordsAdvice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,
