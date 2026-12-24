@@ -14,7 +14,7 @@ var<private> whiteAir:f32;
 
 // Broad thickness of the air-filled water, in doublings about its mean:
 // columns that stand below the lip, and bulges that fall with the mesh.
-fn whiteMass(x:f32,release:f32,bulge:f32)->f32{
+fn whiteMass(x:f32,release:Fallen,bulge:f32)->f32{
   return 7.*realColumn(x,release,realDrift(x,release)).x+4.*bulge;
 }
 // Light bounced between white walls refills a crease. Fit to path tracing
@@ -26,9 +26,9 @@ fn whiteCrease(open:f32)->f32{
 // strands: strands and air cells, centred on zero. tall: thickness from the
 // pattern of a tall fall, in doublings. light: share of the sun that arrives.
 // bulge: the roll of the mesh here, from waterRidge.
-fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32)->WhiteBody{
+fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:Fallen,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32)->WhiteBody{
   let t=v.coords.z;
-  let release=t+v.ledge.x-g.cascadePhase.y;
+  let release=fallFlight(t+v.ledge.x);
   let velocity=vec2f(1.9*g.cascade.z,2.*g.jetSection.y*t); // metres per flight, out and down
   let sun=g.sun.xyz;
   // The sheet faces out from its arc, and the falls as a whole bow outwards.
@@ -42,7 +42,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   let key=normalize(vec3f(clamp(1.7*sun.x,-1.,1.),.62,.55));
   let along=.17*(key.z*velocity.x-key.y*velocity.y)/dot(velocity,velocity);
   let ahead=v.source.y+.17*key.x;
-  let tilt=.6*fold*(whiteMass(ahead,release+along,waterRidge(ahead,phase+along).x)-mass);
+  let tilt=.6*fold*(whiteMass(ahead,clockLater(release,along),waterRidge(ahead,clockLater(phase,along)).x)-mass);
   // Thin and thick water both level off, so tones do not pile up at the ends.
   let broad=fold*mass+1.6*tall;
   let level=broad/sqrt(1.+.1*broad*broad);

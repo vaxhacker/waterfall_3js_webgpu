@@ -70,7 +70,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let lane=select(0u,index%5u,r.w<.34*g.entrain.w && g.plunging.z==0.);
     // Mist follows the last parcel reaching the pool after a gate shuts.
     let impact=select(g.fluid.x,g.discharge[3].w,g.glitter.w>0.);
-    let flow=sqrt(impact*flowPulse(t-age-g.fallPace.z)/10.5);
+    let flow=sqrt(impact*flowPulse(sceneSeconds(-age-g.fallPace.z))/10.5);
     let x=r.y-.5;
     let chute=g.skyPort.x>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(impact<=0.||index%3u!=2u);
     let drain=g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(impact<=0.||index%2u==0u);

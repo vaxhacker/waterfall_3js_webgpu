@@ -71,6 +71,7 @@ fn frogLength(seed:f32)->f32{
   return g.pondFrog.x*(.91+.19*hash(35.*seed));
 }
 // Fine wrinkles of the pool, shared with the flames that ride its crust.
-fn ripples(p:vec2f)->f32 {
-  return noise(p)*0.57+noise(p*2.3+11.2)*0.27+noise(p*5.1)*0.16;
+fn ripples(p:vec2f)->f32 {return drivenRipples(driftResting(p));}
+fn drivenRipples(p:DriftCells)->f32 {
+  return driftNoise(p)*0.57+driftNoise(driftMoved(driftScaled(p,vec2f(2.3)),vec2f(11.2)))*0.27+driftNoise(driftScaled(p,vec2f(5.1)))*0.16;
 }

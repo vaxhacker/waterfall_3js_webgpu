@@ -63,7 +63,7 @@ fn breaking(sun:f32)->vec3f {
   let size=rock.w;
   let bed=floor(v.data.y+.5);
   let amount=min(1.,rockAmount());
-  let discharge=arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.fallPace.z);
+  let discharge=arrivalFlow(.8)*flowPulse(fallSeconds(-.8*g.fallPace.z));
   let power=sat(sqrt(discharge/10.5));
   let coarse=noise(p.xy*3.1+p.z*2.3)-.5;
   let grain=noise(p.xy*11.+p.z*9.)-.5;
@@ -203,7 +203,7 @@ struct Splash {
   let size=rock.w;
   let age=t*period;
   // More water and a longer drop both hit harder.
-  let flow=sqrt(arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.fallPace.z-age)/10.5);
+  let flow=sqrt(arrivalFlow(.8)*flowPulse(clockLater(fallSeconds(-.8*g.fallPace.z),-age))/10.5);
   let power=sat(flow);
   let force=min(1.6,sqrt(flow)*sqrt(max(.1,side_.w)/4.6))*(.8+.2*size);
   let side=select(-1.,1.,r.x>.5);
@@ -331,7 +331,7 @@ struct Sheet {
   return Sheet(clip(warp(p)),p,vec2f(x,down*length_),select(0.,begin.z,length_>.06),vec2f(down,min(x-side.x,side.y-x)+.16));
 }
 @fragment fn rockSheetFS(v:Sheet)->ZonePixel {
-  let power=sat(sqrt(arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.fallPace.z)/10.5));
+  let power=sat(sqrt(arrivalFlow(.8)*flowPulse(fallSeconds(-.8*g.fallPace.z))/10.5));
   let much=v.amount*power*min(1.,rockAmount());
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;

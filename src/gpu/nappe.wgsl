@@ -78,8 +78,7 @@ fn sillCurrent(x:f32,u:f32,d:f32,lane:f32,t:f32)->vec3f{
   let bank=smoothstep(.345-.047*tuck,.5,abs(u));
   let bed=sillProfile(x);
   let cut=bed.x;
-  let phase=lane-g.cascadePhase.y;
-  let surge=noise(vec2f(2.7*x+.47*cut,phase*5.12))-.5;
+  let surge=noise(vec2f(2.7*x+.47*cut,clockCells(fallFlight(lane),5.12,0.)))-.5;
   let rib=g.jetEdge.x*cut;
   let wave=g.brinkLight.x*g.fallMotion.y*surge;
   let roll=weight*openWater();
@@ -99,8 +98,7 @@ fn sillCurrent(x:f32,u:f32,d:f32,lane:f32,t:f32)->vec3f{
 fn crestPath(across:f32,t:f32,lane:f32,layer:f32,seed:f32)->vec3f{
   let width=across+seed*1.91;
   let cut=noise(vec2f(width*2.37,seed*6.64))-.5;
-  let streamwise=lane-g.cascadePhase.y;
-  let bulb=noise(vec2f(2.83*width+cut,streamwise*6.48+layer*.31))-.5;
+  let bulb=noise(vec2f(2.83*width+cut,clockCells(fallFlight(lane),6.48,layer*.31)))-.5;
   let scale=g.jetEdge.x*smoothstep(0.,.12,t);
   let lift=(1.-smoothstep(.02,.43,t))*scale;
   let rib=cut+.36*bulb;
@@ -111,11 +109,13 @@ fn crestPath(across:f32,t:f32,lane:f32,layer:f32,seed:f32)->vec3f{
 // A broad pressure ridge with a narrower crest. In flight coordinates
 // the same parcel stretches vertically as it accelerates. Both interfaces
 // must move together, and their shading follows the same relief.
-fn waterRidge(x:f32,phase:f32)->vec3f{
-  let q=vec2f(1.51*x,5.26*phase)/max(.57,g.breakupFlow.w);
+fn waterRidge(x:f32,phase:Fallen)->vec3f{
+  let size=max(.57,g.breakupFlow.w);
+  let along=FallCells(1.51*x/size,clockScaled(clockPaced(phase,5.26),1./size,RIDGES));
+  let q=fallAt(along);
   let p=floor(q)+.5+smoothstep(vec2f(0.),vec2f(1.),fract(q));
   let roll=textureSampleLevel(grain,linear,p/512.,0.).rg-.5;
-  let curl=q*vec2f(2.47,1.94)+1.49*vec2f(roll.y,-roll.x);
+  let curl=fallAt(fallMoved(fallScaled(along,vec2f(2.47,1.94)),1.49*vec2f(roll.y,-roll.x)));
   let split=textureSampleLevel(grain,linear,curl/512.,0.).rg-.5;
   return vec3f(.69*roll+.31*split,split.x);
 }
@@ -188,14 +188,14 @@ fn depthOffset(t:f32,x:f32,feed:f32,back:bool,throwDistance:f32)->vec3f{
   return h*outward*position;
 }
 
-fn impactTongue(across:f32,cycle:f32,flow:f32)->vec2f{
+fn impactTongue(across:f32,cycle:Fallen,flow:f32)->vec2f{
   let span=mix(.13+.87*flow,1.,g.ice.x)*(.94+g.cascadePhase.w)*mix(1.,min(2.5,g.fallShape.y),g.fallShape.x);
   return plungeTongue(across*span,cycle);
 }
 
 // Layer-specific lobes just above the pool. Bigger fingers throw out
 // farther. New lobes arrive with the moving sheet, independent of frame rate.
-fn impactFan(x:f32,across:f32,cycle:f32,t:f32,layer:f32,flow:f32,tongue:vec2f)->vec3f{
+fn impactFan(x:f32,across:f32,cycle:Fallen,t:f32,layer:f32,flow:f32,tongue:vec2f)->vec3f{
   let power=plungePower(flow);
   // Bend the arriving water in the last metre. Starting the full fan
   // high above the pool folds adjacent strips across one another.
@@ -222,7 +222,7 @@ fn impactFan(x:f32,across:f32,cycle:f32,t:f32,layer:f32,flow:f32,tongue:vec2f)->
   // filaments curl back up independently as they meet the displaced pool.
   var lift=.12*energy*tongue.y;
   if(layer>.5){
-    let spray=noise(vec2f(across*6.41+layer*4.,cycle*8.27));
+    let spray=noise(vec2f(across*6.41+layer*4.,clockCells(cycle,8.27,0.)));
     let turn=energy*smoothstep(.907,.996,t)*(1.-smoothstep(.996,1.046,t));
     lift+=turn*(spray-.3)*.85;
   }

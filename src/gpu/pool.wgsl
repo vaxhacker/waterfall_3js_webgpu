@@ -98,10 +98,10 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
   let at=q*vec2f(radius,g.impactAxis.z);
   if(drive<.0001||abs(at.y)>1.9||abs(at.x)>.5*width+1.45||pixel>.1||pitch<.065){return vec2f(0.);}
   let count=g.bowTrim.z;
-  let phase=1.18*(1.-g.metalClock.x);
+  let phase=clockPaced(beadFlight(1.),1.18);
   let k=24./sqrt(g.metalFoot.z);
   let omega=sqrt(g.physics.x*k+.001*g.fluid.z*k*k*k/13534.);
-  let frequency=omega*g.fallPace.y*g.physics.z*g.waves.y;
+  let frequency=clockPaced(clockPaced(clockPaced(splashClock(0.),omega),g.physics.z),g.waves.y);
   let blur=(1.-smoothstep(.49,2.4,pixel*k))*smoothstep(.065,.29,pitch);
   let along=at.x/pitch+.5*count;
   var tilt=vec2f(0.);
@@ -114,12 +114,18 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
     let d=gap+vec2f(slide,0.);
     let r=sqrt(dot(d,d)+.0036);
     let edge=1.-smoothstep(.78,1.45,r);
-    let angle=k*r-frequency+i*1.71;
-    let train=cos(angle)+.41*sin(angle*1.46-.24*frequency+i*4.3);
+    let angle=clockLater(clockLater(clockPaced(frequency,-1.),k*r),i*1.71);
+    let second=clockSum(clockPaced(angle,1.46),clockPaced(frequency,-.24));
+    let train=cos(clockAngle(angle,1.,0.))+.41*sin(clockAngle(second,1.,i*4.3));
     let wake=edge*exp(-2.17*r)*smoothstep(.045,.15,r);
     tilt+=d*(wake*train/r);
   }
   return mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x))*tilt*(.29*blur*drive);
+}
+
+// The second train of ripples, across the first.
+fn crossDrift(q:DriftCells,t:Fallen)->DriftCells{
+  return DriftCells(clockSum(clockPaced(q.y,1.3),clockPaced(t,.7)),clockSum(clockPaced(q.x,1.3),clockPaced(t,.7)));
 }
 
 // A narrow hollow under each entering tongue feeds the raised, aerated
@@ -127,7 +133,7 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
 // pressure peaks cannot skip from one vertex to the next.
 fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
   let along=q.x*radius;
-  let tongue=plungeTongue(along,1.-g.cascadePhase.y);
+  let tongue=plungeTongue(along,fallFlight(1.));
   let lane=impactLane(q,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let pulse=landingPulse(p.x,lane.x,g.eye.w);
   let surge=pulse.x*g.raft.w;
@@ -138,12 +144,12 @@ fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
   let fringe=1.-smoothstep(.79,1.09+.14/radius,abs(q.x));
   let wet=fringe*lane.y;
   let fine=1.-smoothstep(.064,.17,cellSize);
-  let roll=smoothCell(vec2f(3.6*along+.57*tongue.y,d*2.36-4.71*g.fallPace.y));
+  let roll=smoothCell(vec2f(3.6*along+.57*tongue.y,clockCells(splashClock(0.),-4.71,d*2.36)));
   let turn=.226+.074*tongue.x+.14*(roll-.5);
   let shoulder=exp(-11.4*(d-turn)*(d-turn)/spread);
   let hollow=exp(-37.*d*d/spread);
   let backwash=exp(-7.8*(d+.34)*(d+.34)/spread);
-  let curl=exp(-5.4*(d-.58)*(d-.58))*sin(d*13.4-g.cascadePhase.x*8.+roll*5.7);
+  let curl=exp(-5.4*(d-.58)*(d-.58))*sin(clockAngle(fallSeconds(0.),-8.,d*13.4)+roll*5.7);
   let burst=fine*.104*g.raft.w*pulse.y+.235*(roll-.5)+.147*surge;
   let head=(.135+.141*tongue.x+burst)*shoulder-.068*hollow+.117*backwash+.055*curl;
   let foam=wet*sat(.63*backwash+1.07*shoulder+.53*hollow+.32*curl);
@@ -167,7 +173,7 @@ fn waveVertex(id:u32)->Pool {
                   heightAt(ij+d.yx,data.x)-heightAt(ij-d.yx,data.x))*(.5*cells);
   let t=g.eye.w;
   let bank=.62*bankAt(ij,.18*cells)+.38*bankAt(ij,.42*cells);
-  let feed=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z);
+  let feed=arrivalFlow(1.)*flowPulse(fallSeconds(-g.fallPace.z));
   let stream=sqrt(feed/10.5);
   let delta=landing(coord,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let ring=plungeRing(delta,feed,t);
@@ -242,7 +248,7 @@ fn waveVertex(id:u32)->Pool {
     let q=landing(coord+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
     let section=vec4f(g.bowTrim.zw,pull,g.metalFoot.z);
     let depth=g.impactAxis.z;
-    let foot=silverFoot(q,radius,depth,1./cells,1.18*(1.-g.metalClock.x),section);
+    let foot=silverFoot(q,radius,depth,1./cells,clockPaced(beadFlight(1.),1.18),section);
     let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
     let r=foot.z;
     let d2=dot(foot.xy,foot.xy)/(r*r);
@@ -274,7 +280,7 @@ fn waveVertex(id:u32)->Pool {
     let shoulder=rise*.33*exp(-1.9*(r2-1.18)*(r2-1.18));
     let slopeAt=(-2.*mound-7.6*(r2-1.18)*shoulder)*local/radii;
     // Resolve separate mounds when a wide lip has formed several cords.
-    let angle=2.*PI*syrupLane(offset.x*span/pitch,1.-g.cascadePhase.y);
+    let angle=2.*PI*syrupLane(offset.x*span/pitch,fallFlight(1.));
     let foot=smoothstep(.23,.62,pitch)*g.syrup.y*(1.-smoothstep(.7,1.08,abs(offset.x)));
     let coil=.94*rise*foot*exp(.61*(cos(angle)-1.)-1.68*local.y*local.y);
     let tilt=coil*vec2f(-.61*2.*PI*sin(angle)/pitch,-3.36*local.y/radii.y);
@@ -529,10 +535,12 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // the reflected image and transmitted bed meet the true silhouette.
   let meniscus=water*exp(-gap*64.)*(1.-smoothstep(.009,.048,pixel));
   let contact=water*(1.-smoothstep(.0,select(.105,.105+g.pondFrog.x,frog),select(gap,thickness,frog || post)));
-  let t=mix(g.eye.w,1.61*g.fallPace.y,g.sugar.w)*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
+  let moving=clockScaled(clockMixed(sceneSeconds(0.),splashClock(0.)),g.waves.y*g.pattern.w*(1./(1.+g.fluid.y*0.57)),POOL);
   // Bend the current around the same contour. Cross-fade two bounded
   // displacements so the flow map cannot stretch with simulation time.
   let current=vec2f(-.33,.49+g.river.x*3.9);
+  let clocks=clockBeside(moving,clockScaled(moving,current.y,CURRENT));
+  let t=clocks[0];
   var orbit=vec2f(0.);
   var spirals=0.;
   var throat=0.;
@@ -564,16 +572,16 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   var runoff=orbit+.77*v.roller.x*g.raft.x*wake;
   if(hard){runoff+=4.*v.foamVelocity;}
   let turning=bank*dot(current+runoff,bank)-runoff;
-  let q=p.xz*4.-t*current;
-  let phase=fract(t*.5);
-  let q0=q+turning*(phase*2.-1.);
-  let q1=q+turning*(fract(phase+.5)*2.-1.);
-  var micro=vec2f(ripples(q0),ripples(q0.yx*1.3+t*.7))-.5;
+  let q=DriftCells(clockLater(clockPaced(t,.33),p.x*4.),clockLater(clockPaced(clocks[1],-1.),p.z*4.));
+  let phase=fract(clockWithin(clockPaced(t,.5),1.));
+  let q0=driftMoved(q,turning*(phase*2.-1.));
+  let q1=driftMoved(q,turning*(fract(phase+.5)*2.-1.));
+  var micro=vec2f(drivenRipples(q0),drivenRipples(crossDrift(q0,t)))-.5;
   if(dot(turning,turning)>.001){
-    let other=vec2f(ripples(q1),ripples(q1.yx*1.3+t*.7))-.5;
+    let other=vec2f(drivenRipples(q1),drivenRipples(crossDrift(q1,t)))-.5;
     micro=mix(micro,other,abs(phase*2.-1.));
   }
-  let detail=textureSampleLevel(grain,linear,(p.xz*37.-t*1.8)/512.,0.).rg-0.5;
+  let detail=textureSampleLevel(grain,linear,driftAt(drifting(p.xz*37.,t,vec2f(-1.8)))/512.,0.).rg-0.5;
   let small=1.-water*smoothstep(.008,.036,pixel);
   // A hydraulic roller still wrinkles a clear surface when air supply
   // is zero. Keep the perturbation tangential and footprint filtered.
@@ -592,7 +600,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let h=hatContact(p.xz,pixel);
     pads=vec4f(pads.xy+h.xy,max(pads.zw,h.zw));
   }
-  let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z);
+  let discharge=arrivalFlow(1.)*flowPulse(fallSeconds(-g.fallPace.z));
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   var silver=vec2f(0.);
@@ -718,8 +726,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
-  let turbulence=fbm(q*1.3+micro*2.);
-  let grainFoam=fbm(q*5.3+turbulence*3.)+g.fractal.x*(ridges(q*3.6)-.5);
+  let turbulence=driftFbm(driftMoved(driftScaled(q,vec2f(1.3)),micro*2.));
+  let grainFoam=driftFbm(driftMoved(driftScaled(q,vec2f(5.3)),vec2f(turbulence*3.)))+g.fractal.x*(ridges(driftScaled(q,vec2f(3.6)))-.5);
   let cells=mix(.5,grainFoam,1.-water*smoothstep(.009,.064,pixel));
   let ridge=g.plunging.w*((turbulence-.5)*.89+(grainFoam-.5)*.56);
   let entry=delta.y+ridge;
@@ -747,8 +755,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let blend=smoothstep(.0,1.,abs(phase*2.-1.));
     var lace=.5;
     if((edge+raft)*g.surface.x>.001){
-      let a=noise(q0*2.57+micro*.85);
-      let b=noise(q1*2.57+micro*.85);
+      let a=driftNoise(driftMoved(driftScaled(q0,vec2f(2.57)),micro*.85));
+      let b=driftNoise(driftMoved(driftScaled(q1,vec2f(2.57)),micro*.85));
       lace=mix(a,b,blend);
     }
     let wetFoam=g.bubbleSkin.x;
@@ -759,10 +767,10 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     // that band, convection separates the foam into ridges and isolated rafts.
     let front=delta.y-.46*ridge;
     let decay=1./(1.+.91*front*front+4.*pow(abs(delta.x),6.));
-    let curl=g.raft.y*(turbulence-.5)+.11*sin(11.*delta.x+g.cascadePhase.x*2.);
+    let curl=g.raft.y*(turbulence-.5)+.11*sin(clockAngle(fallSeconds(0.),2.,11.*delta.x));
     let phaseShift=(grainFoam-.5)*2.4+curl+.74*(turbulence-.5);
     let fingers=g.bubbleBody.w*wetFoam;
-    let ridges=.5+.5*cos(12.*front-4.63*g.cascadePhase.x*g.raft.x+6.1*curl+fingers*phaseShift*3.84);
+    let ridges=.5+.5*cos(clockAngle(clockScaled(fallSeconds(0.),g.raft.x,RINGS),-4.63,12.*front)+6.1*curl+fingers*phaseShift*3.84);
     let bubbles=smoothstep(.16,.79,.49*turbulence+.31*grainFoam+.37*ridges);
     let pushed=air*.41+sqrt(sat(v.foam.x))*(.66+.21*breaking);
     let islands=g.raft.z*(.15+.85*bubbles)*(pushed+air*decay*.31);
@@ -781,9 +789,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     var pocket=vec2f(0.);
     if(resolved>0.&&foam>.001&&wetFoam<.999){
       let curl=micro*.84;
-      pocket=foamPockets(q0*6.5+curl,span);
+      pocket=foamPockets(driftAt(driftMoved(driftScaled(q0,vec2f(6.5)),vec2f(curl))),span);
       if(dot(turning,turning)>.000001){
-        pocket=mix(pocket,foamPockets(q1*6.5+curl,span),blend);
+        pocket=mix(pocket,foamPockets(driftAt(driftMoved(driftScaled(q1,vec2f(6.5)),vec2f(curl))),span),blend);
       }
       pocket*=resolved*(1.-wetFoam);
     }
@@ -847,7 +855,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let pigment=materialPhase.rgb;
     color=baseColor;
     if(syrupPhase(materialID)>0.){
-      let ribbon=noise(q*.36+micro*.21);
+      let ribbon=driftNoise(driftMoved(driftScaled(q,vec2f(.36)),micro*.21));
       let hue=syrupPigment(materialID,pigment);
       let absorption=syrupTransmission(materialID,dist*3.4/g.surface.y);
       let body=hue*(.035+.12*l+.039*ribbon)*(.56+.78*turbulence);
@@ -855,7 +863,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       // zero-path limit its radiance must pass through without an added rim.
       let edgeLight=absorption*(1.-absorption)*g.sugar.x*(.08+.32*l)*vec3f(.9,.47,.062);
       let glaze=mix(body,bed,absorption)+edgeLight;
-      let pocket=foamPockets(q*4.7+ribbon*.81,pixel*8.);
+      let pocket=foamPockets(driftAt(driftMoved(driftScaled(q,vec2f(4.7)),vec2f(ribbon*.81))),pixel*8.);
       let bubbles=g.sugar.y*smoothstep(.42,.76,ribbon)*(1.-smoothstep(.008,.047,pixel));
       let airLight=bubbles*(pocket.y*(.08+.34*l)-pocket.x*.23*glaze);
       let mirror=sat((.081+.93*fresnel)*g.coiling.w*g.waves.w*g.surface.w);
@@ -888,7 +896,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     }
     if(materialID==6.){
       let curd=smoothstep(.47,.81,cells*.48+turbulence*.75);
-      let beads=smoothstep(.74,.77,noise(q*3.+cells*4.))*curd;
+      let beads=smoothstep(.74,.77,driftNoise(driftMoved(driftScaled(q,vec2f(3.)),vec2f(cells*4.))))*curd;
       let cream=pigment*(.37+.24*l+.24*curd+.22*beads);
       color=mix(cream,reflected,sat(fresnel+.08)*g.waves.w)+lightColor()*spec*.54+foam*.12;
     }

@@ -30,22 +30,31 @@ const maths = {
   mix: (a, b, u) => +a + (b - a) * u, min: (a, b) => Math.min(+a, +b), max: (a, b) => Math.max(+a, +b), sin: (x) => Math.sin(+x),
   select: (no, yes, when) => (when === true ? yes : no), vec2f: (...v) => v.map(Number).join(),
 }
+/** The clocks of the falls as plain numbers, for a scene in its first minutes. See common.wgsl. */
+const counting = ({ cascadePhase, fallPace, metalClock }) => ({
+  fallFlight: (lane) => lane - cascadePhase.y, waterSeconds: (by) => by - fallPace.x, releaseLane: (release) => (+release + cascadePhase.x) / fallPace.z,
+  beadFlight: (lane) => lane - metalClock.x, beadSeconds: (by) => by - metalClock.z, foldClock: (release) => +release - metalClock.z,
+  clockPaced: (f, rate) => f * rate, clockScaled: (f, rate) => f * rate, clockLater: (f, by) => +f + +by, sheetClock: (water) => +water,
+  Fallen: (over) => +over, clockBetween: (a, b, u) => +a + (b - a) * u, clockWithin: (f) => +f, clockAngle: (f, rate, by) => f * rate + +by, FallCells: (x, y) => [x, y].map(Number).join(),
+})
 /** What some text of a shader comes to with these clocks. No scene has syrup and metal at once. */
 const value = (text, before, clocks) => {
+  const count = counting(clocks)
   const g = new Proxy({}, { get: (_, name) => clocks[name] ?? (name === 'sugar' ? { w: 0 } : other) })
   const read = (code, depth) => new Function('scope', `with (scope) return [${code}]`)(new Proxy({}, {
     has: (_, name) => name !== 'scope' && typeof name === 'string',
     get: (_, name) => {
       if (name === Symbol.unscopables) return
       if (name === 'g') return g
-      if (maths[name]) return maths[name]
+      if (maths[name] ?? count[name]) return maths[name] ?? count[name]
+      if (name === 'lag') return clocks.lag
       const given = depth < 9 && Array.from(before.matchAll(new RegExp(`(?:let|var) ${name}=([^;]*);`, 'g'))).at(-1)
       return given ? read(given[1], depth + 1)[0] : other
     },
   }))
   return read(text, 0).map((x) => typeof x === 'string' ? x : String(+x))
 }
-const stand = { cascadePhase: { x: 31.4, y: 27.1, z: 1, w: 0 }, fallPace: { x: 29.3, y: 28.2, z: 1.3, w: .8 }, metalClock: { x: 12.6, y: .55, z: 14.7, w: 0 }, physics: { x: 9.81, y: 0, z: 1.08, w: 0 } }
+const stand = { cascadePhase: { x: 31.4, y: 27.1, z: 1, w: 0 }, fallPace: { x: 29.3, y: 28.2, z: 1.3, w: .8 }, metalClock: { x: 12.6, y: .55, z: 14.7, w: 0 }, lag: .21, physics: { x: 9.81, y: 0, z: 1.08, w: 0 } }
 const moved = (field, ...axes) => ({ ...stand, [field]: { ...stand[field], ...Object.fromEntries(axes.map((axis) => [axis, stand[field][axis] + .19])) } })
 /** Whether this text follows the beads and never the water. */
 const follows = (text, before, beads = 'x') => {
@@ -70,8 +79,12 @@ test('the curtain sways with the beads in it', () => {
   const sheet = files.falls.slice(files.falls.indexOf('fn sheetPoint(')), body = inside(sheet, sheet.indexOf('{'))
   for (const name of ['u', 'wave']) {
     const [text] = body.match(new RegExp(`let ${name}=[^;]*;`))
-    assert.deepEqual(follows(text.slice(text.indexOf('=') + 1, -1), body.slice(0, body.indexOf(text)), 'z'), { water: false, beads: true }, name)
+    const place = text.slice(text.indexOf('=') + 1, -1), before = body.slice(0, body.indexOf(text))
+    assert.deepEqual(follows(place, before, 'z'), { water: false, beads: true }, name)
+    // A drop sees the bead that it left, and that one is late by its own amount.
+    assert.notDeepEqual(value(place, before, stand), value(place, before, { ...stand, lag: .3 }), name)
   }
+  assert.match(body, /silverSection\(x,fall,clockPaced\(beadFlight\(beadTime\),1\.18\)\)/)
   // The reflections in it.
   const fold = files.common.slice(files.common.indexOf('fn foldClock(')), [, result] = inside(fold, fold.indexOf('{')).match(/return ([^;]*);/)
   assert.deepEqual(follows(result, inside(fold, fold.indexOf('{')), 'z'), { water: false, beads: true })
@@ -79,10 +92,10 @@ test('the curtain sways with the beads in it', () => {
 
 test('that check finds a place on the clock of the water', () => {
   for (const file of ['falls', 'cataract', 'pool']) {
-    const places = files[file].match(/g\.metalClock\.x/g).length
+    const places = files[file].match(/beadFlight\(/g).length
     for (let k = 0; k < places; k++) {
       let i = 0
-      const wrong = files[file].replace(/g\.metalClock\.x/g, (own) => i++ === k ? 'g.cascadePhase.y' : own)
+      const wrong = files[file].replace(/beadFlight\(/g, (own) => i++ === k ? 'fallFlight(' : own)
       assert.ok(strays({ [file]: wrong }).length > 0, `${file}, place ${k + 1}`)
     }
   }
