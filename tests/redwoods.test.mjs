@@ -10,8 +10,12 @@ const { outputFiles } = await build({
       export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
       export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
       export { Lens } from './src/gpu/redwoods/lens'
+      export { canopyRays, canopyUniforms } from './src/gpu/redwoods/air'
+      export { defaults } from './src/sim/settings'
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'
       export { default as common } from './src/gpu/common.wgsl'
+      export { default as mist } from './src/gpu/mist.wgsl'
+      export { default as air } from './src/gpu/redwoods/air.wgsl'
       export { foothills, hillHeights } from './src/gpu/foothills'
       export { assignable } from './src/sim/destinations'
       export { lockGroups, shuffleDefaults } from './src/sim/random'
@@ -25,7 +29,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, air, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -144,9 +148,19 @@ test('the surveyed ground is the ground, and no place is worked out twice', () =
 })
 
 test('no two files of the redwoods define the same name, which would silently replace one of them', () => {
-  const names = [common, ...redwoodShaders].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
+  const names = [common, mist, ...redwoodShaders, air].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
   assert.ok(names.length > 200)
   assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [])
+})
+
+test('the fog gives back the share of Light shafts that the crowns take from the picture', () => {
+  const [, formula] = air.match(/fn redShafts\(\)->f32\{return ([^;]+);\}/)
+  const redShafts = Function('g', 'min', `return ${formula}`)
+  for (const change of [{ redwoods: 1 }, { redwoods: 24 }, { redwoodFog: 0 }, { redwoodFog: .3 }, { redwoodCrown: 1.5, sky: 'Moonlight' }]) for (const shafts of [35, 70]) {
+    const s = { ...defaults, redwoods: 12, ...change }, [x, y] = canopyUniforms(s)
+    const back = redShafts({ optics: { z: shafts / 100 * canopyRays(s) }, redwoods: { x, y } }, Math.min)
+    assert.ok(Math.abs(back - shafts / 70) < 1e-9, `${JSON.stringify(change)} gives ${back} for ${shafts} %`)
+  }
 })
 
 test('a view that is kept holds every ball that a camera within it can see', () => {
