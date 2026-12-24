@@ -4,7 +4,7 @@ import type { Sight, XmasPart } from './parts'
 import { boughPoint, dice, skinAt, type ChristmasTree, type Point3 } from './shape'
 import shader from './garlands.wgsl'
 
-const gold: Color = [.9, .56, .16], silver: Color = [.78, .82, .88]
+const gold: Color = [1, .7, .3], silver: Color = [.78, .82, .88]
 /** What each theme leads around the tree: the color of tinsel and beads, how
  * matte the beads are, the color of the ribbon, whether it is velvet or satin,
  * and the metal of its edges and its back. */
@@ -45,7 +45,7 @@ export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarlan
     const [x, y, z] = boughPoint(bough, .93)
     return { y: y + .004 * height, angle: bough.azimuth, r: Math.hypot(x, z) }
   })
-  const rests: { angle: number; y: number; off: number }[] = []
+  const rests: { angle: number; y: number; r: number }[] = []
   for (let u = 0; ;) {
     const angle = start + way * u, y = low + (high - low) * u, r = skinAt(tree, y, angle)
     const span = (.1 + .078 * height) * (.4 + .6 * r / radius) * (.82 + .36 * roll()), step = Math.min(.85 / way, span / Math.hypot(way * r, high - low))
@@ -57,20 +57,21 @@ export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarlan
       if (far < least) { least = far; near = tip; turn = da }
     }
     const restY = near?.y ?? y, restAngle = angle + turn, reach = near?.r ?? r
-    const off = Math.max(-.05, Math.min(.05, reach / radius - skinAt(tree, restY, restAngle) / radius)) * radius
-    rests.push({ angle: restAngle, y: restY, off })
+    const skin = skinAt(tree, restY, restAngle)
+    rests.push({ angle: restAngle, y: restY, r: Math.max(skin - .05 * radius, Math.min(skin + .05 * radius, reach)) })
     if (u >= 1) break
     u = u + 1.5 * step > 1 ? 1 : u + step
   }
   const marks: SwagMark[] = []
   for (let swag = 0; swag + 1 < rests.length; swag++) {
-    const a = rests[swag]!, b = rests[swag + 1]!, level = (b.angle - a.angle) * skinAt(tree, .5 * (a.y + b.y), .5 * (a.angle + b.angle))
-    // A steep piece hangs nearly straight.
-    const sag = slack[kind] * (.65 + .7 * roll()) * level * level / Math.hypot(level, b.y - a.y), out = .012 * height ** .5 * roll()
+    const a = rests[swag]!, b = rests[swag + 1]!, turn = b.angle - a.angle, level = turn * .5 * (a.r + b.r)
+    // A steep piece hangs nearly straight. All go over the needles in front of them.
+    const sag = slack[kind] * (.65 + .7 * roll()) * level * level / Math.hypot(level, b.y - a.y), out = height ** .5 * (.004 + .012 * roll())
+    const middle = skinAt(tree, .5 * (a.y + b.y) - sag, a.angle + .5 * turn) - .5 * (a.r + b.r)
     for (let i = 0; i < steps + (swag + 2 === rests.length ? 1 : 0); i++) {
       const t = i / steps, hang = hangAt(t), angle = a.angle + t * (b.angle - a.angle), y = a.y + t * (b.y - a.y) - sag * hang
       // Both ends are tucked into the tree.
-      const tuck = (!swag && !i) || i === steps ? .8 : 1, r = tuck * (skinAt(tree, y, angle) + a.off + t * (b.off - a.off) + out * hang)
+      const tuck = (!swag && !i) || i === steps ? .8 : 1, r = tuck * (a.r + t * (b.r - a.r) + (middle + out) * hang)
       marks.push({ at: [r * Math.cos(angle), y, r * Math.sin(angle)], out: [.94 * Math.cos(angle), .34, .94 * Math.sin(angle)], wide: 1, swag, t })
     }
   }
@@ -105,10 +106,11 @@ export function cutLine(line: readonly Mark[], pieces: number): Cut[] {
   })
 }
 /** One piece between two cuts, as the shader takes it. `fine` is the columns of
- * its mesh or its number of strips, `full` the width of the whole ribbon, and
- * `notch` how deep its end is cut. */
-export const pieceRow = (a: Cut, b: Cut, tree: number, fine: number, full: number, seed: number, notch = 0) =>
-  [...a.at, tree, ...a.way, a.far, ...b.at, full, ...b.way, b.far, ...a.out, a.wide, ...b.out, b.wide, fine, seed, notch, 0]
+ * its mesh or its number of strips, `full` the width of the whole ribbon,
+ * `notch` how deep its end is cut, and `lit` how much of the light at the top
+ * is its own. */
+export const pieceRow = (a: Cut, b: Cut, tree: number, fine: number, full: number, seed: number, notch = 0, lit = 0) =>
+  [...a.at, tree, ...a.way, a.far, ...b.at, full, ...b.way, b.far, ...a.out, a.wide, ...b.out, b.wide, fine, seed, notch, lit]
 export const pieceRows = 7
 /** The mesh of one piece of ribbon. */
 export function ribbonMesh({ pixels, view }: Sight, full: number) {

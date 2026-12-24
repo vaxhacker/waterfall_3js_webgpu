@@ -72,7 +72,7 @@ const angel: readonly Form[] = [
 
 /** Loops, knot and tails of the bow, as lines that a ribbon follows. */
 export function bowLines(tree: ChristmasTree, size: number) {
-  const long = tall.Bow * size, wide = .5 * long, y = tree.height + .1 * long, roll = dice(tree.seed + .77), lines: { line: Mark[]; full: number; notch: number }[] = []
+  const long = tall.Bow * size, wide = .5 * long, y = tree.height + .2 * long, roll = dice(tree.seed + .77), lines: { line: Mark[]; full: number; notch: number }[] = []
   const loop = (side: number, tilt: number, length: number, lean: number, back: number) => {
     const c = Math.cos(tilt), s = Math.sin(tilt), cl = Math.cos(lean), sl = Math.sin(lean)
     const d: Point3 = [side * c, s, 0], q: Point3 = [-side * s * sl, c * sl, cl]
@@ -88,16 +88,16 @@ export function bowLines(tree: ChristmasTree, size: number) {
     })
   }
   for (const side of [-1, 1]) {
-    loop(side, .95 + .06 * side, .74, .75, .1)
-    loop(side, -.42 + .05 * side, .8, .5, .07)
-    loop(side, .24 - .04 * side, 1, .62, 0)
+    loop(side, .95 + .06 * side, .74, -.55, .1)
+    loop(side, -.42 + .05 * side, .8, -.3, .07)
+    loop(side, .24 - .04 * side, 1, -.42, 0)
   }
   // The tails fall over the topmost boughs and lie on them.
   for (const [turn, share] of [[-.36, .3], [.44, .25], [-1.3, .22], [1.42, .26], [2.8, .24]] as const) {
     const length = share * tree.height * Math.min(1.3, .4 + .6 * size / topperSize(tree.height, 1)), phase = 6.3 * roll(), marks = 18
     lines.push({
       full: .8 * wide, notch: .8, line: Array.from({ length: marks + 1 }, (_, i) => {
-        const t = i / marks, angle = Math.PI / 2 - turn + .16 * Math.sin(5 * t + phase) * t, down = tree.height + .06 * long - length * t, open = Math.min(1, 5 * t)
+        const t = i / marks, angle = Math.PI / 2 - turn + .16 * Math.sin(5 * t + phase) * t, down = y - .1 * long - length * t, open = Math.min(1, 5 * t)
         const r = .1 * long * (1 - t) + open * (skinAt(tree, down, angle) + wide * (.24 + .2 * Math.sin(13 * t + phase)))
         return { at: [r * Math.cos(angle), down, r * Math.sin(angle)], out: [Math.cos(angle), .3, Math.sin(angle)], wide: .8 * wide * (.4 + .6 * Math.min(1, 6 * t)) }
       }),
@@ -151,7 +151,7 @@ export const topper: XmasPart = {
         } else if (kind === 'Bow') {
           for (const { cuts, full, notch } of bows.get(tree) ?? []) for (let i = 1; i < cuts.length; i++) {
             const mesh = ribbonMesh(sight, full)
-            draw('bow', mesh, pieceRow(cuts[i - 1]!, cuts[i]!, at, mesh.grid[0], full, .5, i + 1 === cuts.length ? notch : 0))
+            draw('bow', mesh, pieceRow(cuts[i - 1]!, cuts[i]!, at, mesh.grid[0], full, .5, i + 1 === cuts.length ? notch : 0, 1))
           }
         } else if (kind === 'Angel') for (const one of angel) put(one, tall.Angel * size)
         else put(shape('spire', [44, 96], [0, 0, 0]), tall['Glass spire'] * size)

@@ -8,7 +8,7 @@ struct XmasPiece {
   @location(3) wayB:vec4f,
   @location(4) outA:vec4f,  // which way it faces, how wide it is
   @location(5) outB:vec4f,
-  @location(6) more:vec4f,  // columns or strips, its own number, notch in the end of a tail
+  @location(6) more:vec4f,  // columns or strips, its own number, notch in the end of a tail, how much light the bow has of its own
   @builtin(vertex_index) index:u32,
 }
 /** A place on the line and the direction there. */
@@ -23,10 +23,17 @@ fn xmasAlong(v:XmasPiece,t:f32)->array<vec3f,2>{
 fn xmasFree(n:vec3f,local:vec3f)->f32{
   return .3+.7*smoothstep(-.8,.5,dot(n,normalize(local*vec3f(1.,0.,1.)+vec3f(1e-4,0.,0.))));
 }
-/** Lamps of the tree as they mirror in something small and bright. They stand
- * around it in a few directions of its own. A slow look around makes them come
- * and go calmly. */
-fn xmasSpark(local:vec3f,id:u32,n:vec3f,view:vec3f,seed:f32,tight:f32)->vec3f{
+/** The light of all lamps together that fills the air at the boughs. It is
+ * bounced about before it gets here, so it is paler than the lamps. */
+fn xmasFill(local:vec3f,id:u32)->vec3f{
+  let mean=xmasOwn(XMAS_LIGHTS,1u).rgb*xmasOwn(XMAS_LIGHTS,0u).x;
+  let h=local.y/xmas.trees[id].place.w;
+  return mix(mean,vec3f(dot(mean,vec3f(.2126,.7152,.0722))),.3)*smoothstep(1.25,.9,h)*smoothstep(-.05,.1,h);
+}
+/** How much of the lamps shows as a mirror image in something small and bright.
+ * They stand around it in a few directions of its own, so a slow look around
+ * makes them come and go calmly. */
+fn xmasSpark(local:vec3f,n:vec3f,view:vec3f,seed:f32,tight:f32)->f32{
   let out=normalize(local*vec3f(1.,0.,1.)+vec3f(1e-4,.2,0.));
   let around=normalize(cross(out,vec3f(0.,1.,0.)));
   let to=reflect(-view,n);
@@ -36,7 +43,7 @@ fn xmasSpark(local:vec3f,id:u32,n:vec3f,view:vec3f,seed:f32,tight:f32)->vec3f{
     let lamp=normalize(out*(.25+.5*hash(seed*57.+i*3.1))+around*cos(a)+cross(around,out)*sin(a));
     sum+=pow(sat(dot(to,lamp)),tight);
   }
-  return sum*xmasLampLight(xmasPlain(vec3f(1.),out),local,id,out,view);
+  return sum;
 }
 
 struct XmasTinselOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) around:vec3f, @location(4) up:f32, @location(5) @interpolate(flat) id:u32, @location(6) @interpolate(flat) seed:f32 }
@@ -73,11 +80,11 @@ struct XmasTinselOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @loca
   n=select(-n,n,dot(n,view)>0.);
   let string=xmasOwn(XMAS_GARLANDS,0u).rgb;
   var m=xmasPlain(string,n);
-  m.metal=.92;
+  m.metal=.7;
   m.rough=.3;
   m.coat=1.;
   m.open=xmasFree(normalize(v.around),v.local)*mix(.35,1.,v.up);
-  m.glow=string*xmasSpark(v.local,v.id,n,view,v.seed,14.)*m.open*1.3;
+  m.glow=string*xmasFill(v.local,v.id)*m.open*(.16+1.9*xmasSpark(v.local,n,view,v.seed,16.));
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
@@ -109,15 +116,18 @@ struct XmasBeadOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   let n=normalize(v.n);
   let own=xmasOwn(XMAS_GARLANDS,0u);
   var m=xmasPlain(own.rgb,n);
-  m.metal=.95*(1.-smoothstep(.2,.4,own.w));
+  m.metal=.8*(1.-smoothstep(.2,.4,own.w));
   m.rough=own.w;
   m.coat=1.;
   m.open=xmasFree(n,v.local);
-  m.glow=mix(vec3f(1.),own.rgb,m.metal)*xmasSpark(v.local,v.id,n,view,v.seed,mix(90.,12.,own.w))*m.open*1.8;
+  // The lamps around it lie as bright points on a body that is lightest at its rim.
+  let nv=sat(dot(n,view));
+  let fill=xmasFill(v.local,v.id)*m.open;
+  m.glow=fill*(own.rgb*(.1+.5*(1.-nv)*(1.-nv)+.55*xmasSpark(v.local,n,view,v.seed,5.))+mix(vec3f(1.),own.rgb,.5)*3.2*xmasSpark(v.local,n,view,v.seed,mix(70.,16.,own.w)));
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
-struct XmasRibbonOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) along:vec3f, @location(4) uv:vec4f, @location(5) @interpolate(flat) id:u32 }
+struct XmasRibbonOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) along:vec3f, @location(4) uv:vec4f, @location(5) @interpolate(flat) id:u32, @location(6) @interpolate(flat) what:vec2f }
 struct XmasRibbonPoint { local:vec3f, n:vec3f, along:vec3f, uv:vec4f }
 /** A place on a ribbon: `u` from -1 to 1 across it, `t` along the piece. */
 fn xmasRibbonAt(v:XmasPiece,u:f32,t:f32)->vec3f{
@@ -148,7 +158,7 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   let id=u32(v.a.w);
   let q=xmasRibbonPoint(v);
   let p=xmasPlace(q.local,id);
-  return XmasRibbonOut(clip(p),p,q.local,q.n,q.along,q.uv,id);
+  return XmasRibbonOut(clip(p),p,q.local,q.n,q.along,q.uv,id,v.more.yw);
 }
 @vertex fn xmasRibbonSun(v:XmasPiece)->@builtin(position) vec4f{return xmasSunPlace(xmasRibbonPoint(v).local,u32(v.a.w));}
 /** Velvet or satin with a woven metal edge over a wire, and foil on its back. */
@@ -190,6 +200,6 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   m.coat=mix(m.coat,1.,metal);
   m.n=normalize(m.n+across*bump+along*.18*weave*metal);
   m.open=xmasFree(n,v.local)*(1.-.45*sat(v.uv.z)*(.5+.5*cos(8.6*v.uv.x)));
-  m.glow=m.paint*metal*xmasSpark(v.local,v.id,m.n,view,.37,9.)*m.open*.5;
+  m.glow=m.paint*xmasFill(v.local,v.id)*m.open*(.1+metal*xmasSpark(v.local,m.n,view,.37,8.))+m.paint*xmasTopLight()*v.what.y*(.25+.5*metal);
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
