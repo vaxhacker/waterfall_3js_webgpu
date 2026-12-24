@@ -280,4 +280,4 @@ const shots: Readonly<Record<string, ShotMove>> = {
   'Nobody Lives Out Here': move({ push: -8, yaw: 4 }),
 }
 
-export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit, shot: shots[name] }))
+export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit, shot: shots[name] ?? move({}) }))
