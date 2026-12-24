@@ -102,7 +102,8 @@ export class DeerMonitor {
     try {
       if (this.device !== device) this.release()
       this.device = device
-      const herd = this.herd ??= new DeerHerd(device, frame.layout)
+      this.herd ??= new DeerHerd(device, frame.layout)
+      const { herd } = this
       this.gather(herd)
       if (!this.dressed) return
       const camera = this.shot.camera(across / down), scale = 2 / density
