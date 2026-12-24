@@ -391,8 +391,13 @@ export async function checkDesigner(page) {
         }
       }
       const sizes = await host.evaluate(async (el) => {
-        const sizes = []
-        for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
+        const sizes = [], tabs = [...el.shadowRoot.querySelectorAll('[role=tab]')]
+        const rows = new Set(tabs.map((tab) => tab.offsetTop)).size
+        if (rows !== (el.clientWidth < 282 ? 2 : 1)) throw Error(`${rows} rows of tabs at ${innerWidth}`)
+        for (const tab of tabs) {
+          const text = document.createRange()
+          text.selectNodeContents(tab)
+          if (text.getBoundingClientRect().width > tab.clientWidth) throw Error(`${tab.textContent.trim()} is cut off at ${innerWidth}`)
           tab.click()
           await el.updateComplete
           const chrome = el.shadowRoot.querySelector('designer-screen').getBoundingClientRect()
