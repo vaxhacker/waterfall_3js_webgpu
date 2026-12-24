@@ -53,6 +53,7 @@ import type { SlideOptions } from './slides'
 import { cues as oneHeatCues, scenes as oneHeat } from './crucible-tour'
 import { broadcastCues, broadcastScenes } from './broadcast-tour'
 import { scenes as dyeworksScenes, cues as dyeworksCues } from './dyeworks-tour'
+import { cues as missingSunCues, scenes as missingSunScenes } from './missing-sun-tour'
 
 export interface ReelScene {
   name: string
@@ -130,4 +131,5 @@ export const reels: Reel[] = [
   { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
   { name: 'Colourfast', scenes: dyeworksScenes, cues: dyeworksCues },
   { name: 'Last Call at the Pier', scenes: nightlineScenes, cues: nightlineCues },
+  { name: 'The Night the Sun Went Missing', scenes: missingSunScenes, cues: missingSunCues },
 ]
