@@ -121,7 +121,7 @@ export class TekherStudio extends InstrumentPanel {
         </svg>
         <section class="model part">
           <h3><b>03</b> Voice <small>Drag to shape</small></h3>
-          <tekher-pad .fm=${s.audioTekherFM} .decay=${s.audioTekherDecay}
+          <tekher-pad .own=${this.own} .fm=${s.audioTekherFM} .decay=${s.audioTekherDecay}
             .bend=${s.audioTekherBend} .snap=${s.audioTekherSnap}></tekher-pad>
         </section>
       </div>

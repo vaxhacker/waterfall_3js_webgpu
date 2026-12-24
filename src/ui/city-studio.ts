@@ -73,7 +73,7 @@ export class CityStudio extends InstrumentPanel {
     if (e.type === 'pointerdown' && !this.drag && e.button === 0) {
       e.preventDefault()
       target.setPointerCapture(e.pointerId)
-      const s = this.settings
+      const s = this.own
       this.drag = {
         id: e.pointerId, x: e.clientX, y: e.clientY, traffic: s.audioCityTraffic, distance: s.audioCityDistance,
       }
@@ -88,11 +88,10 @@ export class CityStudio extends InstrumentPanel {
       const distance = Math.round(d.distance + (d.y - e.clientY) * step * 97 / target.clientHeight)
       const audioCityTraffic = Math.min(30, Math.max(0, traffic))
       const audioCityDistance = Math.min(80, Math.max(4, distance))
-      if (audioCityTraffic !== this.settings.audioCityTraffic || audioCityDistance !== this.settings.audioCityDistance)
-        this.tune({ audioCityTraffic, audioCityDistance })
+      this.editOwn({ audioCityTraffic, audioCityDistance })
       return
     }
-    if (e.type === 'pointercancel') this.tune({ audioCityTraffic: d.traffic, audioCityDistance: d.distance })
+    if (e.type === 'pointercancel') this.editOwn({ audioCityTraffic: d.traffic, audioCityDistance: d.distance })
     target.classList.remove('dragging')
     this.drag = undefined
   }
