@@ -19,11 +19,13 @@ const { outputFiles } = await build({
       export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
       export { placeNames } from './src/ui/falls-names'
-      export { calmPatch, fallPatch, kindPatch, likeWhich, namedFalls, surprisePatch } from './src/ui/surge-patches'
+      export { calmPatch, fallPatch, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { shareOf, timeAt } from './src/ui/time-span'
+      export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
+      export { patternLimit, readPattern, writePattern } from './src/sim/surge-pattern'
       export { word, wordWidth } from './src/ui/stacks-letters'
-      export { otherLocations } from './src/ui/setting-locations'
+      export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
       export { findApps } from './src/ui/app-directory'
     `,
@@ -165,6 +167,7 @@ test('a kind comes as its picture shows it, in one step', () => {
 })
 
 test('a real fall is a whole mix, and its name shows while the scene is like it', () => {
+  assert.ok(m.namedFalls.every(({ name }) => !('surgeRound' in m.fallPatch(tall, name))), 'the pushes that come round stay as they are')
   assert.ok(m.namedFalls.length >= 6)
   for (const [i, { name, height }] of m.namedFalls.entries()) {
     assert.ok(!i || height <= m.namedFalls[i - 1].height, 'the tallest first')
@@ -244,9 +247,50 @@ test('a time is shown and typed in seconds', () => {
   assert.equal(m.shareOf([1.2, 1.2], '1.2'), 0, 'a fall as low as it is drawn')
 })
 
+/** The seconds between every two moments that differ, the short way round. */
+const gaps = (pushes, round) => pushes.flatMap((a, i) => pushes.slice(i + 1).map(b => Math.abs(a.moment - b.moment)).filter(Boolean).map(away => Math.min(away, 100 - away) * round / 100))
+
+test('the three patterns come at once, and far enough apart at every pace', () => {
+  assert.deepEqual(Object.keys(m.patterns), ['Zigzag', 'Across', 'Together'])
+  for (const name of Object.keys(m.patterns)) for (const turn of [0, .37, 12.995, -3.2]) for (const round of [3, 6, 12]) {
+    const text = m.layPattern(name, turn, round), pushes = m.readPattern(text)
+    assert.ok(pushes.length <= m.patternLimit, name)
+    assert.ok(gaps(pushes, round).every(seconds => seconds >= .45), `${name} ${round} s: ${text}`)
+    const soon = Math.min(...pushes.map(({ moment }) => ((moment / 100 - turn) % 1 + 1) % 1 * round))
+    assert.ok(soon > 0 && soon < .8, `${name} begins after ${soon} s`)
+  }
+  const sides = m.patterns.Zigzag.map(({ across }) => Math.sign(across))
+  assert.deepEqual(sides, [-1, 1, -1, 1, -1, 1], 'a zigzag steps from side to side')
+})
+
+test('a push finds the nearest moment with room', () => {
+  const one = [{ across: 0, moment: 50 }]
+  assert.equal(m.freeMoment(one, 0, 20, 6), 20)
+  assert.equal(m.freeMoment(one, 0, 52, 6), 58, 'the same place comes .45 s later')
+  assert.equal(m.freeMoment(one, 0, 47, 6), 42)
+  assert.equal(m.freeMoment(one, 60, 51, 6), 50, 'beside another it falls level with it')
+  assert.equal(m.freeMoment([{ across: 0, moment: 2 }], 0, 98.6, 6), 94, 'also over the end of the round')
+  const all = Array.from({ length: 6 }, (_, i) => ({ across: 0, moment: 16 * i }))
+  assert.equal(m.freeMoment(all, 0, 40, 3), undefined, 'or none when it is full')
+})
+
+test('a shorter round moves the pushes apart, and a longer one brings them back', () => {
+  const placed = m.writePattern([0, 8, 16, 40].map(moment => ({ across: 0, moment })))
+  const short = m.roundPatch(placed, 3)
+  assert.equal(short.surgeRound, 3)
+  assert.ok(gaps(m.readPattern(short.surgePattern), 3).every(seconds => seconds >= .45), short.surgePattern)
+  assert.deepEqual(m.roundPatch(placed, 6), { surgeRound: 6, surgePattern: placed })
+  const eight = m.writePattern(Array.from({ length: 8 }, (_, i) => ({ across: 0, moment: 4 * i })))
+  const least = m.roundPatch(eight, 3)
+  assert.ok(least.surgeRound > 3.5 && least.surgeRound <= 12, 'eight in a row need a longer one')
+  assert.equal(m.readPattern(least.surgePattern).length, 8)
+  assert.ok(gaps(m.readPattern(least.surgePattern), least.surgeRound).every(seconds => seconds >= .45))
+  assert.deepEqual(m.roundPatch('', 3), { surgeRound: 3, surgePattern: '' })
+})
+
 test('every slider draws its whole range', () => {
   const words = part => Array.isArray(part) ? part.map(words).join('') : part?.values ? part.strings.map((text, i) => text + words(part.values[i] ?? '')).join('') : String(part ?? '')
-  for (const key of [...m.surgeKeys, 'realPace']) {
+  for (const key of [...m.surgeKeys, 'realPace', 'surgeRound']) {
     const [, low, high] = m.controls[key], { draw, at, label } = m.surgeDrawings[key], looks = new Set()
     for (let i = 0; i <= 8; i++) {
       const value = low + (high - low) * i / 8, drawn = words(draw(value, i / 8, key === 'realPace' ? 1.2 + 9 * value : value))
@@ -273,8 +317,8 @@ test('the letters stay inside their line', () => {
 })
 
 test('search and jumps find the app', () => {
-  for (const key of ['realSurges', 'realHeight', 'realPace', 'surgeKind', ...m.surgeKeys]) {
-    assert.ok(m.otherLocations[key].includes('Apps › Stacks'), key)
+  for (const key of ['realSurges', 'realHeight', 'realPace', 'surgeKind', 'surgePattern', 'surgeRound', ...m.surgeKeys]) {
+    assert.ok(key === 'surgePattern' ? m.settingLocations['Apps › Stacks'] === key : m.otherLocations[key].includes('Apps › Stacks'), key)
     assert.equal(m.settingPlace(key).app, 'stacks', key)
   }
   for (const words of ['stacks', 'surges', 'skogafoss', 'yosemite', 'billows']) assert.ok(JSON.stringify(m.findApps(words)).includes('"stacks"'), words)

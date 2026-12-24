@@ -100,7 +100,7 @@ export const instruments = {
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
   ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
-  stacks: { title: 'Stacks', group: 'Water', keys: [], opaque: true },
+  stacks: { title: 'Stacks', group: 'Water', keys: ['surgePattern'], opaque: true },
   whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },

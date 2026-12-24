@@ -384,6 +384,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly readSimTime = () => this.lab.sim.time
   private readonly readTargetDistance = () => this.lab.camera.targetDistance
   private readonly readTransit = () => this.lab.sim.transit
+  private readonly readTurn = () => this.lab.sim.surges.turn
   private readonly readTerrain = () => this.lab.sim.terrain
   private readonly readQuench = () => this.lab.sim.quench
   private readonly readSpheres = () => this.lab.sim
@@ -3109,7 +3110,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
-                      .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} @send-surge=${this.sendSurge}
+                      .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} .readTurn=${this.readTurn} @send-surge=${this.sendSurge}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain}
                       .readQuench=${this.readQuench}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}

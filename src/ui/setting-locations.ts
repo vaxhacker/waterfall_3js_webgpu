@@ -853,6 +853,7 @@ export const otherLocations:Record<string,string[]>={
   "surgeEdge": ["Apps › Stacks"],
   "surgeKind": ["Apps › Stacks"],
   "surgeRate": ["Apps › Stacks"],
+  "surgeRound": ["Apps › Stacks"],
   "surgeSize": ["Apps › Stacks"],
   "surgeSway": ["Apps › Stacks"],
   "surgeTail": ["Apps › Stacks"],

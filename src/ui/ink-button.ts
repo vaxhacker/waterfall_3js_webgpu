@@ -17,7 +17,7 @@ export class InkButton extends LitElement {
   declare pressed?: boolean
 
   protected override render() {
-    return html`<button type="button" aria-expanded=${this.expanded ?? nothing} aria-pressed=${this.pressed ?? nothing}
+    return html`<button type="button" data-entry aria-label=${this.label} aria-expanded=${this.expanded ?? nothing} aria-pressed=${this.pressed ?? nothing}
       aria-description=${this.hint}>${this.label}</button>`
   }
 }

@@ -10,11 +10,13 @@ import { emit, SettingsPanel } from './fields'
 import './height-scale'
 import './ink-button'
 import './kind-list'
+import './pattern-tools'
+import { layPattern, type PatternName } from './push-pattern'
 import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
 import { surgeKeys } from './surge-drawings'
-import { calmPatch, fallPatch, type HeldPace, kindPatch, likeWhich, namedFalls, surprisePatch } from './surge-patches'
+import { calmPatch, fallPatch, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 
@@ -27,8 +29,8 @@ type Fold = 'shape' | 'falls'
 export class StacksStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false },
-    fold: { state: true },
+    live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false }, readTurn: { attribute: false },
+    fold: { state: true }, placing: { state: true },
   }
   declare live?: Settings
   declare sceneName?: string | undefined
@@ -36,18 +38,27 @@ export class StacksStudio extends SettingsPanel {
   declare preview?: boolean
   declare rig?: CameraRig | undefined
   declare watchVideo?: VideoFeed | undefined
+  /** Rounds that the repeating pushes have made. */
+  declare readTurn?: (() => number) | undefined
   declare private fold: Fold | undefined
+  /** The board stays open while its last push is taken away. */
+  declare private placing: boolean
   /** The scene, and what its falls wait for, that shaders were prepared for. */
   private ready?: string | undefined
   /** What this window has changed in the scene, as it was before. */
   private original: Partial<Settings> = {}
   /** Set while the falls keep a slower pace than the one pulled here. */
   private held?: HeldPace | undefined
+  /** The pushes as they were laid, and as a shorter round moved them. */
+  private laid = { placed: '', moved: '' }
+  /** What Repeat brings back after it was off. */
+  private last = ''
   /** An edit that has been looked at. */
   private passed?: Partial<Settings>
 
   constructor() {
     super()
+    this.placing = false
     this.addEventListener('tune', event => this.edit(event as CustomEvent<Partial<Settings>>))
   }
   /** Every edit of this window passes here on its way out. One that would make
@@ -57,16 +68,22 @@ export class StacksStudio extends SettingsPanel {
     if (patch !== this.passed) {
       const calm = calmPatch(s, patch, this.asked())
       if ('surgeRate' in calm.patch) this.held = calm.held
-      if (calm.patch !== patch) {
-        event.stopImmediatePropagation()
-        this.passed = calm.patch
-        this.requestUpdate()
-        this.tune(calm.patch)
-        return
+      if (calm.patch !== patch) return this.instead(event, calm.patch)
+      if (s.surgePattern && patch.surgeRound !== undefined && patch.surgePattern === undefined) {
+        const placed = this.laid.moved === s.surgePattern ? this.laid.placed : s.surgePattern, next = roundPatch(placed, patch.surgeRound)
+        this.laid = { placed, moved: next.surgePattern }
+        return this.instead(event, next)
       }
     }
+    if (patch.surgePattern === '') this.placing = true
     const keys = Object.keys(patch) as (keyof Settings)[]
     this.original = { ...Object.fromEntries(keys.map(key => [key, s[key]])), ...this.original }
+  }
+  private instead(event: Event, patch: Partial<Settings>) {
+    event.stopImmediatePropagation()
+    this.passed = patch
+    this.requestUpdate()
+    this.tune(patch)
   }
   /** The pace as it was pulled here. Changed anywhere else it is what it is. */
   private asked() {
@@ -75,7 +92,10 @@ export class StacksStudio extends SettingsPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    if (changed.has('sceneName')) this.original = {}
+    if (!changed.has('sceneName')) return
+    this.original = {}
+    this.placing = false
+    this.last = ''
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
@@ -92,6 +112,16 @@ export class StacksStudio extends SettingsPanel {
     this.ready = ready
   }
   private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
+  private get repeating() { return this.placing || !!this.settings.surgePattern }
+  /** Off takes the pushes away, and on brings them back. It begins with a zigzag. */
+  private readonly repeat = () => {
+    const { surgePattern } = this.settings
+    if (!this.repeating) return this.tune({ surgePattern: this.last || this.pattern('Zigzag') })
+    this.last = surgePattern
+    if (surgePattern) this.tune({ surgePattern: '' })
+    this.placing = false
+  }
+  private pattern(name: PatternName) { return layPattern(name, this.readTurn?.() ?? 0, this.settings.surgeRound) }
   private readonly make = ({ detail: name }: CustomEvent<string>) => {
     this.fold = undefined
     this.tune(fallPatch(this.settings, name, this.live))
@@ -103,12 +133,17 @@ export class StacksStudio extends SettingsPanel {
     this.passed = back
     if (Object.keys(back).length) this.tune(back)
     this.original = {}
+    this.placing = false
   }
 
   protected override render() {
-    const { settings: s, fold } = this, live = this.live ?? s, stop = surgeStop(s, live)
-    return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing}>
-      <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .rig=${this.rig} .watchVideo=${this.watchVideo}></stacks-picture>
+    const { settings: s, repeating } = this, live = this.live ?? s, stop = surgeStop(s, live), board = repeating && !stop
+    // The names and the board need the same place.
+    const fold = board && this.fold === 'falls' ? undefined : this.fold
+    return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing} ?data-board=${board}>
+      <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
+      <ink-button class="repeat" data-setting="surgePattern" label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
+      ${board ? html`<pattern-tools .round=${s.surgeRound} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
       <height-scale .value=${s.realHeight}></height-scale>
       <falls-names .falls=${namedFalls} .value=${likeWhich(s, this.asked())} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>

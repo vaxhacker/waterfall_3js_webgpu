@@ -1,6 +1,8 @@
 import { defaults, type Settings } from '../sim/settings'
 import { calmPace, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
+import { readPattern, writePattern } from '../sim/surge-pattern'
 import type { NamedFall } from './falls-names'
+import { respace } from './push-pattern'
 import { realFallsBank, surgeMixes } from './real-falls'
 import { surgeStop } from './surge-start'
 
@@ -17,7 +19,12 @@ export const kindPatch = (s: Settings, kind: SurgeKind, live = s): Patch => ({ .
 /** The real falls that have a mix, the tallest first. */
 export const namedFalls: readonly NamedFall[] = Object.entries(surgeMixes)
   .map(([name, mix]) => ({ name, height: mix.realHeight ?? defaults.realHeight })).sort((a, b) => b.height - a.height)
-const whole = (name: string): Patch => ({ ...realFallsBank.base, ...surgeMixes[name] })
+/** All of a mix. The pushes that come round are not part of it. */
+function whole(name: string): Patch {
+  const mix: Patch = { ...realFallsBank.base, ...surgeMixes[name] }
+  delete mix.surgeRound
+  return mix
+}
 export const fallPatch = (s: Settings, name: string, live = s): Patch => ({ ...start(s, live), ...whole(name) })
 /** The real fall that a scene is like in everything, or an empty name. Pace is
  * the one that was asked for, where the falls keep a slower one. */
@@ -36,6 +43,13 @@ export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { pat
   const wish = patch.surgeRate ?? asked, after = { ...s, ...patch }
   const kept = Math.min(wish, Math.floor(100 * calmPace(after) + 1e-6) / 100)
   return { patch: kept === after.surgeRate ? patch : { ...patch, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
+}
+
+/** Another round, with the pushes as far apart as they have to be. Placed is
+ * the pattern as it was laid by hand. */
+export function roundPatch(placed: string, surgeRound: number): { surgeRound: number, surgePattern: string } {
+  const { pushes, round } = respace(readPattern(placed), surgeRound)
+  return { surgeRound: round, surgePattern: writePattern(pushes) }
 }
 
 /** Another kind, amount, height and shape, all inside what looks good. */

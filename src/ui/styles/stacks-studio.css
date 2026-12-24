@@ -42,7 +42,7 @@ article {
 }
 article[data-stopped] { --stop: 50px; }
 stacks-picture { grid-area: 1 / 1 / 4 / 3; }
-height-scale, falls-names, surge-word, .stop, .bars, .deeds, .folds { position: relative; }
+height-scale, falls-names, surge-word, .stop, .bars, .deeds, .folds, .repeat, pattern-tools { position: relative; }
 /* A pixel over the next part leaves no line of water between them. */
 height-scale { grid-area: 1 / 2; margin-bottom: -1px; }
 surge-word { grid-area: 3 / 1 / 4 / 3; }
@@ -59,12 +59,20 @@ surge-bar:nth-child(n + 3) { display: none; }
 .deeds { grid-area: 5 / 1 / 6 / 3; justify-self: start; align-self: center; display: none; gap: 6px; padding-left: 20px; }
 company-seal { display: none; margin: 0; }
 
+/* On the picture beside the scale, like a tab of it. */
+.repeat { grid-area: 1 / 1; justify-self: end; align-self: start; z-index: 1; --ink-height: 40px; --ink-side: 16px; font-size: 15px; }
+[data-stopped] .repeat, [data-fold=falls] .repeat { display: none; }
+/* The tools of the board take the place of Size and Pace. */
+pattern-tools { grid-area: 5 / 1 / 6 / 3; margin: 0 104px 0 20px; }
+[data-board] { --lip-words: hidden; }
+[data-board]:not([data-fold=shape]) .bars, [data-board] .folds ink-button + ink-button { display: none; }
+
 /* The names slide out beside the scale. Until then they are not there. */
 falls-names { grid-area: 1 / 1; justify-self: end; width: 138px; margin-bottom: -1px; display: none; }
 [data-fold=falls] falls-names { display: block; }
 /* All nine cover the word, and grow over the foot of the falls. */
 [data-fold=shape] surge-word { visibility: hidden; }
-[data-fold=shape] .deeds { display: flex; }
+[data-fold=shape]:not([data-board]) .deeds { display: flex; }
 [data-fold=shape] .bars {
   grid-area: 1 / 1 / 4 / 3;
   align-self: end;
@@ -85,11 +93,12 @@ falls-names { grid-area: 1 / 1; justify-self: end; width: 138px; margin-bottom: 
   .folds ink-button { width: 62px; }
   .deeds { padding-left: 14px; }
   .stop { padding-inline: 14px; }
+  pattern-tools { margin: 0 82px 0 14px; --tools-gap: 8px; --tools-side: 3px; --tools-picture: 32px; --tools-names: none; }
   [data-fold=shape] .bars { gap: 8px 12px; grid-template-columns: 1fr 1fr 1.14fr; padding: 12px 14px 10px; font-size: 12px; }
 }
 
 /* Room for all of it: the falls and the word, the scale, the names, the kinds. */
-@container (width >= 1040px) {
+@container (width >= 1180px) {
   article {
     --names: 138px;
     --more: 250px;
@@ -110,6 +119,15 @@ falls-names { grid-area: 1 / 1; justify-self: end; width: 138px; margin-bottom: 
   .bars, [data-fold=shape] .bars { grid-area: 3 / 2 / 4 / 5; align-self: stretch; grid-template-columns: repeat(3, 1fr); align-content: space-evenly; gap: 0 24px; padding: 10px 18px 8px 10px; }
   surge-bar:nth-child(n + 3) { display: block; }
   .folds { display: none; }
-  .deeds, [data-fold=shape] .deeds { grid-area: 1 / 3 / 3 / 4; align-self: end; z-index: 1; display: grid; --ink-height: 34px; padding: 0 12px 17px 10px; }
+  .repeat, [data-fold=falls] .repeat { display: block; }
+  [data-stopped] .repeat { display: none; }
+  /* All of it stands on the picture, at both sides of the board. */
+  [data-board] { --lip-words: visible; }
+  [data-board]:not([data-fold=shape]) .bars { display: grid; }
+  pattern-tools { grid-area: 1 / 1; display: block; margin: 0; color: #fff; text-shadow: 0 1px 3px #0009; pointer-events: none; --bar-ink: #fff; --bar-ends: start; --tools-order: 0; }
+  pattern-tools::part(round) { position: absolute; left: 18px; top: 42px; width: 128px; pointer-events: auto; }
+  pattern-tools::part(ready) { position: absolute; right: 12px; top: 50px; display: grid; gap: 4px; pointer-events: auto; }
+  pattern-tools::part(pick) { grid-template-columns: auto 40px; align-items: center; justify-content: end; gap: 9px; padding: 0 4px 0 9px; font-size: 13px; line-height: 26px; }
+  .deeds, [data-fold=shape]:not([data-board]) .deeds { grid-area: 1 / 3 / 3 / 4; align-self: end; z-index: 1; display: grid; --ink-height: 34px; padding: 0 12px 17px 10px; }
   company-seal { display: block; width: 74px; margin: 8px 0 0; }
 }

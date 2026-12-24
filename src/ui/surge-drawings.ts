@@ -5,7 +5,7 @@ type ShapeKey = keyof typeof surgeShape.defaults
 /** How large the surges are and how fast they follow, and what bends them. */
 export const surgeKeys = ['surgeSize', 'surgeRate', ...Object.keys(surgeShape.defaults) as ShapeKey[]] as const
 export type SurgeKey = (typeof surgeKeys)[number]
-export type DrawnKey = SurgeKey | 'realPace'
+export type DrawnKey = SurgeKey | 'realPace' | 'surgeRound'
 /** A slider drawn as what it means. */
 export interface SurgeDrawing {
   label: string
@@ -14,6 +14,8 @@ export interface SurgeDrawing {
   /** Shown is the number beside it, which can differ from the setting. For a
    * time it is the seconds. */
   draw(value: number, position: number, shown: number): TemplateResult | TemplateResult[]
+  /** The number as it is read. Two digits unless given. */
+  text?: (shown: number) => string
   /** What a place on the drawing means along the scale, both from 0 to 1. */
   at?: (across: number) => number
 }
@@ -103,5 +105,13 @@ export const surgeDrawings: Record<DrawnKey, SurgeDrawing> = {
       const beats = Math.round(Math.max(4, Math.min(24, 2 + 2.8 * seconds)))
       return [line(tall - 1), ...many(beats + 1, i => block((i / beats) ** 2 * (wide - 5), 5))]
     },
+    text: seconds => `${seconds.toFixed(1)} s`,
+  },
+  /** A tick for every second until the pushes come again. */
+  surgeRound: {
+    label: 'Round',
+    draw: round => [svg`<rect y="8.5" width=${(round / 12 * (wide - 5)).toFixed(1)} height="3"/>`, ...many(Math.floor(round) + 1, i => block(i / 12 * (wide - 5), 5))],
+    at: across => (12 * across - 3) / 9,
+    text: round => `${Number(round.toFixed(1))} s`,
   },
 }

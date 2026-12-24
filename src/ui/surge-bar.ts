@@ -27,9 +27,9 @@ export class SurgeBar extends LitElement {
 
   protected override render() {
     const { param, value, most = Infinity, span } = this, scale = scaleOf(param)
-    const { label, draw, at = (across: number) => across } = surgeDrawings[param], name = controls[param][0]
+    const { label, draw, at = (across: number) => across, text: say = (number: number) => number.toFixed(2) } = surgeDrawings[param], name = controls[param][0]
     const shown = span ? timeAt(span, value) : Math.min(value, most)
-    const text = span ? `${shown.toFixed(1)} s` : shown.toFixed(2)
+    const text = say(shown)
     return html`<p>${label} <precise-value .param=${param} .label=${name} .value=${span ? value : shown} .text=${text} .span=${span}></precise-value></p>
       <drawn-slider .param=${param} .label=${name} .value=${value} .text=${text} .scale=${scale} .at=${at}>
         <svg viewBox="0 0 ${wide} ${tall}" preserveAspectRatio="none" aria-hidden="true">${draw(value, scale.to(value), shown)}</svg>

@@ -21,15 +21,18 @@ const pushed = .75 * 1.15
 /** Half the width of a push as a share of the way to the last one. */
 export const pushWidth = (s: Settings, size: number) => pushed * size / (reach * s.lip)
 
-/** How far under the top edge the lip stands. The marker needs the room. */
-const headroom = ({ height }: Box) => Math.min(64, Math.max(54, .13 * height))
+const within = (low: number, value: number, high: number) => Math.min(high, Math.max(low, value))
+/** How far under the top edge the lip stands. The marker needs the room, and
+ * the pushes that come round need more. Raised goes from 0 to 1 between them. */
+const headroom = ({ height }: Box, raised: number) =>
+  within(54, .13 * height, 64) * (1 - raised) + within(104, .32 * height, 178) * raised
 
 /** The part of the picture for a tall face: the lip near the top of the free
  * area, the landing at its foot, and the pool below it. A picture without
  * that much around the falls gives a closer view, with the lip in the same
  * place. */
-export function surgeCrop(camera: PictureCamera, glass: Box, free: Box): SceneCrop {
-  const shape = glass.width / glass.height, aspect = pictureAspect(camera), top = headroom(free)
+export function surgeCrop(camera: PictureCamera, glass: Box, free: Box, raised = 0): SceneCrop {
+  const shape = glass.width / glass.height, aspect = pictureAspect(camera), top = headroom(free, raised)
   const brink = inPicture(camera, lip.x, lip.y, lip.z), foot = inPicture(camera, lip.x, 0, lip.z)
   if (!brink || !foot || foot.y <= brink.y || brink.x < .05 || brink.x > .95 || brink.y < .05 || brink.y > .95) return fallsCrop(camera, shape, 1.2)
   const across = free.width / 2 / glass.width, down = top / glass.height
@@ -40,7 +43,7 @@ export function surgeCrop(camera: PictureCamera, glass: Box, free: Box): SceneCr
 
 /** Follow the lip across the glass, narrow falls included. A camera that sees
  * almost none of it gets a level line, so that a tap still has a place to go. */
-export function lipLine(camera: PictureCamera, crop: SceneCrop, glass: Box, free: Box, s: Settings): LipLine {
+export function lipLine(camera: PictureCamera, crop: SceneCrop, glass: Box, free: Box, s: Settings, raised = 0): LipLine {
   const design = designerUniforms(s)
   const point = (across: number) => {
     const along = Math.max(-half, Math.min(half, reach * across)) * s.lip
@@ -50,7 +53,7 @@ export function lipLine(camera: PictureCamera, crop: SceneCrop, glass: Box, free
   }
   const left = point(-1), middle = point(0), right = point(1)
   const seen = left && middle && right && Math.min(free.width, Math.max(left.x, right.x)) - Math.max(0, Math.min(left.x, right.x))
-  const top = headroom(free)
+  const top = headroom(free, raised)
   if (!seen || seen < 16 || middle.y > free.height * .8) return across => ({ x: free.width * (.5 + .42 * across), y: top })
   return across => {
     const { x, y } = point(across) ?? middle

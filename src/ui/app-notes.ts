@@ -26,7 +26,7 @@ export const appNotes = {
     'Raise the pool in slow floods, then watch the wet rock dry and the moss come up.',
     'Every stone here knows how high it got.'),
   stacks: note(['water', 'falls', 'surges'],
-    'Tap along the lip to send heavy surges down the falls.',
+    'Seven kinds of heavy surges and eight real falls. Tap along the lip to send your own, or let them come round.',
     'The ferry pilots counted seven, then waited for the eighth.'),
   ripplez: note(['water', 'waves', 'pool'],
     'Dials for the rings, the swell and the pool waves. Tap the puddle to try them on the real pool.',

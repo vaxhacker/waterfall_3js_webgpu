@@ -14,10 +14,10 @@ export async function checkStacks(page) {
     const { x, y, width, height } = await locator.boundingBox()
     return { x, y, width, height, right: x + width, bottom: y + height }
   }
-  const drag = async (from, to) => {
+  const drag = async (from, to, steps = 12) => {
     await page.mouse.move(...from)
     await page.mouse.down()
-    await page.mouse.move(...to, { steps: 12 })
+    await page.mouse.move(...to, { steps })
     await page.mouse.up()
   }
   await page.setViewportSize({ width: 1080, height: 860 })
@@ -242,6 +242,77 @@ export async function checkStacks(page) {
     assert.ok(await cover.isVisible())
     await start.click()
 
+    // Repeat opens with a zigzag, in one step. The view makes room for it.
+    const again = role('button', 'Repeat'), board = view.locator('push-board'), strip = board.locator('div'), pushes = board.locator('.push')
+    const pattern = async () => (await base('surgePattern')).split(' ').filter(Boolean).map(one => one.split(':').map(Number))
+    const turn = value => view.evaluate(async (el, value) => { el.readTurn = () => value; await el.updateComplete; await el.draw() }, value)
+    await turn(0)
+    await edits()
+    await again.click()
+    assert.equal((await edits()).length, 1)
+    assert.deepEqual((await pattern()).map(([across]) => Math.sign(across)), [-1, 1, -1, 1, -1, 1])
+    assert.equal(await again.getAttribute('aria-pressed'), 'true')
+    for (let i = 0; i < 30; i++) { await view.evaluate(el => el.draw()); await page.waitForTimeout(40) }
+    const roof = await box(strip)
+    assert.ok(roof.height > 100, `room over the lip: ${roof.height}`)
+    // They sink with the clock of the falls, and come in again at the top.
+    const tops = () => pushes.evaluateAll(all => all.map(el => el.getBoundingClientRect().bottom - 6))
+    const [soon] = await tops()
+    assert.ok(Math.abs(roof.bottom - soon - .1 * roof.height) < 2, 'the first one comes in six tenths of a second')
+    await turn(.05)
+    assert.ok(Math.abs((await tops())[0] - soon - .05 * roof.height) < 2)
+    await turn(.15)
+    assert.ok((await tops())[0] < roof.y + .1 * roof.height, 'over the lip it starts again')
+    await turn(1)
+    // Clear leaves the board open. A tap places one, a drag moves it, another tap takes it away.
+    await role('button', 'Clear').click()
+    assert.equal(await base('surgePattern'), '')
+    assert.ok(await board.isVisible())
+    const middle2 = roof.x + roof.width / 2
+    await page.mouse.click(middle2, roof.bottom - .5 * roof.height)
+    const [[across, moment]] = await pattern()
+    assert.ok(Math.abs(across) <= 4 && Math.abs(moment - 50) <= 1, `${across}:${moment}`)
+    await edits()
+    await drag([middle2, roof.bottom - .5 * roof.height - 4], [middle2 + 40, roof.bottom - .5 * roof.height - 30])
+    const [[beside, later]] = await pattern()
+    assert.ok(beside > 10 && later > 55, `${beside}:${later}`)
+    assert.equal((await pattern()).length, 1)
+    const only = await box(pushes.first())
+    await page.mouse.click(only.x + only.width / 2, only.y + 12)
+    assert.equal(await base('surgePattern'), '')
+    // The keyboard does the same, and there is never a ninth.
+    const field = role('button', 'Place a push')
+    await field.press('Enter')
+    assert.deepEqual(await pattern(), [[0, 50]])
+    await pushes.first().press('ArrowRight')
+    await pushes.first().press('ArrowUp')
+    assert.deepEqual(await pattern(), [[5, 54]])
+    await pushes.first().press('Delete')
+    assert.equal(await base('surgePattern'), '')
+    for (let i = 0; i < 10; i++) await field.press('Enter')
+    assert.equal((await pattern()).length, 8)
+    assert.equal(await board.getByRole('status').textContent(), 'There is no room for more')
+    const moments = (await pattern()).map(([, at]) => at)
+    assert.ok(moments.every((at, i) => !i || at === moments[i - 1] || (at - moments[i - 1]) * .06 >= .45), moments.join(' '))
+    // A shorter round moves them apart. A longer one brings them back.
+    const placed = await base('surgePattern'), round = role('slider', 'Round')
+    await round.press('Home')
+    assert.ok(await base('surgeRound') < 6)
+    assert.equal((await pattern()).length, 8)
+    await role('button', 'Edit value · Round').click()
+    await role('textbox', 'Exact value · Round').fill('6')
+    await page.keyboard.press('Enter')
+    assert.deepEqual([await base('surgeRound'), await base('surgePattern')], [6, placed])
+    // Off and on again brings the same ones.
+    await again.click()
+    assert.equal(await base('surgePattern'), '')
+    assert.equal(await board.count(), 0)
+    await again.click()
+    assert.equal(await base('surgePattern'), placed)
+    assert.equal(await falls.isVisible(), false, 'the board and the names need the same place')
+    await again.click()
+    await view.evaluate(el => el.draw())
+
     // Where nothing can come down it says why, and mends it.
     await patch({ freeze: 100 })
     assert.equal(await view.locator('.stop output').textContent(), 'The falls are frozen.')
@@ -268,6 +339,7 @@ export async function checkStacks(page) {
     await view.evaluate(el => { el.style.cssText += ';width:1262px;height:757px' })
     assert.equal(await shape.isVisible(), false)
     assert.equal(await bars.count(), all)
+    assert.ok(await again.isVisible())
     const places = Object.fromEntries(await Promise.all(['stacks-picture', 'height-scale', 'falls-names', 'kind-list', '.bars'].map(async part => [part, await box(view.locator(part))])))
     assert.ok(places['stacks-picture'].right <= places['height-scale'].x + 1 && places['height-scale'].right <= places['falls-names'].x + 1 && places['falls-names'].right <= places['kind-list'].x + 1)
     assert.ok(places['kind-list'].bottom <= places['.bars'].y + 1)
@@ -282,5 +354,5 @@ export async function checkStacks(page) {
     await page.evaluate(() => document.querySelector('#stacks-test')?.remove())
     await page.setViewportSize(viewport)
   }
-  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, reasons and sizes passed')
+  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, pushes that come round, reasons and sizes passed')
 }

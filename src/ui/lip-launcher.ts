@@ -13,13 +13,15 @@ export interface SentSurge { across: number, size: number }
 export class LipLauncher extends LitElement {
   static override styles = styles
   static override properties = {
-    line: { attribute: false }, size: { type: Number }, width: { type: Number }, words: {}, place: { state: true },
+    line: { attribute: false }, size: { type: Number }, width: { type: Number }, words: {}, bare: { type: Boolean, reflect: true }, place: { state: true },
   }
   declare line: LipLine
   declare size: number
   /** Half of the push, on the same scale as the places. */
   declare width: number
   declare words: string
+  /** Shows no marker until the keyboard is on it. */
+  declare bare: boolean
   declare private place: number
   /** The finger that lays surges, and where it left the last one. */
   private hand: { id: number, last: number } | undefined
@@ -27,6 +29,7 @@ export class LipLauncher extends LitElement {
   constructor() {
     super()
     this.place = 0
+    this.bare = false
   }
   private at(event: PointerEvent) {
     return placeOnLip(this.line, event.clientX - this.getBoundingClientRect().left)
