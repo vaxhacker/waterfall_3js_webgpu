@@ -296,8 +296,9 @@ export class SettingsExplorer extends SettingsPanel {
     if (!differs({ ...loaded, hdr: origin.hdr }, origin)) return
     if (this.editing && !this.mixing) {
       // A blend brings the rows along, so the keyboard stays in the one it is
-      // in. An arrow key there ends the blend, and is the first of many.
-      if (before) return
+      // in. An arrow key there ends the blend, and is the first of many. A tour
+      // can cut to its next scene while a pointer holds a slider here.
+      if (before || this.matches(':active')) return
       this.holdFocus()
     }
     this.loads++

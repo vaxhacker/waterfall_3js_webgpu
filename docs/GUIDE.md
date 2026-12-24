@@ -148,6 +148,8 @@ The next tour comes in with a morph. Open **Morph settings** to choose another t
 
 [Phone layout](studio/tours-390.webp) · [Live tile example](../renders/Live-tiles.webp)
 
+Change any setting while a tour plays. The tour goes on and leaves that one setting to you until its next scene. An LFO on it waits while you hold the slider, then moves around the value you chose. If a setting and a macro that moves it both change slowly, the setting goes its own way until it arrives. The macro moves it on from there. A slider that you move during a morph keeps its value through the scene that arrives. Rock and framing are the exception, and so is everything that picks a pattern: seeds, counts and how often a pattern is dealt again. The next scene brings its own. A liquid or a camera path that you choose also stays in its scene, with every setting that came with it.
+
 Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with still pictures from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
 Turn on **Live tiles** for moving previews on the cards themselves. Visible, non-flashing cards take turns using one 256 × 144 renderer capped at 20 fps. Hovering or focusing a card gives priority to the larger preview. Live tiles start off.

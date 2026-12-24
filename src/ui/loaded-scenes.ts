@@ -7,6 +7,8 @@ export interface SceneOwner {
   shared?: boolean | undefined
   /** The person has changed it since it was opened, or blended it from two. */
   edited?: boolean | undefined
+  /** The person chose how the camera moves here. */
+  steered?: boolean | undefined
   /** The same for every owner this scene has had since it loaded. */
   token?: object | undefined
 }

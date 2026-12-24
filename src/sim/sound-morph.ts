@@ -385,6 +385,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.begin(from, frame.target, 'tour', frame.progress, false)
     if (this.passage) this.passage.entered = frame.mode === 'Match' || frame.mode.endsWith('morph') ? frame.complete : frame.incoming
   }
+  /** Someone changed a setting on the way. The crossfade goes on. */
+  retarget(from: Settings, to: Settings) {
+    if (this.passage?.kind === 'tour') Object.assign(this.passage, { from, to })
+  }
   private scrub(mix: Crossfader) {
     // Swapping A/B labels reverses the dial, but leaves the actual voices
     // and their room tails untouched.

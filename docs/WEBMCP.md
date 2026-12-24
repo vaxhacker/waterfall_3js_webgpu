@@ -50,7 +50,7 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 
 A saved macro preset belongs to the scene on screen, not to your browser. A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
-Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step, and ends a tour that is playing. A wrong name or value changes nothing, and the answer says what is accepted.
+Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step. A wrong name or value changes nothing, and the answer says what is accepted.
 
 ## What it can't do
 

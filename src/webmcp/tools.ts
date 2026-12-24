@@ -83,7 +83,7 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'change_settings',
     title: 'Change settings',
-    description: 'Change one or more settings of the scene on screen. Nothing changes if any key or value is invalid. Returns the values afterwards. This usually ends a tour that is playing.',
+    description: 'Change one or more settings of the scene on screen. Nothing changes if any key or value is invalid. Returns the values afterwards. A tour that is playing goes on and takes these settings back at a later scene.',
     inputSchema: object({
       settings: {
         type: 'object', additionalProperties: { type: ['number', 'string', 'boolean'] }, minProperties: 1,

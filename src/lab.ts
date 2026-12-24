@@ -254,7 +254,8 @@ export class Lab {
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
   beforeRender = (_elapsed: number) => {}
-  isTour = () => false
+  /** A paused tour keeps the camera where it is as well. */
+  holdsCamera = () => false
   needsLiveReadout = () => false
   /** A line over the picture. With a problem it is about something that failed. */
   onNotice = (_message: string, _problem?: unknown) => {}
@@ -953,6 +954,7 @@ export class Lab {
     }
     // Its landscape is ready, or without a worker the page has to build it.
     this.following = undefined
+    if (following) this.stage.replan(settings)
     return this.capture ? settings : this.withRock(settings)
   }
   /** While the worker builds: the old scene, or the new one if only its slide needs other land. */
@@ -1227,6 +1229,7 @@ export class Lab {
       this.tendSound()
       return
     }
+    if (this.waitingForScene) this.stage.replan(this.settings)
     this.waitingForScene = this.tended = undefined
     // A tour keeps the next cue staged throughout each hold. Count these
     // normal single-scene frames. Ignore cuts and blends on either side
@@ -1295,7 +1298,7 @@ export class Lab {
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
-      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.isTour())
+      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.

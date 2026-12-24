@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { Hold, SettingHold } from '../sim/drivers'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { snap } from './press-drag'
 
@@ -9,7 +10,7 @@ export interface Glide {
 export type Glides = ReadonlyMap<Parameter, Glide>
 interface Move extends Glide {
   readonly from: number
-  readonly start: number
+  start: number
   /** What the setting read after the last step. */
   left: number
 }
@@ -19,6 +20,8 @@ interface Place {
   tune(patch: Partial<Settings>): void
   /** The scene, tour and so on that a move belongs to. Another one ends it. */
   owners(): readonly unknown[]
+  /** Told of each setting that a move takes, for as long as the move lasts. */
+  hold(held: SettingHold): void
   /** The next change is one of theirs, and perhaps the first. */
   goOn(first: boolean, keys: Iterable<Parameter>): void
   /** The picture stands still for Photo, and the moves with it. */
@@ -49,7 +52,11 @@ export class SettingGlides implements ReactiveController {
     this.owners = this.place.owners()
     const settings = this.place.settings()
     const start = performance.now()
-    for (const [key, glide] of glides) this.moves.set(key, { ...glide, from: settings[key], left: settings[key], start })
+    for (const [key, glide] of glides) {
+      const move = { ...glide, from: settings[key], left: settings[key], start }
+      this.moves.set(key, move)
+      this.place.hold({ key, hold: this.holding(key, move) })
+    }
     if (this.moves.size) this.frame ??= requestAnimationFrame(this.step)
   }
   /** Where the moves lead. */
@@ -63,6 +70,18 @@ export class SettingGlides implements ReactiveController {
     if (this.moves.size || this.frame === undefined) return
     cancelAnimationFrame(this.frame)
     this.frame = this.heldAt = undefined
+  }
+  /** Whether they still belong to what is on screen. */
+  get lasting() {
+    return this.moves.size > 0 && !this.moved()
+  }
+  /** Go on in what is on screen now. */
+  stay() {
+    this.owners = this.place.owners()
+  }
+  private holding(key: Parameter, move: Move): Hold {
+    const lasts = () => this.moves.get(key) === move && !this.moved()
+    return { moved: true, get value() { return lasts() ? move.left : undefined } }
   }
   private moved() {
     const now = this.place.owners()
@@ -79,7 +98,7 @@ export class SettingGlides implements ReactiveController {
     if (this.heldAt !== undefined) {
       const rest = now - this.heldAt
       this.heldAt = undefined
-      for (const [key, move] of this.moves) this.moves.set(key, { ...move, start: move.start + rest })
+      for (const move of this.moves.values()) move.start += rest
     }
     const before = this.place.settings()
     const patch: Partial<Record<Parameter, number>> = {}
@@ -99,8 +118,8 @@ export class SettingGlides implements ReactiveController {
       this.place.goOn(!this.under, this.moves.keys())
       this.under = true
       this.place.tune(patch)
-      // The edit itself can end a tour, which is no reason to stop.
-      this.owners = this.place.owners()
+      // The edit itself can end a morph, which is no reason to stop.
+      this.stay()
       const after = this.place.settings()
       for (const [key, move] of this.moves) move.left = after[key]
     }
