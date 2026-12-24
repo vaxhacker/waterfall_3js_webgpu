@@ -1711,7 +1711,7 @@ export class Renderer {
     }
     this.christmas?.plant(s, this.land, this.area)
     const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
-    christmas?.update(s, sim.time, wait)
+    christmas?.update(s, sim.time, wait || opening)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
