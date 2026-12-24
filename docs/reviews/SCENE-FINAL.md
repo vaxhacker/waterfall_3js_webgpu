@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 552** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 564** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -822,3 +822,18 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) · 1 tour — Pending
 - [ ] 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) · 1 tour — Pending
 - [ ] 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) · 1 tour — Pending
+
+### Lost Property
+
+- [ ] 553 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) · 1 tour — Pending
+- [ ] 554 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) · 1 tour — Pending
+- [ ] 555 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) · 1 tour — Pending
+- [ ] 556 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) · 1 tour — Pending
+- [ ] 557 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) · 1 tour — Pending
+- [ ] 558 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) · 1 tour — Pending
+- [ ] 559 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) · 1 tour — Pending
+- [ ] 560 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) · 1 tour — Pending
+- [ ] 561 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) · 1 tour — Pending
+- [ ] 562 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) · 1 tour — Pending
+- [ ] 563 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) · 1 tour — Pending
+- [ ] 564 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) · 1 tour — Pending

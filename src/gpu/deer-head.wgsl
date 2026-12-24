@@ -330,7 +330,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       color=mix(bare,color,fur);
     }
   }
-  return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(v.p,color),118.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
 
 /** A hair is a bent blade that faces the camera. It is never narrower than
@@ -379,5 +379,5 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
   let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*clear/8.)+deerGloss(t,n,view,paint)*mix(.25,.5,v.along.x)*open;
-  return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(v.p,color),118.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

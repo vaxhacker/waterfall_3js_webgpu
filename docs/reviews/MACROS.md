@@ -663,12 +663,24 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–552</strong> · Sable Falls to Chapel Falls</summary>
+<summary><strong>551–564</strong> · Sable Falls to Someone Is Keeping Count</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
 | 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) | Move the sun + Fill the stairs | **2 Fill the stairs** · ↑ Tidal swell, ↓ Wave period | **Gold over the top** · Lift the sun back off the water. Send the river over the whole stair. |
 | 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) | Low cloud + Raise the river | **1 Low cloud** · ↑ Reverb width, ↑ Reverb cutoff | **The mist lets go** · Lower and thin the ground fog. Lift the sun back off the water. |
+| 553 · [Open All Winter](https://thewaterfall.co/#p=1lg97cv) | Pool lamps + Snow drift | **1 Pool lamps** · ↑ Steel pan mallet, ↑ Steel pan ring | **Last guest** · Turn the lamps up and let the water go violet. Send larger flakes across the frame. |
+| 554 · [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) | Turn up the fire + Rock the boat | **1 Turn up the fire** · ↑ Fire activity, ↑ Crackle stereo width | **One oar each** · Stand tall flames on every seam. Lift and roll the skiff on hot waves. |
+| 555 · [None of Them Look Up](https://thewaterfall.co/#p=milbs6) | Wingbeat + Flypast | **1 Wingbeat** · ↑ Call chance | **Mind the one behind** · Quicken the wings and brighten the plumage. Shift the hue and deepen the dye. |
+| 556 · [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) | Shake the globe + Signal lamp | **1 Shake the globe** · ↑ Pan motion, ↑ Humanize, ↑ Percussion decay | **Somebody shook it** · Fill the glass with fast, slanting snow. Light the coloured signal. |
+| 557 · [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) | Sink + School turn | **1 Sink** · ↑ Brïn Éo brightness, ↑ Brïn Éo drift | **Room for one frog** · Let the pads grow small and the light go green. Speed up the turn and spread the school. |
+| 558 · [Down in Front](https://thewaterfall.co/#p=1xb9nxn) | Second sun + Palm swing | **1 Second sun** · ↑ WF-2080 brightness, ↑ WF-2080 sweep | **Sit down please** · Lift the second sun across the sky. Swing the palm crowns across the sky. |
+| 559 · [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) | Bud, flower, pod + Snow drift | **1 Bud, flower, pod** · ↑ Brïn Éo brightness, ↑ Brïn Éo drift | **They opened anyway** · Let the petals go and leave the pods standing. Lengthen the fringe of white ice. |
+| 560 · [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) | Nodding stems + Light the petals | **1 Nodding stems** · ↑ WF-2080 brightness, ↑ WF-2080 sweep | **Mind your head** · Bend the long stems over the bank. Let the sun through every petal. |
+| 561 · [On the Rocks](https://thewaterfall.co/#p=19e4c01) | Thin the ice + Discharge | **1 Thin the ice** · ↑ Bell spread, ↑ Swing | **Another round** · Melt it down to a few clear icicles. Hold the water in thicker ice. |
+| 562 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) | Dimmer + Take a step | **1 Dimmer** · ↑ PAN•FORD overtones, ↑ PAN•FORD note length | **Last one out** · Light the roots right up to the leaves. Speed the blinking points over the water. |
+| 563 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) | Rinse the sweets + Flavor the water | **1 Rinse the sweets** · ↓ Low roar, ↑ Fine spray | **One each** · Throw the whole fall at them. Scatter the light on the pool. |
+| 564 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) | One more line + Bud, flower, pod | **1 One more line** · ↑ Beat accent, ↑ Humanize | **Day five** · Cut six lines into each one and polish the pods. Bring a coloured key light across the subject. |
 
 </details>
 
@@ -678,9 +690,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 552 scenes have 5,993 macro slots linking to 1,130 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,416 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,060 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,489,874 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,416 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 564 scenes have 6,101 macro slots linking to 1,179 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,512 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,548 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,498,742 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,512 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.
