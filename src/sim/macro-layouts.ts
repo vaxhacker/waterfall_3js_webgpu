@@ -2125,4 +2125,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['handwriting', 'inkfeed', 'inkwell', 'inkweave', 'inkpool', 'whirl', 'flow', 'amber'],
     'duet', { handwriting: 'bells', inkfeed: 'bubbles', flow: 'ebb', inkwell: 'hall' },
   ),
+  'The Leopard Is Asleep': cast(
+    ['coat', 'gaps', 'falltime', 'twist', 'rim', 'closeflow', 'channels', 'amber'],
+    'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
+  ),
 }

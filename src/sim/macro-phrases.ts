@@ -410,6 +410,9 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   coldmirror: [39, ['Milk glass', 'soften the reflected sky in the stream'], ['Clear silver', 'bring the banks into focus on the moving sheet']],
 
   coin: [36, ['Copper coin', 'turn the moon and everything it spills to copper red'], ['Green coin', 'turn the moon and everything it spills to green']],
+  coat: [35, ['Red coat', 'pull the dye in the water toward red'], ['Green coat', 'push the dye in the water toward green']],
+  gaps: [37, ['Close weave', 'shrink the waves and pack them together'], ['Open weave', 'let the waves grow until the gaps show']],
+  falltime: [36, ['Short drop', 'bring the pool closer and let the waves come faster'], ['Long drop', 'raise the lip and leave the waves in the air']],
   handwriting: [37, ['Tight hand', 'pack the loops close together'], ['Loose hand', 'pull the line out into long waves']],
   inkwell: [37, ['Black ink', 'keep the line as dark as it goes'], ['Blue ink', 'water the ink until its color shows']],
 }

@@ -549,4 +549,5 @@ export const scores: Readonly<Record<string, Score>> = {
   // The Water Does Impressions
   'The Moon Has a Leak': ['Pour a copper moon', -1, 3, 5, 2, 4, 6, -7, 8],
   'The River Practices Its Loops': ['A capital letter', 1, 2, -7, 4, 3, 5, -6, 8],
+  'The Leopard Is Asleep': ['It turns over', 1, 2, -6, 3, 5, 4, -7, 8],
 }

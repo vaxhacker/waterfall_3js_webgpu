@@ -432,6 +432,9 @@ export const gestures = {
   // The Water Does Impressions. The dye turns the water without the rock,
   // and the waves open or close the pattern they fall in.
   coin: ['Change the coin', ['lunarHue', 74, 0.96], ['zoneSheetCrayonHue', 74, 0.96], ['zonePoolCrayonHue', 74, 0.96], ['zoneSprayCrayonHue', 74, 0.96]],
+  coat: ['Change the coat', ['zoneSheetCrayonHue', 66, 0.96], ['zoneSheetCrayonLightness', 9, 1.18], ['zoneSprayCrayonHue', 66, 1.04]],
+  gaps: ['Open the gaps', ['surgeSize', 0.42, 0.95], ['surgeWidth', 0.55, 1.06], ['surgeTail', 0.7, 1.12]],
+  falltime: ['Hang in the air', ['realHeight', 110, 0.96], ['surgeRate', -0.42, 1.08], ['surgeEdge', 0.55, 1.18]],
   handwriting: ['Loosen the hand', ['current', 1.3, 0.94], ['syrupCoils', -1.6, 1.18]],
   inkwell: ['Thin the ink', ['dyeALightness', 34, 1.18], ['dyeBLightness', 34, 1.18], ['dyeCLightness', 34, 1.18]],
 } as const satisfies Record<string, Gesture>

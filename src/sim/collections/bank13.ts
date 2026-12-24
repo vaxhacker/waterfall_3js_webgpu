@@ -11,6 +11,17 @@ const bare = {
   mist: 12,
 } satisfies Partial<Settings>
 
+// Surges that fall in their true time and are lit like real water. The whole
+// sheet keeps one speed and does not flutter. Otherwise its strips fold over
+// each other, and from the side such a fold shows a row of teeth.
+const surging = {
+  realLight: 1,
+  realPace: 1,
+  realSurges: 1,
+  fallShear: 0,
+  fallFlutter: 0,
+} satisfies Partial<Settings>
+
 type Zone = 'Stone' | 'Pool' | 'Sheet' | 'Spray' | 'Sky'
 const crayon = (zone: Zone, amount: number, hue: number, saturation: number, lightness: number): Partial<Settings> => ({
   [`zone${zone}Crayon`]: amount,
@@ -115,5 +126,51 @@ export const bank13 = {
     framePitch: 56,
     frameRadius: 5.4,
     fov: 50,
+  },
+  'The Leopard Is Asleep': {
+    ...bare,
+    ...surging,
+    mist: 0,
+    spray: 0,
+    region: 'Cavern',
+    sky: 'Sunlight',
+    backdrop: 'Milky Way',
+    galaxyGain: 0.05,
+    skyPower: 0.05,
+    sunlight: 0,
+    ambient: 0,
+    shafts: 0,
+    stars: 0,
+    moon: 0,
+    moonLight: 0,
+    waterfallShape: 'Curtain',
+    fallBands: 1,
+    flow: 9,
+    surgeKind: 'Tears',
+    realHeight: 436,
+    timeScale: 0.6,
+    surgeBetween: 0,
+    // One lamp behind the water. The holes stay black.
+    rimPower: 110,
+    rimX: -0.7,
+    rimY: 3,
+    rimZ: -5,
+    rimAzimuth: 180,
+    rimTilt: 0,
+    rimCone: 60,
+    rimHue: 22,
+    rimColor: 1,
+    rimHousing: 0,
+    sheetBeam: 3,
+    ...crayon('Sheet', 70, 32, 90, 60),
+    ...crayon('Stone', 100, 0, 0, 3),
+    exposure: 0.2,
+    frameX: -0.72,
+    frameY: 3.4,
+    frameZ: -3,
+    frameYaw: 16,
+    framePitch: -4,
+    frameRadius: 5,
+    fov: 52,
   },
 } satisfies Record<string, Partial<Settings>>

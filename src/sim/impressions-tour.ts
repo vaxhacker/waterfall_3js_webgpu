@@ -66,6 +66,30 @@ export const scenes = [
     dissolve(15, 4),
     ['ink', 'handwriting', 'paper', 'white'],
   ),
+  act(
+    'The Leopard Is Asleep',
+    'Cavern · Lamp behind torn water',
+    'A lamp behind the fall finds every hole in it. The spots run down the back of something very large that breathes and does not wake.',
+    'Drones',
+    {
+      theme: 'Amber',
+      audioField: 8,
+      audioRoar: 18,
+      audioSpray: 10,
+      audioDrops: 6,
+      audioCrickets: 34,
+      audioDidgeridoo: 58,
+      audioDidgeridooVowel: 14,
+      audioDidgeridooBreath: 72,
+      audioDidgeridooLips: 30,
+      audioDidgeridooPulses: 3,
+      audioDidgeridooAccents: 18,
+      audioTempo: 72,
+      tempo: 72,
+    },
+    dissolve(13, 4),
+    ['cave', 'lamplight', 'spots', 'surges'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
