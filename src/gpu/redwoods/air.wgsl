@@ -22,20 +22,24 @@ fn redFog(p:vec3f)->f32{
   return g.redwoods.y*(.34+.25*crowns+.5*sheet+(.95+.35*crowns)*bank+2.2*on*g.redwoods.x);
 }
 // The nearest trunks stand in clearer air, so that their bark still shows.
-fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
+fn redOpening(metres:f32)->f32{return mix(.20+3.*g.redwoods.y,1.,smoothstep(3.,30.,metres));}
 // The setting Light shafts, 1 at 70 %. canopyRays in air.ts took a share of it
 // from the rays that are drawn over the picture.
-fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x));}
+fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x*(.6+.4*min(1.,g.redwoods.y/.012))));}
 // Sun and sky that fog at a place sends toward the eye. u is the cosine
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
   let q=1.42-u;
-  let beam=lightColor()*(.34+.060/(q*sqrt(q)))*sun*redShafts();
+  // Under closed crowns the little sun that comes in has to show. In the open
+  // all of the fog stands in it and must not turn white.
+  let shade=g.redwoods.x*g.redwoods.x;
+  let strong=(.06+.94*min(1.,1.7*shade*shade))*redShafts();
+  let beam=lightColor()*(.44+.082/(q*sqrt(q)))*sun*strong;
   // Under the crowns the sky is mostly wood. It opens on the way up, so the
   // fog is dark at the feet of the trees and pale between their tops.
   let up=smoothstep(2.,64.,p.y-poolStage());
   let shut=g.redwoods.x*(1.-up);
-  let sky=skyTint()*mix(.22,.070,shut)*(.33+.67*g.ambient.x);
+  let sky=skyTint()*mix(.21,.064,shut)*(.33+.67*g.ambient.x);
   return sky+vec3f(.010,.014,.007)*shut+lightColor()*.007*(1.+.8*up)+beam;
 }
 fn redAirSun(p:vec3f,pace:f32)->f32{
@@ -92,8 +96,9 @@ struct RedAirView { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 // Trunks farther off than the grove goes: three rings of them around it, flat
 // shapes that stay where they are when the eye moves. x is how much of the
 // view one covers, y its distance along the ray, z 1 for wood and 0 for leaves.
+// fine is the width of a pixel, a metre away.
 const RED_RINGS=array<vec3f,3>(vec3f(47.,31.,.2),vec3f(63.,37.,.55),vec3f(84.,43.,.8)); // radius, trunks, seed
-fn redRing(dir:vec3f,ring:vec3f)->vec3f{
+fn redRing(dir:vec3f,ring:vec3f,fine:f32)->vec3f{
   let stand=g.eye.xz-RED_MIDDLE.xz;
   let a=dot(dir.xz,dir.xz);
   let b=dot(stand,dir.xz);
@@ -110,21 +115,35 @@ fn redRing(dir:vec3f,ring:vec3f)->vec3f{
   let wide=2.*PI*ring.x/ring.y;  // metres from one trunk to the next
   let x=(fract(turn)-.5-.52*(one-.5))*wide-(two-.5)*.05*y;
   let thick=(.55+1.05*two*two)*(1.-.0075*y)+.55*exp(-max(0.,y)/2.6);
-  let soft=.10+.0022*ring.x;
+  let coarse=fine*w;  // metres in a pixel
+  let soft=max(.10+.0022*ring.x,.8*coarse);
   let wood=1.-smoothstep(thick-soft,thick+soft,abs(x));
-  // Drooping limbs, longest in the lower crown, and the holes between them.
+  // Single boughs that droop, each with a height, a length and a load of leaves
+  // of its own. Some are missing. The crown thins out toward the top. From
+  // steeply below a flat shape has no true limbs to show, so there are none.
   let low=20.+17.*one;
-  let hung=y+.42*abs(x);
-  let tier=.5+.5*sin(hung*2.6+6.*one+2.*noise(vec2f(k*3.1,hung*.7)));
-  let reach=(4.6-.045*max(0.,y-low))*smoothstep(low-3.,low+7.,y)*(.55+.45*tier);
-  let lace=.62*noise(vec2f(x*.95+k*17.,hung*2.1))+.38*noise(vec2f(x*2.3,hung*4.6+k*11.));
-  let leaves=smoothstep(.02,.26,lace-mix(.26,.80,saturate(abs(x)/max(.2,reach))))*step(.2,reach);
+  let out=abs(x);
+  let bend=.30+.35*two;
+  let rung=(y+bend*out+.012*out*out)/3.3+1.3*noise(vec2f(k*3.1,y*.13))+select(0.,.47,x>0.)+7.*one;
+  let bough=floor(rung)+53.*k+select(0.,19.,x>0.);
+  let load=hash(bough+.71);
+  let long=(2.6+5.2*hash(bough+5.3))*smoothstep(low-2.,low+9.,y)*(1.-.62*smoothstep(low+12.,82.,y));
+  let along=saturate(out/max(.3,long));
+  let rag=noise(vec2f(x*1.15+k*17.,y*.8))-.5+.7*(noise(vec2f(x*3.1+k*5.,y*2.3))-.5);
+  let deep=(.07+(.22+.52*load)*sqrt(along)*(1.-along*along))*max(0.,1.+2.4*rag);
+  let below=(fract(rung)-.5-.66*(hash(bough+9.1)-.5))*3.3;
+  let edge=max(.09,.7*coarse);
+  let steep=abs(dir.y)/length(dir.xz);
+  let leaves=(1.-smoothstep(deep-edge,deep+edge,abs(below+.35*deep)))*step(.24,load)*step(.3,long)
+    *mix(.35,1.,smoothstep(.34,.50,noise(vec2f(x*2.3+k*11.,y*2.9))))
+    *(1.-smoothstep(.86,1.,along))*(1.-smoothstep(.30,.65,coarse))*(1.-smoothstep(.55,1.25,steep));
   // Never close to the eye, which can stand near a ring.
   let off=smoothstep(26.,44.,w*length(dir));
   return vec3f(max(wood,.86*leaves)*smoothstep(-1.,7.,y)*off,w,wood);
 }
 @fragment fn redAirFS(v:RedAirView)->ZonePixel{
   let dir=mistRay(v.uv);
+  let fine=length(fwidth(dir))/1.4;
   let w=mistBehind(v.pos.xy,dir);
   let deep=log(RED_AIR_FAR/RED_AIR_NEAR);
   let whole=mistSample(v.uv,sat(log(max(1.,w/RED_AIR_NEAR))/deep));
@@ -136,7 +155,7 @@ fn redRing(dir:vec3f,ring:vec3f)->vec3f{
   if(much>0.&&w>26.){
     let shade=skyTint()*(.33+.67*g.ambient.x)*.022;
     for(var i=0;i<3;i++){
-      let one=redRing(dir,RED_RINGS[i]);
+      let one=redRing(dir,RED_RINGS[i],fine);
       let cover=one.x*much;
       if(cover<=.002||one.y>=w){continue;}
       let air=mistSample(v.uv,sat(log(max(1.,one.y/RED_AIR_NEAR))/deep));

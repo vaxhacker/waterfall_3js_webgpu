@@ -150,6 +150,13 @@ fn redFuzz(p:vec3f,n:vec3f,damp:f32,pixel:f32)->vec4f{
   return vec4f(mix(vec3f(.018,.028,.005),vec3f(.125,.172,.028),saturate(.12+.62*tuft+.55*(tip-.4))),cover);
 }
 
+// Whether a place on the trunk lies in the mouth of its cave, where the bark is
+// left out. It takes no derivatives; pixel is the metres that a pixel covers.
+fn redFootGone(q:RedPoint,pixel:f32)->bool{
+  let t=q.t;
+  if(!redBurnt(t)||q.above>6.*t.foot.w){return false;}
+  return redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel)<1.;
+}
 // Change the bark where the foot, the fire and the ground have worked on it.
 fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   var m=bark;
@@ -171,7 +178,6 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   if(redBurnt(t)){
     let side=redTurn(q.a-t.own.z-redMouthLean(t,q.above));
     let mouth=redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel);
-    if(mouth<1.){discard;}
     // Soot runs up the trunk in tongues above the mouth and rims it.
     let v=q.above/(R*mix(1.6,4.6,t.own.w));
     let flame=abs(side)/redMouthWide(t,1.,1.)*(.42+.55*v)+v+.95*(noise(vec2f(side*R*4.3+salt,q.above*.42))-.5)+.35*(noise(vec2f(side*R*15.-salt,q.above*1.5))-.5);
