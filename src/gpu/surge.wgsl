@@ -221,8 +221,11 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
   let at=p.along/size.x-beat.y;
   let local=fract(at)*size.x;
   let first=floor(at)-beat.x;
+  // One more can reach up here from below, with a soft front or the shadow under
+  // it. Left out, it would end in a level line across the falls.
+  let last=select(-1,-2,surgeKinds&&local<.5*size.x);
   // Large ones hang and trail across more of their neighbours.
-  for(var i=i32(ceil(k.need.z*max(1.,grow)));i>=-1;i--){
+  for(var i=i32(ceil(k.need.z*max(1.,grow)));i>=last;i--){
     // Two sets of lanes overlap by half and take turns, so that each front
     // covers its neighbours. A lane holds one surge every other turn.
     let turn=2.*first+f32(i);
