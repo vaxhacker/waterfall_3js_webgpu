@@ -1899,6 +1899,8 @@ function gliding(t, made = recorded()) {
   t.mock.method(performance, 'now', () => now)
   t.mock.method(Date, 'now', () => 1e12 + now)
   labDocument.nextFrame = undefined
+  globalThis.cancelAnimationFrame = () => { labDocument.nextFrame = undefined }
+  t.after(() => { delete globalThis.cancelAnimationFrame })
   return Object.assign(made, {
     glide(to, seconds) { glides.start(new Map(Object.entries(to).map(([key, value]) => [key, { to: value, seconds }]))) },
     /** Until everything has arrived, or for some seconds. */
