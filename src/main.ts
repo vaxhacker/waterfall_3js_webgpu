@@ -1403,7 +1403,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         { from: lab.settings, to: held ? { ...arrival, ...carried(held.keys(), lab.settings, arrival) } : arrival }
       if (blend) {
         // Rock does not go along. A glide of it would hold up the tour for as long as it lasts.
-        this.glides.stop(rock)
+        if (this.newRock) this.glides.stop(rock)
         this.waitingForMorph = lab.stage.lacking(lab.settings, blend.from, blend.to)
         if (this.waitingForMorph) return
       }
