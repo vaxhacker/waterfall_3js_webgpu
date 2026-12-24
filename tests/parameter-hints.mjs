@@ -1,24 +1,20 @@
 import assert from 'node:assert/strict'
+import { explorerRows } from './explorer-rows.mjs'
 import { checkStudioDiscovery } from './studio-discovery.mjs'
 
-// Exercise keyboard and pointer delivery through the nested Lit roots, including
-// the tab picker that also has persistent instructions for screen readers.
-export async function checkParameterHints(page, panel) {
-  const button = (name) => panel.getByRole('button', { name, exact: true })
-  const find = panel.getByLabel('Search settings', { exact: true })
+// Exercise keyboard and pointer delivery through the nested Lit roots.
+export async function checkParameterHints(page) {
+  const { el: panel, search: find, open: folder, button } = explorerRows(page)
   const tooltip = page.getByRole('tooltip')
   const open = button('Open audio input & sidechain')
-  const sound = button('Sound')
-  await sound.click()
-  assert.equal(await sound.getAttribute('aria-pressed'), 'true')
-  const source = open
-  await source.hover()
+  await folder('Input')
+  await open.hover()
   await tooltip.waitFor()
   assert.match(await tooltip.innerText(), /microphone/)
-  await source.press('Escape')
+  await open.press('Escape')
   await tooltip.waitFor({ state: 'hidden' })
 
-  await button('Favorites').click()
+  await folder('~favorites')
   for (const text of ['mic', 'Tab audio', 'Audio visualizer']) {
     await find.fill(text)
     await open.waitFor()
@@ -61,6 +57,6 @@ export async function checkParameterHints(page, panel) {
     await settings.evaluate((el) => (el.settings = undefined))
     await page.setViewportSize(previous)
   }
-  await button('Quick').click()
-  await checkStudioDiscovery(page, panel)
+  await folder('~scene')
+  await checkStudioDiscovery(page)
 }

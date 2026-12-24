@@ -12,7 +12,6 @@ const bundle = async () => (await build({
     contents: `
       import './src/ui/identity'
       import './src/ui/tip'
-      import './src/ui/inspector'
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
       import {openBodies} from './src/ui/tree-view'
@@ -46,7 +45,7 @@ const bundle = async () => (await build({
         document.querySelector('main').replaceChildren(el)
         return el
       }
-      // Keeps settings the way main.ts does, for the panel and the explorer.
+      // Keeps settings the way main.ts does.
       window.drive=(el,settings)=>{
         const set=s=>{el.base=s;el.settings=s}
         el.floodMonitor=new Simulation();el.paused=true
@@ -510,9 +509,9 @@ async function foldersAlone(page) {
   await f.getByText('This scene does not use it right now.').waitFor()
 }
 
-/** Every folder of the Simulation panel, compared with the same place in the
- * explorer. This reads what both have on screen, so a control added to one of
- * them alone fails here. */
+/** Every folder on its own, compared with the same place in Explorer, wide and
+ * in one column. This reads what is on screen, so a folder that Explorer
+ * leaves out fails here. */
 async function nothingIsMissing(page) {
   await page.evaluate(installInventory)
   const states = [
@@ -523,57 +522,37 @@ async function nothingIsMissing(page) {
   ]
   const totals = []
   for (const patch of states) {
-    const panel = await page.evaluate(async (patch) => {
-      const el = mount('flow-inspector', { scene: 'Test scene' })
-      drive(el, model.applyPatch({ ...model.defaults }, patch))
+    const drawn = await page.evaluate(async (patch) => {
       const folders = {}
-      // Read the panel's own navigation, so a new tab cannot be overlooked.
-      await settle(el)
-      // Quick is a view of its own here, drawn by the same scene-recipe.
-      const tabs = [...el.shadowRoot.querySelectorAll('nav button')].map((b) => b.textContent.trim()).filter((tab) => tab !== 'Quick')
-      for (const tab of tabs) {
-        el.tab = tab
-        el.expanded = ''
+      for (const [top, pieces] of model.simulationPieces) for (const { place, folder } of pieces) {
+        const el = mount('simulation-folder', { place, folder })
+        drive(el, model.applyPatch({ ...model.defaults }, patch))
         await settle(el)
-        const article = () => el.shadowRoot.querySelector('article')
-        const titles = [...el.shadowRoot.querySelectorAll('.advanced')].map((b) => b.dataset.group)
-        const closed = inventory([article()])
-        folders[tab] = closed.filter((x) => !titles.some((t) => x === `button ${t}`))
-        for (const title of titles) {
-          el.expanded = title
-          await settle(el)
-          folders[`${tab} › ${title}`] = inventory([article()]).filter((x) => !closed.includes(x))
-        }
+        folders[folder && place !== 'Sound' ? `${top} › ${folder}` : top] = inventory([el.shadowRoot])
       }
       return folders
     }, patch)
-    const missing = await page.evaluate(async ({ patch, panel }) => {
+    const missing = await page.evaluate(async ({ patch, drawn }) => {
       const missing = []
       for (const width of [560, 380]) {
-      const el = explore(model.applyPatch({ ...model.defaults }, patch), undefined, 'Test scene', width)
-      await settle(el)
-      for (const [place, wanted] of Object.entries(panel)) {
-        const id = place === 'Sound' ? undefined : place.replace('Sound › ', '')
-        // The Sound tab is two doors, to Input and to the mixer.
-        const bodies = []
-        for (const one of id ? [id] : ['Input', 'Mixer']) {
-          await window.place(el, one)
-          const shown = width === 560 ? folders(el) : el.shadowRoot.querySelector(`[slot="${one}"] settings-folders`)
-          if (shown) bodies.push(...inventory([shown.shadowRoot.querySelector('setting-folder').shadowRoot]))
+        const el = explore(model.applyPatch({ ...model.defaults }, patch), undefined, 'Test scene', width)
+        await settle(el)
+        for (const [id, wanted] of Object.entries(drawn)) {
+          await place(el, id)
+          const shown = width === 560 ? folders(el) : el.shadowRoot.querySelector(`[slot="${id}"] settings-folders`)
+          const found = new Set(shown ? inventory([shown.shadowRoot.querySelector('setting-folder').shadowRoot]) : [])
+          missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${width} ${id}: ${x}`))
         }
-        const found = new Set(bodies)
-        missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${width} ${place}: ${x}`))
-      }
       }
       return { missing, edits: explorer().edits.length }
-    }, { patch, panel })
+    }, { patch, drawn })
     assert.deepEqual(missing, { missing: [], edits: 0 }, JSON.stringify(patch))
-    totals.push(Object.values(panel).flat().length)
+    totals.push(Object.values(drawn).flat().length)
   }
   return totals
 }
 
-/** Every setting that lives in the Simulation panel has a control that works.
+/** Every setting that lives in Explorer has a control that works.
  * Most are in the folders. The rest depend on the scene, and a jump to one of
  * those has to find it anyway, without changing the scene. */
 async function everySettingIsReachable(page) {
@@ -611,7 +590,7 @@ async function everySettingIsReachable(page) {
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
   // 58 particle settings moved to DRYFT and the moonbow slider moved to Moonbeamz.
-  assert.ok(result.all >= 1112, `${result.all} settings live in the Simulation panel`)
+  assert.ok(result.all >= 1112, `${result.all} settings live in Explorer`)
   return result
 }
 
@@ -658,9 +637,13 @@ async function views(page) {
   await x.getByText('1 setting changed since Side B loaded.').waitFor()
   await x.evaluate((el) => { el.origin = el.base = el.settings = model.preset(0); el.scene = 'Hidden Sanctuary' })
 
-  // Favorites are the panel's pins.
+  // Favorites are the pins of every window.
   await click('~scene')
-  const pinned = await x.evaluate((el) => el.shadowRoot.querySelector('scene-recipe').shadowRoot.querySelector('button.pin').getAttribute('aria-label'))
+  // One that has an app, so that its marks have a way there.
+  const pinned = await x.evaluate((el) => {
+    const apps = new Set(Object.keys(model.defaults).filter((key) => model.settingPlace(key, el.base).window === 'apps').map((key) => `Pin ${model.settingLabel(key)}`))
+    return [...el.shadowRoot.querySelector('scene-recipe').shadowRoot.querySelectorAll('button.pin')].map((pin) => pin.ariaLabel).find((name) => apps.has(name))
+  })
   await x.getByRole('button', { name: pinned, exact: true }).click()
   await count('~favorites', 1)
   await click('~favorites')
@@ -668,20 +651,20 @@ async function views(page) {
   const pinnedKey = await x.locator('setting-row').first().evaluate((el) => el.field)
   const stored = await page.evaluate(() => Object.keys(localStorage))
   const keys = await page.evaluate(async () => {
-    const panel = document.createElement('flow-inspector')
-    drive(panel, model.preset(0))
-    document.querySelector('main').append(panel)
-    await settle(panel)
-    const pins = [...panel.pins]
-    panel.dispatchEvent(new CustomEvent('pin-setting', { detail: 'wind' }))
-    await settle(panel)
+    const other = Object.assign(document.createElement('settings-explorer'), { origin: model.preset(0) })
+    drive(other, model.preset(0))
+    document.querySelector('main').append(other)
+    await settle(other)
+    const pins = [...other.pins]
+    other.dispatchEvent(new CustomEvent('pin-setting', { detail: 'wind' }))
+    await settle(other)
     await settle(window.x)
     const both = [...window.x.pins]
-    panel.remove()
+    other.remove()
     return { pins, both }
   })
-  assert.deepEqual(keys.pins, [pinnedKey], 'Simulation received the exact pin from the explorer')
-  assert.deepEqual(new Set(keys.both), new Set([pinnedKey, 'wind']), 'both pins show in the explorer')
+  assert.deepEqual(keys.pins, [pinnedKey], 'another view received the exact pin')
+  assert.deepEqual(new Set(keys.both), new Set([pinnedKey, 'wind']), 'both pins show here')
   assert.equal(stored.filter((key) => key !== 'cascade.explorer.v1').length, 1, `pins keep their one storage key: ${stored}`)
 
   // Tags: add from any control, find by tag, go to its folder, rename, delete.
@@ -1732,7 +1715,7 @@ async function oneColumn(browser, code, errors) {
   await click('World')
   assert.deepEqual(await openRows(), [])
 
-  // The controls between the folders are where Simulation has them.
+  // The controls between the folders come first, as drawn.
   const order = (id, control) => x.evaluate((el, [id, control]) => {
     const folder = el.shadowRoot.querySelector('tree-view').shadowRoot.querySelector(`[data-id="${id}"] ul`).getBoundingClientRect()
     return el.shadowRoot.querySelector(`[slot="${id}"]`).getBoundingClientRect().top < folder.top ? 'first' : 'last'
@@ -1948,7 +1931,7 @@ export async function checkExplorer(browser) {
   await onPhones(browser, code, errors)
   await oneColumn(browser, code, errors)
   assert.deepEqual(errors, [])
-  console.log(`Explorer: ${all} Simulation settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
+  console.log(`Explorer: ${all} settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

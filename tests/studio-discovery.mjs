@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict'
+import { explorerRows } from './explorer-rows.mjs'
 
 const focused = (target) => target.evaluate((el) => el.matches(':focus'))
 
-export async function checkStudioDiscovery(page, panel) {
-  const find = panel.getByRole('searchbox', { name: 'Search settings' })
-  const button = (name) => panel.getByRole('button', { name, exact: true })
-  for (const [query, tab, role, name] of [
+export async function checkStudioDiscovery(page) {
+  const { el: panel, search: find, row, open, button } = explorerRows(page)
+  for (const [query, place, role, name] of [
     ['branches', 'World', 'slider', 'Branching density'],
     ['wet patterns', 'World', 'slider', 'Wet patterns'],
   ]) {
     await find.fill(query)
     await panel.locator('control-path button.path').first().press('Enter')
     assert.equal(await find.inputValue(), '')
-    assert.equal(await button(tab).getAttribute('aria-pressed'), 'true')
+    assert.equal(await row(place).getAttribute('aria-expanded'), 'true')
     const target = panel.getByRole(role, { name, exact: true })
     await target.waitFor()
     assert.ok(await focused(target), query)
@@ -72,7 +72,7 @@ export async function checkStudioDiscovery(page, panel) {
   await input.evaluate(el=>el.remove())
 
   await panel.evaluate((el) => {
-    el.settings = { ...window.model.defaults, routes: { flow: 1 }, routeAmounts: { flow: { 1: -0.34 } } }
+    window.model.show(el, { ...window.model.defaults, routes: { flow: 1 }, routeAmounts: { flow: { 1: -0.34 } } })
   })
   await panel.evaluate(el => el.addEventListener('open-apps', e => { el.opened = e.detail }, { once: true }))
   await find.fill('LFO B · Depth')
@@ -80,20 +80,20 @@ export async function checkStudioDiscovery(page, panel) {
   assert.equal(await panel.evaluate(el => el.opened), 'depthB')
   assert.deepEqual(await panel.evaluate(el => el.settings.routeAmounts), { flow: { 1: -0.34 } })
   await find.fill('')
-  await panel.evaluate((el) => (el.settings = { ...window.model.defaults }))
-  await button('Quick').click()
+  await panel.evaluate((el) => void window.model.show(el, { ...window.model.defaults }))
+  await open('~scene')
   await checkLandscapeSearch(page, panel, find)
   await checkCompactRouting(page)
 }
 
-// The whole inspector scrolls on a short screen. A result should be visible
-// without relying on Playwright to scroll an off-screen path into view.
+// On a short screen a result should be visible without relying on Playwright
+// to scroll an off-screen path into view.
 async function checkLandscapeSearch(page, panel, find) {
   const previous = page.viewportSize()
   const style = await panel.evaluate((el) => el.style.cssText)
   try {
     await page.setViewportSize({ width: 568, height: 320 })
-    await panel.evaluate((el) => (el.style.cssText = 'width:544px;max-height:157px'))
+    await panel.evaluate((el) => (el.style.cssText = 'width:300px;height:157px'))
     await find.fill('no-such-setting')
     await find.fill('grain size')
     const row = await panel.locator('control-path button.path').first().boundingBox()

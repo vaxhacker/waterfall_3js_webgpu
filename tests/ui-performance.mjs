@@ -19,11 +19,10 @@ export async function profileInterface(page) {
       const percentile = (p) => Number(samples[Math.floor(count * p)].toFixed(3))
       results[name] = { samples: count, batch, medianMs: percentile(0.5), p95Ms: percentile(0.95) }
     }
-    const panel = document.querySelector('flow-inspector')
-    panel.tab = 'World'
-    panel.expanded = 'Palm trees'
-    await panel.updateComplete
-    const slider = [...panel.shadowRoot.querySelectorAll('flow-slider')].find((s) => s.param === 'wind')
+    const { defaults, readFolder, show } = window.model
+    const panel = document.querySelector('settings-explorer')
+    const drawn = await readFolder(panel, 'World › Palm trees')
+    const slider = drawn.flatMap((root) => [...root.querySelectorAll('flow-slider')]).find((s) => s.param === 'wind')
     const input = slider.shadowRoot.querySelector('input')
     let direction = true
     await measure(
@@ -52,11 +51,8 @@ export async function profileInterface(page) {
       10,
     )
     rack.remove()
-    panel.tab = 'Quick'
-    panel.settings = { ...window.model.defaults }
-    panel.expanded = ''
-    panel.time = 1
-    await panel.updateComplete
+    show(panel, { ...defaults })
+    await readFolder(panel, '~scene')
     let library
     await measure('Open gallery', async () => {
       library = document.createElement('preset-browser')
