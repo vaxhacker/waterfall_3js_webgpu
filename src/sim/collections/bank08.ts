@@ -863,7 +863,7 @@ export const bank08 = {
     audioPredelay: 52,
   },
   'Four Stacks': {
-    realHeight: 40, realPace: 1, realSurges: 1, surgeKind: 'Rolls', surgeSize: 0.8,
+    realHeight: 40, realPace: 1, realSurges: 1,
     frameY: 7.04,
     frameX: -0.26,
     skyPower: 0.4,
