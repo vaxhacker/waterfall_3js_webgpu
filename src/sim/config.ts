@@ -392,10 +392,10 @@ const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOw
 
 /** Whether settings read from a link or file differ from their scene. */
 export function differsFromPreset(index: number, settings: Settings) {
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
   const original = preset(index)
-  return Object.keys(changes).some((key) => !isLater(key)) ||
-    Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
+  const { $mix, lfoClock, ...changes } = presetPatch(index, settings, original)
+  // A patch also holds values that the scene has itself, and leaves out some that it has not.
+  return (Object.keys({ ...changes, ...laterDefaults }) as (keyof Settings)[]).some((key) => !same(settings[key], original[key]))
 }
 
 /** For JSON.stringify. Leaves later settings that are off out of a scene's
@@ -425,6 +425,7 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
   return changes(Object.assign(presetView(index), edits), sorted, original)
 }
 
+const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
 function changes(settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
   const values = Object.fromEntries(
     keys
@@ -432,8 +433,7 @@ function changes(settings: Settings, keys: (keyof Settings)[], original: Readonl
         if (k === 'hardFloor' && original.hardFloor) return true
         const value = settings[k]
         if (isLater(k)) return value !== laterDefaults[k]
-        if (value === original[k]) return false
-        return typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(original[k])
+        return !same(value, original[k])
       })
       .map((k) => [k, settings[k]]),
   )
