@@ -69,6 +69,6 @@ test('cold exposure puts ice back, and the reason says so', () => {
 })
 
 test('every setting of the Ice waterfall folder belongs to Icicle', () => {
-  assert.equal(new Set(m.icicleKeys).size, 14)
+  assert.equal(new Set(m.icicleKeys).size, 18)
   for (const key of m.icicleKeys) assert.equal(m.instrumentFor(key), 'icicle', key)
 })

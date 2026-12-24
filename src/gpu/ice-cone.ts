@@ -1,5 +1,6 @@
 import { hasIceCone, iceAge } from '../sim/ice-cone'
-import { columnIcicles, frozenGround, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
+import { columnIcicles, drips, frozenGround, seepIcicles, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
+import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
 import { riverFlow } from '../sim/discharge'
@@ -31,10 +32,14 @@ const floats = 16
 export function packIcicles(icicles: readonly Icicle[]) {
   const data = new Float32Array(icicles.length * floats)
   icicles.forEach((i, k) => data.set([
-    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth,
+    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0,
   ], k * floats))
   return data
 }
+
+/** What the stream leaves in its ice. Every spring carries a little iron and
+ * peat. Stained water carries more. */
+const carried = (s: Settings) => .16 + .7 * ('stainTannin' in s ? Number(s.stainTannin) : 0)
 
 const levels = [
   { sides: 7, rings: 14, cells: 96, detail: .45 },
@@ -54,6 +59,7 @@ export class IceConeDraw {
   private place = ''
   private path: WaterPath | undefined
   private grown = ''
+  private face: Float32Array | undefined
   /** Changes with the ice, so the sun redraws its shadow. */
   revision = 0
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
@@ -61,7 +67,7 @@ export class IceConeDraw {
     this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frame } }] })
   }
   /** `level` is how far the pool stands above its normal height. */
-  update(s: Settings, level: number, quality: number, fall: number) {
+  update(s: Settings, terrain: Terrain, level: number, quality: number, fall: number) {
     if (!hasIceCone(s)) {
       this.count = 0
       this.spread = false
@@ -85,15 +91,22 @@ export class IceConeDraw {
       ground.along[0], ground.along[1], ground.half, ground.crater,
       ground.cover, ground.lead, level, age,
       ground.hole.x, ground.hole.z, ground.hole.radius, s.frost / 100,
-      Math.min(1, Math.max(0, s.airTemp / 6)), .3, fall, s.iceDrip,
+      Math.min(1, Math.max(0, s.airTemp / 6)), carried(s), fall, s.iceDrip,
       size.sides, size.rings, size.cells, 0,
     ]))
+    const face = terrain.face
+    if (face !== this.face) {
+      this.face = face
+      this.grown = ''
+    }
     const grown = [place, quality, Math.round(age * 2000), s.iceColumn, s.iceCone, s.iceConeWidth, s.iceSeeps, s.iceRidge, s.icicles,
-      s.iceGlaze, s.frost].join()
+      s.iceGlaze, s.frost, !s.iceDrip].join()
     if (grown === this.grown) return
     this.grown = grown
     this.revision++
     const icicles = columnIcicles(s, path, age, size.detail)
+    if (face) icicles.push(...seepIcicles(s, (x, d) => faceHeight(face, x, d), path, level, age, size.detail))
+    if (s.iceDrip) icicles.push(...drips(icicles, level))
     this.count = icicles.length
     if (!this.count) return
     if (this.count > this.room) {

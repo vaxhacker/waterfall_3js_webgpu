@@ -1420,7 +1420,7 @@ export class Renderer {
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
-    this.iceCone?.update(s, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, fallTime(s))
+    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, fallTime(s))
     const iceCone = this.iceCone?.active ? this.iceCone : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)

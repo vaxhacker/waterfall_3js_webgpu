@@ -5,7 +5,7 @@ import type { Settings } from '../sim/settings'
 /** The ice settings, in the order the Ice waterfall folder lists them. */
 export const icicleKeys = [
   'freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip',
-  'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency',
+  'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency', 'iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps',
 ] as const satisfies readonly (keyof Settings)[]
 export type IcicleKey = (typeof icicleKeys)[number]
 

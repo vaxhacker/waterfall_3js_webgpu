@@ -10,7 +10,7 @@ export const iceCone = defineDials({
     'Pile up the spray that freezes under the falls. At full height the cone reaches most of the way to the lip. It grows with Frozen fraction and Cold exposure.'],
   iceConeWidth: [1, 'Cone width', .5, 2, .01, '×',
     'Spread the cone of frozen spray, or keep it steep and narrow. Needs Frozen spray.'],
-  iceSeeps: [0, 'Icicles on the rock', 0, 1, .01, '×',
+  iceSeeps: [0, 'Rock icicles', 0, 1, .01, '×',
     'Hang rows of thick icicles where water seeps out of the rock beside the falls.'],
 })
 
