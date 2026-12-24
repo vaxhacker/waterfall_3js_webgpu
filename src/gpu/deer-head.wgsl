@@ -304,8 +304,8 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
     rough=mix(rough,.4,wet);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.9,wet)*fur*open;
-    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.35*wet;}
+    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.45,wet)*fur*open;
+    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.12*wet;}
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
