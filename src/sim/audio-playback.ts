@@ -95,9 +95,9 @@ export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
 }
 
 /** Says when two scenes at once are too much for this computer. Call it with
- * every frame, and with `both` while a blend plays two. A quarter of a second
- * lost in one blend is enough. It is tried again after five minutes, then
- * after twenty, and so on. */
+ * every frame, and with `both` while a blend plays two. A fifth of a second
+ * lost in one blend is enough, which is three of the longest buffers. It is
+ * tried again after five minutes, then after twenty, and so on. */
 export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
   let before = 0, wall: number | undefined, clock = 0, behind = 0
   let until = -Infinity, rest = 300_000
@@ -117,7 +117,7 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
     }
     wall = now
     clock = time
-    if (lost - before < 0.25 && behind < 0.25) return false
+    if (lost - before < 0.2 && behind < 0.25) return false
     until = now + rest
     rest *= 4
     wall = undefined

@@ -78,6 +78,13 @@ export function playbackTests({
       assert.equal(check(false, now + 18 * minute), true)
       assert.equal(check(false, now + 21 * minute), false)
     }
+    // Chrome counts whole buffers, here of 80 ms.
+    const ctx = { currentTime: 0, playbackStats: { totalDuration: 5, underrunEvents: 1, underrunDuration: 1 } }
+    const check = watchBlends(ctx)
+    assert.deepEqual([0, 0.08, 0.16, 0.24].map((lost, i) => {
+      ctx.playbackStats.underrunDuration = 1 + lost
+      return check(true, i * 20)
+    }), [false, false, false, true])
   })
 
   test('output underruns come only from observed browser playback', () => {
