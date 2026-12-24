@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export * from './src/sim/shared-document'
       export * from './src/sim/flashes'
       export * from './src/sim/gist'
+      export { plainText } from './src/sim/plain-text'
       export * from './src/sim/incoming'
       export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
       export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'

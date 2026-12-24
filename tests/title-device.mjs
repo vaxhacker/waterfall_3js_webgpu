@@ -157,7 +157,7 @@ export async function checkTitles(browser) {
   await text.fill('  ')
   assert.equal(await last(), null, 'a space is no text')
   await text.fill('First Snow')
-  assert.deepEqual(await last(), { text: 'First Snow', style: 'bulletin', size: 'Large', hold: 4 })
+  assert.deepEqual(await last(), { text: 'First Snow', style: 'bulletin', place: undefined, size: 'Large', hold: 4 })
 
   if (!await fields.locator('title-sample').count()) await fields.locator('summary').click()
   for (const [width, columns] of [[1000, 4], [730, 4], [480, 2], [304, 2]]) {

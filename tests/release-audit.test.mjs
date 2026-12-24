@@ -1246,6 +1246,62 @@ test('a built-in tour started from another window keeps the follow action chosen
   assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [m.musicTour.name, 'Random'])
 })
 
+test('the title belongs to the start of a tour, and goes from one tour to the next', (t) => {
+  shelf(t)
+  const intro = (text) => ({ ...m.plainLook, text })
+  const [first, second] = [m.withIntro(short, intro('One')), m.withIntro(long, intro('Two'))]
+  const { shell, lab, run } = watching(first)
+  const seen = []
+  const look = () => {
+    const { start, intro: title } = shell.titles.read()
+    if (start !== seen.at(-1)?.start) seen.push({ start, text: title?.text })
+    return start
+  }
+  const began = look()
+  assert.ok(began)
+  for (const step of [() => run(5), () => shell.jumpToCue(1), () => shell.stepCue(-1), () => shell.holdTour(), () => shell.holdTour()]) {
+    step()
+    assert.equal(look(), began, 'not at a later stop, nor on another lap')
+  }
+  shell.playNext(second)
+  run(4)
+  assert.notEqual(look(), began)
+  shell.stopTour()
+  look()
+  shell.load(3)
+  look()
+  shell.playTour(first)
+  look()
+  assert.deepEqual(seen.map(({ text }) => text), ['One', 'Two', undefined, 'One'])
+  // From the marker of the editor, a title only at the very beginning.
+  const play = (index, offset) => {
+    shell.playFromMarker({ detail: { tour: second, index, offset } })
+    return !!look()
+  }
+  assert.deepEqual([play(0, 0), play(0, 0.4), play(1, 0)], [true, false, false])
+  // A tour in the middle goes on without one after a reload. One that waits still has its title to come.
+  const again = watching()
+  again.shell.restoreSession(shell.snapshot())
+  assert.deepEqual([again.shell.tour.tour.intro.text, again.shell.titles.read().start], ['Two', undefined])
+  shell.stopTour()
+  shell.cueTour({ detail: first })
+  assert.equal(look(), undefined)
+  shell.startFromLibrary({ detail: first })
+  assert.ok(look())
+  assert.equal(lab.ready, true)
+})
+
+test('a built-in tour with another title keeps the follow action chosen for it', (t) => {
+  const [first] = m.tours
+  const { kept } = shelf(t, m.withIntro(first, undefined))
+  const { shell } = watching(m.withIntro(first, { ...first.intro, text: 'Another' }))
+  shell.followTour({ ...shell.tour.tour, loop: false })
+  assert.deepEqual([shell.tour.tour.loop, shell.tour.tour.intro.text], [false, 'Another'])
+  assert.equal(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name].loop, false)
+  const [own] = m.tourShelf(kept.get('cascade.tours.v1')).tours
+  assert.deepEqual([own.loop, own.intro], [false, undefined], 'the saved one keeps its own title, which is none')
+})
+
 test('a built-in tour saved under its own name keeps one follow action for both', (t) => {
   const [first] = m.tours
   const { kept } = shelf(t, briefly('Above', 0, 2), { ...first, loop: false }, briefly('Below', 0, 2))

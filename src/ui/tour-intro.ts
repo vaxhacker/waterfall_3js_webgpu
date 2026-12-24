@@ -19,6 +19,8 @@ interface Option {
 /** The title that shows once when a tour starts. Its look folds away.
  *
  * @fires intro-change the new title, or null for none
+ * @fires intro-typed when the text field is left. Focus that moves on within
+ *   this element sends nothing out by itself.
  * @fires show-intro to play the title over the scene that is on
  */
 export class TourIntro extends LitElement {
@@ -66,7 +68,8 @@ export class TourIntro extends LitElement {
     const intro = readIntro(this.tour.intro)
     return html`<label class="text" data-tip="Shows once when the tour starts. Leave it empty for none.">Intro text
         <input type="text" maxlength=${maxIntro} placeholder="None" autocomplete="off" .value=${this.tour.intro?.text ?? ''}
-          @input=${(e: Event) => this.change({ text: (e.currentTarget as HTMLInputElement).value })}></label>
+          @input=${(e: Event) => this.change({ text: (e.currentTarget as HTMLInputElement).value })}
+          @blur=${() => emit(this, 'intro-typed', null)}></label>
       ${intro ? html`<button type="button" @click=${() => emit(this, 'show-intro', intro)}>${icon('eye', 15)}Show now</button>
         <details @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
           <summary>${titleStyles[intro.style].name}</summary>

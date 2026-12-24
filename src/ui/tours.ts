@@ -775,7 +775,7 @@ export class TourEditor extends LitElement {
             @change=${() => this.updateDraft({ openMacros: !draft.openMacros })}/>Open Macros on play
         </label>
       </div>
-      <tour-intro .tour=${draft} @intro-change=${this.introduce}></tour-intro>
+      <tour-intro .tour=${draft} @intro-change=${this.introduce} @intro-typed=${() => this.finish()}></tour-intro>
       <follow-action .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
       ${cache(this.json === null ? html`
         <tour-sequence .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}

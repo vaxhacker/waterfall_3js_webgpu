@@ -209,7 +209,7 @@ const appsButton = bench(async (fixture, page) => {
   await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
 })
 
-const names = bench(async (fixture, page) => {
+const titleRoom = bench(async (fixture, page) => {
   await (await import('./title-device.mjs')).checkTitleRoom(fixture, page)
 })
 
@@ -225,7 +225,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, names }),
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom }),
     launch, ...sharing.others, header, pullouts, previews,
   },
 })

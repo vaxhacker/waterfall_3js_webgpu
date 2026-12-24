@@ -37,7 +37,7 @@ export const intros: Readonly<Record<string, Intro>> = {
   'After Hours': title('After Hours', 'motel', 'Bottom'),
   'Other Frequencies': title('Other Frequencies', 'tape', undefined, 15),
   'Divine Moment of Truth': title('Divine Moment of Truth', 'kingdom'),
-  'Into K-Space': title('Into K-Space', 'film', 'Top'),
+  'Into K-Space': title('Into K-Space', 'film', 'Bottom'),
   'Moonfall': title('Moonfall', 'kingdom', 'Bottom'),
   'Cloud Terraces': title('Cloud Terraces', 'kingdom', 'Bottom'),
   'The Grand Tour': title('The Grand Tour', 'bulletin'),
