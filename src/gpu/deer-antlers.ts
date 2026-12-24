@@ -124,9 +124,11 @@ function limbsOf({ beam, radius, palm, plane, tines }: Antler, age: number, seed
   // A first pair is short spikes. Later ones keep the line of the beam and grow longer and thicker.
   const grown = mix(0.2, 1, smooth(0.02, 0.95, age)), stout = mix(0.42, 1, smooth(0, 1, age))
   const broad = smooth(0.42, 0.95, age), lean = 1.5 * grown * (chance(seed, side, 20) - 0.5)
+  const full = curveOf(beam.map(vec)).getLength(), spike = 1 - smooth(0.08, 0.4, age)
   const curve = curveOf(beam.map((p, i) => {
-    const bend = lean * (i / (beam.length - 1)) ** 2
-    return vec(p).multiplyScalar(grown * vary(0, 0.05)).add(new Vector3(bend, 0, -bend))
+    const along = i / (beam.length - 1), bend = lean * along ** 2
+    const straight = new Vector3(0.3, 0.92, 0.24 * along).multiplyScalar(0.8 * full * along)
+    return vec(p).lerp(straight, spike).multiplyScalar(grown * vary(0, 0.05)).add(new Vector3(bend, 0, -bend))
   }))
   const length = curve.getLength(), thick = (t: number) => stout * read(radius, t)
   const width = (t: number) => (palm ? broad * read(palm, t) : 0)
@@ -189,16 +191,20 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
       const rings = stations.map((t) => {
         const middle = curve.getPointAt(t), T = curve.getTangentAt(t), cm = t * long, [w, h] = size(t)
         const U = plane.clone().addScaledVector(T, -plane.dot(T)).normalize(), V = T.clone().cross(U)
+        // How fast it widens here, so that flares and tips are lit as they are shaped.
+        const before = max(0, t - 0.1 / long), after = min(1, t + 0.1 / long), [w0, h0] = size(before), [w1, h1] = size(after)
+        const run = (after - before) * long, collar = beam ? 0.4 * exp(-(((cm - 0.55) / 0.36) ** 2)) : 0
         return Array.from({ length: sides + 1 }, (_, k) => {
           const a = 2 * PI * k / sides, c = cos(a), s = sin(a)
           // The burr is a collar of knobs around the foot of the beam.
-          const knob = beam ? 0.42 * exp(-(((cm - 0.45) / 0.42) ** 2)) * (0.72 + 0.56 * chance(seed, 3 * side, k % sides)) : 0
+          const knob = collar * (0.75 + 0.5 * chance(seed, 3 * side, k % sides))
           // Long, shallow furrows that fade towards the polished tips. The shader cuts finer ones into them.
           const furrow = stalk ? 0 : 0.05 * (1 - smooth(0.45, 0.85, t)) * (sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed)) + 0.5 * sin(3 * a - 1.7 * sin(0.31 * cm + 4 * seed)))
           const swell = 1 + knob + furrow * (w > 2 * h ? 0.3 : 1)
+          const widens = (c * c * (w1 - w0) + s * s * (h1 - h0)) / run - (2 * h * knob * (cm - 0.55)) / 0.36 ** 2
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
-            n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
+            n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize().addScaledVector(T, -max(-1.5, min(1.5, widens))).normalize()), lay: turn(T),
             joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler,
             shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk || flat ? 0 : 0.45 * exp(-cm / 1.6)),
             // For the shader: once around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
@@ -212,12 +218,20 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
         face(a, b, c)
         face(b, d, c)
       }
-      const [first, ...cap] = rings.at(-1)!, [under, ...foot] = rings[0]!
-      for (let k = 0; k + 2 < sides; k++) {
-        face(first!, cap[k]!, cap[k + 1]!)
-        // Around the stalk the burr is closed from below.
-        if (beam) face(under!, foot[k + 1]!, foot[k]!)
-      }
+      const [first, ...cap] = rings.at(-1)!
+      for (let k = 0; k + 2 < sides; k++) face(first!, cap[k]!, cap[k + 1]!)
+      if (!beam) continue
+      // Around the stalk the burr is closed from below.
+      const down = curve.getTangentAt(0).negate(), [w] = size(0)
+      const U = plane.clone().addScaledVector(down, -plane.dot(down)).normalize(), V = U.clone().cross(down)
+      const under = Array.from({ length: sides }, (_, k) => {
+        const a = 2 * PI * k / sides
+        return mesh.add({
+          p: place(U.clone().multiplyScalar(1.1 * w * cos(a)).addScaledVector(V, 1.1 * w * sin(a))), n: turn(down), lay: turn(U),
+          joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler, shade: 0.5, thin: k / sides, spare: 0, own: 0,
+        })
+      })
+      for (let k = 1; k + 1 < sides; k++) face(under[0]!, under[k + 1]!, under[k]!)
     }
   }
 }
