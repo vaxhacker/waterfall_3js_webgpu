@@ -282,7 +282,7 @@ const huka: Fall = {
   summary: 'New Zealand’s longest river, squeezed through a slot of glued sand.',
   place: 'Taupō, New Zealand',
   region: 'oceania',
-  at: [-38.6509, 176.09],
+  at: [-38.6488, 176.09],
   river: 'Waikato',
   height: 11,
   width: 15,
