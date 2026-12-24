@@ -219,7 +219,7 @@ export class HardFloor {
   private feed(s: Settings, transit: CascadeTransit, dt: number, arrival?: number) {
     const tap = riverFlow(s)
     const flight = fallTime(s)
-    const flow = arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight, s)
+    const flow = arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight * transit.stretch, s)
     if (flow <= 0 || s.fallDirection === 0) return
     const shape = designerUniforms(s)
     const [span, arc, broad, site, ax, az, width, reach] = landingShape(s, shape)

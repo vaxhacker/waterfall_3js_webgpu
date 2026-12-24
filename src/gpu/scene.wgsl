@@ -671,7 +671,7 @@ fn shelfFilm(p:vec3f,fine:f32,pixel:f32)->f32{
     let hit=g.rockTrace[base];
     let width=g.rockTrace[base+1u].w;
     if(width<=0.||abs(p.x-hit.x)>1.6||p.y>hit.y+.38){continue;}
-    let flow=arrivalFlow(hit.w)*flowPulse(g.cascadePhase.x-hit.w*g.physics.z);
+    let flow=arrivalFlow(hit.w)*flowPulse(g.cascadePhase.x-hit.w*g.fallPace.z);
     let breadth=.17+.46*freeOutlet(jet+1u).y*g.cascade.y*min(1.,sqrt(flow/10.5));
     let aspect=vec3f(.28/breadth,1.,1.);
     var distance2=1.;
@@ -1348,7 +1348,7 @@ fn maskFilm(p:vec3f,blotch:f32,pixel:f32)->f32 {
   let liquid=g.fx.x*openWater();
   if(liquid<=0.||p.y>BRINK.y+.56||p.y<0.){return 0.;}
   let fall=sqrt(sat(1.-p.y/BRINK.y));
-  let feed=arrivalFlow(fall)*flowPulse(g.cascadePhase.x-fall*g.physics.z);
+  let feed=arrivalFlow(fall)*flowPulse(g.cascadePhase.x-fall*g.fallPace.z);
   let spray=sprayDistance(p,fall,feed);
   let shoulder=1.-smoothstep(.13,.56,p.y-BRINK.y);
   let spread=.96+.69*g.cascade.w+.43*blotch;
