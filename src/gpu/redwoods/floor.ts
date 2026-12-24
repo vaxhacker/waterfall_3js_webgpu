@@ -91,7 +91,7 @@ const pack = (y: number, cover: number, open: number, lush: number) =>
 
 /** Read the ground around the trees and settle what lies and grows on it. A
  * setting only adds or takes away; nothing that stays moves. */
-function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefined): Floor {
+function layFloor({ s, wood, giant, sequoia, land, soil }: Grove): Floor {
   const much = s.redwoodFerns, first = wood[0]
   const across = soil ? 20 : 30, n = across * side + 1
   const west = soil && first ? first.x - .5 * across * side * cell : -14.4, north = soil && first ? first.z - .5 * across * side * cell : -12
@@ -151,7 +151,8 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
   const cover = new Float32Array(n * n), lush = new Float32Array(n * n), steep = new Float32Array(n * n)
   for (let k = 0; k < n * n; k++) {
     const i = k % n, x = place(i), z = row((k - i) / n), y = level[k]!
-    const fall = steep[k] = slope(k), dry = smooth(.06, .22, y), near = shelter[k]!
+    const fall = slope(k), dry = smooth(.06, .22, y), near = shelter[k]!
+    steep[k] = fall
     if (!dry || near < .02) continue
     // Litter gathers in hollows and slides off whatever is steep or stands out.
     const hollow = clamp((broad[k]! - y) * 3, -.5, .5)
@@ -265,14 +266,13 @@ export const floor: RedwoodPart = {
   },
   create() {
     let wood: Grove['wood'] = [], soil = 0
-    let giant: Giant | undefined
+    let giant: Grove['giant']
     let ground: Floor = { plots: [], ferns: [], young: [] }
     const seen: Plant[] = []
     return {
       grow(grove) {
-        ({ wood, soil } = grove)
-        giant = soil || !wood.length ? undefined : fallenGiant(grove.s, grove.land)
-        ground = layFloor(grove, giant)
+        ({ wood, giant, soil } = grove)
+        ground = layFloor(grove)
       },
       aim({ view, eye, pixels, level, sees }: Sight, draw) {
         for (const [i, tree] of wood.entries()) {

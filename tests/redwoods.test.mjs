@@ -8,7 +8,8 @@ const { outputFiles } = await build({
     contents: `
       export { redwoods, redwoodChoices } from './src/sim/redwoods'
       export { redwoodSites, landHeight, trunkAt } from './src/gpu/redwoods/sites'
-      export { redwoodPasses } from './src/gpu/redwoods/grove'
+      export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
+      export { default as common } from './src/gpu/common.wgsl'
       export { foothills, hillHeights } from './src/gpu/foothills'
       export { assignable } from './src/sim/destinations'
       export { lockGroups, shuffleDefaults } from './src/sim/random'
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodSites, landHeight, trunkAt, redwoodPasses, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodSites, landHeight, trunkAt, redwoodPasses, redwoodShaders, common, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -112,6 +113,12 @@ test('the ground beyond the basin is the ground that is drawn there', () => {
     const [x, y, z] = ridge(turn, j)
     assert.ok(Math.abs(height(x, z) - y) < 1e-6, `${j} ${turn}`)
   }
+})
+
+test('no two files of the redwoods define the same name, which would silently replace one of them', () => {
+  const names = [common, ...redwoodShaders].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
+  assert.ok(names.length > 200)
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [])
 })
 
 test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', async () => {

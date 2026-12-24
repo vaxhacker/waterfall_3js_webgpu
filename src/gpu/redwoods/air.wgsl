@@ -17,7 +17,9 @@ fn redFog(p:vec3f)->f32{
   let crowns=smoothstep(14.,46.,y)*(1.-smoothstep(78.,118.,y));
   let sheet=exp(-y/2.4);
   let bank=smoothstep(.28,.82,.62*slow.x+.38*quick.x);
-  return g.redwoods.y*(.34+.55*crowns+.5*sheet+(.95+.6*crowns)*bank);
+  // Past the last trunk of the grove the forest goes on, and the fog with it.
+  let on=smoothstep(34.,76.,length(p.xz-RED_MIDDLE.xz))*(1.-smoothstep(30.,80.,y));
+  return g.redwoods.y*(.34+.25*crowns+.5*sheet+(.95+.35*crowns)*bank+2.2*on*g.redwoods.x);
 }
 // The nearest trunks stand in clearer air, so that their bark still shows.
 fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
@@ -25,12 +27,12 @@ fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
   let q=1.25-u;
-  let beam=lightColor()*(.034+.026/(q*sqrt(q)))*sun;
+  let beam=lightColor()*(.13+.034/(q*sqrt(q)))*sun;
   // Under the crowns the sky is mostly wood. It opens on the way up, so the
   // fog is dark at the feet of the trees and pale between their tops.
   let up=smoothstep(2.,64.,p.y-poolStage());
   let shut=g.redwoods.x*(1.-up);
-  let sky=skyTint()*mix(.30,.085,shut)*(.33+.67*g.ambient.x);
+  let sky=skyTint()*mix(.22,.070,shut)*(.33+.67*g.ambient.x);
   return sky+vec3f(.010,.014,.007)*shut+lightColor()*.007*(1.+.8*up)+beam;
 }
 fn redAirSun(p:vec3f,pace:f32)->f32{
@@ -75,10 +77,63 @@ struct RedAirView { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
   let c=vec2f(f32((i<<1u)&2u),f32(i&2u));
   return RedAirView(vec4f(c*vec2f(2.,-2.)+vec2f(-1.,1.),0.,1.),c);
 }
+// Trunks farther off than the grove goes: three rings of them around it, flat
+// shapes that stay where they are when the eye moves. x is how much of the
+// view one covers, y its distance along the ray, z 1 for wood and 0 for leaves.
+const RED_RINGS=array<vec3f,3>(vec3f(47.,31.,.2),vec3f(63.,37.,.55),vec3f(84.,43.,.8)); // radius, trunks, seed
+fn redRing(dir:vec3f,ring:vec3f)->vec3f{
+  let stand=g.eye.xz-RED_MIDDLE.xz;
+  let a=dot(dir.xz,dir.xz);
+  let b=dot(stand,dir.xz);
+  let c=dot(stand,stand)-ring.x*ring.x;
+  if(c>=0.||a<1e-6){return vec3f(0.);}
+  let w=(sqrt(b*b-a*c)-b)/a;
+  let p=scenePoint(g.eye.xyz+dir*w);
+  let y=p.y-poolStage();
+  let round=atan2(p.z-RED_MIDDLE.z,p.x-RED_MIDDLE.x)/(2.*PI)+.5;
+  let turn=round*ring.y;
+  let k=floor(turn)+97.*ring.z+13.*g.redwoods.w;
+  let one=hash(k+.37);
+  let two=hash(k+41.7);
+  let wide=2.*PI*ring.x/ring.y;  // metres from one trunk to the next
+  let x=(fract(turn)-.5-.52*(one-.5))*wide-(two-.5)*.05*y;
+  let thick=(.55+1.05*two*two)*(1.-.0075*y)+.55*exp(-max(0.,y)/2.6);
+  let soft=.10+.0022*ring.x;
+  let wood=1.-smoothstep(thick-soft,thick+soft,abs(x));
+  // Drooping limbs, longest in the lower crown, and the holes between them.
+  let low=20.+17.*one;
+  let hung=y+.42*abs(x);
+  let tier=.5+.5*sin(hung*2.6+6.*one+2.*noise(vec2f(k*3.1,hung*.7)));
+  let reach=(4.6-.045*max(0.,y-low))*smoothstep(low-3.,low+7.,y)*(.55+.45*tier);
+  let lace=.62*noise(vec2f(x*.95+k*17.,hung*2.1))+.38*noise(vec2f(x*2.3,hung*4.6+k*11.));
+  let leaves=smoothstep(.02,.26,lace-mix(.26,.80,saturate(abs(x)/max(.2,reach))))*step(.2,reach);
+  // Never close to the eye, which can stand near a ring.
+  let off=smoothstep(26.,44.,w*length(dir));
+  return vec3f(max(wood,.86*leaves)*smoothstep(-1.,7.,y)*off,w,wood);
+}
 @fragment fn redAirFS(v:RedAirView)->ZonePixel{
   let dir=mistRay(v.uv);
   let w=mistBehind(v.pos.xy,dir);
-  let air=mistSample(v.uv,sat(log(max(1.,w/RED_AIR_NEAR))/log(RED_AIR_FAR/RED_AIR_NEAR)));
-  let cover=1.-air.a;
-  return gradeSample(vec4f(air.rgb/max(.0001,cover),cover),Z_PLANTS,g.eye.y+dir.y*w,0.,1.,v.pos.xy);
+  let deep=log(RED_AIR_FAR/RED_AIR_NEAR);
+  let whole=mistSample(v.uv,sat(log(max(1.,w/RED_AIR_NEAR))/deep));
+  var light=vec3f(0.);
+  var clear=1.;
+  var before=vec3f(0.);
+  // They come with the fog that hides their flatness, and with a grove.
+  let much=smoothstep(0.,.006,g.redwoods.y)*smoothstep(.30,.62,g.redwoods.x);
+  if(much>0.&&w>26.){
+    let shade=skyTint()*(.33+.67*g.ambient.x)*.022;
+    for(var i=0;i<3;i++){
+      let one=redRing(dir,RED_RINGS[i]);
+      let cover=one.x*much;
+      if(cover<=.002||one.y>=w){continue;}
+      let air=mistSample(v.uv,sat(log(max(1.,one.y/RED_AIR_NEAR))/deep));
+      light+=clear*(air.rgb-before)+clear*cover*air.a*shade*mix(vec3f(.8,1.1,.75),vec3f(1.05,.95,.85),one.z);
+      before=air.rgb;
+      clear*=1.-cover;
+    }
+  }
+  light+=clear*(whole.rgb-before);
+  let cover=1.-whole.a*clear;
+  return gradeSample(vec4f(light/max(.0001,cover),cover),Z_PLANTS,g.eye.y+dir.y*w,0.,1.,v.pos.xy);
 }

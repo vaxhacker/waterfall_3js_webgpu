@@ -93,8 +93,13 @@ test('from far away a limb shows fewer branches, and each of them is larger', ()
   for (const { row, mesh } of far) assert.ok(mesh.quads >= 16 * row[5] * row[6])
 })
 
-test('no camera at Ultra sees more than 4000 instances of the densest crowns', () => {
+test('no view draws more than 4000 instances of the densest crowns', () => {
   const { look } = grown({ redwoodCrown: 1.5 }), ball = new Sphere()
+  // The sun and the small pictures around see every tree at once.
+  for (const view of ['sun', 'around']) {
+    const { length } = look({ view, pixels: 200, level: 1 })
+    assert.ok(length > 0 && length < 3400, `${length} instances for ${view}`)
+  }
   let most = 0
   for (const [x, y, z] of [[0, 2, 6], [0, 45, 9]]) for (const fov of [50, 75]) for (let turn = 0; turn < 12; turn++) for (const rise of [-.7, 0, .5, 1, 1.5]) {
     const camera = new PerspectiveCamera(fov, 16 / 9, .1, 400), a = turn * Math.PI / 6

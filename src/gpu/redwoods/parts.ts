@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three'
 import type { Settings } from '../../sim/settings'
+import type { Giant } from './floor'
 import type { Land, Redwood } from './sites'
 
 /** The camera, the pool's mirror, the sun's depth map, and the small
@@ -47,6 +48,8 @@ export interface Grove {
   s: Settings
   /** Standing trees, second tops, stumps and logs. A row names one by its place in this list. */
   wood: readonly Redwood[]
+  /** The old tree that lies on the floor. */
+  giant?: Giant
   sequoia: boolean
   /** Height of the bare ground at a place. */
   land: Land

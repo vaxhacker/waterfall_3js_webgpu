@@ -5,10 +5,10 @@ import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { DEPTH } from '../vertex-layouts'
 import type { RedwoodAir } from './air'
 import { crown } from './crown'
-import { floor } from './floor'
+import { fallenGiant, floor } from './floor'
 import { foot } from './foot'
 import { takeMaterials, type RedwoodBake } from './materials'
-import { redwoodViews, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView } from './parts'
+import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView } from './parts'
 import { landHeight, redwoodSites, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
 import shoreShader from '../shore.wgsl'
@@ -134,7 +134,8 @@ export class RedwoodGrove {
       const own: Settings = { ...s, redwoodKind: sequoia ? 'Giant sequoia' : 'Coast redwood' }
       this.wood = (given?.wood ?? redwoodSites(own, terrain)).slice(0, room)
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
-      const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain), soil: given?.soil ?? 0 }
+      const land = landHeight(s, terrain)
+      const grove: Grove = { s: own, wood: this.wood, giant: given || !this.wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
       for (const [, part] of this.grown) part.grow(grove)
       this.revision = ++growths
     }
