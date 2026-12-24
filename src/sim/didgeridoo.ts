@@ -219,7 +219,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
       closed = true
       silence()
       pitch.addEventListener('ended', () => scope.disconnect(), { once: true })
-      for (const source of sources) source.stop(ctx.currentTime + 0.11)
+      for (const source of sources) source.stop(ctx.currentTime + nodes.lead + 0.11)
     },
   }
 }

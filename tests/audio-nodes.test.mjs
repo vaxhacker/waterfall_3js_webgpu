@@ -4,12 +4,21 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: "export * from './src/sim/audio-nodes'; export { BarEntry } from './src/sim/bar-entry'",
+    contents: `export * from './src/sim/audio-nodes'
+      export { BarEntry } from './src/sim/bar-entry'
+      export { audioDefaults } from './src/sim/audio-design'
+      export { createChant } from './src/sim/chant'
+      export { createDidgeridoo } from './src/sim/didgeridoo'
+      export { createPanFord } from './src/sim/pan-ford'
+      export { createSpirit } from './src/sim/spirit'
+      export { createTekher } from './src/sim/tekher'
+      export { liveGrains } from './src/sim/live-grains'`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
-const { audioNodes, afterFade, stereoAnalysers, BarEntry } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { audioNodes, afterFade, stereoAnalysers, BarEntry } = m
 
 test('a silent layer leaves the graph only after its fade, and returns at once', () => {
   const ctx = { currentTime: 0 }, cords = new Set(), sink = {}
@@ -97,6 +106,61 @@ test('a part is taken away after its fade, with the lead', t => {
   const ctx = { currentTime: 3, destination: {}, createConstantSource: () => source, createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }
   afterFade(ctx, .2, () => {})
   assert.ok(Math.abs(source.end - 3.3) < .01, `${source.end}`)
+})
+
+test('instruments stop after their fade, also where the fade has to wait', async t => {
+  for (const names of [['cancelAndHoldAtTime'], []]) {
+    browser(t, names)
+    const fades = [], stops = []
+    const param = () => new Proxy({ value: 0, setTargetAtTime: (value, at, slope) => { if (!value) fades.push(at + 4 * slope) } },
+      { get: (target, key) => target[key] ?? (() => {}) })
+    const node = () => new Proxy({
+      connect: to => to, disconnect() {}, start() {}, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
+      stop: at => stops.push(at), getChannelData: () => new Float32Array(64),
+    }, { get: (target, key) => target[key] ??= param() })
+    const ctx = new Proxy({ currentTime: 5, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } },
+      { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
+    const nodes = audioNodes(ctx), s = { ...m.audioDefaults }
+    const voices = {
+      audioDidgeridoo: m.createDidgeridoo, audioPanFord: m.createPanFord, audioSpirit: m.createSpirit, audioTekher: m.createTekher,
+      audioChant: (...args) => { const chant = m.createChant(args[0], node(), args[1]); return { update: chant.update, close: chant.stop } },
+    }
+    for (const [level, create] of Object.entries(voices)) {
+      const voice = create(nodes, node())
+      const heard = { ...s, [level]: 80 }
+      voice.update(heard, 0)
+      for (let step = 0; level === 'audioTekher' && step < 16; step++) voice.pulse(heard, step, ctx.currentTime + .01, .1)
+      ctx.currentTime += 1
+      fades.length = stops.length = 0
+      voice.close()
+      assert.ok(fades.length && stops.length, `${level} fades and stops`)
+      assert.ok(Math.min(...stops) >= Math.max(...fades), `${level} is cut off ${Math.max(...fades) - Math.min(...stops)} s before its fade ends`)
+    }
+    const held = [], gone = []
+    globalThis.AudioWorkletNode = class {
+      port = { postMessage() {}, close() {} }
+      parameters = { get: name => ({ cancelScheduledValues() { return this }, setValueAtTime(value, at) { if (name === 'paused' && value) held.push(at) } }) }
+      connect(to) { return to }
+      disconnect() { gone.push(ctx.currentTime) }
+    }
+    t.after(() => { delete globalThis.AudioWorkletNode })
+    const grains = m.liveGrains(nodes, node(), node())
+    grains.update({ ...s, audioGrainLive: 60 })
+    await grains.ready
+    ctx.currentTime += 1
+    fades.length = 0
+    grains.pause()
+    assert.ok(held.length && held.at(-1) >= Math.max(...fades), 'paused grains are cut off')
+    ctx.currentTime += 1
+    grains.update({ ...s, audioGrainLive: 60 })
+    ctx.currentTime += 1
+    fades.length = 0
+    for (let i = 0; i < 40 && !gone.length; i++) {
+      grains.update({ ...s, audioGrainLive: 0 })
+      ctx.currentTime += .01
+    }
+    assert.ok(gone[0] >= Math.max(...fades), 'grains turned off are cut off')
+  }
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {

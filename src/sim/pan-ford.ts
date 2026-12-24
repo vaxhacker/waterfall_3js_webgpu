@@ -173,8 +173,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         reader?.reed.disconnect()
         output.disconnect()
       }, { once: true })
-      for (const source of sources) source.stop(ctx.currentTime + 0.1)
-      hum.close(ctx.currentTime + 0.1)
+      for (const source of sources) source.stop(ctx.currentTime + lead + 0.1)
+      hum.close(ctx.currentTime + lead + 0.1)
     },
   }
 }
