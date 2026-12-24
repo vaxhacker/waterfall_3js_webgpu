@@ -1,7 +1,7 @@
 :host { display: block; min-width: 0; }
 [role='radiogroup'] {
   display: grid;
-  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  grid-template-columns: var(--choice-tracks, repeat(var(--columns, 3), minmax(0, 1fr)));
   gap: var(--choice-gap, 0);
 }
 button {
@@ -10,12 +10,12 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: end;
-  gap: 4px;
+  gap: var(--choice-lead, 4px);
   min-width: 0;
-  min-height: 44px;
-  padding: 0 0 4px;
+  min-height: var(--choice-height, 44px);
+  padding: var(--choice-pad, 0 0 4px);
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--choice-corner, 8px);
   color: var(--choice-off, currentColor);
   background: none;
   font-family: inherit;
@@ -29,9 +29,10 @@ button:hover > :not(span) { opacity: .85; }
 button:hover, button:focus-visible { color: var(--choice-on, currentColor); }
 /* A name that turns bold may stand out a little, but never breaks. */
 span { white-space: nowrap; }
-[aria-checked='true'] { --picture-ink: var(--choice-picked, currentColor); color: var(--choice-on, currentColor); font-weight: 700; }
+[aria-checked='true'] { --picture-ink: var(--choice-picked, currentColor); color: var(--choice-on, currentColor); background: var(--choice-paper, none); box-shadow: var(--choice-frame, none); font-weight: 700; }
 [aria-checked='true'] > :not(span) { opacity: 1; }
 button > i { display: block; width: var(--picture-width, 100%); aspect-ratio: var(--picture-shape, 1); }
+button > svg { display: block; width: auto; height: var(--picture-height, auto); max-width: 100%; }
 /* A bold name is the only mark, and the keyboard adds a line under it. */
 button:focus-visible span { text-decoration: underline 2px; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { button > :not(span) { transition: none; } }

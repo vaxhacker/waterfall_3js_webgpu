@@ -87,6 +87,16 @@ export async function checkWrlds(page) {
     const reach = await base('vrMillReach')
     await drag(role('slider', 'Jetty length, on the model'), 30, 6)
     assert.notEqual(await base('vrMillReach'), reach)
+    // A finger that only touches a handle leaves it where it is.
+    const touch = await page.context().newCDPSession(page), pulled = await base('vrMillReach')
+    await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+    const grip = await role('slider', 'Jetty length, on the model').boundingBox()
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: grip.x + grip.width * .8, y: grip.y + grip.height / 2 }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(100)
+    await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await touch.detach()
+    assert.equal(await base('vrMillReach'), pulled)
     assert.deepEqual((await changed()).sort(), ['vrMillReach', 'vrMillX'])
 
     // A model the scene does not have says so, and Enter on it adds it.

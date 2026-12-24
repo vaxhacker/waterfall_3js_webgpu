@@ -389,4 +389,8 @@ test('no two shaders write the same material number, so the Probe names each thi
   assert.equal(m.identify(116, s).label, 'Roof worker')
   assert.equal(m.zoneForTag(116), 'Props')
   assert.equal(m.identify(118, s).label, 'Deer')
+  assert.equal(m.identify(119, s).label, 'Christmas decoration')
+  assert.equal(m.identify(120, s).label, 'Christmas tree')
+  assert.equal(m.identify(121, s).label, 'Redwood')
+  assert.equal(m.zoneForTag(121), 'Plants')
 })

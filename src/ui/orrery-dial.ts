@@ -285,9 +285,9 @@ export class OrreryDial extends LitElement {
     const active = marks.find(({ id }) => id === this.selected), set = own.marks.find(({ id }) => id === this.selected)
     if (!active || !set) throw Error('Missing celestial body')
     const clock = view === 'clock', plan = view !== 'observatory'
-    // The chosen body is drawn and reached on top in a conjunction.
+    // The chosen body is drawn and reached on top in a conjunction. Its place
+    // in the list stays, because a button that moves loses the hand and the keyboard.
     const stack = marks.filter(({ id, on }) => on || id === this.selected && !clock)
-      .sort((a, b) => +(a.id === this.selected) - +(b.id === this.selected))
     const how = clock && !this.winding ? 'On Manual the clock is for looking. Switch to In orbit to wind it.' : clock ? 'One turn is one model day. Arrow keys wind ten minutes, Shift an hour and forty, Page keys a day and Home returns to day zero.'
       : this.placing ? 'Press the sky to put the body there, or drag it.' : view === 'observatory' ? 'In orbit the sky is for looking. Switch to Manual to place a body.'
       : sky.orbit ? 'Drag to move the body along its orbit.' : 'Drag to turn the body around the pool.'
@@ -310,7 +310,7 @@ export class OrreryDial extends LitElement {
         @keydown=${(e: KeyboardEvent) => this.key(e)}>
       ${repeat(stack, ({ id }) => id, mark => {
         const at = plan ? polar(tracks[mark.id], mark.azimuth) : toDisc(mark.azimuth, mark.altitude), chosen = mark.id === active.id
-        const style = `left:${(50 + at.x / 7.2).toFixed(3)}%;top:${(50 + at.y / 7.2).toFixed(3)}%`
+        const style = `left:${(50 + at.x / 7.2).toFixed(3)}%;top:${(50 + at.y / 7.2).toFixed(3)}%${chosen ? ';z-index:1' : ''}`
         const m = bodyModel(s, mark, sky)
         const model = html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right} .flat=${m.flat}
           .turn=${m.turn} .tilt=${m.tilt} .rings=${m.rings} .clouds=${m.clouds} .tint=${m.tint} .scale=${m.scale} .off=${!mark.on} .chosen=${chosen && !clock}></sky-body><span id=${`state-${mark.id}`} hidden>${mark.state}.</span>`

@@ -640,7 +640,9 @@ const turns = [
 
 test('plain land waits for the stone and the water that the land before it went without', async () => {
   const plain = { altar: false, region: m.preset(0).region }
-  for (const [land, patch] of [[{ altar: true }, { hardFloor: true }], [{ altar: true }, { ...slide, ...flood }], [cliff, stained]]) {
+  const zone = { bloom: 10, sendBloomSky: 0 }
+  for (const [land, patch] of [[{ altar: true }, { hardFloor: true }], [{ altar: true }, { ...slide, ...flood }], [cliff, stained],
+    [{ altar: true }, zone], [cliff, zone], [cliff, { ...zone, ...stained }]]) {
     const scene = await running({ ...plain, ...patch, ...land }), { renderer } = scene, next = { ...scene.s, ...plain }
     draw(scene)
     m.landscapes.read(next)
@@ -655,6 +657,34 @@ test('plain land waits for the stone and the water that the land before it went 
       m.landscapes.shaders = () => undefined
       scene.end()
     }
+  }
+})
+
+test('the other deck of a mix waits for the plain stone too, whatever land the deck on screen has', async () => {
+  const plain = { altar: false, region: m.preset(0).region, hardFloor: false }, scene = await running(plain), { s, renderer } = scene
+  const other = renderer.partner({ ...s, altar: true, hardFloor: true }), next = { ...s, hardFloor: true }
+  try {
+    assert.equal(renderer.prepareLand(next), undefined, 'no land with parts was there yet')
+    draw({ ...scene, renderer: other, s: { ...next, altar: true } })
+    scene.late.length = 0
+    const waiting = renderer.prepareLand(next)
+    assert.ok(waiting)
+    await waiting
+    draw({ ...scene, renderer: other, s: next })
+    assert.deepEqual(scene.late, [])
+  } finally {
+    other.destroy()
+    scene.end()
+  }
+})
+
+test('plain scenes wait for nothing and compile nothing more while no land with parts was there', async () => {
+  const zone = { bloom: 10, sendBloomSky: 0 }
+  for (const patch of [{}, { hardFloor: true }, flood, slide, stained, zone, { ...zone, ...stained, ...flood, ...slide, hardFloor: true }]) {
+    const scene = await running({ altar: false }), next = { ...scene.s, ...patch }, before = scene.built.length
+    assert.equal(scene.renderer.prepareLand(next), undefined, JSON.stringify(patch))
+    assert.equal(scene.built.length, before)
+    scene.end()
   }
 })
 

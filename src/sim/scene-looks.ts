@@ -210,4 +210,10 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'The Tree Was Left On': 'Champagne',
   'The Five-Second Rule': 'Crimson',
   'Someone Is Keeping Count': 'Champagne',
+
+  // A Week in December
+  'The Lights Stay On Tonight': 'Champagne',
+  'The Train Is on Time': 'Crimson',
+  'Candles for the Ice': 'Ice',
+  'Nobody Lives Out Here': 'Ice',
 }

@@ -608,4 +608,10 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Tree Was Left On': ['Last one out', 1, 3, 2, -4, 5, 6, -7, 8],
   'The Five-Second Rule': ['One each', 1, 2, 4, -3, 5, 6, -7, 8],
   'Someone Is Keeping Count': ['Day five', 1, 2, 4, -3, 5, 6, -7, 8],
+
+  // A Week in December
+  'The Lights Stay On Tonight': ['Lights out at midnight', -1, 2, 5, 3, 4, 6, -7, 8],
+  'The Train Is on Time': ['Express service', 1, 4, -6, 3, 2, 5, -7, 8],
+  'Candles for the Ice': ['Every candle at once', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Nobody Lives Out Here': ['Brighter than the sky', 2, 1, -4, 3, 5, 6, -7, 8],
 }

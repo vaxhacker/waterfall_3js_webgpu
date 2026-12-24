@@ -89,12 +89,16 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 3 min 36 s | 12 | The Moon Has a Leak | Make a Wish |
 | [The Long Way to Grand Marais](https://thewaterfall.co/#t=hdhzaj) | 2 min 30 s | 9 | Munising Falls · Winter | Sable Falls |
 | [Lost Property](https://thewaterfall.co/#t=1iuz8f0) | 4 min 44 s | 12 | Open All Winter | Someone Is Keeping Count |
+| [A Week in December](https://thewaterfall.co/#t=1adoium) | 1 min 15 s | 4 | The Lights Stay On Tonight | Nobody Lives Out Here |
+| [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
+| [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
+| [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 564 scenes across 83 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 568 scenes across 84 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1074,3 +1078,12 @@ Use Find in your browser to search 564 scenes across 83 collections. Numbers mat
 | 562 | [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) | Water | Ultra photorealistic | There is a lamp inside the mangrove and nobody has come back for it. The fireflies have started to ask. |
 | 563 | [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) | Water | Ultra photorealistic | Somebody dropped seven sweets, each the size of an armchair. The river has rinsed them, so they still count. |
 | 564 | [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) | Water | Ultra photorealistic | Four lines on every pod. Four ticks, then a rest. Whatever they are waiting for, it is not today. |
+
+### A Week in December
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 565 | [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) | Water | Ultra photorealistic | The moon takes the falls. The tree takes the rocks, half the pool and everybody who walks past. |
+| 566 | [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Water | Ultra photorealistic | It has gone around since breakfast. Nobody is allowed to open anything before it stops. |
+| 567 | [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Water | Ultra photorealistic | The falls stopped in November. Two trees keep the candles burning until they start again. |
+| 568 | [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Water | Ultra photorealistic | The nearest road is two valleys away. Five trees, every silver ball in its place, and not one footprint. |

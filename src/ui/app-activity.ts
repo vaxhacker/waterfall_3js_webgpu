@@ -113,6 +113,8 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'frondz': return s.palms ? 'Palms' : ''
     case 'pelt': return [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + ')
     case 'hush': return s.deer ? 'Deer' : ''
+    case 'oldgrowth': return !s.redwoods ? '' : s.redwoodKind === 'Giant sequoia' ? 'Sequoias' : 'Redwoods'
+    case 'tinsel': return s.xmasTrees ? 'Christmas trees' : ''
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
       return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''

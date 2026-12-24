@@ -7,6 +7,7 @@ import { palmForms } from './palm-kinds'
 import { alongTrunk, fallsInView, openingView, type Spot } from './palm-view'
 import { plantSite } from './planting'
 import { poolSite } from './pool-site'
+import { trunkGround } from './redwoods/sites'
 import { hash } from './tree-roots'
 
 /** One palm where it stands. A clump is one palm with several trunks. */
@@ -181,15 +182,18 @@ const plainPlaces = (roots: Float32Array) => Array.from({ length: 16 }, (_, i): 
 /** The ground of every palm, with a gap for one that finds none. What the palms
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
-  const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
-  if (lakeLand(s)) return palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
+  const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = [], wood = trunkGround(s, terrain)
+  if (lakeLand(s)) {
+    const places = palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
+    return places.map((at) => wood(at.x, at.z, .35) ? undefined : at)
+  }
   const falls = fallsPlan(s), view = openingView(s)
   const stand = (want: Wish, i: number): Stand | undefined => {
     // Judge a place by the trunks of every kind, or a palm would step aside while a slider moves.
     const up = tallness(i), plain = trunkOf(i, want.toward, 'Coconut', .3)
     const trunks = palmKinds.flatMap((kind) => [.1, .3, .5].map((lean) => trunkOf(i, want.toward, kind, lean)))
     const crown = ({ x, z }: Ground, lean: number): Spot => [x + lean * up * want.toward[0], z + lean * up * want.toward[1]]
-    const firm = (site: Ground, { low }: Wish) => !falls.near(site.x, site.z) && !view.blocked(site.x, site.z) &&
+    const firm = (site: Ground, { low }: Wish) => !wood(site.x, site.z, .35) && !falls.near(site.x, site.z) && !view.blocked(site.x, site.z) &&
       // Up on the cliff a crown is above the water.
       (!!low || !falls.under(...crown(site, .3), .2)) && open(terrain, site, plain, .35)
     const clear = (site: Ground, wish: Wish) => !view.blocked(...crown(site, .5), true) && firm(site, wish) &&
@@ -207,10 +211,10 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
     const wish = wishes(s, terrain, view, roots)
     return Array.from({ length: count }, (_, i) => stand(wish(i), i))
   }
-  /** Only a palm that would stand in the falls or grow into rock gives up the place it had. */
+  /** Only a palm that would stand in the falls, in a trunk or grow into rock gives up the place it had. */
   const asBefore = () => {
     const places = plainPlaces(roots)
-    const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) &&
+    const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) && !wood(at.x, at.z, .35) &&
       open(terrain, { ...at, y: at.y + root }, trunkOf(i, at.toward, 'Coconut', .3), 0))
     taken.push(...places.filter((_, i) => kept[i]))
     return places.slice(0, count).map((at, i) => kept[i] ? at : at.y > -50 ? stand(at, i) : undefined)

@@ -18,6 +18,7 @@ import type { PalmMonitor } from './palm-monitor'
 import type { MossFrame, MossMonitor } from './moss-monitor'
 import type { DeerMonitor } from './deer-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
+import type { RedwoodMonitor } from './redwood-monitor'
 import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
@@ -84,7 +85,8 @@ import {
 } from '../sim/settings'
 import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
-import { landParts, type LandscapeData } from './preparation'
+import type { LandscapeData } from './preparation'
+import { landParts } from '../sim/land-parts'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
@@ -103,12 +105,18 @@ import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { IceConeDraw } from './ice-cone'
 import { hasIceCone } from '../sim/ice-cone'
+import { redwoodsGrow } from '../sim/redwoods'
 import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { MossCoat, coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { DeerHerd } from './deer-herd'
 import { deerLimit } from '../sim/placed-deer'
+import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/air'
+import { patience, RedwoodGrove } from './redwoods/grove'
+import { wooded } from './redwoods/sites'
+import { ChristmasTrees } from './christmas/trees'
+import type { TreeMonitor } from './christmas/monitor'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -216,6 +224,7 @@ function softBamboo(s: Settings) {
 }
 
 const noSphereCasts = new Float32Array(20)
+const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
 
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
 
@@ -409,6 +418,9 @@ export class Renderer {
   private moss?: MossCoat
   /** The deer, while a scene has any. */
   deer?: DeerHerd
+  private redwoods?: RedwoodGrove
+  /** The Christmas trees, while a scene has any. */
+  christmas?: ChristmasTrees
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -439,8 +451,7 @@ export class Renderer {
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
   private treeSun?: GPUBindGroup
-  private poppySun?: GPUBindGroup
-  private deerSun?: GPUBindGroup
+  private plainSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
@@ -535,7 +546,7 @@ export class Renderer {
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
     this.bamboo = bambooRun(vertices)
-    this.land = this.ground = this.terrain = terrain
+    this.land = this.ground = this.terrain = wooded(terrain)
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
     if (staged) {
@@ -627,24 +638,19 @@ export class Renderer {
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
   prepareLand(s: Settings) {
-    const passes = this.landPasses(s)
+    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
     if (!passes.length || !this.device.createRenderPipelineAsync) return undefined
-    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined
     return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLand(...pass, shaped) })
   }
-  private landPasses(s: Settings) {
-    const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = []
-    // Plain dry stone and clear water are always there. A land with parts
-    // leaves out the rest of the plain ones, so the land after it waits for them.
-    if (!own.length && !this.own.length) return passes
-    if (own.length) passes.push(['rocks', own])
+  private landPasses(s: Settings, shaped?: boolean) {
+    const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = [['rocks', own]]
     // The water knows no objects.
-    if (own.includes('lake')) passes.push([stainActive(s) ? 'stained pool' : 'pool', ['lake']])
-    else if (this.own.includes('lake') && stainActive(s)) passes.push(['stained pool', []])
+    passes.push([stainActive(s) ? 'stained pool' : 'pool', own.filter((part) => part === 'lake')])
     if (flooded) passes.push(['floodRocks', own])
     if (s.hardFloor) passes.push(['floor', own])
     if (slides(s)) for (const pass of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) passes.push([pass, own])
-    return passes
+    // Plain land waits only for what a land with parts had in its place.
+    return passes.filter(([pass, parts]) => parts.length || this.p.displaced(pass, shaped))
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
@@ -690,6 +696,12 @@ export class Renderer {
     queued.cursor += count
     if (count === left) this.uploadQueue = undefined
   }
+  /** The Christmas trees of a scene that waits for its turn grow a little in each frame. */
+  growAhead(s: Settings) {
+    if (!s.xmasTrees) return
+    this.christmas ??= new ChristmasTrees(this.device, this.p.xmasFrame)
+    this.christmas.ahead(s, this.land, this.area)
+  }
   private birdLevel(s: Settings, photo = false) {
     // Each silhouette on Low still has the articulated Hi-fi beak and flight
     // feathers. Keep the selected plumage for stills and the other two tiers.
@@ -708,7 +720,7 @@ export class Renderer {
     if (hasTreeRoots(s)) prepare(treeRootProp)
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     const own = landParts(s), lake = own.includes('lake'), plain = !own.length
-    for (const pass of this.landPasses(s)) p.warmLand(...pass, shaped)
+    for (const pass of this.landPasses(s, shaped)) p.warmLand(...pass, shaped)
     if (shaped !== undefined) {
       for (const pipeline of [...(plain ? [p.rocks] : []), ...(lake ? [] : [p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
       if (falling) p.warmCoverage(p.curtain, shaped)
@@ -743,6 +755,12 @@ export class Renderer {
       for (const plant of coatPlants(s)) for (const support of coatSupports(s)) p.warm(`${plant}${support}`, shaped)
     }
     if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
+    if (redwoodsGrow(s) && !p.lookingAhead) {
+      const giant = s.redwoodKind === 'Giant sequoia', shadows = !edit && s.shadows, done = p.warmRedwoods(giant, shadows, shaped)
+      this.looks.prepare(giant ? 'sequoias' : 'redwoods', ` ${shaped}`, done)
+      if (shadows) this.looks.prepare('redwood shadows', ` ${shaped}`, done)
+    }
+    if (s.xmasTrees) p.warmXmas(!edit && s.shadows, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1045,6 +1063,11 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
+  /** What the sun sees plants and deer with. */
+  private get plantSun() {
+    this.plainSun ??= this.group(this.p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+    return this.plainSun
+  }
   /** The frame that was just submitted, for a window with a camera of its own. */
   private get windowFrame(): WindowFrame | undefined {
     const { latest } = this
@@ -1104,6 +1127,13 @@ export class Renderer {
     }))
     if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
   }
+  /** One Christmas tree of its own, for a window. */
+  paintTree(screen: TreeMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false)))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: p.xmas }, force)
+  }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
@@ -1112,9 +1142,20 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
-  /** Mangroves, palm roots, moss, deer or a look that is being compiled still have to catch up with the settings. */
+  /** An example redwood for a window, in the same way. It has bark of its own kind, planted or not. */
+  paintRedwood(screen: RedwoodMonitor, force: boolean) {
+    const { windowFrame: frame, p, device } = this
+    if (!frame) return
+    const { s } = frame, sequoia = s.redwoodKind === 'Giant sequoia', fine = this.quality > 0
+    screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false,
+      () => p.warmRedwoods(sequoia, false, undefined, true))
+    if (screen.deferred) return
+    screen.paint(device, { ...frame, sequoia, fine, pipeline: p.redwood,
+      clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)
+  }
+  /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending || this.deer?.building)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1162,6 +1203,8 @@ export class Renderer {
     this.grove?.destroy()
     this.moss?.destroy()
     this.deer?.destroy()
+    this.redwoods?.destroy()
+    this.christmas?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1322,7 +1365,7 @@ export class Renderer {
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
       this.bamboo = bambooRun(vertices)
-      this.land = this.ground = this.terrain = terrain
+      this.land = this.ground = this.terrain = wooded(terrain)
       // The falls let go of the slide's table, see contact.
       if (this.slideKey) delete this.bindings
       this.rockKey = this.slideKey = undefined
@@ -1724,6 +1767,30 @@ export class Renderer {
     this.deer?.gather(s, this.land, this.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
     deer?.move(s, sim.time)
+    // Another kind has other bark and leaves. The trees that stand stay until those can be drawn.
+    const grown = redwoodsGrow(s), giant = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
+    const coast = shows('redwoods', grown && !giant), sierra = shows('sequoias', grown && giant)
+    const wooded = coast || sierra || (grown && !!this.redwoods)
+    const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
+    const stood = !!this.redwoods
+    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || !grown)) {
+      this.redwoods.destroy()
+      delete this.redwoods
+    }
+    const haste = film || this.assets.finishTrees ? patience.picture : opening || (stood && !this.redwoods) ? patience.opening : patience.running
+    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodLayouts, fineBark, sequoia)
+    const redwoods = wooded && this.redwoods?.plant(s, this.land, this.area, haste) ? this.redwoods : undefined
+    // Where shadows are turned on later, the trees stay as they are until theirs can be drawn.
+    const shaded = shows('redwood shadows', wooded && s.shadows, '', () => p.warmRedwoodShadows())
+    const grain = this.miniature ? 0 : q + 1
+    if (s.xmasTrees) this.christmas ??= new ChristmasTrees(device, p.xmasFrame)
+    else if (this.christmas) {
+      this.christmas.destroy()
+      delete this.christmas
+    }
+    this.christmas?.plant(s, this.land, this.area)
+    const christmas = shows('christmas trees', !!this.christmas?.any, `${s.shadows}`) ? this.christmas : undefined
+    christmas?.update(s, sim.time, wait || opening)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -1747,7 +1814,7 @@ export class Renderer {
     }
     const spheres = this.spheres
     let uniformLength = 0
-    let photoOffset = 0, mistOffset = 0
+    let photoOffset = 0, mistOffset = 0, canopyOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
@@ -1816,7 +1883,7 @@ export class Renderer {
         Object.keys(liquids).indexOf(s.liquid),
         s.vibrance / 100,
         s.bloom / 100,
-        s.shafts / 100,
+        s.shafts / 100 * (redwoods ? canopyRays(s, photoreal) : 1),
         s.mist / 100,
         s.gravity,
         s.wind,
@@ -2086,7 +2153,7 @@ export class Renderer {
         s.hatching,
         s.inkLevels,
         s.blockSize,
-        s.ambient,
+        s.ambient * (redwoods ? canopyDusk(s) : 1),
         s.shadowFloor,
         orbit ? orbit.star.radius * rad / 0.015 : s.sunRadius,
         s.starlight * s.stars,
@@ -2305,6 +2372,8 @@ export class Renderer {
       real.splice(8, 0, clocks[2]![0], clocks[3]![0], ...pace, ...clocks.map(([, blocks]) => blocks))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
         ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
+      canopyOffset = values.length + phases.length + real.length
+      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2333,7 +2402,7 @@ export class Renderer {
       view: this.view(image),
       depthClearValue: 1,
       depthLoadOp: 'clear',
-      depthStoreOp: image === rt.mirrorZ && !misty ? 'discard' : 'store',
+      depthStoreOp: image === rt.mirrorZ && !misty && !redwoods ? 'discard' : 'store',
     })
     const shadowKey =
       s.shadows &&
@@ -2369,6 +2438,9 @@ export class Renderer {
         s.palmShade > 0 ? grove?.revision : undefined,
         iceCone?.revision,
         deer?.revision,
+        redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
+        christmas?.revision,
+        slide?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2492,26 +2564,32 @@ export class Renderer {
         treeRoots.draw(pass, () => p.treeShadow)
       }
       if (poppies) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setPipeline(p.poppyShadow)
-        pass.setBindGroup(0, this.poppySun)
+        pass.setBindGroup(0, this.plantSun)
         poppies.draw(pass, 'all', false, 1)
       }
       if (grove && s.palmShade > 0) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setPipeline(p.groveShadow)
-        pass.setBindGroup(0, this.poppySun)
+        pass.setBindGroup(0, this.plantSun)
         grove.draw(pass, 'all')
       }
       if (iceCone) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
-        pass.setBindGroup(0, this.poppySun)
+        pass.setBindGroup(0, this.plantSun)
         iceCone.draw(pass, () => p.icicleShadow, () => p.iceGroundShadow, () => p.iceShellShadow)
       }
       if (deer) {
-        this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
-        pass.setBindGroup(0, this.deerSun)
+        pass.setBindGroup(0, this.plantSun)
         deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
+      }
+      if (redwoods && shaded) {
+        pass.setBindGroup(0, this.plantSun)
+        redwoods.shine(light, grain)
+        redwoods.draw(pass, 'sun', (key, { sun }) => sun ? p.redwoodSun(key) : undefined)
+      }
+      if (christmas) {
+        pass.setBindGroup(0, this.plantSun)
+        christmas.all('sun', this.miniature ? 0 : q + 1)
+        christmas.draw(pass, 'sun', (key, { sun }) => sun ? p.xmasSun(key) : undefined)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2519,6 +2597,7 @@ export class Renderer {
       pass.end()
       this.shadowKey = shadowKey
     }
+    if (redwoods && s.shadows) redwoods.castFar(cmd, this.plantSun, shaded ? p.redwoodFar : undefined)
     const color = (image: GPUTexture, loadOp: GPULoadOp = 'clear'): GPURenderPassColorAttachment => ({
       view: this.view(image),
       loadOp,
@@ -2683,7 +2762,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindShaded }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, canopy: canopyOffset, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
@@ -2693,6 +2772,7 @@ export class Renderer {
       if (this.banks.length > 2) this.banks.length = 2
     } else {
       const m = subdivisions[1]!
+      redwoods?.surround()
       local.capture(cmd, bindView, this.frameData, uniformLength, photoOffset, m, (pass, vp, face) => {
         pass.setVertexBuffer(0, this.stone)
         // Leave the two camera caches intact while the probe rotates.
@@ -2716,6 +2796,9 @@ export class Renderer {
         if (deer) {
           deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
+        redwoods?.draw(pass, 'around', (key) => p.redwood(key))
+        christmas?.all('around', 0)
+        christmas?.draw(pass, 'around', (key) => p.xmas(key))
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
@@ -2766,6 +2849,11 @@ export class Renderer {
         { vertices: this.stone, triangles: this.counts[0]! / 3, beside: !!slide },
       ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
     } else if (!waits) this.moss?.fell()
+    const foggy = photoreal && s.redwoodFog > 0
+    if (redwoods && foggy) redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far)
+    else if (redwoods && !s.routes.redwoodFog) redwoods.clearFog()
+    const forest = foggy ? redwoods?.air : undefined
+    forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
       const variant = i ? ordinary : primary
@@ -2829,10 +2917,19 @@ export class Renderer {
           return Math.max(coarsest, i, tall > 850 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
         })
       }
+      if (redwoods) {
+        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
+        redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)))
+      }
+      const trimmed = i ? 'mirror' : 'camera'
+      christmas?.aim(trimmed, s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)), true)
       // Soft edges of moss blend over the stone and the sky behind it.
       if (this.moss) {
         pass.setBindGroup(1, this.moss.groups[i]!)
@@ -2928,6 +3025,12 @@ export class Renderer {
         this.mist!.draw(layer, mistPlan, p.mistLayer, this.view(rt.mirrorZ), 1)
         layer.end()
       }
+      if (i && forest) {
+        const layer = cmd.beginRenderPass({ label: 'Forest fog reflection', colorAttachments: [color(rt.mirror, 'load')] })
+        layer.setBindGroup(0, globals[1]!)
+        forest.draw(layer, p.redwoodAirLayer, this.view(rt.mirrorZ), 1)
+        layer.end()
+      }
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     if (this.sunMap && rayInput && !sameLight) {
@@ -2973,6 +3076,7 @@ export class Renderer {
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
       if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
+      forest?.draw(pass, primary(p.redwoodAirLayer), this.view(rt.depth))
     }
     const edges = leafEdges || bambooEdges
     if (!edges) layMist(water)
@@ -2987,12 +3091,20 @@ export class Renderer {
       if (bambooEdges) this.drawBamboo(pass, primary)
       pass.end()
       // Mist can hang in front of the leaves, so it goes over their edges too.
-      if (mistPlan) {
+      if (mistPlan || forest) {
         const mist = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
         mist.setBindGroup(0, globals[0]!)
         layMist(mist)
         mist.end()
       }
+    }
+    // Fog goes by the depth behind a pixel, so the soft edges of the redwoods' leaves come after it.
+    if (redwoods?.blends) {
+      const pass = cmd.beginRenderPass({ label: 'Redwood edges', colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' } })
+      pass.setBindGroup(0, globals[0]!)
+      redwoods.blend(pass, (key) => primary(p.redwood(key)), forest?.haze)
+      pass.end()
     }
     // At full quality, the rear interface also sees the pool. The
     // cheaper path samples the opaque world with the waterfall intact.

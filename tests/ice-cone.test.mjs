@@ -173,6 +173,23 @@ test('the ice stands where its water falls, whichever way the winter came', () =
   assert.ok(Math.abs(drawn().show(alone).foot()[4] - m.waterPath(alone, 0, 80)(0, 1).z) < .03)
 })
 
+test('an edit moves the ice with the water and the rock, as if the scene had just been opened', () => {
+  const hard = { ...cold, freeze: 90, iceSeeps: 1 }, slide = { ...hard, slideRun: 3.2, slideCut: .5, lip: .4 }
+  for (const [name, from, to] of [
+    ['a slide comes', hard, { ...hard, slideRun: 4 }], ['a slide goes', { ...hard, slideRun: 4 }, hard],
+    ['a longer slide', { ...hard, slideRun: 2 }, { ...hard, slideRun: 6 }], ['a bulge', { ...hard, slideRun: 3 }, { ...hard, slideRun: 3, slideBulge: 2 }],
+    ['a hard floor', slide, { ...slide, hardFloor: true }],
+    ['heavier air', { ...hard, wind: 1 }, { ...hard, wind: 1, gasPressure: 60 }],
+  ]) {
+    const edited = drawn(), fresh = drawn().show(to)
+    edited.show(from)
+    edited.show(to)
+    assert.deepEqual(edited.frame, fresh.frame, name)
+    assert.equal(edited.shown, fresh.shown, name)
+    assert.ok(!fresh.icicles.length || fresh.icicles.every((n, i) => n === edited.icicles[i]), name)
+  }
+})
+
 test('ice comes back after it was switched off', () => {
   const now = drawn(), all = now.show(cold).shown
   assert.ok(all > 20)

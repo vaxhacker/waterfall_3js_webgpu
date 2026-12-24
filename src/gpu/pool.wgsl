@@ -552,8 +552,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // submerged legs are visible through refraction and do not make bank foam.
   let frog=g.pondLife.z>0.&&filmAlpha==48.;
   var gap=select(thickness,max(thickness,2.45),falling || frog || (hard && filmAlpha==91.));
-  // A tree root and the leg of a deer are thin posts, not a bank. Their foam is a narrow collar.
-  let post=filmAlpha==113.||filmAlpha==41.;
+  // A tree root, the leg of a deer and what hangs on a Christmas tree are thin posts, not a bank. Their foam is a narrow collar.
+  let post=filmAlpha==113.||filmAlpha==118.||filmAlpha==119.;
   if(post){gap*=4.5;}
   let shore=exp(-gap*3.);
   var wall=bank;

@@ -872,6 +872,7 @@ const prior: (Preset & Caption)[] = [
       depthC: 100,
       phaseC: 145,
       routes: { moonX: 4 },
+      routeAmounts: { moonX: { 4: 1 } },
       routeRanges: { moonX: { 4: { min: -55, max: 47, scale: 1, curve: 1 } } },
       moonPhase: 172,
       stars: 1.75,

@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three'
 import { deerKinds } from '../sim/deer'
 import { deerLimit, deerRoles } from '../sim/placed-deer'
+import { redwoodGround } from '../sim/redwoods'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { headUniforms } from './deer-head'
@@ -75,7 +76,7 @@ export class DeerHerd {
   /** Bring the deer of a scene. `place` names its ground. The old ones stay
    * until the new have their skins, unless a photo waits for them. */
   gather(s: Settings, terrain: Terrain, place: string, wait: boolean) {
-    const size = authoredSettings(s).deerSize, key = [place, s.deer, s.deerKind, size, s.opening].join()
+    const size = authoredSettings(s).deerSize, key = [place, s.deer, s.deerKind, size, s.opening, redwoodGround(s)].join()
     if (this.key !== key || this.terrain !== terrain) {
       this.coming = { deer: herdOf(s, terrain), size, age: ageOf(s) }
       // Nobody waits on ground that is gone.

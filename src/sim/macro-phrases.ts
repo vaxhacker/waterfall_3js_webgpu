@@ -510,4 +510,9 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   funsize: [35, ['Fun size', 'zoom out until the sweets are small'], ['Family pack', 'zoom in until the sweets fill the picture']],
   holdup: [36, ['Back in the bag', 'take most of the light away'], ['Up to the light', 'shine a low, strong sun straight into the sweets']],
   tally: [36, ['Early days', 'leave two lines on each dull pod'], ['A long wait', 'cut six lines into each one and polish the pods']],
+  treelights: [38, ['Lights down', 'turn the lights down until the tree nearly sleeps'], ['Lights up', 'turn the lights up until the water has them too']],
+  bulbs: [37, ['One short string', 'take most of the lights off again'], ['Every last string', 'wind on every string in the box']],
+  trimming: [37, ['Bare boughs', 'leave most of the ornaments in the box'], ['Full house', 'hang up everything there is']],
+  boughsnow: [37, ['Shaken off', 'shake the snow off the boughs'], ['Bent boughs', 'load the boughs until they bend']],
+  timetable: [37, ['Slow train', 'let the train crawl past fewer presents'], ['Express', 'send the train around faster and pile up the presents']],
 }
