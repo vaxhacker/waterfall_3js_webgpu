@@ -471,7 +471,7 @@ export const headraceScenes: ReelScene[] = [
       skipBands: 1,
       rippleDecay: 2.4,
       jetty: 6,
-      jettyX: 4.9,
+      jettyX: 4.3,
       jettyZ: 6.4,
       jettyYaw: -22,
       skiff: 1,

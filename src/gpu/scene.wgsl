@@ -1361,7 +1361,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let p=v.world;
   if(finish<10){return FoundrySurface(vec3f(.122,.113,.09),n,.66,.1,vec3f(0.));}
   if(finish<32){
-    let s=waterfrontFinish(v.local,p,n,view,finish,wet,px);
+    let s=waterfrontFinish(v.local,p,n,view,finish,v.kind.y-f32(finish),wet,px);
     return FoundrySurface(s.base,s.normal,s.rough,s.metalness,s.glow);
   }
   if(finish<100){return foundryFinish(v.local,p,n,view,finish,wet,px);}
@@ -1375,8 +1375,9 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   let p=v.world;
   let footprint=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   if(g.detail.z>0. && p.y<poolStage()){discard;}
-  if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let finish=i32(round(v.kind.y));
+  if(finish==25&&v.kind.y<25.2&&clearGlass(p,v.normal,footprint)){discard;}
+  if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-p);
   let uv=vec2f(p.x+p.z*.72,p.y+p.z*.58-p.x*.16);
@@ -1396,7 +1397,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     surface.rough=floodRough(surface.rough,memory);
   }
   // Same fixed masonry and timber as branchSupport() in branch-field.ts.
-  let support=finish==10||finish==14||finish==32||finish==100||finish==101||finish==155||finish==220;
+  let support=finish==10||finish==14||finish==17||finish==21||finish==32||finish==100||finish==101||finish==155||finish==220;
   if(g.lichens.w>0. && support){
     let garden=colonize(p,surface.normal,view,wet,footprint,true,surface.base,surface.rough);
     surface.base=garden.base;

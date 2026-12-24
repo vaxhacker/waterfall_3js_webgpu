@@ -726,6 +726,24 @@ struct FallsBody {
   speed:f32,
   wet:f32,
 }
+// The solid scene alone. One texel stands for no picture of it.
+@group(1) @binding(2) var solidDepth:texture_depth_2d;
+// The skins of the falls hang some .17 m apart in front of the sheet that they
+// belong to. A stone in between hides the sheet and used to leave their strands
+// across bare rock. Return the share of a skin that stays.
+fn skinLeft(r:Ribbon,across:vec3f)->f32 {
+  if(textureDimensions(solidDepth).x<2u){return 1.;}
+  let ahead=vec3f(g.vp[0].w,g.vp[1].w,g.vp[2].w);
+  let slope=dot(vec3f(g.vp[0].z,g.vp[1].z,g.vp[2].z),ahead);
+  let reach=g.vp[3].z-slope*g.vp[3].w;
+  let stone=reach/(textureLoad(solidDepth,vec2i(r.pos.xy),0)-slope);
+  let here=reach/(r.pos.z-slope);
+  // How far behind this skin its sheet runs, along the same ray.
+  let view=normalize(r.world-g.eye.xyz);
+  let face=across/max(1e-9,length(across));
+  let gap=.17*r.layer*abs(face.z)/max(.5,abs(dot(face,view)));
+  return smoothstep(.35,.85,(stone-here)/max(.001,gap*dot(view,ahead)));
+}
 @fragment fn fallsFS(r:Ribbon)->ZonePixel {
   // Carry the streaks with the sheet so a twisted jet remains legible
   // through its crossing, even when seen nearly edge-on.
@@ -774,6 +792,7 @@ struct FallsBody {
   let zone=select(Z_SHEET,Z_POOL,feeder);
   let stained=dyeLayer(painted,zone,r.world,body.wet,body.speed,r.pos.xy,
     vec2f(across,select(g.dyeB.w*r.coords.z,-r.feed,feeder)),waterPixel,false);
+  if(!feeder&&r.layer>.5){body.alpha*=skinLeft(r,faceNormal);}
   return zonePixel(vec4f(stained,body.alpha),zone);
 }
 fn fallingSheet(r:Ribbon,track:f32,integrated:Fallen,faceNormal:vec3f,uv:FallCells,trapped:FallCells,
