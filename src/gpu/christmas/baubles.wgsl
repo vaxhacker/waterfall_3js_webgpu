@@ -57,7 +57,7 @@ fn xmasAround(dir:vec3f,local:vec3f,seed:f32,rough:f32,blur:f32,open:f32)->vec3f
   let wide=sqrt(blur*blur+rough*rough*.8);
   let level=log2(max(1.,blur*f32(textureDimensions(radianceMap).y)/PI))/7.;
   // A little soft at the least: the ball draws half the sky together, and thin clouds would look like scratches.
-  let sky=environment(dir,max(.28,max(1.8*rough,level)))*mix(1.6,.4,smoothstep(.1+wide,-.25-wide,dir.y));
+  let sky=environment(dir,max(.46,max(1.8*rough,level)))*mix(1.6,.4,smoothstep(.1+wide,-.25-wide,dir.y));
   let out=normalize(vec3f(local.x,.3*length(local.xz)+.001,local.z));
   // The tips of the boughs stand out against the sky.
   let at=dir*9.+61.*seed;
@@ -507,6 +507,8 @@ fn xmasFigurePoint(v:XmasHung)->array<vec3f,3>{
     m.rough=select(.62,.95,made>2.5);
     m.coat=select(.3,.05,made>2.5);
     m.open=open;
+    // Light comes through straw.
+    m.thin=select(0.,.7,kind==XMAS_RODS);
     let snow=xmasCap(n.y);
     m.paint=mix(m.paint,XMAS_SNOW,snow);
     return xmasPixel(m,v.p,v.local,u32(v.paint.w),41.,v.pos);
