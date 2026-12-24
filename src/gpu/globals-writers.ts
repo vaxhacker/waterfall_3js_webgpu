@@ -214,7 +214,8 @@ export const writers: Writers = {
     to.rings.copy(sim.rings)
   },
   planets({ s, sim, orbit }, to) {
-    const { planet, moon } = orbit ?? {}
+    const planet = orbit?.planet
+    const moon = orbit?.moon
     to.planet.set(
       (planet?.radius ?? s.planet) * rad,
       (planet?.azimuth ?? s.longitude + sim.time * s.orbitSpeed) * rad,
@@ -301,8 +302,11 @@ export const writers: Writers = {
     to.roots.copy(roots)
   },
   finish({ s, mix, loadedMaps }, to) {
-    const { feather = 0, warp = 0, swirl = 0 } = mix?.shape ?? {}
-    to.materials.set(loadedMaps, feather / 100, warp / 100, swirl / 100)
+    const shape = mix?.shape
+    const feather = (shape?.feather ?? 0) / 100
+    const warp = (shape?.warp ?? 0) / 100
+    const swirl = (shape?.swirl ?? 0) / 100
+    to.materials.set(loadedMaps, feather, warp, swirl)
     to.finishDetail.set(s.relief, s.microDetail, s.penumbra, 0)
     to.masonry.set(s.courseHeight, s.ruinWear, s.monumentGold, s.terracePaint)
     to.skyGrade.set(s.skyContrast, s.skySaturation, s.skyBlur, 0)
@@ -484,16 +488,18 @@ export const writers: Writers = {
   phases: ({ s }, to) => to.all.copy(phaseUniforms(s)),
   realFalls({ s, sim, dt, misty }, to) {
     // Without the new mist the earlier banks keep their full strength.
-    const [veil, plume] = misty ? [s.realVeil, s.realPlume] : [0, 0]
-    const [near = 0, far = 0] = misty ? sim.transit.mistUniforms() : []
+    const veil = misty ? s.realVeil : 0
+    const plume = misty ? s.realPlume : 0
+    const feed = misty ? sim.transit.mistUniforms() : undefined
     to.realLand.set(s.realFootLine, s.realHeight, veil, plume)
-    to.realMist.set(s.realPuffs, s.realGlow, near, far)
+    to.realMist.set(s.realPuffs, s.realGlow, feed?.[0] ?? 0, feed?.[1] ?? 0)
     to.fallPace.copy(sim.transit.paceUniforms(s, sim.time, fallTime(s), dt))
     to.realBody.set(s.realLight, s.realAir, s.realShade, s.realCoarsen)
     to.realClump.set(s.realGaps, s.realClumps, s.realClumpSize, s.realSurges)
   },
   surges({ s, sim, transit, surging }, to) {
-    const [seconds, cycles] = [transit[0]!, transit[1]!]
+    const seconds = transit[0]!
+    const cycles = transit[1]!
     to.all.copy(sim.surges.uniforms(surging ? plainSurges(s) : s, cycles, seconds))
   },
 }
