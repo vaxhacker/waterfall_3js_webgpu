@@ -57,6 +57,7 @@ const { outputFiles } = await build({
     export * from './src/sim/config'
     export { readDeer } from './src/sim/placed-deer'
     export { readRocks } from './src/sim/placed-rocks'
+    export { readTrees } from './src/sim/placed-trees'
     export * from './src/sim/png'
   `,
     resolveDir: process.cwd(),
@@ -83,6 +84,7 @@ const {
   sceneRecipe,
   readDeer,
   readRocks,
+  readTrees,
   legacyColorKey,
   macroKeys,
   makeTarget,
@@ -1673,9 +1675,10 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       const value = target[key],
         message = `${name} • ${key} ${value}`
       if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, message)
-      // Rocks and deer are placed by hand and have no menu. Their text must read back.
+      // Rocks, deer and Christmas trees are placed by hand and have no menu. Their text must read back.
       else if (key === 'rocks') assert.doesNotThrow(() => readRocks(value), message)
       else if (key === 'deer') assert.doesNotThrow(() => readDeer(value), message)
+      else if (key === 'xmasTrees') assert.doesNotThrow(() => readTrees(value), message)
       else if (typeof value === 'string') assert.ok(menuChoices[key][1].includes(value), message)
       else assert.ok(typeof value === 'boolean' && switches[key], message)
       edit({ [key]: value })
