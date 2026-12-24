@@ -486,6 +486,8 @@ test('a morph or a cut to a lake cliff starts once its shaders are there', async
 const slide = { slideRun: 3.2, slideSteps: 3, slideLedge: .6, slideRound: .55 }
 const level = { slideRun: 0 }, flood = { floodEnabled: true }, ebb = { floodEnabled: false }
 const stained = { stainTannin: .5 }, clean = { stainTannin: 0 }, mist = { realPlume: 1.2 }, clear = { realPlume: 0 }
+const moss = { mossCover: 1, mossKind: 'Wild mix' }, bald = { mossCover: 0 }
+const lichen = { lichen: .5, lichenKind: 'Wild mix' }, scraped = { lichen: 0 }
 const turns = [
   ['Flood on and off over a slide', slide, flood, ebb, flood],
   ['a slide that opens flooded', { ...slide, ...flood }, ebb, flood, level, slide, ebb],
@@ -502,6 +504,14 @@ const turns = [
   ['a flood known from the free fall', {}, flood, ebb, slide, flood, ebb],
   ['a slide known without a flood', {}, slide, level, flood, slide, ebb],
   ['everything in one step', {}, { ...slide, ...flood, ...stained, ...mist }, { ...level, ...ebb, ...clean, ...clear }, { ...slide, ...flood, ...stained, ...mist }],
+  ['moss on and off over a slide', slide, moss, bald, moss],
+  ['a slide on mossy land', moss, slide, level, slide],
+  ['moss known from the banks', {}, moss, bald, slide, moss],
+  ['a slide known without moss', {}, slide, level, moss, slide],
+  ['a slide in place of moss', moss, { ...slide, ...bald }, moss],
+  ['lichen over a mossy slide', { ...slide, ...moss }, lichen, bald, moss, scraped],
+  ['a slide on land with lichen, then moss', lichen, slide, level, moss, { ...slide, ...scraped }],
+  ['moss, lichen and the rest in one step', {}, { ...slide, ...moss, ...lichen, ...flood, ...stained, ...mist }, { ...level, ...bald, ...scraped }, { ...slide, ...moss, ...lichen }],
 ]
 
 test('nothing about a slide is compiled inside a frame, whatever changes over it', async () => {
@@ -511,9 +521,9 @@ test('nothing about a slide is compiled inside a frame, whatever changes over it
     const frame = () => {
       device.log.draws.length = 0
       scene.during(() => renderer.render(output, rig, sim, s, 0))
-      return device.log.draws.some((entry) => entry.includes('slideStoneVS'))
+      return ['slideStoneVS', 'mossSlideVS', 'lichenSlideVS'].map((pass) => device.log.draws.some((entry) => entry.includes(pass)))
     }
-    assert.equal(frame(), !!opening.slideRun, name)
+    assert.equal(frame()[0], !!opening.slideRun, name)
     for (const patch of steps) {
       s = m.validateSettings({ ...s, ...patch })
       frame()
@@ -521,7 +531,8 @@ test('nothing about a slide is compiled inside a frame, whatever changes over it
         await renderer.looks.pending
         frame()
       }
-      assert.equal(frame(), s.slideRun > 0, `${name}: ${JSON.stringify(patch)}`)
+      const run = s.slideRun > 0
+      assert.deepEqual(frame(), [run, run && s.mossCover > 0 && s.mossKind !== 'Carpet', run && s.lichen > 0 && s.lichenKind !== 'Stain'], `${name}: ${JSON.stringify(patch)}`)
       assert.deepEqual(late, [], `${land.region ?? 'banks'}, ${name}: ${JSON.stringify(patch)}`)
     }
     scene.end()
