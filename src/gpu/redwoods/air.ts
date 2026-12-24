@@ -6,10 +6,12 @@ import type { ShaderSource } from '../shader-source'
  * Columns and rows fill whole 8 by 8 workgroups. */
 const grids = [[96, 56, 36], [168, 96, 60], [208, 120, 72]] as const
 
-/** Canopy in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
-export const canopyUniforms = (s: Settings) => [
-  Math.min(1, 0.92 * s.redwoodCrown), 0.052 * s.redwoodFog ** 1.5, s.redwoodSway, s.redwoodSeed,
-]
+/** How much of the sun the crowns keep off the ground. A few trees leave the scene open. */
+const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 6))
+/** Redwoods in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
+export const canopyUniforms = (s: Settings) => [canopy(s), 0.052 * s.redwoodFog ** 1.5, s.redwoodSway, s.redwoodSeed]
+/** Share of the sky's light that is left under the crowns. */
+export const canopyDusk = (s: Settings) => 1 - 0.26 * canopy(s)
 
 export type AirPlan = ReturnType<typeof airPlan>
 /** The passes of the forest fog. Nothing here is built until a scene grows a redwood. */
