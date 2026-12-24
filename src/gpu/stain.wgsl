@@ -167,7 +167,7 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   // The steep sides of the smallest waves catch the bright sky above the trees.
   let facet=realGrain(vec2f(17.*x+4.*ripples.x,9.*track.y+3.*ripples.y));
   let glint=near*smoothstep(.62,.95,facet.x*.75+.35*wrinkled+.16*ripples.y);
-  let color=mix(water.bed*(.55+.45*sun)*(.4+.6*stainLight(sun))+water.body,mirror,min(.6,schlick(.02,sat(dot(v,n)))))+
+  let color=mix(water.bed*(.55+.45*sun)*(.1+.9*stainLight(sun))+water.body,mirror,min(.6,schlick(.02,sat(dot(v,n)))))+
     .22*glint*skyTint()+min(vec3f(1.2),ggx(n,v,.11,.02)*sun*lightColor());
   // Only where water goes over an edge does it catch air: a thin line, and a few
   // threads that trail from it.
