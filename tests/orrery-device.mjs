@@ -468,6 +468,21 @@ async function checkDial(page) {
       assert.ok(Object.keys(step).every(k => allowed.includes(k)), id + ' key')
     }
   }
+  // Any body follows the hand from the first drag, chosen or not, and a key
+  // on it keeps the keyboard.
+  const free = await mount(page, { patch: { ...crowded, moonX: 74, longitude: 134, sunBAzimuth: -166, sunCAzimuth: -106, lunarAzimuth: -46 } })
+  const pool = await center(free.dial)
+  for (const id of bodies) {
+    const other = id === 'sun' ? 'moon' : 'sun'
+    await free.pick(other)
+    const lag = await turn(page, free.body(id), pool, 30)
+    assert.ok(lag < 2, `${id} is let go ${lag.toFixed(1)}px behind the hand`)
+    assert.equal(await free.body(id).getAttribute('aria-pressed'), 'true')
+    await free.pick(other)
+    await free.body(id).press('ArrowRight')
+    await free.body(id).evaluate(el => el.getRootNode().host.updateComplete)
+    assert.equal(await free.body(id).evaluate(el => el.matches(':focus')), true, id + ' keeps the keyboard')
+  }
   // The enamel ring turns the chosen body. A press on it moves nothing.
   const o = await mount(page, { scene: 'Lunar Falls' })
   await o.pick('planet')
@@ -684,6 +699,19 @@ async function checkClock(page) {
   await step('full', -1)
   await step('new', -1)
   assert.ok(Math.abs(await o.day()) < .01)
+  await page.keyboard.press('Escape')
+  // Each press goes on to the event after it, however the clock runs.
+  await o.preset('Twin arcs')
+  await o.click('.events button')
+  for (const orreryRate of [.0005, 0, -.0005]) for (const way of [1, -1]) {
+    await o.set({ orreryRate })
+    const days = []
+    for (let i = 0; i < 4; i++) {
+      await step('new', way)
+      days.push(await o.day())
+    }
+    assert.ok(days.every((day, i) => !i || way * (day - days[i - 1]) > 20), `${orreryRate} ${way}: ${days}`)
+  }
   await page.keyboard.press('Escape')
   // The tide is the one that lifts the pool.
   await o.preset('Spring tide')

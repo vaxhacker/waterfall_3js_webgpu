@@ -1,6 +1,7 @@
 import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { framingKeys } from '../sim/framing'
 import { palmKinds, palmsUnmoved, palmTerrain } from '../sim/palms'
+import { redwoodGround } from '../sim/redwoods'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { kindRows, kindTable, palmForms } from './palm-kinds'
@@ -91,7 +92,7 @@ export class PalmGrove {
 
   /** Grow the grove of a scene. `area` names its ground, `roots` the places palms always had. */
   plant(s: Settings, terrain: Terrain, area: string, roots: Float32Array) {
-    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, ...Object.values(fallsWidth(s)),
+    const key = [area, Math.floor(s.palms), s.palmPlace, s.plantLayout, redwoodGround(s), ...Object.values(fallsWidth(s)),
       ...palmsUnmoved(s) ? [] : [palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])]].join()
     if (this.planted?.terrain !== terrain || this.planted.key !== key) {
       this.planted = { terrain, key }

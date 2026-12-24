@@ -314,7 +314,7 @@ export const bank11 = {
     frameY: 3.68,
     framePitch: -7.2,
     frameRadius: 13.85,
-    machineWeld: 96,
+    machineWeld: 68,
   },
   'The Last Dry Dock': {
     audioMixFieldPan: 15,

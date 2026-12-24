@@ -5,7 +5,7 @@ import { PalmGrove, palmKey } from './palm-grove'
 import { palmForms } from './palm-kinds'
 import { dice, growPalm, growShrub, shrubLimit, type Palm, type Shrub } from './palm-sites'
 import { DEPTH } from './vertex-layouts'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame, type WindowShade } from './window-stage'
+import { aloft, daylight, fastest, samplePrint, type WindowFrame, type WindowLight, type WindowShade, WindowStage } from './window-stage'
 
 /** What a window asks for with every picture of its example palms. */
 export interface PalmShot {
@@ -55,7 +55,7 @@ const spots = [
   { across: -.44, back: 1.6, toward: [1, -.3] },
 ] as const
 /** High and a little behind the crowns: their tops let it through and their hearts lie in shade. */
-const sun = [-.55, .78, -.3] as const
+const sun = [-.55, .78, -.3] as const, late: WindowLight = { ...daylight, sun }
 /** Points along one side of the sun's map. */
 const mapSide = 1024
 
@@ -106,7 +106,7 @@ export class PalmMonitor {
       this.shade ??= { map: this.sunMap.createView(), view: new Matrix4() }
       const { map, view } = this.shade
       if (!same) this.stand(grove, frame.s, across / down, view)
-      if (!this.stage.light(frame, camera, width, height, sun, { map, view }) && same && !force) return
+      if (!this.stage.light(frame, camera, width, height, late, { map, view }) && same && !force) return
       if (!same) {
         vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         grove.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2)

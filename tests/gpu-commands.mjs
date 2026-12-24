@@ -26,6 +26,7 @@ const { outputFiles } = await build({
       'gpu/mobile-start',
       'gpu/first-device',
       'gpu/preparation',
+      'sim/land-parts',
       'gpu/materials',
       'gpu/reliefs',
       'sim/reliefs',
@@ -317,6 +318,7 @@ export function deviceForAudit() {
     queue: {
       writeTexture: noop,
       submit: noop,
+      onSubmittedWorkDone: async () => {},
       writeBuffer(buf, start, source, off = 0, count) {
         const data = ArrayBuffer.isView(source) ? source : new Uint8Array(source)
         count ??= data.length - off

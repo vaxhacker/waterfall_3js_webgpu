@@ -94,7 +94,7 @@ export async function checkInputWindow(app, page) {
   await page.screenshot({path:'.cache/input-handoff.png'})
   await button(input,'Close Input').click()
   await mixer.getByRole('button',{name:/^Close /}).first().click()
-  const search = explorer.getByRole('searchbox',{name:'Search settings'})
+  const search = app.locator('settings-explorer').getByRole('searchbox',{name:'Search settings'})
   await search.fill('Input trim')
   await button(explorer,'Input › Detector · Input trim').press('Enter')
   await input.getByRole('slider',{name:'Input trim',exact:true}).waitFor()

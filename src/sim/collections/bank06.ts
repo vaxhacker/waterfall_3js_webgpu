@@ -49,6 +49,8 @@ export const bank06 = {
   'The Mercurial Well': {
     fillPower: 5.2, fillRadius: 1.8, keyPower: 8.1, shadowFloor: 0.09, bloom: 26, mist: 26,
     metalReflect: 1.23, embers: 74, aperture: 22,
+    // A higher lamp, a lower moon and no occlusion keep glare, a hard shadow edge and cracks off the silver pool.
+    fillY: 3.4, elevation: 32, ao: false,
     audioSteel: 46, audioSteelHits: 6, audioSteelReach: 4, audioSteelBloom: 78, audioSteelMallet: 28,
     audioSteelRing: 1.93, audioMixSteelPan: 4, audioTempo: 77, audioSwing: 7, audioGrainSize: 139,
     audioGrainRise: 21, audioGrainQ: 43, audioGrains: 29, audioNoise: 5, audioPad: 24,

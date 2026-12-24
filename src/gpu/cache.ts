@@ -1,4 +1,5 @@
 import type { Settings } from '../sim/settings'
+import { pairedMorph } from '../sim/slides'
 import { LandscapeWorker } from './landscape-worker'
 import { appleMobile } from './mobile-start'
 import { prepare, type LandscapeData } from './preparation'
@@ -63,6 +64,13 @@ export class LandscapeCache {
     const compiling = !!this.shaders(settings)
     if (!compiling && (!this.current || this.cache.has(key))) return
     return () => this.current?.key === key || this.next?.key === key || !!this.shaders(settings)
+  }
+  /** The same for a scene that comes beside another in a mix. Between the two,
+   * each land also takes the flood, the stain and the zones of the other. */
+  requestBeside(settings: Settings, other: Settings) {
+    const land = this.request(settings), between = pairedMorph(other, settings).at(0.5, false, 0)
+    const waiting = () => between.map((s) => !!this.shaders(s)).includes(true) || !!land?.()
+    return waiting() ? waiting : undefined
   }
   prefetch(settings: Settings, selected = false) {
     // Touch devices build selected scenes, not an unrelated next scene.

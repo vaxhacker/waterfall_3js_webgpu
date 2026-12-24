@@ -26,7 +26,9 @@ import type { ParameterBankSpec } from './parameter-bank'
 import { pondControls } from './pond'
 import { poppyBank } from './poppies'
 import { palmBank } from './palms'
+import { christmasBank } from './christmas'
 import { deerBank } from './deer'
+import { redwoodBank } from './redwoods'
 import { printBank } from './printmaking'
 import { relicBank } from './relics'
 import { stabilityBank } from './stability'
@@ -184,8 +186,10 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Lake cliff', body: (p) => p.bank(lakeCliffBank) },
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
       { title: 'Palm trees', body: (p) => p.bank(palmBank) },
+      { title: 'Christmas trees', body: (p) => p.bank(christmasBank) },
       { title: 'Mangroves & roots', body: (p) => p.sliders('mangroves', 'rootHeight', 'rootSpread', 'rootDensity', 'rootReach') },
       { title: 'Poppies', body: (p) => p.bank(poppyBank) },
+      { title: 'Redwoods', body: (p) => p.bank(redwoodBank) },
       { title: 'Mushrooms', body: (p) => html`
         ${p.control('mushroom')}
         ${p.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils')}` },

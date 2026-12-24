@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'choice-switch', 'page-change', 'switch-change',
-  'stop-mover', 'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
+  'adjust', 'press', 'pick-setting', 'stop-mover', 'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
 
 /** One element alone, with its events on record. */
 async function mount(page, tag, props, width = 160) {
@@ -15,6 +15,7 @@ async function mount(page, tag, props, width = 160) {
     Object.assign(el, props)
     // Settings are too many to send, so a part that reads them gets the defaults.
     for (const key of ['settings', 'sources']) if (key in props) el[key] = window.model.defaults
+    if (tag === 'setting-face') el.paint = () => {}
     document.body.append(el)
   }, { tag, props, width, names })
   const host = page.locator('#part-test')
@@ -33,6 +34,7 @@ export async function checkConsoleParts(page) {
     await checkGrip(page)
     await checkSlider(page)
     await checkMeter(page)
+    await checkFinger(page)
     await checkChoices(page)
     await checkButtons(page)
     await checkMapping(page)
@@ -42,7 +44,7 @@ export async function checkConsoleParts(page) {
   } finally {
     await page.evaluate(() => document.getElementById('part-test')?.remove())
   }
-  console.log('Console value, grip, slider, dial, choices, switch, transport, facts, mapping, mover, bank and body parts passed')
+  console.log('Console value, grip, slider, dial, finger, choices, switch, transport, facts, mapping, mover, bank and body parts passed')
 }
 
 async function checkValue(page) {
@@ -176,6 +178,48 @@ async function checkMeter(page) {
   assert.equal(drag.at(-1)[0], 'drag-end')
   // A quarter turn of the hand, from the middle of its sweep.
   assert.ok(drag.at(-2)[1] > .75 && drag.at(-2)[1] < .95, String(drag.at(-2)[1]))
+}
+
+/** Under a finger the hidden range of a drawn control stays where it is. A
+ * tap only presses, and a drag starts from the value. */
+async function checkFinger(page) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  try {
+    for (const [tag, props, pressed] of [
+      ['thumb-wheel', { param: 'flow', label: 'Flow', value: 5 }, []],
+      ['trim-wheel', { label: 'Trim', value: .1 }, [['press', null]]],
+      ['setting-face', { param: 'flow', label: 'Flow', value: 5, base: 5, axis: 'x' }, [['pick-setting', 'flow']]],
+    ]) {
+      const p = await mount(page, tag, props, 200)
+      await p.host.evaluate(el => {
+        el.style.display = 'block'
+        el.style.height = '60px'
+        el.addEventListener('tune', e => { el.value = el.base = e.detail.flow })
+        el.addEventListener('adjust', e => { el.value = e.detail })
+      })
+      const { x, y } = await middle(p.host), from = props.value
+      await send('touchStart', { x: x + 70, y })
+      await send('touchEnd')
+      await page.waitForTimeout(350)
+      assert.deepEqual(await p.heard(), pressed, `a tap on ${tag}`)
+      await send('touchStart', { x: x - 60, y })
+      for (let i = 1; i <= 6; i++) await send('touchMove', { x: x - 60 + i * 5, y })
+      await page.waitForTimeout(120)
+      await send('touchEnd')
+      const values = (await p.heard()).filter(([name]) => name === 'tune' || name === 'adjust').map(([, to]) => to.flow ?? to)
+      assert.ok(values.length > 1 && values[0] > from, `${tag} starts from ${from}: ${values}`)
+      assert.deepEqual(values, values.toSorted((a, b) => a - b), tag)
+      // The keyboard goes on from there.
+      await p.host.locator('input').press('ArrowRight')
+      const [next] = (await p.heard()).filter(([name]) => name === 'tune' || name === 'adjust').map(([, to]) => to.flow ?? to)
+      assert.ok(next > values.at(-1) && next < values.at(-1) + 1, `${tag}: ${next} after ${values.at(-1)}`)
+    }
+  } finally {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await cdp.detach()
+  }
 }
 
 async function checkChoices(page) {

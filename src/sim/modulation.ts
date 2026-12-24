@@ -253,7 +253,8 @@ const runs = new WeakMap<Settings, Run>()
 function running(base: Settings, clock: LfoClock, t: number): LfoClock {
   const owner = owners.get(base) ?? base, before = runs.get(owner)
   let run = before
-  if (!before || before.clock !== clock || before.time > t + 1e-10)
+  // The water runs on the control grid, whose last tick lies just behind the picture.
+  if (!before || before.clock !== clock || before.time > t + 1 / samples + 1e-10)
     run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: [0, 0, 0, 0] }
   else if (before.frame !== base) {
     const speeds = channels.map((id) => frequency(base, id))

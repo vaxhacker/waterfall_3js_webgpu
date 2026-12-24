@@ -59,6 +59,9 @@ import { poppies, poppyChoices } from './poppies'
 import { palmChoices, palmDefaults, palmDials } from './palms'
 import { mossChoices, mossDefaults, mossDials } from './moss'
 import { deer, deerChoices } from './deer'
+import { redwoodChoices, redwoods } from './redwoods'
+import { xmas, xmasChoices } from './christmas'
+import { placedTreesDefaults } from './placed-trees'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -414,6 +417,9 @@ export const lockGroups = {
     ...keys(placedDeerDefaults),
     ...keys(deer.defaults),
     ...keys(deerChoices),
+    ...keys(placedTreesDefaults),
+    ...keys(xmas.defaults),
+    ...keys(xmasChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -441,6 +447,8 @@ export const lockGroups = {
     ...keys(poppyChoices),
     ...keys(palmDefaults),
     ...keys(mossDefaults),
+    ...keys(redwoods.defaults),
+    ...keys(redwoodChoices),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -940,6 +948,9 @@ const fixed = new Set<keyof Settings>([
   ...keys(mossDials.defaults),
   ...keys(placedDeerDefaults),
   ...keys(deer.defaults),
+  ...keys(redwoods.defaults),
+  ...keys(placedTreesDefaults),
+  ...keys(xmas.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -1138,7 +1149,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
-        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key))
+        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key) &&
+        !Object.hasOwn(redwoodChoices, key) && !Object.hasOwn(xmasChoices, key))
         // Without the newest formation, so that a seed keeps making the scene it always made.
         Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)

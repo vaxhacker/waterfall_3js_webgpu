@@ -111,5 +111,5 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
   let open=deerOpen(v.along.y,n);
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
   let color=deerLight(v.p,n,view,paint,.72,open,.22,paint*.35*rim)+deerGloss(normalize(v.flow),n,view,paint)*.3*open;
-  return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(v.p,color),118.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

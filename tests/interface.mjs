@@ -124,7 +124,7 @@ const { outputFiles } = await build({
    window.model.loadStudios=loadStudios
  `,
   },
-  loader: { '.webp': 'dataurl' },
+  loader: { '.webp': 'dataurl', '.wgsl': 'text' },
   bundle: true,
   write: false,
   target: 'es2022',
@@ -437,6 +437,7 @@ const city = bench(async (page, browser) => {
   await (await import('./frondz-device.mjs')).checkFrondz(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
+  await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
 })
 
@@ -516,6 +517,7 @@ const foam = bench(async (page) => {
 async function boulder(browser) {
   await (await import('./boulder-device.mjs')).checkBoulder(browser)
   await (await import('./hush-device.mjs')).checkHush(browser)
+  await (await import('./tinsel-device.mjs')).checkTinsel(browser)
 }
 
 const dryft = bench(async (page, browser) => {

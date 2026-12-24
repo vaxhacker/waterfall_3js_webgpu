@@ -55,7 +55,7 @@ export interface Reading extends ProbeRequest {
 // the spacecraft and sphere & box sculptures use the props grade.
 export function zoneForTag(id: number): Zone {
   if (id === 109) return 'Spray'
-  if ((id >= 11 && id <= 40) || id === 95 || (id >= 113 && id <= 115)) return 'Plants'
+  if ((id >= 11 && id <= 40) || id === 95 || (id >= 113 && id <= 115) || id === 120 || id === 121) return 'Plants'
   if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102 || id === 111) return 'Stone'
   return 'Props'
 }
@@ -156,6 +156,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     113: 'Tree root',
     114: 'Mangrove leaf',
     115: 'Poppy',
+    120: 'Christmas tree',
+    121: 'Redwood',
   }
   if (plant[id])
     return {
@@ -184,12 +186,16 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     61: 'Flying toaster',
     62: 'Buttered toast',
     116: 'Roof worker',
+    118: 'Deer',
+    119: 'Christmas decoration',
   }
   const label = prop[id] ?? (id >= 52 ? balls[id - 52] : undefined)
   if (!label) return
   if (id === 61 || id === 62)
     return { label, detail: `${s.toastFlap.toFixed(2)} Hz · ${Math.round(s.toastHeat * 100)}% brown` }
   if (id === 116) return { label, detail: 'Power station' }
+  if (id === 119) return { label, detail: s.xmasTheme }
+  if (id === 118) return { label, detail: `${s.deerKind} · ${s.deer} on the bank` }
   if (id === 43) return { audio: 'Fire', label, detail: s.fire ? 'Hearth · ' + s.warmth + ' K' : 'Wood', target: 'Fire' }
   return {
     label,
