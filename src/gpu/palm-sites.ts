@@ -72,7 +72,7 @@ function waterside(s: Settings, terrain: Terrain, count: number): Stand[] {
   return Array.from({ length: count }, (_, i) => {
     const side = i % 2 ? 1 : -1, z = -.6 + 7.6 * ((.35 + .618034 * i) % 1)
     const site = footing(s, terrain, shoreline(terrain, side, z) + .3 * side, z, taken, side)
-    return site && { ...site, toward: [-1.5 * side, .5 * Math.sin(5 * i)] as const }
+    return site && { ...site, toward: [-1.15 * side, .4 * Math.sin(5 * i)] as const }
   }).filter((stand) => stand !== undefined)
 }
 
@@ -88,7 +88,7 @@ function framed(s: Settings, terrain: Terrain, count: number): Stand[] {
     const side = i % 2 ? 1 : -1
     // Try nearer and farther ground until there is some to stand on.
     for (let j = 0; j < 14; j++) {
-      const depth = radius * (.4 + .045 * ((i >> 1) + j)), off = side * depth * wide * (.8 + .07 * (i >> 1) + .05 * (j % 3))
+      const depth = radius * (.4 + .045 * ((i >> 1) + j)), off = side * depth * wide * (.8 + .15 * (i >> 1) + .05 * (j % 3))
       const x = eye[0] + ax * depth - az * off, z = eye[1] + az * depth + ax * off
       const site = plantSite(terrain, x, z, 'palm', s, 17, taken)
       if (!site) continue
@@ -115,7 +115,7 @@ export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): 
     const form = palmForms[kind], own = hash(phase * 1.7), plain = kind === 'Coconut'
     const height = (2.8 + 1.7 * hash(phase)) * s.palmHeight * form.height
     // Straight kinds stand straight. A jungle palm reaches for the light.
-    const bow = plain ? 1 : .35 + 1.1 * Math.abs(form.bend) * (.45 + 1.1 * own)
+    const bow = plain ? 1 : .45 + .8 * Math.abs(form.bend) * (.35 + own)
     const lean = s.palmLean * bow, stray = plain ? 0 : .3 * bow * s.palmLean * (2 * hash(phase * 2.9) - 1)
     const pull = Math.hypot(...toward)
     return {

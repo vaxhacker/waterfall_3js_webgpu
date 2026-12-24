@@ -52,7 +52,7 @@ const coconut: PalmForm = {
   stems: 1, height: 1, girth: 1, bend: -.65, fronds: 1, pairs: 1.25, skirt: 7, skirtLength: .5,
   tall: [1.32, -.08], sag: [.2, .62], frond: 2.35, leaflet: .62, blade: 1, hang: .5, plume: .3, lift: [.5, -.25],
   bare: .13, stalk: .034, fan: false, dark: [.018, .085, .01], light: [.17, .33, .03], gloss: .9, gold: .25,
-  flare: 1, bulge: 0, bark: 'ringed', rings: 9, wood: [.31, .25, .185], sleeve: 0, fruit: [.3, .2, .05], bead: .02,
+  flare: 1, bulge: 0, bark: 'ringed', rings: 11, wood: [.33, .285, .225], sleeve: 0, fruit: [.3, .2, .05], bead: .02,
 }
 export const palmForms: Record<PalmKind, PalmForm> = {
   Coconut: coconut,
@@ -72,10 +72,10 @@ export const palmForms: Record<PalmKind, PalmForm> = {
     tall: [1.35, .3], sag: [.22, .72], frond: 1.6, leaflet: .5, blade: 1.05, hang: .3, plume: .1, lift: [.95, .5],
     bare: .2, stalk: .019, dark: [.03, .12, .012], light: [.22, .38, .035], gloss: .7, gold: .85,
     flare: .5, bark: 'cane', rings: 5.5, wood: [.25, .29, .075], sleeve: .55, fruit: [.5, .3, .03], bead: .016 },
-  Jungle: { ...coconut, height: 1.55, girth: 1.4, bend: .95, fronds: 1.75, pairs: 1.8, skirt: 13, skirtLength: .85,
-    tall: [1.4, -.38], sag: [.22, .7], frond: 2.85, leaflet: .72, blade: .92, hang: .75, plume: .45, lift: [.45, -.45],
-    bare: .12, stalk: .04, dark: [.012, .066, .008], light: [.15, .31, .025], gloss: 1, gold: .3,
-    flare: 1.5, rings: 7.5, wood: [.27, .225, .17] },
+  Jungle: { ...coconut, height: 1.75, girth: 1.3, bend: .95, fronds: 1.75, pairs: 1.8, skirt: 13, skirtLength: .85,
+    tall: [1.4, -.38], sag: [.22, .7], frond: 2.35, leaflet: .62, blade: .92, hang: .75, plume: .45, lift: [.45, -.45],
+    bare: .12, stalk: .04, dark: [.018, .068, .012], light: [.15, .3, .03], gloss: 1, gold: .3,
+    flare: 1.5, rings: 9.5, wood: [.31, .275, .225] },
 }
 
 /** Rows of one kind in the shader's table. */
