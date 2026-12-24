@@ -76,6 +76,7 @@ export const regions = [
   'Pyramids',
   'Power station',
   'Redwall canyon',
+  'Lake cliff',
 ] as const
 export const weatherTypes = ['Clear', 'Drizzle', 'Rain', 'Sideways rain', 'Hail', 'Snow', 'Blizzard'] as const
 export const balls = [

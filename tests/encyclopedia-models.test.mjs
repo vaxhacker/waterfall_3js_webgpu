@@ -13,7 +13,7 @@ const { outputFiles } = await build({
       export * as power from './src/encyclopedia/models/power'
       export * as retreat from './src/encyclopedia/models/retreat'
       export * as year from './src/encyclopedia/models/year'
-      export { entryOf } from './src/encyclopedia/index'
+      export { entryOf, falls } from './src/encyclopedia/index'
       export { preset, presets, defaults } from './src/sim/settings'
       export { iceThickness } from './src/sim/environment'
       export { sprayAngle, sprayDispersion } from './src/sim/water-light'
@@ -26,7 +26,7 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
-const { falling, channel, pools, bow, columns, power, retreat, year, entryOf, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
+const { falling, channel, pools, bow, columns, power, retreat, year, entryOf, falls, preset, presets, defaults, iceThickness, sprayAngle, sprayDispersion } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 /** Within a share of the expected value, 1% unless a source is rougher. */
@@ -153,4 +153,27 @@ test('what the articles say of the set is what the simulator does', () => {
   assert.ok(iceThickness(river, 0) < iceThickness(river, 10) && iceThickness(river, 10) < iceThickness(river, 28), 'the ice grows as you watch')
   assert.ok(iceThickness(cathedral, 0) > 0.1, 'frozen from the start')
   assert.equal(iceThickness(cathedral, 3600), iceThickness(cathedral, 0), 'it stays as it is')
+})
+
+test('heights, times and light that an article gives for its scene are the ones the scene has', () => {
+  const scene = (name) => preset(presets.findIndex((entry) => entry.name === name))
+  let checked = 0
+  for (const { id, scenes, text, height } of falls) {
+    if (!scenes?.length) continue
+    const words = text.flatMap((section) => section.text).filter((part) => part.includes(`(scene:${scenes[0]})`)).join(' ')
+    if (!/6\.5 m/.test(words)) continue
+    checked++
+    const { realHeight, realPace } = scene(scenes[0])
+    const [, said] = words.match(/as long to land as it would from (?:the real height|(\d+) m)/) ?? []
+    // A scene that falls as slowly as the real place has to say so, and no other may.
+    assert.equal(/as long to land/.test(words), realPace > 0, `${id}: the time of the fall`)
+    if (said) assert.equal(Number(said), realHeight, `${id}: the height that the time belongs to`)
+    else if (realPace) assert.ok(realHeight >= [height].flat()[0] && realHeight <= [height].flat().at(-1), `${id}: ${realHeight} m is not the real height`)
+  }
+  assert.ok(checked >= 6, `${checked} articles checked`)
+  const sun = entryOf('skogafoss').text.flatMap((section) => section.text).join(' ').match(/sun\]\(control:elevation\) (\d+) degrees up/)
+  assert.equal(Number(sun[1]), scene('Skógafoss').elevation)
+  const { realHeight, realSurges } = scene('Skógafoss')
+  assert.match(entryOf('surges').text.at(-1).text.join(' '), new RegExp(`at ${realHeight} m`))
+  assert.equal(realSurges, 1)
 })

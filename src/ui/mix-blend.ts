@@ -28,7 +28,7 @@ export class MixBlend extends MixPiece {
   private capture(side: Side) {
     const replace = this.mix.side !== side
     this.mix.capture(side)
-    this.changed(replace ? 'active' : undefined)
+    this.changed(replace ? 'active' : 'kept')
     emit(this, 'capture-side', side)
   }
   protected reads(mix: Crossfader) {

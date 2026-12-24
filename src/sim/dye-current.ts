@@ -34,7 +34,7 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
   const roll = Math.sqrt(flow * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
   const scale = s.foamDrift * thaw / syrupDrag(s)
   const { foamCurl, current } = s
-  const swing = syrupSwing(s, transit.cycles)
+  const swing = syrupSwing(s, transit.cycles, transit.coilLead(s))
   swing.sway *= s.dyeFoot / 100
   swing.radius *= s.dyeFoot / 100
   return {

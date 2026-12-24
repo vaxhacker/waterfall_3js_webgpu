@@ -5,8 +5,10 @@ import { branchField } from './branch-field'
 import { branchMesh } from './branch-mesh'
 import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from './planting'
 import { bankBlades } from './blades'
+import { bamboo } from './bamboo'
 import { hempPlant } from './hemp'
 import { placeTerrain } from './place-terrain'
+import { foothills, hillRows } from './foothills'
 import { outcrops } from './outcrops'
 import { needle } from './needles'
 import { cavern } from './cavern'
@@ -27,6 +29,8 @@ import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
 import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
+import { hasLakeCliff } from '../sim/lake-cliff'
+import { lakeCliffMesh, lakeCliffTrees } from './lake-cliff'
 import { wizardPalace } from './palace'
 import { PIT } from '../sim/hearth'
 import { regions } from '../sim/setting-options'
@@ -206,6 +210,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   const site = poolSite(s)
   const resort = site?.pool
   const cutBank = channel || machineExcavated(s)
+  // A cliff in open water takes the place of every bank stone and ridge.
+  const lake = hasLakeCliff(s) && !cutBank
+  let banks = lake
   const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
   const details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : [1, 2, 4, 7]
@@ -242,13 +249,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     v: Vertex,
     w: Vertex,
     u: Vertex,
-    mat: number,
+    material: Finish,
     shade: Finish,
     normal?: Vertex,
     nw?: Vertex,
     nu?: Vertex,
   ) {
     reserve(24)
+    let mat = typeof material === 'number' ? material : material[0]
     // The moving channel sits on a fixed rock foundation. Keep its
     // reference mesh out of the pool raster, and mark it for riverBank().
     if (onRiver && mat === 0) mat = 0.01
@@ -263,8 +271,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     nw ??= normal
     nu ??= nw
     emit(v, normal[0], normal[1], normal[2], mat, a)
-    emit(w, nw[0], nw[1], nw[2], mat, b)
-    emit(u, nu[0], nu[1], nu[2], mat, c)
+    emit(w, nw[0], nw[1], nw[2], typeof material === 'number' ? mat : material[1], b)
+    emit(u, nu[0], nu[1], nu[2], typeof material === 'number' ? mat : material[2], c)
   }
   function rock(
     x: number,
@@ -280,6 +288,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     footing?: number,
   ) {
     if (dryFlat && y > 1.4 && z < 0) return
+    if (banks && !onRiver) return
     if (mat === 4) return
     if (mat === 5 && ordinary) return
     if (!support && mat === 0 && Math.abs(x) > 3.1 && z > -2 && z < 10.5 && y > 0.8 && y < 4 && rx < 2.1)
@@ -385,41 +394,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   }
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
+  if (lake) lakeCliffMesh(s, tri, lightGround)
   // Close the simulation perimeter with sloping ground and a distant ridge.
-  const phase = variant * Math.PI * (3 - Math.sqrt(5))
-  function ridge(angle: number, j: number): Vertex {
-    const rx = s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
-    const x = Math.sin(angle) * rx,
-      z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
-    if (site && Math.abs(x - poolAxis) < site.width + 1.2 &&
-        z > site.start - 1.2 && z < site.end + 1.2)
-      return [x, -s.depth - 0.02, z]
-    const fold =
-      Math.sin(0.43 * x + 0.19 * z + phase) +
-      Math.cos(0.52 * z - 0.17 * x) +
-      Math.sin(0.25 * x + Math.cos(0.78 * z))
-    const scree = 0.24 * Math.sin(2.56 * x + 0.92 * z) * Math.cos(z * 2.45)
-    const ridges =
-      0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z) + phase) + 0.36 * Math.cos(0.26 * z + 0.2 * x - phase)
-    const rise = Math.max(0, j - 5) * (s.cityTowers > 0 ? Math.max(0, 1 - s.cityLift / 9) : 1)
-    // Keep the original submerged shelf. Above the strand, broad strata
-    // split into gullies, with softer dune crests in the pyramid valley.
-    const shelf = Math.min(1.2, (j - 2.35) * 0.88) + fold * 0.31 + scree
-    const spur = Math.abs(Math.sin(x * 0.54 + z * 0.18 + 0.69 * fold))
-    const cliff = rise * (0.54 + ridges * 0.35 + 0.073 * spur)
-    const terrace = Math.sin(4.3 * cliff + 0.49 * fold) * 0.14
-    const dune = rise * (0.29 + ridges * 0.19) + 0.38 * Math.sin(0.59 * x + 0.26 * z + ridges)
-    const escarpment = rise * (0.58 + 0.21 * ridges) + 0.43 * fold
-    const benches = 2.6 * Math.floor(escarpment / 2.6) + 0.24 * (escarpment % 2.6)
-    const relief =
-      area === 13 ? benches + spur * 0.22 : area === 11 ? dune : cliff + terrace + (spur - 0.5) * 0.83
-    const y = j === 0 ? -s.depth - 0.02 : shelf + relief * Math.min(1, rise * 0.33)
-    return [x, y, z]
-  }
+  const ridge = foothills(s)
   const sectors = lightGround ? 156 : 336
-  const ridgeColumn = (i: number) => Array.from({ length: 27 }, (_, j) => ridge((TAU * i) / sectors, j))
+  const ridgeColumn = (i: number) => Array.from({ length: hillRows }, (_, j) => ridge((TAU * i) / sectors, j))
   // Both city basins supply their own perimeter beyond the channel.
-  if (!channel) {
+  if (!channel && !lake) {
     let left = ridgeColumn(0)
     for (let i = 1; i <= sectors; i++) {
       const right = ridgeColumn(i)
@@ -621,6 +602,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // the campfire used to leave one corner of a column fixed while the
   // other three moved several metres. Keep complete structures together.
   const rigidStart = cursor
+  banks = false
   if (s.altar) {
     // The cut stone sits on a fractured outcrop. Bedrock continues below
     // the pool floor and the ledges above it split the current to both sides.
@@ -680,23 +662,29 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     onRiver = true
     const steps = lightGround ? 66 : 126
     const half = lightGround ? 36 : 72
+    // The lake cliff brings its own ground beside the river bed.
+    const edge = lake ? half / 2 : half
     const row = (j: number) => {
       const d = (26 * j) / steps
+      // The ground of the lake cliff goes in under the banks. They reach far
+      // enough over it to cover its edge wherever the river winds.
+      const reach = lake ? 1 + 0.4 * Math.min(1, Math.max(0, (d - 1) / 4)) : 1
       const strip: Vertex[] = []
-      for (let i = -half; i <= half; i++) {
+      for (let i = -edge; i <= edge; i++) {
         const u = Math.abs(i) / half
         const r = u < 0.5 ? u * 10 : 5 + (u - 0.5) * 32
-        const x = riverX + Math.sign(i) * r
+        const x = riverX + Math.sign(i) * r * reach
         const z = riverZ - d
         const y = riverGround(x, z)
         strip.push([x, y, z])
       }
       return strip
     }
-    let prev = row(0)
+    // At a lake cliff the bed begins 10 cm behind the edge, inside the stone.
+    let prev = row(lake ? (0.1 * steps) / 26 : 0)
     // Return the exposed face all the way down into the ledge below.
     const bottom = ([x, , z]: Vertex): Vertex => [x, -s.depth - 4, z - 0.56]
-    for (let i = 1; i < prev.length; i++) {
+    for (let i = 1; i < prev.length && !lake; i++) {
       const a = prev[i - 1]!,
         b = prev[i]!
       tri(a, bottom(a), b, 0, 0.68)
@@ -714,7 +702,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
       prev = next
     }
-    for (const side of [-1, 1]) {
+    if (!lake) for (const side of [-1, 1]) {
       // Split up the near face into irregular, interlocking shoulders.
       for (let i = 0; i < 11; i++) {
         const x = riverX + side * (3.83 + 0.81 * i)
@@ -739,7 +727,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   poolHall(s, tri, preview)
   machineSculpture(s, tri, preview)
   gargoyle(s, tri, preview)
-  waterfront(s, tri, preview)
+  waterfront(s, tri, preview, lightGround)
   wizardPalace(s, tri, preview)
   const terraceStart = cursor
   terraceArchitecture(s, tri, preview)
@@ -772,6 +760,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   })
   // Every remaining vertex is gated by Foliage in all three passes. Keep
   // the same widened banks, architecture and solver bed when it is off.
+  if (lake) {
+    if (s.foliage) lakeCliffTrees(s, tri, lightGround)
+    return result()
+  }
   if (!s.foliage) {
     widenBanks()
     return result()
@@ -854,33 +846,23 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       roots.push({ x: at, y, z: root[2], start, end: cursor })
     }
   }
+  widenBanks()
   if (area === 5) {
-    // Bamboo uses segmented stems.
     for (const side of [-1, 1]) {
       for (let i = 0; i < 20; i++) {
         const z = rand() * 7 - 4.2,
-          x = side * (3.71 + rand() * 1.58) - 0.73,
+          x = bankPosition(s, side * (3.71 + rand() * 1.58) - 0.73, z),
           h = rand() * 4.65 + 6.13
         const start = cursor
-        stem([x, 0, z], h, 0.067, 11.01, 13, 0)
-        for (let j = 1; j <= 13; j++) {
-          const r: Vertex = [x, (j / 13) * h, z]
-          // Alternating sprays along the culm. Keep the random stream
-          // independent of the number of leaves on any one joint.
-          const turn = j * 3.46 + i * 2.4
-          for (let l = 0; l < 8; l++) {
-            const angle = turn + (rand() - 0.5) * 2.4 + (l > 5 ? Math.PI : 0)
-            const reach = 0.18 + rand() * 0.53
-            const lift = rand() * 0.52 - reach * 0.35
-            if (l < 4 + ((i * 7 + j * 3) % 5))
-              blade(r, angle, reach, lift, 0.023 + reach * 0.027, 11.01, 0.72 + reach * 0.4, 0.51, 4)
-          }
-        }
-        roots.push({ start, end: cursor, x: bankPosition(s, x, z), y: 0, z })
+        // A culm grows thicker where the banks widen, but stays round.
+        bamboo(tri, [x, 0, z], h, scaleAt(z), 40 * side + i, lightGround)
+        roots.push({ start, end: cursor, x, y: 0, z })
+        // The first bamboo drew its leaves from this stream. Skip them, so
+        // that every culm stays where it was.
+        for (let k = 0; k < 312; k++) rand()
       }
     }
   }
-  widenBanks()
   // The viewer can inspect the long, serrated fan leaves at the pool edge.
   {
     for (let i = 0; i < (preview ? 11 : 38); i++) {

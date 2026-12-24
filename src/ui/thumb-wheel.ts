@@ -97,6 +97,7 @@ export class ThumbWheel extends LitElement {
   private along(event: PointerEvent) { return this.upright ? event.clientY : event.clientX }
   private readonly start = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return
+    // A native range would jump to the press. Chrome also does that on touchstart.
     event.preventDefault()
     this.halt()
     const input = event.currentTarget as HTMLInputElement
@@ -156,7 +157,7 @@ export class ThumbWheel extends LitElement {
           this.value = (e.currentTarget as HTMLInputElement).valueAsNumber
           emit(this, 'tune', { [param]: this.value })
         }}
-        @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.drop} @pointercancel=${this.drop}>`
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.drop} @pointercancel=${this.drop}>`
   }
 }
 customElements.define('thumb-wheel', ThumbWheel)

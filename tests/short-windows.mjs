@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-const apps = { icicle: 'icicle-studio', spheres: 'spheres-studio', ripplez: 'ripplez-studio', whitewater: 'whitewater-studio', foam: 'foam-studio', wrlds: 'wrlds-studio' }
+const apps = { icicle: 'icicle-studio', spheres: 'spheres-studio', ripplez: 'ripplez-studio', whitewater: 'whitewater-studio', foam: 'foam-studio', wrlds: 'wrlds-studio', pelt: 'pelt-studio', oldgrowth: 'old-growth-studio' }
 const sizes = [[1280, 600], [844, 390], [667, 375]]
 
 /** Every control of the picture apps can be reached in a short window: on a

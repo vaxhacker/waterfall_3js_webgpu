@@ -227,13 +227,19 @@ const pullouts = bench(async (fixture, page) => {
 const toolFit = bench(async (fixture, page) => {
   await (await import('./tool-fit.mjs')).checkToolFit(fixture, page)
 })
+const hushFit = bench(async (fixture, page) => {
+  await (await import('./hush-fit.mjs')).checkHushFit(fixture, page)
+})
+const tinselFit = bench(async (fixture, page) => {
+  await (await import('./tinsel-fit.mjs')).checkTinselFit(fixture, page)
+})
 
 const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
 await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow }),
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow, hushFit, tinselFit }),
     launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })
