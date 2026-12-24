@@ -204,6 +204,28 @@ test('a glide goes on after Stop where the macros of the tour moved its setting'
   assert.deepEqual([app.tour, app.base[key]], [null, to], key)
 })
 
+// Found by the random runs, seed 8000177: flow went from 18.77 to 20.38, where the tour's own LFO would have had it.
+test('a tour that ends leaves a macro that glides where the glide has it, with what it moves', () => {
+  const cues = m.macroTour.cues.slice(0, 3).map((cue) => ({ ...cue, settings: cue.settings, hold: 6, out: 1, in: 3, mode: 'Cascade morph' }))
+  const tour = { ...m.macroTour, loop: true, cues }, [{ settings }] = cues
+  const lead = m.macroKeys.findIndex((key) => settings.routes[key]), macro = m.macroKeys[lead]
+  const { key } = m.macros(settings)[lead].targets.find((target) => target.key in m.controls)
+  // Another tour takes over as soon as the scene on its way in has landed.
+  const next = launch(m)
+  next.shell.playTour(tour)
+  next.run(0.4)
+  assert.ok(next.track.active)
+  next.shell.playTour({ ...tour, name: 'Another' })
+  next.shell.glides.start(new Map([[macro, { to: 30, seconds: 9 }], ['mist', { to: 60, seconds: 9 }]]))
+  let frames = 0, before = next.base[key]
+  while (next.track.active && frames++ < 200) {
+    before = next.base[key]
+    next.frame()
+  }
+  assert.ok(frames > 1 && frames < 200, 'the scene has landed')
+  assert.ok(Math.abs(next.base[key] - before) < 0.3, `${key} goes from ${before} to ${next.base[key]}`)
+})
+
 // These three came out at 30, where the slider was one picture before it was let go.
 test('the next scene of a blend has the value that a slider was let go at', () => {
   for (const key of ['accentHue', 'patternSeed', 'macro2']) {

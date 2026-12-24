@@ -1384,8 +1384,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The scene as stopping the tour leaves it. */
   private settled(settings: Settings) {
     if (!this.macrosPlay) return settings
-    const next = settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain)
-    this.spareHeld(this.drivers.above('tour'), settings, next)
+    const held = this.drivers.above('tour')
+    const next = settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain, held)
+    this.spareHeld(held, settings, next)
     return next
   }
   /** Macros leave alone what someone stronger holds: the hand, and for those of
