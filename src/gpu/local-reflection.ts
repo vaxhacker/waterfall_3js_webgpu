@@ -1,3 +1,7 @@
+/**
+ * The surroundings of a point, for reflections: a small cube of six views. It
+ * renews one face per frame, or all of them for a photo or after a jump.
+ */
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
 import { riverPoint } from '../sim/channel'

@@ -1,3 +1,4 @@
+/** The shader of the pool from above, for the window that shows it. */
 import common from './common.wgsl'
 import { globalsCode } from './globals'
 import waterline from './waterline.wgsl'
