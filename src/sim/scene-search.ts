@@ -333,9 +333,7 @@ const aliases: Record<string, string[]> = {
   'H. R. Giger': ['Giger', 'HR Giger', 'H.R. Giger', 'Hans Ruedi Giger'],
   Mœbius: ['Moebius', 'Mobius'],
   'Luan Tie': ['Luaan Tie', 'LuanTie'],
-  'Jesse Jacobs': ['Jessa Jacobs'],
   'Takato Yamamoto': ['Ajoato Yamamato'],
-  'Will Sweeney': ['Will Sweeny'],
 }
 
 export function sceneEntry({ name, description, tags }: SceneInfo, s: Settings) {

@@ -1654,7 +1654,7 @@ const equations = bench(async (page) => {
     ['#water-wheel', ['The Mill Without a Key', 'The Drowned Forge']],
     ['Julia', ['A Vein of Glass', 'The Copper Seahorse']],
     ['Portland', ['Multnomah Falls', 'Latourell Falls']],
-    ['Tetsunori Tawaraya', ['Neon Mycelium']],
+    ['Takato Yamamoto', ['The Lacquer Garden']],
     ['H. R. Giger', ['The Singing Spine', 'Amber Lens']],
     ['VRML', ['Annex D', 'Temple of the Glowing Orb']],
     ['PlayStation', ['Bonus Lagoon', 'Kiln Run', 'Memory Card Sea', 'The Drowned Arcade']],

@@ -110,11 +110,24 @@ export const renamedScenes = new Map([
   ['Somebody Left the Maze On', 'Somebody Left the Lights On'],
   ['100% Electronica', '300% Electronica'],
 ])
-/** Scenes that were taken out, and what opens in their place. Their settings
- * stay in removed-scenes.json, only for the edited copies that people made. */
-const removedScenes = new Map([
-  ['The Bronze Meridian', 'The Fourteenth Mark'],
-])
+// Scenes that were taken out, beside the one that opens in their place. It is
+// from the same tour, and the closest to them in its water or its light.
+const successors = {
+  'The Fourteenth Mark': ['The Bronze Meridian'], // The Sunken Meridian
+  'Catchment': ['The Orchard Is Weightless'], // Weightless Records
+  'Nickel Orchard': ['Two Bodies, One Shadow', 'A Ribbon with One Side', 'Rain Made of Mirrors'],
+  'Twelve Places at Midnight': ['Spare Parts for the Sun', 'Static in the Fruit Bowl'],
+  'Radio at the Narrows': ['Capacitor Beach'], // Reverse Label
+  'Two Signals West': ['Pocket Archipelago'],
+  'Black on Chrome': ['Runout Groove', 'Salt on the Needle'],
+  'Motor Oil Mirage': ['The Mirror Gives Way'], // Signal damage
+  'Sunset in Misprint': ['The Last Chord'], // 300% Electronica
+  'A Quiet Appetite': ['Inside the Petal'], // Paper Current
+  'The Night Crew': ['Soft Circuit'],
+  'The Lacquer Garden': ['Neon Mycelium'], // The Black Index
+}
+/** Their settings stay in removed-scenes.json, only for the edited copies that people made. */
+const removedScenes = new Map(Object.entries(successors).flatMap(([title, gone]) => gone.map((old) => [old, title] as const)))
 // Old scene files, tour cues and short links share the same title migration.
 export const previousTitles = new Map([...renamedScenes, ...removedScenes])
 export function presetIndex(title: unknown) {

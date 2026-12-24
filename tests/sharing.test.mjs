@@ -207,13 +207,36 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   assert.equal(saved.name, 'Local test')
 })
 
-test('links and saved tours with a scene that was taken out open the one before it', async () => {
-  const old = 'The Bronze Meridian', instead = 'The Fourteenth Mark'
-  assert.equal(JSON.parse(await readShare('#p=1j2p5bf')).preset, instead)
+test('links and saved tours with a scene that was taken out open the one that took its place', async () => {
+  const gone = [
+    ['The Bronze Meridian', '1j2p5bf', 'The Fourteenth Mark'],
+    ['The Orchard Is Weightless', 'e86c46', 'Catchment'],
+    ['Two Bodies, One Shadow', 'ul9tef', 'Nickel Orchard'],
+    ['A Ribbon with One Side', 'g2t6df', 'Nickel Orchard'],
+    ['Rain Made of Mirrors', 'di1xsl', 'Nickel Orchard'],
+    ['Spare Parts for the Sun', '12qdcs0', 'Twelve Places at Midnight'],
+    ['Static in the Fruit Bowl', 'u1tii5', 'Twelve Places at Midnight'],
+    ['Capacitor Beach', '1u5qac8', 'Radio at the Narrows'],
+    ['Pocket Archipelago', 'h4aoae', 'Two Signals West'],
+    ['Runout Groove', 'utwzy4', 'Black on Chrome'],
+    ['Salt on the Needle', '1v92or8', 'Black on Chrome'],
+    ['The Mirror Gives Way', '1mwwbny', 'Motor Oil Mirage'],
+    ['The Last Chord', '161t57q', 'Sunset in Misprint'],
+    ['Inside the Petal', '18cn33i', 'A Quiet Appetite'],
+    ['Soft Circuit', '1sqmbe6', 'The Night Crew'],
+    ['Neon Mycelium', 'e6ghhg', 'The Lacquer Garden'],
+  ]
   const saved = await readTour(wire('tour', {
-    name: 'Local test', loop: false, cues: [{ scene: old, hold: 6, mode: 'Cut', in: 0, out: 0 }],
+    name: 'Local test', loop: false, cues: gone.map(([scene]) => ({ scene, hold: 6, mode: 'Cut', in: 0, out: 0 })),
   }))
-  assert.equal(saved.cues[0].scene, instead)
+  for (const [i, [old, code, instead]] of gone.entries()) {
+    assert.ok(presets.every(({ name }) => name !== old), old)
+    assert.ok(presets.some(({ name }) => name === instead), instead)
+    assert.equal(JSON.parse(await readShare('#p=' + code)).preset, instead, old)
+    assert.equal(saved.cues[i].scene, instead, old)
+  }
+  // Its ratings were for its own picture, so no other scene gets them.
+  assert.ok(gone.every(([old]) => previousTitles.has(old) && !renamedScenes.has(old)))
 })
 
 test('a title from before leads straight to a scene, and one that was taken out kept its settings', () => {
