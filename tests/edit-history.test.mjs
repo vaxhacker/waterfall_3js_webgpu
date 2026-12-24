@@ -158,6 +158,23 @@ test('both sides of a mix have their own undo', () => {
   matches(history.state(b.at, now), applyPatch(preset(12), { mist: 60 }))
   matches(history.state(a.at, now), again)
 })
+test('browsing on leaves a scene that other steps were made from', () => {
+  const { history, now } = start()
+  const { line } = history
+  history.open(line, 3, preset(3), 'browse')
+  // An A/B mix from here, with an edit of side A, that was cancelled.
+  const side = history.follow({ ...line })
+  history.edit(side, applyPatch(preset(3), { flow: 9 }))
+  history.leave(side)
+  history.open(line, 4, preset(4), 'browse')
+  history.open(line, 5, preset(5), 'browse')
+  assert.deepEqual([history.size, history.trail(line.at)], [3, [3, 1, 0]], 'going on is one step again')
+  const { put, history: saved } = history.take()
+  for (const kept of [history, EditHistory.restore(saved, put, now)]) {
+    assert.deepEqual([1, 2, 3].map((id) => kept.step(id).visit.index), [3, 3, 5])
+    matches(kept.state(2, now), applyPatch(preset(3), { flow: 9 }))
+  }
+})
 
 /** A small generator, so a failure can be run again. */
 function random(seed) {

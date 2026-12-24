@@ -206,7 +206,7 @@ export class EditHistory extends EventTarget {
     line.seen = now
     const last = this.steps.get(line.at)
     // Going through the scenes one by one is one step while nothing is edited.
-    if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip) {
+    if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip && !this.leads(last.id)) {
       this.keep({ ...last, at, visit, origin })
       line.visit = visit
       this.changed()
@@ -252,8 +252,11 @@ export class EditHistory extends EventTarget {
     return true
   }
   private joins(last: Step, after: Values) {
-    return Object.keys(after).some((key) => Object.hasOwn(last.after, key)) &&
-      ![...this.steps.values()].some(({ parent }) => parent === last.id)
+    return Object.keys(after).some((key) => Object.hasOwn(last.after, key)) && !this.leads(last.id)
+  }
+  /** Whether another step was made from this one, which must stay as it is then. */
+  private leads(id: number) {
+    return [...this.steps.values()].some(({ parent }) => parent === id)
   }
 
   /** The settings as they were after a step, or at the start for 0. */
