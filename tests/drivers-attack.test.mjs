@@ -317,10 +317,18 @@ test('the second half of a fade goes on while the rock of its new scene moves', 
 // A lake cliff is cut for its falls. A morph moves the water and not the rock, and so does a hand on the way.
 test('a slider that a lake cliff is cut for does not build it anew in a morph', () => {
   const cliff = m.presets.findIndex((_, i) => m.preset(i).region === 'Lake cliff')
-  for (const scenes of [[0, cliff, 1], [cliff, 0, 1]]) for (const key of ['lip', 'reach']) {
-    const app = launch(m, { worker: {}, tour: trial(m, { hold: 6, scenes }) }), what = `${key}, scenes ${scenes}`
+  // The volume limit of a shared scene makes another copy of the settings for every picture.
+  for (const limited of [false, true]) for (const scenes of [[0, cliff, 1], [cliff, 0, 1]]) for (const key of ['lip', 'reach']) {
+    const app = launch(m, { worker: {}, tour: limited ? undefined : trial(m, { hold: 6, scenes }) }), what = `${key}, scenes ${scenes}${limited ? ', shared' : ''}`
+    if (limited) {
+      app.tune({ audioLevel: 30 })
+      app.shell.openTour(kept(trial(m, { hold: 6, scenes, own: { audioLevel: [100, 90, 80] } }), true, { shared: true }))
+      app.lab.audio.enabled = true
+      app.lab.holdVolume()
+    }
     app.until = (so, most = 60) => { let i = 0; while (!so() && i < most * 20) { app.frame(); i++ } return i / 20 }
-    app.until(() => app.track.active)
+    app.until(() => app.track.active && app.tour.position === 0)
+    const built = limited ? app.page.length : 0
     app.run(0.5)
     const hand = app.grab(key), from = app.base[key]
     for (let i = 1; i <= 10; i++) { hand.move(+(from + i * 0.05).toFixed(2)); app.frame() }
@@ -328,7 +336,8 @@ test('a slider that a lake cliff is cut for does not build it anew in a morph', 
     const { [key]: left } = app.base
     assert.ok(app.until(() => app.tour.position === 1 && !app.track.active) < 5, `${what}: the morph goes on`)
     app.run(2)
-    assert.deepEqual([app.page.map(({ time }) => time), app.base[key]], [[], left], what)
+    assert.deepEqual([app.page.slice(built).map(({ time }) => time), app.base[key]], [[], left], what)
+    if (limited) assert.equal(app.base.audioLevel, 30, `${what}: the limit still holds`)
     assert.ok(app.lab.stage.renderer.matches(app.base), `${what}: the scene that stays has a cliff for its own falls`)
   }
 })

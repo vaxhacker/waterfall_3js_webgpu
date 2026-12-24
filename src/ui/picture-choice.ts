@@ -2,15 +2,17 @@ import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from './events'
 import styles from './styles/picture-choice.css'
 
-export interface PictureOption<T extends string = string> { id: T; label: string; picture: TemplateResult }
+/** `name` is what a short label stands for. */
+export interface PictureOption<T extends string = string> { id: T; label: string; name?: string; picture: TemplateResult }
 
 const steps: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }
 
 /** A few choices side by side, each a picture above its name. Set `--columns`
- * for more than one row, `--picture-shape` for their width over height,
+ * for more than one row or `--choice-tracks` for uneven ones, `--picture-shape` for their width over height,
  * `--picture-width` for pictures narrower than their column, and
  * color it with `--choice-on`, `--choice-off` and `--choice-picked`, which a
- * picture gets as `--picture-ink`.
+ * picture gets as `--picture-ink`. `--choice-paper` and `--choice-frame`, a
+ * shadow, go behind the chosen one.
  * @fires choose with the id */
 export class PictureChoice<T extends string = string> extends LitElement {
   static override styles = styles
@@ -38,10 +40,10 @@ export class PictureChoice<T extends string = string> extends LitElement {
   }
   protected override render() {
     const any = this.options.some(({ id }) => id === this.value)
-    return html`<div role="radiogroup" aria-label=${this.label} aria-description=${this.hint ?? nothing} @keydown=${this.keys}>${this.options.map(({ id, label, picture }, i) => {
+    return html`<div role="radiogroup" aria-label=${this.label} aria-description=${this.hint ?? nothing} @keydown=${this.keys}>${this.options.map(({ id, label, name, picture }, i) => {
       const on = id === this.value
       return html`<button type="button" role="radio" data-id=${id} data-setting=${on && this.setting || nothing} data-tip=${this.hint ?? nothing}
-        aria-label=${label} aria-description=${on && this.hint || nothing} aria-checked=${on} tabindex=${on || !any && !i ? 0 : -1} @click=${() => emit(this, 'choose', id)}>${picture}<span>${label}</span></button>`
+        aria-label=${name ?? label} aria-description=${on && this.hint || nothing} aria-checked=${on} tabindex=${on || !any && !i ? 0 : -1} @click=${() => emit(this, 'choose', id)}>${picture}<span>${label}</span></button>`
     })}</div>`
   }
 }

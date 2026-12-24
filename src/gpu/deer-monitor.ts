@@ -43,7 +43,7 @@ fn animals(uv:vec2f)->vec4f {
   var sum=vec4f(0.);
   for(var i=0u;i<4u;i++){
     let c=sampled(uv,i);
-    let cover=min(c.a/41.,1.);
+    let cover=min(c.a/118.,1.);
     sum+=vec4f(printed(c.rgb/max(cover,.001))*cover,cover);
   }
   return sum*.25;
@@ -56,7 +56,7 @@ const fading = `${animals}
 @fragment fn fragment(p:Point)->@location(0) vec4f { return animals(p.uv)*saturate((.995-p.uv.y)/.115); }
 `
 const outlined = `${animals}
-fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).a/41.,1.); }
+fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).a/118.,1.); }
 @fragment fn fragment(p:Point)->@location(0) vec4f {
   // The picture has two pixels for each of the page.
   let pixel=2./vec2f(textureDimensions(picture));

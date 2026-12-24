@@ -53,6 +53,10 @@ export class Stage {
   get waitingForPartner() {
     return !this.incoming && !!this.pendingPartner?.()
   }
+  /** The end where a mix stays while its other deck cannot be shown. */
+  get waitsAt() {
+    return this.waitingForPartner ? this.blend?.progress : undefined
+  }
   get scrubbing() {
     return this.reversed !== undefined
   }
@@ -101,6 +105,7 @@ export class Stage {
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
+    this.incoming?.renderer?.growAhead(this.budget.render(target))
   }
   // Interpolating from no vines or a dry mud flat can change the outgoing
   // mesh too.
@@ -203,7 +208,7 @@ export class Stage {
     if (!this.incoming && endpoint) {
       // Opening the strip never blocks on building a hidden landscape.
       this.blend = frame
-      this.pendingPartner = landscapes.request(frame.target)
+      this.pendingPartner = landscapes.requestBeside(frame.target, frame.settings)
       this.renderer.prefetch(this.budget.render(frame.target))
     } else this.transition(frame)
   }
@@ -243,7 +248,7 @@ export class Stage {
   warmHidden() {
     const frame = this.blend
     if (!frame || this.blending) return
-    if (!this.incoming && landscapes.has(frame.target)) {
+    if (!this.incoming && !this.waitingForPartner && landscapes.has(frame.target)) {
       this.arrival(frame.target, true).renderer!.warm(this.budget.render(frame.target), true)
       this.compileBetween(frame.settings, frame.target)
     }

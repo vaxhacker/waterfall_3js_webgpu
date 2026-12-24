@@ -196,4 +196,24 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Grand Marais · the cliff
   'Munising Falls · Winter': 'Ice',
+
+  // Lost Property
+  'Open All Winter': 'Ice',
+  'Boat Hire Closes at Six': 'Lava',
+  'None of Them Look Up': 'Tropical',
+  'Do Not Shake the Lighthouse': 'Ice',
+  'The Other Side of the Lilies': 'Tropical',
+  'Down in Front': 'Crimson',
+  'Nobody Told the Poppies': 'Ice',
+  'The Ceiling Needs Watering': 'Neon',
+  'On the Rocks': 'Lava',
+  'The Tree Was Left On': 'Champagne',
+  'The Five-Second Rule': 'Crimson',
+  'Someone Is Keeping Count': 'Champagne',
+
+  // A Week in December
+  'The Lights Stay On Tonight': 'Champagne',
+  'The Train Is on Time': 'Crimson',
+  'Candles for the Ice': 'Ice',
+  'Nobody Lives Out Here': 'Ice',
 }

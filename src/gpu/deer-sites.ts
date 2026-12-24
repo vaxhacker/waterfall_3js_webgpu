@@ -9,6 +9,7 @@ import type { Terrain } from '../sim/terrain'
 import { holdAt, settleOver, squareOf } from './deer-footing'
 import { walk, type Path } from './deer-gait'
 import { rigOf, type Animal } from './deer-rig'
+import { trunkGround } from './redwoods/sites'
 import { treeTrunks } from './tree-trunks'
 
 /** One animal and the place it keeps to. */
@@ -73,9 +74,11 @@ export interface Land {
 }
 export function landOf(s: Settings, terrain: Terrain): Land {
   const { solid, spacing } = terrain, { fire } = s, trunks = treeTrunks(s, terrain)
+  const wood = trunkGround(s, terrain)
   return {
     ground: groundUnder(terrain), splash: splashOf(s), wades: wadesIn(authoredSettings(s)) ? belly : 0,
     clear(x, z, near) {
+      if (wood(x, z, near)) return false
       if (trunks.some((trunk) => Math.hypot(x - trunk.x, z - trunk.z) < trunk.near + near)) return false
       if (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5 + near) return false
       if (solid) for (let i = -near; i <= near; i += spacing) for (let j = -near; j <= near; j += spacing) {
@@ -84,6 +87,18 @@ export function landOf(s: Settings, terrain: Terrain): Land {
       return true
     },
   }
+}
+
+const landKeys = new WeakMap<Settings, { terrain: Terrain; key: string }>()
+/** Changes whenever landOf() leaves other room: where the water comes down,
+ * where trunks stand, and the fire. An edit makes a new scene. */
+export function landKey(s: Settings, terrain: Terrain) {
+  const scene = authoredSettings(s), last = landKeys.get(scene)
+  if (last?.terrain === terrain) return last.key
+  const { left, right, front } = splashOf(scene)
+  const key = [+!!scene.fire, left, right, front, ...treeTrunks(scene, terrain).flatMap(({ x, z }) => [x, z])].join()
+  landKeys.set(scene, { terrain, key })
+  return key
 }
 
 interface Spot { x: number; z: number; heading: number }

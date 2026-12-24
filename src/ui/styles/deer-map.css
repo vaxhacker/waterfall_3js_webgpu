@@ -1,44 +1,8 @@
-:host {
-  position: relative;
-  display: block;
-  min-width: 0;
-  touch-action: pan-y;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.ground {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  border-radius: var(--map-corner, 14px);
-  background: #a89474;
-  cursor: copy;
-}
-canvas { display: block; width: 100%; height: 100%; }
 deer-glass {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-button { appearance: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
-.deer, .turn, .off { position: absolute; width: 46px; height: 46px; margin: -23px; border-radius: 50%; }
-.deer { cursor: grab; touch-action: none; }
-:host([held]) .deer { cursor: grabbing; }
-.deer { z-index: 1; }
-/* Neighbours stay within reach, so the ring takes no presses itself. */
-.deer[aria-pressed='true'] { z-index: 0; }
-.deer[aria-pressed='true']::before {
-  content: '';
-  position: absolute;
-  inset: -23px;
-  border-radius: 50%;
-  background: #fffaf21f;
-  box-shadow: 0 0 0 1.6px #fffaf2, 0 0 4px 1.6px #0006, inset 0 0 4px #0005;
-  pointer-events: none;
-}
-.deer:focus-visible { background: #fffaf247; }
-.turn, .off { z-index: 2; }
-.turn::part(target) { cursor: grab; }
 .hoof {
   display: block;
   width: 28px;
@@ -52,40 +16,8 @@ button { appearance: none; padding: 0; border: 0; background: none; color: inher
 .deer .hoof { margin: auto; }
 /* The prints stand in for the deer until those are drawn. */
 :host([drawn]) .deer .hoof { display: none; }
-/* Where the hand is, while no deer can stand there. */
-.hand {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: clip;
-  fill: none;
-  stroke: #fffaf2;
-  stroke-width: 1.8;
-  stroke-dasharray: 4 4;
-  filter: drop-shadow(0 0 1px #000b);
-  pointer-events: none;
-}
-.off { display: grid; place-items: center; cursor: pointer; }
-.off svg {
-  box-sizing: border-box;
-  width: 23px;
-  height: 23px;
-  padding: 7px;
-  border-radius: 50%;
-  background: #2a1f17;
-  fill: none;
-  stroke: #fffaf2;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  overflow: visible;
-}
-.off:is(:hover, :focus-visible) svg { background: #8a4a22; }
 .turn:focus-within .hoof circle { fill: #ffd9b0; }
 @media (forced-colors: active) {
-  .ground { border: 1px solid CanvasText; }
-  .deer[aria-pressed='true'] { outline: 2px solid Highlight; }
   .hoof { fill: CanvasText; }
   .hoof circle { fill: Canvas; stroke: CanvasText; }
 }

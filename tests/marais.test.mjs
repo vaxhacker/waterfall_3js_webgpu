@@ -96,11 +96,13 @@ test('ice grows through a morph on meshes and a course of water that are made on
   }
 })
 
-test('the settings of the four parts start off and stand at the end, in the order they were joined', () => {
+test('the settings of the four parts start off and stand together, in the order they were joined', () => {
   const parts = [m.rockSlide, m.lakeCliff, m.waterStain, m.iceCone].flatMap((part) => Object.keys(part.defaults))
-  assert.deepEqual(Object.keys(m.controls).slice(-parts.length), parts)
-  assert.deepEqual(Object.keys(m.laterDefaults).slice(-parts.length), parts)
-  assert.deepEqual(Object.keys(m.defaults).slice(-parts.length), parts)
+  // Only later plants may follow them, so old links keep their meaning.
+  for (const list of [m.controls, m.laterDefaults, m.defaults]) {
+    const keys = Object.keys(list), first = keys.indexOf(parts[0])
+    assert.deepEqual(keys.slice(first, first + parts.length), parts)
+  }
   assert.ok(!m.stainActive(m.defaults) && !m.slideShape(m.defaults))
   for (const key of ['slideRun', 'stainTannin', 'stainSilt', 'iceColumn', 'iceCone', 'iceSeeps']) assert.equal(m.defaults[key], 0, key)
 })

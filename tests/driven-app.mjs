@@ -149,7 +149,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
       sync(s) { if (has(s) || landscapes.has(s)) stand(s) },
       show: stand,
       partner(s) { real?.read(s); return card(s, terrain) },
-      clear() {}, prefetch() {}, compileScene() {}, warm() {}, stageUpload() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
+      clear() {}, prefetch() {}, compileScene() {}, warm() {}, stageUpload() {}, growAhead() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
     }
   }
   const shell = new m.CascadeLab()

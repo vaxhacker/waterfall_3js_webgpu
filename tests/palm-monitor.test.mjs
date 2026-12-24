@@ -118,6 +118,16 @@ test('automation anywhere in the scene leaves the example as it is', async () =>
   growing.end()
 })
 
+test('the redwoods of a scene leave the example in daylight', async () => {
+  const w = await window({ redwoods: 12, redwoodFog: .5, haze: 1 })
+  const shade = () => w.renderer.frameData[w.renderer.latest?.canopy]
+  for (let i = 0; i < 90 && !(shade() > .3 && w.writes.length); i++) await w.pictures(1, true)
+  assert.ok(shade() > .3, 'the scene lies in their shade')
+  const { canopy } = w.renderer.latest
+  assert.deepEqual([...w.writes[0].subarray(canopy, canopy + 4)], [0, 0, 0, 0])
+  w.end()
+})
+
 test('the example stands in a straight space, however the scene is bent', async () => {
   const straight = await window(), bent = await window({ space: 'Klein bottle', pattern: 'Kaleidoscope' })
   await straight.pictures(4)
@@ -129,10 +139,12 @@ test('the example stands in a straight space, however the scene is bent', async 
 
 test('the example casts its own shade, and all of it lies on its map', async () => {
   for (const size of [wide, phone]) for (const palmKind of ['Coconut', 'Clump', 'Royal']) {
-    const w = await window({ palmKind, shadows: false, palmHeight: 1.4, palmLean: .8 }, size)
+    const w = await window({ palmKind, shadows: false, contactFilter: 0, palmHeight: 1.4, palmLean: .8 }, size)
     while (!await w.pictures(1)) continue
     const [numbers] = w.writes, { palms } = w.monitor.grove, sun = numbers.subarray(32, 48)
     assert.equal(numbers[83], 1, 'whether or not the scene has shadows')
+    const { photo } = w.renderer.latest
+    assert.deepEqual([...numbers.subarray(photo + 7, photo + 12)], [0, ...numbers.subarray(photo + 8, photo + 11), 1], 'its edge is smooth, and it is no print of many pictures')
     const onMap = (...at) => [0, 1, 2].map((row) => [...at, 1].reduce((sum, value, i) => sum + value * sun[row + i * 4], 0))
     for (const { x, y, z, height, lean: [dx, dz] } of palms) for (const [px, py, pz] of [[x, y, z], [x + dx * height, y + height, z + dz * height]]) {
       const [across, up, deep] = onMap(px, py, pz)

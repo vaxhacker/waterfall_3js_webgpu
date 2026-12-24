@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { BranchSite } from './branches'
 import type { PlacedRock } from './placed-rocks'
+import type { Trunks } from './trunks'
 
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24
@@ -40,6 +41,8 @@ export class Terrain {
   /** The author's own rocks in the falls. These heights hold only the ones
    * that stand in the pool, and the ledges none of them. */
   rocks: readonly PlacedRock[] | undefined
+  /** Giant trunks that the camera goes around. */
+  trunks: Trunks | undefined
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
@@ -66,6 +69,7 @@ export class Terrain {
     next.branches = this.branches
     next.solid = this.solid
     next.plants = this.plants
+    next.trunks = this.trunks
     return next
   }
   add(vertices: Float32Array, vertexCount: number) {

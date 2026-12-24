@@ -141,8 +141,9 @@ export const calmSurges = (s: Settings) => ({ surgeRate: min(s.surgeRate, calmPa
 const dials = Object.keys(surgeShape.defaults) as (keyof typeof surgeShape.defaults)[]
 /** Whether a scene has the surges it had before there were kinds. */
 export const surgesArePlain = (s: Settings) => s.surgeKind === surgeChoices.surgeKind && dials.every((key) => s[key] === surgeShape.defaults[key])
-/** The same scene with those surges. Its falls show them while the shader for another kind is compiled. */
-export const plainSurges = (s: Settings): Settings => surgesArePlain(s) ? s : { ...s, ...surgeChoices, ...surgeShape.defaults }
+/** The same scene with those surges. Its falls show them while the shader for another kind is compiled.
+ * The settings of a frame are a view of the scene, and a spread would lose what the view inherits. */
+export const plainSurges = (s: Settings): Settings => surgesArePlain(s) ? s : Object.assign(Object.create(s) as Settings, surgeChoices, surgeShape.defaults)
 /** The chosen kind with the sliders applied, as surge.wgsl reads it. */
 export function surgeLook(s: Settings, tail = s.surgeTail) {
   const kind = surgeLooks[s.surgeKind]

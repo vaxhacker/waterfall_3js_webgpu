@@ -2,7 +2,9 @@ import { photoProjection, type FilmOffset, type PhotoPlan } from './photo'
 import { activeProfile, angleOfView, focalLength, lensCharacter, lensFrame, lensSource, magnifierSource } from './lens'
 import { airSource } from './optics'
 import { railDistance } from './close-focus'
+import { redwoodsGrow } from './redwoods'
 import type { Terrain } from './terrain'
+import { BesideTrunks } from './trunks'
 import type { Simulation } from './dynamics'
 import { DiveTrack } from './dive'
 import { diveDials } from './dive-design'
@@ -110,6 +112,8 @@ export class CameraRig {
   reducedMotion = false
   private readonly pending = new Vector3()
   private readonly panMotion = new Vector2()
+  /** In a grove, the way around its trunks. */
+  private beside: BesideTrunks | undefined
 
   frame(s: Settings, keepDive = false) {
     const crossing = keepDive && s.diveEnabled && this.dive.active ? this.dive.snapshot() : undefined
@@ -222,6 +226,7 @@ export class CameraRig {
     // Pausing the director holds authored drift and dive. Hand movement
     // and an explicitly requested orbit still use the display clock.
     const held = holdShot && !this.auto
+    const passing = !!this.beside?.advance(dt)
     if (!held) this.arrival += dt
     if (this.auto) this.arrival = Math.max(this.arrival, s.settle)
     if (this.auto) this.yaw += dt * s.drift
@@ -250,10 +255,10 @@ export class CameraRig {
         )
         .clampScalar(-20, 20)
     }
-    if (held) return moving || keys.size > 0
+    if (held) return moving || passing || keys.size > 0
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
-    return diving || sway || moving || keys.size > 0 || this.auto || s.path !== 'Manual'
+    return diving || sway || moving || passing || keys.size > 0 || this.auto || s.path !== 'Manual'
   }
 
   constructor() {
@@ -263,6 +268,7 @@ export class CameraRig {
 
   reset() {
     this.dive.reset()
+    this.beside = undefined
     this.clock = 0
     this.arrival = 0
     this.pending.setScalar(0)
@@ -334,6 +340,9 @@ export class CameraRig {
         : requested
     camera.position.setFromSphericalCoords(distance, Math.PI / 2 - pitchSafe, heading).add(target)
     camera.position.y = Math.max(0.12, camera.position.y)
+    const trunks = s && redwoodsGrow(s) && terrain?.trunks?.(s, camera.position)
+    if (trunks) this.beside ??= new BesideTrunks()
+    this.beside?.lead(camera.position, target, trunks || [], terrain)
     if (s?.diveEnabled) this.dive.compose(camera.position, s, this.reducedMotion, terrain, sim)
     else if (this.dive.active) this.dive.reset()
     camera.lookAt(target)

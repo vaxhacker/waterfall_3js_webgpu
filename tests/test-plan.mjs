@@ -19,6 +19,7 @@ const long = {
     'all active masters accept bipolar LFO motion and a detector on every preset',
   ],
   'palm-view.test.mjs': [1, 2, 3, 4].map((part) => `no look hides the falls of a scene that opens, part ${part} of 4`),
+  'redwood-view.test.mjs': [1, 2, 3, 4].map((part) => `in no scene and no look a foot ends over the ground or hides the falls, part ${part} of 4`),
   'multiband.test.mjs': [],
   'sidechain.test.mjs': [],
   'crossfader.test.mjs': [],
@@ -31,9 +32,13 @@ const long = {
 // These compare processor time with a limit, so nothing may run beside them.
 const timed = ['gist-sharing.test.mjs']
 
-// These pretend to be a page while they run. A file that loads beside one would
-// take that for a real one.
-const apart = ['event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs']
+// The first four pretend to be a page while they run. A file that loads beside
+// one would take that for a real one. The others define the elements of whole
+// windows, and a process can define an element only once.
+const apart = [
+  'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
+  'app-pace.test.mjs', 'setting-explorer.test.mjs',
+]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
 
