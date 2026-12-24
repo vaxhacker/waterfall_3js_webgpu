@@ -555,4 +555,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'Down in Front': ['Sit down please', 1, 2, 3, -4, 5, 6, -7, 8],
   'Nobody Told the Poppies': ['It opened anyway', 1, 3, 2, -4, 5, 6, -7, 8],
   'The Ceiling Needs Watering': ['Mind your head', 1, 2, -3, 4, 5, 6, -7, 8],
+  'On the Rocks': ['Another round', 1, 2, 3, -4, 5, 6, -7, 8],
 }

@@ -2149,4 +2149,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['poppyBreeze', 'poppySilk', 'closeflow', 'poppyBloom', 'dusk', 'fan', 'horizon', 'glow'],
     'orbit', { poppyBreeze: 'chords', closeflow: 'reverse', horizon: 'hall' },
   ),
+  'On the Rocks': cast(
+    ['key', 'lavaTorch', 'lavaSeams', 'closeflow', 'crust', 'stone', 'grade', 'glow'],
+    'syncopation', { key: 'bells', lavaTorch: 'fire', closeflow: 'surge', grade: 'rings' },
+  ),
 }

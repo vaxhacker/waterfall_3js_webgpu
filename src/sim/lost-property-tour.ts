@@ -232,6 +232,31 @@ export const scenes: ReelScene[] = [
     dark(72, 6),
     ['poppies', 'blue', 'upside down', 'sunset', 'reversed sound', 'strings'],
   ),
+  lost(
+    'On the Rocks',
+    'Basalt needles · Blocks of ice under a lava fall',
+    'Three blocks of ice under a burning fall, and they are taking their time. The bells are what they would sound like in a glass.',
+    'Falls',
+    {
+      liquid: 'Magma',
+      audioTempo: 84,
+      tempo: 84,
+      audioFlame: 36,
+      audioEmbers: 50,
+      audioTimber: 0,
+      audioBells: 34,
+      audioEuclid: 44,
+      audioRing1Voice: 7,
+      audioRing1Steps: 13,
+      audioRing1Pulses: 3,
+      audioRing1Level: 70,
+      audioRing2Level: 0,
+      audioRing3Level: 0,
+      audioPad: 20,
+    },
+    dark(84, 7),
+    ['lava', 'fire', 'ice', 'boulders', 'glass bells'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
