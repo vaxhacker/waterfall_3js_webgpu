@@ -12,7 +12,7 @@ import { glassPlan, opticFor, opticKeys, opticName, optics, spreadFor, trimName,
 import './moon-projection'
 import type { MoonProjection } from './moon-projection'
 import './precise-value'
-import { PressDrag, snap } from './press-drag'
+import { oneWay, PressDrag, snap } from './press-drag'
 import styles from './styles/moon-glass.css'
 
 export const trimText = (key: MoonbeamKey, value: number) => {
@@ -58,7 +58,7 @@ export class MoonGlass extends LitElement {
   declare private near: Optic | ''
   declare private held: Optic | ''
   declare private pulled: Optic | ''
-  private pull: { key: MoonbeamKey, optic: Optic, side: number, from: Settings } | undefined
+  private pull: { key: MoonbeamKey, optic: Optic, side: number, from: Settings, travel: ReturnType<typeof oneWay> } | undefined
   private drawn = ''
   private readonly bare = new PressDrag()
   private readonly resize = new ResizeObserver(entries => {
@@ -94,7 +94,7 @@ export class MoonGlass extends LitElement {
 
   private grab(key: MoonbeamKey, side = 1) {
     const optic = opticFor(key) ?? 'beams'
-    this.pull = { key, optic, side, from: this.settings }
+    this.pull = { key, optic, side, from: this.settings, travel: oneWay() }
     this.pulled = optic
     this.aim(key)
   }
@@ -118,7 +118,7 @@ export class MoonGlass extends LitElement {
       const flat = Math.abs(up) < Math.max(4, Math.abs(right) * .16), upright = Math.abs(right) < Math.max(4, Math.abs(up) * .16)
       patch = { ...this.moved(level, flat ? 0 : y), ...this.moved(side[0], upright ? 0 : x * pull.side * side[1]) }
       this.aim(Math.abs(right) > Math.abs(up) ? side[0] : level)
-    } else patch = this.moved(pull.key, Math.abs(right) > Math.abs(up) ? x : y)
+    } else patch = this.moved(pull.key, pull.travel(right, -up) / reach)
     if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
   private readonly drop = () => {

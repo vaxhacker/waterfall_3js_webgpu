@@ -16,6 +16,16 @@ async function drag(page, target, dx, dy) {
   await page.mouse.up()
 }
 
+/** To the right, and then down past the diagonal. */
+async function bend(page, target) {
+  const [x, y] = await center(target)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 40, y + 10, { steps: 4 })
+  await page.mouse.move(x + 40, y + 60, { steps: 10 })
+  await page.mouse.up()
+}
+
 /** The small parts on their own, with no instrument around them. */
 async function checkParts(page) {
   await page.evaluate(() => {
@@ -84,6 +94,13 @@ async function checkParts(page) {
     assert.ok(moved.length && moved.every(([name, d]) => name === 'adjust' && d.id === 'a') && moved.at(-1)[1].value > 5)
     await key('One').press('ArrowDown')
     assert.deepEqual(await drain(), [['adjust', { id: 'a', value: 4 }]])
+    // The first movement chooses the direction, so the diagonal is no jump.
+    await box.locator('trim-wheel').evaluate(el => { el.value = 2; return el.updateComplete })
+    for (const [target, from] of [[wheel, 2], [key('One'), 5]]) {
+      await bend(page, target)
+      const values = (await drain()).map(([, detail]) => detail.value ?? detail)
+      assert.ok(values.length && values.every(value => value > from), `${from} → ${values}`)
+    }
 
     const print = name => box.getByRole('button', { name: name + ' preset' })
     assert.deepEqual([await print('Same').getAttribute('aria-pressed'), await print('Other').getAttribute('aria-pressed')], ['true', 'false'])
@@ -198,6 +215,12 @@ export async function checkMoonbeamz(page) {
       assert.equal(await strip(), 'rest', 'a drag leaves the strip alone')
       await slider(name).press('ArrowDown')
       assert.equal((await drain()).length, 1)
+    }
+    for (const [id, level] of [['mist', 'moonBeamMist'], ['bow', 'bowMoon'], ['glint', 'moonGlint']]) {
+      const from = await read(level)
+      await bend(page, grip(id))
+      const values = (await drain()).filter(([type]) => type === 'tune').map(([, patch]) => patch[level])
+      assert.ok(values.length && values.every(value => value > from), `${level} ${from} → ${values}`)
     }
     const spread = await read('moonBeamWidth'), [x0] = await center(grip('beams').first())
     await drag(page, grip('beams').first(), -40, 0)

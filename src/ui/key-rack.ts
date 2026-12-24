@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from './events'
-import { arrowStep, PressDrag, snap } from './press-drag'
+import { arrowStep, oneWay, PressDrag, snap } from './press-drag'
 import styles from './styles/key-rack.css'
 
 export interface RackKey {
@@ -51,14 +51,11 @@ export class KeyRack extends LitElement {
     if (next !== range.value) emit(this, 'adjust', { id, value: next })
   }
   private start(event: PointerEvent, key: RackKey) {
-    const { range } = key
+    const { range } = key, travel = oneWay()
     if (!range) return
     this.gesture.start(event, {
       press: () => this.pick(key),
-      move: (across, down) => {
-        const travel = Math.abs(across) > Math.abs(down) ? across : -down
-        this.set(this.keys.find(k => k.id === key.id) ?? key, range.value + travel / 200 * (range.max - range.min))
-      },
+      move: (across, down) => this.set(this.keys.find(k => k.id === key.id) ?? key, range.value + travel(across, down) / 200 * (range.max - range.min)),
     })
   }
   private step(event: KeyboardEvent, key: RackKey) {

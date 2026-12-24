@@ -87,6 +87,16 @@ export class PressDrag {
   }
 }
 
+/** Travel along one axis, right or up, for a control that takes both. The
+ * first movement decides, so a drag near the diagonal never jumps. */
+export function oneWay() {
+  let flat: boolean | undefined
+  return (across: number, down: number) => {
+    if (across || down) flat ??= Math.abs(across) >= Math.abs(down)
+    return flat ? across : -down
+  }
+}
+
 /** The nearest allowed value. */
 export function snap(value: number, min: number, max: number, step: number) {
   const digits = String(step).split('.')[1]?.length ?? 0
