@@ -551,7 +551,7 @@ test('a push falls at the pace of its kind', () => {
     const slow = { ...s, gravity: .3 }
     assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
     assert.ok(Math.abs(pushes(sim, slow)[0][1] - water1) < 1e-9, kind)
-    assert.equal(new Surges().uniforms(slow, 1.25, 99)[2], 1.25)
+    assert.ok(Math.abs(new Surges().uniforms(slow, 0, 1.25 * airTime(slow))[2] - 1.25) < 1e-9)
   }
 })
 
@@ -570,6 +570,21 @@ test('rockets settle at the speed of the real ones when the falls take their tru
   assert.equal(new Surges().uniforms(s, 1.25, surgeLooks.Rockets.seconds * 3)[2], 3)
   const tall = new Surges().uniforms({ ...s, realPace: 1 }, 1.25, 436 / surgeLooks.Rockets.steady * 3)[2]
   assert.ok(Math.abs(tall - 3) < 1e-9)
+})
+
+test('surges stay in place while the time of a fall changes, however long a scene has run', () => {
+  const s = { ...water, surgeKind: 'Rockets', realPace: 1, realHeight: 300 }
+  const surges = new Surges(), at = (settings, seconds) => surges.uniforms(settings, 0, seconds)[2]
+  surges.advance(s, 600)
+  const before = at(s, 600)
+  // Higher, then so low that the kind's least time takes over, then slower than the kind.
+  for (const change of [{ realHeight: 301 }, { realHeight: 436 }, { realHeight: 20 }, { gravity: .3 }])
+    assert.ok(Math.abs(at({ ...s, ...change }, 600) - before) < 1e-9, JSON.stringify(change))
+  const copy = new Surges()
+  copy.copy(surges)
+  assert.equal(copy.uniforms(s, 0, 600)[2], before, 'a photo too')
+  surges.clear()
+  assert.equal(at(s, 0), 0)
 })
 
 test('the calm pace keeps three fronts a second and stays on the slider', () => {

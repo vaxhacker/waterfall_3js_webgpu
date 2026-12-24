@@ -17,20 +17,25 @@ export class Surges {
   /** Rounds of the repeating pattern since the scene began. The rest after the
    * point is how far the present one has come. */
   turn = 0
+  /** Falls of the chosen kind since the scene began, each as long as it took then. */
+  private flights = 0
   private seconds = 0
   private readonly data = Array<number>(8 + 4 * Surges.most).fill(0)
   clear() {
-    this.sent.length = this.turn = this.seconds = 0
+    this.sent.length = this.turn = this.flights = this.seconds = 0
   }
   /** Follows the clock of the falls, which stops with pause and runs back in
-   * reverse. Counting rounds keeps pushes in place while the round changes. */
+   * reverse. Counting rounds and falls keeps the water in place while the round
+   * or the time of a fall changes. */
   advance(s: Settings, seconds: number) {
     this.turn += (seconds - this.seconds) / s.surgeRound
+    this.flights += (seconds - this.seconds) / surgeSeconds(s)
     this.seconds = seconds
   }
   copy(other: Surges) {
     this.sent.splice(0, Infinity, ...other.sent)
     this.turn = other.turn
+    this.flights = other.flights
     this.seconds = other.seconds
   }
   send(across: number, size: number, launch: number) {
@@ -45,9 +50,9 @@ export class Surges {
    * may the clock. A kind that falls slower than the water counts in its own time. */
   uniforms(s: Settings, cycles: number, seconds: number) {
     const { data } = this
-    const { small, large } = surgeLooks[s.surgeKind]
+    const { small, large, seconds: least } = surgeLooks[s.surgeKind]
     const own = surgeSeconds(s), water = airTime(s)
-    const clock = own > water ? seconds / own : cycles
+    const clock = least ? this.flights + (seconds - this.seconds) / own : cycles
     // Flights of the water in flights of the kind.
     const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
