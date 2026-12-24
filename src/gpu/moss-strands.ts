@@ -4,16 +4,18 @@ import type { ShaderSource } from './shader-source'
 export const siteRoom = [131072, 262144, 131072] as const
 const sites = siteRoom.reduce((sum, room) => sum + room, 0)
 const siteBytes = 16, itemBytes = 48
-/** Crowd in moss-strands.wgsl: 3 lists of 256 steps, their cuts, and 1024 runs of 512 places. */
-const crowdBytes = 3072 + 16 + 1024 * 16, runLength = 512
 /** What is drawn: how many at most, as itemRoom in moss-strands.wgsl, and the corners of one. */
 export const strandLists = [['Moss strands', 6144, 150], ['Moss strands far off', 24576, 36], ['Lichen cups', 4096, 384]] as const
 const orderBytes = 16 * strandLists.length
+const items = strandLists.reduce((sum, [, room]) => sum + room, 0)
+/** Places in a run, and Crowd in moss-strands.wgsl: 3 lists of 256 steps, their
+ * cuts, 4096 runs and what is kept. Only the steps have to start from zero. */
+const runLength = 128, stepBytes = 3 * 256 * 4, crowdBytes = stepBytes + 16 + (sites / runLength) * 16 + items * 4
 const groupSize = 64
 /** What picks the strands of a view, in turn, and how many work groups each takes. */
 const picking = [
   ['mossPick', Math.ceil(sites / groupSize)], ['mossCut', 1], ['mossCount', Math.ceil(sites / runLength / groupSize)],
-  ['mossSum', 1], ['mossPlace', Math.ceil(sites / runLength / groupSize)],
+  ['mossSum', 1], ['mossPlace', Math.ceil(sites / runLength / groupSize)], ['mossShape', Math.ceil(items / groupSize)],
 ] as const
 /** What finds the places on the stone, each over all of it. */
 const searching = ['mossMeasure', 'mossSurvey'] as const
@@ -144,7 +146,7 @@ export class MossStrands {
   pick(cmd: GPUCommandEncoder, view: number, scene: GPUBindGroup) {
     const { order, pick } = this.views[view]!
     cmd.copyBufferToBuffer(this.empty, 0, order, 0, orderBytes)
-    cmd.clearBuffer(this.crowd)
+    cmd.clearBuffer(this.crowd, 0, stepBytes)
     const pass = cmd.beginComputePass({ label: 'Moss in view' })
     pass.setBindGroup(0, scene)
     pass.setBindGroup(1, pick)
