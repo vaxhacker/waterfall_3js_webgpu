@@ -33,27 +33,42 @@ fn redSnow(n:vec3f,hold:f32)->f32{
 // Water that the pool leaves on whatever stands in it.
 fn redShore(p:vec3f,rag:f32)->f32{return 1.-smoothstep(.03,.30,p.y-poolStage()+.12*(rag-.5));}
 fn redView(p:vec3f)->vec3f{return normalize(scenePoint(g.eye.xyz)-p);}
+// Sky that reaches a face under the crowns. They shut most of it out, so a
+// trunk is dark but for the side toward the opening over the water.
+fn redSky(p:vec3f,n:vec3f)->vec3f{
+  let shut=g.redwoods.x*(1.-.62*smoothstep(8.,66.,p.y-poolStage()));
+  let way=vec3f(red.place.x-p.x,0.,red.place.y+4.-p.z);
+  let far=length(way);
+  let side=.5+.5*dot(n,normalize(way+vec3f(0.,3.+.55*far,0.)));
+  let mouth=.44*side*side*(.35+.65*exp(-far/26.));
+  let cold=skyTint()*mix(.42+.20*n.y,.075+.045*n.y+mouth,shut);
+  // Light that has come down through leaves, and off the brown floor.
+  let warm=vec3f(.150,.128,.085)*(.75-.35*n.y)*mix(1.,.36,shut);
+  return (cold+warm)*(.33+.67*g.ambient.x);
+}
 fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
   // A ridge seen edge-on must not turn its face away from the eye.
   let n=normalize(m.n+view*max(0.,.04-dot(m.n,view)));
   let day=lightColor()*shadow(p+face*.05)*redFarShade(p+face*.4)*m.sun;
-  let sky=.33+.67*g.ambient.x;
-  // Lit fog and pale trunks all around send light into the shaded side, too.
-  let fog=min(1.,28.*g.redwoods.y);
-  let hemi=skyTint()*(.42+.20*n.y+.16*fog)*sky+vec3f(.150,.128,.085)*(.75-.35*n.y)*sky+lightColor()*.022*fog;
+  // What is half hidden from the sky is darker still where little of it shows.
+  let open=m.open*mix(1.,m.open,.45*g.redwoods.x);
   let nl=dot(n,g.sun.xyz);
-  var lit=m.paint*(hemi*m.open+day*.34*saturate((nl+.10)/1.10));
+  var lit=m.paint*(redSky(p,n)*open+day*.38*saturate((nl+.10)/1.10));
   lit+=m.paint*m.thin*day*.42*saturate(-nl)*(.35+.65*pow(saturate(dot(-view,g.sun.xyz)),3.));
   lit+=day*min(ggx(n,view,m.rough,.034),2.)*m.gloss*m.open;
   // Sun on the ground and on the other trunks warms the shaded side.
-  lit+=m.paint*lightColor()*.030*m.open*(.6-.4*nl);
+  lit+=m.paint*lightColor()*mix(.030,.016,g.redwoods.x)*open*(.6-.4*nl);
   lit+=(rig(p,n,view,m.paint,m.rough)+fireLight(p,n,view,m.paint,m.rough))*m.open;
   // Neon plants glow along their outlines, as palms and roots do.
   if(g.neonPalm.x>0.){
     lit=luminous(lit,phosphor(g.neonPalm.y),.62*saturate(1.4-3.9*abs(dot(face,view))/g.neonPalm.w),g.neonPalm.x);
   }
-  return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),34.),Z_PLANTS,p.y,gradeRain(p.y),0.,at.xy);
+  // Forest fog is the air of the grove. Of the open scene's bright haze only
+  // a part gets in under the crowns, as if the tree stood nearer.
+  let photo=g.style.x==3.||g.style.x==4.;
+  let aired=mix(g.eye.xyz,p,select(1.,1.-.72*g.redwoods.x,photo));
+  return gradeSample(vec4f(atmospheric(aired,gradeTarget(lit,g.plantGrade)),34.),Z_PLANTS,p.y,gradeRain(p.y),0.,at.xy);
 }
 // Clip space of the sun. Whatever stands nearer than its lens still casts.
 fn redSunPlace(p:vec3f)->vec4f{

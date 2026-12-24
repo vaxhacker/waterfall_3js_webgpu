@@ -7,13 +7,14 @@ import { m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `export { crown, crownWood, redwoodTop } from './src/gpu/redwoods/crown'
-      export { redwoodSites, trunkAt } from './src/gpu/redwoods/sites'`,
+      export { redwoodSites, trunkAt } from './src/gpu/redwoods/sites'
+      export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { crown, crownWood, redwoodTop, redwoodSites, trunkAt } =
+const { crown, crownWood, redwoodTop, redwoodSites, trunkAt, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const land = () => 0
@@ -63,12 +64,12 @@ test('only some tops are broken, and never far down', () => {
   }
 })
 
-test('every row of a crown is finite, fits its pass and stays under 4000 instances', () => {
+test('every row of a crown is finite and fits its pass', () => {
   for (const redwoodKind of ['Coast redwood', 'Giant sequoia']) for (const redwoodCrown of [0, 1, 1.5]) {
     const { look } = grown({ redwoodKind, redwoodCrown })
     for (const sight of [{}, { eye: { x: 0, y: 45, z: 9 }, level: 3 }, { view: 'mirror', level: 1 }, { view: 'sun', pixels: 200 }, { view: 'around', pixels: 200, level: 1 }, { level: 0 }]) {
       const draws = look(sight)
-      assert.ok(draws.length > 0 && draws.length < 4000, `${draws.length} instances`)
+      assert.ok(draws.length > 0)
       for (const { pass, mesh, row } of draws) {
         assert.equal(row.length, 4 * crown.passes[pass].rows)
         assert.ok(row.every(Number.isFinite), `${pass} ${row}`)
@@ -90,4 +91,25 @@ test('from far away a limb shows fewer branches, and each of them is larger', ()
   assert.ok(mean(far, 6) < mean(near, 6))
   assert.ok(mean(far, 11) > mean(near, 11))
   for (const { row, mesh } of far) assert.ok(mesh.quads >= 16 * row[5] * row[6])
+})
+
+test('no camera at Ultra sees more than 4000 instances of the densest crowns', () => {
+  const { look } = grown({ redwoodCrown: 1.5 }), ball = new Sphere()
+  let most = 0
+  for (const [x, y, z] of [[0, 2, 6], [0, 45, 9]]) for (const fov of [50, 75]) for (let turn = 0; turn < 12; turn++) for (const rise of [-.7, 0, .5, 1, 1.5]) {
+    const camera = new PerspectiveCamera(fov, 16 / 9, .1, 400), a = turn * Math.PI / 6
+    camera.coordinateSystem = WebGPUCoordinateSystem
+    camera.position.set(x, y, z)
+    camera.lookAt(x + Math.cos(a) * Math.cos(rise), y + Math.sin(rise), z + Math.sin(a) * Math.cos(rise))
+    camera.updateMatrixWorld()
+    camera.updateProjectionMatrix()
+    const frustum = new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), WebGPUCoordinateSystem)
+    const sees = (px, py, pz, radius) => {
+      ball.center.set(px, py, pz)
+      ball.radius = radius
+      return frustum.intersectsSphere(ball)
+    }
+    most = Math.max(most, look({ eye: camera.position, pixels: 540 / Math.tan(fov * Math.PI / 360), level: 3, sees }).length)
+  }
+  assert.ok(most > 0 && most < 4000, `${most} instances`)
 })
