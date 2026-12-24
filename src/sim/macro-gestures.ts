@@ -479,6 +479,12 @@ export const gestures = {
   noon: ['Move the sun', ['keyX', 3.1, 0.96], ['keyZ', 1.1, 1.08]],
   canyon: ['Repaint the canyon', ['zoneStoneShift', 30, 0.96], ['zoneStoneSaturation', 26, 1.08]],
   overtime: ['One more minute', ['lampMist', 1.6, 0.96], ['keyCone', 4, 1.04], ['sunlight', 0.1, 1.18]],
+  snuff: ['Blow it out', ['shardPower', -8.8, 0.96], ['shardGlow', -1.3, 1.08], ['rimPower', -46, 1.18]],
+  flamehue: ['Color the flame', ['shardHue', 150, 0.96], ['rimHue', 150, 1.04], ['rimColor', -0.21, 1.08]],
+  wax: ['Dip it in color', ['zoneSheetShift', 120, 0.96], ['zoneSheetSaturation', 34, 1.08]],
+  stump: ['Burn it down', ['iceCone', 0.1, 0.96], ['iceConeWidth', 0.42, 1.08]],
+  freezeover: ['Freeze the lake', ['iceGlaze', 0.5, 0.96], ['iceVeins', 0.42, 1.08], ['iceScatter', -0.6, 1.18]],
+  drip: ['Let it drip', ['icicles', 1.1, 0.96], ['iceRidge', 0.8, 1.08], ['iceDrip', 0.7, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

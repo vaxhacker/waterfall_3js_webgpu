@@ -267,6 +267,27 @@ export const scenes = [
     dissolve(14, 4),
     ['canyon', 'noon', 'red rock', 'sunbeam'],
   ),
+  act(
+    'Make a Wish',
+    'Lake cliff · Ice, snow and one flame',
+    'The falls froze overnight and burn surprisingly well. The wish is the same every year: spring.',
+    'Ambient drift',
+    {
+      theme: 'Amber',
+      audioField: 8,
+      audioRoar: 3,
+      audioSpray: 4,
+      audioDrops: 26,
+      audioEmbers: 16,
+      audioFlame: 10,
+      audioChoir: 22,
+      audioBells: 46,
+      audioGrains: 14,
+      audioRoot: 130.8,
+    },
+    dissolve(14, 4),
+    ['lake cliff', 'ice', 'candlelight', 'snow'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

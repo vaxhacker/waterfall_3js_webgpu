@@ -455,4 +455,10 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   noon: [36, ['Too early', 'slide the beam to the left, off the water'], ['Too late', 'slide the beam to the right, off the water']],
   canyon: [36, ['Rose rock', 'shift the canyon past red to violet'], ['Yellow rock', 'shift the canyon past orange to yellow']],
   overtime: [36, ['Time is up', 'let the beam grow thin until the canyon goes dark'], ['Extra time', 'let the sun stay a little longer at the bottom']],
+  snuff: [38, ['Bright flame', 'let the flame grow and light the whole cliff'], ['Nearly out', 'let the flame shrink to a spark and the ice go dark']],
+  flamehue: [35, ['Red flame', 'cool the flame to a deep red'], ['Blue flame', 'turn the flame past green to blue']],
+  wax: [36, ['Violet wax', 'dip the ice past red to violet'], ['Green wax', 'dip the ice past yellow to green']],
+  stump: [37, ['New candle', 'clear the foot of the candle down to the water'], ['Half gone', 'let a wide heap of wax grow around the foot']],
+  freezeover: [36, ['Open water', 'keep the lake dark and open'], ['Walk to it', 'let pale ice grow over the lake']],
+  drip: [36, ['Clean edge', 'draw the icicles back under the ledge'], ['Long drips', 'let the icicles run down until they nearly touch']],
 }

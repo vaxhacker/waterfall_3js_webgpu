@@ -2237,4 +2237,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['overtime', 'noon', 'spillway', 'canyon', 'colour', 'wave', 'dusk', 'twist'],
     'breath', { overtime: 'hall', spillway: 'surge', wave: 'bubbles' },
   ),
+  'Make a Wish': cast(
+    ['snuff', 'flamehue', 'wax', 'drip', 'stump', 'freezeover', 'snow', 'longlight'],
+    'breath', { snuff: 'fire', wax: 'hall', drip: 'bubbles', snow: 'scatter' },
+  ),
 }
