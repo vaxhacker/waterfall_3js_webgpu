@@ -45,6 +45,7 @@ const elements = {
   boulder: literal`boulder-studio`,
   flood: literal`flood-studio`,
   ripplez: literal`ripplez-studio`,
+  stacks: literal`stacks-studio`,
   whitewater: literal`whitewater-studio`,
   foam: literal`foam-studio`,
   wrlds: literal`wrlds-studio`,
@@ -284,6 +285,8 @@ export class InstrumentView extends AudioPanel {
       ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'stacks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'foam') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

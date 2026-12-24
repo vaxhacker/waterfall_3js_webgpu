@@ -394,6 +394,7 @@ try {
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./flood-device.mjs')).checkFlood(page)
+  await (await import('./stacks-device.mjs')).checkStacks(page)
   await (await import('./wrlds-device.mjs')).checkWrlds(page)
   await (await import('./river-device.mjs')).checkRiver(page)
   await (await import('./icicle-device.mjs')).checkIcicle(page)

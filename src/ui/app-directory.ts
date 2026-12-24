@@ -70,6 +70,10 @@ const entries = {
     'flood memory pool rise high water tide mark wet rock stain moss drying drawdown soak surge shore waterline',
     'M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2',
   ],
+  stacks: [
+    'stacks surges surge pushes heavy falls stacked lip brink tap send waves pulses tall height skogafoss gullfoss crash weight pace',
+    'M4 3h16M4 3q1 6 3.5 6T10 3M10 3q0 11 3.5 11T17 3M7 9q0 12 3 12t3.2-7',
+  ],
   ripplez: [
     'ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash',
     'M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0',
@@ -274,7 +278,7 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Scene', ['boulder', 'growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
