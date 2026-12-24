@@ -11,28 +11,6 @@ struct MossLook {
 }
 @group(1) @binding(0) var<uniform> moss:MossLook;
 @group(1) @binding(1) var mossTiles:texture_2d_array<f32>;
-const CUSHION=0u; const FEATHER=1u; const PEAT=2u; const CURTAIN=3u; const STAR=4u; const MIXED=5u;
-
-// How each kind is built. Lengths in metres.
-struct Moss {
-  cell:f32,   // distance between the large cushions
-  tall:f32,   // their height
-  lump:f32,   // height of the small lumps on top of them
-  sheet:f32,  // thickness of the mat that joins them
-  shoot:f32,  // depth of the open layer of shoots
-  tile:f32,   // width of one tile of shoots
-  deep:vec3f, body:vec3f, tip:vec3f,
-}
-fn mossBuild(kind:u32)->Moss{
-  switch kind {
-    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.01,.016,.004),vec3f(.066,.118,.017),vec3f(.26,.36,.055));}
-    case FEATHER:{return Moss(.26,.022,.012,.01,.012,.19,vec3f(.016,.017,.004),vec3f(.084,.118,.014),vec3f(.31,.36,.05));}
-    case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,vec3f(.024,.018,.006),vec3f(.125,.145,.03),vec3f(.4,.4,.11));}
-    case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.01,.014,.004),vec3f(.052,.082,.01),vec3f(.2,.26,.03));}
-    default:{return Moss(.24,.02,.012,.014,.018,.17,vec3f(.007,.012,.004),vec3f(.026,.075,.018),vec3f(.12,.24,.04));}
-  }
-}
-
 // Where it grows
 
 // Two chances from 0 to 1: how well the spot suits moss, and lichen.
@@ -58,12 +36,7 @@ fn mossScour(p:vec3f)->f32{
 }
 // How firmly growth holds a spot, from 0 at its margin to 1 well inside.
 fn mossHold(p:vec3f,n:vec3f,ground:f32,crack:f32,cover:f32,salt:f32)->f32{
-  let scale=1./max(.05,moss.grow.y);
-  let patchy=.46*faceNoise(p,n,1.9*scale,salt)+.27*faceNoise(p,n,5.3*scale,salt*1.7)
-    +.17*faceNoise(p,n,17.*scale,salt*2.3)+.1*faceNoise(p,n,53.*scale,salt*3.1);
-  let score=1.15*(patchy-.5)+.95*ground+.28*crack;
-  let reach=cover*(1.-pow(1.-moss.kind.z,1.7));
-  return smoothstep(0.,.34,score-mix(1.55,-.12,sqrt(sat(.5*reach))))*step(.001,reach);
+  return patchHold(p,n,ground+.3*crack,cover*(1.-pow(1.-moss.kind.z,1.7)),moss.grow.y,salt);
 }
 // The wild mix: every kind on the ground it likes best.
 fn mossKindAt(p:vec3f,n:vec3f,ground:f32,crack:f32)->u32{
@@ -73,7 +46,9 @@ fn mossKindAt(p:vec3f,n:vec3f,ground:f32,crack:f32)->u32{
   let rag=.3*(faceNoise(p,n,9.,5.)-.5)+.16*(faceNoise(p,n,31.,7.)-.5);
   let drift=vec4f(faceNoise(p,n,1.3,11.),faceNoise(p,n,1.3,23.),faceNoise(p,n,1.7,37.),faceNoise(p,n,2.3,53.))-.5+rag*vec4f(1.,-1.,.7,-.7);
   let steep=1.-smoothstep(-.1,.5,n.y);
-  let want=vec4f(1.9*drift.x+.1+.5*crack,1.9*drift.y+.2+.3*ground,1.9*drift.z+.5*smoothstep(.55,.95,n.y)*exp(-1.6*high)-.05,1.9*drift.w+.35*smoothstep(.4,.9,n.y)-.02);
+  // Peat keeps to level ground by the water, stars to level ground above it.
+  let bog=smoothstep(.45,.85,n.y);
+  let want=vec4f(1.9*drift.x+.16+.4*crack,1.9*drift.y+.2+.2*ground,1.9*drift.z-.5+.75*bog*exp(-1.1*max(0.,high)),1.9*drift.w-.3+.45*bog);
   var best=CUSHION;var top=want.x;
   if(want.y>top){best=FEATHER;top=want.y;}
   if(want.z>top){best=PEAT;top=want.z;}
@@ -82,54 +57,6 @@ fn mossKindAt(p:vec3f,n:vec3f,ground:f32,crack:f32)->u32{
   return best;
 }
 
-// The pile: cushions that lean on each other, with lumps on them.
-
-struct Dome { high:f32, seed:f32, home:vec3f }
-fn mossUp(n:vec3f)->vec3f{
-  let up=vec3f(.02,1.,.013);
-  return normalize(up-n*dot(up,n)+n.zxy*.02);
-}
-// Domes seated on the stone, one for each cell of a turned lattice. Each
-// comes up as a dot when its own chance arrives, and swells. No dome is cut
-// off by the border of the region where moss holds.
-fn mossDomes(at:vec3f,n:vec3f,cell:f32,hang:f32,hold:f32,salt:f32,bulge:f32)->Dome{
-  let q=shellTurn*(at/vec3f(cell,cell*(1.+1.4*hang),cell));
-  let corner=floor(q-.5);
-  var top=Dome(0.,.4,.6*floor(at/.6+.5));
-  for(var i=0u;i<8u;i++){
-    let c=corner+vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u));
-    let seed=hash(dot(c,vec3f(17.31,59.73,31.17))+salt);
-    let turn=hash(seed*71.3+4.7);
-    let size=hash(seed*37.9+9.1);
-    let d=(q-(c+.2+.6*vec3f(seed,turn,size)))*shellTurn;
-    let out=dot(d,n);
-    let grown=smoothstep(.66*turn,.66*turn+.34,hold)*sqrt(max(0.,1.-2.2*out*out));
-    if(grown<.08){continue;}
-    let wide=.7*(.5+.5*size)*(.4+.6*grown);
-    let bow=1.-(dot(d,d)-out*out)/(wide*wide);
-    if(bow<=0.){continue;}
-    let h=grown*(.55+.45*turn)*pow(bow,bulge);
-    // Neighbours press into each other, and only the crease stays between them.
-    let k=.45*min(h,top.high)+1e-4;
-    let w=sat(.5+.5*(h-top.high)/k);
-    if(h>top.high){top.seed=seed;top.home=at-(d-n*out)*vec3f(cell,cell*(1.+1.4*hang),cell);}
-    top.high=mix(top.high,h,w)+k*w*(1.-w)*.5;
-  }
-  return top;
-}
-struct Pile { high:f32, round:f32, seed:f32, own:f32, home:vec3f }
-struct Lay { m:Moss, n:vec3f, hang:f32, hold:f32, coarse:f32, fine:f32 }
-// Height of the tips above the stone. Below zero nothing stands there.
-fn mossPile(at:vec3f,lay:Lay)->Pile{
-  let m=lay.m;
-  let big=mossDomes(at,lay.n,m.cell,lay.hang,lay.hold,3.,.75);
-  var small=Dome(.4,.5,at);
-  if(lay.fine>0.){small=mossDomes(at,lay.n,m.cell*.37,lay.hang,lay.hold,41.,1.05);}
-  let bh=mix(.42*lay.hold,big.high,lay.coarse);
-  let sh=mix(.4*lay.hold,small.high,lay.fine);
-  let mat=mix(-m.shoot,m.sheet,smoothstep(.12,.7,lay.hold));
-  return Pile((mat+m.tall*bh+m.lump*sh)*moss.form.x,sat(.6+1.1*(bh-.42*lay.hold)+.7*(sh-.4*lay.hold)),big.seed,small.seed,big.home);
-}
 struct Shoots {
   hit:bool,
   p:vec3f,      // where the ray meets a shoot
@@ -261,7 +188,7 @@ fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
   return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard);
 }
 fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),vec4f(0.),0.);}
-@vertex fn mossBankVS(v:Geometry)->Mossy{
+fn mossBank(v:Geometry)->Mossy{
   let kind=i32(v.kind.x+.5);
   if(kind!=0&&kind!=4&&kind!=6){return mossHide();}
   if(kind==6&&(g.style.w==12.||(v.kind.x>6.011&&v.kind.x<6.106))){return mossHide();}
@@ -272,20 +199,23 @@ fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),
     let code=u32(v.kind.y);
     n=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
   }
-  return mossRaise(p,normalize(n),.5,select(1.,moss.detail.y,kind!=0),f32(kind!=0||abs(v.kind.y)<=2.));
+  return mossRaise(p,normalize(n),.5,select(1.,sqrt(moss.detail.y),kind!=0),f32(kind!=0||abs(v.kind.y)<=2.));
 }
-@vertex fn mossScanVS(v:Geometry,i:Instance)->Mossy{
+fn mossScan(v:Geometry,i:Instance)->Mossy{
   if(i.data.x>=7.){return mossHide();}
   let s=scanVertex(v,i);
   return mossRaise(s.p,s.n,.5,1.,0.);
 }
-@vertex fn mossRootVS(v:Geometry)->Mossy{
+fn mossRoot(v:Geometry)->Mossy{
   if((u32(v.kind.x)>>6u)==1u){return mossHide();}
   var speed=0.;
   let p=treePoint(v,&speed);
   let code=u32(v.kind.y);
   return mossRaise(p,shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.),.5,1.,0.);
 }
+@vertex fn mossBankVS(v:Geometry)->Mossy{return mossBank(v);}
+@vertex fn mossScanVS(v:Geometry,i:Instance)->Mossy{return mossScan(v,i);}
+@vertex fn mossRootVS(v:Geometry)->Mossy{return mossRoot(v);}
 fn mossHue(c:vec3f,turn:f32)->vec3f{
   if(turn==0.){return c;}
   let axis=vec3f(.57735027);
@@ -321,13 +251,8 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   let broad=faceNoise(s.p,n,2.3,71.);
   let damp=g.fx.x*max(g.weather.z*.83,1.-smoothstep(.0,.35+.3*broad,s.p.y-poolStage()));
   let dry=moss.kind.w*(1.-.6*damp);
-  var tip=m.tip;
-  var body=m.body;
-  if(kind==PEAT){
-    let red=smoothstep(1.02-moss.tone.y,1.3-moss.tone.y,.55*own+.75*broad+.12*s.young);
-    tip=mix(tip,vec3f(.3,.022,.03),red);
-    body=mix(body,vec3f(.16,.035,.022),red);
-  }
+  // Peat moss reddens from the top of a cushion down.
+  let red=select(0.,smoothstep(1.4-moss.tone.y,1.75-moss.tone.y,.5*own+.7*broad+.45*s.round+.25*s.young),kind==PEAT);
   // Far shoots run together, but moss is uneven at every scale: keep the
   // marks that are a few pixels wide.
   let level=log2(max(pixel,.0004)*3./.004);
@@ -336,14 +261,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   let far=smoothstep(.12,.5,pixel/(m.shoot*moss.form.y));
   let young=sat(mix(.42,s.young,near)+.8*far*grown);
   let high=sat(mix(.6,s.high,near)+.45*far*grown);
-  var color=mix(m.deep,body,smoothstep(.0,.62,high));
-  color=mix(color,tip,sat(young*1.1-.08)*mix(.55,1.,high)*(.5+.5*smoothstep(.1,.75,s.round)));
-  // Patches differ in age: fresh yellow, deep green, and olive where it is old.
-  color*=mix(vec3f(.76,.89,.86),vec3f(1.18,1.08,.8),smoothstep(.25,.75,.6*broad+.4*own));
-  color*=.78+.44*other;
-  color=mix(color*vec3f(.62,.5,.42),color,smoothstep(.02,.4,s.round));
-  let straw=mix(vec3f(.16,.13,.065),vec3f(.43,.39,.23),young);
-  color=mix(color,straw*(.7+.5*own),sat(1.25*dry-.35*own+.1*s.young));
+  var color=mossPigment(m,high,young,s.round,own,other,broad,red,dry);
   color=mossHue(color,moss.tone.x);
   color*=mix(1.,.66,damp);
   s.open*=mix(.4,1.,smoothstep(.0,.55,s.round))*(1.+.7*far*grown);
@@ -387,7 +305,7 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32)->Lit{
   hold*=mix(1.,smoothstep(.03,.22,facing),v.hard);
   if(hold<=.0){discard;}
   let hang=select(0.,1.-smoothstep(.2,.7,abs(n.y)),kind==CURTAIN);
-  let lay=Lay(m,n,hang,hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)));
+  let lay=Lay(m,n,hang,hold,1.-smoothstep(.12,.5,pixel/m.cell),1.-smoothstep(.12,.45,pixel/(.37*m.cell)),moss.form.x);
   let near=1.-smoothstep(.3,.9,pixel/(m.shoot*moss.form.y));
   let texel=m.tile*moss.form.y/f32(textureDimensions(mossTiles).x);
   let lod=max(0.,log2(max(pixel*1.1,1e-6)/texel));

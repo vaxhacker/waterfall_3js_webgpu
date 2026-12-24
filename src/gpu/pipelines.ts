@@ -14,7 +14,9 @@ import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
+import mossSkin from './moss-skin.wgsl'
 import mossShader from './moss.wgsl'
+import lichenShader from './lichen.wgsl'
 import { warmMossTiles } from './moss-tiles'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
@@ -256,9 +258,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     return poppies
   }
   let mosses: ShaderSource | undefined
-  function mossCoat(vertex: string, scanned = false) {
-    mosses ??= shader('Moss and lichen', ...landscape, mossShader)
-    return descriptor(mosses, vertex, 'mossFS', { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
+  function mossCoat(plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') {
+    mosses ??= shader('Moss and lichen', ...landscape, mossSkin, mossShader, lichenShader)
+    const scanned = support === 'Scan'
+    return descriptor(mosses, `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
@@ -455,9 +458,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
-    mossBank: () => mossCoat('mossBankVS'),
-    mossScan: () => mossCoat('mossScanVS', true),
-    mossRoot: () => mossCoat('mossRootVS'),
+    mossBank: () => mossCoat('moss', 'Bank'),
+    mossScan: () => mossCoat('moss', 'Scan'),
+    mossRoot: () => mossCoat('moss', 'Root'),
+    lichenBank: () => mossCoat('lichen', 'Bank'),
+    lichenScan: () => mossCoat('lichen', 'Scan'),
+    lichenRoot: () => mossCoat('lichen', 'Root'),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -603,15 +609,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     mossFrame,
     warmMossTiles: () => { variants.queue(warmMossTiles(device, (start) => variants.inTurn(start))) },
-    get mossBank() {
-      return effect('mossBank')
-    },
-    get mossScan() {
-      return effect('mossScan')
-    },
-    get mossRoot() {
-      return effect('mossRoot')
-    },
+    /** One plant over one kind of support. */
+    coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
     get scanShadow() {
       return effect('scanShadow')
     },

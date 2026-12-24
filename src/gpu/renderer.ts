@@ -93,7 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
-import { MossCoat } from './moss-coat'
+import { MossCoat, coatPlants } from './moss-coat'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -633,9 +633,8 @@ export class Renderer {
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossTiles()
-      p.warm('mossBank', shaped)
-      p.warm('mossScan', shaped)
-      if (hasTreeRoots(s)) p.warm('mossRoot', shaped)
+      for (const plant of coatPlants(s)) for (const support of ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : [])] as const)
+        p.warm(`${plant}${support}`, shaped)
     }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
@@ -1430,7 +1429,7 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
-    const mossy = shows('moss', mossGrows(s) || lichenGrows(s), `${hasTreeRoots(s)}`)
+    const mossy = shows('moss', mossGrows(s) || lichenGrows(s), `${coatPlants(s).join()} ${hasTreeRoots(s)}`)
     if (this.moss && (!mossy || this.moss.quality !== q)) {
       this.moss.destroy()
       delete this.moss
@@ -2507,13 +2506,16 @@ export class Renderer {
       // Soft edges of moss blend over the stone and the sky behind it.
       if (this.moss) {
         pass.setBindGroup(1, this.moss.groups[i]!)
-        pass.setVertexBuffer(0, this.stone)
-        pass.setPipeline(variant(p.mossBank))
-        const first = this.drawGaps(pass, hidden)
-        if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
-        this.field.draw(pass, variant(p.mossScan), false, projected, i ? mirrorScans : 'all')
-        this.stones?.draw(pass, variant(p.mossScan))
-        treeRoots?.draw(pass, () => variant(p.mossRoot))
+        for (const plant of coatPlants(s)) {
+          pass.setVertexBuffer(0, this.stone)
+          pass.setPipeline(variant(p.coat(plant, 'Bank')))
+          const first = this.drawGaps(pass, hidden)
+          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
+          const scan = variant(p.coat(plant, 'Scan'))
+          this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
+          this.stones?.draw(pass, scan)
+          treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
+        }
       }
       this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
       if (s.shardCount > 0) {

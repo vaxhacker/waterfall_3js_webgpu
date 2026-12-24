@@ -9,6 +9,10 @@ const mossLayers: Record<MossKind, readonly number[]> = {
 const lichenLayers: Record<LichenKind, readonly number[]> = {
   Stain: [], Map: [5], Rosettes: [6], Beards: [6], 'Red cups': [6], Sunburst: [7], 'Wild mix': [5, 6, 7],
 }
+/** The new kinds in a scene, in the order they are drawn: moss lies over lichen. */
+export function coatPlants(s: Settings) {
+  return [...(lichenGrows(s) ? ['lichen'] as const : []), ...(mossGrows(s) ? ['moss'] as const : [])]
+}
 /** Hues at which the kinds keep their own colours. */
 const natural = { moss: 90, lichen: 39 }
 /** Steps down through the shoots, by quality. */
