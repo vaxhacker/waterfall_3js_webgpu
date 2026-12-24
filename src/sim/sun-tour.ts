@@ -148,7 +148,7 @@ export const binaryLight = [
       metalRough: 0.12,
       keyHue: 25,
     },
-    cascade(24, 6, 11),
+    dissolve(24, 6),
     ['dual suns', 'twin suns', 'red giant', 'pyramids', 'upward'],
   ),
   orbit(
