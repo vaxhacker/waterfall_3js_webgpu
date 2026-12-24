@@ -313,7 +313,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('h')
   await region.waitFor()
   assert.deepEqual(await kept(), open)
-  const present = (on) => app.evaluate(async (el, on) => { el.presenting = on; el.requestUpdate(); await el.updateComplete }, on)
+  const present = (on) => app.evaluate(async (el, on) => { el.tours.presenting = on; el.requestUpdate(); await el.updateComplete }, on)
   await present(true)
   assert.deepEqual(await kept(), { ...open, shown: 0 })
   await present(false)
@@ -357,7 +357,7 @@ export async function checkHiddenWindows(page) {
   })
   const morphing = async () => {
     await app.evaluate((el) => {
-      el.morphTo((el.index + 1) % 100, { mode: 'Soft morph', hold: 0, out: 20, in: 20 })
+      el.tours.morphTo((el.index + 1) % 100, { mode: 'Soft morph', hold: 0, out: 20, in: 20 })
     })
     await page.waitForFunction(() => document.querySelector('cascade-lab').track.active)
     await page.waitForTimeout(500)

@@ -235,7 +235,7 @@ export async function checkTitleRoom(fixture, page) {
     el.lab.ready = false
   })
   assert.ok(await shows('scene-crossfader'))
-  await look('Present', el => { el.resetTrack(); return el.setTour('manual') })
+  await look('Present', el => { el.tours.reset(); return el.setTour('manual') })
   assert.ok(await shows('.presenting') && !await sign())
   // A stand-in for a stream: the page only asks for its state.
   await look('Present on the air', ({ broadcast }) => {

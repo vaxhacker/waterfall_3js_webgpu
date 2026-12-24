@@ -81,7 +81,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.equal(await app.evaluate((el) => el.owners.loaded.known(el.owners.current).mist !== 71), true, 'Reset still knows the scene as it was loaded')
 
   // A tour or morph that is running is over, then undone, in one press.
-  await app.evaluate((el) => el.morphTo(el.lab.index + 3))
+  await app.evaluate((el) => el.tours.morphTo(el.lab.index + 3))
   await page.waitForTimeout(250)
   assert.equal(await app.evaluate((el) => el.edited.moving), 'morph')
   await page.keyboard.press('Control+z')
@@ -129,7 +129,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.equal((await now()).size, quiet, 'a running scene records nothing by itself')
 
   // A tour that is undone is over, and the edited scene is back.
-  await app.evaluate((el) => el.playTour({ name: 'Undo check', loop: false, cues: ['Red Maple Pass', 'Ember Grotto'].map((scene) => ({ scene, hold: 10, mode: 'Soft morph', out: 1, in: 1 })) }))
+  await app.evaluate((el) => el.tours.play({ name: 'Undo check', loop: false, cues: ['Red Maple Pass', 'Ember Grotto'].map((scene) => ({ scene, hold: 10, mode: 'Soft morph', out: 1, in: 1 })) }))
   await page.waitForTimeout(300)
   assert.equal(await app.evaluate((el) => el.edited.moving), 'tour')
   await page.keyboard.press('Control+z')

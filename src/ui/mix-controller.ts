@@ -8,13 +8,13 @@ import type { AchievementWatch } from '../achievements/watch'
 import type { Lab } from '../lab'
 import { Crossfader, type Side } from '../sim/crossfader'
 import type { Level } from '../sim/event-log'
-import type { SlideOptions } from '../sim/slides'
 import type { MixAction, SceneCrossfader } from './crossfader'
 import type { EditHistoryController } from './edit-history-controller'
 import type { SceneOwner } from './loaded-scenes'
 import { refreshMix } from './mix-part'
 import type { SceneOwners } from './scene-owners'
 import { smallScreen } from './small-screen'
+import type { TourController } from './tour-controller'
 
 /** What the mix needs from the app around it. */
 export interface MixShell extends ReactiveControllerHost {
@@ -23,12 +23,9 @@ export interface MixShell extends ReactiveControllerHost {
   readonly owners: SceneOwners
   readonly edits: Pick<EditHistoryController, 'paused' | 'mixCancelled'>
   readonly achievements: Pick<AchievementWatch, 'did'>
-  /** The transition the person has chosen. */
-  readonly options: SlideOptions
+  readonly tours: Pick<TourController, 'options' | 'reset'>
   /** A menu, a dialog or another tab is in front of the picture. */
   readonly interrupted: boolean
-  /** End the tour, the morph or the mix that is on. */
-  resetTrack(): void
   stopLoupe(): void
   menu(name: 'presets' | null): void
   hint(message: string, level?: Level, problem?: unknown): void
@@ -68,10 +65,10 @@ export class MixController {
     const { lab, owners } = shell
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
-      shell.resetTrack()
+      shell.tours.reset()
       this.original = lab.json()
       const scene = { index: lab.index, settings: lab.settings }
-      lab.crossfader = new Crossfader(scene, target, shell.options)
+      lab.crossfader = new Crossfader(scene, target, shell.tours.options)
       owners.loaded.carry(owners.single, lab.crossfader.slot('A'))
     } else if (!this.folded) return this.finish('keep')
     shell.dismissHint(keptHint)
@@ -108,7 +105,7 @@ export class MixController {
       edits.paused = true
       try {
         const limit = original.shared ? lab.ownLevel : undefined
-        lab.applyScene(snapshot, () => shell.resetTrack(), limit)
+        lab.applyScene(snapshot, () => shell.tours.reset(), limit)
         owners.single = original
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
@@ -123,7 +120,7 @@ export class MixController {
       edits.mixCancelled()
     } else {
       edits.paused = action === 'cancel'
-      shell.resetTrack()
+      shell.tours.reset()
       if (action === 'cancel') {
         owners.loaded.carry(mix.slot('A'), original)
         owners.single = original

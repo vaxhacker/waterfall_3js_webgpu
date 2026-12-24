@@ -21,8 +21,8 @@ const result = await build({
      render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
      help(){this.menu('help')}
      async setTour(mode){
-       this.presenting=mode==='manual'
-       this.tour=mode==='idle'?undefined:new TourPlayer(tours[0],this.presenting)
+       this.tours.presenting=mode==='manual'
+       this.tours.player=mode==='idle'?null:new TourPlayer(tours[0],this.tours.presenting)
        this.requestUpdate()
        await this.updateComplete
      }
