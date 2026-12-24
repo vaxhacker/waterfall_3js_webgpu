@@ -26,6 +26,9 @@ fn skiffMotion(v:vec3f, point:bool)->vec3f {
   let q=mat3x3f(beam,up,cross(beam,up))*v;
   return select(q,vec3f(site.x,rise,site.y)+site.z*q,point);
 }
+// Where the lantern hangs over the bow seat, in boat space. Its flame
+// stands .198 lower. Matches skiff.ts and storm-lamp.ts.
+fn skiffHook()->vec3f {return vec3f(0.,.639,-1.576)+g.isleTurn.w*vec3f(0.,.385,.236);}
 // Sample the time since a paddle lip passed a given release angle. Keep
 // the velocity tangent to the wheel, then let gravity pull the bead down.
 fn paddleDrop(v:vec3f, point:bool)->vec3f {
@@ -66,9 +69,20 @@ fn paddleDrop(v:vec3f, point:bool)->vec3f {
 }
 fn waterfrontMotion(v:vec3f, part:f32, point:bool)->vec3f {
   if(part==5.9375){return skiffMotion(v,point);}
+  if(part==5.90625){
+    // The lantern hangs plumb from its hook while the boat rolls under it.
+    let live=min(1.,g.waves.x)*(1.-g.ice.x);
+    let sway=live*(vec2f(.05,.034)*sin(g.eye.w*vec2f(2.3,1.7))+.013*sin(g.eye.w*6.9));
+    let hook=skiffHook();
+    let q=select(v,v-hook,point);
+    let hung=vec3f(q.x-sway.x*q.y,q.y+dot(sway,q.xz),q.z-sway.y*q.y);
+    let xz=isleTurn(hung.xz,g.isleSkiff.w);
+    let world=vec3f(xz.x,hung.y,xz.y);
+    return select(world,skiffMotion(hook,true)+g.isleSkiff.z*world,point);
+  }
   if(part==5.28125){
     // Hold the dock end of the line still. Only the far end follows the
-    // moving brass cleat on the skiff, through both roll and heave.
+    // stem of the skiff, through both roll and heave.
     let site=g.isleSkiff;
     let xz=isleTurn(v.xz,site.w);
     let rest=vec3f(xz.x,v.y,xz.y);
@@ -95,11 +109,57 @@ struct WaterfrontSurface {
   glow:vec3f,
 }
 
-fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f32)->WaterfrontSurface {
+// Metres across (x) and along (z) the jetty.
+fn jettySpace(local:vec3f)->vec3f {
+  let site=g.isleSkiff;
+  let offset=select(vec2f(0.),vec2f(1.1+.72*site.z,.34+1.78*site.z),g.isleTurn.y>0.);
+  let xz=isleTurn(local.xz-site.xy,-site.w)+offset;
+  return vec3f(xz.x,local.y,xz.y);
+}
+// Light comes back up from the pool onto the turn of the hull.
+fn poolBounce(n:vec3f)->vec3f {
+  return (.3*g.ambient.x*skyTint()+.05*lightColor())*sat(.5-.7*n.y);
+}
+fn wickFlicker()->f32 {return 1.+.05*sin(9.1*g.eye.w)+.04*sin(14.7*g.eye.w+1.3);}
+// One small flame. It reaches the seat beside it, not the far bank.
+fn wickLight(d:vec3f,n:vec3f,power:f32)->f32 {
+  let r2=dot(d,d);
+  let r=sqrt(r2);
+  return .036*power*max(.06,.26+.74*dot(n,d)/max(.001,r))/(r2+.03)*(1.-smoothstep(.9,2.6,r/sqrt(power)));
+}
+fn lampLight(local:vec3f,n:vec3f,afloat:bool)->f32 {
+  let site=g.isleSkiff;
+  let turned=isleTurn(n.xz,-site.w);
+  let facing=vec3f(turned.x,n.y,turned.y);
+  var sum=0.;
+  var q=local;
+  if(afloat){
+    if(g.isleTurn.w>0.){sum=wickLight(site.z*(skiffHook()-vec3f(0.,.198*g.isleTurn.w,0.)-local),facing,min(1.,g.isleTurn.w));}
+    q=site.z*local+vec3f(1.1+.72*site.z,0.,.34+1.78*site.z);
+  }else{q=jettySpace(local);}
+  if(g.isleTurn.y>0.){
+    let bays=max(1.,round(g.isleTurn.y/2.15));
+    let pitch=2.*g.isleTurn.y/bays;
+    let z=clamp(round(q.z/pitch),0.,floor(.5*bays))*pitch;
+    for(var side=-1.;side<2.;side+=2.){sum+=wickLight(vec3f(1.08*side,1.498,z)-q,facing,3.4);}
+  }
+  return sum*wickFlicker();
+}
+// See through the globe, except at its rim and in one window of sky.
+// Far away the flame is thinner than a pixel, so the glass glows instead.
+fn clearGlass(p:vec3f,normal:vec3f,px:f32)->bool {
+  let n=normalize(normal);
+  let view=normalize(scenePoint(g.eye.xyz)-p);
+  let side=normalize(vec3f(view.z,0.,-view.x)+vec3f(0.,.00001,0.));
+  let glint=abs(dot(n,side)+.52)<.07&&abs(n.y)<.5;
+  return !glint&&abs(dot(n,view))>mix(.34,1.1,smoothstep(.0035,.008,px));
+}
+
+fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,shade:f32,wet:f32,px:f32)->WaterfrontSurface {
   // Grain stays attached to the paddles as they turn.
   let uv=local.xy+vec2f(.73,.57)*local.z;
   let mottling=fbm(uv*2.7);
-  let fine=noise(uv*153.);
+  var fine=noise(uv*153.);
   let detail=1.-smoothstep(.012,.085,px);
   let patina=g.isleSignal.z;
   let signal=abs(fract(g.isleSignal.x/(2.*PI)+vec3f(0.,.66667,.33333))*6.-3.)-1.;
@@ -162,13 +222,113 @@ fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f3
     metal=.59-.45*tarnish;
     // Warm grazing returns keep the thin strips legible in shade.
     glow=color*(.049+.29*pow(1.-facing,2.))*(.3+g.ambient.x);
-  }else if(finish==14||finish==18){
+  }else if(finish==14){
     let grain=fbm(vec2f(local.x*1.54,local.z*32.+local.y*17.)+mottling*4.);
     let fibers=sin(local.x*6.+grain*24.)*detail;
     let oak=mix(vec3f(.091,.031,.012),vec3f(.427,.194,.076),grain);
-    color=select(oak,vec3f(.44,.29,.147),finish==18)*(.81+.17*fibers+.33*mottling);
+    color=oak*(.81+.17*fibers+.33*mottling);
     rough=.72;
     metal=0.;
+  }else if(finish==18){
+    // Tarred hemp, laid in three strands.
+    let q=jettySpace(local);
+    let lay=sin(145.*(q.x+q.z)+190.*q.y)*(1.-smoothstep(.004,.02,px));
+    color=mix(vec3f(.17,.115,.066),vec3f(.49,.375,.235),.5+.38*lay+.5*(mottling-.5));
+    rough=.86;
+    metal=0.;
+  }else if(finish==17||finish==21){
+    // Weathered boards laid across the jetty, and standing trunks.
+    let q=jettySpace(local);
+    let trunk=finish==21;
+    let turned=isleTurn(n.xz,-g.isleSkiff.w);
+    let girth=.11*atan2(turned.y,turned.x+.00001);
+    let fibre=select(vec2f(q.x*1.6+31.*shade,(q.z+q.y)*42.),vec2f(q.y*1.3+31.*shade,girth*36.),trunk);
+    // Fine grain gives way to broad streaks before it is thinner than a pixel.
+    let close=1.-smoothstep(.008,.026,px);
+    let grain=mix(.24+.48*noise(.26*fibre),fbm(fibre),close);
+    let split=mix(.2,smoothstep(.6,.72,noise(fibre*vec2f(.8,1.9)+7.)),close);
+    color=mix(vec3f(.12,.05,.02),select(vec3f(.47,.235,.1),vec3f(.46,.265,.14),trunk),grain);
+    color*=(1.+.8*shade)*(1.-.55*split);
+    if(!trunk&&n.y<=.5){color*=.5;}
+    if(!trunk&&n.y>.5){
+      color*=1.+.22*(1.-smoothstep(.15,.6,abs(q.x)));
+      // Normals lean toward both joints of a board. A joint is 12 mm wide
+      // and darkens a pixel by the share it covers.
+      let away=.095*(1.-min(1.,abs(turned.y)/(.15*n.y)));
+      let inner=max(0.,.006-1.25*px);
+      let outer=.006+1.25*px;
+      color*=1.-.85*(1.-smoothstep(inner,outer,away))*min(1.,.012/(inner+outer));
+    }
+    // Weed and a dark wet band stand at the waterline.
+    let line=p.y+.09*(noise(vec2f(girth*9.,q.y*5.))-.5);
+    let damp=1.-smoothstep(.12,.36,line);
+    let weed=1.-smoothstep(.04,.17,line);
+    color=mix(color*(1.-.52*damp),mix(vec3f(.018,.027,.008),vec3f(.075,.105,.024),fine),.88*weed);
+    rough=mix(.82,.34,damp);
+    metal=0.;
+  }else if(finish==19||finish==20){
+    // Painted clinker planks. `shade` runs from the lower edge of each
+    // plank to the upper edge, which sits in the shadow of the next.
+    let trim=finish==19;
+    let up=sat(shade/.8+.5);
+    let grain=fbm(vec2f(local.z*2.1,(local.y+abs(local.x))*46.));
+    let wood=mix(vec3f(.14,.07,.032),vec3f(.44,.27,.14),grain);
+    let edge=1.-smoothstep(.0,.2,up);
+    let bare=smoothstep(.62,.78,.52*grain+.32*mottling+.16*fine+.24*edge);
+    let paint=select(vec3f(.03,.165,.32),vec3f(.75,.65,.47),trim);
+    color=mix(paint*(.66+.62*mottling+.35*edge),wood,.8*bare);
+    color*=1.-.62*smoothstep(.8,1.,up);
+    if(!trim){
+      // Boot top: a pale line above red lead, stained where it floats.
+      let level=local.y+.012*(noise(vec2f(local.z*7.,3.))-.5);
+      let soft=max(.006,px);
+      color=mix(vec3f(.17,.034,.018)*(.6+.8*mottling),color,smoothstep(.075-soft,.075+soft,level));
+      let line=smoothstep(.075-soft,.075+soft,level)*(1.-smoothstep(.1-soft,.1+soft,level));
+      color=mix(color,vec3f(.6,.51,.36)*(.7+.5*mottling),line);
+      color*=1.-.5*(1.-smoothstep(-.01,.06,level));
+    }
+    rough=.42+.3*bare;
+    metal=0.;
+    glow=color*poolBounce(n);
+  }else if(finish==22||finish==23){
+    // Oiled wood in the boat, its grain along or across the keel.
+    let ways=select(local.zx,local.xz,finish==23);
+    let grain=fbm(vec2f(ways.x*1.7+9.*shade,(ways.y+.8*local.y)*40.)+mottling*1.4);
+    color=mix(vec3f(.115,.047,.018),vec3f(.52,.285,.12),grain)*(1.+.95*shade);
+    color=mix(color,vec3f(.4,.34,.26)*(.6+.7*grain),.34*sat(n.y)*mottling);
+    // Hands, ropes and oars have worn the gunwale pale.
+    if(shade>.4){
+      color=mix(color,vec3f(.72,.58,.39)*(.72+.5*grain),.72);
+      glow=color*(.06+.2*pow(1.-facing,2.))*(.3+g.ambient.x);
+    }
+    // Little sky reaches the bilge. The keel below it stands in the water.
+    color*=mix(.34,1.,smoothstep(.07,.4,local.y));
+    if(local.y<.07||(finish==23&&shade>.3)){glow=color*2.*poolBounce(n);}
+    rough=.52;
+    metal=0.;
+  }else if(finish==24){
+    let core=pow(facing,1.4);
+    glow=(lamp*(1.4+2.2*core)+vec3f(1.,.8,.5)*g.isleSignal.y*3.2*core)*wickFlicker();
+    color=vec3f(.02);
+    metal=0.;
+  }else if(finish==25){
+    let far=smoothstep(.0035,.008,px);
+    glow=mix(lamp*.2+skyTint()*g.ambient.x*.14,lamp*(.9+1.7*facing*facing)*wickFlicker(),far);
+    color=vec3f(.02,.026,.026);
+    if(shade>.2){
+      color=vec3f(.16,.15,.13);
+      glow=mix(color*lamp,glow,far);
+    }
+    rough=.13;
+    metal=0.;
+  }else if(finish==31){
+    // From afar a lamp shines like brass, so it keeps its body. Its arm stays darker.
+    let tin=mix(vec3f(.069,.064,.057),vec3f(.23,.216,.184),mottling);
+    let brass=select(vec3f(.62,.29,.08),vec3f(.3,.12,.035),shade<-.2);
+    color=mix(tin,brass,smoothstep(.0035,.009,px));
+    fine=.5;
+    metal=.46;
+    rough=.42;
   }else if(finish==15){
     color=vec3f(.037,.032,.024);
     metal=.42;
@@ -178,15 +338,14 @@ fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f3
     metal=.12;
     let glass=1.2+.42*mottling+.26*detail*sin(116.*local.y);
     glow=lamp*glass*(.54+1.33*facing*facing);
-  }else if(finish==19){
-    color=vec3f(.88,.725,.474);
-    metal=.1;
-  }else if(finish==20){
-    color=mix(vec3f(.006,.042,.146),vec3f(.03,.427,.479),mottling);
-    rough=.13;
-    glow=color*.41;
   }
-  let surface=normalize(n+vec3f(fine-.5,mottling-.5,.32-fine)*.128*detail*rough);
-  color*=max(.15,1.+.49*(mottling-.5)+.31*detail*(fine-.5)-.23*wet);
+  if((finish>=17&&finish<=23)||finish==31){
+    let afloat=finish==19||finish==20||finish==22||finish==23||(shade>.2&&(finish==18||finish==31));
+    glow+=color*lamp*lampLight(local,n,afloat);
+  }
+  // Speckle on the boat and jetty is 6 mm across, so it goes first.
+  let grit=select(detail,1.-smoothstep(.003,.011,px),finish>=17&&finish<=23);
+  let surface=normalize(n+vec3f(fine-.5,mottling-.5,.32-fine)*.128*grit*rough);
+  color*=max(.15,1.+.49*(mottling-.5)+.31*grit*(fine-.5)-.23*wet);
   return WaterfrontSurface(color,surface,max(.13,rough+g.finish.w-.17*wet),metal,glow);
 }

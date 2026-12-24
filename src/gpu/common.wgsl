@@ -111,7 +111,7 @@ struct Globals {
   fireBed:vec4f,fireFlow:vec4f,fireHeat:vec4f,fireLamp:vec4f,fireTrail:vec4f,
   wheelHub:vec4f, // pivot xyz, radius scale
   isleSkiff:vec4f, // centre xz, scale, heading
-  isleTurn:vec4f, // axle yaw, reserved, drive speed, reserved
+  isleTurn:vec4f, // axle yaw, jetty length, drive speed, boat lantern
   isleSignal:vec4f, // lamp hue, power, verdigris, reserved
   forgeGear:vec4f, // wheel phase, hammer tilt, age of impact, spark seed
   forgeFrame:vec4f, // hinge xy, furnace sine and cosine
