@@ -39,7 +39,7 @@ export class FrondzStudio extends InstrumentPanel {
   }
 
   private level(key: Parameter, name: string) {
-    return this.liveLevel(key, { name, live: this.live, idle: frondzIdle(key, this.settings) })
+    return this.liveLevel(key, { name, live: this.live, idle: frondzIdle(key, this.settings), inPlace: true })
   }
   private levels(group: PalmGroup) {
     return Object.entries(palmGroups[group]).map(([key, name]) => this.level(key as Parameter, name))

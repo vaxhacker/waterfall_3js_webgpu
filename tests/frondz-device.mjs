@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkMovedLevels } from './moved-levels.mjs'
 
 export async function checkFrondz(page) {
   const original = page.viewportSize()
@@ -111,11 +112,15 @@ export async function checkFrondz(page) {
     await button('Map LFO · Wind').click()
     assert.deepEqual(await host.evaluate(el => el.signals), [['pin-setting', 'palmKind'], ['map-lfo', { key: 'palmWind', bit: 1 }]])
 
-    // The fronds follow automation. The settings stay as they were set.
+    // The fronds follow automation, and the figure shows the live value. The settings stay as they were set.
     await host.evaluate(el => { el.settings = { ...el.base, palmWind: 0 } })
     await wait()
     assert.equal(await fronds.locator('[data-now]').textContent(), 'Still')
-    assert.equal(await panel.getByLabel('Live Wind').textContent(), '→ 0%')
+    const figure = button('Edit value · Wind')
+    assert.match(await figure.textContent(), /^\s*0%\s*$/)
+    await figure.click()
+    assert.equal(await panel.getByLabel('Exact value · Wind').inputValue(), String(look.palmWind), 'typing starts from the set value')
+    await page.keyboard.press('Escape')
 
     const missing = await host.evaluate(async el => {
       const { instruments, revealSetting } = window.model, lost = []
@@ -125,6 +130,8 @@ export async function checkFrondz(page) {
     assert.deepEqual(missing, [], 'search reaches every control')
     assert.deepEqual(await asked(), [])
 
+    await checkMovedLevels(page, shell, panel, { palms: 12 })
+    assert.deepEqual(await asked(), [])
     for (const [width, height] of [[1600, 1000], [1440, 900], [1366, 768], [1280, 720]]) {
       await page.setViewportSize({ width, height })
       await wait()

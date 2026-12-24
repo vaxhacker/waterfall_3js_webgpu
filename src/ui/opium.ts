@@ -30,7 +30,7 @@ export class OpiumStudio extends InstrumentPanel {
   }
 
   private level(key: Parameter) {
-    return this.liveLevel(key, { live: this.live, idle: opiumIdle(key, this.settings) })
+    return this.liveLevel(key, { live: this.live, idle: opiumIdle(key, this.settings), inPlace: true })
   }
   private group(name: string, keys: readonly Parameter[]) {
     return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${keys.map(key => this.level(key))}</section>`
