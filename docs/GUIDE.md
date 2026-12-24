@@ -4,7 +4,7 @@
 
 Start in **Hidden Sanctuary**. Click its name to open the [scene library](CATALOG.md#scenes). Choose a shot for its light, movement or sound, then search Explorer for the setting you want to change.
 
-[Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
+[Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md)
 
 New visits open on the waterfall with sound off. Open **Tours** or press **F**. Try [In One Breath](https://thewaterfall.co/#t=u843s) for six stops from Hidden Sanctuary to Milkweed at Noon. A direct tour link starts that tour. Music requires your own sound switch.
 
@@ -965,7 +965,7 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 
 ## Verification
 
-[Run an offscreen review](GALLERY-REVIEW.md) · [Check studio controls](UI-QA-13.md) · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
+[Testing and measuring](TESTING.md) covers WebGPU pictures, comparisons and sound levels · [Measure a musical tour](LIVING-SCORE.md#how-to-check-it)
 
 ```sh
 npm run check
@@ -984,7 +984,7 @@ For a focused Chrome test, run `npm run play -- --test --desktop`. Replace `--de
 
 The browser test requires a locally installed Google Chrome. It launches an isolated headless profile with SwiftShader, tests the built application, and saves desktop and mobile screenshots in `.cache/`. Software Vulkan can take several minutes. The app itself doesn't require a running Node process after a production build.
 
-The [test audit](TEST-AUDIT.md) lists the edge cases that escaped earlier runs and the newly added checks. Use `npm run play -- --test --quality --gallery --scenes=0,97,232,328,407` for five paused WebGPU views. Indices here are zero-based. Omit `--scenes` to run the full gallery. The test checks the selected scene, detail, pixel range and errors, then writes screenshots into `.cache/gallery-review`. Inspect the screenshots for composition. On a software renderer a full run can take a long time.
+Use `npm run play -- --test --quality --gallery --scenes=0,97,232,328,407` for five paused WebGPU views. Indices here are zero-based. Omit `--scenes` to run the full gallery. The test checks the selected scene, detail, pixel range and errors, then writes screenshots into `.cache/gallery-review`. Inspect the screenshots for composition. On a software renderer a full run can take a long time.
 
 Run `npm run play -- --test --links --smoke-only` for a focused share, clipboard, river-view and playback check. `--crossfader` covers the live mix, `--studio` covers the audio and sidechain workflow, and `--skins` tests the desktop themes. `npm run play -- --test --interface --write-paths` rebuilds the search path index from the actual Lit controls. `npm run catalog` regenerates the GitHub catalog from the same registry and URL encoder the app uses.
 

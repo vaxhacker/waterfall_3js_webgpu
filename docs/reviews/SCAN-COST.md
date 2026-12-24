@@ -41,7 +41,7 @@ We used the local Dawn binding on Vulkan with Mesa llvmpipe and the shipped mate
 
 ### Reproduce the checks
 
-Use the commands in [Gallery review](../GALLERY-REVIEW.md) to prepare the Dawn binding and material maps. The comparison renders one scene with all instances submitted and repeats it with culling enabled. It checks every byte in the final image, scene depth, reflections and shadow map when present. An independent rerun also returned zero mismatched bytes in all 42 captures.
+Use the commands in [Gallery review](../TESTING.md) to prepare the Dawn binding and material maps. The comparison renders one scene with all instances submitted and repeats it with culling enabled. It checks every byte in the final image, scene depth, reflections and shadow map when present. An independent rerun also returned zero mismatched bytes in all 42 captures.
 
 ```sh
 node tests/scan-culling.test.mjs

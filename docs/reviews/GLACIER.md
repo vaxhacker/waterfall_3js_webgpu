@@ -1,6 +1,6 @@
 # Snow and ice at Sundog Passage
 
-[Open the scene](https://thewaterfall.co/#p=2r2qu5) · [Gallery checks](../GALLERY-REVIEW.md) · [Surface research](../../reports/Photoreal%20waterfall%20surfaces.md)
+[Open the scene](https://thewaterfall.co/#p=2r2qu5) · [Gallery checks](../TESTING.md) · [Surface research](../../reports/Photoreal%20waterfall%20surfaces.md)
 
 ![Snow caps, blue ice walls and a pair of sundogs frame the falling water](../media/sundog.webp)
 
@@ -20,7 +20,7 @@ The change also fixes an interaction between two sets of controls. Drip rate and
 
 ## Test one control at a time
 
-The [test](../../tests/glacier-light.mjs) starts from the revised camera. It disables falling snow, growth, modulation and hanging ice, draws a reference, then renders eight changes. It runs once per photographic mode. The command below expects the optional local Dawn binding and cached maps described in the [gallery instructions](../GALLERY-REVIEW.md).
+The [test](../../tests/glacier-light.mjs) starts from the revised camera. It disables falling snow, growth, modulation and hanging ice, draws a reference, then renders eight changes. It runs once per photographic mode. The command below expects the optional local Dawn binding and cached maps described in the [gallery instructions](../TESTING.md).
 
 ```sh
 LP_NUM_THREADS=2 CASCADE_DAWN=.cache/dawn.node CASCADE_MAPS=.cache node tests/gallery-native.mjs --compare-ice --width=640 --quality=Ultra --tag=glacier

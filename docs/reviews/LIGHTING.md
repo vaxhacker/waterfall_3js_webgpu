@@ -31,7 +31,7 @@ These are **measurements of displayed image changes**, in 8-bit RGB levels. A la
 
 A local copy of the [offscreen gallery test](../../tests/gallery-native.mjs) ran with the full material atlas, Dawn on Vulkan, Mesa 25.2.8 llvmpipe, High quality, 448 × 252 SDR, no panel offset and the first 1/30 s frame. Each edit started from the preset. Camera position, view direction and time matched across each comparison. Repeating each original frame gave zero difference. The metric is the sum of absolute RGB byte differences divided by three times the pixel count. The luma values below use the gallery’s display weights of 0.2126, 0.7152 and 0.0722 for red, green and blue. A steady first frame says little about motion, the duration of outages or user preference.
 
-To repeat the comparison, configure a local Dawn binding as in the [gallery review](../GALLERY-REVIEW.md). The test copy marked every uploaded layer ready with `source.mask = 2 ** m.layers.length - 1` after `source.mipmaps(0, m.layers.length, 0)`. Use that same mask for a full-resolution comparison, then run
+To repeat the comparison, configure a local Dawn binding as in the [gallery review](../TESTING.md). The test copy marked every uploaded layer ready with `source.mask = 2 ** m.layers.length - 1` after `source.mipmaps(0, m.layers.length, 0)`. Use that same mask for a full-resolution comparison, then run
 
 ```sh
 node tests/gallery-native.mjs --tag=lighting --indices=235 --width=448 --quality=High --frames=1 --variations=base,keyPower:0,rimPower:0,lampMist:0,lampFlare:0,sunlight:0

@@ -24,6 +24,32 @@ In another scene, open **World → Key light**. Turn up its power and set the po
 
 The [lamp color model](../src/sim/color-temperature.ts) computes an approximate white point from a thermal spectrum using [Wyman, Sloan and Shirley’s observer functions](https://jcgt.org/published/0002/02/01/). A neutral 6500 K setting leaves a white light white. The phosphor and hue controls are artistic adjustments. The model approximates color and omits the individual emission lines of a particular fixture.
 
+## Which light makes the picture?
+
+The sun sets the direction of the shadows. The brightest part of a shot can come from somewhere else: the magenta key light in **The Two Operators**, the ceiling in **After Closing**, the moon in **Moon Crossing the Spray**. To find out, pause and take one light at a time down to zero. In **The Two Operators** most of the color is light in the mist, so try **Light in mist** and **Lamp flare** as well as the lamps.
+
+### Move a lamp on the map
+
+1. Load **The Two Operators** and pause. Open **Simulation → World → Key light**. Drag the dot on the overhead map. Right is +X, upstream is −Z and the usual viewing bank is +Z. The map stays fixed as you orbit. The short white and blue lines mark the average lip and impact. They use the same [water landmarks as camera shots](../src/sim/shot.ts). They do not track individual droplets or displaced rocks.
+2. Drag **Y** to change height from −2 to 22 m. Use **Aim** to turn the beam around the lamp and **Tilt** to raise or lower it. Zero bearing points upstream, +90° points along +X and negative tilt points down. The amber sector shows the beam's vertical cross section. The line on the map shows direction, with no claim about range or occlusion.
+3. Use arrows on the focused control, Shift for ten steps and Escape during a drag to restore its starting values. The usual sliders still offer exact entry, pins and mapping. Placement leaves Power, beam width and other lamps alone. With Power at zero, raise it to see the result. At 180° half-angle, a point source shines in all directions. Narrow **Beam & aim → Beam half-angle** to see aiming affect it. A strip can still rotate.
+4. To try a failing bulb, raise **Fluorescent response** beside Power. In **World → Fluorescent circuits**, set **Circuit motion** and **Failing starts** to 1, then resume. Turn down response to reduce the dip on just this lamp. The graph shows an example over one restart period from clock zero. Its height represents a fraction of Power. It is independent of playback position. A zero response keeps that lamp steady. Device reduced motion suspends the changes. Frozen photos and scored runs keep their starting preference until they finish.
+5. For a visible fixture, raise **Strip light → Tube length**. Set **Visible tube** to zero to keep the light and hide the housing. For permanent dead bulbs use **World → Liminal spaces → Fluorescents → Broken fixtures**. This affects gallery tubes only. **Tube brightness** controls both their appearance and their spill.
+
+### What each source does
+
+The [main surface shader](../src/gpu/scene.wgsl) adds colored diffuse and glossy terms. [The shared lighting code](../src/gpu/common.wgsl) adds more terms in `rig()` for receivers such as stone, the liquid sheet and pool. A surface normal, viewing angle, material, visibility or distance can suppress one source and favor another. Light intensity, local Power and Sky fill have different scales. Their slider values alone cannot rank the lights.
+
+| Source | What reaches the image |
+| --- | --- |
+| Sky & sunlight | The primary direction drives the sun disc, highlights and the [single sun shadow map](../src/gpu/renderer.ts). Sky mode sets the palette. Choosing Moonlight here colors the primary light blue. Lightning can briefly add to the same lighting term. |
+| Multiple suns | Each [companion](../src/gpu/suns.wgsl) has its own disc and corona. Power scales both the sky image and surface light. Spill scales only the surface contribution, which also fades across the horizon. Neither companion has a separate depth shadow. |
+| Planets & moons | [Orbital illumination](../src/sim/lighting.ts) scales with the lighting control, the square of the sine of angular radius and the lit fraction. A zero radius or zero lighting control cuts that contribution. **Moonfall → Great moon** uses a [separate disc and spill](../src/gpu/veil.wgsl) with its own phase, height and Moonlight on the falls. |
+| External sky and fill | Sky brightness scales the backdrop and its filtered reflections. Sky fill scales a hemisphere tint on supported surfaces. Starlight depends on Star brightness. A bright spot in a panorama can reflect in water without becoming a second shadow caster. |
+| Key, Fill and Rim | All three use the same model. Near a point, or the nearest point of a strip, the incoming scale is approximately Power × circuit level × cone weight ÷ (distance² + source radius²). Color temperature, green bias, hue and saturation tint it. The [visible tube](../src/gpu/practicals.wgsl), surface lighting, [mist and flare](../src/gpu/illumination.wgsl) have distinct paths. Flare tests camera visibility. The surface calculation has no local depth shadow. |
+| Gallery and emissive props | The [circuit model](../src/sim/ballast.ts) supports 12 bays with two fixtures each. [Gallery shading](../src/gpu/liminal.wgsl) blends nearby rows. Other objects can emit visible color, contribute a reflection, or explicitly light surrounding material. Examples include [inspection lamps](../src/gpu/machines.wgsl), [station windows](../src/gpu/station.wgsl), forge, fire and crystals. The renderer does not bounce every glowing pixel into nearby geometry. |
+| Spray and lens effects | [Free droplets and mist](../src/gpu/falls.wgsl) have their own sky and directional scattering paths. The surface lamp loop does not run on every bead. [Post-processing](../src/gpu/post.wgsl) can spread a bright feature far beyond the surface it lights. |
+
 ## A mill with cloth and timber
 
 In **The Windmill Demo**, open **World → VRML worlds → Temple & windmill**. Slow **Sail speed** to zero and open **Canvas & masonry**. Try **Canvas spread** at each end of its travel. The spars stay visible with the canvas furled. Turn **Sail angle** to study the leading edges. Change **Sail billow** for the amount of curve, then restart the sails. The default 0.085 Hz is about one revolution every twelve seconds.

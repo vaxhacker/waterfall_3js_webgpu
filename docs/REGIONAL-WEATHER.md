@@ -19,7 +19,7 @@ Set cold air and **Settled snow** above zero to grow a layer over the static sno
 
 [![Blowing snow between pines](reviews/studio-26/323-whiteout.png)](reviews/studio-26/323-whiteout.png)
 
-[Compare a wide view before and after the field change](reviews/START-24.md#follow-the-flakes). The same weather now reaches beyond the waterfall into the foreground and out to both sides. A submerged camera sees no airborne flakes.
+The same weather reaches beyond the waterfall into the foreground and out to both sides. A submerged camera sees no airborne flakes.
 
 ## The eight places
 
@@ -38,4 +38,4 @@ The names are fictional. Each snapshot interprets a regional pattern using the s
 
 Every preset sets precipitation type, intensity, slant, fall speed, particle size, fluffiness, wind, gust strength and period, sway speed, mist drift, mist, ground haze, atmosphere and wetness. The weather leaves the camera, liquid, temperature, ice accumulation, terrain, palette, audio controls and sky imagery as authored. Wind and raindrops can still drive sound through scene signals.
 
-The [1.5 plan](release/ROADMAP.md#15) extends these snapshots into evolving weather fronts.
+Weather fronts that build up and move on by themselves are [planned](release/STUDIO-CHECKLIST.md).

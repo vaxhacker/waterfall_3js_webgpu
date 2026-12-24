@@ -2,7 +2,7 @@
 
 Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://thewaterfall.co/) or see the [run guide](../README.md) for controls and the quality budget.
 
-[Follow the release checklist](release/RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
+See [what changed in each version](release/CHANGES.md).
 
 ## Release 1.4 previews
 
@@ -29,7 +29,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb and [BLKH0LE](audio/BLKH0LE.md). [Check the signal path](STUDIO-MAP.md).
 - [x] Play a street at night in [2815](audio/2815.md), hear [Apollo 11 radio](audio/APOLLO.md), or loop five water recordings. Brïn Éo and Strata can enter on the next bar.
 - [x] Press **7** to inspect live and frozen pixels. [PHiLTER](PHILTER.md) previews and applies a display format independently of video distortion.
-- [x] Reflect floating forms in the pool, including their surroundings and nearby forms. Add an occasional crossing in **World → Power station → Roof crew**. [See the comparisons and limits](reviews/PREVIEW-16.md).
+- [x] Reflect floating forms in the pool, including their surroundings and nearby forms. Add an occasional crossing in **World → Power station → Roof crew**.
 - Follow the [studio checklist](release/STUDIO-CHECKLIST.md) for release verification and device-specific gaps.
 
 ## Release 1.3
@@ -41,7 +41,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [The Rain Camera](rain-camera.md) introduces eight slow scenes and five synthesized figures.
 - [x] [Mixer](audio/TAPE.md) adds two tape returns, independent sends, a master tape machine and tube stages. The [EQ](audio/EQ.md) offers eight editable bands, mid and side processing, solo and a live analyzer. [Bus glue and signal routing](audio/MULTIBAND.md) connect internal, external and environmental sources.
 - [x] [Lights and motion](LIGHTS-AND-MOTION.md) covers adjustable fluorescent fixtures, the mill and the three-monitor installation.
-- [x] [The Drowned Forge](FORGE.md) couples the wheel, hammer, water, sparks, light and sound. [The WebGPU study](WEBGPU-AUDIT.md) covers draw costs and matched-image checks.
+- [x] [The Drowned Forge](FORGE.md) couples the wheel, hammer, water, sparks, light and sound.
 
 - [x] [Living Score](LIVING-SCORE.md) lets a [pigment front](DYE.md), a [new fork](BRANCHES.md) or a [changing wet surface](WET-PATTERNS.md) play the instruments. [Grains](audio/GRAINS.md) can read the current waterfall. Visual parameters can listen to those notes in turn.
 - [x] [Reverse Label](REVERSE-LABEL.md) couples canyon falls, three drum parts and indexed paint cycles. [The Big Drip](SPILLWAY.md) sends individual drips from the carved mouth to the pool.
@@ -55,7 +55,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Inside the Drop](https://thewaterfall.co/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and eight operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
-- [x] [90 paired views](reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](reviews/JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
+- [x] Each new scene adds a public [catalog](CATALOG.md) link.
 - [x] [Architecture diagrams](architecture/README.md) map the scene, frame, settings and audio paths to source and tests.
 
 ## Release 1.1.4
@@ -237,7 +237,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
 - [x] Lit component checks for 2,701 settings, 2,566 modulation targets, conditional controls and filter and theme changes
 - [x] Chrome using SwiftShader, including tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
-- [x] [430 scene openings](../renders/Gallery.webp) from the offscreen WebGPU renderer. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
+- [x] [430 scene openings](../renders/Gallery.webp) from the offscreen WebGPU renderer.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](../renders/Hidden-Sanctuary-4K.webp) and [16K](../renders/Hidden-Sanctuary-16K.webp) frames.
 
 ## Fidelity and validation limits

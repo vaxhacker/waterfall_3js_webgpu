@@ -2,7 +2,7 @@
 
 **Pick a patch of grass. Make it darker. See it change while you drag.** You should still be looking at the grass, with the same control under your pointer, and know how to put it back.
 
-Use this guide to design and review changes. It describes the experience we want. The [1.3 walkthrough](audio/WORKFLOWS-13.md) records where the existing interface falls short.
+Use this guide to design and review changes. It describes the experience we want.
 
 ## Start with a result
 
@@ -67,7 +67,7 @@ Keep automation beside the original control. Reserve room for A–D and SC under
 - Use the same Lit window launcher and title-bar behavior for Explorer and its peers. Preserve selection, search, scroll and focus across hiding, moving and reopening. A title bar is a safe place to grab.
 - Reserve space for the owner, navigation, editor and feedback. Scroll the detail area. Keep the selected material or strip visible. A meter, warning, longer number, mapping, preset or theme change must leave targets in place.
 - Use one reusable Lit control per interaction pattern. Graphs, exact entry, search, pins and mappings share the same bounds, value, owner and change handler. Keep controls keyed by identity. Update the changing value without rebuilding the editor.
-- Derive search paths, everyday synonyms, units, prerequisites, lifetime and tooltips from the [parameter catalog](PARAMETER-CATALOG-PLAN.md). Help should explain consequences. Put essential warnings on screen before the action.
+- Derive search paths, everyday synonyms, units, prerequisites, lifetime and tooltips from [the one description each setting has](../src/ui/catalog.ts). Help should explain consequences. Put essential warnings on screen before the action.
 - Keep precision available without nested panels. On narrow screens retain the owner, current value and exit. Draw no border around the control that has the focus. High contrast mode is the exception. The ring that shows where a jump from Explorer ended is the only other one. Arrow keys edit the focused control before they can change scenes.
 
 ## Review before release
@@ -77,5 +77,3 @@ Keep automation beside the original control. Reserve room for A–D and SC under
 3. **Verify output.** Hold camera and simulation time fixed for image comparisons. Check the intended material and an unaffected reference. For audio, measure the intended channel, sends and final output, then listen. Verify intermediate drag values, silence, bypass, zero strength and restored states.
 4. **Stress the layout.** Exercise desktop, small laptop, phone, zoom, long names and contrasting themes. Compare control bounds before and after switching views. Test first use and repeat use, drag, keyboard, touch, Escape, lost focus and interrupted transitions.
 5. **Record the evidence.** Name the build, scene, device, steps, expected result, observed result and remaining gaps. Distinguish automated checks, expert review and observed human use. A tester who cannot predict a control has found a design problem even when the code passes.
-
-See the [Ableton Live study](audio/ABLETON-UX.md), [recorded audio workflows](../reports/audio-1.3.html) and [settings walkthrough](UI-QA-13.md) for design evidence and examples.

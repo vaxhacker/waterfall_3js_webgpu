@@ -753,7 +753,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Review of 1.3
 
-[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](../UI-QA-13.md) · [Run a picture comparison](../GALLERY-REVIEW.md)
+[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](../UI-QA-13.md) · [Run a picture comparison](../TESTING.md)
 
 - [x] Match the [ribbon gaps and spray](../RIBBONS.md) to the landing solver. Compare the new profiles in First Snow, Red Maple Pass and 16 other scenes.
 - [x] Connect [Living Score](../LIVING-SCORE.md) to real falling dye, new shoots, wet rock and the live granular instrument. Sweep the connected sliders after a scene round trip.
