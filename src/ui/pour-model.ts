@@ -5,7 +5,7 @@ import { riverFlow } from '../sim/discharge'
 import { worksFrame } from '../sim/headworks'
 import { worksRunning } from '../sim/headworks-design'
 import { draftFrame, type Settings } from '../sim/settings'
-import { fallTime, jetSection } from '../sim/nappe'
+import { airTime, jetSection } from '../sim/nappe'
 import { syrupDrag, syrupDraw, syrupShare } from '../sim/syrup'
 
 export type Pigment = readonly [number, number, number]
@@ -40,7 +40,7 @@ export function pourModel(source: Settings, walker: boolean, time: number) {
   const sticky = syrupShare(s)
   const oil = shareOf(input, 'Oil')
   const drag = syrupDrag(s)
-  const flight = fallTime(s)
+  const flight = airTime(s)
   // The reservoir can release a different volume between control edits.
   // Keep one discharge for the whole profile and any later probe moves.
   const flow = riverFlow(s)

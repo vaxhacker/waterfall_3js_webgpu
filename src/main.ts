@@ -131,6 +131,7 @@ import { instrumentEntry, instrumentFor, instruments, isInstrument, isOpaque, ty
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
+import { shippedPicture } from './sim/shipped-pictures'
 import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
 import './ui/math'
 import './ui/browser'
@@ -201,7 +202,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
   private readonly lab = new Lab()
  private readonly pictures = new ScenePictures(
-   new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? ''),
+   new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
  )
  private readonly requestPicture = (event: Event) => {
    this.pictures.request((event as CustomEvent<PictureRequest>).detail)
