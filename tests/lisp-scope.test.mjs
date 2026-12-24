@@ -296,3 +296,28 @@ test('Stacks still hears of every scene', () => {
   const second = look()
   assert.deepEqual([first[0] === second[0], first[1] === second[1]], [false, true], 'the next stop of a tour')
 })
+test('Undo in a tour takes back an edit of the stop on screen, or else the tour', () => {
+  const { shell, tune, until, update } = launch(true)
+  const said = []
+  shell.say = (message) => said.push(message)
+  const undo = () => {
+    const { undoesEdit } = shell.edits
+    shell.edits.undo()
+    update()
+    assert.equal(shell.tour, null)
+    return [undoesEdit, said.pop().split(/ (?:to|rate)/)[0]]
+  }
+  const stop = (position) => until(() => !shell.tour.entering && shell.tour.position === position)
+  shell.playTour(tour())
+  stop(0)
+  assert.deepEqual(undo(), [false, 'Back'])
+  shell.playTour(tour())
+  stop(0)
+  tune({ flow: 9 })
+  assert.deepEqual(undo(), [true, 'Undid Flow'])
+  shell.playTour(tour())
+  stop(0)
+  tune({ flow: 9 })
+  stop(1)
+  assert.deepEqual(undo(), [false, 'Back'])
+})

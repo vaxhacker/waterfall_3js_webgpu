@@ -266,6 +266,10 @@ export class EditHistoryController implements ReactiveController {
     const { edited } = this.shell
     return owner === edited.owner && line.visit.index === edited.index
   }
+  /** Whether Undo takes back the last edit, and not the tour that it was made in. */
+  get undoesEdit() {
+    return !!this.place && this.stays(this.place) && this.tourEdit === this.history?.line.at
+  }
   /** Whether the next edit belongs to the last step. A slow change goes on in
    * its own step. During a drag it is a part of that. */
   private continues(line: Line, at = Date.now()) {
@@ -465,7 +469,7 @@ export class EditHistoryController implements ReactiveController {
       this.adrift = true
     } else if (heading === undefined) {
       // What the tour moved since an edit of this scene goes back with it.
-      this.paused = undoing && this.stays(this.place) && this.tourEdit === history.line.at
+      this.paused = undoing && this.undoesEdit
       shell.halt()
       this.paused = false
       this.moved = this.tourEdit = undefined
