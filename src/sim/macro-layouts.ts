@@ -77,8 +77,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { grain: 'crickets', airfall: 'surge', wind: 'birds', sun: 'answers' },
   ),
   'White Ribbon': cast(
-    ['glue', 'lacefall', 'threads', 'stretch', 'spray', 'pool', 'shade', 'glow'],
-    'breath', { glue: 'reverse', spray: 'scatter', pool: 'ebb' },
+    ['glue', 'lacefall', 'threads', 'stretch', 'wave', 'pool', 'shade', 'glow'],
+    'breath', { glue: 'reverse', wave: 'scatter', pool: 'ebb' },
   ),
   'Infinite Fold': cast(
     ['warp', 'twist', 'chute', 'fan', 'surge', 'splinter', 'cosmic', 'glow'],
@@ -101,8 +101,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { mirror: 'pluck', cords: 'scatter', twist: 'trails' },
   ),
   'Event Horizon': cast(
-    ['warp', 'plasma', 'chute', 'fan', 'shred', 'splinter', 'stars', 'chroma'],
-    'negative', { warp: 'drone', plasma: 'scatter', shred: 'shower' },
+    ['warp', 'eclipse', 'chute', 'fan', 'shred', 'splinter', 'stars', 'chroma'],
+    'negative', { warp: 'drone', eclipse: 'scatter', shred: 'shower' },
   ),
   'Caldera': cast(
     ['lava', 'crust', 'chute', 'notches', 'surge', 'splinter', 'polish', 'glow'],

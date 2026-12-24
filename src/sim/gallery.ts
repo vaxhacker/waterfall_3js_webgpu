@@ -68,7 +68,7 @@ const originals = {
   },
   Space: {
     'Lunar Tide': 'A crosswind pushes the slow cascade sideways in lunar gravity.',
-    'Event Horizon': 'A vortex winds blue plasma around the lip of the falls.',
+    'Event Horizon': 'A vortex winds blue plasma into a dark funnel below the black sun.',
     Periapsis: 'Watch the rings of a gas giant drift past a small ice moon.',
     'Lunar Falls': 'An ocean world hangs over a windless river on the Moon.',
     'Nix • Methane Sea': 'Liquid methane races down the ice under a ringed planet.',
@@ -3828,7 +3828,10 @@ const prior: (Preset & Caption)[] = [
       altitude: 3.2,
       macawSize: 1.35,
       flight: 0.72,
-      wingbeat: 0.83,
+      // On a phone the flock crosses a fall that fills the screen. Faster wings
+      // and water flicker over the flash limit.
+      wingbeat: 0.65,
+      fallDirection: 0.75,
       plumage: 1.23,
       birdGlow: 1.37,
       flow: 11.9,
