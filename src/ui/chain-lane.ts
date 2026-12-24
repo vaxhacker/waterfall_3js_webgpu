@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { bassEdge, trebleEdge } from '../sim/music-bands'
 import { drumLanes } from '../sim/break-score'
+import { colorLanes } from '../sim/color-sweep'
 import { grainLanes } from '../sim/grain-score'
 import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
@@ -113,6 +114,9 @@ class LaneSelector extends LitElement {
         </optgroup>
         <optgroup label="Drum pattern">
           ${drumLanes.map(({ id, name }) => option(id, name))}
+        </optgroup>
+        <optgroup label="Synesthesia · color">
+          ${colorLanes.map(({ id, name }) => option(id, name))}
         </optgroup>` : nothing}
       </select>
     </label>`

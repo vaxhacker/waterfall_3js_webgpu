@@ -5,6 +5,7 @@ import { weatherActive } from './forecast-cycle'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
+import type { PictureColors } from './color-sweep'
 import type { Simulation } from './dynamics'
 import type { Held } from './drivers'
 import { hasMixture } from './liquid-mix'
@@ -105,6 +106,8 @@ export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
   readTick?(): number | undefined
+  /** The colors on screen, for the sources that follow them. */
+  readonly picture?: PictureColors
   /** Settings under someone's hand. LFOs and sound wait. */
   held?(): ReadonlyMap<Parameter, Held> | undefined
 }
@@ -114,8 +117,8 @@ function signalFor(base: Settings, key: Parameter, input: ChainSignal, t:number)
   const lane = base.chainLanes[key]
   const score = lane && scoreSource(lane)
   if (score) {
-    const step = typeof input === 'number' ? undefined : input.readTick?.()
-    return score.signal(base, step ?? (t * base.audioTempo) / 15, score.id)
+    const live = typeof input === 'number' ? undefined : input
+    return score.signal(base, live?.readTick?.() ?? (t * base.audioTempo) / 15, score.id, live?.picture)
   }
   if (typeof input === 'number') return input
   return lane && input.lane ? input.lane(lane) : input.value

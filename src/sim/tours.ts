@@ -6,6 +6,7 @@ import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
 import { deerDay } from './deer-day'
+import { colorWheel } from './color-wheel-tour'
 import { dubTour } from './dub-tour'
 import { reels, type ReelCue } from './reels'
 import { tidyRoutes } from './shoot'
@@ -713,6 +714,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   stationWalk,
   environments,
   dubTour,
+  colorWheel,
 ]
 // Master level is the listener's choice across the entire factory library.
 // An imported or user-authored cue can still specify its own volume.

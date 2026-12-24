@@ -5,6 +5,7 @@ export { ChainFollower, follow } from './input-detector'
 import { areaResponse, needsArea, type AreaListener, type AreaResponse } from './environmental-acoustics'
 import { pickupAt, WaterfallPickup } from './environmental-water'
 import type { Simulation } from './dynamics'
+import { PictureColors } from './color-sweep'
 import type { ChainLane, Parameter, Settings } from './settings'
 import { AccentMeter } from './music-accent'
 import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from './scene-signals'
@@ -32,6 +33,8 @@ function splitRequested(s: InputFrame) {
 }
 
 export class Sidechain extends EventTarget implements WaterInput {
+  /** What the line of Synesthesia sees. The renderer fills it. */
+  readonly picture = new PictureColors()
   private power = 0
   private peak = 0
   area: AreaResponse | undefined
