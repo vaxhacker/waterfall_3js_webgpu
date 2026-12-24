@@ -14,19 +14,21 @@ function scaleOf(key: SurgeKey) {
   return scale
 }
 
-/** One setting of the surges, drawn as what it means. */
+/** One setting of the surges, drawn as what it means. Give it a number to show
+ * where the falls make something else of the setting. */
 export class SurgeBar extends LitElement {
   static override styles = styles
-  static override properties = { param: {}, value: { type: Number } }
+  static override properties = { param: {}, value: { type: Number }, shown: { type: Number } }
   declare param: SurgeKey
   declare value: number
+  declare shown?: number | undefined
 
   protected override render() {
-    const { param, value } = this, scale = scaleOf(param), { label, draw, at = (across: number) => across } = surgeDrawings[param]
-    const text = value.toFixed(2), name = controls[param][0]
+    const { param, value, shown = value } = this, scale = scaleOf(param), { label, draw, at = (across: number) => across } = surgeDrawings[param]
+    const text = shown.toFixed(2), name = controls[param][0]
     return html`<p>${label} <precise-value .param=${param} .label=${name} .value=${value} .text=${text}></precise-value></p>
       <drawn-slider .param=${param} .label=${name} .value=${value} .text=${text} .scale=${scale} .at=${at}>
-        <svg viewBox="0 0 ${wide} ${tall}" preserveAspectRatio="none" aria-hidden="true">${draw(value, scale.to(value))}</svg>
+        <svg viewBox="0 0 ${wide} ${tall}" preserveAspectRatio="none" aria-hidden="true">${draw(value, scale.to(value), shown)}</svg>
       </drawn-slider>`
   }
 }

@@ -1,5 +1,5 @@
 import { defaults, type Settings } from '../sim/settings'
-import { surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
+import { calmPace, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
 import type { NamedFall } from './falls-names'
 import { realFallsBank, surgeMixes } from './real-falls'
 import { surgeStop } from './surge-start'
@@ -19,9 +19,13 @@ export const namedFalls: readonly NamedFall[] = Object.entries(surgeMixes)
   .map(([name, mix]) => ({ name, height: mix.realHeight ?? defaults.realHeight })).sort((a, b) => b.height - a.height)
 const whole = (name: string): Patch => ({ ...realFallsBank.base, ...surgeMixes[name] })
 export const fallPatch = (s: Settings, name: string, live = s): Patch => ({ ...start(s, live), ...whole(name) })
-/** The real fall that a scene is like in everything, or an empty name. */
-export const likeWhich = (s: Settings) => namedFalls.find(({ name }) =>
-  Object.entries(whole(name)).every(([key, value]) => s[key as keyof Settings] === value))?.name ?? ''
+/** The real fall that a scene is like in everything, or an empty name. Pace is
+ * the one that was asked for, where the falls keep a slower one. */
+export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({ name }) =>
+  Object.entries(whole(name)).every(([key, value]) => (key === 'surgeRate' ? pace : s[key as keyof Settings]) === value))?.name ?? ''
+
+/** The fastest pace that a scene can take without flicker, as a value of the setting. */
+export const calm = (s: Settings) => Math.floor(100 * calmPace(s) + 1e-6) / 100
 
 /** Another kind, amount, height and shape, all inside what looks good. */
 export function surprisePatch(s: Settings, live = s, random = Math.random): Patch {

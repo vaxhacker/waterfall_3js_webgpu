@@ -7,7 +7,8 @@ export interface SurgeDrawing {
   label: string
   /** Every doubling takes the same room. */
   log?: boolean
-  draw(value: number, position: number): TemplateResult | TemplateResult[]
+  /** Shown is the number beside it, which can differ from the setting. */
+  draw(value: number, position: number, shown: number): TemplateResult | TemplateResult[]
   /** What a place on the drawing means along the scale, both from 0 to 1. */
   at?: (across: number) => number
 }
@@ -33,12 +34,14 @@ export const surgeDrawings: Record<SurgeKey, SurgeDrawing> = {
     },
     at: across => (2 * Math.abs(across - .5) - least) / (1 - least),
   },
-  /** One stroke for every surge. They crowd together as the pace goes up. */
+  /** One stroke for every surge. They crowd together as the pace goes up, and
+   * those that the falls hold back stay faint. */
   surgeRate: {
     label: 'Pace', log: true,
-    draw: rate => {
-      const step = 14.36 / rate, width = Math.min(6, .45 * step)
-      return many(Math.floor((wide - width) / step + 1.001), i => block(i * step, width))
+    draw: (rate, _, kept) => {
+      const step = 14.36 / rate, width = Math.min(6, .45 * step), share = Math.min(1, kept / rate) + 1e-3
+      const comes = (i: number) => Math.floor((i + 1) * share) > Math.floor(i * share)
+      return many(Math.floor((wide - width) / step + 1.001), i => block(i * step, width, tall, comes(i) ? '' : 'faint'))
     },
   },
   /** From many thin spears to one curtain. */
