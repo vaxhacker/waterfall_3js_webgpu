@@ -247,6 +247,27 @@ test('a history that is found late never erases the stored one', async () => {
   moved.shell.edits.undo()
   assert.deepEqual([moved.shell.scene.index, moved.shell.scene.settings.mist], [0, 44])
 })
+test('an update while a loud scene from someone else is open and muted is no step', async () => {
+  const shell = await start()
+  shell.tune({ audioLevel: 20 })
+  shell.open(3, loud(3), true)
+  shell.save()
+  // The new page has the scene before it finds the history, and keeps it.
+  const updated = new Shell()
+  updated.put({ ...structuredClone(shell.scene), owner: { shared: true } })
+  await updated.edits.recover(() => {})
+  updated.edits.look()
+  const { history } = updated.edits
+  assert.deepEqual([updated.level, updated.scene.heldVolume, history.size, history.line.at], [95, 20, 2, 2])
+  updated.edits.undo()
+  assert.deepEqual([updated.scene.index, updated.level], [0, 20])
+  // Another scene than the stored one is still a step.
+  const other = new Shell()
+  other.put({ index: 7, settings: loud(7), owner: { shared: true }, heldVolume: 20 })
+  await other.edits.recover(() => {})
+  other.edits.look()
+  assert.equal(other.edits.history.size, 3)
+})
 test('a damaged stored step is never shown', async () => {
   const first = await start()
   const bad = first.tune({ flow: 5 })

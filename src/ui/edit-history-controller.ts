@@ -154,6 +154,11 @@ export class EditHistoryController implements ReactiveController {
       history.line.seen = found.settings
       this.begin(history, {}, given)
       if (this.whole) history.all()
+      // An update has brought the scene back by itself. While muted, one from
+      // someone else has the volume it was saved with there.
+      const { edited } = this.shell
+      if (found.shared && edited.owner.shared && edited.index === found.index &&
+        !difference(found.settings, edited.settings, 'audioLevel').size) this.recovered()
       show({ ...found, link, ceiling })
     } catch {
       // Private windows and full disks keep nothing. Undo lasts as long as the page.
