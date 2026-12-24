@@ -1,6 +1,6 @@
 # Studio review notebook
 
-**[Pick ideas by number](IDEAS.md)** · [25 waterfall references](reviews/WATERFALL-REFERENCES.md)
+**[Pick ideas by number](IDEAS.md)** · [Real falls in Encascada](ENCASCADA.md)
 
 Use this page to find the decisions from the current review cycle. [Implementation and test checklist](release/STUDIO-CHECKLIST.md) · [Published features](FEATURES.md) · [Interaction principles](UX-PRINCIPLES.md) · [Public simulator](https://thewaterfall.co/)
 

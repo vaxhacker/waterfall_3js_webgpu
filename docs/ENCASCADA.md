@@ -1,6 +1,6 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book has 136 articles. 92 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book has 142 articles. 98 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
