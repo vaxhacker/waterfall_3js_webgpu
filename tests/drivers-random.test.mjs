@@ -237,11 +237,12 @@ function play(steps) {
     }
     const now = a.track.passage
     const blend = was?.blend ?? now?.blend, arrived = a.shell.inputScene !== scene
-    const swapped = arrived || (!!now?.swapped && !was?.swapped)
+    // A fade that comes to its end changed scenes in its middle already.
+    const swapped = !was?.swapped && (arrived || !!now?.swapped)
     if (blend && !was) for (const [key, it] of taken) if (lasts(key) && key !== 'patternSeed') it.until = 'back'
     // What is held goes along with a blend, and over a cut.
     for (const key of held) if (assignable(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after' })
-    if (swapped && !(was?.swapped)) {
+    if (swapped) {
       for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else it.until = 'next'
     }
   }
@@ -308,7 +309,7 @@ function play(steps) {
     release() { if (slider?.held) letGo(() => slider.release()) },
     lose() { if (slider?.held) letGo(() => slider.lose()) },
     remove() { if (slider) { letGo(() => slider.remove()); slider = undefined } },
-    tune({ patch }) { edit(() => a.tune(patch)) },
+    tune({ patch }) { if (Object.keys(patch).every((key) => personal.has(key))) doing.own({ patch }); else edit(() => a.tune(patch)) },
     map({ key, bit }) { a.click(); edit(() => { a.shell.mapLFO({ detail: { key, bit } }); a.update() }) },
     own({ patch }) { both((app) => { app.shell.change({ detail: patch }) }); if (!a.tour) mirrored = false
       owned = a.shell.sceneOwner
@@ -391,6 +392,8 @@ function play(steps) {
     load({ index }) { both((app) => app.shell.load(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     morph({ index }) { both((app) => app.shell.morphTo(index)); mirrored = false; taken.clear(); lastEdit = undefined },
     mix({ position, finish }) {
+      // The history waits for a hand that is down, and Cancel then goes back to before its last edit. So it does on main.
+      if (slider?.held) { slider.release(); a.update() }
       both((app) => { app.shell.openMix(); app.lab.crossfader.seek(position); app.shell.syncMix() })
       const v = value(dice(1), 'mist'); a.tune({ mist: v })
       both((app) => app.shell.finishMix(finish))
