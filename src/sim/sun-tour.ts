@@ -110,7 +110,7 @@ export const binaryLight = [
       lip: 0.91,
       flow: 7.9,
       wetness: 36,
-      fallDirection: -0.82,
+      fallDirection: -0.38,
       threadScale: 1.28,
       airPath: 1.26,
       haze: 0.56,
