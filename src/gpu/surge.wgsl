@@ -52,16 +52,56 @@ struct SurgePoint {
   crumb:f32, // fine wear of an edge
   streak:vec3f, // strands of a tail
 }
-// Lay one size of surge over the water, oldest first. Size is its spacing in
-// release phase, lanes per metre, points per metre and depth in spacings.
-fn surgeLayer(under:Surge,p:SurgePoint,size:vec4f,seed:f32,least:f32)->Surge{
+// One surge as a point sees it.
+struct SurgeBody {
+  side:f32, // 0 below its middle, 1 at its sides
+  tip:f32, // release phase of its lowest point, in units
+  local:f32, // release phase of the point here, from the same start
+  unit:f32, // of release phase
+  deep:f32, // how far the sides hang back, in units
+  points:f32, // per metre
+  strong:f32, // how solid it is, 0 to 1
+  row:f32, // of the noise its points come from
+  own:vec3f, // chance
+  heft:f32, // extra light in the body behind the front
+}
+// Lay one surge over the water and over the older surges.
+fn surgeOver(under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   var s=under;
-  let across=p.torn*size.y+seed;
-  let first=floor(p.release/size.x);
-  let local=p.release-first*size.x;
+  let side=b.side;
+  // Points merge and split on the way down.
+  let row=b.row+2.2*p.age;
+  let points=surgeTear(vec2f(p.x*b.points+97.*b.own.x,row));
+  let teeth=surgeTear(vec2f(p.x*b.points*2.7+61.*b.own.y,row+7.)).x;
   // Young water has not stretched yet, which would leave its fronts flat.
   let depth=sqrt(.75/max(.2,p.age));
-  for(var i=4;i>=-1;i--){
+  let hang=b.deep*side*(.4+.6*side)*(.5+b.own.z)+.5*points.x*(1.-.3*side)+.2*teeth;
+  let d=(b.tip-hang*depth)*b.unit-b.local+p.crumb; // up from the front
+  let up=max(d,0.)/size/b.unit;
+  let inside=smoothstep(-p.edge,p.edge+.09*b.unit*side*side,d);
+  // A front throws the water right below it into shadow.
+  let dark=1.-.6*b.strong*(1.-side*side)*(1.-inside)*exp(min(d,0.)/size/(.24*b.unit));
+  let tail=1.-smoothstep(.1,1.15-.4*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
+  let cover=b.strong*inside*tail*smoothstep(1.,.45,side);
+  let near=exp(-4.*up);
+  let light=.5+.42*exp(-2.4*up)+.08*exp(-30.*up)*(1.-side*side)
+    +(.1+.2*near)*p.relief+(.24+.36*near)*p.knots+.2*near*(points.y-.5)+(1.-near)*(.4*(p.streak.z-.5)+b.heft);
+  s.shade*=dark;
+  s.light=mix(s.light*dark,light,cover);
+  s.cover+=cover*(1.-s.cover);
+  return s;
+}
+// Lay the river's own surges of one size over the water, oldest first. Size is
+// their spacing in release phase, lanes per metre, points per metre and depth
+// in spacings. Share is how many of them come.
+fn surgeLayer(under:Surge,p:SurgePoint,size:vec4f,seed:f32,least:f32,share:f32)->Surge{
+  var s=under;
+  let grow=g.surgeForm.x;
+  let across=p.torn*(size.y/grow)+seed;
+  let first=floor(p.release/size.x);
+  let local=p.release-first*size.x;
+  // Large ones hang and trail across more of their neighbours.
+  for(var i=i32(ceil(4.*max(1.,grow)));i>=-1;i--){
     // Two sets of lanes overlap by half and take turns, so that each front
     // covers its neighbours. A lane holds one surge every other turn.
     let turn=2.*first+f32(i);
@@ -73,7 +113,8 @@ fn surgeLayer(under:Surge,p:SurgePoint,size:vec4f,seed:f32,least:f32)->Surge{
     // Each gathers at a height of its own, heavy ones first.
     let mass=.5*own.z+p.heavy;
     let start=.31+.45*more.y-.25*mass;
-    let strong=smoothstep(least,least+.24,mass)*smoothstep(start,start+.3,p.age);
+    let rare=.85*fract(dot(own,vec4f(7.1,3.7,9.3,5.9)));
+    let strong=smoothstep(least,least+.24,mass)*smoothstep(start,start+.3,p.age)*smoothstep(rare,rare+.15,share);
     if(strong<=0.){continue;}
     // The tip hangs off centre, so one side is steeper than the other.
     let wide=.3+.2*own.x;
@@ -81,24 +122,24 @@ fn surgeLayer(under:Surge,p:SurgePoint,size:vec4f,seed:f32,least:f32)->Surge{
     let offset=across+odd-lane-.5-(.5-wide)*(2.*own.y-1.)-lean*wide;
     let side=abs(offset)/(wide*select(1.+lean,1.-lean,offset>0.));
     if(side>=1.){continue;}
-    // Points merge and split on the way down.
-    let row=4.*turn+seed+2.2*p.age;
-    let points=surgeTear(vec2f(p.x*size.z+97.*more.x,row));
-    let teeth=surgeTear(vec2f(p.x*size.z*2.7+61.*more.y,row+7.)).x;
-    let hang=size.w*side*(.4+.6*side)*(.5+more.z)+.5*points.x*(1.-.3*side)+.2*teeth;
-    let d=(.5*(f32(i)+own.w)+.6-hang*depth)*size.x-local+p.crumb; // up from the front
-    let up=max(d,0.)/size.x;
-    let inside=smoothstep(-p.edge,p.edge+.09*size.x*side*side,d);
-    // A front throws the water right below it into shadow.
-    let dark=1.-.6*strong*(1.-side*side)*(1.-inside)*exp(min(d,0.)/(.24*size.x));
-    let tail=1.-smoothstep(.1,1.15-.4*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
-    let cover=strong*inside*tail*smoothstep(1.,.45,side);
-    let near=exp(-4.*up);
-    let light=.5+.42*exp(-2.4*up)+.08*exp(-30.*up)*(1.-side*side)
-      +(.1+.2*near)*p.relief+(.24+.36*near)*p.knots+.2*near*(points.y-.5)+.4*(1.-near)*(p.streak.z-.5);
-    s.shade*=dark;
-    s.light=mix(s.light*dark,light,cover);
-    s.cover+=cover*(1.-s.cover);
+    s=surgeOver(s,p,SurgeBody(side,.5*(f32(i)+own.w)+.6,local,size.x,size.w*grow,size.z,strong,4.*turn+seed,more.xyz,0.),grow);
+  }
+  return s;
+}
+// Lay the surges sent by hand on top. Each is one broad mass that is whole
+// from the lip on.
+fn surgeSent(under:Surge,p:SurgePoint)->Surge{
+  var s=under;
+  for(var i=0;i<8;i++){
+    let sent=g.surgeSent[i];
+    if(sent.z<=0.){break;}
+    let own=surgeTear(vec2f(sent.w,91.));
+    let lean=.5*own.x-.25;
+    let offset=(p.torn-BRINK.x-1.7*g.cascade.y*sent.x)/(1.15*sent.z)-lean;
+    let side=abs(offset)/select(1.+lean,1.-lean,offset>0.);
+    if(side>=1.){continue;}
+    const unit=.2;
+    s=surgeOver(s,p,SurgeBody(side,sent.y/unit+.4,p.age,unit,.68*sent.z,13.,smoothstep(0.,.08,p.age),sent.w,own.yzw,.16),1.35*sent.z);
   }
   return s;
 }
@@ -106,7 +147,7 @@ fn surgeLayer(under:Surge,p:SurgePoint,size:vec4f,seed:f32,least:f32)->Surge{
 // the amount of surges.
 fn surgeWater(track:f32,release:f32,age:f32,pixel:f32,amount:f32)->Surge{
   let share=surgeShare(amount,age);
-  if(share<=0.){return Surge(0.,1.,1.);}
+  if(share<=0.&&g.surgeSent[0].z<=0.){return Surge(0.,1.,1.);}
   let wander=realGrain(vec2f(3.1*track+5.,14.*release+3.))-.5;
   let barb=surgeTear(vec2f(9.*track+5.,85.*release+3.))-.5;
   let x=track+.12*wander.x*age;
@@ -133,8 +174,12 @@ fn surgeWater(track:f32,release:f32,age:f32,pixel:f32,amount:f32)->Surge{
   // The water that makes a surge. A higher slider needs less of it. Too many
   // small ones would look like scales.
   let least=mix(.66,.45,amount);
-  s=surgeLayer(s,p,vec4f(.06,2.6,23.,.65),41.,least+.1);
-  s=surgeLayer(s,p,vec4f(.14,.95,15.,.85),7.,least);
+  for(var k=0.;k<3.;k+=1.){
+    let more=g.surgeForm.y-k;
+    if(more<=0.||share<=0.){break;}
+    s=surgeLayer(s,p,vec4f(.06,2.6,23.,.65),41.+113.*k,least+.1,more);
+    s=surgeLayer(s,p,vec4f(.14,.95,15.,.85),7.+113.*k,least,more);
+  }
   // Between surges the falls run thinner than before.
-  return Surge(share*s.cover,s.light,mix(1.,.85*s.shade,share));
+  return surgeSent(Surge(share*s.cover,s.light,mix(1.,.85*s.shade,share)),p);
 }

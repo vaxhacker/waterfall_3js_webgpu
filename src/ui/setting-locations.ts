@@ -121,7 +121,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Rock skipping › Ripple light show": "skipGlow skipHue skipCycle skipBands",
   "Fluid › Rock skipping › Timing": "skipInterval skipJitter skipBurst skipGap",
   "Fluid › Real falls": "realHeight realLight realFootLine",
-  "Fluid › Real falls › Falling water": "realAir realShade realCoarsen realGaps realClumps realClumpSize realSurges",
+  "Fluid › Real falls › Falling water": "realAir realShade realCoarsen realGaps realClumps realClumpSize realSurges surgeSize surgeRate",
   "Fluid › Real falls › Mist": "realPlume realVeil realPuffs realGlow",
   "Fluid › Sand grains": "sandGrain sandWet sandGlint sandRidges sandRelease",
   "Fluid › Splash patterns": "burstPower burstLift burstReach burstDrops burstRing burstArc burstYaw burstSpin burstJets burstNoise burstWake burstRadius burstToss spray splashSize crown",

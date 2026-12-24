@@ -16,6 +16,7 @@ import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
+import { Surges } from './surges'
 import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
@@ -340,6 +341,7 @@ export class Simulation {
   readonly airMotion = new AirMotion()
   readonly floodMemory = new FloodMemory()
   readonly transit = new CascadeTransit()
+  readonly surges = new Surges()
   readonly works = new Headworks()
   readonly dye = new DyeFlow()
   riverTravel = 0
@@ -398,6 +400,7 @@ export class Simulation {
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.restore(this.transit.snapshot())
+    out.surges.copy(this.surges)
     out.works.restore(this.works.snapshot(), out.transit.profile)
     out.dye.copy(this.dye)
     out.forge.phase = this.forge.phase
@@ -431,6 +434,7 @@ export class Simulation {
     this.seed = initialDropSeed
     this.riverWakes.clear()
     this.transit.clear()
+    this.surges.clear()
     this.works.clear()
     this.dye.clear()
     this.forge.clear()
@@ -569,6 +573,13 @@ export class Simulation {
     this.ring(p, 1)
     this.hit(p, 4, 0.35)
     return true
+  }
+
+  /** Send one heavy push of water over the lip now, on top of whatever is
+   * falling. Across is -1 at the left end of the lip and 1 at the right, size
+   * .5 to 2. Only falls with Surges above zero show it. */
+  sendSurge(across: number, size: number) {
+    this.surges.send(across, size, this.transit.cycles)
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {

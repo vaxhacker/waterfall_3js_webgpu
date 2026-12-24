@@ -20,6 +20,10 @@ export const realFalls = defineDials({
     'Make the falling clumps smaller or larger. Easiest to see close up.'],
   realSurges: [0, 'Surges', 0, 1, .01, '×',
     'Send heavy surges over the lip now and then. They come down stacked over each other, each with a crisp, ragged lower edge. Falls of a few metres have none, so raise the height first.'],
+  surgeSize: [1, 'Surge size', .5, 2, .01, '×',
+    'Make each surge wider and deeper, or break them into smaller ones. Needs Surges.'],
+  surgeRate: [1, 'Surge pace', .25, 3, .01, '×',
+    'Set how often a surge comes over the lip. Slow leaves room between them. Fast piles them up. Needs Surges.'],
   realFootLine: [0, 'Landing line', 0, 1, .01, '×',
     'Draw a thin, broken white line where the falls meet the pool, with darker water in front. Best on small falls. Try half when the camera is close.'],
   realHeight: [LIP, 'Height to suggest', LIP, 500, .1, 'm',
@@ -49,5 +53,6 @@ export function realFallsUniforms(s: Settings) {
     s.realPuffs, s.realGlow, 0, 0,
     s.realLight, s.realAir, s.realShade, s.realCoarsen,
     s.realGaps, s.realClumps, s.realClumpSize, s.realSurges,
+    s.surgeSize, s.surgeRate, 0, 0,
   ]
 }
