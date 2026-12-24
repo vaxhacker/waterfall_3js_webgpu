@@ -15,7 +15,7 @@ const niagara: Fall = {
   notes: {
     height: 'Horseshoe Falls. Sources give 51, 52 and 54 m.',
     width: 'Crest of Horseshoe Falls. One database gives about 820 m.',
-    flow: 'The least that treaty allows over the falls, by hour and season. The river itself averages about 5,700 m³/s.',
+    flow: 'The least that treaty allows over the falls, by hour and season. The river itself averages 5,700 to 5,900 m³/s.',
   },
   kind: 'Curtain over a hard cap',
   rock: 'Lockport dolostone over Rochester Shale',
@@ -24,60 +24,117 @@ const niagara: Fall = {
     {
       title: 'Two falls, one river',
       text: [
-        'The Niagara River carries the water of Lake Erie north to Lake Ontario. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest.',
-        'The American Falls stand 59 m high, but fallen blocks are piled at their foot, so the clear drop is only 21 to 34 m. At Horseshoe Falls the water lands in a deep [plunge pool](plunge-pool) instead.',
+        'The Niagara River carries the water of Lake Erie north to Lake Ontario, 58 km in all. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest.',
+        'The American Falls stand 59 m high, but fallen blocks are piled at their foot, so the clear drop is only 21 to 34 m. At Horseshoe Falls the water lands in a [plunge pool](plunge-pool) at least as deep as the falls are high.',
       ],
     },
     {
       title: 'A fall that moves',
       text: [
-        'A hard cap of dolostone, about 30 m thick at Horseshoe Falls, lies on soft shale. The shale wears back, the cap is left hanging, and blocks break away. As the ice sheet withdrew, some 12,000 years ago or a little more, the river began to spill over the Niagara Escarpment near today’s Queenston and Lewiston. Since then the falls have [cut back](retreat) about 11 km and left the Niagara Gorge behind them.',
-        'The brink used to move about a meter a year. Now that much of the river is turned aside for power, the International Joint Commission puts it near 10 cm a year.',
+        'A hard cap of dolostone lies on soft shale. The shale wears back, the cap is left hanging, and blocks break away. As the ice sheet withdrew, 12,000 to 14,000 years ago by different accounts, the river began to spill over the Niagara Escarpment near today’s Queenston and Lewiston. Since then the falls have [cut back](retreat) about 11 km and left the Niagara Gorge behind them.',
+        'They have not kept an even pace. Clam shells from the gorge date a slow stretch, from 10,500 to 5,500 radiocarbon years ago, when the upper Great Lakes drained to the sea by way of North Bay and the Ottawa River. The Niagara made do with about a tenth of its present water, and the falls hardly moved. Around 4,500 years ago they broke into an older gorge, cut by an earlier Niagara River and since filled in.',
+        'The brink used to move about a meter a year. Now that much of the river is turned aside for power, the International Joint Commission puts it near 10 cm. In 2009, 2012 and 2013 its observers noted single blocks gone from the crest.',
       ],
     },
     {
       title: 'Sharing the water',
       text: [
-        'The 1950 Niagara Treaty sets the least that must go over the falls. From April through October it is 2,832 m³/s by day and evening. At all other times it is 1,416 m³/s. The rest may go to the [power stations](hydropower) on both banks.',
-        'Power came early here. On 26 August 1895 the first two generators of the Adams plant began to feed an aluminum works nearby.',
+        'Power came early here. On 26 August 1895 the first generators of the Adams plant began to feed an aluminum works nearby. By the 1920s the plants along the gorge were together taking more water than the law allowed.',
+        'The 1950 Niagara Treaty sets the least that must go over the falls. From April through October it is 2,832 m³/s from 8 in the morning until 8 or 10 at night. At all other times it is 1,416 m³/s. The rest may go to the [power stations](hydropower) on both banks. Come back late on a summer night and half of the afternoon’s water is gone.',
+      ],
+    },
+    {
+      title: 'The curtain is adjusted',
+      text: [
+        'Less water would have left the edges of the Horseshoe bare. So in the 1950s the two countries trimmed the falls to fit. They filled in the flanks, which made the crest 108 m shorter, dug some 76,000 m³ of rock out of the river bed and the lip, and built a gated dam upstream to spread the flow. The parks turned the filled ground into viewing terraces.',
+        'Color had been studied too. The river is green where it goes over the edge in one thick piece, and [white](white-water) where it breaks up. In the 1920s the physicist A. B. Clark built a telecolorimeter, an instrument on a tripod that rated the green of the Horseshoe point by point. A board of engineers could then say how much water the color needed: at least 5 feet of it, going no faster than 15 feet a second.',
       ],
     },
     {
       title: 'Dry falls, twice',
       text: [
         'In late March 1848 ice from Lake Erie jammed the head of the river. For about 30 hours the falls all but stopped.',
-        'In 1969 engineers did it on purpose. A temporary dam kept the American Falls dry for about six months while they studied the face.',
+        'In 1969 engineers did it on purpose. Rockfalls in 1931 and 1954 had buried the foot of the American Falls. The second, on 28 July 1954, brought down some 168,000 tonnes at Prospect Point. People wanted to know whether the heap could be cleared away. A temporary dam, finished on 12 June, sent the water round to the Horseshoe, and the American Falls stayed dry until 25 November. Geologists mapped the bare face while sprinklers kept the shale damp so that it would not crumble. The heap was measured, discussed for years and left where it was.',
+      ],
+    },
+    {
+      title: 'Mist and ice',
+      text: [
+        'The cloud over the falls is tallest in fall and winter. Many people blamed the new hotels for thicker mist. Geologists at the University at Buffalo, led by a man who usually studies volcanic plumes, measured it against the Skylon Tower and found another cause. The colder the air is than the water, the higher the warm damp column climbs.',
+        'Ice from the lake can pack together below the falls into a bridge from shore to shore. For decades people walked out on it, tobogganed on the ice hills and bought drinks from huts. On 4 February 1912 it broke up with about 35 people on it. Three were carried down the river and died. One of them, Burrell Hecock, was 17, and had turned back to help the other two.',
+      ],
+    },
+    {
+      title: 'What lives there',
+      text: [
+        'From November into the winter the gorge belongs to gulls. Nineteen species have been seen along the river, and between 10,000 and 50,000 Bonaparte’s gulls have been counted in a day. Maidenhair fern, rock polypody and scented liverwort grow in the cool, dripping ground near the falls. Lake sturgeon, which New York lists as endangered, live in the river below.',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'The name comes from an Indigenous word, probably Iroquoian. Its meaning is not certain. “Thundering waters” and “neck” are the two usual readings.',
+        'The name comes from an Indigenous word, probably Iroquoian. Its meaning is not certain. “Thundering waters” and “neck” are the two usual readings. Louis Hennepin, who saw the falls in 1678, wrote that they were “above six hundred foot” high. That is more than three times too much.',
         'A popular story, the Maid of the Mist, has a maiden sacrificed to the falls. Tuscarora elder Rick Hill has said that it never made sense to him. In the account he had from Seneca chief Corbett Sundown, a despairing young woman went over in a canoe, and the Thunder Beings who lived behind the falls rescued and cured her.',
-        'Later came showmen. Blondin walked a rope across the gorge in 1859. Annie Edson Taylor, a schoolteacher of 63, rode a barrel over the falls on 24 October 1901 and lived.',
+        'After the War of 1812 Tuscarora families were licensed to sell their work beside the American Falls, in return for their service. Tuscarora women are still known for raised beadwork.',
+      ],
+    },
+    {
+      title: 'Showmen',
+      text: [
+        'On 8 September 1827 hotel keepers sent an old schooner, the Michigan, over the falls with two bears, a buffalo, a raccoon and a flock of geese on board, and ten thousand people or more came to watch. Sam Patch jumped from a platform off Goat Island in 1829 and lived. Blondin walked a rope across the gorge in 1859, and later carried his manager over on his back.',
+        'Annie Edson Taylor, a schoolteacher of 63, rode a barrel over the falls on 24 October 1901 and lived. In 1930 George Stathakis went over in a barrel with his pet turtle. The whirlpool downstream held them for twenty hours, and it killed him. Stunts had by then been against the law for 18 years.',
+        'Others fought to clear the banks. In 1880 a New York commission reported that along the American rapids not a foot of the shore kept its natural character. The state bought the land and had the buildings pulled down. In 1885 parks were created on both sides.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'The scene [Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls) is an interpretation. It keeps the curved brink and the green water that whitens as it falls. The drop is the simulator’s own 6.5 m, about an eighth of the real one.',
+        'The scene [Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls) is an interpretation. It keeps the curved brink and the green water that whitens as it falls. The drop is the simulator’s own 6.5 m, about an eighth of the real one. There is no island and no second fall.',
+        'Play the engineers yourself. Lower the [flow rate](control:flow) by half, as the treaty does at night, and watch where the green goes first.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How deep is the green?',
+      formula: 'critical-depth',
+      text: [
+        'Take 90 percent of the summer day flow over a crest of 670 m. That is 0.90 × 2,832 / 670 = 3.80 m³/s for each meter of edge, and the river comes to the lip (3.80² / 9.81)^⅓ = 1.14 m deep. At the winter figure of 1,416 m³/s the same sum gives 0.72 m. Half the water still leaves 63 percent of the depth, because depth goes with the two-thirds power of the flow.',
+        'The engineers of 1931 asked for 5 feet, or 1.52 m, of water. At their top speed of 15 feet a second, 4.57 m/s, that is 1.52 × 4.57 = 7.0 m³/s for each meter, nearly twice what an even spread of the summer flow gives. The green shows where the river gathers in the deep middle of the curve.',
+      ],
+    },
+    {
+      title: 'Eleven kilometers, averaged',
+      text: [
+        'In 12,500 years 11 km comes to 0.88 m a year. If the falls stood almost still for 5,000 of those years, the rest of the time they moved at 11,000 / 7,500 = 1.5 m a year. Surveys from 1842 to 1905 found 5.3 feet, or 1.6 m, a year for the middle of the Horseshoe. At today’s 0.1 m a year the next kilometer would take 10,000.',
       ],
     },
   ],
   diagram: 'retreat',
   scenes: ['Niagara · Horseshoe Falls'],
-  see: ['retreat', 'hydropower', 'plunge-pool', 'yellowstone-lower'],
+  see: ['retreat', 'hydropower', 'plunge-pool', 'white-water', 'yellowstone-lower'],
   sources: [
     { title: 'Niagara Falls (Waterfalls)', publisher: 'The Canadian Encyclopedia (Historica Canada)', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
+    { title: 'Niagara River', publisher: 'The Canadian Encyclopedia (Historica Canada)', url: 'https://thecanadianencyclopedia.ca/en/article/niagara-river' },
     { title: 'Glacial and Engineering Geology Aspects of the Niagara Falls and Gorge (1982 field guide)', publisher: 'New York State Geological Association', url: 'https://www.nysga-online.org/wp-content/uploads/2019/06/NYSGA-1982-B2-Glacial-And-Engineering-Geology-Aspects-Of-The-Niagara-Falls-And-Gorge.pdf' },
+    { title: 'K. J. Tinkler and others, Postglacial recession of Niagara Falls in relation to the Great Lakes (1994)', publisher: 'Quaternary Research', url: 'https://www.cambridge.org/core/journals/quaternary-research/article/postglacial-recession-of-niagara-falls-in-relation-to-the-great-lakes/FC56A16E640A0849212C198B9EAB4286' },
+    { title: 'G. K. Gilbert, Rate of recession of Niagara Falls (Bulletin 306, 1907)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
     { title: 'Section 2: The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
     { title: 'Niagara Falls is Moving', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/niagara-falls-moving' },
     { title: 'Preservation and Enhancement of the American Falls at Niagara (IJC report)', publisher: 'International Joint Commission', url: 'https://legacyfiles.ijc.org/publications/N7.pdf' },
+    { title: 'D. Macfarlane, The Niagara Telecolorimeter', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/printpdf/8492' },
+    { title: 'Niagara Falls is actually a marvel of engineering', publisher: 'Canadian Geographic', url: 'https://canadiangeographic.ca/articles/niagara-falls-is-actually-a-marvel-of-engineering/' },
+    { title: 'Buffalo District recalls the dewatering of the American Falls', publisher: 'U.S. Army Corps of Engineers', url: 'https://www.dvidshub.net/news/printable/326866' },
+    { title: 'The 1954 Prospect Point rockfall at Niagara Falls', publisher: 'The Landslide Blog (American Geophysical Union)', url: 'https://blogs.agu.org/landslideblog/2020/02/26/niagara-falls/' },
+    { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist', publisher: 'University at Buffalo (EurekAlert)', url: 'https://www.eurekalert.org/news-releases/846512' },
+    { title: 'Niagara Falls: a winter wonderland', publisher: 'Toronto Public Library', url: 'https://tpl.ca/blogs/post/niagara-falls-a-winter-wonderland/' },
+    { title: 'Gorge-ous gulls of the Niagara in winter', publisher: 'New York State Parks', url: 'https://nystateparks.blog/2019/11/26/gorge-ous-gulls-of-the-niagara-in-winter/' },
     { title: 'Affected Environment Part Two (planning document)', publisher: 'U.S. National Park Service', url: 'https://parkplanning.nps.gov/showFile.cfm?sfid=18321&projectID=13344' },
     { title: 'Niagara Falls, Ontario, Canada', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Niagara-Falls-106' },
     { title: 'History of Niagara Falls', publisher: 'City of Niagara Falls, Ontario', url: 'https://niagarafalls.ca/recreation-culture-and-community/history-and-heritage/history-of-niagara-falls/' },
-    { title: 'Water Levels fact sheet', publisher: 'Environment Canada (hosted by the IJC)', url: 'https://legacyfiles.ijc.org/tinymce/uploaded/Water%20Level%20Fact%20Sheet-Eng.pdf' },
     { title: 'Niagara Falls is rich with Indigenous history — a legacy these Haudenosaunee people want recognized', publisher: 'CBC Radio', url: 'https://www.cbc.ca/radio/unreserved/unmapped-niagara-falls-history-1.7175230' },
+    { title: 'Hennepin’s account of the falls, in Epochs of American History', publisher: 'USGenNet', url: 'https://usgennet.org/usa/topic/preservation/epochs/vol1/pg196.htm' },
+    { title: 'The Michigan spectacle: a tale of early Niagara Falls tourism', publisher: 'Network in Canadian History and Environment', url: 'https://niche-canada.org/2026/07/07/the-michigan-spectacle-a-tale-of-early-niagara-falls-tourism/' },
     { title: 'The Daredevils of Niagara Falls', publisher: 'Library of Congress', url: 'https://blogs.loc.gov/headlinesandheroes/2019/09/the-daredevils-of-niagara-falls/' },
     { title: 'First barrel ride down Niagara Falls', publisher: 'History.com', url: 'https://www.history.com/this-day-in-history/october-24/first-barrel-ride-down-niagara-falls' },
     { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
@@ -586,27 +643,74 @@ const akaka: Fall = {
   river: 'Kolekole Stream',
   height: feet(442),
   kind: 'Plunge',
+  rock: 'Lava flows of Mauna Kea',
   text: [
     {
       title: 'One long drop',
       text: [
-        'The stream falls 135 m at a single step. That is about 35 percent of the stream’s whole descent from there to the sea. A paved loop of 0.4 mile leads to views of it and of Kahūnā Falls.',
+        'The stream falls 135 m at a single step. That is about 35 percent of all the height it loses from there to the sea. A paved loop of 0.4 mile leads to views of it and of Kahūnā Falls, a little way downstream.',
+        'Kolekole Stream never dries up. Its name means “raw, scarred”. It gathers the water of 60 square km, a long narrow strip that starts at 3,449 m, high on the volcano.',
+      ],
+    },
+    {
+      title: 'A young mountain, already cut',
+      text: [
+        'Mauna Kea built most of the ground here with lava between about 250,000 and 65,000 years ago. By the standards of this book that is yesterday. [Jog Falls](jog) drops past rock ten thousand times older. Up to 7.6 m of rain a year falls on the slope above Hilo, a few miles south, and the streams have sawn this side of the mountain into deep channels that end at the sea cliffs.',
+        'The old railroad needed 35 trestles to get along the coast. On 1 April 1946 a tsunami took out the one at the Kolekole, and the line never ran again.',
       ],
     },
     {
       title: 'A fish that climbs',
       text: [
-        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. It gets there by going up them. It swims hard at the wet rock, then holds on with a sucking disk made from its pelvic fins.',
+        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. The moʻo in its name means “lizard-like”, for its head. It hatches in the stream, is washed out to sea at once and drifts there for three to six months. Then, 12 to 16 mm long, it finds fresh water, turns inland and goes up.',
+        'It climbs in bursts. A flick of the front fins, a wriggle lasting less than a tenth of a second, and it is a couple of body lengths higher on the wet rock. Then it holds on with a sucking disk made from its pelvic fins and rests. A cousin, the ʻoʻopu nōpili, does it another way. It grips by turns with its mouth and its belly and inches up like a caterpillar.',
+        'The climb gets it away from the hunters that wait in the river mouths. Two other native fish of these streams cannot do it and stay near the sea. One of them eats small fish.',
+      ],
+    },
+    {
+      title: 'The stone that calls rain',
+      text: [
+        'The Place Names of Hawaiʻi, by Mary Kawena Pukui, Samuel Elbert and Esther Mookini, records a stone at the falls called Pōhaku-a-Pele. Struck with a branch of lehua ʻāpane, the dark-red ʻōhiʻa, it darkens the sky and brings rain. A second stone, Pōhaku-o-Kāloa, lies in the stream a little above the lip.',
+        'Visitors are more often told of ʻAkaka, a chief with a wife and two lovers, who was found out, fled and fell from the cliff. Tellers disagree about nearly all the rest. No version of it in Hawaiian is known from the old newspapers and books. The stones have the better papers.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene stands for ʻAkaka. For a tall thread that wind can push about, load [Angel Falls](scene:Angel Falls) and raise the [crosswind](control:wind).',
       ],
     },
   ],
-  see: ['falling', 'measuring', 'wallaman'],
+  technical: [
+    {
+      title: 'A slip in the units',
+      text: [
+        'The volcano observatory once wrote that 70 cubic meters of water a second go over ʻAkaka, and gave the same flow as 18,000 gallons a minute. Both cannot be right. A gallon is 3.785 liters, so 18,000 of them a minute is 68 m³ a minute, or 1.1 m³/s. Seventy a second would be a fifth of the [Rhine](rhine). The writer must have meant 70 cubic meters a minute.',
+        'At 1.1 m³/s the fall carries 1,000 × 9.81 × 1.1 × 135 = 1.5 MW.',
+      ],
+    },
+    {
+      title: 'The climb, to scale',
+      text: [
+        'For a goby 14 mm long, 135 m is 9,600 body lengths. For a person 1.7 m tall the same climb would be 16 km. In the laboratory the bursts ran at about 190 mm a second and lasted 0.07 seconds, which is 13 mm each time. From foot to lip that takes some 10,000 bursts, if the fish never slips.',
+      ],
+    },
+  ],
+  see: ['falling', 'measuring', 'wallaman', 'behind-the-fall', 'jog'],
   sources: [
     { title: 'ʻAkaka Falls State Park', publisher: 'Hawaiʻi Department of Land and Natural Resources, Division of State Parks', url: 'https://dlnr.hawaii.gov/dsp/parks/hawaii/akaka-falls-state-park/' },
     { title: 'Volcano Watch — Flowing Lava Falls Hard to Observe (29 October 1998)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/news/volcano-watch-flowing-lava-falls-hard-observe' },
+    { title: 'Kolekole, Hawaiʻi (Atlas of Hawaiian Watersheds and Their Aquatic Resources)', publisher: 'Hawaiʻi Division of Aquatic Resources and Bishop Museum', url: 'https://hawaiiwatershedatlas.com/watersheds/hawaii/82033.pdf' },
+    { title: 'E. W. Wolfe and others, The geology and petrology of Mauna Kea volcano, Hawaii (Professional Paper 1557)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/pp/1557/report.pdf' },
+    { title: 'Atlas of natural hazards in the Hawaiian coastal zone: Hawaii (Map I-2761)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/imap/i2761/sections/6_Hawaii.pdf' },
     { title: 'Lentipes concolor, Oopu Alamoo', publisher: 'FishBase', url: 'https://www.fishbase.se/summary/6343' },
     { title: 'Adaptation (About Streams)', publisher: 'Hawaiʻi Division of Aquatic Resources', url: 'https://dlnr.hawaii.gov/dar/habitat/about-streams/adaptation/' },
-    { title: 'O`opu alamo`o (Good Guys & Bad Guys)', publisher: 'Bishop Museum, Hawaii Biological Survey', url: 'https://hbs.bishopmuseum.org/good-bad/oopu.html' },
+    { title: 'Native Animals (About Streams)', publisher: 'Hawaiʻi Division of Aquatic Resources', url: 'https://dlnr.hawaii.gov/dar/habitat/about-streams/native-animals/' },
+    { title: 'H. L. Schoenfuss and R. W. Blob, Kinematics of vertical climbing in Hawaiian freshwater gobies', publisher: 'Society for Integrative and Comparative Biology', url: 'https://sicb.org/abstracts/kinematics-of-vertical-climbing-in-hawaiian-freshwater-gobies/' },
+    { title: 'H. L. Schoenfuss and R. W. Blob, Kinematics of waterfall climbing in Hawaiian freshwater fishes (2003)', publisher: 'Journal of Zoology', url: 'https://www.cambridge.org/core/journals/journal-of-zoology/article/kinematics-of-waterfall-climbing-in-hawaiian-freshwater-fishes-gobiidae-vertical-propulsion-at-the-aquaticterrestrial-interface/502143DA514EE2B1E0C194125C13960D' },
+    { title: 'The legend of ʻAkaka Falls', publisher: 'Love Big Island', url: 'https://www.lovebigisland.com/big-island-mythology/akaka-falls/' },
+    { title: 'Waterfalls of the Hāmākua Coast', publisher: 'Ke Ola Magazine', url: 'https://keolamagazine.com/land/waterfalls-hamakua-coast/' },
+    { title: 'Then & Now: “Dillingham’s Folly,” or how the railroad came to Hawaiʻi', publisher: 'Ke Ola Magazine', url: 'https://keolamagazine.com/then-now/dillinghams-folly/' },
   ],
 }
 

@@ -1,4 +1,4 @@
-import type { Fall } from '../entry'
+import { feet, type Fall } from '../entry'
 
 const iguazu: Fall = {
   id: 'iguazu',
@@ -144,8 +144,8 @@ const kaieteur: Fall = {
   river: 'Potaro River',
   height: [226, 251],
   drop: 226,
-  width: 123,
-  notes: { height: 'The sheer drop, then with the sloping cataracts below it', width: 'The river just above the brink, in flood, July 1870' },
+  width: feet(369),
+  notes: { height: 'The sheer drop, then with the sloping cataracts below it', width: 'At the edge, in flood, July 1870. The river 180 m upstream was 402 ft wide.' },
   kind: 'Plunge',
   rock: 'Roraima sandstone and conglomerate',
   names: 'Kayik Tuwak, “Old Man Falls” (Patamuna)',
@@ -153,40 +153,85 @@ const kaieteur: Fall = {
     {
       title: 'A river in one step',
       text: [
-        'The whole river goes over at once. It drops 226 m clear and then runs about 32 km through a gorge before it leaves the highlands.',
-        'Three kinds of swift use the hollow [behind the fall](behind-the-fall). At dusk they wheel over the river and go in to roost.',
-        'No gauge record was found for this article. Many pages give 663 m³/s as the average. The park commission calls it an estimated maximum.',
+        'The Potaro slides across a flat shelf of rock, comes to the edge and goes over whole. It drops 226 m clear, tumbles down a slope of boulders and runs for about 32 km through a gorge before it leaves the highlands.',
+        'Falls that are much higher carry a stream, and falls that carry much more water are low. It is hard to find another that has both the river and the height. How much river is another matter. No gauge record was found for this article. Many pages give 663 m³/s as the average. The park commission calls that an estimated maximum.',
+        'The rains decide what you see. At the airstrip beside the falls May is the wettest month, with 728 mm on average. October is the driest and has 124.',
       ],
     },
     {
       title: 'Old sandstone',
       text: [
-        'The lip is sandstone and conglomerate, a rock of cemented pebbles, from the Roraima formation, about 1.8 billion years old. It is the same formation that builds the table mountain of [Angel Falls](angel).',
+        'The lip is sandstone and conglomerate, a rock of cemented pebbles, from the Roraima formation, about 1.8 billion years old. It is the same formation that builds the table mountain of [Angel Falls](angel). Here it ends in a scarp, and the river has cut its gorge back into it from the lowland side. No source used here gives a rate or a date for that.',
+        'Behind the water the rock is hollowed out into a great cave. The falls hang over it like a curtain in a doorway.',
+      ],
+    },
+    {
+      title: 'Down at dusk',
+      text: [
+        'Three kinds of swift use the hollow [behind the fall](behind-the-fall): the white-collared, the white-tipped and the white-chinned. The last is rare across the world and has a colony of several thousand here. In the late afternoon they gather from every side and wheel over the river in one mass. Then they drop.',
+        'Charles Barrington Brown watched them do it in July 1870. A cloud of birds fell past the edge with half-closed wings for about a hundred feet, turned at a right angle and shot through the mist into the cave. Each bird moved so fast that it looked like a short black line drawn on the sky. It went on until dark.',
+      ],
+    },
+    {
+      title: 'A forest made of spray',
+      text: [
+        'The mist keeps a strip of cloud forest alive along the rim, far lower than such forest usually grows. Orchids, ferns and mosses crowd it. On the bare rock beside it a red sundew, Drosera kaieteurensis, catches insects in cracks that hold hardly any soil.',
+        'The plant you cannot miss is a bromeliad taller than a person, Brocchinia micrantha, which stores rain at the base of its leaves. The golden rocket frog lives its whole life in it. The male guards a plant with good pools and calls from it. When the eggs hatch he takes the tadpoles on his back and carries them to a pool that suits them. Females choose males with longer calls, and those turn out to be the better fathers.',
+        'The falls are also a wall. Fish cannot climb them, so those upstream have gone their own way. One survey found 28 kinds above the falls, and at least four live nowhere else.',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'In Patamuna the fall is Kayik Tuwak, “Old Man Falls”. A former village chief has said that “Kaieteur” is not a name he knows. The geologist Charles Barrington Brown came to the brink on 24 April 1870. His Amerindian companions told him of an old man set adrift in a canoe above the fall. Another story, told as legend, has a chief paddle over to save his people.',
+        'This is Patamuna country, and the fall is sacred to the Patamuna. In their language it is Kayik Tuwak, “Old Man Falls”. A former chief of Chenapau, the village on the river above, has written that “Kaieteur” is not a name they know.',
+        'Brown, a geologist surveying the colony, came to the brink on 24 April 1870. His guide had told him the evening before that the fall was as high as the trees. In Georgetown many people doubted him. The Dutch had kept a post at the river’s mouth and had never mentioned such a thing. The governor sent him back with barometers.',
+        'One night that July his Amerindian companions told him, through an interpreter, how it got its name. An old man had become a trouble to his relatives, who were tired of picking the chiggers from his toes. They put him in a bark canoe with his belongings and let the river take him. The canoe can be seen below as a pointed rock, and his box as a square one. Another story, printed by the National Trust, has a chief paddle over of his own will to save his people.',
+      ],
+    },
+    {
+      title: 'A park that shrank and grew',
+      text: [
+        'The colony made a park here in 1929. The commission that runs it today calls it the oldest protected area in the Amazon region. It covered about 116 square km. Later the land was cut to 19.4, little more than the falls and their view, so that people could dig for gold and diamonds in the rest. One account puts that in the early 1960s, another in 1973. In 1999 the park grew to 627. Chenapau has asked since for a real say in how it is run.',
+        'Most visitors come by small plane, stay an hour or two and fly out. More than 8,000 a year do. The other way in is a walk of three or four days.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Kaieteur Falls](scene:Kaieteur Falls) is an interpretation: one broad tongue of amber water from a forested shelf. The canyon behind it is far smaller than the real one.',
+        '[Kaieteur Falls](scene:Kaieteur Falls) is an interpretation: one broad tongue of amber water from a forested shelf. The canyon behind it is far smaller than the real one, and there is no cave.',
+        'Turn the [flow rate](control:flow) down for October and up for May. Then open [Aviary](app:birds) and send a flock across toward evening. It will not dive behind the water.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What Brown’s figures give',
+      formula: 'discharge',
+      text: [
+        'Brown printed a width of 402 ft and a greatest depth of 20.2 ft, taken 200 yards above the edge in flood, and a speed of 4.09 miles an hour just above it. In meters that is 122.5, 6.16 and 1.83 m/s. If the river were a box as deep as its deepest point, it would carry 122.5 × 6.16 × 1.83 = 1,380 m³/s.',
+        'A river bed is rounded, and two thirds of the box is a fairer guess: 920 m³/s. That is a flood in the wettest part of a wet year, guessed from one line across the river and one speed. Even so it makes 663 m³/s look like a high flow and not an average.',
+      ],
+    },
+    {
+      title: 'Barometers',
+      text: [
+        'His party read barometers at the foot and the lip at the same moments, on signal, five times. Air pressure falls by about 1 mm of mercury for every 12 m of height here, so the whole drop is worth only some 19 mm. An error of half a millimeter would be worth 6 m. He printed 741 ft, which is 226 m. The figures in use today are within a meter of it.',
       ],
     },
   ],
   diagram: 'falling',
   scenes: ['Kaieteur Falls'],
-  see: ['angel', 'falling', 'measuring', 'behind-the-fall'],
+  see: ['angel', 'behind-the-fall', 'falling', 'measuring', 'spray', 'iguazu'],
   sources: [
     { title: 'Kaieteur National Park', publisher: 'Protected Areas Commission, Guyana', url: 'https://www.pac.gov.gy/kaieteur-national-park/' },
     { title: 'C. L. Kelloff, The use of biodiversity data in developing Kaieteur National Park', publisher: 'Centre for the Study of Biological Diversity, University of Guyana', url: 'https://naturalhistory.si.edu/sites/default/files/media/file/kelloffcontribs1accessible.pdf' },
+    { title: 'P. J. R. Kok and M. Kalamandeen, Introduction to the taxonomy of the amphibians of Kaieteur National Park (2008)', publisher: 'Abc Taxa, Royal Belgian Institute of Natural Sciences', url: 'https://biblio.naturalsciences.be/rbins-publications/abc-txa/abc-taxa-05/abc-taxa-5_high-res_part2.pdf' },
     { title: 'Kaieteur Falls', publisher: 'National Trust of Guyana', url: 'https://ntg.gov.gy/monument/kaieteur-falls/' },
     { title: 'C. Barrington Brown, Canoe and Camp Life in British Guiana, 2nd ed. (1877)', publisher: 'Edward Stanford, London (scan at the Internet Archive)', url: 'https://archive.org/details/india.history.resource.84945' },
     { title: 'Canaima National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'Tony Melville (former Toshao of Chenapau), letter on the park board', publisher: 'Stabroek News', url: 'https://www.stabroeknews.com/2016/11/20/opinion/chenapau-village-members-sit-kaieteur-national-park-board/' },
+    { title: 'As a father of tadpoles', publisher: 'Defector', url: 'https://defector.com/as-a-father-of-tadpoles' },
+    { title: 'Female golden rocket frogs know a good father when they hear him', publisher: 'Mongabay', url: 'https://news.mongabay.com/2019/12/female-golden-rocket-frogs-know-a-good-father-when-they-hear-him/' },
     { title: 'Kaieteur Falls', publisher: 'Guyana Tourism Authority', url: 'https://guyanatourism.com/kaieteur-falls/' },
   ],
 }
