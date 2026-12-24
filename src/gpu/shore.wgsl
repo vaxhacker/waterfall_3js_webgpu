@@ -264,7 +264,7 @@ fn shoreDress(p:vec3f,face:vec3f,n:vec3f,view:vec3f,pixel:f32,broad:f32,fine:f32
     let s=dot(p,across);
     let bend=s*8.3+.55*noise(vec2f(s*5.,p.y*3.1)*1.7);
     let thread=(1.-smoothstep(.0,.05,abs(noise(vec2f(bend,p.y*.55+7.))-.5)))*steep;
-    let run=noise(vec2f(bend*2.,p.y*5.+g.eye.w*1.9));
+    let run=noise(vec2f(bend*2.,p.y*5.+weightTime()*1.9));
     let trickle=thread*smoothstep(.25,.8,wet)*bare;
     rock.normal=normalize(rock.normal+trickle*(.5*(run-.5)*across+.3*face));
     rock.rough=mix(rock.rough,.07,trickle);

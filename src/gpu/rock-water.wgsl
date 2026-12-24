@@ -94,7 +94,8 @@ fn breaking(sun:f32)->vec3f {
     +.55*smoothstep(.7,1.,narrow)*smoothstep(.35,.7,noise(vec2f(u*7.+2.,run*4.3))));
 
   // What moves on it goes by too fast to see as anything but streaks.
-  let down=3.1*sqrt(run+.05)-5.2*g.eye.w;
+  let now=weightTime();
+  let down=3.1*sqrt(run+.05)-5.2*now;
   let lump=noise(vec2f(u*8.3,down*1.3));
   let strand=mix(noise(vec2f(u*47.+3.,down*1.1)),.5,smoothstep(.007,.021,pixel));
   let thread=mix(noise(vec2f(u*121.+7.,down*1.7)),.5,smoothstep(.0028,.0083,pixel));
@@ -104,8 +105,8 @@ fn breaking(sun:f32)->vec3f {
   let facing=smoothstep(.0,.6,dot(face,normalize(vec3f(0.,1.,-.28)))+.25*grain);
   let landed=placedWater(id_,p.x)*power;
   let struck=facing*landed*(1.-smoothstep(.02,.34,fallen/size+.2*coarse));
-  let churn=noise(vec2f(p.x*9.+2.*coarse,p.z*9.-p.y*7.-6.6*g.eye.w));
-  let bubble=noise(vec2f(p.x*31.,p.z*29.-p.y*23.-11.*g.eye.w));
+  let churn=noise(vec2f(p.x*9.+2.*coarse,p.z*9.-p.y*7.-6.6*now));
+  let bubble=noise(vec2f(p.x*31.,p.z*29.-p.y*23.-11.*now));
   let boil=struck*smoothstep(.18,.66,.55*churn+.35*bubble+.4*struck);
 
   let id=i32(floor(v.data.x+.5));
@@ -115,7 +116,7 @@ fn breaking(sun:f32)->vec3f {
   let stone=surfaceNormal(dx,dy,ds,dt,face,tangent);
   // Lips and cracks of the stone itself break the film again.
   let lip=smoothstep(.05,.34,stone.y-face.y+.1*(lump-.5))*(1.-smoothstep(.25,.6,face.y));
-  let patch_=noise(vec2f(u*5.3+3.,run*2.6-2.3*g.eye.w));
+  let patch_=noise(vec2f(u*5.3+3.,run*2.6-2.3*now));
   // White where it has just landed, then only in torn scraps. The rest of
   // the film is clear and shows the stone.
   let air=exp(-6.5*far)*(.6+.4*fed);
@@ -194,7 +195,7 @@ struct Splash {
   let foot=place>3u;
   let shoulder=place==1u||place==3u;
   let period=select(select(.62,.55,kind==BEAD),1.2,kind==MIST)*(.75+.6*hash(k+3.1));
-  let clock=g.eye.w/period+hash(k+8.7);
+  let clock=weightTime()/period+hash(k+8.7);
   let round=floor(clock);
   let t=clock-round;
   let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
@@ -205,7 +206,7 @@ struct Splash {
   let size=rock.w;
   let age=t*period;
   // More water and a longer drop both hit harder.
-  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age)/10.5);
+  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age/weightPace())/10.5);
   let power=sat(flow);
   let force=min(1.6,sqrt(flow)*sqrt(max(.1,side_.w)/4.6))*(.8+.2*size);
   let side=select(-1.,1.,r.x>.5);
@@ -235,9 +236,9 @@ struct Splash {
   let mist=kind==MIST;
   let drag=select(select(1.5,.9,kind==BEAD),2.6,mist);
   let gone=(1.-exp(-drag*age))/drag;
-  let gravity=g.physics.x*select(1.,1.1/9.81,mist);
+  let gravity=select(9.81,1.1,mist); // on the clock of weightTime
   velocity*=select(1.,.7,mist);
-  p+=velocity*gone+vec3f(g.physics.y*.12*age,-.5*gravity*age*age,0.);
+  p+=velocity*gone+vec3f(g.physics.y*.12*age/weightPace(),-.5*gravity*age*age,0.);
   let now=velocity*exp(-drag*age)-vec3f(0.,gravity*age,0.);
   if(!mist&&p.y<poolStage()-.05){return none;}
   let quad=vec2f(f32(corner==1u||corner==2u||corner==4u),f32(corner==2u||corner==4u||corner==5u))*2.-1.;
@@ -246,7 +247,7 @@ struct Splash {
   let aspect=g.screen.x/g.screen.y;
   let scale=length((g.vp*vec4f(0.,1.,0.,0.)).xy*vec2f(aspect,1.))/center.w;
   // Drawn out along the flight by a sixtieth of a second and a little more.
-  let ahead=clip(warp(p+now*.02));
+  let ahead=clip(warp(p+now*(.02*weightPace())));
   var along=(ahead.xy/ahead.w-center.xy/center.w)*vec2f(aspect,1.);
   let trail=length(along);
   along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);
@@ -339,7 +340,7 @@ struct Sheet {
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;
   let fall=v.at.y;
-  let down=2.4*sqrt(fall+.12)-5.4*g.eye.w;
+  let down=2.4*sqrt(fall+.12)-5.4*weightTime();
   let u=v.at.x+.035*(noise(vec2f(v.at.x*5.,down*.7))-.5)*(1.+fall);
   let rope=noise(vec2f(u*11.,down*.5));
   let strand=mix(noise(vec2f(u*37.+3.,down*1.1)),.5,smoothstep(.009,.027,pixel));
