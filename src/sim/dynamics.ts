@@ -405,7 +405,7 @@ export class Simulation {
     out.nextRing = this.nextRing
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
-    out.transit.restore(this.transit.snapshot())
+    out.transit.copy(this.transit)
     out.surges.copy(this.surges)
     out.works.restore(this.works.snapshot(), out.transit.profile)
     out.dye.copy(this.dye)

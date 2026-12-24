@@ -147,8 +147,8 @@ export class OpticalClock {
     return this.metal
   }
   /** What the shader adds to those layers for this picture, see layer-clocks.ts. */
-  followLayers(s: Settings, photoreal: boolean, clocks: FallClocks) {
-    return this.layers.follow(waterLayers(s, photoreal), clocks)
+  followLayers(s: Settings, photoreal: boolean, clocks: FallClocks, coils: number) {
+    return this.layers.follow(waterLayers(s, photoreal), clocks, { coils })
   }
   tick(time: number, s: Settings) {
     const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous

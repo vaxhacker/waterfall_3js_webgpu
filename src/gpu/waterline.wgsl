@@ -1,7 +1,7 @@
 // The moving pool and floating props share the same analytic wake height.
-fn plungeRing(delta:vec2f,feed:f32,t:f32)->f32{
+fn plungeRing(delta:vec2f,feed:f32)->f32{
   let impact=length(delta*vec2f(1.17,g.impactAxis.z));
-  return g.wakeSize.x*(1.-g.ice.x)*sin((impact*8.-t*g.waves.y*6.5*g.wakeSize.y)/g.wakeSize.w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
+  return g.wakeSize.x*(1.-g.ice.x)*sin(impact*8./g.wakeSize.w-g.poolPlaces[3].w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
 }
 // A frog presses a trough behind an expanding crest. Both pool vertices
 // and the floating leaf sample the height and its analytic xz gradient.
