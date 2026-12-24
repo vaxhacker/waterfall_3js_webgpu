@@ -9,6 +9,7 @@ const { outputFiles } = await build({
       'gpu/tour-scrub',
       'gpu/photo',
       'sim/slide-levels',
+      'sim/rock-slide',
       'sim/photo',
       'sim/photo-png',
       'sim/photo-proof',

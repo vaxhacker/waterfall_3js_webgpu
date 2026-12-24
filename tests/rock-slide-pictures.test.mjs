@@ -91,3 +91,18 @@ test('water that hangs clear of the stone lies over the pool behind it', when, a
     assert.ok(Math.min(...front) > .4 * width * height, 'only at the foot')
   } finally { w.end() }
 })
+
+test('the dials that rest on a slide change nothing there', when, async () => {
+  const w = await studio('Through the Ferns', { ...steps, fallBands: 5, fallGap: .4 }), { controls, slideIdles } = m
+  try {
+    // The reflections and the mist take a few frames to settle.
+    for (let i = 0; i < 4; i++) await w.draw()
+    const still = await w.draw(), resting = Object.keys(controls).filter((key) => slideIdles(key, { ...m.defaults, slideRun: 3 }))
+    assert.ok(resting.length > 10)
+    for (const key of resting) for (const end of controls[key].slice(1, 3))
+      // Wave still moves a loose drop or two.
+      assert.ok(differs(await w.draw({ [key]: end, ...(key.startsWith('laminarR') ? { laminar: 100 } : {}) }), still, 0).length < 10, `${key} ${end}`)
+    // These two move the foam at the foot and the throw at the lip.
+    for (const patch of [{ fallStrength: 2 }, { reach: 2 }]) assert.ok(differs(await w.draw(patch), still).length > 100, JSON.stringify(patch))
+  } finally { w.end() }
+})
