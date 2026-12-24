@@ -87,37 +87,88 @@ function capes(seed: number) {
   }
 }
 
-/** Everything the shader needs to stand the wall up. It only changes with the
- * settings and with the sun, whose shadows run along the wall for miles. */
-export function iceFrontShape(s: Settings, sun: readonly [number, number, number], count: number): IceFrontShape {
-  const seed = frontSeed(s), lead = frontLead(s), H = s.frontHeight, D = s.frontDistance, jag = s.frontJagged
-  const out = capes(seed), turn = s.horizonTurn * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn)
+interface FrontPlan {
+  seed: number
+  count: number
+  /** Where each column stands and how far it is along the wall. */
+  x: Float64Array
+  z: Float64Array
+  along: Float64Array
+  /** Half the way from the column before to the one behind. */
+  step: Float64Array
+  /** How many of the falls stand up to this column, from 0 to 1. */
+  share: Float64Array
+}
+
+/** What a seed fixes, in distances of the wall. It is most of the work, so it is
+ * kept: height, distance and sun can then move on every frame. */
+function frontPlan(s: Settings, count: number): FrontPlan {
+  const seed = frontSeed(s), lead = frontLead(s), out = capes(seed)
+  const x = new Float64Array(count), z = new Float64Array(count), along = new Float64Array(count)
+  const step = new Float64Array(count), share = new Float64Array(count)
   // Columns lie evenly in the picture: the same angle from one to the next.
   const pace = 2 * frontReach / (count - 1), angle = (i: number) => -frontReach + pace * i
-  const X = new Float64Array(count), Z = new Float64Array(count), along = new Float64Array(count), rim = new Float64Array(count)
+  const around = (list: Float64Array, i: number) => (list[Math.min(count - 1, i + 1)]! - list[Math.max(0, i - 1)]!) / 2
   for (let i = 0; i < count; i++) {
-    const t = Math.tan(angle(i))
+    const t = Math.tan(angle(i)), side = Math.sign(t)
     // Where the line crosses this ray.
     let low = 0, high = 400
     for (let k = 0; k < 40; k++) {
-      const x = (low + high) / 2 * Math.sign(t)
-      if (Math.abs(x) < Math.abs(t) * frontBend(x, lead)) low = Math.abs(x)
-      else high = Math.abs(x)
+      const at = (low + high) / 2
+      if (at < side * t * frontBend(side * at, lead)) low = at
+      else high = at
     }
-    X[i] = low * Math.sign(t)
+    x[i] = side * low
   }
-  for (let i = 0; i < count; i++) Z[i] = -D * (frontBend(X[i]!, lead) - out(X[i]!, (X[Math.min(count - 1, i + 1)]! - X[Math.max(0, i - 1)]!) / 2))
   for (let i = 0; i < count; i++) {
-    X[i]! *= D
-    if (i) along[i] = along[i - 1]! + Math.hypot(X[i]! - X[i - 1]!, Z[i]! - Z[i - 1]!)
+    z[i] = out(x[i]!, around(x, i)) - frontBend(x[i]!, lead)
+    if (i) along[i] = along[i - 1]! + Math.hypot(x[i]! - x[i - 1]!, z[i]! - z[i - 1]!)
   }
   const middle = along[count >> 1]!
   for (let i = 0; i < count; i++) along[i]! -= middle
-  /** Half the way from the column before to the one behind. */
-  const step = (i: number) => (along[Math.min(count - 1, i + 1)]! - along[Math.max(0, i - 1)]!) / 2
+  // Falls stand in groups with long gaps between them.
+  let sum = 0
+  for (let i = 0; i < count; i++) {
+    step[i] = around(along, i)
+    const group = rockNoise(3.7 * angle(i) + 60, 61.5, seed)
+    sum += (0.05 + smooth(0.38, 0.8, group)) * mix(1, Math.min(8, step[i]! / pace), 0.5)
+    share[i] = sum
+  }
+  for (let i = 0; i < count; i++) share[i]! /= sum
+  return { seed, count, x, z, along, step, share }
+}
+/** An A/B mix draws two scenes in turn, each on up to two levels of detail. */
+const plans: FrontPlan[] = []
+function planFor(s: Settings, count: number) {
+  const seed = frontSeed(s), found = plans.find((plan) => plan.seed === seed && plan.count === count)
+  if (found) return found
+  const made = frontPlan(s, count)
+  plans.unshift(made)
+  plans.length = Math.min(plans.length, 4)
+  return made
+}
+
+/** The first place in a rising list that holds at least this much. */
+function firstFrom(list: Float64Array, at: number) {
+  let low = 0, high = list.length
+  while (low < high) {
+    const half = (low + high) >> 1
+    if (list[half]! < at) low = half + 1
+    else high = half
+  }
+  return low
+}
+
+/** Everything the shader needs to stand the wall up. It only changes with the
+ * settings and with the sun, whose shadows run along the wall for miles. */
+export function iceFrontShape(s: Settings, sun: readonly [number, number, number], count: number): IceFrontShape {
+  const plan = planFor(s, count), { seed, share } = plan, H = s.frontHeight, D = s.frontDistance, jag = s.frontJagged
+  const turn = s.horizonTurn * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn)
+  const X = plan.x.map((v) => v * D), Z = plan.z.map((v) => v * D), along = plan.along.map((v) => v * D), rim = new Float64Array(count)
+  const step = (i: number) => plan.step[i]! * D
   for (let i = 0; i < count; i++) {
     const q = along[i]! / H, cell = step(i) / H
-    const wide = rockNoise(0.55 * X[i]! / D + 13, 21.5, seed)
+    const wide = rockNoise(0.55 * plan.x[i]! + 13, 21.5, seed)
     // Towers and gaps along the edge, no two alike.
     const teeth = 0.17 * (rockNoise(0.9 * q + 7, 31.5, seed) - 0.5) * resolved(1.1, cell) +
       0.15 * (ridge(rockNoise(3.1 * q + 3, 41.5, seed)) - 0.4) * resolved(0.32, cell) +
@@ -125,24 +176,10 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
     rim[i] = H * (0.84 + 0.34 * (wide - 0.5) + jag * teeth)
   }
 
-  // Falls stand in groups with long gaps between them. Each keeps its place
-  // when their number changes.
-  const share = new Float64Array(count)
-  let sum = 0
-  for (let i = 0; i < count; i++) {
-    const group = rockNoise(3.7 * angle(i) + 60, 61.5, seed), dense = Math.min(8, step(i) / (pace * D))
-    sum += (0.05 + smooth(0.38, 0.8, group)) * mix(1, dense, 0.5)
-    share[i] = sum
-  }
+  // Each fall keeps its place when their number changes.
   const place = (at: number) => {
-    let low = 0, high = count - 1
-    while (low < high) {
-      const half = (low + high) >> 1
-      if (share[half]! < at * sum) low = half + 1
-      else high = half
-    }
-    const before = low ? share[low - 1]! : 0
-    return clamp(low - 1 + (at * sum - before) / Math.max(1e-9, share[low]! - before), 1, count - 2)
+    const i = Math.min(count - 1, firstFrom(share, at)), before = i ? share[i - 1]! : 0
+    return clamp(i - 1 + (at - before) / Math.max(1e-9, share[i]! - before), 1, count - 2)
   }
   const chance = (k: number, what: number) => rockNoise(k, 100 * what, seed + 7)
   const number = Math.min(frontRoom.falls, s.frontFalls), fallCount = s.frontFlow > 0 ? Math.ceil(number) : 0
@@ -166,37 +203,40 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
       chance(k, 8) < 0.38 ? 0.25 + 0.45 * chance(k, 10) : 0, 40 * chance(k, 11),
     ], k * frontStride.falls)
     const wide = Math.max(2.4 * half, 0.035 * H), puff = Math.max(2 * half, 0.2 * H)
-    for (let j = 0; j < count; j++) {
+    for (let j = firstFrom(along, here - 3 * puff); j < count && along[j]! < here + 3 * puff; j++) {
       const away = Math.abs(along[j]! - here)
-      if (away > 4 * puff) continue
       gully[j] = Math.max(gully[j]!, born * Math.exp(-((away / wide) ** 2)))
       spray[j]! += born * (0.25 + 0.9 * Math.sqrt(size)) * s.frontFlow ** 0.5 * Math.exp(-((away / puff) ** 2))
     }
   }
-  for (const { at, half, deep } of notches)
-    for (let i = 0; i < count; i++) {
+  for (const { at, half, deep } of notches) {
+    const wide = 3 * half + 0.05 * H + 2 * step(Math.min(count - 1, firstFrom(along, at)))
+    for (let i = firstFrom(along, at - wide); i < count && along[i]! < at + wide; i++) {
       const away = Math.abs(along[i]! - at)
-      if (away > 6 * half + 0.2 * H) continue
       // The bed is as wide as the water, and never narrower than one column.
       const bed = Math.max(1.15 * half, 0.9 * step(i))
       dip[i] = Math.max(dip[i]!, deep * (1 - smooth(bed, bed + 0.035 * H + 0.4 * half, away)))
     }
+  }
   for (let i = 0; i < count; i++) rim[i]! -= dip[i]!
 
   const columns = new Float32Array(frontRoom.columns * frontStride.columns)
   const flat = Math.hypot(sun[0], sun[2]) || 1, rise = sun[1] / flat
   // The way to the sun, in the frame of the wall.
   const sx = (sun[0] * cos + sun[2] * sin) / flat, sz = (sun[2] * cos - sun[0] * sin) / flat
-  const spot = (x: number) => clamp((Math.atan(x / D / frontBend(x / D, lead)) + frontReach) / pace, 0, count - 1.001)
   for (let i = 0; i < count; i++) {
     const a = Math.max(0, i - 1), b = Math.min(count - 1, i + 1), dx = X[b]! - X[a]!, dz = Z[b]! - Z[a]!, n = Math.hypot(dx, dz)
     const nx = -dz / n, nz = dx / n
     // How high the capes toward the sun throw their shadow on this place.
     let shade = sun[1] <= 0 ? 1e4 : -0.2 * H
-    if (sun[1] > 0) for (let k = 0, d = 0.16 * H; k < 44 && shade < 1e4; k++, d *= 1.16) {
-      const x = X[i]! + nx * 0.14 * H + sx * d, z = Z[i]! + nz * 0.14 * H + sz * d, at = spot(x), j = Math.floor(at), f = at - j
+    // No edge is higher than 1.4 heights, so farther off nothing can reach here.
+    for (let k = 0, d = 0.16 * H, j = i; k < 44 && sun[1] > 0 && d * rise < 1.4 * H - shade; k++, d *= 1.16) {
+      const x = X[i]! + nx * 0.14 * H + sx * d, z = Z[i]! + nz * 0.14 * H + sz * d
+      while (j < count - 2 && X[j + 1]! < x) j++
+      while (j > 0 && X[j]! > x) j--
+      const f = clamp((x - X[j]!) / (X[j + 1]! - X[j]!))
       const top = mix(rim[j]!, rim[j + 1]!, f), over = top - d * rise
-      if (over <= shade || Math.abs(x) > 58 * D) continue
+      if (over <= shade || Math.abs(x) > X[count - 1]!) continue
       const into = mix(Z[j]!, Z[j + 1]!, f) - z
       if (into > 0) shade = Math.max(shade, over * smooth(0, 0.05 * H, into))
     }
