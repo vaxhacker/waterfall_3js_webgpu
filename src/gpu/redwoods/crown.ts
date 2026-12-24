@@ -97,7 +97,7 @@ export const crown: RedwoodPart = {
           const { height, length, radius } = tree, second = tree.wood === 'leader'
           for (const { h, turn, out, rise, curve, thick, radius: end, seed } of elders(tree, first)) {
             const at = trunkAt(tree, h)
-            arms.push({ x: at.x, y: at.y, z: at.z, radius: out * 2, row: [i, h, turn, out, rise, curve, thick, end, 0, 0, seed, 0] })
+            arms.push({ x: at.x, y: at.y, z: at.z, radius: out * 1.5, row: [i, h, turn, out, rise, curve, thick, end, 0, 0, seed, 0] })
           }
           // Young trees keep their branches lower down than the giants do.
           const old = second ? 0 : Math.min(1, Math.max(0, (radius / (.5 * s.redwoodGirth) - .3) / .45))
@@ -133,26 +133,26 @@ export const crown: RedwoodPart = {
           const fine = sun ? 14 : pixels / far * [.45, .6, 1, 1.3][level]!
           const near = !sun && !around && level > 0 && fine > 30, middle = !sun && !around && level > 0 && fine > 13
           if (kind !== shoot) {
-            const [columns, rows] = near ? [6, 12] : fine > 12 ? [4, 7] : [3, 4]
+            const [columns, rows] = near ? [8, 16] : fine > 12 ? [4, 8] : [3, 5]
             draw('limb', { quads: together * columns! * rows! }, [...part, columns!, rows!, 0, 0, long, base, kind, 1])
           } else if (fine < 7) continue
           const leaves = (cards: number, mesh: number, branches: number, size: number) => {
-            const quads = { quads: together * 2 * cards * mesh }, row = [...part, near ? 2 : middle ? 1 : 0, cards, branches, 0, long, base, kind, size]
+            const quads = { quads: together * (near ? 2 : 1) * cards * mesh }, row = [...part, near ? 2 : middle ? 1 : 0, cards, branches, Math.min(1, (fine - 24) / 8), long, base, kind, size]
             draw('spray', quads, row)
-            // Behind more fog than this, redSprayEdgeFS leaves every edge hard.
-            if (soft && near) draw('sprayEdge', quads, row)
+            if (soft && fine > 24) draw('sprayEdge', quads, row)
           }
           if (kind === dead) {
-            if (fine > 16) leaves(1, 3, 3, 1)
+            if (fine > 16) leaves(1, 2, 2, 1)
             continue
           }
           if (density <= 0) continue
           // Far away a limb shows fewer branches, each of them larger. The last
           // one grows in, so that nothing jumps when the camera moves.
-          const most = (kind === shoot ? 4 : round ? 10 : 9) * Math.min(1.5, density), share = Math.min(1, Math.max(.36, (fine / 13) ** .8))
-          const branches = Math.max(1, most * share), size = Math.min(1.45, share ** -.42)
+          const lean = level > 1 || sun ? 1 : .62
+          const most = (kind === shoot ? 4 : round ? 10 : 9) * lean * Math.min(1.5, density), share = Math.min(1, Math.max(.45, (fine / 13) ** .8))
+          const branches = Math.max(1, most * share), size = Math.min(1.45, (share * lean) ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
-          leaves(round ? near ? 13 : 5 : near ? 13 : middle ? 7 : 2, mesh, branches, size)
+          leaves(round ? near ? level > 1 ? 13 : 9 : 5 : near ? level > 1 ? 13 : 9 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size)
           if (sun || around || !(near || middle && fine > 22 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind, 1])
         }

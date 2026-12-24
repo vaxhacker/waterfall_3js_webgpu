@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three'
 import type { Settings } from '../../sim/settings'
+import type { Giant } from './floor'
 import type { Land, Redwood } from './sites'
 
 /** The camera, the pool's mirror, the sun's depth map, and the small
@@ -47,6 +48,8 @@ export interface Grove {
   s: Settings
   /** Standing trees, second tops, stumps and logs. A row names one by its place in this list. */
   wood: readonly Redwood[]
+  /** The old tree that lies on the floor. */
+  giant: Giant | undefined
   sequoia: boolean
   /** Height of the bare ground at a place. */
   land: Land
@@ -63,6 +66,8 @@ export interface Sight {
   level: number
   /** Whether a ball can be in the picture. */
   sees(x: number, y: number, z: number, radius: number): boolean
+  /** Say that more is to come. Otherwise nobody asks again until the view or the grove changes. */
+  unfinished(): void
 }
 /** Draw one instance. Name the nearest first. */
 export type Draw = (pass: string, mesh: Mesh, row: readonly number[]) => void

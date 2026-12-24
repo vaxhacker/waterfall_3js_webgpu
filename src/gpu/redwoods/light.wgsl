@@ -26,6 +26,7 @@ fn redDamp(p:vec3f,n:vec3f,up:f32,reach:f32)->f32{
   let toward=normalize(vec3f(red.place.x,0.,red.place.y)-vec3f(p.x,0.,p.z)+vec3f(1e-4));
   return saturate(.30+.36*dot(n,toward)+.6*max(0.,n.y)+.5*exp(-max(0.,up)/max(.1,reach)));
 }
+const RED_SNOW=vec3f(.76,.85,.92);
 // Snow that lies on a face, from the scene's Frost.
 fn redSnow(n:vec3f,hold:f32)->f32{
   return red.place.z*smoothstep(.40,.72,n.y+.35*(hold-.5)+.25*red.place.z);
@@ -41,10 +42,11 @@ fn redSky(p:vec3f,n:vec3f)->vec3f{
   let far=length(way);
   let side=.5+.5*dot(n,normalize(way+vec3f(0.,3.+.55*far,0.)));
   let mouth=.44*side*side*(.35+.65*exp(-far/26.));
-  let cold=skyTint()*mix(.42+.20*n.y,.075+.045*n.y+mouth,shut);
+  let cold=skyTint()*mix(vec3f(1.),vec3f(.90,.98,1.10),shut)*mix(.42+.20*n.y,.075+.045*n.y+mouth,shut);
   // Light that has come down through leaves, and off the brown floor.
   let warm=vec3f(.150,.128,.085)*(.75-.35*n.y)*mix(1.,.36,shut);
-  return (cold+warm)*(.33+.67*g.ambient.x);
+  // The eye opens at night, so that the trunks do not sink into black.
+  return (cold+warm)*(.33+.67*g.ambient.x)*select(1.,1.+.7*shut,g.scene.y==2.);
 }
 fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
@@ -59,6 +61,9 @@ fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   lit+=day*min(ggx(n,view,m.rough,.034),2.)*m.gloss*m.open;
   // Sun on the ground and on the other trunks warms the shaded side.
   lit+=m.paint*lightColor()*mix(.030,.016,g.redwoods.x)*open*(.6-.4*nl);
+  // So does the bright fog on the side of the sun, even where no shaft falls.
+  let toward=saturate((nl+.30)/1.30);
+  lit+=m.paint*lightColor()*.062*g.redwoods.x*(.45+.55*saturate(28.*g.redwoods.y))*open*toward*toward;
   lit+=(rig(p,n,view,m.paint,m.rough)+fireLight(p,n,view,m.paint,m.rough))*m.open;
   // Neon plants glow along their outlines, as palms and roots do.
   if(g.neonPalm.x>0.){
