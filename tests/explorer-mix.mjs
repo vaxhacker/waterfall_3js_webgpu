@@ -219,7 +219,7 @@ export async function checkMixThemes(page) {
   if (!await panel.locator('aside').count()) await panel.locator('.options').click()
   const themes = await app.evaluate(async (el) => {
     const { theme } = el.editable
-    el.openInstrument('interface')
+    el.jumps.toApp('interface')
     await el.updateComplete
     return { theme }
   })

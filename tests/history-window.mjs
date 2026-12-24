@@ -27,7 +27,7 @@ export async function checkHistory(page, picture = async () => {}) {
   const start = await now()
 
   // A drag on a slider is one step, however many values it passes.
-  await app.evaluate((el) => el.openInstrument('pour'))
+  await app.evaluate((el) => el.jumps.toApp('pour'))
   const pour = page.locator('studio-window#pour')
   const slider = pour.locator('input[type=range]').first()
   await slider.waitFor()

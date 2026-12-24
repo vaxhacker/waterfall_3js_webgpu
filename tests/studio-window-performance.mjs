@@ -235,10 +235,10 @@ async function run() {
       el.windows.toggle('skip')
       el.tool('Orbit')
     })
-    await app.evaluate((el) => el.openInstrument('designer'))
+    await app.evaluate((el) => el.jumps.toApp('designer'))
     await measure('Designer')
-    await app.evaluate((el) => el.openInstrument('droplets'))
-    await app.evaluate((el) => el.openInstrument('suno'))
+    await app.evaluate((el) => el.jumps.toApp('droplets'))
+    await app.evaluate((el) => el.jumps.toApp('suno'))
     await measure('Three windows')
     await app.evaluate((el) => el.windows.toggle('mixer'))
     await measure('Three + Mixer')
@@ -246,7 +246,7 @@ async function run() {
       for (const id of ['suno', 'droplets', 'designer']) el.windows.toggle(id)
     })
     await measure('Mixer')
-    await app.evaluate((el) => el.openInstrument('demo'))
+    await app.evaluate((el) => el.jumps.toApp('demo'))
     await measure('SCENE.EXE + Mixer')
     await app.evaluate((el) => {
       for (const id of ['demo', 'mixer']) el.windows.toggle(id)
@@ -479,7 +479,7 @@ async function checkResume(app, page) {
       verify()
     }
     await desk.show('Master')
-    await el.openInstrument('synth')
+    await el.jumps.toApp('synth')
   })
   const button = app
     .locator('studio-window#synth synth-studio')
@@ -503,7 +503,7 @@ async function checkGlass(app, page, appearance) {
     el.windows.apps = new Set()
     el.windows.set('mixer', false)
     el.canvas.style.background = 'repeating-linear-gradient(36deg,#18d 0 15px,#fd5 15px 30px)'
-    await el.openInstrument('orbita')
+    await el.jumps.toApp('orbita')
   })
   const panel = app.locator('studio-window#orbita')
   const frame = panel.locator('section.glass').first()
@@ -704,7 +704,7 @@ async function checkStack(app, page, appearance) {
   assert.deepEqual(await covered(), [])
   await appearance({ glassBlur: 21 })
   assert.deepEqual(await covered(), behind)
-  await app.evaluate(async (el) => el.openInstrument('agate'))
+  await app.evaluate(async (el) => el.jumps.toApp('agate'))
   const behindAgate = await covered()
   // The Rivet rack can extend below Agate. Keep the part that protrudes live.
   const rivet = app.locator('studio-window#drums')
@@ -793,7 +793,7 @@ async function checkExposedMeters(app, shell) {
   })
   await next()
   assert.equal(await shown(), false)
-  await app.evaluate((el) => el.openInstrument('agate'))
+  await app.evaluate((el) => el.jumps.toApp('agate'))
   await next()
   assert.equal(await shown(), true)
   assert.equal(await before.evaluate((node) => node.isConnected), true)

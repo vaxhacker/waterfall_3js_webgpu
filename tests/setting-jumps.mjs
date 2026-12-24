@@ -296,7 +296,7 @@ export async function checkJumpOrder(browser) {
     // The same jump from another window opens the setting without a ring.
     document.querySelector('setting-spotlight')?.remove()
     app.windows.front = 'designer'
-    app.instrumentFromSearch(new CustomEvent('open-apps', { detail: 'moon' }))
+    app.jumps.toOwner(new CustomEvent('open-apps', { detail: 'moon' }))
     await wait(900)
     if (document.querySelector('setting-spotlight')) wrong.push('a jump from outside Explorer drew a ring')
     if (app.windows.front === 'designer') wrong.push('a jump from outside Explorer went nowhere')

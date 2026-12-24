@@ -197,7 +197,7 @@ async function checkWorksSettings(app) {
       const { settings } = el.shadowRoot.querySelector('#hall instrument-view')
       return { keys: Object.keys({ ...settings }).length, bays: { ...settings }.hallBays, works: settings.worksEnabled }
     }
-    await el.openInstrument('hall')
+    await el.jumps.toApp('hall')
     try {
       return { before: Object.keys(before).length, off: await seen(false), on: await seen(true) }
     } finally {

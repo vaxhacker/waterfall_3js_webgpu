@@ -7,7 +7,6 @@ import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
-import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, finitePatch, isolatedAudioEdit } from './sim/recipe'
 import { riverView } from './sim/river-view'
@@ -46,12 +45,7 @@ import './ui/mixer'
 import './ui/volume-panel'
 import './ui/color-console'
 import type { ColorConsole } from './ui/color-console'
-import type { SoundMixer } from './ui/mixer'
-import type { SettingsExplorer } from './ui/settings-explorer'
 import type { VolumePanel } from './ui/volume-panel'
-import type { Field } from './ui/fields'
-import { unassignedMacro } from './sim/macros'
-import { settingLabel } from './ui/catalog'
 import { LoadedScenes, sceneToken, type SceneOwner } from './ui/loaded-scenes'
 import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
@@ -61,13 +55,7 @@ import { streamTitles } from './ui/titles/stream-titles'
 import { TitlePreview } from './ui/titles/title-preview'
 import { TourTitles } from './ui/titles/tour-titles'
 import './ui/title-overlay'
-import { JumpLine } from './ui/jump-line'
-import { lift } from './ui/lift'
-import { revealSetting, type Landing } from './ui/reveal'
-import { appFor } from './ui/setting-place'
-import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
 import { SettingGlides, type Glides } from './ui/setting-glides'
-import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
@@ -126,12 +114,10 @@ import './ui/pour'
 import './ui/skipping'
 import './ui/tip'
 import './ui/studio-window'
-import { WindowController, type StudioId, type WindowId, type WindowShell } from './ui/window-controller'
+import { WindowController, type WindowId, type WindowShell } from './ui/window-controller'
 import { smallScreen } from './ui/small-screen'
-import { sensorRoute } from './ui/sensor-layout'
-import type { SensorStudio } from './ui/sensor-studio'
+import { JumpController, type JumpShell } from './ui/jump-controller'
 import './ui/sidechain'
-import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
 import type { SentSurge } from './ui/lip-launcher'
 import type { PoolTap } from './ui/pool-basin'
@@ -142,7 +128,7 @@ import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import { definitionOf } from './ui/apps'
 import type { SceneVisit } from './ui/encascada/scene-visit'
-import { instrumentEntry, instrumentFor, instruments, isOpaque, type InstrumentId } from './ui/instrument-catalog'
+import { instruments, isOpaque, type InstrumentId } from './ui/instrument-catalog'
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -219,7 +205,7 @@ interface WindowView {
   scene: string | number
 }
 
-export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, WindowShell {
+export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, WindowShell, JumpShell {
   static override styles = shellStyles
   readonly lab = new Lab()
  private readonly pictures = new ScenePictures(
@@ -460,7 +446,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
   private readonly edits = new EditHistoryController(this)
   readonly probe = new ProbeController(this)
-  private readonly windows = new WindowController(this)
+  readonly windows = new WindowController(this)
+  private readonly jumps = new JumpController(this)
   private readonly events = new EventWatch(this, () => {
     const { lab } = this
     return {
@@ -818,6 +805,12 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
   private get loadedScene() {
     // A morph moves every setting by itself. Compare again once it arrives.
     return this.track.active ? this.editable : this.loadedScenes.of(this.sceneOwner, this.editable)
+  }
+  // For a jump to a setting of the mix.
+  async unfoldMix() {
+    if (this.mixCollapsed) this.openMix()
+    await this.updateComplete
+    return this.fader
   }
   private openMix(target?: number) {
     const { lab } = this
@@ -1373,11 +1366,6 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
       // Private windows refuse.
     }
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
-    // A route editor in any window should name the connected input's lanes.
-    for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
-    this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
-    this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
-    this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
     this.addEventListener('pointerdown', (e) => {
       this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
     }, { capture: true })
@@ -1538,7 +1526,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     }, 3200)
     this.requestUpdate()
   }
-  private dismissHint(message: string) {
+  dismissHint(message: string) {
     if (!message || this.message !== message) return
     clearTimeout(this.timer)
     this.message = ''
@@ -1581,6 +1569,14 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     this.popup = null
     this.updateLayout()
   }
+  // What an app in its window asks for.
+  private readonly beginLensPick = this.probe.askLens
+  private readonly showInstrument = ({ detail }: CustomEvent<InstrumentId>) => this.jumps.toApp(detail)
+  private readonly instrumentFromSearch = this.jumps.toOwner
+  private readonly openMixer = this.jumps.toMixer
+  private readonly openColor = this.jumps.toColor
+  private readonly openMacros = this.jumps.toMacros
+
   private readonly previewInstrument = (id: AppId) => {
     const lab=this.lab
     if (id === 'timeline') return html`<tour-editor preview></tour-editor>`
@@ -1614,9 +1610,9 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
       this.showControls()
       this.score.showWidget()
     } else if (id === 'timeline') void this.editTour()
-    else if (id === 'color' || id === 'mixer' || id === 'input') void this.openStudio(id)
+    else if (id === 'color' || id === 'mixer' || id === 'input') void this.jumps.toWindow(id)
     else if (isToolApp(id)) this.editTool(id)
-    else void this.openInstrument(id)
+    else void this.jumps.toApp(id)
   }
   private readonly readOpenApps = (): ReadonlySet<AppId> => {
     const open = this.windows.listed
@@ -1644,83 +1640,6 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     const button = id === 'speed' ? '.speed button' : `[data-editor="${id}"]`
     this.renderRoot.querySelector<HTMLButtonElement>(button)?.focus({ preventScroll: true })
   }
-  /** Jumps in the order they were asked for. */
-  private readonly jumps = new JumpLine()
-  private guidance = ''
-  private guide(message: string) {
-    this.guidance = message
-    this.hint(message)
-    explain(message)
-  }
-  private runJump(place: string, go: (current: () => boolean) => Promise<void>) {
-    // A second jump may need no explanation. Retire the last one without
-    // clearing an unrelated notice that has arrived in the meantime.
-    this.dismissHint(this.guidance)
-    this.guidance = ''
-    const fromExplorer = this.windows.isOpen('explorer') && this.windows.front === 'explorer'
-    this.fromExplorer = fromExplorer
-    return this.jumps.run(place, async (current) => {
-      ringJump(fromExplorer)
-      try {
-        await go(current)
-      } finally {
-        if (current()) ringJump(false)
-      }
-      // The editor may have arrived since and made the window taller.
-      if (current()) this.clearExplorer(this.renderRoot.querySelector<StudioWindow>('studio-window#' + place))
-    })
-  }
-  /** The last jump started in Explorer, which stays in view. */
-  private fromExplorer = false
-  private clearExplorer(panel: StudioWindow | null | undefined) {
-    const explorer = this.fromExplorer && this.windows.isOpen('explorer') && !smallScreen() ? this.renderRoot.querySelector('#explorer') : undefined
-    if (explorer && panel !== explorer) panel?.beside(explorer)
-  }
-  private openInstrument(id: InstrumentId, field?: Field) {
-    return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
-  }
-  private async showInstrumentAt(id: InstrumentId, field: Field | undefined, current: () => boolean) {
-    const panel = await this.windows.showApp(id)
-    this.clearExplorer(panel)
-    const view = panel?.querySelector<LitElement>('instrument-view')
-    if (view && field) {
-      await view.updateComplete
-      if (!current()) return
-      const sensor = view.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
-      const sensed = await sensor?.reveal(field)
-      if (sensed) return this.landed(field, sensed)
-      const motor = view.shadowRoot?.querySelector<import('./ui/orrery').OrreryStudio>('orrery-studio')
-      const turned = await motor?.reveal(field)
-      if (turned) return this.landed(field, turned)
-      const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
-      if (designer && await designer.reveal(field)) return
-      const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand | import('./ui/spheres-studio').SpheresStudio>('chroma-flow, grip-hand, spheres-studio')
-      const falls = view.shadowRoot?.querySelector<import('./ui/whitewater-studio').WhitewaterStudio>('whitewater-studio')
-      if (falls && await falls.reveal(field)) return
-      if (device && await device.reveal(field)) return
-      const worlds = view.shadowRoot?.querySelector<import('./ui/wrlds-studio').WrldsStudio>('wrlds-studio')
-      const placed = await worlds?.reveal(field)
-      if (placed) return this.landed(field, placed)
-      const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
-      if (beam && await beam.reveal(field)) return
-      const drift = view.shadowRoot?.querySelector<import('./ui/dryft').DryftStudio>('dryft-studio')
-      const drifted = await drift?.reveal(field)
-      if (drifted) return this.landed(field, drifted)
-      // The windows edit the active A/B side, so its own switches decide
-      // which control stands in for a setting that is out of play.
-      const { focus, hint } = (takenOver(field, this.editable) ? settingEntry : instrumentEntry)(field, this.editable)
-      const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
-      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
-      // The radio that enables the river is intentionally unchecked on Direct feed.
-      const option = focus === 'riverEnabled' ? 'River channel' : undefined
-      const found = pages ? await pages.reveal(focus) : await revealSetting(view, focus, option)
-      // The window was closed, or its editor could not load and says so.
-      if (!view.isConnected || !studiosReady() || !current()) return
-      if (!found) this.missed(field)
-      else if (hint) this.guide(hint)
-      else this.landed(field, found)
-    }
-  }
   /** Use the same scene load as the library. Include any selected sun height
    * in the scene Explorer remembers. On a phone, fold the book to show it. */
   private visitScene = (event: CustomEvent<SceneVisit>) => {
@@ -1735,77 +1654,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
     if (book && smallScreen()) book.folded = true
   }
-  /** Blending is a choice about the scene. Without a mix, show its button. */
-  private openSecondScene(field: Field) {
-    return this.runJump('scene-crossfader', async (current) => {
-      if (!this.lab.crossfader) return this.offerMix()
-      if (this.mixCollapsed) this.openMix()
-      await this.updateComplete
-      const found = await this.fader?.reveal(field)
-      if (current()) this.landed(field, found)
-    })
-  }
-  private offerMix() {
-    const button = this.renderRoot.querySelector<HTMLElement>('.mix-launch')
-    const bar = button?.closest<HTMLElement>('.top')
-    if (bar) lift(bar)
-    if (button) spotlight(button)
-    if (button) focusWindow(button)
-    this.guide('Start an A/B mix to set this.')
-  }
-  /** A jump that ends at an open window without its control says so. */
-  private missed(field: Field) {
-    this.guide(`${settingLabel(field)} has no control on show in this window right now.`)
-  }
-  /** So does one that ends on a stand-in, or on a control that is idle. */
-  private landed(field: Field, found: Landing | undefined) {
-    if (!found) this.missed(field)
-    else if (typeof found === 'string') this.guide(found)
-  }
-  /** Every setting has a place in Explorer. While an app holds the choice that
-   * gives this one back, that app is the way in. */
-  private openExplorer(event: CustomEvent<Field>) {
-    if (takenOver(event.detail, this.editable)) return this.instrumentFromSearch(event)
-    // Another choice can keep it idle. Go to that one, and say what to do.
-    const { focus, hint } = settingEntry(event.detail, this.editable)
-    return this.jumpInto('explorer', focus, async (panel, field) =>
-      await panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field) ? hint ?? true : false)
-  }
-  private instrumentFromSearch(event: CustomEvent<Field>) {
-    const id = takenOver(event.detail, this.editable) ?? appFor(event.detail, this.editable)
-    if (id) void this.openInstrument(id, event.detail)
-    else if (heldInExplorer(event.detail, this.editable)) void this.openExplorer(event)
-  }
-  private async openInput(destination: InputDestination) {
-    if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
-      return this.openInstrument('sensor', destination)
-    if (destination && typeof destination === 'object' &&
-      sensorRoute(this.editable.chainLanes[destination.target] ?? 0, this.lab.chain.mode === 'Water')) {
-      await this.openInstrument('sensor')
-      const view = this.renderRoot.querySelector<LitElement>('#sensor instrument-view')
-      await view?.updateComplete
-      await view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')?.openTarget(destination.target)
-      return
-    }
-    return this.runJump('input', async (current) => {
-      const panel = await this.windows.show('input')
-      if (!current()) return
-      this.clearExplorer(panel)
-      const found = await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
-      if (typeof destination === 'string' && current()) this.landed(destination, found)
-    })
-  }
-  /** Like the other apps, it opens beside an Explorer in front. */
-  private openStudio(id: StudioId, then?: (panel: StudioWindow | null) => void) {
-    // An open window can still be behind the scene library or Help.
-    this.showControls()
-    return this.runJump(id, async () => {
-      const panel = await this.windows.show(id)
-      then?.(panel)
-    })
-  }
   private editTour(tour?: Tour) {
-    return this.openStudio('timeline', (panel) => {
+    return this.jumps.toWindow('timeline', (panel) => {
       if (tour) panel?.querySelector<TourEditor>('tour-editor')?.open(tour)
     })
   }
@@ -1846,23 +1696,6 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     const panel = await this.windows.show('color')
     return panel?.querySelector<ColorConsole>('color-console')
   }
-  private jumpInto(id: StudioId, field: Field | null, reveal: (panel: StudioWindow | null, field: Field) => Promise<Landing> | undefined) {
-    return this.runJump(id, async (current) => {
-      const panel = await this.windows.show(id)
-      if (!field || !current()) return
-      this.clearExplorer(panel)
-      const found = await reveal(panel, field)
-      if (current()) this.landed(field, found)
-    })
-  }
-  private openColor = (event: CustomEvent<Field | null>) =>
-    this.jumpInto('color', event.detail, (panel, field) => panel?.querySelector<ColorConsole>('color-console')?.reveal(field))
-  private openMixer = (event: CustomEvent<Field | null>) =>
-    this.jumpInto('mixer', event.detail, (panel, field) => panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(field))
-  private openMacros = (event: CustomEvent<Field | null>) => this.jumpInto('macros', event.detail, async (panel, field) => {
-    const rack = panel?.querySelector<LitElement>('scene-macros')
-    return rack ? await revealSetting(rack, field) || (unassignedMacro(this.editable, field) && `This scene does not use ${settingLabel(field)}.`) : false
-  })
   private async showMath(e?: MouseEvent) {
     this.math = !this.math
     if (this.math) this.windows.uncover()
@@ -1914,7 +1747,6 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
   }
   // The windows of settings hold the tour as it was written, not as the list has it.
   private startTour = ({ detail }: CustomEvent<Tour>) => this.playTour(withKeptFollow(tours.find(({ name }) => name === detail.name) ?? detail))
-  private showInstrument = (event: CustomEvent<InstrumentId>) => this.openInstrument(event.detail)
   private testSplash = () => this.splashAt()
   private splashAt(x = -0.5, z = 3.35) {
     this.lab.sim.splash(new Vector3(x, 0, z), this.lab.live)
@@ -2074,7 +1906,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     const tool = toolForApp(id)
     if (tool) return this.tool(tool, 'hold')
     if (id === 'loupe' && !this.magnifying) this.toggleLoupe()
-    void this.openInstrument(id)
+    void this.jumps.toApp(id)
   }
   private tool(tool: Tool, gesture: 'tap' | 'hold' | 'shortcut' = 'shortcut') {
     this.stopLoupe()
@@ -2083,7 +1915,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     this.windows.uncover()
     if (gesture === 'hold') {
       this.message = ''
-      void this.openInstrument(toolIds[tool])
+      void this.jumps.toApp(toolIds[tool])
       return
     }
     this.popup = null
@@ -2507,7 +2339,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
           @toggle-window=${() => this.windows.toggle('explorer')}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu(live)}
         ${this.presenting ? nothing : html`<on-air-light .broadcast=${this.broadcast}
-          @open-stream=${() => void this.openInstrument('onair')}></on-air-light>`}
+          @open-stream=${() => void this.jumps.toApp('onair')}></on-air-light>`}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
@@ -2602,7 +2434,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
         <div class="speed">
           <button
             title="Time scale" aria-label="Time scale"
-            @click=${() => this.openInstrument('speed')}
+            @click=${() => this.jumps.toApp('speed')}
           >
             ${live.timeScale.toFixed(2)}× ${icon('clock', 15)}
           </button>
@@ -2620,7 +2452,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
       aria-keyshortcuts=${name === 'undo' ? 'Control+Z Meta+Z' : 'Control+Shift+Z Meta+Shift+Z'}
       data-tip=${`${label}${what ? ` ${what}` : ''} · Hold for History`}
       aria-description="Hold or press ↓ to open the history."
-      ${holdAction(() => void this.openInstrument('history'))} @click=${() => edits[name]()}>${icon(name, size)}</button>`
+      ${holdAction(() => void this.jumps.toApp('history'))} @click=${() => edits[name]()}>${icon(name, size)}</button>`
   }
   private readHelp(section: 'Controls' | 'Changes' | 'Credits') {
     const back = this.helpSection
@@ -2866,9 +2698,9 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
-            @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
+            @open-color=${this.jumps.toColor} @open-apps=${this.jumps.toOwner}
             @open-instrument=${this.showInstrument}
-            @open-macros=${this.openMacros} @open-mixer=${this.openMixer}
+            @open-macros=${this.jumps.toMacros} @open-mixer=${this.jumps.toMixer}
             @restart-recipe=${this.restartRecipe}
             @test-splash=${this.testSplash} @test-skip=${this.testSkip}
             @reset-patterns=${this.resetPatterns} @hearth-action=${this.hearthAction}
@@ -2942,9 +2774,9 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
                       .settings=${lab.crossfader ? seen.frame() : seen.live}
                       @play-tour=${this.startTour}
-                      @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
-                      @open-macros=${this.openMacros}
-                      @open-mixer=${this.openMixer} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
+                      @open-color=${this.jumps.toColor} @open-apps=${this.jumps.toOwner}
+                      @open-macros=${this.jumps.toMacros}
+                      @open-mixer=${this.jumps.toMixer} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </side-chain>
                   </studio-window>` : nothing)}
                 ${
@@ -2955,7 +2787,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
                       ?hidden=${away}>
                     <sound-mixer
                       .base=${seen.base} .scene=${seen.scene}
-                      @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}
+                      @open-instrument=${this.showInstrument}
                       @rhythm-clock=${(e: CustomEvent<(read: () => number) => void>) =>
                         e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
@@ -3029,7 +2861,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
                       @reset-shot=${() => this.change(new CustomEvent('tune', {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
-                      .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.probe.askLens} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
+                      .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>

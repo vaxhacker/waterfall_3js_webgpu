@@ -16,7 +16,7 @@ export async function checkBookWindow(page) {
   const box = app.locator('studio-window#encascada')
   const book = box.locator('encascada-book')
   const open = async () => {
-    await app.evaluate(el => el.openInstrument('encascada'))
+    await app.evaluate(el => el.jumps.toApp('encascada'))
     await book.getByRole('navigation', { name: 'Encyclopedia' }).waitFor()
   }
   const nav = name => book.getByRole('navigation', { name: 'Encyclopedia' }).getByRole('button', { name, exact: true })
@@ -143,9 +143,9 @@ export async function checkBookOffline(browser, url) {
     })
     assert.ok(!await app.evaluate(el => el.error))
     await sizeBook(page, app, 1280, 800)
-    await app.evaluate(el => el.openInstrument('orrery'))
+    await app.evaluate(el => el.jumps.toApp('orrery'))
     await app.locator('#orrery instrument-view orrery-studio').waitFor()
-    await app.evaluate(el => el.openInstrument('encascada'))
+    await app.evaluate(el => el.jumps.toApp('encascada'))
     const box = app.locator('studio-window#encascada')
     const book = box.locator('encascada-book')
     const index = book.locator('article-index')

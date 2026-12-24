@@ -261,7 +261,7 @@ export async function checkLisp(page) {
  * when another one loads. */
 export async function checkLispScene(page) {
   const app = page.locator('cascade-lab')
-  await app.evaluate((el) => el.openInstrument('lisp'))
+  await app.evaluate((el) => el.jumps.toApp('lisp'))
   const lisp = page.locator('studio-window#lisp lisp-listener')
   const input = lisp.getByLabel('Lisp', { exact: true })
   const say = async (text) => {

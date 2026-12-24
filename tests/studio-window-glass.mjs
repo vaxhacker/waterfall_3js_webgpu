@@ -105,7 +105,7 @@ export async function checkStudioGlass(source) {
         return el.errors
       }
       await el.windows.show('mixer')
-      await el.openInstrument('demo')
+      await el.jumps.toApp('demo')
     })
     await expectFeed(1)
     assert.ok(await glass.evaluate(el => el.hasAttribute('layered')))
