@@ -82,6 +82,9 @@ export class PanFordStudio extends InstrumentPanel {
   private readonly load = ({ detail }: CustomEvent<string>) => {
     const recipe = recipes.find(({ name }) => name === detail)!
     this.tune(recipe.resolve(this.stored))
+    // The note that a new pitch plays in a gap would be a second one here.
+    clearTimeout(this.waiting)
+    this.waiting = 0
     emit(this, 'recipe-applied', recipe.name)
     // Hear it from its first note.
     emit(this, 'begin-voice', undefined)

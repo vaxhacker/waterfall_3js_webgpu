@@ -111,6 +111,7 @@ const { outputFiles } = await build({
       export { InstrumentMenu } from './src/ui/instrument-menu'
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
+      export { PanFordStudio } from './src/ui/pan-ford'
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
       export const labDocument = document
@@ -142,7 +143,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3114,6 +3115,24 @@ test('SCRIPTURE lets go of the chosen word when another reading is on show', () 
   assert.equal(show({ audioScriptureCut: 15 }), 20)
   studio.frame = { cut: 40, status: 'waiting' }
   assert.equal(show({}), -1)
+})
+
+test('a preset of PAN•FORD picked in a gap plays one first note, and a new pitch still plays one', async (t) => {
+  const { setTimeout: never } = labWindow
+  labWindow.setTimeout = setTimeout
+  t.after(() => { labWindow.setTimeout = never })
+  const studio = new PanFordStudio(), sent = []
+  Object.defineProperty(studio, 'isConnected', { value: true })
+  studio.settings = studio.base = { ...m.preset(0), audioLevel: 60, audioPanFord: 60 }
+  Object.assign(studio, { running: true, readVoice: () => ({ time: 1, sounding: false }) })
+  for (const name of ['begin-voice', 'instrument-note']) studio.addEventListener(name, () => sent.push(name))
+  const later = () => new Promise((resolve) => { setTimeout(resolve, 80) })
+  studio.load({ detail: 'Far bank' })
+  await later()
+  assert.deepEqual(sent, ['begin-voice'])
+  studio.choose('audioPanFordRoot', 7)
+  await later()
+  assert.deepEqual(sent, ['begin-voice', 'instrument-note'])
 })
 
 test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {
