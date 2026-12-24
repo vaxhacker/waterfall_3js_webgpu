@@ -153,7 +153,11 @@ fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
 fn gridPosition(ij:vec2i,n:u32)->vec2f {
   return (vec2f(ij)/f32(n)-0.5)*g.pool.x+vec2f(0.,g.pool.y);
 }
-@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {return waveVertex(id);}
+@vertex fn poolVS(@builtin(vertex_index) id:u32)->Pool {
+  var o=waveVertex(id);
+  if(atLake()){o.film=lakeDepth(id);}
+  return o;
+}
 fn waveVertex(id:u32)->Pool {
   let n=u32(g.detail.x);
   let ij=vec2i(i32(id%(n+1u)),i32(id/(n+1u)));
@@ -649,7 +653,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let l=shadow(p);
   var volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
   if(atLake()&&g.scene.w==0.){
-    let body=lakeBody(length(end-p),p.y-end.y,l,tint,smoothstep(20.,60.,length(g.eye.xyz-p)));
+    let body=lakeBody(min(length(end-p),v.film/max(.35,-dir.y)),v.film,l,tint,smoothstep(20.,60.,length(g.eye.xyz-p)));
     trans=mix(trans,body.through,water);
     volume=mix(volume,body.glow,water);
   }
@@ -676,7 +680,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let reflectedDir=reflect(-view,n);
   let mu=abs(dot(view,n));
   let f0=pow((g.fluid.w-1.)/(g.fluid.w+1.),2.);
-  let fresnel=schlick(f0,mu);
+  var fresnel=schlick(f0,mu);
+  if(atLake()){fresnel=schlick(f0,lakeSheen(mu,open))-.06;}
   var offset=vec2f(n.x,-n.z)*.19;
   if((ingredientShare(0.)+ingredientShare(2.)+ingredientShare(3.)+g.sugar.w>0.)&&(g.style.x==3.||g.style.x==4.)){
     // Project the ray into the Y-mirrored scene so waves still bend the
@@ -710,7 +715,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     if(atLake()){
       // Unseen waves draw a reflection out toward the viewer.
       let reach=vec2f(0.,min(.09,.5*sqrt(open.z+.0016)));
-      reflected=.3*reflected+.25*mirrorAt(sampleUV+.45*reach)+.25*mirrorAt(sampleUV-.45*reach)+.2*mirrorAt(sampleUV+reach);
+      reflected=.3*reflected+.25*mirrorAt(sampleUV+.45*reach)+.25*mirrorAt(sampleUV-.45*reach.yx-.3*reach)+.2*mirrorAt(sampleUV+reach+.3*reach.yx);
+      // Steeper waves show the sky higher up.
+      reflected=mix(reflected,environment(normalize(reflectedDir+vec3f(0.,.3,0.)),.3),.35*water);
     }
   }
   let metal=phaseShare(2.,phases.weights);
@@ -1088,7 +1095,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // The post stage sees the depth of the submerged curtain. Carry foam
   // opacity in the fractional part of water tag 1 so it cannot cast
   // vertical occlusion streaks on the roller. The probe rounds to 1.
-  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,select(0.,water,falling));
+  let waterTag=1.+.25*max(sat(2.32*v.roller.x)*foam,select(0.,water,falling||atLake()));
   if(join>0.){
     let curtain=textureLoad(opaque,vec2i(v.pos.xy),0);
     let rise=v.roller.x*(.04+.21*turbulence)*foam;

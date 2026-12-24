@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export * from './src/sim/modulation'
       export * from './src/sim/audio-design'
       export * from './src/sim/insert-design'
+      export { scriptureWordsDefaults } from './src/sim/scripture-words'
       export * from './src/sim/sidechain'
     `,
     resolveDir: '.',
@@ -31,6 +32,7 @@ const {
   shuffleDefaults,
   audioDefaults,
   insertDefaults,
+  scriptureWordsDefaults,
   chainDefaults,
   modulate,
   assignable,
@@ -41,6 +43,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     ...Object.values(lockGroups).flat(),
     ...Object.keys(audioDefaults),
     ...Object.keys(insertDefaults),
+    ...Object.keys(scriptureWordsDefaults),
     'effectChains',
     ...Object.keys(chainDefaults),
     'size',
@@ -186,4 +189,17 @@ test('generated motion uses signed assignable routes, preserves sidechain routin
     assert.equal(mix.settings.audioLevel, source.audioLevel)
     assert.equal(mix.settings.audioRoot !== s.audioRoot || mix.settings.audioBeat !== s.audioBeat, true)
   }
+})
+
+test('wild rolls every kind of surge, and a scene without surges rolls none', () => {
+  const kinds = new Set(), shape = ['surgeKind', 'surgeWidth', 'surgeEdge', 'surgeTail', 'surgeBetween', 'surgeBreak', 'surgeSway']
+  for (let i = 0; i < 160; i++) {
+    const { settings: s } = randomScene(preset(0), { ...shuffleDefaults, wild: true, seed: `surge ${i}` })
+    validateSettings(s)
+    if (s.realSurges > 0 && s.realHeight > 6.4) kinds.add(s.surgeKind)
+    else for (const key of shape) assert.equal(s[key], defaults[key], key)
+  }
+  assert.equal(kinds.size, 7)
+  const { settings: calm } = randomScene(preset(0), { ...shuffleDefaults, wild: false, seed: 'calm' })
+  for (const key of shape) assert.equal(calm[key], defaults[key], key)
 })

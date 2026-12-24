@@ -111,12 +111,19 @@ export function fieldScans() {
   if (!scans) throw Error('Landscape scans have not loaded.')
   return scans
 }
-export async function loadScans() {
-  if (scans) return
+export const hasScans = () => !!scans
+async function download() {
   if (typeof geometry !== 'string') throw Error('Missing landscape scans.')
   const response = await fetch(geometry)
   if (!response.ok) throw Error('Unable to load landscape scans.')
   scans = decode(new Uint8Array(await response.arrayBuffer()))
+}
+let loading: Promise<void> | undefined
+/** Everyone who asks shares one download. After a failure the next one tries again. */
+export function loadScans(): Promise<void> {
+  if (scans) return Promise.resolve()
+  loading ??= download().finally(() => { loading = undefined })
+  return loading
 }
 
 type Point = [number, number, number]

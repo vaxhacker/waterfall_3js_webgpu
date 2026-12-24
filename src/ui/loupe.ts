@@ -8,6 +8,7 @@ import './tool-face'
 import styles from './styles/loupe.css'
 import sliders from './styles/slider.css'
 import settings from './styles/loupe-controls.css'
+import segments from './styles/segments.css'
 import position from './styles/tool-dials.css'
 
 export interface LoupeSettings {
@@ -30,7 +31,7 @@ const pinHint = 'Keep the loupe in place as the scene plays. Drag to move it. Cl
 // This is an inspection tool. Its choices never write scene settings,
 // camera state, animation, recording or a saved photograph.
 class LoupeControls extends LitElement {
-  static override styles = [...foundation, position, sliders, settings]
+  static override styles = [...foundation, position, sliders, segments, settings]
   static override properties = { options: { attribute: false } }
   declare options: LoupeSettings
 

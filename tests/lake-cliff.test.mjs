@@ -7,8 +7,8 @@ const { outputFiles } = await build({
     contents: `
       export { prepare } from './src/gpu/preparation'
       export { bedKey, fieldKey } from './src/gpu/field'
-      export { OVERHANG, lakeFloor } from './src/gpu/lake-cliff'
-      export { cliffForm, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
+      export { overhangs, lakeCliffMesh } from './src/gpu/lake-cliff'
+      export { cliffForm, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
       export { slideFront } from './src/sim/rock-slide'
       export { regions } from './src/sim/setting-options'
@@ -46,11 +46,13 @@ test('its settings touch no other landscape', () => {
 
 test('every edge of the cliff meets another, down to the bed of the lake', () => {
   for (const [name, s] of cliffs) {
-    const { vertices, solidCount } = m.prepare(s), edges = new Map(), overhang = Math.fround(m.OVERHANG)
+    const { vertices, solidCount } = m.prepare(s), edges = new Map()
     const point = (i) => [0, 1, 2].map((k) => Math.round(vertices[i + k] * 2048)).join()
     let count = 0
     for (let i = 0; i < solidCount * 8; i += 24) {
-      if (vertices[i + 6] !== overhang) continue
+      if (!m.overhangs(vertices[i + 6])) continue
+      // The sand beyond the pool is a sheet, not a part of the cliff.
+      if (vertices[i + 7] === 1 && vertices[i + 15] === 1 && vertices[i + 23] === 1) continue
       count++
       const at = [point(i), point(i + 8), point(i + 16)]
       for (let k = 0; k < 3; k++) {
@@ -82,6 +84,39 @@ test('the ground inside the cliff is solid, and stays behind the stone in view',
       const px = x + nx * front, pz = z + nz * front
       if (Math.abs(px) < 15 && pz < 18 && pz > -11) assert.ok(terrain.at(px, pz) < 0.9, `${name}: land in the lake at ${px.toFixed(1)}, ${pz.toFixed(1)}`)
     }
+  }
+})
+
+test('the ground the water feels never shows through the stone', () => {
+  for (const [name, s] of cliffs) {
+    const form = m.cliffForm(s), core = []
+    let sand = false
+    m.lakeCliffMesh(s, (a, b, c, material, shade) => {
+      sand ||= shade === 1 && material === 0
+      if (!sand && material === 0) core.push([[a, b, c], shade])
+    })
+    let least = Infinity
+    for (const [points, shade] of core) for (const [u, v] of [[0, 0], [0.5, 0], [0, 0.5], [0.33, 0.33]]) {
+      const mix = (k) => k(0) * (1 - u - v) + k(1) * u + k(2) * v
+      const [x, y, z] = [0, 1, 2].map((k) => mix((i) => points[i][k])), along = 128 * (mix((i) => shade[i]) - 1)
+      if (y < 0.05 || y > 5.35) continue
+      const at = form.spot(along), d = (x - at.x) * at.nx + (z - at.z) * at.nz
+      least = Math.min(least, form.out(along, y) - d)
+    }
+    assert.ok(core.length > 1000 && least > 0, `${name}: ${least}`)
+  }
+})
+
+test('stains follow the water down and keep to the reach of the shader', () => {
+  for (const [name, s] of cliffs) {
+    const veer = m.cliffVeer(m.cliffForm(s))
+    let most = 0
+    for (let along = -50; along <= 50; along += 0.7) {
+      assert.ok(Math.abs(veer(along, 5.62)) < 1e-6, name)
+      for (let y = 5.5; y > -0.5; y -= 0.3) most = Math.max(most, Math.abs(veer(along, y)))
+    }
+    assert.ok(most <= 2.9, name)
+    if (name === 'Headland') assert.ok(most > 0.4, 'on a slope they veer')
   }
 })
 

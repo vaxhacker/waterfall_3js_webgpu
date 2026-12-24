@@ -249,6 +249,16 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radius:f32,budge
   return RockThrow(vec3f(0.),vec3f(0.),vec2f(0.),radius,0.,0.,0.,0.,0.,1.);
 }
 
+// The whole stream bends from side to side as it falls, in metres. Each bend
+// travels down with the surges. Whole turns in 512 flights keep it from
+// jumping when their clock starts again. It lands close to where it always did.
+fn streamSway(fall:f32,flight:f32)->f32{
+  let turn=2.*PI*(flight-g.surgeForm.z)/512.;
+  let bend=sin(410.*turn+1.3*sin(97.*turn))+.35*sin(953.*turn);
+  // Ice and other liquids show no surges, so they hang still.
+  return .75*g.surgeKind.w*openWater()*(1.-whiteIce())*bend*fall*smoothstep(0.,.5,fall)*(1.-.45*smoothstep(.75,1.,fall));
+}
+
 struct SheetPoint {
   p:vec3f,
   clock:f32,
@@ -494,6 +504,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     }
   }
   if(slot==0u){p=rockDrape(p,x,fall,layer);}
+  if(surgeKinds&&g.surgeKind.w>0.){p.x+=streamSway(fall,fall+history);}
   return SheetPoint(p,clock,source,deflection,tongue.x);
 }
 
@@ -853,6 +864,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     let tuck=smoothstep(.395,.482,margin)*smoothstep(0.,.03,t);
     alpha=mix(alpha*part,1.-tuck,neck);
   }
+  var parted=1.; // share of a jet here, 0 in the gaps between jets
   if(g.fallShape.x>0.){
     let gather=g.fallShape.x*g.fallPath.w;
     if(r.source.x>.5){
@@ -881,9 +893,11 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
       let fray=split*sat(g.jetEdge.z*g.breakup.z*g.cascade.w)*openWater();
       strand+=(spread*burst*(.045*sin(phase)+g.jetEdge.z*wisp)+fray*.68*wisp)/pitch;
     }
-    if(shaped){strand+=realCut(water,form)/g.jetSection.x;}
+    if(shaped){strand+=realCut(water,form)*surgeCut()/g.jetSection.x;}
     ribbonPixel=neonPixel.x*airy;
-    alpha*=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    let ribbons=ribbonCoverage(strand,t,vec3f(front,swirl,strands));
+    alpha*=ribbons;
+    if(surgeKinds){parted=ribbons;}
   }
   if(r.source.x>.5){alpha*=g.entrain.w;}
   if(r.ledge.x>0.){
@@ -1066,19 +1080,24 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         if(surging>0.){
           if(inSheet){
             let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
-            let cover=surge.cover*edge;
+            var cover=surge.cover*edge;
+            if(surgeKinds){cover*=parted;}
             let pale=mix(.9*milk,1.05*whiteFoam,airy);
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
+            if(surgeKinds){alpha*=surge.body;}
             alpha=max(alpha,cover);
           }else{
             // Thin outer skins would lay a haze over the fronts.
-            alpha*=1.-.4*(1.-bank)*surgeShare(surging,t);
+            alpha*=1.-.4*(1.-bank)*surgeShare(surgeLook(),surging,t);
+            if(surgeKinds){alpha*=surgeSkins(track,t+r.ledge.x,t,surging);}
           }
         }
         // The main sheet writes depth. A clear part would hide the skins
-        // behind it.
-        if(airy>0.&&inSheet&&alpha<.3*whiteSolid){discard;}
+        // behind it. Water that thins out between surges or turns to dust fades
+        // instead. Cutting it would draw a line, as mist shows behind each cut.
+        let fades=surgeKinds&&surging>0.&&(g.surgeKind.y<1.||g.surgeKind.z>0.);
+        if(airy>0.&&inSheet&&!fades&&alpha<.3*whiteSolid){discard;}
       }
     }
     if(materialID==0. && g.airOptics.x>0.){

@@ -247,13 +247,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     v: Vertex,
     w: Vertex,
     u: Vertex,
-    mat: number,
+    material: Finish,
     shade: Finish,
     normal?: Vertex,
     nw?: Vertex,
     nu?: Vertex,
   ) {
     reserve(24)
+    let mat = typeof material === 'number' ? material : material[0]
     // The moving channel sits on a fixed rock foundation. Keep its
     // reference mesh out of the pool raster, and mark it for riverBank().
     if (onRiver && mat === 0) mat = 0.01
@@ -268,8 +269,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     nw ??= normal
     nu ??= nw
     emit(v, normal[0], normal[1], normal[2], mat, a)
-    emit(w, nw[0], nw[1], nw[2], mat, b)
-    emit(u, nu[0], nu[1], nu[2], mat, c)
+    emit(w, nw[0], nw[1], nw[2], typeof material === 'number' ? mat : material[1], b)
+    emit(u, nu[0], nu[1], nu[2], typeof material === 'number' ? mat : material[2], c)
   }
   function rock(
     x: number,

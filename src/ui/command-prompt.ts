@@ -1,10 +1,27 @@
 import { html, LitElement } from 'lit'
+import { nothingNext, type Completion } from './completion'
 import { emit } from './events'
+import './match-list'
 import styles from './styles/command-prompt.css'
+
+/** The matches that are open: the line they were found in, and the one that
+ * stands in it now, or -1. */
+interface Menu {
+  readonly found: Completion
+  readonly line: string
+  readonly at: number
+}
+const touch = () => matchMedia('(pointer: coarse)').matches
+/** A row for fingers holds this many matches. */
+const few = 8
 
 /** A place to type a command, for any language. It grows with the text, so
  * several pasted lines stay several lines. Shift+Enter starts a new one. The
  * owner supplies what completes the text and what was typed before.
+ *
+ * Tab completes as far as all matches agree, and then lists them. More Tabs
+ * step through the list, Enter keeps the current one and Escape goes back.
+ * Where nothing fits, and at an empty prompt, Tab leaves it.
  *
  * @fires prompt-change the text after each edit
  * @fires prompt-enter a line, when Enter sends it
@@ -13,18 +30,19 @@ import styles from './styles/command-prompt.css'
 export class CommandPrompt extends LitElement {
   static override styles = styles
   static override properties = {
-    prompt: {}, label: {}, value: {}, rest: {}, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean },
+    prompt: {}, label: {}, value: {}, complete: { attribute: false }, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean }, menu: { state: true },
   }
   declare prompt: string
   declare label: string
   declare value: string
-  /** The rest of the word being typed. Tab accepts it. */
-  declare rest: string
+  /** What can come next at the caret. */
+  declare complete: (line: string, caret: number) => Completion
   /** What fits here, shown after the text. */
   declare hint: string
   /** Lines the up and down arrows bring back, oldest first. */
   declare earlier: readonly string[]
   declare readonly: boolean
+  private declare menu: Menu | undefined
   /** How many lines back the prompt is, and the text it left to go there. */
   private back = 0
   private draft = ''
@@ -33,7 +51,8 @@ export class CommandPrompt extends LitElement {
     super()
     this.prompt = '>'
     this.label = 'Command'
-    this.value = this.rest = this.hint = ''
+    this.value = this.hint = ''
+    this.complete = () => nothingNext
     this.earlier = []
     this.readonly = false
   }
@@ -44,20 +63,51 @@ export class CommandPrompt extends LitElement {
     this.input?.focus(options)
   }
   /** Replace the text and continue typing after it. */
-  async put(text: string) {
-    this.change(text)
+  async put(text: string, caret = text.length) {
+    this.menu = undefined
+    this.change(text, caret)
     await this.updateComplete
     this.focus({ preventScroll: true })
-    this.input?.setSelectionRange(text.length, text.length)
+    this.input?.setSelectionRange(caret, caret)
   }
-  private change(text: string) {
+  private change(text: string, caret: number) {
     this.value = text
+    this.menu = this.menu || touch() ? this.look(text, caret) : undefined
     emit(this, 'prompt-change', text)
+  }
+  private look(line: string, caret: number): Menu | undefined {
+    if (!line.trim()) return undefined
+    const found = this.complete(line, caret)
+    if (!found.options.length || (touch() && !found.typed)) return undefined
+    return { found: touch() ? { ...found, options: found.options.slice(0, few) } : found, line, at: -1 }
+  }
+  /** Put this in place of the word at the caret. */
+  private fill({ line, found }: Menu, text: string, to = found.to) {
+    return this.put(line.slice(0, found.from) + text + line.slice(to), found.from + text.length)
+  }
+  private choose(menu: Menu, at: number, stay: boolean) {
+    void this.fill(menu, menu.found.options[at]?.insert ?? '')
+    this.menu = stay ? { ...menu, at } : undefined
+  }
+  /** Whether there was anything for Tab to do. */
+  private tab(by: 1 | -1, caret: number) {
+    const menu = this.menu ?? (by > 0 ? this.look(this.value, caret) : undefined)
+    if (!menu) return false
+    const { found: { agreed, options, typed, from }, at } = menu
+    if (by > 0 && at < 0 && agreed) void this.fill(menu, agreed, options.length > 1 ? from + typed.length : undefined)
+    else if (this.menu) this.choose(menu, at < 0 && by < 0 ? options.length - 1 : (at + by + options.length) % options.length, true)
+    else this.menu = menu
+    return true
+  }
+  private readonly type = (event: InputEvent) => {
+    const { value, selectionEnd } = event.currentTarget as HTMLTextAreaElement
+    this.change(value, selectionEnd)
   }
   private enter() {
     const text = this.value
     this.back = 0
-    this.change('')
+    this.menu = undefined
+    this.change('', 0)
     if (text.trim()) emit(this, 'prompt-enter', text)
   }
   private recall(by: 1 | -1) {
@@ -68,29 +118,37 @@ export class CommandPrompt extends LitElement {
     void this.put(back ? this.earlier.at(-back) ?? '' : this.draft)
   }
   private key(event: KeyboardEvent) {
+    const { menu } = this
     // The arrows and letters belong to the prompt, not to whatever is behind it.
-    if (event.key !== 'Escape') event.stopPropagation()
+    if (event.key !== 'Escape' || menu) event.stopPropagation()
     if (event.isComposing || this.readonly) return
     const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
-    if (event.key === 'Enter' && !event.shiftKey) this.enter()
+    if (menu && event.key === 'Escape') void this.put(menu.line, menu.found.from + menu.found.typed.length)
+    else if (menu && menu.at >= 0 && event.key === 'Enter') this.menu = undefined
+    else if (event.key === 'Enter' && !event.shiftKey) this.enter()
     // Between lines the arrows move the caret.
     else if (event.key === 'ArrowUp' && !this.value.slice(0, selectionStart).includes('\n')) this.recall(1)
     else if (event.key === 'ArrowDown' && !this.value.slice(selectionEnd).includes('\n')) this.recall(-1)
-    else if (event.key === 'Tab' && !event.shiftKey && this.rest) void this.put(`${this.value}${this.rest} `)
-    else if (event.key === 'c' && event.ctrlKey && selectionStart === selectionEnd) {
+    else if (event.key === 'Tab') {
+      if (!this.tab(event.shiftKey ? -1 : 1, selectionEnd)) return
+    } else if (event.key === 'c' && event.ctrlKey && selectionStart === selectionEnd) {
       void this.put('')
       emit(this, 'prompt-stop', null)
     } else return
     event.preventDefault()
   }
   protected override render() {
-    const { rest, hint, value } = this
+    const { hint, value, menu } = this
+    const { agreed, typed } = value && !menu ? this.complete(value, value.length) : nothingNext
+    const rest = agreed.toLowerCase().startsWith(typed.toLowerCase()) ? agreed.slice(typed.length) : ''
     return html`<label><b>${this.prompt}</b><span class="field">
       <textarea rows="1" aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
-        @input=${(e: InputEvent) => this.change((e.currentTarget as HTMLTextAreaElement).value)} @keydown=${this.key}></textarea>
+        @input=${this.type} @keydown=${this.key}></textarea>
       <span class="ghost" aria-hidden="true"><i>${value}</i>${rest || (hint ? ` ${hint}` : '\u200b')}</span>
-    </span></label>`
+    </span></label>
+    <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
+      @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>`
   }
 }
 customElements.define('command-prompt', CommandPrompt)
