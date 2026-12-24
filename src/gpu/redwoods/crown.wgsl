@@ -54,7 +54,8 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   let crooked=mix(.22+.75*wild*wild,.75+.5*wild,sequoia);
   let way=select(-1.,1.,hash(key+97.)>.5);
   l.kink=crooked*vec4f(way*.75,mix(.18,.85,sequoia)*(tilt+.35),-way*(.55+.7*tilt),mix(.10,.45,sequoia)+.35*(own-.5));
-  l.thick=(.010*l.long+.012)*(.75+.9*wild)*mix(1.,2.1,sequoia);
+  // The few big limbs of a sequoia are as thick as whole trees.
+  l.thick=min((.010*l.long+.012)*(.75+.9*wild)*mix(1.,2.1+2.*step(.86,wild),sequoia),.45*bare);
   if(l.kind==RED_DEAD){
     l.long=(.35+s.size.x*(.07+.42*own*own))*mix(1.,.8,sequoia);
     l.rise=.55*(tilt-.62);
@@ -181,7 +182,7 @@ fn redBranch(l:RedLimb,b:u32)->RedBranch{
   let spread=select(mix(1.20,.55,along)+.4*(dice.x-.5),.12*(dice.x-.5),b==0u);
   let drop=select(-.10-.34*dice.y+.30*l.crown,.25+.5*dice.y,redSequoia()>0.);
   let dir=normalize(ahead*cos(spread)+side*hand*sin(spread)+vec3f(0.,drop,0.));
-  let long=min(2.7,.42+l.long*.40*(1.-.52*along)*(.72+.56*dice.z));
+  let long=min(mix(2.7,3.4,redSequoia()),.42+l.long*.40*(1.-.52*along)*(.72+.56*dice.z));
   return RedBranch(redLimbLine(l,along),dir,long,along,hand,dice);
 }
 // Branches hang a little more toward their tips and follow the limb late.
@@ -229,9 +230,11 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
     let turn=2.39996*f32(j)+l.seed*40.;
     let lean=select(1.15*sqrt((f32(j)+.35)/f32(cards)),0.,j==0u);
     dir=normalize(axis*cos(lean)+(e1*cos(turn)+e2*sin(turn))*sin(lean));
-    wide=normalize(cross(dir,e1*sin(turn)-e2*cos(turn)+.8*axis*(dice.x-.5)));
-    if(j==0u){wide=e1;}
-    let whole=clamp(.45+.62*b.long,.55,1.75);
+    // They lie around the tuft like shingles, each rolled a little.
+    let across=e1*sin(turn)-e2*cos(turn);
+    let roll=1.9*(dice.x-.5);
+    wide=across*cos(roll)+cross(dir,across)*sin(roll);
+    let whole=clamp(.45+.56*b.long,.55,2.1);
     root=foot-axis*.10*whole;
     size=vec2f(1.05,.98)*whole*(.82+.30*dice.y);
     if(near){size=vec2f(.46,.92)*whole*(.80+.35*dice.y); layer=f32(dice.z>.62);}
@@ -275,7 +278,7 @@ fn redLeafEdge(uv:vec2f,layer:f32)->f32{
   let dx=dpdx(uv)*size;
   let dy=dpdy(uv)*size;
   let mip=max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy))));
-  return select(mix(.50,.42,saturate(mip*.25)),mix(.45,.10,saturate(mip*.3)),layer==3.);
+  return select(mix(.50,.32,saturate(mip*.2)),mix(.45,.10,saturate(mip*.3)),layer==3.);
 }
 struct RedSprayDark { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) layer:f32 }
 @vertex fn redSpraySun(s:RedStorey,@builtin(vertex_index) id:u32)->RedSprayDark{
