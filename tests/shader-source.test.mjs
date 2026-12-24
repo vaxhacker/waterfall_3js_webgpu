@@ -1,10 +1,14 @@
 // CASCADE_DAWN=... also reads every trimmed module with the browser's own compiler.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -69,10 +73,23 @@ test('each pipeline reads less than half of the largest shader family', () => {
   for (const { code, label } of modules) assert.ok(code.length < 200_000, `${label} ${code.length}`)
 })
 
+test('the GPU object of a native test is never collected', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'native-gpu-'))
+  try {
+    await writeFile(join(folder, 'binding.cjs'), 'exports.create = () => ({})')
+    const gpu = new WeakRef(nativeGpu([], join(folder, 'binding.cjs')).gpu)
+    setFlagsFromString('--expose-gc')
+    await new Promise(setImmediate)
+    runInNewContext('gc')()
+    assert.ok(gpu.deref(), 'Dawn would end the process here')
+  } finally {
+    await rm(folder, { recursive: true })
+  }
+})
+
 test('the browser compiler accepts every trimmed module', { skip: !process.env.CASCADE_DAWN }, async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   Object.assign(globalThis, globals)
-  const gpu = create([])
   const real = await (await gpu.requestAdapter()).requestDevice()
   try {
     const { modules } = everyModule()

@@ -3,9 +3,9 @@
 // drum-driven presets. Keep terrain, water and lighting identical in both runs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { basename, resolve } from 'node:path'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { CASCADE_DAWN, CASCADE_MAPS } = process.env
 assert.ok(
@@ -67,9 +67,8 @@ const { outputFiles } = await build({
 const m = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
-const { create, globals } = createRequire(import.meta.url)(resolve(CASCADE_DAWN))
+const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
 Object.assign(globalThis, globals)
-const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
 const adapter = await gpu.requestAdapter()
 const device = await adapter.requestDevice()
 const errors = []

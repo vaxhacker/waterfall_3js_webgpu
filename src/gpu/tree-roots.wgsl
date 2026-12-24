@@ -10,7 +10,7 @@ struct Rooted {
   @location(4) @interpolate(flat) id:u32,
   @location(5) motion:f32,
 }
-// The palm trunk of floraVS, a little thicker so that it covers the plain
+// The trunk of palms.wgsl, a little thicker so that it covers the plain
 // one. v.p holds an angle, the place along the trunk and the extra radius.
 fn trunkPoint(v:Geometry,tree:u32)->vec3f{
   let root=g.roots[tree];
@@ -29,7 +29,7 @@ fn treePoint(v:Geometry,speed:ptr<function,f32>)->vec3f{
   let tree=f32(id&63u);
   let code=u32(v.kind.y);
   let flex=f32(code&63u)/63.;
-  // Palm roots grow in with their own trunk, seeded as in floraVS.
+  // Palm roots grow in with their own trunk, seeded as in palms.wgsl.
   let grown=plantProgress(v.n,13.71*tree+.7);
   if(grown<=0.){return vec3f(0.,-80.,0.);}
   var p=v.p;

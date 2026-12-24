@@ -207,7 +207,7 @@ export class PoppyBed {
   }
   /** Choose the stems in sight and how finely to draw each, nearest first.
    * `pixels` is how many a metre covers at a distance of one metre. A picture
-   * may cut away what is nearer than `near`. */
+   * may leave out every plant whose head is nearer than `near`. */
   aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, finest: number, near = 0) {
     const cull = linearProjection(s), mirror = view === 'mirror'
     if (cull) {
@@ -230,15 +230,7 @@ export class PoppyBed {
     // The finest mesh is for the few stems that fill the frame.
     let specimens = 0
     for (const one of chosen) if (one.level === 3 && ++specimens > 6) one.level = 2
-    this.sort(view, near ? chosen.filter(({ stem }) => !this.bare(stem, vp, near)) : chosen)
-  }
-  /** The cut takes the flower off this stem, and none of the flower is in sight. */
-  private bare(stem: Stem, vp: Matrix4, near: number) {
-    const [top, height, front] = headOf(stem), { scale, stage, yaw } = stem
-    // A young bud hangs beside its stem, below the bend.
-    const hang = .07 * scale * Math.min(1, Math.max(0, (poppyLife.opens - stage) / 8))
-    const { x, y, w } = this.head.set(top + hang * Math.cos(yaw), height - 1.7 * hang, front + hang * Math.sin(yaw), 1).applyMatrix4(vp)
-    return w < near && (Math.max(Math.abs(x), Math.abs(y)) > w || w + (hang ? .03 : .08) * scale < near)
+    this.sort(view, near ? chosen.filter(({ stem }) => this.head.set(...headOf(stem), 1).applyMatrix4(vp).w > near) : chosen)
   }
   private sort(view: PoppyView, chosen: { stem: Stem; level: number; far: number }[]) {
     const order: Shape[] = ['bud', 'flower', 'full flower', 'pod'], runs: Run[] = []

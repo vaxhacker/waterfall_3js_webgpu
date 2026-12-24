@@ -201,7 +201,14 @@ export class SettingsExplorer extends SettingsPanel {
     this.addEventListener('keydown', (event) => {
       if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) event.stopPropagation()
     })
-    this.addEventListener('focusout', this.letGo)
+  }
+
+  /** The browser does not tell this element when focus moves from one of its
+   * parts to another. Its shadow root hears that too. */
+  protected override createRenderRoot() {
+    const root = super.createRenderRoot()
+    root.addEventListener('focusout', this.letGo)
+    return root
   }
 
   override connectedCallback() {
@@ -558,7 +565,12 @@ export class SettingsExplorer extends SettingsPanel {
   /** Go to a setting in its folder and focus its control. */
   async reveal(field: Field) {
     this.search('')
-    if (!this.hasUpdated) await this.updateComplete
+    if (!this.width) {
+      // Its width picks the layout. A control found before that would go again.
+      await this.updateComplete
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+    }
     const home = this.model.home(this.base, field)
     if (!home) return false
     const id = home.unused ? home.id : `${home.id}#${field}`

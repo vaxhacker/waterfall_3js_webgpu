@@ -12,8 +12,11 @@
 | Make music | [Sound](GUIDE.md#score-a-scene) · [Instrument windows](STUDIO-MAP.md) · [Mixer](GUIDE.md#mix-the-channels) · [Audio input](audio/INPUT.md) |
 | Animate a setting | [Modulation](GUIDE.md#move-a-slider-automatically) · [Impact and audio routing](GUIDE.md#route-audio-and-water-impacts) |
 | Find a setting or reset an edit | [Explorer](PARAMETERS.md#explorer) · [Try the rainbow example](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene) |
+| Type commands or write your own | [WaterfallLISP](LISP.md) |
+| Undo, or go back to an earlier version | [History](HISTORY.md) |
 | See what you have unlocked | [Achievements](ACHIEVEMENTS.md) |
 | Read about waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |
+| See what went wrong | [Event Viewer](EVENTS.md) |
 | Share a result | [URLs, images and video](GUIDE.md#save-and-remix) · [All controls](GUIDE.md#controls) |
 
 ## Look under the hood

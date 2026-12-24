@@ -21,7 +21,7 @@ import { campfireKeys } from './campfire-design'
 import { moteKeys } from '../sim/mote-layers'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
-import { appearanceKeys } from './window-theme'
+import { appearanceKeys } from '../sim/appearance'
 import { beamKeys } from './lighting'
 import { orreryKeys } from './sky-bodies'
 import { worldKeys } from './wrlds-settings'
@@ -88,7 +88,10 @@ export const instruments = {
   ...toolApps,
   encascada: { title: 'Encascada', group: 'Educational', keys: [] },
   achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
+  history: { title: 'History', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
+  lisp: { title: 'WaterfallLISP', group: 'Interface', keys: [] },
+  events: { title: 'Event Viewer', group: 'Interface', keys: [] },
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },

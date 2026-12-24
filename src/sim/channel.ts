@@ -105,10 +105,16 @@ function channelZ(s: Settings, x: number, d: number) {
   return z0 - d + rim.offset * (1 - smooth(d / 1.45)) + rim.reach * (1 - smooth(d / length))
 }
 
-function level(s: Settings, d: number, base: number, shoal: number) {
+/** What every station shares at one instant. Pass it to sample many stations of one step. */
+export function riverReach(s: Settings) {
+  return { velocity: riverVelocity(s), flow: riverFlow(s), lift: backwater(s), lip: lipDraft(s) }
+}
+export type Reach = ReturnType<typeof riverReach>
+
+function level(s: Settings, d: number, base: number, shoal: number, reach?: Reach) {
   const standing =
-    shoal * Math.min(0.18, 0.22 * s.riverDepth) * s.rapids * saturate(Math.abs(riverVelocity(s)))
-  return base + standing + backwater(s) * smooth(d / 1.55) - 0.22 * (1 - smooth(riverFlow(s) / 0.35)) * (1 - smooth(d / 0.96))
+    shoal * Math.min(0.18, 0.22 * s.riverDepth) * s.rapids * saturate(Math.abs(reach?.velocity ?? riverVelocity(s)))
+  return base + standing + (reach?.lift ?? backwater(s)) * smooth(d / 1.55) - 0.22 * (1 - smooth((reach?.flow ?? riverFlow(s)) / 0.35)) * (1 - smooth(d / 0.96))
 }
 
 // Upstream of the shaped crest d is exactly z0 - z. Inside it the inverse
@@ -153,8 +159,8 @@ export function lipDraft(s: Settings) {
   return lerp(0.1, Math.min(1.85, Math.max(0.025, core)), smooth(q / 0.35))
 }
 
-function bedDraft(s: Settings, d: number, shoal: number) {
-  const mean = d >= 2.9 ? s.riverDepth : lerp(lipDraft(s), s.riverDepth, smooth(d / 2.9))
+function bedDraft(s: Settings, d: number, shoal: number, reach?: Reach) {
+  const mean = d >= 2.9 ? s.riverDepth : lerp(reach?.lip ?? lipDraft(s), s.riverDepth, smooth(d / 2.9))
   return mean * (1 - 0.68 * shoal)
 }
 
@@ -242,13 +248,13 @@ function current(s: Settings, d: number, u: number, velocity: number, width: num
 }
 
 /** Projected transport for dye, floating objects and wake centres. */
-export function stationVelocity(s: Settings, d: number, u: number, velocity = riverVelocity(s)) {
+export function stationVelocity(s: Settings, d: number, u: number, velocity = riverVelocity(s), reach?: Reach) {
   if (!s.riverLinked || !velocity) return current(s, d, u, velocity, 1, u, 1)
   const { y, half } = section(s, d)
   const width = 2 * (half + shift(s, d, 0.5))
   const lane = (2 * half * u + shift(s, d, u)) / width
   const shoal = relief(s, d, u * 2)
-  const depth = bedDraft(s, d, shoal) + (level(s, d, y, shoal) - y)
+  const depth = bedDraft(s, d, shoal, reach) + (level(s, d, y, shoal, reach) - y)
   return current(s, d, u, velocity, width, lane, depth)
 }
 

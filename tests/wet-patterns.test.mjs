@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const close = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ ${b}`)
 
@@ -390,8 +390,7 @@ function reaction(data, n, s) {
 
 if (process.env.CASCADE_DAWN)
   test('native wet field solves Gray–Scott, samples active sites, loses dry growth and resets deterministically', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     const previous = {}
     for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUMapMode']) {

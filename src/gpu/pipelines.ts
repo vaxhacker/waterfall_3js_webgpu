@@ -15,6 +15,7 @@ import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
 import frogShader from './frog.wgsl'
+import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
 import floatingSurface from './floating-surface.wgsl'
 import pondFilm from './pond-film.wgsl'
@@ -77,6 +78,7 @@ import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
+import palmShader from './palms.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
@@ -101,10 +103,10 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'weather' | 'rayLight'
+type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight'
 /** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
 export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
-export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'rayLight']
+export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight']
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects) {
@@ -191,10 +193,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, treeRootShader, shiftShader,
+      birdShader,
     ],
     env = shader('Landscape', ...landscape),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -389,7 +392,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       )
       compiling.set(key, pending)
     }
-    if (shaped !== undefined) variants.queue(pending.then((p) => { if (p) variants.warm(p, shaped) }))
+    variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
   }
   let globeModule: ShaderSource | undefined
   function sphereDescriptor() {
@@ -420,7 +423,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     compute: { module: surface.module('prepareRays'), entryPoint: 'prepareRays' },
   }
   let rayGrid: GPUComputePipeline | undefined
-  let preparingRays = false
+  let preparingRays: Promise<void> | undefined
   const effects = {
     shadow: () => shadowDescriptor(false),
     scanShadow: () => shadowDescriptor(true),
@@ -448,6 +451,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
     leafEdges: () =>
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
+    poolLeaves: () =>
+      descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -535,6 +540,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
+    gather: (hints: () => void) => variants.gather(hints),
     inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
@@ -549,12 +555,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return rayGrid
     },
     warmRayGrid() {
-      if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
-      preparingRays = true
-      variants.queue(variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
+      if (rayGrid || !device.createComputePipelineAsync) return
+      preparingRays ??= variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
-        () => { preparingRays = false },
-      ))
+        () => { preparingRays = undefined },
+      )
+      variants.queue(preparingRays)
     },
     get rayLight() {
       return effect('rayLight')
@@ -581,6 +587,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get leafEdges() {
       return effect('leafEdges')
+    },
+    get poolLeaves() {
+      return effect('poolLeaves')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
     async warmFlood(built: boolean, stones: boolean, shaped?: boolean) {

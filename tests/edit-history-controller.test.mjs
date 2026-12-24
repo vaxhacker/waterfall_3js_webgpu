@@ -1,0 +1,272 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+// The controller with a shell and a disk made of plain objects.
+const disk = { sessions: new Map(), last: undefined, wait: undefined }
+// Under a name of its own, as other suites share this process.
+globalThis.historyPage = Object.assign(new EventTarget(), { setTimeout, disk, location: { hash: '' } })
+const storage = {
+  name: 'storage',
+  setup(b) {
+    b.onResolve({ filter: /\/history-store$/ }, () => ({ path: 'history-store', namespace: 'stub' }))
+    b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: `
+      const disk = globalThis.historyPage.disk
+      let names = 0
+      export class HistoryStore {
+        constructor(id) { this.id = id; disk.last = id }
+        static async open() {
+          const kept = disk.sessions.get(disk.last)
+          await disk.wait
+          return { store: new HistoryStore(disk.last ?? 'tab-' + ++names), kept: kept && structuredClone(kept) }
+        }
+        async renew() { return new HistoryStore('tab-' + ++names) }
+        async save(session, put, drop, whole) {
+          const steps = new Map((whole ? [] : disk.sessions.get(this.id)?.steps ?? []).map((step) => [step.id, step]))
+          for (const id of drop) steps.delete(id)
+          for (const step of put) steps.set(step.id, structuredClone(step))
+          disk.sessions.set(this.id, { session: { ...structuredClone(session), id: this.id }, steps: [...steps.values()] })
+        }
+      }` }))
+  },
+}
+const { outputFiles } = await build({
+  plugins: [storage, litStyles],
+  stdin: {
+    contents: `
+      export { EditHistoryController } from './src/ui/edit-history-controller'
+      export { applyPatch } from './src/sim/recipe'
+      export { validateSettings } from './src/sim/config'
+      export { preset, presets } from './src/sim/settings'
+    `,
+    resolveDir: process.cwd(),
+  },
+  define: { window: 'historyPage', location: 'historyPage.location' },
+  loader: { '.webp': 'dataurl' }, platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
+})
+const { EditHistoryController, applyPatch, preset, presets, validateSettings } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+/** Holds the volume as main.ts and lab.ts do. */
+class Shell {
+  scene = { ready: true, index: 0, settings: preset(0), owner: {}, mix: undefined, moving: undefined, heading: undefined, heldVolume: undefined }
+  sound = false
+  said = []
+  edits = new EditHistoryController(this)
+  addController() {}
+  requestUpdate() {}
+  halt() {}
+  say(message) { this.said.push(message) }
+  get edited() { return this.scene }
+  get level() { return this.scene.settings.audioLevel }
+  put(changes) { this.scene = { ...this.scene, ...changes } }
+  limit(shared) {
+    const { heldVolume: held } = this.scene
+    if (shared) this.put({ heldVolume: held ?? this.level })
+    else if (held !== undefined) this.put({ heldVolume: undefined, settings: { ...this.scene.settings, audioLevel: Math.min(held, this.level) } })
+  }
+  hold() {
+    const { heldVolume: held, settings } = this.scene
+    if (this.sound && held !== undefined) this.put({ settings: { ...settings, audioLevel: held } })
+  }
+  arrive({ index, settings, loaded, shared }) {
+    if (loaded) this.put({ owner: { shared } })
+    else if (shared !== undefined) this.scene.owner.shared = shared
+    this.limit(this.scene.owner.shared)
+    if (!loaded && this.scene.heldVolume !== undefined && settings.audioLevel !== this.level) this.put({ heldVolume: settings.audioLevel })
+    this.put({ index, settings })
+    if (loaded) this.hold()
+  }
+  open(index, settings = preset(index), shared = false) {
+    this.arrive({ index, settings, loaded: settings, shared })
+    this.edits.look()
+    return this.edits.history.line.at
+  }
+  tune(patch) {
+    this.edits.gesture.serial++
+    const settings = applyPatch(this.scene.settings, patch)
+    if (this.scene.heldVolume !== undefined && settings.audioLevel !== this.level) this.put({ heldVolume: settings.audioLevel })
+    this.put({ settings })
+    this.edits.look()
+    return this.edits.history.line.at
+  }
+  play() {
+    this.sound = true
+    if (this.scene.heldVolume !== undefined) this.put({ heldVolume: Math.min(this.scene.heldVolume, this.level) })
+    this.hold()
+    this.edits.look()
+  }
+  /** The scene on screen as A, something shared as B, and the blend applied. */
+  mix(shared = true, blend = { flow: 7, audioLevel: 69 }) {
+    const { index, settings, owner } = this.scene
+    const a = { index, settings, shared: owner.shared }, b = { index: index + 1, settings: preset(index + 1), shared }
+    this.limit(shared || owner.shared)
+    this.put({ owner: a, mix: { side: 'A', active: a, slot: (side) => (side === 'A' ? a : b) } })
+    this.edits.look()
+    this.put({ mix: undefined, owner: { shared: shared || owner.shared, edited: true }, settings: { ...settings, ...blend } })
+    this.edits.look()
+    return this.edits.history.line.at
+  }
+  save() { this.edits.save() }
+}
+const loud = (index, level = 95) => ({ ...preset(index), audioLevel: level })
+const start = async () => {
+  Object.assign(disk, { sessions: new Map(), last: undefined, wait: undefined })
+  const shell = new Shell()
+  await shell.edits.recover(() => assert.fail('nothing was stored'))
+  shell.edits.look()
+  return shell
+}
+const reload = async (show = (shell, kept) => {
+  shell.put({ heldVolume: kept.ceiling })
+  shell.arrive(kept)
+  shell.edits.recovered()
+}) => {
+  const shell = new Shell()
+  await shell.edits.recover((kept) => show(shell, kept))
+  return shell
+}
+
+test('undo in a scene that was opened muted is never louder than the listener had it', async () => {
+  const shell = await start()
+  shell.tune({ audioLevel: 20 })
+  const opened = shell.open(3, loud(3), true)
+  assert.deepEqual([shell.level, shell.scene.heldVolume], [95, 20])
+  const quieter = shell.tune({ audioLevel: 10 })
+  assert.equal(shell.edits.history.step(quieter).before.audioLevel, 20)
+  const branch = shell.tune({ flow: 4 })
+  shell.play()
+  const heard = []
+  const note = () => heard.push(shell.level, shell.scene.heldVolume)
+  shell.edits.undo(); note()
+  shell.edits.undo(); note()
+  shell.edits.redo(); note()
+  shell.edits.go(opened); note()
+  shell.tune({ mist: 44 })
+  shell.edits.go(branch); note()
+  shell.edits.go(1); shell.edits.go(opened); note()
+  assert.ok(heard.every((level) => level <= 20), `${heard}`)
+  shell.edits.go(branch)
+  shell.save()
+  const again = await reload()
+  again.play()
+  again.edits.undo(); again.edits.undo()
+  assert.ok(again.level <= 20 && again.scene.heldVolume <= 20, 'nor after a reload')
+})
+test('undo while muted also keeps the limit', async () => {
+  const shell = await start()
+  shell.tune({ audioLevel: 20 })
+  shell.open(3, loud(3), true)
+  shell.tune({ flow: 4 })
+  shell.tune({ audioLevel: 90 })
+  shell.edits.undo()
+  assert.ok(shell.scene.heldVolume <= 20)
+  shell.edits.undo()
+  shell.play()
+  assert.ok(shell.level <= 20)
+})
+test('an applied mix with something shared in it stays limited', async () => {
+  const shell = await start()
+  shell.tune({ audioLevel: 20 })
+  const before = shell.edits.history.line.at
+  const mixed = shell.mix()
+  assert.equal(shell.edits.history.step(mixed).kind, 'mix')
+  const later = shell.tune({ mist: 44 })
+  const check = (it) => {
+    it.open(5, loud(5, 20))
+    it.play()
+    for (const id of [mixed, later]) {
+      it.edits.go(id)
+      assert.deepEqual([it.scene.owner.shared, it.scene.heldVolume, it.level], [true, 20, 20], `step ${id}`)
+    }
+    it.edits.go(before)
+    assert.deepEqual([it.scene.owner.shared, it.scene.heldVolume, it.level], [false, undefined, 20], 'the scene before it is the listener\'s own')
+    it.edits.redo()
+    assert.deepEqual([it.scene.owner.shared, it.level], [true, 20])
+  }
+  shell.save()
+  const stored = structuredClone(disk.sessions)
+  check(shell)
+  disk.sessions = structuredClone(stored)
+  const reloaded = await reload()
+  assert.equal(reloaded.scene.owner.shared, true)
+  check(reloaded)
+  // Stored before the steps said so: nobody knows, so it is held.
+  disk.sessions = structuredClone(stored)
+  for (const { steps } of disk.sessions.values()) for (const step of steps) delete step.shared
+  check(await reload())
+  // A mix of the listener's own scenes has no limit.
+  const own = await start()
+  const free = own.mix(false)
+  assert.equal(own.edits.history.shared(free), false)
+  own.save()
+  const copied = await reload()
+  assert.equal(copied.scene.owner.shared, false)
+  copied.edits.history.all()
+  copied.save()
+  assert.equal((await reload()).scene.owner.shared, false, 'nor after it is stored again')
+})
+test('a history that is found late never erases the stored one', async () => {
+  const first = await start()
+  first.tune({ flow: 4 })
+  first.tune({ mist: 44 })
+  first.save()
+  const { last } = disk
+  const stored = structuredClone(disk.sessions.get(last))
+  const late = async (work) => {
+    disk.last = last
+    let found
+    disk.wait = new Promise((done) => { found = done })
+    const shell = new Shell()
+    let shown = 0
+    const recovery = shell.edits.recover(() => { shown++ })
+    shell.edits.look()
+    work(shell)
+    found()
+    await recovery
+    shell.edits.look()
+    shell.save()
+    return { shell, shown }
+  }
+  const busy = await late((shell) => shell.tune({ flow: 9 }))
+  assert.deepEqual([busy.shown, busy.shell.edits.history.size], [0, 1])
+  assert.notEqual(disk.last, last)
+  assert.deepEqual(disk.sessions.get(last), stored)
+  assert.equal(disk.sessions.get(disk.last).steps.length, 1)
+  // Another scene is on screen, but nothing is recorded yet. It comes after the old steps.
+  const moved = await late((shell) => shell.put({ index: 7, settings: preset(7), owner: {} }))
+  const { history } = moved.shell.edits
+  assert.deepEqual([moved.shown, history.size, history.line.visit.index], [1, 3, 7])
+  moved.shell.edits.undo()
+  assert.deepEqual([moved.shell.scene.index, moved.shell.scene.settings.mist], [0, 44])
+})
+test('a damaged stored step is never shown', async () => {
+  const first = await start()
+  const bad = first.tune({ flow: 5 })
+  const theme = first.tune({ theme: 'Polar' })
+  const good = first.tune({ mist: 44 })
+  first.tune({ flow: 6, theme: preset(0).theme })
+  first.save()
+  const [{ steps }] = disk.sessions.values()
+  steps.find(({ id }) => id === bad).after.flow = 1e9
+  steps.find(({ id }) => id === theme).after.theme = 'Gone theme'
+  const shell = await reload()
+  const { settings } = shell.scene, { at } = shell.edits.history.line
+  for (const id of [bad, theme, good]) {
+    shell.edits.go(id)
+    shell.edits.morph(id)
+    assert.ok(shell.scene.settings === settings, `step ${id}`)
+    assert.equal(shell.edits.history.line.at, at)
+  }
+  shell.edits.undo()
+  assert.ok(shell.scene.settings === settings, 'undo')
+  shell.edits.go(0)
+  assert.equal(shell.scene.settings.flow, preset(0).flow)
+})
+test('checking a step changes nothing in it', () => {
+  presets.forEach((_, index) => {
+    const scene = preset(index)
+    assert.ok(JSON.stringify(validateSettings(scene)) === JSON.stringify(scene), presets[index].name)
+  })
+})

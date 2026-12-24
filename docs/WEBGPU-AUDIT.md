@@ -8,7 +8,7 @@ The [WebGPU feature list](https://www.w3.org/TR/webgpu/) exposes no DLSS switch.
 
 ## Where the work changes
 
-- On High and Ultra the main camera and the pool reflection [fill depth](../src/gpu/scene.wgsl) for solid banks and buildings before shading their materials. Both draws share the same render pass, pipelines and less-equal test. This trades extra vertices for a chance to skip hidden fragments. Previews and the reflection on Low skip the extra draw. The main camera on Low uses it only [within a geometry budget](reviews/LOW-GPU.md).
+- The main camera and the pool reflection [fill depth](../src/gpu/scene.wgsl) for solid banks and buildings before shading their materials. Both draws share the same render pass, pipelines and less-equal test. This trades extra vertices for a chance to skip hidden fragments. Previews skip the extra draw. On Low both views use it only [within a geometry budget](reviews/LOW-GPU.md).
 - [Scans](../src/gpu/scan-visibility.ts) use separate camera and reflection lists. Bounds allow for wind, fans and growth. Warps and snapped projections bypass frustum culling. The sun keeps offscreen casters. Leaf edges retain draw order.
 - [Plant preparation](../src/gpu/preparation.ts) records whole hemp fans. Skipping invisible fans can increase draw calls at partial density. Vines keep their original offsets.
 - [Static panoramas](../src/gpu/static-sky.ts) can reuse six levels of reflection radiance. The visible sky still updates every draw. Uploads, lighting edits, movement and lightning can trigger fresh captures.

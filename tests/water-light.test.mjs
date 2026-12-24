@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, `${a} ≉ ${b}`)
 const packed = (data, name, expected) =>
@@ -174,14 +173,13 @@ test('solar focusing casts three refracted grids, one for achromatic or Low, non
 
 if (process.env.CASCADE_DAWN)
   test('GPU Fresnel and angular peaks agree with the optical references', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const { renderer, output, rig, sim, device: audit, maps, s } = setup()
     try {
-      const shader = renderer.p.curtain.vertex.module.code
+      const shader = renderer.p.spray.vertex.module.code
       const module = device.createShaderModule({
         code:
           shader +
@@ -355,9 +353,8 @@ test('rainbow geometry and density are reproducible across rain, fog and moonlig
 
 if (process.env.CASCADE_DAWN)
   test('GPU mist bows separate red and violet, preserve the dark gap, filter fringes and respect darkness', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const { renderer, device: audit, sim, output, maps, rig, s } = setup()
     try {

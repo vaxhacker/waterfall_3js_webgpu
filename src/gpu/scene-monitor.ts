@@ -1,4 +1,5 @@
 import type { SceneCrop } from '../sim/scene-crop'
+import { logger } from '../sim/event-log'
 import { InstrumentDisplay } from './instrument-display'
 
 /** What a window onto the scene asks for with every picture. */
@@ -52,7 +53,8 @@ export class SceneMonitor {
       this.display.draw(device, texture, Math.max(1, Math.round(across * scale)), Math.max(1, Math.round(down * scale)), false, { params: this.params })
       this.last = performance.now()
       this.view.drawn?.()
-    } catch {
+    } catch (error) {
+      logger('Graphics').warn('The Scene window stopped', error)
       this.stopped = true
       this.close()
       this.view.failed()

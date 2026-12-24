@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, globalSpan, m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 function close({ renderer, output, maps, device }) {
   renderer.destroy()
@@ -44,8 +43,7 @@ test('the same precipitation budget and canopy range reach every quality setting
 // kernel. Measure the actual projected positions without including the
 // occlusion, depth of field or tone curve of any one gallery landscape.
 async function probe(shader, count, check) {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-  const gpu = create([])
+  const { gpu, globals } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
   const { GPUBufferUsage: B, GPUMapMode: M } = globals
   const buffers = []

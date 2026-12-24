@@ -448,6 +448,7 @@ if (process.argv.includes('--list')) {
   const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
   Object.assign(globalThis, globals)
   const gpu = create([])
+  globalThis.keptGpu = gpu // As in native-gpu.mjs. This file is also run from other folders.
   const adapter = await gpu.requestAdapter()
   assert.ok(adapter, 'No WebGPU adapter')
   const device = await adapter.requestDevice()

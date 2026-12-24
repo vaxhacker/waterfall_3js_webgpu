@@ -8,7 +8,7 @@ export type SoundScene = AudioDesign & Partial<InsertState> &
   Partial<Pick<Settings, 'birds' | 'spacing' | 'flight' | 'flockWidth' | 'macawSize'
     | 'routes' | 'routeAmounts' | 'chainLanes' | 'sceneDepth' | 'effectChains'>>
 
-// Mirror the lateral flight and depth lanes in scene.wgsl's birdVS.
+// Mirror the lateral flight and depth lanes in macaw.wgsl's birdVS.
 export function macawPosition(s: SoundScene, id: number, time: number) {
   const spacing = s.spacing ?? 1
   const span = 24 + (s.birds ?? 0) * spacing

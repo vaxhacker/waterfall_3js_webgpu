@@ -28,6 +28,24 @@ export async function exerciseMacros(inspector) {
   assert.ok(count >= 8 && count <= 12)
   const values = () => inspector.evaluate((panel, length) =>
     Array.from({length}, (_, i) => panel.settings['macro'+(i+1)]), count)
+  // A moving scene hands every fader new settings. Only one that shows something new may draw.
+  assert.deepEqual(await rack.evaluate(async el => {
+    const faders = [...el.shadowRoot.querySelectorAll('flow-slider')], still = el.settings
+    let draws = 0
+    const watch = { hostUpdated() { draws++ } }
+    for (const fader of faders) fader.addController(watch)
+    const after = async patch => {
+      draws = 0
+      el.settings = { ...still, ...patch }
+      await el.updateComplete
+      await Promise.all(faders.map(fader => fader.updateComplete))
+      return draws
+    }
+    const counts = [await after({ wind: still.wind + 1 }), await after({ macro2: 61 }), await after({})]
+    for (const fader of faders) fader.removeController(watch)
+    el.settings = still
+    return counts
+  }), [0, 1, 1])
   const presets = programBar(rack, 'Macro preset')
   const { list: picker, rows } = presets
   assert.equal(await rack.locator('.pads, performance-pad, details').count(), 0)

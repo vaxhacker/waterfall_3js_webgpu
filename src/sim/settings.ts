@@ -1261,10 +1261,15 @@ export const defaults: Settings = {
   foliage: true,
 }
 
+/** Every setting, in order. Listing the thousands of names again takes about
+ * as long as copying their values. */
+export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
+
 // The simulation and renderer read a few hundred out of thousands of
 // settings. On the hot path, store only the changes to an immutable scene.
 // A frame stays internal. Flatten it before spreading or sending to a worker.
 const frames = new WeakSet<Settings>()
+export const isFrame = (s: Settings) => frames.has(s)
 export function draftFrame(source: Settings): Settings {
   if (Object.isFrozen(source)) return copySettings(source)
   const frame = Object.create(source) as Settings
@@ -1296,7 +1301,7 @@ export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
   while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
+  for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))
@@ -1317,7 +1322,9 @@ const sources: Preset[] = [
   {
     name: 'Hidden Sanctuary',
     description: 'Forest light · Ferns and mist',
-    options: sanctuaryOpening,
+    // On a phone the fall fills the screen, and at full speed its strands
+    // flicker over the flash limit.
+    options: { ...sanctuaryOpening, fallDirection: 0.65 },
   },
   {
     name: 'Golden Hour',
@@ -1336,7 +1343,7 @@ const sources: Preset[] = [
       frameYaw: -17,
       framePitch: -5,
       frameX: 0.32,
-      frameY: 2.1,
+      frameY: 2.4,
       frameZ: -1.8,
       focus: 13.8,
       backdrop: 'Sunset clouds',
@@ -1363,7 +1370,7 @@ const sources: Preset[] = [
       bloom: 14,
       shafts: 38,
       flare: 0.64,
-      flareCount: 3,
+      flareCount: 0,
       flareSize: 1.15,
       fallWaist: 0.84,
       fallFlare: 0.91,
@@ -1373,8 +1380,8 @@ const sources: Preset[] = [
       flow: 8.3,
       sky: 'Sunset',
       region: 'Open highlands',
-      elevation: 11,
-      sun: 21,
+      elevation: 14,
+      sun: 37,
       autumn: 82,
       grass: 72,
       leafFall: 12,
@@ -1409,6 +1416,7 @@ const sources: Preset[] = [
       rockHeight: 0.76,
       rockWidth: 0.88,
       backdrop: 'Rogland night',
+      sun: -55,
       skyPower: 0.72,
       ambient: 1.45,
       shadowFloor: 0.08,
@@ -1468,7 +1476,7 @@ const sources: Preset[] = [
       horizonHeight: 1.24,
       sun: -36,
       elevation: 29,
-      ambient: 1.08,
+      ambient: 1.5,
       exposure: -0.5,
       bloom: 9,
       shafts: 15,
@@ -1509,9 +1517,9 @@ const sources: Preset[] = [
       breakup: 1.14,
       backdrop: 'Snowy park',
       skyPower: 0.41,
-      frost: 75,
+      frost: 88,
       fluff: 95,
-      bed: 'Glacial ice',
+      bed: 'Mossy basalt',
       leafFall: 0,
       hemp: 0,
       autumn: 0,
@@ -1523,7 +1531,7 @@ const sources: Preset[] = [
       fallNotch: 215,
       fallFray: 100,
       fallTrickle: 82,
-      contrast: 1.1,
+      contrast: 1,
       iceFissure: 0.58,
       iceHours: 4.1,
       jetBulk: 1.34,
@@ -1558,6 +1566,7 @@ const sources: Preset[] = [
       theme: 'Canopy',
       backdrop: 'Spruit sunrise',
       horizonStyle: 'Tropical karst',
+      horizonDepth: 1.3,
       skyPower: 0.45,
       ambient: 1.24,
       sun: 64,
@@ -1583,6 +1592,7 @@ const sources: Preset[] = [
       wetness: 100,
       flow: 18,
       autumn: 0,
+      shrubs: 64,
       hemp: 72,
       leafFall: 9,
     },
@@ -1603,9 +1613,9 @@ const sources: Preset[] = [
       audioSpray: 35,
       terrainSeed: 966,
       frameRadius: 13.8,
-      frameYaw: -9,
+      frameYaw: -4,
       framePitch: 4,
-      frameX: -0.07,
+      frameX: -0.85,
       frameZ: -1.9,
       fov: 47,
       focus: 13.8,
@@ -1709,7 +1719,6 @@ const sources: Preset[] = [
       skyDrift: 0.23,
       horizonStyle: 'Glacier peaks',
       weather: 'Blizzard',
-      wind: -1.1,
       slant: 9,
       rain: 27,
       flakes: 0.55,
@@ -1755,7 +1764,7 @@ const sources: Preset[] = [
       keyY: 7.6,
       keyZ: -0.3,
       keyRadius: 1.3,
-      keyHue: 29,
+      keyHue: 150,
       keyColor: 0.89,
       keyTilt: -43,
       keyAzimuth: 26,
@@ -1796,7 +1805,7 @@ const sources: Preset[] = [
       frameRadius: 15.45,
       frameYaw: 19.5,
       framePitch: 3.5,
-      frameX: -1.68,
+      frameX: -2.1,
       frameY: 3.15,
       frameZ: -1,
       focus: 14.3,
@@ -1848,6 +1857,8 @@ const sources: Preset[] = [
       ripple: 61,
       bloom: 28,
       stars: 0.06,
+      sun: -22,
+      elevation: 31,
       moonLight: 6.4,
       shadowFloor: 0.18,
       exposure: -0.15,
@@ -1878,7 +1889,7 @@ const sources: Preset[] = [
       frameYaw: -14,
       framePitch: -2,
       frameX: -2.7,
-      frameY: 1.7,
+      frameY: 2.2,
       frameZ: 3.3,
       fov: 52,
       focus: 15.4,
@@ -1890,6 +1901,8 @@ const sources: Preset[] = [
       aperture: 24,
       fStop: 4,
       exposure: -0.45,
+      ambient: 1.6,
+      vibrance: 50,
       grassFlex: 1.6,
       windScale: 5.2,
       lip: 0.73,
@@ -1939,6 +1952,7 @@ const sources: Preset[] = [
       shadowFloor: 0.17,
       backdrop: 'Rogland night',
       skyPower: 0.85,
+      skyBlur: 3,
       sunlight: 1.32,
       leafFall: 0,
       flakes: 0.52,
@@ -2000,10 +2014,9 @@ const sources: Preset[] = [
       firePower: 1.95,
       sky: 'Moonlight',
       backdrop: 'Milky Way',
-      skyYaw: 65,
-      skyPower: 0.68,
+      skyPower: 3,
       galaxyTilt: -13,
-      galaxyGain: 3.15,
+      galaxyGain: 0.7,
       waterfallShape: 'Veil',
       lip: 1.06,
       reach: 1.16,
@@ -3950,6 +3963,15 @@ const sources: Preset[] = [
     description: 'CineStill · Damaged transmission',
     options: {
       ...hearth('Banked coals', -18),
+      frameRadius: 9.3,
+      frameYaw: 18,
+      framePitch: -3,
+      frameX: -2.5,
+      frameY: 0.95,
+      frameZ: 2.05,
+      reflection: 142,
+      zonePoolShift: 160,
+      zonePoolSaturation: 45,
       audioGrainSize: 22,
       audioGrains: 28,
       audioReverse: 78,
@@ -3964,6 +3986,7 @@ const sources: Preset[] = [
       halation: 1.2,
       grain: 39,
       glitch: 0.42,
+      scramble: 4,
       filter: 'VHS',
       sky: 'Moonlight',
       fire: true,

@@ -91,40 +91,54 @@ export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
 // pool.wgsl are available at each physics tick, even without a GPU.
 // The finer capillary grid remains on the device.
 export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array, tide = poolStage(s, t)) {
-  if (!s.ripple) return tide
-  function swell(dx: number, dz: number, k: number, rate: number) {
-    const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
-    const angle = k * (x * dx + z * dz) - t * s.travel * s.fluidity * rate * Math.sqrt(s.gravity * k)
-    return Math.sin(((angle + s.phase + s.chaos * Math.sin(modulation)) * s.pi) / Math.PI)
-  }
-  const long =
-    0.043 * swell(0.48, 0.88, s.waveK, 0.74) +
-    0.022 * swell(-0.87, 0.49, 3.65, 0.95) +
-    0.018 * s.harmonic * swell(0.48, 0.88, 2 * s.waveK, 1.04) +
-    0.012 * swell(-0.36, 0.93, 7.8, 0.78)
-  let height = (s.swell * long) / (1 + 0.61 * Math.log10(1 + s.viscosity))
+  return poolSurface(s, t, rings, tide)(x, z)
+}
+
+/** The same surface at many points of one instant. Settings are read once.
+ * Rings stay live, since a stone can add one in the middle of a step. */
+export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: number) {
+  if (!s.ripple) return () => tide
+  const { waveK, phase: offset, chaos, pi, gravity, harmonic, swell: amplitude } = s
+  const { rippleSize, rippleRate, rippleDecay, rippleBands, rippleSharp, rippleDrift, rippleSkew, rippleEcho, rippleTwist } = s
+  const travel = t * s.travel * s.fluidity
+  const thickness = 1 + 0.61 * Math.log10(1 + s.viscosity)
   const ice = s.freeze / 100
-  for (let j = 0; j < rings.length; j += 4) {
-    const size = rings[j + 3]!
-    const age = t - rings[j + 2]!
-    const tail = age / s.rippleDecay
-    if (!size || age < 0 || tail >= 2.6) continue
-    const dx = (x - rings[j]!) / s.rippleSkew
-    const dz = z - rings[j + 1]! - s.rippleDrift * age
-    const radius = Math.max(0.001, Math.sqrt(dx * dx + dz * dz))
-    let path = radius - age * Math.sqrt(s.gravity * 0.64) * s.rippleRate
-    if (s.rippleTwist)
-      path +=
-        s.rippleTwist * 0.24 * Math.sin(3 * Math.atan2(dz, dx + 0.00001) - age * 4) * Math.min(1, radius)
-    const phase = (19 * path) / s.rippleBands
-    const magnitude =
-      0.068 *
-      s.rippleSize *
-      Math.sqrt(size) *
-      Math.exp(-path * path * 3.4 * s.rippleSharp - tail * 1.8) *
-      (1 - smooth(2.25, 2.6, tail)) *
-      (1 - ice)
-    height += (Math.sin(phase) + 0.46 * s.rippleEcho * Math.sin(phase * 0.53 - 2 * age)) * magnitude
+  const strength = s.ripple / 100
+  const cover = 1 - s.iceGlaze * smooth(0.35, 0.96, ice)
+  return (x: number, z: number) => {
+    function swell(dx: number, dz: number, k: number, rate: number) {
+      const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
+      const angle = k * (x * dx + z * dz) - travel * rate * Math.sqrt(gravity * k)
+      return Math.sin(((angle + offset + chaos * Math.sin(modulation)) * pi) / Math.PI)
+    }
+    const long =
+      0.043 * swell(0.48, 0.88, waveK, 0.74) +
+      0.022 * swell(-0.87, 0.49, 3.65, 0.95) +
+      0.018 * harmonic * swell(0.48, 0.88, 2 * waveK, 1.04) +
+      0.012 * swell(-0.36, 0.93, 7.8, 0.78)
+    let height = (amplitude * long) / thickness
+    for (let j = 0; j < rings.length; j += 4) {
+      const size = rings[j + 3]!
+      const age = t - rings[j + 2]!
+      const tail = age / rippleDecay
+      if (!size || age < 0 || tail >= 2.6) continue
+      const dx = (x - rings[j]!) / rippleSkew
+      const dz = z - rings[j + 1]! - rippleDrift * age
+      const radius = Math.max(0.001, Math.sqrt(dx * dx + dz * dz))
+      let path = radius - age * Math.sqrt(gravity * 0.64) * rippleRate
+      if (rippleTwist)
+        path +=
+          rippleTwist * 0.24 * Math.sin(3 * Math.atan2(dz, dx + 0.00001) - age * 4) * Math.min(1, radius)
+      const phase = (19 * path) / rippleBands
+      const magnitude =
+        0.068 *
+        rippleSize *
+        Math.sqrt(size) *
+        Math.exp(-path * path * 3.4 * rippleSharp - tail * 1.8) *
+        (1 - smooth(2.25, 2.6, tail)) *
+        (1 - ice)
+      height += (Math.sin(phase) + 0.46 * rippleEcho * Math.sin(phase * 0.53 - 2 * age)) * magnitude
+    }
+    return tide + height * strength * cover
   }
-  return tide + height * (s.ripple / 100) * (1 - s.iceGlaze * smooth(0.35, 0.96, ice))
 }
