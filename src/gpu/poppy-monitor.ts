@@ -3,6 +3,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { InstrumentDisplay } from './instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
+import { farthest, frameAt, frameValues, nearest, windowCamera, windowPicture } from './second-view'
 import { DEPTH, FLOAT } from './vertex-layouts'
 
 /** What a window asks for with every picture of the poppies. */
@@ -58,10 +59,6 @@ const plain = 'pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2))'
 const fastest = 24
 const widest = 4096
 const backdrop = [.0075, .0052, .0085, 1]
-// Where the shaders keep each number that a second picture changes.
-const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, focusAt = 152, barsAt = 154, blendAt = 299
-/** The near and far planes of the scene's camera, which its shaders know. */
-const nearest = .07, farthest = 160
 /** How far a young bud hangs below the top of its stem. */
 const hang = ({ stage, scale }: Stem) => .06 * scale * Math.min(1, Math.max(0, (24 - stage) / 8))
 /** Far above the scene, clear of its shadows and its air. */
@@ -75,9 +72,9 @@ export class PoppyMonitor {
   private readonly vp = new Matrix4()
   private readonly inverse = new Matrix4()
   private readonly target = new Vector3()
-  private readonly values = new Float32Array(4096)
+  private readonly values = frameValues()
   /** What the last close view was drawn from. */
-  private readonly shown = new Float32Array(4096)
+  private readonly shown = frameValues()
   private revision = 0
   private held?: Images & { device: GPUDevice; uniform: GPUBuffer; whole: GPUBuffer }
   private bound?: { bind: PoppyFrame['bind']; world: GPUBindGroup; whole: GPUBindGroup }
@@ -127,17 +124,17 @@ export class PoppyMonitor {
       values.set(this.inverse.copy(vp).invert().elements, 16)
       if (close) this.aimLight(vp)
       values.set(vp.elements)
-      values.set(camera.position.toArray(), eyeAt)
-      values[detailAt + 1] = frame.mesh
-      values[detailAt + 2] = 0
-      values[screenAt] = width
-      values[screenAt + 1] = height
+      values.set(camera.position.toArray(), frameAt.eye)
+      values[frameAt.detail + 1] = frame.mesh
+      values[frameAt.detail + 2] = 0
+      values[frameAt.screen] = width
+      values[frameAt.screen + 1] = height
       // One whole print, without the bars of a wide film or a scene blending in.
       values.set([1, 1, 0, 0, 1, 1], frame.photo)
       // That mist is worked out for the eye of the scene. Its flat banks stand in here.
       values.fill(0, frame.mist, frame.mist + 2)
-      values[barsAt] = 0
-      values[blendAt] = 0
+      values[frameAt.bars] = 0
+      values[frameAt.blend] = 0
       // The scene's camera may move on while all that is in this picture rests.
       if (close && !force && this.bound?.bind === frame.bind && this.revision === bed.revision && values.every((value, i) => value === this.shown[i])) return
       this.shown.set(values)
@@ -203,15 +200,15 @@ export class PoppyMonitor {
     camera.near = .66 * size
     camera.lookAt(target.x, y - .02, target.z)
     // The lens of the scene, focused on this flower. So close it would melt all the rest.
-    this.values.set([camera.position.distanceTo(target), .002 * s.aperture], focusAt)
+    this.values.set([camera.position.distanceTo(target), .002 * s.aperture], frameAt.focus)
   }
 
   /** Shafts of light start where the sun stands in this picture. */
   private aimLight(vp: Matrix4) {
     const { camera, target, values } = this
-    target.fromArray(values, sunAt).multiplyScalar(100).add(camera.position).applyMatrix4(vp)
-    values[screenAt + 2] = target.z > 1 ? 9 : target.x / 2 + .5
-    values[screenAt + 3] = .5 - target.y / 2
+    target.fromArray(values, frameAt.sun).multiplyScalar(100).add(camera.position).applyMatrix4(vp)
+    values[frameAt.screen + 2] = target.z > 1 ? 9 : target.x / 2 + .5
+    values[frameAt.screen + 3] = .5 - target.y / 2
   }
 
   /** One stem of each age in a row, every flower above its place on the strip. */
@@ -229,10 +226,10 @@ export class PoppyMonitor {
       this.row.dress(look)
     }
     // Plain daylight from the left, so the row reads the same in every scene.
-    values.set([-.48, .62, .62], sunAt)
-    values[skyAt] = 0
-    values[dayAt] = .72
-    values[detailAt + 3] = 0
+    values.set([-.48, .62, .62], frameAt.sun)
+    values[frameAt.sky] = 0
+    values[frameAt.day] = .72
+    values[frameAt.detail + 3] = 0
     camera.fov = 6
     camera.aspect = across / down
     camera.near = .5
@@ -246,20 +243,15 @@ export class PoppyMonitor {
     const { held } = this
     if (held?.device === device && held.color.width === width && held.color.height === height) return held
     this.release()
-    const image = (label: string, format: GPUTextureFormat, part = 1) => device.createTexture({
-      label, format, size: [Math.ceil(width / part), Math.ceil(height / part)],
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    const camera = (label: string) =>
-      device.createBuffer({ label, size: this.values.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    const image = (label: string, format: GPUTextureFormat, part = 1) => windowPicture(device, label, format, width, height, part)
     this.held = {
       device,
       color: image('Poppies', FLOAT),
       depth: image('Depth of the poppies', DEPTH),
       glow: image('Glow of the poppies', FLOAT, 4),
       print: image('Print of the poppies', screen),
-      uniform: camera('Camera behind the poppies'),
-      whole: camera('Camera on the poppies'),
+      uniform: windowCamera(device, 'Camera behind the poppies'),
+      whole: windowCamera(device, 'Camera on the poppies'),
     }
     return this.held
   }
