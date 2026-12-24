@@ -21,6 +21,8 @@ struct DeerPose {
 fn deerChoose(_id:u32){}
 /** Color and length of the fur at a point of the head, in metres from the atlas. */
 fn deerNeck(_id:u32,_p:vec3f,_n:vec3f,paint:vec3f,long:f32)->vec4f{return vec4f(paint,long);}
+/** How wet the fur is, from 0 to 1. */
+fn deerWet(_id:u32)->f32{return 0.;}
 
 struct DeerSkin {
   @location(0) p:vec3f,
@@ -264,6 +266,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let grain=fwidth(v.uv);
   let open=v.sky.x;
   let fur=smoothstep(.25,.75,v.sky.y);
+  let wet=deerWet(v.kind.z)*fur;
   var color:vec3f;
   if(v.kind.y==4u){
     color=deerEye(v,view,pixel*.001);
@@ -287,10 +290,15 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       thin*=mix(1.,.35,smoothstep(.8,1.,abs(a)));
       if(v.sky.y<.9999){paint=mix(paint,vec3f(.30,.185,.165),.7*(1.-smoothstep(.45,.9,abs(a))));}
     }
-    let streak=deerStreak(v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u),pixel)*fur;
+    let strand=v.uv*select(vec2f(1.),vec2f(150.,45.),v.kind.y==3u);
+    var streak=deerStreak(strand,pixel)*fur;
+    // Wet hairs stick together in points, with dark gaps between them.
+    if(wet>0.){streak+=.5*wet*(noise(vec2f(strand.x*.09+5.,strand.y*.7))-.55)*(1.-smoothstep(1.,3.5,pixel));}
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*shadow(v.p+g.sun.xyz*.03)*.3*fur*open;
+    rough=mix(rough,.4,wet);
+    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.3,.9,wet)*fur*open;
+    if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.35*wet;}
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
@@ -320,7 +328,9 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let side=normalize(cross(joint.n,joint.t));
   let own=mix(v.summer.rgb,v.winter.rgb,deer.life.x);
   let look=deerNeck(index>>3u,v.p,v.normal.xyz,own*own,v.summer.w*v.summer.w*.1);
-  let rise=v.flow.w*(t-.62*t*t);
+  // Wet hair lies flat. Whiskers stay as they are.
+  let lift=v.flow.w*select(mix(1.,.2,deerWet(index>>3u)),1.,v.kind.w>0u);
+  let rise=lift*(t-.62*t*t);
   let reach=joint.t*t+joint.n*rise+side*v.normal.w*.5*t*t;
   let scale=length(deer.frame[0].xyz);
   let root=length(scenePoint(g.eye.xyz)-deerWorld(joint.p));
@@ -329,7 +339,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   // one. Fur sinks into the skin before it is too short to hold still.
   let stay=select(1.-smoothstep(.0006,.001,grain),smoothstep(0.,.12,.7*v.winter.w*.001*scale/grain-f32(v.kind.w)/255.),v.kind.w>0u)*select(1.,0.,v.kind.x==1u&&deerNick(v.p));
   let p=deerWorld(joint.p+look.w*stay*reach-joint.n*.0002);
-  let tangent=deerTurn(joint.t+joint.n*v.flow.w*(1.-1.24*t)+side*v.normal.w*t);
+  let tangent=deerTurn(joint.t+joint.n*lift*(1.-1.24*t)+side*v.normal.w*t);
   let toEye=scenePoint(g.eye.xyz)-p;
   let width=max(.5*v.winter.w*.001*scale*(1.-.35*t),.55*grain);
   let blade=normalize(cross(tangent,toEye));
