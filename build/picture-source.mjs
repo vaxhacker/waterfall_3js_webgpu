@@ -1,38 +1,67 @@
 // What a scene picture depends on. Shared by `npm run pictures` and its test.
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
-import { dirname, join, relative } from 'node:path'
 import { build, transform } from 'esbuild'
 
 export const folder = 'public/gallery'
 export const list = 'src/sim/shipped-pictures.json'
 
-/** The scenes and tours of this checkout, with the key of each picture. */
+// Sound, and settings.ts with what only it needs. Their code draws nothing:
+// what a scene gets from them is in its finished settings below.
+const outside = ['settings', 'macros', 'scene-signals', 'effect-chains', 'insert-design', 'audio-design', 'scene-sounds', 'mixer', 'session-presets', 'event-log'].map((name) => `src/sim/${name}.ts`)
+
+/** The scenes and tours of this checkout. A scene's key finds its picture. Its
+ * look changes when the picture is out of date: with its settings as they are
+ * drawn, moved by its signals, or with the code and textures that draw them. */
 export async function readScenes() {
+  const { files, code } = await drawingCode()
   const { outputFiles } = await build({
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-        export { pictureKey } from './src/sim/shipped-pictures'
-        export { controls, defaults, presets } from './src/sim/settings'
-        export { tours } from './src/sim/tours'`,
+        import * as settings from './src/sim/settings'
+        import { pictureKey, visible } from './src/sim/shipped-pictures'
+        import { liveSettings } from './src/sim/modulation'
+        import { stillTime } from './src/sim/still-time'
+        import { Simulation } from './src/sim/dynamics'
+        export { tours } from './src/sim/tours'
+        const { presets, preset, defaults, authoredSettings } = settings
+        const sim = new Simulation()
+        // Most settings are sound. Drop those first, it is much faster.
+        export const shown = Object.keys(defaults).filter((name) => visible(name, true))
+        const pick = (s) => shown.map((name) => s[name])
+        // The two moments a still reads its settings, as in scene-stills.ts,
+        // each with the settings its author chose. After the first, only what differs.
+        const finished = (index) => {
+          const base = { ...preset(index), quality: 'Low', hdr: false }
+          const [first, ...others] = [0, 1 / 60].flatMap((later) => {
+            sim.time = sim.signalTime = stillTime(base) + later
+            const live = liveSettings(base, sim)
+            return [pick(live), pick(authoredSettings(live))]
+          })
+          return [first, ...others.map((values) => values.flatMap((value, i) => (value === first[i] ? [] : [i, value])))]
+        }
+        export const scenes = presets.map(({ name }, index) => ({ name, key: pictureKey(index), look: JSON.stringify(finished(index), visible) }))
+        export const lists = (names) => JSON.stringify(names.map((name) => [name, settings[name]]).filter(([, value]) => typeof value !== 'function'))`,
     },
     bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.bin': 'empty' }, logLevel: 'error',
   })
-  const { pictureKey, presets, defaults, controls, tours } = await import(
+  const { scenes, shown, tours, lists } = await import(
     'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-  // A signal that moves a control goes by the control's range.
-  const ranges = Object.entries(controls).map(([name, range]) => [name, ...range.filter((part) => typeof part === 'number')])
-  return { shared: JSON.stringify([defaults, ranges]), tours, scenes: presets.map(({ name }, index) => ({ name, key: pictureKey(index) })) }
+  // The renderer numbers some choices by their place in a list in settings.ts.
+  const names = new Set()
+  for (const file of files) {
+    if (!file.endsWith('.ts')) continue
+    for (const [, imports] of (await readFile(file, 'utf8')).matchAll(/import \{([^}]*)\} from '[^']*\/settings'/g))
+      for (const name of imports.split(',')) if (!/^\s*(type\s|$)/.test(name)) names.add(name.trim().split(' ')[0])
+  }
+  for (const name of ['presets', 'controls', 'defaults']) names.delete(name)
+  const shared = code + shown + lists([...names].sort())
+  return { tours, files, scenes: scenes.map(({ look, ...scene }) => ({ ...scene, look: createHash('sha256').update(shared).update(look).digest('hex').slice(0, 8) })) }
 }
 
-// Sound and the desks that play it. They change nothing in a still.
-const silent = ['settings', 'mixer', 'macros', 'audio-design', 'scene-sounds', 'session-presets', 'event-log'].map((name) => `src/sim/${name}.ts`)
-
-/** Names the code, textures, defaults and control ranges that draw every scene. A scene's own
- * settings are in its key. So settings.ts and what only it needs, such as
- * tours and sounds, stay out. Comments and layout don't count. */
-export async function drawingDigest(shared) {
+/** The code and textures that draw every scene. Comments and layout don't count. */
+async function drawingCode() {
   const start = ['src/gpu/scene-stills.ts', 'src/gpu/renderer.ts', 'src/gpu/prepare-worker.ts']
   const { metafile } = await build({
     entryPoints: start, bundle: true, write: false, outdir: '.cache/pictures', metafile: true, format: 'esm', target: 'es2022',
@@ -40,7 +69,7 @@ export async function drawingDigest(shared) {
   })
   const found = new Set()
   const visit = (file) => {
-    if (found.has(file) || silent.includes(file) || !file.startsWith('src/')) return
+    if (found.has(file) || outside.includes(file) || !file.startsWith('src/')) return
     found.add(file)
     for (const { path } of metafile.inputs[file].imports) if (metafile.inputs[path]) visit(path)
   }
@@ -58,6 +87,6 @@ export async function drawingDigest(shared) {
   const { dependencies } = JSON.parse(await readFile('package.json', 'utf8'))
   return {
     files: found,
-    digest: createHash('sha256').update(parts.join('\n')).update(shared).update(dependencies.three).digest('hex').slice(0, 12),
+    code: createHash('sha256').update(parts.join('\n')).update(dependencies.three).digest('hex'),
   }
 }

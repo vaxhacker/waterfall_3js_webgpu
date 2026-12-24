@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readdir, readFile, stat } from 'node:fs/promises'
-import { drawingDigest, folder, list, readScenes } from '../build/picture-source.mjs'
+import { readdir, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { folder, list, readScenes } from '../build/picture-source.mjs'
 import { build } from 'esbuild'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -208,20 +209,42 @@ test('a card that scrolls out of view stops its download', async (t) => {
   }
 })
 
+test('a stalled download gives way to a drawing', async (t) => {
+  const { fetch } = globalThis
+  t.after(() => { globalThis.fetch = fetch })
+  globalThis.fetch = () => new Promise(() => {})
+  for (const shipped of [async () => 'gallery/a.webp', () => new Promise(() => {})]) {
+    const queue = new ScenePictures(new PictureCache('stalled', shipped, 30))
+    let draws = 0
+    queue.start(async () => { draws++; return image }, () => true)
+    const { arrival, stop } = request(queue, 1)
+    try {
+      await arrival
+      assert.equal(draws, 1)
+    } finally {
+      stop()
+      queue.dispose()
+    }
+  }
+})
+
 test('every scene and tour has a picture that shows it as it is now', async () => {
   const pictures = JSON.parse(await readFile(list, 'utf8'))
-  const { scenes, tours, shared } = await readScenes()
+  const { scenes, tours } = await readScenes()
   const redo = 'Run `npm run pictures` and commit what it changes.'
   assert.deepEqual(scenes.filter(({ key }) => !pictures[key]).map(({ name }) => name), [], `New or edited scenes have no picture. ${redo}`)
   const names = new Set(scenes.map(({ name }) => name))
   assert.deepEqual(tours.filter(({ cues }) => !names.has(cues[0]?.scene)).map(({ name }) => name), [], 'These tours start with a scene that does not exist')
-  const { digest } = await drawingDigest(shared)
-  assert.deepEqual(scenes.filter(({ key }) => pictures[key].split(' ')[1] !== digest).map(({ name }) => name), [], `Scenes are drawn differently since these pictures were made. ${redo}`)
+  assert.deepEqual(scenes.filter(({ key, look }) => pictures[key].split(' ')[1] !== look).map(({ name }) => name), [], `These scenes look different since their pictures were made. ${redo}`)
   assert.equal(Object.keys(pictures).length, scenes.length, `The list names scenes that are gone. ${redo}`)
   const files = await readdir(folder)
   assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((entry) => entry.split(' ')[0] + '.webp').sort(), redo)
   let size = 0
-  for (const file of files) size += (await stat(`${folder}/${file}`)).size
+  for (const file of files) {
+    const image = await readFile(`${folder}/${file}`)
+    assert.equal(createHash('sha256').update(image).digest('hex').slice(0, 12) + '.webp', file, 'This picture is damaged. Delete it and run `npm run pictures`.')
+    size += image.length
+  }
   assert.ok(size < 8e6, `The pictures take ${(size / 1e6).toFixed(1)} MB`)
 })
 
