@@ -42,10 +42,16 @@ function buttress({ seed, folds }: Redwood, a: number) {
   const w = a + .2 * Math.sin(2 * a + seed * 17) + .13 * Math.sin(3 * a + seed * 41)
   return { lobe: Math.abs(Math.sin(.5 * folds * w + seed * 9)), strong: .76 + .28 * Math.sin(a + seed * 23) + .2 * Math.sin(2 * a + seed * 31) }
 }
-/** Metres from the axis to the wood at the ground, without the small ridges. */
-function woodAt(tree: Redwood, a: number, flare: number) {
-  const { lobe, strong } = buttress(tree, a)
-  return tree.radius * (1 + flare * ((tree.column ? .27 : .24) + (tree.column ? .4 * lobe ** .6 * (.62 + .38 * strong) : (.29 * lobe + .27 * lobe ** 3) * strong)))
+/** The ground that a trunk stands in, metres above its foot: redGround in shape.wgsl. */
+export function groundAt({ ground }: Redwood, a: number) {
+  const s = 8 * (a / (2 * Math.PI) - Math.floor(a / (2 * Math.PI))), i = Math.floor(s), f = s - i, u = f * f * (3 - 2 * f)
+  return ground[i % 8]! * (1 - u) + ground[(i + 1) % 8]! * u
+}
+/** Metres from the axis to the wood at some metres above that ground, without the small ridges. */
+export function woodAt(tree: Redwood, a: number, flare: number, up = 0) {
+  const { lobe, strong } = buttress(tree, a), fade = (far: number) => Math.exp(-Math.max(0, up) / tree.radius / far)
+  return tree.radius * (1 + flare * (tree.column ? .27 * fade(2.2) + .4 * lobe ** .6 * (.62 + .38 * strong) * fade(1)
+    : .24 * fade(2.3) + (.29 * lobe * fade(.72 + .8 * strong) + .27 * lobe ** 3 * fade(.21)) * strong))
 }
 /** Bearings where the buttresses stand out most. */
 function crests(tree: Redwood) {
@@ -147,9 +153,17 @@ export function rootsOf(tree: Redwood, index: number, flare: number, land: Land,
     const { strong } = buttress(tree, a), reach = random(), thick = random()
     if (hollow && between(a, scar) < .24 + .5 * hollow) continue
     // The first point lies inside the flare. Sequoias show little of their roots.
-    const start = woodAt(tree, a, flare) - .30 * radius, short = column ? .55 : 1
-    // None hangs from a cliff that the trunk leans against.
-    if (land(tree.x + Math.cos(a) * (start + .5 * radius), tree.z + Math.sin(a) * (start + .5 * radius)) - tree.y > .55 * radius + .2) continue
+    const short = column ? .55 : 1, over = (far: number) => land(tree.x + Math.cos(a) * far, tree.z + Math.sin(a) * far) - tree.y
+    let start = woodAt(tree, a, flare) - .30 * radius, hidden = false
+    // On a rock against the foot it begins higher up, where the wood is narrower.
+    for (let look = 0; look < 4 && !hidden; look++) {
+      const wood = woodAt(tree, a, flare, over(start) - groundAt(tree, a))
+      hidden = start <= wood - .15 * radius
+      if (!hidden) start = wood - .30 * radius
+    }
+    // Its open end would show, or it would hang from a cliff that the trunk leans against.
+    if (!hidden || over(start) > .55 * radius + .2) continue
+    if (over(start + .5 * radius) > .55 * radius + .2) continue
     const x = tree.x + Math.cos(a) * start, z = tree.z + Math.sin(a) * start
     const long = short * radius ** .7 * (1.5 + 1.7 * reach) * strong
     // One that is thick for its length would bend like a sleeve.
@@ -211,10 +225,8 @@ function bedsOf({ x, y, z, radius }: Redwood, index: number, flare: number, land
 /** The room for a cave between the bark and the rock that the trunk stands on: how far its floor lies above
  * the ground at its mouth, which share of its depth is free, and the rock in it for redSillRock in foot.wgsl. */
 function caveOf(tree: Redwood, flare: number, land: Land): Cave {
-  const { x, y, z, radius, scar, hollow, ground } = tree
-  // The same ground that redGround in shape.wgsl reads.
-  const s = 8 * (scar / (2 * Math.PI) - Math.floor(scar / (2 * Math.PI))), i = Math.floor(s), f = s - i, u = f * f * (3 - 2 * f)
-  const mouth = ground[i % 8]! * (1 - u) + ground[(i + 1) % 8]! * u, half = 1.15 * radius * (.30 + .36 * hollow), front = woodAt(tree, scar, flare)
+  const { x, y, z, radius, scar, hollow } = tree
+  const mouth = groundAt(tree, scar), half = 1.15 * radius * (.30 + .36 * hollow), front = woodAt(tree, scar, flare)
   // As redMouthTall and the walls of the cave in foot.wgsl.
   const tall = radius * (.62 + 1.23 * hollow), full = radius * (.6 + .95 * hollow)
   const rock = (deep: number, side: number) => {

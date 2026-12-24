@@ -6,13 +6,13 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { herdOf } from './src/gpu/deer-sites'; export { standPalms } from './src/gpu/palm-sites'; export { deerGroups, writeDeer } from './src/sim/placed-deer'; export { rootedPatches } from './src/gpu/planting'; export { redwoodGround } from './src/sim/redwoods'; export { fallenGiant } from './src/gpu/redwoods/floor'; export { rootsOf } from './src/gpu/redwoods/foot'`,
+    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { herdOf } from './src/gpu/deer-sites'; export { standPalms } from './src/gpu/palm-sites'; export { deerGroups, writeDeer } from './src/sim/placed-deer'; export { rootedPatches } from './src/gpu/planting'; export { redwoodGround } from './src/sim/redwoods'; export { fallenGiant } from './src/gpu/redwoods/floor'; export { groundAt, rootsOf, woodAt } from './src/gpu/redwoods/foot'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { deerGroups, dice, fallenGiant, herdOf, landHeight, redwoodGround, redwoodSites, redwoodStand, rootedPatches, rootsOf, standPalms, surveyed, taper, trunkAt, writeDeer } =
+const { deerGroups, dice, fallenGiant, groundAt, herdOf, landHeight, redwoodGround, redwoodSites, redwoodStand, rootedPatches, rootsOf, standPalms, surveyed, taper, trunkAt, woodAt, writeDeer } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the dice of the redwoods roll from 0 to 1, evenly and the same each time', () => {
@@ -109,6 +109,22 @@ test('no root of a redwood bridges the air or falls down a cliff', () => {
       assert.ok(down < 2.3, `${redwoodSeed}: ${down} m down in one stride`)
     }
   }
+})
+
+test('every root of a redwood begins inside its trunk, also on a rock that leans against the foot', () => {
+  let roots = 0
+  for (const name of ['Golden Hour', 'Ice Cathedral']) for (const redwoodKind of ['Coast redwood', 'Giant sequoia']) {
+    const { s, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), redwoods: 8, redwoodKind, redwoodGirth: 8.4, redwoodHollow: 0 })
+    const land = surveyed(landHeight(s, renderer.terrain))
+    for (const [i, tree] of redwoodSites(s, renderer.terrain).filter(({ radius, wood }) => radius > .35 && wood !== 'leader').entries())
+      for (const { rows: [[, , , first, x, y, z]] } of rootsOf(tree, i, 1, land, () => false)) if (first) {
+        const a = Math.atan2(z, x), up = y - groundAt(tree, a), open = Math.hypot(x, z) - woodAt(tree, a, 1, up)
+        assert.ok(open < -.14 * tree.radius, `${name}, ${redwoodKind} ${i}: a root begins ${open} m outside the wood, ${up} m up`)
+        assert.ok(y < .55 * tree.radius + .21, `${name}, ${redwoodKind} ${i}: a root begins ${y} m above the foot`)
+        roots++
+      }
+  }
+  assert.ok(roots > 400, `${roots}`)
 })
 
 test('no palm and no deer stands in a trunk, and both hear of every setting that moves one', () => {
