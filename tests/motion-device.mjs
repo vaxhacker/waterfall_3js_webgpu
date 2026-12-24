@@ -312,7 +312,7 @@ export async function checkMotion(browser, code) {
     const page = await browser.newPage({ viewport:{width:990,height:1450}, deviceScaleFactor:scale, hasTouch:scale===2 })
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    await page.setContent('<body style="margin:0"><flow-inspector hidden></flow-inspector></body>')
+    await page.setContent('<body style="margin:0"></body>')
     await page.addScriptTag({content:code})
     page.setDefaultTimeout(5000)
     if (scale === 1) await verifyDiveSound(page)

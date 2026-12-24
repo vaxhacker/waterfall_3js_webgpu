@@ -11,7 +11,7 @@ live-math {
   height: min(640px, calc(100dvh - 210px));
   width: min(354px, calc(100vw - 2 * var(--edge)));
 }
-/* Leave the Simulation panel in reach on the right. */
+/* Leave Explorer in reach on the right. */
 @media (min-width: 811px) {
   live-math[wide] {
     width: clamp(354px, calc(100vw - 2 * var(--edge) - 312px), 780px);

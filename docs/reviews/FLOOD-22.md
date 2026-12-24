@@ -8,7 +8,7 @@ Watch the steps on the left. Over 21 seconds, the water climbs fourteen 10 cm di
 
 ## Flood memory
 
-Open **Simulation → Fluid → Flood memory** on any open pool. **High water** holds a fixed height. Select **Drawdown** while the water is high to see the damp outline. **Still pool** turns the feature off. The hard floor uses a separate film solver, so switch it off in **Pool & shoreline** first.
+Open **Explorer → Fluid → Flood memory** on any open pool. **High water** holds a fixed height. Select **Drawdown** while the water is high to see the damp outline. **Still pool** turns the feature off. The hard floor uses a separate film solver, so switch it off in **Pool & shoreline** first.
 
 ![The white cursor marks the current level. Two shaded profiles compare exposed surfaces with crevices.](../studio/gauge-22.png)
 
@@ -33,13 +33,13 @@ The graph traces the prescribed rise. The marker includes the tide. The two prof
 | --- | --- |
 | ![Low water exposes the stone steps and the bronze flood scales](../studio/fourteenth-22.webp) | ![Fixed compass with a verdigris rim in moonlight](../studio/bronze-meridian-22.webp) |
 
-**Simulation → World → Flooded city** has five arrangements and ten controls. Set the gate, galleries, birds, stairs, gauges and dial separately. Change the two glass colors’ light levels, bronze patina and gilding independently of the architecture. **Bronze dial** at zero removes the compass and its base. Only the night shot uses it.
+**Explorer → World → Flooded city** has five arrangements and ten controls. Set the gate, galleries, birds, stairs, gauges and dial separately. Change the two glass colors’ light levels, bronze patina and gilding independently of the architecture. **Bronze dial** at zero removes the compass and its base. Only the night shot uses it.
 
 ## A Wizard’s Palace
 
 [![A crooked hat drifts between the lit towers and the viewer](../studio/wizard-palace-22.webp)](https://thewaterfall.co/#p=1g421vt)
 
-Open **Simulation → World → A Wizard’s Palace**. Start with **Star gate** and change the curve of the roofs. **Arcade bays** adds arches along the banks. **Gate span** leaves room for a wider spillway. The stone, copper and window light have separate controls.
+Open **Explorer → World → A Wizard’s Palace**. Start with **Star gate** and change the curve of the roofs. **Arcade bays** adds arches along the banks. **Gate span** leaves room for a wider spillway. The stone, copper and window light have separate controls.
 
 | [The Missing Astronomer](https://thewaterfall.co/#p=jch3mc) | [Winter Orrery](https://thewaterfall.co/#p=xtq3c9) |
 | --- | --- |

@@ -3,6 +3,7 @@ import { controls } from '../sim/settings'
 import { valueScale, type ValueScale } from '../sim/value-scale'
 import './drawn-slider'
 import './precise-value'
+import type { PreciseValue } from './precise-value'
 import styles from './styles/surge-bar.css'
 import { surgeDrawings, tall, wide, type DrawnKey } from './surge-drawings'
 import { timeAt, type TimeSpan } from './time-span'
@@ -24,6 +25,10 @@ export class SurgeBar extends LitElement {
   declare value: number
   declare most?: number | undefined
   declare span?: TimeSpan | undefined
+  /** Enter on the slider types the number, which is beside it here. */
+  private readonly press = ({ detail: place }: CustomEvent<object | undefined>) => {
+    if (!place) void this.renderRoot.querySelector<PreciseValue>('precise-value')?.edit()
+  }
 
   protected override render() {
     const { param, value, most = Infinity, span } = this, scale = scaleOf(param)
@@ -31,7 +36,7 @@ export class SurgeBar extends LitElement {
     const shown = span ? timeAt(span, value) : Math.min(value, most)
     const text = say(shown)
     return html`<p>${label} <precise-value .param=${param} .label=${name} .value=${span ? value : shown} .text=${text} .span=${span}></precise-value></p>
-      <drawn-slider .param=${param} .label=${name} .value=${value} .text=${text} .scale=${scale} .at=${at}>
+      <drawn-slider .param=${param} .label=${name} .value=${value} .text=${text} .scale=${scale} .at=${at} @press=${this.press}>
         <svg viewBox="0 0 ${wide} ${tall}" preserveAspectRatio="none" aria-hidden="true">${draw(value, scale.to(value), shown)}</svg>
       </drawn-slider>`
   }

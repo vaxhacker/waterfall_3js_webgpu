@@ -12,18 +12,18 @@ const bundle = async () => (await build({
     contents: `
       import './src/ui/identity'
       import './src/ui/tip'
-      import './src/ui/inspector'
       import './src/ui/settings-explorer'
       import './src/ui/tag-filters'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
-      import {simulationPieces} from './src/ui/simulation-folders'
+      import {folderPieces} from './src/ui/scene-folders'
       import {LoadedScenes} from './src/ui/loaded-scenes'
       import {settingLocations} from './src/ui/setting-locations'
       import {legacyColorKey} from './src/sim/material-edits'
       import {revealSetting} from './src/ui/reveal'
       import {ringJump,spotlight} from './src/ui/setting-spotlight'
       import {settingPlace} from './src/ui/setting-place'
+      import {settingEntry} from './src/ui/setting-entry'
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
       import {applyPatch} from './src/sim/recipe'
@@ -31,8 +31,8 @@ const bundle = async () => (await build({
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
-      Object.assign(window,{ringJump,spotlight});model.settingPlace=settingPlace
+      window.model={SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
+      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -45,7 +45,7 @@ const bundle = async () => (await build({
         document.querySelector('main').replaceChildren(el)
         return el
       }
-      // Keeps settings the way main.ts does, for the panel and the explorer.
+      // Keeps settings the way main.ts does.
       window.drive=(el,settings)=>{
         const set=s=>{el.base=s;el.settings=s}
         el.floodMonitor=new Simulation();el.paused=true
@@ -63,7 +63,7 @@ const bundle = async () => (await build({
       }
       // One column is 380 pixels here, two 560 and three 900.
       window.explore=(settings,origin=settings,scene='Test scene',width=560)=>{
-        const el=mount('settings-explorer',{origin,scene},['open-mixer','open-color','open-input','open-macros','open-apps','open-simulation','open-mix','open-section'])
+        const el=mount('settings-explorer',{origin,scene},['open-mixer','open-color','open-input','open-macros','open-apps','open-explorer','open-mix','open-section','explain-setting'])
         el.style.cssText='position:fixed;inset:0 auto 0 0;width:min('+width+'px,100vw)'
         return drive(el,settings)
       }
@@ -343,9 +343,9 @@ async function smallElementsAlone(page) {
 // One jump button in three forms, and one ring for what it leads to.
 async function jumpAlone(page) {
   const heard = () => page.evaluate(() => document.querySelector('main').firstChild.heard.splice(0))
-  const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-simulation', 'open-section']
+  const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-explorer', 'open-section']
   const jump = page.locator('setting-jump')
-  for (const [field, name, event] of [['whirlSpeed', 'Simulation', 'open-simulation'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
+  for (const [field, name, event] of [['whirlSpeed', 'Explorer', 'open-explorer'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
     ['audioLevel', 'Mixer', 'open-mixer'], ['macro1', 'Scene macros', 'open-macros'], ['revealLevel', 'A/B mix', 'open-mix'], ['chainDepth', 'Input', 'open-input'], ['gradeBypass', 'K0LORS', 'open-color']]) {
     for (const look of ['button', 'compact']) {
       await page.evaluate(([field, look, events]) => mount('setting-jump', { field, look }, events), [field, look, events])
@@ -491,7 +491,7 @@ function installInventory() {
 /** One folder alone, with no search, tree, tags or storage around it. */
 async function foldersAlone(page) {
   await page.evaluate(() => {
-    const fluid = new model.SettingTree(model.simulationPieces).nodes(model.defaults).find(({ id }) => id === 'Fluid')
+    const fluid = new model.SettingTree(model.folderPieces).nodes(model.defaults).find(({ id }) => id === 'Fluid')
     const el = mount('settings-folders', { folder: fluid }, ['tune', 'pin-setting', 'choose-folder'])
     el.style.cssText = 'display:grid;width:360px'
     drive(el, { ...model.defaults })
@@ -509,9 +509,9 @@ async function foldersAlone(page) {
   await f.getByText('This scene does not use it right now.').waitFor()
 }
 
-/** Every folder of the Simulation panel, compared with the same place in the
- * explorer. This reads what both have on screen, so a control added to one of
- * them alone fails here. */
+/** Every folder on its own, compared with the same place in Explorer, wide and
+ * in one column. This reads what is on screen, so a folder that Explorer
+ * leaves out fails here. */
 async function nothingIsMissing(page) {
   await page.evaluate(installInventory)
   const states = [
@@ -522,54 +522,39 @@ async function nothingIsMissing(page) {
   ]
   const totals = []
   for (const patch of states) {
-    const panel = await page.evaluate(async (patch) => {
-      const el = mount('flow-inspector', { scene: 'Test scene' })
-      drive(el, model.applyPatch({ ...model.defaults }, patch))
+    const drawn = await page.evaluate(async (patch) => {
       const folders = {}
-      // Read the panel's own navigation, so a new tab cannot be overlooked.
-      await settle(el)
-      // Quick is a view of its own here, drawn by the same scene-recipe.
-      const tabs = [...el.shadowRoot.querySelectorAll('nav button')].map((b) => b.textContent.trim()).filter((tab) => tab !== 'Quick')
-      for (const tab of tabs) {
-        el.tab = tab
-        el.expanded = ''
+      for (const [top, pieces] of model.folderPieces) for (const { place, folder } of pieces) {
+        const el = mount('scene-folder', { place, folder, pins: [] })
+        drive(el, model.applyPatch({ ...model.defaults }, patch))
         await settle(el)
-        const article = () => el.shadowRoot.querySelector('article')
-        const titles = [...el.shadowRoot.querySelectorAll('.advanced')].map((b) => b.dataset.group)
-        const closed = inventory([article()])
-        folders[tab] = closed.filter((x) => !titles.some((t) => x === `button ${t}`))
-        for (const title of titles) {
-          el.expanded = title
-          await settle(el)
-          folders[`${tab} › ${title}`] = inventory([article()]).filter((x) => !closed.includes(x))
-        }
+        folders[folder && place !== 'Sound' ? `${top} › ${folder}` : top] = inventory([el.shadowRoot])
       }
       return folders
     }, patch)
-    const missing = await page.evaluate(async ({ patch, panel }) => {
-      const el = explore(model.applyPatch({ ...model.defaults }, patch))
-      await settle(el)
+    const missing = await page.evaluate(async ({ patch, drawn }) => {
       const missing = []
-      for (const [place, wanted] of Object.entries(panel)) {
-        const id = place === 'Sound' ? undefined : place.replace('Sound › ', '')
-        // The Sound tab is two doors, to Input and to the mixer.
-        const bodies = []
-        for (const one of id ? [id] : ['Input', 'Mixer']) {
-          await window.place(el, one)
-          bodies.push(...inventory([folders(el).shadowRoot.querySelector('setting-folder').shadowRoot]))
+      for (const width of [560, 380]) {
+        const el = explore(model.applyPatch({ ...model.defaults }, patch), undefined, 'Test scene', width)
+        // Its width arrives a frame later.
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+        await settle(el)
+        for (const [id, wanted] of Object.entries(drawn)) {
+          await place(el, id)
+          const shown = width === 560 ? folders(el) : el.shadowRoot.querySelector(`[slot="${id}"] settings-folders`)
+          const found = new Set(shown ? inventory([shown.shadowRoot.querySelector('setting-folder').shadowRoot]) : [])
+          missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${width} ${id}: ${x}`))
         }
-        const found = new Set(bodies)
-        missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${place}: ${x}`))
       }
-      return { missing, edits: el.edits.length }
-    }, { patch, panel })
+      return { missing, edits: explorer().edits.length }
+    }, { patch, drawn })
     assert.deepEqual(missing, { missing: [], edits: 0 }, JSON.stringify(patch))
-    totals.push(Object.values(panel).flat().length)
+    totals.push(Object.values(drawn).flat().length)
   }
   return totals
 }
 
-/** Every setting that lives in the Simulation panel has a control that works.
+/** Every setting that lives in Explorer has a control that works.
  * Most are in the folders. The rest depend on the scene, and a jump to one of
  * those has to find it anyway, without changing the scene. */
 async function everySettingIsReachable(page) {
@@ -596,7 +581,10 @@ async function everySettingIsReachable(page) {
     const lost = []
     for (const key of conditional) {
       const found = await el.reveal(key)
-      const named = focused().some((node) => node.param === key || node.field === key || node.dataset?.setting === key)
+      // Another choice can keep it idle. That one is the way in, and says so.
+      const { focus, hint = true } = model.settingEntry(key, el.base)
+      if (found !== hint) lost.push(`${key} says ${found}`)
+      const named = focused().some((node) => node.param === focus || node.field === focus || node.dataset?.setting === focus)
       if (!found || !named) lost.push(key)
     }
     return { all: homes.size, open: homes.size - conditional.length, conditional: conditional.length, lost, edits: el.edits.length }
@@ -604,7 +592,7 @@ async function everySettingIsReachable(page) {
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
   // 58 particle settings moved to DRYFT and the moonbow slider moved to Moonbeamz.
-  assert.ok(result.all >= 1112, `${result.all} settings live in the Simulation panel`)
+  assert.ok(result.all >= 1112, `${result.all} settings live in Explorer`)
   return result
 }
 
@@ -651,9 +639,13 @@ async function views(page) {
   await x.getByText('1 setting changed since Side B loaded.').waitFor()
   await x.evaluate((el) => { el.origin = el.base = el.settings = model.preset(0); el.scene = 'Hidden Sanctuary' })
 
-  // Favorites are the panel's pins.
+  // Favorites are the pins of every window.
   await click('~scene')
-  const pinned = await x.evaluate((el) => el.shadowRoot.querySelector('scene-recipe').shadowRoot.querySelector('button.pin').getAttribute('aria-label'))
+  // One that has an app, so that its marks have a way there.
+  const pinned = await x.evaluate((el) => {
+    const pins = [...el.shadowRoot.querySelector('scene-recipe').shadowRoot.querySelectorAll('flow-slider button.pin')]
+    return pins.find((pin) => model.settingPlace(pin.closest('flow-slider').param, el.base).window === 'apps').ariaLabel
+  })
   await x.getByRole('button', { name: pinned, exact: true }).click()
   await count('~favorites', 1)
   await click('~favorites')
@@ -661,20 +653,20 @@ async function views(page) {
   const pinnedKey = await x.locator('setting-row').first().evaluate((el) => el.field)
   const stored = await page.evaluate(() => Object.keys(localStorage))
   const keys = await page.evaluate(async () => {
-    const panel = document.createElement('flow-inspector')
-    drive(panel, model.preset(0))
-    document.querySelector('main').append(panel)
-    await settle(panel)
-    const pins = [...panel.pins]
-    panel.dispatchEvent(new CustomEvent('pin-setting', { detail: 'wind' }))
-    await settle(panel)
+    const other = Object.assign(document.createElement('settings-explorer'), { origin: model.preset(0) })
+    drive(other, model.preset(0))
+    document.querySelector('main').append(other)
+    await settle(other)
+    const pins = [...other.pins]
+    other.dispatchEvent(new CustomEvent('pin-setting', { detail: 'wind' }))
+    await settle(other)
     await settle(window.x)
     const both = [...window.x.pins]
-    panel.remove()
+    other.remove()
     return { pins, both }
   })
-  assert.deepEqual(keys.pins, [pinnedKey], 'Simulation received the exact pin from the explorer')
-  assert.deepEqual(new Set(keys.both), new Set([pinnedKey, 'wind']), 'both pins show in the explorer')
+  assert.deepEqual(keys.pins, [pinnedKey], 'another view received the exact pin')
+  assert.deepEqual(new Set(keys.both), new Set([pinnedKey, 'wind']), 'both pins show here')
   assert.equal(stored.filter((key) => key !== 'cascade.explorer.v1').length, 1, `pins keep their one storage key: ${stored}`)
 
   // Tags: add from any control, find by tag, go to its folder, rename, delete.
@@ -818,6 +810,10 @@ async function keepsItsPlace(page) {
   const at = async () => { await steady(); return page.evaluate(() => focused().map((el) => el.dataset?.id ?? el.localName + (el.className ? `.${el.className}` : ''))) }
   const press = async (button) => { await button.focus(); await button.press('Enter') }
   const top = () => x.evaluate((el) => el.shadowRoot.querySelector('.scroll').scrollTop)
+  const inSight = (id) => row(id).evaluate((el) => {
+    const [a, b] = [el, el.getRootNode().host.closest('.scroll')].map((e) => e.getBoundingClientRect())
+    return a.top >= b.top - 1 && a.top < b.bottom
+  })
 
   // Collapse all disables itself.
   await fresh()
@@ -850,6 +846,7 @@ async function keepsItsPlace(page) {
   await press(x.locator('tag-shelf [data-key="night"]'))
   assert.equal((await at())[1], 'tree-view', 'the tree comes back')
   await x.evaluate((el) => (el.style.width = '560px'))
+  await steady()
   // Renaming a tag keeps its row chosen and open.
   await x.evaluate((el) => place(el, '~tags', ['~tags', '~tags › night']))
   await press(x.locator('tag-shelf [data-key="night"]'))
@@ -866,9 +863,8 @@ async function keepsItsPlace(page) {
   for (const [width, rest] of [[380, 0], [560, 0], [560, 150]]) {
     await fresh(width, { flow: 9.5 })
     await x.evaluate((el) => place(el, '~changed'))
-    await x.getByRole('button', { name: 'Expand all below Changed' }).click()
+    if (width !== 380) await x.getByRole('button', { name: 'Expand all below Changed' }).click()
     const flow = await x.evaluate((el) => el.origin.flow)
-    if (width === 380) await x.locator('[role=treeitem][data-id^="~changed"][data-id$="#flow"]').locator('> .row').click()
     const slider = x.locator('setting-row').getByRole('slider').first()
     await slider.focus()
     await count('~changed', 1)
@@ -906,8 +902,7 @@ async function keepsItsPlace(page) {
     await x.evaluate((el, width) => { el.style.width = `${width}px` }, width === 380 ? 560 : 380)
     await steady()
     await steady()
-    const turned = await x.evaluate((el) => el.tree.anchor(el.shadowRoot.querySelector('.scroll')).id)
-    assert.ok(turned.startsWith('World › Growth & vines'), `${width}: ${turned} is on top after a turn`)
+    assert.ok(await inSight('World › Growth & vines'), `${width}: the folder is out of sight after a turn`)
   }
   await chooseAndClear()
 
@@ -939,10 +934,7 @@ async function keepsItsPlace(page) {
     await search.fill('')
     await steady()
     assert.equal(await x.evaluate((el) => el.current), id)
-    assert.ok(await item(id).evaluate((el) => {
-      const [a, b] = [el, el.getRootNode().host.closest('.scroll')].map((e) => e.getBoundingClientRect())
-      return a.top >= b.top - 1 && a.top < b.bottom
-    }), 'the chosen row is in sight')
+    assert.ok(await inSight(id), 'the chosen row is in sight')
   }
 }
 
@@ -1261,13 +1253,18 @@ async function browsing(page) {
   await page.keyboard.press('Shift+Enter')
   await leaf.locator('> .row').hover()
   assert.equal(await x.evaluate((el) => el.current), 'Fluid › Whirlpool', 'the row itself was not chosen')
-  // The button is on the selected row only.
+  // The button is on the selected row only, and only if the setting has a
+  // window of its own.
   const arrows = x.locator('tree-view setting-jump').filter({ visible: true })
-  assert.equal(await arrows.count(), 0)
   await leaf.locator('> .row').click()
-  await leaf.locator('setting-jump').getByRole('button').click()
+  assert.equal(await arrows.count(), 0)
+  await x.evaluate((el) => place(el, 'Apps › Droplets', ['Apps', 'Apps › Droplets']))
+  const drop = item('Apps › Droplets#dropTaper')
+  assert.equal(await arrows.count(), 0)
+  await drop.locator('> .row').click()
+  await drop.locator('setting-jump').getByRole('button').click()
   assert.equal(await arrows.count(), 1)
-  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-simulation', 'whirlSpeed'], ['open-simulation', 'whirlSpeed']])
+  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-explorer', 'whirlSpeed'], ['open-apps', 'dropTaper']])
 
   // The breadcrumb leads back up.
   await x.evaluate((el) => place(el, 'Fluid › Whirlpool'))
@@ -1283,6 +1280,13 @@ async function browsing(page) {
   assert.equal(await x.evaluate((el) => el.heard.filter(([type]) => type === 'open-section').length), 0)
   assert.equal(await x.getByLabel('Search settings').inputValue(), '')
   assert.equal(await item('Fluid › Splash patterns#burstDrops').getAttribute('aria-selected'), 'true')
+
+  // Another choice can keep a setting idle. The link leads to that choice.
+  await x.evaluate((el) => { el.heard = [] })
+  await x.getByLabel('Search settings').fill('Floor drain')
+  await x.locator('setting-row').getByRole('button', { name: /Pool & shoreline/ }).first().click()
+  await page.waitForFunction(() => focused().some((el) => el.dataset?.setting === 'hardFloor' || el.param === 'hardFloor'))
+  assert.deepEqual(await x.evaluate((el) => el.heard.filter(([type]) => type === 'explain-setting')), [['explain-setting', `Turn on Hard floor to set ${await page.evaluate(() => model.settingLabel('floorDrain'))}.`]])
   assert.equal(await x.evaluate((el) => el.edits.length), 0)
 }
 
@@ -1354,7 +1358,7 @@ async function oneTree(page) {
   // Search counts matches per folder, and a folder narrows the results.
   await x.getByLabel('Search settings').fill('drop size')
   const found = await x.evaluate(async (el) => { await settle(el); return { all: el.list.length, tree: el.nodes.filter(({ id }) => !id.startsWith('~')).map(({ id, count }) => [id, count]) } })
-  // Another window's setting can also be at home in a Simulation folder.
+  // Another window's setting can also be at home in a scene folder.
   assert.ok(found.tree.reduce((n, [, count]) => n + count, 0) >= found.all, 'each result is in a folder')
   assert.ok(!found.tree.some(([id]) => id === 'Motion'), 'folders without a match are left out')
   await click('Apps')
@@ -1576,21 +1580,24 @@ async function onPhones(browser, code, errors) {
     await page.evaluate(() => { window.x = explore(model.preset(0)) })
     const x = page.locator('settings-explorer')
     const { item, row, count } = treeOf(x)
-    const tap = (id) => row(id).tap()
-    // The tree comes first. An open leaf holds its control.
+    const tap = async (id) => { await row(id).tap(); await x.evaluate((el) => settle(el)) }
+    // This scene comes first, with its controls. A folder opens with all of its own.
+    assert.equal(await item('~scene').getAttribute('aria-expanded'), 'true')
+    await x.locator('[slot="~scene"] scene-recipe flow-slider').first().waitFor()
+    // Without room for the other rows, close this one to reach them.
+    if (height <= 700) await tap('~scene')
     await tap('World')
     await tap('World › Growth & vines')
-    const leaves = x.locator('[role=treeitem][data-id^="World › Growth & vines#"]')
-    assert.ok(await leaves.count() > 3)
+    assert.ok(await x.locator('[slot="World › Growth & vines"] flow-slider').count() > 3)
     const layout = await x.evaluate((el) => {
       const small = []
       const visit = (root) => {
         for (const node of root.querySelectorAll('*')) {
-          if (/^(tag-chips|setting-marks|tree-view|search-field|crumb-trail)$/.test(root.host?.localName) && node.matches('button, .row')) {
+          if (/^(tag-chips|setting-marks|tree-view|search-field)$/.test(root.host?.localName) && node.matches('button, .row')) {
             const r = node.getBoundingClientRect()
             // The marks match the pin beside them. Their touch area is taller.
             const grown = -2 * parseFloat(getComputedStyle(node, '::after').top) || 0
-            const least = node.matches('.row') || root.host.localName === 'crumb-trail' ? 44 : 32
+            const least = !node.matches('.row') ? 32 : node.parentElement.dataset.stays ? 30 : 36
             if (r.width && (r.height + grown < least || r.width < 26)) small.push(`${root.host.localName} ${node.ariaLabel ?? node.className} ${Math.round(r.width)}x${Math.round(r.height)}`)
           }
           if (node.shadowRoot) visit(node.shadowRoot)
@@ -1602,43 +1609,35 @@ async function onPhones(browser, code, errors) {
     })
     assert.deepEqual(layout, { small: [], wide: false, page: false }, `${width} by ${height}`)
 
-    // Two controls at once, in place, with the value only once per row.
+    // A jump opens the folder and puts the keyboard on the control.
     await x.evaluate((el) => el.reveal('whirlSpeed'))
     await page.waitForFunction(() => focused().some((el) => el.param === 'whirlSpeed'))
-    const home = item('Fluid › Whirlpool#whirlSpeed')
-    assert.equal(await home.getAttribute('aria-expanded'), 'true')
-    assert.equal(await home.locator('setting-brief output').count(), 0)
+    assert.equal(await item('Fluid › Whirlpool').getAttribute('aria-expanded'), 'true')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     assert.equal(await x.evaluate((el) => el.edits.length), 2)
-    assert.ok(await x.evaluate((el) => { const area = el.shadowRoot.querySelector('.scroll'); return area.scrollWidth <= area.clientWidth + 1 }), 'an open control fits')
     await count('~changed', 1)
-    await x.getByRole('button', { name: 'Details of Swirl speed' }).tap()
+    // Its name opens the details. The marks are on the setting in use.
+    const pool = x.locator('[slot="Fluid › Whirlpool"]')
+    const marked = () => pool.locator('setting-marks[selected]').evaluateAll((all) => all.map((el) => el.field))
+    assert.deepEqual(await marked(), ['whirlSpeed'])
+    await pool.locator('flow-slider').filter({ hasText: 'Swirl speed' }).locator('label').tap()
     await x.locator('aside setting-about').waitFor()
     await x.getByRole('button', { name: 'Close details' }).tap()
-    // The arrow and the tag are on the setting opened last.
-    const marked = () => x.locator('[slot] setting-marks[selected]').evaluateAll((all) => all.map((el) => el.field))
-    assert.deepEqual(await marked(), ['whirlSpeed'])
-    await tap('Fluid › Whirlpool#whirlRadius')
+    await pool.getByRole('slider', { name: 'Core radius', exact: true }).focus()
     assert.deepEqual(await marked(), ['whirlRadius'])
-    assert.equal(await x.locator('[slot]').getByRole('button', { name: /^Tags for / }).count(), 1)
-    assert.equal(await x.locator('tree-view setting-jump').filter({ visible: true }).count(), 1)
-    // The breadcrumb goes back to the folder.
-    await x.getByRole('navigation', { name: 'Folder path' }).getByRole('button', { name: 'Fluid' }).tap()
-    await page.waitForFunction(() => focused().at(-1).dataset?.id === 'Fluid')
-    assert.ok(await row('Fluid').evaluate((el) => { const area = el.getRootNode().host.closest('.scroll'); return Math.abs(el.getBoundingClientRect().top - area.getBoundingClientRect().top) < 60 }), 'the folder is at the top')
-    // The tools and pictures of a folder are together in one row.
-    await x.getByRole('button', { name: 'Collapse all' }).tap()
-    await tap('Fluid')
-    await tap('Fluid#')
-    await x.locator('[slot="Fluid#"] setting-folder flow-slider').first().waitFor()
+    assert.equal(await pool.getByRole('button', { name: /^Tags for / }).count(), 1)
     // Results take the place of the tree, and Escape brings it back.
+    const top = () => x.evaluate((el) => el.shadowRoot.querySelector('.scroll').scrollTop)
+    const before = await top()
     await x.getByLabel('Search settings').fill('drop size')
     await x.locator('setting-list setting-row').first().waitFor()
     assert.equal(await x.getByRole('tree').count(), 0)
     assert.ok(await x.evaluate((el) => { const area = el.shadowRoot.querySelector('.settings'); return area.scrollWidth <= area.clientWidth + 1 }))
     await x.getByLabel('Search settings').press('Escape')
     await x.getByRole('tree').waitFor()
+    await x.evaluate((el) => settle(el))
+    assert.ok(Math.abs(await top() - before) < 2, 'the tree is where it was')
     await page.close()
   }
 
@@ -1656,6 +1655,182 @@ async function onPhones(browser, code, errors) {
   assert.equal(await x.getByRole('slider').evaluate((el) => el.matches(':focus')), true)
   await page.evaluate(async () => { const next = model.preset(3); Object.assign(x, { origin: next, base: next, settings: next }); await settle(x) })
   assert.equal(await page.evaluate(() => focused()[0]?.localName), 'settings-explorer', 'a new scene keeps the keyboard here')
+  await page.close()
+}
+
+// One narrow column beside the falls. Every row opens its controls, and the
+// main ones stay in reach.
+async function oneColumn(browser, code, errors) {
+  const page = await open(browser, code, errors, { viewport: { width: 280, height: 760 } })
+  await page.evaluate(async () => {
+    localStorage.clear()
+    window.x = explore(model.preset(0))
+    await settle(x)
+  })
+  const x = page.locator('settings-explorer')
+  const { item, row, count } = treeOf(x)
+  const settled = () => x.evaluate(async (el) => { for (let i = 0; i < 3; i++) { await settle(el); await new Promise(requestAnimationFrame) } })
+  // Rows that do not stay in sight can be behind the ones that do.
+  const click = async (id) => {
+    await item(id).evaluate((el) => { if (!el.dataset.stays) el.querySelector('.row').scrollIntoView({ block: 'nearest' }) })
+    await row(id).click()
+    await settled()
+  }
+  const openRows = () => x.locator('[role=treeitem][aria-expanded=true]').evaluateAll((all) => all.map((el) => el.dataset.id))
+  const scroll = (top) => x.evaluate(async (el, top) => {
+    const area = el.shadowRoot.querySelector('.scroll')
+    if (top !== undefined) area.scrollTop = top
+    await new Promise(requestAnimationFrame)
+    return area.scrollTop
+  }, top)
+  const main = ['~scene', '~favorites', 'Fluid', 'World', 'Motion', 'Render']
+  /** The main rows, in order and apart, at an edge of the column. */
+  const inReach = async (when) => {
+    const { rows, area } = await x.evaluate((el, main) => {
+      const area = el.shadowRoot.querySelector('.scroll').getBoundingClientRect()
+      const root = el.shadowRoot.querySelector('tree-view').shadowRoot
+      return { area: [area.top, area.bottom], rows: main.map((id) => {
+        const box = root.querySelector(`[data-id="${id}"] > .row`).getBoundingClientRect()
+        return [box.top, box.bottom]
+      }) }
+    }, main)
+    for (const [i, [top, bottom]] of rows.entries()) {
+      assert.ok(top >= area[0] - 1 && bottom <= area[1] + 1, `${when}: ${main[i]} is out of sight`)
+      if (i) assert.ok(top >= rows[i - 1][1] - 1, `${when}: ${main[i]} covers ${main[i - 1]}`)
+    }
+  }
+  /** A row between them shows once nothing is in front of it. */
+  const shows = async (id, when) => {
+    const hit = await item(id).evaluate(async (el) => {
+      const row = el.querySelector('.row')
+      // The list of the scene grows as it scrolls, and moves the row on.
+      const area = el.getRootNode().host.closest('.scroll')
+      for (let tall = 0; tall !== area.scrollHeight;) {
+        tall = area.scrollHeight
+        row.scrollIntoView({ block: 'nearest' })
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+      }
+      const box = row.getBoundingClientRect()
+      return row.contains(el.getRootNode().elementFromPoint(box.x + 40, box.y + box.height / 2))
+    })
+    assert.ok(hit, `${when}: ${id} is hidden`)
+  }
+  assert.deepEqual(await openRows(), ['~scene'], 'this scene is open at first')
+  assert.ok(await x.locator('scene-recipe flow-slider').count() > 5)
+  assert.equal(await x.locator('crumb-trail, .spread').count(), 0)
+  await inReach('at the start')
+  await scroll(1500)
+  await inReach('in the middle of a long list')
+  for (const id of ['~changed', '~tags']) await shows(id, 'with this scene open')
+  // A short screen needs the room for controls. Only the open row stays.
+  const stays = () => Promise.all(['~scene', 'World'].map((id) => row(id).evaluate((el) => {
+    const area = el.getRootNode().host.closest('.scroll').getBoundingClientRect(), box = el.getBoundingClientRect()
+    return box.top >= area.top - 1 && box.bottom <= area.bottom + 1
+  })))
+  await scroll(1500)
+  assert.deepEqual(await stays(), [true, true])
+  await page.setViewportSize({ width: 280, height: 700 })
+  await scroll(1500)
+  assert.deepEqual(await stays(), [true, false])
+  await page.setViewportSize({ width: 280, height: 760 })
+
+  // A main row takes the place of the open one. What was open in it stays so.
+  await click('World')
+  assert.deepEqual(await openRows(), ['World'])
+  await inReach('in World')
+  for (const id of ['World › Evergreen trees', 'World › Palm trees']) await click(id)
+  assert.deepEqual(await openRows(), ['World', 'World › Evergreen trees', 'World › Palm trees'], 'two folders can be compared')
+  const under = await x.evaluate((el) => {
+    const root = el.shadowRoot.querySelector('tree-view').shadowRoot
+    const [a, b] = ['World', 'World › Palm trees'].map((id) => root.querySelector(`[data-id="${id}"] > .row`).getBoundingClientRect())
+    return b.top - a.bottom
+  })
+  assert.ok(Math.abs(under) < 2, `an opened folder comes to the top, not ${under} away`)
+  await click('Motion')
+  assert.deepEqual(await openRows(), ['Motion'])
+  await click('World')
+  assert.deepEqual(await openRows(), ['World', 'World › Evergreen trees', 'World › Palm trees'])
+  await click('World')
+  assert.deepEqual(await openRows(), [])
+
+  // The controls between the folders come first, as drawn.
+  const order = (id, control) => x.evaluate((el, [id, control]) => {
+    const folder = el.shadowRoot.querySelector('tree-view').shadowRoot.querySelector(`[data-id="${id}"] ul`).getBoundingClientRect()
+    return el.shadowRoot.querySelector(`[slot="${id}"]`).getBoundingClientRect().top < folder.top ? 'first' : 'last'
+  }, [id, control])
+  for (const [id, place] of [['Fluid', 'first'], ['Render', 'last']]) {
+    await click(id)
+    assert.equal(await order(id), place, id)
+  }
+
+  // No main row covers the control that Tab goes to.
+  await click('~scene')
+  const sliders = x.locator('scene-recipe').getByRole('slider')
+  for (let i = 0; i < 12; i++) {
+    await sliders.nth(i).focus()
+    const clear = await x.evaluate((el) => {
+      const at = focused().at(-1).getBoundingClientRect()
+      const area = el.shadowRoot.querySelector('.scroll'), box = area.getBoundingClientRect(), style = getComputedStyle(area)
+      return at.top >= box.top + parseFloat(style.scrollPaddingTop) - 1 && at.bottom <= box.bottom - parseFloat(style.scrollPaddingBottom) + 1
+    })
+    assert.ok(clear, `slider ${i} is under a row`)
+  }
+
+  // Every branch has its controls at once.
+  await x.evaluate(async (el) => {
+    for (const detail of ['flow', 'wind']) el.dispatchEvent(new CustomEvent('pin-setting', { detail }))
+    el.tagged.tags.add('wind', 'day')
+    el.base = el.settings = { ...el.base, flow: el.base.flow + 1 }
+    await settle(el)
+  })
+  await count('~favorites', 2)
+  await click('~favorites')
+  assert.equal(await x.locator('[slot="~favorites"] setting-row flow-slider').count(), 2)
+  for (const id of ['~changed', '~tags']) await shows(id, 'with the favorites open')
+  await click('~changed')
+  await x.locator('[slot="~changed"]').getByRole('button', { name: 'Reset all' }).waitFor()
+  assert.equal(await x.locator('[slot="~changed"] setting-row flow-slider').count(), 1)
+  await click('~tags')
+  await x.locator('[slot="~tags"] tag-shelf').waitFor()
+  await click('~tags › day')
+  assert.equal(await x.locator('[slot="~tags › day"] setting-row flow-slider').count(), 1)
+
+  // After a click letters are still shortcuts of the app. After the arrow keys
+  // they find a row.
+  await click('Fluid')
+  await page.evaluate(() => outside.splice(0))
+  await page.keyboard.press('h')
+  assert.deepEqual(await page.evaluate(() => outside.splice(0)), ['h'])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('r')
+  assert.deepEqual(await page.evaluate(() => outside.splice(0)), [])
+  assert.match(await page.evaluate(() => focused().at(-1).dataset.id), /› R|^Render/)
+
+  // It comes back where it was, also after the page loads again.
+  await click('World')
+  const at = await scroll(700)
+  assert.ok(at > 300)
+  await page.evaluate(async () => { x.remove(); await new Promise(requestAnimationFrame); document.querySelector('main').append(x); await settle(x) })
+  assert.equal(await scroll(), at)
+  await page.evaluate(async () => { window.x = explore(model.preset(0)); await settle(x) })
+  assert.ok((await openRows()).includes('World › Palm trees'))
+
+  // The button asks its window for the other form, which has rows of its own.
+  const button = x.getByRole('button', { name: 'Make Explorer narrow' })
+  assert.equal(await button.isVisible(), false, 'a phone has one form')
+  await page.setViewportSize({ width: 900, height: 700 })
+  await x.evaluate((el) => (el.style.width = '880px'))
+  await settled()
+  assert.deepEqual(await openRows(), ['World'])
+  assert.equal(await item('World').getAttribute('aria-selected'), 'true')
+  await page.evaluate(() => x.addEventListener('resize-explorer', ({ detail }) => { x.narrow = detail }))
+  await button.click()
+  const widen = x.getByRole('button', { name: 'Make Explorer wide' })
+  await widen.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1023, height: 760 })
+  assert.equal(await widen.isVisible(), false, 'the wide window has one column here, too')
+  await page.setViewportSize({ width: 1024, height: 760 })
+  assert.equal(await widen.isVisible(), true)
   await page.close()
 }
 
@@ -1797,8 +1972,9 @@ export async function checkExplorer(browser) {
   await heldSliders(browser, code, errors)
   await details(browser, code, errors)
   await onPhones(browser, code, errors)
+  await oneColumn(browser, code, errors)
   assert.deepEqual(errors, [])
-  console.log(`Explorer: ${all} Simulation settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
+  console.log(`Explorer: ${all} settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

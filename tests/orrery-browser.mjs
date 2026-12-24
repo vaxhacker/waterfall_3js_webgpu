@@ -22,7 +22,7 @@ export async function checkOrreryBrowser(page) {
   assert.deepEqual(await state(), initial)
   await shell.screenshot({ path: '.cache/orrery-window.png' })
   assert.equal(await shell.getAttribute('front'), '')
-  const inspector = root.locator('flow-inspector')
+  const explorer = root.locator('studio-window#explorer')
   const press = (part) => app.locator(part).first().click()
   await app.locator('scene-glass').waitFor({ state: 'attached' })
   for (const view of ['observatory', 'clock', 'orbit']) {
@@ -33,11 +33,11 @@ export async function checkOrreryBrowser(page) {
     }
   }
   assert.deepEqual(await state(), initial)
-  if (!await inspector.isVisible()) await root.getByRole('button',{name:'Simulation',exact:true}).click()
-  if (await inspector.getByLabel('Search settings',{exact:true}).isHidden()) await inspector.locator('header').first().dblclick()
-  const search = inspector.getByLabel('Search settings', { exact: true })
+  if (!await explorer.isVisible()) await root.getByRole('button',{name:'Explorer',exact:true}).click()
+  if (await explorer.evaluate((el) => el.folded)) await explorer.getByRole('button', { name: 'Expand Explorer' }).click()
+  const search = explorer.getByLabel('Search settings', { exact: true })
   await search.fill('antikythera')
-  const path = inspector.getByRole('button', { name: 'Apps › Orrery · Orrery', exact: true })
+  const path = explorer.getByRole('button', { name: 'Apps › Orrery · Orrery', exact: true })
   await path.click()
   assert.equal(await shell.count(), 1)
   // The setting belongs to the switch. Its native button receives focus.

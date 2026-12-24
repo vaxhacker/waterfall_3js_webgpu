@@ -1,8 +1,8 @@
-import { Matrix4, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
+import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
+import { draftFrame, type Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
-import { DEPTH, FLOAT } from './vertex-layouts'
+import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
 
 /** What a window asks for with every picture of the poppies. */
 export interface PoppyShot {
@@ -16,45 +16,24 @@ export interface PoppyShot {
   refresh?: () => void
 }
 
-/** The frame the scene has just drawn, as a second camera needs it. */
-export interface PoppyFrame {
-  s: Settings
-  /** The numbers every shader reads, and where those of a print and the
-   * two amounts of rising mist begin. */
-  globals: Float32Array
-  photo: number
-  mist: number
-  /** Cells along one side of the falling sheet. */
-  mesh: number
-  bind: (camera: GPUBuffer) => GPUBindGroup
+export interface PoppyFrame extends WindowFrame {
   layout: GPUBindGroupLayout
   pipeline: GPURenderPipeline
 }
-type Images = Record<'color' | 'depth', GPUTexture>
 
 // Two samples each way soften thin stems and petals: for every CSS pixel in
-// the example, and for every pixel of the screen in the row, which is seldom
-// drawn. Neither has a scene around it, so a plain print is enough.
-const shader = `
+// the example, and for every pixel of the screen in the row, which is seldom drawn.
+const shader = `${samplePrint}
 @fragment fn fragment(p:Point)->@location(0) vec4f {
-  let step=.25*fwidth(p.uv);
   var sum=vec3f(0.);
-  for(var i=0u;i<4u;i++){
-    let c=max(vec3f(0.),textureSampleLevel(picture,linear,p.uv+step*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.).rgb);
-    sum+=pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2));
-  }
+  for(var i=0u;i<4u;i++){sum+=printed(sampled(p.uv,i).rgb);}
   return vec4f(sum*.25,1.);
 }
 `
-const fastest = 24
 const widest = 4096
 const backdrop = [.0075, .0052, .0085, 1]
-// Where the shaders keep each number that a second picture changes.
-const eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299
 /** How far a young bud hangs below the top of its stem. */
 const hang = ({ stage, scale }: Stem) => .06 * scale * Math.min(1, Math.max(0, (24 - stage) / 8))
-/** Far above the scene, clear of its shadows and its air. */
-const aloft = 60
 /** The plants of the example: how far each head stands from the middle one,
  * which way the stem leans and the flower turns, and where it stands in Mixed
  * ages, Second share and Marked pods. */
@@ -71,13 +50,8 @@ const examples = [
 export class PoppyMonitor {
   private readonly display: InstrumentDisplay
   private readonly camera = new PerspectiveCamera()
-  private readonly vp = new Matrix4()
-  private readonly inverse = new Matrix4()
-  private readonly values = new Float32Array(4096)
-  /** What the last example was drawn from. */
-  private readonly shown = new Float32Array(4096)
-  private held?: Images & { device: GPUDevice; uniform: GPUBuffer }
-  private bound?: { from: PoppyFrame['bind']; group: GPUBindGroup }
+  private readonly stage = new WindowStage('poppies')
+  private device: GPUDevice | undefined
   private bed: PoppyBed | undefined
   private bedKey = ''
   private last = -Infinity
@@ -93,6 +67,8 @@ export class PoppyMonitor {
 
   paint(device: GPUDevice, frame: PoppyFrame, force: boolean) {
     if (this.stopped) return
+    if (this.device !== device) this.release()
+    this.device = device
     const example = this.shot.poppies === 'example', { across, down, density, inset } = this.shot.size()
     const key = [across, down, density, inset, (example ? exampleKey : rowKey)(frame.s)].join(), same = key === this.bedKey
     this.waited++
@@ -105,53 +81,19 @@ export class PoppyMonitor {
       if (!(across > 0 && down > 0)) return
       const scale = Math.min(example ? 2 / density : 2, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const { color, depth, uniform } = this.targets(device, width, height), { camera, values, vp } = this
-      values.set(frame.globals)
+      const { camera, stage } = this
       this.bed ??= new PoppyBed(device, frame.layout)
       if (example) this.example(this.bed, frame.s, across / down, same)
       else this.ages(this.bed, frame.s, across, down, inset, same)
       camera.aspect = across / down
       camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
-      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-      values.set(vp.elements)
-      values.set(this.inverse.copy(vp).invert().elements, 16)
-      values.set(camera.position.toArray(), eyeAt)
-      // Plain daylight from the left, so the poppies read the same in every scene.
-      values.set([-.48, .62, .62], sunAt)
-      values[skyAt] = 0
-      // The space of the scene can be bent or folded. The poppies stand in a straight one.
-      values[bendAt] = 0
-      values[patternAt] = 0
-      values[dayAt] = .72
-      values[detailAt + 1] = frame.mesh
-      values[detailAt + 2] = 0
-      values[detailAt + 3] = 0
-      values[screenAt] = width
-      values[screenAt + 1] = height
-      // Where the light stands in the picture of the scene. The poppies do not ask.
-      values.fill(0, screenAt + 2, screenAt + 4)
-      // One whole print, without the bars of a wide film, a scene blending in or its mist.
-      values.set([1, 1, 0, 0, 1, 1], frame.photo)
-      values.fill(0, frame.mist, frame.mist + 2)
-      values[barsAt] = 0
-      values[blendAt] = 0
-      if (example && same && !force && this.bound?.from === frame.bind && values.every((value, i) => value === this.shown[i])) return
-      this.shown.set(values)
+      if (!stage.light(frame, camera, width, height) && example && same && !force) return
       this.bedKey = key
-      device.queue.writeBuffer(uniform, 0, values)
-      if (this.bound?.from !== frame.bind) this.bound = { from: frame.bind, group: frame.bind(uniform) }
-
-      const cmd = device.createCommandEncoder({ label: 'Poppies in a window' })
-      const pass = cmd.beginRenderPass({
-        colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: backdrop }],
-        depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'discard' },
+      const { bed } = this
+      const color = stage.draw(device, frame, width, height, backdrop, (pass) => {
+        pass.setPipeline(frame.pipeline)
+        bed.draw(pass, 'all', frame.s.poppyDew > 0, example ? 3 : 2)
       })
-      pass.setBindGroup(0, this.bound.group)
-      pass.setPipeline(frame.pipeline)
-      this.bed.draw(pass, 'all', frame.s.poppyDew > 0, example ? 3 : 2)
-      pass.end()
-      device.queue.submit([cmd.finish()])
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
     } catch (error) {
@@ -168,7 +110,8 @@ export class PoppyMonitor {
     const { camera } = this, tall = .44 * Math.sqrt(Math.max(1, s.poppySize)), wide = Math.min(1.25, aspect * tall / 1.42)
     if (!same) {
       const roots = examples.map(({ lean, turn, ...one }) => ({ ...one, lean: [lean, 0] as const, yaw: Math.PI / 2 - turn, height: .5, wax: .5 }))
-      bed.stand(poppyStems({ ...s, poppies: 100, poppySide: 0 }, [roots]).map((stem, i) => {
+      // An automated scene arrives as a frame, which would lose its values in a spread.
+      bed.stand(poppyStems(Object.assign(draftFrame(s), { poppies: 100, poppySide: 0 }), [roots]).map((stem, i) => {
         const { x, y, z } = examples[i]!
         // A nodding bud is seen with the bend above it.
         return { ...stem, x: x * wide - stem.lean[0] * stem.height, z, y: aloft + y * s.poppyHeight - stem.height + hang(stem) / 2 }
@@ -187,7 +130,7 @@ export class PoppyMonitor {
     const { camera } = this, room = across - 2 * inset
     const tall = .355, metre = down / tall, count = Math.max(3, Math.round(room / down / .8))
     if (!same) {
-      const look = { ...s, poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 }
+      const look = Object.assign(draftFrame(s), { poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 })
       const roots = Array.from({ length: count }, (_, i) => ({
         x: ((i + .5) / count - .5) * room / metre, y: 0, z: 0, lean: [0, 0] as const, yaw: Math.PI / 2 + (i % 2 ? .35 : -.35), seed: (i * .37 + .11) % 1,
         ahead: ((i + .5) / count * 100 - 50) / 85, size: .5, kind: 1, height: .5, cut: 0, wax: .5,
@@ -202,30 +145,9 @@ export class PoppyMonitor {
     camera.lookAt(0, aloft - .02, 0)
   }
 
-  private targets(device: GPUDevice, width: number, height: number) {
-    const { held } = this
-    if (held?.device === device && held.color.width === width && held.color.height === height) return held
-    this.release()
-    const image = (label: string, format: GPUTextureFormat) => device.createTexture({
-      label, format, size: [width, height],
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-    })
-    this.held = {
-      device,
-      color: image('Poppies', FLOAT),
-      depth: image('Depth of the poppies', DEPTH),
-      uniform: device.createBuffer({ label: 'Camera on the poppies', size: this.values.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
-    }
-    return this.held
-  }
   private release() {
-    const { held } = this
-    held?.color.destroy()
-    held?.depth.destroy()
-    held?.uniform.destroy()
+    this.stage.release()
     this.bed?.destroy()
-    delete this.held
-    delete this.bound
     this.bed = undefined
     this.bedKey = ''
   }

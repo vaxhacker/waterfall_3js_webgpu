@@ -1,4 +1,6 @@
 aside {
+  /* The buttons at the bottom cover the end of what scrolls. */
+  scroll-padding-bottom: 82px;
   position: absolute;
   inset: 0 0 0 auto;
   width: var(--detail-width);
@@ -22,7 +24,7 @@ aside {
 }
 .status span {
   white-space: nowrap;
-  color: #aec5c7;
+  color: var(--silver-ink, #aec5c7);
   letter-spacing: 0.05em;
   font:
     12px ui-monospace,
@@ -44,6 +46,8 @@ canvas {
 }
 .live {
   left: 12px;
+  /* On a picture, whatever the window around it looks like. */
+  color: #f3fbfc;
   background: #041719cc;
   letter-spacing: 0.08em;
 }
@@ -79,7 +83,7 @@ h4 {
 }
 p {
   line-height: 1.6;
-  color: #c6d7d7;
+  color: var(--silver-ink, #c6d7d7);
   margin: 0;
   text-wrap: pretty;
 }
@@ -101,7 +105,7 @@ dl {
 }
 dt {
   font-size: var(--ui-detail);
-  color: #9eb4b7;
+  color: var(--silver-ink, #9eb4b7);
   margin-bottom: 6px;
 }
 dd {
@@ -109,10 +113,24 @@ dd {
   font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
+.ratings {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0 12px;
+  padding-block: 8px;
+  border-block: 1px solid #fff2;
+}
+/* The buttons to load stay in sight, however much is above them. */
 footer {
+  position: sticky;
+  bottom: calc(-1 * var(--space));
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+  padding: 12px var(--space);
+  /* The panel's own shade, over something solid. */
+  background: linear-gradient(#0610134d, #0610134d), var(--desk-paper, hsl(var(--tint) 7%));
   justify-content: space-between;
   gap: 10px;
-  color: #bdd1d2;
+  color: var(--silver-ink, #bdd1d2);
   font-size: var(--ui-label);
 }
 .load,

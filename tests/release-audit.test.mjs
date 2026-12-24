@@ -96,13 +96,16 @@ const { outputFiles } = await build({
     contents: `
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
-      export { TourEditor } from './src/ui/tours'
+      export { findTour, TourEditor } from './src/ui/tours'
+      export { TourIntro } from './src/ui/tour-intro'
+      export { TourLibrary } from './src/ui/tour-library'
       export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
       export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
       export { VideoMonitor } from './src/gpu/video-monitor'
+      export { eventLog } from './src/sim/event-log'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -131,7 +134,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, TourEditor, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -144,7 +147,7 @@ function controller() {
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
   lab.beforeRender = shell.advanceTour
-  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, matches: () => true, syncTerrain() {} }
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
   lab.pacer.allow = () => true
@@ -169,6 +172,105 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   tune({ region: 'Pyramids' })
   tune({ riverEnabled: true })
   assert.equal(sent.length, 5)
+})
+
+// A lab whose renderer always has one more effect to compile, in frames of real time.
+function preparing() {
+  const { lab } = controller()
+  lab.spatial = { prepare() {}, clear() {} }
+  lab.fit = { useGovernor: true, suspend() {}, sample() {} }
+  const asked = [], jobs = []
+  lab.stage.renderer.compileAhead = (settings) => {
+    asked.push(settings.rockSpray > 0 || settings.realLight > 0 || settings.realSurges > 0)
+    return new Promise((resolve) => jobs.push(resolve))
+  }
+  const finish = async () => {
+    jobs.at(-1)()
+    await new Promise(setImmediate)
+  }
+  const pass = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const frames = async (count, ms = 10) => {
+    for (let i = 0; i < count; i++) {
+      lab.submitted(lab.device, performance.now())
+      await pass(ms)
+    }
+  }
+  return { lab, asked, jobs, finish, pass, frames }
+}
+
+test('quick effects of other scenes are prepared first, slow ones once frames kept coming', async () => {
+  const { lab, asked, finish, frames } = preparing()
+  lab.lookAhead()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false], 'one at a time')
+  await finish()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false, false], 'an effect that was there at once says nothing')
+  await frames(8)
+  await finish()
+  lab.lookAhead()
+  assert.deepEqual(asked, [false, false, true])
+})
+
+test('a browser that draws nothing while an effect compiles prepares no more of them', async () => {
+  const { lab, asked, finish, pass } = preparing()
+  lab.lookAhead()
+  // The frame is sent, and comes back only after the effect.
+  let release
+  lab.device.queue.onSubmittedWorkDone = () => new Promise((resolve) => { release = resolve })
+  lab.submitted(lab.device, performance.now())
+  await pass(330)
+  await finish()
+  release()
+  await pass(1)
+  for (let i = 0; i < 5; i++) lab.lookAhead()
+  assert.equal(asked.length, 1)
+  // Without a running scene nothing can be said about the browser.
+  const paused = preparing()
+  paused.lab.lookAhead()
+  paused.lab.sim.paused = true
+  await paused.pass(330)
+  await paused.finish()
+  paused.lab.sim.paused = false
+  paused.lab.lookAhead()
+  assert.equal(paused.asked.length, 2)
+})
+
+test('no effect is prepared in a recording, a hidden page, a pause, software, on a phone or while a device is measured', () => {
+  for (const [name, change] of Object.entries({
+    recording: (lab) => { lab.recordSize = { width: 1920, height: 1080 } },
+    hidden: () => { labDocument.hidden = true },
+    paused: (lab) => { lab.sim.paused = true },
+    software: (lab) => { lab.pacer.software = true },
+    phone: (lab) => { lab.handheld = true },
+    measuring: (lab) => { lab.fit = { useGovernor: false } },
+  })) {
+    const { lab, asked } = preparing()
+    change(lab)
+    try {
+      lab.lookAhead()
+    } finally {
+      labDocument.hidden = false
+    }
+    assert.deepEqual(asked, [], name)
+  }
+})
+
+test('every scene is looked at once when nothing is missing, and an effect asks its scene again', async () => {
+  const { lab, jobs, finish, frames } = preparing()
+  const asked = []
+  lab.stage.renderer.compileAhead = () => {
+    asked.push(0)
+    if (asked.length === 3) return new Promise((resolve) => jobs.push(resolve))
+  }
+  // Each call spends a millisecond at most, so a slow one looks at fewer scenes.
+  const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.quick.length !== 0; i++) lab.lookAhead() }
+  walk()
+  assert.equal(asked.length, 3)
+  await frames(8)
+  await finish()
+  walk()
+  assert.equal(asked.length, m.presets.length + 1)
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
@@ -1246,6 +1348,148 @@ test('a built-in tour started from another window keeps the follow action chosen
   assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [m.musicTour.name, 'Random'])
 })
 
+test('the title belongs to the start of a tour, and goes from one tour to the next', (t) => {
+  shelf(t)
+  const intro = (text) => ({ ...m.plainLook, text })
+  const [first, second] = [m.withIntro(short, intro('One')), m.withIntro(long, intro('Two'))]
+  const { shell, lab, run } = watching(first)
+  const seen = []
+  const look = () => {
+    const { start, intro: title } = shell.titles.read()
+    if (start !== seen.at(-1)?.start) seen.push({ start, text: title?.text })
+    return start
+  }
+  const began = look()
+  assert.ok(began)
+  for (const step of [() => run(5), () => shell.jumpToCue(1), () => shell.stepCue(-1), () => shell.holdTour(), () => shell.holdTour()]) {
+    step()
+    assert.equal(look(), began, 'not at a later stop, nor on another lap')
+  }
+  shell.playNext(second)
+  run(4)
+  assert.notEqual(look(), began)
+  shell.stopTour()
+  look()
+  shell.load(3)
+  look()
+  shell.playTour(first)
+  look()
+  assert.deepEqual(seen.map(({ text }) => text), ['One', 'Two', undefined, 'One'])
+  // From the marker of the editor, a title only at the very beginning.
+  const play = (index, offset) => {
+    shell.playFromMarker({ detail: { tour: second, index, offset } })
+    return !!look()
+  }
+  assert.deepEqual([play(0, 0), play(0, 0.4), play(1, 0)], [true, false, false])
+  // Dragged there while the scene is paused, it waits until the tour runs.
+  shell.playFromMarker({ detail: { tour: second, index: 0, offset: 0, paused: true } })
+  assert.deepEqual([!!look(), shell.titles.read().paused], [true, true])
+  shell.pause()
+  assert.equal(shell.titles.read().paused, false)
+  seen.length = 0
+  // A tour in the middle goes on without one after a reload. One that waits still has its title to come.
+  const again = watching()
+  again.shell.restoreSession(shell.snapshot())
+  assert.deepEqual([again.shell.tour.tour.intro.text, again.shell.titles.read().start], ['Two', undefined])
+  shell.stopTour()
+  shell.cueTour({ detail: first })
+  assert.equal(look(), undefined)
+  shell.startFromLibrary({ detail: first })
+  assert.ok(look())
+  assert.equal(lab.ready, true)
+})
+
+test('a built-in tour with another title keeps the follow action chosen for it', (t) => {
+  const [first] = m.tours
+  const { kept } = shelf(t, m.withIntro(first, undefined))
+  const { shell } = watching(m.withIntro(first, { ...first.intro, text: 'Another' }))
+  shell.followTour({ ...shell.tour.tour, loop: false })
+  assert.deepEqual([shell.tour.tour.loop, shell.tour.tour.intro.text], [false, 'Another'])
+  assert.equal(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name].loop, false)
+  const [own] = m.tourShelf(kept.get('cascade.tours.v1')).tours
+  assert.deepEqual([own.loop, own.intro], [false, undefined], 'the saved one keeps its own title, which is none')
+})
+
+test('a built-in tour saved with another title has a row of its own in Tours', (t) => {
+  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const { kept } = shelf(t, own)
+  const [saved] = m.tourShelf(kept.get('cascade.tours.v1')).tours
+  assert.equal(findTour(own).intro.text, 'Mine')
+  assert.deepEqual([findTour(own, [saved]), findTour(first, [saved])], [saved, first])
+  // With a follow action or title that nobody saved, it is still found.
+  assert.equal(findTour({ ...own, loop: false }, [saved]).name, first.name)
+  const list = new TourLibrary(), picked = []
+  list.dispatchEvent = ({ type, detail }) => picked.push([type, detail.intro.text])
+  list.activeTour = saved
+  list.willUpdate(new Map([['activeTour', undefined]]))
+  assert.ok(list.saved.includes(list.source), 'the row of the saved one is marked')
+  list.select({ detail: first })
+  assert.deepEqual([list.source, picked], [first, [['cue-tour', first.intro.text]]], 'and the other one can be picked')
+})
+
+test('another title is work of your own until it is saved, and another follow action is not', (t) => {
+  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const { save } = shelf(t)
+  const { shell } = watching()
+  const worked = (tour) => {
+    shell.tour = new m.TourPlayer(tour)
+    return shell.sharingHost.worked()
+  }
+  assert.deepEqual([worked(first), worked({ ...first, loop: !first.loop }), worked(own), worked({ ...own, shared: true })], [false, false, true, false])
+  save(own)
+  assert.deepEqual([worked(own), worked({ ...own, loop: !own.loop })], [false, false])
+})
+
+test('choosing the title or follow action that is there already is no step', () => {
+  const [first] = library, editor = new TourEditor()
+  editor.willUpdate(new Map())
+  editor.replace(m.withIntro(first, undefined), true)
+  editor.follow({ loop: !first.loop })
+  editor.history(true)
+  const steps = () => [editor.past.length, editor.future.length, editor.draft === editor.source, !!editor.gesture]
+  const before = steps()
+  assert.equal(before[1], 1, 'there is a step to redo')
+  editor.introduce({ detail: null })
+  editor.follow({ loop: first.loop, after: undefined })
+  assert.deepEqual(steps(), before)
+  editor.replace(first, true)
+  const opened = steps()
+  editor.introduce({ detail: { ...first.intro } })
+  editor.introduce({ detail: { place: undefined, ...first.intro } })
+  editor.follow({ loop: first.loop })
+  assert.deepEqual(steps(), opened)
+  const plain = { ...m.plainLook, text: 'Plain' }
+  editor.introduce({ detail: plain })
+  editor.finish()
+  const { length } = editor.past
+  editor.introduce({ detail: { ...plain, place: undefined } })
+  assert.equal(editor.past.length, length)
+  // Morph settings are part of a follow action.
+  editor.follow({ loop: false, after: {} })
+  editor.follow({ loop: false, after: { morph: undefined } })
+  assert.equal(editor.past.length, length + 1)
+  editor.follow({ loop: false, after: { morph: { mode: 'Fade', out: 2, in: 2 } } })
+  assert.equal(editor.past.length, length + 2)
+})
+
+test('a new tour does not take the look of the title before it', () => {
+  const fields = new TourIntro(), sent = []
+  fields.dispatchEvent = ({ detail }) => sent.push(detail)
+  const open = (tour) => {
+    const before = fields.tour
+    fields.tour = tour
+    fields.willUpdate(new Map([['tour', before]]))
+  }
+  const large = m.withIntro(short, { text: 'Large', style: 'motel', place: 'Top', size: 'Large', hold: 4 })
+  open(large)
+  open(m.withIntro(large, undefined))
+  open({ ...fields.tour, name: 'Renamed' })
+  fields.change({ text: 'Again' })
+  open(structuredClone(m.withIntro(long, undefined)))
+  fields.change({ text: 'New' })
+  assert.deepEqual(sent, [{ ...large.intro, text: 'Again' }, { ...m.plainLook, text: 'New' }])
+})
+
 test('a built-in tour saved under its own name keeps one follow action for both', (t) => {
   const [first] = m.tours
   const { kept } = shelf(t, briefly('Above', 0, 2), { ...first, loop: false }, briefly('Below', 0, 2))
@@ -1536,6 +1780,32 @@ const loud = (name, from) => {
   return tour
 }
 const loudScene = m.sceneJSON({ ...m.preset(8), audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8)
+test('a fault in the sound leaves the picture running and is reported once until the sound is back', () => {
+  const { lab } = controller()
+  const { audio } = lab
+  let now = 20, calls = 0, broken = true
+  const run = (frames) => {
+    for (const end = now + 20 * frames; now < end; now += 20) lab.animate(now)
+  }
+  const faults = () => eventLog.events.reduce((sum, { source, count }) => sum + (source === 'Sound' && count), 0)
+  audio.enabled = true
+  audio.update = () => {
+    calls++
+    if (broken) throw Error('no sound today')
+  }
+  eventLog.clear()
+  // The controller fails the test when the frame loop reports an error.
+  const { time } = lab.sim
+  run(50)
+  assert.ok(lab.sim.time > time + 0.5, `${lab.sim.time - time} s of water`)
+  assert.deepEqual([calls, faults()], [50, 1])
+  broken = false
+  run(5)
+  broken = true
+  run(5)
+  assert.equal(faults(), 2)
+})
+
 function listening({ muted = false, scene = true } = {}) {
   const made = watching()
   const { shell, lab } = made
@@ -2432,6 +2702,44 @@ test('Auto fit keeps the full picture on a slow screen while the GPU is idle', a
     if (gpuMs === 4) assert.deepEqual([lab.fit.level, lab.governor.scale], [level, 1], `${hz} Hz`)
     else assert.ok(lab.fit.level < level, 'a busy GPU still gets a lighter picture')
   }
+})
+
+test('slow frames beside an effect being prepared leave the picture alone, and a struggling scene prepares none', async () => {
+  const { lab } = controller()
+  lab.adapterLabel = 'nvidia'
+  lab.spatial = { prepare() {}, clear() {} }
+  const jobs = []
+  lab.stage.renderer.compileAhead = () => new Promise((resolve) => jobs.push(resolve))
+  lab.recheck()
+  let now = performance.now()
+  const play = async (hz, seconds) => {
+    for (let frame = 0; frame < seconds * hz; frame++) {
+      lab.pacer.measure(1000 / hz)
+      now += 1000 / hz
+      lab.animate(now)
+      await undefined
+    }
+  }
+  const size = () => [lab.fit.level, lab.governor.scale]
+  await play(60, 20)
+  assert.equal(jobs.length, 1)
+  const before = size()
+  for (const hz of [40, 20, 12]) await play(hz, 4)
+  assert.deepEqual(size(), before)
+  assert.equal(jobs.length, 1, 'one at a time')
+  jobs[0]()
+  await play(30, 0.7)
+  assert.deepEqual(size(), before, 'the end of the effect is not held against the scene')
+  await play(30, 5)
+  assert.notDeepEqual(size(), before, 'a scene that is slow by itself still gets a lighter picture')
+  assert.equal(jobs.length, 1)
+  await play(60, 30)
+  assert.equal(jobs.length, 2)
+  // Another scene is measured whatever compiles.
+  const other = size()
+  lab.index = 1
+  await play(30, 5)
+  assert.notDeepEqual(size(), other)
 })
 
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {

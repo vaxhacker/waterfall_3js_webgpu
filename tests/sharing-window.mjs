@@ -917,7 +917,8 @@ const steps = (names) => {
     async 'a step that cannot be restored'({ app, open, back, flow, page, shared }) {
       // Nothing to go to leaves everything as it is, the button included.
       await app.evaluate(el => {
-        el.lab.camera.yaw = 1e9
+        // A camera that has turned for weeks can be saved. One that is nowhere cannot.
+        el.lab.camera.yaw = NaN
       })
       await open(shared(7))
       await back('Back to mine')

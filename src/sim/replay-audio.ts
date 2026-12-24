@@ -85,7 +85,9 @@ export function startReplayAudio(audio: FallsAudio, clock: ReplayClock) {
     if (!tap) return
     const rate = tap.track.getSettings().sampleRate ?? audio.sampleRate
     if (!Number.isInteger(rate) || rate < 8000 || rate > 192000) throw Error('Unsupported sample rate')
-    reader = new Processor({ track: tap.track, maxBufferSize: 12 }).readable.getReader()
+    // Blocks of 10 ms wait here while the page is busy, and the oldest are lost
+    // when it is full. The first look at a heavy scene can take over a second.
+    reader = new Processor({ track: tap.track, maxBufferSize: 200 }).readable.getReader()
     const samples = new ReplaySamples(rate)
     let failed = false
     const collect = async (input: ReadableStreamDefaultReader<AudioData>) => {

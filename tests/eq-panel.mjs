@@ -328,6 +328,8 @@ export async function checkEqPanel(page) {
   await input.getByLabel('Input EQ preset',{exact:true}).selectOption({label:'Kick focus'})
   assert.equal(await input.getByRole('button', { name: 'Apply Input EQ preset' }).count(),0)
   assert.equal(await input.evaluate((el) => el.settings.chainEqEType), 8)
+  // The graph rests below the edge of the screen.
+  await input.locator('eq-plot').scrollIntoViewIfNeeded()
   await page.waitForFunction(()=>window.eqCheck.input.shadowRoot.querySelector('eq-plot').bins.some(v=>v>0.001))
   await input.getByRole('checkbox',{name:/^Solo band /}).check()
   await input.getByText(/Detector solo/).waitFor()

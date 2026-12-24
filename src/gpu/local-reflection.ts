@@ -51,7 +51,7 @@ type SceneBinding = (camera: GPUBuffer) => GPUBindGroup
 type DrawFace = (pass: GPURenderPassEncoder, vp: Matrix4, face: number) => void
 type Filters = { record: GPURenderPipeline; filter: GPURenderPipeline }
 const pipelineCache = new WeakMap<GPUDevice, Filters>()
-const preparing = new WeakSet<GPUDevice>()
+const preparing = new WeakMap<GPUDevice, Promise<void>>()
 function filters<T>(device: GPUDevice, create: (spec: GPURenderPipelineDescriptor) => T) {
   const module = device.createShaderModule({ label: 'Local reflection distance and radiance', code: shader })
   const make = (entryPoint: string) =>
@@ -89,12 +89,15 @@ export class LocalReflection {
   /** Precompile both filters once. An immediate cut can still install the
    * synchronous pair first, and a rejected hint never blocks drawing. */
   static warm(device: GPUDevice, inTurn = <T>(start: () => Promise<T>) => start()) {
-    if (pipelineCache.has(device) || preparing.has(device) || !device.createRenderPipelineAsync) return
-    preparing.add(device)
+    if (pipelineCache.has(device) || !device.createRenderPipelineAsync) return
+    const begun = preparing.get(device)
+    if (begun) return begun
     const passes = filters(device, (spec) => inTurn(() => device.createRenderPipelineAsync(spec)))
-    void Promise.all([passes.record, passes.filter]).then(([record, filter]) => {
+    const job = Promise.all([passes.record, passes.filter]).then(([record, filter]) => {
       if (!pipelineCache.has(device)) pipelineCache.set(device, { record, filter })
     }, () => {}).finally(() => preparing.delete(device))
+    preparing.set(device, job)
+    return job
   }
   private readonly color: GPUTexture
   private readonly depth: GPUTexture

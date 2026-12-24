@@ -1,6 +1,6 @@
 import { analogBands, analogKeys, analogModel, type AnalogState } from './analog-design'
 import type { audioNodes } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import type { TrackId } from './insert-design'
 
 /** Fixed before the movable rack. The clean, flat setting is a unity wire.
@@ -37,7 +37,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
       if (!active || !bank) return
       active = false
       for (const f of bank) set(f.gain, 0, 0.01)
-      cancel = atAudioTime(ctx, ctx.currentTime + 0.18, release)
+      cancel = afterFade(ctx, 0.18, release)
       return
     }
     if (active && next === model && low === bass && body === mid && air === high && center === hz) return

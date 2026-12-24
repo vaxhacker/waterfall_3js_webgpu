@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
+import type { StyleId } from '../sim/tour-intro'
 import { sheet } from './titles/brushes'
 import { TitlePress } from './titles/press'
-import type { StyleId } from './titles/style-list'
 import { titleStyles } from './titles/styles'
 import styles from './styles/title-sample.css'
 
@@ -35,13 +35,10 @@ let night: HTMLCanvasElement | undefined
 /** One style as it will look, over a dark picture. It stands still, and plays
  * its entrance when a pointer comes by. */
 export class TitleSample extends LitElement {
-  static override properties = { kind: {}, scene: {}, still: { type: Boolean } }
+  static override properties = { kind: {}, text: {} }
   static override styles = styles
   declare kind: StyleId
-  /** The name to show. */
-  declare scene: string
-  /** Never move, as in the Apps menu. */
-  declare still: boolean
+  declare text: string
   private readonly press = new TitlePress()
   private readonly resized = new ResizeObserver(() => this.draw(Infinity))
   private frame = 0
@@ -49,8 +46,7 @@ export class TitleSample extends LitElement {
   constructor() {
     super()
     this.kind = 'kingdom'
-    this.scene = ''
-    this.still = false
+    this.text = ''
     this.addEventListener('pointerenter', this.play)
   }
   override connectedCallback() {
@@ -66,10 +62,10 @@ export class TitleSample extends LitElement {
     return html`<canvas aria-hidden="true"></canvas>`
   }
   protected override updated(changed: PropertyValues<this>) {
-    if (changed.has('kind') || changed.has('scene')) this.draw(Infinity)
+    if (changed.has('kind') || changed.has('text')) this.draw(Infinity)
   }
   private readonly play = () => {
-    if (this.still || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const from = performance.now(), { enter } = titleStyles[this.kind]
     const step = () => {
       const age = (performance.now() - from) / 1000
@@ -87,7 +83,7 @@ export class TitleSample extends LitElement {
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
     night ??= backdrop(480, 270)
     paper.drawImage(night, 0, 0, width, height)
-    if (this.scene) this.press.paint(paper, { words: { scene: this.scene }, look: { style: this.kind, size: 'Medium' }, moment: { age, gone: 0 }, calm: false, zoom }, { width, height })
+    if (this.text) this.press.paint(paper, { intro: { text: this.text, style: this.kind, size: 'Medium' }, moment: { age, gone: 0 }, calm: false, zoom }, { width, height })
   }
 }
 customElements.define('title-sample', TitleSample)

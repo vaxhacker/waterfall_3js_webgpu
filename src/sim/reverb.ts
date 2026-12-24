@@ -1,5 +1,6 @@
 import type { audioNodes } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { sceneFailure } from './audio-module'
+import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
 import { roomImpulse } from './reverb-impulses'
@@ -137,6 +138,25 @@ function spaces(
     ir.copyToChannel(right, 1)
     return ir
   }
+  // A room that could not be fetched sounds like the gorge in this scene. The
+  // next scene asks for it again, also on the Master, which outlives its scenes.
+  const found = new Map<number, Promise<AudioBuffer>>()
+  const missing = new Set<number>(), failure = sceneFailure(ctx)
+  function find(index: number) {
+    let room = found.get(index)
+    if (!room) {
+      const shared = cache.get(index) ?? build(index)
+      cache.set(index, shared)
+      room = shared.catch(() => {
+        if (cache.get(index) === shared) cache.delete(index)
+        missing.add(index)
+        failure.note()
+        return gorge
+      })
+      found.set(index, room)
+    }
+    return room
+  }
   type Voice = {
     room: AudioBuffer | undefined
     convolver: ConvolverNode
@@ -181,7 +201,7 @@ function spaces(
     const old = current
     if (old) {
       set(old.level.gain, 0)
-      retiring.set(old, atAudioTime(ctx, ctx.currentTime + 0.23, () => disconnect(old)))
+      retiring.set(old, afterFade(ctx, 0.23, () => disconnect(old)))
     }
     current = { room, convolver, level, tail }
     return tail?.loaded
@@ -217,14 +237,9 @@ function spaces(
     resting = true
     changed = false
     making = index
-    let pending = cache.get(index)
-    if (!pending) {
-      pending = build(index).catch(() => gorge)
-      cache.set(index, pending)
-    }
     // Coalesce automation. A stale decode may fill the cache, but must
     // never replace a different room, or leave a final adjustment pending.
-    ready = pending
+    ready = find(index)
       .then(async (ir) => {
         if (!wanted()) return
         const response = await resize(ctx, ir, stretch, wanted)
@@ -257,7 +272,12 @@ function spaces(
     if (changed && !resting && making !== room) select()
   }
   return (index: number, stretch: number) => {
-    if (index !== room || stretch !== size) {
+    const again = missing.size > 0 && !failure.lasts
+    if (again) {
+      for (const lost of missing) found.delete(lost)
+      missing.clear()
+    }
+    if (again || index !== room || stretch !== size) {
       room = index
       size = stretch
       changed = true
