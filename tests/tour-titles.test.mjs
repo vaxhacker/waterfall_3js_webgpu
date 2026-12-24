@@ -72,6 +72,13 @@ test('a greeting card holds the whole tour and its message in the link', async (
     assert.deepEqual(m.recognise(`Look (${url.href}).`), { kind: 'link', hash: url.hash })
     assert.deepEqual((await m.openText(url.href)).tours.map(({ name, intro }) => [name, intro]), [[tour.name, tour.intro]])
   }
+  // A stranger can write a link by hand. Its message is cut to size and stays text.
+  const wire = data => `#card=1.${deflateSync(JSON.stringify(data)).toString('base64url')}`
+  const { cues } = JSON.parse(JSON.stringify(m.compactTour(plain)))
+  const card = text => m.readTour(wire({ name: 'By hand', loop: true, cues, intro: { text } }))
+  assert.equal((await card('x'.repeat(5000))).intro.text, 'x'.repeat(m.maxIntro))
+  assert.equal((await card('<img src=x onerror=alert(1)>\n\u202eHi')).intro.text, '<img src=x onerror=alert(1)> Hi')
+  assert.ok(!('intro' in await card(' ')) && !('intro' in await card({ html: 1 })))
   for (const hash of ['#card=1.', '#card=1.zzzzzz', '#card=2.abcdef', '#card=1.' + 'F'.repeat(32770)]) await assert.rejects(m.readTour(hash))
 })
 

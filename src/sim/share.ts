@@ -80,7 +80,6 @@ async function decode(hash: string, head: string): Promise<unknown> {
 }
 
 export async function tourURL(tour: Tour, base = playSite) {
-  if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
   const builtIn = tours.find((t) => sameTour(t, tour))
   if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
   return wholeTour(tourPrefix, tour, base)
@@ -90,6 +89,7 @@ export async function tourURL(tour: Tour, base = playSite) {
 export const cardURL = (tour: Tour, base = playSite) => wholeTour(cardPrefix, tour, base)
 export const isCard = (hash: string) => hash.startsWith('#card=')
 async function wholeTour(prefix: string, tour: Tour, base: string) {
+  if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
   return link(base, prefix + (await encode(compactTour(parseTour(JSON.stringify(tour))))))
 }
 const previousTourCodes = new Map([

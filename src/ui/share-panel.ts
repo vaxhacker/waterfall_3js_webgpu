@@ -7,7 +7,7 @@ import { cardURL, shareURL, tourURL } from '../sim/share'
 import { fileName, packText, sceneText, tourText } from '../sim/shared-document'
 import { presetIndex } from '../sim/config'
 import type { Intro } from '../sim/tour-intro'
-import { sameTour, tourDuration, tours, withIntro, type Tour } from '../sim/tours'
+import { sameStops, sameTour, tourDuration, tours, withIntro, type Tour } from '../sim/tours'
 import { beginCopy } from './clipboard'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -39,6 +39,7 @@ export class SharePanel extends LitElement {
     tour: { attribute: false },
     subject: { state: true },
     chosen: { state: true },
+    cardTour: { state: true },
     words: { state: true },
     picked: { state: true },
     notice: { state: true },
@@ -53,6 +54,8 @@ export class SharePanel extends LitElement {
   declare tour?: Tour
   declare private subject: Subject
   declare private chosen: Tour
+  /** The tour picked for a card. Until then, the one that is chosen. */
+  declare private cardTour: Tour | undefined
   /** The message of a card, null once it was cleared. Until someone types, the title of the tour. */
   declare private words: Intro | null | undefined
   declare private picked: ReadonlySet<string>
@@ -80,15 +83,15 @@ export class SharePanel extends LitElement {
       this.saved = savedTours()
       this.favorites = [...loadStars(sceneStarsKey, savedSceneNames)]
       // A card that is being written stays, also after a look at it.
-      const first = this.subject === 'card' ? this.chosen : this.tour
       if (this.subject !== 'card') this.subject = this.tour ? 'tour' : 'scene'
-      const own = first ? this.saved.findIndex(tour => sameTour(tour, first)) : -1
-      const known = first && (this.saved[own] ?? tours.find(tour => sameTour(tour, first)))
-      this.playing = first && !known ? [first] : []
-      this.chosen = known ?? first ?? this.saved[0] ?? tours[0]!
+      const own = this.tour ? this.saved.findIndex(tour => sameTour(tour, this.tour!)) : -1
+      const known = this.tour && (this.saved[own] ?? tours.find(tour => sameTour(tour, this.tour!)))
+      this.playing = this.tour && !known ? [this.tour] : []
+      this.chosen = known ?? this.tour ?? this.saved[0] ?? tours[0]!
+      this.cardTour = this.cardTour && this.latest(this.cardTour)
       this.picked = new Set(['scene', ...(own < 0 ? [] : ['tour-' + own])])
     }
-    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen', 'words'].some(key => changes.has(key))
+    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen', 'cardTour', 'words'].some(key => changes.has(key))
     if (refresh) {
       // Ready before the click: the clipboard and the share sheet only
       // answer while the browser still counts it as one.
@@ -104,8 +107,14 @@ export class SharePanel extends LitElement {
   private get sceneName() {
     return presets[presetIndex(JSON.parse(this.scene).preset)]?.name ?? 'This scene'
   }
+  /** The tour of a card as it is now. It can have been saved again, or be gone. */
+  private latest(card: Tour) {
+    const same = [...this.saved, ...tours].find(tour => sameTour(tour, card)) ?? this.saved.find(({ name }) => name === card.name)
+    return same ?? (this.tour && sameStops(this.tour, card) ? this.chosen : undefined)
+  }
   private get card() {
-    return this.words === undefined ? this.chosen : withIntro(this.chosen, this.words ?? undefined)
+    const tour = this.cardTour ?? this.chosen
+    return this.words === undefined ? tour : withIntro(tour, this.words ?? undefined)
   }
   private get name() {
     return this.subject === 'card' ? 'A card for you' : this.subject === 'tour' ? this.chosen.name : this.subject === 'pack' ? 'waterfall pack' : this.sceneName
@@ -162,7 +171,7 @@ export class SharePanel extends LitElement {
     try {
       url = await this.url!
     } catch {
-      if (revision === this.revision) this.notice = 'This is too much for a link. Use Share to Gist or Save file.'
+      if (revision === this.revision) this.notice = `This is too much for a link. ${this.subject === 'card' ? 'Choose a shorter tour.' : 'Use Share to Gist or Save file.'}`
       return
     }
     if (revision === this.revision) await use(url)
@@ -207,11 +216,12 @@ export class SharePanel extends LitElement {
   private tourChoice() {
     const groups = [['Playing', this.playing], ['Saved', this.saved], ['Built in', tours]] as const
     const all = groups.flatMap(([, list]) => list)
+    const card = this.subject === 'card', chosen = card ? this.cardTour ?? this.chosen : this.chosen
     return html`<select aria-label="Tour to share" @change=${(event: Event) => {
-      this.chosen = all[Number((event.currentTarget as HTMLSelectElement).value)]!
+      this[card ? 'cardTour' : 'chosen'] = all[Number((event.currentTarget as HTMLSelectElement).value)]!
     }}>
       ${groups.map(([label, list]) => list.length ? html`<optgroup label=${label}>
-        ${list.map(tour => html`<option value=${all.indexOf(tour)} .selected=${tour === this.chosen}>${tour.name}</option>`)}
+        ${list.map(tour => html`<option value=${all.indexOf(tour)} .selected=${tour === chosen}>${tour.name}</option>`)}
       </optgroup>` : nothing)}
     </select>`
   }

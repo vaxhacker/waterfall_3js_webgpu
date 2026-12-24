@@ -292,7 +292,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     openCard: tour => {
       this.openTour({ ...tour, shared: true })
       // Only the picture and the words, so no line with the tour's name either.
-      this.hiddenUI = true
+      this.hiddenUI = false
+      this.hide()
       this.message = ''
     },
     worked: () => {
