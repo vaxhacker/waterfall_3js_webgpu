@@ -114,17 +114,20 @@ fn boilThick(p:vec3f,at:vec4f)->f32{
   let made=smoothstep(-.12,.95,at.y);
   return (body*core*mix(1.,.6,below)+haze)*made;
 }
+fn mistLands()->bool{return mistField.plume.dense+mistField.plume.thin>0.;}
 var<private> boilHere:f32; // the share of the mist at a point that comes from the bank
 
 fn mistAir(p:vec3f,burst:f32)->f32{
-  let own=mistOwnAir(p,burst);
+  var own=0.;
+  if(mistLands()){own=mistOwnAir(p,burst);}
   let at=boilAt(p);
   let bank=mistField.bank.dense*boilThick(p,at)*smoothstep(.03,.4,boilFed(at.z));
   boilHere=bank/max(.0001,own+bank);
   return own+bank;
 }
 fn mistShadow(p:vec3f,d:vec3f,steps:i32,first:f32)->f32{
-  var sum=mistOwnShadow(p,d,steps,first);
+  var sum=0.;
+  if(mistLands()){sum=mistOwnShadow(p,d,steps,first);}
   let b=mistField.bank;
   var t=0.;
   var h=first;

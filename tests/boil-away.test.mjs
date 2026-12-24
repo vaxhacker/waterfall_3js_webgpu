@@ -156,7 +156,7 @@ test('nothing lands: no dye, no push on the pool', () => {
 
 test('the landing sound goes with the water that lands', () => {
   const heard = {}
-  const node = (name) => ({ gain: { name }, frequency: {}, connect(next) { return next }, disconnect() {} })
+  const node = (name) => ({ gain: { name }, frequency: {}, Q: {}, connect(next) { return next }, disconnect() {} })
   let made = 0
   const nodes = {
     ctx: { currentTime: 0 }, lead: 0,

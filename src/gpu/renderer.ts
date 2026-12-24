@@ -1828,13 +1828,13 @@ export class Renderer {
     let photoOffset = 0, mistOffset = 0, canopyOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const mirrorSheet = localSheet(s, this.miniature, flowing)
-    // Mist from the landing is real water in a photographic look. The fog of falls that boil is in all of them.
-    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0
-    const fog = boil && boils(s)
-    const misty = shows('mist', (plume || fog) && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), `${rock} ${run} ${boil}`, () => p.ready(() => {
+    const airy = s.freeze < 100 && (flowing || sim.transit.lingering)
+    // The fog of falls that boil goes with any liquid and look. Its passes come with theirs.
+    const fog = boil && wantsBoil && airy
+    const plume = mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && airy
+    const misty = fog || shows('mist', plume, `${rock} ${run}`, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
-      p.warmMist(rock, boil, shaped)
+      p.warmMist(rock, false, shaped)
       void this.compile(s, shaped)
     }))
     if (this.mist && !airborne(s)) {
@@ -2846,7 +2846,7 @@ export class Renderer {
       }, mirrorScans === 'reflection')
     }
     let seenLeaves: ReturnType<Field['project']>
-    const mistPlan = misty ? p.mist(rock, boil) : undefined
+    const mistPlan = misty ? p.mist(rock, fog) : undefined
     // Runs after the reflection, so the time of that pass stays comparable with mist off.
     const stepMist = () => {
       this.mist ??= new MistVolume(device)
@@ -3037,7 +3037,7 @@ export class Renderer {
         stepMist()
         const layer = cmd.beginRenderPass({ label: 'Mist reflection', colorAttachments: [color(rt.mirror, 'load')] })
         layer.setBindGroup(0, globals[1]!)
-        this.mist!.draw(layer, mistPlan, p.mistLayer(boil), this.view(rt.mirrorZ), 1)
+        this.mist!.draw(layer, mistPlan, p.mistLayer(fog), this.view(rt.mirrorZ), 1)
         layer.end()
       }
       if (i && forest) {
@@ -3090,7 +3090,7 @@ export class Renderer {
     }
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
-      if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer(boil)), this.view(rt.depth))
+      if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer(fog)), this.view(rt.depth))
       forest?.draw(pass, primary(p.redwoodAirLayer), this.view(rt.depth))
     }
     const edges = leafEdges || bambooEdges
