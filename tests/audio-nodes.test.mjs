@@ -64,10 +64,13 @@ test('Firefox hears of each move a tenth of a second ahead, and the others at on
     browser(t, names)
     const ctx = { currentTime: 5 }, nodes = audioNodes(ctx), known = wire(), fresh = wire()
     nodes.initialize(known, 1)
+    // The deck is there before its scene starts.
+    ctx.currentTime = 5.5
+    nodes.begin()
     nodes.set(known, .5)
     nodes.set(fresh, .5)
-    assert.deepEqual(known.events, [{ value: .5, at: 5 + lead }])
-    assert.deepEqual(fresh.events, [{ value: .5, at: 5 }], 'a new part opens at once and keeps its first note')
+    assert.deepEqual(known.events, [{ value: .5, at: 5.5 + lead }])
+    assert.deepEqual(fresh.events, [{ value: .5, at: 5.5 }], 'a scene opens at once and keeps its first note')
     ctx.currentTime = 6
     nodes.set(fresh, 0)
     nodes.set(known, 0)
@@ -76,6 +79,10 @@ test('Firefox hears of each move a tenth of a second ahead, and the others at on
     ctx.currentTime = 6.02
     nodes.set(known, 1)
     assert.equal(known.rests, 1, 'the last move has the last word')
+    ctx.currentTime = 9
+    nodes.begin()
+    nodes.set(fresh, 1)
+    assert.equal(fresh.events.at(-1).at, 9, 'a scene that was silent opens at once too')
   }
   // A render is exact in every browser.
   const nodes = audioNodes({ currentTime: 2, startRendering() {} }), param = wire()
@@ -93,7 +100,7 @@ test('a part is taken away after its fade, with the lead', t => {
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {
-  const fader = wire(), entry = new BarEntry(fader, undefined, .035, .1)
+  const fader = wire(), entry = new BarEntry(fader, undefined, .035, (_, now) => now + .1)
   entry.update(1, 0, 1)
   entry.update(0, 0, 2)
   entry.update(1, 1, 2.02)

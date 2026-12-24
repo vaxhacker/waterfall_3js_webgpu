@@ -63,7 +63,9 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
       node.parameters.get(name)!.setValueAtTime(value, now)
       previous[name] = value
     }
-    if (initial || mix !== previous.Mix) node.parameters.get('Mix')!.setValueAtTime(mix, now + lead)
+    // The tape of a return crosses with the wire it replaces, which has the lead.
+    const from = initial && id === 'Tape' ? now : now + lead
+    if (initial || mix !== previous.Mix) node.parameters.get('Mix')!.setValueAtTime(mix, from)
     previous.Mix = mix
   }
 

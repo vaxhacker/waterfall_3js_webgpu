@@ -19,6 +19,7 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   library?: SpaceLibrary) {
   const ctx = input.context
   const nodes = audioNodes(ctx)
+  if (!switching) nodes.begin()
   // Ramp the new injection. A level fade alone would leave a sudden
   // entrance written into history, heard much later at the delayed head.
   const gate = nodes.gain(switching || (kind === 'multitap' && ctx.currentTime > 0) ? 0 : 1)

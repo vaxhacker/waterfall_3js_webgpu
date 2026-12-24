@@ -41,6 +41,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
   let routes = 0
   let cancelIdle: (() => void) | undefined
   function open() {
+    if (first) nodes.begin()
     const pending = new AbortController()
     const gate = nodes.gain(0)
     const wet = nodes.gain(0)

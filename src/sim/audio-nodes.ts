@@ -104,7 +104,6 @@ export function afterFade(ctx: BaseAudioContext, seconds: number, action: () => 
 
 export function audioNodes(ctx: BaseAudioContext) {
   const lead = glideLead(ctx)
-  const opened = ctx.currentTime
   // One context can serve both tour cues. Retire perpetual sources with
   // their cue, while short scheduled notes still use their own stop times.
   const running = new Set<AudioScheduledSourceNode>()
@@ -130,6 +129,17 @@ export function audioNodes(ctx: BaseAudioContext) {
     shapers.length = 0
   }
   const targets = new WeakMap<AudioParam, number>()
+  let begun: number | undefined
+  /** The scene starts from silence. What opens at this moment opens at once,
+   * for a lead would cost it its first note. */
+  function begin() {
+    begun = ctx.currentTime
+  }
+  /** When a move away from this value may start. */
+  function start(last?: number) {
+    const now = ctx.currentTime
+    return begun === now && !last ? now : now + lead
+  }
   function initialize(param: AudioParam, value: number) {
     param.value = value
     targets.set(param, value)
@@ -138,11 +148,7 @@ export function audioNodes(ctx: BaseAudioContext) {
     const last = targets.get(param)
     if (last === value) return
     targets.set(param, value)
-    const now = ctx.currentTime
-    // Nothing plays yet in a part that is being built, and a lead there would
-    // cost it its first note.
-    const fresh = last === undefined && now === opened
-    param.setTargetAtTime(value, fresh ? now : now + lead, transition)
+    param.setTargetAtTime(value, start(last), transition)
   }
   function gain(value: number) {
     const g = ctx.createGain()
@@ -194,7 +200,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, lead, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
+  return { ctx, lead, begin, start, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

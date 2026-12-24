@@ -134,6 +134,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
       const fresh = !live
       if (!live) {
         const nodes = audioNodes(ctx)
+        nodes.begin()
         live = { nodes, bank: build(nodes) }
       }
       // At a cold re-entry take the current tuning immediately. Preserve
@@ -304,7 +305,7 @@ export function createStudio(
   // Slowly overlapping voices breathe at incommensurate rates. Two adjacent
   // fundamentals beat against one another as the detune control opens.
   const pad = gain(0)
-  const padEntry = new BarEntry(pad.gain, timeline, .035, nodes.lead)
+  const padEntry = new BarEntry(pad.gain, timeline, .035, nodes.start)
   pad.connect(inputs.Drone)
   const padBank = oscillatorBank(ctx, ({ oscillator, gain, pan }) => {
     const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {
@@ -409,6 +410,7 @@ export function createStudio(
   // missing intervals after a background tab wakes instead of playing a burst.
   let nextDrop = 0
   let timer: number | undefined
+  let silentFrom = 0
   function schedule(clock = ctx.currentTime, origin?: number) {
     const now = clock + 0.008
     const horizon = now + scheduleAhead
@@ -456,6 +458,7 @@ export function createStudio(
   function silence() {
     // Stop the notes and close the output before anything that can fail.
     const playing = timer !== undefined
+    if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     clearInterval(timer)
     timer = undefined
     set(output.gain, 0, 0.018)
@@ -484,6 +487,7 @@ export function createStudio(
     origin?: number,
   ) {
     design = s
+    if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
     tone.update(s)

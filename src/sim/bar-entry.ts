@@ -12,7 +12,7 @@ export class BarEntry {
     private gain: AudioParam | undefined,
     private readonly clock?: PulseClock,
     private readonly fade = .035,
-    private readonly lead = 0,
+    private readonly start = (_last: number, now: number) => now,
   ) {}
 
   get idle() { return this.level === 0 }
@@ -23,7 +23,10 @@ export class BarEntry {
   attach(gain: AudioParam | undefined, now: number) {
     if (this.waiting(now) && this.due !== Infinity) this.gain?.cancelScheduledValues(now)
     this.gain = gain
-    if (this.due !== Infinity) gain?.setTargetAtTime(this.level, Math.max(this.due, now), this.fade)
+    if (this.due === Infinity) return
+    // The section before it lets go at the same moment.
+    this.sent = Math.max(this.due, this.start(0, now))
+    gain?.setTargetAtTime(this.level, this.sent, this.fade)
   }
 
   /** Return the timestamp only on the first booking of a bar. */
@@ -31,11 +34,12 @@ export class BarEntry {
     const pending = this.waiting(now)
     const arm = mode >= .5 && level > 0 && (pending || !this.level)
     if (level === this.level && pending === arm) return
+    const last = this.level
     this.level = level
     if (pending && this.due !== Infinity) this.gain?.cancelScheduledValues(now)
     if (!arm) {
       this.due = 0
-      this.sent = now + this.lead
+      this.sent = this.start(last, now)
       this.gain?.setTargetAtTime(level, this.sent, this.fade)
     } else if (pending && this.due !== Infinity) {
       // A fader move during lookahead changes the target, never the date.

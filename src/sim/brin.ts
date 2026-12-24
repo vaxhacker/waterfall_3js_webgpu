@@ -135,7 +135,7 @@ export function brinEnsemble(): VoiceBuilder {
 
   return (nodes, destination, clock) => {
     const { ctx, lead, set } = nodes
-    const entry = new BarEntry(undefined, clock, .018)
+    const entry = new BarEntry(undefined, clock, .018, nodes.start)
     let section: Section | undefined
     let closed = false
     function enter(s: BrinScore, now: number) {
