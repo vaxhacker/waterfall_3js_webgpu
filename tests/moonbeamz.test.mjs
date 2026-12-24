@@ -24,7 +24,7 @@ test('Moonbeamz owns the light of the moon, and nothing else edits its keys', ()
     assert.equal(m.instrumentFor(key), 'orrery', key)
 })
 
-test('every new dial is neutral by default and absent from existing scenes and links', () => {
+test('every new dial is neutral by default and absent from older scenes and links', () => {
   const fresh = Object.keys(m.moonlight.defaults)
   const { renderer, rig, sim, output, maps, device, s } = setup({ ...night, moonShafts: 0 })
   const frame = patch => {
@@ -43,9 +43,9 @@ test('every new dial is neutral by default and absent from existing scenes and l
   // Glow and ring go dark with the source, before any shader runs.
   for (const patch of [{ moonY: -3 }, { moon: 0 }, { moonLight: 0 }])
     assert.deepEqual(frame({ moonCorona: 3, moonRing: 3, ...patch })[1].slice(1, 3), [0, 0])
+  // Bridalveil Falls has a warm moonrise of its own.
   for (const [i, { name }] of m.presets.entries()) {
-    // The scenes in this bank were written with the new dials.
-    if (name in m.collections.bank13) continue
+    if (name === 'Bridalveil Falls') continue
     const preset = m.preset(i)
     for (const key of fresh) assert.equal(preset[key], m.defaults[key], key)
   }

@@ -47,10 +47,11 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { clearFalls, pipelinePlan, startPlan, type LakePass } from './pipelines'
+import { clearFalls, pipelinePlan, startPlan, type LandPass } from './pipelines'
 import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
+import { bambooRun } from './bamboo'
 import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
 import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
 import {
@@ -83,7 +84,7 @@ import {
 } from '../sim/settings'
 import { landscapes } from './cache'
 import { hempUniforms } from './hemp'
-import type { LandscapeData } from './preparation'
+import { landParts, type LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
@@ -209,6 +210,13 @@ function photographic(s: Settings) {
 
 /** The stone is drawn, and searched for places where moss hangs. */
 const stoneUsage = () => GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE
+
+// Game looks keep hard pixels. The two workstation looks draw the edges of every triangle instead.
+const hardEdged: ReadonlySet<Settings['look']> = new Set(['PlayStation', 'N64', 'Voxel', 'Guild classic', 'SGI VRML', '80s CGI'])
+function softBamboo(s: Settings) {
+  return s.foliage && s.foliageFilter > 0 && !hardEdged.has(s.look)
+}
+
 const noSphereCasts = new Float32Array(20)
 const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
 
@@ -444,6 +452,7 @@ export class Renderer {
   private latest: Omit<WindowFrame, 'globals'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
+  private bamboo: ReturnType<typeof bambooRun>
   private readonly optics = new OpticalClock()
   private history: GPUTexture | undefined
   private historyProfile = 'Original'
@@ -468,8 +477,9 @@ export class Renderer {
   private width = 0
   private height = 0
   private flooded = false
-  /** The last frame stood at a lake cliff, which has shaders of its own. */
-  private lake = false
+  /** The parts of the shaders that the mesh in `stone` is drawn with. Set only
+   * together with that mesh, so that no other passes can draw it. */
+  private own: ReturnType<typeof landParts>
   /** The sheet of water that the last frame drew. */
   private sheet: FallsLook = ''
   private stain = false
@@ -519,6 +529,7 @@ export class Renderer {
 
     this.field = new Field(device, assets.scans)
     this.area = fieldKey(settings)
+    this.own = landParts(settings)
     this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
     this.bedArea = bedKey(settings)
     this.plainArea = plainKey(settings)
@@ -528,6 +539,7 @@ export class Renderer {
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
+    this.bamboo = bambooRun(vertices)
     this.land = this.ground = this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
@@ -615,21 +627,28 @@ export class Renderer {
     return this.warmFlood(s, sends[0] ? !!sends[1] : undefined)
   }
   private warmFlood(s: Settings, shaped?: boolean) {
-    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, slides(s), hasLakeCliff(s), shaped)
+    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, slides(s), landParts(s), shaped)
   }
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
   prepareLand(s: Settings) {
-    if (!hasLakeCliff(s) || !this.device.createRenderPipelineAsync) return undefined
+    const passes = this.landPasses(s)
+    if (!passes.length || !this.device.createRenderPipelineAsync) return undefined
     const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined
-    const passes = this.lakePasses(s)
-    return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLake(pass, shaped) })
+    return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLand(...pass, shaped) })
   }
-  private lakePasses(s: Settings) {
-    const passes: LakePass[] = ['rocks', stainActive(s) ? 'stainedPool' : 'pool'], flooded = floodActive(s)
-    if (flooded) passes.push('floodRocks')
-    if (s.hardFloor) passes.push('floor')
-    if (slides(s)) passes.push('slideStone', ...(flooded ? ['floodSlideStone'] as const : []))
+  private landPasses(s: Settings) {
+    const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = []
+    // Plain dry stone and clear water are always there. A land with parts
+    // leaves out the rest of the plain ones, so the land after it waits for them.
+    if (!own.length && !this.own.length) return passes
+    if (own.length) passes.push(['rocks', own])
+    // The water knows no objects.
+    if (own.includes('lake')) passes.push([stainActive(s) ? 'stained pool' : 'pool', ['lake']])
+    else if (this.own.includes('lake') && stainActive(s)) passes.push(['stained pool', []])
+    if (flooded) passes.push(['floodRocks', own])
+    if (s.hardFloor) passes.push(['floor', own])
+    if (slides(s)) for (const pass of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) passes.push([pass, own])
     return passes
   }
   // Everything these settings draw, compiled beside the scene.
@@ -692,10 +711,11 @@ export class Renderer {
     if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
     if (hasTreeRoots(s)) prepare(treeRootProp)
-    const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled, lake = hasLakeCliff(s)
-    if (lake) for (const pass of this.lakePasses(s)) p.warmLake(pass, shaped)
+    const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
+    const own = landParts(s), lake = own.includes('lake'), plain = !own.length
+    for (const pass of this.landPasses(s)) p.warmLand(...pass, shaped)
     if (shaped !== undefined) {
-      for (const pipeline of [...(lake ? [] : [p.rocks, p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
+      for (const pipeline of [...(plain ? [p.rocks] : []), ...(lake ? [] : [p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
       if (falling) p.warmCoverage(p.curtain, shaped)
       if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
@@ -706,11 +726,11 @@ export class Renderer {
       s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
     const flooded = floodActive(s)
     if (flooded) {
-      if (!lake) p.warm('floodRocks', shaped)
+      if (plain) p.warm('floodRocks', shaped)
       p.warm('floodScanned', shaped)
     }
     if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
-    if (s.hardFloor && !lake) p.warm('floor', shaped)
+    if (s.hardFloor && plain) p.warm('floor', shaped)
     if (!edit && s.shadows) {
       p.warm('shadow')
       p.warm('scanShadow')
@@ -765,7 +785,7 @@ export class Renderer {
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
       // Like the falls and their spray, these are there before a dial leaves 0.
-      if (!lake) for (const key of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) p.warm(key, shaped)
+      if (plain) for (const key of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) p.warm(key, shaped)
       for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
       if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
@@ -799,6 +819,8 @@ export class Renderer {
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
     }
+    if (!this.miniature && s.region === 'Bamboo grove' && softBamboo(s))
+      for (const edges of ['bambooRim', 'bambooWisp'] as const) p.warm(edges, shaped)
     if (edit) return
     if (s.rayFocus) {
       p.warmRayGrid()
@@ -1247,6 +1269,17 @@ export class Renderer {
     }
     if (start < limit) pass.draw(limit - start, 1, start)
   }
+  // Blend the soft edges of the bamboo over what is already in the picture.
+  private drawBamboo(pass: GPURenderPassEncoder, variant: Variant) {
+    const [first, count] = this.bamboo
+    // From the start of the grove every six corners are one side or one blade.
+    pass.setVertexBuffer(0, this.stone, 32 * first, 32 * count)
+    pass.setBindGroup(1, this.assets.bankPasses[0]!)
+    for (const edges of [this.p.bambooRim, this.p.bambooWisp]) {
+      pass.setPipeline(variant(edges))
+      pass.draw(count)
+    }
+  }
   private drawGaps(pass: GPURenderPassEncoder, hidden?: readonly number[]) {
     let first = 0
     if (hidden) {
@@ -1266,7 +1299,7 @@ export class Renderer {
     variant: Variant = ordinary, hidden?: readonly number[],
   ) {
     const { start, end } = this.architecture
-    pass.setPipeline(variant(this.p.bank(this.flooded ? 'floodRocks' : 'rocks', this.lake)))
+    pass.setPipeline(variant(this.p.bank(this.flooded ? 'floodRocks' : 'rocks', this.own)))
     pass.setBindGroup(1, this.assets.bankPasses[+depthOnly]!)
     const first = this.drawGaps(pass, hidden)
     if (start === end) this.bankVertices(pass, limit, density, first)
@@ -1295,12 +1328,14 @@ export class Renderer {
       const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
       const sameScene = this.plainArea === plainKey(s)
       this.area = area
+      this.own = landParts(s)
       this.bareArea = bareArea
       this.plainArea = plainKey(s)
       this.bedArea = bedArea
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
+      this.bamboo = bambooRun(vertices)
       this.land = this.ground = this.terrain = terrain
       // The falls let go of the slide's table, see contact.
       if (this.slideKey) delete this.bindings
@@ -1432,19 +1467,18 @@ export class Renderer {
     const wait = !!film || this.assets.finishTrees
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
       this.looks.shows(look, on, `${kind} ${shaped}`, wait, compile)
-    this.lake = hasLakeCliff(s)
     const run = slides(s)
-    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${run} ${this.lake}`, () => this.warmFlood(s, shaped))
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${run} ${this.own}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
-    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.lake} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)} ${coatPlants(s)}`) ? this.slide : undefined
     // Its rock keeps the pass of a flood until the dry one is there.
-    const dry = shows('dry slide', !slide || !this.flooded, `${this.lake}`)
+    const dry = shows('dry slide', !slide || !this.flooded, `${this.own}`)
     slide?.update(riverFlow(s), sim.time)
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
       pass.setBindGroup(1, this.assets.bankPasses[0]!)
-      slide.drawStone(pass, variant(p.bank(dry ? 'slideStone' : 'floodSlideStone', this.lake)))
+      slide.drawStone(pass, variant(p.bank(dry ? 'slideStone' : 'floodSlideStone', this.own)))
     }
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
@@ -1715,6 +1749,7 @@ export class Renderer {
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
+    const bambooEdges = shows('bamboo edges', !this.miniature && !!this.bamboo[1] && softBamboo(s))
 
     // Reflections are a secondary screen texture. Re-rasterizing it at
     // different subpixel phases repeats the pass grid inside highlights.
@@ -2267,7 +2302,8 @@ export class Renderer {
         dy,
         1 / stride,
         film?.plan.samples ?? 1,
-        +leafEdges,
+        // 1 scanned leaves, -1 bamboo, 2 both.
+        bambooEdges ? (leafEdges ? 2 : -1) : +leafEdges,
         batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
         s.sprayFilter,
         s.foliageFilter,
@@ -2289,8 +2325,8 @@ export class Renderer {
       const [own, splash, ...pace] = fallPace
       const clocks = [transit[0]!, transit[1]!, own!, splash!].map(inBlocks)
       real.splice(8, 0, clocks[2]![0], clocks[3]![0], ...pace, ...clocks.map(([, blocks]) => blocks))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked))
-      real.push(...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...christmas?.lamps(s) ?? noTreeLamps)
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
+        ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked), ...christmas?.lamps(s) ?? noTreeLamps)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2731,7 +2767,7 @@ export class Renderer {
           drawSolids(pass, instances)
         }
         if (floor) {
-          pass.setPipeline(p.bank('floor', this.lake))
+          pass.setPipeline(p.bank('floor', this.own))
           pass.setBindGroup(1,this.assets.bankPasses[0]!)
           pass.setIndexBuffer(this.indices!,gridFormat(grid.n))
           pass.drawIndexed(grid.n*grid.n*6)
@@ -2790,7 +2826,7 @@ export class Renderer {
       if (fill !== 'skip') this.drawBanks(pass, this.counts[0]!, density, true, variant, bank.depthGaps)
       this.drawBanks(pass, count, density, false, variant, hidden)
       if (floor && !i) {
-        pass.setPipeline(variant(p.bank('floor', this.lake)))
+        pass.setPipeline(variant(p.bank('floor', this.own)))
         pass.setBindGroup(1, this.assets.bankPasses[0]!)
         pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
         pass.drawIndexed(grid.n * grid.n * 6)
@@ -2949,7 +2985,7 @@ export class Renderer {
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
     let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
-    water.setPipeline(primary(p.poolWater(this.lake, stain)))
+    water.setPipeline(primary(p.poolWater(this.own.includes('lake'), stain)))
     water.setBindGroup(0, globals[0]!)
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
@@ -2973,15 +3009,17 @@ export class Renderer {
     const layMist = (pass: GPURenderPassEncoder) => {
       if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
     }
-    if (!leafEdges) layMist(water)
+    const edges = leafEdges || bambooEdges
+    if (!edges) layMist(water)
     water.end()
-    if (leafEdges) {
+    if (edges) {
       const pass = cmd.beginRenderPass({
         colorAttachments: sceneColors(rt.color),
         depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
       })
       pass.setBindGroup(0, globals[0]!)
-      this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
+      if (leafEdges) this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
+      if (bambooEdges) this.drawBamboo(pass, primary)
       pass.end()
       // Mist can hang in front of the leaves, so it goes over their edges too.
       if (mistPlan) {

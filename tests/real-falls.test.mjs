@@ -55,7 +55,10 @@ const surging = [
   'A Bow by Moonlight', 'Moon Crossing the Spray', 'Inside the Plume',
 ]
 // New scenes with some of this water outside the two banks for it.
-const later = ['Please Do Not Pull the Thread', 'Spray Falls', 'Munising Falls', 'Miners Falls']
+const later = [
+  'Please Do Not Pull the Thread', 'Spray Falls', 'Munising Falls', 'Miners Falls',
+  'Tahquamenon Falls', 'Mosquito Falls', 'Sable Falls', 'Chapel Falls',
+]
 
 // Scenes made for this water. Every other one keeps the look it had before.
 const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...later])

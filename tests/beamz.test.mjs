@@ -23,8 +23,7 @@ test('Moon beams default off, survive saves and share a single depth pass with s
   const legacy = { ...m.preset(0) }
   delete legacy.moonShafts
   assert.equal(m.validateSettings(legacy).moonShafts, 0)
-  // Only scenes that were written with moon beams start with them.
-  assert.ok(m.presets.every(({ name }, i) => !m.preset(i).moonShafts || name in m.collections.bank13))
+  assert.ok(m.presets.every((_, i) => !m.preset(i).moonShafts))
   const { s, device, renderer, output, maps, rig, sim } = setup({
     moon: 4, moonX: -24, moonY: 11, moonSpeed: 0, moonPhase: 0, moonLight: 3, sunlight: 0, worldSunHeight: 15,
     bloom: 0, shafts: 0, halation: 0, lampMist: 0, orreryEnabled: false, moonShafts: 120,

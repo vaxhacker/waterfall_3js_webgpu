@@ -2,12 +2,12 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-531 scenes across 80 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+548 scenes across 82 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 43 | 43 |
-| [02 · Landmarks and expeditions](#group-02) | 52 | 52 |
+| [02 · Landmarks and expeditions](#group-02) | 56 | 56 |
 | [03 · Material studies](#group-03) | 39 | 39 |
 | [04 · Space and planetary light](#group-04) | 51 | 51 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
@@ -18,6 +18,7 @@
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
 | [12 · Print, paint and living scores](#group-12) | 49 | 49 |
+| [13 · Water that looks like something else](#group-13) | 12 | 12 |
 
 <a id="group-01"></a>
 
@@ -153,13 +154,17 @@
 - [x] 494 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
 - [x] 495 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
 
-### Grand Marais · The Cliff
+### The Long Way to Grand Marais
 
 - [x] 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) — Lake cliff · Evening sun behind the spray. Checked from rendered stills and a measured mix, not by ear.
 - [x] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) — Lake cliff · A lamp behind the ice column. Checked from rendered stills and a measured mix, not by ear.
 - [x] 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) — Lake cliff · A thin fall before the morning sun. Checked from rendered stills and a measured mix, not by ear.
 - [x] 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) — Lake cliff · A river the color of the road. Checked from rendered stills and a measured mix, not by ear.
 - [x] 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) — Lake cliff · A white fan and its mirror image. Checked from rendered stills and a measured mix, not by ear.
+- [x] 549 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) — Lake cliff cove · Root beer over a wide lip. Checked from rendered stills and a measured mix, not by ear.
+- [x] 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) — Open highlands · Low steps in a sunlit wood. Checked from rendered stills and a measured mix, not by ear.
+- [x] 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) — Open highlands · Three steps and the last light. Checked from rendered stills and a measured mix, not by ear.
+- [x] 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) — Lake cliff · A long slide in the first sun. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-03"></a>
 
@@ -846,3 +851,22 @@
 - [x] 508 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
 - [x] 509 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
 - [x] 510 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
+
+<a id="group-13"></a>
+
+## 13 · Water that looks like something else
+
+### The Water Does Impressions
+
+- [x] 532 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) — Full moon · Gold water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 533 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) — White pool · One line of ink. Checked from rendered stills and a measured mix, not by ear.
+- [x] 534 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) — Cavern · Lamp behind torn water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 535 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) — Lake cliff · Low sun on striped stone. Checked from rendered stills and a measured mix, not by ear.
+- [x] 536 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) — Red water · One follow spot. Checked from rendered stills and a measured mix, not by ear.
+- [x] 537 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) — Whirlpool · Amber moon in dark water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 538 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) — Open highlands · Seven streams on black rock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 539 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) — Cedar water · Foam for cream. Checked from rendered stills and a measured mix, not by ear.
+- [x] 540 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) — Open highlands · Dusk on white water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 541 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) — Cavern · Five white legs. Checked from rendered stills and a measured mix, not by ear.
+- [x] 542 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) — Redwall canyon · Noon at the bottom. Checked from rendered stills and a measured mix, not by ear.
+- [x] 543 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) — Lake cliff · Ice, snow and one flame. Checked from rendered stills and a measured mix, not by ear.

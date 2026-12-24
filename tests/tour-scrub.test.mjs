@@ -96,6 +96,35 @@ test('a new pointer sample supersedes a cold seek, Escape drops late worker resu
   assert.equal(scrub.prepare(), false)
 })
 
+test('a shot and the partner of its morph wait for the shaders of their land', async () => {
+  const lands = []
+  const worker = {
+    async build(settings) {
+      lands.push(m.fieldKey(settings))
+      return m.prepare(settings, true)
+    },
+  }
+  const scrub = new m.TourScrub(new m.DeviceBudget(), m.preset(0), false, undefined, worker)
+  const ready = async (at) => {
+    scrub.pending = at
+    for (let i = 0; i < 4 && !scrub.prepare(); i++) await settled()
+    return !!scrub.prepared
+  }
+  try {
+    assert.equal(await ready(point(0, 6.5)), true)
+    assert.equal(lands.length, 2)
+    for (const [at, land] of [[point(0, 1.75), 0], [point(0, 6.5), 0], [point(0, 6.5), 1]]) {
+      m.landscapes.shaders = (s) => m.fieldKey(s) === lands[land] ? Promise.resolve() : undefined
+      assert.equal(await ready(at), false, `${at.offset} s, land ${land}`)
+      m.landscapes.shaders = () => undefined
+      assert.equal(await ready(at), true)
+    }
+  } finally {
+    m.landscapes.shaders = () => undefined
+    scrub.destroy()
+  }
+})
+
 test('scrubbing scales portrait and landscape together and respects a stricter device cap', () => {
   const device = deviceForAudit()
   const display = new m.SpatialDisplay(device)

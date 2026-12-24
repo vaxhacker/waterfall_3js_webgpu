@@ -8,12 +8,14 @@
 - TINSEL puts up to seven Christmas trees on the banks. Pick one of six looks, or choose the lights, baubles, garland, topper, presents and toy train yourself.
 - PELT grows moss and lichen on the stone, from thin carpets to hanging strands.
 - Four new kinds of falls: water sliding down rock steps, a striped sandstone cliff in open water, amber water, and a fall frozen into a cone of ice.
-- Five falls of Lake Superior as scenes, with a tour along the cliff: Bridalveil, Miners, Munising in summer and in winter, and Spray Falls.
+- Nine falls along Lake Superior as scenes: Bridalveil, Miners, Munising in summer and in winter, Spray, Tahquamenon, Sable, Mosquito and Chapel. The tour The Long Way to Grand Marais takes you past all nine in one year.
+- Twelve new scenes and their tour, The Water Does Impressions: a candle, a leopard, a zebra, a theater curtain and eight more.
 - Encascada has 136 articles: a new chapter on magma and lava, and 92 waterfalls from seven continents and the sea floor.
 - Stacked surges run in 44 more scenes.
 - The rowboat, the jetty and their lamps are rebuilt.
+- A new power station in 20 scenes, and new bamboo with joints, branches and hanging leaves in 23.
 - Boulder shows every control without scrolling on a computer.
-- Eight scenes look better: Cherry Rush, Boiling Mud Flats, Chain Reaction, Quiet Current, Hemp Garden, River Glass, The Ninth Bath and Helical Spring.
+- Twenty-three scenes look better, among them Cherry Rush, Boiling Mud Flats, Hemp Garden, River Glass, Fault Line, Paper Canyon, The Sunken Forum and The Singing Spine.
 - Changing the liquid, or starting the falls from a flow of 0, no longer freezes the picture.
 - Liquid metal flickers less, and palms leave the falls in view.
 

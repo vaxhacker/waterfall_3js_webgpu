@@ -1,6 +1,6 @@
 // CASCADE_DAWN=... also reads every trimmed module with the browser's own compiler.
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -92,7 +92,8 @@ function everyModule() {
     library.slideOver(stain)
     for (const lake of [false, true]) library.poolWater(lake, stain)
   }
-  for (const lake of [false, true]) for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, lake)
+  for (const own of [[], ['lake'], ['objects'], ['lake', 'objects']])
+    for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, own)
   for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide', 'Beside']) library.coat(plant, support)
   for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
   library.drawingOutput('bgra8unorm')
@@ -102,19 +103,46 @@ function everyModule() {
 test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
-  for (const { code, label } of modules) assert.ok(code.length < (/fn lakeCliffStone\(/.test(code) ? 210_000 : 200_000), `${label} ${code.length}`)
+  for (const { code, label } of modules) {
+    const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
+    assert.ok(code.length < (lake && objects ? 220_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
+  }
 })
 
-test('only a lake cliff compiles the code of its stone and its open water', () => {
-  const { made } = everyModule(), lake = /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/
-  const found = { plain: 0, lake: 0 }
-  for (const { label, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
-    const own = / at a lake$/.test(label)
-    found[own ? 'lake' : 'plain']++
-    assert.equal(lake.test(fragment.module.code), own, label)
-    assert.match(fragment.module.code, own ? /fn atLake\(\)->bool\{return g\.style/ : /fn atLake\(\)->bool\{return false;\}/, label)
+test('only the land that shows them compiles the code of a lake cliff and of the objects', () => {
+  const { made } = everyModule()
+  for (const [name, code, asks, count] of [
+    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
+    [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 14, own: 10 }],
+  ]) {
+    const found = { plain: 0, own: 0 }
+    for (const { label, vertex, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
+      const own = name.test(label)
+      found[own ? 'own' : 'plain']++
+      for (const { module } of [vertex, fragment]) assert.equal(code.test(module.code), own, label)
+      if (fragment.entryPoint === 'rockFS') assert.equal(asks.test(fragment.module.code), own, label)
+    }
+    assert.deepEqual(found, count)
   }
-  assert.deepEqual(found, { plain: 7, lake: 7 })
+})
+
+// A question around anything else would take that from every plain scene.
+test('the plain stone goes without nothing but the objects', async () => {
+  const asked = []
+  for (const file of await readdir('src/gpu')) if (file.endsWith('.wgsl'))
+    for (const [, what] of (await readFile(join('src/gpu', file), 'utf8')).matchAll(/(?<!fn )\bhasObjects\(\)(.*?)(?:\)\{|;|$)/gm))
+      asked.push(what.replaceAll(' ', '').replace('&&', ''))
+  assert.deepEqual(asked.sort(), [
+    // Bamboo.
+    'culm', 'id==11.', 'kind==11', 'kind==11&&ribbon', 'kind==11&&v.local.z<0.', 'kind==11.', 'v.kind.x>11.005&&v.kind.x<11.5&&bambooGap(v)',
+    // Pyramids and their courses.
+    '!terrace&&kind==6&&g.style.w==11.', 'id==6.4375', 'kind==6&&!terrace&&g.style.w==11.', 'v.kind.x==6.4375',
+    // The power station.
+    '!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.', 'atStation', 'atStation&&finish==11&&g.roofShift.x>0.', 'g.style.w==12.',
+    'v.kind.x==6.&&v.kind.y==10.&&g.style.w==12.',
+    // The altar.
+    'shrine', 'shrine&&(g.altarFinish.w>0.||g.altarFinish.z>0.)', 'shrine&&all(g.altarCut==vec4f(0.,1.,1.,.12))&&all(g.altarFinish.xy==vec2f(0.,1.))',
+  ].sort())
 })
 
 test('only the coat on the rock of a slide compiles the code for its water', () => {
@@ -138,6 +166,16 @@ test('a pipeline sets only switches that its shader has', () => {
     }
   }
   assert.ok(made.size > 35 && switches > 8, `${made.size} pipelines, ${switches} switches`)
+})
+
+test('the soft edges of the bamboo take their color from the bank', () => {
+  const edges = everyModule().modules.filter(({ label }) => label === 'Bamboo edges')
+  assert.equal(edges.length, 2)
+  for (const { code } of edges) {
+    assert.match(code, /fn bankLook\(/)
+    assert.match(code, /const kind=11;/)
+    assert.doesNotMatch(code, /fn rockFS\(/)
+  }
 })
 
 test('the GPU object of a native test is never collected', async () => {
