@@ -876,7 +876,7 @@ const dams: Entry = {
     },
   ],
   scenes: ['Latourell Falls', 'Under the Overhang', 'Fault Line'],
-  see: ['retreat', 'lava-falls', 'basalt-columns', 'knickpoint', 'dry-falls', 'flood-basalts'],
+  see: ['how-long-a-fall-lives', 'retreat', 'lava-falls', 'basalt-columns', 'knickpoint', 'dry-falls', 'flood-basalts'],
   sources: [
     { title: 'Demise of the dams: the construction, destruction and legacy of late Cenozoic volcanism in the western Grand Canyon', publisher: 'University of California, Davis', url: 'https://cwseducation.ucdavis.edu/sites/g/files/dgvnsk9956/files/classes/files/Chapter%207%3A%20Demise%20of%20the%20Dams%3A%20the%20Construction%2C%20Destruction%2C%20and%20Legacy%20of%20Late%20Cenozoic%20Volcanism%20in%20the%20Western%20Grand%20Canyon.pdf' },
     { title: 'A new model for Quaternary lava dams in Grand Canyon', publisher: 'Geosphere', url: 'https://doi.org/10.1130/GES01128.1' },
