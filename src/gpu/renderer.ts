@@ -101,6 +101,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
+import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
 import { foundryUniforms, skyService } from '../sim/foundry'
@@ -1899,7 +1900,7 @@ export class Renderer {
         ...fangUniforms(s, this.terrain),
         ...drawingUniforms(s),
         ...syrupUniforms(s),
-        ...sheetUniforms(s, this.miniature),
+        ...sheetUniforms(s, this.miniature, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
         ...evergreenUniforms(s),
         ...airjetUniforms(s, sim.time),
         ...orbitUniforms(s),

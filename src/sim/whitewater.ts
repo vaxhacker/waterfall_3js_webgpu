@@ -805,18 +805,19 @@ export function localSheet(s: Settings, miniature: boolean, flowing: boolean) {
     shareOf(s, 'Molasses') + shareOf(s, 'Maple syrup') > 0
 }
 
-export function sheetUniforms(s: Settings, miniature = false) {
+/** `kept` is what is left of the streaks, see calm-streaks.ts. */
+export function sheetUniforms(s: Settings, miniature = false, kept = 1) {
   return [
     s.crestRoll,
     s.crestClarity,
     traceCurtain(s, miniature) ? s.crestRefract : 0,
     s.crestGlint,
     s.fallThickness,
-    s.fallChunks,
+    s.fallChunks * kept,
     s.fallLace,
-    s.fallGrain,
+    s.fallGrain * kept,
     s.fallRoll,
-    s.fallBells,
+    s.fallBells * kept,
     s.fallScatter,
     s.fallScale,
     s.foamDrift,

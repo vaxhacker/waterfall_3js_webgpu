@@ -102,15 +102,25 @@ export class OpticalClock {
   private local = 0
   private active = false
   private recording = false
+  private step = 0
+  private streaks?: number
   fork() {
     return Object.assign(new OpticalClock(), this)
   }
   reset() {
     this.previous = -1
     this.recording = this.active = false
+    delete this.streaks
+  }
+  /** What is left of the streaks in the falling water, see calm-streaks.ts.
+   * It follows its aim over about a second, so that they never pump with the
+   * light, the flow or the camera. A new scene starts on it, a pause goes to it. */
+  keepStreaks(aim: number, paused: boolean) {
+    const behind = paused || this.streaks === undefined ? 0 : (this.streaks - aim) * Math.exp(-this.step / .4)
+    return this.streaks = Math.abs(behind) < .002 ? aim : aim + behind
   }
   tick(time: number, s: Settings) {
-    const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous
+    const dt = this.step = this.previous < 0 || time < this.previous ? 0 : time - this.previous
     const turns =
       this.previous < 0 || time < this.previous ? time * s.vrSails : this.sailTurns + dt * s.vrSails
     this.sailTurns = turns - Math.floor(turns)
