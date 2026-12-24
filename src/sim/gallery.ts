@@ -867,7 +867,12 @@ const prior: (Preset & Caption)[] = [
       moon: 3.9,
       moonX: -14,
       moonY: 22,
-      moonSpeed: 0.85,
+      // One crossing every 100 s. The moon starts over outside the picture.
+      rateC: 0.01,
+      depthC: 100,
+      phaseC: 145,
+      routes: { moonX: 4 },
+      routeRanges: { moonX: { 4: { min: -55, max: 47, scale: 1, curve: 1 } } },
       moonPhase: 172,
       stars: 1.75,
       haze: 0,
