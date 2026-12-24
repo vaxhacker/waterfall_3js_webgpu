@@ -55,8 +55,10 @@ fn poolTint(clean:vec3f)->vec3f{
   if(!stained()){return clean;}
   return mix(clean,stainDeep(),g.stainForm.z);
 }
-// Foam on the river takes the pale light of the falls once it is stained.
-fn stainMilk(milk:vec3f,close:f32)->vec3f{return mix(milk,paleLight(milk),.7*g.stainForm.z)*stainFoam(close);}
+// Foam takes the pale light of the falls once the water is stained. The blue
+// of the sky would hide its cream.
+fn stainPale(c:vec3f)->vec3f{return mix(c,paleLight(c),.7*g.stainForm.z);}
+fn stainMilk(milk:vec3f,close:f32)->vec3f{return stainPale(milk)*stainFoam(close);}
 // Light on a level surface that scatters all of it, as white water sees it.
 fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(lightColor());}
 
@@ -79,13 +81,15 @@ fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
   return smoothstep(-.07,.13,lane-worn);
 }
 // The falls as a white solid with a stain, in place of the last step of
-// whiteWater. gas: its thickness of trapped air. water: metres of it here.
+// whiteWater. gas: its thickness of trapped air. thick: metres of it here.
 // clear: from stainTongue. roll: 1 at the lip, where the water still lies on
 // the rock and holds few bubbles. front, rear: light on its faces. Return the
 // light it sends out, the share of the view behind that comes through and the
 // share of the light on the front that a clean sheet would return.
 struct StainSheet {body:vec3f,clear:vec3f,share:f32}
-fn stainSheet(gas:f32,water:f32,clear:f32,roll:f32,front:vec3f,rear:vec3f)->StainSheet{
+fn stainSheet(gas:f32,thick:f32,clear:f32,roll:f32,front:vec3f,rear:vec3f)->StainSheet{
+  // It turns the corner at the speed of the river, so it is thickest there.
+  let water=thick*(1.+1.2*roll*g.stainForm.z);
   // Bubbles return light over a far shorter way than the softened thickness of
   // the white light says, so its color comes from more of them.
   let loose=(mix(.8,.3,roll)*g.stainForm.z+g.stain.w)*water;

@@ -625,10 +625,13 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let boil=smoothstep(.49,.88,froth+detail*.52+broad*.34);
   let crest=1.-smoothstep(-.04,1.6,d+.47*detail+.37*broad);
   let rapid=g.channel.y*(wake*1.22+sill*.69)*(.14+1.72*boil);
-  let foam=sat(g.upstream.z*current*(
+  var foam=sat(g.upstream.z*current*(
     (shore*(.36+drag*.5)+turbulence*.36)*boil+rapid+crest*(.074+boil*.36+detail*.32)));
   var milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
-  if(stained()){milk=stainMilk(milk,1.6*froth-.2);}
+  if(stained()){
+    milk=stainMilk(milk,1.6*froth-.2);
+    foam*=1.-.7*g.stainForm.y*g.stainForm.z*sat(crest);
+  }
   var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
   let sand=phaseShare(12.,phases.weights);
   if(sand>0.){
@@ -1867,7 +1870,8 @@ fn sprayPixel(v:SprayParticle)->ZonePixel {
     let beam=lightColor()*g.whitewater.x*g.jetSpray.w*visibility;
     let rim=.63+.55*r2+.52*fleck;
     let scatter=sprayGlow(dot(-view,g.sun.xyz));
-    let color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
+    var color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
+    if(stained()){color=stainPale(color);}
     let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
     return gradeSample(vec4f(color,sat(cover*v.attrs.y)),
       Z_SPRAY,p.y,1.,v.speed,v.pos.xy);

@@ -705,7 +705,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let spec=ggx(n,view,rough,f0)*l;
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
   color=mix(color,reflected*analyzer,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
-  color+=skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
+  // Clean water hides that this sheen is far brighter than the sky in a real
+  // pool. On dark water it would lie as gray sheets.
+  var sheen=1.;
+  if(stained()){sheen-=.88*g.stainForm.z;}
+  color+=sheen*skyTint()*0.21*pow(sat(reflectedDir.y+0.23),4.)*(1.-contact)*analyzer;
   if(metal>0.){
     let sheen=sqrt(g.quicksilver.y*g.quicksilver.y+.023*contact+.029*smoothstep(.003,.048,pixel));
     let sky=environment(reflectedDir,sheen);
@@ -833,7 +837,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Foam takes the same pale light as the falls that feed it.
   let pale=whiteLight()*water;
   if(pale>0.){white=mix(white,paleLight(white),pale);}
-  if(stained()){white*=stainFoam(.55*turbulence+.7*cells);}
+  if(stained()){white=stainMilk(white,.55*turbulence+.7*cells);}
   let line=footLine();
   if(line>0.){
     let foot=footPool(white,foam,line,delta*vec2f(1.,g.impactAxis.z),v.roller.xy,lane.y,churn,.62*turbulence+.38*grainFoam,n,l);
