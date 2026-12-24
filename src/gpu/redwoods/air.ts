@@ -13,6 +13,11 @@ export const canopyUniforms = (s: Settings) => [canopy(s), 0.052 * s.redwoodFog 
 /** Share of the sky's light that is left under the crowns. */
 export const canopyDusk = (s: Settings) => 1 - 0.26 * canopy(s)
 
+/** Share of the scene's own Light shafts that is left. They are drawn over the
+ * finished picture and lie flat on the trunks, so tree by tree the shafts in
+ * the forest fog take their place. redShafts in air.wgsl undoes this share. */
+export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s)
+
 export type AirPlan = ReturnType<typeof airPlan>
 /** The passes of the forest fog. Nothing here is built until a scene grows a redwood. */
 export function airPlan(device: GPUDevice, source: ShaderSource) {
