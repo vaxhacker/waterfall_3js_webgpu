@@ -12,6 +12,10 @@
 | Did a change to the renderer change the picture? | [Compare two versions](#compare-two-versions) |
 | How loud are the scenes? | [Measure the sound](#measure-the-sound) |
 
+## After changing a scene or a tour
+
+`npm run catalog` rewrites the scene and tour lists in the documentation. `npm run catalog -- --check` says whether they are current. [`npm run pictures`](PERFORMANCE.md) redraws the library pictures that are out of date and needs Chrome and a graphics card.
+
 ## Drivers and materials
 
 `CASCADE_DAWN` is the path of a local [Dawn](https://dawn.googlesource.com/dawn) Node binding that fits your Node version. `CASCADE_MAPS` is a folder with the materials decoded to 2048 × 2048 raw RGBA, one `<name>.rgba` per layer. Tests that need Dawn are skipped when `CASCADE_DAWN` is not set. `npm run test:gpu` stops with a message instead, and runs each file in its own process so the driver frees its memory in between. On a software driver set `LP_NUM_THREADS=2` to keep the machine usable.

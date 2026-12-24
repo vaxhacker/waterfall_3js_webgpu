@@ -2,6 +2,8 @@
 
 A bell boost before Tape drives that frequency into saturation. Move EQ after Tape and the same bell shapes the recorded sound, including the harmonics. Glue listens at its own position in the chain. Moving it ahead of EQ changes what reaches its detector.
 
+![Previewing an insert on a mixer channel](../studio/effect-preview.webp)
+
 ## Routing
 
 Select a channel by name in Mixer. The rack reads from top to bottom. Opening an instrument from Apps gives you the same controls and order. The strip’s **Tone** controls stay attached when the list of effects is empty.

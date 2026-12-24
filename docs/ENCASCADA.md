@@ -48,6 +48,8 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 ## Move the sun from the book to the scene
 
+![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](studio/encascada-rainbow.png)
+
 1. Open **Diagrams → The bow in the spray**. Drag the sun down to **12°**. Watch the top of the rainbow rise to about **30°**. The diagram leaves your current scene alone.
 2. Under **See it on the set**, choose **The Sun at Your Back**. This loads the scene at **12°**. The diagram goes down to the horizon. The simulator’s lowest setting is **4°**.
 3. Close the book and press **Y** for [Explorer](PARAMETERS.md#explorer). Search for **Height of the sun**. **Sun elevation** reads **12°**. Drag it to **24°**. Try changing **Flow rate** too.

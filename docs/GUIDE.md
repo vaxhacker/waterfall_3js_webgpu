@@ -97,6 +97,8 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 
 ### Design your own fall
 
+![Waterfall Designer with a moving survey grid, lip width, flight time and landing handles](studio/waterfall-designer.webp)
+
 **Apps → Waterfall Designer → Profile** has 13 starting shapes. Pick Split fan, dial up the ribbon count, pull the waist above the halfway point and add a slow twist. The profile controls the sheet and spray, while the landing width also affects pool forcing. Set Shape mix to zero to compare with an unshaped flow. The bridge and columns belong to the selected site.
 
 ![Nine waterfall shapes compared under the same camera and light](../renders/Designer.webp)

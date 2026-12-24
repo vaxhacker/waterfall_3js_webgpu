@@ -45,7 +45,7 @@ Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or searc
 
 **Compare a lens.** Open **Apps → LENS** and choose a [lens profile](studio/glass-picker.webp). Lens character changes distortion and falloff. The optical filter has its own strength. Return to Original and None for a direct comparison.
 
-**Play a phrase.** In Brïn Éo, move a ridge vertically to adjust the part level and horizontally to change its cycle. The sounding note can finish. The drawing responds immediately. The [∞ break looper](studio/infinity.webp) keeps its two grooves on the drum clock.
+**Play a phrase.** In [Brïn Éo](studio/brin-eo.webp), move a ridge vertically to adjust the part level and horizontally to change its cycle. The sounding note can finish. The drawing responds immediately. The [∞ break looper](studio/infinity.webp) keeps its two grooves on the drum clock.
 
 **Find and compare an effect.** Choose a strip. If it has no Equalizer, open **Add effect → Equalizer**. Drag a point for frequency and gain. In Mid/Side mode, listen to the Side signal and adjust the edges of a stereo field. Compare with bypass.
 
