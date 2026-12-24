@@ -246,6 +246,34 @@ test('no part of the wall turns inside out under a wide crest', () => {
   }
 })
 
+test('the trench of a river never hangs out of a wall that recedes', () => {
+  for (const shape of [{ cliffBelly: -40 }, { cliffBelly: -80, cliffShore: 45 }, { cliffBelly: -100, cliffShore: 60 }]) for (const lip of [0.4, 1.05]) {
+    for (const bed of [{}, { riverWidth: 8, riverDepth: 1.1, riverLength: 20 }, { riverWidth: 14, riverDepth: 2, meander: 1 }]) {
+      const s = { ...lake, riverEnabled: true, waterfallShape: 'Natural', lip, ...shape, ...bed }, form = m.cliffForm(s)
+      let open = 0
+      for (let along = -8; along <= 8; along += 0.1) for (let y = 3; y < 5.6; y += 0.05) {
+        const { x, z, nx, nz } = form.spot(along)
+        for (let d = form.out(along, y); d < -0.05; d += 0.05) if (form.top(x + nx * d, z + nz * d) < y) {
+          open++
+          break
+        }
+      }
+      assert.equal(open, 0, `${JSON.stringify({ ...shape, ...bed, lip })}: ${(open * 0.005).toFixed(2)} m² of the trench in the open`)
+    }
+  }
+})
+
+test('no joint looks like a window in a level face', () => {
+  // A metre left of these falls one was 25 cm wide and high, and 13 cm deep.
+  const form = m.cliffForm(m.preset(m.presets.findIndex((p) => p.name === 'Please Do Not Pull the Thread')))
+  const dip = (along, y) => (form.out(along - 0.25, y) + form.out(along + 0.25, y)) / 2 - form.out(along, y)
+  let hole = 0, joints = 0
+  for (let along = -2; along < -1.2; along += 0.01) hole = Math.max(hole, dip(along, 6.55))
+  for (let along = -25; along < 25; along += 0.02) for (let y = 5.8; y < 7; y += 0.1) if (dip(along, y) > 0.07) joints++
+  assert.ok(hole < 0.05, `${hole.toFixed(2)} m deep`)
+  assert.ok(joints > 200, 'blocks that stand apart keep their joints')
+})
+
 test('nothing stands in front of a wall that recedes', () => {
   for (const shape of [{ cliffBelly: -90, cliffShore: 62 }, { cliffBelly: -100, cliffCaves: 100 }, { cliffBelly: 0, cliffCaves: 100 }]) {
     const s = { ...lake, ...shape, terrainSeed: 836, cliffLedges: 70 }, form = m.cliffForm(s), walls = []

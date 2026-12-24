@@ -1046,9 +1046,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!mix) return
     lab.holdVolume()
     const frame = mix.frame()
-    lab.index = frame.index
-    lab.settings = frame.settings
-    lab.stage.scrub(frame, replace)
+    lab.fade(frame, replace)
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
