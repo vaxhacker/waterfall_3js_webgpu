@@ -32,9 +32,9 @@ Of the 95 branches that were open, 27% of all pairs conflict. The conflicts are 
 
 Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts), and switches.
 
-### 2. One definition per app: begun
+### 2. One definition per app: done
 
-[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. OPIUM and FRONDZ use it, and a new app takes its element, its definition and two lines. The other apps can move one at a time. Those with a branch of their own in [instrument-view.ts](../../src/ui/instrument-view.ts) first need their extra properties added to `needs`.
+[`defineApp`](../../src/ui/app-definition.ts) feeds the catalog, the menu, search, the notes, the light and the window. All apps use it, and a new one takes its element, its definition and two lines. [`needs`](../../src/ui/app-feeds.ts) says what its window hands to it, so no window has a branch of its own any more.
 
 ### 3. One table for the shader numbers
 
