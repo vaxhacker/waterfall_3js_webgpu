@@ -705,7 +705,7 @@ const whiteWater: Entry = {
     {
       title: 'Not as white as it looks',
       text: [
-        'Fresh snow in Antarctica sends back nearly all the light that falls on it. Thick, fresh foam at sea sends back about half, and a thin patch less than a fifth. Foam looks so white because the water beside it is so dark. The figures come from Long Island Sound. We found none from a waterfall.',
+        'The snow of Antarctica sends back nearly all the light that falls on it. Thick, fresh foam at sea sends back about half, and a thin patch less than a fifth. Foam looks so white because the water beside it is so dark. The foam was measured in Long Island Sound. We found no figures from a waterfall.',
         'Mist does worse. A small drop turns most of the light only a little and lets it go on its way. So a cloud of spray can hide the cliff behind it and still look gray, and a thin veil of it lights up when you look toward the sun.',
         'Bubbles driven deep send their light back through the water, and it comes out tinted. In the Sound they looked green.',
       ],
@@ -770,7 +770,7 @@ const whiteWater: Entry = {
     {
       title: 'Hidden, but gray',
       text: [
-        'Count the times that light would be turned aside on its way straight through a cloud and call the number τ. The part that comes straight through is e^−τ. A cloud of small drops that swallows nothing, over dark ground, sends back about τ / (13 + τ).',
+        'Count how often, on average, light would be turned aside on its way straight through a cloud and call the number τ. The part that comes straight through is e^−τ. A cloud of small drops that swallows nothing, over dark ground, sends back about τ / (13 + τ).',
         'With τ = 3 only 5 percent gets straight through, and what lies behind is as good as gone. Yet the cloud sends back only 3 / 16 = 19 percent. To return half the light it needs τ = 13. The 13 is for the drops of a cloud in the sky and will be a little different for spray.',
       ],
     },
