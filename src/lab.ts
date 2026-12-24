@@ -157,7 +157,7 @@ export class Lab {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain)
+    const settings = renderSettings(other ? base : this.rock.view(base), sim, this.chain)
     return {
       settings,
       time: sim.time,

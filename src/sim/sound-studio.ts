@@ -397,7 +397,8 @@ export function createStudio(
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(swing: number) {
-    return swing === design.audioSwing ? design : { ...design, audioSwing: swing }
+    // A view, not a spread: the design itself can be a view, whose own keys are only its changes.
+    return swing === design.audioSwing ? design : Object.create(design, { audioSwing: { value: swing } }) as typeof design
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(swing)
