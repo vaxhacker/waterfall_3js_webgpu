@@ -619,11 +619,11 @@ test('repeating pushes move between two steps, and a saved scene that opens paus
   surges.advance(s, 604.5)
   const before = at(surges, 604.5), after = at(surges, 604.51)
   assert.ok(before.length > 2)
-  before.forEach(([, flown], i) => assert.ok(Math.abs(after[i][1] - flown - .01 / own) < 1e-9, 'they fall with the water'))
+  for (const [i, [, flown]] of before.entries()) assert.ok(Math.abs(after[i][1] - flown - .01 / own) < 1e-9, 'they fall with the water')
   // It has taken no step yet, only its clock is there.
   const opened = at(new Surges(), 604.5)
   assert.equal(opened.length, before.length)
-  opened.forEach((push, i) => push.forEach((value, part) => assert.ok(Math.abs(value - before[i][part]) < 1e-6)))
+  for (const [i, push] of opened.entries()) for (const [part, value] of push.entries()) assert.ok(Math.abs(value - before[i][part]) < 1e-6)
 })
 
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
