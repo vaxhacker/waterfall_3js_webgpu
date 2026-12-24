@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -169,4 +170,28 @@ test('all tape dials and sends support both modulation systems, legacy scenes, p
   const frame = m.modulate(result, 0, { value: 0, lane: (i) => i === 2 ? 0.5 : 0 })
   assert.ok(frame.audioTapeTubePre < result.audioTapeTubePre)
   assert.ok(frame.audioMixDrumsTapeA < result.audioMixDrumsTapeA)
+})
+
+test('the tape keeps every sample of the kernel that saved scenes were mixed with', () => {
+  const settings = { Speed: 7.5, Bias: 20, Saturation: 60, TubePre: 9, TubePost: 5, Bump: 4, Trim: -2,
+    Hiss: 35, Wow: 40, Flutter: 55, Warble: 30, Wear: 60, Mix: 70 }
+  for (const [rate, insert, print] of [
+    [44000, false, 'f67eadeb7e83d87f'], [44000, true, '48c7775c5f17efd2'],
+    [48000, false, '48189c76d8112f24'], [48000, true, 'c26add4d3399a8ea'],
+  ]) {
+    const { process } = m.tapeKernel(rate, insert, 1973)
+    let x = 77
+    const input = Float32Array.from({ length: rate / 2 }, (_, i) => {
+      x = Math.imul(x, 48271) % 2147483647
+      return i % 9000 < 6000 ? 0.4 * x / 2147483647 : 0
+    })
+    const left = new Float32Array(input.length), right = new Float32Array(input.length)
+    for (let i = 0; i < input.length; i += 125) {
+      const part = a => a.subarray(i, i + 125)
+      process(settings, part(input), part(input), part(left), part(right))
+    }
+    const hash = createHash('sha256')
+    for (const ear of [left, right]) for (const y of ear) hash.update(`${Math.round(y * 2 ** 20)},`)
+    assert.equal(hash.digest('hex').slice(0, 16), print)
+  }
 })
