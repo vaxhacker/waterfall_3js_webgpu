@@ -106,6 +106,8 @@ const { outputFiles } = await build({
       export { SkyMonitor } from './src/gpu/sky-monitor'
       export { VideoMonitor } from './src/gpu/video-monitor'
       export { eventLog } from './src/sim/event-log'
+      export { fieldKey } from './src/gpu/field'
+      export { seatKey, seatRocks } from './src/sim/rock-seat'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -134,7 +136,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1869,6 +1871,26 @@ test('a shared scene opened while muted leaves none of its volume behind', async
     assert.equal(made.lab.settings.audioLevel, 100, 'it arrives as it was saved')
     leave(made)
     assert.deepEqual(await made.heard(), free, name)
+  }
+})
+
+test('the land and the boulders of a shared scene stand still in a morph under its volume limit', () => {
+  const rocks = m.writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }, { shape: 'Round', material: 'Slate', turn: 0 }])
+  for (const [name, settings, place] of [
+    ['a lake cliff', m.preset(m.sceneIndex('Please Do Not Pull the Thread')), fieldKey],
+    ['boulders', { ...m.preset(8), rocks }, (s) => seatKey(seatRocks(s))],
+  ]) {
+    const { shell, lab, run } = listening({ scene: false })
+    shell.sharingHost.openScene(m.sceneJSON({ ...settings, audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8))
+    shell.morphTo(12)
+    const seen = new Set()
+    for (let i = 0; i < 40; i++) {
+      run(1 / 60)
+      assert.ok(shell.track.active)
+      assert.equal(lab.settings.audioLevel, 10)
+      seen.add(place(lab.live))
+    }
+    assert.equal(seen.size, 1, name)
   }
 })
 
