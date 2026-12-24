@@ -37,7 +37,7 @@ const fill: Record<BoulderShape, readonly [number, number, number]> = {
 
 /** A boulder cut to its place, in falls 5.4 m wide: how it stands with its
  * middle at the falls, and what the pile knows of it. */
-interface Cut extends Pick<Stone, 'half' | 'top'> { reach: number[]; shape: RockShape; yaw: number; size: number; form: RockPose['form']; x: number; y: number; z: number }
+interface Cut extends Pick<Stone, 'half' | 'deep' | 'top'> { reach: number[]; shape: RockShape; yaw: number; size: number; form: RockPose['form']; x: number; y: number; z: number }
 const known = new Map<string, Cut>()
 function cutFor(index: number, { shape, turn }: Boulder) {
   const key = `${index} ${shape} ${turn}`, had = known.get(key)
@@ -58,10 +58,10 @@ function cutFor(index: number, { shape, turn }: Boulder) {
   const half = place.wide * across, top = place.top * up, size = 2 * half / (X[1] - X[0]), tall = top / (1 - down) / (size * (Y[1] - Y[0]))
   // A small one is nearly as long into the falls as a big one, as in a dry
   // stone wall, so that every strand that comes down on it finds it.
-  const thick = 2 * Math.max(.6, place.wide * .82 * deep) / (size * (Z[1] - Z[0]))
+  const long = Math.max(.6, place.wide * .82 * deep), thick = 2 * long / (size * (Z[1] - Z[0]))
   const x = -size * (X[0] + X[1]) / 2, y = top - size * tall * Y[1], z = -size * thick * (Z[0] + Z[1]) / 2
   const plan = points[1]!.flatMap((v, i) => y + size * tall * v < 0 ? [] : [x + size * points[0]![i]!, z + size * thick * points[2]![i]!])
-  const made: Cut = { shape: mesh, yaw, size, form: [1, round(tall), round(thick)], x, y, z, half, top, reach: reachOf(plan) }
+  const made: Cut = { shape: mesh, yaw, size, form: [1, round(tall), round(thick)], x, y, z, half, deep: long, top, reach: reachOf(plan) }
   known.set(key, made)
   return made
 }
@@ -71,7 +71,8 @@ export type Falls = (y: number) => { x: number; z: number }[]
 /** The falls the places are fitted to: middle and width at chest height. */
 export function footing(falls: Falls) {
   const across = falls(1.2).map(p => p.x), left = Math.min(...across), right = Math.max(...across), width = right - left
-  const size = Math.min(1.15, Math.max(.62, width / 5.4))
+  // The banks don't stand farther apart in the widest falls.
+  const size = Math.min(1.08, Math.max(.62, width / 5.4))
   // Narrow falls bring the places closer together than they shrink them.
   return { middle: (left + right) / 2, width, size, spread: Math.min(1.12, Math.max(.5, width / 5.4)) }
 }
@@ -97,7 +98,7 @@ export function layPile(falls: Falls, pile: Boulders): (RockPose | null)[] {
     if (!rock) return null
     const { wide, top, x, out } = places[i]!, cut = cutFor(i, rock), strands = falls(Math.max(.2, .6 * k * cut.top))
     return {
-      cut, x: spread * x, z: 0, half: k * cut.half, top: k * cut.top, weight: wide * wide * top, out: k * out,
+      cut, x: spread * x, z: 0, half: k * cut.half, deep: k * cut.deep, top: k * cut.top, weight: wide * top, out: k * out,
       reach: cut.reach.map(r => k * r), water: at => waterAt(strands, middle + at),
     }
   })

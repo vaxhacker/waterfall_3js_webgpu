@@ -4,8 +4,9 @@ export interface Stone {
   /** Its middle at the pool. It starts where it would stand alone. */
   x: number
   z: number
-  /** Half its width, its top above the pool and how hard it is to push. */
+  /** Half its width and depth, its top above the pool and how hard it is to push. */
   half: number
+  deep: number
   top: number
   weight: number
   /** How far its row stands in front of the falling water. */
@@ -31,7 +32,7 @@ export function reachOf(points: readonly number[]) {
 const sweeps = 16
 /** What neighbors may sink into each other, in halves of the smaller one's
  * width: side by side, and one behind the other, where nobody sees it. */
-const beside = .32, behind = .55
+const beside = .32, behind = .58
 /** How far apart the rows start, and what is left of that under the water. */
 const rows = 1.8, home = .5
 
@@ -84,14 +85,18 @@ export function wedge(stones: readonly Stone[], room: number) {
       s.x += .25 * pull * (middle - s.x)
       s.z += .5 * pull * (s.water(s.x) + home * s.out - s.z)
     }
-    for (let k = 0; k < 2; k++) for (const { left, right, back, front, wide, aside, ahead } of pairs) {
-      if (right.x - left.x > wide) continue
-      const { clear, x, z } = between(left, right)
-      if (clear < 0) part(left, right, -x * clear, -z * clear)
-      const near = aside - right.x + left.x
-      if (near > 0) part(left, right, near, 0)
-      const level = ahead - front.z + back.z
-      if (level > 0) part(back, front, 0, level)
+    for (let k = 0; k < 2; k++) {
+      // The front rows give way before the back one leaves the falling water.
+      for (const s of stones) s.z = Math.max(s.z, s.water(s.x) - .7 * s.deep)
+      for (const { left, right, back, front, wide, aside, ahead } of pairs) {
+        if (right.x - left.x > wide) continue
+        const { clear, x, z } = between(left, right)
+        if (clear < 0) part(left, right, -x * clear, -z * clear)
+        const near = aside - right.x + left.x
+        if (near > 0) part(left, right, near, 0)
+        const level = ahead - front.z + back.z
+        if (level > 0) part(back, front, 0, level)
+      }
     }
     keepIn(stones, room)
   }

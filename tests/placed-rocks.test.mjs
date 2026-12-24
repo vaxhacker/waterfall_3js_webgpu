@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export * from './src/sim/placed-rocks'
       export { rockMesh, rockShapes } from './src/sim/rock-shapes'
       export { boulderShapes } from './src/sim/boulder-shapes'
-      export { footing, places, stand } from './src/sim/rock-places'
+      export { places, stand } from './src/sim/rock-places'
       export { openFalls, seatKey, seatRocks } from './src/sim/rock-seat'
       export { rockProblem, RockViewer } from './src/sim/rock-view'
       export { bedKey, fieldKey } from './src/gpu/field'
@@ -165,7 +165,7 @@ test('every shape stands in every place, drawn, struck and stood on', () => {
   }
 })
 
-test('no boulder floats in any scene, and wide falls cover the middle of each', () => {
+test('no boulder floats in any scene, and the falls cover the middle of each', () => {
   const span = new Map()
   /** Left, right and lowest point of a mesh turned to a pose. */
   const box = ({ shape, yaw }) => {
@@ -187,12 +187,12 @@ test('no boulder floats in any scene, and wide falls cover the middle of each', 
     const s = r.preset(n)
     if (r.rockProblem(s)) continue
     scenes++
-    const falls = r.openFalls(s), { width } = r.footing(falls), across = falls(1.2).map((p) => p.x)
+    const falls = r.openFalls(s), across = falls(1.2).map((p) => p.x)
     for (const shape of r.boulderShapes) for (let turn = 0; turn < 4; turn++) r.places.forEach((_, i) => {
       const p = r.stand(falls, i, rock(shape, turn)), [left, right, foot] = box(p), name = `${r.presets[n].name}, ${shape} ${i}`
       assert.ok(p.y + p.form[1] * p.size * foot < -.1, `${name} floats`)
       const middle = p.x + p.size * (left + right) / 2
-      if (width >= 4) assert.ok(middle > Math.min(...across) && middle < Math.max(...across), `${name} is beside the falls`)
+      assert.ok(middle > Math.min(...across) && middle < Math.max(...across), `${name} is beside the falls`)
     })
   }
   assert.ok(scenes > 300, `${scenes} scenes take boulders`)
