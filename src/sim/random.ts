@@ -664,7 +664,7 @@ export const shuffleDefaults: Shuffle = {
 
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
-function seeded(seed: string | number) {
+export function seeded(seed: string | number) {
   let state = 2166136261
   const text = String(seed)
   for (let i = 0; i < text.length; ++i) state = Math.imul(state ^ text.charCodeAt(i), 16777619)

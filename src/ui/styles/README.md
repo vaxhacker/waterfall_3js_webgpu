@@ -99,6 +99,9 @@ Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick
 An illustration that follows the settings is drawn in code. Nothing pre-rendered ships with the app. [Growroom](../growroom-view.ts) is made of these parts.
 
 - [LivePicture](../live-picture.ts) is the base for a canvas that depends on settings. Write `*paint({ width, height, density })` and `yield` between strokes. The element repaints when its settings, size or screen change and while it can be seen. [Brushwork](../brushwork.ts) spreads the work over frames, and the old picture stays up until the new one is whole. `updateComplete` resolves when it is on screen.
+- [ArcSlider](../arc-slider.ts) is a slider bent around a ring, with marks for steps of ten. Lay several over one round picture. Each takes only the presses on its own arc. Set `bare` where a FlowSlider already edits the same value.
+- [BalancePad](../balance-pad.ts) sets two amounts with one point in a diamond. It takes the pointer only, so keep a slider for each amount beside it. [BalanceCrust](../balance-crust.ts) paints what each point looks like, from the plates of [crust](../crust.ts).
+- [ScaleBar](../scale-bar.ts) draws a round length to scale. Tell it how many meters lie `across` the picture.
 - `lift(panel)` from [lift](../lift.ts) brings a panel that lies under the windows over them until someone turns to something else.
 - [Sway](../sway.ts) leans a stack of layers in the wind. Speed and reach change without a jump, a pause holds the pose and reduced motion turns it off.
 - [HempMark](../hemp-mark.ts) is the mark of Waterfall Co. Hemp. Set `--mark-size`. Fine lines drop out below 40 pixels. `plain` prints it in the current color. [HempSign](../hemp-sign.ts) puts it on a painted board with the letters of [signLetters](../sign-letters.ts).
