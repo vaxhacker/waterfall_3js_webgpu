@@ -32,11 +32,12 @@ export const palmDials = defineDials({
 })
 export const palmDefaults = { ...palmDials.defaults, ...palmChoices }
 
+const newDials = Object.keys(palmDials.controls) as (keyof typeof palmDials.controls)[]
 /** The palms a scene had before these settings are drawn as they always were.
- * The first setting that is moved hands them over to the grove. */
-export const palmGrove = (s: Settings) => s.palms >= 1 && (
-  s.palmKind !== 'Coconut' || s.palmShare > 0 || s.palmPlace !== 'Banks' || s.palmUnder > 0 || s.palmSkirt > 0 ||
-  s.palmFruit > 0 || s.palmShade > 0 || s.palmSnow > 0 || s.palmWind > 0)
+ * The first setting that is moved hands them over to the grove. One that is
+ * automated counts as moved, or the palms would change whenever it passes 0. */
+export const palmGrove = (s: Settings) => s.palms >= 1 &&
+  (s.palmKind !== 'Coconut' || s.palmPlace !== 'Banks' || newDials.some((key) => s[key] > 0 || s.routes[key]))
 
 /** Whether the shade of the crowns moves over the ground. */
 export const palmsMove = (s: Settings) => palmGrove(s) && s.palmShade > 0 && s.palmTempo > 0 && (s.palmWind > 0 || s.sway * s.palmSway > 0)

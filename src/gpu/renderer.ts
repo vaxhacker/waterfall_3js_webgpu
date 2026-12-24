@@ -1428,11 +1428,12 @@ export class Renderer {
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
     // The plain palms stay up until the passes of the grove are compiled.
     const newPalms = shows('palms', palmGrove(s), `${s.shadows}`)
-    if (newPalms) (this.grove ??= new PalmGrove(device, p.poppyFrame)).plant(s, this.land, this.area, this.roots)
-    else if (this.grove && !palmGrove(s)) {
+    if (newPalms) this.grove ??= new PalmGrove(device, p.poppyFrame)
+    else if (this.grove && !palmGrove(s) && !s.routes.palms) {
       this.grove.destroy()
       delete this.grove
     }
+    if (newPalms) this.grove?.plant(s, this.land, this.area, this.roots)
     const grove = newPalms ? this.grove : undefined
     const plainPalms = grove && 'palms'
     const shape = designerUniforms(s)

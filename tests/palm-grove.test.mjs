@@ -47,6 +47,7 @@ test('every scene keeps the palms it has', () => {
     assert.equal(palmGrove({ ...scene, ...patch, palms: 0 }), false)
   }
   assert.equal(palmGrove({ ...scene, palmOther: 'Date' }), false, 'a second kind needs a share')
+  assert.equal(palmGrove({ ...scene, routes: { palmWind: 1 } }), true, 'wind that is automated through 0 changes no palm')
 })
 
 test('saved scenes keep their bytes, and older ones open with their palms', () => {
@@ -117,6 +118,12 @@ test('the plain palms stay up until the grove is compiled, and come back at once
   assert.deepEqual(w.frame({ palmShade: 0 }), { plain: false, grove: true, shade: false })
   assert.deepEqual(w.frame({ palmWind: 0 }), plain)
   assert.equal(w.renderer.grove, undefined, 'and nothing is kept')
+  await w.renderer.looks.pending
+  w.frame({ palmWind: 5, routes: { palms: 1 } })
+  const { grove } = w.renderer
+  assert.deepEqual(w.frame({ palms: 0 }), { ...plain, plain: false })
+  w.frame({ palms: 6 })
+  assert.ok(grove && w.renderer.grove === grove, 'automated palms keep their mesh')
   assert.deepEqual(w.late, [], 'nothing is compiled inside a frame')
   w.end()
 })
