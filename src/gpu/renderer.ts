@@ -928,17 +928,19 @@ export class Renderer {
   paintMoss(screen: MossMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    screen.deferred = !this.looks.shows('stone window', true, '', false, () => {
+    const { s } = frame, coat = this.windowCoat(s), stone = this.looks.shows('stone window', true, '', false, () => {
       p.warm('placedStone')
       return p.settled()
     })
-    if (!screen.deferred) screen.paint(this.device, { ...frame, stone: p.placedStone, coat: this.windowCoat(frame.s) }, force)
+    // Never the stone without what grows on it. The last picture stays until then.
+    screen.deferred = !stone || (coatPlants(s).length > 0 && !coat?.scene.complete(s))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, stone: p.placedStone, coat }, force)
   }
   /** What a window needs to grow moss and lichen on a stone of its own. Every
-   * pass gets ready at once, so that another kind never holds up a window. */
+   * pass gets ready as the window opens, so that no kind has to wait for it. */
   private windowCoat(s: Settings): MossFrame['coat'] {
     const { device, p, moss: scene, shared } = this
-    if (!this.looks.shows('moss window', !!scene, '', false, () => {
+    if (!this.looks.shows('moss window', true, '', false, () => {
       p.warmMossWork(true)
       for (const pass of ['mossScan', 'lichenScan', 'mossStrands'] as const) p.warm(pass)
       return p.settled()
@@ -968,9 +970,9 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
-  /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
+  /** Mangroves, palm roots, moss or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {

@@ -11,15 +11,16 @@ function transform({ x, y, z, size, yaw, form: [sx, sy, sz] }: RockPose) {
     .scale(new Vector3().setScalar(size)).setPosition(x, y, z)
 }
 
-/** Rocks as the card draws them, wherever they stand. */
-export function standRocks(poses: readonly RockPose[]): [shapes: number[], instances: Float32Array<ArrayBuffer>] {
+/** Rocks as the card draws them, wherever they stand. `photo` is the layer
+ * of the materials that covers them. */
+export function standRocks(poses: readonly RockPose[], photo = layer): [shapes: number[], instances: Float32Array<ArrayBuffer>] {
   const instances = new Float32Array(poses.length * 16)
   poses.forEach((pose, i) => {
     // Rows of the matrix, then the stone layer, material, shade and phase, as
     // the field packs its own rocks.
     const m = transform(pose).elements
     instances.set([
-      m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], layer, rockBed(pose.material), shade, 1.7 + i,
+      m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], photo, rockBed(pose.material), shade, 1.7 + i,
     ], i * 16)
   })
   return [poses.map(({ shape }) => rockShapes.indexOf(shape)), instances]

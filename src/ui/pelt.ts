@@ -46,8 +46,10 @@ export class PeltStudio extends InstrumentPanel {
     if (changes.size !== 1 || !previous || !live) return super.shouldUpdate(changes)
     return peltKeys.some(key => previous[key] !== live[key])
   }
+  /** A slider at rest says what it is for as well as why it rests. */
   private level(key: Parameter) {
-    return this.liveLevel(key, { live: this.live, idle: peltIdle(key, this.settings) })
+    const why = peltIdle(key, this.settings)
+    return this.liveLevel(key, { live: this.live, idle: why && `${advice[key]} ${why}` })
   }
   private group(name: PeltGroup, heading: unknown = nothing) {
     return html`<section aria-label=${name} data-group=${name}>${heading}${peltGroups[name].map(key => this.level(key))}</section>`

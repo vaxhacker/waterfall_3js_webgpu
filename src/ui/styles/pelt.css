@@ -22,9 +22,9 @@ article {
   --desk-thumb-height: 11px;
   --thumb-shadow: 0 0 0 3px var(--stone-ground);
   --thumb-border: 0;
-  /* The window with its gaps, but without the picture. */
-  --rest: 440px;
-  --ring: clamp(230px, min((100cqw - 158px) / 1.515, 100dvh - var(--rest)), 536px);
+  /* The window without the picture. */
+  --rest: 424px;
+  --ring: clamp(230px, min((100cqw - 158px) / 1.515, var(--window-height, 100dvh - 16px) - var(--rest)), 536px);
   --edge: 20px;
   position: relative;
   isolation: isolate;

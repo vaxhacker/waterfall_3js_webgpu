@@ -46,6 +46,9 @@ const stones: readonly RockPose[] = [
   { ...rock, shape: 'low Block', x: .12, y: aloft - .11, z: .29, size: .36, yaw: 38, form: [1, .92, 1.1] },
   { ...rock, shape: 'low Wedge', x: -.11, y: aloft + .3, z: -.11, size: .5, yaw: 100, form: [1, .3, 1] },
 ]
+/** Open rock, the first of the materials, is one whole photo. The cliff that
+ * covers other rocks is made of pieces, and here the streaks between them show. */
+const photo = 0
 /** Where the eye stands: metres away, its bearing and its height as angles,
  * and how far a hand can turn it. The light then comes from behind on the left. */
 export const stoneView = { away: 3, fov: 27, bearing: 1.42, pitch: .42, turn: .6, tilt: .3 } as const
@@ -119,7 +122,7 @@ export class MossMonitor {
     if (this.held?.device !== device) {
       this.release()
       this.held = { device, stones: new PlacedStones(device) }
-      this.held.stones.place(...standRocks(stones))
+      this.held.stones.place(...standRocks(stones, photo))
     }
     return this.held.stones
   }

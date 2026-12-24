@@ -40,6 +40,13 @@ export async function checkPelt(page) {
     assert.equal(await panel.getByRole('radio').count(), 14)
     assert.ok(await slider('Spread').isDisabled(), 'flat growth has no spread')
 
+    // Every name says what it is for, and a slider at rest also why it rests.
+    const help = name => slider(name).getAttribute('aria-description')
+    for (const [name, words] of Object.entries({
+      'Natural spots only': /shaded/, 'Prefer damp spots': /wet/, 'Growth on buildings': /masonry/, 'Red tips': /wine red.*Carpet first/, 'Backlight': /sun.*Carpet first/,
+      'Growth speed': /Below zero it dies back.*first/,
+    })) assert.match(await help(name), words, name)
+
     // The first press on a lichen makes it visible. The keyboard goes around the stones.
     await stone('Kind of moss', 'Cushion').click()
     assert.deepEqual(await asked(), [{ mossKind: 'Cushion' }])
@@ -116,7 +123,7 @@ export async function checkPelt(page) {
     await asked()
 
     // A laptop shows every control without scrolling.
-    for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 720 }]) {
+    for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(size)
       await wait()
       assert.ok(await shell.evaluate(el => { const page = el.shadowRoot.querySelector('#content'); return page.scrollHeight <= page.clientHeight + 1 }), `${size.height} px high`)
@@ -140,7 +147,11 @@ export async function checkPelt(page) {
       })
       assert.deepEqual(outside, [], `every stone is inside at ${width} px`)
     }
-    console.log('PELT · 23 settings, stones, ring, diamond, looks and nine sizes')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await wait()
+    const place = await shell.boundingBox()
+    assert.ok(place.y >= 66 && place.y + place.height <= 844, 'the main bar of the app stays in view on a phone')
+    console.log('PELT · 23 settings, stones, ring, diamond, looks and eleven sizes')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(original)

@@ -61,6 +61,24 @@ test('it is the same stone beside every scene, with flat growth and bare stone t
   for (const one of seen) assert.deepEqual(one, seen[0])
 })
 
+test('the last picture stays until every plant of a new look can be drawn', async () => {
+  const flat = { mossKind: 'Carpet', lichenKind: 'Stain', lichen: 0 }
+  for (const patch of [{ mossKind: 'Cushion' }, { mossKind: 'Wild mix', lichenKind: 'Wild mix', lichen: .5 }]) {
+    const w = window(flat)
+    assert.ok(await w.frames(9) > 0)
+    w.tune(patch)
+    let waited = 0
+    while (!await w.frames(1)) {
+      assert.ok(w.monitor.deferred, 'a resting scene draws again for it')
+      assert.ok(++waited < 30)
+    }
+    assert.ok(waited > 0)
+    assert.deepEqual(w.monitor.coat.own.plants, patch.lichen ? ['lichen', 'moss'] : ['moss'])
+    assert.ok(!w.renderer.growing, 'with all of its close detail')
+    w.end()
+  }
+})
+
 test('the coat of the stone comes and goes with the coat of the scene', async () => {
   const w = window({ mossKind: 'Carpet', lichenKind: 'Stain', lichen: 0 })
   await w.frames(6)

@@ -67,6 +67,9 @@ export class MossTiles {
     })
     this.view = this.texture.createView({ dimension: '2d-array' })
   }
+  has(layers: readonly number[]) {
+    return layers.every((layer) => this.drawn.has(layer))
+  }
   /** Draw what is missing, one layer a frame unless this is a first frame. */
   encode(cmd: GPUCommandEncoder, layers: readonly number[], all: boolean) {
     const missing = layers.filter((layer) => !this.drawn.has(layer))

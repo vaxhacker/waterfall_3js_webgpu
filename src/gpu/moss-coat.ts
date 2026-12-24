@@ -15,6 +15,11 @@ export type CoatPlant = 'lichen' | 'moss'
 export function coatPlants(s: Settings): readonly CoatPlant[] {
   return [...(lichenGrows(s) ? ['lichen'] as const : []), ...(mossGrows(s) ? ['moss'] as const : [])]
 }
+/** The sheets of close detail that the kinds in a scene are made of. */
+function coatLayers(s: Settings): readonly number[] {
+  const moss = mossGrows(s) ? [...mossLayers[s.mossKind], ...(s.mossHang > 0 ? mossLayers.Curtain : [])] : []
+  return [...moss, ...(lichenGrows(s) ? lichenLayers[s.lichenKind] : [])]
+}
 /** Whether anything stands off the coat: moss that hangs, stalks, beards or cups. */
 export function strandsGrow(s: Settings) {
   const lichen = lichenGrows(s) ? s.lichenKind : 'Stain'
@@ -52,6 +57,7 @@ export class MossCoat {
   readonly groups: readonly GPUBindGroup[]
   /** The plants whose passes are ready to draw. */
   plants: readonly CoatPlant[] = []
+  private layers: readonly number[] = []
   private readonly buffers: readonly GPUBuffer[]
   private readonly tiles: MossTiles
   private strands: MossStrands | undefined
@@ -74,8 +80,16 @@ export class MossCoat {
     this.buffers.forEach((buffer, i) => {
       this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, this.quality, this.views[i])))
     })
-    const layers = [...(mossGrows(s) ? [...mossLayers[s.mossKind], ...(s.mossHang > 0 ? mossLayers.Curtain : [])] : []), ...(lichenGrows(s) ? lichenLayers[s.lichenKind] : [])]
-    this.tiles.encode(cmd, layers, all)
+    this.layers = coatLayers(s)
+    this.tiles.encode(cmd, this.layers, all)
+  }
+  /** Close detail is drawn one sheet a frame, so a new kind needs a few frames. */
+  get growing() {
+    return !this.tiles.has(this.layers)
+  }
+  /** Whether everything that these settings grow can be drawn. */
+  complete(s: Settings) {
+    return !this.growing && coatPlants(s).every((plant) => this.plants.includes(plant))
   }
   /** Place what stands off the coat. `key` names the stone, `views` are the
    * camera's own buffers and then the mirror's, when it is drawn. */
