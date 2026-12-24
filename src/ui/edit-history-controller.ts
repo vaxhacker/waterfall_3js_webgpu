@@ -374,7 +374,9 @@ export class EditHistoryController implements ReactiveController {
     return message
   }
   undo(held = false): string | undefined {
-    const from = this.shell.edited.moving === 'tour' ? this.history?.line.at : undefined
+    const at = this.history?.line.at
+    // An edit made while the tour plays is a step of its own, and Undo takes that back.
+    const from = this.shell.edited.moving === 'tour' && this.tourEdit !== at ? at : undefined
     if (!this.settle(true) || !this.history) return
     const { history } = this
     // The tour had yet to show its first scene. The edit before it stays.
