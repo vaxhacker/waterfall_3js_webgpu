@@ -60,11 +60,11 @@ const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
 const reading = (key: Field, value: unknown) =>
   `${lispName(key)} ${displayValue(key, typeof value === 'number' ? Number(value.toPrecision(6)) : value)}`
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
-export function accepts(key: Field, options = 4) {
+export function accepts(key: Field) {
   if (isNumber(key)) return `${controls[key][1]} to ${displayValue(key, controls[key][2])}`
   if (isChoice(key)) {
     const all = choices[key][1].map((name) => `"${name}"`)
-    return all.slice(0, options).join(', ') + (all.length > options ? ` and ${all.length - options} more` : '')
+    return all.slice(0, 4).join(', ') + (all.length > 4 ? ` and ${all.length - 4} more` : '')
   }
   return 't or nil'
 }
@@ -350,7 +350,8 @@ export class SceneLisp {
     if (key) {
       const now = this.now(key)
       const value = typeof now === 'number' || typeof now === 'string' ? now : now === true || null
-      return [...made, { text: reading(key, now), note: settingLabel(key), fill: `(${lispName(key)} ${show(value)})` }, { text: `Takes ${accepts(key, most)}`, note: pathFor(key, this.work) }]
+      const all = isChoice(key) && choices[key][1].length <= most ? choices[key][1].map(show).join(', ') : accepts(key)
+      return [...made, { text: reading(key, now), note: settingLabel(key), fill: `(${lispName(key)} ${show(value)})` }, { text: `Takes ${all}`, note: pathFor(key, this.work) }]
     }
     if (Object.hasOwn(commands, name)) return [...made, { text: commands[name] ?? name, note: 'A command', fill: commands[name] ?? name }]
     if (words.includes(name)) return [...made, { text: name, note: 'Part of the language' }]

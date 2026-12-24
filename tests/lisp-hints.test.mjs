@@ -147,6 +147,7 @@ test('(describe) shows a function people made, and a click brings it back', () =
   assert.deepEqual(ask('(describe calm)'), [{ text: '(defvar calm 4)', fill: '(defvar calm 4)', note: 'in every scene' }])
   assert.deepEqual(ask("(describe 'x)"), [{ text: "(setq x '(a b))", fill: "(setq x '(a b))", note: 'only in this scene or tour' }])
   assert.equal(say('(describe twice)'), '(defvar twice (lambda (n) (* 2 n)))')
+  assert.equal(talk('(defun f (a &optional b) (list a b))').say('(describe f)'), '(defun f (a &optional b) (list a b))')
   const before = [...lisp.sources]
   ask(code)
   assert.deepEqual([...lisp.sources], before)
