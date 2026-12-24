@@ -127,13 +127,13 @@ const dettifoss: Fall = {
     {
       title: 'Three floods, or none',
       text: [
-        'The canyon is 25 to 28 km long and about 100 m deep. Who dug it? In 2015 a team from Edinburgh and Potsdam gave a clear answer. They measured helium-3, which cosmic rays make in rock once it lies open to the sky, on the steps above the river. The ages fell into three groups: 9,000, 5,000 and 2,000 years. So three floods had done the work, each in days, when volcanoes under the ice melted it and let the water go at once. Whole columns of [basalt](basalt-columns) were tipped over and carried off, and each flood drove the falls some 2 km upstream. The first made Ásbyrgi, a horseshoe canyon near the sea, and then left it dry. An American survey of the deposits had put the last great flood at 700,000 m³/s or more.',
+        'The canyon is 25 to 28 km long and about 100 m deep. In 2015 a team from Edinburgh and Potsdam had a clear answer to who dug it. They measured helium-3, which cosmic rays make in rock once it lies open to the sky, on the steps above the river. The ages fell into three groups: 9,000, 5,000 and 2,000 years. So three floods had done the work, each in days, when volcanoes under the ice melted it and let the water go at once. Whole columns of [basalt](basalt-columns) were tipped over and carried off, and each flood drove the falls some 2 km upstream. The first made Ásbyrgi, a horseshoe canyon near the sea, and then left it dry. An American survey of the deposits had put the last great flood at 700,000 m³/s or more.',
         'In 2018 a second team, from London, dated steps in the canyon with the same isotope and came to the opposite view. It found a retreat of about 70 cm a year and gave the credit to the ordinary river, working all the time. The argument is about what a step in a canyon wall means, and it is open.',
         'The park goes and looks at the fall. It says that Dettifoss still [moves](retreat) south by about half a meter a year, and that the narrow last 500 m of the canyon are its own work since the floods. You can feel why. Put a hand on the rock beside it, and it shakes.',
       ],
     },
     {
-      title: 'The most powerful?',
+      title: 'The most powerful, by one count',
       text: [
         'The park calls Dettifoss the most powerful waterfall in Europe. That means flow and height together. It does not carry the most water, not even in Iceland. Urriðafoss in the south has 363 m³/s over a small drop, almost the same as the [Rhine Falls](rhine). In power, Dettifoss and the Rhine come out close. The technical notes work it through.',
       ],
@@ -301,7 +301,7 @@ const gullfoss: Fall = {
       ],
     },
     {
-      title: 'Why golden?',
+      title: 'The gold in the name',
       text: [
         'The name may come from the way the water can gleam like gold, or from the [bow](spray-bow) that often stands over it. Nobody is sure. The summer river is milky with rock flour, 130 m³/s of it against 109 in the mean of the year. The largest floods on record had about 2,000.',
         'The spray is good to plants. Berry heath, moss and scrub grow where it falls. It is less good to people. In frost it glazes the lower path, and then the path is shut.',
@@ -1215,7 +1215,7 @@ const trollhattan: Fall = {
   id: 'trollhattan',
   title: 'Trollhättan Falls',
   subject: 'falls',
-  summary: 'Sweden’s greatest falls, switched off in 1910 and switched on again for visitors.',
+  summary: 'The falls of Sweden’s largest river, led into pipes, and switched on again for visitors.',
   place: 'Trollhättan, Västra Götaland, Sweden',
   region: 'europe',
   at: [58.2817, 12.2783],
@@ -1291,7 +1291,7 @@ const venta: Fall = {
       title: 'Fish out of the air',
       text: [
         'In April the vimba come up from the Baltic to spawn. They are a kind of bream. If the river is high, they swim over the step. If not, they jump. Hundreds are in the air on a good day, and many of them fall back. In earlier times there were salmon too.',
-        'So why use a net? People here hung baskets along the lip and let the fish that jumped short fall in. The first papers about it are from the end of the 17th century, and German encyclopedias passed it on as a wonder: a town in Courland where fish are caught in the air. Tourist guides say that Duke Jacob invented the baskets. The historian Mārīte Jakovļeva of the national museum cites an ethnographer who thought the custom medieval at least.',
+        'Nobody needed a net. People here hung baskets along the lip and let the fish that jumped short fall in. The first papers about it are from the end of the 17th century, and German encyclopedias passed it on as a wonder: a town in Courland where fish are caught in the air. Tourist guides say that Duke Jacob invented the baskets. The historian Mārīte Jakovļeva of the national museum cites an ethnographer who thought the custom medieval at least.',
       ],
     },
     {
@@ -1299,7 +1299,7 @@ const venta: Fall = {
       text: [
         'She has also found out how it was run. Around 1720 there were some 70 peasant farms on the duke’s estate, and each had to set up one basket. The fish of the first day went to the poor of the town, Latvian and German. The second day was the pastor’s, the third belonged to the duke’s officials. From the fourth day on everything went to the court.',
         'Every trade had its oath, and the watchman at the falls had one as well. The one of 11 June 1761 is kept in the national archive, and it is in Latvian, where most are in German. He swore to look after the fish baskets so that there would be no thieving and no harm to his gracious lord.',
-        'Photographs from the 1920s and 30s show the falls still full of baskets, by then in private stretches. Today it is forbidden to catch the vimba that jump. Farther off you can fish for them, but at times not on Tuesdays. That is their day off, said the radio.',
+        'Photographs from the 1920s and 30s show the falls still full of baskets, by then in private stretches. Today it is forbidden to catch the vimba that jump. Farther off people may fish for them, but there was a rule that nobody does it on a Tuesday. That is the fish’s day off, said the radio.',
       ],
     },
     {
@@ -1311,7 +1311,7 @@ const venta: Fall = {
   ],
   technical: [
     {
-      title: 'How hard is the jump?',
+      title: 'A jump of two meters',
       formula: 'jet',
       text: [
         'To rise 2 m a body has to leave the water at 6.3 m/s, or 23 km/h, straight up. For 1 m it needs 4.4 m/s. That is the use of a little flood: when the pool below comes up faster than the lip above, half the height is gone and the fish needs 30 percent less speed. The fish that jumps at the right hour beats the fish that jumps harder.',
@@ -1362,7 +1362,7 @@ const morsarfoss: Fall = {
       title: 'The glacier that comes apart',
       text: [
         'Morsárjökull is 3.5 km long and has two arms. The eastern one lost its link with the ice cap around 1940. Ice still falls down to it over the cliff. The western one hangs on, but only in part.',
-        'In the same year in which the fall was noticed, on 20 March 2007, a piece of the mountain came down as well. The scar is 330 m high. Rock spread over a fifth of the glacier, 720,000 m², and in April there was more. It has been riding down the valley on the ice ever since. Walls that ice has leaned on for a long time become loose when it goes. The geologists who mapped the slide were asked whether Iceland should expect more of them. Their slide says: “Yes”.',
+        'In the same year in which the fall was noticed, on 20 March 2007, a piece of the mountain came down as well. The scar is 330 m high. Rock spread over a fifth of the glacier, 720,000 m², and in April there was more. It has been riding down the valley on the ice ever since. Walls that ice has leaned on for a long time become loose when it goes. When the geologists who mapped the slide gave a talk about it, they ended with a question: do we have to be concerned about more of them? Their answer was one word, yes.',
       ],
     },
     {
@@ -1374,7 +1374,7 @@ const morsarfoss: Fall = {
   ],
   technical: [
     {
-      title: 'How long is the drop?',
+      title: 'Two heights and a watch',
       formula: 'free-fall',
       text: [
         'You can measure a cliff like this with a watch, at least roughly. A block of ice that breaks off at the top and falls free for 228 m is down after 6.8 s. From 240 m it takes 7.0 s. The two figures that people argue about are a fifth of a second apart. Seen from the ridge, the sound of the block arrives 18 s after you see it land.',

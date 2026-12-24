@@ -710,7 +710,7 @@ const nuorilang: Fall = {
       title: '8 August 2017, 21:19',
       text: [
         'The quake had a magnitude of 7.0, and the center was about 5 km from the park. It set off 1,883 landslides. At Nuorilang a piece of the wall some 20 m long broke off and fell. Along the rim a crack opened, 17 m by one count and 19 by another, half a meter wide. The river found it at once. What had been the widest waterfall of its kind in China was a trickle. Down the valley Sparkling Lake lost its dam and ran out.',
-        'It was the first time a strong earthquake had hit a natural World Heritage site in China, and nobody had a rule for it. Should people mend nature? The park settled on a sentence: nature mostly, people a little.',
+        'It was the first time a strong earthquake had hit a natural World Heritage site in China, and nobody had a rule for whether people should mend nature. The park settled on a sentence: nature mostly, people a little.',
       ],
     },
     {
@@ -918,7 +918,7 @@ const athirappilly: Fall = {
       title: 'Four hornbills',
       text: [
         'This low forest along the river is the only place where all four hornbills of southern India live side by side: the great hornbill, the Malabar pied, the Malabar grey and the Indian grey. The great one flies with a rush that visitors take for a jet. They nest in hollows high up in old trees, and there are not many trees like that.',
-        'Kadar used to hunt them. One of them, Senthil Kumar, says so himself: for the meat, and the eggs went into medicine. Now 72 young Kadar guard the nests for the forest department, first 57 of them, by 2019 already 114. The floods of 2018 and 2019 took seven.',
+        'Kadar used to hunt them. One of them, Senthil Kumar, says so himself: for the meat, and the eggs went into medicine. Now 72 young Kadar guard the nests for the forest department, 57 nests at first and 114 by 2019. The floods of 2018 and 2019 took seven.',
       ],
     },
     {

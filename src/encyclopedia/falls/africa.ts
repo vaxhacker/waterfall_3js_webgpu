@@ -180,7 +180,7 @@ const tugela: Fall = {
   ],
   technical: [
     {
-      title: 'How much can 3 km² give?',
+      title: 'What 3 km² can give',
       formula: 'discharge',
       text: [
         'Take 1,500 mm of rain a year on 3 km² and let all of it run off. That is 4.5 million m³, or 0.14 m³/s on average, about a bathtub every second. In truth some of it goes back into the air. The Zambezi carries some 8,000 times as much over [Victoria Falls](victoria), and at 108 m that is still short of one tier here.',
@@ -343,7 +343,7 @@ const blueNile: Fall = {
       ],
     },
     {
-      title: 'How thin is a curtain?',
+      title: 'The thickness of a curtain',
       formula: 'critical-depth',
       text: [
         'Spread 128 m³/s evenly over 400 m, and each meter of edge gets 0.32 m³/s. The critical depth is (0.32² / 9.81)^⅓ = 0.22 m, and the water at the edge is about 16 cm deep. The mean of 2004, 4.7 m³/s, gives less than 2 cm. Real water gathers into threads long before that.',
@@ -413,7 +413,7 @@ const boyoma: Fall = {
   ],
   technical: [
     {
-      title: 'Steep or not?',
+      title: 'Seven steps and a flat river',
       text: [
         'Sixty meters over 100 km is a slope of 0.6 m in every kilometer. Seven steps of 5 m at most take up to 35 of them. The rest, 25 m or more, is spread over nearly 100 km, about 25 cm to the kilometer. That is a calm river that trips seven times. [Khone](khone) on the Mekong is built the same way.',
       ],
@@ -557,7 +557,7 @@ const murchison: Fall = {
   ],
   technical: [
     {
-      title: 'How deep is the gap?',
+      title: 'The depth in the gap',
       formula: 'critical-depth',
       text: [
         'Push 1,100 m³/s through a gap 7 m wide, and each meter of it must pass 157 m³/s. The critical depth is (157² / 9.81)^⅓ = 13.6 m. So the river has to stand nearly 14 m deep in the slot, at 11.5 m/s, just to get through. At 1,700 m³/s it needs 18 m. A broad river turned on its side is about what it looks like.',
@@ -667,7 +667,7 @@ const kalambo: Fall = {
       ],
     },
     {
-      title: 'How high, again?',
+      title: 'A height that came down',
       text: [
         'The first Europeans to see it said more than 300 m. Measurements in the 1920s brought that down to a little over 200. In 1956 a government surveyor, J. W. Clayphan, made it 221 m, and Zambia still uses his figure. A Norwegian encyclopedia has 212, the archaeologists have 235.',
         'It is often called the second highest single leap in Africa. That is a claim about our lists more than about Africa. The Jinbar in Ethiopia is said to fall 500 m in one go, and few people have heard of it. See [Measuring a waterfall](measuring) and [Tugela](tugela).',

@@ -194,7 +194,7 @@ const horizontalFalls: Fall = {
       formula: 'drop-speed',
       text: [
         'A step of 4 m gives water a speed of 8.9 m/s, or 32 km/h, whether it falls straight down or slides through a gap. That is the reason why it looks like a waterfall.',
-        'How can the sea get 4 m ahead? A tide of 11 m that takes a little over six hours to rise goes up fastest halfway, by almost 2.8 m an hour. The bay behind only has to lag by an hour and a half.',
+        'It does not take much of a delay to get there. A tide of 11 m that takes a little over six hours to rise goes up fastest halfway, by almost 2.8 m an hour. The bay behind only has to lag by an hour and a half.',
       ],
     },
   ],

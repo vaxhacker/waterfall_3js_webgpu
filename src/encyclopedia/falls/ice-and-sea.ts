@@ -13,7 +13,7 @@ const bloodFalls: Fall = {
   rock: 'Glacier ice',
   text: [
     {
-      title: 'Not algae either',
+      title: 'Not blood, and not algae',
       text: [
         'The geologist Griffith Taylor saw it first, in 1911, at the end of Taylor Glacier. He put the red down to algae. Fifty years later chemists went to look and found iron. A study of 1979 added the odd part. The brine comes out of the ice without color. It is full of dissolved iron, and only in the air does the iron rust and turn the ice below it red.',
       ],
@@ -161,7 +161,7 @@ const nansen: Fall = {
       ],
     },
     {
-      title: 'Drain or saw?',
+      title: 'A drain or a saw',
       text: [
         'Meltwater can kill an ice shelf. It goes down into the cracks and wedges them open. In 2002 the Larsen B shelf, which had stood for more than 10,000 years, went to pieces in little more than a month, and by one theory it was a single draining lake that set off all the rest. A shelf with a river gets rid of its water before it can do that. So the river protects the ice, said Bell’s team in 2017.',
         'A year later a team led by Christine Dow looked at the crack. It had been there since 1987 at the latest, 4 km long at first and 20 in the end, right above a channel that warm sea water had melted into the ice from below. The thin ice over the channel sags, the river runs in the dip, and the dip leads it straight to the weakest spot. In April 2016 the front of the shelf broke off along the crack that the waterfall had been falling into, and two icebergs went to sea, one of 153 km² and one of 61.',
@@ -171,9 +171,9 @@ const nansen: Fall = {
   ],
   technical: [
     {
-      title: 'How high is the edge?',
+      title: 'The most the edge can be',
       text: [
-        'None of the papers gives the height of the fall. You can work out what it can be at most. Ice weighs about 917 kg/m³ and sea water about 1,027, so a floating slab shows a little more than a tenth of its thickness. For 200 m that is 21 m. If the crack is open down to the sea, the river falls at most that far, and less if it has cut into the ice first.',
+        'We found no measured height for the fall. You can work out what it can be at most. Ice weighs about 917 kg/m³ and sea water about 1,027, so a floating slab shows a little more than a tenth of its thickness. For 200 m that is 21 m. If the crack is open down to the sea, the river falls at most that far, and less if it has cut into the ice first.',
       ],
     },
   ],
