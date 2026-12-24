@@ -1,78 +1,22 @@
 import { herdOf, landOf, seedOf, standsAt, strollFrom, type Deer, type Land } from '../gpu/deer-sites'
 import { rigOf } from '../gpu/deer-rig'
-import { CameraRig } from '../sim/camera'
 import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import { bare, coverOf, inside, open, openingShots, type Point, type Shot } from './opening-view'
 
-/** Width over height: a phone held upright, and a computer. */
-export const pictureShapes = [390 / 844, 1440 / 900] as const
-/** How close to the edge of the picture a whole deer comes. */
-const edge = .95
-type Point = readonly [x: number, y: number, z: number]
-type Shot = Pick<CameraRig, 'vp' | 'camera'>
-
-/** The picture a scene opens with, in each shape. */
-export function openingShots(s: Settings, terrain: Terrain): Shot[] {
-  return pictureShapes.map((aspect) => {
-    const rig = new CameraRig()
-    rig.frame(s)
-    rig.arrival = s.settle
-    rig.reducedMotion = true
-    rig.update(aspect, s.fov, 0, s, terrain)
-    return rig
-  })
-}
-const inside = ({ vp: { elements: e } }: Shot, [x, y, z]: Point) => {
-  const w = edge * (e[3] * x + e[7] * y + e[11] * z + e[15])
-  return Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) < w && Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) < w
-}
-/** Nothing of the ground, nothing solid on it and no falling water is in between. */
-function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { ground, clear, splash }: Land) {
-  const far = Math.hypot(eye.x - x, eye.z - z)
-  for (let gone = .5; gone < far; gone += .2) {
-    const t = gone / far, px = x + (eye.x - x) * t, pz = z + (eye.z - z) * t, over = y + (eye.y - y) * t - ground(px, pz)
-    if (over < 0 || (over < 2.4 && !clear(px, pz, 0))) return false
-    if (pz < splash.front && px > splash.left - .3 && px < splash.right + .3) return false
-  }
-  return true
-}
 /** From rump to nose and from the hooves to the tips of the antlers. */
 function outline({ x, y, z, size, animal, heading }: Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading'>): Point[] {
   const tall = size * rigOf(animal).at.bladeL[1], sin = Math.sin(heading), cos = Math.cos(heading), top = animal.role === 'male' ? 2.1 : 1.55
   return [[-.55, .1], [.4, .1], [-.55, 1.1], [.85, top]].map(([fore, up]) => [x + fore! * tall * sin, y + up! * tall, z + fore! * tall * cos])
 }
-/** How far the spray drifts from the foot of the falls, in meters. */
-const drift = .9
-/** How high plants and spray stand over each cell of the ground, in the amounts of now. */
-export function coverOf(s: Settings, terrain: Terrain, { splash: { left, right, front } }: Land) {
-  const tops = new Map<number, number>(), { spacing } = terrain, spray = Math.min(1.5, s.spray / 60)
-  if (s.foliage) for (const { x, z, top, wide, kind, from } of terrain.plants ?? []) if (from < (kind === 'foreground' ? s.foreground : s[kind] / 100)) {
-    const hemp = kind === 'hemp', reach = .9 * wide * (hemp ? s.hempLeaf : 1), ground = terrain.at(x, z), height = (top - ground) * (hemp ? s.hempHeight : 1)
-    for (let i = -reach; i <= reach; i += spacing) for (let j = -reach; j <= reach; j += spacing) if (i * i + j * j <= reach * reach) {
-      const cell = terrain.cell(x + i, z + j)
-      tops.set(cell, Math.max(ground + height, tops.get(cell) ?? -Infinity))
-    }
-  }
-  return (x: number, z: number) => Math.max(tops.get(terrain.cell(x, z)) ?? -Infinity,
-    x > left - drift && x < right + drift && z < front + drift ? spray : -Infinity)
-}
-
 type Standing = Parameters<typeof outline>[0]
 /** Whether a picture has all of a deer in it, from head to hoof. */
 export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every((point) => inside(shot, point) && open(shot, point, land))
 /** Whether no more than a few leaves or a little spray are in front of its trunk and head. */
-export function isPlain({ camera: { position: eye } }: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
+export function isPlain(shot: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
   const [, , , nose] = outline(deer), trunk: Point = [deer.x, deer.y + .75 * deer.size * rigOf(deer.animal).at.bladeL[1], deer.z]
-  return [nose!, trunk].every(([x, y, z]) => {
-    const far = Math.hypot(eye.x - x, eye.z - z), step = .1
-    let hidden = 0
-    for (let gone = .3; gone < far && hidden < .25; gone += step) {
-      const t = gone / far
-      if (cover(x + (eye.x - x) * t, z + (eye.z - z) * t) > y + (eye.y - y) * t) hidden += step
-    }
-    return hidden < .25
-  })
+  return [nose!, trunk].every((point) => bare(shot, point, cover))
 }
 /** What the pictures show of a deer: one for each that has all of it, and one
  * more where no plant and no spray is in the way. Nought unless that is more than `least`. */

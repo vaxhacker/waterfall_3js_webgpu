@@ -40,8 +40,11 @@ export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60
 const fromTheLeft = [-.48, .62, .62] as const
+/** Daylight on the things of a window, and whether far ones fade in its air. */
+export interface WindowAir { readonly day: number, readonly haze: boolean }
+const daytime: WindowAir = { day: .72, haze: true }
 // Where the shaders keep each number that a second picture changes.
-const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299, softAt = 573, blurAt = 782, smoothAt = 3875
+const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, hazeAt = 271, barsAt = 154, patternAt = 180, blendAt = 299, softAt = 573, blurAt = 782, smoothAt = 3875
 
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
@@ -62,7 +65,7 @@ export class WindowStage {
   /** Sets the camera and daylight, so the things read the same in every scene.
    * `sun` points at it, and without `shade` nothing is in the shade.
    * False when the last picture had the very same numbers. */
-  light(frame: WindowFrame, camera: Camera, width: number, height: number, sun: readonly [number, number, number] = fromTheLeft, shade?: WindowShade) {
+  light(frame: WindowFrame, camera: Camera, width: number, height: number, sun: readonly [number, number, number] = fromTheLeft, shade?: WindowShade, air = daytime) {
     const { values, vp } = this
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -75,7 +78,8 @@ export class WindowStage {
     // The space of the scene can be bent or folded. These things stand in a straight one.
     values[bendAt] = 0
     values[patternAt] = 0
-    values[dayAt] = .72
+    values[dayAt] = air.day
+    if (!air.haze) values[hazeAt] = 0
     values[detailAt + 1] = frame.mesh
     values[detailAt + 2] = 0
     values[detailAt + 3] = 0
