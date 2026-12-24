@@ -78,7 +78,7 @@ class WindDrone extends StrikePanel {
     if (event.button !== 0 || this.drag || !event.isPrimary) return
     const target = event.currentTarget as HTMLElement
     target.setPointerCapture(event.pointerId)
-    this.drag = { id: event.pointerId, vowel: this.settings.audioDidgeridooVowel, breath: this.settings.audioDidgeridooBreath }
+    this.drag = { id: event.pointerId, vowel: this.own.audioDidgeridooVowel, breath: this.own.audioDidgeridooBreath }
     this.move(event)
   }
   private up(event: PointerEvent) {
@@ -87,7 +87,7 @@ class WindDrone extends StrikePanel {
   private key(event: KeyboardEvent) {
     if (event.metaKey || event.altKey || event.ctrlKey) return
     const delta = event.shiftKey ? 10 : 1
-    let vowel = this.settings.audioDidgeridooVowel, breath = this.settings.audioDidgeridooBreath
+    let vowel = this.own.audioDidgeridooVowel, breath = this.own.audioDidgeridooBreath
     switch (event.key) {
       case 'ArrowLeft': vowel -= delta; break
       case 'ArrowRight': vowel += delta; break
@@ -106,8 +106,7 @@ class WindDrone extends StrikePanel {
     this.changeMouth(percent(vowel), percent(breath))
   }
   private changeMouth(vowel: number, breath: number) {
-    if (vowel === this.settings.audioDidgeridooVowel && breath === this.settings.audioDidgeridooBreath) return
-    this.tune({ audioDidgeridooVowel: vowel, audioDidgeridooBreath: breath })
+    this.editOwn({ audioDidgeridooVowel: vowel, audioDidgeridooBreath: breath })
   }
   private hit(event: PointerEvent) {
     if (event.button !== 0 || this.blocked) return

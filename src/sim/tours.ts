@@ -15,6 +15,8 @@ import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings 
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
+import { readIntro, type Intro } from './tour-intro'
+import { intros } from './tour-intros'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -29,6 +31,8 @@ export interface Tour {
   /** The tour that follows. `loop` is off then, so a version that does not
    * know this opens the tour and rests at its end. */
   after?: AfterTour | undefined
+  /** Its title. Versions that do not know this open the tour without one. */
+  intro?: Intro | undefined
   cues: Cue[]
   openMacros?: boolean
   /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
@@ -50,6 +54,7 @@ export type FollowAction = (typeof followActions)[number]
 export const followAction = ({ loop, after }: Follow): FollowAction =>
   after ? (after.tour === undefined ? 'Random' : 'Another tour') : loop ? 'Loop' : 'Stop'
 export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
+export const withIntro = ({ intro: old, cues, ...tour }: Tour, intro: Intro | undefined): Tour => ({ ...tour, ...(intro && { intro }), cues })
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
@@ -710,7 +715,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
 // Master level is the listener's choice across the entire factory library.
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
-  ...tour,
+  ...withIntro(tour, intros[tour.name]),
   cues: tour.cues.map((source) => {
     // Taking a cue apart would read its settings.
     source.keepVolume = true
@@ -786,13 +791,15 @@ function validateTour(data: unknown, compact = false): Tour {
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch), false) : stop
   })
-  return { name: data.name.trim(), ...readFollow(data), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
+  const intro = 'intro' in data ? readIntro(data.intro) : undefined
+  return { name: data.name.trim(), ...readFollow(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  if (a.name !== b.name || JSON.stringify(readFollow(a)) !== JSON.stringify(readFollow(b)) || a.cues.length !== b.cues.length) return false
+  const frame = (tour: Tour) => JSON.stringify([readFollow(tour), readIntro(tour.intro)])
+  if (a.name !== b.name || a.cues.length !== b.cues.length || frame(a) !== frame(b)) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
   // One stop at a time and compact, so that a long tour never writes out all
@@ -803,6 +810,9 @@ export function sameTour(a: Tour, b: Tour) {
   return compactTour(a).cues.every((stop, i) =>
     JSON.stringify(stop) === JSON.stringify(others[i]) || normalized(stop) === normalized(others[i]))
 }
+
+/** The same tour, whatever its title and follow action. */
+export const sameStops = (a: Tour, b: Tour) => sameTour(withIntro(withFollow(a, b), b.intro), b)
 
 // Taking a stop apart would build all of its settings.
 const withoutSettings = (stop: Cue) =>
@@ -969,6 +979,8 @@ export class TourPlayer {
   /** On the way back from the last scene to the first. */
   wrapping = false
   private lastAttack: number | undefined
+  /** Another one each time a tour starts at its beginning, for its title. */
+  start: object | undefined = {}
   /** Picked in the Tours window and not started yet. */
   cued = false
   /** Another one led to this at random. */
@@ -1098,6 +1110,7 @@ export class TourPlayer {
   }
   /** Flow into the first scene from whatever is on screen. */
   enter(entrance: SlideOptions, elapsed = 0) {
+    this.start = {}
     this.entrance = entrance
     this.index = -1
     this.elapsed = elapsed

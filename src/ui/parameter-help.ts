@@ -26,6 +26,10 @@ for (const [path, fields] of Object.entries(settingLocations)) {
 // Some sections have no direct fields, or need a prerequisite or an
 // explanation of which signal they affect more than a list of controls.
 const groupNotes: Record<string, string> = {
+  Fluid: 'Shape the falls, adjust the current and ripples, or trace the flow with dye. Set up pouring and skipping stones here.',
+  World: 'Set the landscape, sky, plants, animals and lights. Find Wet patterns and branching vines here.',
+  Motion: 'Set the simulation rate, air currents, foliage motion and wave patterns.',
+  Render: 'Adjust print effects, lens flare and quality.',
   'A Wizard’s Palace': 'Build a palace over the falls or float a wizard’s hat in any open pool. Each can be switched off independently.',
   'Scene recipe': 'See the settings changed from defaults, with their saved values before animation.',
   'Waterfall designer': 'Choose a shape, reverse the flow or adjust the width and twist of the falling sheet.',

@@ -19,9 +19,9 @@ export abstract class ToolControls extends SettingsPanel {
     return this.inline ? nothing : html`<tool-trace slot="scope" .kind=${kind} .settings=${this.settings}></tool-trace>`
   }
 
-  protected primarySliders(...keys: Parameter[]) {
-    const fields = this.sliders(...keys)
-    return this.inline ? fields : html`<div class="tool-bank" slot="primary">${fields}</div>`
+  /** Controls that follow the dials: under them, or beside them in a wide window. */
+  protected bank(...controls: unknown[]) {
+    return this.inline ? controls : html`<div class="tool-bank" slot="bank">${controls}</div>`
   }
 
   protected toolDials(...keys: Parameter[]) {
@@ -45,6 +45,7 @@ export class ToolFace extends LitElement {
     return html`<section aria-label=${this.heading} class=${this.inline ? '' : 'face'}>
       ${this.inline ? html`<slot></slot>` : html`
         <div class="primary"><slot name="scope"></slot><slot name="primary"></slot></div>
+        <slot name="bank"></slot>
         <div class="controls"><slot></slot></div>
       `}
     </section>`

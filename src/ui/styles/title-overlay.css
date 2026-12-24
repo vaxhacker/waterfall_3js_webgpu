@@ -1,4 +1,4 @@
-/* The padding keeps names clear of the bars and of the buttons above or below
+/* The padding keeps titles clear of the bars and of the buttons above or below
    them. It follows .info and .corner in layout.css, which also has the rules
    for the A/B strip, Present and a stream. */
 :host { position: fixed; inset: 0; box-sizing: border-box; padding-block: 76px 100px; pointer-events: none; contain: strict; }

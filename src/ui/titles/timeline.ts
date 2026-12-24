@@ -1,8 +1,8 @@
-/** One showing of a name, on a clock that a hidden page keeps too. */
+/** One showing of a title, on a clock that a hidden page keeps too. */
 export interface Showing {
   /** When it starts to appear, in milliseconds. */
   readonly from: number
-  /** Seconds it rests once it is all there. Infinity stays on. */
+  /** Seconds it rests once it is all there. */
   readonly hold: number
   /** When it was asked to leave before its time. */
   readonly cut?: number | undefined
@@ -19,10 +19,10 @@ export interface Moment {
   readonly gone: number
 }
 
-/** Whoever draws the next scene is already moving, so an early exit is brisk. */
+/** What comes next is already moving, so an early exit is brisk. */
 const briskly = 0.45
 
-/** When it starts to go, or Infinity. */
+/** When it starts to go. */
 export function leavesAt({ from, hold, cut }: Showing, { enter }: Pace) {
   return Math.min(from + (enter + hold) * 1000, cut ?? Infinity)
 }

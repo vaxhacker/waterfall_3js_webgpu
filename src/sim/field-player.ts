@@ -1,4 +1,4 @@
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import { fieldRegion, type FieldDesign } from './field-design'
 import { createFieldMonitor, type FieldClip, type FieldReading } from './field-monitor'
 import type { FieldLibrary } from './field-library'
@@ -43,7 +43,7 @@ export function createFieldPlayer(nodes: VoiceNodes, shelf: FieldLibrary, field:
       // continuous. Retire even if the editor is hidden or the cue ends.
       set(gate.gain, 1, .016)
       set(previous.gate.gain, 0, .016)
-      retiring.set(previous, atAudioTime(ctx, ctx.currentTime + .16, () => {
+      retiring.set(previous, afterFade(ctx, 0.16, () => {
         retiring.delete(previous)
         previous.player.disconnect()
       }))

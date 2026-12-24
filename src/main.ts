@@ -4,7 +4,7 @@ import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
-import { applyPatch, isolatedAudioEdit } from './sim/recipe'
+import { applyPatch, finitePatch, isolatedAudioEdit } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
@@ -46,6 +46,7 @@ import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
 import type { SettingsExplorer } from './ui/settings-explorer'
+import { readPlace, writePlace } from './ui/explorer-place'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
@@ -55,15 +56,16 @@ import { EditHistoryController, type Arrival, type EditedScene, type HistoryShel
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
-import { fleeting, SceneTitles } from './ui/titles/scene-titles'
 import { streamTitles } from './ui/titles/stream-titles'
+import { TitlePreview } from './ui/titles/title-preview'
+import { TourTitles } from './ui/titles/tour-titles'
 import './ui/title-overlay'
 import './ui/deer-grip'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
-import { heldInSimulation, simulationEntry, takenOver } from './ui/simulation-entry'
+import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
 import { SettingGlides, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
@@ -82,13 +84,16 @@ import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
 import { offerTools } from './webmcp/register'
 import type { AgentHost, View } from './webmcp/tools'
-import { plainText, readCredit } from './sim/shared-document'
+import { plainText } from './sim/plain-text'
+import { readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { leftBehind, reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import { joinTours, randomTour } from './sim/next-tour'
 import { RandomScenes } from './sim/random-scene'
+import type { Intro } from './sim/tour-intro'
 import {
   readTourEntry,
+  sameStops,
   sameTour,
   TourPlayer,
   tours,
@@ -103,7 +108,7 @@ import {
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { cueChooser, findTour, keepFollow, tourAfter, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
+import { cueChooser, isListed, keepFollow, tourAfter, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
@@ -121,7 +126,6 @@ import { shellStyles } from './ui/style'
 import './ui/pour'
 import './ui/skipping'
 import './ui/tip'
-import './ui/inspector'
 import './ui/studio-window'
 import { sensorRoute } from './ui/sensor-layout'
 import type { SensorStudio } from './ui/sensor-studio'
@@ -183,8 +187,7 @@ const help = [
   ['Hold or resume tour', 'T'],
   ['Leave presentation view', 'Esc'],
   ['Show equations', 'M'],
-  ['Simulation settings', 'N'],
-  ['Explorer · every setting, tags and changes', 'Y'],
+  ['Explorer · every setting, tags and changes', 'N · Y'],
   ['Open the setting on an Explorer row', 'Shift Enter'],
   ['Scene macros', 'K'],
   ['Channel mixer', 'L'],
@@ -207,6 +210,14 @@ const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
+
+/** What the scene hands to every open window. */
+interface WindowView {
+  live: Settings
+  base: Settings
+  frame: () => Settings
+  scene: string | number
+}
 
 export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
@@ -282,7 +293,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     worked: () => {
       const { onScreen, tour: player } = this
       return onScreen.some(({ edited }) => edited) || (this.blended && !onScreen.every(({ shared }) => shared)) ||
-        (!!player && !player.tour.shared && !findTour(player.tour))
+        (!!player && !player.tour.shared && !isListed(player.tour))
     },
     session: () => {
       const state = this.snapshot()
@@ -440,14 +451,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private magnifying = false
   private loupeSettings = { ...loupeDefaults }
   private helpSection: 'Controls' | 'Changes' | 'Credits' = 'Controls'
-  private panel = !small()
-  private panelFront = false
   private math = false
   private macrosOpen = false
   private mixerOpen = false
   private inputOpen = false
-  private explorerOpen = false
+  private explorerOpen = !small() && !readPlace().closed
+  /** Explorer is one column at the right, not the wide window. */
+  private explorerNarrow = readPlace().narrow
   private inputScene: SceneOwner = {}
+  /** What the open windows were given last, while they are out of sight. */
+  private held: WindowView | undefined
   /** The mix that a performance score set aside. */
   private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
@@ -460,23 +473,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
       streamNote: this.broadcast.message,
     }
   })
-  /** Names of scenes over the picture. The stream lays them over its own. */
-  private readonly titles = new SceneTitles(this, () => {
+  /** The titles of tours over the picture. The stream lays them over its own. */
+  private readonly titles = new TourTitles(this, () => {
     const { lab, tour } = this
     return {
-      ready: lab.ready, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: tour?.cued ? undefined : tour?.tour.name,
-      fleeting: !!tour && fleeting(tour.tour),
+      ready: lab.ready, start: tour?.cued ? undefined : tour?.start, intro: tour?.tour.intro,
       moving: lab.switching || this.track.active || this.destination !== null || !!tour?.departing || this.blended,
-      calm: this.calm.matches,
+      paused: lab.sim.paused, calm: this.calm.matches,
     }
   })
+  private readonly titlePreview = new TitlePreview(this, this.titles, () => this.canvas)
   private colorOpen = false
   private timelineOpen = false
   private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
   private pickDestination = ''
   private lastRamp: readonly string[] | undefined
   private lastColor: string | undefined
-  private foreground: StudioId | InstrumentId = 'macros'
+  private foreground: StudioId | InstrumentId = this.explorerOpen ? 'explorer' : 'macros'
   private apps = new Set<InstrumentId>()
   private readonly readSignalTime = () => this.lab.sim.signalTime
   private readonly readSimTime = () => this.lab.sim.time
@@ -687,7 +700,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!tour.openMacros) return
     this.macrosOpen = true
     this.foreground = 'macros'
-    this.panelFront = this.hiddenUI = false
+    this.hiddenUI = false
   }
   /** Whether anything someone else made is on screen or on its way there. */
   private get fromOthers() {
@@ -787,7 +800,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const player = this.tour, picker = this.followPicker
     if (picker) this.menu(null)
     if (picker?.editor) return picker.editor.follow(tour)
-    const live = !!player && sameTour(withFollow(player.tour, tour), tour)
+    const live = !!player && sameStops(player.tour, tour)
     if (live) player.setFollow(tour)
     // Whoever changes a tour that came at random means this one time.
     if (!live || !player.atRandom) keepFollow(tour)
@@ -1049,7 +1062,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
-    // stats and theme, and changes inspector ownership at the midpoint.
+    // stats and theme, and Explorer changes sides at the midpoint.
     refreshMix()
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
@@ -1470,6 +1483,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
           throw Error('Unavailable cue')
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         player.cued = !!state.cued
+        // It goes on where it was. One that still waits to start has its title.
+        if (!player.cued) player.start = undefined
         this.tour = player
         this.presenting = !!state.presenting
         if (state.entering) this.enterTour(true)
@@ -1489,6 +1504,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
     }
     this.macrosOpen = state.macrosOpen ?? (!!this.tour?.tour.openMacros && !this.presenting)
+    // Escape closes the window in front, so that has to be one that is open.
+    if (this.foreground === 'macros' && !this.macrosOpen) this.foreground = this.remainingWindow()
     this.resumeHint('Scene restored')
   }
   private resumeHint(message: string, level?: Level, cause?: unknown) {
@@ -1496,11 +1513,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   constructor() {
     super()
+    try {
+      // The choices of LEGEND, an app of version 1.5. Tours have their titles now.
+      localStorage.removeItem('cascade.legend.v1')
+    } catch {
+      // Private windows refuse.
+    }
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
     // A route editor in any window should name the connected input's lanes.
-    this.addEventListener('open-simulation', e => void this.sectionFromInstrument(e as CustomEvent<Field>))
-    this.addEventListener('open-explorer', e => void this.jumpInto('explorer', (e as CustomEvent<Field>).detail,
-      (panel, field) => panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field)))
+    for (const type of ['open-explorer', 'open-section']) this.addEventListener(type, e => void this.openExplorer(e as CustomEvent<Field>))
+    this.addEventListener('explain-setting', e => this.guide((e as CustomEvent<string>).detail))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
     this.addEventListener('pointerdown', (e) => {
@@ -1711,7 +1733,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private menu(name: Popup, e?: MouseEvent) {
     this.helpSection = 'Controls'
-    if (name) this.panelFront = false
     if (name && this.probing) this.toggleProbe()
     const { editor } = this.followPicker ?? {}
     this.followPicker = undefined
@@ -1749,32 +1770,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.popup = null
     this.updateLayout()
   }
-  private togglePanel() {
-    if (this.panel) this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.rememberScroll()
-    this.panel = !this.panel
-    this.panelFront = this.panel
-    if (this.panel) {
-      this.hiddenUI = false
-      if (small()) this.math = false
-      if (this.probing && (small() || this.colorPicking)) this.toggleProbe()
-      this.menu(null)
-    }
-    // The inspector is an overlay. Leave even a paused scene's last GPU
-    // frame untouched, including any in-progress temporal accumulation.
-    this.requestUpdate()
-    void this.updateComplete.then(() => {
-      if (this.panel) this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.motion.focus()
-      else this.renderRoot.querySelector('studio-launch[kind=simulation]')?.shadowRoot?.querySelector('button')?.focus({preventScroll:true})
-    })
-  }
   private raiseStudio = (event: Event) => {
     const id = (event.currentTarget as HTMLElement).id
-    if (id === 'simulation') {
-      if (this.panelFront) return
-      this.panelFront = true
-      this.requestUpdate()
-    } else if ((id === 'input' || id === 'macros' || id === 'mixer' || id === 'color' || id === 'timeline' || id === 'explorer' || isInstrument(id)) && (this.foreground !== id || this.panelFront)) {
-      this.panelFront = false
+    if ((id === 'input' || id === 'macros' || id === 'mixer' || id === 'color' || id === 'timeline' || id === 'explorer' || isInstrument(id)) && this.foreground !== id) {
       this.foreground = id
       this.requestUpdate()
     }
@@ -1793,7 +1791,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The material preview applies the blend once, after modulation.
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
-      .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .titles=${id === 'legend' ? this.titles : undefined} .history=${id === 'history' ? this.edits.history : undefined}
+      .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readLand=${this.readLand} .readQuench=${this.readQuench}
@@ -1842,7 +1840,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // clearing an unrelated notice that has arrived in the meantime.
     this.dismissHint(this.guidance)
     this.guidance = ''
-    const fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
+    const fromExplorer = this.explorerOpen && this.foreground === 'explorer'
     this.fromExplorer = fromExplorer
     return this.jumps.run(place, async (current) => {
       ringJump(fromExplorer)
@@ -1867,7 +1865,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private async showInstrumentAt(id: InstrumentId, field: Field | undefined, current: () => boolean) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
     this.menu(null)
-    this.hiddenUI = this.panelFront = false
+    this.hiddenUI = false
     this.apps = new Set(this.apps).add(id)
     this.achievements.progress.collect('app', id)
     this.foreground = id
@@ -1903,7 +1901,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (drifted) return this.landed(field, drifted)
       // The windows edit the active A/B side, so its own switches decide
       // which control stands in for a setting that is out of play.
-      const { focus, hint } = (takenOver(field, this.editable) ? simulationEntry : instrumentEntry)(field, this.editable)
+      const { focus, hint } = (takenOver(field, this.editable) ? settingEntry : instrumentEntry)(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
       // The radio that enables the river is intentionally unchecked on Direct feed.
@@ -1957,26 +1955,40 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!found) this.missed(field)
     else if (typeof found === 'string') this.guide(found)
   }
-  private sectionFromInstrument(event: CustomEvent<Field>) {
+  /** Every setting has a place in Explorer. While an app holds the choice that
+   * gives this one back, that app is the way in. */
+  private openExplorer(event: CustomEvent<Field>) {
     if (takenOver(event.detail, this.editable)) return this.instrumentFromSearch(event)
-    return this.runJump('simulation', (current) => this.openSection(event, current))
-  }
-  private async openSection(event: CustomEvent<Field>, current: () => boolean) {
-    if (!this.panel) this.togglePanel()
-    this.panelFront = true
-    this.requestUpdate()
-    await this.updateComplete
-    const panel = this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')
-    const hint = await panel?.openSection(event)
-    if (hint && current()) this.guide(hint)
+    return this.jumpInto('explorer', event.detail, (panel, field) => panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field))
   }
   private instrumentFromSearch(event: CustomEvent<Field>) {
     const id = takenOver(event.detail, this.editable) ?? appFor(event.detail, this.editable)
     if (id) void this.openInstrument(id, event.detail)
-    else if (heldInSimulation(event.detail, this.editable)) void this.sectionFromInstrument(event)
+    else if (heldInExplorer(event.detail, this.editable)) void this.openExplorer(event)
   }
   private remainingWindow(): StudioId | InstrumentId {
-    return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen ? 'explorer' : 'macros')
+    return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen && !this.macrosOpen ? 'explorer' : 'macros')
+  }
+  /** One column beside the falls. It is part of the desk, so Escape leaves it
+   * open and it takes no focus from a window that closes. */
+  private get explorerDocked() {
+    return this.explorerOpen && this.explorerNarrow && !small()
+  }
+  /** The window that Escape closes. */
+  private get closable() {
+    const docked = this.explorerDocked
+    if (!this.inputOpen && !this.macrosOpen && !this.mixerOpen && !this.colorOpen && !this.timelineOpen && !this.apps.size && (docked || !this.explorerOpen)) return undefined
+    const { foreground: front } = this
+    const open = isInstrument(front) ? this.apps.has(front) : this[`${front}Open`]
+    return !open || (docked && front === 'explorer') ? this.remainingWindow() : front
+  }
+  /** On a small screen Explorer covers the falls. Step aside for what happens
+   * there, without a note that someone closed it. */
+  private uncover() {
+    if (!small() || !this.explorerOpen) return
+    this.explorerOpen = false
+    if (this.foreground === 'explorer') this.foreground = this.remainingWindow()
+    this.requestUpdate()
   }
   private toggleStudio(id: StudioId | InstrumentId, focus = true) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
@@ -1987,9 +1999,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } else {
       open = !this[`${id}Open`]
       this[`${id}Open`] = open
+      if (id === 'explorer') writePlace({ closed: !open })
     }
     if (open) {
-      this.panelFront = false
+      if (id === 'explorer' && small()) this.math = false
       this.foreground = id
       this.achievements.progress.collect('app', id)
     }
@@ -2007,18 +2020,22 @@ export class CascadeLab extends LitElement implements HistoryShell {
         return
       }
       const active = this.renderRoot.querySelector<StudioWindow>('#'+this.foreground)
-      if (active) return active.focusHandle()
+      if (active && (open || this.foreground !== 'explorer' || !this.explorerDocked)) return active.focusHandle()
       if (id !== 'macros' && id !== 'explorer')
         return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
-      const key = id === 'macros' ? 'K' : 'Y'
-      const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)
+      const target = panel?.shadowRoot?.querySelector('button')
       ;(target?.getClientRects().length ? target : this.canvas).focus({preventScroll: true})
     })
   }
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
   private toggleExplorer = () => this.toggleStudio('explorer')
+  private resizeExplorer = ({ detail: narrow }: CustomEvent<boolean>) => {
+    this.explorerNarrow = narrow
+    writePlace({ narrow })
+    this.requestUpdate()
+  }
   private async openInput(destination: InputDestination) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
@@ -2041,7 +2058,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleMixer = () => this.toggleStudio('mixer')
   private toggleColor = () => this.toggleStudio('color')
   private async showStudio(id: StudioId) {
-    this.panelFront = false
     if (this.probing && small()) this.toggleProbe()
     if (!this[`${id}Open`]) this.toggleStudio(id)
     else {
@@ -2068,6 +2084,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (tour) panel?.querySelector<TourEditor>('tour-editor')?.open(tour)
     })
   }
+  private showIntro = ({ detail, currentTarget }: CustomEvent<Intro>) => {
+    const editor = currentTarget as TourEditor
+    this.titlePreview.show(detail, () => editor.focusIntro())
+  }
   private draftScene = (event: CustomEvent<{ index: number; scene: string }>) => {
     const editor = event.currentTarget as TourEditor
     const { index, scene } = event.detail
@@ -2083,6 +2103,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.resetTrack()
     this.presenting = false
     this.tour = new TourPlayer(tour)
+    if (index || offset) this.tour.start = undefined
     if (starting && !detail.paused) this.showTourMacros(tour)
     else if (starting) this.pendingMacroPlay = !!tour.openMacros
     this.jumpToCue(index, offset)
@@ -2119,7 +2140,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   })
   private async showMath(e?: MouseEvent) {
     this.math = !this.math
-    if (this.math && small()) this.panel = false
+    if (this.math) this.uncover()
     this.updateLayout()
     if (e?.detail) return
     await this.updateComplete
@@ -2137,7 +2158,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (this.lab.sim.paused) this.lab.step()
     this.lab.invalidate()
   }
-  // Buttons inside the Simulation folders, wherever those are on show.
+  // Buttons inside the folders of Explorer.
   private restartRecipe = () => {
     const owner = this.sceneOwner
     // Restarting halfway through a morph keeps the blend, and the blend is
@@ -2154,7 +2175,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { camera } = this.lab.camera
     // The part of the picture that no open window covers, with room for the falls on their right. On a phone they cover all of it.
     let left = -.92, right = .92
-    if (!small()) for (const panel of this.renderRoot.querySelectorAll(':is(flow-inspector, studio-window):not([folded], [hidden])')) {
+    if (!small()) for (const panel of this.renderRoot.querySelectorAll('studio-window:not([folded], [hidden])')) {
       const box = panel.getBoundingClientRect(), from = 2 * box.left / innerWidth - 1.08, to = 2 * box.right / innerWidth - .96
       if (from + to < 0) left = Math.max(left, to)
       else right = Math.min(right, from)
@@ -2221,7 +2242,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private change = (e: CustomEvent<Partial<Settings>>) => {
-    const patch = unlinkRiver(this.editable, e.detail, this.lab.sim.works)
+    const patch = unlinkRiver(this.editable, finitePatch(e.detail), this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
@@ -2292,7 +2313,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.followSky(e)
   }
   private loupeObstacles = () =>
-    this.renderRoot.querySelectorAll('.top, .info, .dock, .corner, studio-window:not([hidden]), flow-inspector:not([floating])')
+    this.renderRoot.querySelectorAll('.top, .info, .dock, .corner, studio-window:not([hidden])')
   private changeLoupe = (e: CustomEvent<Partial<LoupeSettings>>) => {
     this.loupeSettings = { ...this.loupeSettings, ...e.detail }
     this.requestUpdate()
@@ -2314,7 +2335,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (this.presenting || (this.lab.crossfader && !this.mixCollapsed) || !this.lab.ready) return
     if (this.probing) this.toggleProbe()
-    if (small() && this.panel) this.togglePanel()
+    this.uncover()
     this.hiddenUI = false
     this.lab.keys.clear()
     this.message = ''
@@ -2332,7 +2353,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.stopLoupe()
     if (this.probing) this.toggleProbe()
     this.lab.tool = tool
-    if (small() && this.panel) this.togglePanel()
+    this.uncover()
     if (gesture === 'hold') {
       this.message = ''
       void this.openInstrument(toolIds[tool])
@@ -2524,7 +2545,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else if (this.magnifying && !this.popup) this.toggleLoupe()
       else if (this.hiddenUI) this.hide()
       else if (this.presenting && !this.popup) this.exitPresentation()
-      else if (!this.popup && (this.inputOpen || this.macrosOpen || this.mixerOpen || this.colorOpen || this.timelineOpen || this.explorerOpen || this.apps.size)) this.toggleStudio(this.foreground)
+      else if (!this.popup && this.closable) this.toggleStudio(this.closable)
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
       } else if (!this.popup && this.math) void this.showMath()
@@ -2597,8 +2618,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
         if (!e.repeat) this.hide()
         break
       case 'n':
-        if (!e.repeat && !this.presenting) this.togglePanel()
-        break
       case 'y':
         if (!e.repeat && !this.presenting) this.toggleExplorer()
         break
@@ -2759,8 +2778,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
-        ${this.presenting ? nothing : html`<studio-launch kind="simulation" .settings=${live} .expanded=${this.panel}
-          @toggle-window=${this.togglePanel}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
           @toggle-window=${this.toggleExplorer}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu(live)}
@@ -2971,8 +2988,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
     const clearView = this.probing && (!!this.colorPicking || small())
-    // Only full-screen pickers and Help need to hide the other windows.
-    const cover = this.popup === 'presets' || this.popup === 'tours' || this.popup === 'help'
+    // Only full-screen pickers, Help and Show now hide the other windows. A
+    // title needs the readouts at the side out of its way as well.
+    const aside = this.titlePreview.on
+    const cover = aside || this.popup === 'presets' || this.popup === 'tours' || this.popup === 'help'
+    // Open windows stay as they were left, with their page, search and place.
+    const away = cover || this.hiddenUI || this.presenting
     // A/B panels edit the selected side. Share its sampled settings only
     // within this render. Liquid editors need the pre-mixture values too.
     let sampled: Settings | undefined
@@ -2984,6 +3005,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return sampled
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
+    const now: WindowView = { live, base: this.editable, frame: editFrame,
+      scene: lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index }
+    // A window that nobody can see keeps what it had. A morph brings new
+    // settings with every picture, and each would draw every hidden window.
+    if (away) this.held ??= now
+    else this.held = undefined
+    const seen = this.held ?? now
     updateWindowStyle(this.style, live, this.renderRoot)
     this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
@@ -3112,14 +3140,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
           <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
+            @show-intro=${this.showIntro}
             @pick-next=${({ currentTarget }: Event) => { const editor = currentTarget as TourEditor; this.pickNext(editor.draft, editor) }}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
-      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
+      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer" ?narrow=${this.explorerNarrow}
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader} .ready=${lab.ready}
+          <settings-explorer .narrow=${this.explorerNarrow} @resize-explorer=${this.resizeExplorer} .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
@@ -3173,72 +3202,46 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       ></preset-browser>`
                     : nothing
                 }
-                ${cache(
-                  this.panel
-                    ? html`<flow-inspector id="simulation" .floodMonitor=${sim} ?front=${this.panelFront}
-                        @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
-                        @open-color=${this.openColor}
-                        @open-apps=${this.instrumentFromSearch}
-                        @open-instrument=${this.showInstrument}
-                        @open-macros=${this.openMacros}
-                        @open-mixer=${this.openMixer}
-                        .base=${this.editable}
-                        .scene=${presets[this.index]?.name}
-                        @restart-recipe=${this.restartRecipe}
-                        @test-splash=${this.testSplash}
-                        @reset-patterns=${this.resetPatterns}
-                        @test-skip=${this.testSkip}
-                        @hearth-action=${this.hearthAction}
-                        @play-tour=${this.startTour}
-                        .paused=${sim.paused}
-                        .settings=${separate ? editFrame() : live}
-                        @map-lfo=${this.mapLFO}
-                        @route-amount=${this.routeAmount}
-                        @tune=${this.change}
-                        @upstream=${this.goUpstream}
-                        @minimize=${this.togglePanel}
-                        >${lab.crossfader ? html`<span slot="heading">Editing ${lab.crossfader.side}</span>` : nothing}</flow-inspector
-                      >`
-                    : nothing
-                )}
+              `
+      }
                 ${
-                  this.colorOpen && !this.presenting ? html`<studio-window id="color" .heading=${appDirectory.color.title}
+                  this.colorOpen ? html`<studio-window id="color" .heading=${appDirectory.color.title}
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'color'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleColor}
-                      ?hidden=${cover || !!this.colorPicking}>
+                      ?hidden=${away || !!this.colorPicking}>
                     <kolors-mark slot="wordmark"></kolors-mark>
-                    <color-console .base=${this.editable} .sceneKey=${lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index}
-                      .settings=${lab.crossfader ? editFrame() : live}
+                    <color-console .base=${seen.base} .sceneKey=${seen.scene}
+                      .settings=${lab.crossfader ? seen.frame() : seen.live}
                       .reader=${lab.readColorScope} .inkReader=${lab.readInk} .inspectGrade=${lab.previewGrade}
-                      .concealed=${cover || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
+                      .concealed=${away || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
                       @pick-color=${this.beginColorPick}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </color-console>
                   </studio-window>` : nothing
                 }
-                ${cache(this.inputOpen && !this.presenting ? html`<studio-window id="input" heading="Input"
+                ${cache(this.inputOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="input" heading="Input"
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'input'}
                     .subtitle=${lab.crossfader ? 'Editing ' + lab.crossfader.side + ' · Mix ' + Math.round(100 * lab.crossfader.position) + '% B'
                       : presets[this.index]?.name}
-                    @dismiss=${this.toggleInput} ?hidden=${cover}>
+                    @dismiss=${this.toggleInput} ?hidden=${away}>
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
-                      .settings=${lab.crossfader ? editFrame() : live}
+                      .settings=${lab.crossfader ? seen.frame() : seen.live}
                       @play-tour=${this.startTour}
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
-                      @open-section=${this.sectionFromInstrument} @open-macros=${this.openMacros}
+                      @open-macros=${this.openMacros}
                       @open-mixer=${this.openMixer} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </side-chain>
                   </studio-window>` : nothing)}
                 ${
-                  this.mixerOpen && !this.presenting ? html`<studio-window id="mixer" heading="Channel mixer"
+                  this.mixerOpen ? html`<studio-window id="mixer" heading="Channel mixer"
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'mixer'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMixer}
-                      ?hidden=${cover}>
+                      ?hidden=${away}>
                     <sound-mixer
-                      .base=${this.editable} .scene=${lab.crossfader?lab.crossfader.side+':'+lab.crossfader.active.index:lab.index}
+                      .base=${seen.base} .scene=${seen.scene}
                       @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}
                       @rhythm-clock=${(e: CustomEvent<(read: () => number) => void>) =>
                         e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)}
@@ -3246,32 +3249,32 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .audioState=${lab.audio.state} .paused=${sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo} .rig=${lab.camera}
                       @wake-voice=${this.wakeVoice}
-                      .reader=${lab.audio.enabled && !cover ? lab.audio.meterLevels : undefined}
+                      .reader=${lab.audio.enabled && !away ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
-                      .settings=${lab.crossfader ? editFrame() : live}
+                      .settings=${lab.crossfader ? seen.frame() : seen.live}
                       @toggle-audio=${this.sound} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </sound-mixer>
                   </studio-window>` : nothing
                 }
                 ${
-                  this.macrosOpen && !this.presenting ? html`<studio-window id="macros" heading="Scene macros"
+                  this.macrosOpen ? html`<studio-window id="macros" heading="Scene macros"
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'macros'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
-                      ?hidden=${cover}>
+                      ?hidden=${away}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name} .wearing=${this.track.wearing}
                       .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
-                      .base=${this.editable}
-                      .settings=${separate ? editFrame() : live}
+                      .base=${seen.base}
+                      .settings=${separate ? seen.frame() : seen.live}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
                   </studio-window>` : nothing
                 }
-                ${this.presenting ? nothing : repeat(this.apps, id => id, id => html`<studio-window
+                ${repeat(this.apps, id => id, id => html`<studio-window
                     id=${id} class="instrument" ?tool=${isToolApp(id)} ?opaque=${isOpaque(id)} .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
-                    @dismiss=${() => this.toggleStudio(id)} ?hidden=${cover}>
+                    @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : id === 'lisp' ? sceneToken(this.sceneOwner) : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : id === 'lisp' || id === 'stacks' ? sceneToken(this.sceneOwner) : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
@@ -3281,7 +3284,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .readQuench=${this.readQuench}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .readSails=${id === 'wrlds' ? lab.readSails : undefined}
-                      .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
+                      .renderer=${id === 'encascada' && lab.ready && !away && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       .noHdr=${id === 'lisp' && !lab.hdrAvailable ? lab.hdrMessage : undefined}
                       @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
@@ -3290,7 +3293,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
-                      .broadcast=${id === 'onair' ? this.broadcast : undefined} .titles=${id === 'legend' ? this.titles : undefined}
+                      .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined}
                       .readOpenApps=${this.readOpenApps} @open-app=${this.openApp} @close-app=${this.closeApp}
@@ -3314,13 +3317,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && id === 'icicle' ? airState(editFrame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
+                      .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
                   </studio-window>`)}
+      ${
+        this.hiddenUI ? nothing : html`
                 <aside class="info">
-                  ${this.math ? html`<live-math .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                  ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
                     <button
                       class="glass math-button"

@@ -25,7 +25,7 @@ export const traceSeconds = 0.12
 /** Bass player: soft near-sine notes that ring into each other over a faint
  * hum. The long echo joins behind the strip, and `echo` lets notes into it. */
 export const createPanFord: VoiceBuilder = (nodes, destination) => {
-  const { ctx, gain, filter, set, initialize, track } = nodes
+  const { ctx, lead, gain, filter, set, initialize, track } = nodes
   const sources: ConstantSourceNode[] = []
   function line(value: number) {
     const source = track(ctx.createConstantSource())
@@ -85,7 +85,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (closed) return
       if (s.audioPanFord <= 0) return silence()
       // With nothing left to fade, open at once: a ramp would soften the first note.
-      const opening = !current && ctx.currentTime - silentSince > 0.15
+      const opening = !current && ctx.currentTime - silentSince > 0.15 + lead
       current = s
       adjust(tuning.offset, 1200 * Math.log2(fordPitch(s) / reference), 0.03)
       adjust(ground.offset, 1200 * Math.log2(fordRoot(s.audioRoot) / reference), 0.05)
@@ -94,8 +94,9 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const all = s.audioPanFordEcho >= 100
       if (all !== open) {
         open = all
-        echo.offset.cancelScheduledValues(ctx.currentTime)
-        echo.offset.setTargetAtTime(open ? 1 : 0, ctx.currentTime, 0.016)
+        const at = ctx.currentTime + (opening ? 0 : lead)
+        echo.offset.cancelScheduledValues(at)
+        echo.offset.setTargetAtTime(open ? 1 : 0, at, 0.016)
       }
       initialized = true
       if (opening) initialize(output.gain, s.audioPanFord / 100)
@@ -173,8 +174,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         reader?.reed.disconnect()
         output.disconnect()
       }, { once: true })
-      for (const source of sources) source.stop(ctx.currentTime + 0.1)
-      hum.close(ctx.currentTime + 0.1)
+      for (const source of sources) source.stop(ctx.currentTime + lead + 0.1)
+      hum.close(ctx.currentTime + lead + 0.1)
     },
   }
 }

@@ -102,3 +102,27 @@ test('the browser compiler accepts every trimmed module', { skip: !process.env.C
     real.destroy()
   }
 })
+
+// Drivers paste a function in at every call, and compile time follows the result.
+test('the falls and the spray hold one copy of their largest parts', () => {
+  const { modules } = everyModule()
+  const copies = (code, entry) => {
+    const bodies = new Map(code.split(/(?=\bfn \w+\()/).slice(1).map((text) => [/\w+/.exec(text.slice(3))[0], text.slice(text.indexOf('{'))]))
+    const count = {}
+    const paste = (name) => {
+      count[name] = (count[name] ?? 0) + 1
+      for (const [, callee] of bodies.get(name).matchAll(/\b(\w+)\(/g)) if (bodies.has(callee)) paste(callee)
+    }
+    paste(entry)
+    return count
+  }
+  for (const [entry, parts] of [
+    ['fallsFS', ['fallingSheet', 'riverColor', 'turnLight', 'dyeCoat', 'sharedGrade']],
+    ['sprayVS', ['waterSpray']],
+    ['particleFS', ['sharedGrade']],
+  ]) {
+    const { code } = modules.find((module) => module.code.includes(`fn ${entry}(`))
+    const count = copies(code, entry)
+    for (const part of parts) assert.equal(count[part], 1, `${part} in ${entry}`)
+  }
+})

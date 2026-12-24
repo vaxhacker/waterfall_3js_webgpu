@@ -70,13 +70,22 @@ async function open(browser, { width, height, phone = false, calm = false }) {
     await page.mouse.move(x, y)
     await page.mouse.down()
   }
-  const move = async ([x0, y0], [x1, y1]) => {
+  /** To a point, or to a place by its number. Where that is depends on the
+   * boulder in the hand, so it has to be picked up first. A finger holds it above itself. */
+  const move = async ([x0, y0], to) => {
+    if (typeof to === 'number') {
+      await (phone ? touch('touchMove', x0, y0 - 24) : page.mouse.move(x0, y0 - 24))
+      const [x, y] = await place(to)
+      return move([x0, y0 - 24], [x, y + (phone ? 12 : 0)])
+    }
+    const [x1, y1] = to
     for (let i = 1; i <= 12; i++) {
       const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * i / 12
       await (phone ? touch('touchMove', x, y) : page.mouse.move(x, y))
       await wait(12)
     }
     await wait(200)
+    return to
   }
   const up = () => phone ? touch('touchEnd') : page.mouse.up()
   const tap = async (at) => {
@@ -158,20 +167,19 @@ async function hands(t) {
   await wait(300)
   assert.deepEqual(await shapes(), four)
   assert.equal(await said(), 'Four boulders')
-  await drag(await place(0), await place(1))
+  await drag(await place(0), 1)
   assert.deepEqual(await shapes(), ['Dome', 'Round', '·', '·', 'Tooth', '·', 'Block', '·'], 'neighbors trade')
-  await drag(await place(1), await place(0))
+  await drag(await place(1), 0)
   assert.deepEqual(await shapes(), four)
   {
-    const a = await place(0), b = await place(1)
+    const a = await place(0)
     await down(a)
-    await move(a, b)
-    await move(b, a)
+    await move(await move(a, 1), a)
     await up()
     await wait(300)
     assert.deepEqual(await shapes(), four, 'going back undoes it before letting go')
   }
-  await drag(await shelf(3), await place(2))
+  await drag(await shelf(3), 2)
   assert.deepEqual(await shapes(), ['Round', 'Dome', 'Wedge', '·', 'Tooth', '·', 'Block', '·'])
   assert.equal(await said(), 'Wedge, slate')
   {
@@ -185,10 +193,9 @@ async function hands(t) {
     assert.equal(await said(), 'Four boulders')
   }
   {
-    const a = await place(6), b = await place(1), s = await shelf(1)
+    const a = await place(6), s = await shelf(1)
     await down(a)
-    await move(a, b)
-    await move(b, s)
+    await move(await move(a, 1), s)
     await up()
     await wait(600)
     assert.deepEqual(await shapes(), ['Round', 'Dome', '·', '·', 'Tooth', '·', '·', '·'], 'what it pushed aside on the way out is back too')
@@ -198,7 +205,7 @@ async function hands(t) {
   await tap(await shelf(1))
   assert.equal(await said(), 'No free place left')
   assert.equal(await page.locator('.seat').count(), 8)
-  await drag(await shelf(2), await place(3))
+  await drag(await shelf(2), 3)
   assert.deepEqual(await shapes(), ['Round', 'Dome', 'Block', 'Block', 'Tooth', 'Dome', 'Round', 'Wedge'], 'on a full pile a new one takes the place')
 
   await page.locator('[data-stone=Jade]').click()
@@ -227,9 +234,9 @@ async function hands(t) {
   const text = await page.evaluate(() => window.studio.settings.rocks)
 
   // Another scene in the middle of a drag: the hand lets go, and the scene keeps its own pile.
-  const a = await place(1), b = await place(4)
+  const a = await place(1)
   await down(a)
-  await move(a, b)
+  await move(a, 4)
   await page.evaluate(() => window.start('2EA'))
   await wait(100)
   await up()
@@ -240,9 +247,9 @@ async function hands(t) {
     // The same when the scene loses its falls.
     await page.evaluate((s) => window.start(s), text)
     await wait(300)
-    const from = await place(1), to = await place(4)
+    const from = await place(1)
     await down(from)
-    await move(from, to)
+    const to = await move(from, 4)
     const held = await page.evaluate(() => window.studio.settings.rocks)
     assert.notEqual(held, text)
     await page.evaluate(() => { window.studio.settings = { ...window.studio.settings, riverEnabled: true } })
@@ -346,9 +353,9 @@ export async function checkBoulder(browser) {
   {
     const t = await open(browser, { width: 1200, height: 900 }), { page, wait, place, down, move, up, shapes, at } = t
     const text = await hands(t), rocks = () => page.evaluate(() => window.studio.settings.rocks)
-    const a = await place(1), b = await place(4)
+    const a = await place(1)
     await down(a)
-    await move(a, b)
+    await move(a, 4)
     assert.notEqual(await rocks(), text)
     await page.keyboard.press('Escape')
     await wait(400)
@@ -408,7 +415,7 @@ export async function checkBoulder(browser) {
     const t = await open(browser, { width: 390, height: 844, phone: true }), { page, wait, touch, place, down, move } = t, text = await hands(t)
     const a = await place(1)
     await down(a)
-    await move(a, await place(4))
+    await move(a, 4)
     await touch('touchCancel')
     await wait(400)
     assert.equal(await page.evaluate(() => window.studio.settings.rocks), text, 'an interrupted touch puts everything back')
@@ -439,7 +446,7 @@ export async function checkBoulder(browser) {
       return count
     })
     assert.equal(frames, 0, 'nothing is drawn while nothing moves')
-    await drag(await place(0), await place(1))
+    await drag(await place(0), 1)
     assert.deepEqual(await shapes(), ['Dome', 'Round', '·', '·', 'Tooth', '·', 'Block', '·'])
     await page.locator('[data-act=back]').click()
     assert.deepEqual(await shapes(), ['Dome', '·', '·', '·', 'Tooth', '·', 'Block', '·'])

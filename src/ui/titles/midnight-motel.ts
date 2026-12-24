@@ -1,7 +1,7 @@
 import { once } from '../../sim/once'
 import { scriptLines } from '../lettering/script'
 import { follow, grow, lengthOf, patch, shade, smooth, step, type Paper } from './brushes'
-import { drawn, even, standIn, type DrawnLine } from './drawn'
+import { drawn, standIn, type DrawnLine } from './drawn'
 import { fitName, safeArea, stand, unitOf } from './layout'
 import type { TitleStyle } from './style'
 import { fontOf } from './type'
@@ -17,16 +17,14 @@ const halo = Array.from({ length: 20 }, (_, i) => 8 * (1.15 / 8) ** (i / 19)).ma
 /** Pink glass tube bent into handwriting, over a blue line. It writes itself, stutters and stays lit. */
 export const midnightMotel: TitleStyle = {
   name: 'Midnight Motel', note: 'Neon handwriting by the side of the road', home: 'Center', enter: 2.9, leave: 0.7, exit: 'fade',
-  compose({ scene, tour }, { frame, place, scale }, ruler) {
+  compose(title, { frame, place, scale }, ruler) {
     const u = unitOf(frame) * scale, area = safeArea(frame), cos = Math.cos(tilt), sin = Math.abs(Math.sin(tilt))
-    const script = (text: string) => drawn(text, scriptLines, ruler), print = (text: string) => drawn(text, even, ruler)
+    const script = (text: string) => drawn(text, scriptLines, ruler)
     const leading = 1.42
-    const name = fitName(scene, text => script(text).width + 0.3, { width: area.width * 0.9, height: area.height * 0.6, size: 13 * u, leading, lines: 4 })
-    const under = tour ? fitName(tour, text => print(text).width, { width: area.width * 0.7, height: 7 * u, size: 2.9 * u, leading: 1.9, lines: 2 }) : undefined
+    const name = fitName(title, text => script(text).width + 0.3, { width: area.width * 0.9, height: area.height * 0.6, size: 13 * u, leading, lines: 4 })
     const { size } = name, lines = name.rows.map(({ text }) => script(text)), wide = name.wide
     const tall = (lines.length - 1) * leading * size + 1.5 * size
-    const swash = Math.max(wide * 0.8, 18 * u), below = 2.2 * u + (under ? 1.6 * u + under.rows.length * 1.9 * under.size : 0)
-    const w = Math.max(wide, swash), h = tall + below
+    const swash = Math.max(wide * 0.8, 18 * u), w = Math.max(wide, swash), h = tall + 2.2 * u
     const shrink = Math.min(1, area.width / (w * cos + h * sin), area.height / (w * sin + h * cos))
     const box = stand(area, place, (w * cos + h * sin) * shrink, (w * sin + h * cos) * shrink)
 
@@ -54,13 +52,6 @@ export const midnightMotel: TitleStyle = {
       const all = new Path2D()
       for (const { path } of tubes) all.addPath(path)
       return { tubes, glass, all }
-    })
-    const small = once(() => {
-      const all = new Path2D()
-      under?.rows.forEach(({ text, width }, i) => {
-        for (const { path } of bend(print(text), -width / 2, tall + 3.4 * u + (i * 1.9 + 0.25) * under.size, under.size, 0).tubes) all.addPath(path)
-      })
-      return all
     })
     const line = once(() => {
       const path = new Path2D(), y = tall + 0.9 * u
@@ -105,8 +96,6 @@ export const midnightMotel: TitleStyle = {
       paper.stroke(sign().all)
       paper.lineWidth = 0.5 * u * 2.4
       paper.stroke(line())
-      if (under) paper.lineWidth = under.size * 0.12 * 3.4
-      paper.stroke(small())
     })
     const lit = patch(grow(box, 8 * u), paper => {
       lay(paper)
@@ -115,10 +104,6 @@ export const midnightMotel: TitleStyle = {
     const rest = patch(grow(box, 8 * u), paper => {
       lay(paper)
       light(paper, () => paper.stroke(line()), 0.46 * u, blue)
-      if (!under) return
-      light(paper, () => paper.stroke(small()), under.size * 0.115, blue)
-      paper.fillStyle = blue.core
-      typed(paper, under.rows.map(({ text }) => print(text)), under.size, i => tall + 3.4 * u + (i * 1.9 + 0.25) * under.size)
     })
     return {
       box, lines: name.rows.map(({ text }) => text), size: size * shrink,

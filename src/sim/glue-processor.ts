@@ -18,6 +18,7 @@ export function glueKernel(rate: number) {
   const relax = coefficient(690)
   let lowL = 0, lowR = 0, peak = 0, reduction = 0, sustained = 0
   let dryPower = 0, wetPower = 0, matched = 0, blend = 0, trim = 1
+  let range: number | undefined
   const meter: GlueMeter = { reduction: 0, match: 0, input: 0 }
 
   function process(
@@ -43,6 +44,8 @@ export function glueKernel(rate: number) {
     const half = knee * 0.5
     const match = matched * (s.audioGlueMatch / 100)
     const makeup = Math.exp(db * (s.audioGlueMakeup + match))
+    // The clamp below follows this limit at once, so a move of it has to glide.
+    range ??= s.audioGlueRange
     let before = 0, after = 0
     for (let i = 0; i < left.length; i++) {
       const l = left[i]!, r = right[i]!
@@ -56,14 +59,15 @@ export function glueKernel(rate: number) {
         : Math.max(0, external)
       const over = Math.log(Math.max(1e-8, peak)) / db - s.audioGlueThreshold
       const excess = over <= -half ? 0 : over >= half ? over : (over + half) ** 2 / (2 * knee)
-      const target = Math.min(s.audioGlueRange, slope * excess)
+      range += (s.audioGlueRange - range) * smooth
+      const target = Math.min(range, slope * excess)
       // A brief drum strike sees the fast return. Sustained pressure
       // charges a second memory that gradually favours the slow return.
       const load = Math.min(1, target / 1.5)
       sustained += (load - sustained) * (load > sustained ? build : relax)
       const recovery = release + auto * (fast + (slow - fast) * sustained - release)
       reduction += (target - reduction) * (target > reduction ? attack : recovery)
-      reduction = Math.min(reduction, s.audioGlueRange)
+      reduction = Math.min(reduction, range)
       const compressed = Math.exp(-db * reduction)
       const energy = l * l + r * r
       before += energy

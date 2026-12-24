@@ -13,6 +13,8 @@ export class ResolutionGovernor {
   // Good samples to wait for before a raise, and samples since the last one.
   private patience = 8
   private sinceRaise = Infinity
+  /** How many samples in a row this scene has held its pace. */
+  calm = 0
 
   get target() {
     return this.goal
@@ -40,6 +42,7 @@ export class ResolutionGovernor {
     this.forget()
   }
   private forget() {
+    this.calm = 0
     this.patience = 8
     this.sinceRaise = Infinity
   }
@@ -49,11 +52,21 @@ export class ResolutionGovernor {
 
   // Input is a 400 ms sample of completed animation frames. During a morph
   // budget the next secondary target without resizing the active textures.
-  sample(fps: number, blending = false, auto = true, idle = false) {
+  // Excused means other work ran beside the scene: a fast sample still counts,
+  // a slow one says nothing about the size.
+  sample(fps: number, blending = false, auto = true, idle = false, excused = false) {
     if (!Number.isFinite(fps) || fps < 0) return this.scale
     const target = Math.min(this.goal || 60, this.cap || Infinity)
-    const low = !idle && fps < target * (this.goal ? 0.91 : 0.8)
+    const behind = fps < target * (this.goal ? 0.91 : 0.8)
+    const low = !idle && behind
     const high = fps > target * 0.97
+    // With an idle GPU the processor is what is slow. It needs no more work either.
+    if (!behind) this.calm++
+    else if (!excused) this.calm = 0
+    if (low && excused) {
+      this.streak = 0
+      return this.scale
+    }
     if (blending && this.goal) {
       if (low) {
         this.secondary = Math.max(0.4, this.secondary - 0.1)

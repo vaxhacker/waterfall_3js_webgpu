@@ -25,7 +25,7 @@ Use [Headwaters](../renders/Headwaters.webp) and [Downstream](../renders/Downstr
 
 ## Controls
 
-Show **Enable**, **Water**, **Reach** and an extent preview on each card. Expand it for shape and season controls. Link to [Upstream river, Pool & shoreline and Distant terrain](../src/ui/simulation-folders.ts#L85-L135) for common settings. Ranges below are proposed starting points.
+Show **Enable**, **Water**, **Reach** and an extent preview on each card. Expand it for shape and season controls. Link to [Upstream river, Pool & shoreline and Distant terrain](../src/ui/scene-folders.ts) for common settings. Ranges below are proposed starting points.
 
 | Group | Editable choices |
 | --- | --- |

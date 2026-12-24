@@ -15,7 +15,14 @@ export interface WindowFrame {
   mist: number
   /** Cells along one side of the falling sheet. */
   mesh: number
-  bind: (camera: GPUBuffer) => GPUBindGroup
+  /** `shade` is a sun's map to use in place of the one of the scene. */
+  bind: (camera: GPUBuffer, shade?: GPUTextureView) => GPUBindGroup
+}
+/** Shade that the things of a window cast on each other. */
+export interface WindowShade {
+  /** From the world to the sun's map. */
+  view: Matrix4
+  map: GPUTextureView
 }
 
 type Images = Record<'color' | 'depth', GPUTexture>
@@ -34,7 +41,7 @@ export const fastest = 24
 export const aloft = 60
 const fromTheLeft = [-.48, .62, .62] as const
 // Where the shaders keep each number that a second picture changes.
-const eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299
+const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299, softAt = 573, blurAt = 782, smoothAt = 3875
 
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
@@ -47,13 +54,15 @@ export class WindowStage {
   private readonly shown = new Float32Array(4096)
   private held?: Images & { device: GPUDevice; uniform: GPUBuffer }
   private bound?: { from: WindowFrame['bind']; group: GPUBindGroup }
+  private shade: WindowShade | undefined
 
   /** The things it draws, as a word for its labels. */
   constructor(private readonly things: string) {}
 
   /** Sets the camera and daylight, so the things read the same in every scene.
-   * `sun` points at it. False when the last picture had the very same numbers. */
-  light(frame: WindowFrame, camera: Camera, width: number, height: number, sun: readonly [number, number, number] = fromTheLeft) {
+   * `sun` points at it, and without `shade` nothing is in the shade.
+   * False when the last picture had the very same numbers. */
+  light(frame: WindowFrame, camera: Camera, width: number, height: number, sun: readonly [number, number, number] = fromTheLeft, shade?: WindowShade) {
     const { values, vp } = this
     camera.updateMatrixWorld()
     vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -79,16 +88,25 @@ export class WindowStage {
     values.fill(0, frame.mist, frame.mist + 2)
     values[barsAt] = 0
     values[blendAt] = 0
+    this.shade = shade
+    if (shade) {
+      values.set(shade.view.elements, lightAt)
+      values[detailAt + 3] = values[blurAt] = values[smoothAt] = 1
+      values[softAt] = 0
+    }
     return this.bound?.from !== frame.bind || !values.every((value, i) => value === this.shown[i])
   }
 
-  /** Draws in the light that was set, and gives the picture back. */
-  draw(device: GPUDevice, frame: WindowFrame, width: number, height: number, clearValue: GPUColor, things: (pass: GPURenderPassEncoder) => void) {
+  /** Draws in the light that was set, and gives the picture back. `before`
+   * may place things for this camera or draw their shade. */
+  draw(device: GPUDevice, frame: WindowFrame, width: number, height: number, clearValue: GPUColor, things: (pass: GPURenderPassEncoder) => void,
+    before?: (cmd: GPUCommandEncoder, camera: GPUBuffer) => void) {
     const { color, depth, uniform } = this.images(device, width, height)
     this.shown.set(this.values)
     device.queue.writeBuffer(uniform, 0, this.values)
-    if (this.bound?.from !== frame.bind) this.bound = { from: frame.bind, group: frame.bind(uniform) }
+    if (this.bound?.from !== frame.bind) this.bound = { from: frame.bind, group: frame.bind(uniform, this.shade?.map) }
     const cmd = device.createCommandEncoder({ label: `A window with ${this.things}` })
+    before?.(cmd, uniform)
     const pass = cmd.beginRenderPass({
       colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue }],
       depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'discard' },

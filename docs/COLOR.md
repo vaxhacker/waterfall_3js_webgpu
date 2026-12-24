@@ -94,4 +94,4 @@ The [Deluxe Paint IV manual](https://amigaland.de/wp-content/uploads/2024/09/Del
 
 ## Perform and save
 
-Each numeric Color control accepts the usual LFO and audio sidechain assignments. Add a slider to a macro, pin it in Favorites or search by setting in Simulation. The path next to the search result opens Color at that control. Color settings travel in scene JSON, shared links, tour cues and morphs. Hues follow the short path around red. Signed shifts move continuously through zero. Preview masks, held comparisons and the latest eyedropper sample stay local to the editor.
+Each numeric Color control accepts the usual LFO and audio sidechain assignments. Add a slider to a macro, pin it in Favorites or search by setting in Explorer. The path next to the search result opens Color at that control. Color settings travel in scene JSON, shared links, tour cues and morphs. Hues follow the short path around red. Signed shifts move continuously through zero. Preview masks, held comparisons and the latest eyedropper sample stay local to the editor.

@@ -1,27 +1,42 @@
 import { BoulderPile } from '../sim/boulder-pile'
 import { boulderShapes, type BoulderShape } from '../sim/boulder-shapes'
 import { readRocks, rockLimit, writeRocks, type RockMaterial } from '../sim/placed-rocks'
-import { places } from '../sim/rock-places'
 import { outline, type Drawn, type Picture, type Pose, type Ring } from './boulder-painter'
-import { apart, grips, onShelf, seated, shelfZ } from './boulder-poses'
+import { apart, laid, onShelf, shelfZ } from './boulder-poses'
+import { survey, type Sight } from './boulder-sight'
 import { clamp, ease, ledgeOf, screen, world, type BoulderLayout, type View } from './boulder-view'
-import { MovingBoulder } from './moving-boulder'
+import { MovingBoulder, type Pull } from './moving-boulder'
 
 export interface Point { x: number; y: number }
-/** The boulder that is being moved. */
+/** One place for a boulder, with the others as they would stand then. */
+interface Goal {
+  pose: Pose; sight: Sight
+  /** Where the hand has to be, in meters on the plane at depth 0. */
+  aim: Point
+}
+/** A pointer from when it goes down until it lets go. */
 interface Hand {
-  piece: MovingBoulder
-  /** The pointer now, where it started, and its distance from the boulder's own grip. */
-  now: Point; start: Point; grab: Point
-  /** Where the boulder is held, once the first grip has eased off. */
-  held: Point
+  /** The boulder it is on, or the kind it is on at the shelf. */
+  piece: MovingBoulder | undefined
+  shape: BoulderShape | undefined
   touch: boolean
+  /** Whether that boulder was the chosen one already. */
+  again: boolean
+  /** It has moved far enough to pick the boulder up. */
+  carries: boolean
+  /** The pointer now, where it went down, and its distance from the boulder's middle then. */
+  now: Point; start: Point; grab: Point
+  /** Where the boulder is held. */
+  held: Point
+  /** Every place there is to go to, and how many of them have been looked at so far. */
+  goals: readonly Goal[] | undefined; scouted: number
   /** The place it is over, or -1. */
   place: number
-  /** Off the falls, and whether it came from the shelf. */
-  off: boolean; fresh: boolean
-  /** How long it has been nearer to another place, and how fast it goes. */
-  wait: number; speed: number; moved: number; travel: number
+  /** Off the falls. */
+  off: boolean
+  /** How long it has been nearer to another place, how fast it goes, how far
+   * it has been from its start and how long ago that was. */
+  wait: number; speed: number; moved: number; travel: number; age: number
 }
 export interface BenchHooks {
   /** The pile has changed, perhaps with a boulder still in the hand. */
@@ -51,6 +66,8 @@ export class BoulderBench {
   private quake = 0
   private marks = 0
   private free: Pose[] = []
+  /** The last move with the keyboard, and the pile it led to. */
+  private last: { piece: MovingBoulder; from: number; dx: number; dy: number; text: string } | undefined
   private readonly sprout = Object.fromEntries(boulderShapes.map(s => [s, { grow: 1, speed: 0 }])) as Record<BoulderShape, { grow: number; speed: number }>
 
   constructor(private layout: BoulderLayout, private readonly hooks: BenchHooks) {
@@ -58,16 +75,30 @@ export class BoulderBench {
     this.ledge = ledgeOf(layout)
   }
   fit(layout: BoulderLayout) {
+    const { hand, view: was } = this, { falls: view } = layout
     this.layout = layout
-    this.view = layout.falls
+    this.view = view
     this.ledge = ledgeOf(layout)
+    if (!hand) return
+    // The hand stays where it is in the falls until the pointer moves again.
+    const grown = view.scale / was.scale, same = (p: Point) => ({ x: view.across + (p.x - was.across) * grown, y: view.foot + (p.y - was.foot) * grown })
+    hand.now = same(hand.now)
+    hand.start = same(hand.start)
+    hand.grab = { x: hand.grab.x * grown, y: hand.grab.y * grown }
   }
 
   get text() { return writeRocks(this.pile.at) }
   get count() { return this.pile.list.length }
-  get holding() { return !!this.hand }
+  get holding() { return !!this.hand?.carries }
+  /** A pointer is down on a boulder, whether it has picked it up yet or not. */
+  get touched() { return !!this.hand?.piece }
   /** Off the falls with a boulder that was in them. */
-  get returning() { return !!this.hand?.off && !this.hand.fresh }
+  get returning() { return !!this.hand?.carries && this.hand.off && !this.hand.shape }
+  /** Nothing moves, and nothing will until somebody touches it. */
+  get resting() {
+    return !this.hand && !this.leaving.size && !this.marks && !this.quake && Object.values(this.sprout).every(s => s.grow === 1)
+      && this.standing.every(({ boulder, place }) => boulder.rests(this.seat(boulder, place)))
+  }
   get standing() { return this.pile.at.flatMap((boulder, place) => boulder ? [{ boulder, place }] : []) }
   place(boulder: MovingBoulder) { return this.pile.place(boulder) }
 
@@ -78,17 +109,20 @@ export class BoulderBench {
     this.pile.drop()
     this.leaving.clear()
     this.chosen = undefined
-    this.pile.at = readRocks(text).map((b, i) => {
+    const rocks = readRocks(text), { poses } = laid(rocks)
+    this.pile.at = rocks.map((b, i) => {
       if (!b) return null
-      const boulder = new MovingBoulder(b, seated(i, b), this.still)
+      const boulder = new MovingBoulder(b, poses[i]!, this.still)
       boulder.bound = i
       return boulder
     })
     this.hooks.said()
   }
 
+  /** Where the boulder in a place stands in the pile as it is now. */
+  seated(place: number) { return laid(this.pile.at).poses[place]! }
   private seat(boulder: MovingBoulder, place: number): Pose {
-    const pose = seated(place, boulder)
+    const pose = this.seated(place)
     // The short way round.
     return { ...pose, yaw: pose.yaw + 360 * Math.round((boulder.yaw - pose.yaw) / 360) }
   }
@@ -96,48 +130,53 @@ export class BoulderBench {
     const { first, step, ground } = this.layout
     return onShelf(this.view, shape, first + step * boulderShapes.indexOf(shape), ground, grow)
   }
-  /** The point of a place that the hand aims at. */
-  aim(place: number) {
-    const [x, y] = grips[place]!
-    return screen(this.view, x, y, -1 + places[place]!.out)
-  }
-  /** The front boulder under a point. */
-  hit({ x, y }: Point, pad = 0) {
-    return this.pile.list.sort((a, b) => b.at[2] - a.at[2]).find(b => {
-      const { X, crown } = outline(b.shape, b.cut > .5, b.yaw), z = b.at[2]
-      const left = screen(this.view, b.at[0] + b.by[0] * X[0], 0, z).x, right = screen(this.view, b.at[0] + b.by[0] * X[1], 0, z).x
-      if (x < left - pad || x > right + pad) return false
-      const u = clamp((x - left) / (right - left)) * 15, i = Math.min(14, Math.floor(u)), top = b.at[1] + b.by[1] * (crown[i]! + (crown[i + 1]! - crown[i]!) * (u - i))
-      return y > screen(this.view, 0, top, z).y - pad && y < screen(this.view, 0, 0, z).y + 8
+  /** Where a boulder would stand in each place, in the pile as it would be then. */
+  private goals(piece: MovingBoulder): Goal[] {
+    const goals = this.pile.at.map((_, place): Goal => {
+      const { poses, sights } = laid(this.pile.with(piece, place)), sight = sights[place]!
+      return { pose: poses[place]!, sight, aim: { ...sight } }
     })
+    // Two of them can be almost the same spot. The hand still has to tell them apart.
+    for (let n = 0; n < 40; n++) for (const [i, { aim: a }] of goals.entries()) for (const [j, { aim: b }] of goals.entries()) if (j < i) {
+      const x = a.x - b.x || (i - j) * 1e-3, y = a.y - b.y, d = Math.hypot(x, y), push = (.31 - d) / 2 / d
+      if (push <= 0) continue
+      a.x += x * push
+      a.y += y * push
+      b.x -= x * push
+      b.y -= y * push
+    }
+    return goals
+  }
+  private seen({ x, y }: Point): Point { return { x: this.view.across + x * this.view.scale, y: this.view.foot - y * this.view.scale } }
+  /** The middle of what can be seen of the boulder in a place, and with one
+   * in the hand, the point the hand has to be at to put it there. */
+  aim(place: number) {
+    const stands = laid(this.pile.at).sights[place]
+    if (stands && !this.hand) return this.seen(stands)
+    const piece = this.hand?.piece ?? new MovingBoulder({ shape: 'Round', material: 'Slate', turn: 0 }, this.shelfAt('Round'), this.still)
+    return this.seen(this.goals(piece)[place]!.aim)
+  }
+  /** The boulder that is seen at a point, or else the nearest one at most `pad` pixels away. */
+  hit({ x, y }: Point, pad = 0) {
+    const { across, foot, scale } = this.view, { list } = this.pile, n = pad ? 3 : 0, wide = 2 * n + 1, step = (pad / 3 || 1) / scale
+    const who = survey(list, { left: (x - across) / scale - n * step, low: (foot - y) / scale - n * step, step, wide, high: wide })
+    const far = (i: number) => Math.hypot(i % wide - n, Math.floor(i / wide) - n)
+    let best = -1
+    for (const [i, b] of who.entries()) if (b >= 0 && far(i) < n + .5 && (best < 0 || far(i) < far(best))) best = i
+    return best < 0 ? undefined : list[who[best]!]
   }
 
   // The hand.
-  private take(piece: MovingBoulder, start: Point, grip: Point, touch: boolean, fresh: boolean) {
-    const place = this.pile.place(piece), off = place < 0
+  /** A pointer goes down on a boulder, beside them, or on one of the shelf. */
+  down(at: Point, touch: boolean, shape?: BoulderShape) {
+    const piece = shape ? undefined : this.hit(at, touch ? 12 : 5)
     this.hand = {
-      piece, start, now: start, held: start, grab: { x: start.x - grip.x, y: start.y - grip.y }, touch, fresh, place, off, wait: 0, speed: 0, moved: 0, travel: 0,
+      piece, shape, touch, again: !!piece && piece === this.chosen, carries: false, now: at, start: at, held: at, grab: { x: 0, y: 0 },
+      goals: undefined, scouted: 0, place: piece ? this.pile.place(piece) : -1, off: !piece, wait: 0, speed: 0, moved: 0, travel: 0, age: 0,
     }
-    this.pile.lift(piece)
+    if (!piece) return
     this.choose(piece)
-    piece.stay()
-    this.hooks.buzz(6)
-    if (!off) this.splash(piece, .5)
-  }
-  /** Picks up a boulder that stands in the falls. */
-  lift(piece: MovingBoulder, start: Point, touch: boolean) {
-    const place = this.pile.place(piece)
-    if (place >= 0) this.take(piece, start, this.aim(place), touch, false)
-  }
-  /** Picks up a new one from the shelf. */
-  fetch(shape: BoulderShape, start: Point, touch: boolean) {
-    const piece = this.cut(shape), { X, Y } = outline(shape, false, piece.yaw), [x, y, z] = piece.at
-    this.take(piece, start, screen(this.view, x + piece.by[0] * (X[0] + X[1]) / 2, y + piece.by[1] * (Y[0] + Y[1]) / 2, z), touch, true)
-  }
-  /** A new boulder, and another grows in its place on the shelf. */
-  private cut(shape: BoulderShape) {
-    this.sprout[shape] = { grow: this.calm ? 1 : 0, speed: 0 }
-    return new MovingBoulder({ shape, material: this.material, turn: 0 }, this.shelfAt(shape), this.still)
+    piece.pressed = true
   }
   move(to: Point) {
     const { hand } = this
@@ -145,13 +184,49 @@ export class BoulderBench {
     hand.moved += Math.hypot(to.x - hand.now.x, to.y - hand.now.y)
     hand.now = to
     hand.travel = Math.max(hand.travel, Math.hypot(to.x - hand.start.x, to.y - hand.start.y))
+    if (!hand.carries && hand.travel >= (hand.touch ? 8 : 4) && (hand.piece || hand.shape)) this.take(hand)
   }
-  private steer(hand: Hand, dt: number) {
-    const k = ease(hand.travel / 80), { now, grab, touch } = hand
+  private take(hand: Hand) {
+    const { shape, start } = hand, piece = hand.piece ?? this.cut(shape!)
+    let grip: Point
+    hand.piece = piece
+    if (shape) {
+      const { X, Y } = outline(shape, false, piece.yaw), [x, y, z] = piece.at
+      grip = screen(this.view, x + piece.by[0] * (X[0] + X[1]) / 2, y + piece.by[1] * (Y[0] + Y[1]) / 2, z)
+    } else grip = this.seen(laid(this.pile.at).sights[hand.place]!)
+    hand.grab = { x: start.x - grip.x, y: start.y - grip.y }
+    hand.carries = true
+    this.pile.lift(piece)
+    this.choose(piece)
+    piece.pressed = false
+    piece.stay()
+    this.hooks.buzz(6)
+    if (!shape) this.splash(piece, .5)
+  }
+  /** A new boulder, and another grows in its place on the shelf. */
+  private cut(shape: BoulderShape) {
+    this.sprout[shape] = { grow: this.calm ? 1 : 0, speed: 0 }
+    return new MovingBoulder({ shape, material: this.material, turn: 0 }, this.shelfAt(shape), this.still)
+  }
+  /** A press that slipped a little is still a tap, and moves nothing yet. */
+  private slipped(hand: Hand) { return hand.travel < (hand.touch ? 20 : 14) }
+  /** Looks for places to go to, one in each frame, from when the pointer goes down. */
+  private scout(hand: Hand, count: number) {
+    const { piece } = hand
+    if (!piece || hand.goals) return
+    while (hand.scouted < rockLimit && count-- > 0) laid(this.pile.with(piece, hand.scouted++))
+    if (hand.scouted === rockLimit) hand.goals = this.goals(piece)
+  }
+  /** Takes the boulder to where the hand is. The places to go to depend on
+   * what stood where before, and not on the place it is over, so the pile
+   * can't move them from under the hand. `last` is when it lets go. */
+  private steer(hand: Hand, dt: number, last = false) {
+    const k = ease(hand.travel / 80), { now, start, grab, touch, goals } = hand
     // It slips into the middle of the hand, and on a touch screen above the finger.
-    hand.held = { x: now.x - grab.x * (1 - k), y: now.y - grab.y * (1 - k) - (touch ? 12 * k : 0) }
+    hand.held = { x: now.x - grab.x * (1 - k), y: now.y - grab.y * (1 - k) - (touch ? (hand.off ? 30 : 12) * k : 0) }
+    if (this.slipped(hand)) return
     if (now.y > this.view.floor + (hand.off ? -4 : 12)) {
-      if (hand.off && hand.place < 0) return
+      if (hand.off) return
       this.pile.away()
       hand.off = true
       hand.place = -1
@@ -159,33 +234,37 @@ export class BoulderBench {
       this.hooks.changed()
       return
     }
-    // The place it is over counts as nearer, so that it never flickers between two.
-    const far = (i: number) => {
-      const at = this.aim(i)
-      return Math.hypot(hand.held.x - at.x, hand.held.y - at.y) * (i === hand.place ? .84 : 1)
-    }
-    const to = places.map((_, i) => i).reduce((a, b) => far(b) < far(a) ? b : a)
-    if (to === hand.place && !hand.off) {
+    if (!goals) return
+    const from = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y), at = { x: now.x, y: now.y - (touch ? 12 * k : 0) }
+    const aims = goals.map(goal => this.seen(goal.aim)), home = this.pile.hand?.home ?? -1
+    // Back where it was picked up is back home too, unless another place is right there.
+    const back = aims.some((aim, i) => i !== home && from(aim, start) < 6) ? Infinity : .7 * from(now, start)
+    const far = aims.map((aim, i) => Math.min(from(at, aim), i === home ? back : Infinity))
+    const to = far.indexOf(Math.min(...far))
+    // The place it is over counts as nearer, so that it never flickers between
+    // two, and more so when a finger rolls as it lets go.
+    const stays = hand.off ? Infinity : last && hand.speed < 300 ? .6 * far[hand.place]! : .84 * far[hand.place]! - (touch ? 5 : 3)
+    if (to === hand.place || far[to]! > stays) {
       hand.wait = 0
       return
     }
     // A quick hand skips the places it only passes.
     hand.wait += dt
-    if (hand.wait < (hand.off ? 0 : hand.speed > 900 ? .07 : .02)) return
+    if (!last && hand.wait < (hand.off ? 0 : hand.speed > 900 ? .07 : .02)) return
     hand.wait = 0
     hand.off = false
     hand.place = to
     this.pile.over(to)
     this.hooks.buzz(5)
     this.settle()
-    // The ones beside it feel it arrive.
-    if (!this.calm) for (const q of this.pile.list) if (q !== hand.piece && !q.jumping) {
-      const d = q.at[0] - seated(to, hand.piece).at[0]
-      if (Math.abs(d) < 1.5) q.shove(Math.sign(d) * .32 / q.mass, -Math.sign(d) * .5)
+    // The ones beside it that need not make room feel it arrive.
+    if (!this.calm) for (const { boulder: q, place } of this.standing) if (q !== hand.piece && !q.jumping) {
+      const d = q.at[0] - goals[to]!.pose.at[0], [x] = this.seated(place).at
+      if (Math.abs(d) < 1.5 && Math.abs(x - q.at[0]) < .05) q.shove(Math.sign(d) * .35 / q.mass, -Math.sign(d) * .5)
     }
     this.hooks.changed()
   }
-  /** Whoever has a new place to go to jumps there. */
+  /** Whoever has a new place to go to jumps there. The others make room, or close up. */
   private settle() {
     for (const q of new Set([...this.pile.list, ...this.pile.hand?.before ?? []])) {
       if (!q || q === this.hand?.piece) continue
@@ -197,12 +276,42 @@ export class BoulderBench {
       q.leap(place < 0 ? this.shelfAt(q.shape) : this.seat(q, place))
     }
   }
-  /** Lets go. With `back` everything returns to where it stood. */
-  release(back = false) {
+  /** The pointer lets go. Returns the kind that was tapped on the shelf. */
+  up(): BoulderShape | undefined {
     const { hand } = this
     if (!hand) return
+    const { piece, shape } = hand
+    if (hand.carries && !(this.slipped(hand) && hand.age < .3)) {
+      this.scout(hand, rockLimit)
+      this.steer(hand, 0, true)
+      this.release()
+      return
+    }
     this.hand = undefined
-    const { piece } = hand
+    this.pile.cancel()
+    if (shape) {
+      if (hand.carries) {
+        this.sprout[shape] = { grow: 1, speed: 0 }
+        this.choose(undefined)
+      }
+      return shape
+    }
+    if (piece) piece.pressed = false
+    if (!piece) this.choose(undefined)
+    else if (hand.again) this.turn(piece)
+    else piece.hop(.9)
+    return
+  }
+  /** The pointer is gone. A boulder in the hand returns to where it stood. */
+  cancel() {
+    const { hand } = this
+    if (hand?.carries) return this.release(true)
+    if (hand?.piece) hand.piece.pressed = false
+    this.hand = undefined
+  }
+  private release(back = false) {
+    const piece = this.hand!.piece!
+    this.hand = undefined
     if (back) this.pile.cancel()
     else this.pile.drop()
     const place = this.pile.place(piece)
@@ -218,14 +327,16 @@ export class BoulderBench {
     this.hooks.changed()
   }
   private sendBack(piece: MovingBoulder) {
-    if (piece.going !== 'shelf' && !piece.rising) piece.hop(1.6)
+    const jumps = piece.going !== 'shelf' && !piece.jumping
     piece.going = 'shelf'
+    // In a quick jump over whatever stands before it.
+    if (jumps) piece.leap(this.shelfAt(piece.shape), 0)
     if (this.calm) this.leaving.delete(piece)
     else this.leaving.add(piece)
     if (this.chosen === piece) this.choose(undefined)
   }
 
-  // Commands.
+  // Commands. A boulder in the hand comes first.
   choose(piece: MovingBoulder | undefined) {
     if (this.chosen === piece) return
     this.chosen = piece
@@ -234,35 +345,39 @@ export class BoulderBench {
   }
   /** Puts a new boulder in the next best place. False when there is none. */
   add(shape: BoulderShape) {
-    const place = this.pile.next()
+    if (this.hand) return true
+    const [place = null] = this.pile.open
     if (place === null) return false
     const piece = this.cut(shape)
-    this.drop(piece, place)
+    this.pile.at[place] = piece
+    this.fall(piece, place)
     this.choose(piece)
     this.hooks.changed()
     return true
   }
-  private drop(piece: MovingBoulder, place: number) {
-    this.pile.at[place] = piece
+  /** From the shelf to its place, where it lands hard. */
+  private fall(piece: MovingBoulder, place: number) {
     piece.bound = place
     piece.leap(this.seat(piece, place), 0)
     piece.thump = true
   }
   turn(piece = this.chosen) {
-    if (!piece) return
+    if (!piece || this.hand) return
     piece.turn = (piece.turn + 1) % 4
     piece.hop(1.5)
     this.hooks.changed()
   }
-  /** Moves a boulder to the next place that way, and trades if one stands there. */
+  /** Moves a boulder to the next place that way, and trades if one stands
+   * there. The way is what is seen to happen, whatever the others do. */
   nudge(piece: MovingBoulder, dx: number, dy: number) {
     const from = this.pile.place(piece)
     if (from < 0 || this.hand) return
-    const a = this.aim(from)
-    let to = -1, least = Infinity
-    for (let i = 0; i < places.length; i++) if (i !== from) {
-      const p = this.aim(i), x = p.x - a.x, y = p.y - a.y, d = Math.hypot(x, y), along = (x * dx + y * dy) / d, cost = d / along ** 1.5
-      if (along <= .35 || cost >= least) continue
+    const goals = this.goals(piece), here = goals[from]!.sight, { last } = this
+    // The other way again goes back, also where another place is nearer.
+    let to = last?.text === this.text && last.piece === piece && last.dx === -dx && last.dy === -dy ? last.from : -1, least = to < 0 ? Infinity : 0
+    for (const [i, { sight: p }] of goals.entries()) if (i !== from) {
+      const x = p.x - here.x, y = here.y - p.y, d = Math.hypot(x, y), along = (x * dx + y * dy) / d, cost = d / along ** 1.5
+      if (!(along > .35) || cost >= least) continue
       least = cost
       to = i
     }
@@ -271,11 +386,13 @@ export class BoulderBench {
     this.pile.over(to)
     this.settle()
     this.pile.drop()
+    this.last = { piece, from, dx, dy, text: this.text }
     this.hooks.buzz(8)
     this.hooks.changed()
   }
   /** Cuts the chosen boulder from another stone, or all of them when none is chosen. */
   recut(material: RockMaterial) {
+    if (this.hand) return
     this.material = material
     let changed = false
     for (const b of this.chosen ? [this.chosen] : this.pile.list) if (b.material !== material) {
@@ -287,12 +404,13 @@ export class BoulderBench {
     else this.hooks.said()
   }
   putBack(piece = this.chosen) {
-    if (!piece || this.pile.place(piece) < 0) return
+    if (!piece || this.hand || this.pile.place(piece) < 0) return
     this.pile.remove(piece)
     this.sendBack(piece)
     this.hooks.changed()
   }
   clear() {
+    if (this.hand) return
     for (const b of this.pile.list) {
       this.pile.remove(b)
       this.sendBack(b)
@@ -301,57 +419,67 @@ export class BoulderBench {
   }
   /** A whole pile again, from the shelf. */
   bringBack(text: string) {
-    for (const [i, b] of readRocks(text).entries()) if (b) this.drop(new MovingBoulder(b, this.shelfAt(b.shape), this.still), i)
+    if (this.hand) return
+    this.pile.at = readRocks(text).map(b => b && new MovingBoulder(b, this.shelfAt(b.shape), this.still))
+    for (const { boulder, place } of this.standing) this.fall(boulder, place)
     this.hooks.changed()
   }
 
   private splash(b: MovingBoulder, force: number) {
     if (!this.calm) this.rings = [...this.rings, [b.at[0], b.at[2], clamp(force * b.mass, .15, 1.5), this.now] as const].slice(-4)
   }
-  /** Where a boulder is headed, and how hard it is pulled there. */
-  private course(b: MovingBoulder, dt: number): { to: Pose; pull: number; damp: number; lean?: number } {
+  /** Where a boulder is headed, and how it is pulled there. */
+  private course(b: MovingBoulder, dt: number): Pull & { to: Pose } {
     const { hand } = this, place = this.pile.place(b)
-    if (hand?.piece === b) {
-      const lean = clamp(-b.aside * .055, -.16, .16)
+    if (hand?.carries && hand.piece === b) {
+      const lean = clamp(-b.aside * .05, -.14, .14)
       if (hand.off) {
         // In the hand, off the falls: it hangs from the pointer.
         const s = this.shelfAt(b.shape), { X, Y } = outline(b.shape, false, s.yaw), z = shelfZ + .9, c = world(this.view, hand.held.x, hand.held.y, z)
         return { to: { ...s, at: [c.x - s.by[0] * (X[0] + X[1]) / 2, c.y - s.by[1] * (Y[0] + Y[1]) / 2, z] }, pull: 1500, damp: 1, lean }
       }
       // Over a place: held there as by a magnet, and drawn a little toward the hand.
-      const p = this.seat(b, hand.place), a = this.aim(hand.place), dx = (hand.held.x - a.x) / this.view.scale, dy = (a.y - hand.held.y) / this.view.scale
-      const d = Math.hypot(dx, dy), give = .16 + .40 * ease(d / .75), r = give * Math.min(1, .5 / Math.max(.001, d * give)), [x, y, z] = p.at
-      return { to: { ...p, at: [x + dx * r, y + .13 + Math.max(-.02, dy * r * .55), z + .05] }, pull: 620, damp: .60, lean }
+      const p = this.seat(b, hand.place), a = this.seen(laid(this.pile.at).sights[hand.place]!), dx = (hand.held.x - a.x) / this.view.scale, dy = (a.y - hand.held.y) / this.view.scale
+      const d = Math.hypot(dx, dy), give = d && .22 * (1 - Math.exp(-d / .6)) / d, [x, y, z] = p.at
+      return { to: { ...p, at: [x + dx * give, y + .13 + Math.max(-.02, dy * give * .55), z + .05] }, pull: 620, damp: .85, lean }
     }
     if (place < 0) {
-      const to = this.shelfAt(b.shape)
-      if (b.going === 'shelf') return { to, pull: 210, damp: .95 }
-      // Pushed out by a full pile: it waits above the ledge.
-      to.at[1] += .25
-      return { to, pull: 210, damp: .8 }
+      const to = this.shelfAt(b.shape), [up] = b.bow(dt)
+      // Pushed out by a full pile, it waits above the ledge.
+      to.at[1] += up + (b.going === 'shelf' ? 0 : .25)
+      return { to, pull: 300, damp: .95 }
     }
     const to = this.seat(b, place), [up, back] = b.bow(dt), [x, y, z] = to.at
     to.at = [x, y + up + (b.pressed ? .05 : 0), z + back]
-    if (!b.air) return { to, pull: 250, damp: .62 }
-    return { to, pull: b.thump ? 460 : 380, damp: b.thump ? .68 : .74, lean: clamp(-b.aside * .03, -.12, .12) }
+    if (b.jumping) return { to, pull: 380, damp: .8, lean: clamp(-b.aside * .03, -.12, .12) }
+    // Weight: a stone that makes room starts slowly and stops at once, and a big one takes longer.
+    return b.air ? { to, pull: b.thump ? 460 : 300, damp: .3, roll: b.thump ? 460 : 200 } : { to, pull: 250, damp: .3, roll: 60, lean: clamp(-b.aside * .035, -.09, .09) }
   }
   private advance(b: MovingBoulder, dt: number) {
-    const { to, pull, damp, lean } = this.course(b, dt), n = Math.max(1, Math.round(dt * 240))
-    for (let i = 0; i < n; i++) b.step(to, dt / n, pull, damp, lean)
-    const [x, y, z] = b.at
+    const { to, ...pull } = this.course(b, dt), n = Math.max(1, Math.round(dt * 240)), [x, , z] = b.at
+    b.hit = 0
+    for (let i = 0; i < n; i++) b.step(to, dt / n, pull)
     if (this.leaving.has(b)) {
-      if (b.going === 'shelf' && Math.hypot(x - to.at[0], y - to.at[1]) < .16 && b.rising <= .2) b.fade -= dt * 9
+      if (b.going === 'shelf' && !b.jumping && Math.hypot(b.at[0] - to.at[0], b.at[1] - to.at[1]) < .16 && b.rising <= .2) b.fade -= dt * 9
       if (b.fade <= 0) this.leaving.delete(b)
       return
     }
-    if (!b.air || b.jumping || b.rising > 0 || b === this.hand?.piece) return
-    if (Math.abs(y - to.at[1]) >= .03 || Math.hypot(x - to.at[0], z - to.at[2]) >= .12) return
+    // It has rolled against its neighbor.
+    if (b.hit > .8 && !b.air) {
+      this.splash(b, .16 * b.hit)
+      if (!this.hand) this.quake = Math.max(this.quake, clamp(.2 * b.mass * b.hit, 0, .7))
+    }
+    if (!b.air || b.jumping || b.rising > 0 || b.at[1] !== to.at[1] || b === this.hand?.piece) return
     b.air = false
     this.splash(b, b.thump ? 1.15 : .55)
-    if (!b.thump) return
+    const { thump } = b
     b.thump = false
+    if (!thump || this.calm) return
     this.quake = clamp(b.mass, .6, 1.4)
-    if (!this.calm) for (const q of this.pile.list) if (q !== b && Math.abs(q.at[0] - x) < 1.6) q.jolt(.35 / q.mass)
+    for (const q of this.pile.list) {
+      const near = 1 - Math.hypot(q.at[0] - x, q.at[2] - z) / 1.8
+      if (q !== b && !q.air && near > 0) q.jolt(.5 * near / q.mass)
+    }
   }
 
   /** Moves everything on by `dt` seconds. */
@@ -359,9 +487,11 @@ export class BoulderBench {
     if (!this.calm) this.now += dt
     const { hand } = this
     if (hand) {
-      hand.speed += (hand.moved / Math.max(dt, .001) - hand.speed) * .5
+      hand.age += dt
+      this.scout(hand, 1)
+      if (dt > 0) hand.speed += (hand.moved / dt - hand.speed) * (1 - Math.exp(-dt * 42))
       hand.moved = 0
-      this.steer(hand, dt)
+      if (hand.carries) this.steer(hand, dt)
     }
     for (const b of this.everyone) this.advance(b, dt)
     for (const s of Object.values(this.sprout)) if (s.grow !== 1) {
@@ -369,23 +499,23 @@ export class BoulderBench {
       s.grow += s.speed * dt
       if (Math.abs(1 - s.grow) < .002 && Math.abs(s.speed) < .02) s.grow = 1
     }
-    this.marks = this.calm ? +!!hand : clamp(this.marks + (hand ? dt * 7 : -dt * 9))
-    if (hand) this.free = places.flatMap((_, i) => this.pile.at[i] || i === hand.place ? [] : [seated(i, hand.piece)])
-    this.quake *= Math.exp(-dt * 16)
+    this.marks = this.calm ? +this.holding : clamp(this.marks + (this.holding ? dt * 7 : -dt * 9))
+    if (hand?.carries) this.free = (hand.goals ?? []).flatMap(({ pose }, i) => this.pile.at[i] || i === hand.place ? [] : [pose])
+    this.quake = this.quake > .02 ? this.quake * Math.exp(-dt * 16) : 0
   }
   private get everyone() {
-    return new Set([...this.pile.list, ...this.leaving, ...this.hand ? [this.hand.piece] : []])
+    return new Set([...this.pile.list, ...this.leaving, ...this.hand?.carries ? [this.hand.piece!] : []])
   }
   /** How far the ground shakes just now, in pixels. */
-  get shake() { return this.quake > .02 && !this.calm ? Math.sin(this.now * 95) * this.quake * 1.8 : 0 }
+  get shake() { return this.quake && !this.calm ? Math.sin(this.now * 95) * this.quake * 1.8 : 0 }
 
   /** What to draw. An empty shelf is for scenes that take no boulders. */
   picture(empty = false): Omit<Picture, 'cliffs'> {
     const rocks = [...this.everyone].map((b): Drawn => {
-      const dry = b.at[2] > 1.4, place = this.pile.place(b)
+      const dry = b.at[2] > 1.4
       return {
         shape: b.shape, material: b.material, at: b.at, by: b.by, yaw: b.yaw, cut: b.cut, lean: b.lean, fade: b.fade, dry, away: b.at[2] > .75,
-        chosen: b === this.chosen ? 2.4 : 0, back: clamp((.30 - (places[place]?.out ?? .4)) / .75), damp: dry ? .3 : .55,
+        chosen: b === this.chosen ? 2.4 : 0, back: clamp(-.79 - b.at[2]), damp: dry ? .3 : .55,
       }
     })
     const shelf = empty ? [] : boulderShapes.map((shape): Drawn => {

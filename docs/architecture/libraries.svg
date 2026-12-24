@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="322" viewBox="0 0 900 322" role="img" aria-labelledby="title desc">
+  <title id="title">What a part brings along</title>
+  <desc id="desc">Lines of code each part imports today, and after one or two import lines change. Water physics: 96 thousand lines, then 14 thousand. Wave solver: 96.3 thousand lines, then 14.3 thousand. Tag shelf: 106.5 thousand lines, then 0.4 thousand. Upscaler: 93.6 thousand lines, then 0.5 thousand.</desc>
+  <defs>
+    <linearGradient id="deep" x2=".7" y2="1">
+      <stop stop-color="#163237"/>
+      <stop offset="1" stop-color="#071619"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" markerWidth="6" markerHeight="6" refX="9" refY="5" orient="auto">
+      <path d="M0 0 10 5 0 10 2 5Z" fill="#68ead9"/>
+    </marker>
+    <style>
+      text { font: 17px Inter, 'Segoe UI', Arial, sans-serif; fill: #c1d5d6 }
+      .name { font-weight: 600; font-size: 20px; fill: #f3fbfc }
+      .label { font-weight: 600; font-size: 15px; letter-spacing: 1px; fill: #ffc581 }
+      .node { fill: #183b3e; stroke: #467074; stroke-width: 1.4 }
+      .link { fill: none; stroke: #68ead9; stroke-width: 2.2; marker-end: url(#arrow) }
+      .was { fill: #467074 }
+      .now { fill: #68ead9 }
+    </style>
+  </defs>
+  <rect width="900" height="322" rx="15" fill="url(#deep)"/>
+  <text class="label" x="36" y="40">LINES OF CODE IMPORTED</text>
+  <rect class="was" x="560" y="27" width="16" height="16" rx="3"/><text x="584" y="41">Today</text>
+  <rect class="now" x="670" y="27" width="16" height="16" rx="3"/><text x="694" y="41">After the change</text>
+  <text class="name" x="36" y="95">Water physics</text>
+  <rect class="was" x="200" y="68" width="499" height="18" rx="4"/><text x="709" y="83">96,000</text>
+  <rect class="now" x="200" y="90" width="73" height="18" rx="4"/><text x="283" y="105">14,000</text>
+  <text class="name" x="36" y="153">Wave solver</text>
+  <rect class="was" x="200" y="126" width="501" height="18" rx="4"/><text x="711" y="141">96,300</text>
+  <rect class="now" x="200" y="148" width="74" height="18" rx="4"/><text x="284" y="163">14,300</text>
+  <text class="name" x="36" y="211">Tag shelf</text>
+  <rect class="was" x="200" y="184" width="554" height="18" rx="4"/><text x="764" y="199">106,500</text>
+  <rect class="now" x="200" y="206" width="3" height="18" rx="4"/><text x="213" y="221">400</text>
+  <text class="name" x="36" y="269">Upscaler</text>
+  <rect class="was" x="200" y="242" width="487" height="18" rx="4"/><text x="697" y="257">93,600</text>
+  <rect class="now" x="200" y="264" width="3" height="18" rx="4"/><text x="213" y="279">500</text>
+</svg>

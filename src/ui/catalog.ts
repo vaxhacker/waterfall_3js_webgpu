@@ -18,6 +18,7 @@ import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
 import { surgeKinds, surgeShape } from '../sim/surge-kinds'
+import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import { deer, deerChoices, deerKinds } from '../sim/deer'
 import {
   themes,
@@ -96,6 +97,9 @@ export const choices = {
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
   surgeKind: ['Kind of surge', surgeKinds],
+  palmKind: ['Kind of palm', palmKinds],
+  palmOther: ['Second palm', palmKinds],
+  palmPlace: ['Where palms stand', palmPlaces],
   deerKind: ['Kind of deer', deerKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
@@ -319,6 +323,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
     key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
   ])),
+  ...Object.fromEntries(Object.keys(palmDefaults).map(key => [
+    key, 'palm trees fronds coconut royal date jungle beach island tropical plants',
+  ])),
   ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
     key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
   ])),
@@ -455,6 +462,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
+  palms: ['palm', 'palm trees', 'fronds'],
   deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
@@ -557,6 +565,6 @@ export function writePins(pins: readonly Field[]) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(pins))
   } catch {
-    // The current inspector still works when storage is unavailable.
+    // Explorer still works when storage is unavailable.
   }
 }
