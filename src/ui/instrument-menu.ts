@@ -295,8 +295,21 @@ export class InstrumentMenu extends LitElement {
     this.family = event.detail === everything ? undefined : event.detail
     this.current = -1
     if (this.query.trim()) this.current = this.step(1)
-    this.peek(this.results.ids[this.current < 0 ? this.step(1) : this.current])
+    const first = this.results.ids[this.current < 0 ? this.step(1) : this.current]
+    this.peek(first)
+    if (first && this.family) this.bringUp(first)
     this.focusSearch(event)
+  }
+  /** On a phone the lit apps can be far down the list. */
+  private bringUp(id: AppId) {
+    const list = this.renderRoot.querySelector('.directory')
+    const row = this.renderRoot.querySelector(`#app-${id}`)
+    if (!list || !row) return
+    const view = list.getBoundingClientRect()
+    const box = row.getBoundingClientRect()
+    if (box.top >= view.top && box.bottom <= view.bottom) return
+    const heading = row.closest('[role=group]') ?? row
+    list.scrollBy(0, heading.getBoundingClientRect().top - view.top)
   }
   private lit(id: AppId) {
     return !this.family || familyOf(id) === this.family

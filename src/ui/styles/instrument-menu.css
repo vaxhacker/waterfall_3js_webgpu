@@ -101,7 +101,8 @@ label {
   label:focus-within { border-color: color-mix(in srgb, var(--aqua) 66%, transparent); }
 }
 input[type='search'] {
-  width: 100%;
+  flex: 1 1 0;
+  width: 0;
   min-width: 80px;
   height: 38px;
   padding: 0;
@@ -151,7 +152,7 @@ small {
 }
 /* A band in the color of the family, so the groups stand apart at a glance. */
 h3 {
-  margin: 10px 0 3px;
+  margin: var(--apart, 10px) 0 3px;
   padding: 0 8px;
   border-radius: var(--ui-radius);
   color: var(--desk-text, var(--family));
@@ -160,7 +161,7 @@ h3 {
   line-height: 24px;
   font-weight: 720;
 }
-.column > :first-child h3 { margin-block-start: 0; }
+.column > :first-child h3 { margin-block-start: var(--first, 0); }
 .entry, h3 { transition: opacity 95ms; }
 [data-dim] { opacity: .24; }
 .entry[data-dim]:is(:hover, :focus-within) { opacity: 1; }
@@ -336,7 +337,7 @@ p { margin: 22px auto; }
 .browser {
   display: grid;
   min-height: 0;
-  margin-top: 10px;
+  margin-top: 8px;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -375,6 +376,8 @@ app-caption {
 
   @container (max-width: 1299px) {
     .browser:has(.preview) .groups {
+      /* The groups flow on from column to column, so each starts alike. */
+      --first: var(--apart, 10px);
       display: block;
       columns: 3;
       column-gap: 10px;
@@ -434,8 +437,8 @@ app-caption {
 /* Keep the complete directory within reach on a wide desktop. */
 @media (hover: hover) and (min-height: 700px) {
   @container (min-width: 1141px) {
-    .groups h3 { margin-block: 4px 0; }
-    .groups .column > :first-child h3 { margin-block-start: 0; }
+    .groups { --apart: 3px; }
+    .groups h3 { margin-block-end: 0; line-height: 23px; }
     [role='option'] { min-height: 22.5px; padding-block: 0; }
   }
 }

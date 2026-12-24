@@ -539,7 +539,7 @@ async function checkAppOrders(root, page) {
   assert.deepEqual(await order(), ids)
 
   const shortcuts = dialog.locator('app-shortcuts')
-  assert.match(await shortcuts.textContent(), /Click the star/)
+  await shortcuts.getByText('Click the star beside an app to keep it here.').waitFor()
   const star = dialog.getByRole('button', { name: 'Favorite Agate', exact: true })
   await star.click()
   const shortcut = shortcuts.getByRole('button', { name: 'Open Agate', exact: true })
@@ -592,6 +592,14 @@ export async function checkTouchLauncher(browser, script) {
     await saved.tap()
     await keyboardClosed()
     assert.equal(await dialog.getByRole('option').count(), 1)
+    // Lit apps far down the list come up, and the keyboard stays away.
+    await saved.tap()
+    await dialog.locator('choice-keys').getByRole('button', { name: 'Music', exact: true }).tap()
+    await keyboardClosed()
+    const [list, first] = await Promise.all([dialog.locator('.directory').boundingBox(), dialog.locator('[data-app="lfo"]').boundingBox()])
+    assert.ok(first.y >= list.y && first.y < list.y + 60, JSON.stringify({ list, first }))
+    await dialog.locator('choice-keys').getByRole('button', { name: 'All', exact: true }).tap()
+    await saved.tap()
     for (const [width, height] of [[320, 680], [844, 390], [390, 844]]) {
       await page.setViewportSize({ width, height })
       await dialog.evaluate(async () => {
