@@ -32,11 +32,11 @@ function remember(device: GPUDevice, group: GPUBindGroupLayout, [draw, slope, ha
   return known.get(device)!
 }
 
-/** Compile without holding up a frame. */
-export async function warmMossTiles(device: GPUDevice, inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
+/** Compile without holding up a frame. Gives nothing when that is done. */
+export function warmMossTiles(device: GPUDevice, inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
   if (known.has(device) || !device.createRenderPipelineAsync) return
   const pending = compiling.get(device)
-  if (pending) return await pending
+  if (pending) return pending
   const { input, specs } = describe(device)
   const job = Promise.all(specs.map((spec) => inTurn(() => device.createRenderPipelineAsync(spec))))
     .then((made) => { remember(device, input, made) }, () => {})

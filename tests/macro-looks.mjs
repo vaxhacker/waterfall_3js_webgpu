@@ -177,7 +177,7 @@ async function everyLook(page, rack) {
       // The buttons of a macro are as large as in every other window.
       const [map, edit] = [sliders[0].shadowRoot.querySelector('.map'), sliders[0].lastElementChild].map((node) => node.getBoundingClientRect())
       if ([map.width, map.height, edit.width, edit.height].some((size) => size < 26)) out.push(`${name}: small buttons`)
-      if (control !== 'Slider' && getComputedStyle(sliders[0].shadowRoot.querySelector('input[type=range]')).cursor !== 'ns-resize') out.push(`${name}: another pointer than a dial's`)
+      if (control !== 'Slider' && !getComputedStyle(sliders[0].shadowRoot.querySelector('input[type=range]')).cursor.endsWith('ns-resize')) out.push(`${name}: another pointer than a dial's`)
       // With its sources always showing, a control and its number stay clear of them.
       win.style.setProperty('--window-width', '320px')
       panel.compactSliders = false

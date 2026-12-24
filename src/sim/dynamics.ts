@@ -10,7 +10,7 @@ import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
 import { airLoad, dragTravel } from './decompression'
-import { airTime, jetReach, fallTime } from './nappe'
+import { airTime, clockSpeed, jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
 import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
@@ -586,7 +586,7 @@ export class Simulation {
    * second one at the same place comes a moment later. Those that a drag lays
    * beside each other do not wait. */
   sendSurge(across: number, size: number, s?: Settings) {
-    if (s) this.surges.send(across, size, this.transit.cycles, Surges.apart / airTime(s), 1.5 * pushWidth(s, size))
+    if (s) this.surges.send(across, size, this.transit.cycles, Surges.apart * clockSpeed(s) / airTime(s), 1.5 * pushWidth(s, size))
     else this.surges.send(across, size, this.transit.cycles)
   }
 
@@ -706,12 +706,13 @@ export class Simulation {
     if (s.ball === 'Oil drum') this.bodies.at(-1)!.heat = s.barrelFlame > 0 ? 1 : 0
   }
 
-  advance(seconds: number, s: Settings) {
+  /** A photo replays real seconds whatever the scale is, with the same settings. */
+  advance(seconds: number, s: Settings, scale = s.timeScale) {
     if (this.paused) return 0
     const dt = Math.min(seconds, 0.1)
     // The modulation clock runs independently so an oscillator can accelerate out of slow motion.
     this.signalTime += dt
-    this.budget += dt * s.timeScale
+    this.budget += dt * scale
     let steps = 0
     while (this.budget + 1e-10 >= STEP) {
       this.budget -= STEP

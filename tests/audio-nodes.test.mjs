@@ -3,10 +3,24 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/audio-nodes.ts'],
+  stdin: {
+    contents: `export * from './src/sim/audio-nodes'
+      export { BarEntry } from './src/sim/bar-entry'
+      export { audioDefaults } from './src/sim/audio-design'
+      export { createChant } from './src/sim/chant'
+      export { createDidgeridoo } from './src/sim/didgeridoo'
+      export { createPanFord } from './src/sim/pan-ford'
+      export { createSankyoku } from './src/sim/sankyoku'
+      export { createSpirit } from './src/sim/spirit'
+      export { createSteelPan } from './src/sim/steel-pan'
+      export { createTekher } from './src/sim/tekher'
+      export { liveGrains } from './src/sim/live-grains'`,
+    resolveDir: process.cwd(),
+  },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
-const { audioNodes, stereoAnalysers } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { audioNodes, afterFade, stereoAnalysers, BarEntry } = m
 
 test('a silent layer leaves the graph only after its fade, and returns at once', () => {
   const ctx = { currentTime: 0 }, cords = new Set(), sink = {}
@@ -35,6 +49,165 @@ test('a slow sweep updates once per block, and only where asked', () => {
   const node = { frequency: { automationRate: 'a-rate' }, detune: { automationRate: 'a-rate' } }
   assert.equal(audioNodes({}).slowly(node, 'detune'), node)
   assert.deepEqual([node.frequency.automationRate, node.detune.automationRate], ['a-rate', 'k-rate'])
+})
+
+/** Keeps what a browser would be sent, in the order it would play. */
+function wire() {
+  const events = []
+  return {
+    events, value: 0,
+    get rests() { return events.at(-1)?.value },
+    cancelScheduledValues(from) { events.splice(0, Infinity, ...events.filter(e => e.at < from)) },
+    setTargetAtTime(value, at) {
+      const after = events.findIndex(e => e.at > at)
+      events.splice(after < 0 ? events.length : after, 0, { value, at })
+    },
+  }
+}
+function browser(t, names) {
+  globalThis.AudioParam = class {}
+  for (const name of names) globalThis.AudioParam.prototype[name] = () => {}
+  t.after(() => { delete globalThis.AudioParam })
+}
+
+test('Firefox hears of each move a tenth of a second ahead, and the others at once', t => {
+  for (const [names, lead] of [[['cancelAndHoldAtTime'], 0], [[], .1]]) {
+    browser(t, names)
+    const ctx = { currentTime: 5 }, nodes = audioNodes(ctx), known = wire(), fresh = wire()
+    nodes.initialize(known, 1)
+    // The deck is there before its scene starts.
+    ctx.currentTime = 5.5
+    nodes.begin()
+    nodes.set(known, .5)
+    nodes.set(fresh, .5)
+    assert.deepEqual(known.events, [{ value: .5, at: 5.5 + lead }])
+    assert.deepEqual(fresh.events, [{ value: .5, at: 5.5 }], 'a scene opens at once and keeps its first note')
+    ctx.currentTime = 6
+    nodes.set(fresh, 0)
+    nodes.set(known, 0)
+    assert.equal(fresh.events[1].at, 6 + lead)
+    assert.equal(known.events[1].at, 6 + lead, 'two sides of a crossfade start together')
+    ctx.currentTime = 6.02
+    nodes.set(known, 1)
+    assert.equal(known.rests, 1, 'the last move has the last word')
+    ctx.currentTime = 9
+    nodes.begin()
+    nodes.set(fresh, 1)
+    assert.equal(fresh.events.at(-1).at, 9, 'a scene that was silent opens at once too')
+  }
+  // A render is exact in every browser.
+  const nodes = audioNodes({ currentTime: 2, startRendering() {} }), param = wire()
+  nodes.initialize(param, 0)
+  nodes.set(param, 1)
+  assert.equal(param.events[0].at, 2)
+})
+
+test('a part is taken away after its fade, with the lead', t => {
+  browser(t, [])
+  const source = { offset: {}, connect() {}, disconnect() {}, start() {}, stop(at) { this.end = at } }
+  const ctx = { currentTime: 3, destination: {}, createConstantSource: () => source, createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }
+  afterFade(ctx, .2, () => {})
+  assert.ok(Math.abs(source.end - 3.3) < .01, `${source.end}`)
+})
+
+/** Stands in for the browser and keeps when each fade and each source ends. */
+function stage() {
+  const fades = [], starts = [], stops = [], sources = []
+  const param = () => new Proxy({ value: 0, setTargetAtTime: (value, at, slope) => { if (!value) { starts.push(at); fades.push(at + 4 * slope) } } },
+    { get: (target, key) => target[key] ?? (() => {}) })
+  const node = () => new Proxy({
+    connect: to => to, disconnect() {}, start() { sources.push(this) }, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
+    stop(at) { this.end = at; stops.push(at) }, getChannelData: () => new Float32Array(64),
+  }, { get: (target, key) => target[key] ??= param() })
+  const ctx = new Proxy({ currentTime: 5, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } },
+    { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
+  return { ctx, node, fades, starts, stops, sources }
+}
+
+test('instruments stop after their fade, also where the fade has to wait', async t => {
+  for (const names of [['cancelAndHoldAtTime'], []]) {
+    browser(t, names)
+    const { ctx, node, fades, starts, stops } = stage()
+    const nodes = audioNodes(ctx), s = { ...m.audioDefaults }
+    const voices = {
+      audioDidgeridoo: m.createDidgeridoo, audioPanFord: m.createPanFord, audioSpirit: m.createSpirit, audioTekher: m.createTekher,
+      audioSteel: m.createSteelPan, audioSankyoku: m.createSankyoku,
+      audioChant: (...args) => { const chant = m.createChant(args[0], node(), args[1]); return { update: chant.update, close: chant.stop } },
+    }
+    for (const [level, create] of Object.entries(voices)) {
+      const voice = create(nodes, node())
+      const heard = { ...s, [level]: 80, audioSteelHits: 9 }
+      voice.update(heard, 0)
+      for (let step = 0; step < 16; step++) voice.pulse?.(heard, step, ctx.currentTime + .01, .1)
+      voice.schedule?.(heard, ctx.currentTime, ctx.currentTime + .9)
+      ctx.currentTime += 1
+      fades.length = starts.length = stops.length = 0
+      voice.close()
+      assert.ok(fades.length && stops.length, `${level} fades and stops`)
+      assert.ok(Math.min(...starts) >= ctx.currentTime + nodes.lead, `${level} fades before the browser hears of it`)
+      assert.ok(Math.min(...stops) >= Math.max(...fades), `${level} is cut off ${Math.max(...fades) - Math.min(...stops)} s before its fade ends`)
+    }
+    const held = [], gone = []
+    globalThis.AudioWorkletNode = class {
+      port = { postMessage() {}, close() {} }
+      parameters = { get: name => ({ cancelScheduledValues() { return this }, setValueAtTime(value, at) { if (name === 'paused' && value) held.push(at) } }) }
+      connect(to) { return to }
+      disconnect() { gone.push(ctx.currentTime) }
+    }
+    t.after(() => { delete globalThis.AudioWorkletNode })
+    const grains = m.liveGrains(nodes, node(), node())
+    grains.update({ ...s, audioGrainLive: 60 })
+    await grains.ready
+    ctx.currentTime += 1
+    fades.length = 0
+    grains.pause()
+    assert.ok(held.length && held.at(-1) >= Math.max(...fades), 'paused grains are cut off')
+    ctx.currentTime += 1
+    grains.update({ ...s, audioGrainLive: 60 })
+    ctx.currentTime += 1
+    fades.length = 0
+    for (let i = 0; i < 40 && !gone.length; i++) {
+      grains.update({ ...s, audioGrainLive: 0 })
+      ctx.currentTime += .01
+    }
+    assert.ok(gone[0] >= Math.max(...fades), 'grains turned off are cut off')
+  }
+})
+
+test('a fast run lets the oldest steel note go each time, also where a fade has to wait', t => {
+  for (const names of [['cancelAndHoldAtTime'], []]) {
+    browser(t, names)
+    const { ctx, node, starts, sources } = stage()
+    const steel = m.createSteelPan(audioNodes(ctx), node())
+    steel.update({ ...m.audioDefaults, audioSteel: 80, audioSteelRing: 4 })
+    for (let i = 0; i < 60; i++) {
+      steel.play(i % 12, .8)
+      ctx.currentTime += .035
+    }
+    const ringing = sources.filter(({ end }) => !(typeof end === 'number' && end <= ctx.currentTime)).length
+    assert.equal(sources.length, 60)
+    assert.ok(ringing <= 14, `${ringing} notes still ring`)
+    // PAN•FORD lets a held note go for a ninth.
+    const nodes = audioNodes(ctx), ford = m.createPanFord(nodes, node()), s = { ...m.audioDefaults, audioPanFord: 80 }
+    ford.update(s, 0)
+    ctx.currentTime += 1
+    starts.length = 0
+    for (let i = 0; i < 12; i++) ford.play(i, .8)
+    ford.update({ ...s, audioPanFordEcho: 100 }, 1)
+    ford.update({ ...s, audioPanFordEcho: 0 }, 1)
+    assert.ok(starts.length > 12 && Math.min(...starts) >= ctx.currentTime + nodes.lead, `${starts}`)
+  }
+})
+
+test('Strata comes back on the bar even when its fall still waits', () => {
+  const fader = wire(), entry = new BarEntry(fader, undefined, .035, (_, now) => now + .1)
+  entry.update(1, 0, 1)
+  entry.update(0, 0, 2)
+  entry.update(1, 1, 2.02)
+  entry.downbeat(2.05)
+  assert.equal(fader.rests, 1)
+  entry.pause(2.04)
+  assert.equal(fader.rests, 0)
 })
 
 test('a scene reads its levels with the analysers of one that has gone', () => {

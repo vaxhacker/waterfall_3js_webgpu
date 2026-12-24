@@ -19,7 +19,7 @@ interface Comparison {
   params: Float32Array<ArrayBuffer>
 }
 
-function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fragment: string, hdr: boolean, compare: boolean) {
+function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fragment: string, hdr: boolean, compare: boolean, clear: boolean) {
   const context = canvas.getContext('webgpu')
   if (!context) throw Error(`${label} needs a WebGPU canvas`)
   const format = hdr ? 'rgba16float' : navigator.gpu.getPreferredCanvasFormat()
@@ -30,7 +30,7 @@ function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fr
     fragment: {module, entryPoint:'fragment',targets:[{format}]},
   })
   const sampler = device.createSampler({magFilter:'linear', minFilter:'linear'})
-  context.configure({ device, format, alphaMode:'opaque', ...(hdr ? {toneMapping: {mode:'extended' as const}} : {}) })
+  context.configure({ device, format, alphaMode: clear ? 'premultiplied' : 'opaque', ...(hdr ? {toneMapping: {mode:'extended' as const}} : {}) })
   const crop = compare ? device.createBuffer({
     size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   }) : undefined
@@ -45,6 +45,8 @@ export class InstrumentDisplay {
     private readonly canvas: HTMLCanvasElement,
     private readonly label: string,
     private readonly fragment: string,
+    /** The page shows through where the shader leaves no alpha. */
+    private readonly clear = false,
   ) {}
 
   draw(device: GPUDevice, texture: GPUTexture, width: number, height: number, reusable: boolean, view?: Comparison) {
@@ -54,7 +56,7 @@ export class InstrumentDisplay {
     const hdr = !!view && texture.format === 'rgba16float'
     if (this.connection?.device !== device || this.connection.hdr !== hdr || !!this.connection.crop !== !!view) {
       this.close()
-      this.connection = connect(device, canvas, label, this.fragment, hdr, !!view)
+      this.connection = connect(device, canvas, label, this.fragment, hdr, !!view, this.clear)
     }
     const {context, pipeline, sampler, crop} = this.connection
     if (view && crop) device.queue.writeBuffer(crop, 0, view.params)

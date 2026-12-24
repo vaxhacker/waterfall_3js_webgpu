@@ -1,3 +1,4 @@
+import { glideLead } from './audio-nodes'
 import { channelIds, deviceKeys, isReturn, type Binding } from './insert-design'
 import { effectOrder, type EffectChains } from './effect-chains'
 import { aheadSeconds } from './glue-design'
@@ -21,7 +22,7 @@ export function mixTiming(s: TimingState, floor = immediate): MixTiming {
   return sources === floor.sources && returns === floor.returns ? floor : { sources, returns }
 }
 
-export { atAudioTime } from './audio-nodes'
+export { afterFade, atAudioTime } from './audio-nodes'
 
 interface DelayTap {
   line: DelayNode | undefined
@@ -35,6 +36,7 @@ interface DelayTap {
  * One neutral conductor stays connected if Web Audio worklets fail. */
 export function delayBank(source: AudioNode) {
   const ctx = source.context
+  const lead = glideLead(ctx)
   const output = ctx.createGain()
   const taps = new Map<number, DelayTap>()
   function create(samples: number) {
@@ -69,7 +71,7 @@ export function delayBank(source: AudioNode) {
         source.disconnect(output)
       }
       if (!taps.has(target)) create(target)
-      const now = ctx.currentTime
+      const now = ctx.currentTime + (first ? 0 : lead)
       // Fill a new delay line with real samples before changing the mix.
       // Give every sibling the same onset, even a short or zero tap.
       const change = first ? now : now + .012

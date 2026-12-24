@@ -18,6 +18,7 @@ import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
 import { surgeKinds, surgeShape } from '../sim/surge-kinds'
+import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
 import {
   themes,
@@ -96,6 +97,9 @@ export const choices = {
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
   surgeKind: ['Kind of surge', surgeKinds],
+  palmKind: ['Kind of palm', palmKinds],
+  palmOther: ['Second palm', palmKinds],
+  palmPlace: ['Where palms stand', palmPlaces],
   mossKind: ['Kind of moss', mossKinds],
   lichenKind: ['Kind of lichen', lichenKinds],
   bed: ['Surface', beds],
@@ -320,6 +324,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
     key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
   ])),
+  ...Object.fromEntries(Object.keys(palmDefaults).map(key => [
+    key, 'palm trees fronds coconut royal date jungle beach island tropical plants',
+  ])),
   ...Object.fromEntries(Object.keys(mossDefaults).map(key => [
     key, 'moss lichen peat feather cushion old man beard crust green damp stone growth',
   ])),
@@ -458,6 +465,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
+  palms: ['palm', 'palm trees', 'fronds'],
   mossKind: ['moss', 'cushion moss', 'peat moss'],
   lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
@@ -561,6 +569,6 @@ export function writePins(pins: readonly Field[]) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(pins))
   } catch {
-    // The current inspector still works when storage is unavailable.
+    // Explorer still works when storage is unavailable.
   }
 }

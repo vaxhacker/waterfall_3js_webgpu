@@ -12,54 +12,44 @@ const tilt = -4.5 * Math.PI / 180, sample = 'ABCDEGHILMNOPRSTUW'
 /** Fat black letters on slabs of loud colour, slapped on at an angle. */
 export const heavyRotation: TitleStyle = {
   name: 'Heavy Rotation', note: 'Fat letters on loud slabs, slapped on at an angle', home: 'Bottom left', enter: 0.95, leave: 0.4, exit: 'back',
-  compose({ scene, tour }, { frame, place, scale }, ruler) {
+  compose(title, { frame, place, scale }, ruler) {
     const u = unitOf(frame) * scale, area = safeArea(frame), cos = Math.cos(tilt), sin = Math.abs(Math.sin(tilt))
     // Whatever heavy face there is gets the proportions of a poster.
     const press = clamp(0.5 / (ruler(sample, face) / sample.length), 0.55, 1.1)
     const em = (text: string) => ruler(text, face) * press
     const pad = 0.2, leading = 1.12
-    const name = fitName(capitals(scene), text => em(text) + 2 * pad + 0.5,
+    const name = fitName(capitals(title), text => em(text) + 2 * pad + 0.5,
       { width: area.width * 0.94, height: area.height * 0.58, size: 12.5 * u, leading, lines: 4 })
-    const under = tour ? fitName(capitals(tour), text => em(text) + 2 * pad + 0.6, { width: area.width * 0.8, height: 7 * u, size: 5 * u, leading: 1.25, lines: 1 }) : undefined
-    const { size } = name, row = size * leading, last = under ? under.size * 1.3 : 0
-    const slabs = [
-      ...name.rows.map(({ text, width }, i) => ({ text, size, width, y: i * row, height: size * 0.99, x: (i % 2) * size * 0.34, loud: true })),
-      ...(under?.rows ?? []).map(({ text, width }) => ({ text, size: last / 1.3, width, y: name.rows.length * row - size * 0.06, height: last, x: size * 0.5, loud: false })),
-    ]
-    const wide = Math.max(...slabs.map(({ x, width }) => x + width)), tall = name.rows.length * row + last
+    const { size } = name, row = size * leading, height = size * 0.99
+    const slabs = name.rows.map(({ text, width }, i) => ({ text, width, x: (i % 2) * size * 0.34, y: i * row }))
+    const wide = Math.max(...slabs.map(({ x, width }) => x + width)), tall = name.rows.length * row
     // The corners of a tilted block reach further than the block.
     const shrink = Math.min(1, area.width / (wide * cos + tall * sin), area.height / (wide * sin + tall * cos))
     const box: Box = stand(area, place, (wide * cos + tall * sin) * shrink, (wide * sin + tall * cos) * shrink)
 
-    const board = (paper: Paper, { x, y, width, height, size, text, loud }: (typeof slabs)[number], shown: number) => {
+    const board = (paper: Paper, { x, y, width, text }: (typeof slabs)[number], shown: number) => {
       const lean = height * 0.16, body = { x, y, width: width - lean, height }, off = Math.max(1, 0.055 * size)
       paper.fillStyle = 'rgb(0 0 0 / .8)'
       slab(paper, { ...body, x: x + off * 1.6, y: y + off * 1.7 }, lean)
       paper.fill()
-      paper.fillStyle = loud ? '#12d9f5' : '#ffef0a'
+      paper.fillStyle = '#12d9f5'
       slab(paper, { ...body, x: x - off * 1.1, y: y - off * 0.7 }, lean)
       paper.fill()
-      paper.fillStyle = loud ? '#ffef0a' : '#e5004f'
+      paper.fillStyle = '#ffef0a'
       slab(paper, body, lean)
       paper.fill()
-      if (loud) {
-        // Ink dots run out towards the far end, as on cheap print.
-        paper.save()
-        paper.clip()
-        paper.fillStyle = '#ff9d00'
-        const pitch = size * 0.075
-        for (let i = 0; i < 9; i++) for (let j = 0; j * pitch < height + pitch; j++) {
-          paper.beginPath()
-          paper.arc(x + width - i * pitch, y + (j + (i % 2) / 2) * pitch, pitch * 0.46 * (1 - i / 9), 0, 7)
-          paper.fill()
-        }
-        paper.restore()
-      }
       paper.save()
-      slab(paper, body, lean)
       paper.clip()
+      // Ink dots run out towards the far end, as on cheap print.
+      paper.fillStyle = '#ff9d00'
+      const pitch = size * 0.075
+      for (let i = 0; i < 9; i++) for (let j = 0; j * pitch < height + pitch; j++) {
+        paper.beginPath()
+        paper.arc(x + width - i * pitch, y + (j + (i % 2) / 2) * pitch, pitch * 0.46 * (1 - i / 9), 0, 7)
+        paper.fill()
+      }
       paper.font = fontOf(face, size)
-      paper.fillStyle = paper.strokeStyle = loud ? '#0b0b0e' : '#fff'
+      paper.fillStyle = paper.strokeStyle = '#0b0b0e'
       paper.lineJoin = 'round'
       paper.lineWidth = size * 0.022
       // Fill the slab with the letters, whichever face it is, accents too.

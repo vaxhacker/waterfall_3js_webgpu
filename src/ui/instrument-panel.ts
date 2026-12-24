@@ -15,10 +15,13 @@ export const lastVolume = (key: Parameter, usual: number) => left[key] || usual
  * cannot open an AudioContext or override the listener's mute switch. */
 export abstract class InstrumentPanel extends SettingsPanel {
   static override properties:PropertyDeclarations={
+    base:{attribute:false},
     running:{type:Boolean},
     readVoice:{attribute:false},
     beatClock:{attribute:false},
   }
+  /** The scene's own values. `settings` is what they are right now, with LFOs on top. */
+  declare base?: Settings
   declare running:boolean
   declare readVoice?:()=>VoiceReading|undefined
   declare beatClock?:()=>number
@@ -37,6 +40,14 @@ export abstract class InstrumentPanel extends SettingsPanel {
     const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
     return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moved && !inPlace
       ? html`<output aria-live="off" aria-label=${`Live ${name}`}>→ ${reading}</output>` : undefined, false, idle, undefined, moved && inPlace ? value : undefined)}</div>`
+  }
+  protected get own() { return this.base ?? this.settings }
+  /** Change only what differs from the scene's own values. A pad holds two
+   * settings, and the one that did not move must not take its value from an LFO. */
+  protected editOwn(patch: Partial<Settings>) {
+    const { own } = this
+    const changed = Object.entries(patch).filter(([key, value]) => own[key as keyof Settings] !== value)
+    if (changed.length) this.tune(Object.fromEntries(changed))
   }
   protected playNote(note:number,velocity=1){
     if(this.running)emit(this,'instrument-note',{note,velocity})

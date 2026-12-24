@@ -54,6 +54,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
+import { palmChoices, palmDefaults, palmDials } from './palms'
 import { mossChoices, mossDefaults, mossDials } from './moss'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
@@ -425,6 +426,7 @@ export const lockGroups = {
     ...keys(treeRoots.defaults),
     ...keys(poppies.defaults),
     ...keys(poppyChoices),
+    ...keys(palmDefaults),
     ...keys(mossDefaults),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
@@ -920,6 +922,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(poppies.defaults),
   ...keys(surgeShape.defaults),
   ...keys(repeatDefaults),
+  ...keys(palmDials.defaults),
   ...keys(mossDials.defaults),
   ...framingKeys,
   ...diveKeys,
@@ -1115,7 +1118,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) && !Object.hasOwn(mossChoices, key))
+        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
+        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (

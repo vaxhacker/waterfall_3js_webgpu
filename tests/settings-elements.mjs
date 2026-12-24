@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-// Exercise the elements in isolation, apart from the inspector's own state.
+// Exercise the elements in isolation, apart from Explorer's own state.
 export async function checkSettingsElements(page) {
   await page.evaluate(() => {
     const fixture = document.createElement('aside')

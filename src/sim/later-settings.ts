@@ -3,6 +3,7 @@ import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
+import { palmDefaults } from './palms'
 import { mossDefaults } from './moss'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
@@ -42,5 +43,6 @@ export const laterDefaults = {
   ...repeatDefaults,
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
+  ...palmDefaults,
   ...mossDefaults,
 }

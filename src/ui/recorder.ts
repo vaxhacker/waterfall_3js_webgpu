@@ -143,15 +143,19 @@ export class ClipRecorder extends LitElement {
             ? ',mp4a.40.2'
             : ',opus'
           : '')
-      const recorder = new MediaRecorder(capture, { mimeType: mime, videoBitsPerSecond: this.rate * 1e6 })
+      // Browsers choose 128 kb/s, where dense water has audible coding errors.
+      const recorder = new MediaRecorder(capture, {
+        mimeType: mime, videoBitsPerSecond: this.rate * 1e6, ...(audio ? { audioBitsPerSecond: 256_000 } : {}),
+      })
       const chunks: Blob[] = []
+      let failed = false
       recorder.ondataavailable = (e) => {
         if (e.data.size) chunks.push(e.data)
       }
       recorder.onerror = (event) => {
-        log.error('The video could not be recorded', (event as Event & { error?: unknown }).error)
-        this.message = 'Encoding failed. Try WebM at a lower resolution or frame rate.'
-        this.discard = true
+        // The browser stops by itself and then hands over what it has.
+        log.error('The video recording failed', (event as Event & { error?: unknown }).error)
+        failed = true
         this.stop()
       }
       recorder.onstop = () => {
@@ -165,9 +169,12 @@ export class ClipRecorder extends LitElement {
             this.clip = new MediaFile(file, exportName(format.extension), seconds)
             emit(this, 'clip-ready', seconds)
             const size = `${(file.size / 1e6).toFixed(2)} MB`
-            this.message = `Clip ready · ${size}`
+            this.message = failed
+              ? `Encoding failed after ${seconds.toFixed(1)} s. The part before that is ready · ${size}`
+              : `Clip ready · ${size}`
             log.info('Video recorded', `${seconds.toFixed(1)} s, ${size}, ${file.type}`)
-          } else {
+          } else if (failed) this.message = 'Encoding failed. Try WebM at a lower resolution or frame rate.'
+          else {
             this.message = 'No frames were encoded. Try WebM or a smaller canvas.'
             log.error('The video has no pictures in it', format.type)
           }

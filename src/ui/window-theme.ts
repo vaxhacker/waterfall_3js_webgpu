@@ -1,6 +1,7 @@
 import { updateStripes } from './title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 import { warpStyle } from './warp-theme'
+import { pointerTokens } from './pointers'
 import { workstationStyle } from './workstation-theme'
 import { appearanceKeys } from '../sim/appearance'
 import { desktopFor, type Desktop } from '../sim/desktops'
@@ -188,6 +189,8 @@ export function windowTokens(s: Settings) {
       : s.theme === 'Windows Me' || s.theme === 'Windows 2000' ? '0 1px 2px #0009'
       : desktop?.chrome === 'aero' ? '0 0 4px white,0 0 7px white' : 'none',
     'window-accent': accent,
+    // One word for style queries. In a full name the build would shorten a number like 4.0.
+    'theme-name': s.theme.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     aqua: accent,
     'accent-angle': s.accentHue,
     tint: `${s.glassTint} ${s.glassSaturation}%`,
@@ -204,6 +207,7 @@ export function windowTokens(s: Settings) {
     'tip-filter': s.glassBlur > 0 ? 'blur(var(--blur)) saturate(125%)' : 'none',
     'overlay-filter': s.glassBlur > 0 ? 'blur(4px)' : 'none',
     radius: s.roundness + 'px',
+    ...pointerTokens(desktop, accent),
     ...(desktop && desktopTokens(s,desktop)),
   }
 }

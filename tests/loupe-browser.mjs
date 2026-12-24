@@ -16,7 +16,7 @@ const fixture = await build({
       class LoupeFixture extends CascadeLab {
         firstUpdated() {
           this.canvas = this.renderRoot.querySelector('canvas')
-          this.panel = false
+          this.explorerOpen = false
           this.lab.ready = true
           this.requestUpdate()
           addEventListener('keydown',this.key)
@@ -104,8 +104,8 @@ try {
       const panel = frame.querySelector('instrument-view').shadowRoot.querySelector('loupe-controls')
       const box = frame.getBoundingClientRect()
       const overlap = glass.right>box.left && glass.left<box.right && glass.bottom>box.top && glass.top<box.bottom
-      const inspector = el.shadowRoot.querySelector('flow-inspector')?.getBoundingClientRect()
-      const covered = !!inspector && inspector.left < box.right && box.top < inspector.bottom
+      const explorer = el.shadowRoot.querySelector('#explorer')?.getBoundingClientRect()
+      const covered = !!explorer && explorer.left < box.right && box.top < explorer.bottom
       const labels = [...panel.shadowRoot.querySelectorAll('.adjust span')]
       const cramped = labels.some(label=>label.scrollWidth>label.clientWidth+1 || label.clientHeight>22)
       return { overlap, covered, cramped, clipped:box.left<0 || box.right>innerWidth || box.top<0 || box.bottom>innerHeight }
@@ -208,18 +208,18 @@ try {
   await button.click()
   assert.equal(await active(), 0)
   await app.evaluate(async el => {
-    el.panel = true
+    el.explorerOpen = true
     el.requestUpdate()
     await el.updateComplete
   })
   await button.press('ArrowDown')
   await checkPlacement(app)
-  await capture(page, 'inspector')
+  await capture(page, 'explorer')
   await page.keyboard.press('7')
   assert.equal(await panel.count(),1)
   await app.getByRole('button',{name:'Close Loupe'}).click()
   await app.evaluate(async el => {
-    el.panel = false
+    el.explorerOpen = false
     el.requestUpdate()
     await el.updateComplete
   })

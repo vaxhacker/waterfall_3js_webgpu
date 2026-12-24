@@ -110,6 +110,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
     case 'opium': return s.poppies ? 'Poppies' : ''
+    case 'frondz': return s.palms ? 'Palms' : ''
     case 'pelt': return [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + ')
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length

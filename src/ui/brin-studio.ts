@@ -68,8 +68,8 @@ export class BrinStudio extends InstrumentPanel {
       e.preventDefault()
       e.stopPropagation()
       target.setPointerCapture(e.pointerId)
-      const mix = this.settings[`audioBrin${part}`]
-      const cycle = this.settings[`audioBrin${part}Cycle`]
+      const mix = this.own[`audioBrin${part}`]
+      const cycle = this.own[`audioBrin${part}Cycle`]
       this.drag = { id: e.pointerId, part, rect, origin: { x: e.clientX, y: e.clientY, mix, cycle } }
       target.classList.add('dragging')
       return
@@ -88,16 +88,14 @@ export class BrinStudio extends InstrumentPanel {
       max,
       Math.max(min, Math.round(origin.cycle + ((e.clientX - origin.x) * 235 * fine) / rect.width)),
     )
-    if (mix !== this.settings[level] || cycle !== this.settings[time]) {
-      this.tune({ [level]: mix, [time]: cycle })
-    }
+    this.editOwn({ [level]: mix, [time]: cycle })
   }
   private release(e: PointerEvent) {
     if (this.drag && (e.pointerId !== this.drag.id || e.type === 'pointerleave')) return
     const target = e.currentTarget as HTMLElement
     if (e.type === 'pointercancel' && this.drag) {
       const { part, origin } = this.drag
-      this.tune({ [`audioBrin${part}`]: origin.mix, [`audioBrin${part}Cycle`]: origin.cycle })
+      this.editOwn({ [`audioBrin${part}`]: origin.mix, [`audioBrin${part}Cycle`]: origin.cycle })
     }
     this.drag = undefined
     target.classList.remove('dragging')

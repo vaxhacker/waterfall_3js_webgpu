@@ -1,6 +1,6 @@
 import { copySettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { hasMangroves, hasTreeRoots, treeRoots } from '../sim/tree-roots'
+import { hasMangroves, hasTreeRoots, rootedPalms, treeRoots } from '../sim/tree-roots'
 import type { SceneProp } from './props'
 import { growTrees, type TreeMesh } from './tree-roots'
 
@@ -31,7 +31,7 @@ export class TreeRootDraw {
     const on = hasTreeRoots(s)
     const place = on ? area + '/' + level : ''
     const key = on
-      ? [place, hasMangroves(s), s.palmRoots && s.palms, s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
+      ? [place, hasMangroves(s), rootedPalms(s), s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
           ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
       : ''
     const live = !finish && !!this.buffers && place === this.place

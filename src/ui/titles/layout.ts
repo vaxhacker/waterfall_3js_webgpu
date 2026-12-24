@@ -1,9 +1,5 @@
-export interface TitleWords {
-  /** The main line: a scene, or a tour that shows its name alone. */
-  readonly scene: string
-  /** The tour that plays, as a second line. */
-  readonly tour?: string | undefined
-}
+import type { Place } from '../../sim/tour-intro'
+
 /** The picture a title is drawn on. */
 export interface TitleFrame {
   readonly width: number
@@ -18,9 +14,6 @@ export interface Box {
   readonly width: number
   readonly height: number
 }
-
-export const places = ['Top left', 'Top', 'Center', 'Bottom left', 'Bottom', 'Bottom right'] as const
-export type Place = (typeof places)[number]
 
 export interface Face {
   readonly family: string
@@ -112,7 +105,7 @@ export interface Fitted {
   readonly size: number
 }
 
-/** Nobody reads more than 120 signs in passing, and a tour can have any name. */
+/** Nobody reads more than 120 signs in passing. A longer text ends in dots. */
 function shorten(name: string) {
   const start = /^.{1,120}(?!\S)|^.{1,120}/su.exec(name)?.[0] ?? name
   return start === name ? name : `${start.trimEnd()}…`

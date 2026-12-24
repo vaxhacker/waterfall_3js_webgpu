@@ -269,7 +269,7 @@ export class FlowSelect extends LitElement {
     return html`<div class="row">
         <label part="label" data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
       </div>
-      <div class="input" data-tip=${advice[this.field]}>
+      <div class="input" part="input" data-tip=${advice[this.field]}>
         ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
         <select ?data-swatches=${!!this.swatches} ?data-themes=${this.field === 'theme'}
           id="v"

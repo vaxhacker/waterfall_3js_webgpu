@@ -39,6 +39,7 @@ import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
 import { surgeKinds } from './surge-kinds'
 import { readPattern } from './surge-pattern'
+import { palmKinds, palmPlaces } from './palms'
 import { lichenKinds, mossKinds } from './moss'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
@@ -121,6 +122,9 @@ const choices = {
   hempForm: hempForms,
   poppyKind: poppyKinds,
   poppyOther: poppyKinds,
+  palmKind: palmKinds,
+  palmOther: palmKinds,
+  palmPlace: palmPlaces,
   mossKind: mossKinds,
   lichenKind: lichenKinds,
   altarForm: altarForms,
@@ -444,11 +448,31 @@ function keepFlood(settings: Settings, sim: Simulation) {
 // not be opened again. Save it at the limit.
 const capped = (time: number) => Math.min(time, 1e6)
 const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
+const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
+/** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
+const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
+/** A scene left running for weeks still has to open again. */
+function savedTransit(sim: Simulation) {
+  const transit = sim.transit.snapshot()
+  if (!transit) return transit
+  const { seconds, cycles, pace } = transit
+  return {
+    ...transit, seconds: within(seconds, 2e6), cycles: within(cycles, 1e8),
+    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2)] } : {}),
+  }
+}
+/** Each wake holds the time it began, and keeps its age when the clock is capped. */
+function savedWakes(sim: Simulation) {
+  const wakes = sim.wakeSnapshot()
+  const late = sim.time - capped(sim.time)
+  if (!wakes || !late) return wakes
+  return { ...wakes, rings: wakes.rings.map((x, i) => i % 4 === 2 ? within(x - late, 1e6) : x) }
+}
 function saveValue(this: object, key: string, value: unknown) {
   if (clocks.has(key) && typeof value === 'number') return capped(value)
   if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
   const clock = value as Settings['lfoClock']
-  return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
+  return { ...clock, time: capped(clock.time), cycles: clock.cycles.map(wound), triggers: clock.triggers.map(capped) }
 }
 
 export function sceneJSON(
@@ -466,7 +490,7 @@ export function sceneJSON(
     settings: snapshotLfo(settings, sim.signalTime),
     camera: {
       target: camera.target.toArray(),
-      yaw: camera.yaw,
+      yaw: camera.yaw % (2 * Math.PI),
       pitch: camera.pitch,
       radius: camera.radius,
       auto: camera.auto,
@@ -480,7 +504,7 @@ export function sceneJSON(
       signalTime: sim.signalTime,
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
-      transit: sim.transit.snapshot(),
+      transit: savedTransit(sim),
       headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),
@@ -495,7 +519,7 @@ export function sceneJSON(
       sphereImpacts: sim.spheres.snapshot(),
       dripPhase: sim.spheres.dripPhase || undefined,
       drumFires: sim.drumFires.snapshot(),
-      wakes: sim.wakeSnapshot(),
+      wakes: savedWakes(sim),
       bodies: sim.bodies.map((b) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })),
       hearth: {
         state: h.state,

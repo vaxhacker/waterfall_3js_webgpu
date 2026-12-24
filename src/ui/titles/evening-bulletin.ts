@@ -1,10 +1,12 @@
-import { blend, settle, smooth, spaced, step, type Paper } from './brushes'
-import { capitals, fitName, safeArea, spacedWidth, stand, unitOf, type Box, type Face } from './layout'
+import { blend, settle, smooth, step, type Paper } from './brushes'
+import { fitName, safeArea, stand, unitOf, type Box, type Face } from './layout'
 import type { TitleStyle } from './style'
 import { fontOf } from './type'
 
-const family = `'Franklin Gothic Medium', 'Helvetica Neue', Helvetica, Arial, 'Nimbus Sans', 'Liberation Sans', 'Noto Sans', sans-serif`
-const face: Face = { family, weight: 700 }, small: Face = { family, weight: 700 }
+const face: Face = {
+  family: `'Franklin Gothic Medium', 'Helvetica Neue', Helvetica, Arial, 'Nimbus Sans', 'Liberation Sans', 'Noto Sans', sans-serif`,
+  weight: 700,
+}
 
 const down = (paper: Paper, { y, height }: Box, colors: readonly [number, string][]) => {
   const light = paper.createLinearGradient(0, y, 0, y + height)
@@ -14,19 +16,16 @@ const down = (paper: Paper, { y, height }: Box, colors: readonly [number, string
 
 /** The lower third of an evening news programme: a white bar on a blue one. */
 export const eveningBulletin: TitleStyle = {
-  name: 'Evening Bulletin', note: 'The white bar and red tab of the evening news', home: 'Bottom left', enter: 1.25, leave: 0.5, exit: 'back',
-  compose({ scene, tour }, { frame, place, scale }, ruler) {
+  name: 'Evening Bulletin', note: 'The white and blue bars of the evening news', home: 'Bottom left', enter: 1.25, leave: 0.5, exit: 'back',
+  compose(title, { frame, place, scale }, ruler) {
     const u = unitOf(frame) * scale, area = safeArea(frame)
     const pad = 2.2 * u, badge = 8.4 * u, foot = 1.5 * u
-    const name = fitName(scene, text => ruler(text, face), { width: area.width - badge - 2 * pad, height: area.height * 0.4, size: 6.2 * u, leading: 1.14, lines: 3 })
-    const under = tour ? fitName(capitals(tour), text => spacedWidth(text, small, 0.05, ruler),
-      { width: area.width - badge - 2 * pad, height: 5 * u, size: 2.7 * u, leading: 1.2, lines: 1 }) : undefined
-    const { size } = name, bar = name.rows.length * 1.14 * size + 2 * (0.46 * size), tab = under ? 4.7 * u : 0
-    const wide = Math.min(area.width, Math.max(name.wide + badge + 2.6 * pad, (under?.wide ?? 0) + badge + 3 * pad, 58 * u))
-    const box = stand(area, place, wide, tab + bar + foot)
-    const main: Box = { x: box.x, y: box.y + tab, width: wide, height: bar }
+    const name = fitName(title, text => ruler(text, face), { width: area.width - badge - 2 * pad, height: area.height * 0.4, size: 6.2 * u, leading: 1.14, lines: 3 })
+    const { size } = name, bar = name.rows.length * 1.14 * size + 2 * (0.46 * size)
+    const wide = Math.min(area.width, Math.max(name.wide + badge + 2.6 * pad, 58 * u))
+    const box = stand(area, place, wide, bar + foot)
+    const main: Box = { x: box.x, y: box.y, width: wide, height: bar }
     const strip: Box = { x: box.x, y: main.y + bar, width: wide, height: foot }
-    const label: Box = { x: box.x + badge, y: box.y, width: (under?.wide ?? 0) + 2 * pad, height: tab }
     const inside = (paper: Paper, { x, y, width, height }: Box, draw: () => void) => {
       paper.save()
       paper.beginPath()
@@ -38,7 +37,7 @@ export const eveningBulletin: TitleStyle = {
     return {
       box, lines: name.rows.map(({ text }) => text), size,
       paint(paper, now) {
-        const run = settle(step(now, 0, 0.5)), rise = settle(step(now, 0.28, 0.42)), written = settle(step(now, 0.5, 0.5)), flap = settle(step(now, 0.7, 0.4))
+        const run = settle(step(now, 0, 0.5)), rise = settle(step(now, 0.28, 0.42)), written = settle(step(now, 0.5, 0.5))
         const shadow = (x: number, y: number, width: number, height: number) => {
           paper.save()
           paper.shadowColor = 'rgb(0 6 20 / .6)'
@@ -50,15 +49,6 @@ export const eveningBulletin: TitleStyle = {
         }
         const top = main.y + bar * (1 - rise)
         if (run) shadow(box.x, top, wide * run, bar * rise + foot)
-        // The red tab stands up from behind the bar.
-        if (under && flap) inside(paper, { ...label, x: label.x - u, width: label.width + 2 * u }, () => {
-          const y = label.y + tab * (1 - flap)
-          paper.fillStyle = down(paper, { ...label, y }, [[0, '#ee2b3a'], [0.48, '#d3122a'], [0.5, '#c00a22'], [1, '#a4061b']])
-          paper.fillRect(label.x, y, label.width, tab)
-          paper.fillStyle = '#fff'
-          for (const { text } of under.rows)
-            spaced(paper, text, label.x + pad, y + tab / 2 + under.size * 0.36, small, under.size, 0.05, (letter, x, y) => paper.fillText(letter, x, y))
-        })
         if (rise) {
           paper.fillStyle = down(paper, main, [[0, '#ffffff'], [0.5, '#f2f5f9'], [0.52, '#e6ebf2'], [1, '#d5dde8']])
           paper.fillRect(main.x, top, wide, bar * rise)

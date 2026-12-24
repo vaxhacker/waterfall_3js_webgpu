@@ -6,23 +6,20 @@ const face: Face = {
   family: `'Segoe UI Light', 'Segoe UI', 'Helvetica Neue', 'Avenir Next', Inter, Roboto, 'Open Sans', Cantarell, 'Noto Sans', 'Nimbus Sans', 'Liberation Sans', sans-serif`,
   weight: 300,
 }
-const spacing = 0.52, tourSpacing = 0.62
+const spacing = 0.52
 
 /** Thin white capitals far apart, between the black bars of a wide screen. */
 export const wideRelease: TitleStyle = {
   name: 'Wide Release', note: 'Thin white capitals between the black bars of a wide screen', home: 'Center', enter: 3.4, leave: 1.2, exit: 'fade',
-  compose({ scene, tour }, { frame, place, scale }, ruler) {
+  compose(title, { frame, place, scale }, ruler) {
     const { width, height } = frame, u = unitOf(frame) * scale
     // Down to 2.39 to 1. A tall window keeps most of its picture.
     const bar = Math.max(0.05 * height, Math.min(0.128 * height, (height - width / 2.39) / 2))
     const area = safeArea({ ...frame, top: Math.max(frame.top ?? 0, bar), bottom: Math.max(frame.bottom ?? 0, bar) })
-    const name = fitName(capitals(scene), text => spacedWidth(text, face, spacing, ruler),
+    const name = fitName(capitals(title), text => spacedWidth(text, face, spacing, ruler),
       { width: area.width * 0.84, height: area.height * 0.6, size: 7.2 * u, leading: 1.62, lines: 4 })
-    const under = tour ? fitName(capitals(tour), text => spacedWidth(text, face, tourSpacing, ruler),
-      { width: area.width, height: area.height * 0.14, size: 2.5 * u, leading: 1.7, lines: 2 }) : undefined
     const { size } = name, tall = (name.rows.length - 1) * 1.62 * size + 0.74 * size, gap = Math.max(0.62 * size, 2.4 * u)
-    const below = gap + (under ? gap * 0.8 + under.rows.length * 1.7 * under.size : 0)
-    const box = stand(area, place, Math.max(name.wide, under?.wide ?? 0, Math.min(area.width, 34 * u)), tall + below)
+    const box = stand(area, place, Math.max(name.wide, Math.min(area.width, 34 * u)), tall + gap)
     const cx = box.x + box.width / 2, line = box.y + tall + gap
     // Lights come on in no order that anyone could guess, and always the same one.
     const turn = (index: number) => (index * 0.618034 + 0.31) % 1
@@ -66,13 +63,6 @@ export const wideRelease: TitleStyle = {
             paper.fillText(letter, cx + (x - cx) * wide, y)
           })
         })
-        if (under) {
-          paper.globalAlpha = 0.86 * smooth(step(now, 2.2, 1.1))
-          under.rows.forEach(({ text, width }, i) => {
-            const y = line + gap * 0.8 + (i + 0.62) * 1.7 * under.size
-            spaced(paper, text, cx - width / 2, y, face, under.size, tourSpacing, (letter, x, y) => paper.fillText(letter, x, y))
-          })
-        }
       },
     }
   },

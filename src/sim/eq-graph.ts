@@ -195,7 +195,7 @@ export interface EQScope {
 export function createEqualizer<B extends EQBus>(
   ctx: BaseAudioContext, bus: B, deferred?: () => Tuning<B> | undefined,
 ) {
-  const { gain, set } = audioNodes(ctx)
+  const { gain, set, initialize, lead } = audioNodes(ctx)
   const input = gain(1)
   const output = gain(1)
   const direct = gain(1)
@@ -258,22 +258,26 @@ export function createEqualizer<B extends EQBus>(
       if (first || opened === now) active.disconnect()
       else {
         set(active.level, 0, 0.004)
-        retiring.push({ path: active, at: now + 0.064 })
+        retiring.push({ path: active, at: now + lead + 0.064 })
         // The last edit may be followed by no further updates.
         collect()
       }
       active = undefined
     }
     const dry = plan.dry + (process ? 0 : plan.wet)
-    if (first) direct.gain.value = dry
+    if (first) initialize(direct.gain, dry)
     else set(direct.gain, dry, 0.004)
     if (process) {
       const created = !active
       if (created) opened = now
       active ??= wetPath(input, output, plan)
       active.update(plan, first || created)
-      if (first) active.level.value = plan.wet
-      else set(active.level, plan.wet, 0.004)
+      if (first) initialize(active.level, plan.wet)
+      else {
+        // It crosses with the dry wire, so both must start at the same moment.
+        if (created) initialize(active.level, 0)
+        set(active.level, plan.wet, 0.004)
+      }
     }
   }
   const scope: EQScope = {

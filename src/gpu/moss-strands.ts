@@ -48,21 +48,20 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
     compute: { module: source.module(entryPoint), entryPoint },
   })
   const built: Partial<Record<Step, GPUComputePipeline>> = {}
-  let preparing = false
+  let preparing: Promise<unknown> | undefined
   return {
     frame, survey, pick,
     step: (step: Step) => (built[step] ??= device.createComputePipeline(spec(step))),
-    /** Compile ahead. A first frame builds whatever is still missing. */
-    async warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
-      if (preparing || !device.createComputePipelineAsync) return
-      preparing = true
-      await Promise.all(steps.filter((step) => !built[step]).map(async (step) => {
-        try {
-          built[step] ??= await inTurn(() => device.createComputePipelineAsync(spec(step)))
-        } catch {
-          preparing = false
-        }
-      }))
+    /** Compile ahead. Gives nothing when that is done. A first frame builds
+     * whatever is still missing, and one that failed is tried again. */
+    warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
+      if (preparing || !device.createComputePipelineAsync) return preparing
+      const missing = steps.filter((step) => !built[step])
+      if (!missing.length) return
+      return preparing = Promise.allSettled(missing.map(async (step) => {
+        const made = await inTurn(() => device.createComputePipelineAsync(spec(step)))
+        built[step] ??= made
+      })).finally(() => { preparing = undefined })
     },
   }
 }

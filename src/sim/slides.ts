@@ -255,6 +255,9 @@ export interface Wearing {
   readonly scene: string
   readonly settings: Settings
 }
+/** Whether a transition still shows the scene it leaves, or a blend of both,
+ * or already the next one. */
+export type Passing = 'leaving' | 'arriving'
 export class SlideTrack {
   private elapsed = 0
   private passage: Passage | null = null
@@ -287,6 +290,9 @@ export class SlideTrack {
   /** The destination is on screen, though its entrance is still running. */
   get arriving() {
     return !!this.passage?.swapped
+  }
+  get passing(): Passing | undefined {
+    return this.passage ? (this.passage.swapped ? 'arriving' : 'leaving') : undefined
   }
   get wearing() {
     return this.passage?.wearing

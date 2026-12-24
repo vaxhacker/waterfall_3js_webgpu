@@ -70,7 +70,7 @@ export async function checkReplayAudio(browser) {
         const native = window.AudioEncoder
         const Processor = window.MediaStreamTrackProcessor
         try {
-          if (mode === 'carrier') {
+          if (mode === 'carrier' || mode === 'busy') {
             audio.holdFrame()
             await wait(200)
           }
@@ -102,7 +102,7 @@ export async function checkReplayAudio(browser) {
           }
           const draw = async (active, ms) => {
             paint.fillStyle = active ? '#fff' : '#000'
-            if (mode === 'carrier') audio.update(12, 0, !active, design)
+            if (mode === 'carrier' || mode === 'busy') audio.update(12, 0, !active, design)
             const end = performance.now() + ms
             do {
               paint.fillRect(0, 0, canvas.width, canvas.height)
@@ -113,6 +113,11 @@ export async function checkReplayAudio(browser) {
             await draw(false, 380)
             await draw(true, 850)
             await draw(false, 370)
+          } else if (mode === 'busy') {
+            await draw(true, 700)
+            // As long as the first look at a heavy scene can take.
+            for (const end = performance.now() + 1200; performance.now() < end;);
+            await draw(true, 700)
           } else await draw(false, 240)
           await until(() => root.querySelector('.bar button:first-child:enabled'))
           replay.open(lab, canvas)
@@ -127,6 +132,16 @@ export async function checkReplayAudio(browser) {
           const source = root.querySelector('media-export').source
           const data = await source.file.arrayBuffer()
           const header = new TextDecoder().decode(data.slice(0, 1024))
+          if (mode === 'busy') {
+            // Opus fills a hole with a faint noise, so compare it with the tone.
+            const decoded = await audio.output.context.decodeAudioData(data)
+            const samples = decoded.getChannelData(0), step = decoded.sampleRate / 100, peaks = []
+            for (let i = 0; i + step <= samples.length; i += step)
+              peaks.push(samples.subarray(i, i + step).reduce((max, x) => Math.max(max, Math.abs(x)), 0))
+            const tone = peaks.toSorted((a, b) => a - b)[peaks.length >> 1], first = peaks.findIndex(level => level > tone / 2)
+            const holes = peaks.slice(first, -10).filter(level => level < tone / 50).length
+            return { seconds: Math.round(10 * source.seconds) / 10, tone, holes: holes * 10 }
+          }
           if (mode !== 'carrier')
             return header.includes('V_VP8') && !header.includes('A_OPUS') && root.textContent.includes('Silent WebM')
           if (!video.muted || video.playbackRate !== 0.5) throw Error('Incorrect replay preview defaults')
@@ -186,6 +201,7 @@ export async function checkReplayAudio(browser) {
       try {
         const off = await run('off')
         const carrier = await run('carrier')
+        const busy = await run('busy')
         const unsupported = await run('unsupported')
         const failure = await run('failure')
         const videoOnly = await run('video-only')
@@ -193,7 +209,7 @@ export async function checkReplayAudio(browser) {
         const cancel = await run('cancel')
         const close = await run('close')
         return {
-          carrier, off, unsupported, failure, cancel, close, videoOnly, remove, requests, detached, captures,
+          carrier, busy, off, unsupported, failure, cancel, close, videoOnly, remove, requests, detached, captures,
           enabled: audio.enabled, tracks: tracks.map(t => t.readyState),
         }
       } finally {
@@ -202,10 +218,10 @@ export async function checkReplayAudio(browser) {
     })
     assert.deepEqual(errors, [])
     console.log('Replay audio', JSON.stringify(result))
-    const { carrier, ...rest } = result
+    const { carrier, busy, ...rest } = result
     assert.deepEqual(rest, {
       off: true, unsupported: true, failure: true, cancel: true, close: true,
-      videoOnly: true, remove: true, requests: 0, detached: 6, captures: 6, enabled: true, tracks: Array(6).fill('ended'),
+      videoOnly: true, remove: true, requests: 0, detached: 7, captures: 7, enabled: true, tracks: Array(7).fill('ended'),
     })
     assert.equal(carrier.channels, 2)
     assert.ok(carrier.fits)
@@ -216,6 +232,8 @@ export async function checkReplayAudio(browser) {
     assert.ok(Math.abs(carrier.player - carrier.duration) < 0.01)
     assert.ok(carrier.loud > 0.005 && carrier.quiet < carrier.loud / 30)
     assert.ok(Math.abs(carrier.pitches[0] - 420) < 8 && Math.abs(carrier.pitches[1] - 450) < 8)
+    assert.ok(busy.tone > 0.005 && busy.seconds > 2, JSON.stringify(busy))
+    assert.equal(busy.holes, 0, 'milliseconds of sound lost while the page was busy')
     assert.deepEqual(carrier.animations, [['image/gif', true], ['image/apng', true]])
   } finally {
     await page.close()
