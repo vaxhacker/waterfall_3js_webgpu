@@ -2,7 +2,7 @@
 // returns. Fail before building if an earlier return would hide a selection.
 const dedicated = [
   '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--loupe', '--switch',
-  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance', '--webmcp',
+  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance', '--webmcp', '--on-air',
 ]
 const smoke = [
   '--first-visit', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',

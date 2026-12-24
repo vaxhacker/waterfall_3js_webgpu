@@ -291,15 +291,118 @@ export async function checkStudioWindows(page) {
   await button('Close Explorer').click()
   await page.keyboard.press('k')
   await region.waitFor()
+  // Windows come back as they were left, after H and after a presented tour.
+  await app.evaluate(async (el) => {
+    await el.openInstrument('events')
+    await el.updateComplete
+    window.left = [...el.shadowRoot.querySelectorAll('studio-window')]
+    const events = el.shadowRoot.querySelector('#events')
+    events.setAttribute('floating', '')
+    events.style.left = '310px'
+  })
+  const kept = () => app.evaluate((el) => {
+    const now = [...el.shadowRoot.querySelectorAll('studio-window')]
+    return { same: now.length === window.left.length && now.every((w, i) => w === window.left[i]),
+      left: el.shadowRoot.querySelector('#events').style.left, shown: now.filter((w) => w.checkVisibility()).length }
+  })
+  const open = await kept()
+  await app.evaluate((el) => el.canvas.focus())
   await page.keyboard.press('h')
   assert.equal(await region.isVisible(), false)
+  assert.deepEqual(await kept(), { ...open, shown: 0 })
   await page.keyboard.press('h')
   await region.waitFor()
+  assert.deepEqual(await kept(), open)
+  const present = (on) => app.evaluate(async (el, on) => { el.presenting = on; el.requestUpdate(); await el.updateComplete }, on)
+  await present(true)
+  assert.deepEqual(await kept(), { ...open, shown: 0 })
+  await present(false)
+  assert.deepEqual(await kept(), open)
+  await app.evaluate(async (el) => { el.toggleStudio('events'); await el.updateComplete; delete window.left })
+  await checkHiddenWindows(page)
   await page.keyboard.press('k')
   await region.waitFor({ state: 'detached' })
   console.log(
     'Scene macros, floating controls, keyboard, visibility, viewport clamping and shared state passed',
   )
+}
+
+/** Windows stay in the page while H hides them. They must not work on, or be worked on. */
+export async function checkHiddenWindows(page) {
+  const app = page.locator('cascade-lab')
+  // A morph draws the app with every picture. Windows that nobody sees stay out of it.
+  await app.evaluate(async (el) => {
+    for (const id of ['city', 'grip', 'chroma', 'beamz']) await el.openInstrument(id)
+    await el.updateComplete
+    const windows = [...el.shadowRoot.querySelectorAll('studio-window')]
+    window.drawn = { count: 0, undo: [] }
+    const seen = new Set()
+    const each = (node) => {
+      if (node.requestUpdate && node.localName !== 'studio-window') {
+        const type = Object.getPrototypeOf(node), { update } = type
+        if (!seen.has(type)) {
+          seen.add(type)
+          const own = Object.hasOwn(type, 'update')
+          type.update = function (changed) { if (window.drawn.inside(this)) window.drawn.count++; return update.call(this, changed) }
+          window.drawn.undo.push(() => { if (own) type.update = update; else delete type.update })
+        }
+      }
+      for (const child of [...node.children, ...node.shadowRoot?.children ?? []]) each(child)
+    }
+    window.drawn.inside = (node) => {
+      for (let at = node; at; at = at.parentNode ?? at.host) if (windows.includes(at)) return true
+      return false
+    }
+    windows.forEach(each)
+  })
+  const morphing = async () => {
+    await app.evaluate((el) => {
+      el.morphTo((el.index + 1) % 100, { mode: 'Soft morph', hold: 0, out: 20, in: 20 })
+    })
+    await page.waitForFunction(() => document.querySelector('cascade-lab').track.active)
+    await page.waitForTimeout(500)
+    return app.evaluate(async (el) => {
+      const base = el.editable
+      window.drawn.count = 0
+      for (let i = 0; i < 20; i++) { el.requestUpdate(); await new Promise(requestAnimationFrame) }
+      return { count: window.drawn.count, moved: base !== el.editable }
+    })
+  }
+  const watchedMorph = await morphing()
+  await page.keyboard.press('h')
+  await page.waitForTimeout(300)
+  const hiddenMorph = await morphing()
+  assert.ok(watchedMorph.moved && hiddenMorph.moved, JSON.stringify([watchedMorph, hiddenMorph]))
+  assert.ok(watchedMorph.count > 100 && hiddenMorph.count < 20, JSON.stringify([watchedMorph, hiddenMorph]))
+  await page.keyboard.press('h')
+  await app.evaluate(async (el) => {
+    for (const undo of window.drawn.undo) undo()
+    el.load(0)
+    await el.updateComplete
+    if (el.shadowRoot.querySelector('#city instrument-view').base !== el.editable) throw Error('The windows are behind')
+    delete window.drawn
+  })
+  // H and F in the middle of a drag. A pad without a size must not write NaN.
+  const broken = () => app.evaluate((el) => Object.entries(el.editable).filter(([, v]) => typeof v === 'number' && !Number.isFinite(v)).map(([k]) => k))
+  const pads = { city: '.street canvas', grip: 'shot-scope canvas', chroma: 'dye-print canvas' }
+  for (const [id, pad] of Object.entries(pads)) for (const key of ['h', 'f']) {
+    await app.evaluate(async (el, id) => { await el.openInstrument(id); await el.updateComplete }, id)
+    const box = await page.locator(`studio-window#${id} ${pad}`).first().boundingBox()
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 6, y + 6)
+    await page.keyboard.press(key)
+    // Back to where it began is nothing over nothing.
+    await page.mouse.move(x, y)
+    await page.mouse.move(x + 9, y)
+    await page.mouse.up()
+    assert.deepEqual(await broken(), [], `${id} with ${key}`)
+    await page.keyboard.press(key === 'h' ? 'h' : 'Escape')
+    await page.locator(`studio-window#${id} ${pad}`).first().waitFor()
+  }
+  await app.evaluate(async (el) => { for (const id of ['city', 'grip', 'chroma', 'beamz']) el.closeApp({ detail: id }); await el.updateComplete })
+  console.log('Hidden windows rest during a morph and ignore a drag')
 }
 
 /** Explorer where it opens by itself: one narrow column at the right. It

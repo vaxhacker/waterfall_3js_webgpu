@@ -27,6 +27,7 @@ const { outputFiles } = await build({
       export { watchMeter } from './src/sim/worklet-meter'
       export { PulseClock } from './src/sim/pulse-clock'
       export { moveFader, SoundMixer } from './src/sim/sound-morph'
+      export { defaults as sceneDefaults } from './src/sim/settings'
       export { createRainmaker } from './src/sim/rainmaker'
       export { createSankyoku } from './src/sim/sankyoku'
       export * from './src/sim/audio-nodes'
@@ -479,6 +480,23 @@ test('the shortened reactor hall keeps the level and stretch of the whole record
   // Both files hold the same energy, so undo the shorter length exactly.
   for (const [size, before, now] of [[50, 10.14, 3.5], [100, 20.28, 7], [200, 20.28, 12]])
     assert.ok(Math.abs(shortenedLevel(hall.recorded, size, now) - Math.sqrt(before / now)) < 1e-12)
+})
+
+test('listening to one channel lasts through a blend of two scenes with the same sound', () => {
+  const heard = []
+  const desk = Object.create(model.SoundMixer.prototype)
+  Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
+  const same = { ...model.sceneDefaults }
+  const mix = (b) => ({ side: 'A', reverse: false, position: 0.4, slot: (side) => ({ settings: side === 'A' ? same : b }) })
+  const stop = desk.monitor('Birds')
+  for (let i = 0; i < 3; i++) desk.scrub(mix({ ...same, hue: same.hue + 20 }))
+  desk.transition(same, { mode: 'Soft morph', target: { ...same }, progress: 0.5, complete: false })
+  assert.deepEqual(heard, ['Birds'])
+  stop()
+  assert.deepEqual(heard, ['Birds', undefined])
+  desk.monitor('Birds')
+  desk.scrub(mix({ ...same, audioRoar: same.audioRoar + 10 }))
+  assert.deepEqual(heard.slice(2), ['Birds', undefined], 'another sound ends it')
 })
 
 test('a blend glides its crossfader and only a cut restarts it', () => {

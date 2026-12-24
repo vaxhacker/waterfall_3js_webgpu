@@ -366,9 +366,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else this.passage = undefined
   }
   private begin(from: Settings, to: Settings, kind: Passage['kind'], progress: number, complete: boolean) {
-    this.endMonitor()
+    // The same sound on both sides keeps its deck. A mix asks on every frame.
+    const same = samePatch(from, to)
+    if (!same) this.endMonitor()
     this.cancelTransition()
-    if (!samePatch(from, to))
+    if (!same)
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false, brief: false, late: false }
   }
   jump(from: Settings, to: Settings) {
