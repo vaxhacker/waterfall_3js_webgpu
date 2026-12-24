@@ -226,6 +226,7 @@ test('the volume moves without making the next scene ready again', () => {
 test('LFOs wait on a held setting and start again around the value it was left at', () => {
   const tour = stops('Soft morph', { routes: { mist: 1, flow: 1 }, rateA: 0.5, depthA: 20, shapeA: 'Sine' })
   const app = start(tour)
+  app.shell.tour.toggleHold()
   app.run(1.3)
   assert.notEqual(app.live.mist, app.base.mist, 'the LFO moves it')
   const at = app.live.mist
@@ -246,6 +247,21 @@ test('LFOs wait on a held setting and start again around the value it was left a
   }
   assert.equal(app.base.mist, 50)
   assert.ok(Math.min(...seen) < 45 && Math.max(...seen) > 55, `around 50, from ${Math.min(...seen)} to ${Math.max(...seen)}`)
+})
+
+test('taking hold changes nothing in weather that thins the mist', () => {
+  const mist = (weatherCycle) => {
+    const app = start(stops('Soft morph', { routes: { mist: 1 }, depthA: 20, weather: 'Rain', weatherCycle }))
+    app.run(1.3)
+    const at = app.live.mist
+    const hand = app.grab('mist')
+    assert.equal(app.live.mist, at)
+    hand.release()
+    assert.equal(app.live.mist, at)
+    return at
+  }
+  const wet = mist(true), dry = mist(false)
+  assert.ok(wet < dry * 0.8, `the storm has only begun, with mist at ${wet} of ${dry}`)
 })
 
 test('a macro takes its settings from the tour, but not one that the hand holds', () => {
