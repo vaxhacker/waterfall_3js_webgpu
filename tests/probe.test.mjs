@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { DataUtils, Vector3 } from 'three'
 import { build } from 'esbuild'
@@ -368,3 +369,20 @@ if (process.env.CASCADE_DAWN) {
     }
   })
 }
+
+test('no two shaders write the same material number, so the Probe names each thing', async () => {
+  const owners = new Map()
+  for (const file of (await readdir('src/gpu')).filter((name) => name.endsWith('.wgsl')))
+    for (const [, tag] of (await readFile(`src/gpu/${file}`, 'utf8')).matchAll(/gradeSample\([^;]*?,\s*(\d+)\.\)\s*,\s*Z_/g)) {
+      // 0 and 1 are how much an effect covers.
+      if (tag < 2) continue
+      assert.equal(owners.get(tag) ?? file, file, `${tag} is in ${file} and ${owners.get(tag)}`)
+      owners.set(tag, file)
+    }
+  assert.ok(owners.size > 15)
+  assert.deepEqual(['39', '41', '115', '116'].map((tag) => owners.get(tag)), ['pond.wgsl', 'macaw.wgsl', 'poppy.wgsl', 'roof-shift.wgsl'])
+  const s = m.preset(0)
+  assert.equal(m.identify(115, s).label, 'Poppy')
+  assert.equal(m.identify(116, s).label, 'Roof worker')
+  assert.equal(m.zoneForTag(116), 'Props')
+})

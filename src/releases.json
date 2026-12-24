@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.5.1",
+    "title": "AI agents in the browser can work the falls",
+    "changes": [
+      "An AI agent in Chrome can load scenes, change settings, play tours and open apps for you through WebMCP, which Chrome still keeps behind a flag. Undo takes back what it changed."
+    ]
+  },
+  {
     "version": "1.5.0",
     "title": "Stacks, live figures for the maths and tours that lead on",
     "changes": [

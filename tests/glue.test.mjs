@@ -63,6 +63,32 @@ test('linked Bus glue keeps the stereo image and follows ratio, range, knee, mak
   near(processor({ audioGlueBypass: 1, audioGlueMix: 64, audioGlueMakeup: 12 })(0.2).l, 0.5)
 })
 
+test('a move of Range glides to the new limit without a step', () => {
+  for (const rate of [44100, 48000, 96000]) {
+    const dsp = m.glueKernel(rate), s = { ...patch, audioGlueRange: 12 }
+    const block = v => new Float32Array(128).fill(v)
+    const l = block(.5), r = block(.5), dl = block(0), dr = block(0)
+    let last, step = 0
+    const play = seconds => {
+      for (let n = 0; n < rate * seconds; n += 128) {
+        dsp.process(s, -1, l, r, dl, dr)
+        for (const d of dl) {
+          const gain = db(1 + d / .5)
+          if (last !== undefined) step = Math.max(step, Math.abs(gain - last))
+          last = gain
+        }
+      }
+    }
+    play(.3)
+    near(last, -12)
+    step = 0
+    s.audioGlueRange = 4
+    play(.1)
+    near(last, -4)
+    assert.ok(step < .05, `the gain jumped by ${step.toFixed(2)} dB at ${rate} Hz`)
+  }
+})
+
 // Run the exact minified source sent to audioWorklet.addModule. Supply a
 // message port, separate program and key buses, and k-rate parameters.
 test('shipped Bus glue links both lookahead channels, follows external keys and retires cleanly', () => {

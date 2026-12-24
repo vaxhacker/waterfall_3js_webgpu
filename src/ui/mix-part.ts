@@ -1,4 +1,4 @@
-import { css, LitElement, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { css, LitElement, type CSSResultArray, type PropertyDeclarations, type PropertyValues } from 'lit'
 import type { Crossfader, Side } from '../sim/crossfader'
 import { presets } from '../sim/settings'
 import { emit } from './events'
@@ -20,7 +20,7 @@ export function refreshMix() {
  */
 export abstract class MixPart extends LitElement {
   static override properties: PropertyDeclarations = { mix: { attribute: false } }
-  static override styles = [...foundation]
+  static override styles: CSSResultArray = [...foundation]
   declare mix: Crossfader
   private drawn: readonly unknown[] = []
 

@@ -1,5 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import { tekher } from '../sim/tekher-design'
+import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/tekher-pad.css'
@@ -12,9 +13,11 @@ const hint = 'Drag right for more FM and up for longer decay. Arrow keys adjust 
  * Only the four tone values redraw it. No rendering loop or audio tap. */
 export class TekherPad extends LitElement {
   static override properties = {
-    fm: { type: Number }, decay: { type: Number }, bend: { type: Number }, snap: { type: Number },
+    own: { attribute: false }, fm: { type: Number }, decay: { type: Number }, bend: { type: Number }, snap: { type: Number },
   }
   static override styles = [...foundation, styles]
+  /** The scene's own two values. `fm` and `decay` follow an LFO. */
+  declare own: Pick<Settings, 'audioTekherFM' | 'audioTekherDecay'>
   declare fm: number
   declare decay: number
   declare bend: number
@@ -23,8 +26,11 @@ export class TekherPad extends LitElement {
   private setPoint(fm: number, decay: number) {
     const audioTekherFM = Math.round(Math.max(fmMin, Math.min(fmMax, fm)))
     const audioTekherDecay = Math.round(Math.max(decayMin, Math.min(decayMax, decay)))
-    if (audioTekherFM !== this.fm || audioTekherDecay !== this.decay)
-      emit(this, 'tune', { audioTekherFM, audioTekherDecay })
+    const patch = {
+      ...(audioTekherFM === this.own.audioTekherFM ? {} : { audioTekherFM }),
+      ...(audioTekherDecay === this.own.audioTekherDecay ? {} : { audioTekherDecay }),
+    }
+    if (Object.keys(patch).length) emit(this, 'tune', patch)
   }
   private point(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
@@ -40,7 +46,7 @@ export class TekherPad extends LitElement {
     e.preventDefault()
     e.stopPropagation()
     const step = e.shiftKey ? 10 : 1
-    this.setPoint(this.fm + step * dx, this.decay + step * dy)
+    this.setPoint(this.own.audioTekherFM + step * dx, this.own.audioTekherDecay + step * dy)
   }
 
   private ribbon(row: number, x: number, y: number) {

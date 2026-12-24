@@ -75,6 +75,7 @@ export class AutoFit {
   private intervals: number[] = []
   private elapsed = 0
   private idleFrames = 0
+  private excused = false
   private windows = 0
   private upgrades = 0
   private slow = 0
@@ -124,6 +125,7 @@ export class AutoFit {
   private resetWindow() {
     this.intervals.length = 0
     this.elapsed = this.idleFrames = 0
+    this.excused = false
   }
   private move(next: number, now: number): FitUpdate {
     if (next === this.step) return
@@ -147,8 +149,10 @@ export class AutoFit {
     this.suspend()
     return 'resize'
   }
-  sample(now: number, gpuMs = 0, scale = 1, idle = false): FitUpdate {
+  /** Excused frames ran beside other work. Fast ones count, slow ones say nothing about the device. */
+  sample(now: number, gpuMs = 0, scale = 1, idle = false, excused = false): FitUpdate {
     if (!Number.isFinite(now)) return
+    this.excused ||= excused
     const delta = now - this.last
     if (delta < 0) this.suspend()
     if (this.last < 0) {
@@ -163,7 +167,7 @@ export class AutoFit {
     // Three consecutive missed 15 Hz frames during a real scene can take
     // seconds, though. Include the warmup in this streak only. Never carry
     // a partial streak across a resize, pause, scene cut or hidden tab.
-    this.longFrames = delta > 1000 / 15 ? this.longFrames + 1 : 0
+    this.longFrames = delta > 1000 / 15 && !excused ? this.longFrames + 1 : 0
     this.fastestLongFrame = this.longFrames > 1 ? Math.min(this.fastestLongFrame, delta) : delta
     if (now <= this.warmUntil) return
     if (!idle && this.longFrames >= 3 && this.step > 0) {
@@ -188,7 +192,7 @@ export class AutoFit {
     const fps = 1000 / Math.max(median * 0.94, typical)
     this.fps = Math.round(fps)
     // A lighter picture cannot help an idle GPU.
-    const busy = this.idleFrames * 2 <= count
+    const busy = this.idleFrames * 2 <= count && !this.excused
     this.resetWindow()
     this.windows++
     const target = this.limits.target || 60

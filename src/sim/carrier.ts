@@ -81,7 +81,7 @@ export function carrierDepth(steps: number) {
 export const carrierPartials = [0, 1, 0.32, 0.64, 0.16, 0.35, 0, 0.17, 0.08, 0.1] as const
 
 export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioNode, initial: Carrier) {
-  const { ctx, gain, set, pan, oscillator } = nodes
+  const { ctx, lead, start, gain, set, pan, oscillator } = nodes
   const master = gain(0)
   master.connect(sink)
   const pitch = ctx.createConstantSource()
@@ -107,13 +107,14 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
     position.connect(master)
     return { pure, rich, side, position, sine, harmonics }
   })
-  let lastFrequency = -1,
+  let lastFrequency = 0,
     lastGlide = -1
   function update(s: Carrier) {
     if (lastFrequency !== s.audioCarrierHz || lastGlide !== s.audioCarrierGlide) {
+      const from = start(lastFrequency)
       lastFrequency = s.audioCarrierHz
       lastGlide = s.audioCarrierGlide
-      pitch.offset.setTargetAtTime(lastFrequency, ctx.currentTime, Math.max(0.018, lastGlide / 4.6))
+      pitch.offset.setTargetAtTime(lastFrequency, from, Math.max(0.018, lastGlide / 4.6))
     }
     const { centre, amount } = carrierDepth(s.audioCarrierSweep)
     set(motion.frequency, 1 / s.audioCarrierCycle)
@@ -135,7 +136,7 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
   }
   function stop() {
     set(master.gain, 0, 0.026)
-    const end = ctx.currentTime + 0.26
+    const end = ctx.currentTime + lead + 0.26
     pitch.stop(end)
     motion.stop(end)
     for (const { pure, rich } of pair) {

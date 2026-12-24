@@ -1,9 +1,10 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
-import { airTime } from '../sim/nappe'
+import { airTime, clockSpeed } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
+import { calmRepeat } from '../sim/surge-pattern'
 import './company-seal'
 import './falls-names'
 import { emit, type Field, SettingsPanel } from './fields'
@@ -16,9 +17,10 @@ import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
 import { leastFallTime, type SurgeKey, surgeKeys } from './surge-drawings'
-import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
+import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, keptSurges, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
+import type { TimeSpan } from './time-span'
 
 /** What a small window opens over the falls when asked. A wide one has room for all of it. */
 type Fold = 'shape' | 'falls'
@@ -29,11 +31,13 @@ type Fold = 'shape' | 'falls'
 export class StacksStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false }, readTurn: { attribute: false },
+    live: { attribute: false }, sceneName: {}, scene: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean, reflect: true }, rig: { attribute: false }, watchVideo: { attribute: false }, readTurn: { attribute: false },
     fold: { state: true }, placing: { state: true },
   }
   declare live?: Settings
   declare sceneName?: string | undefined
+  /** Another object for every scene that is loaded, also under the same name. */
+  declare scene?: object | undefined
   declare running?: boolean
   declare preview?: boolean
   declare rig?: CameraRig | undefined
@@ -75,7 +79,7 @@ export class StacksStudio extends SettingsPanel {
       this.heldShape = shape.held
       if (shape.patch !== patch) return this.instead(event, shape.patch)
       if (s.surgePattern && patch.surgeRound !== undefined && patch.surgePattern === undefined) {
-        const placed = this.laid.moved === s.surgePattern ? this.laid.placed : s.surgePattern, next = roundPatch(placed, patch.surgeRound)
+        const placed = this.laid.moved === s.surgePattern ? this.laid.placed : s.surgePattern, next = roundPatch(placed, patch.surgeRound, clockSpeed(s))
         this.laid = { placed, moved: next.surgePattern }
         return this.instead(event, next)
       }
@@ -97,8 +101,10 @@ export class StacksStudio extends SettingsPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    if (!changed.has('sceneName')) return
+    if (!changed.has('sceneName') && !changed.has('scene')) return
     this.original = {}
+    this.held = this.heldShape = undefined
+    this.laid = { placed: '', moved: '' }
     this.placing = false
     this.last = ''
   }
@@ -129,6 +135,13 @@ export class StacksStudio extends SettingsPanel {
   /** The width of the falls without the thin ones among the real falls. A
    * window that was closed in between does not remember it. */
   private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
+  /** The same list until the height changes, so that its bar can rest. */
+  private span(s: Settings): TimeSpan {
+    const next: TimeSpan = [airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 }), leastFallTime]
+    if (next.some((time, i) => time !== this.times?.[i])) this.times = next
+    return this.times ?? next
+  }
+  private times?: TimeSpan
   private get repeating() { return this.placing || !!this.settings.surgePattern }
   /** Off takes the pushes away, and on brings them back. It begins with a zigzag. */
   private readonly repeat = () => {
@@ -138,7 +151,7 @@ export class StacksStudio extends SettingsPanel {
     if (surgePattern) this.tune({ surgePattern: '' })
     this.placing = false
   }
-  private pattern(name: PatternName) { return layPattern(name, this.readTurn?.() ?? 0, this.settings.surgeRound) }
+  private pattern(name: PatternName) { return layPattern(name, this.readTurn?.() ?? 0, this.settings.surgeRound / clockSpeed(this.settings)) }
   private readonly make = ({ detail: name }: CustomEvent<string>) => {
     this.fold = undefined
     this.tune(fallPatch(this.settings, name, this.live, this.lip))
@@ -154,13 +167,13 @@ export class StacksStudio extends SettingsPanel {
   }
 
   protected override render() {
-    const { settings: s, repeating } = this, live = this.live ?? s, stop = surgeStop(s, live), board = repeating && !stop
+    const { settings: s, repeating } = this, live = this.live ?? s, stop = surgeStop(s, live), board = repeating && !stop, kept = keptSurges(s)
     // The names and the board need the same place.
     const fold = board && this.fold === 'falls' ? undefined : this.fold
     return html`<article aria-label="Stacks" ?data-stopped=${!!stop} data-fold=${fold ?? nothing} ?data-board=${board}>
       <stacks-picture data-no-tips .settings=${live} .running=${!!this.running} .shut=${!!stop} .board=${board} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn}></stacks-picture>
       <ink-button class="repeat" data-setting="surgePattern" label="Repeat" hint="Pushes that come round again and again." .pressed=${repeating} @click=${this.repeat}></ink-button>
-      ${board ? html`<pattern-tools .round=${s.surgeRound} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
+      ${board ? html`<pattern-tools .round=${calmRepeat(s).round} @choose=${({ detail: name }: CustomEvent<PatternName | undefined>) => this.tune({ surgePattern: name ? this.pattern(name) : '' })}></pattern-tools>` : nothing}
       <height-scale .value=${s.realHeight}></height-scale>
       <falls-names .falls=${namedFalls} .value=${likeWhich(s, this.asked())} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>
@@ -168,9 +181,9 @@ export class StacksStudio extends SettingsPanel {
       <kind-list .value=${s.surgeKind} @choose=${({ detail: kind }: CustomEvent<Settings['surgeKind']>) => this.tune(kindPatch(s, kind, live))}></kind-list>
       <surge-word .value=${s.realSurges}></surge-word>
       <div class="bars">
-        ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${s.surgeRate}></surge-bar>`
-          : html`<surge-bar .param=${key} .value=${s[key]}></surge-bar>`)}
-        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 }), leastFallTime]}></surge-bar>
+        ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${kept.surgeRate}></surge-bar>`
+          : html`<surge-bar .param=${key} .value=${key in kept ? kept[key as keyof typeof kept] : s[key]}></surge-bar>`)}
+        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${this.span(s)}></surge-bar>
       </div>
       <div class="deeds">
         <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live, this.lip))}></ink-button>

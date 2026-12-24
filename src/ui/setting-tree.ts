@@ -14,8 +14,8 @@ export interface FolderPlace<P extends string = string> {
   readonly place: P
   readonly folder: string
 }
-/** A folder of settings. Its body is a list of settings, or pieces that the
- * Simulation panel already draws, or both. */
+/** A folder of settings. Its body is a list of settings, or pieces of the
+ * scene folders, or both. */
 export interface SettingFolder<P extends string = string> extends TreeNode {
   readonly children: readonly SettingFolder<P>[]
   readonly fields: readonly Field[]
@@ -28,7 +28,7 @@ export interface SettingFolder<P extends string = string> extends TreeNode {
   /** An effect that is not in its mixer chain. One row stands for it. */
   readonly unused?: Field
 }
-/** The titles inside each Simulation place, in the order the panel has them.
+/** The titles inside each place of the scene, in the order they show.
  * Untitled controls come first, under an empty title. */
 export type FolderTitles<P extends string> = ReadonlyMap<string, readonly FolderPlace<P>[]>
 
@@ -121,7 +121,7 @@ const countAll = (item: Draft): number => [...item.children.values()].reduce((n,
 const unique = (keys: readonly Field[]) => [...new Set(keys)]
 const allNamed = (folder: SettingFolder): readonly Field[] => [...folder.named, ...folder.children.flatMap(allNamed)]
 
-/** A section inside a Simulation folder. On its own it is a list of settings. */
+/** A section inside a scene folder. On its own it is a list of settings. */
 function inner<P extends string>(id: string, label: string, found: Draft | undefined): SettingFolder<P> {
   const named = inOrder(id, unique([...(found?.fields ?? []), ...(guests.get(id) ?? [])]))
   // A section can consist of nothing but guests.
@@ -136,9 +136,9 @@ function inner<P extends string>(id: string, label: string, found: Draft | undef
   return { ...folder, count: unique(allNamed(folder)).length }
 }
 
-/** A Simulation place keeps the panel's folders and the controls drawn there.
+/** A place of the scene keeps its folders and the controls drawn there.
  * Sections inside a folder are folders of the tree as well. */
-function simulation<P extends string>(item: Draft, pieces: readonly FolderPlace<P>[]): SettingFolder<P> {
+function scenePlace<P extends string>(item: Draft, pieces: readonly FolderPlace<P>[]): SettingFolder<P> {
   const titled = pieces.filter(({ folder }) => folder)
   const children = titled.map((piece): SettingFolder<P> => {
     const folder = inner<P>(item.id + separator + piece.folder, piece.folder, item.children.get(piece.folder))
@@ -147,11 +147,13 @@ function simulation<P extends string>(item: Draft, pieces: readonly FolderPlace<
   // A breadcrumb such as “Fluid › Kool-Aid” names a condition, not a folder.
   // Its controls are among the untitled ones.
   const loose = pieces.filter(({ folder }) => !folder)
+  // They keep their place before the folders or after them.
+  const trailing = !!loose.length && !!pieces[0]?.folder
   const titles = new Set(titled.map(({ folder }) => folder))
   const own = (at: Draft): Field[] => [...at.fields, ...[...at.children.values()].flatMap(own)]
   const named = inOrder(item.id, unique([...item.fields,
     ...[...item.children.values()].filter(({ label }) => !titles.has(label)).flatMap(own), ...(guests.get(item.id) ?? [])]))
-  return { id: item.id, label: item.label, fields: [], named, pieces: loose, children, filled: !!loose.length, count: countAll(item) }
+  return { id: item.id, label: item.label, fields: [], named, pieces: loose, children, filled: !!loose.length, trailing, count: countAll(item) }
 }
 
 function strips<P extends string>(folder: SettingFolder<P>): SettingFolder<P> {
@@ -180,7 +182,7 @@ function layOut<P extends string>(pieces: FolderTitles<P>) {
   const tops = [...draft().children.values()]
   const folders = tops.sort((a, b) => rank(a.label) - rank(b.label)).map((top) => {
     const own = pieces.get(top.label)
-    if (own?.some(({ place }) => place === top.label)) return simulation(top, own)
+    if (own?.some(({ place }) => place === top.label)) return scenePlace(top, own)
     const folder = listed<P>(top)
     const placed = top.label === 'Mixer' ? strips(folder) : folder
     return own ? { ...placed, pieces: own, filled: true } : placed
@@ -196,7 +198,7 @@ export class SettingTree<P extends string> {
   private layout = ''
   private current: readonly SettingFolder<P>[] = []
 
-  /** `pieces` lists what the Simulation panel draws for each place. A place
+  /** `pieces` lists what the scene folders draw for each place. A place
    * can also borrow a piece, such as the button that opens Input. */
   constructor(pieces: FolderTitles<P>) {
     this.folders = (laidOut.get(pieces) as readonly SettingFolder<P>[] | undefined) ?? layOut(pieces)
