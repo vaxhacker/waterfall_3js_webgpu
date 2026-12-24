@@ -38,7 +38,7 @@ The brass registers identify the chapter and verse. Each passage is set into a g
 | Word changes | 30% | How often a reading repeats a word or its closing words, stutters, waits a beat or answers itself. |
 | Pause in bars | 2 bars | Whole empty bars between readings. Variation changes it by whole bars. |
 
-The words stand under the bars below the verse, a bar or two to a row. Each is where it is felt, and the rule under it lasts as long as it sounds. Choose a word there or in the verse, then set it to **Play**, **Repeat** or **Rest**, or press **Land on the bar**. Choosing the same word again steps through the three. The arrow keys move between words. Every reading keeps its own words, and they are saved with the scene and in its links.
+The words stand under the bars below the verse, a bar or two to a row. Each is where it is felt, and the rule under it lasts as long as it sounds. Choose a word there or in the verse, then set it to **Play**, **Repeat** or **Rest**, or press **Land on the bar**. Choosing the same word again steps through the three. The arrow keys move between words. In Continuous the bars move on with each reading, so set **Playback** to **Once** to work on one line. Every reading keeps its own words, and they are saved with the scene and in its links.
 
 Four programs read in time. Put one over a scene with drums.
 
@@ -49,7 +49,7 @@ Four programs read in time. Put one over a scene with drums.
 | Testimony | Where the Pennies Went | A dotted beat with words repeated, cut short and called again. |
 | Dub psalter | Soft Reset | The title word on the bar, carried off by long dotted echoes. |
 
-A reading waits for the next bar that has room for the words before its landing word, so **Play selected** and a cue can take a bar or two to answer. A new tempo or pitch moves the words that are still to come. A word that can’t be on time, after a pause or in a sleeping tab, waits for the same place in the next bar. The changes come from the seed of each reading, so a scene, a second deck and an exported file all play the same thing.
+A reading waits for the next bar that has room for the words before its landing word, so **Play selected** and a cue can take a bar or two to answer. A new tempo or pitch moves the words that are still to come, and when they no longer fit, the rest of the line lands a bar later. A word that can’t be on time after a pause waits for the same place in the next bar. In a hidden tab the browser may wake the page only once a second, and then most words are left out until you come back. The changes come from the seed of each reading, so a scene, a second deck and an exported file all play the same thing.
 
 **Lectern** strips out the delay. **Night watch** separates left and right repeats. **Cathedral** ducks the delay while the reader speaks, then lets the echoes bloom. The 12-second listening example is a stereo Chrome render of that preset at 64% Level. The MP3 has 10 dB added for listening. The source recording has its own credits below.
 
