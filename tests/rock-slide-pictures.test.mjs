@@ -77,3 +77,17 @@ test('the drawn lanes glide when the flow jumps, and stand still in a pause', wh
     assert.equal(differs(await w.draw({ flow: 16 }), paused, 0).length, 0)
   } finally { w.end() }
 })
+
+test('water that hangs clear of the stone lies over the pool behind it', when, async () => {
+  const w = await studio('Through the Ferns', { ...steps, slideRun: 2.4, slideSteps: 2, slideLedge: .4, slideRound: .2, slideBulge: 1.4, slideCut: .6 })
+  try {
+    const seen = await w.draw(), { levels } = w.renderer.slide
+    assert.ok(levels.clear)
+    Object.defineProperty(levels, 'clear', { get: () => false, set() {} })
+    const covered = await w.draw(), front = differs(seen, covered)
+    assert.ok(front.length > 300, `${front.length} pixels of water in front of the pool`)
+    const light = (data) => front.reduce((sum, i) => sum + data[4 * i] + data[4 * i + 1] + data[4 * i + 2], 0) / front.length / 3
+    assert.ok(light(seen) > light(covered) + 12, `${light(seen)} over ${light(covered)}`)
+    assert.ok(Math.min(...front) > .4 * width * height, 'only at the foot')
+  } finally { w.end() }
+})

@@ -111,7 +111,8 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let strand=mix(slideSplit(sway*41.,w*7.7,apart),.5,smoothstep(.010,.035,pixel));
   return 5.2*(channel-.5)+2.6*(rope-.5)+2.8*(strand-.5);
 }
-@fragment fn slideFS(v:SlideWater)->ZonePixel {
+// The water fades out between two heights over the pool.
+fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let p=v.world;
   let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let flight=v.state.w;
@@ -212,8 +213,27 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   }
   if(alpha<.006){discard;}
   let color=body_/alpha;
-  let above=smoothstep(-.10,.0,p.y-poolStage()+.05*(grain-.5));
+  let above=smoothstep(ends.x,ends.y,p.y-poolStage()+.05*(grain-.5));
   return zonePixel(vec4f(atmospheric(p,color),alpha*above),Z_SHEET);
+}
+@fragment fn slideFS(v:SlideWater)->ZonePixel {return slideLook(v,vec2f(-.10,.0));}
+// The pool paints over water that hangs in front of it, because a clear sheet
+// leaves no depth. This lays that water on again, only where the pool did so:
+// over solid things under water, and where its tag has a part for foam, see
+// waterTag in pool.wgsl. Dry stone has the tag 1. Foam at the foot stays in front.
+@group(1) @binding(0) var poolPicture:texture_2d<f32>;
+@group(1) @binding(1) var solidDepth:texture_depth_2d;
+@fragment fn slideOverFS(v:SlideWater)->ZonePixel {
+  let pixel=slideLook(v,vec2f(.0,.24));
+  let at=vec2i(v.pos.xy);
+  let tag=textureLoad(poolPicture,at,0).a;
+  let screen=v.pos.xy/vec2f(textureDimensions(solidDepth));
+  let solid=g.inv*vec4f(screen*vec2f(2.,-2.)+vec2f(-1.,1.),textureLoad(solidDepth,at,0),1.);
+  let behind=solid.xyz/solid.w;
+  let covered=tag>=1.&&tag<=1.3&&(tag>1.0005||behind.y<floatingSurface(behind.xz).x+.004);
+  // From below, the surface is nearer than anything over it.
+  if(!covered||g.eye.y<poolStage()){discard;}
+  return pixel;
 }
 
 // Spray where a lane lands on a ledge, and at the foot in the pool. Every drop

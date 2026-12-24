@@ -695,7 +695,10 @@ export class Renderer {
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
       p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
-      if (falling) p.warm('slideSheet', shaped)
+      if (falling) {
+        p.warm('slideSheet', shaped)
+        p.warm('slideOver', shaped)
+      }
       if (falling && s.spray) p.warm('slideSpray', shaped)
       if (falling && s.spray && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
@@ -876,6 +879,7 @@ export class Renderer {
         ],
       }) : undefined,
       lens: this.group(p.lens, [opaque]),
+      poolCover: this.group(p.poolCover, [opaque, depth]),
       // A camera rendering the reflection must never read the target it fills.
       curtain: this.group(p.curtainInputs, [color, this.assets.fallbackCube]),
       reflections: new WeakMap<GPUTextureView, GPUBindGroup>(),
@@ -2701,12 +2705,27 @@ export class Renderer {
       beam.end()
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
-    const water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
     water.setPipeline(primary(stain ? p.stainedPool : p.pool))
     water.setBindGroup(0, globals[0]!)
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
+    if (slide?.levels.clear && (flowing || s.freeze > 0)) {
+      water.end()
+      cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
+      const over = cmd.beginRenderPass({
+        label: 'Water in front of the pool',
+        colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { view: this.view(rt.depth), depthReadOnly: true },
+      })
+      over.setBindGroup(0, globals[0]!)
+      over.setBindGroup(1, bindings.poolCover)
+      slide.drawWater(over, primary(p.slideOver(stain)))
+      over.end()
+      water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+      water.setBindGroup(0, globals[0]!)
+    }
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
       if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))

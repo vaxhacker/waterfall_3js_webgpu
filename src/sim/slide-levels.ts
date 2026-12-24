@@ -1,4 +1,4 @@
-import { landingsAt, maxLandings, slideFloats, type SlideFlow } from './slide-flow'
+import { landingsAt, lanesAt, maxLandings, slideFloats, slideLanes, type SlideFlow } from './slide-flow'
 
 // A strand that leaves a ledge a little sooner lands somewhere else, so with a
 // moving flow the lanes solved for each frame would hop from side to side. The
@@ -22,6 +22,8 @@ export class SlideLevels {
   readonly data = new Float32Array(slideFloats)
   /** The level that the table shows now. Below zero there is none yet. */
   place = -1
+  /** Whether water reaches the pool clear of the stone, with the pool behind it. */
+  clear = false
   /** Counts the solutions, for the tests. */
   solved = 0
   private asked = 0
@@ -71,6 +73,8 @@ export class SlideLevels {
       for (let part = 0; part < 4; part++) data[landingsAt + 4 * i + part] = from[9] ? from[at + part]! : 0
     }
     if (f) this.flow.seat(data)
+    this.clear = false
+    for (let i = 0; i < slideLanes; i++) this.clear ||= data[lanesAt + 8 * (data[3]! * slideLanes + i) + 2]! > .03
   }
   /** Write how far each vertex of the stone is from the water that runs now. */
   wet(vertices: Float32Array) {
