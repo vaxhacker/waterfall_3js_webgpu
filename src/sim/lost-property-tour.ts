@@ -187,7 +187,7 @@ export const scenes: ReelScene[] = [
   lost(
     'Nobody Told the Poppies',
     'Open highlands · Red poppies by a frozen fall',
-    'The river stopped in the night. One poppy opened anyway.',
+    'The river stopped in the night. The poppies opened anyway.',
     'Falls',
     {
       audioTempo: 60,
