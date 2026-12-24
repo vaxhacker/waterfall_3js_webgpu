@@ -31,6 +31,7 @@ import {
   tourEntry,
   tourShelf,
   addTours,
+  saveFollow,
   saveTour,
   tours,
   readFollow,
@@ -114,12 +115,12 @@ export function withKeptFollow(tour: Tour): Tour {
 }
 /** Keep the follow action of a tour in the list. One that was only opened keeps it while it plays. */
 export function keepFollow(tour: Tour) {
-  const known = findTour(tour)
-  if (!known) return
+  const same = (known: Tour) => sameTour(withFollow(known, tour), tour)
   const { loop, after } = tour
   try {
-    if (tours.includes(known)) localStorage.setItem(followKey, JSON.stringify({ ...keptFollows(), [tour.name]: { loop, after } }))
-    else localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), withFollow(known, tour)))
+    // A built-in tour saved under its own name is both.
+    if (tours.some(same)) localStorage.setItem(followKey, JSON.stringify({ ...keptFollows(), [tour.name]: { loop, after } }))
+    if (savedTours().some(same)) localStorage.setItem(storageKey, saveFollow(localStorage.getItem(storageKey), tour))
   } catch {
     // Private windows and full disks refuse.
   }
@@ -190,7 +191,7 @@ function alike(a: unknown, b: unknown): boolean {
   const [left, right] = [Object.entries(a), Object.entries(b)]
   return left.length === right.length && left.every(([key, value]) => alike(value, (b as Record<string, unknown>)[key]))
 }
-const isRange = (field: unknown): field is HTMLInputElement => field instanceof HTMLInputElement && field.type === 'range'
+export const isRange = (field: unknown): field is HTMLInputElement => field instanceof HTMLInputElement && field.type === 'range'
 
 /** The studio owns a single working copy. Keep revisions shallow, including
  * custom captured settings. Only explicit load and play cross the boundary. */

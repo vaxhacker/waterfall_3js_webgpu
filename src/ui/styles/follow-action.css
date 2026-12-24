@@ -38,7 +38,7 @@ select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer;
 option { color: var(--desk-field-ink, #f3fbfc); background: var(--desk-field-bg, #102227); }
 @media (width < 480px) {
   .segments { flex: 1 0 100%; }
-  .segments button { padding-inline: 4px; }
+  .segments button { padding-inline: 4px; white-space: normal; }
 }
 @media (forced-colors: active) {
   label:focus-within { outline: 2px solid; }

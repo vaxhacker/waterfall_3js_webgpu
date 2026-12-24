@@ -8,6 +8,7 @@ import { inSpareMoments } from './spare-moments'
 import { emit } from './fields'
 import { icon } from './icons'
 import { foundation } from './foundation'
+import { withKeptFollow } from './tours'
 import './thumbnail'
 import tourPicker from './styles/tour-picker.css'
 import previewStyles from './styles/tour-preview.css'
@@ -118,7 +119,7 @@ export class TourPicker extends LitElement {
     return searchTours([...this.saved, ...tours], this.query)
   }
   private show(tour: Tour) {
-    this.hovered = tour === this.source ? undefined : tour
+    this.hovered = tour === this.source ? undefined : withKeptFollow(tour)
   }
   private clear = () => {
     this.hovered = undefined

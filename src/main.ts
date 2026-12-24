@@ -97,7 +97,7 @@ import {
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { cueChooser, findTour, keepFollow, tourAfter, tourHold, type PlayTourAt, type TourEditor } from './ui/tours'
+import { cueChooser, findTour, keepFollow, tourAfter, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
@@ -694,7 +694,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (live) player.setFollow(tour)
     // Whoever changes a tour that came at random means this one time.
     if (!live || !player.atRandom) keepFollow(tour)
-    if (player) player.follow = player.followed = undefined
+    this.lookAgain()
+  }
+  private tourSaved(tour: Tour) {
+    this.achievements.toured(tour)
+    this.lookAgain()
+  }
+  /** What follows can be another tour now, or the same one with changes. */
+  private lookAgain() {
+    if (this.tour) this.tour.follow = this.tour.followed = undefined
     this.dropUpcoming()
   }
   /** Tours is open to pick the one that follows this tour, or the draft. */
@@ -1103,7 +1111,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private toggleMacroTour = () => {
     if (this.tour?.tour.openMacros) this.stopTour()
-    else this.playTour(tours.find(t => t.openMacros)!)
+    else this.playTour(withKeptFollow(tours.find(t => t.openMacros)!))
   }
   private stopTour = () => {
     this.resetTrack()
@@ -1405,7 +1413,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.addEventListener('pointerdown', (e) => {
       this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
     }, { capture: true })
-    this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
+    this.addEventListener('tour-saved', (e) => this.tourSaved((e as CustomEvent<Tour>).detail))
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)
@@ -2047,7 +2055,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.camera.arrival = this.editable.settle
     this.updateLayout()
   }
-  private startTour = (event: CustomEvent<Tour>) => this.playTour(event.detail)
+  private startTour = (event: CustomEvent<Tour>) => this.playTour(withKeptFollow(event.detail))
   private showInstrument = (event: CustomEvent<InstrumentId>) => this.openInstrument(event.detail)
   private testSplash = () => {
     this.lab.sim.splash(new Vector3(-0.5, 0, 3.35), this.lab.live)
@@ -3096,7 +3104,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
                       .settings=${lab.crossfader ? editFrame() : live}
-                      @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
+                      @play-tour=${this.startTour}
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
                       @open-section=${this.sectionFromInstrument} @open-macros=${this.openMacros}
                       @open-mixer=${this.openMixer} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
