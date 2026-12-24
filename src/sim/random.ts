@@ -1,3 +1,7 @@
+/**
+ * Shuffling: what belongs to which lock, what a shuffle may change, and the
+ * recipes that new scenes are made from.
+ */
 import { cycleKeys } from './forecast-cycle'
 import { altarDefaults, altarKeys } from './altar'
 import {beadShape} from './drop-profile'
@@ -671,7 +675,7 @@ export const shuffleDefaults: Shuffle = {
 
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
-function seeded(seed: string | number) {
+export function seeded(seed: string | number) {
   let state = 2166136261
   const text = String(seed)
   for (let i = 0; i < text.length; ++i) state = Math.imul(state ^ text.charCodeAt(i), 16777619)
@@ -1108,7 +1112,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !unshuffled.has(key))
-        Object.assign(s, { [key]: pick(choices[key]!) })
+        // Without the newest formation, so that a seed keeps making the scene it always made.
+        Object.assign(s, { [key]: pick(choices[key]!.filter((value) => value !== 'Lake cliff')) })
     for (const key of settings)
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'

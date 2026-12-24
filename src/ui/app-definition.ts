@@ -1,9 +1,22 @@
+/**
+ * The shape of an app that is described in one place. See opium-app.ts for an
+ * example, and apps.ts for the list.
+ */
 import type { Settings } from '../sim/settings'
 import type { InstrumentSpec } from './instrument-catalog'
 
 /** What a window can ask for besides the scene's own settings and the pins.
  * `live` is what the settings are right now, with automation and morphs. */
-export type AppNeed = 'live' | 'running' | 'preview' | 'readTime' | 'readTransit' | 'readTerrain' | 'rig' | 'sceneName' | 'watchVideo'
+export type AppNeed =
+  | 'live'
+  | 'running'
+  | 'preview'
+  | 'readTime'
+  | 'readTransit'
+  | 'readTerrain'
+  | 'rig'
+  | 'sceneName'
+  | 'watchVideo'
 
 /** An app, all in one place. Add it to apps.ts, and import its element in
  * instrument-studios.ts. The catalog, the menu, search, the notes, the light

@@ -438,6 +438,9 @@ both('a boulder that leans stands straight when motion is turned off', (kit) => 
   bench.up()
   bench.frame(1 / 60)
   assert.equal(piece.lean, 0)
+  assert.ok(piece.rests(bench.seat(piece, 3)), 'it stands in its place')
+  // Foam from a boulder it passed on the way still fades.
+  t.run(.4)
   assert.ok(bench.resting)
 })
 

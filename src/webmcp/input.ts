@@ -1,0 +1,124 @@
+import { readTourPatch } from '../sim/config'
+import { isMacro } from '../sim/macro-dials'
+import { macroLabel } from '../sim/macros'
+import { sceneCatalog, sceneFilter } from '../sim/scene-search'
+import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
+import { choices, isChoice, isField, settingLabel, textSettings } from '../ui/catalog'
+import { advice } from '../ui/advice'
+import { pathFor } from '../ui/paths'
+import { automationOf, hears } from './automation'
+import type { AgentHost, AgentTool, Args } from './host'
+
+export const text = (args: Args, key: string) => {
+  const value = args[key] ?? ''
+  if (typeof value !== 'string') throw Error(`${key} must be text.`)
+  return value
+}
+export const number = (args: Args, key: string, min: number, max: number) => {
+  const value = args[key]
+  if (value === undefined) return
+  if (typeof value !== 'number' || !(value >= min && value <= max)) throw Error(`${key} must be a number from ${min} to ${max}.`)
+  return value
+}
+export const oneOf = <T extends string>(args: Args, key: string, options: readonly T[]) => {
+  const value = options.find((option) => option === args[key])
+  if (!value) throw Error(`${key} must be one of: ${options.join(', ')}.`)
+  return value
+}
+export const page = <T>(found: readonly T[], args: Args, show: (item: T) => unknown) =>
+  ({ found: found.length, results: found.slice(0, Math.round(number(args, 'limit', 1, 50) ?? 10)).map(show) })
+/** The one with this exact name, or an error that offers what a search finds. */
+export function named<T extends { name: string }>(list: readonly T[], name: string, kind: string, search: (query: string) => readonly T[]) {
+  const item = list.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
+  if (item) return item
+  // A typing error in one word still leaves the others.
+  const words = name.trim() ? [name, ...name.split(/\s+/).filter((word) => word.length > 3)] : []
+  const near = (words.map(search).find((found) => found.length) ?? []).slice(0, 5).map((item) => item.name)
+  throw Error(`There is no ${kind.replace('_', ' ')} called “${name}”. ${near.length ? `Is it one of these: ${near.join(', ')}?` : `Search with find_${kind}s.`}`)
+}
+export const searchScenes = (query: string) => query.trim() ? sceneCatalog().filter(sceneFilter(query)) : sceneCatalog()
+
+export const editable = (key: string): key is keyof Settings =>
+  Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
+/** Settings that hold more than one value, and the tool that writes them. The
+ * person places deer and trees on the map of their app. */
+const writers: Record<keyof typeof textSettings, string> = {
+  rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
+}
+/** Settings that are a choice, so they can’t be blended. */
+export const choiceKeys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) =>
+  editable(key) && !Object.hasOwn(writers, key) && ['string', 'boolean'].includes(typeof defaults[key]))
+export function allowed(key: string) {
+  if (Object.hasOwn(writers, key)) return { changeWith: writers[key as keyof typeof writers] }
+  if (Object.hasOwn(controls, key)) {
+    const [, min, max, , unit] = controls[key as Parameter] as readonly [string, number, number, number, string?]
+    return { min, max, ...(unit ? { unit } : {}) }
+  }
+  if (typeof defaults[key as keyof Settings] === 'boolean') return { options: [true, false] }
+  return isField(key) && isChoice(key) ? { options: choices[key][1] } : {}
+}
+export function describe(host: AgentHost, key: string) {
+  if (!editable(key)) throw Error(`There is no setting “${key}”. Search with find_settings.`)
+  const value = host.settings[key]
+  const live = host.live[key]
+  const automation = automationOf(host.settings, key)
+  return {
+    key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(host.settings, key) : settingLabel(key), where: pathFor(key, host.settings) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
+    ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),
+    ...(automation.length ? { automation } : {}),
+  }
+}
+/** Check everything before changing anything. */
+export function readPatch(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('settings must be an object of keys and values.')
+  const patch: Record<string, unknown> = {}
+  const problems: string[] = []
+  for (const [key, wanted] of Object.entries(value)) {
+    if (!editable(key)) {
+      problems.push(`There is no setting “${key}”. Search with find_settings.`)
+      continue
+    }
+    let read: unknown
+    try {
+      read = readTourPatch({ $mix: 1, [key]: wanted })[key]
+    } catch { /* Reported below, with what it does accept. */ }
+    if (read === undefined) problems.push(`${key} does not accept ${JSON.stringify(wanted)}. It accepts ${JSON.stringify(allowed(key))}.`)
+    else patch[key] = read
+  }
+  if (problems.length) throw Error(`${problems.join(' ')} Nothing was changed.`)
+  if (!Object.keys(patch).length) throw Error('settings is empty.')
+  return patch as Partial<Settings>
+}
+
+/** A list of objects with these keys, each read with its place in any error. */
+export function list<T>(value: unknown, name: string, most: number, keys: readonly string[], read: (item: Args) => T): T[] {
+  if (!Array.isArray(value) || value.length > most) throw Error(`${name} must be a list of up to ${most}.`)
+  return value.map((item: unknown, i) => {
+    try {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw Error(`It must be an object with ${keys.join(', ')}.`)
+      const unknown = Object.keys(item).filter((key) => !keys.includes(key))
+      if (unknown.length) throw Error(`There is no ${unknown.join(', ')}. It takes ${keys.join(', ')}.`)
+      return read(item as Args)
+    } catch (error) {
+      throw Error(`${name} ${i + 1}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  })
+}
+export const whole = (args: Args, key: string, min: number, max: number) => {
+  const value = number(args, key, min, max)
+  if (value !== undefined && !Number.isInteger(value)) throw Error(`${key} must be a whole number.`)
+  return value
+}
+export const flag = (args: Args, key: string, other: boolean) => {
+  const value = args[key] ?? other
+  if (typeof value !== 'boolean') throw Error(`${key} must be true or false.`)
+  return value
+}
+
+export const object = (properties: Record<string, object> = {}, required: readonly string[] = []): AgentTool['inputSchema'] =>
+  ({ type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false })
+export const limit = { type: 'integer', minimum: 1, maximum: 50, default: 10 }
+export const query = (description: string) => ({ type: 'string', description })
+export const reads = { readOnlyHint: true }
+/** A scene or tour from a link carries words that someone else wrote. */
+export const readsShared = { readOnlyHint: true, untrustedContentHint: true }

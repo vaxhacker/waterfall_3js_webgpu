@@ -1,6 +1,7 @@
 // One definition is all that a new app takes, besides its element.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -23,22 +24,43 @@ const { outputFiles } = await build({
       export { defaults } from './src/sim/settings'
     `,
   },
-  plugins: [{ name: 'trial app', setup(b) {
-    b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
-      loader: 'ts', contents: (await readFile(path, 'utf8')).replace('export const definedApps = [', trial + 'export const definedApps = [trialApp, '),
-    }))
-  } }],
-  bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
+  plugins: [
+    {
+      name: 'trial app',
+      setup(b) {
+        b.onLoad({ filter: /ui\/apps\.ts$/ }, async ({ path }) => ({
+          loader: 'ts',
+          contents: (await readFile(path, 'utf8')).replace(
+            'export const definedApps = [',
+            trial + 'export const definedApps = [trialApp, ',
+          ),
+        }))
+      },
+    },
+  ],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+  target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
 })
-const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const m = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+)
 
 test('a new app is in the catalog, the menu, search and the notes', () => {
   assert.ok(m.isInstrument('trial') && m.instrumentIds.includes('trial'))
   assert.equal(m.appDirectory.trial.title, 'TRIAL')
   assert.equal(m.appGlyph('trial'), 'M1 1h2')
   assert.equal(m.appNotes.trial.use, 'Try an app.')
-  assert.ok(m.findApps().groups.flat().find(({ label }) => label === 'Water').ids.includes('trial'))
+  assert.ok(
+    m
+      .findApps()
+      .groups.flat()
+      .find(({ label }) => label === 'Water')
+      .ids.includes('trial'),
+  )
   assert.deepEqual(m.findApps('zeppelin').ids, ['trial'])
 })
 
@@ -52,8 +74,17 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
-  const studios = await readFile('src/ui/instrument-studios.ts', 'utf8')
-  const files = await Promise.all([...studios.matchAll(/^import '\.\/(.*)'/gm)].map(([, name]) => readFile(`src/ui/${name}.ts`, 'utf8').catch(() => '')))
-  for (const { element } of m.definedApps) if (element !== 'trial-studio')
-    assert.ok(files.some((text) => text.includes(`define('${element}'`)), `${element} is not in instrument-studios.ts`)
+  const list = resolve('src/ui/instrument-studios.ts')
+  const studios = await readFile(list, 'utf8')
+  const files = await Promise.all(
+    [...studios.matchAll(/^import '(\..*)'/gm)].map(([, path]) =>
+      readFile(resolve(dirname(list), `${path}.ts`), 'utf8').catch(() => ''),
+    ),
+  )
+  for (const { element } of m.definedApps)
+    if (element !== 'trial-studio')
+      assert.ok(
+        files.some((text) => text.includes(`define('${element}'`)),
+        `${element} is not in instrument-studios.ts`,
+      )
 })

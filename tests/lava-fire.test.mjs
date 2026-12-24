@@ -102,13 +102,18 @@ test('a scene that opens with fire burns in its first frame', () => {
   }
 })
 
-test('no scene, random scene or Caldera program lights the fire', () => {
-  for (const [i, p] of m.presets.entries()) assert.equal(m.preset(i).magmaFire, 0, p.name)
+// Scenes that were made to burn. The fire stays out in every other one.
+const burning = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
+
+test('no other scene, random scene or Caldera program lights the fire', () => {
+  for (const [i, p] of m.presets.entries())
+    if (!burning.has(p.name)) assert.equal(m.preset(i).magmaFire, 0, p.name)
   for (const { name, patch } of f.calderaPrograms)
     for (const key of keys) assert.ok(!(key in patch), `${name} leaves ${key}`)
   for (let seed = 0; seed < 60; seed++) {
-    const { settings: scene } = f.generateScene(magma, { ...f.shuffleDefaults, seed, wild: seed % 2 === 0 }, {}, Math.random)
-    assert.equal(scene.magmaFire, 0, `seed ${seed}`)
+    const { index, settings: scene } = f.generateScene(magma, { ...f.shuffleDefaults, seed, wild: seed % 2 === 0 }, {}, Math.random)
+    // One that begins as a burning scene goes on burning.
+    if (!burning.has(m.presets[index].name)) assert.equal(scene.magmaFire, 0, `seed ${seed}`)
   }
 })
 
@@ -116,7 +121,7 @@ test('scenes saved before the fire existed write the same file and link', async 
   const site = 'https://example.org/'
   let checked = 0
   for (const [index, { name }] of m.presets.entries()) {
-    if (m.preset(index).liquid !== 'Magma') continue
+    if (m.preset(index).liquid !== 'Magma' || burning.has(name)) continue
     checked++
     const rig = new m.CameraRig()
     rig.frame(m.preset(index))

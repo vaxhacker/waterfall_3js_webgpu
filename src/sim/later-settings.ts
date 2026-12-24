@@ -1,3 +1,7 @@
+/**
+ * Settings that came after scenes were being shared, with the values that
+ * older links and files get for them.
+ */
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'

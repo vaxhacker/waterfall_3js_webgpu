@@ -71,7 +71,7 @@ These are estimates. The mockups measure layout. No participant timings were col
 
 ## Where the main controls live
 
-The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. Input handles what comes in and how it moves the scene. Search for **Bells mid gain** to open the right channel and focus the band, or **Audio tempo** to open the shared clock. A desktop Mixer leaves room for search at 1280 and 1440 px. On narrow screens, fold it with the minus button or press **L** to close it.
+The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. Input handles what comes in and how it moves the scene. Search for **Bells mid gain** to open the right channel and focus the band, or **Audio tempo** to open the shared clock. On narrow screens, fold it with the minus button or press **L** to close it.
 
 | Area | Place to edit |
 | --- | --- |

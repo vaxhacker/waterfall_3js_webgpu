@@ -1,3 +1,7 @@
+/**
+ * Every setting of a scene: where it starts, its range, and the scenes that
+ * come with the app. Whoever imports a value from here gets all of them along.
+ */
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
@@ -66,6 +70,7 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
+import { landParts } from './land-parts'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
@@ -1270,6 +1275,7 @@ export const defaults: Settings = {
   ...surgeShape.defaults,
   ...repeatDefaults,
   ...groupDefaults,
+  // Links and saved work count on the order of settings. New ones go last.
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -2927,7 +2933,7 @@ const sources: Preset[] = [
       opening: 2.3,
       rockWidth: 0.83,
       rockTilt: -0.15,
-      bankStart: 0.4,
+      bankStart: 2.1,
       foreground: 0,
       skyPower: 0.23,
       skyBlur: 0.97,
@@ -2987,6 +2993,7 @@ const sources: Preset[] = [
       fallScale: 0.71,
       fallThickness: 0.116,
       fallSmoothing: 0.17,
+      fallDirection: 0.82,
       airPath: 1.14,
       airPockets: 1.4,
     },
@@ -3032,12 +3039,13 @@ const sources: Preset[] = [
       fallFlare: 1.24,
       sky: 'Sunset',
       backdrop: 'Sunset clouds',
+      elevation: 35,
       exposure: -0.4,
       vibrance: 91,
       theme: 'Amber',
       foliage: false,
       opening: 2.5,
-      fallTwist: -44,
+      fallTwist: 200,
       pattern: 'Helix',
       folds: 2,
       amplitude: 0.97,
@@ -3164,6 +3172,8 @@ const sources: Preset[] = [
       foliage: false,
       rockHeight: 0.63,
       theme: 'Orchid',
+      // At full speed the beads flickered on wide pictures too.
+      fallDirection: 0.8,
       fillPower: 12,
       fillHue: 23,
       fillColor: 0.97,
@@ -3191,6 +3201,8 @@ const sources: Preset[] = [
       focus: 14.3,
       lensMm: 24,
       bed: 'Jade',
+      // Behind the arch the sun left the folds and the rings in flat shade.
+      sun: -115,
       opening: 2.43,
       skyPower: 0.73,
       whirlSpeed: 1.47,
@@ -3266,7 +3278,8 @@ const sources: Preset[] = [
       audioRoom: 12,
       audioPredelay: 12,
       audioOrbit: 61,
-      rate: -0.32,
+      // Rings of a Ripple tunnel close in on the fall at a positive speed.
+      rate: 0.32,
       pattern: 'Ripple tunnel',
       space: 'Saddle',
       warp: 1,
@@ -3334,6 +3347,9 @@ const sources: Preset[] = [
       roll: -9,
       theme: 'Orchid',
       fallGather: 100,
+      fallBands: 7,
+      fallGap: 25,
+      fallIrregularity: 70,
       rimPower: 26,
       rimHue: 22,
       rimColor: 0.95,
@@ -3885,6 +3901,10 @@ const sources: Preset[] = [
       boltRate: 3.1,
       lightning: 77,
       chainLinks: 6,
+      // Centre the chain on the columns, so it leaps from one side to the other.
+      boltX: -0.3,
+      boltSpread: 0.6,
+      branches: 2,
       sky: 'Moonlight',
       weather: 'Rain',
       rain: 36,
@@ -4044,13 +4064,14 @@ export function preset(index: number, current: Settings = defaults): Settings {
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
 /** Every scene, from this one on, by how long its effects compile. Falls that
- * strike rock or follow a real one take seconds. */
+ * strike rock or follow a real one take seconds, and so does stone with more
+ * in it than most land has. */
 export function scenesToPrepare(from: number) {
   const slow: number[] = [], quick: number[] = []
   for (let i = 0; i < presets.length; i++) {
     const scene = (from + i) % presets.length
-    const { options } = presets[scene]!
-    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0)
+    const { options } = presets[scene]!, { region = defaults.region, altar = defaults.altar } = options
+    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts({ region, altar }).length > 0
     ;(heavy ? slow : quick).push(scene)
   }
   return { slow, quick }

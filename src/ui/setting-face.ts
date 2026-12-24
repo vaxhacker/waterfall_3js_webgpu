@@ -116,7 +116,7 @@ export class SettingFace extends LitElement {
         this.set(scale.round(log ? scale.from(at / 1000) : at))
       }}
       @dblclick=${() => this.set(defaults[param])}
-      @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
+      @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
       @pointercancel=${this.gesture.cancel} @lostpointercapture=${this.gesture.cancel}>`
   }
 }

@@ -10,6 +10,7 @@ import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame } from '../sim/slides'
 import { draftFrame } from '../sim/frames'
 import type { Settings } from '../sim/settings'
+import { stainActive } from '../sim/water-stain'
 import { landscapes } from './cache'
 import type { Renderer } from './renderer'
 import type { LandscapeData } from './preparation'
@@ -48,6 +49,10 @@ export class Stage {
   get waitingForPartner() {
     return !this.incoming && !!this.pendingPartner?.()
   }
+  /** The end where a mix stays while its other deck cannot be shown. */
+  get waitsAt() {
+    return this.waitingForPartner ? this.blend?.progress : undefined
+  }
   get scrubbing() {
     return this.reversed !== undefined
   }
@@ -66,6 +71,12 @@ export class Stage {
     this.incoming = next
     return next
   }
+  /** Between a stain on plain falls and clean white water lies stained white
+   * water, which neither end draws. Choices change over halfway. */
+  compileBetween(source: Settings, target: Settings) {
+    if (!stainActive(source) && !stainActive(target)) return
+    for (const at of [.25, .75]) void this.renderer?.compileScene(this.budget.render(morph(source, target, at, false)), true)
+  }
   // Prepare the next cue in advance without starting its physics or camera.
   prepare(target: Settings, blending: boolean, remaining: number, dt: number, source?: Settings, waterReveal = 0) {
     if (!this.renderer || this.blend) return
@@ -75,6 +86,7 @@ export class Stage {
       // The next stop of a tour is chosen, not guessed. Phones build it too.
       landscapes.prefetch(target, true)
       this.renderer.prefetch(this.budget.render(target))
+      if (blending && source) this.compileBetween(source, target)
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
     if (!this.incoming) {
@@ -92,6 +104,7 @@ export class Stage {
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
+    this.incoming?.renderer?.growAhead(this.budget.render(target))
   }
   cancel() {
     this.planned = undefined
@@ -149,7 +162,7 @@ export class Stage {
     if (!this.incoming && endpoint) {
       // Opening the strip never blocks on building a hidden landscape.
       this.blend = frame
-      this.pendingPartner = landscapes.request(frame.target)
+      this.pendingPartner = landscapes.requestBeside(frame.target, frame.settings)
       this.renderer.prefetch(this.budget.render(frame.target))
     } else this.transition(frame)
   }
@@ -189,8 +202,10 @@ export class Stage {
   warmHidden() {
     const frame = this.blend
     if (!frame || this.blending) return
-    if (!this.incoming && landscapes.has(frame.target))
+    if (!this.incoming && !this.waitingForPartner && landscapes.has(frame.target)) {
       this.arrival(frame.target, true).renderer!.warm(this.budget.render(frame.target), true)
+      this.compileBetween(frame.settings, frame.target)
+    }
     this.incoming?.renderer?.stageUpload(16)
   }
   /** When a visitor grabs the picture halfway through a tour, keep

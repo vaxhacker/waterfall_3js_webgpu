@@ -1,3 +1,6 @@
+/**
+ * What every setting is called, where it is listed and which words find it.
+ */
 import { once } from '../sim/once'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
@@ -210,7 +213,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { rocks: ['Boulders', 'Boulder'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], xmasTrees: ['Christmas trees', 'TINSEL'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -309,6 +312,8 @@ const synonyms: Partial<Record<Field, string>> = {
   hempFiber: 'hemp fibres fibers hairs pistils stalk',
   hempTint: 'hemp foliage palette purple plum gold',
   ...groupWords,
+  growthWet: 'dampness wet shade moss lichen mold',
+  propGrowth: 'overgrown structures ruins walls masonry moss lichen',
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -443,6 +448,10 @@ const startingControls: Partial<Record<Field, string[]>> = {
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
   palms: ['palm', 'palm trees', 'fronds'],
+  mossKind: ['moss', 'cushion moss', 'peat moss'],
+  lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
+  deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
+  redwoods: ['redwood', 'sequoia', 'giant redwood', 'giant sequoia', 'big trees'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

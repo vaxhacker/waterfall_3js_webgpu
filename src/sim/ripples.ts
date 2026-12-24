@@ -87,35 +87,66 @@ export function displacementLimit(s: Settings, t: number, rings: Float32Array) {
   return tide + (s.ripple / 100) * (swell + 0.068 * wakes * s.rippleSize * (1 + 0.46 * s.rippleEcho))
 }
 
+/** How fast the four long waves of the pool turn, in rad/s. See poolSwell in common.wgsl. */
+const swellPace = ({ waveK, gravity, travel, fluidity, pi }: Settings) =>
+  [[waveK, .74], [3.65, .95], [2 * waveK, 1.04], [7.8, .78]].map(([k, rate]) => travel * fluidity * rate! * Math.sqrt(gravity * k!) * pi / Math.PI)
+
+const evenSwell: readonly number[] = [0, 0, 0, 0]
+/** How far each of them has turned, without the whole turns. */
+export const swellTurns = (s: Settings, time: number, apart = evenSwell) =>
+  swellPace(s).map((pace, i) => (pace * time + apart[i]!) % (2 * Math.PI))
+
+/** In a scene that nobody touches, a long wave has turned by its pace times the
+ * time. That product alone would throw hundreds of crests past at the smallest
+ * move of a setting in a scene that was open for a day. So each wave goes on from
+ * where it is, and this holds how far it is from that product. */
+export class SwellClock {
+  private before?: { pace: readonly number[], time: number, apart: readonly number[] }
+  /** A time that somebody set, for another scene or a loaded file, starts the waves anew. */
+  apart(s: Settings, time: number) {
+    const { before } = this
+    if (!before || Math.abs(time - before.time) > .1) return evenSwell
+    return swellPace(s).map((pace, i) => before.apart[i]! - (pace - before.pace[i]!) * before.time)
+  }
+  follow(s: Settings, time: number) {
+    this.before = { apart: this.apart(s, time), pace: swellPace(s), time }
+  }
+  turns(s: Settings, time: number) {
+    return swellTurns(s, time, this.apart(s, time))
+  }
+  fork() {
+    return Object.assign(new SwellClock(), this)
+  }
+}
+
 // The four long waves in common.wgsl and eight travelling rings in
 // pool.wgsl are available at each physics tick, even without a GPU.
 // The finer capillary grid remains on the device.
-export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array, tide = poolStage(s, t)) {
-  return poolSurface(s, t, rings, tide)(x, z)
+export function poolDisplacement(s: Settings, t: number, x: number, z: number, rings: Float32Array, tide = poolStage(s, t), turns?: number[]) {
+  return poolSurface(s, t, rings, tide, turns)(x, z)
 }
 
 /** The same surface at many points of one instant. Settings are read once.
  * Rings stay live, since a stone can add one in the middle of a step. */
-export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: number) {
+export function poolSurface(s: Settings, t: number, rings: Float32Array, tide: number, turns = swellTurns(s, t)) {
   if (!s.ripple) return () => tide
   const { waveK, phase: offset, chaos, pi, gravity, harmonic, swell: amplitude } = s
   const { rippleSize, rippleRate, rippleDecay, rippleBands, rippleSharp, rippleDrift, rippleSkew, rippleEcho, rippleTwist } = s
-  const travel = t * s.travel * s.fluidity
   const thickness = 1 + 0.61 * Math.log10(1 + s.viscosity)
   const ice = s.freeze / 100
   const strength = s.ripple / 100
   const cover = 1 - s.iceGlaze * smooth(0.35, 0.96, ice)
   return (x: number, z: number) => {
-    function swell(dx: number, dz: number, k: number, rate: number) {
+    function swell(dx: number, dz: number, k: number, wave: number) {
       const modulation = (x * dz + z * dx) * 1.8 + t * 0.72
-      const angle = k * (x * dx + z * dz) - travel * rate * Math.sqrt(gravity * k)
-      return Math.sin(((angle + offset + chaos * Math.sin(modulation)) * pi) / Math.PI)
+      const angle = k * (x * dx + z * dz) + offset + chaos * Math.sin(modulation)
+      return Math.sin((angle * pi) / Math.PI - turns[wave]!)
     }
     const long =
-      0.043 * swell(0.48, 0.88, waveK, 0.74) +
-      0.022 * swell(-0.87, 0.49, 3.65, 0.95) +
-      0.018 * harmonic * swell(0.48, 0.88, 2 * waveK, 1.04) +
-      0.012 * swell(-0.36, 0.93, 7.8, 0.78)
+      0.043 * swell(0.48, 0.88, waveK, 0) +
+      0.022 * swell(-0.87, 0.49, 3.65, 1) +
+      0.018 * harmonic * swell(0.48, 0.88, 2 * waveK, 2) +
+      0.012 * swell(-0.36, 0.93, 7.8, 3)
     let height = (amplitude * long) / thickness
     for (let j = 0; j < rings.length; j += 4) {
       const size = rings[j + 3]!

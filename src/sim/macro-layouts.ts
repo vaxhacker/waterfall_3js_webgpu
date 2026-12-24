@@ -138,8 +138,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { wind: 'birds', grass: 'crickets', shred: 'scatter', spray: 'bubbles' },
   ),
   'Hemp Garden': cast(
-    ['hemp', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
-    'breath', { hemp: 'answers', wind: 'birds', focus: 'distance' },
+    ['leaflets', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
+    'breath', { leaflets: 'answers', wind: 'birds', focus: 'distance' },
   ),
   'Rain in Stillness': cast(
     ['rain', 'fog', 'airfall', 'rainpool', 'crest', 'wind', 'shade', 'glow'],
@@ -166,16 +166,16 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { pinch: 'accent', whirl: 'rings', backwash: 'surge' },
   ),
   'Paper Canyon': cast(
-    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'spray', 'see', 'sun'],
-    'negative', { pattern: 'reverse', bowfall: 'surge', spray: 'scatter' },
+    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'mist', 'see', 'sun'],
+    'negative', { pattern: 'reverse', bowfall: 'surge', mist: 'scatter' },
   ),
   'Negative Time': cast(
-    ['pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
+    ['pattern', 'warp', 'twist', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
     'negative', { pattern: 'reverse', warp: 'drone', glitter: 'scatter' },
   ),
   'Strange Attractor': cast(
-    ['warp', 'pattern', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
-    'orbit', { warp: 'trails', pattern: 'scatter', wave: 'drone' },
+    ['warp', 'twist', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
+    'orbit', { warp: 'trails', twist: 'scatter', wave: 'drone' },
   ),
   'The Sunken Forum': cast(
     ['birds', 'wings', 'bowfall', 'notches', 'vines', 'see', 'sun', 'amber'],
@@ -198,7 +198,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { rings: 'bells', planet: 'drone', ice: 'pluck', snow: 'scatter' },
   ),
   'Boiling Mud Flats': cast(
-    ['boil', 'vents', 'mud', 'vapor', 'splinter', 'ripples', 'sun', 'grade'],
+    ['boil', 'vents', 'mud', 'vapor', 'shade', 'stone', 'sun', 'grade'],
     'syncopation', { boil: 'bubbles', vents: 'scatter', mud: 'reverse', vapor: 'distance' },
   ),
   'Hot Springs': cast(
@@ -239,7 +239,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { rain: 'scatter', spillway: 'surge', grain: 'pluck' },
   ),
   'The Ninth Bath': cast(
-    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'dusk'],
+    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'horizon'],
     'breath', { chute: 'surge', vapor: 'bubbles', fog: 'distance' },
   ),
   'Thundersnow': cast(
@@ -255,7 +255,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { moon: 'drone', lava: 'fire', crust: 'scatter' },
   ),
   'Gravity Rose': cast(
-    ['twist', 'pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'chroma'],
+    ['twist', 'pattern', 'warp', 'wave', 'notches', 'chute', 'glitter', 'chroma'],
     'orbit', { twist: 'trails', pattern: 'drone', glitter: 'scatter' },
   ),
   'Terminal Velocity': cast(
@@ -2190,5 +2190,163 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Blue Sky, Moon Still Up': cast(
     ['moon', 'flow', 'fan', 'wind', 'mist', 'see', 'sun', 'glow'],
     'breath', { moon: 'drone', flow: 'surge', wind: 'birds' },
+  ),
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': cast(
+    ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'heatgold'],
+    'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
+  ),
+  'The River Practices Its Loops': cast(
+    ['handwriting', 'inkfeed', 'inkwell', 'inkweave', 'inkpool', 'whirl', 'flow', 'amber'],
+    'duet', { handwriting: 'bells', inkfeed: 'bubbles', flow: 'ebb', inkwell: 'hall' },
+  ),
+  'The Leopard Is Asleep': cast(
+    ['coat', 'gaps', 'falltime', 'twist', 'rim', 'closeflow', 'channels', 'amber'],
+    'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
+  ),
+  'Please Do Not Pull the Thread': cast(
+    ['yarn', 'thread', 'wave', 'longlight', 'sunround', 'dusk', 'horizon', 'film'],
+    'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
+  ),
+  'The House Lights Go Down': cast(
+    ['drape', 'part', 'followspot', 'houselights', 'draft', 'floorcloth', 'falltime', 'film'],
+    'surge', { drape: 'hall', part: 'surge', houselights: 'drone' },
+  ),
+  'The Pool Opens One Eye': cast(
+    ['eyecolor', 'lids', 'glance', 'fibers', 'lightup', 'swap', 'disc', 'liftblack'],
+    'orbit', { fibers: 'surge', eyecolor: 'hall', disc: 'bubbles' },
+  ),
+  'Zebra, Very Close': cast(
+    ['thinstripes', 'skypaint', 'bend', 'lean', 'chalk', 'falltime', 'closeflow', 'dusk'],
+    'syncopation', { thinstripes: 'accent', falltime: 'rings', closeflow: 'surge', bend: 'hall' },
+  ),
+  'Cream, No Sugar': cast(
+    ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
+    'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
+  ),
+  'One Wing, Folded': cast(
+    ['feathers', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'bank'],
+    'orbit', { feathers: 'choir', fan: 'surge', twist: 'hall' },
+  ),
+  'Something Is Standing in the Cave': cast(
+    ['stance', 'crosslegs', 'knees', 'lamplift', 'channels', 'closeflow', 'falltime', 'mono'],
+    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', crosslegs: 'hall' },
+  ),
+  'Nine Minutes of Sun': cast(
+    ['overtime', 'noon', 'spillway', 'canyon', 'colour', 'wave', 'dusk', 'twist'],
+    'breath', { overtime: 'hall', spillway: 'surge', wave: 'bubbles' },
+  ),
+  'Make a Wish': cast(
+    ['snuff', 'flamehue', 'wax', 'drip', 'stump', 'freezeover', 'snow', 'longlight'],
+    'breath', { snuff: 'fire', wax: 'hall', drip: 'bubbles', snow: 'scatter' },
+  ),
+
+  // Grand Marais · the cliff
+  'Spray Falls': cast(
+    ['riverrise', 'stripes', 'lowsun', 'kick', 'longlight', 'mist', 'autumn', 'glow'],
+    'breath', { riverrise: 'surge', lowsun: 'hall', kick: 'bubbles', mist: 'balance' },
+  ),
+  'Munising Falls · Winter': cast(
+    ['lantern', 'lampdye', 'coldsnap', 'cedar', 'ice', 'snow', 'moon', 'glow'],
+    'nocturne', { lantern: 'drone', lampdye: 'bells', coldsnap: 'hall', snow: 'scatter' },
+  ),
+  'Munising Falls': cast(
+    ['sunhour', 'thinveil', 'riverrise', 'overhang', 'polish', 'wind', 'mist', 'glow'],
+    'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'weave', mist: 'hall' },
+  ),
+  'Miners Falls': cast(
+    ['muddy', 'surges', 'riverrise', 'boulder', 'clearing', 'whiteair', 'mist', 'film'],
+    'surge', { muddy: 'distance', surges: 'surge', boulder: 'balance', whiteair: 'bubbles' },
+  ),
+  'Bridalveil Falls': cast(
+    ['meltwater', 'dusksky', 'glasslake', 'stripes', 'sundown', 'moonlift', 'autumn', 'glow'],
+    'orbit', { meltwater: 'surge', dusksky: 'vowels', glasslake: 'hall', moonlift: 'drone' },
+  ),
+
+  // Grand Marais · the woods
+  'Tahquamenon Falls': cast(
+    ['rootbeer', 'riverrise', 'softplume', 'autumn', 'drift', 'sun', 'horizon', 'film'],
+    'breath', { rootbeer: 'hall', riverrise: 'surge', softplume: 'bubbles', autumn: 'crickets' },
+  ),
+  'Mosquito Falls': cast(
+    ['stairs', 'tea', 'moss', 'haze', 'longlight', 'sun', 'autumn', 'glow'],
+    'duet', { stairs: 'surge', tea: 'hall', longlight: 'bubbles', autumn: 'birds' },
+  ),
+  'Sable Falls': cast(
+    ['lowsun', 'stairs', 'cedar', 'pines', 'wind', 'longlight', 'haze', 'glow'],
+    'duet', { stairs: 'surge', wind: 'birds', longlight: 'bubbles', haze: 'hall' },
+  ),
+  'Chapel Falls': cast(
+    ['fog', 'riverrise', 'lowsun', 'autumn', 'stripes', 'longlight', 'wind', 'glow'],
+    'duet', { fog: 'hall', riverrise: 'surge', longlight: 'bubbles', wind: 'birds' },
+  ),
+
+  // Lost Property
+  'Open All Winter': cast(
+    ['poolLamps', 'snow', 'parasols', 'flow', 'longlight', 'horizon', 'mist', 'glow'],
+    'nocturne', { poolLamps: 'pans', flow: 'surge', horizon: 'sines' },
+  ),
+  'Boat Hire Closes at Six': cast(
+    ['lavaTorch', 'rockBoat', 'lavaSeams', 'closeflow', 'crust', 'grade', 'night', 'glow'],
+    'surge', { lavaTorch: 'fire', rockBoat: 'throb', closeflow: 'surge', night: 'drifters' },
+  ),
+  'None of Them Look Up': cast(
+    ['wings', 'birds', 'flow', 'rainpool', 'colour', 'stone', 'grade', 'glow'],
+    'syncopation', { wings: 'macaw', birds: 'rings', flow: 'surge', rainpool: 'bubbles' },
+  ),
+  'Do Not Shake the Lighthouse': cast(
+    ['shake', 'signal', 'skin', 'thickGlass', 'flow', 'stars', 'night', 'glow'],
+    'orbit', { shake: 'rings', signal: 'hall', thickGlass: 'chords', flow: 'ebb' },
+  ),
+  'The Other Side of the Lilies': cast(
+    ['sink', 'shoal', 'lilies', 'blossom', 'raft', 'sun', 'grade', 'glow'],
+    'breath', { sink: 'phrases', blossom: 'bubbles', raft: 'ebb', sun: 'hall' },
+  ),
+  'Down in Front': cast(
+    ['second', 'palm', 'sunlight2', 'rain', 'frond', 'flow', 'haze', 'glow'],
+    'duet', { second: 'chords', palm: 'sines', rain: 'bubbles', flow: 'surge' },
+  ),
+  'Nobody Told the Poppies': cast(
+    ['poppyBloom', 'snow', 'icesignal', 'poppyBreeze', 'ice', 'horizon', 'grade', 'glow'],
+    'nocturne', { poppyBloom: 'phrases', snow: 'hall', icesignal: 'bubbles' },
+  ),
+  'The Ceiling Needs Watering': cast(
+    ['poppyBreeze', 'poppySilk', 'closeflow', 'poppyBloom', 'dusk', 'fan', 'horizon', 'glow'],
+    'orbit', { poppyBreeze: 'chords', closeflow: 'reverse', horizon: 'hall' },
+  ),
+  'On the Rocks': cast(
+    ['thinice', 'flow', 'lavaTorch', 'lavaSeams', 'melt', 'crust', 'grade', 'glow'],
+    'syncopation', { thinice: 'bells', lavaTorch: 'fire', melt: 'surge', grade: 'rings' },
+  ),
+  'The Tree Was Left On': cast(
+    ['dimmer', 'rootStep', 'flies', 'fog', 'flow', 'colour', 'night', 'glow'],
+    'nocturne', { dimmer: 'sines', flies: 'crickets', fog: 'hall', flow: 'ebb' },
+  ),
+  'The Five-Second Rule': cast(
+    ['rinse', 'flavors', 'funsize', 'mist', 'longlight', 'holdup', 'grade', 'glow'],
+    'syncopation', { rinse: 'balance', flavors: 'rings', funsize: 'surge', mist: 'bubbles' },
+  ),
+  'Someone Is Keeping Count': cast(
+    ['tally', 'poppyBloom', 'flow', 'poppyBreeze', 'key', 'dusk', 'horizon', 'glow'],
+    'syncopation', { tally: 'strikes', poppyBreeze: 'crickets', flow: 'surge', dusk: 'drifters' },
+  ),
+
+  // A Week in December
+  'The Lights Stay On Tonight': cast(
+    ['treelights', 'bulbs', 'flow', 'trimming', 'longlight', 'boughsnow', 'night', 'glow'],
+    'nocturne', { treelights: 'bells', bulbs: 'hall', flow: 'surge', longlight: 'bubbles' },
+  ),
+  'The Train Is on Time': cast(
+    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'sun', 'glow'],
+    'duet', { timetable: 'bells', trimming: 'bubbles', flow: 'surge', bulbs: 'hall' },
+  ),
+  'Candles for the Ice': cast(
+    ['treelights', 'ice', 'boughsnow', 'bulbs', 'trimming', 'mist', 'night', 'glow'],
+    'nocturne', { treelights: 'drone', ice: 'bells', trimming: 'scatter', mist: 'hall' },
+  ),
+  'Nobody Lives Out Here': cast(
+    ['night', 'treelights', 'boughsnow', 'ice', 'trimming', 'flow', 'bulbs', 'cobalt'],
+    'orbit', { night: 'drone', treelights: 'bells', ice: 'pluck', flow: 'scatter' },
   ),
 }

@@ -117,6 +117,8 @@ export const environments: Tour = {
         fallGap: -11,
         flow: 8.6,
         sky: 'Sunset',
+        sun: -44,
+        propGrowth: 0.54,
         birds: 0,
         groundFog: 39,
         fireflies: 166,

@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     export {Crossfader} from './src/sim/crossfader'
     export {validateSettings} from './src/sim/config'
     export {preset,presets} from './src/sim/settings'
-    export {morph} from './src/sim/slides'
+    export {morph, SlideTrack} from './src/sim/slides'
     export {Stage} from './src/gpu/stage'
     export { CameraRig } from './src/sim/camera'
     export { alignShots, matchRecipes } from './src/sim/match-cut'
@@ -30,6 +30,7 @@ const {
   preset,
   presets,
   morph,
+  SlideTrack,
   Stage,
   CameraRig,
   alignShots,
@@ -74,6 +75,56 @@ test('scrubbing backward is absolute, preserves edits and never completes a slid
   assert.equal(mix.slot('A').settings.flow, 3)
   assert.equal(mix.slot('B').settings.flow, 13)
   assert.equal(mix.slot('B').settings.quality, 'High')
+})
+
+test('Breakup scale stays with its own scene until the change is over, whichever way it runs', () => {
+  const a = { ...preset(0), fallScale: 0.7, flow: 7 }, b = { ...preset(lunar), fallScale: 1.6, flow: 13 }
+  const steps = Array.from({ length: 99 }, (_, i) => (i + 1) / 100)
+  for (const stagger of [true, false]) for (const t of steps) {
+    const s = morph(a, b, t, stagger)
+    assert.equal(s.fallScale, 0.7)
+    // Everything that is not kept is still as far along as it was.
+    if (!stagger) near(s.flow, 7 + 6 * t * t * (3 - 2 * t))
+    assert.deepEqual({ ...morph(a, { ...b, fallScale: 0.7 }, t, stagger) }, { ...s })
+  }
+  // Between two decks, each draws its own water. The fader can go back and forth.
+  const mix = new Crossfader({ index: 0, settings: a }, lunar)
+  mix.seek(1)
+  mix.edit(b)
+  for (const t of [...steps, ...steps.toReversed()]) {
+    mix.seek(t)
+    const { settings, target, incoming } = mix.frame()
+    assert.deepEqual([settings.fallScale, target.fallScale], incoming ? [1.6, 0.7] : [0.7, 1.6])
+  }
+  mix.seek(1)
+  assert.equal(mix.frame().settings, b)
+  mix.seek(0)
+  assert.equal(mix.frame().settings, a)
+})
+
+test('a change that is broken off, hurried or followed by another never moves Breakup scale on the way', () => {
+  const options = { mode: 'Soft morph', hold: 0, out: 1.5, in: 1.5 }
+  const a = { ...preset(0), fallScale: 0.7 }, b = { ...preset(lunar), fallScale: 1.6 }, c = { ...preset(1), fallScale: 1.1 }
+  const track = new SlideTrack()
+  let settings = a
+  const run = (to, seconds) => {
+    let frame
+    for (let k = 0; k < seconds * 60 && !frame?.complete; k++) {
+      frame = track.advance(1 / 60, 0, settings, options, 1, to)
+      // The water of the scene that leaves keeps its scale. The next scene
+      // has its own water and its own settings from the first picture on.
+      assert.equal(frame.target, to)
+      if (!frame.complete) assert.equal(frame.settings.fallScale, settings.fallScale)
+      settings = frame.settings
+    }
+    return frame
+  }
+  assert.equal(run(b, 1).complete, false)
+  track.reset()
+  assert.equal(run(c, 2).complete, false)
+  track.hurry()
+  assert.equal(run(c, 3).complete, true)
+  assert.equal(settings, c)
 })
 
 test('swap mirrors the controls while preserving a staggered composite and both deck identities', () => {
@@ -186,6 +237,7 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
     prefetch() {},
     clear() {},
     stageUpload() {},
+    growAhead() {},
     takeTargets() {},
     partner: () => {
       allocations++

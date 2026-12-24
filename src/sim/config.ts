@@ -1,3 +1,8 @@
+/**
+ * Scene files: settings, camera and the running simulation as JSON, and back.
+ * A file is checked as a whole before anything changes. Links, tours and A/B
+ * slots use the same checks for their settings.
+ */
 import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
 import { ingredientDials, lava } from './lava'
@@ -33,6 +38,7 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import { earlierScenes } from './earlier-scenes'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
@@ -174,6 +180,22 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
   if (!Object.hasOwn(supplied, 'worksSpeed')) settings.worksSpeed = .48
 }
 
+/** Values that a patch leaves out although they are not those of its scene. */
+const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
+/** The settings of a scene that a patch always writes, edited or not. */
+const alwaysWritten = eachScene((index) => {
+  const original = presetView(index), left = leftOut(index)
+  return (Object.keys(left) as (keyof Settings)[]).filter((key) => key === 'hardFloor' || !same(original[key], left[key]))
+})
+/** Works something out once for each scene. A long tour asks for every stop. */
+function eachScene<T>(make: (index: number) => T) {
+  const known = new Map<number, T>()
+  return (index = -1) => {
+    if (!known.has(index)) known.set(index, make(index))
+    return known.get(index)!
+  }
+}
+
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
 export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
@@ -188,7 +210,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...laterDefaults, ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...leftOut(index), ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -227,11 +249,11 @@ export function validateSettings(input: unknown): Settings {
 
 // Browser tour saves are relative to a validated catalog scene. Check every
 // override without reconstructing thousands of unchanged fields on menu open.
-export function readTourPatch(patch: unknown): Partial<Settings> {
+export function readTourPatch(patch: unknown, index?: number): Partial<Settings> {
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
-  const clean = { ...laterDefaults, ...activeFields(migrateRoom(values)) }
+  const clean = { ...leftOut(index), ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -340,10 +362,10 @@ const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOw
 
 /** Whether settings read from a link or file differ from their scene. */
 export function differsFromPreset(index: number, settings: Settings) {
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
   const original = preset(index)
-  return Object.keys(changes).some((key) => !isLater(key)) ||
-    Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
+  const { $mix, lfoClock, ...changes } = presetPatch(index, settings, original)
+  // A patch also holds values that the scene has itself, and leaves out some that it has not.
+  return (Object.keys({ ...changes, ...leftOut(index) }) as (keyof Settings)[]).some((key) => !same(settings[key], original[key]))
 }
 
 /** For JSON.stringify. Leaves later settings that are off out of a scene's
@@ -357,7 +379,7 @@ export const skipUnused = (key: string, value: unknown) =>
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
 export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
-  return changes(settings, Object.keys(settings) as (keyof Settings)[], original)
+  return changes(index, settings, Object.keys(settings) as (keyof Settings)[], original)
 }
 
 const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key, i])))
@@ -366,22 +388,21 @@ const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key
 export function sparsePatch(index: number, edits: Partial<Settings>) {
   const original = presetView(index)
   // Later settings are written whenever they are on, edited or not.
-  const keys = new Set([...Object.keys(edits), ...Object.keys(laterDefaults)] as (keyof Settings)[])
+  const keys = new Set([...(Object.keys(edits) as (keyof Settings)[]), ...alwaysWritten(index)])
   if (original.hardFloor) keys.add('hardFloor')
   const order = fieldOrder()
   const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
-  return changes(Object.assign(presetView(index), edits), sorted, original)
+  return changes(index, Object.assign(presetView(index), edits), sorted, original)
 }
 
-function changes(settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
+const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
+function changes(index: number, settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
+  const left = leftOut(index)
   const values = Object.fromEntries(
     keys
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
-        const value = settings[k]
-        if (isLater(k)) return value !== laterDefaults[k]
-        if (value === original[k]) return false
-        return typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(original[k])
+        return !same(settings[k], (Object.hasOwn(left, k) ? left : original)[k])
       })
       .map((k) => [k, settings[k]]),
   )
@@ -403,14 +424,16 @@ const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
 const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
+/** How much slower than drawn the water falls: under 1 on some rock slopes, over 100 down a tall one. */
+const slowest = 1000, fastest = .01
 /** A scene left running for weeks still has to open again. */
-function savedTransit(sim: Simulation) {
-  const transit = sim.transit.snapshot()
+function savedTransit(sim: Simulation, settings: Settings) {
+  const transit = sim.transit.snapshot(settings)
   if (!transit) return transit
   const { seconds, cycles, pace } = transit
   return {
     ...transit, seconds: within(seconds, 2e6), cycles: within(cycles, 1e8),
-    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2)] } : {}),
+    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2).map(slow => Math.min(slowest, Math.max(fastest, slow)))] } : {}),
   }
 }
 /** Each wake holds the time it began, and keeps its age when the clock is capped. */
@@ -456,12 +479,13 @@ export function sceneJSON(
       signalTime: sim.signalTime,
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
-      transit: savedTransit(sim),
+      transit: savedTransit(sim, settings),
       headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),
       airMotion: sim.airMotion.snapshot(),
       floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
+      mossGrowth: sim.mossGrowth.snapshot(settings, sim.time),
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
@@ -593,6 +617,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     throw Error('Invalid mist history')
   const pace = transit?.pace
   if (pace !== undefined && (!Array.isArray(pace) || pace.length !== 4)) throw Error('Invalid pace of the falls')
+  const coils = transit?.coils
+  if (coils !== undefined && (!Array.isArray(coils) || coils.length !== 2)) throw Error('Invalid coils of the syrup')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
@@ -600,7 +626,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
         ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
-        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], 1, 9), number(pace[3], 1, 9)] } : {}),
+        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], fastest, slowest), number(pace[3], fastest, slowest)] } : {}),
+        ...(coils ? { coils: [number(coils[0], -1, 1), number(coils[1], 0, 9)] } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)
@@ -617,6 +644,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const headworks = readWorksSnapshot(physics.headworks)
   if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
   const floodMemory = readFlood(physics.floodMemory)
+  const mossGrowth = physics.mossGrowth == null ? undefined : number(physics.mossGrowth, -100, 100)
   const dye = readDye(physics.dye)
   const forge = physics.forge == null ? undefined : record(physics.forge)
   const drive = forge && { phase: number(forge.phase, 0, 2 * Math.PI), age: number(forge.age, 0, 10) }
@@ -650,6 +678,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   sim.dye.restore(dye)
   sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
+  sim.mossGrowth.restore(mossGrowth)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)

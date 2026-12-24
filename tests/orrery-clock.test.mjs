@@ -236,6 +236,25 @@ test('Event search finds the staged eclipses and spaces new moons by a synodic m
   assert.notEqual(m.findEvent({ ...copper, orreryPhaseLock: true }, 'eclipse', 5, -1)?.name, 'Lunar eclipse')
 })
 
+test('An event a few hours away is found, and one just reached is left for the one after it', () => {
+  for (const name of ['Totality', 'Twin arcs', 'Earth clock', 'Titan clock']) {
+    const s = program(name)
+    for (const kind of s.orreryMoonRadius ? ['new', 'full', 'eclipse', 'meeting'] : ['meeting']) for (const direction of [1, -1]) {
+      const event = m.findEvent(s, kind, 1, direction)
+      if (!event) continue
+      for (const hours of [1, 2.4, 6, 9]) {
+        const found = m.findEvent(s, kind, event.day - direction * hours / 24, direction)
+        near(found.day, event.day, .001, `${name}, ${kind}, ${hours} h`)
+      }
+      // The clock keeps six digits of a day, so it can stop a hair short.
+      for (const short of [0, 1e-6]) {
+        const after = m.findEvent(s, kind, event.day - direction * short, direction)
+        if (after) assert.ok(direction * (after.day - event.day) > 1, `${name}, ${kind}`)
+      }
+    }
+  }
+})
+
 test('Events jump to what the sky then shows, in both directions', () => {
   for (const name of ['Twin arcs', 'Earth clock', 'Spring tide', 'Retrograde']) {
     const s = program(name)

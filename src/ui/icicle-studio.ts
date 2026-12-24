@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues } from 'lit'
+import { iceBlocked, iceCone, iceShown } from '../sim/ice-cone'
 import type { Parameter, Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { emit, SettingsPanel } from './fields'
@@ -78,6 +79,7 @@ export class IcicleStudio extends SettingsPanel {
     const ring = boundsOf(this.layout, key, this.settings)
     return html`<div class=${`spot ${kind}`} data-key=${key} style=${style}>
       <flow-slider .param=${key} .label=${sliderLabel(key)} .rotary=${kind === 'knob' || kind === 'thermometer'} .compact=${true} .direct=${true}
+        .idleHint=${key in iceCone.defaults ? iceBlocked(this.settings) : undefined}
         .mask=${0} .value=${this.settings[key]}></flow-slider>
       <i data-ring style=${`left:${ring.x}px;top:${ring.y}px;width:${ring.width}px;height:${ring.height}px`}></i>
       ${this.settings.routes[key] ? html`<i class="lamp" title="Mapped"></i>` : nothing}
@@ -102,7 +104,7 @@ export class IcicleStudio extends SettingsPanel {
   }
 
   protected override render() {
-    const { layout, settings: s, preview, chosen } = this, now = this.live ?? s, name = sliderLabel(chosen)
+    const { layout, settings: s, preview, chosen } = this, now = iceShown(this.live ?? s), name = sliderLabel(chosen)
     const { width, height, phone, margin, rail, glass, falls, badge, strip, slogan } = layout, { stem, belly } = falls
     const ticket = ticketsOf(falls, s), tag = ({ x, y }: { x: number; y: number }) => ({ 'tag-x': glass.x + x, 'tag-y': glass.y + y })
     const running = !!this.running && !preview, reason = iceReason(s, now, this.readTime?.() ?? 0, running)

@@ -1,7 +1,10 @@
 import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
 import { presetIndex } from './config'
-import { defaults, preset, presets, type Settings } from './settings'
+import { earlierScenes } from './earlier-scenes'
+import { realFalls } from './real-falls'
+import { defaults, preset, presets, presetView, type Settings } from './settings'
+import { surgeChoices, surgeShape } from './surge-kinds'
 
 export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined }
 
@@ -46,6 +49,9 @@ interface SavedVisit {
   readonly scene: string
   readonly shared?: boolean
   readonly loaded: Values
+  /** `loaded` holds everything the scene sets itself too. An update can change
+   * the scene, and the visit stays as it was. Version 1.6 stored only the rest. */
+  readonly whole?: true
 }
 /** A step to store. Only one that opens a scene says which. */
 export type SavedStep = Omit<Step, 'visit'> & { readonly visit?: SavedVisit }
@@ -73,13 +79,26 @@ export interface Line {
 // rewrite their clock to stay in phase. None of them is an edit.
 const outside = new Set<string>(['lfoClock', 'size', 'quality', 'hdr'])
 const keys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => !outside.has(key))
-const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit => ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded })
+/** What a scene sets itself. The display keeps its own. */
+const own = (index: number) => Object.fromEntries(Object.entries(presetView(index)).filter(([key]) => !outside.has(key))) as Values
+const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit =>
+  ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded: { ...own(index), ...loaded }, whole: true })
 /** Settings can go between versions of the app. */
 const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
-function readVisit({ scene, shared, loaded }: SavedVisit): Visit {
+/** What a scene has now and did not have in 1.6: surges, or another view of its plants. */
+const before = (scene: string): Values => ({
+  // The one scene that had surges already.
+  ...(scene === 'Skógafoss' ? {} : { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }),
+  ...earlierScenes[scene],
+})
+function readVisit({ scene, shared, loaded, whole }: SavedVisit): Visit {
   const index = presetIndex(scene)
   if (index < 0) throw Error('A scene of this history is gone')
-  return { index, ...(shared ? { shared } : {}), loaded: present(loaded) }
+  const now = presetView(index)
+  // What the scene sets now and the visit does not name was at its start.
+  const start = whole ? Object.fromEntries(Object.keys(own(index)).map((key) => [key, defaults[key as keyof Settings]])) : before(scene)
+  const then = Object.entries({ ...start, ...present(loaded) }).filter(([key, value]) => !same(value, now[key as keyof Settings]))
+  return { index, ...(shared ? { shared } : {}), loaded: Object.fromEntries(then) as Values }
 }
 const same = (a: unknown, b: unknown) =>
   a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))
@@ -206,7 +225,7 @@ export class EditHistory extends EventTarget {
     line.seen = now
     const last = this.steps.get(line.at)
     // Going through the scenes one by one is one step while nothing is edited.
-    if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip) {
+    if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip && !this.leads(last.id)) {
       this.keep({ ...last, at, visit, origin })
       line.visit = visit
       this.changed()
@@ -220,16 +239,17 @@ export class EditHistory extends EventTarget {
     line.floor = this.push(line, { at, kind: 'open', visit: this.visit(index, now, shared), before: {}, after: {}, origin }).id
     return line
   }
-  /** The scene was edited. Edits that `join` belong to the step before.
+  /** The scene was edited. Edits that `join` belong to the step before if they
+   * change one of its settings again, or in any case with 'all'.
    * False if nothing that counts has changed. */
   edit(line: Line, now: Settings, { kind = 'edit', origin = {}, at = Date.now(), join = false, skip, shared = false }: {
-    kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean; skip?: keyof Settings | undefined; shared?: boolean
+    kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean | 'all'; skip?: keyof Settings | undefined; shared?: boolean
   } = {}) {
     const change = difference(line.seen, now, skip)
     line.seen = now
     if (!change.size) return false
     const last = this.steps.get(line.at)
-    if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after)) {
+    if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
       const before = { ...change.before, ...last.before }
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
@@ -251,9 +271,12 @@ export class EditHistory extends EventTarget {
     })
     return true
   }
-  private joins(last: Step, after: Values) {
-    return Object.keys(after).some((key) => Object.hasOwn(last.after, key)) &&
-      ![...this.steps.values()].some(({ parent }) => parent === last.id)
+  private joins(last: Step, after: Values, all: boolean) {
+    return (all || Object.keys(after).some((key) => Object.hasOwn(last.after, key))) && !this.leads(last.id)
+  }
+  /** Whether another step was made from this one, which must stay as it is then. */
+  private leads(id: number) {
+    return [...this.steps.values()].some(({ parent }) => parent === id)
   }
 
   /** The settings as they were after a step, or at the start for 0. */

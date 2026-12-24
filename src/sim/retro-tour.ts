@@ -85,7 +85,7 @@ export const retroTour: ReelScene[] = [
       tideWheel: 1.34,
       tideDrive: 3.5,
       jetty: 6.4,
-      jettyX: -2.88,
+      jettyX: -3.25,
       jettyZ: 1.6,
       jettyYaw: -12,
       verdigris: 0.18,
