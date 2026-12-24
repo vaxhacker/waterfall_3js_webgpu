@@ -101,11 +101,12 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
 /** One hair of the body, in the light of the skin it stands on. Only its tip
  * lets some of the sun through, which draws a bright edge against the light. */
 @fragment fn deerFurFS(v:DeerStrand)->ZonePixel{
+  deerSunny(v.p);
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let n=normalize(v.normal);
   let paint=v.paint*mix(.78,1.08,v.along.x);
   let open=deerOpen(v.along.y,n);
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.72,open,.22,paint*.35*rim)+deerGloss(normalize(v.flow),n,view,paint)*.3*open*shadow(v.p+g.sun.xyz*.03);
+  let color=deerLight(v.p,n,view,paint,.72,open,.22,paint*.35*rim)+deerGloss(normalize(v.flow),n,view,paint)*.3*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

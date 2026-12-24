@@ -143,11 +143,14 @@ fn deerAxes()->mat3x3f{return mat3x3f(deerTurn(vec3f(1.,0.,0.)),deerTurn(vec3f(0
   return g.light*vec4f(warp(deerWorld(joint.p)),1.);
 }
 
+/** The sun that reaches this spot. Every fragment asks once, before any light. */
+var<private> deerDay:vec3f;
+fn deerSunny(p:vec3f){deerDay=lightColor()*shadow(p+g.sun.xyz*.03);}
 /** Skin and fur under the sky, the sun and every lamp of the scene. Light
  * wraps around soft fur and comes through a thin ear. */
 fn deerLight(p:vec3f,n:vec3f,v:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thin:vec3f)->vec3f{
   let facing=dot(n,g.sun.xyz);
-  let day=lightColor()*shadow(p+g.sun.xyz*.03)*smoothstep(.1,.75,open);
+  let day=deerDay*smoothstep(.1,.75,open);
   let hemi=skyTint()*(.31+.20*n.y)*(.33+.67*g.ambient.x)+vec3f(.137,.143,.117)*(.76+.24*n.y);
   // The outside of a hair takes no color from its pigment, so in the shade a
   // coat shows some plain sky, most of all along the back.
@@ -158,7 +161,10 @@ fn deerLight(p:vec3f,n:vec3f,v:vec3f,paint:vec3f,rough:f32,open:f32,wrap:f32,thi
 }
 fn deerShine(n:vec3f,v:vec3f,rough:f32,f0:f32,open:f32)->vec3f{
   let sky=environment(reflect(-v,n),rough);
-  return sky*schlick(f0,dot(n,v))*open+lightColor()*ggx(n,v,rough,f0)*.57*smoothstep(.2,.8,open);
+  // Only what is smooth becomes a mirror at its edge. Rough horn would be cut out by a pale line.
+  let polish=(1.-rough)*(1.-rough);
+  let edge=f0+max(0.,polish-f0)*pow(1.-sat(dot(n,v)),5.);
+  return sky*edge*open+deerDay*ggx(n,v,rough,f0)*.57*smoothstep(.2,.8,open);
 }
 /** Two bands of light across a hair: a white one near the tip and one
  * colored by the hair, nearer the root. */
@@ -167,7 +173,7 @@ fn deerGloss(t:vec3f,n:vec3f,v:vec3f,paint:vec3f)->vec3f{
   let first=dot(normalize(t+n*.12),h);
   let second=dot(normalize(t-n*.18),h);
   let lit=smoothstep(-.1,.5,dot(n,g.sun.xyz));
-  return lightColor()*lit*(.032*pow(sat(1.-first*first),42.)+.3*paint*pow(sat(1.-second*second),11.));
+  return deerDay*lit*(.032*pow(sat(1.-first*first),42.)+.3*paint*pow(sat(1.-second*second),11.));
 }
 
 // Streaks along the fur, at a size the picture can hold.
@@ -249,7 +255,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   var room=environment(mirror,.04)*mix(vec3f(.12,.13,.1),vec3f(1.),ground);
   room=mix(room,skyTint()*(.5+.5*g.droplet.w),.7*falls);
   let mask=smoothstep(.86,.56,at.y+.16*at.x*at.x);
-  var color=inside+room*schlick(.085,dot(n,view))*mask+lightColor()*ggx(n,view,.085,.028)*.8*mask;
+  var color=inside+room*schlick(.085,dot(n,view))*mask+deerDay*ggx(n,view,.085,.028)*.8*mask;
   // At night the layer behind the pupil throws light back the way it came.
   let back=pow(sat(dot(n,view)),6.)*hole*deer.life.w;
   color+=mix(vec3f(.42,.78,.95),vec3f(.75,.95,.8),deer.life.y)*back;
@@ -264,6 +270,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   if(v.kind.y==3u&&deerNick(v.local)){discard;}
   let pixel=length(fwidth(v.local))*1000.*g.sampling.x; // millimetres
   let grain=fwidth(v.uv);
+  deerSunny(v.p);
   let open=v.sky.x;
   let fur=smoothstep(.25,.75,v.sky.y);
   let wet=deerWet(v.kind.z)*fur;
@@ -297,7 +304,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     paint*=1.+streak;
     n=normalize(n+cross(n,normalize(v.flow))*streak*.35);
     rough=mix(rough,.4,wet);
-    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.3,.45,wet)*fur*open;
+    color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.45,wet)*fur*open;
     if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.12*wet;}
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
@@ -355,11 +362,12 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let n=normalize(v.normal);
   let t=normalize(v.flow);
+  deerSunny(v.p);
   let paint=v.paint;
   let clear=floor(.5*v.along.y+.01);
   let open=v.along.y-2.*clear;
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*clear/8.)+deerGloss(t,n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.25,.5,v.along.x)*open;
+  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*clear/8.)+deerGloss(t,n,view,paint)*mix(.25,.5,v.along.x)*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

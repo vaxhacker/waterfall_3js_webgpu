@@ -1,4 +1,4 @@
-import { Matrix4 } from 'three'
+import { Matrix4, Vector3 } from 'three'
 import { deerKinds } from '../sim/deer'
 import { deerLimit, deerRoles } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
@@ -8,7 +8,7 @@ import { headForm } from './deer-head-forms'
 import { deerLevels } from './deer-mesh'
 import { deerMotion } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
-import { jointIndex, rigOf } from './deer-rig'
+import { jointIndex, rigOf, type Joint, type Point3 } from './deer-rig'
 import { herdOf, type Deer } from './deer-sites'
 import { DeerSkins, type Drawn } from './deer-skins'
 
@@ -40,10 +40,14 @@ export class DeerHerd {
   deer: readonly Deer[] = []
   private readonly buffer: GPUBuffer
   private readonly data = new Float32Array(floats)
+  /** What the shader has. */
+  private readonly sent = new Float32Array(floats)
   private readonly skins: DeerSkins
   private key = ''
   private terrain: Terrain | undefined
   private antlers = 0
+  /** The antlers each male wore in the last picture. */
+  private readonly worn = new Map<string, Drawn>()
   /** Changes whenever their shadows would. */
   revision = 0
 
@@ -67,7 +71,8 @@ export class DeerHerd {
     this.deer = deer.slice(0, deerLimit)
     this.revision++
   }
-  /** Pose every deer for this moment and hand their looks to the shader. */
+  /** Pose every deer for this moment and hand their looks to the shader. False
+   * when all of them are just as they were. */
   move(s: Settings, time: number, poses?: readonly DeerPose[]) {
     this.antlers = Math.round(20 * s.deerAntlers) / 20
     for (const [i, deer] of this.deer.entries()) {
@@ -94,11 +99,24 @@ export class DeerHerd {
       }), headsAt + headFloats * i)
       this.data.set(shadeUnder(deer, pose), groundsAt + groundFloats * i)
     }
+    if (this.data.every((value, i) => value === this.sent[i])) return false
+    this.sent.set(this.data)
     this.device.queue.writeBuffer(this.buffer, 0, this.data)
+    return true
   }
   /** Settles when a first skin of every deer is there. */
   dress() {
     return this.skins.ready(this.deer.flatMap(({ animal }) => (['body', 'head'] as const).map((part) => ({ part, animal, level: 2 }))))
+  }
+  /** Settles when the skins of the last picture have become as fine as it asked. */
+  get building() {
+    return this.skins.building
+  }
+  /** Where a point of the standing animal is in the last pose, if it moves with this joint. */
+  where(id: number, joint: Joint, [x, y, z]: Point3) {
+    const m = this.data.subarray(id * poseFloats + 12 * jointIndex[joint])
+    const row = (i: number) => m[i]! * x + m[i + 1]! * y + m[i + 2]! * z + m[i + 3]!
+    return new Vector3(row(0), row(4), row(8))
   }
   /** `level` runs from 0, the finest, to deerLevels - 1. With `wait`, as for a
    * photo, the right skins are built first. A live frame takes the nearest that is ready. */
@@ -127,7 +145,11 @@ export class DeerHerd {
     const bodies = herd.map(({ animal, level }) => skins.get({ part: 'body', animal, level }, wait))
     for (const { id, animal, seed, level } of herd) {
       skin(bodies[id], id)
-      if (animal.role === 'male' && age > 0) skin(skins.get({ part: 'antlers', animal, level, age, seed }, wait), id)
+      if (animal.role !== 'male' || age <= 0) continue
+      // While they grow under a slider, the last pair stays until the next is built.
+      const who = `${animal.kind} ${seed}`, horns = skins.get({ part: 'antlers', animal, level, age, seed }, wait) ?? this.worn.get(who)
+      if (horns) this.worn.set(who, horns)
+      skin(horns, id)
     }
     pass.setPipeline(pipes.head)
     const heads = herd.map(({ animal, level }) => skins.get({ part: 'head', animal, level }, wait))

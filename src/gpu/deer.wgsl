@@ -94,7 +94,7 @@ fn deerBent(v:DeerIn)->vec3f{
 
 fn deerLit(s:DeerSpot,k:DeerPaint)->vec3f{
   return deerLight(s.p,k.n,s.view,k.color,k.rough,k.open,k.wrap,k.thin)
-    +deerGloss(normalize(s.lay.xyz),k.n,s.view,k.color)*k.hair*k.open*shadow(s.p+g.sun.xyz*.03)+deerShine(k.n,s.view,k.rough,.04,k.open)*k.shine;
+    +deerGloss(normalize(s.lay.xyz),k.n,s.view,k.color)*k.hair*k.open+deerShine(k.n,s.view,k.rough,.04,k.open)*k.shine;
 }
 fn deerHoof(s:DeerSpot)->DeerPaint{
   return DeerPaint(vec3f(.045,.036,.030),s.n,.42,s.skin.x,0.,vec3f(0.),0.,.8);
@@ -105,6 +105,7 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   let pixel=max(length(dpdx(v.rest)),length(dpdy(v.rest)))*g.sampling.x;
   let spot=DeerSpot(v.p,normalize(v.normal),view,v.rest,normalize(v.restNormal),normalize(v.restLay),v.lay,v.skin,v.info.y,v.info.x,pixel);
   var paint:DeerPaint;
+  deerSunny(v.p);
   if(spot.kind==DEER_HORN){paint=deerHoof(spot);}
   else if(spot.kind==DEER_ANTLER){paint=deerAntler(spot);}
   else{paint=deerCoat(spot);}
