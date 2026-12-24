@@ -244,7 +244,7 @@ export async function checkMixThemes(page) {
   assert.deepEqual(wrong, [])
   await app.evaluate(async (el, { theme }) => {
     el.change(new CustomEvent('tune', { detail: { theme } }))
-    el.toggleStudio('interface')
+    el.windows.toggle('interface')
     el.finishMix('cancel')
     await el.updateComplete
   }, themes)
@@ -282,8 +282,8 @@ export async function checkExplorerMix(page) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1440, height: 1250 })
   const opened = await app.evaluate(async (el) => {
-    const was = el.explorerOpen
-    if (!was) el.toggleExplorer()
+    const was = el.windows.isOpen('explorer')
+    if (!was) el.windows.toggle('explorer')
     await el.updateComplete
     return was
   })
@@ -446,6 +446,6 @@ export async function checkExplorerMix(page) {
   await app.evaluate((el) => el.openMix())
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await x.getByText('No A/B mix is open.').waitFor()
-  await app.evaluate((el, opened) => { if (!opened) el.toggleExplorer() }, opened)
+  await app.evaluate((el, opened) => { if (!opened) el.windows.toggle('explorer') }, opened)
   await page.setViewportSize(size)
 }

@@ -104,7 +104,7 @@ export async function checkStudioGlass(source) {
         device.destroy()
         return el.errors
       }
-      await el.showStudio('mixer')
+      await el.windows.show('mixer')
       await el.openInstrument('demo')
     })
     await expectFeed(1)
@@ -156,7 +156,7 @@ export async function checkStudioGlass(source) {
     console.log('SCENE.EXE over Mixer, shared glass and FPS', timing.map(({ shared, fps }) => [shared, fps]))
     await expectFeed(1)
     const raise = (id) => app.evaluate(async (el, id) => {
-      el.foreground = id
+      el.windows.front = id
       el.requestUpdate()
       await el.updateComplete
     }, id)
@@ -208,15 +208,15 @@ export async function checkStudioGlass(source) {
     })
     await expectFeed(0, false)
     await app.evaluate(async el => {
-      el.explorerOpen = true
+      el.windows.set('explorer', true)
       el.requestUpdate()
       await el.updateComplete
       await new Promise(requestAnimationFrame)
     })
     assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'folded windows cannot start a pass for Explorer alone')
     await app.evaluate(el => {
-      el.apps = new Set()
-      el.mixerOpen = false
+      el.windows.apps = new Set()
+      el.windows.set('mixer', false)
       el.requestUpdate()
     })
     assert.deepEqual(await app.evaluate(el => el.finishGlass()), [])
@@ -279,17 +279,22 @@ async function pairedWindows(app) {
 }
 
 async function checkInspectorGlass(app, page, expectFeed) {
-  const change = values => app.evaluate(async (el, values) => {
-    Object.assign(el, values)
-    el.requestUpdate()
-    await el.updateComplete
-    await new Promise(requestAnimationFrame)
-    await new Promise(requestAnimationFrame)
-  }, values)
+  const change = async (edit) => {
+    await app.evaluate(edit)
+    await app.evaluate(async (el) => {
+      el.requestUpdate()
+      await el.updateComplete
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+    })
+  }
   const explorer = app.locator('studio-window#explorer')
   const glass = app.locator('studio-glass')
   await app.evaluate(el => { el.initialSurface = el.lab.glass })
-  await change({ explorerOpen: true, foreground: 'demo' })
+  await change((el) => {
+    el.windows.set('explorer', true)
+    el.windows.front = 'demo'
+  })
   await expectFeed(1)
   assert.equal(await explorer.locator('section.glass').evaluate(el => getComputedStyle(el).backdropFilter), 'none')
   assert.equal(await app.evaluate(el => el.initialSurface === el.lab.glass), true)
@@ -298,22 +303,25 @@ async function checkInspectorGlass(app, page, expectFeed) {
   const demo = app.locator('studio-window#demo')
   assert.ok(await explorer.evaluate(layer) < await demo.evaluate(layer))
   await page.screenshot({ path: '.cache/stack-explorer-back.png' })
-  await change({ foreground: 'explorer' })
+  await change((el) => { el.windows.front = 'explorer' })
   assert.ok(await explorer.evaluate(layer) > await demo.evaluate(layer))
   await page.screenshot({ path: '.cache/stack-explorer-front.png' })
 
-  await change({ probing: true, colorPicking: 'dye' })
+  await change((el) => Object.assign(el.probe, { on: true, purpose: { kind: 'dye' } }))
   await app.locator('scene-probe[sampling]').waitFor()
   assert.ok(await explorer.isHidden())
   assert.ok(await demo.isHidden())
   assert.ok(await glass.isHidden())
   assert.equal(await app.evaluate(el => !!el.lab.glass), false)
-  await change({ probing: false, colorPicking: undefined })
+  await change((el) => Object.assign(el.probe, { on: false, purpose: undefined }))
   await expectFeed(1)
   assert.ok(await explorer.isVisible())
   assert.ok(await demo.isVisible())
   assert.ok(await glass.isVisible())
-  await change({ explorerOpen: false, foreground: 'demo' })
+  await change((el) => {
+    el.windows.set('explorer', false)
+    el.windows.front = 'demo'
+  })
   await expectFeed(1)
   assert.match(await glass.evaluate(el => el.style.clipPath), /^inset\(/)
   console.log('Explorer shares the studio surface and picking clears the entire backdrop')

@@ -21,7 +21,7 @@ export async function checkInstrumentLoading(page) {
         await view.updateComplete
         if (view.shadowRoot.querySelector('[role=status], [role=alert]')) throw Error(id + ' did not open')
         times.push(Math.round(performance.now() - start))
-        el.toggleStudio(id)
+        el.windows.toggle(id)
         await el.updateComplete
       }
       return times

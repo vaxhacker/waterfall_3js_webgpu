@@ -29,7 +29,7 @@ export async function checkNextTour(browser, script) {
     const settings = inTours.getByText('Morph settings', { exact: true })
     await app.evaluate(async (shell) => {
       shell.full = true
-      shell.explorerOpen = false
+      shell.windows.set('explorer', false)
       await shell.setTour('idle')
       const sheet = document.createElement('style')
       sheet.textContent = '.loading{display:none}'

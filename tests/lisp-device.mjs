@@ -276,7 +276,7 @@ export async function checkLispScene(page) {
   }
   await app.evaluate(async (el) => { el.load(el.lab.index + 1); await el.updateComplete })
   assert.match(await say('(list brief)'), /belonged to the last scene/)
-  await app.evaluate((el) => { el.load(el.lab.index - 1); el.toggleStudio('lisp') })
+  await app.evaluate((el) => { el.load(el.lab.index - 1); el.windows.toggle('lisp') })
 }
 
 /** Its window at the smallest size and wider again: the text wraps to the

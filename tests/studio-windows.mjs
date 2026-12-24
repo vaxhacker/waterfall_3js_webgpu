@@ -318,7 +318,7 @@ export async function checkStudioWindows(page) {
   assert.deepEqual(await kept(), { ...open, shown: 0 })
   await present(false)
   assert.deepEqual(await kept(), open)
-  await app.evaluate(async (el) => { el.toggleStudio('events'); await el.updateComplete; delete window.left })
+  await app.evaluate(async (el) => { el.windows.toggle('events'); await el.updateComplete; delete window.left })
   await checkHiddenWindows(page)
   await page.keyboard.press('k')
   await region.waitFor({ state: 'detached' })

@@ -227,7 +227,7 @@ export async function checkTitleRoom(fixture, page) {
   }
   const shows = selector => fixture.evaluate((el, selector) => !!el.shadowRoot.querySelector(selector)?.getClientRects().length, selector)
   const sign = () => fixture.evaluate(el => !!el.shadowRoot.querySelector('on-air-badge').shadowRoot.querySelector('div')?.getClientRects().length)
-  await look('controls', el => { el.explorerOpen = false })
+  await look('controls', el => { el.windows.set('explorer', false) })
   // No device here, so the mixer is opened as if there were one.
   await look('A/B mixer', el => {
     el.lab.ready = true
@@ -273,7 +273,8 @@ export async function checkShowNow(browser, script) {
     const app = page.locator('toolbar-fixture'), editor = app.locator('tour-editor'), show = editor.getByRole('button', { name: 'Show now' })
     await app.evaluate(async (el, phone) => {
       el.full = true
-      el.explorerOpen = el.math = el.macrosOpen = !phone
+      el.math = !phone
+      for (const id of ['explorer', 'macros']) el.windows.set(id, !phone)
       await el.setTour('tour')
       const sheet = document.createElement('style')
       sheet.textContent = '.loading{display:none}'
@@ -402,7 +403,7 @@ export async function checkShowNow(browser, script) {
 
     // Closed in the meantime, the editor stays closed and the others return.
     await play()
-    await app.evaluate(el => { el.timelineOpen = false; el.requestUpdate() })
+    await app.evaluate(el => { el.windows.set('timeline', false); el.requestUpdate() })
     await page.keyboard.press('Escape')
     await page.waitForTimeout(60)
     assert.deepEqual((await read()).shown, before.shown.filter(id => id !== 'timeline'), where)
