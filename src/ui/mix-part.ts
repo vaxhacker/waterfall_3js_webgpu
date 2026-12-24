@@ -54,7 +54,7 @@ export abstract class MixPart extends LitElement {
     emit(this, 'crossfade', replace)
   }
   protected name(side: Side) {
-    return presets[this.mix.chosen(side)]?.name ?? ''
+    return presets[this.mix.slot(side).index]?.name ?? ''
   }
 }
 

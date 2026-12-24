@@ -58,6 +58,13 @@ export class Stage {
   get waitsAt() {
     return this.waitingForPartner ? this.blend?.progress : undefined
   }
+  get progress() {
+    return this.blend?.progress
+  }
+  /** The other deck of the mix would come forward. */
+  crosses(incoming: boolean) {
+    return this.scrubbing && this.reversed !== incoming
+  }
   get scrubbing() {
     return this.reversed !== undefined
   }
