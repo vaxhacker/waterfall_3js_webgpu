@@ -1,0 +1,7 @@
+:host { display: block; min-width: 0; }
+p { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 7px; font: 700 13px/18px var(--desk-font); white-space: nowrap; }
+drawn-slider { height: 16px; --reach: 10px; }
+svg { display: block; width: 100%; height: 100%; fill: var(--stack-ink); }
+/* The keyboard is on it. */
+[keyed] svg { fill: #fff; }
+.line { fill: none; stroke: var(--stack-ink); stroke-opacity: .45; stroke-width: 2; }

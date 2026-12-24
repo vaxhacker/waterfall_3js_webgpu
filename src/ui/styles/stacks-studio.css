@@ -1,0 +1,59 @@
+:host { display: block; height: 100%; container-type: inline-size; }
+/* One flat colour, cut open where the water shows. The picture lies under all
+   of it down to the foot of the letters. On a low screen the falls give way,
+   never the controls. */
+article {
+  --stack-face: #ff4d1c;
+  --stack-shut: #c93408;
+  --stack-ink: #170d08;
+  --desk-font: "Helvetica Neue", Helvetica, "Nimbus Sans", "Liberation Sans", Arial, sans-serif;
+  --desk-corner: 0;
+  --desk-field-bg: #fff;
+  --desk-field-ink: var(--stack-ink);
+  --aqua: currentColor;
+  --value-weight: 700;
+  --value-pad: 0;
+  --input-width: 52px;
+  --side: 64px;
+  /* The letters keep their shape, and the tag under them its height. */
+  --letters: calc(100cqw * 116 / 528);
+  --stop: 0px;
+  --free-side: var(--side);
+  --free-foot: calc(var(--letters) + var(--stop));
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) var(--stop) var(--letters) 24px auto / minmax(0, 1fr) var(--side);
+  height: 100%;
+  min-height: 320px;
+  color: var(--stack-ink);
+  color-scheme: light;
+  background: var(--stack-face);
+  font: 700 13px/18px var(--desk-font);
+  letter-spacing: normal;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:host([preview]) article { height: 650px; }
+article[data-stopped] { --stop: 50px; }
+stacks-picture { grid-area: 1 / 1 / 4 / 3; }
+height-scale, surge-word, .stop { position: relative; }
+height-scale { grid-area: 1 / 2; margin-bottom: -1px; }
+surge-word { grid-area: 3 / 1 / 5 / 3; }
+.stop { grid-area: 2 / 1 / 3 / 3; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: -1px; padding: 8px 20px 0; background: var(--stack-face); }
+.stop output { font-size: 17px; line-height: 20px; }
+.stop button {
+  flex: none;
+  height: 40px;
+  padding: 0 18px;
+  color: #fff;
+  background: var(--stack-ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font: 700 16px/40px var(--desk-font);
+}
+.stop button:is(:hover, :focus-visible) { color: var(--stack-ink); background: #fff; }
+footer { grid-area: 5 / 1 / 6 / 3; display: grid; grid-template-columns: 1fr 1fr 70px; align-items: center; gap: 28px; padding: 9px 20px 11px; }
+company-seal { width: 70px; margin: 0; }

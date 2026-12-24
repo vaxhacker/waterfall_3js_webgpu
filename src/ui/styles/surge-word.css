@@ -1,0 +1,28 @@
+/* The letters take the width, and the value hangs in a strip under them. */
+:host { display: block; min-height: 0; }
+drawn-slider { height: 100%; }
+svg { display: block; width: 100%; height: auto; overflow: hidden; }
+.plate { fill: var(--stack-face); }
+.shut { fill: var(--stack-shut); }
+/* The edge between the water and the closed letters, 1/32 in from each side. */
+i, p { position: absolute; left: calc(3.125% + var(--value) * 93.75%); }
+i { top: 3px; bottom: 24px; width: 5px; margin-left: -2.5px; background: var(--stack-ink); }
+p {
+  bottom: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  height: 28px;
+  margin: 0;
+  padding: 0 9px;
+  color: #fff;
+  background: var(--stack-ink);
+  font: 700 14px/28px var(--desk-font);
+  white-space: nowrap;
+  /* Keeps the tag inside at both ends, and always on the edge. */
+  transform: translateX(calc(-2.5px + var(--value) * (5px - 100%)));
+}
+/* The keyboard is on it. */
+[keyed] p { color: var(--stack-ink); background: #fff; }
+[keyed] i { background: #fff; }
+precise-value { --value-size: 19px; --value-line: 28px; }
