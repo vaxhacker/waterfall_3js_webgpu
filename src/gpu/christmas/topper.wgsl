@@ -18,7 +18,7 @@ fn xmasTopTurned(q:vec3f,id:u32)->vec3f{
 // star, a cut line that lets the light out, and the bevel of the frame.
 const XMAS_STAR_K=array<f32,7>(0.,.5,.525,.59,.615,.93,1.);
 const XMAS_STAR_Z=array<f32,7>(.32,.12,.06,.06,.2,.06,.032);
-const XMAS_STAR_LIFT=.6; // its middle above the tip
+const XMAS_STAR_LIFT=.52; // its middle above the tip
 const XMAS_STAR_NOTCH=.42; // the inner corners
 fn xmasStarHigh(k:f32)->f32{
   var z=XMAS_STAR_Z[0];
@@ -181,6 +181,10 @@ fn xmasFace(d:vec2f)->f32{
   let lips=vec2f(d.x/.0085,(d.y+.0225)/.0032);
   return nose-.0055*exp(-dot(eye,eye))+.003*exp(-dot(lid,lid))+.0022*exp(-dot(lips,lips))*(1.-.7*exp(-pow((d.y+.0225)/.0008,2.)));
 }
+/** The leader stands inside it, so it is pushed down over the tip. */
+fn xmasFormLocal(q:vec3f,length:f32,id:u32)->vec3f{
+  return xmasTopPlace(id,xmasTopTurned(q-vec3f(0.,xmasOwn(XMAS_TOPPER,0u).y,0.),id)*length);
+}
 struct XmasFormOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) along:vec3f, @location(4) q:vec3f, @location(5) uv:vec2f, @location(6) @interpolate(flat) what:vec4f, @location(7) @interpolate(flat) size:vec2f }
 fn xmasFormUv(v:XmasForm)->vec2f{
   let columns=u32(v.what.w)+1u;
@@ -196,14 +200,14 @@ fn xmasFormUv(v:XmasForm)->vec2f{
   let u=select(uv.x,clamp(uv.x,.01,.99),i32(v.what.x)==XMAS_FEATHER);
   let du=xmasFormAt(v,u+e,t)-xmasFormAt(v,u-e,t);
   let dt=xmasFormAt(v,u,t+e)-xmasFormAt(v,u,t-e);
-  let local=xmasTopPlace(id,xmasTopTurned(q,id)*v.what.z);
+  let local=xmasFormLocal(q,v.what.z,id);
   let p=xmasPlace(local,id);
   return XmasFormOut(clip(p),p,local,xmasTopTurned(normalize(cross(du,dt)),id),xmasTopTurned(normalize(dt),id),q,uv,v.what,vec2f(v.a.w,v.b.w));
 }
 @vertex fn xmasFormSun(v:XmasForm)->@builtin(position) vec4f{
   let id=u32(v.what.y);
   let uv=xmasFormUv(v);
-  return xmasSunPlace(xmasTopPlace(id,xmasTopTurned(xmasFormAt(v,uv.x,uv.y),id)*v.what.z),id);
+  return xmasSunPlace(xmasFormLocal(xmasFormAt(v,uv.x,uv.y),v.what.z,id),id);
 }
 @fragment fn xmasFormFS(v:XmasFormOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -244,7 +248,7 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       m.n=normalize(mix(n,n-radial*(.75*r+.1)+cross(n,radial)*.4*sin(8.*spoke)*r,hollow));
       m.paint=mix(m.paint,metal,hollow*.8);
       // The long point is twisted while it is soft.
-      m.n=normalize(m.n+level*.5*point*sin(6.*a+70.*y)*smoothstep(.02,.004,pixel));
+      m.n=normalize(m.n+level*.5*point*sin(6.*a+70.*y)*smoothstep(.22,.08,pixel/xmasSpireWide(y)));
       // Bands of fine white frost beside the bulbs' widest place.
       let frost=smoothstep(.004,.001,abs(abs(y-.375)-.034)-.003)+smoothstep(.004,.001,abs(abs(y-.175)-.078)-.004);
       m.metal=mix(.94,.1,sat(frost));
