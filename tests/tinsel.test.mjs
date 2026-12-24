@@ -15,7 +15,7 @@ const { outputFiles } = await build({
       export { boughPoint, habits } from './src/gpu/christmas/shape'
       export { dress } from './src/gpu/christmas/baubles'
       export { fieldOf } from './src/gpu/christmas/heap'
-      export { carriesTrain } from './src/gpu/christmas/gifts'
+      export { carriesTrain, gifts, heapReach } from './src/gpu/christmas/gifts'
       export { tracksOf } from './src/gpu/christmas/train'
       export { Planting } from './src/ui/planting'
       export { openingShot, screens } from './src/ui/herd-view'
@@ -140,14 +140,30 @@ test('the picture keeps the middle of every topper between the two halves of the
   }
 })
 
-test('nothing on a tree is cut off at the side of the picture', () => {
-  const frame = { topper: .11, foot: .84, wide: .55 }, level = () => 0
-  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasBaubleSize of [.5, 1, 2]) for (const height of [1.2, 2.6, 9]) {
-    const s = { ...base, ...h.tinselLooks['Candy shop'], xmasKind, xmasWidth, xmasBaubleSize, xmasBaubles: 160 }, { tip, foot } = h.placeTree(s, frame), tree = h.growTree(s, 0, { height, turn: 0 }, 0, 0, 0, level)
-    const [{ radius, wide }] = h.tracksOf(tree, h.fieldOf(2.2 * tree.radius + 1, .1, level)), out = ([x, , z], more = 0) => Math.hypot(x, z) + more
+test('nothing on a tree or under it is cut off at the side of the picture', () => {
+  const frame = { topper: .11, foot: .84, wide: .55 }, level = () => 0, out = ([x, , z], more = 0) => Math.hypot(x, z) + more
+  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const height of [1.2, 2.6, 9]) {
+    const look = { ...base, ...h.tinselLooks['Candy shop'], xmasKind, xmasWidth, xmasGifts: 0, xmasTrain: 0 }, tree = h.growTree(look, 0, { height, turn: 0 }, 0, 1, 0, level)
+    const fits = (patch, reaches) => {
+      const s = { ...look, ...patch }, { tip, foot } = h.placeTree(s, frame, h.heapReach(tree, s) / height), what = `${xmasKind} ${xmasWidth}, ${height} m, ${JSON.stringify(patch)}`
+      assert.ok(2 * Math.max(...reaches) / height * (foot - tip) <= frame.wide + 1e-9, what)
+      assert.ok(foot - tip > .4, `${what}: a small tree`)
+    }
+    for (const xmasBaubleSize of [.5, 2]) fits({ xmasBaubleSize }, h.dress(tree, { ...look, xmasBaubleSize }).map((one) => out(one.at, one.wide)))
+    const floor = h.fieldOf(2.2 * tree.radius + 1, .1, level), [{ radius, wide }] = h.tracksOf(tree, floor), small = { xmasBaubleSize: .5 }
     // Sleepers are 1.2 cars wide.
-    const far = Math.max(radius + .6 * wide, ...tree.boughs.map((bough) => out(h.boughPoint(bough, 1))), ...h.dress(tree, s).map((one) => out(one.at, one.wide)))
-    assert.ok(2 * far / height * (foot - tip) <= frame.wide + 1e-9, `${xmasKind} ${xmasWidth}, baubles of ${xmasBaubleSize}, ${height} m`)
+    fits({ ...small, xmasTrain: .4 }, [radius + .6 * wide, ...tree.boughs.map((bough) => out(h.boughPoint(bough, 1)))])
+    for (const [xmasGifts, xmasTrain] of [[14, 0], [30, 0], [30, .4]]) {
+      const heap = h.gifts.create(), reaches = []
+      heap.grow([tree], { ...look, xmasGifts, xmasTrain })
+      heap.aim(tree, 0, { view: 'camera', pixels: 400 }, (pass, _, [x, , z, , ux, uy, uz, , sx, sy, sz, , wide, , deep]) => {
+        // The four corners that a present lies on.
+        const [fx, fz] = [sy * uz - sz * uy, sx * uy - sy * ux]
+        if (pass === 'gift') reaches.push(Math.max(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([u, v]) => out([x + u * wide * sx + v * deep * fx, 0, z + u * wide * sz + v * deep * fz]))))
+      })
+      assert.ok(reaches.length >= (xmasTrain ? 1 : .6 * xmasGifts), `${xmasKind} ${xmasWidth}, ${height} m: ${reaches.length} of ${xmasGifts} presents`)
+      fits({ ...small, xmasGifts, xmasTrain }, reaches)
+    }
   }
 })
 

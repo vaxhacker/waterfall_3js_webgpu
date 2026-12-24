@@ -81,15 +81,20 @@ export const standReach = ({ height, trunk }: ChristmasTree) => 2.2 * trunk + .0
 
 /** The circle of a toy train, with its middle and the width of a car. */
 interface Ring { radius: number; x: number; z: number; wide: number }
-/** Whether a train goes past a present: inside its circle, or behind it, where it doesn't hide the train. */
-function besides(gift: Gift, { radius, x, z, wide }: Ring) {
-  const { middle, axes, half } = blockOf(gift), from = Math.hypot(middle[0] - x, middle[2] - z)
+/** How far the farthest corner of a present is from the trunk, or from another place. */
+export function reachOf(gift: Gift, x = 0, z = 0) {
+  const { middle, axes, half } = blockOf(gift)
   let far = 0
   for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) {
     const corner = add(add(add(middle, axes[0], a * half[0]), axes[1], b * half[1]), axes[2], c * half[2])
     far = Math.max(far, Math.hypot(corner[0] - x, corner[2] - z))
   }
-  return far < radius - .85 * wide
+  return far
+}
+/** Whether a train goes past a present: inside its circle, or behind it, where it doesn't hide the train. */
+function besides(gift: Gift, { radius, x, z, wide }: Ring) {
+  const { middle, axes, half } = blockOf(gift), from = Math.hypot(middle[0] - x, middle[2] - z)
+  return reachOf(gift, x, z) < radius - .85 * wide
     || middle[2] < z - .25 * radius && from - Math.hypot(half[0], half[2]) - Math.abs(axes[1][0] * half[1]) > radius + .85 * wide
 }
 

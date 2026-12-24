@@ -3,8 +3,9 @@ import type { XmasTopper } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import { InstrumentDisplay } from '../instrument-display'
 import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../window-stage'
-import { habits } from './shape'
-import { growTree, shapeKeys } from './sites'
+import { heapReach } from './gifts'
+import { habits, type ChristmasTree } from './shape'
+import { growTree } from './sites'
 import { ChristmasTrees, type XmasPipeline } from './trees'
 
 /** What a window asks for with every picture of its example tree. */
@@ -53,12 +54,13 @@ const rises: Readonly<Record<XmasTopper, number>> = { Star: .105, Angel: .125, B
 
 /** Where a tree stands in its picture: the shares of the height for its tip
  * and its foot. The middle of the topper keeps its place, whatever it is, and
- * a wide tree comes no closer than its baubles and the toy train allow. */
-export function placeTree({ xmasTopper, xmasTopperSize, xmasKind, xmasWidth, xmasBaubleSize }: Pick<Settings, 'xmasTopper' | 'xmasTopperSize' | 'xmasKind' | 'xmasWidth' | 'xmasBaubleSize'>, { topper, foot, wide }: TreeFrame) {
+ * a wide tree comes no closer than its baubles, the toy train and its presents
+ * allow. Those reach `presents` from the trunk, in heights of the tree. */
+export function placeTree({ xmasTopper, xmasTopperSize, xmasKind, xmasWidth, xmasBaubleSize }: Pick<Settings, 'xmasTopper' | 'xmasTopperSize' | 'xmasKind' | 'xmasWidth' | 'xmasBaubleSize'>, { topper, foot, wide }: TreeFrame, presents = 0) {
   // Without a topper the tip itself stands there.
   const rise = xmasTopper === 'None' ? -.04 : rises[xmasTopper] * xmasTopperSize
   // The track of the train stands out by an eighth of the outline, and what hangs at the tips by its own size.
-  const across = 2.25 * habits[xmasKind].wide * xmasWidth + .05 * Math.max(1.2, xmasBaubleSize)
+  const across = Math.max(2 * presents, 2.25 * habits[xmasKind].wide * xmasWidth + .05 * Math.max(1.2, xmasBaubleSize))
   const tall = Math.min((foot - topper) / (1 + rise / 2), wide / across), tip = topper + tall * rise / 2
   return { tip, foot: tip + tall }
 }
@@ -73,8 +75,12 @@ export class TreeMonitor {
   private readonly stage = new WindowStage('Christmas tree')
   private device: GPUDevice | undefined
   private trees: ChristmasTrees | undefined
-  /** What the tree was grown from. */
+  private tree: ChristmasTree | undefined
+  /** What the tree was grown from, and what its presents were laid for. */
   private grown = ''
+  private laid = ''
+  /** How far they reach, in heights of the tree. */
+  private presents = 0
   private turned = 0
   private last = -Infinity
   /** Milliseconds until the next picture: longer after one that took long. */
@@ -129,14 +135,19 @@ export class TreeMonitor {
   }
 
   private stand(trees: ChristmasTrees, s: Settings) {
-    const { slot, height } = this.shot.tree, grown = [slot, height, ...shapeKeys.map((key) => s[key])].join()
-    if (grown === this.grown) return
-    this.grown = grown
-    trees.stand([growTree(s, slot, { height, turn: 0 }, 0, aloft, 0, () => 0)])
+    const { slot, height } = this.shot.tree, grown = [slot, height, s.xmasKind, s.xmasWidth].join(), laid = [grown, Math.round(s.xmasGifts), s.xmasTrain > 0].join()
+    if (!this.tree || grown !== this.grown) {
+      this.grown = grown
+      this.tree = growTree(s, slot, { height, turn: 0 }, 0, aloft, 0, () => 0)
+      trees.stand([this.tree])
+    }
+    if (laid === this.laid) return
+    this.laid = laid
+    this.presents = heapReach(this.tree, s) / height
   }
   /** Level with the middle of the tree, so that it stands upright in the picture. */
   private aim(s: Settings, aspect: number) {
-    const { camera } = this, { height } = this.shot.tree, { tip, foot } = placeTree(s, this.shot.frame)
+    const { camera } = this, { height } = this.shot.tree, { tip, foot } = placeTree(s, this.shot.frame, this.presents)
     // Meters from the top to the bottom of the picture, and how high its middle is above the foot.
     const seen = height / (foot - tip), middle = (foot - .5) * seen, back = seen / 2 / Math.tan(fov * Math.PI / 360), eye = .56 * height
     const angle = 2 * Math.PI * this.turned
@@ -155,8 +166,7 @@ export class TreeMonitor {
   private release() {
     this.stage.release()
     this.trees?.destroy()
-    this.trees = undefined
-    this.grown = ''
+    this.trees = this.tree = undefined
   }
   close() {
     this.display.close()
