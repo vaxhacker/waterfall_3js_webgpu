@@ -2255,4 +2255,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['sunhour', 'thinveil', 'riverrise', 'overhang', 'polish', 'wind', 'mist', 'glow'],
     'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'weave', mist: 'hall' },
   ),
+  'Miners Falls': cast(
+    ['muddy', 'surges', 'riverrise', 'boulder', 'clearing', 'whiteair', 'mist', 'film'],
+    'surge', { muddy: 'distance', surges: 'surge', boulder: 'balance', whiteair: 'bubbles' },
+  ),
 }

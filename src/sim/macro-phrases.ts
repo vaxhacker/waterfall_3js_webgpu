@@ -447,4 +447,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   sunhour: [38, ['Early light', 'send the sun back behind the trees'], ['Late morning', 'let the sun climb across the back wall']],
   thinveil: [36, ['White water', 'fill the fall with air until the rock is gone'], ['Clear water', 'thin the fall until the rock shows through it']],
   overhang: [35, ['Dark roof', 'leave the rock overhead in the dark'], ['Lit roof', 'throw light from the wet stone up at the roof']],
+  muddy: [38, ['Dry week', 'let the clay settle until the river runs clear'], ['Washed-out road', 'stir in clay until the whole river is yellow']],
+  boulder: [37, ['Quiet stone', 'let the water slide off the boulder'], ['Broken water', 'throw the water wide where it hits the boulder']],
+  clearing: [35, ['Storm overhead', 'pull the clouds back over the cliff'], ['Blue again', 'send the last clouds out over the lake']],
 }

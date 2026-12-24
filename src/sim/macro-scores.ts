@@ -586,4 +586,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'Spray Falls': ['Last boat back', 1, 3, -5, 4, 2, 6, -7, 8],
   'Munising Falls · Winter': ['Someone left a light on', 1, 3, -6, 2, 5, 4, -7, 8],
   'Munising Falls': ['Sun on the back wall', 1, -3, 4, 2, 6, 5, -7, 8],
+  'Miners Falls': ['The road in the river', -1, 2, 5, -4, 3, 6, -7, 8],
 }
