@@ -1172,6 +1172,8 @@ export class Renderer {
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
       this.land = this.ground = this.terrain = terrain
+      // The falls let go of the slide's table, see contact.
+      if (this.slideKey) delete this.bindings
       this.rockKey = this.slideKey = undefined
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)
