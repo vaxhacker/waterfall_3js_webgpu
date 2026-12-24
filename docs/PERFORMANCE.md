@@ -320,6 +320,10 @@ The launch clip is visible while the software device works. The delay between su
 
 The [desktop test](../tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. In the 1.1 desktop run the preview was attached after **546 ms** and the queue notification arrived after **2,976 ms**. That run used SwiftShader and a fresh profile. A previous gallery hover measurement timed only Lit and layout.
 
+### Cards in the scene library
+
+The library builds the cards around the current scene first and [the others between frames](../src/ui/browser.ts). Later collections hold their place, so the list keeps its length. Scrolling further than the cards reach builds the ones in view at once.
+
 ### Scene library in 1.2
 
 The [library](../src/ui/browser.ts) shares its event handlers across cards. Lit keeps the full grid while a search is active, so clearing the query can restore the same buttons. [Chrome 154.0.8037.57 at 1200 × 800](../tests/ui-performance.mjs) timed 25 samples after two warmups, including Lit updates and synchronous layout. Opening includes removing the component. Hover samples average ten card changes. The two development builds had different catalog sizes as scenes were added.
