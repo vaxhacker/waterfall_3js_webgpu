@@ -5,6 +5,7 @@ import { until } from 'lit/directives/until.js'
 import type { AppId } from './app-directory'
 import type { Preview } from './browser'
 import type { Broadcast } from './broadcast'
+import type { EditedScene } from './edit-history-controller'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
@@ -126,7 +127,7 @@ const elements = {
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
-    history: { attribute: false },
+    history: { attribute: false }, moving: {},
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
@@ -168,6 +169,8 @@ export class InstrumentView extends AudioPanel {
   declare audible: boolean
   declare loupe?: LoupeSettings
   declare history?: EditHistory
+  /** What is changing the scene by itself, for the prompt. */
+  declare moving?: EditedScene['moving']
   declare rig?: CameraRig
   declare terrain?: Terrain | undefined
   declare dye?: DyeFlow
@@ -297,7 +300,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}

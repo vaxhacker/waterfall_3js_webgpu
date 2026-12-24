@@ -396,6 +396,27 @@ test('the history is a list to go back and forth in', () => {
   }
   assert.match(first(lisp.run('(history)', start)), /starts with the scene/)
 })
+test('undo during a tour or a morph goes back to the scene before it, and redo refuses', () => {
+  const lisp = new m.SceneLisp()
+  const start = { ...m.preset(0), flow: 8 }
+  const history = new m.EditHistory(0, start)
+  const run = (line, moving) => lisp.run(line, start, { history, moving })
+  const back = { event: 'history-move', detail: -1 }
+  for (const moving of ['tour', 'morph']) {
+    const answer = run('(undo)', moving)
+    assert.deepEqual([answer.travel, answer.lines], [back, [{ text: `Undo the ${moving}`, note: `back to ${m.presets[0].name}` }]])
+  }
+  history.edit(history.line, { ...start, flow: 12 })
+  assert.equal(first(run('(undo)')), 'Undo Flow rate')
+  assert.deepEqual([run('(undo)', 'tour').travel, first(run('(undo)', 'tour'))], [back, 'Undo the tour'], 'the change before it stays')
+  history.go(history.line, 0, start)
+  assert.equal(first(run('(redo)')), 'Redo Flow rate')
+  for (const [line, moving, what] of [['(redo)', 'tour', 'tour'], ['(redo)', 'morph', 'morph'], ['(undo)', 'score', 'scored test']]) {
+    const { travel, lines: [said] } = run(line, moving)
+    assert.deepEqual([travel, said.wrong], [undefined, true])
+    assert.match(said.text, new RegExp(`while a ${what} is running`))
+  }
+})
 test('scenes are found and loaded by name', () => {
   const lisp = new m.SceneLisp()
   const index = m.presets.findIndex(({ name }) => name === 'The Pier Keeps Time')
