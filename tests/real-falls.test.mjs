@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export { Surges } from './src/sim/surges'
       export { calmPattern, calmRepeat, pushesApart, readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
       export { calmPace, calmSurges, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
-      export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
+      export { airTime, askedTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
     `,
@@ -20,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
+const { calmPace, calmPattern, calmRepeat, calmSurges, pushesApart, fallsLook, fallTime, airTime, askedTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeSeconds, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
@@ -232,18 +232,19 @@ test('tall falls take their time only when asked to', () => {
 })
 
 test('heavy white water never falls so fast that it flickers', () => {
-  const asked = (s) => fallTime(s) * (s.realHeight / LIP) ** (.5 * s.realPace)
   // Every scene of the library, every fall with a name and every kind as it comes keep their time.
-  m.presets.forEach((p, i) => { assert.equal(airTime(m.preset(i)), asked(m.preset(i)), p.name) })
+  m.presets.forEach((p, i) => { assert.equal(airTime(m.preset(i)), askedTime(m.preset(i)), p.name) })
+  const upright = { ...m.preset(0), realHeight: 60, realPace: .4 }
+  near(askedTime(upright), fallTime(upright) * (60 / LIP) ** .2, 1e-12)
   const scene = { ...m.preset(0), ...realFallsBank.base }
-  for (const [name, mix] of Object.entries(surgeMixes)) assert.equal(airTime({ ...scene, ...mix }), asked({ ...scene, ...mix }), name)
+  for (const [name, mix] of Object.entries(surgeMixes)) assert.equal(airTime({ ...scene, ...mix }), askedTime({ ...scene, ...mix }), name)
   const tall = { ...scene, ...realFallsBank.recipes['Tall and heavy'] }
   assert.ok(tall.realLight === 1 && tall.realClumps > .5)
   for (const surgeKind of surgeKinds) for (const realHeight of [10, 15, 60, 500]) {
     const s = { ...tall, realHeight, realPace: 1, realSurges: 1, surgeKind }
-    assert.equal(airTime(s), asked(s), `${surgeKind} ${realHeight} m`)
+    assert.equal(airTime(s), askedTime(s), `${surgeKind} ${realHeight} m`)
   }
-  assert.equal(airTime({ ...scene, realHeight: 60 }), asked(scene), 'falls without any of it too')
+  assert.equal(airTime({ ...scene, realHeight: 60 }), askedTime(scene), 'falls without any of it too')
   // What flickered: low falls, and high ones that fall too fast.
   const bare = { ...tall, realSurges: 0 }, tongues = { ...tall, realSurges: 1, surgeKind: 'Tongues' }
   near(airTime({ ...bare, realHeight: 6.5, realPace: 1 }), 1.637, .001)
@@ -252,13 +253,13 @@ test('heavy white water never falls so fast that it flickers', () => {
   for (const realPace of [0, .3, .5]) near(airTime({ ...tongues, realPace }), 2.301, .001)
   assert.ok(airTime({ ...bare, gravity: 25, realPace: 0 }) > 1.6, 'heavy gravity makes it no faster')
   const thread = { ...bare, realHeight: 6.5, lip: .2 }
-  assert.equal(airTime(thread), asked(thread), 'a thread keeps its time')
+  assert.equal(airTime(thread), askedTime(thread), 'a thread keeps its time')
   // No slider makes it jump.
   for (const [key, from, to] of [['realHeight', 6.4, 80], ['realPace', 0, 1], ['realLight', 0, 1], ['realClumps', 0, 1], ['realSurges', 0, 1], ['lip', .2, 1.7]])
     for (const s of [bare, tongues, { ...bare, realClumps: 0, realHeight: 7 }]) {
       let before
-      for (let i = 0; i <= 200; i++) {
-        const now = airTime({ ...s, realPace: .2, [key]: from + (to - from) * i / 200 })
+      for (let i = 0; i <= 400; i++) {
+        const now = airTime({ ...s, realPace: .2, [key]: from + (to - from) * i / 400 })
         if (before !== undefined) assert.ok(Math.abs(now - before) < .04, `${key} step ${i}: ${before} to ${now}`)
         before = now
       }
