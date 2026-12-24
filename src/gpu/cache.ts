@@ -58,7 +58,12 @@ export class LandscapeCache {
   // Keep a cut on the existing worker, including a matching preview or
   // adjacent-scene prefetch. Retain one active job and the latest request.
   request(settings: Settings) {
-    const key = fieldKey(settings)
+    const key = fieldKey(settings), kept = this.cache.get(key)
+    // It is wanted now, so the next land to arrive takes the place of another.
+    if (kept) {
+      this.cache.delete(key)
+      this.cache.set(key, kept)
+    }
     this.next = undefined
     this.prefetch(settings, true)
     const compiling = !!this.shaders(settings)
@@ -68,8 +73,17 @@ export class LandscapeCache {
   /** The same for a scene that comes beside another in a mix. Between the two,
    * each land also takes the flood, the stain and the zones of the other. */
   requestBeside(settings: Settings, other: Settings) {
-    const land = this.request(settings), between = pairedMorph(other, settings).at(0.5, false, 0)
-    const waiting = () => between.map((s) => !!this.shaders(s)).includes(true) || !!land?.()
+    const between = pairedMorph(other, settings).at(0.5, false, 0)
+    let land = this.request(settings), again = true
+    const waiting = () => {
+      // The land of the other deck took its place in the line. Ask once more.
+      if (land && !land() && !this.cache.has(fieldKey(settings))) {
+        if (this.current) return true
+        if (again) land = this.request(settings)
+        again = false
+      }
+      return between.map((s) => !!this.shaders(s)).includes(true) || !!land?.()
+    }
     return waiting() ? waiting : undefined
   }
   prefetch(settings: Settings, selected = false) {

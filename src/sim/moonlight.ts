@@ -159,7 +159,7 @@ export function moonBlocked(s: Settings, state: MoonState) {
 }
 
 /** Mist and spray that a beam can catch, as in rainbow.wgsl:airborneSpray. */
-export const airborne = (s: Settings) =>
+const airborne = (s: Settings) =>
   s.mist * .0074 + s.spray * .0055 * Math.sqrt(Math.max(0, s.flow) / 10.5)
 
 export const moonEffects = ['light', 'glint', 'glow', 'ring', 'beams', 'mist', 'bow'] as const

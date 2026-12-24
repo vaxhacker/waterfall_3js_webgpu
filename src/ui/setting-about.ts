@@ -88,7 +88,7 @@ export class SettingAbout extends SettingsPanel {
   protected override render() {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
-    return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked))}</small>
+    return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked, base.riverEnabled))}</small>
       <header><h3 tabindex="-1">${label}</h3>${isChoice(field) || isSwitch(field) ? nothing : this.pin(field, label)}</header>
       ${settingPlace(field, base).window === 'explorer' ? nothing : html`<setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>`}
       <p>${advice[field]}</p>

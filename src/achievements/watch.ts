@@ -189,12 +189,28 @@ export class AchievementWatch implements ReactiveController {
       this.given.set(loaded, { ...this.given.get(loaded), ...given })
       if (recipe) return
     }
+    // A socket and an amount connect a setting without the menu of the LFOs.
+    const { routes } = patch
+    if (routes && Object.entries(routes).some(([key, bits]) => bits & ~(base.routes[key as keyof typeof routes] ?? 0))) this.did('route')
     // The rest hold a whole macro map or a set of connections.
     this.progress.collect('setting', ...Object.keys(patch).filter((key) => typeof patch[key as keyof Settings] !== 'object'))
     for (const [key, reached, deed] of extremes) {
       const value = patch[key]
       if (typeof value === 'number' && reached(value)) this.once(deed)
     }
+  }
+  /** What recipes have set in a scene since it loaded. */
+  givenTo(loaded: Settings) {
+    return this.given.get(loaded)
+  }
+  /** Undo, Redo or the history put a scene back as it was. What recipes had
+   * set by then is not work by hand, and neither is going back. */
+  returned(loaded: Settings | undefined, given: Partial<Settings> | undefined, patch: Partial<Settings> = {}) {
+    this.syncRound()
+    if (!loaded) return
+    if (given) this.given.set(loaded, given)
+    else this.given.delete(loaded)
+    if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, patch)
   }
   pictured({ region, look }: Settings) {
     this.did('picture')

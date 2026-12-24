@@ -9,13 +9,14 @@ import { appDirectory, findApps, type AppId } from './app-directory'
 import { choices, isChoice, isText, searchSettings, settingLabel } from './catalog'
 import type { Line } from './command-log'
 import { completion, nothingNext, type Candidate, type Completion } from './completion'
+import type { EditedScene } from './edit-history-controller'
 import { clockTime, findEvents } from './event-words'
 import type { Field } from './fields'
 import { displayValue } from './parameter-help'
 import { known } from './setting-finder'
 import type { Glide } from './setting-glides'
 import { sheetRows } from './sheet-rows'
-import { stepWords } from './step-words'
+import { sceneName, stepWords } from './step-words'
 
 /** What the listener asks of the simulator, in this order. */
 export interface Answer {
@@ -37,6 +38,8 @@ export interface AppView {
   /** Oldest first. */
   readonly events?: readonly LoggedEvent[]
   readonly history?: EditHistory | undefined
+  /** What is changing the scene by itself. */
+  readonly moving?: EditedScene['moving']
 }
 
 /** rockHeight is rock-height at the prompt. Either works. */
@@ -391,7 +394,10 @@ export class SceneLisp {
     return this.leap({ event: 'history-go', detail: id }, step ? { text: stepWords(step).name, note: stepWords(step).effect } : { text: 'Session began' })
   }
   private move(name: 'undo' | 'redo'): Value {
-    const { past } = this
+    const { past, app: { moving } } = this
+    if (moving && (name === 'redo' || moving === 'score')) throw Error(`There is no (${name}) while a ${moving === 'score' ? 'scored test' : moving} is running.`)
+    // Undo ends a tour or a morph, whatever the last step was.
+    if (moving) return this.leap({ event: 'history-move', detail: -1 }, { text: `Undo the ${moving}`, note: `back to ${sceneName(past.line.visit)}` })
     const id = name === 'redo' ? past.ahead() : past.back() === undefined ? undefined : past.line.at
     const step = past.step(id ?? -1)
     if (!step) throw Error(`Nothing to ${name}.`)
@@ -416,7 +422,7 @@ export class SceneLisp {
   /** What can come next at the caret. */
   complete(line: string, caret: number, settings: Settings, app: AppView = {}): Completion {
     const place = placeAt(line, caret)
-    if (!place || /^[-+.]?\d/.test(place.typed)) return nothingNext
+    if (!place || (!place.text && /^[-+.]?\d/.test(place.typed))) return nothingNext
     const { before: [head, ...args], text, marked, nested, typed, to } = place
     const space = /^[\s)]/.test(line.slice(to)) ? '' : ' '
     const close = text === 'closed' ? '' : '"'

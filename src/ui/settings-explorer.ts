@@ -46,6 +46,7 @@ import './search-field'
 import './setting-about'
 import './setting-brief'
 import './setting-folder'
+import './setting-frame'
 import './setting-list'
 import './setting-marks'
 import './setting-row'
@@ -71,19 +72,26 @@ const usual = { tree: 0.32, about: 0.28 } as const
 const splitter = 9
 const empty: readonly Field[] = []
 
-/** The setting a click or focus landed on, with whether it was its name. */
+/** The setting a click or focus landed on, with the whole of its control and
+ * whether it was its name. */
 function settingAt(event: Event) {
   let named = false
+  let found: { key: Field; named: boolean; control: HTMLElement } | undefined
   for (const at of event.composedPath()) {
-    if (at === event.currentTarget) return
+    if (at === event.currentTarget) break
     if (!(at instanceof HTMLElement)) continue
+    const key = controlField(at)
+    if (found) {
+      // A row around the control belongs to it.
+      if (key === found.key) found.control = at
+      continue
+    }
     if (at.localName === 'label') named = true
     // The labels in the editor of a mapping are not the name of the setting.
     else if (at.matches('.amount')) named = false
-    const key = controlField(at)
-    if (key && known(key)) return { key, named }
+    if (key && known(key)) found = { key, named, control: at }
   }
-  return
+  return found
 }
 
 /** Every setting in one tree: what this scene sets, what changed, favorites
@@ -91,8 +99,8 @@ function settingAt(event: Event) {
  * elements and turns their events into edits. The controls themselves come
  * from the scene folders and from setting-list.
  *
- * With room for it, the settings of the chosen folder are beside the tree. In
- * one column, the control of a setting opens under its row.
+ * With room for it, the settings of the chosen folder are beside the tree, with
+ * a box around the one whose details show. In one column, the control of a setting opens under its row.
  *
  * @fires tune, map-lfo, route-amount and the open events of its controls
  */
@@ -113,6 +121,7 @@ export class SettingsExplorer extends SettingsPanel {
     picked: { state: true },
     tagging: { state: true },
     chosen: { state: true },
+    used: { state: true },
     opened: { state: true },
     width: { state: true },
     columns: { state: true },
@@ -145,6 +154,8 @@ export class SettingsExplorer extends SettingsPanel {
   /** The setting in use. Its row has every mark, and the pane beside the
    * settings its details. */
   declare private chosen: Field | undefined
+  /** The control beside the tree that was used last. */
+  declare private used: HTMLElement | undefined
   /** Without room beside the settings, the details of this one are open under
    * them, on request. */
   declare private opened: Field | undefined
@@ -285,8 +296,9 @@ export class SettingsExplorer extends SettingsPanel {
     if (!differs({ ...loaded, hdr: origin.hdr }, origin)) return
     if (this.editing && !this.mixing) {
       // A blend brings the rows along, so the keyboard stays in the one it is
-      // in. An arrow key there ends the blend, and is the first of many.
-      if (before) return
+      // in. An arrow key there ends the blend, and is the first of many. A tour
+      // can cut to its next scene while a pointer holds a slider here.
+      if (before || this.matches(':active')) return
       this.holdFocus()
     }
     this.loads++
@@ -423,6 +435,7 @@ export class SettingsExplorer extends SettingsPanel {
     const found = settingAt(event)
     if (!found) return
     this.chosen = found.key
+    if ((event.currentTarget as Element).matches('.settings')) this.used = found.control
     if (this.shape === 'three' || (found.named && event.type === 'click')) this.opened = found.key
   }
   private async choose(field: Field) {
@@ -792,7 +805,8 @@ export class SettingsExplorer extends SettingsPanel {
     const { shape, treeless, crumbs } = this
     const trail = html`<crumb-trail label="Folder path" .crumbs=${crumbs} @choose-crumb=${this.visit}></crumb-trail>`
     const settings = () => html`<section class="settings" role="region" tabindex="0" aria-label=${crumbs.at(-1)?.label ?? 'Settings'}
-      @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}</div></section>`
+      @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}
+        <setting-frame .field=${this.detailed} .used=${this.used} .view=${this.list ?? this.trail.at(-1)?.id}></setting-frame></div></section>`
     if (shape === 'one') return html`${trail}${treeless ? settings() : this.navigation()}${this.details()}`
     const { tree, mostTree, about, mostAbout } = this.sizes
     const three = shape === 'three'

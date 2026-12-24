@@ -20,7 +20,10 @@ export const holidayTape: TitleStyle = {
   name: 'Holiday Tape', note: 'The white letters a camcorder writes on its tape', home: 'Bottom left', enter: 1.5, leave: 0.35, exit: 'fade',
   compose(title, { frame, place, scale }, ruler) {
     const area = safeArea(frame), u = unitOf(frame) * scale
-    const dots = (text: string) => drawn(text, write, ruler).width * 100 * wide + pen.stroke
+    const dots = (text: string) => {
+      const { lines, width } = drawn(text, write, ruler)
+      return lines ? width * 100 * wide + pen.stroke : width * pen.capital
+    }
     // Whole pixels only: the biggest dot with which everything fits.
     const most = Math.max(1, Math.round(0.46 * u))
     const set = (dot: number) => {
@@ -39,11 +42,11 @@ export const holidayTape: TitleStyle = {
     const right = place.endsWith('right'), middle = !right && !place.endsWith('left')
 
     const letters = once(() => rows.map((text, i) => {
-      const bits = pixelText(text, pen, margin), width = Math.ceil(dots(text))
+      const bits = pixelText(drawn(text, write, ruler), pen, margin), width = Math.ceil(dots(text))
       return { bits, edge: bits.wider(1), x: right ? page.width - 2 * margin - width : middle ? Math.floor((page.width - 2 * margin - width) / 2) : 0, y: (i + 1) * row + 5, width }
     }))
     const play = once(() => {
-      const bits = pixelText('PLAY', pen, margin), width = Math.ceil(dots('PLAY')) + 14
+      const bits = pixelText(drawn('PLAY', write, ruler), pen, margin), width = Math.ceil(dots('PLAY')) + 14
       return { bits, edge: bits.wider(1), x: right ? page.width - 2 * margin - width : middle ? Math.floor((page.width - 2 * margin - width) / 2) : 0, width }
     })
     // The letters up to a column of each row, small, before they are blown up.

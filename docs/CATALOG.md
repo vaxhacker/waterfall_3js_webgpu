@@ -750,7 +750,7 @@ Use Find in your browser to search 568 scenes across 84 collections. Numbers mat
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 377 | [Signal Check](https://thewaterfall.co/#p=10nt399) | Water | Ultra photorealistic | Open Sound → Audio input & sidechain and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
+| 377 | [Signal Check](https://thewaterfall.co/#p=10nt399) | Water | Ultra photorealistic | Open Apps → Input and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet. |
 | 378 | [A Voice in the Ferns](https://thewaterfall.co/#p=17db5xc) | Water | Ultra photorealistic | Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves. |
 | 379 | [Below the Kick](https://thewaterfall.co/#p=7n5zv9) | Water | Ultra photorealistic | Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water. |
 | 380 | [Pinprick Rain](https://thewaterfall.co/#p=trgicr) | Water | Ultra photorealistic | Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue. |

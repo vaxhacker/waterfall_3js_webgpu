@@ -52,9 +52,10 @@ test('a new count in the picture is either a pattern or known to be safe', () =>
     'put a count that lays anything out again into src/sim/pattern-picks.ts')
 })
 
-test('a rate that deals a pattern anew, and a scale the water travels in, stay with their scene', () => {
+test('a rate that deals a pattern anew or turns the sky, and a scale the water travels in, stay with their scene', () => {
   // Each is multiplied by a clock that has run since the scene began.
-  const running = ['celRate', 'filmRate', 'scramble', 'codeRefresh', 'boltRate', 'fallScale', 'frothSize', 'syrupBubble']
+  const running = ['celRate', 'filmRate', 'scramble', 'codeRefresh', 'boltRate', 'fallScale', 'frothSize', 'syrupBubble',
+    'skyDrift', 'orbitSpeed', 'moonSpeed', 'rotation', 'cloudSpeed', 'orreryRate', 'orrerySpin']
   const end = (k) => ({ ...preset(0), ...Object.fromEntries(running.map((key) => [key, controls[key][k]])) })
   const a = end(1), b = end(2), values = (s) => running.map((key) => s[key])
   for (let t = .05; t < 1; t += .1) {

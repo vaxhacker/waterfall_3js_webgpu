@@ -13,7 +13,7 @@ import './preset-picker'
 import './match-controls'
 import './morpheus'
 import morphStyles from './styles/morph.css'
-import { emit } from './fields'
+import { emit } from './events'
 
 export const morphBase = Object.fromEntries(
   modeFields['Soft morph'].map((key) => [key, transitionDefaults[key]]),

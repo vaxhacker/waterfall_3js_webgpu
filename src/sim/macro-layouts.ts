@@ -1820,7 +1820,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { twist: 'keys', neonGrid: 'rings', neonPeaks: 'drone', neonColors: 'scatter', wirefall: 'surge' },
   ),
   'Magnetic Coast': cast(
-    ['ghostline', 'mist', 'neonInk', 'neonRush', 'neonPeaks', 'neonColors', 'flow', 'glow'],
+    ['ghostline', 'mist', 'neonInk', 'wave', 'neonPeaks', 'neonColors', 'flow', 'glow'],
     'negative', { ghostline: 'reverse', mist: 'distance', neonInk: 'attack', neonPeaks: 'drone', flow: 'surge' },
   ),
   'A Slower Signal': cast(
@@ -1958,7 +1958,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'breath', { moss: 'choir', vines: 'answers', closeflow: 'surge', sun: 'rings', longlight: 'hall', pollen: 'bubbles' },
   ),
   'A Quorum of Frogs': cast(
-    ['focus', 'rainpool', 'shore', 'veil', 'sun', 'grass', 'closeflow', 'glow'],
+    ['focus', 'rainpool', 'shore', 'veil', 'sun', 'mist', 'closeflow', 'glow'],
     'duet', { focus: 'crickets', rainpool: 'bubbles', shore: 'hall', veil: 'rings', sun: 'birds', closeflow: 'surge' },
   ),
   'Macaws Hold Court': cast(

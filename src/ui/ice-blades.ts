@@ -207,7 +207,8 @@ export class IceBlades {
   /** Where drops leave the ice. */
   readonly tips: Tip[] = []
   private readonly cuts = new Map<Blade, Cut>()
-  private job: Generator<void, void> | undefined
+  /** The recut that is under way, and what it was started for. */
+  private job: { readonly steps: Generator<void, void>; readonly layout: Falls; readonly live: Settings; readonly settled: boolean } | undefined
 
   private place(layout: Falls, live: Settings) {
     const { width, roof, sea, scale } = layout, start = roof - 12, ice = live.freeze / 100
@@ -220,13 +221,14 @@ export class IceBlades {
     })
   }
 
-  /** Cut for at most this many milliseconds. True while there is more to do. */
+  /** Cut for at most this many milliseconds. True while there is more to do,
+   * which can be another recut if this one began for an older look. */
   work(layout: Falls, live: Settings, settled: boolean, budget: number) {
-    this.job ??= this.recut(layout, live, settled)
-    const until = performance.now() + budget
-    do if (this.job.next().done) {
+    this.job ??= { steps: this.recut(layout, live, settled), layout, live, settled }
+    const job = this.job, until = performance.now() + budget
+    do if (job.steps.next().done) {
       this.job = undefined
-      return false
+      return job.layout !== layout || job.live !== live || job.settled !== settled
     } while (performance.now() < until)
     return true
   }

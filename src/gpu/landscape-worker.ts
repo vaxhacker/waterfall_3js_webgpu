@@ -1,6 +1,7 @@
 import { logger } from '../sim/event-log'
 import { takeTerrainWorker } from './first-device'
-import { materializeFrame, type Settings } from '../sim/settings'
+import { materializeFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from './field'
 import { landSettings } from './lake-cliff'

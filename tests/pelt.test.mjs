@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { choices } from './src/ui/catalog'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { growthBank } from './src/ui/growth'
+      export { LastLook } from './src/ui/last-look'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
 const {
   growLichen, growMoss, lichenTones, mossTones, peltGroups, peltIdle, peltKeys, peltLooks,
   lichenKinds, mossChoices, mossDials, mossKinds, controls, defaults, preset, presets, regions, shelters, waterfallShapes, hasMasonry, landscape,
-  choices, otherLocations, settingLocations, growthBank,
+  choices, otherLocations, settingLocations, growthBank, LastLook,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 const older = ['mossCover', 'mossScale', 'mossPile', 'mossHue', 'lichen', 'lichenSize', 'lichenHue', 'propGrowth', 'growthWet']
@@ -50,6 +51,25 @@ test('eight looks set every setting that is theirs alone, each within its range'
       assert.ok(value >= low && value <= high && Math.abs(steps - Math.round(steps)) < 1e-6, `${name} ${key} ${value}`)
     }
   }
+})
+
+test('a look keeps its name through changes by hand, and loses it to an undo or another scene', () => {
+  const [[name, look], [other, second]] = Object.entries(peltLooks), last = new LastLook(), before = { ...defaults }, worn = { ...before, ...look }
+  const see = (s, scene = false) => { last.follow(s, scene); return last.name }
+  assert.equal(see(before, true), undefined)
+  last.apply(name, look, before)
+  assert.equal(see(worn), name)
+  assert.equal(see({ ...worn, mossCover: .3 }), name)
+  assert.equal(see({ ...worn, mossCover: .3, flow: 2 }), name)
+  assert.equal(see({ ...before, flow: 2 }), undefined, 'undone, whatever else changed since')
+  assert.equal(see({ ...before, mossCover: .3 }), undefined)
+  // The same look again changes nothing and leaves nothing to undo.
+  last.apply(name, look, worn)
+  assert.equal(see({ ...worn, mossCover: .3 }), name)
+  last.apply(other, second, worn)
+  assert.equal(see(worn), undefined, 'a look over another one')
+  last.apply(name, look, before)
+  assert.equal(see(worn, true), undefined, 'another scene')
 })
 
 test('a press on a picture shows its plant, and leaves an amount that is set', () => {

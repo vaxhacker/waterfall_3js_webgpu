@@ -598,9 +598,9 @@ const mocona: Fall = {
   region: 'south-america',
   at: [-27.143, -53.887],
   river: 'Uruguay River',
-  height: [5, 12],
+  height: [2, 12],
   width: [1800, 3000],
-  notes: { height: 'It depends on the river. Argentine papers say 5 to 10 m, the state in Brazil up to 12.', width: 'Along the river. Brazil counts 1,800 m, Argentina about 3 km.' },
+  notes: { height: 'It depends on the river. The province of Misiones gives 2 to 4 m in wet years and 6 to 8 in dry ones, papers there 5 to 10, the state in Brazil up to 12.', width: 'Along the river. Brazil counts 1,800 m, Argentina about 3 km.' },
   kind: 'A long sill beside its own river',
   rock: 'Basalt',
   names: 'Salto do Yucumã in Brazil',
@@ -615,7 +615,7 @@ const mocona: Fall = {
     {
       title: 'Now you see it',
       text: [
-        'A fall that is 5 to 12 m high and stands in a river can be drowned. When the Uruguay rises, the crack fills to the brim and then the shelf goes under, and what is left is a wide brown river with a rough line down the middle. In a wet year that lasts for days on end. The falls are at their highest when the river is low.',
+        'A fall that is 12 m high at the most and stands in a river can be drowned. When the Uruguay rises, the crack fills to the brim and then the shelf goes under, and what is left is a wide brown river with a rough line down the middle. In a wet year that lasts for days on end. The falls are at their highest when the river is low. The province of Misiones gives them 2 to 4 m on average in years of high water, 6 to 8 in dry years, and 10 at the very best.',
         'Since 2010 there is a second hand on the tap. The Foz do Chapecó dam, upstream in Brazil, opens its gates when power is wanted, and about twelve hours later the water is here. The falls can go from five meters to two in a few hours. In 2018 the two sides agreed that the dam would hold the river down on Fridays and Saturdays. In 2024 the tourism office at El Soberbio said that this was not kept, and that the falls could only be seen at night. Ask before you go.',
       ],
     },
@@ -646,6 +646,7 @@ const mocona: Fall = {
     { title: 'Governo do RS realiza leilão do Parque Estadual do Turvo (2022)', publisher: 'Sul21', url: 'https://sul21.com.br/noticias/meio-ambiente/2022/08/governo-do-rs-realiza-leilao-do-parque-estadual-do-turvo-a-iniciativa-privada-nesta-quarta-31/' },
     { title: 'Los Saltos del Moconá sufren pérdidas millonarias por el impacto de la represa (2024)', publisher: 'Primera Edición (Posadas)', url: 'https://www.primeraedicion.com.ar/nota/100900378/los-saltos-del-mocona-sufren-perdidas-millonarias-por-el-impacto-de-la-represa-foz-de-chapeco/' },
     { title: 'O impressionante Salto do Yucumã ameaçado por uma barragem no Brasil (2016)', publisher: 'Instituto Humanitas Unisinos', url: 'https://www.ihu.unisinos.br/categorias/559556-o-impressionante-salto-yucuma-ameacado-por-uma-barragem-no-brasil' },
+    { title: 'Moconá', publisher: 'Misiones Turismo (Province of Misiones)', url: 'https://misiones.tur.ar/en/mocona/' },
     { title: 'El río que todo lo traga: los Saltos del Moconá', publisher: 'Welcome Argentina', url: 'https://www.welcomeargentina.com/elsoberbio/rio_que_todo_traga.html' },
     { title: '1.800 metros de queda paralela ao rio', publisher: 'Portal UAI', url: 'https://www.uai.com.br/cidades/2026/07/23/1-800-metros-de-queda-paralela-ao-rio-a-maior-cachoeira-longitudinal-do-mundo-fica-no-noroeste-gaucho-e-e-vizinha-da-argentina/' },
     { title: 'Salto do Yucumã', publisher: 'Viagens e Caminhos', url: 'https://www.viagensecaminhos.com/salto-do-yucuma/' },
@@ -755,7 +756,6 @@ const canoCristales: Fall = {
       text: [
         'Water at 2 m/s pushes on whatever stands in its way with ½ × 1,000 × 2² = 2,000 N on each square meter of front. A tuft that shows the current 10 cm² gets 2 N, the weight of a large apple, all day and all night. At 6 m/s, the speed at the foot of a fall of 1.8 m, it is nine times that. A plant that bends flat shows the water less of itself, and river-weeds bend very well.',
       ],
-      formula: 'drag',
     },
     {
       title: 'On the set',

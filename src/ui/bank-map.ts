@@ -146,6 +146,9 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     this.change(held.face(Math.atan2(reach * Math.sin(angle) + across, reach * Math.cos(angle) - up) * degrees))
   }
   private sendAway(slot: number) {
+    // Its button leaves before it hears the pointer come up.
+    this.drag.drop()
+    this.held = undefined
     this.passOn = true
     this.change(this.placing?.remove(slot))
   }

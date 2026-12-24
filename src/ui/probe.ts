@@ -11,7 +11,7 @@ import { mixKey, mixerBuses, type Bus } from '../sim/mixer'
 import { LitElement, html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
 import type { Settings } from '../sim/settings'
-import { emit } from './fields'
+import { emit } from './events'
 import { WindowMotion } from './window-motion'
 import { icon } from './icons'
 

@@ -9,6 +9,7 @@ import type { ChainLane, Parameter, Settings } from './settings'
 import { AccentMeter } from './music-accent'
 import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from './scene-signals'
 import { SceneSensors } from './scene-sensors'
+import type { ChainDetector } from './modulation'
 export * from './sidechain-design'
 
 export type ContactKind = 'senseDrops' | 'senseStone' | 'senseSplash' | 'senseObjects' | 'senseRain'
@@ -265,6 +266,8 @@ export class Sidechain extends EventTarget implements WaterInput {
   }
   message = ''
   value = 0
+  /** See ChainDetector. The shell knows what is under the hand. */
+  held: NonNullable<ChainDetector['held']> = () => undefined
   constructor(
     private readonly mix: () => AudioNode | undefined,
     readonly base?: () => Settings,

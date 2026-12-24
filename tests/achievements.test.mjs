@@ -35,7 +35,7 @@ const { outputFiles } = await build({
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
       export { balls, controls, defaults, presets, regions, preset } from './src/sim/settings'
-      export { tours, parseTour } from './src/sim/tours'
+      export { tours, parseTour, readTourEntry, tourEntry } from './src/sim/tours'
       export { tourTiming } from './src/sim/tour-timing'
     `,
     resolveDir: process.cwd(),
@@ -92,6 +92,8 @@ test('every achievement is complete, distinct and possible', () => {
     if ('earn' in goal) assert.ok(m.target(goal) < achievements.length, id)
   }
   assert.ok(m.photoEdges.includes(item('grand-format').goal.goal))
+  // The app gets more regions, so a number in the text goes out of date.
+  assert.doesNotMatch(item('postcards').lore, /\d|\w+teen|twenty/i)
   const drips = achievements.filter(({ level, secret }) => level === 'Easy' && !secret)
   const hard = achievements.filter(({ level, secret }) => ['Hard', 'Expert'].includes(level) && !secret)
   assert.ok(drips.length <= 8 && hard.length >= 36, 'a few to start with and a few dozen difficult ones')
@@ -459,6 +461,19 @@ test('Start over clears partial timers and counts only new scene edits', () => {
   })
 })
 
+test('a setting connected at its socket is Hands Free, and one let go or a recipe is not', () => {
+  studio(({ edit, got, at }) => {
+    at.now = { ...at.now, routes: { rain: 17 } }
+    edit({ routes: { rain: 1 } })
+    edit({ routes: {} })
+    edit({ routes: Object.fromEntries(numbers.slice(0, 30).map((key) => [key, 16])) })
+    assert.equal(got('route'), false)
+    at.now = { ...at.now, routes: { rain: 1 } }
+    edit({ routes: { rain: 17 }, routeAmounts: { rain: { 16: 0.5 } } })
+    assert.ok(got('route'))
+  })
+})
+
 test('crafts can all be finished one choice at a time', () => {
   studio(({ edit, got, at }) => {
     for (const [i, key] of numbers.slice(0, 20).entries()) edit({ routes: { ...at.now.routes, [key]: i === 0 ? 31 : 1 << (i % 5) } })
@@ -707,6 +722,43 @@ test('a stone keeps the gravity it flew through', () => {
     watch.follow(moon)
     assert.ok(got('moon-skips') && !got('heavy-skips'))
   })
+})
+
+test('saving a short tour does not build the settings of every built-in stop', () => {
+  let read = 0
+  const restore = m.tours.flatMap(({ cues }) => cues).flatMap((cue) => {
+    const given = Object.getOwnPropertyDescriptor(cue, 'settings')
+    if (!given?.get) return []
+    Object.defineProperty(cue, 'settings', { ...given, get() { read++; return given.get.call(cue) } })
+    return [() => Object.defineProperty(cue, 'settings', given)]
+  })
+  assert.ok(restore.length > 100)
+  const mine = m.tourCraft({ name: 'Mine', loop: false, cues: [{ scene: 'First Snow', hold: 9.3, mode: 'Fade', in: 1, out: 1 }] })
+  for (const put of restore) put()
+  assert.equal(mine.cues, 1)
+  assert.equal(read, 0)
+})
+
+test('a built-in tour that is saved unchanged holds no stops of your own', () => {
+  const none = { cues: 0, moves: 0, transitions: 0, tourMinutes: 0, minuteLoop: 0 }
+  for (const tour of m.tours) {
+    // Reading thousands of settings back is slow. Of the stops that have them,
+    // take one for each way their camera moves are written down.
+    const seen = new Set()
+    const cues = tour.cues.filter((cue) => {
+      const kind = 'settings' in cue && Object.keys(cue.shot ?? {}).join()
+      return kind === false || (!seen.has(kind) && seen.add(kind))
+    })
+    // Save in the Tour Editor reads the tour back from text, and so does the shelf.
+    const saved = m.parseTour(JSON.stringify({ ...tour, cues }))
+    assert.deepEqual(m.tourCraft(saved), none, tour.name)
+    if (tour.name === 'Music in Three Colours')
+      assert.deepEqual(m.tourCraft(m.readTourEntry(JSON.parse(JSON.stringify(m.tourEntry(saved))))), none, 'opened again')
+  }
+  const touched = m.parseTour(JSON.stringify(m.tours.find(({ cues }) => cues.some(({ shot }) => shot))))
+  const { shot } = touched.cues.find(({ shot }) => shot)
+  shot.yaw += 1
+  assert.deepEqual({ cues: m.tourCraft(touched).cues, moves: m.tourCraft(touched).moves }, { cues: 1, moves: 1 })
 })
 
 test('only stops of your own count in a tour', () => {

@@ -1,6 +1,10 @@
+/**
+ * The Christmas trees of a scene: grows each kind once, places it on its spots
+ * and draws boughs, lights and ornaments for every camera and the sun.
+ */
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
-import { treeLimit } from '../../sim/placed-trees'
-import { xmas, xmasChoices } from '../../sim/christmas'
+import { treeLimit, xmasChoices } from '../../sim/placed-trees'
+import { xmas } from '../../sim/christmas'
 import { authoredSettings, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { landKey } from '../deer-sites'

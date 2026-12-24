@@ -293,6 +293,14 @@ footer small { display: block; text-align: left; padding-block: 5px; }
 settings-details { --ui-stroke: 1px solid #dbbaa445; }
 zone-sends { padding-bottom: 8px; }
 
+/* The readout of the print stands beside its heading, so the window keeps its
+ * height with the slider in it. */
+@container (width >= 800px) {
+  .print { position: relative; gap: 1px; }
+  .print h3 { margin-right: 178px; }
+  .print small { position: absolute; top: 8px; right: 12px; margin: 0; }
+  .print .develop { padding-block: 0; }
+}
 @container (width < 800px) {
   header { padding-inline: 4px; grid-template-columns: minmax(0, 1fr) 300px auto; }
   .gate {

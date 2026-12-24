@@ -71,7 +71,8 @@ function facts({ settings: s, random, catalog, category, note, randomScene, scen
     'recipe order': scenes.map((scene) => sceneRecipe(scene)),
     tours: sorted(tours),
     'setting help': sorted(advice),
-    'lock groups': random.lockGroups,
+    // Every reader makes a set of a lock group.
+    'lock groups': Object.entries(random.lockGroups).map(([name, keys]) => [name, [...keys].sort()]),
     'choice names': sorted(catalog.choices),
     'choice order': Object.keys(catalog.choices),
     'search results': words.map((word) => catalog.searchSettings(word)),
