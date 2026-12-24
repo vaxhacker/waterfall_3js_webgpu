@@ -333,6 +333,34 @@ test('a slider that a lake cliff is cut for does not build it anew in a morph', 
   }
 })
 
+// Probed: the page built the land of the next scene itself, for about a second.
+test('the first branches in the next scene of a blend are built by the worker, and the blend waits for them', () => {
+  const planted = m.presets.map((_, i) => i).filter((i) => m.preset(i).foliage && !m.preset(i).branchCover).slice(0, 3)
+  const cases = {
+    'raised on the way': [{}, (app) => app.tune({ branchCover: 0.5 })],
+    'fewer on the way, and none in the next scene': [{ branchCover: [0.8, 0] }, (app) => app.tune({ branchCover: 0.5 })],
+    'taken away on the way': [{ branchCover: [0.8, 0.6] }, (app) => app.tune({ branchCover: 0 })],
+    'raised by a glide': [{}, (app) => app.shell.glides.start(new Map([['branchCover', { to: 0.5, seconds: 1 }]]))],
+    'held as the blend begins': [{ branchCover: [0.8, 0] }, (app) => app.grab('branchCover').move(0.5), true],
+  }
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const worker of [{}, phone]) for (const [name, [own, change, before]] of Object.entries(cases)) {
+    const app = launch(m, { worker, tour: trial(m, { mode, hold: 6, scenes: planted, own }) })
+    const what = `${mode}, ${name}${worker === phone ? ', on a phone' : ''}`
+    if (before) app.run(5.5)
+    else {
+      for (let i = 0; i < 400 && !app.track.active; i++) app.frame()
+      app.run(0.5)
+    }
+    const built = app.page.length
+    change(app)
+    let frames = 0
+    while (!(app.tour.position === 1 && !app.track.active) && frames++ < 400) app.frame()
+    app.run(1)
+    assert.deepEqual([app.page.slice(built).map(({ time }) => time), app.base.branchCover, frames < 160], [[], name.startsWith('taken') ? 0 : 0.5, true], what)
+    assert.ok(app.lab.stage.renderer.matches(app.base), `${what}: the scene that stays has land for its own branches`)
+  }
+})
+
 test('a value that an agent or Lisp names goes along, but not the liquid beside it with what that brings', () => {
   const named = { liquid: 'Magma', viscosity: 500, mist: 5 }
   const ways = {

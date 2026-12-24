@@ -127,17 +127,25 @@ export class Stage {
     // another one takes its place.
     if (!this.incoming && landscapes.has(to)) this.prepare(to, true, 0, 1, shown)
     const midway = morph(from, to, 0.5, false)
-    const needed = [!renderer.matches(shown) && shown, !this.incoming && to, !renderer.matches(midway) && midway]
+    const needed = [!renderer.matches(shown) && shown, !this.incoming?.renderer?.matches(to) && to, !renderer.matches(midway) && midway]
       .find((settings) => settings && !landscapes.has(settings))
     const key = needed ? fieldKey(needed) : ''
     const again = key === this.sought
     this.sought = again ? '' : key
     return needed && !again ? landscapes.request(needed) : undefined
   }
-  /** Someone changed a setting on the way there. It is still the same scene. */
+  /** Someone changed a setting on the way there. It is still the same scene.
+   * With its first branches it needs other land, and is drawn as it was until
+   * that is built. */
   retarget(target: Settings) {
     if (this.planned) this.planned = target
-    if (this.blend) this.blend = { ...this.blend, target }
+    if (!this.blend) return
+    if (this.outgrown(target) && !landscapes.has(target)) landscapes.prefetch(target)
+    else this.blend = { ...this.blend, target }
+  }
+  /** Whether the scene on its way in needs other land than it stands on. */
+  outgrown(target: Settings) {
+    return this.incoming?.renderer?.matches(target) === false
   }
   cancel() {
     this.planned = undefined

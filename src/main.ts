@@ -1366,10 +1366,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const arrival = next && !this.track.active ? this.planned(next) : this.arrival?.settings
     // The page stands still if it has to build new rock itself. A fade shows
-    // the rock that is there until the worker is done. A blend waits.
-    if (this.newRock && this.tour) {
+    // the rock that is there until the worker is done. A blend waits. What is
+    // held as it begins can need other land in the next scene.
+    const held = this.tour && !this.track.active && arrival && isBlend(options.mode) ? this.drivers.above('tour') : undefined
+    if ((this.newRock || held) && this.tour) {
       const { lab, track } = this
-      const blend = track.active ? track.blend : arrival && isBlend(options.mode) && { from: lab.settings, to: arrival }
+      const blend = track.active ? track.blend : arrival && isBlend(options.mode) &&
+        { from: lab.settings, to: held ? { ...arrival, ...carried(held.keys(), lab.settings, arrival) } : arrival }
       if (blend) {
         // Rock does not go along. A glide of it would hold up the tour for as long as it lasts.
         this.glides.stop(rock)
@@ -2313,7 +2316,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const along = applyPatch(before, Object.fromEntries(Object.entries(set).filter(([key]) => goesAlong(key))))
       lab.settings = track.take(change, (key) => along[key] !== before[key]) ?? carryFeedback(settings, editUnderway(before, settings))
     }
-    this.newRock ||= lab.stage.renderer?.matches(lab.settings) === false
+    this.newRock ||= lab.stage.renderer?.matches(lab.settings) === false || (!!track.blend && lab.stage.outgrown(track.blend.to))
   }
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
