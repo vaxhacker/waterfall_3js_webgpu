@@ -14,6 +14,7 @@ export const dropletsApp = defineApp({
   element: 'droplet-studio',
   keys: dropletKeys,
   needs: ['settings', 'live', 'pins', 'running', 'readTime'],
+  unmixed: 'preview',
   active: (s) => (s.flow && s.spray ? 'Spray' : ''),
 
   words: 'spray drops water shape',

@@ -1763,7 +1763,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (id === 'input') return html`<side-chain .preview=${lab.chain} .settings=${lab.live}
       .paused=${lab.sim.paused} .playing=${lab.audio.enabled}></side-chain>`
     // The material preview applies the blend once, after modulation.
-    const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
+    const source = definitionOf(id)?.unmixed ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${definitionOf(id)?.needs.includes('rig') || id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
@@ -3277,7 +3277,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base}
+                      .settings=${separate && definitionOf(id)?.aged && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || definitionOf(id)?.unmixed === 'always' ? seen.frame() : seen.live} .base=${seen.base}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>

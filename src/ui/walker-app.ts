@@ -15,6 +15,7 @@ export const walkerApp = defineApp({
   element: 'walker-house',
   keys: walkerKeys,
   needs: ['settings', 'live', 'pins', 'running', 'readTime'],
+  unmixed: 'always',
   active: (s) => (syrupShare(s) > 0 ? 'Syrup' : ''),
 
   words:

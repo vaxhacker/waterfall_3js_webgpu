@@ -22,6 +22,13 @@ export interface AppDefinition extends InstrumentSpec {
   /** More of the same that only an open window gets, never a preview: what
    * starts something, costs time or is about this one scene. */
   windowNeeds?: AppNeeds
+  /** Its `live` values are from before a blend of liquids is made into one, so
+   * that it can show each of them. Droplets wants that only as a preview. */
+  unmixed?: 'always' | 'preview'
+  /** Next to a second scene, its `live` values still have the ice as thick as
+   * it has grown by now. */
+  aged?: boolean
+
   /** What it does in this scene, for the light in the menu. Empty is off. */
   active?: (s: Settings) => string
 

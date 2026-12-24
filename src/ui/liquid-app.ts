@@ -15,6 +15,7 @@ export const liquidApp = defineApp({
   element: 'liquid-mixer',
   keys: liquidKeys,
   needs: ['settings', 'live', 'pins', 'running', 'readTime'],
+  unmixed: 'always',
   active: (s) => blendNames(s).join(' + '),
 
   words:

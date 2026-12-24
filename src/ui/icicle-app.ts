@@ -14,6 +14,7 @@ export const icicleApp = defineApp({
   element: 'icicle-studio',
   keys: icicleKeys,
   needs: ['settings', 'live', 'pins', 'running', 'readTime', 'preview'],
+  aged: true,
   opaque: true,
   active: (s) => (s.freeze > 0 ? 'Ice' : ''),
 
