@@ -1,6 +1,6 @@
 import { recordingShelf } from './recording-shelf'
 import { scripture, scriptureCuts, scripturePool, type ScriptureDesign } from './scripture-design'
-import { hold } from './audio-nodes'
+import { fadeOut } from './audio-nodes'
 import { scriptureDelay } from './scripture-delay'
 import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
 
@@ -81,9 +81,8 @@ function position(run: Run, now: number) {
 function stop(run: Run | undefined, now: number) {
   if (!run?.playing || run.until <= now) return
   const { gain, source } = run.playing
-  hold(gain, now)
-  gain.linearRampToValueAtTime(0, now + .012)
-  source.stop(run.at >= now ? now : now + .014)
+  const silent = fadeOut(gain, now)
+  source.stop(run.at >= now ? now : silent)
 }
 
 function retime(run: Run, at: number, rate: number) {

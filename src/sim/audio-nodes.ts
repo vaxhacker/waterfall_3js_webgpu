@@ -69,6 +69,15 @@ export function hold(param: AudioParam, now: number) {
   }
 }
 
+/** Fade a voice out from wherever its envelope is, and get the time to stop it.
+ * A hold can reach the audio thread late. A ramp then starts from the wrong
+ * value and clicks. This glide starts from the value of the moment. */
+export function fadeOut(param: AudioParam, now: number) {
+  hold(param, now)
+  param.setTargetAtTime(0, now, 0.004)
+  return now + 0.03
+}
+
 export function audioNodes(ctx: BaseAudioContext) {
   // One context can serve both tour cues. Retire perpetual sources with
   // their cue, while short scheduled notes still use their own stop times.
