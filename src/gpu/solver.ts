@@ -4,6 +4,7 @@ import { poolStage } from '../sim/ripples'
 import { sheetWind } from '../sim/decompression'
 import { syrupDrag } from '../sim/syrup'
 import { freeMetal } from '../sim/calm-metal'
+import { inBlocks } from '../sim/long-clock'
 import { shareOf } from '../sim/liquid-mix'
 import { ImpactSchedule } from './impact-schedule'
 import { MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
@@ -13,6 +14,7 @@ import { envelope, fallTime, STEP, solverSteps, waveSpeed } from '../sim/dynamic
 import { airTime } from '../sim/nappe'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
+import fallClock from './fall-clock.wgsl'
 import foamState from './foam-state.wgsl'
 import { whirlField } from '../sim/whirlpool'
 import waveShader from './waves.wgsl'
@@ -21,13 +23,13 @@ import landingShader from './landing.wgsl'
 import { sideSprings } from '../sim/side-springs'
 import { landingShape } from '../sim/whitewater'
 import { slideBlow } from '../sim/slide-flow'
-const code = landingShader + foamState + silver + waveShader
+const code = fallClock + landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
 // Common jet parameters and topology follow all dynamic step slots. The wave kernel
 // reconstructs each substep's flight phase relative to the same clock.
 const metalOffset = MAX_STEPS * STRIDE
-const metalBytes = 32
+const metalBytes = 48
 const topologyBytes = 16 + 128 // the world, then eight strikes
 const sharedBytes = metalBytes + topologyBytes
 const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
@@ -191,6 +193,9 @@ export class WaveGrid {
     const metal = shareOf(s, 'Liquid metal')
     if (metal || this.metal[4]) {
       const fall = Math.max(0, Math.min(1, (flight - 0.012) / 0.788))
+      // The beads are as far behind as in the picture, which is part of a step ahead.
+      const pace = s.fallDirection / airTime(s)
+      const [beads, blocks] = inBlocks(sim.transit.cycles - behind + held * sim.remainder * pace)
       this.metal.set([
         s.metalCords,
         s.metalWobble,
@@ -198,10 +203,12 @@ export class WaveGrid {
         s.metalSpread,
         metal,
         s.metalWake,
-        // The beads are as far behind as in the picture, which is part of a step ahead.
-        sim.transit.cycles - (sim.time * s.fallDirection) / airTime(s)
-          - (behind - (held * (sim.time + sim.remainder) * s.fallDirection) / airTime(s)),
-        (s.fallDirection / airTime(s)) * (1 - held),
+        beads,
+        pace * (1 - held),
+        blocks,
+        sim.time,
+        0,
+        0,
       ])
       this.device.queue.writeBuffer(this.params, metalOffset, this.metal)
     }
