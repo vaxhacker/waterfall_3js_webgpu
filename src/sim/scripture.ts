@@ -1,8 +1,11 @@
 import { recordingShelf } from './recording-shelf'
-import { scripture, scriptureCuts, scripturePool, type ScriptureDesign } from './scripture-design'
+import { inTime, scripture, scriptureCuts, scripturePool, timedEchoes, type ScriptureDesign, type ScriptureScene } from './scripture-design'
 import { fadeOut } from './audio-nodes'
 import { scriptureDelay } from './scripture-delay'
+import { nextPhrase, phrase, phraseGap, phrasePan, startingPhrase, type Phrase } from './scripture-phrase'
+import { timedReader, type ScriptureScore, type TimedStart } from './scripture-timing'
 import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
+export { nextPhrase, phraseBars, phraseGap, phrasePan, startingPhrase } from './scripture-phrase'
 
 export interface ScriptureFrame extends VoiceReading {
   cut: number
@@ -19,14 +22,10 @@ export interface ScriptureFrame extends VoiceReading {
   bloom: number
   /** Audio seconds relative to the final word. Negative during speech. */
   elapsed?: number
+  /** In time: the line over its bars, with the present moment. */
+  score?: ScriptureScore | undefined
 }
 
-interface Phrase {
-  cut: number
-  seed: number
-  scatter: number
-  swing: number
-}
 type Cue = {
   phrase: Phrase
   offset: number
@@ -36,7 +35,9 @@ type Cue = {
   gap?: boolean
   lead?: number
 }
-type Peer = { cut: number; collection: number; mode: number; lead: number; join: () => Cue }
+type Peer = { cut: number; collection: number; mode: number; lead: number; join: () => Cue
+  /** Everything that places the words In time, or nothing in Free. */
+  timing: string; meet: () => TimedStart | undefined }
 type Playing = { source: AudioBufferSourceNode; gain: AudioParam; pan: AudioParam }
 interface Run {
   phrase: Phrase
@@ -45,33 +46,6 @@ interface Run {
   offset: number
   rate: number
   playing?: Playing
-}
-
-// Keep the random walk with the phrase so a matching second deck can
-// follow it without advancing the first deck's random state.
-function step(seed: number) {
-  return (Math.imul(seed, 1664525) + 1013904223) >>> 0
-}
-function phrase(cut: number, seed: number, first = false): Phrase {
-  const position = step(seed)
-  const pause = step(position)
-  return { cut, seed: pause, scatter: first ? 0 : position / 2147483648 - 1, swing: pause / 2147483648 - 1 }
-}
-
-export function nextPhrase(pool: readonly number[], previous: Phrase) {
-  const seed = step(previous.seed)
-  const skip = pool.length > 1 ? pool.indexOf(previous.cut) : -1
-  const index = Math.floor(seed / 4294967296 * (pool.length - Number(skip >= 0)))
-  return phrase(pool[skip >= 0 && index >= skip ? index + 1 : index] ?? previous.cut, seed)
-}
-
-export function phraseGap(s: ScriptureDesign, swing: number) {
-  return s.audioScriptureGap * (1 + swing * s.audioScriptureJitter / 100)
-}
-
-export function phrasePan(s: ScriptureDesign, scatter: number) {
-  const axis = s.audioScripturePan / 100
-  return axis + (1 - Math.abs(axis)) * scatter * s.audioScriptureSpread / 100
 }
 
 function position(run: Run, now: number) {
@@ -128,15 +102,21 @@ function speak(nodes: VoiceNodes, wet: GainNode, dry: GainNode, buffer: AudioBuf
   return run
 }
 
+// Two decks can say the same line together only if it falls the same way.
+function timingOf(s: ScriptureScene) {
+  return [s.audioTempo, s.audioSwing, s.audioScripturePitch, s.audioScriptureLand, s.audioScriptureCadence,
+    s.audioScripturePull, s.audioScriptureTurns, s.scriptureWords].join()
+}
+
 export function scriptureVoice(random = Math.random): VoiceBuilder {
   const shelf = recordingShelf('scripture', scriptureCuts, 44100)
   const peers = new Set<Peer>()
-  return (nodes, destination) => {
+  return (nodes, destination, clock) => {
     const { ctx } = nodes
     const output = nodes.gain(0)
     output.connect(destination)
     const delay = scriptureDelay(nodes, output)
-    let settings = scripture.defaults
+    let settings: ScriptureScene = { ...scripture.defaults, audioTempo: 96, audioSwing: 0 }
     let meter: AnalyserNode | undefined
     let samples: Float32Array<ArrayBuffer>
     let request: ReturnType<typeof shelf.borrow> | undefined
@@ -154,7 +134,9 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
     let closed = false
     let paused: Cue | undefined
     let high = false
-    const peer: Peer = { cut: -1, collection: -1, mode: 0, lead: 0, join }
+    const peer: Peer = { cut: -1, collection: -1, mode: 0, lead: 0, join, timing: '', meet: () => reader?.join() }
+    let reader: ReturnType<typeof timedReader> | undefined
+    let launches = 0
     let pool = scripturePool(0)
 
     function advance(now: number) {
@@ -202,6 +184,34 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
       active = queued = undefined
       delay.clear()
       release()
+    }
+    // In time, the first reading and every cue draw their changes in the same
+    // order each time a scene is opened.
+    function follow(now: number, s: ScriptureScene, change: { running: boolean; restart: boolean; changed: boolean; fire: boolean; mode: boolean }) {
+      reader ??= timedReader(nodes, output, delay.input, clock!, shelf, (active, queued) =>
+        delay.update(timedEchoes(settings), active, queued, true))
+      reader.tune(s, pool, peer.mode)
+      const busy = reader.busy(now)
+      const launch = change.fire && !busy
+      const first = pool.includes(peer.cut) ? peer.cut : pool[0] ?? 0
+      if (launch) {
+        peers.add(peer)
+        reader.start({ phrase: startingPhrase(first, launches++), wait: 0 })
+      } else if (change.restart || !change.running || (change.changed && !(peer.mode === 2 && busy)) || (change.mode && !busy)) {
+        const resumed = !change.restart && !change.changed && !change.mode && reader.resume()
+        const other = change.running || resumed ? undefined : [...peers].find(other => other.timing === peer.timing
+          && other.cut === peer.cut && other.collection === peer.collection && other.mode === peer.mode && other.lead === peer.lead)
+        peers.add(peer)
+        if (!resumed) {
+          launches = 0
+          const joined = other?.meet()
+          if (joined) reader.start(joined)
+          else if (peer.mode === 2 || (peer.mode && other)) reader.clear()
+          else reader.start({ phrase: startingPhrase(first, launches++) })
+        }
+      }
+      const [active, queued] = reader.spans
+      delay.update(timedEchoes(s), active, queued)
     }
     function cue(phrase: Phrase): Cue {
       return { phrase, offset: 0, delay: 0 }
@@ -260,9 +270,27 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
     }
     function silence() {
       if (!peers.delete(peer)) return
-      paused = resume(ctx.currentTime)
-      cancel()
+      if (peer.timing) {
+        reader?.pause()
+        delay.clear()
+      } else {
+        paused = resume(ctx.currentTime)
+        cancel()
+      }
       nodes.set(output.gain, 0, .005)
+    }
+    function timedFrame(time: number, peak: number): ScriptureFrame | undefined {
+      const at = reader?.read(time)
+      if (!at) return
+      const cut = at.cut ?? (pool.includes(peer.cut) ? peer.cut : pool[0] ?? 0)
+      return {
+        cut, next: at.next ?? cut, time, rate: 2 ** (settings.audioScripturePitch / 12), samples, peak,
+        duration: scriptureCuts[cut]?.seconds ?? 0, position: at.position, pan: phrasePan(settings, at.scatter),
+        wait: at.retry || at.wait, bloom: delay.bloom(at.active, time), score: at.score,
+        ...(at.active && { elapsed: time - at.active.until }),
+        status: at.live ? 'speaking' : at.retry ? 'retry' : at.idle ? (peer.mode === 2 ? 'waiting' : 'done')
+          : !at.wait ? 'loading' : at.active ? 'gap' : 'delay',
+      }
     }
     return {
       update(s, sceneTime) {
@@ -290,6 +318,17 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
           peer.cut = cut
           peer.collection = collection
         }
+        const timing = clock && inTime(s) ? timingOf(s) : ''
+        const swapped = !timing !== !peer.timing
+        peer.timing = timing
+        if (swapped) {
+          // Fade out what one clock queued before the other takes over.
+          if (timing) cancel()
+          else reader?.clear()
+          delay.clear()
+          paused = undefined
+        }
+        if (timing) return follow(now, s, { running, restart: seek || swapped, changed, fire, mode: modeChanged })
         const pitch = speed !== rate
         rate = speed
         const busy = active && active.at <= now && now < active.until
@@ -298,10 +337,10 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         // scrolling the library changes only what the next trigger will play.
         const launch = fire && !busy
         const choose = changed && !(mode === 2 && busy)
-        if (!running || seek || choose || launch || (modeChanged && !busy)) {
-          let first = changed || seek || modeChanged ? undefined : paused
+        if (!running || seek || choose || launch || swapped || (modeChanged && !busy)) {
+          let first = changed || seek || modeChanged || swapped ? undefined : paused
           if (!running && !first) {
-            for (const other of peers) if (other.cut === cut && other.collection === collection
+            for (const other of peers) if (!other.timing && other.cut === cut && other.collection === collection
               && other.mode === mode && other.lead === peer.lead) {
               first = other.join()
               break
@@ -336,12 +375,14 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         delay.update(s, active, queued, move || pitch)
         if (move) schedule()
       },
-      schedule(_s, now, horizon) { schedule(now, horizon) },
+      schedule(_s, now, horizon) { if (!peer.timing) schedule(now, horizon) },
+      pulse(_s, step) { if (peer.timing && peers.has(peer)) reader?.queue(step) },
       play(index) {
         if (!peers.has(peer) || !Number.isInteger(index) || !scriptureCuts[index]) return
-        start(select(index))
+        if (peer.timing) reader?.start({ phrase: startingPhrase(index, launches++), wait: 0 })
+        else start(select(index))
       },
-      get ready() { return ready },
+      get ready() { return peer.timing ? reader?.ready : ready },
       read(): ScriptureFrame | undefined {
         if (!peers.has(peer)) return
         if (!meter) {
@@ -354,6 +395,7 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         let peak = 0
         for (const x of samples) peak = Math.max(peak, Math.abs(x))
         const time = ctx.currentTime
+        if (peer.timing) return timedFrame(time, peak)
         advance(time)
         const phrase = active?.phrase ?? next.phrase
         const cut = phrase.cut
@@ -378,6 +420,7 @@ export function scriptureVoice(random = Math.random): VoiceBuilder {
         if (closed) return
         closed = true
         silence()
+        reader?.close()
         delay.clear(true)
         output.disconnect()
         meter?.disconnect()

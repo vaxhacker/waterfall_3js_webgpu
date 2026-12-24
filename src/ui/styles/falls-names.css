@@ -1,0 +1,27 @@
+:host { position: relative; display: block; background: var(--stack-face); }
+h3 { margin: 0; padding: 13px 0 0 10px; font: inherit; white-space: nowrap; }
+/* As long as the line of the scale beside it. */
+div { position: absolute; inset: var(--scale, 54px 0 24px); }
+button {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 24px;
+  margin: -12px 0 0;
+  padding: 0 0 0 10px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: 700 15px/24px var(--desk-font);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:is(:hover, :focus-visible) { background: #fff; }
+/* One bar with the tag of the scale. */
+button[aria-pressed=true] { height: 32px; margin-top: -16px; line-height: 32px; color: #fff; background: var(--stack-ink); }
+button[aria-pressed=true]:focus-visible { color: var(--stack-ink); background: #fff; }
+@media (forced-colors: active) {
+  button:is(:focus-visible, [aria-pressed=true]) { outline: 2px solid Highlight; outline-offset: -2px; }
+}

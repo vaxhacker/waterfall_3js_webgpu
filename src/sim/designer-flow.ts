@@ -26,11 +26,22 @@ const slots = [
   [-3.14, 1.05, 0.59],
 ] as const
 
+/** How far the brink of the wide shapes leaves a straight line, in metres
+ * across and towards the viewer. x runs from -.5 to .5 along the lip. */
+export function brinkCurve(design: ReturnType<typeof designerUniforms>, x: number): readonly [across: number, out: number] {
+  const strength = design[0], horseshoe = design[12], victoria = design[13]
+  return [
+    strength * (horseshoe * (Math.sin(2.73 * x) - 1.75 * x + 17.6 * x ** 5) + victoria * 3.1 * x),
+    strength * (horseshoe * (1 - Math.cos(2.73 * x)) + victoria * (0.23 * Math.sin(12 * x) + 0.17 * Math.sin(27 * x))),
+  ]
+}
+
 /** A section drawing in metres. Sample the simulator's transport strip once
  * per flight station and project the mean paths, without terrain readback,
  * camera transforms or a second GPU device. As in sculptFall, waist and
  * twist use drop height while transport and launch use time of flight. */
 export function designSurface(s: Settings, time: number, transit?: DesignTransit) {
+  const design = designerUniforms(s)
   const [
     strength,
     width,
@@ -48,7 +59,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
     victoria,
     multnomah,
     latourell,
-  ] = designerUniforms(s)
+  ] = design
   const [irregular, notch, fray, trickle] = dividerUniforms(s)
   const discharge = riverFlow(s)
   const flight = fallTime(s) * (transit?.stretch ?? tallTime(s))
@@ -120,10 +131,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
     const depth = pleat * Math.cos(phase) * Math.min(1, slotWidth / 3.63)
     const at = lane - index,
       inner = index > 0 && index < bands
-    const rimX = strength * (horseshoe * (Math.sin(2.73 * x) - 1.75 * x + 17.6 * x ** 5) + victoria * 3.1 * x)
-    const rimZ =
-      strength *
-      (horseshoe * (1 - Math.cos(2.73 * x)) + victoria * (0.23 * Math.sin(12 * x) + 0.17 * Math.sin(27 * x)))
+    const [rimX, rimZ] = brinkCurve(design, x)
     const slit = Math.min(
       Math.abs(x + 0.29) * 27,
       Math.abs(x + 0.087) * 66,

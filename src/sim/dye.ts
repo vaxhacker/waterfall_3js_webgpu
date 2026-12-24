@@ -23,6 +23,34 @@ export const dye = defineDials({
     'Diffuse neighboring filaments and dilute their centers. Zero keeps the original width and the strongest color separation.'],
   dyeStir: [78, 'Dye eddies', 0, 100, .1, '%',
     'Turn fine eddies in the moving filaments. Stronger stirring folds the edges back into the current. Zero keeps a smooth traced path.'],
+  dyeCurls: [0, 'Landing eddies', 0, 100, .1, '%',
+    'Roll the edges of the dye into small eddies where the falls land. They wind up as they drift away. Zero leaves the filaments unbroken.'],
+  dyeSplash: [70, 'Splash eddies', 0, 100, .1, '%',
+    'Crowd the foot of the falls with small eddies. They start where the stream meets the pool and travel out from it.'],
+  dyeSplashSize: [.06, 'Splash size', .02, .2, .001, 'm',
+    'Set the radius of a typical eddy at the splash. Small ones make fine lace. Large ones make bold hooks.'],
+  dyeThrow: [.22, 'Splash throw', 0, 1, .01, 'm',
+    'Push the splash eddies out from the stream by this distance before the current takes them.'],
+  dyeSplashReach: [1.7, 'Splash reach', .3, 5, .01, 'm',
+    'How far the splash eddies travel before they close.'],
+  dyePairs: [60, 'Mushroom pairs', 0, 100, .1, '%',
+    'Send splash eddies out in pairs that turn against each other. Each pair pulls a small mushroom of dye along. Zero sends out single curls.'],
+  dyeFoot: [0, 'Foot swing', 0, 100, .1, '%',
+    'Let the dye land where each syrup cord touches the pool as it swings. The trail records the loops. Zero lands it on a steady line. New dye only.'],
+  dyeCurlCount: [44, 'Pool eddies', 0, 100, .1, '%',
+    'How many eddies ride the dye across the pool. They roll up along its edges and between the colors.'],
+  dyeCurlSize: [1, 'Eddy size', .3, 2.5, .01, '×',
+    'Scale the eddies that ride across the pool. Splash size sets the ones at the foot of the falls.'],
+  dyeCurlReach: [12, 'Eddy reach', 1, 20, .1, 'm',
+    'How far from the falls the pool eddies last before they close.'],
+  dyeCurlTurns: [1, 'Winding', 0, 2, .01, '×',
+    'Wind every eddy tighter or looser. Low values make soft hooks. High values make spirals with many turns.'],
+  dyeCurlStart: [1, 'Wind-up distance', .2, 4, .01, '×',
+    'How far an eddy travels while it winds up. Low values roll it up right beside the stream.'],
+  dyeFolds: [50, 'Folds', 0, 100, .1, '%',
+    'Share of the eddies between two colors that fold over like thick syrup. The others curl round.'],
+  dyeCrisp: [0, 'Crisp borders', 0, 100, .1, '%',
+    'Keep pigments apart where they meet, on the falls and in the pool. Zero lets them blend.'],
   dyeDecay: [8, 'Dye half-life', .25, 30, .01, 's',
     'Time for the pigment concentration to halve in moving water. Raise this to keep a trace through a slow reach.'],
   dyeInterval: [2.4, 'Pulse interval', .25, 12, .01, 's',
@@ -53,6 +81,15 @@ export const dye = defineDials({
   dyeCSaturation: [87, 'Pigment C saturation', 0, 100, .1, '%', 'Desaturate the third filament for a neutral edge.'],
   dyeCLightness: [62, 'Pigment C lightness', 0, 100, .1, '%', 'Make pigment C a dark edge or a bright highlight.'],
 })
+
+/** The eddies came after dye scenes were already being shared. */
+export const dyeEddyKeys = [
+  'dyeCurls', 'dyeCurlTurns', 'dyeCurlStart', 'dyeCrisp',
+  'dyeSplash', 'dyeSplashSize', 'dyeThrow', 'dyeSplashReach', 'dyePairs',
+  'dyeCurlCount', 'dyeCurlSize', 'dyeCurlReach', 'dyeFolds', 'dyeFoot',
+] as const
+export const dyeEddyDefaults = Object.fromEntries(dyeEddyKeys.map(key => [key, dye.defaults[key]])) as
+  Record<typeof dyeEddyKeys[number], number>
 
 export const dyeDefaults = {
   ...dye.defaults,
