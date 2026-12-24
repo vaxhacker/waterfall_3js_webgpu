@@ -657,7 +657,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       } else this.achievements.progress.collect('tour', tour.name)
       if (this.hiddenUI) return
       if (!surprise && !this.presenting) this.showTourMacros(tour)
-      this.hint(tour.name)
+      this.hint(tour.name, null)
     }
     player.follow = { tour, surprise, begin, get exit() { return joinTours(lab.settings, first, calm.matches, player.tour) } }
     this.requestUpdate()
@@ -1024,7 +1024,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
   }
   say(message: string) {
-    this.hint(message)
+    this.hint(message, null)
   }
   /** Put a state from the history on screen. */
   arrive({ index, settings, loaded, shared, edited }: Arrival) {

@@ -32,6 +32,22 @@ test('an event that repeats counts up, and any other starts a line', () => {
   assert.equal(changes, 4)
 })
 
+test('errors that take turns stay a line each and do not push the cause out', () => {
+  const log = new EventLog(10)
+  put(log, 'Error', 'Graphics', 'Device lost', '', 0)
+  for (let i = 0; i < 100; i++) put(log, 'Error', 'App', i % 2 ? 'No buffer' : 'No texture', '', 1000 + i)
+  assert.deepEqual(log.events.map(({ message, count }) => [message, count]), [['Device lost', 1], ['No texture', 50], ['No buffer', 50]])
+  assert.equal(log.events.at(-1).at, 1099, 'the last to happen is at the end')
+})
+
+test('a repeat adds its detail to the ones before, each once', () => {
+  const log = new EventLog()
+  for (const file of ['a/1.png', 'a/1.png2', 'a/1.png', '', 'a/2.png', 'a/1.png2']) put(log, 'Warning', 'Network', 'A file did not load', file, 1000)
+  assert.deepEqual([log.events.length, log.events[0].count, log.events[0].detail], [1, 6, 'a/1.png\na/1.png2\na/2.png'])
+  for (let i = 0; i < 1000; i++) put(log, 'Warning', 'Network', 'A file did not load', `b/${i}.png`, 1000)
+  assert.ok(log.events[0].detail.startsWith('a/1.png\n') && log.events[0].detail.length < 4100, 'the first stay, and it does not grow for ever')
+})
+
 test('the log keeps the newest events and shortens a huge one', () => {
   const log = new EventLog(3)
   for (const name of ['a', 'b', 'c', 'd']) put(log, 'Information', 'App', name)
@@ -140,4 +156,75 @@ test('readers see an event at once, never altered, and a listener cannot loop', 
   logger('App', quiet).info('Same')
   assert.deepEqual([first.count, quiet.events[0].count, list.length], [1, 2, 1])
   assert.notEqual(quiet.events, list)
+})
+
+test('the page tells the log about the console, files and stalls', async (t) => {
+  // Just enough of a page for the capture, which starts as it loads.
+  class Shadow extends EventTarget {}
+  class Element {
+    attachShadow() { return new Shadow() }
+  }
+  let stall, tell
+  class PerformanceObserver {
+    static supportedEntryTypes = ['long-animation-frame', 'longtask']
+    constructor(notify) { stall = (...entries) => notify({ getEntries: () => entries }) }
+    observe() {}
+  }
+  const window = Object.assign(new EventTarget(), { setTimeout: (run, ms) => { if (ms === 3000) tell = run; return 1 } })
+  const storage = { getItem: () => null, setItem() {}, removeItem() {} }
+  const page = { window, Element, PerformanceObserver, navigator: { userAgent: 'Test' }, ErrorEvent: class extends Event {}, localStorage: storage, sessionStorage: storage }
+  const before = Object.fromEntries(Object.keys(page).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]))
+  const { log: print, info, warn, error } = console
+  t.after(() => {
+    Object.assign(console, { log: print, info, warn, error })
+    for (const [name, was] of Object.entries(before)) was ? Object.defineProperty(globalThis, name, was) : delete globalThis[name]
+  })
+  for (const [name, value] of Object.entries(page)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  Object.assign(console, { log() {}, info() {}, warn() {}, error() {} })
+  // The version comes with the window that shows it. That needs a real page.
+  const noRelease = { name: 'no-release', setup({ onLoad }) { onLoad({ filter: /ui\/release\.ts$/ }, () => ({ contents: `export const version = '', versionLabel = ''` })) } }
+  const { outputFiles } = await build({
+    plugins: [noRelease],
+    stdin: { contents: `import './src/ui/event-capture'; export { eventLog, logger } from './src/sim/event-log'`, resolveDir: process.cwd() },
+    platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
+  })
+  const { eventLog: log, logger: loggerOf } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const told = (act) => {
+    log.clear()
+    act()
+    return log.events.map(({ level, source, message, detail, count }) => [level, source, message, detail, count])
+  }
+
+  await t.test('the console: every call counts, except one that prints what was just logged', () => {
+    assert.deepEqual(told(() => { for (let i = 0; i < 100; i++) console.warn('Slow') }), [['Warning', 'Console', 'Slow', '', 100]])
+    assert.deepEqual(told(() => { console.warn('Lost'); console.error('Lost') }), [['Warning', 'Console', 'Lost', '', 1], ['Error', 'Console', 'Lost', '', 1]])
+    assert.deepEqual(told(() => { loggerOf('Graphics').warn('Lost'); console.error('Lost') }),
+      [['Warning', 'Graphics', 'Lost', '', 1], ['Error', 'Console', 'Lost', '', 1]], 'an error is never dropped for a warning')
+    assert.deepEqual(told(() => { loggerOf('Graphics').error('Lost'); console.error('Lost') }), [['Error', 'Graphics', 'Lost', '', 1]], 'logged and printed is one event')
+  })
+
+  await t.test('files that did not load, also in a shadow root', () => {
+    const fail = (root, file) => {
+      const event = new Event('error')
+      Object.defineProperty(event, 'target', { value: file })
+      root.dispatchEvent(event)
+    }
+    assert.deepEqual(told(() => {
+      fail(window, { src: 'a.png' })
+      fail(new globalThis.Element().attachShadow({ mode: 'open' }), { src: 'b.png' })
+      fail(new globalThis.Element().attachShadow({ mode: 'open' }), { href: { baseVal: 'c.svg' } })
+      fail(window, {})
+    }), [['Warning', 'Network', 'A file did not load', 'a.png\nb.png\nc.svg', 3]])
+  })
+
+  await t.test('stalls: the same line each time, and only while the page was busy', () => {
+    const slow = (...frames) => () => { tell = undefined; stall(...frames); tell?.() }
+    assert.deepEqual(told(() => {
+      slow({ duration: 400, blockingDuration: 350, scripts: [{ duration: 390, invoker: 'draw', sourceURL: 'app.js', sourceFunctionName: '' }] })()
+      slow({ duration: 300, blockingDuration: 250 }, { duration: 700, blockingDuration: 650 })()
+    }), [['Warning', 'Performance', 'The page stood still', 'For 0.4 s\nLongest part: draw, 0.4 s\napp.js\n2 times, 1.0 s in all', 2]], 'the numbers are in the detail')
+    assert.deepEqual(told(slow({ duration: 5000, blockingDuration: 0 })), [], 'a wait is not a stall')
+    assert.deepEqual(told(slow({ duration: 5000, blockingDuration: 450 })), [['Warning', 'Performance', 'The page stood still', 'For 0.5 s', 1]], 'only the busy part counts')
+    assert.deepEqual(told(slow({ duration: 300 })), [['Warning', 'Performance', 'The page stood still', 'For 0.3 s', 1]], 'a long task has only its duration')
+  })
 })

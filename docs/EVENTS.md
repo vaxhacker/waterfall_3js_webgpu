@@ -28,14 +28,14 @@
 | Message | The lines that show over the picture for a moment |
 | Console | What the browser console was told |
 
-An event that repeats within a minute counts up in place of a new line.
+An event that repeats within a minute counts up in place of a new line, also when others came between. It moves to the newest place and keeps each different detail.
 
 ## Good to know
 
 - The log stays in this tab. Nothing is sent anywhere, and it goes when the tab closes.
 - It survives a reload, so **Try again** after a graphics failure keeps the reason. A reload keeps the last 300 events, an open page the last 1,000.
 - Copied events can contain the address of the page and the name of your browser and graphics card. Read them before you post them.
-- Only Chrome and Edge report that the page stood still.
+- Only Chrome and Edge report that the page stood still. Time in the background or asleep does not count.
 - Changed settings are not events.
 
 ## Log an event
@@ -75,7 +75,7 @@ The second argument is optional and can be anything that helps to find the cause
 
 **A new source** is one more name in `sources` in [event-log.ts](../src/sim/event-log.ts). The type check refuses any other name. The window lists it by itself.
 
-**Do not log twice.** Errors that nobody catches, everything told to the console, and the lines over the picture are logged already. So are changes that [the watch](../src/ui/event-watch.ts) compares.
+**Do not log twice.** Errors that nobody catches, everything told to the console, and the lines over the picture are logged already. So are changes that [the watch](../src/ui/event-watch.ts) compares. A line over the picture that says the same, or only answers a click, gets `null` as its level: `this.hint(tour.name, null)`.
 
 ### Read the log
 
