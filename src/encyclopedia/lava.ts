@@ -1210,13 +1210,13 @@ const worlds: Entry = {
   id: 'lava-worlds',
   title: 'Lava on other worlds',
   subject: 'lava',
-  summary: 'Io’s burning lakes, a river bed on Venus longer than the Nile, and a flood on Mars.',
+  summary: 'Io’s lava lakes, a channel on Venus longer than the Nile, and a flood on Mars.',
   text: [
     {
       title: 'Io',
       text: [
-        'Jupiter’s moon Io is about as large as our Moon and has more going on than any other place we know. Jupiter and the neighboring moons pull and squeeze it all the time, and the kneading melts it from within.',
-        'The Juno spacecraft flew past at 1,500 km in December 2023 and February 2024 and looked into its lava lakes. Many seem to wear a lid of crust, with a thin glowing ring where it breaks against the walls. The [lava lakes](lava-lakes) of Hawaiʻi have the same ring, but Loki Patera on Io is 200 km long. A year later Juno found a hot patch of 100,000 km², larger than Lake Superior, that gave off more than 80 trillion watts. NASA put that at six times all the world’s power stations. The longest lava flow known to be running anywhere is here too. It comes from a vent called Amirani and was over 250 km long in 1999.',
+        'Jupiter’s moon Io is about as large as our Moon and the most volcanic place we know. Jupiter and the neighboring moons pull and squeeze it all the time, and the kneading melts it from within.',
+        'The Juno spacecraft flew past several times in 2023 and 2024, twice as close as 1,500 km, and looked into its lava lakes. Many seem to wear a lid of crust, with a thin glowing ring where it breaks against the walls. The [lava lakes](lava-lakes) of Hawaiʻi have the same ring, but Loki Patera on Io is 200 km long. In December 2024 Juno found a hot patch of 100,000 km², larger than Lake Superior, that gave off more than 80 trillion watts. NASA put that at six times all the world’s power stations. The longest lava flow known to be running anywhere in 1999 was here too. It came from a vent called Amirani and was over 250 km long.',
       ],
     },
     {
@@ -1237,14 +1237,14 @@ const worlds: Entry = {
     {
       title: 'Mars',
       text: [
-        'Olympus Mons, the highest volcano known, is 22 km high and has a crater 3 km deep at the top. The youngest great flood of lava on Mars came out elsewhere, at a run. In Athabasca Valles 5,000 to 7,500 km³ came out in one eruption and covered 250,000 km². In places the flow was more than 100 m deep. Windy Jaeger and colleagues worked out that it was over in a few weeks and that it tumbled as it went, as water does.',
-        'Mars also has [lava falls](lava-falls), four of them side by side on the wall of a crater. They set as they were and are still hanging there, and they have their place among the [falls on other worlds](other-worlds).',
+        'Olympus Mons, the highest volcano known, is 22 km high and has a crater 3 km deep at the top. The youngest great flood of lava on Mars came out elsewhere, at a run. In Athabasca Valles 5,000 to 7,500 km³ came out in one eruption and covered 250,000 km². In places the flow was more than 100 m deep. Windy Jaeger and colleagues worked out that it was over in a matter of weeks and that it tumbled as it went, as water does.',
+        'Mars also has [lava falls](lava-falls), where a flow came over the rim of a crater in four places. They set as they were and are still hanging there, and they have their place among the [falls on other worlds](other-worlds).',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Venus · Sulfur Sky](scene:Venus · Sulfur Sky) has the right [gravity](control:gravity), 8.87. [Black Transit](scene:Black Transit) is set to 2.46, somewhere between Io and Mars, and the lava takes twice as long to come down. Try 1.8 for Io and 3.7 for Mars. Under low gravity the fall leans out farther and lands softer. The sky, the air and the cold are up to you.',
+        '[Venus · Sulfur Sky](scene:Venus · Sulfur Sky) has the right [gravity](control:gravity), 8.87. [Black Transit](scene:Black Transit) is set to 2.46, somewhere between Io and Mars, where any fall takes twice as long as on Earth. Try 1.8 for Io and 3.7 for Mars. Under low gravity the fall leans out farther and lands softer. The sky, the air and the cold are up to you.',
       ],
     },
   ],
