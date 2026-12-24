@@ -117,7 +117,7 @@ fn stainSlab(x:f32,d:f32,pixel:f32)->vec4f{
   return vec4f((turn-row)*stride,(1.-turn+row)*stride,own.y,joint);
 }
 // Small waves that run with the river and cross each other. at: metres that move
-// with the water. Return their slope, and from -1 to 1 how much they gather
+// with them. Return their slope, and from -1 to 1 how much they gather
 // light on the bed.
 fn stainRipples(at:vec2f,pixel:f32)->vec3f{
   let warp=realGrain(at*vec2f(.83,.61)+13.)-.5;
@@ -141,10 +141,13 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   let pixel=length(g.eye.xyz-p)*g.sampling.x/max(1.,g.screen.y);
   let near=1.-smoothstep(.012,.07,pixel);
   let ledges=smoothstep(.5,1.4,d);
-  let ripples=stainRipples(track,pixel);
+  // The stones hold the small waves in place. If they ran as fast as the water,
+  // the glitter would flicker.
+  let held=vec2f(x,d+.17*(track.y-d));
+  let ripples=stainRipples(held,pixel);
   // The river is calm between the ledges and wrinkled below them.
   let wrinkled=.2+.8*smoothstep(.2,.85,realGrain(vec2f(.8*x+2.,.45*d+9.)).x);
-  let tilt=.4*wave+.085*wrinkled*ripples.xy;
+  let tilt=.2*wave+.085*wrinkled*ripples.xy;
   let n=normalize(vec3f(tilt.x,1.,tilt.y));
   // Look through the bent surface at the stone.
   let into=refract(-v,n,.75);
@@ -175,7 +178,7 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   let ray=reflect(-v,n);
   let mirror=min(vec3f(2.),environment(vec3f(ray.x,abs(ray.y),ray.z),.24))*mix(.18,1.35,smoothstep(.06,.6,abs(ray.y)));
   // The steep sides of the smallest waves catch the bright sky above the trees.
-  let facet=realGrain(vec2f(17.*x+4.*ripples.x,9.*track.y+3.*ripples.y));
+  let facet=realGrain(vec2f(17.*x+4.*ripples.x,9.*held.y+3.*ripples.y));
   let glint=near*smoothstep(.62,.95,facet.x*.75+.35*wrinkled+.16*ripples.y);
   let color=mix(water.bed*(.55+.45*sun)*(.1+.9*stainLight(sun))+water.body,mirror,min(.6,schlick(.02,sat(dot(v,n)))))+
     .3*glint*skyTint()+min(vec3f(1.2),ggx(n,v,.11,.02)*sun*lightColor());
