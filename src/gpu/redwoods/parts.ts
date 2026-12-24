@@ -38,7 +38,7 @@ export interface RedwoodImage {
   /** Texels at Low and at the other qualities. */
   size: readonly [low: readonly [number, number], high: readonly [number, number]]
   layers: number
-  /** A first pass into 16-bit floats that `draw` can read back. */
+  /** A first pass into pairs of 16-bit floats that `draw` can read back. */
   scratch?: string
   draw: string
   /** How each mip comes from the one before. bakeCut weighs colour by alpha. */
@@ -68,6 +68,8 @@ export interface Sight {
   level: number
   /** Whether a ball can be in the picture. */
   sees(x: number, y: number, z: number, radius: number): boolean
+  /** How many times the work of an ordinary frame this look may take. */
+  patience: number
   /** Say that more is to come. Otherwise nobody asks again until the view or the grove changes. */
   unfinished(): void
 }

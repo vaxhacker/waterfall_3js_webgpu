@@ -3,7 +3,9 @@
 // picture. SEQUOIA is 1 for the giant sequoia and 0 for the coast redwood.
 @group(0) @binding(0) var bakeFrom:texture_2d_array<f32>;
 @group(0) @binding(1) var bakeTo:texture_storage_2d_array<rgba8unorm,write>;
-@group(0) @binding(2) var bakeScratch:texture_storage_2d_array<rgba16float,write>;
+// Two half floats in one number, since the bark needs no more and this is large.
+@group(0) @binding(2) var bakeScratch:texture_storage_2d_array<r32uint,write>;
+@group(0) @binding(3) var bakeRough:texture_2d_array<u32>;
 
 fn bakeDice(v:vec3u)->vec3f{
   var q=v*1664525u+1013904223u;

@@ -99,6 +99,8 @@ const meshKey = (mesh: Mesh) => 'quads' in mesh ? mesh.quads : -(65536 * mesh.gr
 
 /** Trees for a picture of their own, instead of the ones that stand in the scene. */
 export interface Clearing { wood: readonly Redwood[]; soil: number }
+/** Work for one frame: a share of it as the scene runs on, more where a scene opens, and all of it for a saved picture. */
+export const patience = { running: 1, opening: 8, picture: Infinity } as const
 
 export interface GroveLayouts {
   /** Everything a pass of a redwood reads, the same with the fog in front of it, and the trunks alone. */
@@ -145,6 +147,9 @@ export class RedwoodGrove {
   revision = 0
   /** A part still has roots or the like to settle. */
   private settling = false
+  /** Another grove that is coming up, a step in every frame. Until then the last look stays as it is. */
+  private growth: Generator<undefined, void> | undefined
+  private patience = 1
 
   constructor(private readonly device: GPUDevice, { frame, haze, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
     this.materials = takeMaterials(device, bake, fine, sequoia)
@@ -165,29 +170,28 @@ export class RedwoodGrove {
     this.shapes = device.createBindGroup({ label: 'Redwood trunks', layout: shapes, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
 
-  /** Grow the grove of a scene, or the given trees. `place` names its ground. */
-  plant(s: Settings, terrain: Terrain, place: string, given?: Clearing) {
+  /** Grow the grove of a scene, or the given trees. `place` names its ground, and with more than
+   * the patience of a running scene it all happens at once. The answer is whether it stands. */
+  plant(s: Settings, terrain: Terrain, place: string, haste: number = patience.running, given?: Clearing) {
     const { sequoia } = this
+    this.patience = haste
     const key = [place, s.redwoods, s.redwoodSeed, s.redwoodPlace, s.redwoodLog, s.redwoodGirth, s.redwoodHeight, s.redwoodLean, s.redwoodFlare,
       s.redwoodHollow, s.redwoodLimbs, s.redwoodCrown, s.redwoodFerns].join()
-    if (this.key !== key || this.ground !== terrain || this.given !== given) {
-      this.key = key
-      if (this.ground !== terrain || this.place !== place) this.land = landHeight(s, terrain, surveyed(hillHeights(s)))
-      this.ground = terrain
-      this.place = place
-      this.given = given
-      // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
-      const own = Object.assign(draftFrame(s), { redwoodKind: redwoodKinds[+sequoia]! })
-      this.wood = (given?.wood ?? redwoodSites(own, terrain)).slice(0, room)
-      for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
-      const { land } = this
-      const grove: Grove = { s: own, wood: this.wood, giant: given || !this.wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
-      for (const [, part] of this.grown) part.grow(grove)
-      this.settling = true
+    const other = () => this.key !== key || this.ground !== terrain || this.given !== given
+    // A slider that is still moving waits for the grove that is coming up, or none would ever stand.
+    while (this.growth || other()) {
+      if (!this.growth) {
+        this.key = key
+        this.growth = this.sprout(s, terrain, place, given)
+      }
+      if (this.growth.next().done) this.growth = undefined
+      if (haste === patience.running) break
     }
     // Every frame of this counts as a new grove, for its shadows too.
-    if (this.settling) this.revision = ++growths
-    this.settling = false
+    if (this.settling && !this.growth) {
+      this.revision = ++growths
+      this.settling = false
+    }
     this.data.set([
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
       s.redwoodFlare, +sequoia, s.redwoodSway, s.redwoodCrown,
@@ -195,7 +199,30 @@ export class RedwoodGrove {
       s.redwoodLimbs / 100, s.redwoodFerns, 0, 0,
     ])
     this.device.queue.writeBuffer(this.look, 0, this.data, 0, headFloats + this.wood.length * treeFloats)
+    return this.revision > 0
   }
+  /** The steps in which a grove comes up. */
+  private *sprout(s: Settings, terrain: Terrain, place: string, given?: Clearing) {
+    const { sequoia } = this
+    // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
+    const own = Object.assign(draftFrame(s), { redwoodKind: redwoodKinds[+sequoia]! })
+    if (this.ground !== terrain || this.place !== place) this.land = landHeight(own, terrain, surveyed(hillHeights(own)))
+    this.ground = terrain
+    this.place = place
+    this.given = given
+    const { land } = this, wood = (given?.wood ?? redwoodSites(own, terrain)).slice(0, room)
+    yield
+    const grove: Grove = { s: own, wood, giant: given || !wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
+    for (const [, part] of this.grown) {
+      part.grow(grove)
+      yield
+    }
+    this.wood = wood
+    for (const [i, tree] of wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
+    this.settling = true
+  }
+  /** Whether trees or their roots are still to come. */
+  get growing() { return !!this.growth || this.settling }
   private record({ x, y, z, radius, axis, height, seed, folds, scar, hollow, wood, bend, length, ground }: Redwood) {
     const around = Math.max(1, Math.round(2 * Math.PI * radius * 1.12 / (tile * (this.sequoia ? 1.45 : 1))))
     return [x, y, z, radius, ...axis, height, seed, folds, scar, hollow, kinds.indexOf(wood), around, bend, length, ...ground]
@@ -203,6 +230,7 @@ export class RedwoodGrove {
 
   /** Choose what the camera or the pool's mirror sees, and how finely to draw it. */
   aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, level: number) {
+    if (this.growth) return
     const slack = view === 'mirror' ? mirrorExtent(s) : 0, linear = linearProjection(s), target = this.drawn[view], { lens } = target
     const look = [this.revision, level, slack, +linear]
     // A bent picture shows everything, wherever the camera points.
@@ -238,8 +266,9 @@ export class RedwoodGrove {
     this.collect('around', this.middle.set(0, 2, 0), 200, 1, (x, _y, z, radius) => Math.hypot(x, z) < 40 + radius)
   }
   private collect(view: RedwoodView, eye: Vector3, pixels: number, level: number, sees: (x: number, y: number, z: number, radius: number) => boolean) {
+    if (this.growth) return
     const target = this.drawn[view], batches: Batch[] = []
-    const sight: Sight = { view, eye, pixels, level, sees, unfinished: () => { this.settling = true } }
+    const sight: Sight = { view, eye, pixels, level, sees, patience: this.patience, unfinished: () => { this.settling = true } }
     for (const batch of target.batches) batch.clear()
     for (const [name, part] of this.grown) {
       const passes = target.known.get(name)!

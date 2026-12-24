@@ -96,7 +96,7 @@ import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
 import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/air'
-import { RedwoodGrove } from './redwoods/grove'
+import { patience, RedwoodGrove } from './redwoods/grove'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -937,9 +937,9 @@ export class Renderer {
     screen.paint(device, { ...latest, globals: this.frameData, sequoia, fine, pipeline: p.redwood,
       clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)
   }
-  /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
+  /** Mangroves, palm roots, redwoods or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.redwoods?.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1449,13 +1449,14 @@ export class Renderer {
     const coast = shows('redwoods', grown && !giant, `${s.shadows}`), sierra = shows('sequoias', grown && giant, `${s.shadows}`)
     const wooded = coast || sierra || (grown && !!this.redwoods)
     const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
+    const stood = !!this.redwoods
     if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || !s.redwoods)) {
       this.redwoods.destroy()
       delete this.redwoods
     }
+    const haste = film || this.assets.finishTrees ? patience.picture : resetPatterns || (stood && !this.redwoods) ? patience.opening : patience.running
     if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodLayouts, fineBark, sequoia)
-    const redwoods = wooded ? this.redwoods : undefined
-    redwoods?.plant(s, this.land, this.area)
+    const redwoods = wooded && this.redwoods?.plant(s, this.land, this.area, haste) ? this.redwoods : undefined
     const grain = this.miniature ? 0 : q + 1
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)

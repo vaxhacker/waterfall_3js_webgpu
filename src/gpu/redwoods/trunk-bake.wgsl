@@ -200,18 +200,19 @@ fn bakeBarkRough(@builtin(global_invocation_id) id:vec3u){
   if(id.z<2u){
     if(SEQUOIA==1.){made=bakeFelt(uv,f32(id.z));}else{made=bakeStrapBark(uv,f32(id.z));}
   }else{made=bakeFibre(uv);}
-  textureStore(bakeScratch,id.xy,id.z,vec4f(made,0.,1.));
+  textureStore(bakeScratch,id.xy,id.z,vec4u(pack2x16float(made)));
 }
+fn bakeMade(p:vec2i,k:u32)->vec2f{return unpack2x16float(textureLoad(bakeRough,p,k,0).x);}
 @compute @workgroup_size(8,8)
 fn bakeBark(@builtin(global_invocation_id) id:vec3u){
-  let size=vec2i(textureDimensions(bakeFrom));
+  let size=vec2i(textureDimensions(bakeRough));
   let p=vec2i(id.xy);
   let k=id.z;
   if(any(p>=size)){return;}
   let at=p+size;
-  let here=textureLoad(bakeFrom,p,k,0).xy;
-  let dx=textureLoad(bakeFrom,(at+vec2i(1,0))%size,k,0).x-textureLoad(bakeFrom,(at-vec2i(1,0))%size,k,0).x;
-  let dy=textureLoad(bakeFrom,(at+vec2i(0,1))%size,k,0).x-textureLoad(bakeFrom,(at-vec2i(0,1))%size,k,0).x;
+  let here=bakeMade(p,k);
+  let dx=bakeMade((at+vec2i(1,0))%size,k).x-bakeMade((at-vec2i(1,0))%size,k).x;
+  let dy=bakeMade((at+vec2i(0,1))%size,k).x-bakeMade((at-vec2i(0,1))%size,k).x;
   let tile=select(BAKE_TILE,BAKE_FIBER,k==2u);
   let slope=vec2f(dx,dy)*select(BAKE_DEPTH,BAKE_FIBER_DEPTH,k==2u)*vec2f(size)/(2.*tile);
   textureStore(bakeTo,p,k,vec4f(here.x,.5+slope/BAKE_SLOPE,here.y));

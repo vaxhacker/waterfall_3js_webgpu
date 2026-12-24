@@ -178,7 +178,7 @@ test('the ground around the feet is measured once, and again only where somethin
     for (let look = 1; look < 200; look++) {
       let more = false
       const drawn = []
-      part.aim({ view: 'camera', eye, pixels: 900, level: 2, sees: () => true, unfinished() { more = true } }, (pass) => drawn.push(pass))
+      part.aim({ view: 'camera', eye, pixels: 900, level: 2, sees: () => true, patience: 1, unfinished() { more = true } }, (pass) => drawn.push(pass))
       if (!more) return { looks: look, measured, shoots: drawn.filter((pass) => pass === 'shoot').length }
     }
   }
@@ -277,7 +277,11 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   const before = device.log.live
   assert.equal(frame({ redwoods: 5 }).size, 0, 'nothing is drawn while its passes compile')
   await renderer.looks.pending
-  const drawn = frame({ redwoods: 5 })
+  let drawn = frame({ redwoods: 5 }), frames = 1
+  assert.equal(drawn.size, 0, 'nor while the trees are placed')
+  assert.ok(renderer.growing)
+  for (; !drawn.size && frames < 20; frames++) drawn = frame({ redwoods: 5 })
+  assert.ok(frames > 4 && frames < 9, `they come up in ${frames} frames`)
   for (const name of ['redTrunkVS', 'redTrunkSun', 'redFarSun', 'redAirVS']) assert.ok(drawn.has(name), name)
   assert.ok(device.log.live > before)
   assert.ok(!frame({ redwoods: 5, redwoodFog: 0 }).has('redAirVS'), 'clear air costs nothing')
@@ -293,21 +297,41 @@ test('a scene with automation has its trees, and neither an LFO nor a morph make
   await renderer.p.settled()
   const draw = (settings) => {
     renderer.render(output, rig, sim, settings, 0)
-    groves.add(renderer.redwoods.wood)
-    return renderer.redwoods.wood.length
+    const { wood } = renderer.redwoods
+    if (wood.length) groves.add(wood)
+    return wood.length
   }
   const swaying = { ...s, routes: { flow: 1, redwoodFog: 1 } }
   for (let i = 0; i < 12; i++) {
     sim.signalTime = i / 7
     const live = m.renderSettings(swaying, sim)
     assert.ok(!Object.hasOwn(live, 'redwoods'), 'a frame stores only what moves')
-    assert.ok(draw(live) > 6)
+    draw(live)
   }
+  assert.ok(renderer.redwoods.wood.length > 6)
   draw(s)
   assert.equal(groves.size, 1, 'they are the trees of the scene')
   const to = { ...s, redwoods: 15, redwoodSeed: 3, redwoodGirth: 8, redwoodHeight: 40, redwoodLimbs: 20, redwoodCrown: .4, redwoodFerns: 0, redwoodMoss: 1 }
-  for (let i = 0; i <= 30; i++) draw(m.morph(s, to, i / 30, false))
+  for (let i = 0; i <= 40; i++) draw(m.morph(s, to, i / 30, false))
   assert.equal(groves.size, 2, 'the one grove, then the other')
+  renderer.destroy()
+})
+
+test('a slider that keeps moving still shows groves, and a picture that is saved has all of its trees at once', async () => {
+  const scene = setup({ ...m.preset(0), redwoods: 6 }), { s, output, rig, sim, renderer } = scene, groves = new Set()
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  for (let i = 0; i < 60; i++) {
+    renderer.render(output, rig, sim, { ...s, redwoodGirth: 3 + i / 20 }, 0)
+    groves.add(renderer.redwoods.wood)
+  }
+  assert.ok(groves.size > 8 && groves.size < 20, `${groves.size} groves in a second`)
+  renderer.finishTrees = true
+  renderer.render(output, rig, sim, { ...s, redwoodGirth: 8 }, 0)
+  const last = renderer.redwoods.wood
+  assert.ok(!groves.has(last))
+  renderer.render(output, rig, sim, { ...s, redwoodGirth: 8 }, 0)
+  assert.equal(renderer.redwoods.wood, last)
   renderer.destroy()
 })
 

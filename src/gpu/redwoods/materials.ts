@@ -48,11 +48,11 @@ function draw(device: GPUDevice, bake: RedwoodBake, fine: boolean, sequoia: bool
     }
     let scratch: GPUTexture | undefined
     if (image.scratch) {
-      scratch = texture(`${image.label} scratch`, 'rgba16float', 1)
+      scratch = texture(`${image.label} scratch`, 'r32uint', 1)
       spent.push(scratch)
       run(image.scratch, 0, [[2, view(scratch)]])
     }
-    run(image.draw, 0, [...scratch ? [[0, view(scratch)] as [number, GPUTextureView]] : [], [1, view(result)]])
+    run(image.draw, 0, [...scratch ? [[3, view(scratch)] as [number, GPUTextureView]] : [], [1, view(result)]])
     for (let i = 1; i < result.mipLevelCount; i++) run(image.halve, i, [[0, view(result, i - 1)], [1, view(result, i)]])
     return result
   })

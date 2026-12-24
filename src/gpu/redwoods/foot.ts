@@ -34,8 +34,8 @@ function renumbered(ground: Ground, index: number): Ground {
   const again = <T extends { rows: readonly Row[] }>(list: readonly T[]) => list.map((one) => ({ ...one, rows: one.rows.map(([, ...rest]) => [index, ...rest]) }))
   return { ...ground, index, roots: again(ground.roots), beds: again(ground.beds) }
 }
-/** Heights measured in one look at the grove, when it has just come up and after that. */
-const manyHeights = 12000, someHeights = 1600
+/** Heights measured in one look at the grove. */
+const someHeights = 1600
 
 /** How far a buttress stands out, 0 in a crease, and how strong it is: redFolds and redStrong in foot.wgsl. */
 function buttress({ seed, folds }: Redwood, a: number) {
@@ -241,7 +241,7 @@ export const foot: RedwoodPart = {
     shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2, cut: true },
   },
   create() {
-    let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, first = true, on: Land | undefined, ferns = 0
+    let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, on: Land | undefined, ferns = 0
     return {
       grow({ s, wood, giant, land, sequoia }: Grove) {
         const flare = s.redwoodFlare, last = new Map(feet.map((foot) => [foot.tree.seed, foot])), still = on === land
@@ -271,7 +271,6 @@ export const foot: RedwoodPart = {
           return { ground, measured: plot.measured }
         }
         dig = (tree) => caveOf(tree, flare, land)
-        first = !feet.length
         feet = wood.flatMap((tree, index): Foot[] => {
           if (tree.wood === 'log' || tree.wood === 'leader') return []
           const key = keyOf(tree), old = last.get(tree.seed), same = still && old?.key === key
@@ -279,14 +278,14 @@ export const foot: RedwoodPart = {
             ...old?.ground && { ground: renumbered(old.ground, index) }, ...same && old.cave && { cave: old.cave } }]
         })
       },
-      aim({ view, eye, pixels, level, sees, unfinished }, draw) {
+      aim({ view, eye, pixels, level, sees, patience, unfinished }, draw) {
         // Metres to a place, squared, but no nearer than arm's length.
         const apart = ({ x, y, z }: { x: number; y: number; z: number }) => Math.max(.16, (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2)
         for (const foot of feet) foot.far = Math.max(.6, Math.sqrt(apart(foot.tree)) - 1.8 * foot.tree.radius)
         feet.sort((a, b) => a.far - b.far)
         // The pool shows the large roots alone.
         const least = view === 'camera' ? 40 : view === 'mirror' ? 160 : 100
-        let heights = view === 'mirror' ? 0 : first ? manyHeights : someHeights
+        let heights = view === 'mirror' ? 0 : patience * someHeights
         for (const foot of feet) {
           const { tree, index, far } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
           // The bark leaves out the mouth of a cave, so its walls are drawn at any distance.
@@ -331,7 +330,6 @@ export const foot: RedwoodPart = {
           for (const bed of ground.beds) if (sees(bed.x, bed.y, bed.z, bed.reach)) draw('bed', bedMeshes[k]!, bed.rows[k]!)
         }
         if (view !== 'camera') return
-        first = false
         for (const { tree, ground, seen, far } of feet) {
           if (!seen || !ground || pixels * ground.tallest < 9 * Math.max(.4, far - tree.radius - .5)) continue
           for (const shoot of ground.shoots) {
