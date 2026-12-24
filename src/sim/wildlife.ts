@@ -1,4 +1,4 @@
-import { noteOutputs } from './note-output'
+import { noteOutputs, playableAt } from './note-output'
 import { defineDials } from './dials'
 import type { audioNodes } from './audio-nodes'
 
@@ -357,12 +357,13 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
       if (i >= count) lane.at = -1
     })
   }
-  function tone(bus: AudioNode, start: number, duration: number, position: number, level: number) {
+  function tone(bus: AudioNode, time: number, duration: number, position: number, level: number) {
+    const start = playableAt(ctx, time)
     const oscillator = ctx.createOscillator()
     const envelope = voice(oscillator, bus, start + duration, position, level)
     oscillator.start(start)
     oscillator.stop(start + duration)
-    return { frequency: oscillator.frequency, level: envelope }
+    return { frequency: oscillator.frequency, level: envelope, start }
   }
   function schedule(s: Nature, now: number, horizon: number) {
     // Let the waterfall rise first. Give each habitat a different pickup
@@ -383,13 +384,13 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
       if (note.when < now - 0.035) continue
       const t = Math.max(now, note.when),
         d = note.length
-      const { frequency, level } = tone(song.volume, t, d, note.pan, note.level)
+      const { frequency, level, start } = tone(song.volume, t, d, note.pan, note.level)
       const sweep = contour(65, (x) => {
         const f = (1 - x) ** 2 * note.from + 2 * x * (1 - x) * note.turn + x * x * note.to
         return Math.min(0.43 * ctx.sampleRate, f * (1 + 0.019 * x * Math.sin(Math.PI * 2 * 31 * x * d)))
       })
-      frequency.setValueCurveAtTime(sweep, t, d)
-      level.setValueCurveAtTime(taper, t, d)
+      frequency.setValueCurveAtTime(sweep, start, d)
+      level.setValueCurveAtTime(taper, start, d)
     }
     const count = s.audioCrickets ? Math.round(s.audioCricketCount) : 0
     for (let i = 0; i < count; i++) {
@@ -401,14 +402,14 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
         lane.at = start
         continue
       }
-      const { frequency, level } = tone(crickets.volume, start, p.length, p.pan, p.gain)
+      const { frequency, level, start: at } = tone(crickets.volume, start, p.length, p.pan, p.gain)
       const shape = contour(p.pulses * 32 + 1, (x) => {
         const phase = ((x * p.length) / p.step) % 1
         return phase >= 0.76 ? 0 : Math.sin((Math.PI * phase) / 0.76) ** 1.6 * (1 - 0.32 * x)
       })
-      frequency.setValueAtTime(Math.min(ctx.sampleRate * 0.43, p.pitch), start)
-      frequency.linearRampToValueAtTime(Math.min(ctx.sampleRate * 0.43, p.pitch * 0.976), start + p.length)
-      level.setValueCurveAtTime(shape, start, p.length)
+      frequency.setValueAtTime(Math.min(ctx.sampleRate * 0.43, p.pitch), at)
+      frequency.linearRampToValueAtTime(Math.min(ctx.sampleRate * 0.43, p.pitch * 0.976), at + p.length)
+      level.setValueCurveAtTime(shape, at, p.length)
       lane.at = start + p.interval
       lane.index++
     }

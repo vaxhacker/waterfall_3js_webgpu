@@ -2237,7 +2237,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // While muted a scene shows the volume it was saved with. Turning the
       // sound on keeps the quieter of that and the listener's own.
       if (!audio.enabled && audio.ceiling !== undefined) audio.ceiling = Math.min(audio.ceiling, this.editable.audioLevel)
-      if (audio.enabled && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
+      if (audio.enabled && !audio.lost && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
       this.lab.holdVolume()
       if (audio.enabled) this.achievements.did('sound')
@@ -2251,8 +2251,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
     const { audio, sim } = this.lab
     if (sim.paused) this.pause()
-    // While it starts, the speaker's own press would mute it again.
-    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
+    // While it starts or waits for an output, the speaker's own press would mute it again.
+    if (audio.state !== 'running' && audio.state !== 'starting' && !audio.lost) await this.sound()
     audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
