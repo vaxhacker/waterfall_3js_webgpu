@@ -920,10 +920,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     xmasSun: (key: string) => optional(`christmas sun ${key}`, xmasSun(key)),
     /** Every pass of a Christmas tree. */
     warmXmas(shadows: boolean, shaped?: boolean) {
-      for (const [key, { sun }] of xmasPasses) {
-        warm(`christmas ${key}`, xmas(key), shaped)
-        if (shadows && sun) warm(`christmas sun ${key}`, xmasSun(key))
-      }
+      const starts = [...xmasPasses].flatMap(([key, { sun }]) => [
+        () => warm(`christmas ${key}`, xmas(key), shaped),
+        ...(shadows && sun ? [() => warm(`christmas sun ${key}`, xmasSun(key))] : []),
+      ])
+      // Looking ahead starts one pass at a time by itself.
+      if (variants.ahead) for (const start of starts) start()
+      else void variants.spread(starts)
     },
     get deer() {
       return effect('deer')
