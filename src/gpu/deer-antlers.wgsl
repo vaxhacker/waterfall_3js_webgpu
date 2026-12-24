@@ -64,6 +64,6 @@ fn deerAntler(s:DeerSpot)->DeerPaint{
   color=mix(color,vec3f(.60,.52,.395),pow(tip,1.25));
   let rim=velvet*pow(1.-sat(dot(s.n,s.view)),2.);
   color=mix(color,vec3f(.098,.072,.056)*(.85+.3*cloud),velvet)+rim*vec3f(.15,.12,.095);
-  return DeerPaint(color*(1.-.35*look.state.x*bone),n,mix(mix(.68,.32,tip),.9,velvet),s.skin.x*(1.-.35*near*surface.x),
+  return DeerPaint(color*(1.-.35*deerWet(s.id)*bone),n,mix(mix(.68,.32,tip),.9,velvet),s.skin.x*(1.-.35*near*surface.x),
     .1+.5*velvet,rim*vec3f(.22,.10,.05),0.,mix(mix(.35,.8,tip),.05,velvet));
 }

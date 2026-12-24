@@ -10,7 +10,7 @@ const DEER_DARK=array<vec3f,3>(vec3f(.062,.034,.021),vec3f(.050,.033,.023),vec3f
 /** The settings of the coat laid over any pigment, on the body and the face. */
 fn deerDye(id:u32,paint:vec3f)->vec3f{
   let look=herd.looks[id];
-  return paint*exp2(.8*look.coat.y)*(1.-.45*look.state.x);
+  return paint*exp2(.8*look.coat.y)*(1.-.45*deerWet(id));
 }
 /** The white spots of a fawn, and of a fallow deer in summer, 0 to 1. They stand
  * in rows along the back, `down` metres from the spine. */
@@ -80,7 +80,7 @@ fn deerOpen(shade:f32,n:vec3f)->f32{return shade*mix(.72,1.,smoothstep(-.95,.25,
 fn deerCoat(s:DeerSpot)->DeerPaint{
   let look=herd.looks[s.id];
   let long=look.coat.w;
-  let wet=look.state.x;
+  let wet=deerWet(s.id);
   // Hairs, tufts and the cloudy patches of a coat, each only while the picture can hold it.
   let mm=1000.*s.pixel;
   let hair=1.-smoothstep(.35,1.1,mm);

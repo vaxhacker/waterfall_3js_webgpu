@@ -24,7 +24,7 @@ export const deer = defineDials({
   deerFur: [1, 'Fur length', 0, 2, .01, '×',
     'Lay the fur shorter or longer.'],
   deerWet: [0, 'Wet fur', 0, 1, .01, '×',
-    'Soak the coat until it darkens and clings. Rain and spray wet it as well.'],
+    'Soak the coat until it darkens and clings. Rain wets it as well.'],
   deerMovement: [.5, 'Movement', 0, 1, .01, '×',
     'Set how much they move, from still as a statue to busy ears, tails and jaws and a step now and then.'],
   deerAlert: [.4, 'Watchfulness', 0, 1, .01, '×',
