@@ -33,6 +33,7 @@ const { defaults, slideLanes, rockVectors } = m
 const lanesAt = 4 * (4 + rockVectors)
 const falls = Object.fromEntries(['Sable steps', 'Bridalveil fan', 'Chapel slide', 'Mosquito steps']
   .map((name) => [name, { ...defaults, ...m.waterfallPrograms[name] }]))
+// A thickness below zero marks a lane with a gap beside it.
 const lane = (flow, row, i) => flow.data.subarray(lanesAt + 8 * (row * slideLanes + i), lanesAt + 8 * (row * slideLanes + i) + 8)
 
 test('without a rock slope the falls keep their time, their landing and their side streams', () => {
@@ -67,7 +68,7 @@ test('water stays on the stone or in front of it, never turns back, and its lane
     for (let r = 0; r < flow.rows; r++) for (let i = 0; i < slideLanes; i++) {
       const [x, y, lift, time, speed, deep, white] = lane(flow, r, i)
       assert.ok([x, y, lift, time, speed, deep, white].every(Number.isFinite), `${name} ${r} ${i}`)
-      assert.ok(lift >= 0 && speed > 0 && speed < 12 && deep > 0 && white >= 0 && white <= 1, `${name} ${r} ${i}`)
+      assert.ok(lift >= 0 && speed > 0 && speed < 12 && deep !== 0 && white >= 0 && white <= 1, `${name} ${r} ${i}`)
       if (i) assert.ok(x > lane(flow, r, i - 1)[0], `${name}: lanes ${i - 1} and ${i} cross in row ${r}`)
       if (r) {
         const above = lane(flow, r - 1, i)
@@ -98,6 +99,24 @@ test('water slows on ledges, lands below them, and takes longer than through the
   const slow = new m.SlideFlow(p)
   slow.solve(1)
   assert.ok(slow.seconds > flow.seconds, 'a thin film is slower')
+})
+
+test('water parts at the stone in the front, and little of it stays a thread where much spreads', () => {
+  const s = { ...defaults, slideRun: 3.4, slideSteps: 3, slideLedge: .6, slideGather: .35, lip: 1.25 }
+  const p = m.slideFront(s), flow = new m.SlideFlow(p), at = p.x + p.boss.across
+  flow.solve(10.5)
+  let row = 0
+  while (lane(flow, row, 24)[1] > p.boss.y) row++
+  const parted = Array.from({ length: slideLanes - 1 }, (_, i) => i).filter((i) => lane(flow, row, i)[5] < 0)
+  assert.ok(parted.some((i) => lane(flow, row, i)[0] < at && lane(flow, row, i + 1)[0] > at), 'the gap stands at the stone')
+  const heights = p.steps.map((step, i) => step.y - (p.steps[i + 1]?.y ?? 0))
+  assert.ok(Math.max(...heights) > 1.3 * Math.min(...heights), 'no two steps alike')
+  const fan = m.slideFront(falls['Bridalveil fan']), wide = (feed) => {
+    const run = new m.SlideFlow(fan)
+    run.solve(feed)
+    return run.foot.half
+  }
+  assert.ok(wide(11) > 1.5 * wide(1), `${wide(11)} and ${wide(1)}`)
 })
 
 test('the pool, the drawing of the falls and the mesh agree about where the water arrives', () => {
