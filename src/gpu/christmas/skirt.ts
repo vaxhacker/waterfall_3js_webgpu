@@ -19,7 +19,7 @@ export const groundOf = (tree: ChristmasTree) => {
 }
 
 /** The highest of the ground close around each place. Between its samples a ledge is higher than it seems. */
-function crests({ side, heights, ...field }: Field): Field {
+export function crests({ side, heights, ...field }: Field): Field {
   const along = (list: Float32Array, step: number) => list.map((y, k) => Math.max(y, list[k - step] ?? y, list[k + step] ?? y))
   return { ...field, side, heights: along(along(heights, 1), side) }
 }

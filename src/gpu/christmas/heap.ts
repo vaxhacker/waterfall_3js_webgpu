@@ -190,9 +190,9 @@ export function layGifts(tree: ChristmasTree, floor: Field, air: number): Gift[]
       const x = out * Math.cos(azimuth), z = out * Math.sin(azimuth), gift = settle(base, x, z, azimuth - Math.PI / 2 + (roll() - .5) * 1.1)
       if (!gift || !fits(gift)) continue
       let near = gifts.length ? Infinity : 0
-      for (const other of gifts) near = Math.min(near, Math.hypot(other.at[0] - x, 2 * (other.at[1] - gift.at[1]), other.at[2] - z) - .45 * (Math.min(w, d) + Math.min(other.wide, other.deep)))
+      for (const other of gifts) near = Math.min(near, Math.hypot(other.at[0] - x, 1.5 * (other.at[1] - gift.at[1]), other.at[2] - z) - .45 * (Math.min(w, d) + Math.min(other.wide, other.deep)))
       // It stays a heap: none lies by itself, or on a ledge below the others.
-      if (near > .8 * size) continue
+      if (near > (t > 24 ? 1.5 : .8) * size) continue
       const worth = Math.max(0, near) * 1.6 + Math.abs(out - want) + .5 * spread * radius + .25 * Math.abs(gift.at[1]) + 2 * (1 - gift.up[1])
       if (worth < least && free(gift)) { best = gift; least = worth }
     }
