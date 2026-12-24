@@ -8,6 +8,7 @@ import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { lettering } from './setting-options'
+import { patternPicks } from './pattern-picks'
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
@@ -41,9 +42,15 @@ export interface SlideOptions extends Partial<TransitionShape> {
   in: number
 }
 export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
-// A wet field belongs to its deck. Morphing the seed would erase its
-// history on every frame. A direct seed edit or explicit route still works.
-const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
+// A pattern belongs to its scene through a morph, see pattern-picks.ts. An edit,
+// a macro or a modulation route still changes it. So do the scales of the folds,
+// ridges and threads in the water, of its bright patches, and of the bubbles in
+// syrup. They are drawn as far down as the water has fallen since the scene
+// began, in units of this scale. Moving it would move all of them past in a rush,
+// faster the longer the scene was open.
+const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble'])
+const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
+const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
 const water = new Set<Parameter>([
