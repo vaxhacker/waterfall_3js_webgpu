@@ -486,8 +486,6 @@ export const scenes = [
       tintStoneSaturation: 48,
       tintStoneLightness: 60,
       tintStoneAmount: 25,
-      // Contact shadows would draw a dotted fringe on the sky around the far trees.
-      ao: false,
       contrast: 1.18,
       exposure: 0.35,
       frameX: -3.5,
