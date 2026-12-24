@@ -12,7 +12,7 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { ShaderSource } from './src/gpu/shader-source'
+    contents: `export { ShaderSource, stainedModule } from './src/gpu/shader-source'
       export { pipelinePlan } from './src/gpu/pipelines'
       export { sceneProps } from './src/gpu/props'`,
     resolveDir: process.cwd(),
@@ -46,6 +46,25 @@ test('a module keeps the declarations an entry point reaches, in their written o
   assert.equal(source.module('water'), source.module('water'))
   assert.throws(() => source.module('missing'), /Study has no missing/)
   assert.throws(() => new m.ShaderSource(device, 'Cut', 'fn broken() {').module('broken'), /Incomplete/)
+})
+
+test('clean water gets no line that only a stain needs', () => {
+  const source = new m.ShaderSource(device, 'Study', `
+    fn stained()->bool { return true; }
+    fn stainRiver(c:f32)->f32 { return c; } fn stainDeep(c:f32)->f32 { return c; }
+    fn river()->f32 { var c=1.; if(stained()){ if(c>0.){c=stainRiver(c);} } c*=2.; if(stained()){c=stainDeep(c);} return c; }
+    fn sky()->f32 { if(stained()){return 1.;}else{return 3.;} }
+    fn stainedPool()->bool { return stained(); }
+    fn pool(x:f32)->f32 { var c=x; if(x>1.){c=1.;}else if(stainedPool()){c=stainDeep(c);} if(x>2.){c=2.;}else if(stained()){c=0.;}else{c=3.;} return c; }
+    @fragment fn water()->@location(0) vec4f { return vec4f(river()+sky()+pool(1.)); }
+  `)
+  const clean = source.clean('water'), full = source.module('water')
+  assert.equal(clean.code.replace(/\s+/g, ''), 'fnriver()->f32{varc=1.;c*=2.;returnc;}fnsky()->f32{{return3.;}}' +
+    'fnpool(x:f32)->f32{varc=x;if(x>1.){c=1.;}if(x>2.){c=2.;}else{c=3.;}returnc;}@fragmentfnwater()->@location(0)vec4f{returnvec4f(river()+sky()+pool(1.));}')
+  assert.match(full.code, /stainRiver\(c\)/)
+  assert.equal(source.clean('water'), clean)
+  assert.equal(m.stainedModule(clean), full)
+  assert.equal(m.stainedModule(full), full)
 })
 
 /** Every module of every pipeline the renderer can ask for. */

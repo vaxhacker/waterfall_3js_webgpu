@@ -32,6 +32,33 @@ function declarations(file: string) {
   return result
 }
 
+/** Every question whether the water is stained, for a pool or a part of it too. */
+const hook = /if\(stained\w*\(\)\)\{/
+const withoutStain = new WeakMap<Declaration, Declaration>()
+
+/** Clean water gets the text it had before water could be stained. Code that a
+ * constant turns off can still change how a driver rounds the rest. */
+function clean(item: Declaration) {
+  if (!hook.test(item.text)) return item
+  let plain = withoutStain.get(item)
+  if (plain) return plain
+  let { text } = item
+  for (let found = hook.exec(text); found; found = hook.exec(text)) {
+    let end = found.index + found[0].length
+    for (let depth = 1; depth; end++) depth += Number(text[end] === '{') - Number(text[end] === '}')
+    const before = text.slice(0, found.index), after = text.slice(end), other = /^\s*else\b/.exec(after)
+    // What an else held on either side stays, without its else.
+    text = other ? before + after.slice(other[0].length) : before.replace(/\belse\s*$/, '') + after
+  }
+  plain = declaration(text)
+  withoutStain.set(item, plain)
+  return plain
+}
+
+const stained = new WeakMap<GPUShaderModule, () => GPUShaderModule>()
+/** The same shaders with the stain, for one that `clean` made. */
+export const stainedModule = (module: GPUShaderModule) => stained.get(module)?.() ?? module
+
 /** One family of shaders that share their files. The browser reads a whole
  * module again for every pipeline, so each pipeline gets a module with only
  * the declarations its entry points can reach, in their original order. */
@@ -46,16 +73,23 @@ export class ShaderSource {
     this.files = files
   }
   module(...entries: string[]) {
-    const key = entries.join()
+    return this.made(entries, entries.join(), () => this.files.flatMap(declarations))
+  }
+  /** The shaders of water that carries no stain. */
+  clean(...entries: string[]) {
+    const module = this.made(entries, `clean ${entries.join()}`, () => this.files.flatMap(declarations).map(clean))
+    stained.set(module, () => this.module(...entries))
+    return module
+  }
+  private made(entries: string[], key: string, declared: () => readonly Declaration[]) {
     let module = this.modules.get(key)
     if (!module) {
-      module = this.device.createShaderModule({ label: this.label, code: this.reach(entries) })
+      module = this.device.createShaderModule({ label: this.label, code: this.reach(entries, declared()) })
       this.modules.set(key, module)
     }
     return module
   }
-  private reach(entries: string[]) {
-    const all = this.files.flatMap(declarations)
+  private reach(entries: string[], all: readonly Declaration[]) {
     const named = new Map(all.map((item) => [item.name, item]))
     // An unnamed declaration is a directive or an assertion. It always applies.
     const kept = new Set<Declaration>()
