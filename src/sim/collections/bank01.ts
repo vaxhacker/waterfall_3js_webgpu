@@ -89,6 +89,7 @@ export const bank01 = {
     audioMixFallsMid: -2.4, audioMixFallsMidHz: 2790, audioMixFallsMidQ: 1.26,
   },
   'Golden Hour': {
+    realHeight: 45, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.7,
     frameX: 0.81, framePitch: -6, mist: 24, skyPower: 0.55, leafGold: 0.67, leafSpeed: 0.49,
     fallScatter: 1.56, fallGrain: 0.51, rollWater: 0.45, normal: 57,
     audioBirdsong: 46, audioSongPitch: -2.5, audioSongPace: 0.89, audioCrickets: 29,

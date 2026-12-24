@@ -372,6 +372,7 @@ export const bank12 = {
     audioMixSynthPan: -8,
   },
   'Radio at the Narrows': {
+    realHeight: 40, realPace: 1, realSurges: 0.9, surgeRate: 0.8,
     audioSynth: 60,
     audioBreakFall: 368,
     audioCycle: 8.6,
@@ -386,6 +387,7 @@ export const bank12 = {
     fallPleat: 0.19,
   },
   'Two Signals West': {
+    realHeight: 40, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.8,
     audioSynth: 55,
     audioBreakHats: 44,
     audioCycle: 8.6,
@@ -468,6 +470,7 @@ export const bank12 = {
     fallGap: -9,
   },
   'Off Air at Dawn': {
+    realHeight: 40, realPace: 1, realSurges: 0.8, surgeSize: 1.1, surgeRate: 0.7,
     audioMixSynthPan: -4,
     audioSynth: 63,
     audioCycle: 8.6,

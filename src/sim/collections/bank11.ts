@@ -381,6 +381,7 @@ export const bank11 = {
     stackHeight: 0.72,
   },
   'Weathering Yard': {
+    realHeight: 35, realPace: 1, realSurges: 0.9, surgeSize: 0.9,
     audioMixBellsPan: -16,
     audioMixMetalPan: 17,
     audioEqTrim: 0.8,

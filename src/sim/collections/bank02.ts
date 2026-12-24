@@ -779,6 +779,7 @@ export const bank02 = {
     audioCycle: 13,
   },
   'Grand Canyon · The Lost Spillway': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.1,
     frameYaw: 22,
     frameX: -1.81,
     tintStoneHue: 19,
@@ -852,6 +853,7 @@ export const bank02 = {
     audioMixBellsPan: -6,
   },
   'Death Valley · Badwater Break': {
+    realHeight: 20, realPace: 1, realSurges: 0.8, surgeKind: 'Beads', surgeBetween: 1.3,
     fallIrregularity: 76,
     fallNotch: 101,
     fallFray: 67,
@@ -923,6 +925,7 @@ export const bank02 = {
     audioCutoff: 7190,
   },
   'Valles Marineris · First Rain': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 0.7,
     gasPressure: 1150,
     fallIrregularity: 61,
     fallNotch: 88,
@@ -1124,6 +1127,7 @@ export const bank02 = {
   },
   // Seven beats at 84 BPM give the rainmaker a five-second sway.
   'Rain at the Narrows': {
+    realHeight: 35, realPace: 1, realSurges: 0.9, surgeRate: 0.9,
     strata: 0.44,
     mistOpacity: 0.28,
     rain: 34,

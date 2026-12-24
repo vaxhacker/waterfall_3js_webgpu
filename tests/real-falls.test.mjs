@@ -47,6 +47,11 @@ const surging = [
   'The Third Red Edge', 'Rain Returning to the Sea', 'Macaw Crossing', 'Through the Ferns',
   'Wind Through Reeds', 'Red Maple Pass', 'At Grass Height', 'October Narrows',
   'The Birds Answer First', 'The Downstream Side', 'Before the Plunge', 'Upland Switchback',
+  // Canyon and desert
+  'Grand Canyon · The Lost Spillway', 'Valles Marineris · First Rain', 'Valles Marineris',
+  'Weathering Yard', 'Radio at the Narrows', 'Off Air at Dawn', 'Rain at the Narrows',
+  'Fields of Perihelion', 'Last Flight Out', 'The Glass Is Falling', 'Golden Hour',
+  'Pocketful of Sun', 'Two Signals West', 'Death Valley · Badwater Break',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.

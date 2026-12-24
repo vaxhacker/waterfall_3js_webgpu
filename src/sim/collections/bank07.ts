@@ -855,6 +855,7 @@ export const bank07 = {
     audioCycle: 23.1,
   },
   'Fields of Perihelion': {
+    realHeight: 35, realPace: 1, realSurges: 0.8, surgeRate: 0.8,
     skyPower: 0.61,
     zoneSkyBrightness: -0.37,
     zoneStoneBrightness: 0.17,

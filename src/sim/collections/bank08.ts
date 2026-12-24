@@ -124,6 +124,7 @@ export const bank08 = {
     audioTapeBLevel: -5.6,
   },
   'Last Flight Out': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 0.9,
     frameX: -1.82,
     frameY: 3.12,
     frameRadius: 16.15,
@@ -810,6 +811,8 @@ export const bank08 = {
     audioMixFallsPan: 7,
   },
   'Valles Marineris': {
+    realHeight: 60, realPace: 1, realSurges: 0.8, surgeKind: 'Rockets', surgeRate: 0.6,
+    surgeBetween: 1.4,
     frameX: -0.21,
     frameY: 5.23,
     sunHalo: 0.59,

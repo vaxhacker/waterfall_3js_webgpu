@@ -180,6 +180,7 @@ export const rainCamera: ReelScene[] = [
     options: {
       ...camera,
       ...rainMix.pocket,
+      realHeight: 35, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.8,
       theme: 'Amber',
       glassTint: 8,
       accentHue: 45,
