@@ -92,6 +92,8 @@ test('every achievement is complete, distinct and possible', () => {
     if ('earn' in goal) assert.ok(m.target(goal) < achievements.length, id)
   }
   assert.ok(m.photoEdges.includes(item('grand-format').goal.goal))
+  // The app gets more regions, so a number in the text goes out of date.
+  assert.doesNotMatch(item('postcards').lore, /\d|\w+teen|twenty/i)
   const drips = achievements.filter(({ level, secret }) => level === 'Easy' && !secret)
   const hard = achievements.filter(({ level, secret }) => ['Hard', 'Expert'].includes(level) && !secret)
   assert.ok(drips.length <= 8 && hard.length >= 36, 'a few to start with and a few dozen difficult ones')
