@@ -19,12 +19,12 @@ interface Needles {
 }
 const needlesOf: Readonly<Record<XmasKind, Needles>> = {
   'Nordmann fir': { long: .027, wide: .00156, many: 950, flat: 1, spread: 1.08, curl: .16, old: [.043, .09, .037], young: [.098, .172, .058], under: [.09, .145, .1], wood: [.115, .085, .055], gloss: .34, thin: .6 },
-  'Norway spruce': { long: .018, wide: .00095, many: 1400, flat: .12, spread: .95, curl: .22, old: [.048, .088, .031], young: [.102, .162, .048], under: [.054, .094, .037], wood: [.14, .088, .05], gloss: .26, thin: .6 },
+  'Norway spruce': { long: .018, wide: .00095, many: 1400, flat: .12, spread: .95, curl: .22, old: [.036, .074, .03], young: [.074, .13, .042], under: [.042, .08, .035], wood: [.14, .088, .05], gloss: .26, thin: .6 },
   'Blue spruce': { long: .023, wide: .00108, many: 1200, flat: .06, spread: 1.05, curl: .1, old: [.078, .128, .132], young: [.165, .238, .252], under: [.105, .16, .168], wood: [.135, .1, .066], gloss: .22, thin: .4 },
   'Slender fir': { long: .021, wide: .00128, many: 1200, flat: .6, spread: .95, curl: .3, old: [.045, .092, .047], young: [.098, .17, .07], under: [.095, .148, .112], wood: [.125, .09, .058], gloss: .3, thin: .55 },
 }
 
-/** What grew in one year from one bud: a shoot with a side shoot to each hand,
+/** What grew in one year from one bud: a shoot with side shoots to each hand,
  * all with needles. */
 interface Fork {
   /** The rows of an instance, see XmasForkIn. */
@@ -38,6 +38,10 @@ interface Fork {
 const treeAt = 7, lightAt = 9, sidesAt = 11, snowAt = 13, countAt = 15, columnsAt = 11
 /** Added to the length of the side shoots: at the end of a twig, and up the leader. */
 const tip = 4, leader = 8
+/** Long shoots carry two or three pairs of side shoots, so that large trees are as full as small ones. */
+const pairsOf = (row: readonly number[]) => 1 + Math.min(2, Math.floor(row[3]! / .19))
+/** Meters of all shoots of a fork, as xmasSides in the shader has them. */
+const reachOf = (row: readonly number[]) => { const pairs = pairsOf(row); return row[3]! * (1 + 2 * pairs * (row[sidesAt]! % 4) * (1.2 - .2 * pairs)) }
 
 const snowOnBough = ({ seed }: Bough) => .8 * ((seed * 57.3) % 1), snowOnTwig = ({ dice: own }: Twig) => (own * 71.7) % 1
 /** How white the upper needles are, and how thick it lies on an end, both from 0
@@ -55,28 +59,32 @@ export function forksOf(tree: ChristmasTree, at: number, full: number): Fork[] {
     const upright = level / l - .8 * (from[0] * x + from[2] * z) / (r * level) * y / l
     forks.push({ row: [from[0], from[1], from[2], l, x / l, y / l, z / l, at, seed, 1, 1, side + end, Math.atan2(lean, upright) + .7 * ((seed * 71) % 1 - .5), 0, thick, 0], own, bare: 0 })
   }
-  /** Walk along wood of some length, a year at a time. */
-  const years = (length: number, visit: (from: number, to: number, left: number) => void) => {
+  /** Walk along wood of some length, a year at a time. `at` is how far along a year begins, from 0 to 1. */
+  const years = (length: number, point: (t: number) => Point3, visit: (from: Point3, to: Point3, at: number, left: number) => void) => {
     const many = Math.max(1, Math.round(length / year))
-    for (let i = 0; i < many; i++) visit(i / many, (i + 1) / many, many - 1 - i)
+    for (let i = 0, from = point(0); i < many; i++) {
+      const to = point((i + 1) / many)
+      visit(from, to, i / many, many - 1 - i)
+      from = to
+    }
   }
   for (const bough of tree.boughs) {
     // Its inner part is bare wood, and twigs take the place of side shoots.
-    const roll = dice(bough.seed * .83 + .05), bare = Math.min(.3, .55 * year / bough.length), on = (t: number) => boughPoint(bough, bare + (1 - bare) * t)
-    years((1 - bare) * bough.length, (a, b, left) => grow(on(a), on(b), left ? 0 : (.55 + .3 * full) * (.8 + .4 * roll()), left ? 0 : tip, .0014 + .003 * (bough.length / radius) * (1 - a), roll(), snowOnBough(bough)))
+    const roll = dice(bough.seed * .83 + .05), bare = Math.min(.3, .55 * year / bough.length)
+    years((1 - bare) * bough.length, (t) => boughPoint(bough, bare + (1 - bare) * t), (from, to, a, left) => grow(from, to, left ? 0 : (.55 + .3 * full) * (.8 + .4 * roll()), left ? 0 : tip, .0011 + .0018 * (bough.length / radius) * (1 - a), roll(), snowOnBough(bough)))
   }
   for (const twig of twigsOf(tree)) {
     const roll = dice(twig.dice * .77 + .13), kept = Math.min(1, Math.max(0, (.3 + .8 * full ** .8 - twig.dice) / .05))
     if (!kept) continue
     const shorter = { ...twig, length: twig.length * (.6 + .4 * kept) }
-    years(shorter.length, (a, b, left) => {
+    years(shorter.length, (t) => twigPoint(shorter, t), (from, to, a, left) => {
       const own = roll(), side = a || !left ? Math.min(1.25, .6 + .28 * left) * (.7 + .3 * full + .3 * full ** 6) * (.8 + .4 * roll()) * Math.min(1, Math.max(0, (.35 + .8 * full - own) / .15)) : 0
-      grow(twigPoint(shorter, a), twigPoint(shorter, b), a ? side : .7 * side, left ? 0 : tip, .001 + .0012 * (1 - a), roll(), snowOnTwig(twig))
+      grow(from, to, a ? side : .7 * side, left ? 0 : tip, .001 + .0012 * (1 - a), roll(), snowOnTwig(twig))
     })
   }
   // The young trunk above the topmost whorl, with a few short shoots of its own.
   const low = .86 * height, own = dice(tree.seed + .7), turn = 2 * Math.PI * own()
-  years(height - low, (a, b) => grow([0, low + (height - low) * a, 0], [0, low + (height - low) * b, 0], 0, leader, .001, own(), 1))
+  years(height - low, (t) => [0, low + (height - low) * t, 0], (from, to) => grow(from, to, 0, leader, .001, own(), 1))
   for (let i = 0; i < 9; i++) {
     const y = height * (.93 + .006 * i), a = turn + 2.4 * i, long = year * (1.05 - .085 * i) * (.8 + .4 * own()), steep = .75 + .3 * own()
     grow([0, y, 0], [long * Math.cos(steep) * Math.cos(a), y + long * Math.sin(steep), long * Math.cos(steep) * Math.sin(a)], .3 * full, tip, .001, own(), own())
@@ -85,19 +93,23 @@ export function forksOf(tree: ChristmasTree, at: number, full: number): Fork[] {
 }
 
 const wide = 38, tall = 58, layer = wide * wide
+/** Used again for every tree: what gets through each box, and the light from the sky and from the sides. */
+const through = new Float32Array(layer * tall), sky = new Float32Array(layer * tall), beside = new Float32Array(layer * tall)
 /** Thin the needles out in small boxes, and see how much light comes through to
  * each: from the sky and the sides into all shoots, and straight from above,
  * where snow falls. */
 export function shade(tree: ChristmasTree, forks: readonly Fork[]) {
   const span = 1.45 * tree.radius, side = 2 * span / wide, step = 1.02 * tree.height / tall
-  const through = new Float32Array(layer * tall), sky = new Float32Array(layer * tall).fill(1), above = new Float32Array(layer * tall).fill(1), beside = new Float32Array(layer * tall).fill(4)
+  const above = new Float32Array(layer * tall).fill(1), open = new Float32Array(layer * tall).fill(1)
+  through.fill(0)
+  sky.fill(1)
   const box = (x: number, y: number, z: number) => {
     const i = Math.floor((x + span) / side), j = Math.floor(y / step), k = Math.floor((z + span) / side)
     return i < 0 || k < 0 || j < 0 || i >= wide || k >= wide || j >= tall ? -1 : (j * wide + k) * wide + i
   }
   for (const { row } of forks) {
     const l = .5 * row[3]!, b = box(row[0]! + row[4]! * l, row[1]! + row[5]! * l, row[2]! + row[6]! * l)
-    if (b >= 0) through[b]! += l * (1 + 2 * (row[sidesAt]! % 4))
+    if (b >= 0) through[b]! += .5 * reachOf(row)
   }
   const thick = .038 / (side * Math.sqrt(side * step))
   for (let j = tall - 1; j >= 0; j--) {
@@ -119,8 +131,12 @@ export function shade(tree: ChristmasTree, forks: readonly Fork[]) {
         beside[b]! += light
       }
     }
+    for (let k = first; k < end; k++) for (let i = first; i < end; i++) {
+      const b = (j * wide + k) * wide + i
+      open[b] = Math.min(1, .3 * above[b]! + .4 * sky[b]! + .42 * beside[b]!)
+    }
   }
-  const lit = (b: number) => b < 0 ? 1 : Math.min(1, .3 * above[b]! + .4 * sky[b]! + .42 * beside[b]!)
+  const lit = (b: number) => b < 0 ? 1 : open[b]!
   /** Steep twigs hold no snow. */
   const holds = (b: number, slope: number) => (b < 0 ? 1 : above[b]!) * Math.max(0, 1 - slope * slope)
   for (const fork of forks) {
@@ -153,8 +169,8 @@ export function padsOf(tree: ChristmasTree, at: number, snow: number, { light, b
   return pads
 }
 
-/** Three pieces of wood and the needles, in steps, because every number of quads is a mesh of its own. */
-const quadsFor = (needles: number) => 3 + Math.ceil(1.12 ** Math.ceil(Math.log(needles) / Math.log(1.12)))
+/** The wood of each shoot and the needles, in steps, because every number of quads is a mesh of its own. */
+const quadsFor = (needles: number, pairs: number) => 1 + 2 * pairs + Math.ceil(1.12 ** Math.ceil(Math.log(needles) / Math.log(1.12)))
 
 /** The wood of a bough. */
 const limb = ({ root, length, azimuth, rise, drop, lift, sweep, seed }: Bough, at: number, tree: ChristmasTree) =>
@@ -207,10 +223,10 @@ export const fir: XmasPart = {
         const most = many * Math.min(1, sun ? .12 : pixels * across)
         for (const { row } of forks) {
           const lit = row[lightAt + 1]!, share = sun || lit > .45 ? 1 : lit > .2 ? .7 : .4
-          const needles = Math.max(6, Math.round(most * share * row[3]! * (1 + 2 * (row[sidesAt]! % 4))))
+          const needles = Math.max(6, Math.round(most * share * reachOf(row)))
           row[treeAt] = at
           row[countAt] = needles
-          draw('fork', { quads: quadsFor(needles) }, row)
+          draw('fork', { quads: quadsFor(needles, pairsOf(row)) }, row)
         }
         const columns = sun || pixels < 120 ? 6 : 10
         for (const row of pads) {
