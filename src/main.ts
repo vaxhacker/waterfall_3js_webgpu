@@ -3247,7 +3247,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : id === 'lisp' ? sceneToken(this.sceneOwner) : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : id === 'lisp' || id === 'stacks' ? sceneToken(this.sceneOwner) : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
