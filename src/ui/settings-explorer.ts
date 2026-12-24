@@ -23,13 +23,14 @@ import { PinController } from './pins'
 import { recipeKeys } from './recipe-keys'
 import { revealSetting } from './reveal'
 import type { SearchField } from './search-field'
+import { simulationEntry } from './simulation-entry'
 import { inactiveSetting, searchRows } from './setting-availability'
 import { describeChanges } from './setting-changes'
 import { SettingFeed } from './setting-feed'
 import { findSettings, known, settingsTagged } from './setting-finder'
 import type { SettingList } from './setting-list'
 import type { SettingMarks } from './setting-marks'
-import { jumpTo } from './setting-place'
+import { jumpTo, settingPlace } from './setting-place'
 import type { SettingChange } from './setting-row'
 import { cleanTag, TagController, tagLength, type TagMap } from './setting-tags'
 import { byPlace } from './setting-tree'
@@ -94,6 +95,7 @@ function settingAt(event: Event) {
  *
  * @fires tune, map-lfo, route-amount and the open events of its controls
  * @fires resize-explorer true for one narrow column, false for all of it
+ * @fires explain-setting what to do about a setting that is idle
  */
 export class SettingsExplorer extends SettingsPanel {
   static override properties: PropertyDeclarations = {
@@ -424,7 +426,7 @@ export class SettingsExplorer extends SettingsPanel {
   }
   private async choose(field: Field) {
     this.chosen = this.opened = field
-    await this.reveal(field)
+    await this.visitSetting(field)
     this.chosen = this.opened = field
   }
   private details() {
@@ -595,8 +597,10 @@ export class SettingsExplorer extends SettingsPanel {
     if (list) return (await list.show(field)) && revealSetting(list, field)
     return this.renderRoot.querySelector<SettingsFolders>('.settings settings-folders')?.reveal(field) ?? false
   }
-  /** Go to a setting in its folder and focus its control. */
-  async reveal(field: Field) {
+  /** Go to a setting in its folder and focus its control. While another choice
+   * keeps it idle, go to that one, and return what to do with it. */
+  async reveal(setting: Field): Promise<string | boolean> {
+    const { focus: field, hint } = simulationEntry(setting, this.base)
     this.search('')
     if (!this.width) {
       // Its width picks the layout. A control found before that would go again.
@@ -612,9 +616,15 @@ export class SettingsExplorer extends SettingsPanel {
     await this.updateComplete
     await this.tree?.showNode(id)
     if (await (one ? this.renderRoot.querySelector<SettingsFolders>(`[slot="${CSS.escape(id)}"] settings-folders`)?.reveal(field) : this.showControl(field)))
-      return true
+      return hint ?? true
     await this.tree?.focusNode(id)
     return false
+  }
+
+  /** The path above a control and the details lead to other folders here. */
+  private async visitSetting(field: Field) {
+    const hint = await this.reveal(field)
+    if (typeof hint === 'string') emit(this, 'explain-setting', hint)
   }
 
   private async editTags(event: CustomEvent<Field>) {
@@ -734,7 +744,7 @@ export class SettingsExplorer extends SettingsPanel {
   }
   // For the selected row.
   private readonly jump = ({ field, label }: ExplorerNode) =>
-    field && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
+    field && settingPlace(field, this.base).window !== 'explorer' && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
   private readonly jumpRow = ({ detail: id }: CustomEvent<string>) => {
     const node = trailTo(this.nodes, id).at(-1)
     const field = node?.field ?? node?.unused
@@ -810,7 +820,7 @@ export class SettingsExplorer extends SettingsPanel {
           @click=${() => emit(this, 'resize-explorer', !narrow)}>${icon(narrow ? 'expand' : 'collapse', 16)}</button></div>
       <div class="panes" data-shape=${this.shape} style=${this.grid}
         data-described=${this.shape === 'three' ? '' : this.detailed ?? nothing}
-        @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
+        @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.visitSetting(e.detail) }}
         @reset-setting=${this.resetOne}
         @pin-setting=${this.unpinned}
         @edit-tags=${this.editTags}

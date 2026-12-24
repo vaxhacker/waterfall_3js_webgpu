@@ -561,7 +561,7 @@ async function checkLiveMaterial(page, app, desk, settle) {
 /** Real scene, real generated search paths and live pre-film WebGPU meter. */
 export async function checkColorWindow(page) {
   const app = page.locator('cascade-lab')
-  const panel = app.locator('flow-inspector')
+  const panel = app.locator('settings-explorer')
   const launch = app.locator('.utilities instrument-menu .trigger')
   const win = app.locator('studio-window#color')
   const desk = win.locator('color-console')

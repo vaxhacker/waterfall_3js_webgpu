@@ -24,6 +24,7 @@ const bundle = async () => (await build({
       import {revealSetting} from './src/ui/reveal'
       import {ringJump,spotlight} from './src/ui/setting-spotlight'
       import {settingPlace} from './src/ui/setting-place'
+      import {simulationEntry} from './src/ui/simulation-entry'
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
       import {applyPatch} from './src/sim/recipe'
@@ -32,7 +33,7 @@ const bundle = async () => (await build({
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
       window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
-      Object.assign(window,{ringJump,spotlight});model.settingPlace=settingPlace
+      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,simulationEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -63,7 +64,7 @@ const bundle = async () => (await build({
       }
       // One column is 380 pixels here, two 560 and three 900.
       window.explore=(settings,origin=settings,scene='Test scene',width=560)=>{
-        const el=mount('settings-explorer',{origin,scene},['open-mixer','open-color','open-input','open-macros','open-apps','open-simulation','open-mix','open-section'])
+        const el=mount('settings-explorer',{origin,scene},['open-mixer','open-color','open-input','open-macros','open-apps','open-explorer','open-mix','open-section','explain-setting'])
         el.style.cssText='position:fixed;inset:0 auto 0 0;width:min('+width+'px,100vw)'
         return drive(el,settings)
       }
@@ -343,9 +344,9 @@ async function smallElementsAlone(page) {
 // One jump button in three forms, and one ring for what it leads to.
 async function jumpAlone(page) {
   const heard = () => page.evaluate(() => document.querySelector('main').firstChild.heard.splice(0))
-  const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-simulation', 'open-section']
+  const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-explorer', 'open-section']
   const jump = page.locator('setting-jump')
-  for (const [field, name, event] of [['whirlSpeed', 'Simulation', 'open-simulation'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
+  for (const [field, name, event] of [['whirlSpeed', 'Explorer', 'open-explorer'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
     ['audioLevel', 'Mixer', 'open-mixer'], ['macro1', 'Scene macros', 'open-macros'], ['revealLevel', 'A/B mix', 'open-mix'], ['chainDepth', 'Input', 'open-input'], ['gradeBypass', 'K0LORS', 'open-color']]) {
     for (const look of ['button', 'compact']) {
       await page.evaluate(([field, look, events]) => mount('setting-jump', { field, look }, events), [field, look, events])
@@ -547,21 +548,24 @@ async function nothingIsMissing(page) {
       return folders
     }, patch)
     const missing = await page.evaluate(async ({ patch, panel }) => {
-      const el = explore(model.applyPatch({ ...model.defaults }, patch))
-      await settle(el)
       const missing = []
+      for (const width of [560, 380]) {
+      const el = explore(model.applyPatch({ ...model.defaults }, patch), undefined, 'Test scene', width)
+      await settle(el)
       for (const [place, wanted] of Object.entries(panel)) {
         const id = place === 'Sound' ? undefined : place.replace('Sound › ', '')
         // The Sound tab is two doors, to Input and to the mixer.
         const bodies = []
         for (const one of id ? [id] : ['Input', 'Mixer']) {
           await window.place(el, one)
-          bodies.push(...inventory([folders(el).shadowRoot.querySelector('setting-folder').shadowRoot]))
+          const shown = width === 560 ? folders(el) : el.shadowRoot.querySelector(`[slot="${one}"] settings-folders`)
+          if (shown) bodies.push(...inventory([shown.shadowRoot.querySelector('setting-folder').shadowRoot]))
         }
         const found = new Set(bodies)
-        missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${place}: ${x}`))
+        missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${width} ${place}: ${x}`))
       }
-      return { missing, edits: el.edits.length }
+      }
+      return { missing, edits: explorer().edits.length }
     }, { patch, panel })
     assert.deepEqual(missing, { missing: [], edits: 0 }, JSON.stringify(patch))
     totals.push(Object.values(panel).flat().length)
@@ -596,7 +600,10 @@ async function everySettingIsReachable(page) {
     const lost = []
     for (const key of conditional) {
       const found = await el.reveal(key)
-      const named = focused().some((node) => node.param === key || node.field === key || node.dataset?.setting === key)
+      // Another choice can keep it idle. That one is the way in, and says so.
+      const { focus, hint = true } = model.simulationEntry(key, el.base)
+      if (found !== hint) lost.push(`${key} says ${found}`)
+      const named = focused().some((node) => node.param === focus || node.field === focus || node.dataset?.setting === focus)
       if (!found || !named) lost.push(key)
     }
     return { all: homes.size, open: homes.size - conditional.length, conditional: conditional.length, lost, edits: el.edits.length }
@@ -1260,13 +1267,18 @@ async function browsing(page) {
   await page.keyboard.press('Shift+Enter')
   await leaf.locator('> .row').hover()
   assert.equal(await x.evaluate((el) => el.current), 'Fluid › Whirlpool', 'the row itself was not chosen')
-  // The button is on the selected row only.
+  // The button is on the selected row only, and only if the setting has a
+  // window of its own.
   const arrows = x.locator('tree-view setting-jump').filter({ visible: true })
-  assert.equal(await arrows.count(), 0)
   await leaf.locator('> .row').click()
-  await leaf.locator('setting-jump').getByRole('button').click()
+  assert.equal(await arrows.count(), 0)
+  await x.evaluate((el) => place(el, 'Apps › Droplets', ['Apps', 'Apps › Droplets']))
+  const drop = item('Apps › Droplets#dropTaper')
+  assert.equal(await arrows.count(), 0)
+  await drop.locator('> .row').click()
+  await drop.locator('setting-jump').getByRole('button').click()
   assert.equal(await arrows.count(), 1)
-  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-simulation', 'whirlSpeed'], ['open-simulation', 'whirlSpeed']])
+  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-explorer', 'whirlSpeed'], ['open-apps', 'dropTaper']])
 
   // The breadcrumb leads back up.
   await x.evaluate((el) => place(el, 'Fluid › Whirlpool'))
@@ -1282,6 +1294,13 @@ async function browsing(page) {
   assert.equal(await x.evaluate((el) => el.heard.filter(([type]) => type === 'open-section').length), 0)
   assert.equal(await x.getByLabel('Search settings').inputValue(), '')
   assert.equal(await item('Fluid › Splash patterns#burstDrops').getAttribute('aria-selected'), 'true')
+
+  // Another choice can keep a setting idle. The link leads to that choice.
+  await x.evaluate((el) => { el.heard = [] })
+  await x.getByLabel('Search settings').fill('Floor drain')
+  await x.locator('setting-row').getByRole('button', { name: /Pool & shoreline/ }).first().click()
+  await page.waitForFunction(() => focused().some((el) => el.dataset?.setting === 'hardFloor' || el.param === 'hardFloor'))
+  assert.deepEqual(await x.evaluate((el) => el.heard.filter(([type]) => type === 'explain-setting')), [['explain-setting', `Turn on Hard floor to set ${await page.evaluate(() => model.settingLabel('floorDrain'))}.`]])
   assert.equal(await x.evaluate((el) => el.edits.length), 0)
 }
 

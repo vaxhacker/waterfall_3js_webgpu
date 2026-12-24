@@ -1,5 +1,5 @@
 // Jump to every setting in Explorer's tree and look at what the ring is
-// around. It renders the windows of the app without starting a GPU.
+// around, or at what has the keyboard if the jump stays in Explorer. It renders the windows of the app without starting a GPU.
 //   node tests/setting-jumps.mjs [--only flow,wind | --all] [--scene 'Power station']
 //     [--shuffle 3] [--phone] [--report file.json]
 import assert from 'node:assert/strict'
@@ -43,16 +43,25 @@ const visit = async (keys) => {
     jump.field = key
     await jump.updateComplete
     if (app.apps.size > 2) app.apps = new Set([...app.apps].slice(-1))
+    const place = settingPlace(key, base)
+    const stays = place.window === 'explorer'
+    const focusPath = () => {
+      const path = []
+      for (let el = document.activeElement; el; el = el.shadowRoot?.activeElement) path.push(el)
+      return path
+    }
+    // Explorer draws no ring around its own controls. The keyboard is there.
+    const landing = () => focusPath().findLast((el) => names(el).some((name) => name in base) && el !== jump)
+    focusPath().at(-1)?.blur()
     pressJump()
     const at = performance.now()
     const ring = () => document.querySelector('setting-spotlight')
-    while (!ring() && !app.message && performance.now() - at < 15000) await new Promise((done) => setTimeout(done, 4))
+    while (!(stays ? landing() : ring()) && !app.message && performance.now() - at < 15000) await new Promise((done) => setTimeout(done, 4))
     // Let the hint and any redraw of the control arrive.
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
-    const control = ring()?.control
+    const control = stays ? landing() : ring()?.control
     const inside = control ? [control, ...control.querySelectorAll('*'), ...(control.shadowRoot?.querySelectorAll('*') ?? [])] : []
-    const focused = []
-    for (let el = document.activeElement; el; el = el.shadowRoot?.activeElement) focused.push(el)
+    const focused = focusPath()
     const edges = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom] }
     // What a click on the middle of the control reaches.
     let hit
@@ -63,18 +72,18 @@ const visit = async (keys) => {
     }
     const windowOf = (el) => {
       for (; el; el = el.assignedSlot ?? el.parentElement ?? el.getRootNode().host)
-        if (el.matches?.('studio-window, flow-inspector, scene-crossfader, .top')) return el
+        if (el.matches?.('studio-window, scene-crossfader, .top')) return el
     }
-    const around = control && ring().style.visibility !== 'hidden' && edges(ring()).every((edge, i) => {
+    const around = control && (stays ? !ring() : ring().style.visibility !== 'hidden' && edges(ring()).every((edge, i) => {
       const own = edges(control)[i]
       return Math.abs(edge - own) <= 8 || (i < 2 ? edge === 4 : true)
-    })
+    }))
     results.push({
-      key, place: settingPlace(key, base),
-      front: app.panelFront ? 'simulation' : app.foreground,
+      key, place,
+      front: app.foreground,
       found: inside.find((el) => names(el).includes(key)) ? key : inside.map((el) => names(el).find((name) => name in base)).find(Boolean) ?? control?.className,
       option: control?.textContent.trim() || focused.at(-1)?.ariaLabel, covered: control && windowOf(hit) !== windowOf(control),
-      searched: app.panelFront && !!app.shadowRoot.querySelector('flow-inspector')?.query,
+      searched: app.foreground === 'explorer' && !!explorer.query,
       around, focused: focused.some((el) => inside.includes(el)), hint: app.message || ring()?.note || '',
       size: control && edges(control).slice(2).map((v, i) => Math.round(v - edges(control)[i])),
       same: explorer.base === base, explorer: app.explorerOpen, tag: control?.localName,
@@ -98,7 +107,7 @@ export async function openWindows(browser, options = {}) {
     sheet.textContent = '.loading{display:none}'
     app.shadowRoot.append(sheet)
     await loadStudios()
-    app.toggleExplorer()
+    if (!app.explorerOpen) app.toggleExplorer()
     await app.updateComplete
     window.explorer = app.shadowRoot.querySelector('settings-explorer')
     await explorer.updateComplete
@@ -165,7 +174,7 @@ export const cases = [
   { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
   { key: 'warp', scene: { space: 'Vortex' }, found: 'warp' },
   { key: 'sugar', scene: { liquid: 'Kool-Aid' }, found: 'sugar' },
-  // The switch that brings these back is in an app, not in Simulation.
+  // The switch that brings these back is in an app, not in Explorer.
   { key: 'floodBase', scene: { worksEnabled: true, fallDirection: 1, hardFloor: false }, found: 'worksEnabled', name: 'HEADWORKS', hint: /Turn off HEADWORKS/ },
   { key: 'roofWorkers', scene: { region: 'Power station', resortEnabled: true, hallBypass: false, hallBays: 3 }, found: 'resortEnabled', name: 'Riveria', hint: /removes the station roof/ },
   { key: 'roofInterval', scene: { region: 'Power station', resortEnabled: false, hallBypass: false, hallBays: 3, hallCut: 50 }, found: 'hallCut', name: 'Liminal Spaces', hint: /removes the station roof/ },
@@ -247,6 +256,7 @@ export async function checkJumpOrder(browser) {
     const app = document.querySelector('window-fixture')
     const press = async (key) => { jump.field = key; await jump.updateComplete; pressJump() }
     const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+    const lands = (key) => { const control = document.querySelector('setting-spotlight')?.control; return [control?.param, control?.key, control?.field].includes(key) }
     const wrong = []
     for (const [slow, id] of [['flow', 'designer'], ['audioMixFallsMute', 'mixer']]) {
       // Hold the first window's unfolding until the second jump is done.
@@ -256,7 +266,7 @@ export async function checkJumpOrder(browser) {
       customElements.get('studio-window').prototype.expand = async function () { if (this.id === id) await held; return own.call(this) }
       await press(slow)
       await wait(50)
-      await press('whirlSpeed')
+      await press('dropTaper')
       await wait(600)
       const before = document.querySelector('setting-spotlight')?.control
       release()
@@ -265,7 +275,7 @@ export async function checkJumpOrder(browser) {
       const focused = []
       for (let el = document.activeElement; el; el = el.shadowRoot?.activeElement) focused.push(el)
       if (!before || after !== before) wrong.push(`${slow} took the ring from a later jump`)
-      if (!focused.some((el) => el.localName === 'flow-inspector')) wrong.push(`${slow} took the keyboard from a later jump`)
+      if (!focused.some((el) => el.id === 'droplets')) wrong.push(`${slow} took the keyboard from a later jump`)
       customElements.get('studio-window').prototype.expand = own
     }
     // The Orrery looks on several pages. A later jump ends the search.
@@ -273,14 +283,14 @@ export async function checkJumpOrder(browser) {
     const turnToKey = orrery.turnToKey
     let pages = 0
     orrery.turnToKey = function (key) {
-      if (!pages++) void press('whirlSpeed')
+      if (!pages++) void press('dropTaper')
       return turnToKey.call(this, key)
     }
     await press('orreryYear')
     await wait(1500)
     orrery.turnToKey = turnToKey
     if (pages !== 1) wrong.push(`the Orrery turned ${pages} pages after a later jump`)
-    if (document.querySelector('setting-spotlight')?.control?.param !== 'whirlSpeed') wrong.push('the Orrery took the ring from a later jump')
+    if (!lands('dropTaper')) wrong.push('the Orrery took the ring from a later jump')
     // The same jump from another window opens the setting without a ring.
     document.querySelector('setting-spotlight')?.remove()
     app.foreground = 'designer'

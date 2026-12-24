@@ -33,7 +33,7 @@ const bundle = await build({
       }
       firstUpdated() {
         this.canvas = this.shadowRoot.querySelector('canvas')
-        this.panel = false
+        this.explorerOpen = false
         if (this.hasAttribute('sources')) this.sourceClock()
         else this.lab.settings = { ...defaults, audioEuclid: 32, audioSynth: 40, audioBeat: 22,
           rateA: 0.54, depthA: 20, routes: { wind: 1 }, effectChains:{ Master:['EQ','Glue','Tape','Converter'] } }

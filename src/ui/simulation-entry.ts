@@ -43,7 +43,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   return
 }
 
-/** The control to show for a setting in Simulation. While another setting
+/** The control to show for a setting in Explorer. While another setting
  * takes it out of play, that one is the way in, and the hint says why. */
 export function simulationEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
   const found = gate(key, s)
@@ -51,7 +51,7 @@ export function simulationEntry(key: Field, s: Settings): { focus: Field; hint?:
   return { focus: key }
 }
 
-/** The app that has taken a Simulation setting over, and holds the choice
+/** The app that has taken over a setting of the scene, and holds the choice
  * that gives it back. */
 export function takenOver(key: Field, s: Settings) {
   if (!inSimulation(key)) return
@@ -59,7 +59,7 @@ export function takenOver(key: Field, s: Settings) {
   return inSimulation(focus) ? undefined : instrumentFor(focus, s)
 }
 
-/** Whether a switch that only Simulation has, such as Hard floor, keeps a
+/** Whether a switch that only Explorer has, such as Hard floor, keeps a
  * setting idle. The way in is then there, not in the app that owns it. */
 export function heldInSimulation(key: Field, s: Settings) {
   if (!inSimulation(key)) return false

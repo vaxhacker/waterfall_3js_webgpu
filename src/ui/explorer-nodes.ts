@@ -3,6 +3,7 @@ import { macroLabel } from '../sim/macros'
 import type { Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import type { Field } from './fields'
+import { sectionHint } from './parameter-help'
 import { missingInsert } from './setting-availability'
 import { shortLabel } from './setting-facts'
 import { folderTrail, SettingTree, type SettingFolder } from './setting-tree'
@@ -82,6 +83,7 @@ class FolderNode implements ExplorerNode {
   readonly count: number | undefined
   readonly filled: boolean
   readonly trailing: boolean
+  readonly tip: string | undefined
   private inside?: readonly ExplorerNode[]
   constructor(readonly folder: Folder, private readonly scene: Settings, private readonly single: boolean) {
     this.id = folder.id
@@ -90,6 +92,8 @@ class FolderNode implements ExplorerNode {
     this.count = folder.count
     this.filled = single && !!folder.filled
     this.trailing = !!folder.trailing
+    // Beside the tree the settings themselves say it.
+    this.tip = single ? sectionHint(folder.label, 'group') : undefined
   }
   get unused() {
     return this.folder.unused

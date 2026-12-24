@@ -13,6 +13,8 @@ export interface TreeNode {
   /** Quiet text after the label, such as a state. */
   readonly note?: string | undefined
   readonly count?: number | undefined
+  /** What is in it, for the hint over its row. */
+  readonly tip?: string | undefined
   /** The node has a body, supplied by the owner in the slot named `id`. */
   readonly filled?: boolean | undefined
   /** Its body goes below its children, not above them. */
@@ -295,7 +297,7 @@ export class TreeView extends LitElement {
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
           tabindex=${id === this.active ? 0 : -1}>
-        <div class="row" @click=${(e: Event) => this.press(e, node)}
+        <div class="row" data-tip=${node.tip ?? nothing} @click=${(e: Event) => this.press(e, node)}
           @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist, .action')) this.toggle(node) }}>
           <span class="twist">${folder ? icon('right', 14) : nothing}</span>${this.symbol?.(node) ?? nothing}
           <span class="label" id=${key} title=${this.picks ? label : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>
