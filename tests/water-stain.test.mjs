@@ -124,7 +124,7 @@ test('Random takes the water of the scene it draws, and only Remix and a lock ke
     const plain = roll(0, { wild }), stained = roll(.7, { wild })
     for (const key of keys) assert.equal(stained[key], waterStain.defaults[key], `${key} ${wild}`)
     assert.deepEqual(stained, plain, 'a seed gives the same scene from either river')
-    assert.equal(roll(.7, { wild, locks: ['Water'] }).stainTannin, .7)
+    assert.equal(roll(.7, { wild, locks: ['Falls & river'] }).stainTannin, .7)
   }
   assert.equal(roll(.7, { remix: true, currentIndex: 3 }).stainTannin, .7)
 })
