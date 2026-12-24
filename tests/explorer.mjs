@@ -1695,7 +1695,7 @@ async function details(browser, code, errors) {
       if (!control || !frame.checkVisibility()) return false
       const [a, b] = [frame, control].map((el) => el.getBoundingClientRect())
       return [control.param, control.field, control.dataset.setting].includes(field) && root.querySelector('aside setting-about')?.field === field
-        && ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(a[side] - b[side]) < 1)
+        && ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(a[side] - b[side]) < 1.5)
     }, field)
   }
   await framed('flow')
@@ -1715,6 +1715,38 @@ async function details(browser, code, errors) {
   await x.evaluate((el) => (el.style.width = '900px'))
   await page.evaluate(() => place(explorer(), 'World › Lightning', ['World']))
   await framed(undefined)
+  // A fold takes the box along, also when it opens again.
+  await page.evaluate(() => place(explorer(), 'World › Power station', ['World']))
+  const fold = x.locator('.settings settings-details').filter({ has: page.locator('flow-slider') }).first()
+  const heading = fold.locator('summary')
+  if (!(await fold.evaluate((el) => el.shadowRoot.querySelector('details').open))) await heading.click()
+  const within = fold.locator('flow-slider').first()
+  await within.locator('label').click()
+  const folded = await within.evaluate((el) => el.param)
+  await framed(folded)
+  await heading.click()
+  await framed(undefined)
+  await heading.click()
+  await framed(folded)
+  // One setting can have two controls here. The box is on the one in use.
+  await page.evaluate(() => place(explorer(), 'Fluid', ['Fluid']))
+  await x.evaluate(async (el) => {
+    const area = el.shadowRoot.querySelector('.settings')
+    for (let i = 0; i < 40; i++) { area.scrollTo(0, area.scrollHeight); await new Promise(requestAnimationFrame); await settle(folders(el)) }
+  })
+  const copies = x.locator('.settings flow-slider').and(page.locator(':visible')).filter({ has: page.locator('label', { hasText: /^Splash droplet size$/ }) })
+  assert.equal(await copies.count(), 2)
+  for (const at of [1, 0, 1]) {
+    await copies.nth(at).locator('label').click()
+    await framed('splashSize')
+    await page.waitForFunction((at) => {
+      const all = []
+      const visit = (root) => { for (const el of root.querySelectorAll('*')) { if (el.param === 'splashSize' && el.localName === 'flow-slider') all.push(el); if (el.shadowRoot) visit(el.shadowRoot) } }
+      const settings = explorer().shadowRoot.querySelector('.settings')
+      visit(settings)
+      return settings.querySelector('setting-frame').control === all[at]
+    }, at)
+  }
   await x.evaluate((el) => el.reveal('flow'))
   await framed('flow')
   // A neighbor becomes the subject and gets the keyboard.

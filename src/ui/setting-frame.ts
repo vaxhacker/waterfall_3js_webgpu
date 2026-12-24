@@ -4,18 +4,24 @@ import type { Field } from './fields'
 import { wholeControl } from './reveal'
 import styles from './styles/setting-frame.css'
 
-/** The control of a setting in here, however deep. One that is folded away
- * only counts if no other shows. */
+/** How long the size has to rest before a control that is missing is looked for again. */
+const pause = 100
+/** The outline needs this much room above the first control. */
+const edge = 1
+
+/** On show and still for this setting. What is in a closed fold keeps its
+ * size, so a size alone says little. */
+const shows = (el: HTMLElement | undefined, field: Field): el is HTMLElement =>
+  !!el?.isConnected && controlField(el) === field && el.checkVisibility()
+
+/** The first control of a setting that shows in here, however deep. */
 function controlOf(field: Field, root: ParentNode): HTMLElement | undefined {
-  let folded: HTMLElement | undefined
-  for (const el of root.querySelectorAll<HTMLElement>('*')) {
-    const own = el instanceof HTMLElement && controlField(el) === field
-    const found = own ? el : el.shadowRoot ? controlOf(field, el.shadowRoot) : undefined
-    if (!found) continue
-    if (found.getClientRects().length) return found.dataset.setting === field ? wholeControl(found, field) : found
-    folded ??= found
+  for (const el of root.querySelectorAll('*')) {
+    if (el instanceof HTMLElement && shows(el, field)) return el
+    const inside = el.shadowRoot && controlOf(field, el.shadowRoot)
+    if (inside) return inside
   }
-  return folded
+  return
 }
 
 /** A box that stays on the control of one setting, to show which one is being
@@ -24,15 +30,22 @@ function controlOf(field: Field, root: ParentNode): HTMLElement | undefined {
  * A jump ends with a setting-spotlight instead, which leaves by itself. */
 export class SettingFrame extends LitElement {
   static override styles = styles
-  static override properties = { field: {}, view: { attribute: false } }
+  static override properties = { field: {}, used: { attribute: false }, view: { attribute: false } }
   /** The setting to frame, if any. */
   declare field: Field | undefined
+  /** The control someone used last. A setting can have several in one view. */
+  declare used: HTMLElement | undefined
   /** What the element around it shows. Another value looks for the control again. */
   declare view: unknown
+
+  /** The control that was found, and all of it that someone sees. */
+  private found: HTMLElement | undefined
   private control: HTMLElement | undefined
+
   private frame = 0
+  private timer: ReturnType<typeof setTimeout> | undefined
   // Growing lists, folds and columns all change the size of one of the two.
-  private readonly sizes = new ResizeObserver(() => this.place())
+  private readonly sizes = new ResizeObserver(() => this.resized())
 
   override connectedCallback() {
     super.connectedCallback()
@@ -42,31 +55,52 @@ export class SettingFrame extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback()
     cancelAnimationFrame(this.frame)
+    clearTimeout(this.timer)
     this.sizes.disconnect()
-    this.control = undefined
+    this.found = this.control = undefined
   }
   protected override updated() {
-    this.watch(undefined)
     // The controls beside it may still be on their way.
     cancelAnimationFrame(this.frame)
-    this.frame = requestAnimationFrame(() => this.place())
+    this.frame = requestAnimationFrame(this.look)
   }
-  private watch(control: HTMLElement | undefined) {
-    if (control === this.control) return
-    if (this.control) this.sizes.unobserve(this.control)
-    this.control = control
-    if (control) this.sizes.observe(control)
+
+  private resized() {
+    const { field } = this
+    if (!field) return
+    if (shows(this.found, field)) this.place()
+    // A control that was on show may just have been drawn anew.
+    else if (this.hasAttribute('shown')) this.look()
+    else {
+      // Looking through a long list is too slow for every step of a drag.
+      clearTimeout(this.timer)
+      this.timer = setTimeout(this.look, pause)
+    }
+  }
+  /** Find the control: the one in use, the one framed so far, or the first. */
+  private readonly look = () => {
+    const { field, used, found, parentElement: area } = this
+    clearTimeout(this.timer)
+    const next = !field || !area ? undefined
+      : shows(used, field) ? used
+        : shows(found, field) ? found : controlOf(field, area)
+    const control = next && field && next.dataset.setting === field ? wholeControl(next, field) : next
+    this.found = next
+    if (control !== this.control) {
+      if (this.control) this.sizes.unobserve(this.control)
+      this.control = control
+      if (control) this.sizes.observe(control)
+    }
+    this.place()
   }
   private place() {
-    const { field, parentElement: area } = this
-    if (!area) return
-    // A control that was folded away has only now got its size.
-    if (!this.hasAttribute('shown') || !this.control?.getClientRects().length) this.watch(field && controlOf(field, area))
-    const box = this.control?.getBoundingClientRect()
-    this.toggleAttribute('shown', !!box?.width)
-    if (!box?.width) return
+    const { control, parentElement: area } = this
+    this.toggleAttribute('shown', !!control)
+    if (!control || !area) return
     const { left, top } = area.getBoundingClientRect()
-    Object.assign(this.style, { left: `${box.left - left}px`, top: `${box.top - top}px`, width: `${box.width}px`, height: `${box.height}px` })
+    const box = control.getBoundingClientRect()
+    const y = Math.max(edge, box.top - top)
+    Object.assign(this.style, { left: `${box.left - left}px`, top: `${y}px`, width: `${box.width}px`, height: `${box.bottom - top - y}px` })
   }
 }
 customElements.define('setting-frame', SettingFrame)
