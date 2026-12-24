@@ -1,8 +1,11 @@
-import { html, literal } from 'lit/static-html.js'
+import { html, literal, unsafeStatic } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
+import type { AppDefinition, AppNeed } from './app-definition'
 import type { AppId } from './app-directory'
+import { properties } from './app-properties'
+import { type DefinedApp, definitionOf } from './apps'
 import type { Preview } from './browser'
 import type { Broadcast } from './broadcast'
 import type { VideoFeed } from '../gpu/video-monitor'
@@ -98,8 +101,6 @@ const elements = {
   droplets: literal`droplet-studio`,
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
-  opium: literal`opium-studio`,
-  frondz: literal`frondz-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
   beamz: literal`beamz-studio`,
@@ -115,7 +116,7 @@ const elements = {
   spirit: literal`spirit-studio`,
   didgeridoo: literal`wind-drone`,
   panford: literal`pan-ford-studio`,
-} satisfies Record<InstrumentId, ReturnType<typeof literal>>
+} satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
 
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
@@ -239,8 +240,19 @@ export class InstrumentView extends AudioPanel {
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
     </section>`
   }
+  private defined({ element, needs }: AppDefinition) {
+    const all: Record<AppNeed, unknown> = {
+      live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
+      readTerrain: this.readTerrain, rig: this.rig, sceneName: this.sceneName, watchVideo: this.watchVideo,
+    }
+    const tag = unsafeStatic(element)
+    return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
+      ${properties(Object.fromEntries(needs.map((need) => [need, all[need]])))}></${tag}>`
+  }
   private instrument() {
-    const tag = elements[this.app]
+    const definition = definitionOf(this.app)
+    if (definition) return this.defined(definition)
+    const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -248,9 +260,6 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'opium' || this.app === 'frondz') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
-      .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`

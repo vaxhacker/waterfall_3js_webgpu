@@ -1,4 +1,5 @@
 import type { AppId } from './app-directory'
+import { definedNotes } from './apps'
 
 type AppNote = {
   readonly tags: readonly [string, string, string]
@@ -13,6 +14,7 @@ function note(tags: AppNote['tags'], use: string, lore: string): AppNote {
 /** Each field guide entry pairs an operation the app supports with a fictional
  * detail from the Waterfall Co. Keep the fiction out of keyword matching. */
 export const appNotes = {
+  ...definedNotes,
   designer: note(['water', 'shape', 'spray'],
     'Shape the lip, split the curtain into ribbons and watch the survey drawing respond.',
     'A damp blueprint from the first Waterfall Co. proving ground.'),
@@ -71,12 +73,6 @@ export const appNotes = {
   growroom: note(['nature', 'plants', 'growth'],
     'Plant the banks, set the canopy and train vines up the scenery.',
     'A seed lodged in a drainpipe. By May the greenhouse had moved outside.'),
-  opium: note(['nature', 'flowers', 'growth'],
-    'Plant poppies on both banks and take them from bud to dry pod.',
-    'A paper seed packet left in the gauge house. Nobody remembers sowing it.'),
-  frondz: note(['nature', 'trees', 'wind'],
-    'Plant six kinds of palm by the water, shape their crowns and send wind through them.',
-    'A postcard of the falls with a palm on it. There were no palms there then.'),
   campfire: note(['nature', 'fire', 'light'],
     'Set the fire, shape the flames and tune the sparks, smoke and steam.',
     'Troop 32 earned its last badge drying socks in the spray.'),
