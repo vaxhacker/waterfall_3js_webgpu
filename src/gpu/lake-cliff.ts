@@ -1,4 +1,4 @@
-import { bedHeight, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
+import { bedHeight, capFoot, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
 import { machineExcavated } from '../sim/machines'
 import { authoredSettings, copySettings, type Settings } from '../sim/settings'
 import type { Finish } from './architecture'
@@ -83,22 +83,30 @@ function heights(form: CliffForm, along: number, depth: number, preview: boolean
 
 export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
   const s = landSettings(scene), form = cliffForm(s), veer = cliffVeer(form), across = columns(form, preview)
-  const back = [0.08, 0.3, 0.7, 1.4, 2.5, 4.2, 7]
-  let rim = 0
-  // One column of the visible face, then the ground on top of it.
-  const face = across.map((along) => {
+  let rim = 0, deepest = 0
+  const walls = across.map((along) => {
     const { x, z, nx, nz } = form.spot(along), ground = form.top(x + 0.4 * nx, z + 0.4 * nz)
     const limit = ground - form.broken(along) * (1 - form.notch(along))
     const column = heights(form, along, s.depth, preview).map((y): Point => {
       const h = Math.min(y, limit), d = form.out(along, h)
+      if (h < capFoot) deepest = Math.min(deepest, d)
       return [x + nx * d, h, z + nz * d]
     })
     rim = column.length - 1
+    return column
+  })
+  // The meadow starts behind the deepest bowl and cave, or its end would stand
+  // in front of the wall. The strip along the edge reaches back as much farther.
+  const start = Math.max(0.7, 0.4 - deepest), behind = start - 0.7, last = 7 + behind
+  const back = [0.08, 0.3, 0.7, 1.4, 2.5, 4.2, ...(behind ? [4.2 + behind] : []), last]
+  // One column of the visible face, then the ground on top of it.
+  const face = walls.map((column, i) => {
+    const { nx, nz } = form.spot(across[i]!)
     const edge = column[rim]!, ix = -0.8 * nx, iz = -0.8 * nz - 0.35, n = Math.hypot(ix, iz)
     for (const d of back) {
       const px = edge[0] + (ix / n) * d, pz = edge[2] + (iz / n) * d
       // The last row goes under the meadow.
-      column.push([px, form.top(px, pz) - (d === 7 ? 0.15 : 0), pz])
+      column.push([px, form.top(px, pz) - (d === last ? 0.15 : 0), pz])
     }
     const end = column.at(-1)!
     column.push([end[0], -s.depth - 0.3, end[2]])
@@ -132,7 +140,7 @@ export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
       else tri(foot, p, q, OVERHANG, shade)
     }
   }
-  meadow(s, form, tri, preview)
+  meadow(s, form, tri, preview, start)
   core(s, form, tri)
   shelf(s, form, tri, preview)
   blocks(s, form, tri, preview)
@@ -145,8 +153,9 @@ function level(form: CliffForm, x: number, z: number): Point {
 }
 
 /** The ground behind the edge, as far back as a raised camera sees. It is one
- * sheet for the whole shore, so no bend leaves a gap in it. */
-function meadow(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
+ * sheet for the whole shore, so no bend leaves a gap in it. It begins `start`
+ * metres behind the shoreline. */
+function meadow(s: Settings, form: CliffForm, tri: Triangle, preview: boolean, start: number) {
   const far = -118, rim: { x: number, z: number }[] = []
   for (let along = -form.reach; along <= form.reach; along += 1) rim.push(form.spot(along))
   const land = [...rim, { x: rim.at(-1)!.x, z: far }, { x: rim[0]!.x, z: far }]
@@ -176,9 +185,9 @@ function meadow(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
   const down = walk(16, far, 40, 0.09).reverse()
   const spots = down.map((z) => across.map((x) => {
     const deep = inland(x, z)
-    if (deep < 0.7) return undefined
+    if (deep < start) return undefined
     // Near the edge it lies inside the rock.
-    const under = 0.07 * (1 - Math.min(1, Math.max(0, (deep - 4.2) / 1.6))) + 0.35 * Math.max(0, 2.6 - deep)
+    const under = 0.07 * (1 - Math.min(1, Math.max(0, (deep - start - 3.5) / 1.6))) + 0.35 * Math.max(0, 2.6 - deep)
     const point: Point = [x, form.top(x, z) - under, z]
     return { point, normal: level(form, x, z) }
   }))
