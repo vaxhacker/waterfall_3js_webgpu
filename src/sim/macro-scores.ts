@@ -571,7 +571,7 @@ export const scores: Readonly<Record<string, Score>> = {
   // Lost Property
   'Open All Winter': ['Last guest', 1, 2, -5, 3, 4, 6, -7, 8],
   'Boat Hire Closes at Six': ['One oar each', 1, 2, 3, -4, 5, 6, -7, 8],
-  'From the Next Bird Up': ['Mind the one behind', 1, 2, 4, 3, -5, 6, -7, 8],
+  'None of Them Look Up': ['Mind the one behind', 1, 2, 4, 3, -5, 6, -7, 8],
   'Do Not Shake the Lighthouse': ['Somebody shook it', 1, 2, 4, -3, 5, 6, -7, 8],
   'The Other Side of the Lilies': ['Room for one frog', 1, 2, -3, 4, 5, 6, -7, 8],
   'Down in Front': ['Sit down please', 1, 2, 3, -4, 5, 6, -7, 8],

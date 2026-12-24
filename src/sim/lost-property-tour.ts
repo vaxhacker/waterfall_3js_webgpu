@@ -80,9 +80,9 @@ export const scenes: ReelScene[] = [
     ['lava', 'fire', 'rowing boat', 'night', 'sine bass'],
   ),
   lost(
-    'From the Next Bird Up',
+    'None of Them Look Up',
     'Basalt needles · Scarlet macaws from above',
-    'Six metres below you a macaw crosses the river, and the next one is already on its way. None of them look up.',
+    'Five meters below you a macaw crosses the river, and the next one is already on its way.',
     'Falls',
     {
       audioTempo: 84,
