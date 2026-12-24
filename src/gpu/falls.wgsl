@@ -796,6 +796,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   }
   let photoWater=waterPart>0.&&photoSheet();
   let airy=select(0.,whiteLight(),photoWater);
+  let surging=select(0.,surgeAmount(),photoWater&&r.feed<0.);
   let section=waterSection(t,discharge);
   let thickness=fallingDepth(t,section,discharge);
   let volume=smoothstep(.008,.31,thickness)*select(.36,1.,r.source.x<.5);
@@ -1061,10 +1062,23 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
           whiteAir*=whiteSolid;
           let outline=select(smoothstep(.22,.5,alpha),smoothstep(.04,.8,alpha),inSheet);
           alpha=mix(alpha,sheet.white*outline,whiteSolid);
-          // The main sheet writes depth. A clear part would hide the skins
-          // behind it.
-          if(inSheet&&alpha<.3*whiteSolid){discard;}
         }
+        if(surging>0.){
+          if(inSheet){
+            let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
+            let cover=surge.cover*edge;
+            let pale=mix(.9*milk,1.05*whiteFoam,airy);
+            color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
+            whiteAir=mix(whiteAir,.55,cover); // like a thick column
+            alpha=max(alpha,cover);
+          }else{
+            // Thin outer skins would lay a haze over the fronts.
+            alpha*=1.-.4*(1.-bank)*surgeShare(surging,t);
+          }
+        }
+        // The main sheet writes depth. A clear part would hide the skins
+        // behind it.
+        if(airy>0.&&inSheet&&alpha<.3*whiteSolid){discard;}
       }
     }
     if(materialID==0. && g.airOptics.x>0.){

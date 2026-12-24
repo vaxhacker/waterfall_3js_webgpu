@@ -32,6 +32,7 @@ export async function checkEditorPlayback(page) {
   await button('Edit tour').click()
   // Its first scene flows in behind the editor.
   await page.waitForFunction(() => !document.querySelector('cascade-lab').tour.departing)
+  await transport('Play tour').waitFor() // It has not started yet.
   const original = await read()
   const library = host.locator('preset-browser')
   const choose = library.getByRole('button',{name:'Use Victoria Falls in cue 1',exact:true})
