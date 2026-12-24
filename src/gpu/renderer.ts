@@ -1158,6 +1158,10 @@ export class Renderer {
     screen.paint(device, { ...frame, sequoia, fine, pipeline: p.redwood,
       clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)
   }
+  /** A look of the scene or of a window is being compiled. */
+  get compiling() {
+    return !!this.looks.pending
+  }
   /** Mangroves, palm roots, moss, deer, redwoods or a look that is being compiled still have to catch up with the settings. */
   get growing() {
     return !!(this.treeRoots?.growing || this.moss?.growing || this.deer?.building || this.redwoods?.growing || this.christmas?.any && this.christmas.growing || this.looks.pending)
