@@ -66,7 +66,7 @@ fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(l
 // water lets through. body: what clean water adds. Return both for this water.
 struct StainWater {bed:vec3f,body:vec3f}
 fn stainWater(bed:vec3f,body:vec3f,path:f32,sun:f32)->StainWater{
-  let keep=1./(1.+max(g.stain.r,g.stain.b));
+  let keep=mix(1.,.3,g.stainForm.z)/(1.+max(g.stain.r,g.stain.b));
   return StainWater(bed*stainClear(path),body*keep+g.stainForm.z*stainDeep()*stainLight(sun));
 }
 
