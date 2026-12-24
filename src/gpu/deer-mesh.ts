@@ -3,7 +3,7 @@ import { bodyForms, pastRing } from './deer-body'
 import { DeerMesh, drawSkin, Form, type Mesh } from './deer-form'
 import { furOn } from './deer-fur'
 import { deerHead } from './deer-head'
-import { headForms } from './deer-head-forms'
+import { headForm } from './deer-head-forms'
 import { hooves } from './deer-hoof'
 import { markingsOf } from './deer-markings'
 import { rigOf, type Animal, type Point3 } from './deer-rig'
@@ -39,10 +39,6 @@ function body(animal: Animal, level: number): Mesh {
   return mesh.done()
 }
 
-/** The head an animal wears, and its size against the measured one. Eight of
- * the nine still borrow the doe's. */
-export const headOf = (animal: Animal) => ({ form: headForms['white-tail doe'], scale: rigOf(animal).skull / .3 })
-
 /** One piece of an animal. `level` runs from 0, the finest, to deerLevels - 1.
  * Only antlers have an age and a number of their own. */
 export interface SkinJob { part: 'body' | 'head' | 'antlers'; animal: Animal; level: number; age?: number; seed?: number }
@@ -53,7 +49,7 @@ export function makeSkin({ part, animal, level, age = 0, seed = 0 }: SkinJob): S
     const skin = body(animal, level), { hairs } = levels[level]!
     return hairs ? { ...skin, hairs: furOn(skin, hairs) } : skin
   }
-  if (part === 'head') return deerHead(headOf(animal).form, levels[level]!.head)
+  if (part === 'head') return deerHead(headForm(animal), levels[level]!.head)
   const mesh = new DeerMesh()
   antlers(animal, age, seed, level, mesh)
   return mesh.done()

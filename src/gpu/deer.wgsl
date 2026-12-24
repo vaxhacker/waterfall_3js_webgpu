@@ -7,7 +7,7 @@ struct DeerLook {
   coat:vec4f, // winter, color, spots, fur length
   state:vec4f, // wet, velvet, antler age, blink
   body:vec4f, // breath, place of the body
-  atlas:vec4f, // the joint of neck and skull on the standing animal, size of the head
+  atlas:vec4f, // the joint of neck and skull on the standing animal, size of the head against the doe's
   ring:vec4f, // up the neck at the ring, and how far along it the ring lies from the atlas
   spare:array<vec4f,2>, // height at the withers and size of the skull as modelled, and which way it heads
 }
@@ -30,9 +30,9 @@ fn deerChoose(id:u32){deer=herd.heads[id];}
  * centimetres before the ring, so that no line shows between them. */
 fn deerNeck(id:u32,p:vec3f,n:vec3f,paint:vec3f,long:f32)->vec4f{
   let look=herd.looks[id];
-  let past=dot(p,look.ring.xyz)*look.atlas.w-look.ring.w;
+  let past=dot(p,look.ring.xyz)-look.ring.w;
   let face=smoothstep(.0,.07*look.atlas.w,past);
-  let coat=deerFur(id,look.atlas.xyz+p*look.atlas.w,n,mix(DEER_NECK,long,face));
+  let coat=deerFur(id,look.atlas.xyz+p,n,mix(DEER_NECK,long,face));
   return vec4f(mix(coat.rgb,deerDye(id,paint),face),coat.w);
 }
 

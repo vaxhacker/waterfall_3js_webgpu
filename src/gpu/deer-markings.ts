@@ -14,13 +14,13 @@ const { max, min, abs, hypot } = Math
 /** Markings lie on the animal and not on its muscles: `n` is the skin's
  * direction over a hand's breadth, so that no rib or shoulder gets a color. */
 export function markingsOf(animal: Animal) {
-  const { at, build: { upper: [wide, deep, long], trunk } } = rigOf(animal), barrel = barrelOf(animal), past = pastRing(animal)
+  const { at, build: { upper: [wide, deep, long], trunk, switch: tuft, mane } } = rigOf(animal), barrel = barrelOf(animal), past = pastRing(animal)
   const hip = at.thighL, pin: Point3 = [hip[0] - .03 * wide, hip[1] - .01 * deep, hip[2] - .13 * long], elbow = at.forearmL, hock = at.shankL, knee = at.cannonL
-  const red = animal.kind === 'Red deer', fallow = animal.kind === 'Fallow deer', first = trunk[0]![0], [, ty, tz] = at.tail1
+  const red = animal.kind === 'Red deer', fallow = animal.kind === 'Fallow deer', first = trunk[0]![0], [, ty, tz] = at.tail1, tip = at.tail2[1] - .165 * tuft * deep
   return ([px, y, z]: Point3, [nx, ny, nz]: Point3): Marking => {
     const x = abs(px), out = px < 0 ? -nx : nx, { middle, half, above, below } = barrel(max(first, z))
     const up = (y - middle) / (y > middle ? above : below), across = x / half, turn = Math.atan2(up, across) / (Math.PI / 2)
-    const down = Math.max(0, middle + above - y) + .45 * x
+    const down = middle + above - y + .45 * x
     const body = smooth(1.5, 1.15, hypot(up, across)) * smooth(first - .06, first + .02, z)
     const tail = smooth(tz + .015 * wide, tz - .015 * wide, z) * smooth(ty + .02, ty - .02, y) * smooth(.075 * wide, .05 * wide, x) * smooth(pin[1] - .27 * deep, pin[1] - .2 * deep, y)
 
@@ -34,13 +34,18 @@ export function markingsOf(animal: Animal) {
     const spot = hypot(x / (red ? .115 * wide : .095 * wide), (y - pin[1] + (red ? .02 : .055) * deep) / ((red ? .15 : .13) * deep))
     const seat = smooth(1.15, .85, spot) * smooth(.15, .6, -nz)
     const slit = smooth(.85, .98, -nz) * smooth(hip[1] - .3 * deep, hip[1] - .2 * deep, y) * smooth(pin[1] + .03, pin[1] - .03, y) * smooth(.09 * wide, .05 * wide, x)
-    const under = tail * max(smooth(-.1, .5, nz), smooth(.018 * wide, .028 * wide, x))
-    const white = red || fallow ? max(.8 * belly, .55 * behind, .4 * before, seat * (1 - tail), fallow ? under : 0) : max(belly, behind, .8 * before, slit, under)
+    // The tail is white below and along its edges, and a white-tail's to the tip.
+    const under = tail * max(smooth(-.1, .5, nz), smooth(.018 * wide, .028 * wide, x), fallow ? 0 : smooth(tip + .07 * deep, tip + .03 * deep, y))
+    // A fallow's spots run together into a line along the lower flank.
+    const flank = fallow ? .9 * body * smooth(.075, .04, abs(turn + .3 + .05 * Math.sin(41 * z))) * smooth(elbow[2] + .01, elbow[2] - .06, z) * smooth(hip[2] + .02 * long, hip[2] + .1 * long, z) : 0
+    const white = red || fallow ? max(flank, .8 * belly, .55 * behind, .4 * before, seat * (1 - tail), fallow ? under : 0) : max(belly, behind, .8 * before, slit, under)
 
     // The back is darker than the flanks, and darkest along the spine.
     const spine = body * smooth(.86, .98, turn), back = body * smooth(.25, .95, turn), neck = smooth(at.neck1[1], at.neck2[1], y) * smooth(-.2, -.8, nz) * smooth(0, .1, -past(px, y, z))
     const rim = smooth(.5, 0, abs(spot - 1.12) / .3) * smooth(.1, .5, -nz) * (1 - tail) * smooth(.25, .6, x / (.1 * wide))
-    const dark = fallow ? max(.85 * spine, .16 * back, .9 * rim, tail * (1 - under)) : max(.45 * spine, .3 * back, .3 * neck, red ? .55 * rim : 0, .25 * tail * (1 - under))
+    // The mane of a stag is darker than his flanks, most of all at the throat.
+    const shaggy = red && mane > .03 ? .5 * smooth(at.neck1[2] - .16 * long, at.neck1[2] + .06 * long, z) * smooth(elbow[1], elbow[1] + .15 * deep, y) * smooth(0, -.12, past(px, y, z)) : 0
+    const dark = fallow ? max(.85 * spine, .16 * back, .9 * rim, tail * (1 - under)) : max(.45 * spine, .3 * back, .3 * neck, red ? .55 * rim : 0, shaggy, .25 * tail * (1 - under))
     return { white: min(1, white), dark: min(1, dark) * (1 - .8 * white), down }
   }
 }

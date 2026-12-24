@@ -51,11 +51,11 @@ function midStep(deer: Deer, stride: number): { path: Path; gone: number } {
 
 /** How watchful a deer is just now, from 0 to 1, and where it looks. Every
  * nine seconds or so it may lift its head. Raising Watchfulness only adds
- * such moments, each deer has its own, and no two fall together. */
+ * such moments, and each deer has its own. */
 function watching(seed: number, time: number, often: number) {
   const every = 7.5 + 4 * chance(seed, 1), at = time / every + 40 * seed, n = floor(at), t = (at - n) * every
   const wakes = smooth(-.08, .08, 1.08 * often - chance(seed, n, 2) * .98 - .02), stays = 3 + 3 * chance(seed, n, 3)
-  const up = wakes * smooth(0, .45, t) * (1 - smooth(stays, stays + 1.3, t))
+  const up = wakes * smooth(0, .55, t) * (1 - smooth(stays, stays + 1.3, t))
   // The head turns in one quick go, and once more while it listens.
   const first = 1.5 * chance(seed, n, 4) - .75, then = 1.5 * chance(seed, n, 5) - .75
   return { up, left: up * (first + (then - first) * smooth(.45 * stays, .45 * stays + .35, t)) }
@@ -66,9 +66,8 @@ const flick = (seed: number, time: number, every: number, lasts: number) => {
   return t > 0 && t < lasts ? sin(PI * t / lasts) : 0
 }
 
-/** What a deer does at a moment. MOVEMENT's part: this is a first version. It
- * must depend on its arguments alone, so that pause, reverse, photos and tours
- * agree. At Movement 0 it holds perfectly still. */
+/** What a deer does at a moment. It depends on its arguments alone, so that
+ * pause, reverse, photos and tours agree. At Movement 0 it holds still. */
 export function deerMotion(deer: Deer, s: Settings, time: number): DeerPose {
   const { seed, stance, size } = deer, busy = s.deerMovement, base = stances[stance], stride = strideOf(deer), rig = rigOf(deer.animal), tall = rig.at.bladeL[1] / .865
   const { path, gone } = busy > 0 ? progress(deer, time, stride) : midStep(deer, stride)

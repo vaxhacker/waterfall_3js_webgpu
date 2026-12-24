@@ -28,7 +28,7 @@ fn deerSpotted(id:u32,p:vec3f,n:vec3f,down:f32,pixel:f32)->f32{
   let size=mix(.15,.27,hash(k+5.3));
   let soft=max(.07,pixel/cell);
   let one=1.-smoothstep(size-soft,size+soft,length((q-middle)*vec2f(.8,1.)));
-  let bounds=smoothstep(.50,.62,p.y/tall)*(1.-smoothstep(.98,1.08,p.y/tall))*step(0.,q.y)*(1.-smoothstep(.5,.85,abs(n.z)));
+  let bounds=smoothstep(.50,.62,p.y/tall)*(1.-smoothstep(.98,1.08,p.y/tall))*step(0.,q.y)*(1.-smoothstep(.42,.7,abs(n.z)));
   return one*bounds*sat(look.coat.z)*select(1.-.85*look.coat.x,1.-.6*look.coat.x,fawn);
 }
 /** Pigment at a point of the standing animal, with its markings. */
@@ -91,7 +91,7 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
   let paint=deerPigment(s.id,s.rest,s.restNormal,s.skin.y,s.skin.z,s.skin.w,s.pixel)*ground*max(.25,1.+streak);
   let n=normalize(s.n+cross(s.n,normalize(s.lay.xyz))*dot(grain,vec3f(.45,.35+.5*wet,.18)));
   let open=deerOpen(s.skin.x,s.n)*(.82+.36*(grain.y+.5));
-  return DeerPaint(paint,n,mix(.72,.38,wet),open,.22,vec3f(0.),.34+.6*wet,.35*wet);
+  return DeerPaint(paint,n,mix(.72,.38,wet),open,.22,vec3f(0.),.17+.77*wet,.35*wet);
 }
 /** One hair of the body, in the light of the skin it stands on. Only its tip
  * lets some of the sun through, which draws a bright edge against the light. */

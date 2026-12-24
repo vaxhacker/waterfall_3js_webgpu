@@ -4,7 +4,8 @@ import { deerLimit, deerRoles } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { headUniforms } from './deer-head'
-import { deerLevels, headOf } from './deer-mesh'
+import { headForm } from './deer-head-forms'
+import { deerLevels } from './deer-mesh'
 import { deerMotion } from './deer-motion'
 import { poseFloats, solvePose, type DeerPose } from './deer-pose'
 import { jointIndex, rigOf } from './deer-rig'
@@ -72,22 +73,22 @@ export class DeerHerd {
     for (const [i, deer] of this.deer.entries()) {
       const pose = poses?.[i] ?? deerMotion(deer, s, time), { animal, seed, size } = deer, rig = rigOf(animal)
       solvePose(rig, pose, this.data, i * poseFloats, size)
-      const { at: { head: atlas }, ring: { middle, axis } } = rig, { form, scale } = headOf(animal)
+      const { at: { head: atlas }, ring: { middle, axis }, skull } = rig
       this.data.set([
         deerKinds.indexOf(animal.kind), deerRoles.indexOf(animal.role), seed, size,
         s.deerWinter, s.deerColor, s.deerSpots, s.deerFur,
         s.deerWet, s.deerVelvet, this.antlers, pose.blink,
         pose.breath, pose.x, pose.y, pose.z,
-        ...atlas, scale,
+        ...atlas, skull / .3,
         ...axis, middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
-        rig.at.bladeL[1], rig.skull, Math.sin(pose.heading), Math.cos(pose.heading),
+        rig.at.bladeL[1], skull, Math.sin(pose.heading), Math.cos(pose.heading),
       ], looksAt + lookFloats * i)
       // The head is modelled about its atlas, so its frame is the joint and the way there.
       const m = this.data.subarray(i * poseFloats + 12 * jointIndex.head)
       const frame = new Matrix4().set(m[0]!, m[1]!, m[2]!, m[3]!, m[4]!, m[5]!, m[6]!, m[7]!, m[8]!, m[9]!, m[10]!, m[11]!, 0, 0, 0, 1)
-        .multiply(new Matrix4().makeTranslation(...atlas)).multiply(new Matrix4().makeScale(scale, scale, scale))
+        .multiply(new Matrix4().makeTranslation(...atlas))
       const [up, left] = pose.gaze, [l, r] = pose.ears
-      this.data.set(headUniforms(form, frame.elements, {
+      this.data.set(headUniforms(headForm(animal), frame.elements, {
         gaze: [-left, up, left, up], ears: [...l, ...r], lids: [pose.blink, pose.blink], jaw: pose.jaw, breath: pose.breath,
         winter: s.deerWinter, chance: seed, pupils: pose.head[0], shine: 0,
       }), headsAt + headFloats * i)
