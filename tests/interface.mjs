@@ -1374,6 +1374,44 @@ const equations = bench(async (page) => {
     for (const frames of positions) assert.deepEqual(frames, positions[0])
     if (name === 'Waterfall') assert.ok(positions[0][0] > 0)
   }
+  await math.evaluate((panel) => {
+    window.tuned = []
+    panel.addEventListener('tune', (event) => window.tuned.push(event.detail))
+  })
+  const tuned = () => page.evaluate(() => window.tuned.splice(0))
+  /** The middle of a figure's canvas, once it is scrolled into view. */
+  const middle = async (topic, id) => {
+    await tab(topic).click()
+    const canvas = math.locator('live-plot canvas').nth(id)
+    await canvas.scrollIntoViewIfNeeded()
+    const box = await canvas.boundingBox()
+    return { canvas, x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const touch = await page.context().newCDPSession(page)
+  for (const topic of ['Waves', 'Combustion']) {
+    const { canvas, x, y } = await middle(topic, 0)
+    await page.mouse.click(x, y)
+    await touch.send('Input.synthesizeTapGesture', { x, y, gestureSourceType: 'touch' })
+    assert.deepEqual(await tuned(), [], topic + ': a press or a tap changes nothing')
+    await touch.send('Input.synthesizeScrollGesture', { x, y, yDistance: -90, gestureSourceType: 'touch' })
+    assert.ok(await math.getByRole('tabpanel').evaluate((pane) => pane.scrollTop) > 0, topic + ' scrolls under a finger')
+    assert.deepEqual(await tuned(), [], topic + ': a swipe that scrolls changes nothing')
+    await math.getByRole('tabpanel').evaluate((pane) => { pane.scrollTop = 0 })
+    const start = await math.evaluate((panel) => ({ phase: panel.base.phase, warmth: panel.base.warmth }))
+    const key = topic === 'Waves' ? 'phase' : 'warmth'
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y, { steps: 6 })
+    assert.notEqual((await tuned()).at(-1)[key], start[key], topic + ' follows a drag')
+    await canvas.dispatchEvent('pointercancel', { pointerId: 1, isPrimary: true })
+    assert.deepEqual(await tuned(), [{ [key]: start[key] }], topic + ': a drag that is taken away puts the value back')
+    await page.mouse.up()
+    assert.deepEqual(await tuned(), [])
+  }
+  const map = await middle('Space', 1)
+  await page.mouse.click(map.x, map.y)
+  assert.deepEqual((await tuned()).map((patch) => Object.keys(patch)), [['juliaX', 'juliaY']], 'A press on the map chooses a point')
+  await tab('Waterfall').click()
   await tab('Waterfall').press('Home')
   await tab('Overview').press('ArrowRight')
   assert.equal(await tab('Waves').getAttribute('aria-selected'), 'true')
