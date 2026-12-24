@@ -40,4 +40,4 @@ app-preview {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tile:hover .face { box-shadow: 0 0 0 2px var(--sheet-mark, var(--desk-pick, var(--aqua))); }
+.tile:hover .face { filter: brightness(1.2); }

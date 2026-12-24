@@ -30,6 +30,7 @@ export class AppShowcase extends LitElement {
     if (changes.has('look')) this.glide = 0
   }
   private move(e: PointerEvent) {
+    if (!this.look || !('app' in this.look)) return
     const { top, height } = (e.currentTarget as Element).getBoundingClientRect()
     // The first and last sixth hold still, so both ends are easy to reach.
     this.glide = Math.min(1, Math.max(0, ((e.clientY - top) / height - 1 / 6) * 1.5))

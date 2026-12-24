@@ -292,9 +292,11 @@ export type AppFolder = {
   readonly tint: string
   /** One part without a label holds its apps directly. */
   readonly parts: readonly AppPart[]
+  /** Everything in it, always the same list. */
+  readonly apps: readonly AppId[]
 }
 const folder = (label: string, mark: AppId, tint: string, ...parts: [string, AppId[]][]): AppFolder =>
-  ({ label, mark, tint, parts: parts.map(([label, ids]) => ({ label, ids })) })
+  ({ label, mark, tint, parts: parts.map(([label, ids]) => ({ label, ids })), apps: parts.flatMap(([, ids]) => ids) })
 
 /** The folders of the Apps menu, in order. Every app is in one of them. */
 export const appFolders = [
@@ -317,7 +319,7 @@ export const appFolders = [
   folder('Mixing & automation', 'mixer', '#cdb4ff', ['', ['mixer', 'orbita', 'spectra', 'input', 'lfo', 'sensor']]),
   folder('System', 'interface', '#d5e2dd', ['', ['interface', 'history', 'widget', 'events', 'lisp', 'ditto', 'onair', 'legend', 'achievements', 'encascada']]),
 ]
-export const folderApps = ({ parts }: AppFolder) => parts.flatMap(({ ids }) => ids)
+export const folderApps = ({ apps }: AppFolder) => apps
 const places = new Map(appFolders.flatMap(folder => folder.parts.flatMap(part => part.ids.map(id => [id, { folder, part }] as const))))
 export const appPlace = (id: AppId) => places.get(id)!
 
