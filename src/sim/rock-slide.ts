@@ -58,9 +58,6 @@ const freeFall = new Set(['reach', 'breakup', 'fallWaist', 'fallFocus', 'fallSpr
 export const slideIdles = (key: string, s: SlideWorld & Pick<Settings, 'jetSpray'>) => freeFall.has(key) && slides(s) && !s.jetSpray
 export const slideLeads = 'This rests here. The water runs down rock, and the rock leads it.'
 export const slideRests = 'Modulation rests here. The water runs down rock that is cut to this width, so it only moves when you set it.'
-/** Why no source can move a setting in this scene, or nothing. */
-export const slideRest = (key: string, s: SlideWorld & Pick<Settings, 'jetSpray'>) =>
-  slideIdles(key, s) ? slideLeads : slideHolds(key, s) ? slideRests : ''
 
 /** Drops that fly where the lanes land. Only water splashes white. */
 export const slideDrops = (s: Settings, quality: number) =>

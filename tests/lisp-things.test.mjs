@@ -118,9 +118,11 @@ test('what does not fit is explained, and nothing changes', () => {
     ['(lfo :rate 2)', /Say which LFO first/], ["(lfo 'a 2)", /words with a colon/], ["(lfo 'a nil)", /words with a colon/], ["(lfo 'a :speed 2)", /There is no :speed here.*:rate/],
     ["(lfo 'a :rate 2 :depth)", /^:depth needs a value/], ["(lfo 'a :rate :over 4)", /^:rate needs a value/], ["(lfo 'a :over 4)", /Say what should move/],
     ["(lfo 'a :rate 2 :over 900)", /up to 600/], ["(lfo 'a :rate 2 :over 'x)", /up to 600/], ["(lfo 'a :shape \"Saw\" :over 3)", /:shape can’t move gradually\. Leave out :over/], ["(track 'drone :mute t :over 3)", /:mute can’t move gradually/],
-    ["(lfo 'a :drives '(rock-height))", /can’t move rock-height\. Nothing changed/], ["(lfo 'a :drives '(mist sky))", /can’t move sky/], ["(lfo 'a :drives '(mist flwo))", /There is no flwo/], ["(lfo 'a :drives 3)", /:drives takes a list/], ["(lfo 'a :drives '(3))", /3 is none/],
-    ["(lfo 'a :amounts '((flow . 140)))", /flow takes an amount from -100 to 100%/], ["(lfo 'a :amounts '(flow mist))", /flow takes an amount/], ["(lfo 'a :amounts 40)", /:amounts takes a list/],
-    ["(lfo 'a :ranges '((flow :min 90)))", /:min takes 0 to 24 for flow/], ["(lfo 'a :ranges '((flow :min 9 :max 2)))", /:min can’t be above :max/], ["(lfo 'a :ranges '((flow :low 9)))", /A range has :min, :max, :scale, and :curve/], ["(lfo 'a :ranges '((flow :min)))", /:min takes/],
+    ["(lfo 'a :drives '(rock-height))", /can’t move rock-height\. Nothing changed/], ["(lfo 'a :drives '(mist sky))", /can’t move sky/], ["(lfo 'a :drives '(mist flwo))", /There is no flwo/], ["(lfo 'a :drives 3)", /3 is none/], ["(lfo 'a :drives '(3))", /3 is none/],
+    ["(lfo 'a :drives '((flow :amount 140)))", /:amount takes -100 to 100 for flow/], ["(lfo 'a :drives '(mist :amount -40))", /:amount goes in a list with its setting, such as '\(\(mist :amount -40\)\)/],
+    ["(lfo 'a :drives '((flow 40)))", /After flow come :amount, :min, :max, :curve, and :scale.*\(flow :amount -40\)/], ["(lfo 'a :drives '((flow . 40)))", /\(flow \. 40\) is none/], ["(lfo 'a :drives '((3 :amount 4)))", /3 is none/],
+    ["(lfo 'a :drives '((flow :min 90)))", /:min takes 0 to 24 for flow/], ["(lfo 'a :drives '((flow :min 9 :max 2)))", /:min can’t be above :max/], ["(lfo 'a :drives '((flow :low 9)))", /After flow come/], ["(lfo 'a :drives '((flow :min)))", /:min takes/],
+    ["(lfo 'a :amounts '((flow :amount 4)))", /There is no :amounts here/],
     ["(mist 40) (lfo 'a :rate 4 :drives '(mist)) (flow 99)", /flow takes/],
   ]) refuses(line, why, at)
   assert.deepEqual(at.routes, { flow: 1 })
@@ -139,46 +141,55 @@ test(':over moves the numbers, and says which parts it can’t', () => {
   assert.equal(run("(rate-a 4 :over 3) (lfo 'a :rate 2)").glides.size, 0)
   assert.equal(run("(track 'drone :level -30 :mute t :over 2)").glides.get('audioMixDroneDry').to, -30)
 })
-test('a list of settings connects those, and leaves everyone else alone', () => {
+test('the list of connections says everything, and leaves everyone else alone', () => {
+  const kept = { min: 5, max: 9, curve: 2, scale: 1.5 }
   const at = {
     ...still, routes: { flow: 1 | 2 | 16, mist: 1, wind: 2, bloom: 16 }, chainLanes: { flow: 2, bloom: 1 },
-    routeAmounts: { flow: { 1: -0.4, 2: 0.5, 16: 0.2 }, mist: { 1: 0.3 } }, routeRanges: { mist: { 1: { min: 5, max: 9, curve: 2, scale: 1.5 } }, flow: { 2: { min: 1, max: 2, curve: 1, scale: 1 } } },
+    routeAmounts: { flow: { 1: -0.4, 2: 0.5, 16: 0.2 }, mist: { 1: 0.3 }, ripple: { 1: 0.7, 2: 0.6 } }, routeRanges: { mist: { 1: kept }, ripple: { 1: kept, 4: kept }, flow: { 2: { ...kept, min: 1 }, 16: kept } },
   }
-  assert.equal(says("(lfo 'a :drives)", at), '(flow mist)')
+  assert.equal(says("(lfo 'a :drives)", at), '((flow :amount -40) (mist :amount 30 :min 5 :max 9 :curve 2 :scale 1.5))')
+  assert.equal(says("(lfo 'b :drives)", at), '((flow :amount 50 :min 1 :max 9 :curve 2 :scale 1.5) wind)')
+  // A plain name is 100% without a range, whatever was kept for it.
   const next = after("(lfo 'a :drives '(flow ripple))", at)
   assert.deepEqual(next.routes, { flow: 1 | 2 | 16, wind: 2, bloom: 16, ripple: 1 })
-  for (const part of ['routeAmounts', 'routeRanges', 'chainLanes']) assert.deepEqual(next[part], at[part])
-  // It is what the letters of the app do: connected again, its old amount and range count again.
-  assert.equal(says("(lfo 'a :drives '(flow mist))", next), 'LFO A moves flow (-40%), mist (30%, 5 to 9)')
+  assert.equal(says("(lfo 'a :drives)", next), '(flow ripple)')
+  assert.deepEqual([next.routeAmounts.flow, next.routeAmounts.ripple], [{ 1: 1, 2: 0.5, 16: 0.2 }, { 1: 1, 2: 0.6 }])
+  assert.deepEqual([next.routeRanges.flow, next.routeRanges.ripple], [at.routeRanges.flow, { 4: kept }])
+  assert.deepEqual(next.chainLanes, at.chainLanes)
   assert.deepEqual(after("(lfo 'a :drives nil)", at).routes, { flow: 2 | 16, wind: 2, bloom: 16 })
   assert.equal(says("(lfo 'a :drives nil)", at), 'LFO A moves nothing')
-  // One name, text, and names twice. The history gets no step for what is so already.
-  assert.deepEqual(after("(lfo 'c :drives 'flow)").routes, { flow: 4 })
-  assert.deepEqual(after('(lfo \'d :drives (list "Flow" \'flow \'rate-a))').routes, { flow: 8, rateA: 8 })
-  assert.deepEqual(run("(lfo 'a :drives (lfo 'a :drives))", at).patch, {})
+  // Text, one name, and names twice. The history gets no step for what is so already.
+  assert.deepEqual(run('(lfo \'d :drives (list "Flow" \'flow \'rate-a))').patch, { routes: { flow: 8, rateA: 8 } })
+  assert.deepEqual(run("(lfo 'c :drives 'flow)").patch, { routes: { flow: 4 } })
+  for (const id of 'abcd') assert.deepEqual(run(`(lfo '${id} :drives (lfo '${id} :drives))`, at).patch, {})
   assert.deepEqual(run("(lfo 'a :drives nil) (lfo 'a :drives '(flow mist))", { ...still, routes: { flow: 1, mist: 1 } }).patch, {})
-  // The width of falls that run down rock is held, as at the sockets.
-  const rock = m.presets.findIndex((_, i) => { const s = m.preset(i); return s.slideRun > 0 && !run("(lfo 'a :drives '(lip))", s).patch.routes })
-  assert.ok(rock >= 0)
-  refuses("(lfo 'a :drives '(lip))", /can’t move lip now\. Modulation rests here/, { ...m.preset(rock), routes: {} })
 })
-test('amounts and ranges change with the app’s own edit', () => {
+test('a connection has an amount and a range, as the app’s own edit makes them', () => {
   const at = after("(lfo 'a :depth 50 :drives '(flow mist))")
-  assert.equal(says("(lfo 'a :amounts)", at), '((flow . 100) (mist . 100))')
-  assert.equal(says("(lfo 'a :ranges)", at), 'nil')
-  const { chainLanes: _, ...edited } = { ...m.editMapping(at, { key: 'mist', bit: 1, amount: -0.4 }) }
-  assert.deepEqual(run("(lfo 'a :amounts '((mist . -40)))", at).patch, { routeAmounts: edited.routeAmounts })
-  assert.deepEqual(run("(lfo 'a :amounts '(mist -40))", at).patch, { routeAmounts: edited.routeAmounts })
+  const { chainLanes: _, routes, ...edited } = m.editMapping(at, { key: 'mist', bit: 1, amount: -0.4 })
+  assert.deepEqual(run("(lfo 'a :drives '(flow (mist :amount -40)))", at).patch, { routeAmounts: edited.routeAmounts })
+  const all = "'(flow (mist :amount -40) (wind :amount 60 :min -2 :max 2 :curve 1 :scale 1))"
+  assert.equal(says(`(lfo 'a :drives ${all}) (lfo 'a :drives)`, at).split('\n').at(-1), all.slice(1))
+  assert.equal(says(`(lfo 'a :drives ${all})`, at), 'LFO A moves flow, mist (-40%), wind (60%, -2 to 2)')
   // A range begins as it does in the app: from end to end, with the scale that fits the depth.
-  const ranged = after("(lfo 'a :ranges '((flow :min 2 :max 9)))", at)
-  assert.deepEqual(ranged.routeRanges, { flow: { 1: { min: 2, max: 9, curve: 1, scale: 2 } } })
-  assert.equal(says("(lfo 'a :ranges)", ranged), '((flow :min 2 :max 9 :scale 2 :curve 1) (mist))')
-  assert.deepEqual(after("(lfo 'a :ranges '((flow :max 12 :curve 2)))", ranged).routeRanges, { flow: { 1: { min: 2, max: 12, curve: 2, scale: 2 } } })
-  assert.deepEqual(after("(lfo 'a :ranges '(flow))", ranged).routeRanges, {})
-  assert.deepEqual(after("(lfo 'a :ranges nil)", ranged).routeRanges, {})
-  // Like the amount in the app, these connect too.
-  assert.deepEqual(after("(lfo 'b :amounts '((wind . 25)))", at).routes, { flow: 1, mist: 1, wind: 2 })
-  assert.deepEqual(after("(lfo 'a :amounts (mapcar (lambda (p) (cons (car p) (/ (cdr p) 4))) (lfo 'a :amounts)))", at).routeAmounts, { flow: { 1: 0.25 }, mist: { 1: 0.25 } })
+  const ranged = after("(lfo 'a :drives '((flow :min 2)))", at)
+  assert.deepEqual(ranged.routeRanges, { flow: { 1: { min: 2, max: 24, curve: 1, scale: 2 } } })
+  assert.equal(says("(lfo 'a :drives)", ranged), '((flow :amount 100 :min 2 :max 24 :curve 1 :scale 2))')
+  // It says everything, so what is left out does not stay from before.
+  assert.deepEqual(after("(lfo 'a :drives '((flow :max 12)))", ranged).routeRanges, { flow: { 1: { min: 0, max: 12, curve: 1, scale: 2 } } })
+  assert.deepEqual(after("(lfo 'a :drives '((flow :amount 30)))", ranged).routeRanges, {})
+  assert.deepEqual(after("(lfo 'a :drives (mapcar (lambda (x) (list x :amount 25)) '(flow mist)))", at).routeAmounts, { flow: { 1: 0.25 }, mist: { 1: 0.25 } })
+})
+test('what rests on a rock slide connects like the rest, and the answer says that it rests', () => {
+  const rock = after('(slide-run 3)')
+  const { lines, patch } = run("(lfo 'a :drives '(lip mist))", rock)
+  assert.deepEqual([patch, lines.map(({ text, note }) => [text, note])], [{ routes: { lip: 1, mist: 1 } }, [['LFO A moves lip, mist', 'lip rests while the water runs down rock']]])
+  assert.equal(run("(lfo 'a :drives '(lip reach))", rock).lines[0].note, 'lip and reach rest while the water runs down rock')
+  assert.equal(run("(lfo 'a :drives '(lip))").lines[0].note, undefined)
+  assert.deepEqual(after("(lfo 'a :drives '(lip)) (slide-run 3) (lfo 'b (lfo 'a))").routes, { lip: 3 })
+  // Also when the source gives it away before the copy arrives.
+  const swap = "(let ((a (lfo 'a)) (b (lfo 'b))) (lfo 'a b) (lfo 'b a))"
+  assert.deepEqual(after(swap, { ...rock, routes: { lip: 1, mist: 2 } }).routes, { mist: 1, lip: 2 })
 })
 
 /** Everything that makes one LFO of a scene, without its letter. */
@@ -186,7 +197,7 @@ const oscillator = (s, id) => {
   const bit = 1 << 'ABCD'.indexOf(id)
   const parts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop'].map((part) => s[part + id])
   const wires = Object.keys(s.routes).filter((key) => s.routes[key] & bit).sort()
-    .map((key) => [key, Number((s.routeAmounts[key]?.[bit] ?? 1).toPrecision(9)), s.routeRanges[key]?.[bit] ?? null])
+    .map((key) => [key, s.routeAmounts[key]?.[bit] ?? 1, s.routeRanges[key]?.[bit] ?? null])
   return JSON.stringify([parts, wires.map(([key, amount, range]) => [key, amount, range && [range.min, range.max, range.scale, range.curve]])])
 }
 test('a copy is the same LFO, with its waveform and its connections', () => {
@@ -208,8 +219,16 @@ test('a copy is the same LFO, with its waveform and its connections', () => {
       const next = m.applyPatch(s, patch)
       assert.equal(oscillator(next, to), oscillator(s, from), line)
       for (const id of 'ABCD') if (id !== to) assert.equal(oscillator(next, id), oscillator(s, id), `${line} leaves ${id}`)
+      assert.deepEqual(lisp.run(`(lfo '${b} (lfo '${b}))`, next).patch.routes, undefined)
       // It can be saved, and is in a link.
       m.readTourPatch(JSON.parse(JSON.stringify({ $mix: 1, routes: next.routes, routeAmounts: next.routeAmounts, routeRanges: next.routeRanges })))
+    }
+    // Swapped, each has all of the other. Set back as it reads, nothing changes.
+    const swapped = after(`(let ((x (lfo '${a})) (y (lfo '${b}))) (lfo '${a} y) (lfo '${b} x))`, s)
+    assert.deepEqual([oscillator(swapped, from), oscillator(swapped, to)], [oscillator(s, to), oscillator(s, from)])
+    for (const id of 'abcd') {
+      const { patch } = lisp.run(`(setf (lfo '${id} :drives) (lfo '${id} :drives))`, s)
+      assert.deepEqual(patch, {}, `${id} set back`)
     }
     copied++
   }
@@ -234,11 +253,14 @@ test('a copy of a track is the same track', () => {
   const next = after("(apply 'track 'bells (track 'drone))", at)
   for (const key of Object.keys(at).filter((name) => name.startsWith('audioMixDrone'))) assert.equal(next[key.replace('Drone', 'Bells')], at[key], key)
   assert.equal(next.audioPad, at.audioPad)
+  // Equal ones still get an answer, whatever the number of settings.
+  for (const line of ["(track 'bells (track 'drone))", "(track 'bells (track 'drone) :over 3)", "(lfo 'a (lfo 'a))", `(progn ${Object.keys(still).filter((key) => /^(rate|depth|phase|attack)[A-D]$/.test(key)).map((key) => `(${m.lispName(key)} ${still[key]})`).join(' ')})`])
+    assert.match(says(line, next), /and \d+ more$/, line)
 })
 test('a line can load a scene, change it both ways and read it back', () => {
   const scene = m.presets.findIndex((_, i) => Object.values(m.preset(i).routes).some((mask) => mask & 1))
   const { name } = m.presets[scene]
-  const line = `(rate-a 9) (lfo 'a :drives '(wind)) (scene "${name}") (rate-a 3) (lfo 'a :rate (+ (rate-a) 1)) (lfo 'a :drives (cons 'rate-b (lfo 'a :drives))) (list (lfo 'a :rate) (rate-a) (car (lfo 'a :drives)))`
+  const line = `(rate-a 9) (lfo 'a :drives '(wind)) (scene "${name}") (rate-a 3) (lfo 'a :rate (+ (rate-a) 1)) (lfo 'a :drives (cons 'rate-b (lfo 'a :drives))) (list (lfo 'a :rate) (rate-a) (length (lfo 'a :drives)))`
   const { visit, patch, lines } = run(line)
   assert.equal(visit, scene, lines[0].text)
   const loaded = m.preset(scene), next = m.applyPatch(loaded, patch)
@@ -256,12 +278,12 @@ test('a line can load a scene, change it both ways and read it back', () => {
 test('the history takes connections back, and says so', () => {
   const at = m.preset(0)
   const history = new m.EditHistory(0, at)
-  const next = m.applyPatch(at, run("(lfo 'a :drives '(flow mist)) (lfo 'a :amounts '((mist . 40)))", at).patch)
+  const next = m.applyPatch(at, run("(lfo 'a :drives '(flow (mist :amount 40 :min 9)))", at).patch)
   assert.ok(history.edit(history.line, next))
   const step = history.step(history.line.at)
   assert.match(m.stepWords(step).effect, /automation changed/)
   const before = history.state(0, at), again = history.state(step.id, at)
-  assert.deepEqual([before.routes, again.routes, again.routeAmounts], [at.routes, next.routes, next.routeAmounts])
+  assert.deepEqual([before.routes, again.routes, again.routeAmounts, again.routeRanges], [at.routes, next.routes, next.routeAmounts, next.routeRanges])
   // And a scene saved with them opens with them.
   const opened = { ...m.preset(0), ...m.readTourPatch(JSON.parse(JSON.stringify(m.presetPatch(0, next)))) }
   assert.deepEqual([opened.routes, opened.routeAmounts], [next.routes, next.routeAmounts])
@@ -275,10 +297,10 @@ test('the prompt completes the names, words and choices of a thing', () => {
     return { tab: agreed ? put(agreed, options.length > 1 ? from + typed.length : to) : line, names: options.map(({ text }) => text), notes: options.map(({ note }) => note) }
   }
   for (const [line, next] of [
-    ['(lf|', '(lfo '], ["(track 'dro|", "(track 'drone "], ['(track dro|', "(track 'drone "], ["(lfo 'a :ra|", "(lfo 'a :ra"], ["(lfo 'a :rat|", "(lfo 'a :rate "], ["(lfo 'a :rat| 2)", "(lfo 'a :rate 2)"], ["lfo 'a :rat|", "lfo 'a :rate "],
+    ['(lf|', '(lfo '], ["(track 'dro|", "(track 'drone "], ['(track dro|', "(track 'drone "], ["(lfo 'a :d|", "(lfo 'a :d"], ["(lfo 'a :ra|", "(lfo 'a :rate "], ["(lfo 'a :rat| 2)", "(lfo 'a :rate 2)"], ["lfo 'a :rat|", "lfo 'a :rate "],
     ["(lfo 'a :shape |", "(lfo 'a :shape "], ["(lfo 'a :shape sa|", "(lfo 'a :shape \"Saw\""], ["(lfo 'a :shape \"sa|\")", "(lfo 'a :shape \"Saw\")"],
     ["(lfo 'a :rate 2 :ov|", "(lfo 'a :rate 2 :over "], ["(lfo 'a :drives '(fire-vis|", "(lfo 'a :drives '(fire-vis"], ["(lfo 'a :drives '(flow viscosi|", "(lfo 'a :drives '(flow viscosity "],
-    ["(lfo 'a :drives '(flow) :amo|", "(lfo 'a :drives '(flow) :amounts "], ["(lfo 'a :rate (visc|", "(lfo 'a :rate (viscosity "],
+    ["(lfo 'a :drives '(flow) :ra|", "(lfo 'a :drives '(flow) :rate "], ["(lfo 'a :drives '((viscosi|", "(lfo 'a :drives '((viscosity "], ["(lfo 'a :drives '((flow :am|", "(lfo 'a :drives '((flow :amount "], ["(lfo 'a :rate (visc|", "(lfo 'a :rate (viscosity "],
   ]) assert.equal(at(line).tab, next, line)
   assert.deepEqual(at("(lfo '|").names, ['a', 'b', 'c', 'd'])
   assert.equal(at("(track '|").names.length, m.mixerBuses.length)
@@ -290,19 +312,26 @@ test('the prompt completes the names, words and choices of a thing', () => {
   // Only what an LFO can move, and each once.
   const { names } = at("(lfo 'a :drives '(flow |")
   assert.ok(names.length > 1000 && names.includes('mist') && !names.includes('flow') && !names.includes('rock-height') && !names.includes('sky') && !names.includes('find'))
-  assert.deepEqual(at("(lfo 'a :amounts '((|", after("(lfo 'a :drives '(flow mist))")).names, ['flow', 'mist'])
+  assert.deepEqual(at("(lfo 'a :drives '(flow (|").names, names)
+  assert.deepEqual(at("(lfo 'a :drives '(flow (mist |").names, [':amount', ':min', ':max', ':curve', ':scale'])
+  assert.deepEqual(at("(lfo 'a :drives '((flow :min 2 |").names, [':amount', ':max', ':curve', ':scale'])
+  assert.deepEqual(at("(lfo 'a :drives '((flow :m|").notes, ['0 to 24', '0 to 24'])
+  // Any list with a ' is no call, and a #'(lambda) is one.
+  assert.ok(at("(dolist (x '(flow |").names.includes('mist') && at("(mapcar 'list '(sky |").names.includes('find'))
+  assert.equal(at("(mapcar #'(lambda (x) (lfo x :rat|").tab, "(mapcar #'(lambda (x) (lfo x :rate ")
   // A call in the same place takes anything.
   assert.ok(at("(lfo 'a :drives (|").names.includes('find'))
   // For a name that is only known when it runs, the words still fit.
   assert.deepEqual([at("(lfo x :rat|").tab, at("(track (car l) :lev|").tab], ["(lfo x :rate ", "(track (car l) :level "])
   assert.equal(at("(lfo 'b (lfo 'a) :pha|").tab, "(lfo 'b (lfo 'a) :phase ")
-  for (const line of ["(lfo 'a :rate |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |"]) assert.deepEqual(at(line).names, [], line)
+  for (const line of ["(lfo 'a :rate |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |", "(lfo 'a :drives '((flow :min |", "(lfo 'a :drives '((sky |"]) assert.deepEqual(at(line).names, [], line)
 })
 test('the prompt says what a part is and what it takes', () => {
   const lisp = new m.SceneLisp()
   for (const [line, hint] of [
     ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(track 'drone :mute ", 'off now, takes t or nil'],
-    ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 12 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :drives ", "nothing now, takes a list such as '(flow mist)"],
+    ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 10 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :drives ", "nothing now, takes a list such as '(flow (mist :amount -40))"],
+    ["(lfo 'a :drives '(flow ", ''], ["(lfo 'a :drives '((flow ", ':amount, :min, :max, :curve, :scale'], ["(lfo 'a :drives '((flow :min ", 'takes 0 to 24'], ["(lfo 'a :drives '((flow :min 2 ", ''], ["(lfo 'a :drives '((sky ", ''], ["(list '(flow ", ''],
     ["(lfo x :rate ", 'takes 0.01 to 12 Hz'], ["(lfo 'b (lfo 'a) :phase ", `${still.phaseB}° now, takes 0 to 360°`], ["(lfo '", ''], ["(lfo 'b (lfo 'a) ", ''], ["(lfo 'a :rate 2 ", ''], ["(lfo 'a :speed ", ''], ["(lfo 'a :rate 2", ''], ["(lfo 'a :shape \"", ''],
   ]) assert.equal(lisp.hint(line, still), hint, line)
   assert.match(lisp.hint('(track ', still), /^'falls, 'field, 'birds, 'crickets and \d+ more$/)
@@ -310,7 +339,7 @@ test('the prompt says what a part is and what it takes', () => {
 test('no short line about things holds the page for long', () => {
   const lisp = new m.SceneLisp()
   for (const line of ["(dotimes (i 100000) (lfo 'a))", "(dotimes (i 100000) (track))", "(dotimes (i 100000) (lfo 'b (lfo 'a)))", "(dotimes (i 100000) (lfo 'a :drives '(flow mist)))", `(lfo 'a :drives '(${Object.keys(m.controls).filter((key) => !m.legacyColorKey(key)).map(m.lispName).join(' ')}))`,
-    `(lfo 'a :amounts (mapcar (lambda (x) (cons x 40)) '(${Array.from({ length: 4000 }, () => 'flow mist wind').join(' ')})))`]) {
+    `(lfo 'a :drives (mapcar (lambda (x) (list x :amount 40)) '(${Array.from({ length: 4000 }, () => 'flow mist wind').join(' ')})))`]) {
     // The processor's time, because the clock also counts waiting for others.
     const start = process.cpuUsage()
     lisp.run(line, still)

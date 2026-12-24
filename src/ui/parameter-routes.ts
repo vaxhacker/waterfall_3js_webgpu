@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { assignable, channels, type Channel } from '../sim/modulation'
 import { firstSceneLane, scoreSource } from '../sim/scene-signals'
-import { slideRest } from '../sim/rock-slide'
+import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
 import { sensorRoute } from './sensor-layout'
@@ -87,7 +87,9 @@ export class ParameterRoutes extends LitElement {
   private rested?: string
   /** Why no source can move this setting in this scene, or nothing. */
   private get rests() {
-    return this.sources ? slideRest(this.param, this.sources) : ''
+    if (!this.sources) return ''
+    if (slideIdles(this.param, this.sources)) return slideLeads
+    return slideHolds(this.param, this.sources) ? slideRests : ''
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     this.rested = this.rests
@@ -253,7 +255,7 @@ export class ParameterRoutes extends LitElement {
 
   private inputLink(label: string) {
     const app = sensorRoute(this.sources?.chainLanes?.[this.param] ?? 0, this.chain?.mode === 'Water') ? 'Sens0R' : 'Input'
-    return html`<button part="source" class="input-link" type="button" aria-label=${'Open ' + app + ' for ' + label}
+    return html`<button class="input-link" type="button" aria-label=${'Open ' + app + ' for ' + label}
       aria-description="Edit this connection in ${app} without changing the route."
       @click=${() => {
         this.editing = 0

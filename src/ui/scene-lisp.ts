@@ -183,8 +183,8 @@ export class SceneLisp {
       if (travel && (this.asked.size || this.altered.size || glides.size || visit !== undefined)) throw Error('Going through the history needs a line without other changes to the scene.')
       const every = [...new Set<Field>([...this.asked, ...glides.keys()])]
       // A copy of a whole LFO or track sets a lot that was so already.
-      const named = every.length > most ? every.filter((key) => this.now(key) !== this.base[key]) : every
-      const changed = named.map((key): Line => {
+      const other = every.length > most ? every.filter((key) => this.now(key) !== this.base[key]) : []
+      const changed = (other.length ? other : every).map((key): Line => {
         const glide = isNumber(key) ? glides.get(key) : undefined
         return { text: reading(key, this.now(key)), ...(glide && { note: `in ${glide.seconds} s` }) }
       })
@@ -479,7 +479,8 @@ export class SceneLisp {
   complete(line: string, caret: number, settings: Settings, app: AppView = {}): Completion {
     const place = placeAt(line, caret)
     if (!place || (!place.text && /^[-+.]?\d/.test(place.typed))) return nothingNext
-    const { before: [head, ...args], text, marked, nested, typed, to } = place
+    const { text, marked, nested, quoted, typed, to } = place
+    const [head, ...args] = quoted ? [] : place.before
     const space = /^[\s)]/.test(line.slice(to)) ? '' : ' '
     const close = text === 'closed' ? '' : '"'
     const next = this.lisp.runs(head ?? '') ? undefined : completeThing(place, settings, space)
@@ -522,8 +523,8 @@ export class SceneLisp {
   /** What fits after a whole name. */
   hint(line: string, settings: Settings) {
     const place = placeAt(line, line.length)
-    const [head = '', ...args] = place?.before ?? []
     if (!place || place.typed || place.text) return ''
+    const [head = '', ...args] = place.quoted ? [] : place.before
     const key = args.length ? undefined : fieldNamed(head)
     if (key) return `${displayValue(key, settings[key])} now, takes ${accepts(key)}`
     return this.lisp.functions.has(head) ? '' : hintThing(place, settings)

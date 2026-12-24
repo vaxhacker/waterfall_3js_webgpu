@@ -139,22 +139,25 @@ export interface Place {
   readonly marked: boolean
   readonly before: readonly string[]
   readonly nested: boolean
+  /** In a list that has a ', or in one inside it. Nothing there is a call. */
+  readonly quoted: boolean
   /** The parentheses around these, outermost first. */
   readonly outer: readonly Around[]
 }
 /** What stands before a list, in the parentheses around it. */
 export interface Around {
   readonly before: readonly string[]
-  /** The list has a ' and is no call. */
+  /** The list has a '. */
   readonly quoted: boolean
 }
 /** Undefined inside a comment. */
 export function placeAt(source: string, caret: number): Place | undefined {
   const outer: Around[] = []
   let before: string[] = []
-  let marked = false
+  /** The ' or #' right before. A #'(lambda) is still code. */
+  let quote = ''
   const here = (from: number, to: number, text?: Place['text']): Place =>
-    ({ from, to, typed: source.slice(from, caret), text, marked, before, nested: outer.length > 0, outer })
+    ({ from, to, typed: source.slice(from, caret), text, marked: !!quote, before, nested: outer.length > 0, quoted: outer.some(({ quoted }) => quoted), outer })
   for (const { 0: all, 1: string, 2: mark, 3: word, index } of source.matchAll(token)) {
     if (index >= caret) break
     const end = index + all.length
@@ -166,11 +169,11 @@ export function placeAt(source: string, caret: number): Place | undefined {
       if (caret <= end) return here(index, end)
       before.push(word)
     } else if (mark === '(') {
-      outer.push({ before, quoted: marked })
+      outer.push({ before, quoted: quote === "'" })
       before = []
     } else if (mark === ')') before = [...outer.pop()?.before ?? [], '()']
     else if (all.startsWith(';') && caret <= end) return undefined
-    marked = !!mark?.endsWith("'")
+    quote = mark?.endsWith("'") ? mark : ''
   }
   return here(caret, caret)
 }
