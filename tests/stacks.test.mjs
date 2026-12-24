@@ -19,7 +19,7 @@ const { outputFiles } = await build({
       export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
       export { placeNames } from './src/ui/falls-names'
-      export { calmPatch, fallPatch, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './src/ui/surge-patches'
+      export { calmPatch, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { endsOf, shareOf, timeAt } from './src/ui/time-span'
       export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
@@ -172,6 +172,14 @@ test('a real fall is a whole mix, and its name shows while the scene is like it'
   assert.deepEqual(thin, ['Upper Yosemite Fall', 'Staubbach Fall', 'Bridalveil Fall'])
   assert.equal(m.fallPatch({ ...tall, lip: .43 }, 'Victoria Falls', tall, .86).lip, .86, 'the next one has the width of the scene again')
   assert.equal(m.fallPatch({ ...tall, lip: .2 }, 'Staubbach Fall').lip, .2)
+  // Chosen again after the window was closed, it is as wide as the first time.
+  for (const name of thin) {
+    let s = { ...tall, lip: .74 }
+    for (let again = 0; again < 3; again++) s = { ...s, ...m.fallPatch(s, name, s, m.fullLip(s)) }
+    assert.equal(s.lip, m.fallPatch({ ...tall, lip: .74 }, name).lip, name)
+    assert.ok(Math.abs(m.fallPatch(s, 'Skógafoss', s, m.fullLip(s)).lip - .74) < .011, `the full width comes back after ${name}`)
+  }
+  assert.equal(m.fullLip({ ...tall, lip: 1.3 }), 1.3, 'other scenes have the width they show')
   assert.ok(m.namedFalls.length >= 6)
   for (const [i, { name, height }] of m.namedFalls.entries()) {
     assert.ok(!i || height <= m.namedFalls[i - 1].height, 'the tallest first')
