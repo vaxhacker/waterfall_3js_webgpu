@@ -534,6 +534,11 @@ export class Renderer {
   compileScene(s: Settings) {
     return this.p.gather(() => this.hint(s, false))
   }
+  /** Compile one effect that a scene lacks, while another plays. Gives nothing
+   * once the scene has them all. */
+  compileAhead(s: Settings) {
+    return this.p.lookAhead(() => this.hint(s, false))
+  }
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.
   prepareWaterReveal(s: Settings) {
@@ -631,7 +636,7 @@ export class Renderer {
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
-      LocalReflection.warm(this.device, p.inTurn)
+      if (p.mayStart('reflection')) LocalReflection.warm(this.device, p.inTurn)
     }
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)

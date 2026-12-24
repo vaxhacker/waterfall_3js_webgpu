@@ -1015,6 +1015,28 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
+  private ahead: { scene: number; left: number; busy: boolean } | undefined
+  /** While a scene plays, compile the effects of all the others, one at a time.
+   * Some take seconds, and picking their scene would hold the last picture that
+   * long. Phones save their battery, and a software adapter needs the time. */
+  private lookAhead() {
+    const { renderer, fit } = this
+    // The first measurements of a device should see nothing but the scene.
+    if (!renderer || this.pacer.software || this.handheld || this.compact || (fit && !fit.useGovernor)) return
+    this.ahead ??= { scene: this.index, left: presets.length, busy: false }
+    const { ahead } = this
+    const start = performance.now()
+    while (ahead.left && !ahead.busy && performance.now() - start < 1) {
+      const job = renderer.compileAhead(this.budget.render(preset(ahead.scene)))
+      if (job) {
+        ahead.busy = true
+        void job.then(() => { ahead.busy = false })
+      } else {
+        ahead.scene = (ahead.scene + 1) % presets.length
+        ahead.left--
+      }
+    }
+  }
   private waitedFrom = 0
   private waitShown = false
   private reportWait(waiting: boolean, now = 0) {
@@ -1326,7 +1348,7 @@ export class Lab {
             landscapes.prefetch(next)
             if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
           }
-        }
+        } else if (this.ready && !this.stage.preparing && !this.stage.blending) this.lookAhead()
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))

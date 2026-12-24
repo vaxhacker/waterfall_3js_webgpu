@@ -143,7 +143,7 @@ function controller() {
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
   lab.beforeRender = shell.advanceTour
-  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, matches: () => true, syncTerrain() {} }
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
   lab.pacer.allow = () => true
@@ -168,6 +168,35 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   tune({ region: 'Pyramids' })
   tune({ riverEnabled: true })
   assert.equal(sent.length, 5)
+})
+
+test('the effects of the other scenes are prepared in turn, but not while a device is measured, on a phone or in software', async () => {
+  const look = async (change) => {
+    const { lab } = controller()
+    const asked = []
+    let finish
+    lab.stage.renderer.compileAhead = (settings) => {
+      asked.push(settings.region)
+      if (asked.length === 3) return new Promise((resolve) => { finish = resolve })
+    }
+    lab.fit = { useGovernor: true }
+    change?.(lab)
+    // Each frame spends a millisecond at most, so a slow one looks at fewer scenes.
+    const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.left !== 0; i++) lab.lookAhead() }
+    walk()
+    const first = asked.length
+    finish?.()
+    await Promise.resolve()
+    walk()
+    return [first, asked.length]
+  }
+  // The third scene is asked again once its effect has compiled.
+  assert.deepEqual(await look(), [3, m.presets.length + 1])
+  for (const change of [
+    (lab) => { lab.fit = { useGovernor: false } },
+    (lab) => { lab.pacer.software = true },
+    (lab) => { lab.handheld = true },
+  ]) assert.deepEqual(await look(change), [0, 0])
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
