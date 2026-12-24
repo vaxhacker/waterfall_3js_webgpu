@@ -437,6 +437,11 @@ export const gestures = {
   lavaSeams: ['Open seams', ['magmaFracture', 34, 0.96], ['magmaPlate', -30, 1.18], ['magmaFront', 27, 1.08], ['magmaHeat', 0.26, 1.31]],
   shake: ['Shake the globe', ['rain', 40, 0.94], ['slant', 13, 1.18], ['fallSpeed', 0.9, 1.08], ['flakes', 0.55, 1.31], ['wind', 1.6, 1.44]],
   thickGlass: ['Thicker glass', ['orbRefraction', 2.6, 0.96], ['orbIOR', 0.028, 1.08], ['orbAbsorb', 0.4, 1.18]],
+  sink: ['Sink', ['diveHeight', -1.1, 0.96], ['absorption', 0.36, 1.08], ['clearWater', -0.6, 1.18]],
+  lilies: ['Let the light in', ['lilyDiameter', -26, 0.96], ['lilyCurl', 0.7, 1.08], ['lilyAge', 0.36, 1.18]],
+  breatheOut: ['Breathe out', ['diveBubbles', 48, 0.94], ['ripple', 38, 1.08], ['normal', 44, 1.18], ['swell', 0.28, 1.31]],
+  raft: ['Drifting pads', ['pondSpread', 0.52, 0.96], ['pondZ', 0.9, 1.08], ['pondX', 0.65, 1.18]],
+  pondwater: ['Pond water', ['tintMidtonesHue', 58, 0.96], ['tintMidtonesAmount', 12, 1.08]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

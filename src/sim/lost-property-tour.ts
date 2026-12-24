@@ -139,6 +139,28 @@ export const scenes: ReelScene[] = [
     stay(60, 5),
     ['lighthouse', 'snow globe', 'glass', 'night', 'music box'],
   ),
+  lost(
+    'The Other Side of the Lilies',
+    'Under water · Lily pads against the sun',
+    'From above they are a pond with flowers on it. From here they are the only shade there is.',
+    'Falls',
+    {
+      audioTempo: 60,
+      tempo: 60,
+      audioField: 28,
+      audioRoar: 30,
+      audioDrops: 44,
+      audioBrin: 88,
+      audioBrinBows: 86,
+      audioBrinFelt: 0,
+      audioBrinGlass: 52,
+      audioBrinBowsCycle: 34,
+      audioBrinGlassCycle: 26,
+      audioBrinLight: 34,
+    },
+    stay(60, 5),
+    ['lily pads', 'under water', 'from below', 'sun beams', 'green', 'bowed strings'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

@@ -189,4 +189,5 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Boat Hire Closes at Six': 'Lava',
   'From the Next Bird Up': 'Tropical',
   'Do Not Shake the Lighthouse': 'Ice',
+  'The Other Side of the Lilies': 'Tropical',
 }

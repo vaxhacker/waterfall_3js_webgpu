@@ -80,6 +80,8 @@ export const players = {
   drifters: [s => s.audioWf2080, ['audioWf2080Drift', 76, 0.96], ['audioWf2080Bloom', 62, 1.18]],
   // Filters and ensemble of the string machine, not its chords.
   chords: [s => s.audioWf2080, ['audioWf2080Bright', 24, 0.94], ['audioWf2080Sweep', 44, 1.18]],
+  // The three slow phrases keep their notes and their timing.
+  phrases: [s => s.audioBrin, ['audioBrinLight', 27, 0.94], ['audioBrinDrift', 34, 1.18]],
 } as const satisfies Record<string, Part>
 
 export type Player = keyof typeof players

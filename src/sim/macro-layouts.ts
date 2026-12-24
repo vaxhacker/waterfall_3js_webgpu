@@ -2133,4 +2133,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['shake', 'signal', 'skin', 'thickGlass', 'flow', 'stars', 'night', 'glow'],
     'orbit', { shake: 'rings', signal: 'hall', thickGlass: 'chords', flow: 'ebb' },
   ),
+  'The Other Side of the Lilies': cast(
+    ['sink', 'lilies', 'breatheOut', 'sun', 'raft', 'pondwater', 'grade', 'glow'],
+    'breath', { sink: 'phrases', breatheOut: 'bubbles', raft: 'ebb', sun: 'hall' },
+  ),
 }

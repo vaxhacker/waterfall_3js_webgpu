@@ -66,6 +66,10 @@ function checkSubjects(s, keys) {
   requires('resortAccent', s.resortEnabled)
   requires('magmaFlame', s.liquid === 'Magma' && s.magmaFire)
   requires('magmaFracture', s.liquid === 'Magma')
+  requires('diveHeight', s.diveEnabled)
+  requires('lilyDiameter', s.lilyPads)
+  requires('diveBubbles', s.diveEnabled)
+  requires('pondSpread', s.lilyPads)
   for (const lamp of ['key', 'fill', 'rim']) requires(`${lamp}Hue`, s[`${lamp}Power`])
 }
 
@@ -133,6 +137,7 @@ function voiceControls(s) {
     [s.audioSteel, 'SteelMallet SteelRing'],
     [s.audioPanFord, 'PanFordHarmonics PanFordLength PanFordPulse PanFordRate'],
     [s.audioWf2080, 'Wf2080Bright Wf2080Sweep Wf2080Drift Wf2080Bloom'],
+    [s.audioBrin, 'BrinLight BrinDrift'],
   ]
   return new Set(parts.flatMap(([active, names]) => active ? names.split(' ').map((k) => 'audio' + k) : []))
 }

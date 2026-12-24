@@ -416,4 +416,9 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   lavaSeams: [37, ['Closed plates', 'heal the crust into broad dark slabs'], ['Fine cracks', 'open bright seams between small plates']],
   shake: [38, ['Put it down', 'let the last of the snow settle'], ['Shake it', 'fill the glass with fast, slanting snow']],
   thickGlass: [35, ['Thin as a bubble', 'let the tower stand at its own size'], ['Paperweight', 'swell the tower inside heavy glass']],
+  sink: [35, ['Come up for air', 'rise until the pads are close enough to touch'], ['Down to the stones', 'let the pads grow small and the light go green']],
+  lilies: [36, ['Full shade', 'spread the pads until they nearly touch'], ['Open water', 'shrink the pads and open the gaps between them']],
+  breatheOut: [36, ['Hold your breath', 'keep the water clear and the surface flat'], ['Breathe out', 'send a cloud of bubbles up to the light']],
+  raft: [35, ['Huddle', 'crowd the pads together in the middle of the light'], ['Every pad for itself', 'let the pads drift apart to the banks']],
+  pondwater: [36, ['Old pond', 'turn the water a mossy green'], ['Cold lake', 'turn the water deep blue']],
 }
