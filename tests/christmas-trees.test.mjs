@@ -26,8 +26,14 @@ const r = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[
 const at = r.presets.findIndex(({ name }) => name === 'Hidden Sanctuary')
 const tree = { x: 3.4, z: 3.2, height: r.treeHeight(4), turn: 45 }
 
-test('no scene starts with a Christmas tree, and a link carries one only when it is there', () => {
-  r.presets.forEach(({ name }, i) => { assert.equal(r.preset(i).xmasTrees, '', name) })
+/** The scenes that were written with trees, and how many stand in each. */
+const withTrees = {
+  'The Lights Stay On Tonight': 1, 'The Train Is on Time': 1, 'Candles for the Ice': 2, 'Nobody Lives Out Here': 5,
+}
+
+test('only the Christmas scenes start with a tree, and a link carries one only when it is there', () => {
+  r.presets.forEach(({ name }, i) => { assert.equal(r.readTrees(r.preset(i).xmasTrees).filter(Boolean).length, withTrees[name] ?? 0, name) })
+  for (const name of Object.keys(withTrees)) assert.ok(r.presets.some((one) => one.name === name), name)
   const bare = r.preset(at), dressed = { ...bare, xmasTrees: r.writeTrees([tree]) }
   assert.ok(!Object.keys(r.presetPatch(at, bare)).some((key) => key.startsWith('xmas')))
   assert.equal(r.restorePatch(at, r.presetPatch(at, dressed), () => Error('refused')).xmasTrees, dressed.xmasTrees)

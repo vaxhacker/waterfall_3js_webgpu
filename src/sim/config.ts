@@ -239,7 +239,20 @@ function inheritGate(settings: Record<string, unknown>, supplied: Record<string,
 }
 
 /** Values that a patch leaves out although they are not those of its scene. */
-const leftOut = (index = -1): Partial<Settings> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] })
+const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({ ...laterDefaults, ...earlierScenes[presets[index]?.name ?? ''] }))
+/** The settings of a scene that a patch always writes, edited or not. */
+const alwaysWritten = eachScene((index) => {
+  const original = presetView(index), left = leftOut(index)
+  return (Object.keys(left) as (keyof Settings)[]).filter((key) => key === 'hardFloor' || !same(original[key], left[key]))
+})
+/** Works something out once for each scene. A long tour asks for every stop. */
+function eachScene<T>(make: (index: number) => T) {
+  const known = new Map<number, T>()
+  return (index = -1) => {
+    if (!known.has(index)) known.set(index, make(index))
+    return known.get(index)!
+  }
+}
 
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
@@ -435,7 +448,7 @@ const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key
 export function sparsePatch(index: number, edits: Partial<Settings>) {
   const original = presetView(index)
   // Later settings are written whenever they are on, edited or not.
-  const keys = new Set(Object.keys({ ...edits, ...leftOut(index) }) as (keyof Settings)[])
+  const keys = new Set([...(Object.keys(edits) as (keyof Settings)[]), ...alwaysWritten(index)])
   if (original.hardFloor) keys.add('hardFloor')
   const order = fieldOrder()
   const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)

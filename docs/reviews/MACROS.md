@@ -663,7 +663,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>551–564</strong> · Sable Falls to Someone Is Keeping Count</summary>
+<summary><strong>551–568</strong> · Sable Falls to Nobody Lives Out Here</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -681,6 +681,10 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 562 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) | Dimmer + Take a step | **1 Dimmer** · ↑ PAN•FORD overtones, ↑ PAN•FORD note length | **Last one out** · Light the roots right up to the leaves. Speed the blinking points over the water. |
 | 563 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) | Rinse the sweets + Flavor the water | **1 Rinse the sweets** · ↓ Low roar, ↑ Fine spray | **One each** · Throw the whole fall at them. Scatter the light on the pool. |
 | 564 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) | One more line + Bud, flower, pod | **1 One more line** · ↑ Beat accent, ↑ Humanize | **Day five** · Cut six lines into each one and polish the pods. Bring a coloured key light across the subject. |
+| 565 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) | Turn up the tree + String more lights | **1 Turn up the tree** · ↑ Bell spread, ↑ Swing | **Lights out at midnight** · Turn the lights down until the tree nearly sleeps. Wind on every string in the box. |
+| 566 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Change the timetable + Turn up the tree | **1 Change the timetable** · ↑ Bell spread, ↑ Swing | **Express service** · Send the train around faster and pile up the presents. Turn the lights up until the water has them too. |
+| 567 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Turn up the tree + Blue ice | **1 Turn up the tree** · ↑ Detune, ↓ Drift period | **Every candle at once** · Turn the lights up until the water has them too. Cut bright veins into the ice. |
+| 568 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Blue hour + Turn up the tree | **1 Blue hour** · ↑ Detune, ↓ Drift period | **Brighter than the sky** · Turn the lights up until the water has them too. Lift the blue light in the shadows. |
 
 </details>
 
@@ -690,9 +694,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 564 scenes have 6,101 macro slots linking to 1,179 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,512 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,548 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,498,742 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,512 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 568 scenes have 6,147 macro slots linking to 1,191 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,544 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 27,716 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,512,090 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,544 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

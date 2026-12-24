@@ -537,6 +537,13 @@ export const gestures = {
   funsize: ['Pick a size', ['fov', -15, 0.96], ['fallFlare', 0.12, 1.08], ['fallWaist', 0.08, 1.18]],
   holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
   tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
+
+  // Christmas trees. Each keeps every tree where it stands.
+  treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
+  bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
+  trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
+  boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
+  timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
