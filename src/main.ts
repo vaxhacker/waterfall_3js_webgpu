@@ -78,7 +78,7 @@ import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
-import { reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
+import { leftBehind, reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import { joinTours, surpriseTour } from './sim/next-tour'
 import {
   readTourEntry,
@@ -1514,7 +1514,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!resumed) await this.readLink()
       const { hash } = location
       // A link that was followed again wins over the scene this tab had. So does a tour, which starts over.
-      const goesOn = !resumed && !/^#(?:t|tour)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
+      const goesOn = !resumed && !leftBehind && !/^#(?:t|tour)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
       const opened = this.edited
       // A slow disk must not hold up the falls, or take back what someone did in the meantime.
       // With the sound already on, another scene could be louder all at once.

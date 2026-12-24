@@ -195,7 +195,8 @@ h3 {
 }
 [role='option']:not([data-on]) .menu-meter { visibility: hidden; }
 [role='option']:hover,
-.directory:not(:has([role='option']:hover)) [data-peek] { background: color-mix(in srgb, currentColor 10%, transparent); }
+/* A selected row keeps its own colors while its app is in the preview. */
+.directory:not(:has([role='option']:hover)) [data-peek]:not([aria-selected='true']) { background: color-mix(in srgb, currentColor 10%, transparent); }
 [role='option'][aria-selected='true'] {
   --peak: currentColor;
   background: var(--desk-text, color-mix(in srgb, var(--aqua) 17%, transparent));
@@ -383,6 +384,18 @@ app-caption {
 @media (hover: none), (max-height: 410px) {
   .preview {
     display: none;
+  }
+}
+
+/* RiPPLEZ needs a second line up to here, and the wide DOS letters need one at every width. */
+@media (hover: hover) and (min-height: 556px) {
+  @container (min-width: 1300px) and (max-width: 1359px) {
+    .preview { grid-template-rows: 122px minmax(0, 1fr); }
+  }
+  @container (min-width: 1300px) {
+    @container style(--desk-chrome: dos) {
+      .preview { grid-template-rows: 144px minmax(0, 1fr); }
+    }
   }
 }
 

@@ -268,8 +268,9 @@ export class InstrumentMenu extends LitElement {
       if (id) this.choose(id)
       return
     }
-    // Left and right still move through typed text.
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.query && this.view !== 'list') {
+    // Left and right still move through typed text, and with Alt through the browser's pages.
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey
+    if (plain && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.query && this.view !== 'list') {
       e.preventDefault()
       this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1))
       return

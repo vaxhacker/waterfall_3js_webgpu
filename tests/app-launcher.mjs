@@ -221,6 +221,77 @@ export async function checkLauncher(root, page, apps) {
   console.log('Apps search, aliases, open marker, focus, wrap, Escape, keyboard launch and detached tour draft passed')
 }
 
+async function inTheme(root, theme, check) {
+  await root.evaluate((el, theme) => {
+    el.plainSettings = el.lab.settings
+    return el.setTheme(theme)
+  }, theme)
+  try {
+    await check()
+  } finally {
+    await root.evaluate((el) => {
+      el.lab.settings = el.plainSettings
+      delete el.plainSettings
+      el.requestUpdate()
+      return el.updateComplete
+    })
+  }
+}
+
+/** The mark of the previewed app must not wash out the selected row. */
+async function checkSelectedColors(root, page) {
+  const { dialog, search } = launcher(root)
+  await search.hover()
+  for (const theme of ['Lagoon', 'DOS ASCII', 'Windows 3.11', 'NeXTSTEP', 'CDE'])
+    await inTheme(root, theme, async () => {
+      await search.fill('agate')
+      const row = dialog.locator('[data-app="agate"][data-peek][aria-selected="true"]')
+      await row.waitFor()
+      const [marked, plain] = await row.evaluate((el) => {
+        // Reading the style starts the short fade. Look at its end.
+        const settled = () => {
+          void getComputedStyle(el).backgroundColor
+          for (const fade of el.getAnimations()) fade.finish()
+          const { backgroundColor, backgroundImage, color } = getComputedStyle(el)
+          return [backgroundColor, backgroundImage, color].join(' ')
+        }
+        const marked = settled()
+        el.removeAttribute('data-peek')
+        const plain = settled()
+        el.setAttribute('data-peek', '')
+        return [marked, plain]
+      })
+      assert.equal(marked, plain, theme)
+      await search.fill('')
+    })
+}
+
+/** No description, story or keyword is cut off, at common sizes and in the widest lettering. */
+async function checkCaptions(root, page) {
+  const { dialog } = launcher(root)
+  for (const theme of ['Lagoon', 'DOS ASCII'])
+    await inTheme(root, theme, async () => {
+      for (const [width, height] of [[1366, 768], [1440, 900], [1920, 1080]]) {
+        await page.setViewportSize({ width, height })
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+        const ids = await dialog.getByRole('option').evaluateAll((rows) => rows.map((el) => el.dataset.app))
+        const cut = await dialog.locator('app-caption').evaluate(async (el, ids) => {
+          const shown = el.app
+          const cut = []
+          for (const id of ids) {
+            el.app = id
+            await el.updateComplete
+            if (el.scrollHeight > el.clientHeight + 1) cut.push(id)
+          }
+          el.app = shown
+          await el.updateComplete
+          return cut
+        }, ids)
+        assert.deepEqual(cut, [], `${theme} at ${width}`)
+      }
+    })
+}
+
 /** The caption, the face and the marked row belong together. */
 async function checkPreviewPane(root, page) {
   const { dialog, search, trigger } = launcher(root)
@@ -259,6 +330,13 @@ async function checkPreviewPane(root, page) {
   const last = await active()
   await search.press('ArrowRight')
   assert.equal(await active(), last)
+  // Alt, Ctrl and Meta belong to the browser and the system.
+  for (const held of ['altKey', 'ctrlKey', 'metaKey']) {
+    const taken = await search.evaluate((el, held) => !el.dispatchEvent(new KeyboardEvent('keydown',
+      { key: 'ArrowLeft', [held]: true, bubbles: true, cancelable: true, composed: true })), held)
+    assert.equal(taken, false, held)
+    assert.equal(await active(), last)
+  }
   for (let column = 1; column < 4; column++) await search.press('ArrowLeft')
   assert.equal((await at()).left, start.left)
   // Typed text keeps its own cursor keys.
@@ -266,6 +344,8 @@ async function checkPreviewPane(root, page) {
   await search.press('ArrowLeft')
   assert.equal(await search.evaluate((el) => el.selectionStart), 4)
   await search.fill('')
+  await checkSelectedColors(root, page)
+  await checkCaptions(root, page)
   await page.setViewportSize({ width: 1420, height: 810 })
   // The picture opens its app. The empty space beside it does not.
   await dialog.locator('[data-app="speed"]').hover()
