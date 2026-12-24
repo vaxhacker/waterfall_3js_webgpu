@@ -1,5 +1,6 @@
 import { readTourPatch } from '../sim/config'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
+import { maxDocument, tooLarge } from '../sim/shared-document'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { searchTours } from '../sim/tour-search'
 import { tourDuration, tours, type Tour } from '../sim/tours'
@@ -50,7 +51,7 @@ export interface AgentTool {
   name: string
   title: string
   description: string
-  inputSchema: object
+  inputSchema: { type: 'object'; properties: Record<string, object>; required?: readonly string[]; additionalProperties: false }
   annotations: { readOnlyHint?: boolean; untrustedContentHint?: boolean }
   run(host: AgentHost, args: Args): unknown
 }
@@ -120,8 +121,8 @@ function readPatch(value: unknown) {
   return patch as Partial<Settings>
 }
 
-const object = (properties: Record<string, object> = {}, required: readonly string[] = []) =>
-  ({ type: 'object', properties, ...(required.length ? { required } : {}) })
+const object = (properties: Record<string, object> = {}, required: readonly string[] = []): AgentTool['inputSchema'] =>
+  ({ type: 'object', properties, ...(required.length ? { required } : {}), additionalProperties: false })
 const limit = { type: 'integer', minimum: 1, maximum: 50, default: 10 }
 const query = (description: string) => ({ type: 'string', description })
 const reads = { readOnlyHint: true }
@@ -211,7 +212,9 @@ export const agentTools: readonly AgentTool[] = [
     inputSchema: object({ json: { type: 'string' } }, ['json']),
     annotations: {},
     run(host, args) {
-      host.openScene(text(args, 'json'))
+      const json = text(args, 'json')
+      if (json.length > maxDocument) throw tooLarge()
+      host.openScene(json)
       return { opened: host.scene }
     },
   },
@@ -298,15 +301,17 @@ export const agentTools: readonly AgentTool[] = [
       elevation: { type: 'number', minimum: -31, maximum: 88, description: 'Degrees above the target.' },
       distance: { type: 'number', minimum: 0.45, maximum: 37, description: 'Metres from the target.' },
       target: {
-        type: 'array', items: { type: 'number', minimum: -20, maximum: 20 }, minItems: 3, maxItems: 3,
-        description: 'The point to look at: x, height and z in metres.',
+        type: 'array', items: { type: 'number', minimum: -10, maximum: 12 }, minItems: 3, maxItems: 3,
+        description: 'The point to look at: x from -10 to 10, height from 0 to 12 and z from -10 to 10, in metres.',
       },
     }),
     annotations: {},
     run(host, args) {
       const { target } = args
-      if (target !== undefined && !(Array.isArray(target) && target.length === 3 && target.every((n) => typeof n === 'number' && Math.abs(n) <= 20)))
-        throw Error('target must be three numbers from -20 to 20.')
+      // As far as a drag goes.
+      if (target !== undefined && !(Array.isArray(target) && target.length === 3 &&
+          target.every((n, i) => typeof n === 'number' && (i === 1 ? n >= 0 && n <= 12 : Math.abs(n) <= 10))))
+        throw Error('target must be three numbers: x from -10 to 10, height from 0 to 12 and z from -10 to 10.')
       const now = host.view
       host.view = {
         azimuth: number(args, 'azimuth', -360, 360) ?? now.azimuth,
@@ -324,7 +329,11 @@ export const agentTools: readonly AgentTool[] = [
 export async function runTool(tool: AgentTool, host: AgentHost, input: unknown): Promise<unknown> {
   try {
     if (!tool.annotations.readOnlyHint && host.blocked) throw Error(host.blocked)
-    return await tool.run(host, input && typeof input === 'object' ? input as Args : {})
+    const args = input && typeof input === 'object' ? input as Args : {}
+    const known = Object.keys(tool.inputSchema.properties)
+    const unknown = Object.keys(args).filter((key) => !known.includes(key))
+    if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
+    return await tool.run(host, args)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

@@ -81,7 +81,7 @@ import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
 import { offerTools } from './webmcp/register'
 import type { AgentHost, View } from './webmcp/tools'
-import { readCredit } from './sim/shared-document'
+import { plainText, readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { leftBehind, reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import { joinTours, randomTour } from './sim/next-tour'
@@ -345,7 +345,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
    * method that the matching button or key uses. */
   private readonly agentHost: AgentHost = ((shell: CascadeLab) => ({
     get blocked() {
-      if (!shell.lab.ready || shell.error) return 'The simulator is not running yet. Try again in a few seconds.'
+      if (shell.error) return 'The simulator stopped after a graphics failure. The page has to be reloaded.'
+      if (!shell.lab.ready) return 'The simulator is not running yet. Try again in a few seconds.'
       return shell.photo.busy || shell.score.busy ? 'Photo or a benchmark is using the picture. Try again when it is closed.' : undefined
     },
     get scene() { return presets[shell.lab.crossfader?.active.index ?? shell.index]?.name ?? '' },
@@ -354,7 +355,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },
     get tour() {
       const { tour } = shell
-      return tour ? { name: tour.tour.name, scene: tour.position + 1, scenes: tour.tour.cues.length, held: tour.held } : undefined
+      return tour ? { name: plainText(tour.tour.name, 120), scene: tour.position + 1, scenes: tour.tour.cues.length, held: tour.held } : undefined
     },
     get settings() { return shell.editable },
     get live() { return shell.lab.live },
@@ -388,6 +389,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         lab.step()
         lab.invalidate()
       } else if (action === 'sound_on' || action === 'sound_off') {
+        // Until the first click Chrome keeps a new sound waiting, without an answer.
+        if (action === 'sound_on' && !navigator.userActivation?.hasBeenActive) return
         if (lab.audio.enabled !== (action === 'sound_on')) await shell.sound()
       } else if (action === 'reset_view') shell.home()
       else if (action === 'undo' || action === 'redo') shell.edits[action]()

@@ -9,6 +9,34 @@ import { chromium } from 'playwright-core'
 const site = 'https://thewaterfall.co/'
 const card = process.argv.includes('--card')
 const pictures = process.env.PICTURES ?? '.cache/webmcp'
+/** Chrome never answers a request for sound before the first click, so the
+ * tool has to. A call from Playwright counts as a click. Here a timer in the
+ * page makes the call and the console brings the answer. */
+async function checkSoundBeforeClick(context) {
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
+    const timer = setInterval(async () => {
+      const shell = document.querySelector('cascade-lab')
+      const tool = shell?.hasUpdated && (await document.modelContext.getTools()).find(({ name }) => name === 'do_action')
+      if (!tool || shell.lab.ready) return
+      clearInterval(timer)
+      shell.lab.ready = true
+      const answer = await Promise.race([
+        document.modelContext.executeTool(tool, '{"action":"sound_on"}'), new Promise((done) => setTimeout(done, 4000, 'no answer')),
+      ])
+      console.log(`sound_on: ${JSON.stringify({ clicked: navigator.userActivation.hasBeenActive, enabled: shell.lab.audio.enabled, answer })}`)
+    }, 100)
+  })
+  const [said] = await Promise.all([
+    page.waitForEvent('console', { predicate: (message) => message.text().startsWith('sound_on: '), timeout: 20_000 }), page.goto(site),
+  ])
+  const { clicked, enabled, answer } = JSON.parse(said.text().slice('sound_on: '.length))
+  assert.equal(clicked, false, 'nobody has clicked the page')
+  assert.match(answer, /click the page once/)
+  assert.equal(enabled, false, 'the speaker button still turns the sound on')
+  await page.close()
+}
 const browser = await chromium.launch({
   channel: 'chrome', headless: true,
   args: ['--enable-blink-features=WebMCP', ...(card ? ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--use-angle=vulkan', '--enable-features=Vulkan'] : [])],
@@ -37,6 +65,7 @@ try {
       return null
     }
   })
+  if (!card) await checkSoundBeforeClick(context)
   await page.goto(site)
   assert.ok(await page.evaluate(() => 'modelContext' in document), 'this Chrome has WebMCP')
   const count = () => page.evaluate(async () => (await document.modelContext.getTools()).length)
@@ -149,7 +178,7 @@ try {
   assert.equal((await use('control_tour', { action: 'resume' })).tour.held, false)
   assert.equal((await use('control_tour', { action: 'stop' })).tour, null)
 
-  // Tools go with the page's element and come back with it.
+  // The tools go when the page's element does.
   await page.evaluate(() => { window.kept = document.querySelector('cascade-lab'); window.kept.remove() })
   assert.equal(await count(), 0)
   assert.deepEqual(errors, [])

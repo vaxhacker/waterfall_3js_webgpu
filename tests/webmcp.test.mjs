@@ -47,6 +47,7 @@ test('every tool fits the limits of Chrome and says whether it only reads', () =
     assert.ok(title)
     assert.ok(description.length <= 500, `${name} has a short description`)
     assert.equal(inputSchema.type, 'object')
+    assert.equal(inputSchema.additionalProperties, false)
     for (const [key, { description = '' }] of Object.entries(inputSchema.properties)) assert.ok(description.length <= 150, `${name} ${key}`)
     assert.equal(!!annotations.readOnlyHint, /^(get|find|read)_/.test(name), name)
   }
@@ -92,6 +93,10 @@ test('actions check their input', async () => {
   assert.match((await use('do_action', { action: 'splash', x: 99 })).error, /from -10 to 10/)
   assert.match((await use('control_tour', { action: 'next' })).error, /No tour/)
   assert.match((await use('move_camera', { target: [0, 0] })).error, /three numbers/)
+  for (const target of [[11, 2, 0], [0, -1, 0], [0, 13, 0], [0, 2, -11]]) assert.ok((await use('move_camera', { target })).error, String(target))
+  assert.match((await use('change_settings', { flow: 12 })).error, /has no flow\. It takes settings\./)
+  assert.match((await use('get_status', { verbose: true })).error, /It takes nothing/)
+  assert.match((await use('open_scene', { json: ' '.repeat(8 * 1024 * 1024 + 1) })).error, /larger than 8 MB/)
   assert.match((await use('set_app', { id: 'constructor', open: true })).error, /no app/)
   assert.equal(calls.length, 0)
   assert.equal((await use('do_action', { action: 'splash', x: 2, z: 3 })).done, 'splash')

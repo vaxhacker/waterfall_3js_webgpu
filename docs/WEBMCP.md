@@ -8,8 +8,8 @@ An AI agent in your browser can work WaterfallSim for you. Ask it for “a slow 
 
 | Browser | |
 | --- | --- |
-| Chrome 149 and later, on a computer | Turn on `chrome://flags/#enable-webmcp-testing` and restart Chrome. Tested with Chrome 154. |
-| Other browsers | No WebMCP yet. WaterfallSim works as before and offers nothing. |
+| Chrome 150 and later, on a computer | Turn on `chrome://flags/#enable-webmcp-testing` and restart Chrome. Tested with Chrome 154. |
+| Other browsers | Not tested. Without WebMCP, WaterfallSim works as before and offers nothing. |
 
 You also need an agent that uses WebMCP. To try the tools without one, use Chrome's Model Context Tool Inspector extension.
 
