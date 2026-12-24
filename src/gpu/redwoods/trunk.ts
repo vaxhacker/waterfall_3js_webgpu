@@ -17,7 +17,9 @@ const apart = [14, 13, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
 /** Corners stand closer along the outline of a trunk, by the cosine at which it is seen. The same as redEdge in trunk.wgsl. */
-const edging = (facing: number) => { const s = Math.min(1, Math.max(0, (facing - .12) / .43)); return .42 + 1.08 * s * s * (3 - 2 * s) }
+const edging = (facing: number) => { const s = Math.min(1, Math.max(0, (facing - .12) / .5)); return .42 + 1.78 * s * s * (3 - 2 * s) }
+/** Trunks that stand back in the haze need fewer corners. The same as redSparse in trunk.wgsl. */
+const sparse = (far: number) => { const s = Math.min(1, Math.max(0, (far - 22) / 18)); return 1 + .6 * s * s * (3 - 2 * s) }
 /** Loose slabs, strips and fibres: how far away they show, the size of one patch of them and how many it holds. */
 const loose = [{ reach: 26, wide: 2.4, count: 36 }, { reach: 12, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
 
@@ -192,7 +194,7 @@ export const trunk: RedwoodPart = {
             const far = Math.max(.3, away - reach)
             // The least cosine at which any of it can be seen.
             const facing = Math.max(0, Math.abs(toward) / Math.max(.01, away) - data[patch + HALF]! - data[patch + LEAN]!)
-            const cell = fixed || each * far * edging(facing)
+            const cell = fixed || each * far * sparse(far) * edging(facing)
             const wide = data[patch + WIDE]!, tall = data[patch + TALL]! / (fixed ? 4 : tallness(far)), size = Math.max(wide, tall)
             if (size > cells * cell && data[patch + DEPTH]! < 16) {
               const first = patches.halves(patch, wide > tall)
