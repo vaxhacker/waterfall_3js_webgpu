@@ -78,7 +78,7 @@ export class DragHandle extends LitElement {
   }
   protected override render() {
     const turn = (Math.atan2(this.along[1], this.along[0]) * 180) / Math.PI
-    return html`<div class="grip" style=${`left:${(100 * this.at[0]) / this.width}%;top:${(100 * this.at[1]) / this.height}%;--turn:${turn}deg`}>
+    return html`<div class="grip" part="grip" style=${`left:${(100 * this.at[0]) / this.width}%;top:${(100 * this.at[1]) / this.height}%;--turn:${turn}deg`}>
         <svg viewBox="-14 -14 28 28" aria-hidden="true"><path d="M-10 0l5-5v3H5v-3l5 5-5 5V2H-5v3Z" /></svg>
         <input
           type="range"

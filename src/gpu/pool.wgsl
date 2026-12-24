@@ -188,7 +188,7 @@ fn waveVertex(id:u32)->Pool {
   var roller=vec2f(0.);
   let power=plungePower(stream);
   let strike=openWater()*power*sqrt(g.hydraulic.y)*min(1.35,scale);
-  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.);
+  let strength=min(1.73,strike)*(1.-.71*sat(length(bank)))*select(0.,1.,data.z>=0.)*(1.-.85*strikeShare(delta.x,g.strikes));
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   if(strength>0.&&abs(delta.x)*radius<1.09*radius+.14&&abs(delta.y)*g.impactAxis.z<5.){
     let step=1./cells;
@@ -221,6 +221,14 @@ fn waveVertex(id:u32)->Pool {
     let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
     let branch=rockPressure(coord,g.impactAxis,jets,t,g.rockLand);
     let loose=openWater()*plungePower(1.)*sqrt(g.hydraulic.y)*min(1.35,scale)*(1.-roller.x);
+    h+=.29*loose*branch.x;
+    grad+=.29*loose*branch.yz;
+    roller.x=sat(roller.x+2.7*loose*branch.x);
+    foam=max(foam,loose*branch.x*mix(1.,sat(g.bubbleFeed.x),g.bubbleSkin.x));
+  }
+  if(data.z>=0.&&strike>0.){
+    let branch=strikePressure(coord,g.impactAxis,t,g.strikes);
+    let loose=min(1.73,strike)*(1.-roller.x);
     h+=.29*loose*branch.x;
     grad+=.29*loose*branch.yz;
     roller.x=sat(roller.x+2.7*loose*branch.x);
@@ -387,9 +395,6 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
     prev=dist;
   }
   return clamp(result,vec2f(0.001),vec2f(0.999));
-}
-fn ripples(p:vec2f)->f32 {
-  return noise(p)*0.57+noise(p*2.3+11.2)*0.27+noise(p*5.1)*0.16;
 }
 // Sparse, unequal air pockets in a raft of finer froth. Look up the
 // four surrounding centres. Even with jitter, a fifth cannot overlap.

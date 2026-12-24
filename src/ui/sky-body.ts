@@ -37,11 +37,15 @@ const carriage = (r: number) => svg`<path d=${teeth(r)} fill="url(#metal)" strok
   <circle r=${r - 1.5} fill="#090e14" stroke="#ffdda5" stroke-width=".65"/><circle r=${r - 3.4} fill="none" stroke="url(#metal)" stroke-width="1.5"/>
   ${times(8, i => svg`<path d=${diamond(3, 3, 0, 3 - r)} fill="url(#polish)" transform=${rotate(i * 45)}/>`)}
   <circle r=${r + 7} fill="none" stroke="#dcbb7e"/>${times(4, i => svg`<path d=${diamond(2.5, 4.5, 0, -r - 7)} fill="url(#polish)" transform=${rotate(i * 90)}/>`)}`
+/** The place of a chosen body that is switched off: a ring with nothing in it. */
+const seat = (r: number) => svg`<circle r=${r} fill="#08111b" fill-opacity=".3" stroke="#050d16" stroke-width="3.4"/>
+  <circle r=${r} fill="none" stroke="#f0cf90" stroke-width="1.7" stroke-dasharray=${`${(Math.PI * r / 14).toFixed(2)} ${(Math.PI * r / 14).toFixed(2)}`}/>`
 const rays = times(16, i => svg`<path d=${diamond(i % 2 ? 1.6 : 2.4, i % 2 ? 4.6 : 10, 0, -35)} fill="url(#metal)" transform=${rotate(i * 22.5)}/>`)
 
 /** One body of the sky as a small turned model: a sun with gilt rays, or a
- * globe showing the part that is lit. The drawing fills a 120 unit square
- * and a ring or a glow may reach past it. */
+ * globe showing the part that is lit. Chosen while off, only its empty ring
+ * is left. The drawing fills a 120 unit square and a ring or a glow may reach
+ * past it. */
 export class SkyBody extends LitElement {
   static override properties = {
     star: { type: Boolean }, surface: {}, tone: {}, lit: { type: Number }, right: { type: Boolean }, off: { type: Boolean, reflect: true },
@@ -111,6 +115,7 @@ export class SkyBody extends LitElement {
     const ring = star ? 27 : 29, body = star ? 21 : 23
     const size = Math.min(1.2, Math.max(.6, this.scale)), k = body / 50 * size
     const [light, , dark] = globes[this.surface] ?? globes['Cratered']!
+    if (off && chosen) return html`<svg viewBox="-37 -37 74 74" aria-hidden="true">${seat(ring)}</svg>`
     return html`<svg viewBox="-37 -37 74 74" aria-hidden="true"><defs>${metals}
         ${glow('halo', [[0, '#ffe7a6', .5], [65, '#ffc657', .18], [100, '#ffae4e', 0]])}
         ${glow('ball', [[0, light, .28], [45, light, 0], [80, dark, .35], [100, '#02060c', .8]], .32, .28, .78)}

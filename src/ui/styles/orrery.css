@@ -31,6 +31,8 @@ hr { height: 1px; margin: 0; border: 0; opacity: .62; background: linear-gradien
 .nav { left: calc(40 * var(--u)); top: calc(217 * var(--u)); width: calc(152 * var(--u)); --choice-height: 50; --choice-gap: calc(10 * var(--u)); }
 .motion-name { left: calc(40 * var(--u)); top: calc(507 * var(--u)); }
 .motion { left: calc(40 * var(--u)); top: calc(528 * var(--u)); height: calc(44 * var(--u)); }
+/* The same light as the lamp under each number the orbit carries. */
+.motion[data-runs] { --ink: var(--signal); }
 .preset-name { left: calc(40 * var(--u)); top: calc(602 * var(--u)); }
 .preset { left: calc(40 * var(--u)); top: calc(623 * var(--u)); width: calc(158 * var(--u)); height: calc(44 * var(--u)); }
 .strip { left: calc(40 * var(--u)); top: calc(203 * var(--u)); width: calc(168 * var(--u)); }
@@ -42,33 +44,50 @@ hr { height: 1px; margin: 0; border: 0; opacity: .62; background: linear-gradien
 .kind { top: calc(49 * var(--u)); color: var(--accent); }
 .title { top: calc(74 * var(--u)); height: calc(56 * var(--u)); font: 400 calc(42 * var(--u)) / 1.1 var(--face-serif); --glyph-size: calc(16 * var(--u)); }
 .title[data-long] { font-size: calc(25 * var(--u)); }
-.eye { top: calc(129 * var(--u)); height: calc(44 * var(--u)); display: flex; align-items: center; gap: calc(9 * var(--u)); color: var(--accent); font-size: calc(14 * var(--u)); font-weight: 470; white-space: nowrap; }
-.eye[data-seen] { color: var(--signal); }
-hr { top: calc(185 * var(--u)); }
+.shown { top: calc(126 * var(--u)); height: calc(44 * var(--u)); }
+.place { top: calc(167 * var(--u)); margin: 0; color: #b7c5ce; font-size: calc(13.5 * var(--u)); font-weight: 450; white-space: nowrap; pointer-events: none; }
+.place[data-seen] { color: var(--signal); }
+hr { top: calc(192 * var(--u)); }
 .second { display: none; }
-.reading { height: calc(83 * var(--u)); }
-.azimuth { top: calc(235 * var(--u)); }
-.altitude { top: calc(352 * var(--u)); }
+/* Two lines fit below each number, whether they are there or not. */
+.azimuth { top: calc(214 * var(--u)); }
+.altitude { top: calc(347 * var(--u)); }
 .reading[data-on] h4 { color: var(--accent); }
-.reading drag-value { width: calc(136 * var(--u)); height: calc(56 * var(--u)); margin-top: calc(6 * var(--u)); }
+/* The small picture is part of what the hand can take. */
+.reading drag-value { height: calc(52 * var(--u)); margin-top: calc(6 * var(--u)); }
+.reading [data-long] { --value-size: 33; }
+.reading:not([data-on]) [data-carried] { color: var(--signal); }
+.reading moved-by { margin-right: calc(-12 * var(--u)); }
+.reading .sky { --mover: var(--signal); }
+.reading:has(.sky + .loose) moved-by { --press: 1.6; }
+.now { position: absolute; right: 0; top: 0; color: var(--mover); font-size: calc(13 * var(--u)); line-height: calc(14.4 * var(--u)); pointer-events: none; }
 .reading svg { position: absolute; right: calc(8 * var(--u)); top: calc(30 * var(--u)); width: calc(28 * var(--u)); height: calc(28 * var(--u)); pointer-events: none; overflow: visible; }
-.fine { top: calc(458 * var(--u)); height: calc(44 * var(--u)); }
-.light { top: calc(514 * var(--u)); height: calc(44 * var(--u)); }
+.fine { top: calc(482 * var(--u)); height: calc(44 * var(--u)); }
+.light { top: calc(531 * var(--u)); height: calc(44 * var(--u)); }
 .foot { top: calc(607 * var(--u)); max-height: calc(104 * var(--u)); }
 .foot b { display: block; min-height: 1.2em; font-size: calc(15 * var(--u)); font-weight: 500; }
 .foot p { margin: calc(6 * var(--u)) 0 0; color: #b7c5ce; font-size: calc(13.5 * var(--u)); font-weight: 420; line-height: 1.32; }
 .foot[data-clock] b { color: var(--signal); }
+.guide { top: calc(580 * var(--u)); height: calc(44 * var(--u)); }
+.about { top: calc(640 * var(--u)); }
 .notice { display: flex; flex-direction: column; align-items: start; overflow: auto; scrollbar-width: thin; }
 .notice p { margin: 0; color: var(--signal); }
 .notice button { min-height: calc(30 * var(--u)); color: var(--accent); }
-.map { top: calc(577 * var(--u)); --amount-room: 370; }
+/* The name and the pin of the value in use, and its sources below them. */
+.map { top: calc(607 * var(--u)); }
+.map b { display: block; margin-right: 32px; font-size: calc(15 * var(--u)); line-height: 20px; font-weight: 500; }
+.map parameter-routes { margin-top: max(calc(9 * var(--u)), 9px); font: 13px / 1.4 var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif; }
+parameter-routes > :is(.pin, .beside) { position: absolute; right: 0; top: 0; display: flex; align-items: center; }
+.pin { flex: none; justify-content: center; width: 26px; min-height: 26px; margin-block: -3px; border-radius: 6px; color: #a6babd; }
+.pin:hover, .pin[aria-pressed='true'] { color: var(--aqua); }
+.pin[aria-pressed='true'] svg { fill: currentColor; }
 .bodies { top: calc(204 * var(--u)); --choice-height: 72; --choice-mark: -8; --choice-picture: 50; --choice-space: 20; }
 [data-page='select'] .foot { top: calc(655 * var(--u)); }
 [data-page='routes'] .foot b { font: 400 calc(26 * var(--u)) / 1.2 var(--face-serif); }
 .routes { top: calc(200 * var(--u)); --choice-height: 72; }
 .index { top: calc(200 * var(--u)); --choice-height: 35; }
-setting-bank { top: calc(192 * var(--u)); height: calc(268 * var(--u)); --choice-height: 32; }
-[data-page='light'] setting-bank { height: calc(300 * var(--u)); }
+setting-bank { top: calc(197 * var(--u)); height: calc(263 * var(--u)); --choice-height: 32; }
+[data-page='light'] setting-bank { height: calc(295 * var(--u)); }
 
 /* Clock */
 .day { top: calc(54 * var(--u)); color: var(--accent); }
@@ -83,9 +102,6 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
 .state { top: calc(138 * var(--u)); margin: 0; color: var(--signal); font-size: calc(14 * var(--u)); font-weight: 470; }
 [data-view='clock'] .foot { top: calc(600 * var(--u)); }
 
-/* The amount of a mapping takes the space above its row. */
-[data-amount] .right :is(.reading, .fine, .light, .events, setting-bank, transport-keys, .speed, fact-list, .second) { visibility: hidden; }
-
 /* Phone: the same dial above one ledge. */
 :host([compact]) {
   .face { width: calc(390 * var(--u)); height: calc(800 * var(--u)); --rail-x: 22; --rail-w: 346; }
@@ -96,36 +112,42 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
   .motion { left: calc(206 * var(--u)); top: calc(6 * var(--u)); }
   .nav { left: calc(18 * var(--u)); top: calc(48 * var(--u)); width: calc(354 * var(--u)); --choice-height: 44; }
   .title { top: calc(484 * var(--u)); width: calc(168 * var(--u)); }
-  .eye { left: calc(207 * var(--u)); top: calc(488 * var(--u)); width: calc(165 * var(--u)); }
+  .shown { left: calc(207 * var(--u)); top: calc(480 * var(--u)); width: auto; }
+  .place { left: calc(207 * var(--u)); top: calc(521 * var(--u)); width: calc(165 * var(--u)); }
   hr { top: calc(548 * var(--u)); }
-  .second { display: block; top: calc(640 * var(--u)); }
+  .second { display: block; top: calc(652 * var(--u)); }
+  .reading:has(.sky + .loose) ~ .second { visibility: hidden; }
   .reading { width: calc(164 * var(--u)); }
-  .azimuth { top: calc(568 * var(--u)); }
-  .altitude { left: calc(204 * var(--u)); top: calc(568 * var(--u)); }
-  .reading drag-value { --value-size: 35; height: calc(50 * var(--u)); margin-top: calc(3 * var(--u)); }
+  .azimuth { top: calc(554 * var(--u)); }
+  .altitude { left: calc(204 * var(--u)); top: calc(554 * var(--u)); }
+  .reading drag-value { --value-size: 35; height: calc(48 * var(--u)); margin-top: calc(3 * var(--u)); }
   .reading svg { top: calc(26 * var(--u)); }
-  .preset { left: calc(22 * var(--u)); top: calc(656 * var(--u)); }
-  .fine { left: calc(206 * var(--u)); top: calc(656 * var(--u)); width: calc(158 * var(--u)); }
-  .light { left: calc(22 * var(--u)); top: calc(729 * var(--u)); width: calc(168 * var(--u)); }
+  .preset { left: calc(22 * var(--u)); top: calc(676 * var(--u)); }
+  .fine { left: calc(206 * var(--u)); top: calc(676 * var(--u)); width: calc(158 * var(--u)); }
+  .light { left: calc(22 * var(--u)); top: calc(724 * var(--u)); width: calc(168 * var(--u)); }
+  .guide { left: calc(206 * var(--u)); top: calc(724 * var(--u)); width: calc(158 * var(--u)); }
   .foot { left: calc(196 * var(--u)); top: calc(733 * var(--u)); width: calc(174 * var(--u)); max-height: calc(64 * var(--u)); text-align: right; }
   .foot b { min-height: 0; font-size: calc(13 * var(--u)); }
   .foot p { margin-top: calc(3 * var(--u)); font-size: calc(13 * var(--u)); }
   .foot:not([data-clock]) b { display: none; }
+  .about { top: calc(773 * var(--u)); }
   .foot[data-clock] p:has(+ p) { display: none; }
   .notice { top: calc(722 * var(--u)); max-height: calc(76 * var(--u)); align-items: end; }
-  .map { top: calc(720 * var(--u)); --amount-room: 226; }
+  .map { top: calc(724 * var(--u)); height: calc(44 * var(--u)); display: flex; align-items: center; justify-content: center; gap: calc(14 * var(--u)); }
+  .map b, .map parameter-routes { margin: 0; }
+  parameter-routes > :is(.pin, .beside) { position: static; }
   .strip { left: calc(18 * var(--u)); top: calc(500 * var(--u)); width: calc(354 * var(--u)); text-align: center; }
   .presets { --choice-columns: 4; margin-top: calc(16 * var(--u)); --choice-height: 86; --choice-art: 48; font-size: calc(13 * var(--u)); }
-  .bodies { top: calc(566 * var(--u)); --choice-columns: 3; --choice-height: 96; --choice-art: 62; --choice-space: 6; }
+  .bodies { top: calc(554 * var(--u)); --choice-list-columns: 2; --choice-height: 60; --choice-mark: -6; --choice-picture: 48; --choice-space: 13; }
       .routes { top: calc(556 * var(--u)); --choice-height: 43; }
   .index { top: calc(556 * var(--u)); --choice-list-columns: 2; --choice-height: 34; }
-  setting-bank, [data-page='light'] setting-bank { top: calc(495 * var(--u)); height: calc(205 * var(--u)); --choice-list-columns: 2; }
+  setting-bank, [data-page='light'] setting-bank { top: calc(495 * var(--u)); height: calc(221 * var(--u)); --choice-list-columns: 2; }
 }
-:host([compact]) :is(.face[data-page='select'], .face[data-amount]) .preset,
-:host([compact]) .face:is([data-page='mechanics'], [data-page='light'], [data-page='routes'], [data-page='index'], [data-view='clock']) .preset { display: none; }
+:host([compact]) .face:is([data-page='select'], [data-page='mechanics'], [data-page='light'], [data-page='routes'], [data-page='index'], [data-view='clock']) .preset { display: none; }
 :host([compact]) .face[data-page='presets'] .preset { top: calc(692 * var(--u)); }
-:host([compact]) .face[data-page='select'] .foot { left: calc(22 * var(--u)); top: calc(770 * var(--u)); width: calc(346 * var(--u)); text-align: center; }
-:host([compact]) .face:is([data-page='mechanics'], [data-page='presets']) .foot { left: calc(22 * var(--u)); top: calc(738 * var(--u)); width: calc(346 * var(--u)); text-align: center;
+:host([compact]) .face[data-page='select'] .foot { left: calc(22 * var(--u)); top: calc(736 * var(--u)); width: calc(346 * var(--u)); text-align: center; }
+:host([compact]) .face:is([data-page='mechanics'], [data-page='presets']) .foot { top: calc(738 * var(--u)); }
+:host([compact]) :is(.face:is([data-page='mechanics'], [data-page='presets']) .foot, .about) { left: calc(22 * var(--u)); width: calc(346 * var(--u)); text-align: center;
   &:not(.notice) :is(b, p) { display: inline; font-size: calc(14 * var(--u)); font-weight: 440; }
   &:not(.notice) b:not(:empty)::after { content: ' · '; }
   &.notice { align-items: center; }
@@ -136,10 +158,9 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
   transport-keys { left: calc(210 * var(--u)); top: calc(503 * var(--u)); width: calc(154 * var(--u)); }
   .speed { left: calc(14 * var(--u)); top: calc(580 * var(--u)); width: calc(180 * var(--u)); }
   .fine { left: calc(206 * var(--u)); top: calc(580 * var(--u)); width: calc(158 * var(--u)); }
-  fact-list { top: calc(634 * var(--u)); --fact-columns: 2; --fact-height: 53; }
-  &[data-used] fact-list { --fact-height: 43; }
-  .events { left: calc(22 * var(--u)); top: calc(740 * var(--u)); width: calc(158 * var(--u)); }
-  .foot { top: calc(738 * var(--u)); left: calc(196 * var(--u)); width: calc(174 * var(--u)); text-align: right; }
+  fact-list { top: calc(634 * var(--u)); --fact-columns: 2; --fact-height: 43; }
+  .events { left: calc(22 * var(--u)); top: calc(724 * var(--u)); width: calc(158 * var(--u)); }
+  .foot { top: calc(728 * var(--u)); left: calc(196 * var(--u)); width: calc(174 * var(--u)); text-align: right; }
 }
 :host([compact]) .face[data-view='clock'][data-page='mechanics'] {
   .day, .hour, .state, hr { display: none; }

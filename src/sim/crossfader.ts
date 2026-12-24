@@ -2,13 +2,14 @@ import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sw
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
-import { initialClock, preset, presets, type Settings } from './settings'
+import { initialClock, keepBlend, preset, presets, type Settings } from './settings'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
 export type Side = 'A' | 'B'
 export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
-export type SceneSlot = { index: number; settings: Settings }
+/** The marks are those of SceneOwner. They are never saved with the mix. */
+export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined }
 
 type SavedSlot = { preset: string; patch: Partial<Settings> }
 export interface CrossfaderState {
@@ -175,9 +176,11 @@ export class Crossfader {
     // and keep the current simulation's edit timestamps on this side.
     const captured =
       side === this.side
-        ? settings
+        ? keepBlend(settings)
         : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
-    this.assign(side, { index, settings: captured })
+    // It holds something of both, so it is someone else's if either is.
+    const shared = !!(this.left.shared || this.right.shared)
+    this.assign(side, { index, settings: captured, shared, edited: true })
     this.seek(side === 'A' ? 0 : 1)
   }
 

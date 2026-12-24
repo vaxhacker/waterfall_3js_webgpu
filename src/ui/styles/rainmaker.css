@@ -79,7 +79,9 @@ canvas, .stage input {
   margin: 0;
 }
 .stage input { opacity: 0; touch-action: none; cursor: ns-resize; }
-.stage:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .stage:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 3px; }
+}
 .rail {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);

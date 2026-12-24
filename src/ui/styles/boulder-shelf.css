@@ -1,0 +1,5 @@
+:host { display: contents; }
+button { appearance: none; position: absolute; padding: 0; border: 0; background: none; color: #cfd9dd; font: inherit; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; }
+button:focus { outline: none; }
+span { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: var(--shelf-size, 14px); font-weight: 600; text-shadow: 0 1px 3px #000; }
+@media (hover: hover) { button:hover { color: #fff; } }

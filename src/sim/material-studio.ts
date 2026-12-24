@@ -11,6 +11,8 @@ export const galliumKeys = [
 export const calderaKeys = [
   'magmaHeat', 'crust', 'viscosity', 'fluidity', 'magmaFront', 'magmaFracture', 'magmaPlate', 'magmaPulse',
 ] as const
+/** Fire is the user's own. A Caldera program leaves it as it is. */
+export const calderaFireKeys = ['magmaFire', 'magmaFlame', 'magmaSparks'] as const
 
 export const materials = { gallium: 'Liquid metal', caldera: 'Magma' } as const
 export type MaterialKind = keyof typeof materials

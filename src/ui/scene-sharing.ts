@@ -25,6 +25,8 @@ export interface SharingHost {
   scene: () => string
   openScene: (json: string) => void
   openTour: (tour: Tour) => void
+  /** Whether the person changed or made what is on screen, and it is saved nowhere. */
+  worked: () => boolean
   /** Remembers the scene, mix and tour playing. The function it returns brings
    * them back, or returns false and leaves everything as it is. */
   session: () => () => boolean
@@ -40,7 +42,6 @@ export class SceneSharing extends LitElement {
     tour: { state: true },
     visit: { state: true },
     opened: { state: true },
-    trail: { state: true },
   }
   declare host: SharingHost
   declare private view: View
@@ -49,13 +50,12 @@ export class SceneSharing extends LitElement {
   declare private opened: string | undefined
   /** Counts openings, so the window reads the saved tours afresh. */
   declare private visit: number
-  /** The way back, own scene first. Each step keeps the edits made on it. */
-  declare private trail: readonly { restore: () => boolean; opened: string | undefined; linked: boolean }[]
+  /** What the person had before they opened something. */
+  private mine: { restore: () => boolean; linked: boolean } | undefined
 
   constructor() {
     super()
     this.view = 'share'
-    this.trail = []
     this.scene = ''
     this.visit = 0
   }
@@ -96,23 +96,24 @@ export class SceneSharing extends LitElement {
     this.panel.reset()
     this.dialog.close()
   }
-  /** Opens something shared and keeps the way back. */
+  /** Opens something shared and keeps one step back to the person's own work. */
   open(request: OpenRequest, linked = location.hash.startsWith('#gist=')) {
-    const restore = this.host.session()
+    // Something opened earlier and left as it was is not their work.
+    const { mine } = this, restore = mine && !this.host.worked() ? mine.restore : this.host.session()
     if ('scene' in request) this.host.openScene(request.scene)
     else this.host.openTour(request.tour)
-    // Without a notice there is no way back yet, so this one is their own.
-    this.trail = [...(this.opened === undefined ? [] : this.trail), { restore, opened: this.opened, linked }]
+    this.mine = { restore, linked: linked || !!mine?.linked }
     this.opened = request.title || 'the shared scene'
   }
+  private settle = () => {
+    this.mine = this.opened = undefined
+  }
   private goBack = () => {
-    // A step that cannot come back must not block the ones before it.
-    const place = this.trail.findLastIndex(step => step.restore())
-    if (place < 0) return
+    const { mine } = this
+    if (!mine?.restore()) return
     // The address would still name what was left, for a reload to reopen.
-    if (this.trail.slice(place).some(step => step.linked)) history.replaceState(null, '', location.pathname + location.search)
-    this.opened = this.trail[place]!.opened
-    this.trail = this.trail.slice(0, place)
+    if (mine.linked) history.replaceState(null, '', location.pathname + location.search)
+    this.settle()
   }
 
   protected override render() {
@@ -134,11 +135,7 @@ export class SceneSharing extends LitElement {
           <open-panel ?hidden=${this.view !== 'open'} @open-shared=${this.apply} @keep-mine=${this.keepMine}></open-panel>
         </studio-tabs>
       </dialog>
-      <go-back .opened=${this.opened} .further=${this.trail.length > 1} @go-back=${this.goBack}
-        @stay-here=${() => {
-          this.opened = undefined
-          this.trail = []
-        }}></go-back>`
+      <go-back .opened=${this.opened} @go-back=${this.goBack} @stay-here=${this.settle}></go-back>`
   }
 }
 customElements.define('scene-sharing', SceneSharing)

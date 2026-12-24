@@ -25,7 +25,7 @@ export function createHintReview() {
     const host = root.host?.localName ?? root.localName
     for (const node of root.querySelectorAll(hintTargets)) {
       if (node.matches('input[type="file"][hidden]')) continue
-      const { heading = '', message = '' } = controlHint(node) ?? { heading: node.ariaLabel, message: description(node) }
+      const { heading = '', message = '' } = controlHint(node) ?? { heading: node.ariaLabel ?? node.textContent.trim(), message: description(node) }
       const id = [host, key, node.localName, heading, message].join('\n')
       if (seen.has(id)) continue
       seen.add(id)

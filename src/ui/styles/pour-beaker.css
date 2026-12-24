@@ -144,7 +144,9 @@
 .mix .glass > input::-webkit-slider-thumb { appearance: none; width: 40px; height: 40px; }
 .mix .glass > input::-moz-range-thumb { width: 40px; height: 40px; }
 .mix .glass > input:active { cursor: grabbing; }
-.mix .glass:has(> input:focus-visible), .dose:focus-within { outline: 2px solid #fff8af; }
+@media (forced-colors: active) {
+  .mix .glass:has(> input:focus-visible), .dose:focus-within { outline: 2px solid #fff8af; }
+}
 .mix .axes {
   display: flex;
   justify-content: space-evenly;

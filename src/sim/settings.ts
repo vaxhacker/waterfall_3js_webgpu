@@ -52,6 +52,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -60,7 +61,7 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
-import { ingredientDials, lava } from './lava'
+import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
 import { moteDefaults, moteControls } from './motes'
@@ -142,6 +143,7 @@ export const motionDefaults = {
   ...night.defaults,
   ...altarDefaults,
   ...lava.defaults,
+  ...lavaFire.defaults,
   ...ingredientDials.defaults,
   ...beadShape.defaults,
   ...terminal.defaults,
@@ -196,6 +198,7 @@ export const motionDefaults = {
   ...nappe.defaults,
   ...rockSpray.defaults,
   ...realFalls.defaults,
+  ...placedDefaults,
   ...flightControls.defaults,
   ...dyeDefaults,
   ...waterLight.defaults,
@@ -594,6 +597,7 @@ export const controls = {
   ...night.controls,
   ...altarDials.controls,
   ...lava.controls,
+  ...lavaFire.controls,
   ...ingredientDials.controls,
   ...beadShape.controls,
   ...terminal.controls,
@@ -1099,6 +1103,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
+    /** Placed rocks as one short text, see placed-rocks.ts. */
+    rocks: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1262,6 +1268,24 @@ export function draftFrame(source: Settings): Settings {
   return frame
 }
 
+// The scene a frame or a copy was made from, before an LFO, a morph or a
+// device limit changed any of its values. Boulders and shore life read it to
+// stay put while the water moves. A frame finds its scene by its prototype,
+// so only a full copy has to remember one.
+const authored = new WeakMap<Settings, Settings>()
+export function authoredSettings(s: Settings): Settings {
+  for (;;) {
+    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
+    if (!from || from.lip === undefined) return s
+    s = from
+  }
+}
+/** A blend that is kept is a scene of its own from now on. */
+export function keepBlend(s: Settings) {
+  authored.delete(s)
+  return s
+}
+
 export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
@@ -1269,6 +1293,7 @@ export function copySettings(source: Settings) {
   for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
+  authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }
 
@@ -4017,7 +4042,7 @@ export function presetView(index: number): Readonly<Settings> {
 }
 
 export function preset(index: number, current: Settings = defaults): Settings {
-  return populatePreset(copySettings(defaults), index, current)
+  return populatePreset({ ...defaults }, index, current)
 }
 
 export function resolution(size: Settings['size'], width: number, height: number, limit: number) {

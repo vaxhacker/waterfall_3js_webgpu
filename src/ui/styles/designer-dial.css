@@ -214,9 +214,8 @@ input {
   cursor: ns-resize;
   touch-action: none;
 }
-.dial:has(input:focus-visible) {
-  outline: 2px solid white;
-  outline-offset: 1px;
+@media (forced-colors: active) {
+  .dial:has(input:focus-visible) { outline: 2px solid white; outline-offset: 1px; }
 }
 .dial:hover .knurl,
 .dial:has(input:active) .knurl {

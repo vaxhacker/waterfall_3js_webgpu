@@ -23,13 +23,7 @@ button {
   cursor: text;
   white-space: nowrap;
 }
-button:hover,
-button:focus-visible {
-  border-color: color-mix(in srgb, var(--aqua) 55%, transparent);
-}
-:focus-visible {
-  outline-color: var(--value-focus, var(--aqua));
-}
+button:hover { border-color: color-mix(in srgb, var(--aqua) 55%, transparent); }
 input {
   box-sizing:border-box;
   width: var(--input-width, 10ch);
@@ -39,4 +33,8 @@ input {
 }
 input:invalid {
   border-color: #fa9090;
+}
+/* RiPPLEZ prints its numbers in white on black tape. */
+@container style(--control-chrome: crossfader) {
+  button, input { color: #fff; background: #08090b; border-color: #35383b; border-radius: 0; font-family: var(--desk-font); font-weight: 700; }
 }

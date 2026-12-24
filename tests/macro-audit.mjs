@@ -131,6 +131,17 @@ function voiceControls(s) {
 }
 
 export function macroAudit(m) {
+  /** How many players this scene can use without two of them sharing a control. */
+  function separateParts(s) {
+    const taken = new Set()
+    let parts = 0
+    for (const [gate, ...links] of Object.values(m.players)) {
+      if (!gate(s) || links.some(([key]) => taken.has(key))) continue
+      for (const [key] of links) taken.add(key)
+      parts++
+    }
+    return parts
+  }
   const { applyPatch, macros, macroKeys, preset, presets } = m
   const positions = (fn) => Object.fromEntries(macroKeys.map((key, i) => [key, fn(i)]))
   const rates = new Set([
@@ -195,7 +206,9 @@ export function macroAudit(m) {
           keys.add(key)
         }
       }
-      assert.ok(voiced.length >= 3, name)
+      // Three faders play the sound, or every separate part of a scene that
+      // has fewer. A fader for a source at zero would do nothing.
+      assert.ok(voiced.length >= Math.min(3, separateParts(s)), name)
       assert.deepEqual(voiced.sort(), Object.keys(parts).sort(), name)
       checkSubjects(s, keys)
       // Reordering or renaming the same set of assignments is insufficient.
@@ -347,7 +360,7 @@ export function macroAudit(m) {
     assert.equal(macros(legacy)[2].label, 'Petrol blue')
     assert.equal(legacy.flow, 12.75)
     assert.equal(legacy.slickCurl, 1.18)
-    assert.deepEqual(JSON.parse(m.packMacros(legacy)), bank)
+    assert.deepEqual(JSON.parse(m.packMacros(legacy)), { ...bank, look: null })
     const json = m.sceneJSON(legacy, new m.CameraRig(), new m.Simulation(), i)
     const hash = new URL(await m.shareURL(json, m.playSite)).hash
     const { settings } = m.restoreScene(await m.readShare(hash), new m.CameraRig(), new m.Simulation())

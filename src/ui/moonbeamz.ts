@@ -16,7 +16,6 @@ import './key-rack'
 import type { RackKey } from './key-rack'
 import { LivePanel } from './live-panel'
 import './maker-plate'
-import './mapping-keys'
 import './moon-glass'
 import { trimText, type MoonGlass } from './moon-glass'
 import { glyph, moonEmblem, moonLogo, type Glyph } from './moon-marks'
@@ -39,15 +38,13 @@ const watched = [
 ] as const satisfies readonly (keyof Settings)[]
 
 /** What the lower strip shows. Empty is the instrument at rest. */
-type Page = '' | 'detail' | 'map' | 'linked' | 'orrery' | 'presets' | 'session'
+type Page = '' | 'detail' | 'map' | 'linked' | 'orrery' | 'presets'
 const icons: Record<MoonbeamKey, Glyph> = {
   moonLight: 'light', moonWarmth: 'tone', moonCorona: 'glow', moonRing: 'ring', moonShafts: 'beams', moonBeamWidth: 'width',
   moonBeamSoftness: 'softness', moonBeamReach: 'reach', moonBeamShade: 'shade', moonBeamMist: 'mist', bowMoon: 'bow', moonGlint: 'glint',
 }
 const presets: readonly StripPreset[] = Object.entries(moonbeamPrograms).map(([name, patch], i) => ({ name, patch, number: i + 1 }))
 const neighbors: Record<Optic, string> = { light: 'Celestial light', beams: 'Orrery', mist: 'Atmosphere', bow: 'Rainbows', glint: 'Water light' }
-/** One set of trims, kept until the page is reloaded. */
-let kept: Partial<Settings> | undefined
 const degree = (n: number) => n.toFixed(1) + '°'
 
 /** Moonbeamz: moonlight on a sight glass. The falls stay in view, and every
@@ -55,7 +52,7 @@ const degree = (n: number) => n.toFixed(1) + '°'
 export class MoonbeamzStudio extends LivePanel {
   static override properties = {
     ...super.properties, rig: { attribute: false }, watchVideo: { attribute: false },
-    page: { state: true }, optic: { state: true }, param: { state: true }, depth: { state: true }, wide: { type: Boolean, reflect: true },
+    page: { state: true }, optic: { state: true }, param: { state: true }, wide: { type: Boolean, reflect: true },
   }
   static override styles = [...super.styles, styles]
   declare rig?: CameraRig | undefined
@@ -63,8 +60,6 @@ export class MoonbeamzStudio extends LivePanel {
   declare private page: Page
   declare private optic: Optic
   declare private param: MoonbeamKey
-  /** The amount of a route is open in place of the meter and the wheel. */
-  declare private depth: boolean
   declare wide: boolean
   private state!: MoonState
   private view: MoonView | undefined
@@ -81,7 +76,6 @@ export class MoonbeamzStudio extends LivePanel {
     this.page = ''
     this.optic = 'beams'
     this.param = 'moonBeamWidth'
-    this.depth = false
     this.wide = true
     new VisibleMeter(this, 160, () => {
       const s = this.shown
@@ -131,11 +125,10 @@ export class MoonbeamzStudio extends LivePanel {
     const from = event?.composedPath()[0]
     if (!this.page && from instanceof HTMLElement) this.opener = from
     this.page = page
-    this.depth = false
   }
   private readonly back = (event: Event) => {
     if (!this.page) this.go('detail', event)
-    else this.go(this.page === 'map' || this.page === 'linked' ? 'detail' : this.page === 'session' ? 'presets' : '')
+    else this.go(this.page === 'map' || this.page === 'linked' ? 'detail' : '')
   }
   private readonly escape = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !this.page) return
@@ -167,7 +160,6 @@ export class MoonbeamzStudio extends LivePanel {
   private get preset() { return presets.find(({ patch }) => matchesRecipe(this.settings, patch)) }
   private get presetName() {
     if (this.preset) return this.preset.name
-    if (kept && matchesRecipe(this.settings, kept)) return 'My optics'
     return matchesRecipe(this.settings, plainMoonlight) ? 'Plain moonlight' : 'Custom'
   }
   private readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) =>
@@ -182,7 +174,7 @@ export class MoonbeamzStudio extends LivePanel {
   }
   private header() {
     const { state } = this, open = this.page === 'orrery', set = !state.radius || state.altitude <= 0
-    const eclipse = state.eclipse > .001 && !set, notice = this.notice(), { preset } = this, choosing = this.page === 'presets' || this.page === 'session'
+    const eclipse = state.eclipse > .001 && !set, notice = this.notice(), { preset } = this, choosing = this.page === 'presets'
     return html`<button type="button" class="presets" aria-label=${`Preset · ${this.presetName}`} aria-expanded=${choosing}
         @click=${(e: Event) => this.go(choosing ? '' : 'presets', e)}>
         <span class="bank">${preset ? '0' + preset.number : '–'}</span><span>${this.presetName}</span>
@@ -222,10 +214,7 @@ export class MoonbeamzStudio extends LivePanel {
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15 15 3M4 3h11v11"/></svg></button>` : nothing}`
   }
   private mapping() {
-    const { param, settings: s } = this, label = controls[param][0]
-    return html`<mapping-keys wide .param=${param} .label=${label} .value=${s[param]} .mask=${s.routes[param] ?? 0} .sources=${s}
-      .amounts=${s.routeAmounts[param]} .ranges=${s.routeRanges[param]} .pinned=${this.pins?.includes(param)}
-      @amount-open=${(e: CustomEvent<boolean>) => { this.depth = e.detail }}>${this.marks?.draw(param, label) ?? nothing}</mapping-keys>`
+    return html`<div class="inset mapping">${this.routing(this.param)}</div>`
   }
   /** Settings of other apps that decide how this light looks. */
   private links(): readonly (readonly [string, string, Field])[] {
@@ -268,18 +257,8 @@ export class MoonbeamzStudio extends LivePanel {
       }))}></key-rack>`
   }
   private shelf() {
-    if (this.page === 'presets') return html`<preset-strip label="Moonlight presets" .presets=${presets} .settings=${this.settings} .paint=${this.print}></preset-strip>
-      <button type="button" class="key session" @click=${() => this.go('session')}>Session</button>`
-    const mine: readonly StripPreset[] = kept ? [{ name: 'My optics', number: 5, patch: kept }] : []
-    return html`${kept ? html`<preset-strip label="Session preset" .presets=${mine} .settings=${this.settings} .paint=${this.print}></preset-strip>`
-        : html`<p class="slot"><small>05 Session</small>Empty slot</p>`}
-      <button type="button" class="key" aria-label=${(kept ? 'Update' : 'Store') + ' optics'} data-tip="Keep these trims until the page is reloaded." @click=${() => {
-        kept = Object.fromEntries(moonbeamKeys.map(key => [key, this.settings[key]]))
-        this.requestUpdate()
-      }}>${kept ? 'Update' : 'Store'}${this.wide ? ' optics' : ''}</button>
-      <button type="button" class="key" data-tip="Return every trim to rest. Moonlight keeps its level." @click=${() => this.tune({ ...plainMoonlight })}>Plain</button>
-      <div class="inset data amber"><p><small>Live</small>${this.presetName}</p><p><small>Beams</small>${trimText('moonShafts', this.settings.moonShafts)}</p>
-        <p><small>Spread</small>${trimText('moonBeamWidth', this.settings.moonBeamWidth)}</p></div>`
+    return html`<preset-strip label="Moonlight presets" .presets=${presets} .settings=${this.settings} .paint=${this.print}></preset-strip>
+      <button type="button" class="key" data-tip="Return every trim to rest. Moonlight keeps its level." @click=${() => this.tune({ ...plainMoonlight })}>Plain</button>`
   }
   private meter() {
     const { param } = this, [name, min, max, step] = controls[param], value = this.settings[param], live = this.shown[param]
@@ -307,7 +286,7 @@ export class MoonbeamzStudio extends LivePanel {
         ${open ? html`<div class="choices">${page === 'detail' ? this.optics() : page === 'map' ? this.mapping() : page === 'linked' ? this.linked()
           : page === 'orrery' ? this.orbit() : this.shelf()}</div>
           <maker-plate></maker-plate>` : this.brand()}
-        ${!open || this.tuning && !this.depth ? this.meter() : nothing}
+        ${!open || this.tuning ? this.meter() : nothing}
         ${this.tuning && assignable(this.param) ? html`<button type="button" class="key map" aria-expanded=${page === 'map'} ?data-mapped=${mapped}
           aria-label=${`Map ${controls[this.param][0]}`} @click=${() => this.go(page === 'map' ? 'detail' : 'map')}>
           <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M5 14v-3c0-4 5-3 5-5V4M5 11c0-3 13 0 13-5V4"/><circle cx="5" cy="16" r="2.4"/><circle cx="10" cy="3" r="2.3"/><circle cx="18" cy="3" r="2.3"/></svg>Map</button>` : nothing}

@@ -54,11 +54,21 @@ export const apps = {
   tekher: 'tekher-studio',
   rainmaker: 'rainmaker-studio',
   city: 'city-studio',
+  wf2080: 'wf2080-studio',
   sankyoku: 'sankyoku-studio',
+  panford: 'pan-ford-studio',
   resort: 'resort-studio',
   liquid: 'liquid-mixer',
   headworks: 'headworks-studio',
+  boulder: 'boulder-studio',
+  flood: 'flood-studio',
+  ripplez: 'ripplez-studio',
+  whitewater: 'whitewater-studio',
+  foam: 'foam-studio',
+  wrlds: 'wrlds-studio',
   river: 'upstream-river',
+  icicle: 'icicle-studio',
+  spheres: 'spheres-studio',
   gallium: 'gallium-studio',
   caldera: 'caldera-studio',
   walker: 'walker-house',
@@ -98,7 +108,7 @@ export async function checkAppWindows(fixture, page) {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
       assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())
     }
-    if (id === 'orrery' || id === 'moonbeamz') {
+    if (id === 'orrery' || id === 'moonbeamz' || id === 'panford') {
       const button = await menu.trigger.boundingBox()
       const bounds = await shell.boundingBox()
       assert.ok(bounds.y >= button.y + button.height, id + ' covers the Apps button')

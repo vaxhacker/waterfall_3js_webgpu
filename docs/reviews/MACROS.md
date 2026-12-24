@@ -2,9 +2,9 @@
 
 [Catalog](../CATALOG.md) · [Scene comparisons](SCENES.md) · [Original review](JURY.md)
 
-Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. **Center all** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
+Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. The preset **Centered** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
 
-The panel itself belongs to the scene. A power station gets enamel levers, a comic gets ink and a caption box, a club gets glowing tape. [Choose or mix another look](../GUIDE.md#scene-macros) without changing what the faders do.
+The panel itself belongs to the scene. Palm Spring gets leaves and hibiscus, Saturn gets a planet and its rings, Caldera gets cracked lava. [Choose or mix another look](../GUIDE.md#scene-macros) without changing what the faders do.
 
 **Three ways in**
 

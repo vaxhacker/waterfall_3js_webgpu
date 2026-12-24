@@ -1,4 +1,5 @@
-import { html } from 'lit'
+import { html, type PropertyValues } from 'lit'
+import { emit } from './events'
 import { MaterialStudio } from './material-studio'
 import styles from './styles/caldera.css'
 import './caldera-display'
@@ -26,6 +27,15 @@ const title = html`<h1 aria-label="Caldera">
 export class CalderaStudio extends MaterialStudio {
   static override styles = [...super.styles, styles]
   protected override readonly kind = 'caldera' as const
+  private ready = false
+
+  /** Lava takes the fire's shaders along before its slider first moves. */
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    const ready = !this.preview && this.engaged
+    if (ready && !this.ready) emit(this, 'prepare-fire', undefined)
+    this.ready = ready
+  }
 
   protected override render() {
     const engaged = this.engaged
@@ -49,6 +59,11 @@ export class CalderaStudio extends MaterialStudio {
         <div class="sliders flow">
           ${this.slider(this.inDose ? 'magmaViscosity' : 'viscosity', 'Viscosity')}
           ${this.slider('fluidity', 'Fluidity')}
+        </div>
+        <div class="sliders fire" role="group" aria-label="Fire">
+          ${this.slider('magmaFire', 'Lava fire')}
+          ${this.slider('magmaFlame', 'Flame height')}
+          ${this.slider('magmaSparks', 'Sparks')}
         </div>
       </div>
     </section>`

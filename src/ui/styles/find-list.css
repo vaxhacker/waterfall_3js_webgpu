@@ -13,7 +13,6 @@ p { padding: 10px; color: var(--book-muted); }
 li { padding: 7px 10px; cursor: pointer; }
 li:hover { background-color: var(--book-page); }
 li[aria-selected="true"] { color: var(--book-accent); background: var(--book-tint); font-weight: 600; }
-ul:focus-visible { outline-offset: -2px; }
 @media (forced-colors: active) {
   li[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }

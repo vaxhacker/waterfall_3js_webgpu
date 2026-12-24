@@ -104,9 +104,6 @@ header face-picker {
   opacity: 1;
   color: var(--signal);
 }
-.voice button:focus-visible {
-  outline-color: #151a1c;
-}
 .scope, .envelope-screen {
   --grid: color-mix(in srgb, var(--signal) 12%, transparent);
   position: relative;
@@ -303,11 +300,7 @@ circle {
   border: 0;
   font-weight: 700;
 }
-.knob flow-slider::part(socket):hover,
-.knob flow-slider::part(socket):focus-visible {
-  outline: 1px solid white;
-  outline-offset: -1px;
-}
+.knob flow-slider::part(socket):hover { outline: 1px solid white; outline-offset: -1px; }
 .knob button.pin {
   z-index: 2;
   margin: 0 -2px -4px 0;
@@ -516,7 +509,6 @@ circle {
 .voice:nth-child(even) .scope {
   box-shadow: inset 0 1px 5px #000, 0 0 0 2px #101113, 0 1px 0 3px #545854;
 }
-.voice:nth-child(even) button:focus-visible { outline-color: white; }
 .voice:nth-child(even) .knob flow-slider::part(sockets) {
   background: #0c0e10;
   box-shadow: inset 0 1px 2px #000d, 0 1px #fff4;
@@ -583,7 +575,6 @@ circle {
   }
   .choose b { color: var(--signal); font-size: 16px; }
   .choose[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--signal); }
-  .voice button.choose:focus-visible { outline: 2px solid white; outline-offset: -5px; }
   .voice:not([data-selected]) > :not(.monitor),
   .voice::before, .voice::after { display: none; }
   .voice > :not(.monitor) { grid-column: 1 / -1; background: var(--metal); }
