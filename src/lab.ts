@@ -592,7 +592,7 @@ export class Lab {
     this.pacer.measure(ms)
   }
   private get pointerTool() {
-    return this.tool === 'Drop' && this.live.ball === 'Stick' ? 'Stick' : this.tool
+    return this.tool === 'Drop' && this.glance.ball === 'Stick' ? 'Stick' : this.tool
   }
   private drag?: { x: number; y: number; action: Tool | 'Stick' | 'pan'; point: Vector3; lens:boolean }
   private pointers = new Map<number, Vector3>()
@@ -1314,7 +1314,7 @@ export class Lab {
       const previousIndex = this.index
       if (this.chain.mode && this.chain.mode !== 'Water') {
         if (this.sim.paused) this.chain.pause()
-        else this.chain.tick(this.live, Math.min(0.5, (now - this.before) / 1000))
+        else this.chain.tick(this.glance, Math.min(0.5, (now - this.before) / 1000))
       }
       this.beforeRender(Math.max(0, (now - this.before) / 1000))
       this.stage.warmHidden()
@@ -1551,7 +1551,7 @@ export class Lab {
   private position(e: PointerEvent) {
     const rect = this.canvas!.getBoundingClientRect()
     const tool = this.drag?.action ?? this.pointerTool
-    const s = this.live
+    const s = this.glance
     let lens=false
     const point=this.camera.pick(
       (e.clientX - rect.left) / rect.width,
@@ -1594,8 +1594,8 @@ export class Lab {
       this.camera.auto = false
     }
     if (action === 'Pour') {
-      this.sim.beginPour(point, this.live)
-      this.onPlay('pour', this.live)
+      this.sim.beginPour(point, this.glance)
+      this.onPlay('pour', this.glance)
     }
     if (action === 'Stick' && this.sim.hearth.state !== 'Ready') this.sim.hearth.lift()
     this.invalidate()
@@ -1664,36 +1664,36 @@ export class Lab {
     const target = this.position(e).point
     const dir = target.clone().sub(point).normalize()
     if (action === 'Drop') {
-      this.sim.float(point, this.live, clicked ? new Vector3() : dir)
-      this.onPlay('drop', this.live)
+      this.sim.float(point, this.glance, clicked ? new Vector3() : dir)
+      this.onPlay('drop', this.glance)
     }
-    if (action === 'Stick') this.sim.hearth.release(this.live, target)
+    if (action === 'Stick') this.sim.hearth.release(this.glance, target)
     if (action === 'Splash') {
       this.sim.splash(
         point,
-        this.live,
+        this.glance,
         1,
         clicked ? new Vector3() : dir,
-        !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.live, target.x, target.z) + 0.01
+        !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.glance, target.x, target.z) + 0.01
           ? target : undefined,
       )
-      this.onPlay('splash', this.live)
+      this.onPlay('splash', this.glance)
     }
     if (action === 'Skip') {
       const next = this.sim.bodies.length
-      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.live)
+      if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.glance)
       else if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
-        this.sim.skip(point, new Vector3(0, 0, 1), this.live)
+        this.sim.skip(point, new Vector3(0, 0, 1), this.glance)
       } else if (clicked) {
         const start = this.camera.camera.position.clone().lerp(point, 0.54)
-        start.y = this.sim.poolLevel(this.live, start.x, start.z)
-        this.sim.skip(start, point.sub(start), this.live)
-      } else this.sim.skip(point, dir, this.live)
+        start.y = this.sim.poolLevel(this.glance, start.x, start.z)
+        this.sim.skip(start, point.sub(start), this.glance)
+      } else this.sim.skip(point, dir, this.glance)
       // A full pool or a rejected lens shot cannot claim the previous
       // stone, which could even belong to an automatic throw.
       const body = this.sim.bodies[next]
-      if (body?.kind === 'stone') this.onPlay('skip', this.live, body)
+      if (body?.kind === 'stone') this.onPlay('skip', this.glance, body)
     }
     this.invalidate()
     this.onStats()
