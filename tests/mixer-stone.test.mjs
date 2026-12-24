@@ -81,6 +81,14 @@ async function mixing(position, patch = {}) {
         inside = false
       }
     },
+    /** One effect after the other, with a frame after each. */
+    async trickle() {
+      for (let job = jobs.shift(); job; job = jobs.shift()) {
+        job()
+        await new Promise(setImmediate)
+        this.frames(1)
+      }
+    },
     async finish() {
       for (let i = 0; i < 6; i++) {
         for (const job of jobs.splice(0)) job()
@@ -181,6 +189,22 @@ test('a lake cliff also waits for the stain and the zones that it takes from the
     made.frames()
     assert.deepEqual([made.mix.slot('B').index, made.mix.position], [cliff, .5])
     assert.deepEqual(made.held(), [], JSON.stringify([patch, position]))
+    made.end()
+  }
+})
+
+test('a deck out of sight comes in only with the zones of the other one, whatever is compiled first', async () => {
+  for (const index of [station, cliff]) {
+    const made = await mixing(0, { bloom: 10, sendBloomSky: 0 }), { mix } = made
+    made.choose('B', index)
+    // The worker has built the land before the first effect is there.
+    landscapes.read(mix.slot('B').settings)
+    made.frames(1)
+    made.fader(.5)
+    await made.trickle()
+    made.frames()
+    assert.deepEqual([mix.slot('B').index, mix.position], [index, .5])
+    assert.deepEqual(made.held(), [], presets[index].name)
     made.end()
   }
 })

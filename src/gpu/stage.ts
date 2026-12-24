@@ -200,7 +200,7 @@ export class Stage {
   warmHidden() {
     const frame = this.blend
     if (!frame || this.blending) return
-    if (!this.incoming && landscapes.has(frame.target)) {
+    if (!this.incoming && !this.waitingForPartner && landscapes.has(frame.target)) {
       this.arrival(frame.target, true).renderer!.warm(this.budget.render(frame.target), true)
       this.compileBetween(frame.settings, frame.target)
     }
