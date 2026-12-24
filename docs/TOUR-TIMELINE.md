@@ -48,7 +48,7 @@ The cursor previews programmed values. Water and live signals depend on earlier 
 
 ## Which value reaches the waterfall?
 
-**A curve sets a slider’s base. Live routes still act on it.** Show the base in the editor and a separate measured live value in the running inspector. Never feed the moving result back into a point.
+**A curve sets a slider’s base. Live routes still act on it.** Show the base in the editor and a separate measured live value in Explorer. Never feed the moving result back into a point.
 
 | When controls meet | Proposed rule |
 | --- | --- |

@@ -63,7 +63,7 @@ import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
-import { heldInSimulation, simulationEntry, takenOver } from './ui/simulation-entry'
+import { heldInExplorer, settingEntry, takenOver } from './ui/setting-entry'
 import { SettingGlides, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
@@ -958,7 +958,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
-    // stats and theme, and changes inspector ownership at the midpoint.
+    // stats and theme, and Explorer changes sides at the midpoint.
     refreshMix()
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
@@ -1788,7 +1788,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (drifted) return this.landed(field, drifted)
       // The windows edit the active A/B side, so its own switches decide
       // which control stands in for a setting that is out of play.
-      const { focus, hint } = (takenOver(field, this.editable) ? simulationEntry : instrumentEntry)(field, this.editable)
+      const { focus, hint } = (takenOver(field, this.editable) ? settingEntry : instrumentEntry)(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
       // The radio that enables the river is intentionally unchecked on Direct feed.
@@ -1851,7 +1851,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private instrumentFromSearch(event: CustomEvent<Field>) {
     const id = takenOver(event.detail, this.editable) ?? appFor(event.detail, this.editable)
     if (id) void this.openInstrument(id, event.detail)
-    else if (heldInSimulation(event.detail, this.editable)) void this.openExplorer(event)
+    else if (heldInExplorer(event.detail, this.editable)) void this.openExplorer(event)
   }
   private remainingWindow(): StudioId | InstrumentId {
     return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen && !this.macrosOpen ? 'explorer' : 'macros')
@@ -1864,7 +1864,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** The window that Escape closes. */
   private get closable() {
     const docked = this.explorerDocked
-    if (!this.inputOpen && !this.macrosOpen && !this.mixerOpen && !this.colorOpen && !this.timelineOpen && !this.apps.size && (docked || !this.explorerOpen)) return
+    if (!this.inputOpen && !this.macrosOpen && !this.mixerOpen && !this.colorOpen && !this.timelineOpen && !this.apps.size && (docked || !this.explorerOpen)) return undefined
     return docked && this.foreground === 'explorer' ? this.remainingWindow() : this.foreground
   }
   /** On a small screen Explorer covers the falls. Step aside for what happens

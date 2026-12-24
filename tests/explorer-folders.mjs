@@ -36,7 +36,7 @@ export async function readFolder(explorer, id) {
     await folders.updateComplete
     const folder = folders.shadowRoot.querySelector('setting-folder')
     await folder.updateComplete
-    parts = [...folder.shadowRoot.querySelectorAll('simulation-folder')]
+    parts = [...folder.shadowRoot.querySelectorAll('scene-folder')]
   }
   await Promise.all(parts.map((part) => part.updateComplete))
   return parts.map(({ shadowRoot }) => shadowRoot)

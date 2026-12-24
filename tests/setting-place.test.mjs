@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { appFor, settingPlace } from './src/ui/setting-place'
-      export { simulationEntry } from './src/ui/simulation-entry'
+      export { settingEntry } from './src/ui/setting-entry'
       export { JumpLine } from './src/ui/jump-line'
       export { pathFor } from './src/ui/paths'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
@@ -104,7 +104,7 @@ test('a setting that an app takes over leads to the switch in that app', () => {
     [crew, { ...roof, resortEnabled: true }, 'resortEnabled', 'resort'],
     [crew, { ...roof, resortEnabled: false, hallCut: 50 }, 'hallCut', 'hall'],
   ]) for (const key of keys) {
-    assert.equal(m.simulationEntry(key, scene).focus, focus, key)
+    assert.equal(m.settingEntry(key, scene).focus, focus, key)
     assert.equal(m.settingPlace(key, scene).app, app, key)
   }
   // Flood Memory has these itself, or the gate is off. Only Explorer has

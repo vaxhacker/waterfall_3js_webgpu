@@ -16,14 +16,14 @@ const bundle = async () => (await build({
       import './src/ui/tag-filters'
       import {openBodies} from './src/ui/tree-view'
       import {SettingTree} from './src/ui/setting-tree'
-      import {simulationPieces} from './src/ui/simulation-folders'
+      import {folderPieces} from './src/ui/scene-folders'
       import {LoadedScenes} from './src/ui/loaded-scenes'
       import {settingLocations} from './src/ui/setting-locations'
       import {legacyColorKey} from './src/sim/material-edits'
       import {revealSetting} from './src/ui/reveal'
       import {ringJump,spotlight} from './src/ui/setting-spotlight'
       import {settingPlace} from './src/ui/setting-place'
-      import {simulationEntry} from './src/ui/simulation-entry'
+      import {settingEntry} from './src/ui/setting-entry'
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
       import {applyPatch} from './src/sim/recipe'
@@ -31,8 +31,8 @@ const bundle = async () => (await build({
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
-      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,simulationEntry})
+      window.model={SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
+      Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -491,7 +491,7 @@ function installInventory() {
 /** One folder alone, with no search, tree, tags or storage around it. */
 async function foldersAlone(page) {
   await page.evaluate(() => {
-    const fluid = new model.SettingTree(model.simulationPieces).nodes(model.defaults).find(({ id }) => id === 'Fluid')
+    const fluid = new model.SettingTree(model.folderPieces).nodes(model.defaults).find(({ id }) => id === 'Fluid')
     const el = mount('settings-folders', { folder: fluid }, ['tune', 'pin-setting', 'choose-folder'])
     el.style.cssText = 'display:grid;width:360px'
     drive(el, { ...model.defaults })
@@ -524,8 +524,8 @@ async function nothingIsMissing(page) {
   for (const patch of states) {
     const drawn = await page.evaluate(async (patch) => {
       const folders = {}
-      for (const [top, pieces] of model.simulationPieces) for (const { place, folder } of pieces) {
-        const el = mount('simulation-folder', { place, folder, pins: [] })
+      for (const [top, pieces] of model.folderPieces) for (const { place, folder } of pieces) {
+        const el = mount('scene-folder', { place, folder, pins: [] })
         drive(el, model.applyPatch({ ...model.defaults }, patch))
         await settle(el)
         folders[folder && place !== 'Sound' ? `${top} › ${folder}` : top] = inventory([el.shadowRoot])
@@ -582,7 +582,7 @@ async function everySettingIsReachable(page) {
     for (const key of conditional) {
       const found = await el.reveal(key)
       // Another choice can keep it idle. That one is the way in, and says so.
-      const { focus, hint = true } = model.simulationEntry(key, el.base)
+      const { focus, hint = true } = model.settingEntry(key, el.base)
       if (found !== hint) lost.push(`${key} says ${found}`)
       const named = focused().some((node) => node.param === focus || node.field === focus || node.dataset?.setting === focus)
       if (!found || !named) lost.push(key)
@@ -1358,7 +1358,7 @@ async function oneTree(page) {
   // Search counts matches per folder, and a folder narrows the results.
   await x.getByLabel('Search settings').fill('drop size')
   const found = await x.evaluate(async (el) => { await settle(el); return { all: el.list.length, tree: el.nodes.filter(({ id }) => !id.startsWith('~')).map(({ id, count }) => [id, count]) } })
-  // Another window's setting can also be at home in a Simulation folder.
+  // Another window's setting can also be at home in a scene folder.
   assert.ok(found.tree.reduce((n, [, count]) => n + count, 0) >= found.all, 'each result is in a folder')
   assert.ok(!found.tree.some(([id]) => id === 'Motion'), 'folders without a match are left out')
   await click('Apps')

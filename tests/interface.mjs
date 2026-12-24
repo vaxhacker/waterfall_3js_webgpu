@@ -24,7 +24,7 @@ const { outputFiles } = await build({
    import {controlHint} from './src/ui/tip'
    import './src/ui/identity'
    import './src/ui/settings-explorer'
-   import {simulationPieces} from './src/ui/simulation-folders'
+   import {folderPieces} from './src/ui/scene-folders'
    import * as explorerFolders from './tests/explorer-folders.mjs'
    import './src/ui/sidechain'
    import './src/ui/mixer'
@@ -112,7 +112,7 @@ const { outputFiles } = await build({
    import {macros} from './src/sim/macros'
    import {laterDefaults} from './src/sim/later-settings'
    Object.assign(window.model,{schemes,macros,laterDefaults})
-   Object.assign(window.model,explorerFolders,{simulationPieces})
+   Object.assign(window.model,explorerFolders,{folderPieces})
    const explorer=document.querySelector('settings-explorer')
    if(explorer)explorerFolders.follow(explorer,{...defaults})
    window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
@@ -767,7 +767,7 @@ const settings = bench(async (page) => {
     await read('~scene')
     for (const place of ['Fluid', 'World', 'Motion', 'Input', 'Mixer', 'Render']) {
       // The controls between the folders come first.
-      const titles = window.model.simulationPieces.get(place).filter((piece) => piece.place === place && piece.folder)
+      const titles = window.model.folderPieces.get(place).filter((piece) => piece.place === place && piece.folder)
       for (const id of [place, ...titles.map(({ folder }) => `${place} › ${folder}`)]) {
         await read(id)
         if (!choices[id]) continue

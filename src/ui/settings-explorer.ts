@@ -6,7 +6,7 @@ import type { Crossfader } from '../sim/crossfader'
 import { unassignedMacro } from '../sim/macros'
 import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
-import { findsAudioInput, settingLabel } from './catalog'
+import { findsAudioInput, indexNextSetting, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
@@ -23,7 +23,7 @@ import { PinController } from './pins'
 import { recipeKeys } from './recipe-keys'
 import { revealSetting } from './reveal'
 import type { SearchField } from './search-field'
-import { simulationEntry } from './simulation-entry'
+import { settingEntry } from './setting-entry'
 import { inactiveSetting, searchRows } from './setting-availability'
 import { describeChanges } from './setting-changes'
 import { SettingFeed } from './setting-feed'
@@ -35,12 +35,13 @@ import type { SettingChange } from './setting-row'
 import { cleanTag, TagController, tagLength, type TagMap } from './setting-tags'
 import { byPlace } from './setting-tree'
 import type { SettingsFolders } from './settings-folders'
+import { inSpareMoments } from './spare-moments'
 import type { TagEditor } from './tag-editor'
 import { keptRows, openBodies, type TreeAnchor, type TreeView } from './tree-view'
 import './column-splitter'
 import './crumb-trail'
 import './scene-recipe'
-import './simulation-folders'
+import './scene-folders'
 import './search-field'
 import './setting-about'
 import './setting-brief'
@@ -88,7 +89,7 @@ function settingAt(event: Event) {
 /** Every setting in one tree: what this scene sets, what changed, favorites
  * and tags, and then all folders, down to single settings. It arranges other
  * elements and turns their events into edits. The controls themselves come
- * from the Simulation folders and from setting-list.
+ * from the scene folders and from setting-list.
  *
  * With room for it, the settings of the chosen folder are beside the tree. In
  * one column, a row opens all its controls right under it.
@@ -600,7 +601,7 @@ export class SettingsExplorer extends SettingsPanel {
   /** Go to a setting in its folder and focus its control. While another choice
    * keeps it idle, go to that one, and return what to do with it. */
   async reveal(setting: Field): Promise<string | boolean> {
-    const { focus: field, hint } = simulationEntry(setting, this.base)
+    const { focus: field, hint } = settingEntry(setting, this.base)
     this.search('')
     if (!this.width) {
       // Its width picks the layout. A control found before that would go again.
@@ -683,7 +684,7 @@ export class SettingsExplorer extends SettingsPanel {
   private foundMix() {
     const at = this.scoped ? this.trail.at(-1)?.id : undefined
     if (!this.asksForMix || (at && at !== mixFolder)) return
-    if (at) return html`<simulation-folder place="Mix" .settings=${this.settings} .mix=${this.mix} .ready=${this.ready}></simulation-folder>`
+    if (at) return html`<scene-folder place="Mix" .settings=${this.settings} .mix=${this.mix} .ready=${this.ready}></scene-folder>`
     return html`<button class="replay" aria-description="Go to the A/B folder." @click=${this.showMix}>A/B mix controls</button>`
   }
   /** What belongs above a list of settings: how many there are, and tools for
@@ -693,8 +694,8 @@ export class SettingsExplorer extends SettingsPanel {
     const say = (text: unknown) => html`<small role="status">${text}</small>`
     const mix = this.foundMix()
     if (this.query.trim())
-      return html`${mix ?? nothing}${findsAudioInput(this.query) ? html`<simulation-folder place="Sound" folder="input"
-          .settings=${this.settings} .base=${this.base} .pins=${this.pins} .paused=${this.paused}></simulation-folder>` : nothing}
+      return html`${mix ?? nothing}${findsAudioInput(this.query) ? html`<scene-folder place="Sound" folder="input"
+          .settings=${this.settings} .base=${this.base} .pins=${this.pins} .paused=${this.paused}></scene-folder>` : nothing}
         ${say(list.length ? counted(list.length) : mix ? 'No scene settings found.' : 'No settings found. Try “flow” or “light”.')}`
     if (this.picked.size || at === branches.tags)
       return html`${this.shelf()}${this.picked.size ? say(`${counted(list.length)} with the chosen tags`) : nothing}`
@@ -814,6 +815,7 @@ export class SettingsExplorer extends SettingsPanel {
     const { tags } = this.tagged
     return html`<div class="tools"><search-field label="Search settings" .value=${this.query}
           hint="Search by name, place, option or your own tags. Escape clears."
+          @focusin=${() => inSpareMoments(indexNextSetting)}
           @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}></search-field>
         <button class="square" aria-label=${narrow ? 'Make Explorer wide' : 'Make Explorer narrow'}
           data-tip=${narrow ? 'Settings and details beside the tree.' : 'One column at the right, beside the falls.'}

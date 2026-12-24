@@ -7,10 +7,10 @@ import { sectionHint } from './parameter-help'
 import { missingInsert } from './setting-availability'
 import { shortLabel } from './setting-facts'
 import { folderTrail, SettingTree, type SettingFolder } from './setting-tree'
-import { simulationPieces, type SimulationPlace } from './simulation-folders'
+import { folderPieces, type ScenePlace } from './scene-folders'
 import type { TreeNode } from './tree-view'
 
-export type Folder = SettingFolder<SimulationPlace>
+export type Folder = SettingFolder<ScenePlace>
 
 /** A row of Explorer's tree: a branch, a folder in one, or a single setting.
  * A setting can be in several branches, so ids name the whole way down. In one
@@ -161,7 +161,7 @@ export interface ExplorerInput {
 /** Everything in Explorer as one tree. A branch keeps its nodes until what
  * is in it changes, so ordinary edits and live values draw nothing again. */
 export class ExplorerTree {
-  private readonly settings = new SettingTree<SimulationPlace>(simulationPieces)
+  private readonly settings = new SettingTree<ScenePlace>(folderPieces)
   private readonly made = new Map<string, { from: readonly unknown[]; node: ExplorerNode }>()
   private current: readonly ExplorerNode[] = []
 

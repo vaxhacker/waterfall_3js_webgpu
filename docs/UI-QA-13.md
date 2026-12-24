@@ -1,6 +1,6 @@
 # Settings walkthrough · 1.3
 
-Search **Simulation** by setting, section or option. Edit a result directly or follow a path marked **↗** by click, tap or Enter. The destination opens with the control focused. A path without an arrow gives the location or a prerequisite.
+Search **Explorer** by setting, section or option. Edit a result directly or follow a path marked **↗** by click, tap or Enter. The destination opens with the control focused. A path without an arrow gives the location or a prerequisite.
 
 | Search | Where to start |
 | --- | --- |

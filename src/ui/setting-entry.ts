@@ -7,7 +7,7 @@ import { settingLabel } from './catalog'
 import { checkerBank } from './checker'
 import type { Field } from './fields'
 import { instrumentFor } from './instrument-catalog'
-import { inSimulation } from './paths'
+import { inExplorer } from './paths'
 
 const either = (field: Field, ...fields: Field[]) => fields.includes(field)
 const waterline = ['floodEnabled', 'floodBase', 'floodPulse', 'floodPeriod', 'floodHold'] satisfies Field[]
@@ -45,7 +45,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
 
 /** The control to show for a setting in Explorer. While another setting
  * takes it out of play, that one is the way in, and the hint says why. */
-export function simulationEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+export function settingEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
   const found = gate(key, s)
   if (found) return { focus: found[0], hint: `${found[1]} to set ${settingLabel(key)}.` }
   return { focus: key }
@@ -54,15 +54,15 @@ export function simulationEntry(key: Field, s: Settings): { focus: Field; hint?:
 /** The app that has taken over a setting of the scene, and holds the choice
  * that gives it back. */
 export function takenOver(key: Field, s: Settings) {
-  if (!inSimulation(key)) return
-  const { focus } = simulationEntry(key, s)
-  return inSimulation(focus) ? undefined : instrumentFor(focus, s)
+  if (!inExplorer(key)) return
+  const { focus } = settingEntry(key, s)
+  return inExplorer(focus) ? undefined : instrumentFor(focus, s)
 }
 
 /** Whether a switch that only Explorer has, such as Hard floor, keeps a
  * setting idle. The way in is then there, not in the app that owns it. */
-export function heldInSimulation(key: Field, s: Settings) {
-  if (!inSimulation(key)) return false
-  const { focus } = simulationEntry(key, s)
-  return focus !== key && inSimulation(focus) && !instrumentFor(focus, s)
+export function heldInExplorer(key: Field, s: Settings) {
+  if (!inExplorer(key)) return false
+  const { focus } = settingEntry(key, s)
+  return focus !== key && inExplorer(focus) && !instrumentFor(focus, s)
 }

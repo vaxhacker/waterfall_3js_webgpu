@@ -190,21 +190,6 @@ a.brand:is(:hover, :focus-visible),
   position: relative;
   touch-action: none;
 }
-flow-inspector {
-  position: absolute;
-  top: 93px;
-  right: var(--edge);
-}
-flow-inspector[floating] {
-  right: auto;
-}
-flow-inspector[front] {
-  z-index: 7;
-}
-flow-inspector {
-  width: 292px;
-  max-height: calc(100dvh - 182px);
-}
 .math-button {
   padding: 12px 15px;
   border-radius: var(--desk-round, 12px);
