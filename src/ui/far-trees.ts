@@ -1,7 +1,8 @@
 import { html } from 'lit'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
-import { paintRedwood, type RedwoodLook } from './redwood-drawing'
+import type { RedwoodLook } from './redwood-drawing'
 import { requiredElements } from './required-element'
+import { sheetOf } from './sheet-helper'
 import { scaleTop } from './tree-scale'
 import styles from './styles/far-trees.css'
 
@@ -28,20 +29,10 @@ export class FarTrees extends LivePicture {
   protected override *paint({ width, height, density }: Sheet) {
     const size = [width, height, density].join()
     if (size === this.drawn) return
-    const sheet = () => new OffscreenCanvas(Math.round(width * density), Math.round(height * density))
-    const whole = sheet(), over = whole.getContext('2d')
-    if (!over) return
+    const whole = new OffscreenCanvas(Math.round(width * density), Math.round(height * density)), c = whole.getContext('2d')
     for (const { at, fog, seed, ...size } of width < 450 ? pair : row) {
-      const one = sheet(), c = one.getContext('2d')
-      if (!c) return
-      c.scale(density, density)
-      yield* paintRedwood({ c, x: at * width, y: height, scale: height / scaleTop }, { ...grown, ...size }, { seed })
-      c.globalCompositeOperation = 'source-atop'
-      c.globalAlpha = fog
-      c.fillStyle = '#cdd5d1'
-      c.fillRect(0, 0, width, height)
-      over.drawImage(one, 0, 0)
-      yield
+      const subject = { of: 'far tree', scale: height / scaleTop, at: at * width, fog, seed, look: { ...grown, ...size } } as const
+      c?.drawImage(yield* sheetOf({ width, height, density, subject }), 0, 0)
     }
     showPicture(requiredElements(this.renderRoot)<HTMLCanvasElement>('canvas'), whole)
     this.drawn = size

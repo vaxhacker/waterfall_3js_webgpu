@@ -24,7 +24,7 @@ export abstract class LivePicture extends LitElement {
   }, () => this.blank)
   private readonly resize = new ResizeObserver(() => this.repaint())
 
-  /** Yield wherever the drawing may pause until the next frame. */
+  /** Yield wherever the drawing may pause until the next frame, or a promise to wait for. */
   protected abstract paint(sheet: Sheet): Iterator<unknown>
   /** Whether the sheet is still empty. A first picture gets more of a slow frame. */
   protected get blank() { return false }
@@ -77,10 +77,10 @@ export abstract class LivePicture extends LitElement {
 }
 
 /** Transfer the finished drawing when available. A plain 2D canvas can also display the same offscreen frame. */
-export function showPicture(canvas: HTMLCanvasElement, picture: OffscreenCanvas) {
+export function showPicture(canvas: HTMLCanvasElement, picture: OffscreenCanvas | ImageBitmap) {
   canvas.width = picture.width
   canvas.height = picture.height
   const bitmap = canvas.getContext('bitmaprenderer')
-  if (bitmap) bitmap.transferFromImageBitmap(picture.transferToImageBitmap())
+  if (bitmap) bitmap.transferFromImageBitmap('transferToImageBitmap' in picture ? picture.transferToImageBitmap() : picture)
   else canvas.getContext('2d')?.drawImage(picture, 0, 0)
 }

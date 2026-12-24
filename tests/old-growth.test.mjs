@@ -13,15 +13,18 @@ const { outputFiles } = await build({
       export { controls, defaults } from './src/sim/settings'
       export { choices } from './src/ui/catalog'
       export { otherLocations } from './src/ui/setting-locations'
+      export { paintSheet } from './src/ui/redwood-sheets'
+      export { sheetOf } from './src/ui/sheet-helper'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
+const source = `data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`
 const {
   oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks, tallText, footRadius, redwoodChoices, redwoods, controls, defaults, choices,
-  otherLocations,
-} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+  otherLocations, paintSheet,
+} = await import(source)
 
 test('OLD GROWTH holds every redwood setting once', () => {
   const all = [...Object.keys(redwoods.controls), ...Object.keys(redwoodChoices)].sort()
@@ -67,4 +70,86 @@ test('the tall letters cover the name and every number', () => {
   }
   assert.deepEqual(tallText('', { height: 100 }), { width: 0, glyphs: [] })
   assert.ok(footRadius({ girth: 9, flare: 2 }) > footRadius({ girth: 9, flare: 1 }))
+})
+
+const look = { kind: 'Coast redwood', height: 84, girth: 5, limbs: .4, crown: .8, lean: .1, flare: 1, hollow: .3, bark: 1, color: .7, moss: .3 }
+const size = { width: 280, height: 840, density: 1.5 }
+const subjects = {
+  foot: { of: 'foot', look, ferns: .5 },
+  far: { of: 'far tree', scale: 7, look, at: 100, seed: 3, fog: .9 },
+  tree: { of: 'tree', scale: 7, look, at: 100, room: 20 },
+  falls: { of: 'falls', scale: 7 },
+}
+/** A canvas that counts its strokes, and how many of them wait until somebody looks at it. */
+function sheets(t) {
+  const { OffscreenCanvas: real } = globalThis, count = { all: 0, waiting: 0, most: 0, asked: [] }
+  const fog = { addColorStop() {} }
+  const c = new Proxy({}, { get: (_, name) => name === 'createLinearGradient' ? () => fog : (...given) => {
+    if (name === 'stroke') { count.all++; count.waiting++ }
+    if (name === 'getImageData') { count.most = Math.max(count.most, count.waiting); count.waiting = 0 }
+    return given[0]
+  }, set: () => true })
+  globalThis.OffscreenCanvas = class {
+    constructor(width, height) { Object.assign(this, { width, height }) }
+    getContext(kind, options) { count.asked.push([kind, options]); return c }
+  }
+  t.after(() => { globalThis.OffscreenCanvas = real })
+  return count
+}
+
+test('the processor paints a drawing of many strokes, a part of it in every step', t => {
+  for (const [name, subject] of Object.entries(subjects)) {
+    const count = sheets(t), steps = [...paintSheet({ ...size, subject })]
+    assert.deepEqual(count.asked, [['2d', { willReadFrequently: true }]], 'a graphics card would hold up every frame until all strokes are done')
+    assert.ok(count.all > 100 && steps.length > 1, `${name}: ${count.all} strokes in ${steps.length} steps`)
+    assert.equal(count.waiting, 0, `${name} leaves none for the frame that shows it`)
+    assert.ok(count.most <= 400, `${name}: ${count.most} strokes without a pause`)
+  }
+})
+
+/** Run a drawing like the page does, and wait for whatever it waits for. */
+async function draw(steps) {
+  let step = steps.next(), paused = 0
+  while (!step.done) {
+    if (step.value instanceof Promise) await step.value
+    else paused++
+    step = steps.next()
+  }
+  return { sheet: step.value, paused }
+}
+/** Its own copy of the helper's side of the page, and what the helper was sent. */
+async function helped(t, answer) {
+  const { Worker: real, document: page } = globalThis, sent = []
+  globalThis.document = { getElementById: () => null, querySelector: () => ({ content: 'terrain.js' }) }
+  globalThis.Worker = class {
+    constructor() { sent.opened = (sent.opened ?? 0) + 1 }
+    postMessage({ drawing }) { sent.push(drawing.subject.of); setTimeout(() => answer(this, drawing)) }
+    terminate() { sent.closed = (sent.closed ?? 0) + 1 }
+  }
+  t.after(() => { globalThis.Worker = real; globalThis.document = page })
+  const { sheetOf } = await import(`${source}#${Math.random()}`)
+  return { sent, sheetOf }
+}
+
+test('a helper draws the redwoods, those far away last, and goes when it is done', async t => {
+  const count = sheets(t)
+  const { sent, sheetOf } = await helped(t, (worker, drawing) => worker.onmessage({ data: `sheet of ${drawing.subject.of}` }))
+  const all = await Promise.all(['falls', 'far', 'far', 'foot', 'tree'].map(name => draw(sheetOf({ ...size, subject: subjects[name] }))))
+  assert.deepEqual(sent.slice(), ['falls', 'foot', 'tree', 'far tree', 'far tree'])
+  assert.deepEqual(all.map(({ sheet }) => sheet), ['sheet of falls', 'sheet of far tree', 'sheet of far tree', 'sheet of foot', 'sheet of tree'])
+  assert.deepEqual([sent.opened, sent.closed, count.all], [1, 1, 0], 'and the page paints nothing')
+  await draw(sheetOf({ ...size, subject: subjects.falls }))
+  assert.deepEqual([sent.opened, sent.closed], [2, 2], 'a later drawing starts it again')
+})
+
+test('without its helper the page draws the same sheets itself', async t => {
+  const count = sheets(t), warn = console.warn
+  console.warn = () => {}
+  t.after(() => { console.warn = warn })
+  const { sent, sheetOf } = await helped(t, worker => worker.onerror({ message: 'gone' }))
+  const all = await Promise.all(['foot', 'far'].map(name => draw(sheetOf({ ...size, subject: subjects[name] }))))
+  for (const { sheet, paused } of all) assert.ok(sheet.width === 420 && sheet.height === 1260 && paused > 1)
+  assert.ok(count.all > 1000)
+  await draw(sheetOf({ ...size, subject: subjects.falls }))
+  assert.equal(sent.length, 1, 'nobody asks it again')
 })

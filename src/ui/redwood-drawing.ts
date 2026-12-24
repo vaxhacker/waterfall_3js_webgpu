@@ -233,7 +233,7 @@ export function* paintFerns({ c, x, y, scale }: Ground, width: number, amount: n
       c.quadraticCurveTo(root + .5 * Math.sin(turn) * long, y - .9 * long, root + 1.1 * Math.sin(turn) * long, y - .75 * Math.cos(turn) * long)
       c.stroke()
     }
-    if (i % 40 === 0) yield
+    if (i % 10 === 0) yield
   }
 }
 

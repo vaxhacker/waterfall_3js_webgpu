@@ -154,6 +154,34 @@ test('a slow drawing yields every frame, ends whole and draws a change made mean
     assert.ok(after(300) <= 8)
     slow.stop()
 
+    // A drawing that waits for another thread asks for no frames until the answer is there.
+    let answer, came = ''
+    const patient = new g.Brushwork(function* () {
+      yield new Promise(done => { answer = done })
+      came = setting
+    })
+    setting = 'e'
+    patient.request()
+    frame()
+    patient.request()
+    assert.equal(queue.length, 0)
+    answer()
+    await Promise.resolve()
+    assert.equal(queue.length, 1)
+    frame()
+    assert.equal(came, 'e')
+    answer()
+    await Promise.resolve()
+    frame()
+    // An answer that comes after the drawing has stopped changes nothing.
+    came = ''
+    patient.request()
+    frame()
+    patient.stop()
+    answer()
+    await Promise.resolve()
+    assert.deepEqual([queue.length, came], [0, ''])
+
     // A drawing that fails ends there, and the next request starts again.
     let fails = true, whole = 0
     const shaky = new g.Brushwork(function* () {
