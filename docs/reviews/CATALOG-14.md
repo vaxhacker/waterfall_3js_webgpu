@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-531 scenes across 80 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+543 scenes across 81 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -18,6 +18,7 @@
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
 | [12 · Print, paint and living scores](#group-12) | 49 | 49 |
+| [13 · Water that looks like something else](#group-13) | 12 | 12 |
 
 <a id="group-01"></a>
 
@@ -838,3 +839,22 @@
 - [x] 508 · [Rinse Until Blue](https://thewaterfall.co/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
 - [x] 509 · [Ribbon Candy, Still Warm](https://thewaterfall.co/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
 - [x] 510 · [Halftone Holiday](https://thewaterfall.co/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.
+
+<a id="group-13"></a>
+
+## 13 · Water that looks like something else
+
+### The Water Does Impressions
+
+- [x] 532 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) — Full moon · Gold water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 533 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) — White pool · One line of ink. Checked from rendered stills and a measured mix, not by ear.
+- [x] 534 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) — Cavern · Lamp behind torn water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 535 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) — Lake cliff · Low sun on striped stone. Checked from rendered stills and a measured mix, not by ear.
+- [x] 536 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) — Red water · One follow spot. Checked from rendered stills and a measured mix, not by ear.
+- [x] 537 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) — Whirlpool · Amber moon in dark water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 538 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) — Open highlands · Seven streams on black rock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 539 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) — Cedar water · Foam for cream. Checked from rendered stills and a measured mix, not by ear.
+- [x] 540 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) — Open highlands · Dusk on white water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 541 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) — Cavern · Five white legs. Checked from rendered stills and a measured mix, not by ear.
+- [x] 542 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) — Redwall canyon · Noon at the bottom. Checked from rendered stills and a measured mix, not by ear.
+- [x] 543 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) — Lake cliff · Ice, snow and one flame. Checked from rendered stills and a measured mix, not by ear.
