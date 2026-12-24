@@ -53,6 +53,20 @@ function install() {
   const { SoundMixer, defaults, controls, panFordPresets } = window.ford
   const frame = 1 / 30
   const rate = 24000
+  // A sound module loads in its own time, while an offline render runs at
+  // full speed. Count the processors, to wait for each one to be built.
+  let processors = 0
+  const Processor = AudioWorkletNode
+  window.AudioWorkletNode = class extends Processor {
+    constructor(...args) {
+      super(...args)
+      processors++
+    }
+  }
+  const answer = URL.createObjectURL(new Blob([`registerProcessor('answer', class extends AudioWorkletProcessor {
+    constructor() { super(); this.port.postMessage(0) }
+    process() { return false }
+  })`], { type: 'text/javascript' }))
   const quiet = { ...defaults, audioField: 0, audioRoar: 0, audioSpray: 0, audioDrops: 0, audioResponse: 0, audioSwell: 0 }
   const preset = (name, patch) => ({ ...quiet, ...panFordPresets.find(p => p.name === name).patch, audioPanFord: 60, ...patch })
   const between = (from, to, x) => {
@@ -65,6 +79,12 @@ function install() {
     return s
   }
   window.play = async (seconds, start, plan = [], limit) => {
+    // The same noise in every render, so two can be compared.
+    let seed = 7
+    Math.random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed / 4294967296
+    }
     const ctx = new OfflineAudioContext(2, seconds * rate, rate)
     let made = 0, running = 0, busiest = 0
     for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'Delay', 'WaveShaper', 'ConstantSource', 'BufferSource', 'Analyser']) {
@@ -77,6 +97,20 @@ function install() {
           node.addEventListener('ended', () => running--)
         }
         return node
+      }
+    }
+    await ctx.audioWorklet.addModule(answer)
+    let answered = 0
+    /** The audio thread builds its processors in order, so all are there once
+     * one made after them answers. */
+    const settle = async mixer => {
+      await mixer.ready
+      while (answered !== processors) {
+        answered = processors
+        const { port } = new Processor(ctx, 'answer')
+        await new Promise(done => { port.onmessage = done })
+        port.close()
+        await mixer.ready
       }
     }
     const sounding = []
@@ -101,10 +135,7 @@ function install() {
         if (x >= 1) move = undefined
       }
       mixer.update(10, 10, scene, t)
-      if (!t) {
-        await mixer.ready
-        await new Promise(done => setTimeout(done, 80))
-      }
+      await settle(mixer)
       mixer.schedule(ctx.currentTime)
       nodes.push(made)
       sounding.push(running)
@@ -320,14 +351,15 @@ async function checkReturn(page) {
       const { ears } = await play(11, { ...water, ...still }, plan)
       return [level(ears, 1.5, 3), level(ears, 6, 11)]
     }
-    const on = [1, 'set', { audioPanFord: 60 }]
+    const on = [1, 'set', { audioPanFord: 60 }], cut = [3, 'go', { ...water, audioSpray: 31 }, 'Cut', 0]
     return {
-      never: await run([]), off: await run([on, [3, 'set', { audioPanFord: 0 }]]),
-      cut: await run([on, [3, 'go', { ...water, audioSpray: 31 }, 'Cut', 0]]),
+      off: [await run([on, [3, 'set', { audioPanFord: 0 }]]), await run([])],
+      cut: [await run([on, cut]), await run([cut])],
     }
   })
-  console.log('Water under a hard Master Tape, while PAN•FORD is on and after it, dB:', JSON.stringify(rows))
-  for (const name of ['off', 'cut']) assert.ok(Math.abs(rows[name][1] - rows.never[1]) < 0.5, `${name}: ${rows[name][1]} dB after it, ${rows.never[1]} without`)
+  console.log('Water under a hard Master Tape, while PAN•FORD is on and after it, with it and without, dB:', JSON.stringify(rows))
+  for (const [name, [[, after], [, never]]] of Object.entries(rows))
+    assert.ok(Math.abs(after - never) < 0.5, `${name}: ${after} dB after it, ${never} without`)
 }
 
 /** Master at full turns the bass down before the output guard would clip it. */
