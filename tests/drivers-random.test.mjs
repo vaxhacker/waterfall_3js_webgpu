@@ -267,12 +267,12 @@ function play(steps) {
       due.set(key, { value: t === 1 ? to : snap(from + (to - from) * t * t * (3 - 2 * t), low, high, step), done: t === 1 })
     }
     if (!due.size) { a.tick(dt); return }
-    const many = due.size > 1 || [...due.keys()].some(isMacro)
+    const own = !a.lab.crossfader && !(a.track.active && !a.tour)
     edit(() => { a.tick(dt); a.update() }, Object.fromEntries(due))
     lastEdit = undefined
     for (const [key, { value, done }] of due) {
-      // Two that glide at once can move each other through a macro.
-      if (!many) check('glide runs', near(a.base[key], value), () => `${key} should have come to ${value} and is ${a.base[key]}`)
+      // A macro that glides leaves alone what has a glide of its own. A mix and a plain morph have other rules.
+      if (own || due.size === 1) check('glide runs', near(a.base[key], value), () => `${key} should have come to ${value} and is ${a.base[key]}`)
       const it = gliding.get(key)
       it.left = a.base[key]
       if (!a.tour) Object.assign(it, { owner: a.shell.sceneOwner, active: a.track.active })

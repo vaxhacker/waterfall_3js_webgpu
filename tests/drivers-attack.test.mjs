@@ -226,6 +226,29 @@ test('a tour that ends leaves a macro that glides where the glide has it, with w
   assert.ok(Math.abs(next.base[key] - before) < 0.3, `${key} goes from ${before} to ${next.base[key]}`)
 })
 
+test('a setting that glides goes first, and a macro that glides moves it on from there', () => {
+  for (const tour of [undefined, trial(m, { hold: 20 })]) {
+    const lead = 0, both = launch(m, { tour }), alone = launch(m, { tour }), macro = m.macroKeys[lead]
+    const { key } = m.macros(both.base)[lead].targets.find((target) => target.key in m.controls)
+    const [, low, high, step] = m.controls[key], to = m.snap((low + 2 * high) / 3, low, high, step)
+    both.shell.glides.start(new Map([[macro, { to: 80, seconds: 6 }], [key, { to, seconds: 2 }]]))
+    alone.shell.glides.start(new Map([[key, { to, seconds: 2 }]]))
+    while (alone.shell.agentHost.gliding.size) {
+      both.frame(); alone.frame()
+      assert.equal(both.base[key], alone.base[key], `${key} on its way`)
+    }
+    assert.equal(both.base[key], to)
+    let before = to, most = 0
+    while (both.shell.agentHost.gliding.size) {
+      both.frame()
+      most = Math.max(most, Math.abs(both.base[key] - before))
+      before = both.base[key]
+    }
+    assert.equal(both.base[macro], 80)
+    assert.ok(both.base[key] !== to && most < (high - low) / 20, `${key} goes on from ${to} to ${both.base[key]}, by ${most} at the most`)
+  }
+})
+
 // These three came out at 30, where the slider was one picture before it was let go.
 test('the next scene of a blend has the value that a slider was let go at', () => {
   for (const key of ['accentHue', 'patternSeed', 'macro2']) {

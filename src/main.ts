@@ -7,7 +7,7 @@ import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, finitePatch, isolatedAudioEdit, selectors } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
-import { Drivers, type Held, type SettingHold } from './sim/drivers'
+import { Drivers, type Driver, type Held, type SettingHold } from './sim/drivers'
 
 import { focusPatch } from './sim/close-focus'
 import { ShotPath } from './sim/shot'
@@ -833,11 +833,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly drivers = new Drivers()
   /** What the hand holds. An A/B mix and a plain morph still go by rules of their own. */
   private get inHand() {
-    return this.lab.crossfader || (this.track.active && !this.tour) ? undefined : this.drivers.above('move')
+    return this.heldAbove('move')
+  }
+  private heldAbove(driver: Driver) {
+    return this.lab.crossfader || (this.track.active && !this.tour) ? undefined : this.drivers.above(driver)
   }
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
-    tune: (detail) => this.change(new CustomEvent('tune', { detail })),
+    // A macro among them leaves alone what has a move of its own.
+    tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
     // A tour that goes on to its next scene leaves a move alone, like the hand.
     owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
     hold: (held) => this.drivers.take('move', held, this.editable, this.editable),
@@ -2531,7 +2535,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly holdsCamera = () => !!this.tour && !this.inputScene.steered
   /** A panel sends a liquid or a camera path together with what belongs to it,
    * so none of that was set by itself. An agent and Lisp name what they set. */
-  private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail) => {
+  private change = (e: CustomEvent<Partial<Settings>>, set = chooses(e.detail) ? {} : e.detail, held = this.inHand) => {
     const { mossGrowth, time, works } = this.lab.sim
     const patch = keepGrown(this.editable, unlinkRiver(this.editable, finitePatch(e.detail), works), mossGrowth.cover(this.editable, time))
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
@@ -2543,7 +2547,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
     const next = performed ?? applyPatch(base, patch)
-    this.spareHeld(this.inHand, base, next, patch)
+    this.spareHeld(held, base, next, patch)
     if (performed) return this.setEdited(next, set)
     this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
     this.applyEdit(base, next, patch, set)
