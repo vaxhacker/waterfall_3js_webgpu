@@ -1,3 +1,7 @@
+/**
+ * The apps that open in a window of <instrument-view>, by id. Finds the app
+ * that edits a setting, and the control that has to be on before it works.
+ */
 import { darkInscription } from '../sim/altar'
 import { textureEntry } from '../sim/texture-programs'
 import type { Field } from './fields'
@@ -11,128 +15,24 @@ import { moonEntry } from '../sim/moonlight'
 import { activeProfile, zoomProfile } from '../sim/lens'
 import { radial } from '../sim/post-programs'
 import { detailGate } from './growroom-settings'
-import { definedSpecs } from './apps'
+import type { AppDefinition } from './app-definition'
+import { byId, instrumentApps, type InstrumentId } from './apps'
 import { liquidGate } from './liquid-programs'
 import { inTime, scriptureRhythm } from '../sim/scripture-design'
-import type { MonitoredVoice, VoiceId } from '../sim/voice'
 import type { Bus } from '../sim/strip-catalog'
 
-
-export interface InstrumentSpec {
-  title: string
-  group: 'Tools' | 'Water' | 'Sky' | 'World' | 'Video' | 'Sound' | 'Interface' | 'Modulation' | 'Educational' | 'Timekeeping'
-  bus?: Bus
-  voice?: VoiceId
-  monitor?: MonitoredVoice
-  keys: readonly string[]
-  /** The face covers its whole window, so only the title bar needs glass. */
-  opaque?: boolean
-  /** The face has its own channel controls, so its window leaves out the
-   * strip and the rack. Both stay in the Mixer. */
-  console?: boolean
-}
+export type { InstrumentId } from './apps'
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
-export const instruments = {
-  orbit: definedSpecs.orbit,
-  pour: definedSpecs.pour,
-  splash: definedSpecs.splash,
-  skip: definedSpecs.skip,
-  drop: definedSpecs.drop,
-  loupe: definedSpecs.loupe,
-  speed: definedSpecs.speed,
-  encascada: definedSpecs.encascada,
-  achievements: definedSpecs.achievements,
-  history: definedSpecs.history,
-  ditto: definedSpecs.ditto,
-  lisp: definedSpecs.lisp,
-  events: definedSpecs.events,
-  orbita: definedSpecs.orbita,
-  designer: definedSpecs.designer,
-  gallium: definedSpecs.gallium,
-  caldera: definedSpecs.caldera,
-  boulder: definedSpecs.boulder,
-  headworks: definedSpecs.headworks,
-  flood: definedSpecs.flood,
-  ripplez: definedSpecs.ripplez,
-  stacks: definedSpecs.stacks,
-  whitewater: definedSpecs.whitewater,
-  foam: definedSpecs.foam,
-  river: definedSpecs.river,
-  icicle: definedSpecs.icicle,
-  spheres: definedSpecs.spheres,
-  sensor: definedSpecs.sensor,
-  lfo: definedSpecs.lfo,
-  spectra: definedSpecs.spectra,
-  interface: definedSpecs.interface,
-  beamz: definedSpecs.beamz,
-  orrery: definedSpecs.orrery,
-  suno: definedSpecs.suno,
-  wrlds: definedSpecs.wrlds,
-  moonbeamz: definedSpecs.moonbeamz,
-  growroom: definedSpecs.growroom,
-  opium: definedSpecs.opium,
-  frondz: definedSpecs.frondz,
-  chroma: definedSpecs.chroma,
-  grip: definedSpecs.grip,
-  forecast: definedSpecs.forecast,
-  skybox: definedSpecs.skybox,
-  saver: definedSpecs.saver,
-  onair: definedSpecs.onair,
-  hall: definedSpecs.hall,
-  lens: definedSpecs.lens,
-  darkroom: definedSpecs.darkroom,
-  textures: definedSpecs.textures,
-  philter: definedSpecs.philter,
-  demo: definedSpecs.demo,
-  julia: definedSpecs.julia,
-  bash: definedSpecs.bash,
-  campfire: definedSpecs.campfire,
-  dryft: definedSpecs.dryft,
-  fire: definedSpecs.fire,
-  metal: definedSpecs.metal,
-  drone: definedSpecs.drone,
-  brin: definedSpecs.brin,
-  city: definedSpecs.city,
-  wf2080: definedSpecs.wf2080,
-  choir: definedSpecs.choir,
-  bells: definedSpecs.bells,
-  falls: definedSpecs.falls,
-  birds: definedSpecs.birds,
-  grains: definedSpecs.grains,
-  chant: definedSpecs.chant,
-  synth: definedSpecs.synth,
-  field: definedSpecs.field,
-  apollo: definedSpecs.apollo,
-  scripture: definedSpecs.scripture,
-  crickets: definedSpecs.crickets,
-  liquid: definedSpecs.liquid,
-  walker: definedSpecs.walker,
-  altar: definedSpecs.altar,
-  droplets: definedSpecs.droplets,
-  resort: definedSpecs.resort,
-  drums: definedSpecs.drums,
-  infinity: definedSpecs.infinity,
-  agate: definedSpecs.agate,
-  carrier: definedSpecs.carrier,
-  steel: definedSpecs.steel,
-  sankyoku: definedSpecs.sankyoku,
-  rainmaker: definedSpecs.rainmaker,
-  tekher: definedSpecs.tekher,
-  spirit: definedSpecs.spirit,
-  didgeridoo: definedSpecs.didgeridoo,
-  panford: definedSpecs.panford,
-  ...(definedSpecs as object), // an app without a place above comes last
-} as const satisfies Record<string, InstrumentSpec>
-export type InstrumentId = keyof typeof instruments
+export const instruments: Readonly<Record<InstrumentId, AppDefinition>> = byId(instrumentApps)
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
-export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
+export const isOpaque = (id: InstrumentId) => !!instruments[id].opaque
 const owners = new Map<Field, InstrumentId>()
 const sources = new Map<Bus, InstrumentId>()
 for (const id of instrumentIds) {
-  const spec: InstrumentSpec = instruments[id]
+  const spec = instruments[id]
   for (const key of spec.keys) owners.set(key as Field, id)
   if (spec.bus) sources.set(spec.bus, id)
 }

@@ -10,14 +10,13 @@ import { until } from 'lit/directives/until.js'
 import type { AppDefinition } from './app-definition'
 import { type AppNeed, givenTo, type ShellFeeds, type WindowFeeds } from './app-feeds'
 import { type Given, properties } from './app-properties'
-import { definitions } from './apps'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { trackName } from '../sim/insert-design'
 import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
-import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
+import { type InstrumentId, instruments } from './instrument-catalog'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults } from './loupe'
 
@@ -169,7 +168,7 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     return super.getUpdateComplete()
   }
 
-  private get spec(): InstrumentSpec {
+  private get spec() {
     return instruments[this.app]
   }
   readonly readVoice = () => {
@@ -213,13 +212,13 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     if (!changed.has('app') && !changed.has('standalone')) return
-    const needs = givenTo(definitions[this.app], !!this.standalone)
+    const needs = givenTo(this.spec, !!this.standalone)
     this.given = readers(needs)
     this.tellsPreview = !this.standalone && needs.some(([, need]) => need === 'preview')
   }
 
   private instrument() {
-    const { element, title } = definitions[this.app]
+    const { element, title } = this.spec
     const load = late[this.app]
     const show = () => this.face(element)
     // Once it is here, leave the loader out. Lending the book the preview

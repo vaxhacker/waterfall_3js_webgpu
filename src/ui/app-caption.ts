@@ -1,7 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { searchTags } from '../sim/library-search'
 import { appDirectory, type AppId } from './app-directory'
-import { appNotes } from './app-notes'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { keywordButton } from './library-controls'
@@ -17,9 +16,9 @@ export class AppCaption extends LitElement {
 
   protected override render() {
     if (!this.app) return nothing
-    const { use, lore, tags } = appNotes[this.app]
+    const { title, use, lore, tags } = appDirectory[this.app]
     const active = searchTags(this.query ?? '')
-    return html`<h3>${appDirectory[this.app].title}</h3>
+    return html`<h3>${title}</h3>
       <p>${use}</p>
       <p class="lore">${lore}</p>
       <div role="group" aria-label="App keywords">

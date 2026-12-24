@@ -2,7 +2,8 @@
  * Which app has the dials of which tool, and which apps are tools at all.
  */
 import type { Tool } from '../sim/settings'
-import { type definedApps, definitionOf } from './apps'
+import type { instrumentApps } from './apps'
+import { instruments, isInstrument } from './instrument-catalog'
 
 export const toolIds = {
   Orbit: 'orbit',
@@ -20,5 +21,5 @@ const pointerTools = new Map<string, Tool>(
 export const toolForApp = (id: ToolApp) => pointerTools.get(id)
 
 /** The apps under Tools: one for each tool, the loupe and the time scale. */
-export type ToolApp = Extract<(typeof definedApps)[number], { group: 'Tools' }>['id']
-export const isToolApp = (id: string): id is ToolApp => definitionOf(id)?.group === 'Tools'
+export type ToolApp = Extract<(typeof instrumentApps)[number], { group: 'Tools' }>['id']
+export const isToolApp = (id: string): id is ToolApp => isInstrument(id) && instruments[id].group === 'Tools'

@@ -1,16 +1,15 @@
-
+/**
+ * The icon of an app, a strip or a setting, and what each of them does in the
+ * current scene.
+ */
 import { html, nothing } from 'lit'
-import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
-import { type Parameter, type Settings } from '../sim/settings'
-import { bandEnabled, bands, zones } from '../sim/zones'
+import type { Settings } from '../sim/settings'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
-import { definitionOf } from './apps'
 import type { Field } from './fields'
 import { returnStatus } from './return-status'
-import { sensorRoute } from './sensor-layout'
 import { mixerAddress } from './mixer-address'
-import { instrumentFor, instrumentOn } from './instrument-catalog'
+import { instrumentFor, instrumentOn, instruments, isInstrument } from './instrument-catalog'
 
 const extras = {
   Master: 'M4 3v18m8-18v18m8-18v18M1 8h6v3H1ZM9 14h6v3H9ZM17 5h6v3h-6Z',
@@ -37,8 +36,7 @@ export function ownerIcon(key: Field, path = '') {
 }
 export function appBus(id: AppId) {
   if (id === 'mixer') return 'Master'
-  const app = appDirectory[id]
-  return 'bus' in app ? app.bus : undefined
+  return isInstrument(id) ? instruments[id].bus : undefined
 }
 
 const strips = new Map(mixerBuses.map(item => [item.id, item]))
@@ -55,26 +53,6 @@ export function sourceStatus(s: Settings | undefined, id: MeterId, solo = s && a
   return ''
 }
 
-function grading(s: Settings) {
-  if (colorTargets.some(id => s[`tint${id}Amount`])) return 'Scene tints'
-  if (zones.some(id => s[`zone${id}Shift`] || s[`zone${id}Brightness`] ||
-    s[`zone${id}Saturation`] || s[`zone${id}Crayon`])) return 'Material adjustments'
-  if (s.gradeBypass || !s.gradeMix) return ''
-  if (s.paletteAmount) return 'Palette'
-  if (s.toneMix) return 'Tone curve'
-  if (s.eqMix && (s.neutralBrightness || s.neutralTint || bands.some(n => bandEnabled(s, n) && s[`eq${n}Amount`] &&
-    (s[`eq${n}Shift`] || s[`eq${n}Brightness`] || s[`eq${n}Saturation`] || s[`eq${n}Vibrance`])))) return 'Color EQ'
-  return ''
-}
-
-// Use the effect's controls, independently of whether its editor is open.
-export function sceneActivity(id: AppId, s?: Settings) {
-  if (!s) return ''
-  const defined = definitionOf(id)
-  if (defined) return defined.active?.(s) ?? ''
-  switch (id) {
-    case 'color': return grading(s)
-    case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
-    default: return ''
-  }
-}
+/** What an app does in this scene, for its light in the menu. It goes by the
+ * effect's own controls, whether or not a window is open. */
+export const sceneActivity = (id: AppId, s?: Settings) => (s && appDirectory[id].active?.(s)) ?? ''

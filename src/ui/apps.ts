@@ -1,12 +1,11 @@
 /**
- * The list of apps that are described in one place, and the tables that the
- * catalog, the menu, search and the windows read from it.
+ * All apps. Each is described in a file of its own and stands here once. The
+ * catalog, the menu, search and the windows read these two lists.
  */
 import { achievementsApp } from './achievements-app'
 import { agateApp } from './agate-app'
 import { altarApp } from './altar-app'
 import { apolloApp } from './apollo-app'
-import type { AppDefinition } from './app-definition'
 import { bashApp } from './bash-app'
 import { beamzApp } from './beamz-app'
 import { bellsApp } from './bells-app'
@@ -20,6 +19,7 @@ import { chantApp } from './chant-app'
 import { choirApp } from './choir-app'
 import { chromaApp } from './chroma-app'
 import { cityApp } from './city-app'
+import { colorApp } from './color-app'
 import { cricketsApp } from './crickets-app'
 import { darkroomApp } from './darkroom-app'
 import { demoApp } from './demo-app'
@@ -49,7 +49,7 @@ import { headworksApp } from './headworks-app'
 import { historyApp } from './history-app'
 import { icicleApp } from './icicle-app'
 import { infinityApp } from './infinity-app'
-import type { InstrumentSpec } from './instrument-catalog'
+import { inputApp } from './input-app'
 import { interfaceApp } from './interface-app'
 import { juliaApp } from './julia-app'
 import { lensApp } from './lens-app'
@@ -58,6 +58,7 @@ import { liquidApp } from './liquid-app'
 import { lispApp } from './lisp-app'
 import { loupeApp } from './loupe-app'
 import { metalApp } from './metal-app'
+import { mixerApp } from './mixer-app'
 import { moonbeamzApp } from './moonbeamz-app'
 import { onairApp } from './onair-app'
 import { opiumApp } from './opium-app'
@@ -88,15 +89,15 @@ import { sunoApp } from './suno-app'
 import { synthApp } from './synth-app'
 import { tekherApp } from './tekher-app'
 import { texturesApp } from './textures-app'
+import { timelineApp } from './timeline-app'
 import { walkerApp } from './walker-app'
 import { wf2080App } from './wf2080-app'
 import { whitewaterApp } from './whitewater-app'
+import { widgetApp } from './widget-app'
 import { wrldsApp } from './wrlds-app'
 
-/** Apps that are described in one place. Older ones are still spread over
- * instrument-catalog, app-directory, app-notes, app-activity and
- * instrument-view, and can move here one at a time. */
-export const definedApps = [
+/** Apps with an element that <instrument-view> puts in a window. */
+export const instrumentApps = [
   orbitApp,
   pourApp,
   splashApp,
@@ -187,24 +188,12 @@ export const definedApps = [
   panfordApp,
 ] as const
 
-export type DefinedApp = (typeof definedApps)[number]['id']
-const each = <T>(part: (app: AppDefinition) => T) =>
-  Object.fromEntries(definedApps.map((app) => [app.id, part(app)])) as Record<DefinedApp, T>
+/** Apps that main.ts draws itself. */
+export const shellApps = [colorApp, widgetApp, timelineApp, mixerApp, inputApp] as const
 
-export const definitions = each((app) => app)
-export const definitionOf = (id: string): AppDefinition | undefined =>
-  Object.hasOwn(definitions, id) ? definitions[id as DefinedApp] : undefined
-export const definedSpecs = each(
-  ({ title, group, keys, bus, voice, monitor, opaque, console }): InstrumentSpec => ({
-    title,
-    group,
-    keys,
-    ...(bus && { bus }),
-    ...(voice && { voice }),
-    ...(monitor && { monitor }),
-    ...(opaque && { opaque }),
-    ...(console && { console }),
-  }),
-)
-export const definedEntries = each((app): [string, string] => [app.words, app.glyph])
-export const definedNotes = each(({ tags, use, lore }) => ({ tags, use, lore }))
+export type InstrumentId = (typeof instrumentApps)[number]['id']
+export type AppId = InstrumentId | (typeof shellApps)[number]['id']
+
+/** The same apps by their id, in the same order. */
+export const byId = <Id extends string, App extends { id: Id }>(apps: readonly App[]) =>
+  Object.fromEntries(apps.map((app) => [app.id, app])) as Record<App['id'], App>

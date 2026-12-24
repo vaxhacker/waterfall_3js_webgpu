@@ -1,7 +1,7 @@
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
 import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
-import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
+import { instruments, instrumentFor } from './instrument-catalog'
 import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
@@ -47,7 +47,7 @@ export function mixerAddress(key:string):MixerAddress | undefined {
     return{track:'TapeB',device:'ReturnReverb'}
   const app=instrumentFor(key as Field)
   if(app){
-    const spec:InstrumentSpec=instruments[app]
+    const spec=instruments[app]
     if(spec.bus)return{track:spec.bus,device:'Source'}
   }
   const bus=otherSources.find(([pattern])=>pattern.test(key))?.[1]
