@@ -7,10 +7,11 @@ import { writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
+import { noShaderPictures } from './shader-pictures.mjs'
 
 let bundled
 const bundle = async () => bundled ??= (await build({
-  plugins: [litStyles],
+  plugins: [litStyles, noShaderPictures],
   stdin: {
     resolveDir: process.cwd(),
     contents: `

@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { noShaderPictures } from './shader-pictures.mjs'
 import { runSideBySide } from './side-by-side.mjs'
 import { mkdir } from 'node:fs/promises'
 
@@ -8,7 +9,7 @@ if (process.argv.includes('--background')) await import('./background.mjs')
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
 const result = await build({
-  plugins: [litStyles],
+  plugins: [litStyles, noShaderPictures],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -32,6 +33,8 @@ const result = await build({
      }
    }
    customElements.define('toolbar-fixture',HeaderFixture)
+   import {loadStudios} from './src/ui/studio-loader'
+   window.loadStudios=loadStudios
   `,
   },
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
@@ -49,7 +52,8 @@ async function launch(browser) {
 }
 
 /** Gives a part of the suite its own page with the toolbar on it. Unless it is
- * `bare`, the page has the entire window tree of the app. */
+ * `bare`, the page is as the first part leaves it, with the entire window tree
+ * of the app and the instruments loaded. */
 const bench = (check, { bare = false } = {}) => async (browser) => {
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
@@ -76,7 +80,10 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.goto(origin)
   await page.addScriptTag({ content: result.outputFiles[0].text })
   const fixture = page.locator('toolbar-fixture')
-  if (!bare) await showWindows(fixture, page)
+  if (!bare) {
+    await showWindows(fixture, page)
+    await page.evaluate(() => window.loadStudios())
+  }
   await check(fixture, page)
   assert.deepEqual(issues, [])
   await page.close()
@@ -171,13 +178,13 @@ const header = bench(async (fixture, page) => {
     () => fixture.evaluate(el => el.editable.audioLevel))
   await fixture.evaluate(el => { el.popup = null; el.panel = true; el.requestUpdate(); return el.updateComplete })
   await page.setViewportSize({ width: 1420, height: 810 })
+  if (!toolsOnly) await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
   console.log(JSON.stringify(failures))
   assert.equal(failures.length, 0)
   console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
 }, { bare: true })
 
 const desktop = bench(async (fixture, page) => {
-  await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
   await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
   await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
@@ -193,9 +200,10 @@ const previews = bench(async (fixture, page) => {
     : { samples: [[1280, 720, tools], [820, 560, tools]] })
 })
 
-const appWindows = bench(async (fixture, page) => {
-  await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
-})
+const { checkAppMenu, checkAppWindows, dozens } = await import('./app-windows.mjs')
+const appMenu = bench(checkAppMenu)
+const appWindows = Object.fromEntries(dozens.map((some) =>
+  [`windows from ${some[0][0]} to ${some.at(-1)[0]}`, bench((fixture, page) => checkAppWindows(fixture, page, some))]))
 
 const appsButton = bench(async (fixture, page) => {
   await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
@@ -213,6 +221,6 @@ const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
 await runSideBySide(sharing.sound)
 // The longest first, so that the short ones fill the gaps at the end.
 await runSideBySide({
-  ...(!toolsOnly && { appWindows, desktop, appsButton }),
+  ...(!toolsOnly && { ...appWindows, appMenu, desktop, appsButton }),
   launch, ...sharing.others, header, pullouts, previews,
 })

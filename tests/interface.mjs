@@ -112,6 +112,8 @@ const { outputFiles } = await build({
    })
    window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
    window.mappable=window.schema.filter(assignable)
+   import {loadStudios} from './src/ui/studio-loader'
+   window.model.loadStudios=loadStudios
  `,
   },
   loader: { '.webp': 'dataurl' },
@@ -119,13 +121,13 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-// The page styles of the app, for everything after the inspector's own checks.
+// The page styles of the app, for everything after the first part.
 const dress =
   'body{--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123}'
 
 /** Gives a part of the suite its own page with the inspector on it. Unless it
- * is `bare`, the page is as the inspector's own checks leave it, with the page
- * styles and one pin. */
+ * is `bare`, the page is as the first part leaves it, with the page styles, one
+ * pin and the instruments loaded. */
 const bench = (check, { bare = false } = {}) => async (browser) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
@@ -142,7 +144,10 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.goto(origin)
   if (!bare) await page.evaluate(() => localStorage.setItem('cascade.pins.v1', '["attackD"]'))
   await page.addScriptTag({ content: outputFiles[0].text })
-  if (!bare) await page.addStyleTag({ content: dress })
+  if (!bare) {
+    await page.addStyleTag({ content: dress })
+    await page.evaluate(() => window.model.loadStudios())
+  }
   page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 5000)
   await check(page, browser)
   assert.deepEqual(errors, [])
@@ -356,10 +361,10 @@ const panel = bench(async (page, browser) => {
       ),
     ),
   )
+  await (await import('./light-panel.mjs')).checkLightPanel(page)
 }, { bare: true })
 
 const glass = bench(async (page, browser) => {
-  await (await import('./light-panel.mjs')).checkLightPanel(page)
   await (await import('./beam-device.mjs')).checkBeam(page, browser, outputFiles[0].text)
   await (await import('./infinity-device.mjs')).checkInfinity(page)
   await (await import('./infinity-look.mjs')).checkInfinityLook(page)

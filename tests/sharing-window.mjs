@@ -3,6 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { noShaderPictures } from './shader-pictures.mjs'
 import { runSideBySide } from './side-by-side.mjs'
 
 const origin = 'https://cascade.test/'
@@ -13,7 +14,7 @@ const api = 'https://api.github.com/gists/' + id
  * request to anywhere else fails the test. */
 export async function sharingFixture() {
   const { outputFiles } = await build({
-    plugins: [litStyles],
+    plugins: [litStyles, noShaderPictures],
     stdin: {
       resolveDir: process.cwd(),
       contents: `
