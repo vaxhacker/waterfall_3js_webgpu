@@ -30,6 +30,7 @@ A name comes when the new scene has arrived, not when the transition starts. The
 
 ## Good to know
 
+- A tour that never stops long enough to read a name, such as Fractal Fever, shows only its own name, also with **Every scene**.
 - A scene set to **No name** can still show the name of its tour. **Show now** works there too.
 - Your choices stay on this device. They are no part of a scene, a link, a tour or the history.
 - In [ON AIR](TWITCH.md), **Scene only** and **With the UI** both show the names. The small picture in ON AIR shows them, too.

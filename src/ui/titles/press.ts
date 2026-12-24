@@ -1,6 +1,6 @@
 import { sheet, smooth, type Paper } from './brushes'
 import { sizes, type TitleChoices } from './choices'
-import type { TitleFrame, TitleWords } from './layout'
+import { hasRoom, type TitleFrame, type TitleWords } from './layout'
 import type { TitleArt } from './style'
 import { titleStyles } from './styles'
 import { resting, type Moment } from './timeline'
@@ -39,6 +39,7 @@ export class TitlePress {
     this.set = this.still = undefined
   }
   paint(paper: Paper, picture: TitlePicture, frame: TitleFrame) {
+    if (!hasRoom(frame)) return
     const { moment: { age, gone }, look, calm } = picture, style = titleStyles[look.style], art = this.art(picture, frame)
     const lay = (at: number, alpha: number) => {
       const until = Math.min(at, style.enter)

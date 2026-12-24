@@ -1014,6 +1014,10 @@ export class Lab {
   // unrelated catalog entry evict the next cue from the worker queue.
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
+  /** The picture still shows the scene before. `onWait` tells it only once the wait is long. */
+  get switching() {
+    return !!this.waitingForScene
+  }
   private lastPrefetch = -1
   private waitedFrom = 0
   private waitShown = false

@@ -1,5 +1,5 @@
 import { accents } from './letters'
-import { centreLines, trace, type Lines, type Point } from './pen'
+import { centreLines, linesOf, trace, type Lines, type Point } from './pen'
 
 /** A joined hand in one even line, drawn for this app like the capitals. The
  * small letters stand between 46 and 100. */
@@ -49,7 +49,7 @@ const gap = 16
 /** Write a name in the joined hand. Capitals and signs come from the capitals'
  * alphabet and stand alone. Undefined when a sign is in neither. */
 export function scriptLines(name: string, { slant = 14 } = {}): Lines | undefined {
-  const lean = Math.tan(slant * Math.PI / 180), strokes: Point[][] = []
+  const lean = Math.tan(slant * Math.PI / 180), strokes: (() => readonly Point[])[] = []
   let x = 0, last: { at: Point; tall: boolean } | undefined
   for (const [, sign = '', marks = ''] of name.normalize('NFD').matchAll(/(\P{M}|^)(\p{M}*)/gu)) {
     if (!sign.trim()) {
@@ -62,7 +62,7 @@ export function scriptLines(name: string, { slant = 14 } = {}): Lines | undefine
     if (!glyph) {
       const alone = centreLines(sign + marks, { slant })
       if (!alone) return
-      for (const line of alone.strokes) strokes.push(line.map(([px, py]): Point => [px + x, py]))
+      strokes.push(...alone.strokes.map(line => () => line.map(([px, py]): Point => [px + left, py])))
       x += alone.width + gap * 1.15
       last = undefined
       continue
@@ -73,18 +73,18 @@ export function scriptLines(name: string, { slant = 14 } = {}): Lines | undefine
       const reach = Math.max(4, left + bx - ax) * 0.5
       const join = last.tall ? `M${ax} ${ay}C${ax + reach} ${ay - 5} ${left + bx - reach} ${by + 4} ${left + bx} ${by}`
         : `M${ax} ${ay}C${ax + reach * 0.7} ${ay - reach * 0.9} ${left + bx - reach * 0.5} ${by + reach * 0.9} ${left + bx} ${by}`
-      strokes.push(trace(join.slice(1), ([px, py]) => [px + (100 - py) * lean, py], 4))
+      strokes.push(() => trace(join.slice(1), ([px, py]) => [px + (100 - py) * lean, py], 4))
     }
     // An accent takes the place of the dot.
     const parts = glyph.path.slice(1).split('M')
-    for (const part of marks && 'ij'.includes(sign) ? parts.slice(0, 1) : parts) strokes.push(trace(part, place, 4))
+    for (const part of marks && 'ij'.includes(sign) ? parts.slice(0, 1) : parts) strokes.push(() => trace(part, place, 4))
     if (marks) {
       const mark = accents[marks]
       if (!mark) return
-      for (const part of mark.slice(mark.indexOf('M') + 1).split('M')) strokes.push(trace(part, ([px, py]) => place([px + glyph.width / 2, py + 48]), 4))
+      for (const part of mark.slice(mark.indexOf('M') + 1).split('M')) strokes.push(() => trace(part, ([px, py]) => place([px + glyph.width / 2, py + 48]), 4))
     }
     last = { at: [left + glyph.out[0], glyph.out[1]], tall: !!glyph.tall }
     x += glyph.width + gap
   }
-  return { strokes, width: x - gap }
+  return linesOf(x - gap, strokes)
 }

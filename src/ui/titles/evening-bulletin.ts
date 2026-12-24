@@ -1,5 +1,5 @@
-import { blend, settle, smooth, step, type Paper } from './brushes'
-import { capitals, fitName, safeArea, stand, unitOf, type Box, type Face } from './layout'
+import { blend, settle, smooth, spaced, step, type Paper } from './brushes'
+import { capitals, fitName, safeArea, spacedWidth, stand, unitOf, type Box, type Face } from './layout'
 import type { TitleStyle } from './style'
 import { fontOf } from './type'
 
@@ -19,7 +19,7 @@ export const eveningBulletin: TitleStyle = {
     const u = unitOf(frame) * scale, area = safeArea(frame)
     const pad = 2.2 * u, badge = 8.4 * u, foot = 1.5 * u
     const name = fitName(scene, text => ruler(text, face), { width: area.width - badge - 2 * pad, height: area.height * 0.4, size: 6.2 * u, leading: 1.14, lines: 3 })
-    const under = tour ? fitName(capitals(tour), text => ruler(text, small) + 0.05 * [...text].length,
+    const under = tour ? fitName(capitals(tour), text => spacedWidth(text, small, 0.05, ruler),
       { width: area.width - badge - 2 * pad, height: 5 * u, size: 2.7 * u, leading: 1.2, lines: 1 }) : undefined
     const { size } = name, bar = name.rows.length * 1.14 * size + 2 * (0.46 * size), tab = under ? 4.7 * u : 0
     const wide = Math.min(area.width, Math.max(name.wide + badge + 2.6 * pad, (under?.wide ?? 0) + badge + 3 * pad, 58 * u))
@@ -56,12 +56,8 @@ export const eveningBulletin: TitleStyle = {
           paper.fillStyle = down(paper, { ...label, y }, [[0, '#ee2b3a'], [0.48, '#d3122a'], [0.5, '#c00a22'], [1, '#a4061b']])
           paper.fillRect(label.x, y, label.width, tab)
           paper.fillStyle = '#fff'
-          paper.font = fontOf(small, under.size)
-          let x = label.x + pad
-          for (const letter of under.rows.map(({ text }) => text).join(' ')) {
-            paper.fillText(letter, x, y + tab / 2 + under.size * 0.36)
-            x += paper.measureText(letter).width + 0.05 * under.size
-          }
+          for (const { text } of under.rows)
+            spaced(paper, text, label.x + pad, y + tab / 2 + under.size * 0.36, small, under.size, 0.05, (letter, x, y) => paper.fillText(letter, x, y))
         })
         if (rise) {
           paper.fillStyle = down(paper, main, [[0, '#ffffff'], [0.5, '#f2f5f9'], [0.52, '#e6ebf2'], [1, '#d5dde8']])

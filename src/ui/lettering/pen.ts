@@ -1,3 +1,4 @@
+import { once } from '../../sim/once'
 import { accents, aliases, letters } from './letters'
 
 /** A repeatable run of numbers from 0 to 1 for one name, so a drawing
@@ -155,24 +156,31 @@ export interface Lines {
   readonly width: number
 }
 
+/** Fitting a name asks many lines for their width, and few are ever drawn. So
+ * the strokes are traced once somebody wants them. */
+export function linesOf(width: number, strokes: readonly (() => readonly Point[])[]): Lines {
+  const traced = once(() => strokes.map(stroke => stroke()))
+  return { width, get strokes() { return traced() } }
+}
+
 /** The letters without a hand: straight, even and all alike. */
 export function centreLines(name: string, { slant = 0, set = 1, track = 26 }: { slant?: number; set?: number; track?: number } = {}): Lines | undefined {
   const spelling = spell(name)
   if (!spelling) return
-  const lean = Math.tan(slant * Math.PI / 180), strokes: Point[][] = []
+  const lean = Math.tan(slant * Math.PI / 180), strokes: (() => Point[])[] = []
   let x = 0
   for (const { glyph, mark } of spelling) {
     if (!glyph) {
       x += 34 * set + track * 0.5
       continue
     }
-    const { advance, strokes: lines } = letter(glyph)
-    const place = ([px, py]: Point): Point => [x + px * set + (100 - py) * lean, py]
-    for (const line of lines) strokes.push(trace(line, place, 4))
-    if (mark) for (const line of letter(mark).strokes) strokes.push(trace(line, ([px, py]) => place([px + advance / 2, py]), 4))
+    const { advance, strokes: lines } = letter(glyph), left = x
+    const place = ([px, py]: Point): Point => [left + px * set + (100 - py) * lean, py]
+    for (const line of lines) strokes.push(() => trace(line, place, 4))
+    if (mark) for (const line of letter(mark).strokes) strokes.push(() => trace(line, ([px, py]) => place([px + advance / 2, py]), 4))
     x += advance * set + track
   }
-  return { strokes, width: Math.max(0, x - track) }
+  return linesOf(Math.max(0, x - track), strokes)
 }
 
 /** Write a name. The seed fixes every accident of the hand. */

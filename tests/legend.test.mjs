@@ -6,9 +6,12 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { leavesAt, momentAt, resting } from './src/ui/titles/timeline'
-      export { fitName, places, safeArea, unitOf } from './src/ui/titles/layout'
+      export { fitName, places, piecesOf, safeArea, spacedWidth, unitOf } from './src/ui/titles/layout'
       export { firstChoices, holds, readChoices, sizes, tourNames, writeChoices } from './src/ui/titles/choices'
-      export { SceneTitles } from './src/ui/titles/scene-titles'
+      export { fleeting, SceneTitles } from './src/ui/titles/scene-titles'
+      export { spaced } from './src/ui/titles/brushes'
+      export { TitlePress } from './src/ui/titles/press'
+      export { StreamPicture } from './src/ui/stream-picture'
       export { styleIds } from './src/ui/titles/style-list'
       export { titleStyles } from './src/ui/titles/styles'
       export { centreLines } from './src/ui/lettering/pen'
@@ -57,7 +60,7 @@ test('a name that stays on leaves only when it is told to, and then briskly', ()
 
 /** The controller with a clock and an app that the test moves by hand. */
 function stage(choices = {}, start = {}) {
-  const app = { ready: true, scene: 'Golden Hour', tour: undefined, moving: false, calm: false, ...start }
+  const app = { ready: true, scene: 'Golden Hour', tour: undefined, fleeting: false, moving: false, calm: false, ...start }
   let now = 5000
   const titles = new m.SceneTitles({ addController() {} }, () => app, () => now)
   titles.choices = { ...m.firstChoices, on: true, ...choices }
@@ -132,6 +135,32 @@ test('a scene that turns out to be loading shows its name only when it is there'
   assert.equal(words(), 'First Snow')
 })
 
+test('a name that was cut before anyone could read it comes when its scene is there', () => {
+  const { titles, update, wait, words } = stage()
+  update()
+  wait(20)
+  // Opened directly, a slow scene says only now that it is still loading.
+  update({ scene: 'First Snow' })
+  wait(.7)
+  assert.equal(words(), 'First Snow', 'its name has begun')
+  update({ moving: true })
+  wait(.2)
+  assert.ok(titles.picture.moment.gone > 0)
+  wait(3)
+  update()
+  assert.equal(words(), undefined)
+  update({ moving: false })
+  wait(1)
+  assert.equal(words(), 'First Snow')
+  // Once it has been read, the same scene is no news.
+  wait(5)
+  update({ moving: true })
+  wait(3)
+  update({ moving: false })
+  wait(1)
+  assert.equal(words(), undefined)
+})
+
 /** The next scene, with a transition before it. */
 function go({ update, wait }, change, seconds = 1) {
   update({ moving: true })
@@ -169,6 +198,36 @@ test('a tour shows its own name once, when its first scene has arrived', () => {
   }
   titles.showNow()
   assert.equal(words(), 'Night Bus', 'Show now says what is on')
+})
+
+test('a tour that never stands still shows its name once', () => {
+  assert.deepEqual(m.tours.filter(m.fleeting).map(({ name }) => name), ['Fractal Fever'])
+  assert.equal(m.fleeting({ cues: [{ hold: 0 }, { hold: 0, wait: true }] }), false)
+  for (const tours of m.tourNames) {
+    const { titles, update, wait, words } = stage({ tours })
+    update()
+    wait(20)
+    update({ tour: 'Fractal Fever', fleeting: true, moving: true })
+    wait(8)
+    // It lands and leaves again with the next picture.
+    const seen = []
+    for (const scene of ['Glass Harmonica', 'Mycelium Engine', 'Infinite Fold', 'Exit Through Europa', 'Glass Harmonica']) {
+      update({ moving: false, scene })
+      wait(.016)
+      update({ moving: true })
+      for (let i = 0; i < 16; i++) {
+        wait(.5)
+        update()
+        if (words() !== seen.at(-1)) seen.push(words())
+      }
+    }
+    assert.deepEqual(seen, ['Fractal Fever', undefined], tours)
+    // Nor does it come back for a scene that shows no name.
+    titles.silence(true)
+    update({ moving: false })
+    wait(1)
+    assert.equal(words(), undefined)
+  }
 })
 
 test('the next tour shows its name, and so does a scene after a tour', () => {
@@ -241,6 +300,25 @@ test('with Every scene a tour adds its name when it starts and at every stop', (
   wait(20)
   update()
   assert.equal(words(), undefined, 'and is not announced')
+})
+
+test('Every scene, chosen on the way to the next stop, waits for that stop', () => {
+  const show = stage(), { titles, update, wait, words } = show
+  update()
+  go(show, { tour: 'Night Bus', scene: 'Red Maple' }, 4)
+  update({ moving: true })
+  wait(1)
+  assert.equal(words(), 'Night Bus')
+  titles.choose({ tours: 'Every scene' })
+  for (let i = 0; i < 6; i++) {
+    assert.ok(!words()?.includes('Red Maple'), 'the scene that leaves gets no name')
+    wait(.1)
+    update()
+  }
+  assert.equal(words(), undefined)
+  update({ moving: false, scene: 'First Snow' })
+  wait(1)
+  assert.equal(words(), 'First Snow / Night Bus')
 })
 
 test('a scene can go without a name, however names are shown', () => {
@@ -345,6 +423,16 @@ test('Show now plays the name, also while names are off or a scene is on its way
   update({ moving: false, scene: 'Red Maple' })
   wait(1)
   assert.equal(words(), 'Red Maple')
+  // Names go off before it has landed, and the wish goes with them.
+  titles.choose({ on: true })
+  update({ moving: true })
+  wait(1)
+  titles.showNow()
+  titles.choose({ on: false })
+  wait(1)
+  update({ moving: false, scene: 'First Snow' })
+  wait(1)
+  assert.equal(words(), undefined)
 })
 
 test('a name that stands still asks for no picture', () => {
@@ -403,6 +491,98 @@ test('names break where they are read', () => {
   assert.deepEqual(lines('Grand Canyon · The Lost Spillway'), ['Grand Canyon', 'The Lost Spillway'])
   assert.deepEqual(lines('Green Screen at the End of the World'), ['Green Screen at the', 'End of the World'])
   assert.equal(m.fitName('Seljalandsfoss', em, { ...rules, width: 200 }).wide, 200, 'a single word shrinks')
+})
+
+test('a name of any length is set at once, and ends in dots', () => {
+  const rules = { width: 1000, height: 400, size: 100, leading: 1.2, lines: 5 }
+  const words = count => Array.from({ length: count }, (_, i) => 'river'.slice(i % 4)).join(' ')
+  for (const name of [words(40), words(10_000), 'n'.repeat(100_000), '🌊'.repeat(5000)]) {
+    let measured = 0
+    const { rows } = m.fitName(name, text => { measured += 1; return text.length * .6 }, rules)
+    assert.ok(measured < 4000, `${measured} measures`)
+    const all = rows.map(({ text }) => text).join(' ')
+    assert.ok(all.length < 250 && all.isWellFormed())
+    assert.ok(all.endsWith('…'))
+  }
+  // Each style asks for its own letters. All of them together take a moment.
+  const start = performance.now()
+  for (const id of m.styleIds) m.titleStyles[id].compose({ scene: words(60), tour: words(5000) }, { frame: { width: 1280, height: 720 }, place: 'Top', scale: 1 }, text => text.length * .6)
+  assert.ok(performance.now() - start < 1500, `${performance.now() - start} ms`)
+})
+
+test('spaced letters do not break scripts that join them', () => {
+  for (const [text, pieces] of [['Red π 7', 7], ['Žižkov', 6], ['Žižkov'.normalize('NFD'), 6], ['春の雪', 3], ['شلال الليل', 1], ['रात की बारिश', 1], ['נהר', 1], ['ẍ̣ y', 1], ['🏳️‍🌈 day', 1], ['🇨🇭', 1]]) {
+    const written = [], paper = { font: '', measureText: text => ({ width: 10 * text.length }) }
+    m.spaced(paper, text, 0, 0, { family: 'serif', weight: 400 }, 20, .5, (letter, x) => written.push([letter, x]))
+    assert.equal(written.length, pieces, text)
+    assert.equal(written.map(([letter]) => letter).join(''), text.normalize('NFC'))
+    // What was measured is what is drawn.
+    const [last, x] = written.at(-1)
+    assert.ok(Math.abs(m.spacedWidth(text, {}, .5, text => text.length / 2) * 20 - (x + 10 * last.length)) < 1e-6, text)
+  }
+})
+
+/** Just enough of a page to paint without one. It counts what is painted. */
+function fakePage() {
+  let painted = 0
+  const light = { addColorStop() {} }
+  const paper = new Proxy({}, {
+    get: (own, key) => own[key] ?? (key === 'measureText' ? text => ({ width: 55 * text.length, actualBoundingBoxAscent: 70 })
+      : key === 'getImageData' ? (_x, _y, width, height) => ({ data: new Uint8ClampedArray(4 * width * height) })
+        : key.startsWith('create') ? () => light
+          : () => { if (/^(fill|stroke|draw)/.test(key)) painted++ }),
+    set: (own, key, value) => { own[key] = value; return true },
+  })
+  const canvases = []
+  globalThis.document = { createElement: () => {
+    const canvas = { width: 300, height: 150, getContext: () => paper }
+    canvases.push(canvas)
+    return canvas
+  } }
+  globalThis.Path2D = function () { return paper }
+  return { paper, canvases, count: () => painted, close: () => { delete globalThis.document; delete globalThis.Path2D } }
+}
+
+test('a window too low for letters gets none, and nothing breaks', () => {
+  const page = fakePage()
+  try {
+    for (const style of m.styleIds) for (const [width, height, some] of [[900, 100, false], [900, 140, false], [20, 700, false], [900, 230, true], [900, 700, true]]) {
+      const before = page.count()
+      new m.TitlePress().paint(page.paper, { words: { scene: 'Golden Hour', tour: 'Night Bus' }, look: { style, size: 'Medium' }, moment: { age: 9, gone: 0 }, calm: false }, { width, height, top: 76, bottom: 88 })
+      assert.equal(page.count() > before, some, `${style} at ${width} x ${height}`)
+    }
+  } finally { page.close() }
+})
+
+test('a stream keeps a second picture only while a name is over it', () => {
+  const page = fakePage()
+  let now = 1000
+  const { now: real } = performance
+  performance.now = () => now
+  try {
+    const picture = new m.StreamPicture(), [, clean] = page.canvases, layer = { stamp: undefined, paint() {} }
+    picture.layer = layer
+    const size = () => [clean.width, clean.height], draw = () => { now += 100; picture.draw({}, { width: 1280, height: 720 }) }
+    assert.deepEqual(size(), [0, 0])
+    draw()
+    assert.deepEqual(size(), [0, 0])
+    layer.stamp = 1
+    draw()
+    assert.deepEqual(size(), [1280, 720])
+    layer.stamp = undefined
+    draw()
+    assert.deepEqual(size(), [0, 0], 'gone from a running scene')
+    // Over a paused scene it comes and goes without a new picture of the scene.
+    for (const [stamp, kept] of [[2, [1280, 720]], [undefined, [0, 0]], [3, [1280, 720]]]) {
+      layer.stamp = stamp
+      now += 1000
+      picture.hold()
+      assert.deepEqual(size(), kept)
+    }
+  } finally {
+    performance.now = real
+    page.close()
+  }
 })
 
 const scenes = m.presets.map(({ name }) => name), tours = m.tours.map(({ name }) => name)

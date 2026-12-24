@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 
+/** What is painted by the end of the next picture. */
+const painted = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+/** The name is all there and stands still, so it can be measured. */
+async function settled(page) {
+  await page.waitForFunction(() => !!titles.picture && titles.due > 0)
+  await painted(page)
+}
+
 /** LEGEND without the app around it: its window, and the canvas over the
  * scene. tests/legend.test.mjs covers what is announced when, and
  * tests/on-air-browser.mjs the names in a stream. */
@@ -15,7 +23,8 @@ async function bundle() {
         import './src/ui/title-overlay'
         import { SceneTitles } from './src/ui/titles/scene-titles'
         const app = { ready: true, scene: 'Golden Hour', tour: undefined, moving: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches }
-        const titles = new SceneTitles({ addController() {} }, () => app)
+        // A test can stop the clock to look at one moment.
+        const titles = new SceneTitles({ addController() {} }, () => app, () => window.stopped ?? performance.now())
         const studio = Object.assign(document.createElement('legend-studio'), { titles, scene: app.scene })
         const overlay = Object.assign(document.createElement('title-overlay'), { titles })
         const box = document.createElement('div')
@@ -98,9 +107,8 @@ export async function checkLegend(browser) {
   }
 
   await toggle.click()
-  await page.waitForFunction(() => ink().count > 2000)
-  await page.waitForFunction(() => !!titles.due)
-  await page.waitForTimeout(100)
+  await settled(page)
+  assert.ok((await page.evaluate(() => ink())).count > 2000)
   const rest = await page.evaluate(() => counted())
   await page.waitForTimeout(500)
   assert.equal(await page.evaluate(() => counted()), rest, 'a name that stands still needs no frames')
@@ -117,21 +125,21 @@ export async function checkLegend(browser) {
   await page.evaluate(() => { app.scene = 'Golden Hour'; studio.scene = 'Golden Hour' })
   await page.waitForFunction(() => studio.shadowRoot.querySelector('.scene slide-switch').checked)
   await none.click()
-  await page.waitForFunction(() => ink().count > 2000)
+  await settled(page)
   assert.equal(await studio.getByLabel('During a tour').inputValue(), 'Only its name')
   await studio.getByLabel('During a tour').selectOption('Every scene')
-  await page.waitForTimeout(100)
+  await settled(page)
 
   // Another place and size show on the name that is up.
   const middle = await page.evaluate(() => ink())
   await studio.getByRole('button', { name: 'Evening Bulletin' }).click()
   await studio.getByLabel('Position').selectOption('Top left')
   await studio.getByLabel('Time').selectOption('Stays on')
-  await page.waitForTimeout(200)
+  await settled(page)
   const corner = await page.evaluate(() => ink())
   assert.ok(corner.right < middle.right && corner.top >= 76 && corner.bottom < 320, `clear of the toolbar, in the corner: ${JSON.stringify(corner)}`)
   await studio.getByLabel('Size').selectOption('Large')
-  await page.waitForTimeout(200)
+  await settled(page)
   assert.ok((await page.evaluate(() => ink())).count > corner.count * 1.3)
   await page.setViewportSize({ width: 800, height: 600 })
   await page.waitForFunction(() => canvas().width === 800)
@@ -166,16 +174,54 @@ export async function checkLegend(browser) {
   // With reduced motion a name fades where it stands.
   const calm = await open({ reducedMotion: 'reduce' })
   await calm.evaluate(() => titles.choose({ on: true, style: 'rotation', hold: 0 }))
-  const faint = await (await calm.waitForFunction(() => {
-    const now = ink()
-    return now.count > 2000 && now.sum / now.count < 200 && now
-  })).jsonValue()
-  await calm.waitForFunction(() => titles.due === Infinity)
-  await calm.waitForTimeout(100)
-  const full = await calm.evaluate(() => ink())
-  for (const edge of ['left', 'right', 'top', 'bottom']) assert.ok(Math.abs(faint[edge] - full[edge]) < 6, `${edge} moves: ${JSON.stringify({ faint, full })}`)
+  const at = async part => {
+    await calm.evaluate(part => { window.stopped = titles.showing.from + titles.pace.enter * 1000 * part }, part)
+    await painted(calm)
+    return calm.evaluate(() => ink())
+  }
+  const faint = await at(.25), full = await at(1.01)
+  assert.ok(faint.count > 2000 && faint.sum / faint.count < .6 * full.sum / full.count, 'half of it is there')
+  for (const edge of ['left', 'right', 'top', 'bottom']) assert.ok(Math.abs(faint[edge] - full[edge]) < 3, `${edge} moves: ${JSON.stringify({ faint, full })}`)
   assert.deepEqual(errors, [])
   await calm.close()
   await page.close()
   console.log('LEGEND · window, samples, names over the scene and reduced motion passed')
+}
+
+/** Names keep clear of the bars and buttons of the real page, wherever they
+ * stand. `fixture` is the app without its graphics. */
+export async function checkNameRoom(fixture, page) {
+  await fixture.evaluate(async el => {
+    el.panel = false
+    el.titles.choose({ on: true, style: 'bulletin', hold: 0 })
+    el.requestUpdate()
+    await el.updateComplete
+  })
+  const covered = []
+  for (const [width, height] of [[1600, 900], [1440, 900], [1280, 800], [1000, 700], [820, 560], [844, 390], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    for (const place of ['Top left', 'Top', 'Top right', 'Bottom left', 'Bottom', 'Bottom right']) {
+      // Another place shows at once, with no entrance.
+      await fixture.evaluate((el, place) => el.titles.choose({ place }), place)
+      await painted(page)
+      const found = await fixture.evaluate(el => {
+        const canvas = el.shadowRoot.querySelector('title-overlay').shadowRoot.querySelector('canvas'), paper = canvas.getContext('2d')
+        const solid = (x, y, width, height) => {
+          const { data } = paper.getImageData(x, y, Math.max(1, width), Math.max(1, height))
+          let count = 0
+          for (let i = 3; i < data.length; i += 4) if (data[i] > 128) count++
+          return count
+        }
+        if (solid(0, 0, canvas.width, canvas.height) < 400) return ['no name']
+        const density = canvas.width / innerWidth
+        return ['.chooser', '.tour-actions', '.utilities', '.readouts', '.stats', '.dock', '.corner'].filter(name => {
+          const box = el.shadowRoot.querySelector(name)?.getBoundingClientRect()
+          // A little air between them, too.
+          return box?.width && solid((box.x - 4) * density, (box.y - 4) * density, (box.width + 8) * density, (box.height + 8) * density)
+        })
+      })
+      if (found.length) covered.push(`${width} x ${height}, ${place}: ${found}`)
+    }
+  }
+  assert.deepEqual(covered, [])
 }

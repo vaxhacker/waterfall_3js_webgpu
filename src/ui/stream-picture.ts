@@ -39,7 +39,7 @@ export class StreamPicture {
   private layered = false
   private stamp: number | undefined
   /** The scene without its layer, kept only while there is one. */
-  private readonly clean = document.createElement('canvas')
+  private readonly clean = Object.assign(document.createElement('canvas'), { width: 0, height: 0 })
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
   fps = 30
   /** Pictures offered to the call so far, taken or not. */
@@ -91,12 +91,15 @@ export class StreamPicture {
     if (this.stamp !== undefined) {
       this.keep()
       this.layer?.paint(this.paper, this.canvas)
-    }
+    } else this.drop()
     this.send()
   }
   private keep() {
     Object.assign(this.clean, { width: this.canvas.width, height: this.canvas.height })
     this.clean.getContext('2d', { alpha: false })?.drawImage(this.canvas, 0, 0)
+  }
+  private drop() {
+    if (this.clean.width) this.clean.width = this.clean.height = 0
   }
   /** Nothing has been drawn yet, as while the first scene loads. */
   get blank() { return this.last === -Infinity }
@@ -114,6 +117,7 @@ export class StreamPicture {
       else this.paper.drawImage(this.clean, 0, 0)
       this.stamp = stamp
       if (stamp !== undefined) this.layer?.paint(this.paper, this.canvas)
+      else this.drop()
     } else this.paper.drawImage(this.canvas, 0, 0)
     this.send()
     return true

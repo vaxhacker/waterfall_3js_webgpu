@@ -1,7 +1,7 @@
 import { once } from '../../sim/once'
 import type { Point } from '../lettering/pen'
 import { fontOf } from './type'
-import type { Box, Face } from './layout'
+import { piecesOf, type Box, type Face } from './layout'
 
 export type Paper = CanvasRenderingContext2D
 
@@ -53,11 +53,11 @@ export const grow = ({ x, y, width, height }: Box, across: number, down = across
 
 /** Puts one letter down. It may move or fade it. */
 export type WriteLetter = (letter: string, x: number, y: number, index: number) => void
-/** Letters with room between them, one by one. */
+/** Letters with room between them, one by one where the script allows it. */
 export function spaced(paper: Paper, text: string, x: number, y: number, face: Face, size: number, spacing: number, write: WriteLetter) {
   paper.font = fontOf(face, size)
   let at = x, index = 0
-  for (const letter of text) {
+  for (const letter of piecesOf(text)) {
     write(letter, at, y, index++)
     at += paper.measureText(letter).width + spacing * size
   }

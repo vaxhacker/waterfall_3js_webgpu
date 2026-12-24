@@ -55,7 +55,7 @@ import { EditHistoryController, type Arrival, type EditedScene, type HistoryShel
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
-import { SceneTitles } from './ui/titles/scene-titles'
+import { fleeting, SceneTitles } from './ui/titles/scene-titles'
 import { streamTitles } from './ui/titles/stream-titles'
 import './ui/title-overlay'
 import { JumpLine } from './ui/jump-line'
@@ -379,7 +379,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab, tour } = this
     return {
       ready: lab.ready, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: tour?.cued ? undefined : tour?.tour.name,
-      moving: this.waiting || this.track.active || this.destination !== null || !!tour?.departing || this.blended,
+      fleeting: !!tour && fleeting(tour.tour),
+      moving: lab.switching || this.track.active || this.destination !== null || !!tour?.departing || this.blended,
       calm: this.calm.matches,
     }
   })
