@@ -4,13 +4,15 @@ import { arrowStep, PressDrag } from './press-drag'
 import styles from './styles/drag-target.css'
 
 export interface Pull { across: number, up: number }
+/** Where the pointer went down, in the window. */
+export interface Place { x: number, y: number }
 
 /** An invisible, finger-sized control over a picture. The slot holds its
  * mark or label. It can be pressed, pulled in two directions, stepped with
  * the arrow keys and turned with the wheel. The owner decides what moves.
  *
- * @fires press
- * @fires pull-start
+ * @fires press with the place, or nothing from the keyboard
+ * @fires pull-start with the place
  * @fires pull with the distance from the start, right and up, in CSS pixels
  * @fires pull-end
  * @fires step with whole steps, right and up */
@@ -38,13 +40,16 @@ export class DragTarget extends LitElement {
     this.max = 1
     this.expanded = this.quiet = false
   }
-  private readonly press = () => { emit(this, 'press', undefined) }
-  private readonly start = (event: PointerEvent) => this.gesture.start(event, {
-    press: this.press,
-    begin: () => emit(this, 'pull-start', undefined),
-    move: (across, down) => emit<Pull>(this, 'pull', { across, up: -down }),
-    end: () => emit(this, 'pull-end', undefined),
-  })
+  private press(place?: Place) { emit(this, 'press', place) }
+  private readonly start = (event: PointerEvent) => {
+    const place: Place = { x: event.clientX, y: event.clientY }
+    this.gesture.start(event, {
+      press: () => this.press(place),
+      begin: () => emit(this, 'pull-start', place),
+      move: (across, down) => emit<Pull>(this, 'pull', { across, up: -down }),
+      end: () => emit(this, 'pull-end', undefined),
+    })
+  }
   private readonly key = (event: KeyboardEvent) => {
     const step = arrowStep(event)
     if (step) emit<Pull>(this, 'step', { across: step[0], up: step[1] })
@@ -62,7 +67,7 @@ export class DragTarget extends LitElement {
     this.renderRoot.querySelector<HTMLElement>('div')?.focus(options)
   }
   protected override render() {
-    return html`<div part="target" role=${this.quiet ? nothing : 'slider'} tabindex=${this.quiet ? nothing : 0} aria-hidden=${this.quiet || nothing}
+    return html`<div part="target" ?data-entry=${!this.quiet} role=${this.quiet ? nothing : 'slider'} tabindex=${this.quiet ? nothing : 0} aria-hidden=${this.quiet || nothing}
       aria-label=${this.label} aria-valuenow=${this.value} aria-valuemin=${this.min} aria-valuemax=${this.max}
       aria-valuetext=${this.text} aria-description=${this.hint || nothing} aria-expanded=${this.expanded} data-tip=${this.hint || nothing}
       @click=${(e: MouseEvent) => { if (!e.detail) this.press() }} @keydown=${this.key} @wheel=${this.wheel}

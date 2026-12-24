@@ -219,7 +219,7 @@ export class FacePicker<T extends string = string> extends LitElement {
         ${this.note ? html`<small part="note">${this.note}</small>` : nothing}
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
       </button>
-      <div id="picker" popover="auto" ?data-illustrated=${!!selected?.thumbnail} class=${this.preview ? 'with-preview' : ''}
+      <div id="picker" popover="auto" ?data-illustrated=${this.options.some((opt) => opt.thumbnail)} class=${this.preview ? 'with-preview' : ''}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState === 'closed') this.reset()
         }}>

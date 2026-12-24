@@ -116,7 +116,9 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   if (wake && slider.shadowRoot?.querySelector('input:disabled')) return revealSetting(panel, wake)
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
   const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input:enabled, select:enabled') ??
-    slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')
+    slider.shadowRoot?.querySelector<HTMLElement>('button:enabled') ??
+    // A drawn slider takes the keyboard itself.
+    (slider.tabIndex >= 0 ? slider : undefined)
   // Its tooltip would cover the control. It comes back on the next move.
   if (target) focusWindow(target)
   // A slider spread over a painted face says which part of it is the control.

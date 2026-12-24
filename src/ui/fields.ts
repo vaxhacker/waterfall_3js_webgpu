@@ -6,7 +6,7 @@ export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
-import { choices, isChoice, isSwitch, settingLabel, switches, sliderLabel } from './catalog'
+import { choices, isChoice, isSwitch, isText, settingLabel, switches, sliderLabel, textSettings, type TextSetting } from './catalog'
 import './precise-value'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
@@ -31,9 +31,9 @@ import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 import { updateWindowStyle } from './window-theme'
 
-/** Settings a common control can edit. Boulders are one text that only Boulder writes. */
-export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
-export type Field = SettingKey<number | string | boolean> | 'rocks'
+/** Settings a common control can edit. A few are one short text that only their own window writes. */
+export type SettingKey<T> = { [K in Exclude<keyof Settings, TextSetting>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, TextSetting>]
+export type Field = SettingKey<number | string | boolean> | TextSetting
 
 /** A drawn control and label for a slider. The range input, the exact value,
  * the routes and the spoken name are the same with or without it. */
@@ -321,8 +321,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
-    if (key === 'rocks') return html`<div class="toggle-row" data-setting="rocks"><span>${settingLabel(key)}</span>
-      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings.rocks)} · Boulder ↗</button></div>`
+    if (isText(key)) return html`<div class="toggle-row" data-setting=${key}><span>${settingLabel(key)}</span>
+      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings[key])} · ${textSettings[key][1]} ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))
@@ -381,11 +381,11 @@ export abstract class SettingsPanel extends LitElement {
   }
   /** A stepped numeric setting, with the same mapping and pin controls as
    * its continuous counterpart. Selection applies the setting immediately. */
-  protected indexed(key: Parameter, label: string, options: readonly string[]) {
+  protected indexed(key: Parameter, label: string, options: readonly string[], idle?: string) {
     const selected = Math.round(this.settings[key])
     return html`<div class="device-choice">
-      <label data-tip=${advice[key]}>${label}
-        <select aria-label=${label} aria-description=${advice[key]} data-setting=${key}
+      <label data-tip=${idle ?? advice[key]}>${label}
+        <select aria-label=${label} aria-description=${idle ?? advice[key]} data-setting=${key}
           @change=${(e: Event) => this.tune({ [key]: (e.target as HTMLSelectElement).selectedIndex })}>
           ${options.map((name,i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
         </select>

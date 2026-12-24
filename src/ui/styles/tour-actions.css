@@ -24,17 +24,8 @@
   background: var(--aqua);
 }
 .actions .play:hover { background: white; color: #06241f; }
-.actions .loop {
-  flex: 0 0 auto;
-  box-shadow: inset 0 0 0 1px var(--ui-border, #d6eeee44);
-}
-.actions .loop[aria-pressed='true'] {
-  color: var(--aqua);
-  background: color-mix(in srgb, var(--aqua) 14%, transparent);
-  box-shadow: inset 0 0 0 1px currentColor;
-}
 @media (width <= 550px) {
   .actions { gap: 4px; }
   .actions button { padding-inline: 5px; }
-  .actions button:not(.loop) svg, .actions .loop span { display: none; }
+  .actions button svg { display: none; }
 }
