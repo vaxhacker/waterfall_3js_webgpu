@@ -5,12 +5,17 @@
  */
 import type { Settings } from '../sim/settings'
 import type { Look } from './looks'
+import { palmGroveObject } from './palm-grove-object'
 import { poppyObject } from './poppy-object'
 import type { ObjectParts, ObjectView, SceneObject, Standing } from './scene-object'
 import { treeRootObject } from './tree-root-object'
 
 /** In the order in which the sun and the captures draw them. */
-export const sceneObjects: readonly SceneObject[] = [treeRootObject, poppyObject]
+export const sceneObjects: readonly SceneObject[] = [treeRootObject, poppyObject, palmGroveObject]
+
+/** The same, for the camera and its mirror. What hides most goes first, so that
+ * the rest is not painted in vain. */
+export const cameraOrder: readonly SceneObject[] = [treeRootObject, palmGroveObject, poppyObject]
 
 /** Whether a shadow moves by itself, so that the sun has to keep up with it. */
 export function objectsMove(s: Settings) {
@@ -33,6 +38,9 @@ class Slot {
 /** The objects of one renderer. */
 export class SceneObjects {
   private readonly slots = sceneObjects.map((kind) => new Slot(kind))
+  private readonly cameraSlots = cameraOrder.flatMap((kind) =>
+    this.slots.filter((slot) => slot.kind === kind),
+  )
   /** What the sun reads for all objects that have shader files of their own. */
   private shared: GPUBindGroup | undefined
   /** Changes whenever the shadow of any object would. */
@@ -90,7 +98,8 @@ export class SceneObjects {
   /** For the camera that `frame` describes. */
   draw(pass: GPURenderPassEncoder) {
     const { frame } = this
-    for (const { drawn, kind } of this.slots) {
+    const slots = frame.from === 'capture' ? this.slots : this.cameraSlots
+    for (const { drawn, kind } of slots) {
       if (!drawn) continue
       pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
       kind.draw(drawn, pass, frame)

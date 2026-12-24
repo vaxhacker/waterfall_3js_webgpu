@@ -328,8 +328,9 @@ export function deviceForAudit() {
     },
   }
 }
-/** What an object of the scene owns, by its id in gpu/scene-objects.ts. */
-export const standing = (renderer, id) => renderer.objects.slots.find(({ kind }) => kind.id === id).owned
+/** An object of the scene by its id in gpu/scene-objects.ts, and what it owns. */
+export const objectSlot = (renderer, id) => renderer.objects.slots.find(({ kind }) => kind.id === id)
+export const standing = (renderer, id) => objectSlot(renderer, id).owned
 export function setup(base = {}) {
   const s = m.validateSettings({ ...m.preset(0), ...base })
   const device = deviceForAudit()

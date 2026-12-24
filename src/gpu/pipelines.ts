@@ -16,7 +16,6 @@ import motes from './motes.wgsl'
 import mistShader from './mist.wgsl'
 import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
-import { groveLayout } from './palm-mesh'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -85,7 +84,6 @@ import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
 import palmShader from './palms.wgsl'
-import groveShader from './palm-grove.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
@@ -262,11 +260,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
-  let grove: ShaderSource | undefined
-  function groveModule() {
-    grove ??= shader('Palm grove', airjetShader, scene, groveShader)
-    return grove
-  }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
@@ -296,7 +289,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       buffers?: GPUVertexBufferLayout[]
-      grove?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -311,7 +303,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.buffers ?? (opts.grove ? [groveLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : []),
+        buffers: opts.buffers ?? (opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : []),
       },
       fragment: {
         module,
@@ -478,13 +470,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'hempSun', buffers: [geo] },
       fragment: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'fanCutout', targets: [] },
     }),
-    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { grove: true, depth: 'write', extra: objectFrame }),
-    groveShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Palm grove sun shadow',
-      layout: layout(sunFrame, objectFrame),
-      vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
-    }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -635,12 +620,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     objectFrame,
     sunFrame,
-    get grove() {
-      return effect('grove')
-    },
-    get groveShadow() {
-      return effect('groveShadow')
-    },
     get scanShadow() {
       return effect('scanShadow')
     },
