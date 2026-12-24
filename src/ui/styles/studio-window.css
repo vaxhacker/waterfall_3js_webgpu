@@ -328,16 +328,17 @@ small {
     left: 8px;
   }
 }
-/* The falls stay in view beside the drawing, or above it on a phone. The
-   sliders under the boulders scroll. */
+/* The falls stay in view beside the drawing, or above it on a phone. Only
+   there do the sliders under the boulders scroll. */
 :host(#boulder) {
-  --window-width: 640px;
+  --window-width: clamp(640px, 40vw, 760px);
   --boulder-top: clamp(6px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--boulder-top) - 6px);
   left: clamp(8px, 1vw, 14px);
   top: var(--boulder-top);
 }
 :host(#boulder) #content { padding: 0; }
+@media (width >= 720px) and (height >= 1184px) { :host(#boulder) { --window-width: 640px; } }
 @media (width < 720px) {
   :host(#boulder) {
     --window-width: min(100vw - 12px, 440px);
@@ -346,7 +347,7 @@ small {
   }
   :host(#boulder:not([floating])) { top: auto; bottom: 8px; height: fit-content; }
 }
-@media (width >= 560px) and (height < 676px) and (orientation: landscape) {
+@media (560px <= width < 980px) and (height < 676px) and (orientation: landscape), (width >= 980px) and (height < 620px) {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }

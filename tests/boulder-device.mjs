@@ -349,7 +349,39 @@ async function rest(t) {
   assert.deepEqual(small, [])
 }
 
+/** On a computer everything is in sight at once, and nothing lies on anything else. */
+async function fits(browser) {
+  for (const [width, height] of [[1440, 900], [1366, 768], [1280, 720], [1280, 640], [1920, 950], [1920, 1200]]) {
+    const t = await open(browser, { width, height }), { page, wait } = t
+    for (const patch of [{}, { riverEnabled: true }]) {
+      await page.evaluate(([s, p]) => window.start(s, p), [start, patch])
+      await wait(300)
+      const wrong = await page.evaluate(() => {
+        const main = document.querySelector('main'), all = window.studio.renderRoot, bad = [], box = (e) => e.getBoundingClientRect()
+        // Its window hangs 6 to 72 pixels from the top, and its title and edges take 53.
+        const room = innerHeight - 53 - Math.min(72, Math.max(6, innerHeight - 818)), over = window.studio.scrollHeight - room
+        if (over > 0) bad.push(`${over} pixels too high`)
+        const rows = [...all.querySelector('rock-formation-controls').renderRoot.children].filter((e) => e.offsetHeight), parts = ['stone-chips', 'say-line', 'maker-mark', '.why'].flatMap((s) => all.querySelector(s) ?? [])
+        if (rows.length !== 9) bad.push(`${rows.length} sliders`)
+        const list = [...rows, ...parts, ...all.querySelector('boulder-shelf')?.renderRoot.querySelectorAll('button') ?? []], edge = box(window.studio)
+        for (const [i, a] of list.entries()) {
+          const p = box(a)
+          if (p.left < edge.left - 1 || p.right > edge.right + 1 || p.top < edge.top - 1 || p.bottom > edge.bottom + 1) bad.push(`${a.localName} ${i} sticks out`)
+          for (const b of list.slice(i + 1)) {
+            const q = box(b)
+            if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) bad.push(`${a.localName} ${i} on ${b.localName}`)
+          }
+        }
+        return main.scrollWidth > main.clientWidth ? [...bad, 'sideways'] : bad
+      })
+      assert.deepEqual(wrong, [], `${width}x${height} ${JSON.stringify(patch)}`)
+    }
+    assert.deepEqual(t.errors, [])
+    await t.context.close()
+  }
+}
 export async function checkBoulder(browser) {
+  await fits(browser)
   {
     const t = await open(browser, { width: 1200, height: 900 }), { page, wait, place, down, move, up, shapes, at } = t
     const text = await hands(t), rocks = () => page.evaluate(() => window.studio.settings.rocks)
