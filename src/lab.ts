@@ -22,6 +22,7 @@ import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
 import { STEP, type Body } from './sim/dynamics'
+import { PageRest } from './page-rest'
 import type { Play } from './achievements/watch'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
@@ -108,7 +109,7 @@ export class Lab {
     this.budgetFor(this.fit.limits)
   }
   private get measuringFrame() {
-    return this.ready && !document.hidden && !this.recordSize && !this.capture &&
+    return this.ready && !document.hidden && !this.rest.resting && !this.recordSize && !this.capture &&
       !this.sim.paused && !this.previewStage && !this.stage.blending
   }
   private checkPerformance(now:number,eligible:boolean) {
@@ -298,6 +299,8 @@ export class Lab {
     this.onStats()
   }
   onError = (_reason: string) => {}
+  /** The canvas holds a new picture. Copy it now, before it is presented. */
+  onDrawn = (_canvas: HTMLCanvasElement) => {}
   private canvas?: HTMLCanvasElement
   private context?: GPUCanvasContext
   private device?: GPUDevice
@@ -983,6 +986,17 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
+    this.rest.paint(now)
+    this.advance(now)
+  }
+  private readonly rest = new PageRest()
+  /** Browsers stop or slow the animation frames of a page nobody sees. A
+   * stream still needs its pictures, so it asks for them here. */
+  readonly drawHidden = () => {
+    const now = performance.now()
+    if (this.rest.check(now, document.hidden) && this.ready && !this.disposed && !this.failed) this.advance(now)
+  }
+  private advance(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
     if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
       this.fit?.suspend()
@@ -1008,7 +1022,7 @@ export class Lab {
     // of beforeRender(), where a transition can start or end.
     const measuring = this.measuringFrame
     if (!measuring) this.fit?.suspend()
-    const logging = this.stats.enabled && !document.hidden
+    const logging = this.stats.enabled && !document.hidden && !this.rest.resting
     const start = logging ? performance.now() : 0
     if (!this.pacer.allow(now, this.ready)) {
       if (logging) {
@@ -1151,6 +1165,7 @@ export class Lab {
         )
         renderer.gradePreview = undefined
         renderer.gpuSample = undefined
+        if (!this.capture) this.onDrawn(canvas)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
@@ -1223,7 +1238,7 @@ export class Lab {
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
-        if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden &&
+        if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
           this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
         this.frames = 0

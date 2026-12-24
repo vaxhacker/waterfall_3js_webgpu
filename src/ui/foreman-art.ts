@@ -1,19 +1,35 @@
-import { svg, type SVGTemplateResult } from 'lit'
+import { html, nothing, svg, type SVGTemplateResult } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import type { Posture } from './foreman-acting'
+import { type Hold, pointingArm } from './foreman-arm'
 import { fist, flatHand } from './foreman-hands'
 import { Pen } from './ink'
 
 // He stands at x 215 with his shoes at y 206.
 const { part, flat, lines } = new Pen()
 
-/** What he can be doing. Only his free arm and his face differ, so he never
- * seems to move. */
+/** What he can be doing. Only his free arm and his face differ, so he stays
+ * where he is. */
 export const poses = ['waiting', 'grinning', 'talking', 'timing', 'laughing', 'cheering', 'guarding'] as const
 export type Pose = (typeof poses)[number]
 
-/** What is under the arm with the pointer, and what is over it. */
-type Layers = readonly [under: SVGTemplateResult, over: SVGTemplateResult]
+type Look = readonly [x: number, y: number]
+type Mouth = 'grin' | 'level' | 'talk' | 'teeth' | 'laugh' | 'purse' | 'small'
+interface Face {
+  /** Each with its middle, how wide and high it is, and where it looks. Shut
+   * eyes are lines, and have none. */
+  readonly eyes: readonly (readonly [x: number, y: number, wide: number, high: number, look: Look])[]
+  /** Over the eyes, whatever they do. */
+  readonly lids: SVGTemplateResult
+  readonly brows: SVGTemplateResult
+  readonly mouth: Mouth
+  /** How far his cigar is up, in degrees. */
+  readonly cigar: number
+  readonly sweats?: boolean
+}
+interface Figure { readonly behind: SVGTemplateResult, readonly before: SVGTemplateResult, readonly face: Face, readonly pumps: boolean }
 
-function draw(): Record<Pose, Layers> {
+function draw() {
   const floor = svg`<path class="panel" d="M150 30 288 12 298 172 162 190Z"></path>
     ${lines('black', '164,208,.5 184,208.4,5 232,208.4,7 280,206.4,4.5 303,203,.5')}`
 
@@ -58,7 +74,7 @@ function draw(): Record<Pose, Layers> {
       svg`${part('suit', '238,99* 252,100 265,108 274,112* 276,101 277.6,89.6* 296,91* 298,106 297,122 288,133 274,133 258,127* 248,126*')}
         ${flat('black', '298,104* 297,122 288,133 274,133 258,127* 262,124.6* 267,128 270,122.6* 276,128 279,122* 283,126 286,118* 291,120 291,109*')}
         ${lines('black', '274,112,.6 279,114.6,2.2 283,121,.6')}
-        ${fist(new Pen({ x: 290, y: 65, turn: -90, mirror: true }), new Pen({ x: 285.6, y: 80, turn: 88 }), cup, 5.6)}`,
+        ${fist(new Pen({ x: 290, y: 65, turn: -90, mirror: true }), new Pen({ x: 285.6, y: 80, turn: 88 }), cup, { cuff: 5.6 })}`,
       svg``,
     ],
     /** Holding a stopwatch. */
@@ -73,7 +89,8 @@ function draw(): Record<Pose, Layers> {
         ${part('gold', '257,84.4* 263,84.4* 263,90* 257,90*', 'thin')}${part('gold', '250.4,86.4* 246,90.2* 249.4,94* 253.2,90.8*', 'thin')}
         <circle class="ink" cx="260" cy="101.4" r="12.4"></circle><circle class="gold" cx="260" cy="101" r="12.4"></circle><circle class="white" cx="260" cy="101" r="9.8"></circle>
         <path class="red" d="M260 101V91.2A9.8 9.8 0 0 0 250.9 97.3Z"></path>
-        ${lines('black', '260,93,1.2 260,95,1.2', '268,101,1.2 266,101,1.2', '252,101,1.2 254,101,1.2', '260,109,1.2 260,107,1.2', '261.8,101.8,2.4 251.6,97.1,1.4')}
+        ${lines('black', '260,93,1.2 260,95,1.2', '268,101,1.2 266,101,1.2', '252,101,1.2 254,101,1.2', '260,109,1.2 260,107,1.2')}
+        <g class="hand">${lines('black', '261.8,101.8,2.4 251.6,97.1,1.4')}</g>
         ${['274.4,114.6 269.6,114.8 266.8,113 267.4,110.2 270.6,109.4 275,109.6 277,112', '276.8,109.6 271.6,109.8 268.8,107.8 269.4,105 272.6,104.2 277.2,104.4 279.2,107', '277,104.2 271.8,104 269.2,101.8 270,99 273.2,98.6 277.6,99.2 279.4,101.8', '275.2,98.6 270.6,97.8 268.4,95.2 269.6,92.8 272.6,92.8 276.4,94.2 277.6,96.6'].map((finger) => part('skin', finger, 'thin'))}
         ${part('skin', '256,126 249,121 244.2,113 242.2,103.6 243.4,95.4 246.4,90.6 249.4,90.6 250.4,94 249.2,101 249.8,108.4 253.2,115.4 259,120', 'thin')}
         ${flat('skin', '262,127 253,123.4 248,117.4 250.4,111.4 254.6,117 262,120.4')}${lines('black', '250.8,112,.5 254.4,117.2,1.6 260.6,120.8,.5')}`,
@@ -114,59 +131,75 @@ function draw(): Record<Pose, Layers> {
     ${part('ash', '264.6,70.4* 271.4,67.8* 272.6,70.6* 271.8,72* 273.8,74.6* 267,77.2*', 'fine')}
     ${flat('glow', '264,69.6* 265.8,68.9* 269.2,77.3* 267.4,78*')}${flat('sheen', '234,83.2* 263,72.3* 263.9,74.6* 234.8,85.4*')}
     ${flat('red', '247.6,75.8* 252.8,73.9* 256.2,82.3* 250.9,84.2*')}${flat('gold', '249.2,77.2* 251.3,76.4* 253.9,82.7* 251.8,83.5*')}`
-  const smoke = (x: number, y: number) => svg`<g transform="translate(${x} ${y})"><g class="smoke">${lines('white', '2.4,1,.6 8,-7,3.4 .4,-18,5 9,-30,4.4 3.4,-42,.6')}
-    ${lines('black', '1,0,1.2 5.4,-7,1.4 -2.6,-18,1.4 6,-30,1.4 1.4,-43,.5')}</g></g>`
-  const smoking = svg`${cigar}${smoke(272.6, 68)}`
+  /** A picture of its own, from the end of his cigar at 0,0. The browser draws
+   * an SVG again for every step of a part that moves, and the smoke never stops. */
+  const smoke = svg`${lines('white', '2.4,1,.6 8,-7,3.4 .4,-18,5 9,-30,4.4 3.4,-42,.6')}
+    ${lines('black', '1,0,1.2 5.4,-7,1.4 -2.6,-18,1.4 6,-30,1.4 1.4,-43,.5')}`
 
-  const eye = (x: number, y: number, wide: number, high: number, look: readonly [number, number]) => svg`
-    <ellipse class="white" cx=${x} cy=${y} rx=${wide} ry=${high}></ellipse><circle cx=${x + look[0]} cy=${y + look[1]} r="2.5"></circle>
-    <circle class="white" cx=${x + look[0] - .8} cy=${y + look[1] - .8} r=".8"></circle>`
   const bags = lines('black', '202,66.4,.4 206.4,67.2,1.1 210.6,65.8,.4', '224,65.8,.4 228.6,66.8,1.1 233,65,.4')
-  /** Half shut, straight at you, one brow higher than the other. */
-  const smug = svg`${eye(206, 60.4, 5, 4.2, [.8, 0])}${eye(228, 59.6, 5.2, 4.6, [.4, .2])}
-    ${flat('skin', '199.6,60* 201,55.4 206,53.6 211.4,56 212.4,59.6* 206,58.4', '221.6,58.6* 223,53.6 228,51.6 233.6,54.4 234.4,58.4* 228,56.4')}
-    ${lines('black', '199.4,60.6,.6 206,58,2 212.6,59.8,.7', '221.4,59,.7 228,56,2 234.8,58.8,.6')}${bags}
-    ${flat('black', '197.6,55.4* 203,50 212.4,53* 212,56.6* 204,54', '221.6,51* 229.6,43.4 238.4,49* 236,52* 229.6,48 222.6,54.6*')}`
-
-  const faces = {
-    grin: svg`${smug}${lines('black', '203.6,74.4,.4 196.4,78,1.6 193,83.6,.5', '226.6,75.4,.4 235.6,76.4,1.4 239.4,80.6,.4')}
+  const mouths: Record<Mouth, SVGTemplateResult> = {
+    grin: svg`${lines('black', '203.6,74.4,.4 196.4,78,1.6 193,83.6,.5', '226.6,75.4,.4 235.6,76.4,1.4 239.4,80.6,.4')}
       ${flat('black', '198,83* 206,85.4 220,85.6 236,81* 235.4,88 227,94 212,94.4 201.4,90.4')}
       ${flat('white', '200.6,85* 208,86.8 221,87 234,83.4* 232.6,87.6 224.6,91 211.4,91.2 203.4,88.6*')}
-      ${lines('black', '208.4,86.6,.7 208.8,91.2,.7', '216.6,87,.7 216.8,91.2,.7', '225,86,.7 225,91,.7')}${smoking}${nose}`,
-    /** Eyes on the thing beside him, mouth shut, one brow up. */
-    wait: svg`${eye(206, 60.2, 5.2, 4.8, [-2.6, 1.6])}${eye(228, 59.4, 5.4, 5.2, [-2.8, 1.8])}
-      ${lines('black', '199.2,59.8,.6 205.8,55.4,2 212.4,58.8,.7', '221.2,57.8,.7 227.8,53.8,2 234.6,57.6,.6')}${bags}
-      ${flat('black', '197,53.4* 203.4,48.6 212.4,51.2* 212,54.6* 204.2,52.4', '221,47.4* 229.6,41 238.8,46.8* 236.8,49.8* 229.6,45.4 222,51*')}
-      ${lines('black', '203,89.4,.6 211,90,1.9 220,89,1.7 232,85,.6', '209.6,95,.4 215,95.8,1.1 220.6,95,.4')}${smoking}${nose}`,
+      ${lines('black', '208.4,86.6,.7 208.8,91.2,.7', '216.6,87,.7 216.8,91.2,.7', '225,86,.7 225,91,.7')}`,
+    level: lines('black', '203,89.4,.6 211,90,1.9 220,89,1.7 232,85,.6', '209.6,95,.4 215,95.8,1.1 220.6,95,.4'),
     /** Out of the side of his mouth. */
-    talk: svg`${smug}${flat('black', '199,84.4* 208,85.4 222,85.2 234,82.6* 231,91 221,95.4 209,94.6 201,90')}
-      ${flat('white', '202,85.4* 209,86.4 221,86.4 230,84.6* 228,88.4 209,89*')}${flat('tongue', '206,92.8* 211,90.6 218,90.8 224,93.4* 218,94.4 210,94')}${smoking}${nose}`,
-    /** Both brows up, his eyes on the beaker, his teeth together. */
-    sweat: svg`${eye(205.6, 60, 5.6, 6, [-3.2, 0])}${eye(227.6, 59.4, 5.8, 6.2, [-3.4, 0])}
-      ${lines('black', '199,58,.6 205.6,53,2 212,57.4,.7', '221,56.6,.7 227.8,52,2 234.6,57,.6')}
-      ${flat('black', '197,51* 204,45 213,47* 212.6,50* 204.6,48.6', '221,46.6* 230,44 239,49* 237,51.8* 230,47.8 221.6,50*')}
-      ${flat('black', '197,83* 206,85 221,85 236,81* 235,89 226,93 212,93.4 200.6,90.4')}
+    talk: svg`${flat('black', '199,84.4* 208,85.4 222,85.2 234,82.6* 231,91 221,95.4 209,94.6 201,90')}
+      ${flat('white', '202,85.4* 209,86.4 221,86.4 230,84.6* 228,88.4 209,89*')}${flat('tongue', '206,92.8* 211,90.6 218,90.8 224,93.4* 218,94.4 210,94')}`,
+    small: svg`${flat('black', '207,86* 214,85.6 222,85.8 229,85* 226.6,91 219.6,93.8 212.6,93.2 208.6,90')}
+      ${flat('tongue', '211.6,91.6* 215.4,89.8 220,89.8 223.4,91.4* 219.4,92.6 214.6,92.6')}`,
+    /** His teeth together. */
+    teeth: svg`${flat('black', '197,83* 206,85 221,85 236,81* 235,89 226,93 212,93.4 200.6,90.4')}
       ${flat('white', '199.6,85* 207.6,86.8 221,87 233.6,84* 232.4,87.6 224.6,90.4 211.4,90.6 202.4,88.6*')}
-      ${lines('black', '205.6,86.4,.7 205.8,89.8,.7', '211.4,87,.7 211.6,90.6,.7', '217.4,87,.7 217.6,90.6,.7', '223.4,86.8,.7 223.6,90.6,.7')}${smoking}${nose}
-      ${[[180, 57, -48], [176, 69, -72]].map(([x, y, turn]) => svg`<g transform="translate(${x} ${y}) rotate(${turn})">${part('sweat', '0,-6* 3.2,1 0,5.4 -3.2,1', 'fine')}</g>`)}`,
-    /** Eyes shut, cigar up. */
-    laugh: svg`${lines('black', '198.6,62,.7 205.6,55,2.8 212.6,61,.8', '221.4,60.4,.8 228.2,54,2.8 235,60,.7')}
-      ${flat('black', '196.6,52* 203,46 212.4,49.6* 211.8,52.8* 204,50', '221.4,48.6* 230,44 239,50* 236.6,52.6* 230,47.8 222,52*')}
-      ${flat('black', '198,83* 206,85.4 222,85.2 235.6,82* 234.6,90 226,96.4 212,97 201,92')}
-      ${flat('white', '200.6,85.4* 208,86.8 222,86.8 233,84.2* 231.6,88.2 210,89.4 202.6,88*')}${flat('tongue', '205,93.6* 210,90.6 219,90.6 226,93.8* 220,95.6 211,95.8')}
-      <g transform="rotate(-20 235 84)">${cigar}</g>${smoke(265, 55)}${nose}`,
-    /** Looking anywhere but at you. */
-    mum: svg`${eye(206, 60.4, 5, 4.6, [3, -2.6])}${eye(228, 59.6, 5.2, 5, [3, -2.6])}
-      ${lines('black', '199.4,59.6,.6 206,55.4,2 212.6,58.6,.7', '221.4,58,.7 228,54,2 234.8,57.6,.6')}${bags}
-      ${flat('black', '197,53* 203.6,46.4 212.6,49.6* 212,53* 204.4,50.6', '221,49* 229.6,42.6 238.6,48* 236.6,51* 229.6,47 222,52.6*')}
-      ${lines('black', '205,89.6,.6 212,90.6,2 219,89.8,1.6 233,84.6,.6', '209,95,.4 215,96,1.2 221,95,.4')}${smoking}${nose}`,
+      ${lines('black', '205.6,86.4,.7 205.8,89.8,.7', '211.4,87,.7 211.6,90.6,.7', '217.4,87,.7 217.6,90.6,.7', '223.4,86.8,.7 223.6,90.6,.7')}`,
+    laugh: svg`${flat('black', '198,83* 206,85.4 222,85.2 235.6,82* 234.6,90 226,96.4 212,97 201,92')}
+      ${flat('white', '200.6,85.4* 208,86.8 222,86.8 233,84.2* 231.6,88.2 210,89.4 202.6,88*')}${flat('tongue', '205,93.6* 210,90.6 219,90.6 226,93.8* 220,95.6 211,95.8')}`,
+    purse: lines('black', '205,89.6,.6 212,90.6,2 219,89.8,1.6 233,84.6,.6', '209,95,.4 215,96,1.2 221,95,.4'),
+  }
+  /** Half shut, straight at you, one brow higher than the other. */
+  const smug = {
+    eyes: [[206, 60.4, 5, 4.2, [.8, 0]], [228, 59.6, 5.2, 4.6, [.4, .2]]],
+    lids: svg`${flat('skin', '199.6,60* 201,55.4 206,53.6 211.4,56 212.4,59.6* 206,58.4', '221.6,58.6* 223,53.6 228,51.6 233.6,54.4 234.4,58.4* 228,56.4')}
+      ${lines('black', '199.4,60.6,.6 206,58,2 212.6,59.8,.7', '221.4,59,.7 228,56,2 234.8,58.8,.6')}${bags}`,
+    brows: flat('black', '197.6,55.4* 203,50 212.4,53* 212,56.6* 204,54', '221.6,51* 229.6,43.4 238.4,49* 236,52* 229.6,48 222.6,54.6*'),
+    cigar: 0,
   } as const
+  const faces = {
+    grin: { ...smug, mouth: 'grin' },
+    talk: { ...smug, mouth: 'talk' },
+    /** Eyes on the thing beside him, mouth shut, one brow up. */
+    wait: {
+      eyes: [[206, 60.2, 5.2, 4.8, [-2.6, 1.6]], [228, 59.4, 5.4, 5.2, [-2.8, 1.8]]],
+      lids: svg`${lines('black', '199.2,59.8,.6 205.8,55.4,2 212.4,58.8,.7', '221.2,57.8,.7 227.8,53.8,2 234.6,57.6,.6')}${bags}`,
+      brows: flat('black', '197,53.4* 203.4,48.6 212.4,51.2* 212,54.6* 204.2,52.4', '221,47.4* 229.6,41 238.8,46.8* 236.8,49.8* 229.6,45.4 222,51*'),
+      mouth: 'level', cigar: 0,
+    },
+    /** Both brows up, his eyes on the beaker. */
+    sweat: {
+      eyes: [[205.6, 60, 5.6, 6, [-3.2, 0]], [227.6, 59.4, 5.8, 6.2, [-3.4, 0]]],
+      lids: lines('black', '199,58,.6 205.6,53,2 212,57.4,.7', '221,56.6,.7 227.8,52,2 234.6,57,.6'),
+      brows: flat('black', '197,51* 204,45 213,47* 212.6,50* 204.6,48.6', '221,46.6* 230,44 239,49* 237,51.8* 230,47.8 221.6,50*'),
+      mouth: 'teeth', cigar: 0, sweats: true,
+    },
+    /** Eyes shut, cigar up. */
+    laugh: {
+      eyes: [],
+      lids: lines('black', '198.6,62,.7 205.6,55,2.8 212.6,61,.8', '221.4,60.4,.8 228.2,54,2.8 235,60,.7'),
+      brows: flat('black', '196.6,52* 203,46 212.4,49.6* 211.8,52.8* 204,50', '221.4,48.6* 230,44 239,50* 236.6,52.6* 230,47.8 222,52*'),
+      mouth: 'laugh', cigar: 20,
+    },
+    /** Looking anywhere but at you. */
+    mum: {
+      eyes: [[206, 60.4, 5, 4.6, [3, -2.6]], [228, 59.6, 5.2, 5, [3, -2.6]]],
+      lids: svg`${lines('black', '199.4,59.6,.6 206,55.4,2 212.6,58.6,.7', '221.4,58,.7 228,54,2 234.8,57.6,.6')}${bags}`,
+      brows: flat('black', '197,53* 203.6,46.4 212.6,49.6* 212,53* 204.4,50.6', '221,49* 229.6,42.6 238.6,48* 236.6,51* 229.6,47 222,52.6*'),
+      mouth: 'purse', cigar: 0,
+    },
+  } as const satisfies Record<string, Face>
 
-  const figure = (arm: keyof typeof arms, face: keyof typeof faces): Layers => [
-    svg`${floor}${arms[arm][0]}${legs}${coat}${arms[arm][1]}`,
-    svg`${lapel}<g transform="rotate(-3 217 92)">${head}${faces[face]}${hat}</g>`,
-  ]
-  return {
+  const figure = (arm: keyof typeof arms, face: keyof typeof faces): Figure =>
+    ({ behind: arms[arm][0], before: arms[arm][1], face: faces[face], pumps: arm === 'trophy' })
+  const figures: Record<Pose, Figure> = {
     waiting: figure('hip', 'wait'),
     grinning: figure('hip', 'grin'),
     talking: figure('hip', 'talk'),
@@ -175,12 +208,51 @@ function draw(): Record<Pose, Layers> {
     cheering: figure('trophy', 'laugh'),
     guarding: figure('folder', 'mum'),
   }
+  return { figures, mouths, floor, body: svg`${legs}${coat}`, lapel, head, hat, nose, cigar, smoke, sweat: part('sweat', '0,-6* 3.2,1 0,5.4 -3.2,1', 'fine') }
 }
 let drawn: ReturnType<typeof draw> | undefined
 
-/** The drawing of a pose. It is a lot of ink, so none of it is made before he
- * is first seen. */
-export function foreman(pose: Pose) {
+/** Turns a point about another, clockwise. */
+function turned(x: number, y: number, degrees: number, [aboutX, aboutY]: Look): Look {
+  const angle = degrees * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle), across = x - aboutX, down = y - aboutY
+  return [aboutX + across * cos - down * sin, aboutY + across * sin + down * cos]
+}
+const neck: Look = [217, 92], lips: Look = [235, 84], slant = -3
+
+/** Where his eyes go. They jump, as eyes do. */
+function look({ eyes }: Posture, own: Look, hold: Hold): Look {
+  if (eyes === 'you') return [.6, .2]
+  if (eyes === 'thing') return [-2.8, Math.min(1.8, Math.max(-1.6, (hold.y - 115) / 40))]
+  if (eyes === 'watch') return [2.6, 2.4]
+  if (eyes === 'left') return [-2.9, .6]
+  return own
+}
+
+/** The whole man in a pose, with his pointer there and his face and head like
+ * that. It is a lot of ink, so none of it is made before he is first seen, and
+ * what a pose never changes is not looked at again. */
+export function foreman(pose: Pose, hold: Hold, posture: Posture) {
   drawn ??= draw()
-  return drawn[pose]
+  const { figures, mouths, floor, body, lapel, head, hat, nose, cigar, smoke, sweat } = drawn
+  const { behind, before, face, pumps } = figures[pose], tilt = slant + posture.tilt, up = face.cigar + posture.cigar
+  const lipped = turned(272.6, 68, -up, lips), [x, y] = turned(...lipped, tilt, neck)
+  const still = (part: SVGTemplateResult) => guard([part], () => part)
+  return html`<svg viewBox="96 0 208 212" aria-hidden="true" style=${`--ticked:${posture.ticked}deg`}>
+      ${still(floor)}<g transform=${pumps ? `rotate(${posture.pump} 246 108)` : nothing}>${still(behind)}</g>${still(body)}${still(before)}
+      <g class="arm">${pointingArm({ ...hold, x: hold.x + posture.draw, y: hold.y - posture.lift })}</g>
+      ${still(lapel)}<g class="head" transform=${`translate(0 ${-posture.rise}) rotate(${tilt} ${neck.join(' ')})`}>
+        ${still(head)}
+        ${face.eyes.map(([eyeX, eyeY, wide, high, own]) => {
+          const [across, down] = look(posture, own, hold)
+          return posture.blink ? svg`<ellipse class="skin" cx=${eyeX} cy=${eyeY} rx=${wide + .8} ry=${high + .8}></ellipse><path class="lash" d=${`M${eyeX - wide} ${eyeY + 1}q${wide} 3.4 ${wide * 2} 0`}></path>`
+            : svg`<ellipse class="white" cx=${eyeX} cy=${eyeY} rx=${wide} ry=${high}></ellipse><circle cx=${eyeX + across} cy=${eyeY + down} r="2.5"></circle>
+              <circle class="white" cx=${eyeX + across - .8} cy=${eyeY + down - .8} r=".8"></circle>`
+        })}
+        ${still(face.lids)}<g transform=${`translate(0 ${-posture.brows})`}>${still(face.brows)}</g>
+        ${still(mouths[posture.mouth ?? face.mouth])}<g transform=${`rotate(${-up} ${lips.join(' ')})`}>${still(cigar)}</g>${still(nose)}
+        ${face.sweats ? [[180, 57, -48], [176, 69, -72]].map(([dropX, dropY, turn]) =>
+          svg`<g transform=${`translate(${dropX} ${dropY}) rotate(${turn}) translate(0 ${-posture.fling})`}>${still(sweat)}</g>`) : nothing}
+        ${still(hat)}</g></svg>
+    <div class="smoke" style=${`translate:${((x - 106.4) / .208).toFixed(1)}% ${((y - posture.rise - 45) / .5).toFixed(1)}%`}>
+      <svg viewBox="-10.4 -45 20.8 50" aria-hidden="true">${still(smoke)}</svg></div>`
 }

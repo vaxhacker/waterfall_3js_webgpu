@@ -1,47 +1,65 @@
 # Go live inside WaterfallSim
 
-The [1.6 release plan](release/ROADMAP.md#16) covers Twitch and social sharing. This document describes the proposed broadcast workflow. No account, broadcast service or streaming permission is required to play. No broadcasting code is enabled.
+**Apps → ON AIR** sends the waterfall to a Twitch channel from the browser. There is no OBS, no installer and no server of ours. The page calls Twitch directly.
 
-## What the broadcaster would see
+## Stream
 
-1. Choose **Connect Twitch** beside Record. Save the scene and tour locally and open Twitch consent in the same tab. Return to the same shot even on cancel. Linking alone never starts a broadcast.
-2. Check the clean preview, destination channel and **Include simulator sound**. Sound starts off. Only the scene and the optional stereo mix go out. Toolbars, cursor, desktop, incoming microphone and other tabs stay private.
-3. Choose **Go Live**. Keep the app interactive. Show Connecting, Sending, then Live and elapsed time once both the relay and [Twitch](https://dev.twitch.tv/docs/api/reference/streams/) confirm the broadcast. Stop remains visible in all viewing modes. Warn when another broadcast is already active.
-4. **Stop** ends the outgoing tracks immediately and requests closure downstream. Report a missing acknowledgment. Reload, reconnect and returning from authorization must never start a new broadcast. **Disconnect** also [revokes the grant](https://dev.twitch.tv/docs/authentication/revoke-tokens/).
+1. Open **Apps → ON AIR**.
+2. Paste the stream key from your [Twitch dashboard](https://dashboard.twitch.tv/settings/stream).
+3. Press **Stream**.
 
-## Where the work runs
+The stream uses the title and category the channel already has. Twitch does not let a stream key change them.
+
+**Scene only** sends the picture without menus or windows. **With the UI** sends the whole tab, including the pointer. The browser asks permission to share the tab each time, and only Chrome and Edge offer it. Both views share one 16:9 picture, so switching keeps the stream up.
+
+The sound is the simulator’s own stereo mix. No microphone and no other tab is included. The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. A light beside the Apps orb shows it: red and pulsing while video goes out, amber while none is getting through, and a mark after a stream that failed. Click it to open ON AIR and stop. With the controls hidden, a small sign with **Stop stream** takes its place. Reloading the page ends the stream and never starts one.
+
+## Send it to OBS
+
+Twitch needs none of this. Use it to add the falls to a scene in OBS, to record them with ffmpeg or to reach another service that takes WHIP.
+
+OBS cannot receive WHIP, so a small receiver stands in between. With [MediaMTX](https://github.com/bluenviron/mediamtx/releases):
+
+1. Run `mediamtx` with its default settings.
+2. In **ON AIR**, set **Send to** to **OBS or another server**. Keep the address `http://localhost:8889/live/whip` and press **Stream**. The browser may ask to reach this computer.
+3. In OBS, add a **Media Source**. Turn off **Local File** and enter `rtsp://localhost:8554/live`.
+
+`ffmpeg -rtsp_transport tcp -i rtsp://localhost:8554/live -c copy falls.mkv` records the same stream. With its default settings, MediaMTX also accepts other devices on your network. Addresses on other machines must use https. Changing the destination forgets the key.
+
+## Privacy
+
+Nothing goes to The Waterfall Co. The video and the key go from the browser to Twitch, or to the address you enter. The key stays in memory, is never stored, and is gone when the page closes or reloads.
+
+## How it works
 
 ```mermaid
 flowchart LR
-  subgraph App["WaterfallSim"]
-    Scene["Final GPU image"] --> Capture["Clean video"]
-    Master["Stereo master"] --> OptIn["Optional audio"]
+  subgraph Browser
+    Scene["Scene canvas"] --> Frame["16:9 picture"]
+    Tab["Shared tab"] --> Frame
+    Mix["Simulator mix"] --> Call["WebRTC"]
+    Frame --> Call
   end
-  Capture -->|WebRTC| Relay
-  OptIn -->|WebRTC| Relay
-  Relay["Publisher service"] -->|RTMPS| Twitch
-  App -->|Connect and Stop| Control["Session service"]
-  Control -->|Short publishing lease| Relay
-  Control -->|OAuth and channel status| Twitch
+  Call -->|"H.264 and Opus"| Ingest["Twitch ingest"]
 ```
 
-[Twitch’s public ingest reference](https://dev.twitch.tv/docs/video-broadcast/reference/ingest/) lists RTMP and RTMPS. Ordinary web pages lack [raw TCP sockets](https://developer.chrome.com/docs/iwa/direct-sockets). [GitHub Pages hosts static files](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages). A small service would handle account linking and relay WebRTC to Twitch. The user would stay inside one app with no installer, screen capture prompt or stream key to paste.
+- [whip.ts](../src/ui/whip.ts) makes the call. Twitch’s WebRTC address takes the stream key as a bearer token and accepts pages from any site. Twitch does not advertise it, and could change it.
+- [stream-picture.ts](../src/ui/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture.
+- Browsers stop drawing hidden pages, and slow a covered window to about one frame a second without saying so. While a stream runs, a [worker’s timer](../src/ui/broadcast.ts) [notices](../src/page-rest.ts) and moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
+- [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. After a drop it calls again for about two minutes, then stops with a reason. An open connection is not enough: when no video at all leaves for ten seconds, or the other end stops reporting on it, it calls once more and then stops. A choppy stream stays up, and the window says so.
+- [on-air.ts](../src/ui/on-air.ts) is the window, [on-air-light.ts](../src/ui/on-air-light.ts) the light and [on-air-badge.ts](../src/ui/on-air-badge.ts) the sign.
 
-**Check direct ingest first.** [AWS’s 2024 demo](https://builder.aws.com/content/2dxJMoWFSQ8LpxwfAET17ejyOM7/live-streaming-from-unity-broadcasting-to-twitch-part-9) describes an earlier browser publishing experiment. Confirm current third-party access, supported authorization, origin permissions, audio, quotas and stop guarantees with Twitch before relying on direct [WHIP](https://www.rfc-editor.org/rfc/rfc9725.html). A supported route could remove the media relay.
+WebRTC sends in real time. It repeats lost packets and lowers the bitrate on a weak upload instead of queueing seconds of video. Viewers have Twitch’s own buffer of a few seconds.
 
-### Capture and performance
+## Test
 
-Reuse the [recording source](../src/ui/recorder.ts) and [audio capture tap](../src/sim/sound.ts). Feed [canvas capture](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/captureStream) a fixed 16∶9 SDR image with the same framing and transitions as the main scene. Include any CSS-only wipes in the output pass. Keep menus outside it. The audio leg carries [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/createMediaStreamDestination) stereo after fades and limiting. Negotiate a silent track for later unmute. Verify actual left/right separation, mute and isolation from analysis inputs.
+`node --test tests/on-air.test.mjs` checks the call and the picture. `npm run play -- --test --on-air` streams to a second peer in the same page and checks the decoded picture, stereo sound, pauses, a hidden tab, both views, reconnects, a connection without video and stopping.
 
-Start at [720p30](https://help.twitch.tv/s/article/broadcasting-guidelines?language=en_US) with 3 Mbps H.264 CBR, two-second keyframes and 96 kbps AAC-LC. That takes about 1.39 GB per hour of relay egress before overhead. Keep the user’s device ceiling, even at 24 fps. Monitor [sender statistics](https://developer.mozilla.org/en-US/docs/Web/API/RTCOutboundRtpStreamStats), dropped video and upload congestion. Lower internal resolution before lowering frame rate. Prevent simultaneous heavy recording, replay export, benchmarking or release reload. Warn on [hidden-page stalls](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API) and end abandoned sessions.
+## Limits
 
-### Consent and service boundaries
-
-Use [server-side authorization code flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/) with a registered HTTPS callback and one-use state. Request only [channel:read:stream_key](https://dev.twitch.tv/docs/api/reference/streams/) for the broadcaster. Keep grants server-side, [validate](https://dev.twitch.tv/docs/authentication/validate-tokens/) as required and end revoked sessions. Keep the stream key ephemeral. Exclude secrets from browser storage, URLs shared with users, scenes, diagnostics and logs. Issue one short-lived publish lease per linked channel. Expire it when heartbeats stop. Terminate both transports and detach all tracks on Stop.
-
-## What to prove before shipping
-
-- [ ] Test success, cancel, revocation, missing channel access, double-click, timeout, concurrent broadcaster and reconnect against local fakes.
-- [ ] Inspect the encoded result during tours, morphs, window resizing, portrait layout, HUD changes, HDR conversion and paused camera moves. Check live audio isolation and long-run sync.
-- [ ] Measure relay cost and latency, packet loss, GPU loss, tab hiding, connection loss, server lease expiry, repeated start/stop and leak recovery.
-- [ ] Get separate approval for any actual Twitch test. A [bandwidth test](https://dev.twitch.tv/docs/video-broadcast/) cannot verify viewer playback.
+- Running in a hidden tab needs Chrome or Edge. In other browsers a hidden tab shows viewers the last picture.
+- A sleeping computer ends the stream. The app keeps the display awake while its tab is visible.
+- The browser must be able to encode H.264.
+- Loading wipes that the page draws over the canvas appear to viewers as cuts.
+- The app reports that Twitch is receiving the call. It does not check what viewers see.
+- Setting the title and category needs a Twitch sign-in, which is not built in.

@@ -11,6 +11,8 @@ const { outputFiles } = await build({
       export { AchievementProgress, progressKey, target } from './src/achievements/progress'
       export { find, row, sorted, tallies } from './src/achievements/search'
       export { lineFor, lines, moodOf } from './src/achievements/foreman'
+      export { atRest, idling, showing, speaking, syllables } from './src/ui/foreman-acting'
+      export { lowered, pointAt, swing } from './src/ui/foreman-arm'
       export { brush, shape } from './src/ui/brush'
       export { canLetter, layOut } from './src/ui/brush-letters'
       export { AchievementWatch } from './src/achievements/watch'
@@ -854,6 +856,72 @@ test('the foreman goes by progress and level, and keeps a secret', () => {
     for (const [done, goal] of [[0, 1], [0, 10], [1, 10], [9, 10]]) assert.equal(m.moodOf(secret, false, done, goal), 'secret', 'shows how close it is')
     const hints = words([secret.title, secret.task, secret.lore, secret.category, ...secret.tags].join(' '))
     assert.deepEqual(said.filter((word) => hints.includes(word)), [], `hints at ${secret.id}`)
+  }
+})
+
+const poses = ['waiting', 'grinning', 'talking', 'timing', 'laughing', 'cheering', 'guarding']
+/** Every hundredth of a second of a movement. */
+const played = (play) => {
+  const all = []
+  for (let t = 0, now = play(0); now; now = play(++t / 100)) {
+    all.push(now)
+    assert.ok(t < 600, 'it never ends')
+  }
+  return all
+}
+
+test('the foreman opens his mouth once for each syllable he says', () => {
+  const counted = { 'Check!': 1, 'Wow!': 1, 'Nice job!': 2, 'No comment!': 3, "That's quality!": 4, 'Home stretch!': 2, 'So close!': 2, 'Keep it flowing!': 4 }
+  for (const [line, count] of Object.entries(counted)) {
+    assert.equal(m.syllables(line), count, line)
+    for (const pose of poses) {
+      const mouths = played((t) => m.speaking(pose, line, t)).map(({ mouth }) => mouth === 'talk' || mouth === 'small')
+      assert.equal(mouths.filter((open, i) => open && !mouths[i - 1]).length, count, `${line} ${pose}`)
+    }
+  }
+  for (const line of Object.values(m.lines).flat()) assert.ok(played((t) => m.speaking('grinning', line, t)).length < 200, `${line} takes long to say`)
+})
+
+test('the foreman moves without a jump, and ends as he began', () => {
+  const moves = poses.flatMap((pose) => [
+    [`${pose} speaks`, (t) => m.speaking(pose, 'Right on the line!', t)], [`${pose} idles`, (t) => m.idling(pose, t)],
+  ])
+  for (const [name, play] of [...moves, ['shows', m.showing]]) {
+    const all = [m.atRest, ...played(play), m.atRest]
+    const limits = { tilt: 1.3, rise: 0.8, brows: 0.6, cigar: 2.5, draw: 1.6, lift: 1.4, pump: 2.1, fling: 0.4 }
+    for (const [i, now] of all.entries()) for (const [key, limit] of Object.entries(limits)) {
+      assert.ok(Number.isFinite(now[key]), `${name} ${key}`)
+      const step = Math.abs(now[key] - (all[i - 1] ?? now)[key])
+      assert.ok(step < limit, `${name}: ${key} jumps by ${step} at ${i}`)
+    }
+    // His head stays on his collar.
+    assert.ok(all.every(({ tilt, rise }) => Math.abs(tilt) < 8 && Math.abs(rise) < 4), `${name}: his head comes off`)
+  }
+})
+
+test('the foreman taps what he points at without leaving its height', () => {
+  const taps = played(m.showing)
+  assert.ok(taps.every(({ lift }) => !lift), 'the tip goes up or down')
+  const away = taps.map(({ draw }) => draw > 1)
+  assert.equal(away.filter((now, i) => now && !away[i - 1]).length, 2)
+  assert.ok(taps.every(({ draw, eyes }) => draw < 1 || eyes === 'thing'), 'he taps without looking')
+  // Only the pointer that is down is lifted off the floor.
+  for (const pose of poses) assert.equal(played((t) => m.idling(pose, t)).some(({ lift }) => lift), pose === 'waiting', pose)
+})
+
+test('the pointer swings from anywhere to anywhere, above the floor', () => {
+  const holds = [m.lowered, ...[4, 40, 94, 145].map(m.pointAt)]
+  for (const from of holds) for (const to of holds) {
+    assert.deepEqual(m.swing(from, to, 1), to)
+    const start = m.swing(from, to, 0)
+    for (const key of ['x', 'y', 'lean']) assert.ok(Math.abs(start[key] - from[key]) < 1e-6, `the swing begins with a jump of ${key}`)
+    let before = start
+    for (let i = 1; i <= 100; i++) {
+      const now = m.swing(from, to, i / 100)
+      assert.ok(now.y <= 208 && now.y > 50 && now.x > 80 && now.x < 130, `the tip is at ${now.x}, ${now.y}`)
+      assert.ok(Math.hypot(now.x - before.x, now.y - before.y) < 8 && Math.abs(now.lean - before.lean) < 8, 'the swing jumps')
+      before = now
+    }
   }
 })
 

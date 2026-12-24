@@ -1,5 +1,6 @@
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
+import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
@@ -236,14 +237,6 @@ export class FlowSelect extends LitElement {
 }
 customElements.define('flow-select', FlowSelect)
 
-function concealed(frame: HTMLElement) {
-  // A covered window under native CSS blur still contributes its face.
-  // Only the shared glass actually hides the layer (see stage.css).
-  return frame.hidden || frame.hasAttribute('folded') ||
-    (frame.hasAttribute('covered') && !frame.hasAttribute('front') &&
-      !!frame.parentNode?.querySelector('studio-glass[active]'))
-}
-
 // Keep the controls in the owning panel's shadow root so layout, focus and
 // composed tune/map-lfo events work the same in standalone and nested panels.
 export abstract class SettingsPanel extends LitElement {
@@ -265,15 +258,10 @@ export abstract class SettingsPanel extends LitElement {
       const frame = this.parentElement
       if (frame?.localName === 'studio-window' && concealed(frame)) {
         if (!this.wake) {
-          this.wake = new MutationObserver(() => {
-            if (concealed(frame)) return
-            this.wake?.disconnect()
+          this.wake = onceShown(frame, () => {
             this.wake = undefined
             this.requestUpdate()
           })
-          this.wake.observe(frame, { attributes: true, attributeFilter: ['folded', 'hidden', 'front', 'covered'] })
-          const glass = frame.parentNode?.querySelector('studio-glass')
-          if (glass) this.wake.observe(glass, { attributes: true, attributeFilter: ['active'] })
         }
         return false
       }

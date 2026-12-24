@@ -1,0 +1,9 @@
+:is(footer, aside, div) button {
+  font-size: var(--ui-detail);
+  font-weight: 550;
+  white-space: nowrap;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 10px;
+  background: #ffffff10;
+}
