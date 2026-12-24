@@ -251,7 +251,12 @@ fn bakeSprays(@builtin(global_invocation_id) id:vec3u){
     }
     else if(k<3u){leaf=bakeSpray(q*vec2f(.40,.80)-vec2f(0.,.012),old,3u+k*13u);}
     else if(k<5u){leaf=bakeBough(q*vec2f(.8,1.6)-vec2f(0.,.015),1.50,.42,.170,vec3f(.034,.066,.0190),5u+k*17u);}
-    else{leaf=bakeBough(q*vec2f(1.1,2.6)-vec2f(0.,.02),2.46,.74,.270,vec3f(.060,.100,.0300),11u);}
+    else{
+      // Low draws no soft edges. Its needles are larger, or each would be a lone
+      // pixel that sparkles when the camera turns.
+      let teeth=select(vec3f(.060,.100,.0300),vec3f(.110,.130,.0420),size.x<=256u);
+      leaf=bakeBough(q*vec2f(1.1,2.6)-vec2f(0.,.02),2.46,.74,.270,teeth,11u);
+    }
     if(leaf.near<0.){sum+=vec4f(leaf.tone,leaf.thin,leaf.wood,1.);}
   }
   textureStore(bakeTo,id.xy,id.z,bakeMean(sum));

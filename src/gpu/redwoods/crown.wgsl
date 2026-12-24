@@ -393,7 +393,8 @@ fn redLeafMass(v:RedSprayOut,size:f32)->f32{
 fn redLeafBias(v:RedSprayOut,size:f32,mass:f32)->f32{
   let layer=v.look.x;
   let edge=v.look.w;
-  let bough=mix(.55,.45,redSequoia())+1.25*smoothstep(.045,.070,size)*(1.-edge)+.80*mass*edge;
+  let low=f32(textureDimensions(redLeaves).x<=256u);
+  let bough=mix(.55+.25*low,.45,redSequoia())+1.25*smoothstep(.045,.070,size)*(1.-edge)+.80*mass*edge;
   return select(select(0.,bough,layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
 }
 // The edge to cut at. Smaller copies of an image average thin leaves away and
