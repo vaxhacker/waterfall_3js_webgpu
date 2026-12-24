@@ -3,6 +3,7 @@ import { takeTerrainWorker } from './first-device'
 import { materializeFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans, hasScans, loadScans } from './field'
+import { landSettings } from './lake-cliff'
 import type { LandscapeData } from './preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
@@ -76,7 +77,7 @@ export class LandscapeWorker {
           })
         }
       })
-      worker.postMessage({ id, settings: materializeFrame(settings), miniature, compact })
+      worker.postMessage({ id, settings: landSettings(materializeFrame(settings)), miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition. One slow
       // job ends only this worker. The next landscape starts another.

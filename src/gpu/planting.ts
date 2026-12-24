@@ -3,6 +3,7 @@ import { poolAxis, poolHead } from '../sim/resort'
 import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+export { riverGround } from '../sim/river-line'
 
 type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
 const radius: Record<Species, number> = {
@@ -132,17 +133,6 @@ export function patchDensity(chance: number, x: number, z: number, layout: Setti
     0.15 * Math.sin(z * 4.41 + x * 3.8)
   const gain = layout === 'Grove' ? 0.74 : 0.35
   return Math.max(0.003, Math.min(0.992, chance + gain * patch * (1 - Math.abs(2 * chance - 1))))
-}
-
-// The upstream reference strip is deformed later by riverBank(). Both the
-// mesh and grass must start from the same height before that transformation.
-export function riverGround(x: number, z: number) {
-  const d = -3.26 - z
-  const r = Math.abs(x + 0.72)
-  const relief = Math.min(1, Math.max(0, (r - 2.7) / 2.2) + Math.max(0, (d - 20) / 3))
-  const fold = 0.64 * Math.sin(x * 0.8 + z * 0.74) + 0.52 * Math.cos(z * 0.64 - x * 0.23)
-  const rough = Math.sin(x * 4.35 + z * 2.17) * Math.cos(z * 3.71 - x) * 0.24
-  return 6.48 + relief * (0.55 + fold + rough) - Math.max(0, r - 10, 1.7 * (d - 22)) ** 1.45
 }
 
 export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array) {

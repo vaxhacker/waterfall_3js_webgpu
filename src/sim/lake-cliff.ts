@@ -1,5 +1,6 @@
 import { defineDials } from './dials'
 import { rockNoise, rockOut, type RockProfile } from './rock-profile'
+import { riverSection, riverShoulder } from './river-line'
 import type { Settings } from './settings'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
@@ -78,11 +79,12 @@ export function cliffForm(s: Settings) {
   // Walk the shoreline once. Its heading bends beside the falls and wanders
   // farther out. Every point keeps its own direction toward the lake.
   const pace = 0.25, reach = 110, steps = reach / pace, phase = 0.61 * seed
+  let apart = 0
   const heading = (along: number) => {
-    const side = Math.sign(along), r = Math.abs(along)
+    const side = Math.sign(along), r = Math.abs(along), turn = Math.max(0, r - apart)
     const bend = shore < 0
-      ? (side < 0 ? 1.75 : 0.16) * -shore * smooth(3.6, 9.2, r)
-      : 0.98 * side * shore * smooth(2.6, 8.2, r)
+      ? (side < 0 ? 1.75 : 0.16) * -shore * smooth(3.6, 9.2, turn)
+      : 0.98 * side * shore * smooth(2.6, 8.2, turn)
     const settle = smooth(side < 0 ? 15 : 22, side < 0 ? 30 : 40, r)
     const bay = 0.42 * Math.sin(0.113 * r + 0.7 * side + phase) * smooth(9, 26, r) + 0.2 * Math.sin(0.31 * r + 2 * phase) * smooth(6, 14, r)
     // Far away the shore turns inland, so that no end of it shows.
@@ -100,7 +102,19 @@ export function cliffForm(s: Settings) {
     }
     return spots
   }
-  const left = walk(-1), right = walk(1)
+  let left = walk(-1), right = walk(1)
+  // A river keeps land on both sides. Beside a wide or winding one the shore
+  // turns away farther from the falls.
+  const crowded = (side: number, list: Spot[]) => list.some(({ x, z }) => {
+    if (z > -1 || z < -s.riverLength - 2) return false
+    const { x: middle, half } = riverSection(s, -z)
+    return side * (x - middle) < half + 3.4
+  })
+  while (s.riverEnabled && apart < 14 && (crowded(-1, left) || crowded(1, right))) {
+    apart++
+    left = walk(-1)
+    right = walk(1)
+  }
   // Bend the face about a line inside the cliff. Measured from the lake
   // instead, the turns of a cove would fold over each other.
   function spot(along: number): Spot {
@@ -138,13 +152,24 @@ export function cliffForm(s: Settings) {
     const back = Math.max(0, brinkZ - z), r = Math.abs(x - outletX)
     const roll = 0.5 * Math.sin(0.21 * x + 0.13 * z + phase) + 0.32 * Math.sin(0.47 * x - 0.3 * z + 1.3) + 0.09 * Math.sin(1.9 * x + 1.1 * z)
     const rise = 7.5 + 0.034 * clamp(x, -10, 26) + 0.34 * roll + 0.05 * Math.min(back, 14)
-    // A short feed rises out of the ground. A river brings its own bed,
-    // and the rock lies under it.
-    const river = s.riverEnabled ? smooth(0.12, 0.6, back) : 0
-    const bed = mix(1.95 * s.lip + 0.12 + 0.2 * Math.sin(back), 4.7, river)
-    const cut = 1 - smooth(bed, bed + mix(0.45, 0.75, river), r)
-    const floor = s.riverEnabled ? mix(6.44, brinkY - 1.05, river) : 6.44 + 0.3 * smooth(1.9, 3.4, back)
-    return mix(rise, floor, cut * (s.riverEnabled ? 1 : 1 - smooth(4, 7, back)))
+    if (!s.riverEnabled) {
+      // A short feed rises out of the ground.
+      const bed = 1.95 * s.lip + 0.12 + 0.2 * Math.sin(back)
+      return mix(rise, 6.44 + 0.3 * smooth(1.9, 3.4, back), (1 - smooth(bed, bed + 0.45, r)) * (1 - smooth(4, 7, back)))
+    }
+    // A river brings its own bed and banks. The ground runs in under them,
+    // follows every bend and leaves room for the bed.
+    const river = smooth(0.12, 0.6, back), { y } = riverSection(s, back), edge = bankEdge(x, z)
+    const beside = mix(riverShoulder(s, x, z) - 0.05, rise, Math.max(smooth(3.8, 9, edge), smooth(18, 21.5, back)))
+    const bed = mix(0.12 + 0.2 * Math.sin(back), 0.9, river)
+    const cut = (1 - smooth(bed, bed + mix(0.45, 0.8, river), edge)) * (1 - smooth(s.riverLength, s.riverLength + 2, back))
+    return mix(mix(rise, beside, river), mix(6.44, Math.min(brinkY - 1.05, y - s.riverDepth - 0.3), river), cut)
+  }
+  /** Metres from the water of the river, or of the short feed, to a place on top. */
+  function bankEdge(x: number, z: number) {
+    if (!s.riverEnabled) return Math.abs(x - outletX) - 1.95 * s.lip
+    const { x: middle, half } = riverSection(s, Math.max(0, brinkZ - z))
+    return Math.abs(x - middle) - half
   }
   /** How far a bed has grown together with the one below it, 0 to 1. It changes
    * along the shore, so thin beds run out into thick ones. lakeBed in
@@ -234,7 +259,7 @@ export function cliffForm(s: Settings) {
     const wide = c.wide * (0.55 + 0.75 * sea)
     return { at: c.at + side * wide, wide: 0.45 * wide + 0.2 }
   })) : []
-  return { seed, front, spot, notch, top, broken, mouths, face, out, bedLine, chance, noise, reach: reach - 1 }
+  return { seed, front, spot, notch, top, bankEdge, broken, mouths, face, out, bedLine, chance, noise, reach: reach - 1 }
 }
 export type CliffForm = ReturnType<typeof cliffForm>
 
