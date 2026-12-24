@@ -14,6 +14,7 @@ export const written: readonly Dated[] = [
   { entry: 'blue-nile', when: 'May 1770', at: 1770.4, title: 'James Bruce at the Blue Nile falls' },
   { entry: 'staubbach', when: '1779', at: 1779, title: 'Goethe sees the Staubbach' },
   { entry: 'marmore', when: '1787', at: 1787, title: 'Vici recuts the Marmore' },
+  { entry: 'tequendama', when: '27 Aug. 1801', at: 1801.7, title: 'Humboldt drops stones at Tequendama' },
   { entry: 'voringsfossen', when: '1821', at: 1821, title: 'Hansteen comes on Vøringsfossen' },
   { entry: 'niagara', when: 'March 1848', at: 1848.2, title: 'Ice stops Niagara for 30 hours' },
   { entry: 'victoria', when: '16 Nov. 1855', at: 1855.9, title: 'Livingstone at Mosi-oa-Tunya' },
@@ -39,6 +40,7 @@ export const written: readonly Dated[] = [
   { entry: 'guaira', when: '13 Oct. 1982', at: 1982.8, title: 'Itaipu starts to flood Guaíra' },
   { entry: 'gocta', when: 'March 2006', at: 2006.2, title: 'Gocta is announced' },
   { entry: 'palouse', when: '21 April 2009', at: 2009.3, title: 'A kayak goes over Palouse Falls' },
+  { entry: 'san-rafael', when: '2 Feb. 2020', at: 2020.1, title: 'San Rafael Falls stops' },
   { entry: 'iguazu', when: 'April 2020', at: 2020.3, title: 'Drought at Iguazú' },
   { entry: 'voringsfossen', when: 'June 2025', at: 2025.5, title: 'Less water for Vøringsfossen' },
 ]
