@@ -422,7 +422,7 @@ export class SceneLisp {
   /** What can come next at the caret. */
   complete(line: string, caret: number, settings: Settings, app: AppView = {}): Completion {
     const place = placeAt(line, caret)
-    if (!place || /^[-+.]?\d/.test(place.typed)) return nothingNext
+    if (!place || (!place.text && /^[-+.]?\d/.test(place.typed))) return nothingNext
     const { before: [head, ...args], text, marked, nested, typed, to } = place
     const space = /^[\s)]/.test(line.slice(to)) ? '' : ' '
     const close = text === 'closed' ? '' : '"'

@@ -493,6 +493,8 @@ test('what can come next, at the caret', () => {
   assert.ok(at('(height|').names.some((name) => name === 'rock-height') && at('(height|').loose)
   assert.equal(at('(open "eve|').tab, '(open "Event Viewer"')
   assert.equal(at('(events "ach|').tab, '(events "Achievements"')
+  // In quotes a name can begin with a digit.
+  for (const [line, after] of [['(open "28|', '(open "2815"'], ['(scene "300|', '(scene "300% Electronica"'], ['(size "4k|', '(size "4K"']]) assert.equal(at(line).tab, after, line)
   assert.deepEqual(at('(close "|', { openApps: new Set(['history']) }).names, ['History'])
   // Every setting is listed with its value, and every scene can be taken.
   assert.ok(at('(scene |').options.every(({ insert }) => !lisp.run(`(scene ${insert})`, m.defaults).lines[0].wrong))
