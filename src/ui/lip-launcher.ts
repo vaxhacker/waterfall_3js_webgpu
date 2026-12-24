@@ -61,7 +61,8 @@ export class LipLauncher extends LitElement {
   private readonly key = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
-    this.send()
+    // A held key is one push.
+    if (!event.repeat) this.send()
   }
   protected override render() {
     if (!this.line) return

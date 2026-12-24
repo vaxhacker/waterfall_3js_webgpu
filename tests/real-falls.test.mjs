@@ -423,6 +423,27 @@ test('several pushes fly at once, and the newest takes the place of the oldest',
   assert.equal(new Set(flying.map((row) => row[3])).size, flying.length, 'each has a shape of its own')
 })
 
+test('quick taps at one place come apart, and a drag lays its pushes at once', () => {
+  const s = { ...water, realPace: 1 }, sim = new m.Simulation()
+  run(sim, 5, s)
+  // On every tick, faster than any finger.
+  const landed = new Set()
+  for (let i = 0; i < 240; i++) {
+    sim.sendSurge(.2, 1, s)
+    run(sim, 1, s)
+    for (const [, flown] of pushes(sim, s)) landed.add(Math.round((sim.transit.cycles - flown) * airTime(s) * 1000))
+  }
+  const left = [...landed].sort((a, b) => a - b), gaps = left.slice(1).map((at, i) => at - left[i])
+  assert.ok(left.length >= 4, 'they do come down')
+  assert.ok(gaps.every((gap) => gap > 440), `${gaps} ms apart`)
+  const laid = new m.Simulation()
+  run(laid, 5, s)
+  for (const across of [-.6, -.2, .2, .6]) laid.sendSurge(across, .5, s)
+  run(laid, 2, s)
+  assert.deepEqual(pushes(laid, s).map(([across]) => across), [-.6, -.2, .2, .6])
+  assert.equal(new Set(pushes(laid, s).map(([, flown]) => flown)).size, 1, 'none of them waits')
+})
+
 test('a push keeps to the lip and to the sizes on offer', () => {
   const sim = new m.Simulation()
   run(sim, 5)
