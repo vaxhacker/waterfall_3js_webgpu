@@ -2,7 +2,7 @@ import { logger } from '../sim/event-log'
 import { takeTerrainWorker } from './first-device'
 import { materializeFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
-import { fieldKey, fieldScans } from './field'
+import { fieldKey, fieldScans, hasScans, loadScans } from './field'
 import type { LandscapeData } from './preparation'
 
 interface Result extends Omit<LandscapeData, 'terrain'> {
@@ -12,6 +12,20 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
   id: number
 }
 
+const patience = 10_000
+
+/** A scene picked while the page loads can ask before the scans are here.
+ * False if they fail or take too long. */
+function scansLoaded() {
+  return new Promise<boolean>((resolve) => {
+    const late = setTimeout(() => resolve(false), patience)
+    void loadScans().then(() => true, () => false).then((loaded) => {
+      clearTimeout(late)
+      resolve(loaded)
+    })
+  })
+}
+
 /** A sequential worker keeps the vertex scratch buffer hot. Requests from
  * a thumbnail sweep never replace the next destination of a playing tour. */
 export class LandscapeWorker {
@@ -19,9 +33,15 @@ export class LandscapeWorker {
   private url = ''
   private failed = false
   private sequence = 0
+  private released = 0
   private pending: ((result?: LandscapeData) => void) | undefined
   async build(settings: Settings, miniature: boolean, compact = false): Promise<LandscapeData | undefined> {
     if (this.pending || this.failed || typeof Worker === 'undefined') return
+    if (!hasScans()) {
+      // Missing scans are no fault of the worker. The next landscape tries again.
+      const { released } = this
+      if (!await scansLoaded() || released !== this.released) return
+    }
     try {
       if (!this.worker) {
         const text = document.getElementById('terrain-code')?.textContent
@@ -62,7 +82,7 @@ export class LandscapeWorker {
       const timeout = setTimeout(() => {
         logger('Performance').warn('A landscape took more than 10 seconds, so it is built without the helper')
         this.release()
-      }, 10_000)
+      }, patience)
       return reply.finally(() => clearTimeout(timeout))
     } catch (error) {
       this.fail(error)
@@ -75,6 +95,7 @@ export class LandscapeWorker {
     this.release()
   }
   release() {
+    this.released++
     this.worker?.terminate()
     this.worker = undefined
     if (this.url) URL.revokeObjectURL(this.url)
