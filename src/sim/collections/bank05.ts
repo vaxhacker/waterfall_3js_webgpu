@@ -781,6 +781,7 @@ export const bank05 = {
     audioMixFireBassHz: 169,
   },
   'Ultraviolet Orchard': {
+    realHeight: 30, realPace: 1, realSurges: 0.7, surgeRate: 0.8,
     lampFlare: 0.41,
     lampMist: 0.69,
     vineGlow: 2.26,

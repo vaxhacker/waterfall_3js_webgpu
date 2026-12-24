@@ -52,6 +52,9 @@ const surging = [
   'Weathering Yard', 'Radio at the Narrows', 'Off Air at Dawn', 'Rain at the Narrows',
   'Fields of Perihelion', 'Last Flight Out', 'The Glass Is Falling', 'Golden Hour',
   'Pocketful of Sun', 'Two Signals West', 'Death Valley · Badwater Break',
+  // Flood, storm and night
+  'Hailstone', 'Flood Stage', 'The Drowned Forge', 'Two Dawns at Longdendale', 'Silver Nitrate',
+  'Thunderhead', 'The Pale Flood', 'The Levee Burns', 'The Drowned Moor', 'Ultraviolet Orchard',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.

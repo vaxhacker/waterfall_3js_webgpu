@@ -185,6 +185,7 @@ export const bank01 = {
     audioDrops: 7, audioRoar: 45,
   },
   'Silver Nitrate': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.1,
     shadowFloor: 0.11, contrast: 1.13, skyPower: 0.47, fallBells: 1.27, airPockets: 1.6,
     fallChunks: 1.38, fallLace: 1.34, sprayGrain: 0.41,
     audioRoot: 82, audioTempo: 104, audioTekher: 58, audioTekherA: 8, audioTekherB: 5,
@@ -224,6 +225,8 @@ export const bank01 = {
     audioChoir: 40, audioBellWidth: 68, audioBells: 31, audioMixBellsTapeB: -4, audioDamping: 4020,
   },
   'Hailstone': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
+    surgeRate: 0.9, surgeTail: 0.89,
     frameX: -0.45, stars: 0.13, bloom: 23, mist: 39, sprayGrain: 0.24, toeReach: 1.58,
     fallThickness: 0.12, crestRoll: 0.96, airPockets: 1.42,
     audioTempo: 111, audioRoot: 185, audioGrainRise: 8, audioGrainBurst: 63, audioGrainFigure: 1,
@@ -244,6 +247,7 @@ export const bank01 = {
     audioMixDroneMidHz: 245,
   },
   'Thunderhead': {
+    realHeight: 35, realPace: 1, realSurges: 0.8,
     stars: 0.05, skyPower: 0.59, frameY: 4.84, fov: 56, fallLace: 1.13, plumeHeight: 1.57,
     plumeSpread: 1.4, sprayLight: 1.32, mistOpacity: 0.51, zoneSkyBrightness: -0.44,
     moonLight: 3.3,
@@ -277,6 +281,8 @@ export const bank01 = {
     audioCycle: 6.1, audioField: 44, audioRoar: 72,
   },
   'Flood Stage': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.3,
+    surgeTail: 0.82,
     fallChunks: 1.66, fallRoll: 1.39, fallBells: 1.27, fallLace: 1.41, airPockets: 1.42,
     plumeDensity: 1.23, plumeSpread: 1.58, plumeHeight: 1.71, toeLift: 1.58, toeReach: 1.4,
     foamDrift: 1.89, foamFeed: 1.32, impactSurge: 1.29, impactWidth: 1.36, foamCurl: 1.65,

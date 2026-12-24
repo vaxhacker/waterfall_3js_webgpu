@@ -565,6 +565,7 @@ export const bank04 = {
     audioMixGrainsPan: -10,
   },
   'The Pale Flood': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 0.7,
     zoneSheetSaturation: -29,
     zoneSheetBrightness: 0.18,
     zonePlantsSaturation: -22,

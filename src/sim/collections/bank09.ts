@@ -242,6 +242,7 @@ export const bank09 = {
     audioRing3Rotation: 4, audioRing3Pitch: 12, audioPanMotion: 79, audioMixRingsDry: 2.7,
   },
   'The Levee Burns': {
+    realHeight: 20, realPace: 1, realSurges: 0.8, surgeRate: 0.8,
     smoke: 34, emberSize: 12, sparkTrail: 26, flame: 1.96, firePower: 3.1, smokeLift: 0.78,
     rain: 56, slant: 5.6, rimPower: 35, plumeHeight: 1.42, impactMist: 73, normal: 68, reflection: 149,
     audioMixFirePan: -28, audioMixFallsPan: 17, audioFlame: 31, audioEmbers: 67, audioFireRate: 1.05,
@@ -277,6 +278,8 @@ export const bank09 = {
   },
   // The wheel strikes once every three beats. Let two impacts pass in each water swell.
   'The Drowned Forge': {
+    realHeight: 25, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeRate: 0.8,
+    surgeTail: 0.63,
     frameY: 2.65, frameRadius: 15.95, forgeHeat: 0.93, forgeFlue: 1.34, forgeStrike: 1.13,
     fillPower: 24, bloom: 28, lampMist: 0.22, mist: 74, plumeSpread: 1.24,
     audioHammer: 64, audioBellWidth: 81, audioMixFirePan: -31, audioFlame: 26, audioEmbers: 31,
