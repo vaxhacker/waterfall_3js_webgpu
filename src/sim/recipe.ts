@@ -2,7 +2,7 @@ import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
-import { draftFrame } from './frames'
+import { copyValues, draftFrame } from './frames'
 import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
@@ -45,7 +45,7 @@ export function finitePatch<T extends object>(patch: T): T {
 }
 
 export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
-  return { ...s, ...patchView(s, patch) }
+  return Object.assign(copyValues(s), patchView(s, patch))
 }
 
 export type EditableKey = {
