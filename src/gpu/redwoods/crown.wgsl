@@ -22,6 +22,29 @@ struct RedLimb {
   kind:f32,
   buried:f32, // metres of it inside the trunk
 }
+// Where the middle of a trunk stands when no wind blows.
+fn redStill(t:RedTree,h:f32)->vec3f{
+  let m=redFrame(t);
+  let s=max(0.,h)/t.rise.w;
+  let turn=t.own.x*vec2f(5.,11.);
+  let bend=t.wood.z*(sin(vec2f(2.4,1.7)*s+turn)-sin(turn));
+  return t.foot.xyz+m[1]*h+m[0]*bend.x+m[2]*bend.y;
+}
+// Metres a limb can grow before it meets one other trunk. n counts from 1, and
+// 0 is no trunk. Without the wind, so that no limb changes its length.
+fn redFree(own:RedTree,h:f32,bearing:f32,s:RedStorey,n:u32)->f32{
+  if(n==0u){return 1e3;}
+  let t=red.trees[n-1u];
+  let foot=redStill(own,h);
+  let up=foot.y-t.foot.y;
+  let away=(redStill(t,up)-foot).xz;
+  let out=vec2f(cos(bearing),sin(bearing));
+  let ahead=dot(away,out);
+  let beside=dot(away,vec2f(-out.y,out.x));
+  let wide=t.foot.w*redTaper(t,up)+.30+.03*s.size.x;
+  if(ahead<=0.||abs(beside)>=wide||up<0.||up>t.wood.w){return 1e3;}
+  return max(.25,ahead-sqrt(wide*wide-beside*beside)-own.foot.w*redTaper(own,h));
+}
 fn redLimb(s:RedStorey,i:u32)->RedLimb{
   let t=red.trees[u32(s.part.x)];
   let number=s.part.w+f32(i);
@@ -43,7 +66,9 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   l.side=side;
   l.seed=own;
   l.crown=crown;
-  l.kind=s.size.z;
+  l.kind=s.size.z%4.;
+  // It never grows through the trunk of a neighbour.
+  let free=min(redFree(t,h,bearing,s,u32(s.size.z/4.)%256u),redFree(t,h,bearing,s,u32(s.size.z/1024.)));
   l.buried=.07*bare;
   l.bend=vec2f(.16+.30*hash(key+61.3),.52+.26*hash(key+71.9));
   // Coast redwoods are slim and thin out to the top. Sequoias are round.
@@ -53,6 +78,7 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   // One in eight is old, thick and crooked.
   let aged=smoothstep(.84,.90,wild);
   l.long=.35+s.size.x*mix(slim,round,sequoia)*(.48+.62*own+.30*aged);
+  l.long=min(l.long,free);
   // They hang near the ground and reach up near the top.
   l.rise=mix(mix(-.12,.95,crown*sqrt(crown)),mix(-.30,.62,crown),sequoia)+.50*(tilt-.5);
   l.sag=mix((.20+.34*hash(key+83.))*(1.-.6*crown),.10,sequoia);
@@ -63,7 +89,7 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   l.thick=min(mix((.0052*l.long+.009)*(.8+.5*wild)*(1.+1.7*aged),(.010*l.long+.012)*(.75+.9*wild)*(2.1+2.*aged),sequoia),.45*bare);
   if(l.kind==RED_DEAD){
     // Short spikes, nearly straight, that broke off where they were still thick.
-    l.long=(.22+s.size.x*(.05+.34*own*own*own))*mix(1.,.8,sequoia);
+    l.long=min(free,(.22+s.size.x*(.05+.34*own*own*own))*mix(1.,.8,sequoia));
     l.rise=.60*(tilt-.66);
     l.sag=.04;
     l.kink=l.kink*mix(.45,.9,own);
@@ -347,13 +373,16 @@ struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
 // The edge to cut at. Smaller copies of an image average thin leaves away and
 // fill thick ones up. This is the edge that keeps each as dense as it is.
 // How much smoother than needed boughs are read, so no gap is a lone pixel.
-fn redLeafBias(layer:f32)->f32{return select(0.,.45,layer>2.&&layer<6.);}
+// Drawn looks ink every gap they find, so there a spray is one plain shape.
+fn redDrawn()->bool{return g.style.x==8.||(g.style.x>=CARTOON&&g.style.x<=ANIME);}
+fn redLeafBias(layer:f32)->f32{return select(select(0.,.45,layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);}
 fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
   let dx=dpdx(uv)*size;
   let dy=dpdy(uv)*size;
   let mip=max(0.,bias+.5*log2(max(1e-6,min(dot(dx,dx),dot(dy,dy)))));
   if(layer==6.){return mix(.52,.20,saturate((mip-1.)*.17));}
+  if(redDrawn()){return select(.13,.22,layer==5.);}
   let near=layer<3.;
   let coast=select(.50+.07*saturate(mip*.5),.51-.09*saturate((mip-3.)*.33),near);
   let sequoia=select(.54,.50+.11*saturate(mip*.5),near);
@@ -387,15 +416,20 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let brown=max(leaf.b,v.look.y*(1.-.4*leaf.r));
   let bark=mix(vec3f(.105,.060,.034),vec3f(.190,.170,.145),step(5.5,v.look.x));
   paint=mix(paint,bark*(.55+.9*leaf.r),brown);
-  paint=mix(paint,vec3f(.76,.85,.92),redSnow(face,leaf.r)*f32(!below));
+  // Snow lies thick along the middle of a spray. The tips of its needles stick out.
+  let rim=abs(v.uv.x-.5)+.24*smoothstep(.50,1.,v.uv.y)-.45*(leaf.r-.4);
+  paint=mix(paint,vec3f(.76,.85,.92),redSnow(face,leaf.r)*(1.-smoothstep(.10,.30,rim))*f32(!below));
   return RedMatter(paint,n,mix(.56,.70,sequoia),mix(.30,.12,sequoia),v.light.x*(.62+.60*leaf.r),v.light.y,leaf.g*(1.-brown)*mix(.85,.60,sequoia));
 }
+// Neon lights whatever turns its side to the eye. On thousands of leaves that
+// is a rain of dots, so they stay dark between the glowing limbs.
+fn redLeafFace(n:vec3f,p:vec3f)->vec3f{return select(n,redView(p),g.neonPalm.x>0.);}
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
   let bias=redLeafBias(v.look.x);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   if(leaf.a<redSprayCutAt(v,bias)){discard;}
   let m=redLeafMatter(v,leaf);
-  return redPixel(m,v.p,m.n,v.pos);
+  return redPixel(m,v.p,redLeafFace(m.n,v.p),v.pos);
 }
 // What the hard cut leaves out: pixels that a leaf covers in part. They blend
 // over the finished picture, so gaps finer than a pixel turn into soft shade.
@@ -403,9 +437,9 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let bias=redLeafBias(v.look.x);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   let cut=redSprayCutAt(v,bias);
-  if(leaf.a>=cut||leaf.a<.08){discard;}
+  if(leaf.a>=cut||leaf.a<.08||redDrawn()){discard;}
   let m=redLeafMatter(v,leaf);
-  var pixel=redPixel(m,v.p,m.n,v.pos);
+  var pixel=redPixel(m,v.p,redLeafFace(m.n,v.p),v.pos);
   // The fog lies on the picture already, so an edge brings its own share.
   pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*pow(leaf.a/cut,1.5));
   return pixel;
