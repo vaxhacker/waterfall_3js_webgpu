@@ -54,7 +54,8 @@ export function dice(seed: number) {
   return () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
     const word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737) >>> 0
-    return ((word >>> 22) ^ word) / 4294967296
+    // ^ gives a signed number, so make it unsigned again.
+    return (((word >>> 22) ^ word) >>> 0) / 4294967296
   }
 }
 
