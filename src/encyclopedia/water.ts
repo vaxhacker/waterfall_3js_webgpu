@@ -24,7 +24,7 @@ const falling: Entry = {
       title: 'What the air does to a drop',
       text: [
         'The push of the air grows with the square of the speed, and a small drop has little weight for the area it shows to the air. Within a few meters it reaches a steady speed and gains no more. A 1 mm drop settles at about 4 m/s. The largest raindrops reach about 10.',
-        'Bigger ones do not last. High-speed film shows how the wind of its own fall presses a big drop flat, blows it up like a bag and bursts it, all in a few thousandths of a second.',
+        'Bigger ones do not last. High-speed film shows how the wind of its own fall presses a big drop flat, blows it up like a bag and bursts it, all in less than a tenth of a second.',
         'So a high, thin fall does not land like a hammer. A 3 mm drop would take 102 seconds to come down the 807 m plunge of [Angel Falls](angel). Without air it would take 13. The [Staubbach](staubbach) breaks into [spray](spray), and the wind often carries it away.',
       ],
     },
@@ -134,7 +134,7 @@ const discharge: Entry = {
       title: 'What the edge does',
       text: [
         'A river that is about to go over an edge speeds up and gets thinner. There is nothing downstream to hold it. At the lip it runs at about seven tenths of the depth it had a little way back.',
-        'That is why the brink of a great fall is so much less deep than people think. The Horseshoe is less than a meter deep on average, with much more in the bend and much less at the sides. In the 1950s there was so little left over at the sides, after the power stations had taken their part, that the two countries filled in the ends and made the crest 355 feet shorter. The water has looked better since.',
+        'That is why the brink of a great fall is so much less deep than people think. The Horseshoe is less than a meter deep on average, with much more in the bend and much less at the sides. In the 1950s there was so little left over at the sides, after the power stations had taken their part, that the two countries filled in the ends and made the crest 355 feet shorter.',
         'Where the banks squeeze a river it must run deeper or faster, or both. The Nile goes through a gap 6 to 8 m wide at [Murchison Falls](murchison).',
       ],
     },
@@ -579,7 +579,7 @@ const sound: Entry = {
     {
       title: 'C major with an F in it',
       text: [
-        'In 1874 the Swiss geologist Albert Heim had trained musicians write down what they heard at waterfalls in the Alps. At one fall after another it was the same: the chord of C, E and G, and with it an F that does not belong. The tones were clearest where the water crashed freely into a pool. A stream that only rushed along had none.',
+        'In 1874 the Swiss geologist Albert Heim reported what trained musicians had written down at waterfalls in the Alps. At one fall after another it was the same: the chord of C, E and G, and with it an F that does not belong. The tones were clearest where the water crashed freely into a pool. A stream that only rushed along had none.',
         'It may be true, or a steady roar may be a place where an ear hears what it brought along. We found nobody who has gone back with a microphone.',
       ],
     },
@@ -595,7 +595,7 @@ const sound: Entry = {
       text: [
         'Large falls make infrasound, waves too slow for the ear. In the 1960s John Rinehart measured how the ground trembles beside falls of different height. The taller the fall, the slower the tremble. It fits a simple idea: the noise of the landing runs up to the lip, nudges the water there, and that water brings the nudge down again. The Lower Falls of the [Yellowstone](yellowstone-lower) are felt by instruments at about 2 beats a second, up to 6 km off, and the strength follows the flow of the river closely.',
         'Researchers recorded the San Rafael, a fall of 144 to 150 m in Ecuador that [stopped flowing in 2020](how-long-a-fall-lives). Between 0.5 and 4.5 cycles a second, most of what they picked up was the fall. The sound grew stronger at times, which they took for high water. Its pitch stayed where it was. [Shoshone Falls](shoshone) has been recorded too.',
-        'On 16 June 2009 instruments stood 500 m from [Niagara](niagara) for four minutes. The pressure went up and down by more than 100 pascals, 5 to 20 times a second. In the range that we can hear, that would be past the threshold of pain. By the sums below, a trace of it would be left 400 km away.',
+        'On 16 June 2009 instruments stood 500 m from [Niagara](niagara) for four minutes. The pressure went up and down by more than 100 pascals, 5 to 20 times a second. In the range that we can hear, that would hurt. By the sums below, about a tenth of a pascal would be left 400 km away.',
         'People who stand near [Dettifoss](dettifoss) report feeling it in the rock.',
       ],
     },
@@ -630,7 +630,7 @@ const sound: Entry = {
     {
       title: 'How far the sound carries',
       text: [
-        'Sound that spreads evenly loses pressure in proportion to distance. From 100 Pa at 0.5 km, 100 × 0.5 / 400 = 0.13 Pa is left at 400 km. A quiet place without wind has about 0.1. That is where the 400 km come from. They take no account of hills, wind or the bending of sound in the air.',
+        'Sound that spreads evenly loses pressure in proportion to distance. From 100 Pa at 0.5 km, 100 × 0.5 / 400 = 0.13 Pa is left at 400 km. The sum takes no account of hills, wind or the bending of sound in the air. In a standard atmosphere the sound is bent upward and leaves a zone of silence from about 20 to 200 km.',
       ],
     },
   ],
@@ -851,7 +851,7 @@ const kinds: Entry = {
     {
       title: 'Words for them',
       text: [
-        'In the north of England a waterfall is a force, and that has nothing to do with strength. The Vikings called it a fors, and [High Force](high-force) is the same word as the foss in Skógafoss. A spout and a snout are both noses. In Welsh a waterfall is a rhaeadr, and a pistyll is a spout or, once more, a waterfall. Pistyll Rhaeadr, in the hills of mid Wales, has it both ways.',
+        'In the north of England a waterfall is a force, and that has nothing to do with strength. The Vikings called it a fors, and [High Force](high-force) is the same word as the foss in Skógafoss. A spout is what it sounds like, and a snout is a nose. In Welsh a waterfall is a rhaeadr, and a pistyll is a spout or, once more, a waterfall. Pistyll Rhaeadr, in the hills of mid Wales, has it both ways.',
       ],
     },
     {
@@ -915,7 +915,7 @@ const hydropower: Entry = {
       text: [
         'The Francis turbine of 1849 works from the outside in. Water comes in around the rim, pushes past fixed blades and leaves by the middle. It is still one of the commonest.',
         'Pelton’s wheel of the 1870s came out of the American gold mines and is for great heights. Jets of water strike a ring of buckets in the open air. The three at Bieudron make 400 megawatts each.',
-        'Kaplan’s wheel of 1919 looks like the propeller of a ship with blades that turn on their own roots. It suits a big river and a small drop.',
+        'Kaplan’s wheel of the 1910s looks like the propeller of a ship with blades that turn on their own roots. It suits a big river and a small drop.',
       ],
     },
     {
@@ -1018,14 +1018,14 @@ const surges: Entry = {
       text: [
         'Falling water speeds up, so what is ahead keeps running away from what is behind. The sheet has to stretch, and it gets thinner until it tears. Cornish thought this mattered more than the rubbing of the air. The air then does the trimming. It holds back the edges and the small drops and leaves the heavy middle in front, and that draws the point.',
         'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. By 33 times, less than half of what comes down is water.',
-        'For the mean flow over the [Horseshoe](niagara) that first limit would lie about 26 m down, half the height. The weirs were far smaller than Niagara, so take it as a hint.',
+        'For the summer daytime flow over the [Horseshoe](niagara) that first limit would lie about 26 m down, half the height. The weirs were far smaller than Niagara, so take it as a hint.',
       ],
     },
     {
       title: 'When the river is already beating',
       text: [
         'Some surges are made before the edge. Thin, fast water on a steep, smooth bed cannot stay level. It gathers into steps that run downhill, called roll waves. You can see them where a pavement is washed down with a hose.',
-        'Cornish timed them in a stone channel at Merligen, on Lake Thun. It was 415 m long and dropped at least 1 m in 14. The water went in with no regular beat, 5 to 8 cm deep. It came out in waves 20 m apart, 20 cm deep at the crest and 4 cm between. The bigger waves ran faster, caught the smaller ones and swallowed them.',
+        'Cornish timed them in a stone channel at Merligen, on Lake Thun. It was 415 m long and dropped at least 1 m in 14. The water went in with no regular beat, 5 to 9 cm deep. It came out in waves 20 m apart, 20 cm deep at the crest and 4 cm between. The bigger waves ran faster, caught the smaller ones and swallowed them.',
         'Rough, slow rivers do not do this. A waterfall below a calm pool has to make its own surges.',
       ],
     },
@@ -1135,14 +1135,14 @@ const warming: Entry = {
     {
       title: 'And too much',
       text: [
-        'Warm air holds more water, and gives it back in larger portions. [Iguazú](iguazu) normally carries 1.5 million liters a second. On one day in October 2023 it was 24 million, and in October 2026 nearly 12 million, with the walkways under water both times. The record is still from 2014, 46 million.',
+        'Warm air holds more water, and gives it back in larger portions. [Iguazú](iguazu) normally carries 1.5 million liters a second. On one day in October 2023 it was 24 million, and in October 2026 nearly 12 million, with walkways closed both times. The record is still from 2014, 46 million.',
         'Whether a given flood was made worse by the warming takes a separate study each time. Scientists blamed an unusually strong El Niño for the rains of 2026.',
       ],
     },
     {
       title: 'Thin ice',
       text: [
-        'The best records of [frozen falls](freezing) are the ones that ice climbers keep. In New Hampshire twenty winters of weekly condition reports were compared with the temperature. The season for one classic route lasted 97 days on average. If emissions stay very high, the models leave 30 of them by the end of the century. If they come down, 64.',
+        'The best records of [frozen falls](freezing) are the ones that ice climbers keep. In New Hampshire twenty winters of weekly photographs and reports were compared with the temperature. The season for one classic route lasted 97 days on average. If emissions stay very high, the models leave 30 of them by the end of the century. If they come down, 64.',
       ],
     },
     {
@@ -1162,7 +1162,7 @@ const warming: Entry = {
     {
       title: 'Counting cold days',
       text: [
-        'The New Hampshire study fitted a straight line between the number of days that stay below 0 °C and the length of the ice season, and fed it with 29 climate models. From 97 days the season falls to 70 by the middle of the century on the high path and to 76 on the middle one. The authors warn that length is not quality. Thickness follows the freezing degree-days, and that sum shrinks faster.',
+        'The New Hampshire study fitted a straight line between the number of days that stay below 0 °C and the length of the ice season, and fed it with 29 climate models. From 97 days the season falls to 70 by the middle of the century on the high path and to 76 on the middle one. The authors warn that length is not quality. How thick the ice gets depends on how cold the days are, and not only on how many there are.',
       ],
     },
   ],
@@ -1200,7 +1200,7 @@ const lightTricks: Entry = {
     {
       title: 'Rocks that climb',
       text: [
-        'Look hard at one spot in a fall for half a minute, then at the rock beside it. The rock rises. Robert Addams noticed it at the Falls of Foyers on Loch Ness and published it in 1834, and it has been called the waterfall illusion ever since.',
+        'Look hard at one spot in a fall for half a minute, then at the rock beside it. The rock rises. Robert Addams noticed it at the Falls of Foyers on Loch Ness and published it in 1834. It is known as the waterfall illusion.',
         'The cause lies behind the eye. The nerve cells that report downward motion tire of it, and for some seconds the ones that report upward motion outvote them.',
       ],
     },
@@ -1221,7 +1221,7 @@ const lightTricks: Entry = {
     {
       title: 'Falling upward',
       text: [
-        'On 21 October 2014 the tail of a hurricane blew the River Kinder back up onto its moor in Derbyshire. It was not the first time that the 24 m Kinder Downfall had fallen upward. There is no trick in it. A storm wind that hits a cliff has only one way to go, and drops that fall at 4 to 9 m/s through air that rises faster than that go along.',
+        'On 21 October 2014 the tail of a hurricane blew the River Kinder back up onto its moor in Derbyshire. It was not the first time that the Kinder Downfall had fallen upward. There is no trick in it. A storm wind that hits a cliff has only one way to go, and drops that fall at 4 to 9 m/s through air that rises faster than that go along.',
       ],
     },
     {
