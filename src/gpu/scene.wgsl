@@ -214,7 +214,7 @@ fn clearOfFalls(p:vec3f)->f32{
       let jet=freeOutlet(i);
       let fall=1.-max(0.,p.y)/jet.z;
       if(fall<=0.){continue;}
-      let side=abs(p.x-jet.x-.19*fall)-.5*jet.y*g.cascade.y;
+      let side=abs(p.x-mix(jet.x,BRINK.x,g.fallShape.x*g.fallPath.w)-.19*fall)-.5*jet.y*g.cascade.y;
       away=min(away,max(side,max(jet.w-p.z,p.z-jet.w-reach*sqrt(fall)-.35)));
     }
   }
@@ -728,10 +728,11 @@ fn sillFilm(p:vec3f,broad:f32,fine:f32,pixel:f32)->vec2f {
   // The short feeder can also spill through the three upper notches.
   // Match stream() and gather. The fourth notch is on the lower shelf.
   if(!river && g.style.w!=12. && g.plunging.z==0. && margin<.26){
-    let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,g.fallShape.x*g.fallPath.w));
+    let gather=g.fallShape.x*g.fallPath.w;
+    let side=sat(g.entrain.w)*(1.-smoothstep(.32,.87,gather));
     for(var i=1u;i<=3u;i++){
       let slot=freeOutlet(i);
-      let gap=.5*slot.y*g.cascade.y-abs(p.x-slot.x);
+      let gap=.5*slot.y*g.cascade.y-abs(p.x-mix(slot.x,BRINK.x,gather));
       shoulder=max(shoulder,side*smoothstep(-.15,.09,gap+edge));
     }
   }

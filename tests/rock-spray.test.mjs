@@ -76,6 +76,16 @@ test('the scenes strike the rocks that stand under their falls', () => {
   }
 })
 
+test('water that lands on rock never climbs the next rock to reach the pool', () => {
+  // At the right bank of this scene the falls land in front of a second, higher rock.
+  // They used to run up it and end as a white post in the pool behind.
+  const { s, terrain, transit } = water('Milkweed at Noon'), contact = new RockContact()
+  contact.update(s, terrain, transit(s.flow))
+  const right = landings(contact).filter(({ lane }) => lane > contactLanes / 2)
+  assert.ok(right.length > 5)
+  for (const { lane } of right) assert.ok(contact.runs[4 * lane] < .6, `lane ${lane} runs ${contact.runs[4 * lane]} m`)
+})
+
 test('modulating spray leaves terrain and contacts in place, including across bypass', () => {
   const { s, terrain, transit } = water('Jog Falls')
   const falling = transit(s.flow), contact = new RockContact()
