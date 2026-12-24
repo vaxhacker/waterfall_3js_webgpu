@@ -9,7 +9,7 @@ struct DeerLook {
   body:vec4f, // breath, place of the body
   atlas:vec4f, // the joint of neck and skull on the standing animal, size of the head
   ring:vec4f, // up the neck at the ring, and how far along it the ring lies from the atlas
-  spare:array<vec4f,2>, // for the coat
+  spare:array<vec4f,2>, // height at the withers and size of the skull, as modelled
 }
 struct DeerHerd {
   bones:array<array<mat3x4f,31>,9>,
@@ -37,8 +37,8 @@ struct DeerIn {
   @location(2) lay:vec4f, // which way the hair lies, and how long it is
   @location(3) joints:vec4u,
   @location(4) shares:vec4f,
-  @location(5) skin:vec4f, // what it is, shade in creases, thinness, spare
-  @location(6) own:f32,
+  @location(5) skin:vec4f, // what it is, shade in creases, dark and white markings
+  @location(6) own:f32, // metres down from the spine
   @builtin(instance_index) id:u32,
 }
 struct Deer {
@@ -48,11 +48,12 @@ struct Deer {
   @location(2) rest:vec3f, // the same point on the standing animal, where markings are fixed
   @location(3) restNormal:vec3f,
   @location(4) lay:vec4f, // in the world, with the length in metres
-  @location(5) skin:vec4f, // shade in creases, thinness, spare, a part's own number
-  @location(6) @interpolate(flat) info:vec2u, // deer, what it is
+  @location(5) skin:vec4f, // shade in creases, dark, white, metres down from the spine
+  @location(6) restLay:vec3f,
+  @location(7) @interpolate(flat) info:vec2u, // deer, what it is
 }
 // Everything a painter needs, and what it hands back.
-struct DeerSpot { p:vec3f, n:vec3f, view:vec3f, rest:vec3f, restNormal:vec3f, lay:vec4f, skin:vec4f, kind:u32, id:u32, pixel:f32 }
+struct DeerSpot { p:vec3f, n:vec3f, view:vec3f, rest:vec3f, restNormal:vec3f, restLay:vec3f, lay:vec4f, skin:vec4f, kind:u32, id:u32, pixel:f32 }
 struct DeerPaint {
   color:vec3f, n:vec3f, rough:f32, open:f32,
   wrap:f32, // how far light creeps around it
@@ -78,7 +79,7 @@ fn deerBent(v:DeerIn)->vec3f{
   let p=warp(deerBent(v));
   let n=normalize(vec4f(v.normal.xyz,0.)*m);
   let lay=normalize(vec4f(v.lay.xyz,0.)*m);
-  return Deer(clip(p),p,n,v.p,v.normal.xyz,vec4f(lay,v.lay.w*.16),vec4f(v.skin.yzw,v.own),vec2u(v.id,u32(v.skin.x*255.+.5)));
+  return Deer(clip(p),p,n,v.p,v.normal.xyz,vec4f(lay,v.lay.w*.16),vec4f(v.skin.yzw,v.own),v.lay.xyz,vec2u(v.id,u32(v.skin.x*255.+.5)));
 }
 @vertex fn deerSun(v:DeerIn)->@builtin(position) vec4f{
   return g.light*vec4f(warp(deerBent(v)),1.);
@@ -95,7 +96,7 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let pixel=max(length(dpdx(v.rest)),length(dpdy(v.rest)))*g.sampling.x;
-  let spot=DeerSpot(v.p,normalize(v.normal),view,v.rest,normalize(v.restNormal),v.lay,v.skin,v.info.y,v.info.x,pixel);
+  let spot=DeerSpot(v.p,normalize(v.normal),view,v.rest,normalize(v.restNormal),normalize(v.restLay),v.lay,v.skin,v.info.y,v.info.x,pixel);
   var paint:DeerPaint;
   if(spot.kind==DEER_HORN){paint=deerHoof(spot);}
   else if(spot.kind==DEER_ANTLER){paint=deerAntler(spot);}

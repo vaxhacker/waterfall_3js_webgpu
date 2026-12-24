@@ -1,0 +1,46 @@
+import { barrelOf, pastRing } from './deer-body'
+import { rigOf, type Animal, type Point3 } from './deer-rig'
+
+/** What the coat shows at a point of the standing animal: white, dark, and how
+ * far down from the spine it lies, in metres. deer-coat.wgsl has the colors. */
+export interface Marking { white: number; dark: number; down: number }
+
+const smooth = (lo: number, hi: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - lo) / (hi - lo)))
+  return t * t * (3 - 2 * t)
+}
+const { max, min, abs, hypot } = Math
+
+/** Markings lie on the animal and not on its muscles: `n` is the skin's
+ * direction over a hand's breadth, so that no rib or shoulder gets a color. */
+export function markingsOf(animal: Animal) {
+  const { at, build: { upper: [wide, deep, long], trunk } } = rigOf(animal), barrel = barrelOf(animal), past = pastRing(animal)
+  const hip = at.thighL, pin: Point3 = [hip[0] - .03 * wide, hip[1] - .01 * deep, hip[2] - .13 * long], elbow = at.forearmL, hock = at.shankL, knee = at.cannonL
+  const red = animal.kind === 'Red deer', fallow = animal.kind === 'Fallow deer', first = trunk[0]![0], [tx, ty, tz] = at.tail1
+  return ([px, y, z]: Point3, [nx, , nz]: Point3): Marking => {
+    const x = abs(px), out = px < 0 ? -nx : nx, { middle, half, above, below } = barrel(max(first, z))
+    const up = (y - middle) / (y > middle ? above : below), across = x / half, turn = Math.atan2(up, across) / (Math.PI / 2)
+    const down = (1 - turn) * Math.PI / 4 * (half + (y > middle ? above : below))
+    const body = smooth(1.5, 1.15, hypot(up, across)) * smooth(first - .06, first + .02, z)
+    const tail = smooth(tz + .015, tz - .015, z) * smooth(ty + .02, ty - .02, y) * smooth(.075, .05, x) * smooth(pin[1] - .27 * deep, pin[1] - .2 * deep, y)
+
+    // White below, from between the forelegs to the groin, highest at the fold of the flank.
+    const groin = smooth(.02 * long, -.2 * long, z), belly = body * smooth(-.5 + .22 * groin, -.72 + .2 * groin, turn) * smooth(at.armL[2] + .03 * long, elbow[2], z)
+    // And inside the legs, less and less toward hock and knee.
+    const inside = smooth(.15, .75, -out) * smooth(.02, .05, x)
+    const behind = inside * smooth(0, -.12 * long, z) * smooth(hock[1] - .06, hock[1] + .12 * deep, y) * smooth(hip[1] - .05, hip[1] - .16 * deep, y)
+    const before = inside * smooth(.05 * long, .12 * long, z) * smooth(knee[1] - .02, knee[1] + .12 * deep, y) * smooth(elbow[1] + .1 * deep, elbow[1] - .02, y)
+    // The seat: a narrow white edge on a white-tail, a patch that reaches over the tail on the others.
+    const spot = hypot(x / (red ? .115 * wide : .095 * wide), (y - pin[1] + (red ? .02 : .055) * deep) / ((red ? .15 : .13) * deep))
+    const seat = smooth(1.15, .85, spot) * smooth(.15, .6, -nz)
+    const slit = smooth(.85, .98, -nz) * smooth(hip[1] - .3 * deep, hip[1] - .2 * deep, y) * smooth(pin[1] + .03, pin[1] - .03, y) * smooth(.09 * wide, .05 * wide, x)
+    const under = tail * max(smooth(-.1, .5, nz), smooth(.018, .028, x))
+    const white = red || fallow ? max(.8 * belly, .55 * behind, .4 * before, seat * (1 - tail), fallow ? under : 0) : max(belly, behind, .8 * before, slit, under)
+
+    // The back is darker than the flanks, and darkest along the spine.
+    const spine = body * smooth(.86, .98, turn), back = body * smooth(.25, .95, turn), neck = smooth(at.neck1[1], at.neck2[1], y) * smooth(-.2, -.8, nz) * smooth(0, .1, -past(px, y, z))
+    const rim = smooth(.5, 0, abs(spot - 1.12) / .3) * smooth(.1, .5, -nz) * (1 - tail) * smooth(.25, .6, x / (.1 * wide))
+    const dark = fallow ? max(.85 * spine, .16 * back, .9 * rim, tail * (1 - under)) : max(.45 * spine, .3 * back, .3 * neck, red ? .55 * rim : 0, .25 * tail * (1 - under))
+    return { white: min(1, white), dark: min(1, dark) * (1 - .8 * white), down }
+  }
+}

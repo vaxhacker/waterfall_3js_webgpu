@@ -66,6 +66,7 @@ export class DeerHerd {
         pose.breath, pose.x, pose.y, pose.z,
         ...atlas, scale,
         ...axis, middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2],
+        rig.at.bladeL[1], rig.skull,
       ], looksAt + lookFloats * i)
       // The head is modelled about its atlas, so its frame is the joint and the way there.
       const m = this.data.subarray(i * poseFloats + 12 * jointIndex.head)
