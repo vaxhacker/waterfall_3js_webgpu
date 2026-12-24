@@ -3,6 +3,7 @@
  * example, apps.ts for the list, and app-feeds.ts for what an app can need.
  */
 import type { Settings } from '../sim/settings'
+import type { Heading } from './app-directory'
 import type { AppNeeds } from './app-feeds'
 import type { InstrumentSpec } from './instrument-catalog'
 
@@ -12,7 +13,7 @@ import type { InstrumentSpec } from './instrument-catalog'
 export interface AppDefinition extends InstrumentSpec {
   id: string
   /** The heading in the Apps menu that it stands under. */
-  heading: string
+  heading: Heading
 
   /** The name of its element. */
   element: `${string}-${string}`

@@ -104,6 +104,12 @@ test('every defined app stands in the menu once, and its element is loaded', asy
   const listed = m.findApps().ids
   assert.equal(new Set(listed).size, listed.length)
   assert.deepEqual([...listed].sort(), Object.keys(m.appDirectory).sort())
+  const headings = new Map(
+    m
+      .findApps()
+      .groups.flatMap((column) => column.flatMap(({ label, ids }) => ids.map((id) => [id, label]))),
+  )
+  for (const { id, heading } of m.definedApps) assert.equal(headings.get(id), heading, id)
   const studios = await readFile('src/ui/instrument-studios.ts', 'utf8')
   const files = await Promise.all(
     [...studios.matchAll(/^import '\.\/(.*)'/gm)].map(([, name]) =>

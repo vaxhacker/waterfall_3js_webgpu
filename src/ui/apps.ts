@@ -33,5 +33,3 @@ export const definedSpecs = each(
 )
 export const definedEntries = each((app): [string, string] => [app.words, app.glyph])
 export const definedNotes = each(({ tags, use, lore }) => ({ tags, use, lore }))
-export const under = (heading: string) =>
-  definedApps.filter((app: AppDefinition) => app.heading === heading).map((app) => app.id)

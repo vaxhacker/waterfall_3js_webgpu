@@ -1,8 +1,8 @@
 import { savedChoices } from '../sim/library-choices'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
-import { definedEntries, under } from './apps'
-import { toolAppIds, toolGlyphs } from './tool-catalog'
+import { definedApps, definedEntries } from './apps'
+import { toolGlyphs } from './tool-catalog'
 import { instruments } from './instrument-catalog'
 
 export const appDirectory = {
@@ -281,31 +281,43 @@ const entries = {
   ],
 } satisfies Record<AppId, [string, string]>
 
-/** Four columns of about the same height, so the wide menu shows every app at once. */
+/** The Apps menu: four columns of about the same height, so the wide menu shows
+ * every app at once. This table decides the order. An app names its heading
+ * itself, and one that isn't listed here yet comes last under it. */
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort', ...under('Water')]],
-    ['Tools', [...toolAppIds, ...under('Tools')]],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Tools', ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed']],
   ],
   [
-    ['Scene', ['boulder', 'growroom', ...under('Scene'), 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
-    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', ...under('Image')]],
-    ['Video', ['bash', 'demo', 'julia', 'saver', ...under('Video')]],
+    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
+    ['Video', ['bash', 'demo', 'julia', 'saver']],
   ],
   [
-    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher', ...under('Rhythm')]],
-    ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', ...under('Instruments')]],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', ...under('Voices & drones')]],
-    ['Editors', ['timeline', ...under('Editors')]],
-    ['Timekeeping', ['orbita', ...under('Timekeeping')]],
+    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
+    ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
+    ['Editors', ['timeline']],
+    ['Timekeeping', ['orbita']],
   ],
   [
-    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture', ...under('Soundscape')]],
-    ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit', ...under('Sound design')]],
-    ['Educational', ['encascada', ...under('Educational')]],
-    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface', ...under('System')]],
+    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
+    ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
+    ['Educational', ['encascada']],
+    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
   ],
-] satisfies [string, AppId[]][][]
+] as const
+export type Heading = (typeof columns)[number][number][0]
+
+const listed = new Set<AppId>(columns.flat().flatMap(([, ids]) => ids))
+const unlisted = definedApps.filter(({ id }) => !listed.has(id))
+const menu = columns.map((column) =>
+  column.map(([heading, ids]): readonly [Heading, readonly AppId[]] => [
+    heading,
+    [...ids, ...unlisted.filter((app) => app.heading === heading).map(({ id }) => id)],
+  ]),
+)
 
 export const appGlyph = (id: AppId) => entries[id][1]
 export function savedApps(data: string | null) {
@@ -314,7 +326,7 @@ export function savedApps(data: string | null) {
 
 // Share exact #tags, word prefixes and spelling normalization with scenes.
 // Include the published group names even when editor ownership differs.
-const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
+const index = new Map(menu.flatMap(column => column.flatMap(([group, ids]) =>
   ids.map(id => {
     const { title, group: family } = appDirectory[id]
     const { tags, use } = appNotes[id]
@@ -324,7 +336,7 @@ const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
 export function findApps(query = '', favorites?: ReadonlySet<AppId>) {
   const { words, matches } = searchQuery(query)
   const exact = words && appIds.some(id => index.get(id)?.title === words)
-  const groups = columns
+  const groups = menu
     .map((column) =>
       column
         .map(([label, ids]) => ({

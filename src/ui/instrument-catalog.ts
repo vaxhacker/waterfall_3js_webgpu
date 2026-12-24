@@ -121,7 +121,8 @@ export const instruments = {
   wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
-  ...definedSpecs,
+  opium: definedSpecs.opium,
+  frondz: definedSpecs.frondz,
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
@@ -194,6 +195,7 @@ export const instruments = {
     title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
     keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
   },
+  ...(definedSpecs as object), // an app without a place above comes last
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
