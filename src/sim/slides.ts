@@ -1,5 +1,6 @@
 import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
+import { hasLakeCliff } from './lake-cliff'
 import { slideHolds } from './rock-slide'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
@@ -61,6 +62,10 @@ const pictureKeys = keys.filter(key => !windows.has(key))
 const lasting = new Set<string>([...keys.filter(assignable), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
+/** A scene that is changed in a blend. A lake cliff is cut for its falls, and a
+ * blend moves the water and not the rock, whoever moves it. */
+export const editUnderway = (s: Settings, patch: Partial<Settings>): Settings =>
+  hasLakeCliff(s) ? Object.assign(copySettings(s), patch) : { ...s, ...patch }
 /** These belong to the person watching, whatever scene comes. */
 const personal = new Set<string>(['audioLevel', 'quality', 'hdr', 'size'])
 const water = new Set<Parameter>([
@@ -334,7 +339,7 @@ export class SlideTrack {
     // An edit that moved the oscillators' clock starts their feedback again.
     const edit = (s: Settings, patch: Partial<Settings>) => {
       if (!Object.keys(patch).length) return s
-      const next = { ...s, ...patch }
+      const next = p.blend ? editUnderway(s, patch) : { ...s, ...patch }
       return patch.lfoClock ? next : carryFeedback(s, next)
     }
     if (Object.keys(to).some(key => key !== 'lfoClock' && !personal.has(key))) p.authored ??= p.to

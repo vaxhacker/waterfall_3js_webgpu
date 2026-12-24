@@ -106,7 +106,7 @@ import {
   type Tour,
   withFollow,
 } from './sim/tours'
-import { carried, defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
+import { carried, defaultSlides, editUnderway, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, isListed, keepFollow, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
@@ -1418,6 +1418,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (frame.authored) {
         this.inputScene.edited = true
         this.loadedScenes.set(this.inputScene, frame.authored)
+        // A lake cliff arrived with the rock of the scene as it was made.
+        this.lab.settle()
       }
       this.destination = null
       this.upcoming = undefined
@@ -2313,13 +2315,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (track.active && this.fromOthers) this.sceneOwner.shared = true
     this.edits.duringTour(this.settled(before), this.settled(settings))
     if (cameraMoves.some((key) => settings[key] !== before[key])) this.inputScene.steered = true
-    this.newRock ||= lab.stage.renderer?.matches(settings) === false
     lab.settings = settings
     if (track.active) {
       const change: Record<string, unknown> = {}
       for (const key of settingNames) if (settings[key] !== before[key]) change[key] = settings[key]
-      lab.settings = track.take(change) ?? settings
+      lab.settings = track.take(change) ?? carryFeedback(settings, editUnderway(before, settings))
     }
+    this.newRock ||= lab.stage.renderer?.matches(lab.settings) === false
   }
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
