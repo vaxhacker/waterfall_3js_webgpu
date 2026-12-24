@@ -33,7 +33,7 @@ fn lichenKindAt(p:vec3f,n:vec3f,ground:f32)->u32{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let place=mossGround(v.p,n);
   let cover=moss.crust.x*v.ground.y*v.ground.x;
-  let hold=mossHold(v.p,n,.86*place.y,.0,cover*1.15,61.);
+  let hold=crustHold(v.p,n,place.y,cover);
   if(hold<=0.){discard;}
   let kind=lichenKindAt(v.p,n,place.y);
   let damp=g.fx.x*max(g.weather.z*.83,1.-smoothstep(.0,.3,v.p.y-poolStage()));
