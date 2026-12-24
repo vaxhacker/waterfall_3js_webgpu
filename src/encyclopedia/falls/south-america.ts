@@ -486,7 +486,7 @@ const sanRafael: Fall = {
     {
       title: 'A plug in a valley',
       text: [
-        'Long ago lava had run across the valley and dammed the Coca. The river filled the space behind the dam with loose sediment, and then ran over the top and down the far side. So the fall was 144 m of hard rock holding up many kilometers of loose valley. Geologists call such a step [grade control](knickpoint). It is a door with a great deal leaning on it.',
+        'Thousands of years ago lava from the volcano Reventador ran across the valley and dammed the Coca. The river filled the space behind the dam with loose sediment, and then ran over the top and down the far side. So the fall was 144 m of hard rock holding up many kilometers of loose valley. Geologists call such a step [grade control](knickpoint). It is a door with a great deal leaning on it.',
         'When the river got underneath, the step did not disappear. It let go of the lava and set off upstream.',
       ],
     },
@@ -494,7 +494,7 @@ const sanRafael: Fall = {
       title: 'Uphill at tens of meters a day',
       text: [
         'At first the edge moved tens of meters a day. In three years it covered almost 13 km, and side streams that had lost their level began to cut back too. About 500 million tonnes of valley went down the river in that time and lie tens of meters deep below the old fall. It is among the largest loads of the kind in modern times.',
-        'The Kichwa along the river below were hit hard. On 7 April 2020 two pipelines broke where it was eating its banks, and about 15,000 barrels of oil went into the Coca and the Napo. The federations FCUNAE and CONFENIAE took the state and the oil companies to court. They said that 120,000 people had lost their water.',
+        'On 7 April 2020 two pipelines broke where the river was eating its banks, and about 15,000 barrels of oil went into the Coca and the Napo.',
         'Nineteen kilometers above the old fall stands the intake of Coca Codo Sinclair, the power station that makes about 30 percent of the electricity of Ecuador. A dike meant to slow the erosion partly gave way in a flood on 21 May 2026. The day before, the edge had stood 3.6 km from the intake.',
       ],
     },
@@ -524,6 +524,7 @@ const sanRafael: Fall = {
     { title: 'Tres crecidas extremas del río Coca marcan el avance de la erosión (31 May 2026)', publisher: 'Expreso (Guayaquil)', url: 'https://www.expreso.ec/economia-y-negocios/tres-crecidas-extremas-rio-coca-marcan-avance-erosion-amenaza-coca-codo-sinclair-283952.html' },
     { title: 'Erosión regresiva del río Coca se aproxima a Coca Codo Sinclair', publisher: 'El Comercio (Quito)', url: 'https://www.elcomercio.com/actualidad/negocios/erosion-regresiva-rio-coca-hidroelectrica-coca-codo-sinclair-abril-2025-ecuador/' },
     { title: 'Indigenous peoples launch a lawsuit over the oil spill', publisher: 'Amazon Frontlines, with FCUNAE and CONFENIAE', url: 'https://amazonfrontlines.org/chronicles/oil-spill-lawsuit-ecuador/' },
+    { title: 'Why did Ecuador’s tallest waterfall suddenly disappear? (March 2020)', publisher: 'Mongabay', url: 'https://news.mongabay.com/2020/03/why-did-ecuadors-tallest-waterfall-suddenly-disappear/' },
   ],
 }
 
@@ -531,7 +532,7 @@ const tequendama: Fall = {
   id: 'tequendama',
   title: 'Tequendama Falls',
   subject: 'falls',
-  summary: 'A sacred fall of the Muisca near Bogotá whose height has been argued over since 1735.',
+  summary: 'The way out for the water of Bogotá’s high plain, its height argued over since 1735.',
   place: 'Soacha, Cundinamarca, Colombia',
   region: 'south-america',
   at: [4.575, -74.293],
@@ -545,27 +546,20 @@ const tequendama: Fall = {
       title: 'Humboldt throws stones',
       text: [
         'On 27 August 1801 Alexander von Humboldt stood at the edge with a chronometer and had stones thrown in. One person called “tac” when a stone passed the lip and again when it hit the bottom. They did it more than 15 times. The mean was 6.4 seconds. Humboldt thought that the stones, which had to be thrown clear of the cliff, had come down too slowly, called it 6, and wrote down 91 toises, or 177 m.',
-        'It was the best try so far. The French explorer Pierre Bouguer had put the falls at 200 to 300 toises around 1735, which is 389 to 584 m. That went into a Dutch book, was mangled in translation, and reached Immanuel Kant in Königsberg, who never left home and passed Tequendama on as the highest fall in the world. José Celestino Mutis had made it 214 m and the engineer Domingo Esquiaqui 222, in 1790. Humboldt looked through Esquiaqui’s figures and noted that one angle had been smaller than a degree, taken with an instrument that could be wrong by half of one. The world record Humboldt called quite unfounded, and added that no other fall of such a height threw down so much water.',
+        'It was the best try so far. The French explorer Pierre Bouguer had put the falls at 200 to 300 toises around 1735, which is 389 to 584 m. For a time Tequendama passed for the highest fall in the world. José Celestino Mutis had made it 214 m and the engineer Domingo Esquiaqui 222, in 1790. Humboldt looked through Esquiaqui’s figures and noted that one angle had been smaller than a degree, taken with an instrument that could be wrong by half of one. The world record he called quite unfounded.',
         'Then Baron Gros and Colonel Joaquín Acosta let down a weight on a line and got 146 m. The newer surveys say 139 and 157. In 2016 three scientists of the national university went back over all of it. They found that even now somebody would have to climb down 100 m of cliff on a rope to hold the mirror for the laser.',
       ],
     },
     {
-      title: 'Bochica’s staff',
+      title: 'Where the plain drains',
       text: [
-        'The high plain of Bogotá was the country of the Muisca, and the falls are where its water gets out. In their story, as the historian Nelson Osorio tells it, Huitaca called up storms that drowned the plain. Bochica, the teacher who had shown the people how to farm and weave, turned her into an owl. The water stayed, so Bochica struck the wall of rock with a golden staff, and it went out here.',
-      ],
-    },
-    {
-      title: 'The hotel',
-      text: [
-        'In 1894 Harry Warner crossed the gorge on a tightrope. From 1923 to 1927 a house of five floors went up on the edge opposite the falls, part railway stop and part hotel, with 12 rooms and a ballroom. For a time it was the first place to go from the capital. Then came years of political violence, and then the smell. The river takes in the waste water of Bogotá before it gets here. The hotel closed, bromeliads grew on the roof, and people began to tell ghost stories about it. It has been a museum since the 2010s, run by a foundation that also keeps 14 hectares of native forest next door. Camera traps there have found 26 kinds of mammal.',
+        'The high plain of Bogotá has one way out for its water, and this is it. The plain was the country of the Muisca. In their story, as the historian Nelson Osorio tells it, Bochica struck the wall of rock with a golden staff to let out a flood, and it went out here.',
       ],
     },
     {
       title: 'One cubic meter a second',
       text: [
-        'Power stations have taken water from the river above the falls since 1900. By the foundation’s account the license in force in 2019 let the company take 34 m³/s and made it leave one. The Council of State had ordered in 2014 that the river be cleaned up, and on 20 November 2019 the falls were made a Natural Heritage of Colombia.',
-        'Something small and tough came from this rock as well. Humboldt and Aimé Bonpland collected a river-weed here, the first Marathrum known to science. These plants flower and yet live glued to the stone in falls and rapids. The red of [Caño Cristales](cano-cristales) is a relative.',
+        'Power stations have taken water from the river above the falls since 1900. By the account of the foundation that looks after the house on the edge, the license in force in 2019 let the company take 34 m³/s and made it leave one. What does come over has been through Bogotá first, and smells of it. On 20 November 2019 the falls were made a Natural Heritage of Colombia.',
       ],
     },
   ],
@@ -593,7 +587,6 @@ const tequendama: Fall = {
     { title: 'La historia desconocida del salto de Tequendama', publisher: 'Semana', url: 'https://www.semana.com/sostenibilidad/articulo/la-verdadera-historia-del-salto-de-tequendama--noticias-colombia-hoy/692535/' },
     { title: 'SOS por posible desaparición de Salto del Tequendama (2019)', publisher: 'La FM', url: 'https://www.lafm.com.co/actualidad/salto-del-tequendama-podria-secarse-134152' },
     { title: 'Designan al Salto de Tequendama como Patrimonio Natural de Colombia (20 November 2019)', publisher: 'El Espectador', url: 'https://www.elespectador.com/ambiente/designan-al-salto-de-tequendama-como-patrimonio-natural-de-colombia-article-892103/' },
-    { title: 'Las plantas que esconden en su ADN los cambios de los ríos de Colombia', publisher: 'El Espectador', url: 'https://www.elespectador.com/ambiente/blog-el-rio/las-plantas-que-esconden-en-su-adn-los-cambios-de-los-rios-de-colombia/' },
   ],
 }
 
@@ -623,15 +616,14 @@ const mocona: Fall = {
     {
       title: 'Now you see it',
       text: [
-        'A fall that is 5 to 12 m high and stands in a river can be drowned. When the Uruguay rises, the crack fills to the brim and then the shelf goes under, and what is left is a wide brown river with a rough line down the middle. In a wet year that lasts for days on end.',
-        'Since 2010 there is a second hand on the tap. The Foz do Chapecó dam, upstream in Brazil, opens its gates when power is wanted, and about twelve hours later the water is here. A mayor on the Argentine side has seen the falls go from five meters to two in a few hours. In July 2024 people in the trade complained that the falls could only be seen at night. Sundays and Mondays are said to be the best days, probably because Brazil uses less power at the weekend.',
+        'A fall that is 5 to 12 m high and stands in a river can be drowned. When the Uruguay rises, the crack fills to the brim and then the shelf goes under, and what is left is a wide brown river with a rough line down the middle. In a wet year that lasts for days on end. The falls are at their highest when the river is low.',
+        'Since 2010 there is a second hand on the tap. The Foz do Chapecó dam, upstream in Brazil, opens its gates when power is wanted, and about twelve hours later the water is here. The falls can go from five meters to two in a few hours. In 2018 the two sides agreed that the dam would hold the river down on Fridays and Saturdays. In 2024 the tourism office at El Soberbio said that this was not kept, and that the falls could only be seen at night. Ask before you go.',
       ],
     },
     {
-      title: 'Two parks, two names',
+      title: 'Two names',
       text: [
-        'In Brazil it is the Salto do Yucumã, in the Turvo state park, a forest reserve since 1947 and a park since 1954. The park lists jaguar, puma, tapir, harpy eagle and more than 290 kinds of bird, and at least 95 of its species are threatened. In Argentina it is Moconá. The owner of the bank, Juan Alberto Harriet, gave the province 999 hectares with the falls in 1967, and they have been a park since 1991. The forest behind is the Yabotí reserve, where a path of 62 km, the Guaraní Footprint, joins the villages of the Guaraní.',
-        'Both names are Guaraní. The guides translate Moconá as “the one that swallows everything” and Yucumã as “the great roarer”.',
+        'In Brazil it is the Salto do Yucumã, in the Turvo state park. In Argentina it is Moconá, in a provincial park of that name. Both names are Guaraní. The guides translate Moconá as “the one that swallows everything” and Yucumã as “the great roarer”.',
       ],
     },
   ],
@@ -680,21 +672,20 @@ const fumaca: Fall = {
       title: 'Smoke',
       text: [
         'The stream at the top is a thin one. It leaves an overhanging cliff and has 340 m of air under it. Somewhere on the way it stops being a stream. First it frays, then it is [spray](spray), and then the wind that climbs the wall of the canyon takes over. On a good day the falls go up. The mist comes back over the edge and wets the plants there, and the people who have lain down to look.',
-        'Lying down is the custom, and a wise one, because the gusts at the edge are strong. In the dry months there may be no water at all. After heavy rain it is a proper fall for a few days, wide and loud.',
+        'Lying down is the custom, and a wise one, because the gusts at the edge are strong. The stream is small and starts close by, so it follows the rain. Most of that falls between November and February. In the dry months there may be no water at all.',
       ],
     },
     {
-      title: 'The pilot’s detour',
+      title: 'The name',
       text: [
-        'In 1960 George Glass, a bush pilot who carried people for a Presbyterian mission, flew out of the way over these mountains and saw a cloud standing among the cliffs. Under the cloud was a waterfall. At first it was called Glass Falls. The people of the valley had known it all along. The name that won is Fumaça, smoke.',
-        'Diamonds were found in the conglomerate of these plateaus in 1844, and for some thirty years the place was full of miners. The stone paths that hikers use were laid by them. The national park dates from 1985.',
+        'Fumaça means smoke. For a time it was Glass Falls, after George Glass, a bush pilot who saw a cloud standing among the cliffs in 1960 and a waterfall under it. The people of the valley had known it all along.',
       ],
     },
     {
       title: 'Was it the tallest?',
       text: [
-        'It was the tallest in Brazil for as long as nobody looked very hard. Then came El Dorado, 353 m, in the far north of the Amazon, and in 2018 a team on ropes measured 450 m at Neblina, in the mountains behind Rio de Janeiro, which almost nobody has seen since nobody is allowed in.',
-        'The figure of 340 m has a story of its own. Travel pages credit it to a group called Cachoeiras Gigantes, which goes around measuring Brazil’s falls. The group’s own table, as printed in 2019, has “no information” in the column for who measured this one.',
+        'It used to be called the tallest in Brazil. Then came El Dorado, 353 m, in the far north of the Amazon, and in 2018 a team on ropes measured 450 m at Neblina, in closed country in the mountains behind Rio de Janeiro.',
+        'Travel pages credit the figure of 340 m to a group called Cachoeiras Gigantes, which measures Brazil’s falls. The group’s own table, as printed in 2019, has “no information” in the column for who measured this one.',
       ],
     },
   ],
@@ -721,7 +712,6 @@ const fumaca: Fall = {
     { title: 'Cachoeira da Fumaça, Chapada Diamantina', publisher: 'Viagens e Caminhos', url: 'https://www.viagensecaminhos.com/cachoeira-da-fumaca/' },
     { title: 'As 15 maiores cachoeiras do Brasil', publisher: 'Viagens e Caminhos, with the Cachoeiras Gigantes project', url: 'https://www.viagensecaminhos.com/as-15-maiores-cachoeiras-do-brasil/' },
     { title: 'Wind lifts water back up at 340 m Cachoeira da Fumaça in Bahia', publisher: 'Mix Vale', url: 'https://www.mixvale.com.br/2026/11/30/wind-lifts-water-back-up-at-340-m-cachoeira-da-fumaca-in-bahia/' },
-    { title: 'Uma cachoeira de quase 400 metros', publisher: 'Catraca Livre', url: 'https://catracalivre.com.br/noticias/uma-cachoeira-de-quase-400-metros-impressiona-porque-o-vento-pode-transformar-sua-queda-em-uma-nuvem-de-goticulas-antes-de-a-agua-atingir-o-fundo-o-parque-baiano-de-152-mil-hectares-que-reune-quase-3/' },
     { title: 'Uma cachoeira de 340 metros vira névoa com o vento', publisher: 'Super Rádio Tupi', url: 'https://www.tupi.fm/entretenimento/ja-tratada-como-a-mais-alta-do-brasil-uma-cachoeira-de-340-metros-vira-nevoa-com-o-vento-antes-de-tocar-o-chao-nesta-regiao-baiana-de-serras-e-noites-frescas/' },
   ],
 }
@@ -743,22 +733,20 @@ const canoCristales: Fall = {
     {
       title: 'Not algae',
       text: [
-        'A botanist once asked on Twitter what gives this river its colors, and 71 percent of 2,612 people said algae. It is a flowering plant. Rhyncholacis clavigera, known here as macarenia, holds on to bare rock in rapids and falls, where hardly any other flowering plant can live. It belongs to the river-weeds, a family that looks like moss, seaweed or lichen, depending on the member, and is none of them.',
-        'Its color depends on the light it gets. It can be green, and where the sun reaches it, pink or a deep red. With yellow sand, black rock and blue water around it that makes the five or seven colors of the tourist board. The plant grows in this corner of Colombia and nowhere else.',
+        'The red in this river is not algae. It is a flowering plant. Rhyncholacis clavigera, known here as macarenia, holds on to bare rock in rapids and falls, where hardly any other flowering plant can live. It grows in this corner of Colombia and nowhere else.',
+        'Its color depends on the light it gets. It can be green, and where the sun reaches it, pink or a deep red. With yellow sand, black rock and blue water around it that makes the five or seven colors of the tourist board.',
       ],
     },
     {
       title: 'The river decides',
       text: [
-        'The plant lives by the level of the water. Its relatives of the genus Marathrum show how. While the river covers them they are green and only grow. When it drops they flower, in the open air. The seeds are a millimeter long. In the wet they make a kind of glue, and they are stuck to the stone within seconds.',
-        'So the season follows the rain. In 2026 it opened on 12 June and was to close in the first week of December, with at most 320 people a day. Sunscreen and insect repellent have to stay behind, because they wash off into the water and harm the plant. When the river falls the park shuts, so that the plant can seed in peace. Now and then somebody tries to get in anyway. In February 2023 it was more than fifty people in one weekend.',
+        'The plant lives by the level of the water, so the show follows the rain. In 2026 the season opened on 12 June and was to close in the first week of December, with at most 320 people a day. Sunscreen and insect repellent have to stay behind, because they wash off into the water and harm the plant. When the river falls the park shuts, so that the plant can seed in peace.',
       ],
     },
     {
       title: 'Old rock, clean water',
       text: [
         'The Macarena is an outlier of the same shield that carries [Angel Falls](angel), and its quartzite is about 1.2 billion years old. Hardly anything dissolves out of it. The water is so clear because it is so poor, and fish are said to be missing altogether. The bed is full of round potholes, drilled by pebbles that the current keeps turning. Two of the walks are called Los Pailones, the big cauldrons, and Salto del Águila, the eagle’s fall.',
-        'The mountains have been a reserve since 1948 and a national park since 1989. In that same year a journalist, Andrés Hurtado García, walked in for hours to take the picture that made the river known. For the next twenty years hardly anybody could follow, because of the war.',
       ],
     },
   ],
@@ -783,10 +771,7 @@ const canoCristales: Fall = {
     { title: 'Develar el encanto de Caño Cristales', publisher: 'Pontificia Universidad Javeriana (Pesquisa)', url: 'https://www.javeriana.edu.co/pesquisa/?p=39062' },
     { title: 'ABC de La Macarena (2026)', publisher: 'Parques Nacionales Naturales de Colombia', url: 'https://www.parquesnacionales.gov.co/wp-content/uploads/2026/06/ABC-LA-MACARENA-2026-2.pdf' },
     { title: 'Caño Cristales 2026: fecha de apertura y requisitos', publisher: 'Calendario de Colombia', url: 'https://www.calendariodecolombia.com/noticia/cano-cristales-2026-anuncian-fecha-de-apertura-y-requisitos-para-visitar-el-rio-de-los-siete-colores-nwi6p0' },
-    { title: 'Fuertes multas a quien visite Caño Cristales (7 February 2023)', publisher: 'Diario Occidente', url: 'https://occidente.co/colombia/fuertes-multas-a-quien-visite-cano-cristales/' },
     { title: 'Caño Cristales', publisher: 'Wondermondo', url: 'https://www.wondermondo.com/cano-cristales/' },
-    { title: 'O rio que vira um tapete vermelho e amarelo', publisher: 'Olhar Digital', url: 'https://olhardigital.com.br/curiosidades/?p=21206' },
-    { title: 'The science behind the river of five colors in Colombia', publisher: 'SlashGear', url: 'https://www.slashgear.com/1420578/science-behind-river-five-colors-colombia/' },
   ],
 }
 
