@@ -746,7 +746,7 @@ const shomyo: Fall = {
   at: [36.5753, 137.5233],
   river: 'Shōmyō',
   height: 350,
-  drop: [96, 126],
+  drop: 126,
   notes: { drop: 'The lowest of the four steps is the highest, 126 m. The third has 92 or 96 m.' },
   kind: 'Tiered, four steps',
   rock: 'Welded tuff',
