@@ -29,6 +29,10 @@ export interface Redwood {
   ground: readonly number[]
 }
 
+/** How far the wood goes on below its foot, in metres, so that no slope and no
+ * branch shows its cut end. A log ends where it ends. */
+export const buried = ({ wood, radius }: Pick<Redwood, 'wood' | 'radius'>) => wood === 'log' ? 0 : wood === 'leader' ? Math.min(.6, radius) : 1.9
+
 interface Spot { x: number; z: number; girth: number; tall: number }
 /** Giants around the falls, the most important first. Between them stays open:
  * the falls, the pool and every place the scenes look from. */

@@ -1,7 +1,7 @@
 import shader from './trunk.wgsl'
 import bake from './trunk-bake.wgsl'
 import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
-import { trunkAt, type Redwood } from './sites'
+import { buried, trunkAt, type Redwood } from './sites'
 
 export const bark: RedwoodImage = {
   label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 1,
@@ -17,8 +17,9 @@ const storeys = [5, 13, 27, 52, 200] as const
 /** Half the bearing that is drawn when only the near side shows. */
 const facing = 1.72
 
-function* lengths({ length, radius }: Redwood) {
-  for (let from = -1.9, i = 0; from < length; i++) {
+function* lengths(tree: Redwood) {
+  const { length, radius } = tree
+  for (let from = -buried(tree), i = 0; from < length; i++) {
     const to = Math.min(length, storeys[i]! * (.35 + .65 * Math.min(1, radius)))
     yield [from, to] as const
     from = to
