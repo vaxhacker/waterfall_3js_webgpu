@@ -21,12 +21,13 @@ export interface Giant {
 /** One log from the right bank into the pool, or across the gorge above the falls. */
 export function fallenGiant(s: Settings, land: Land): Giant | undefined {
   if (s.redwoodLog === 'None' || floorBelow(s)) return
-  const pool = s.redwoodLog === 'In the pool', radius = pool ? .27 * s.redwoodGirth * .5 + .56 : .36 * s.redwoodGirth * .5 + .35
-  // It fell between two giants. The thicker they are, the shorter is what came to lie between them.
-  const root = 8.9 - .45 * Math.max(0, s.redwoodGirth - 4.6)
+  const pool = s.redwoodLog === 'In the pool', radius = pool ? .24 * s.redwoodGirth * .5 + .42 : .36 * s.redwoodGirth * .5 + .35
+  // It fell between two giants and points at the foot of the falls. The thicker they are, the shorter is
+  // what came to lie between them, and the more it turns to pass the first.
+  const thick = Math.max(0, s.redwoodGirth - 4.6), root = 7.6 + .1 * thick, turn = .37 + .08 * thick
   type Place = [x: number, y: number, z: number]
-  const from: Place = pool ? [root, 0, 6.88 - .105 * (root - 1.2)] : [6.4, land(6.4, -5.2) + radius * .8, -5.2]
-  const to: Place = pool ? [1.2, .30 * radius, 6.88] : [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]
+  const from: Place = pool ? [root, 0, 4.3 + (root - 1.6) * turn] : [6.4, land(6.4, -5.2) + radius * .8, -5.2]
+  const to: Place = pool ? [1.6, -.1 * radius, 4.3] : [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]
   // The broken end lies in the water, and the rest as high as the stones under it.
   if (pool) for (let t = .25; t <= 1; t += .05) {
     const ground = land(to[0] + (from[0] - to[0]) * t, to[2] + (from[2] - to[2]) * t)

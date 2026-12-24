@@ -264,6 +264,82 @@ test('trees that were not expected never hold up a frame, and their shaders are 
   renderer.destroy()
 })
 
+test('feet that only the pool shows settle too, and the grove comes to rest', () => {
+  const part = foot.create(), wood = redwoodSites({ ...defaults, redwoods: 6 }, { at: () => 1 }), eye = { x: 0, y: 2, z: 12 }
+  part.grow({ s: defaults, wood, giant: undefined, land: () => 1, sequoia: false, soil: 0 })
+  const seen = { mirror: (x) => x > 0, camera: (x) => x < 0 }
+  let more = true, looks = 0, roots
+  for (; more && looks < 200; looks++) {
+    more = false
+    roots = { mirror: 0, camera: 0 }
+    for (const view of ['mirror', 'camera'])
+      part.aim({ view, eye, pixels: 900, level: 2, sees: seen[view], patience: 1, unfinished() { more = true } }, (pass) => { if (pass === 'root') roots[view]++ })
+  }
+  assert.ok(looks > 2 && looks < 60, `${looks} looks`)
+  assert.ok(roots.mirror > 20 && roots.camera > 20, JSON.stringify(roots))
+})
+
+test('redwoods leave no trace outside the gorge, even where they were still coming up', async () => {
+  const { s, output, rig, sim, renderer } = setup({ ...m.preset(0), redwoods: 12 })
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  for (let i = 0; i < 3; i++) renderer.render(output, rig, sim, s, 0)
+  assert.ok(renderer.growing)
+  renderer.render(output, rig, sim, { ...s, space: 'Orbit' }, 0)
+  assert.equal(renderer.redwoods, undefined)
+  assert.equal(renderer.growing, false, 'and a scene at rest stays at rest')
+  const eye = (redwoods, space, yaw) => {
+    const other = new m.CameraRig()
+    other.frame(s)
+    other.yaw = yaw
+    other.update(1.6, s.fov, 0, { ...s, redwoods, space }, sim.terrain)
+    return other.camera.position.clone()
+  }
+  const aside = (space) => Math.max(...Array.from({ length: 63 }, (_, i) => eye(12, space, i / 10).distanceTo(eye(0, space, i / 10))))
+  assert.ok(aside('Gorge') > .5, 'there it goes around them')
+  assert.equal(aside('Orbit'), 0)
+  renderer.destroy()
+})
+
+test('shadows that are turned on while redwoods stand hold up no frame', async () => {
+  const { s, device, output, rig, sim, renderer } = setup({ ...m.preset(0), redwoods: 5, shadows: false })
+  const { createRenderPipeline, createRenderPipelineAsync } = device, asked = []
+  let release
+  const gate = new Promise((done) => { release = done })
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  const frame = (shadows) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, shadows }, 0)
+    return new Set(device.log.draws.map(([vertex]) => vertex))
+  }
+  let drawn = new Set()
+  for (let i = 0; i < 40 && !drawn.has('redTrunkVS'); i++) drawn = frame(false)
+  device.createRenderPipeline = (spec) => {
+    assert.ok(!/Redwood/.test(spec.label), `a frame waited for ${spec.label}`)
+    return createRenderPipeline(spec)
+  }
+  device.createRenderPipelineAsync = async (spec) => {
+    if (/Redwood/.test(spec.label)) {
+      asked.push(spec.label)
+      await gate
+    }
+    return createRenderPipelineAsync(spec)
+  }
+  for (let i = 0; i < 3; i++) {
+    drawn = frame(true)
+    assert.ok(drawn.has('redTrunkVS'), 'the trees stay')
+    assert.ok(!drawn.has('redTrunkSun') && !drawn.has('redFarSun'))
+  }
+  release()
+  await renderer.looks.pending
+  drawn = frame(true)
+  assert.ok(drawn.has('redTrunkSun') && drawn.has('redFarSun') && asked.length > 10, `${asked.length} passes`)
+  frame(false)
+  assert.ok(frame(true).has('redTrunkSun'), 'the next time they are there at once')
+  renderer.destroy()
+})
+
 test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', async () => {
   const { s, device, output, rig, sim, renderer } = setup()
   const names = new Set([...redwoodPasses.values()].flatMap(({ vertex, sun }) => [vertex, sun ?? vertex]))
@@ -284,7 +360,9 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   assert.ok(frames > 4 && frames < 9, `they come up in ${frames} frames`)
   for (const name of ['redTrunkVS', 'redTrunkSun', 'redFarSun', 'redAirVS']) assert.ok(drawn.has(name), name)
   assert.ok(device.log.live > before)
+  const foggy = device.log.live
   assert.ok(!frame({ redwoods: 5, redwoodFog: 0 }).has('redAirVS'), 'clear air costs nothing')
+  assert.ok(device.log.live < foggy, 'and keeps nothing')
   assert.equal(frame({}).size, 0)
   assert.equal(renderer.redwoods, undefined)
   assert.equal(device.log.live, before)

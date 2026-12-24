@@ -613,6 +613,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       ...sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {},
     })
   }
+  const redwoodShadows = () => [() => warm('redwoodFar', effects.redwoodFar),
+    ...[...redwoodPasses].flatMap(([key, { sun }]) => sun ? [() => warm(`redwood sun ${key}`, redwoodSun(key))] : [])]
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
@@ -709,15 +711,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmRedwoods(sequoia: boolean, shadows: boolean, shaped?: boolean, alone = false) {
       const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start)
       const starts: (() => Promise<unknown> | undefined)[] = redwoodBark()(sequoia).warm(inTurn)
-      for (const [key, { sun, alone: apart }] of redwoodPasses) {
+      if (shadows) starts.push(...redwoodShadows())
+      for (const [key, { alone: apart }] of redwoodPasses) {
         if (apart && !alone) continue
-        if (shadows && sun) starts.push(() => warm(`redwood sun ${key}`, redwoodSun(key)))
         starts.push(() => warm(`redwood ${key}`, redwood(key), shaped))
       }
-      if (shadows) starts.push(() => warm('redwoodFar', effects.redwoodFar))
       if (!alone) starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))
       return variants.spread(starts)
     },
+    /** The same for their shadows alone. */
+    warmRedwoodShadows: () => variants.spread(redwoodShadows()),
     get scanShadow() {
       return effect('scanShadow')
     },

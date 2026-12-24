@@ -119,10 +119,10 @@ export class RedwoodGrove {
   private readonly entries: GPUBindGroupEntry[]
   private readonly hazeLayout: GPUBindGroupLayout
   /** The group of the passes that blend, for the fog it was made with. */
-  private hazy?: { fog: GPUTexture; group: GPUBindGroup }
+  private hazy: { fog: GPUTexture; group: GPUBindGroup } | undefined
   private clearAir?: GPUTexture
   /** The fog between the trunks. */
-  air?: RedwoodAir
+  air: RedwoodAir | undefined
   /** Every trunk as the sun sees it, for shade and shafts beyond the scene's sun map. */
   readonly far: GPUTextureView
   private readonly farMap: GPUTexture
@@ -250,18 +250,23 @@ export class RedwoodGrove {
       return Math.max(Math.abs(u), Math.abs(v)) * lit < lit + radius
     })
   }
-  /** Draw every trunk into the far map. */
-  castFar(cmd: GPUCommandEncoder, scene: GPUBindGroup, pipeline: GPURenderPipeline) {
+  /** Draw every trunk into the far map, or clear it as long as there is no pipeline. */
+  castFar(cmd: GPUCommandEncoder, scene: GPUBindGroup, pipeline?: GPURenderPipeline) {
     const pass = cmd.beginRenderPass({ label: 'Redwoods from the sun', colorAttachments: [],
       depthStencilAttachment: { view: this.far, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } })
-    pass.setPipeline(pipeline)
-    pass.setBindGroup(0, scene)
-    pass.setBindGroup(1, this.shapes)
-    pass.draw(6 * farStrips, this.wood.length)
+    if (pipeline) {
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, scene)
+      pass.setBindGroup(1, this.shapes)
+      pass.draw(6 * farStrips, this.wood.length)
+    }
     pass.end()
   }
   /** Everything within reach of a small picture that looks every way. */
   surround() {
+    const { around } = this.drawn
+    if (around.look[0] === this.revision) return
+    around.look = [this.revision]
     this.collect('around', this.middle.set(0, 2, 0), 200, 1, (x, _y, z, radius) => Math.hypot(x, z) < 40 + radius)
   }
   private collect(view: RedwoodView, eye: Vector3, pixels: number, level: number, sees: (x: number, y: number, z: number, radius: number) => boolean) {
@@ -351,10 +356,15 @@ export class RedwoodGrove {
       pass.drawIndexed(count, instances)
     }
   }
+  /** The fog is gone for good, so its room is free again. */
+  clearFog() {
+    this.air?.destroy()
+    this.air = this.hazy = undefined
+  }
   destroy() {
     this.look.destroy()
     this.farMap.destroy()
-    this.air?.destroy()
+    this.clearFog()
     this.clearAir?.destroy()
     for (const { buffer } of Object.values(this.drawn)) buffer?.destroy()
     for (const { buffer } of this.meshes.values()) buffer.destroy()

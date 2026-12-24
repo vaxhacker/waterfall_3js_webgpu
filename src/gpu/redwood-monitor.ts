@@ -73,6 +73,9 @@ const facing = Math.PI / 2, widest = 4096
 const looks = ['redwoodKind', 'redwoodHeight', 'redwoodGirth', 'redwoodLimbs', 'redwoodCrown', 'redwoodLean', 'redwoodFlare', 'redwoodHollow',
   'redwoodBark', 'redwoodColor', 'redwoodMoss', 'redwoodFerns', 'redwoodFog', 'frost', 'look'] as const satisfies readonly (keyof Settings)[]
 
+/** What the example grows from. Everything else only paints it. */
+const shape = ['redwoodHeight', 'redwoodGirth', 'redwoodLean', 'redwoodHollow', 'redwoodLimbs'] as const satisfies readonly (keyof Settings)[]
+
 /** One redwood as the settings grow it, the same in every scene. */
 function exampleTree(s: Settings, sequoia: boolean): Redwood[] {
   const radius = s.redwoodGirth / 2, height = s.redwoodHeight, top = redwoodTop(1, true), tilt = .045 * s.redwoodLean * (sequoia ? .5 : 1)
@@ -102,8 +105,9 @@ export class RedwoodMonitor {
   private device: GPUDevice | undefined
   private readonly land = new Terrain(new Float32Array(), 0, 1000, -field.y)
   private grove: RedwoodGrove | undefined
-  /** The one tree. The grove grows again for another. */
+  /** The one tree, and the shape it has. The grove grows again for another. */
   private tree: Clearing | undefined
+  private grown = ''
   private fog: { uniform: GPUBuffer; depth: GPUTexture; group: GPUBindGroup } | undefined
   /** What the last picture was drawn for. */
   private key = ''
@@ -141,8 +145,10 @@ export class RedwoodMonitor {
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       this.grove ??= frame.clear()
       const { grove } = this
-      if (!same || !this.tree) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0 }
-      grove.plant(Object.assign(draftFrame(s), { redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', patience.picture, this.tree)
+      const grown = shape.map((name) => s[name]).join()
+      if (!this.tree || grown !== this.grown) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0 }
+      this.grown = grown
+      grove.plant(Object.assign(draftFrame(s), { redwoods: 1, redwoodSeed: 0, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', patience.picture, this.tree)
       const shown = foot ? this.stand(across / down, s.redwoodHeight) : this.stepBack(across / down, metres, left, s.redwoodHeight)
       camera.aspect = across / down
       camera.updateProjectionMatrix()

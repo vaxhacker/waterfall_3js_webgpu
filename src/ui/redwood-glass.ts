@@ -27,8 +27,13 @@ export class RedwoodGlass extends SceneGlass {
       shown: (metres) => { emit(host, 'tree-shown', metres) },
     }
   }
+  /** Where the trunk stands across the box, measured once for each size of it. */
+  private measured = { size: this.size, trunk: .5 }
   private get trunk() {
-    return this.shot === 'foot' ? .5 : (parseFloat(getComputedStyle(this).getPropertyValue('--axis')) - this.offsetLeft) / (this.clientWidth || 1)
+    if (this.shot === 'foot') return .5
+    if (this.measured.size !== this.size) this.measured = { size: this.size,
+      trunk: (parseFloat(getComputedStyle(this).getPropertyValue('--axis')) - this.offsetLeft) / (this.clientWidth || 1) }
+    return this.measured.trunk
   }
   protected override render() {
     return html`<canvas width="1" height="1" role="img" aria-label=${this.label}></canvas>`

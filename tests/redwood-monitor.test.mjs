@@ -71,6 +71,27 @@ for (const redwood of ['foot', 'whole']) test(`the ${redwood} is drawn when the 
   w.end()
 })
 
+test('only another shape makes the example grow again', async () => {
+  const w = window('foot')
+  await first(w)
+  // The feet settle.
+  await w.pictures(4, true)
+  const { tree, grove } = w.monitor, { revision } = grove
+  for (const change of [{ redwoodColor: .9 }, { redwoodBark: .3 }, { redwoodMoss: 1 }, { redwoodFog: 0 }, { frost: 80 }, { redwoods: 9, redwoodSeed: 4 }]) {
+    w.tune(change)
+    await w.pictures(2)
+    assert.equal(w.monitor.tree, tree, JSON.stringify(change))
+    assert.equal(grove.revision, revision, JSON.stringify(change))
+  }
+  for (const change of [{ redwoodHeight: 60 }, { redwoodHollow: 0 }, { redwoodLimbs: 20 }, { redwoodKind: 'Giant sequoia' }]) {
+    const { tree } = w.monitor
+    w.tune(change)
+    for (let i = 0; i < 40 && w.monitor.tree === tree; i++) await w.pictures(1)
+    assert.notEqual(w.monitor.tree, tree, JSON.stringify(change))
+  }
+  w.end()
+})
+
 test('the example is one tree of its own, the same whatever grows in the scene', async () => {
   const seen = []
   for (const patch of [{ redwoods: 0 }, { redwoods: 12, redwoodSeed: 5, redwoodPlace: 'Along the banks' }, { space: 'Klein bottle' }, { mist: 100 }]) {
