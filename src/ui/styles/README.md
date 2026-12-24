@@ -18,6 +18,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Titles of tours | [Fields](tour-intro.css) in the Tour Editor, [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
+| FRONDZ | [Panel](frondz.css), [row of kinds](palm-horizon.css) and [fronds in the wind](wind-fronds.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 | Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), [labels](label-strip.css), [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 
