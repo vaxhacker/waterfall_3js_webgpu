@@ -1929,6 +1929,25 @@ test('an A/B mix with a shared scene in it has the limit of what is kept', async
   }
 })
 
+test('an applied A/B mix is what stays on screen at the next edit', () => {
+  const { shell, lab } = controller()
+  lab.stage.scrub = () => {}
+  const boulders = () => seatKey(seatRocks(lab.settings))
+  for (const position of [0.4, 0.7]) {
+    lab.settings = { ...m.preset(0), rocks: '2BACAAAAAFAAADA' }
+    shell.openMix(m.sceneIndex('Red Maple Pass'))
+    const far = lab.crossfader.slot('B')
+    far.settings = { ...far.settings, rocks: lab.settings.rocks }
+    lab.crossfader.seek(position)
+    shell.syncMix()
+    shell.finishMix('apply')
+    const applied = boulders()
+    assert.ok(applied)
+    shell.change({ detail: { exposure: lab.settings.exposure + 0.01 } })
+    assert.equal(boulders(), applied, `${position}`)
+  }
+})
+
 /** The Tour Editor beside the app, with its events connected as in the page. */
 function editing(made, t) {
   const { shell } = made

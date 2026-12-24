@@ -1168,6 +1168,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
     if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settle())
+    else if (blended && !mix?.coverage) this.lab.settle()
     if (shared) this.inputScene.shared = true
     this.limitVolume()
     if (this.track.active || this.lab.stage.preparing) {
