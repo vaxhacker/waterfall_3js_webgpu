@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
+      export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
     `,
@@ -17,7 +18,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges } = await import(
+const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges, airTime, fallTime, jetReach, jetSection, LIP } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(realFalls.defaults)
 const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
@@ -54,7 +55,7 @@ test('files and links made earlier open and save with the same bytes', async () 
 test('a scene keeps the real falls it was saved with', async () => {
   const changed = {
     ...m.preset(0), realHeight: 60, realLight: .9, realAir: 1.4, realShade: .7, realCoarsen: .3, realGaps: .45, realClumps: .6, realClumpSize: .8, realSurges: .5,
-    surgeSize: 1.4, surgeRate: .6,
+    surgeSize: 1.4, surgeRate: .6, realPace: .8,
     realFootLine: .6, realPlume: 1.2, realVeil: .4, realGlow: .8,
   }
   const text = saved(changed, 0)
@@ -124,6 +125,252 @@ const pushes = (sim) => {
 }
 const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
+
+/** The shaders' own formulas as functions here, so that the tests read the numbers the GPU gets. */
+const wgsl = async (file) => (await readFile(`src/gpu/${file}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '')
+const builtin = {
+  select: (no, yes, when) => (when ? yes : no), mix: (a, b, u) => a + (b - a) * u, fract: (x) => x - Math.floor(x),
+  length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, openWater: () => 1,
+}
+builtin.clamp = (x, a, b) => Math.min(b, Math.max(a, x))
+builtin.smoothstep = (a, b, x) => { const u = builtin.sat((x - a) / (b - a)); return u * u * (3 - 2 * u) }
+const evaluate = (code, names) => new Function(...Object.keys(builtin), ...names, code).bind(null, ...Object.values(builtin))
+/** A whole function of numbers, called with the globals first. */
+const shaderFunction = (text, name) => {
+  const [, args, body] = text.match(new RegExp(`fn ${name}\\(([^)]*)\\)->f32\\s*\\{([^}]*)\\}`))
+  return evaluate(body.replace(/\blet\b/g, 'const'), ['g', ...args.split(',').map((arg) => arg.split(':')[0].trim())])
+}
+/** What one line of a longer function gives its name, with the names it reads passed in. */
+const shaderLine = (text, within, name) => {
+  const from = text.slice(text.indexOf(`fn ${within}(`))
+  const [, value] = from.match(new RegExp(`(?:let|var) ${name}=([^;]*);`))
+  return (g, values) => evaluate(`return ${value}`, ['g', ...Object.keys(values)])(g, ...Object.values(values))
+}
+const vectors = (data) => new Proxy({}, { get: (_, name) => {
+  const [x, y, z, w] = readGlobal(data, name)
+  return { x, y, z, w }
+} })
+/** A running scene and what its shaders get. */
+const stage = (patch) => {
+  const { renderer, device, output, maps, rig, sim, s } = setup(patch)
+  const data = () => {
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, s, 0)
+    return device.log.uniforms.find((u) => u.length === globalsLength)
+  }
+  return { sim, s, data, g: () => vectors(data()), end: () => { renderer.destroy(); maps.destroy(); output.destroy() } }
+}
+const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`)
+const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
+const slowly = { realHeight: 4 * LIP, realPace: 1 }
+
+test('tall falls take their time only when asked to', () => {
+  const s = { ...m.preset(0), realHeight: LIP }
+  const short = airTime(s)
+  assert.equal(short, fallTime(s))
+  assert.equal(airTime({ ...s, realHeight: 60 }), short, 'height alone changes no saved scene')
+  assert.equal(airTime({ ...s, realPace: 1 }), short)
+  const tall = { ...s, ...slowly }
+  near(airTime(tall), 2 * short, 1e-12)
+  assert.equal(fallTime(tall), short, 'the falls are drawn as before')
+  // The falling water counts in its own flights.
+  const [quick, slow] = [new m.Simulation(), new m.Simulation()]
+  run(quick, 60, s)
+  run(slow, 120, tall)
+  near(quick.transit.cycles, slow.transit.cycles, 1e-9)
+})
+
+test('without the slower fall the shaders and files get what they got before', () => {
+  for (const patch of [{ realHeight: 60 }, { realPace: 1 }]) {
+    const { sim, s, g, end } = stage(patch)
+    try {
+      run(sim, 90, s)
+      const { fallPace, cascadePhase, physics } = g()
+      assert.deepEqual(fallPace, { x: cascadePhase.x, y: cascadePhase.y, z: physics.z, w: 1 })
+      assert.equal(sim.transit.snapshot().pace, undefined)
+    } finally { end() }
+  }
+})
+
+test('the slower fall changes nothing the shaders get but the clocks of the falling water', () => {
+  const fields = Array.from(globalsText.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
+  assert.ok(fields.length > 100)
+  const [plain, slow] = [stage({ realHeight: 4 * LIP, realSurges: 1, realPlume: 1 }), stage({ ...slowly, realSurges: 1, realPlume: 1 })]
+  try {
+    const frames = [plain, slow].map(({ sim, s, data }) => { run(sim, 200, s); return data() })
+    const changed = fields.filter((name) => String(readGlobal(frames[0], name)) !== String(readGlobal(frames[1], name)))
+    assert.deepEqual(changed, ['cascadePhase', 'fallPace', 'surgeForm', 'surgeBeat'])
+    const [a, b] = frames.map((data) => vectors(data))
+    assert.equal(a.cascadePhase.x, b.cascadePhase.x, 'the tap keeps its time')
+    near(b.cascadePhase.y, a.cascadePhase.y / 2)
+    near(b.fallPace.y, a.fallPace.y)
+    near(b.fallPace.x, a.fallPace.x / 2)
+    near(b.fallPace.z, 2 * a.fallPace.z)
+  } finally { plain.end(); slow.end() }
+})
+
+test('slower water is as thick, lands as hard and keeps its folds, and the splash keeps its time', async () => {
+  const [common, plunge, nappe, falls, rock] = await Promise.all(['common', 'plunge', 'nappe', 'falls', 'rock-spray'].map(wgsl))
+  const power = shaderFunction(plunge, 'plungePower'), fold = shaderFunction(common, 'foldClock')
+  const speed = shaderLine(nappe, nappe.match(/fn (\w+)\([^)]*\)[^{]*\{[^}]*let speed=length/)[1], 'speed')
+  const incoming = shaderLine(falls, 'waterSpray', 'incoming')
+  const clock = shaderLine(falls, 'sheetPoint', 'clock'), advected = shaderLine(falls, 'sheetPoint', 'advected')
+  const [plain, slow] = [stage({ realHeight: 4 * LIP }), stage(slowly)]
+  try {
+    for (let step = 0; step < 4; step++) {
+      for (const { sim, s } of [plain, slow]) run(sim, 77, s)
+      const [a, b] = [plain.g(), slow.g()]
+      assert.equal(power(b, .9), power(a, .9))
+      for (const t of [.1, .6, 1]) assert.equal(speed(b, { reach: 2, t }), speed(a, { reach: 2, t }))
+      assert.equal(incoming(b, { s: { z: LIP }, rebound: 1 }), incoming(a, { s: { z: LIP }, rebound: 1 }))
+      // As many folds between the lip and the pool, in the vertices and in the pixels.
+      const release = (g, laneTime) => clock(g, { laneTime }), folds = (g, laneTime) => advected(g, { laneTime, clock: release(g, laneTime) })
+      for (const g of [a, b]) for (const t of [0, .3, 1]) near(fold(g, release(g, t)), folds(g, t))
+      near(folds(b, 1) - folds(b, 0), folds(a, 1) - folds(a, 0))
+      // The pulse that lands now left when the water did.
+      near(release(b, 1), b.fallPace.z - b.cascadePhase.x)
+      near(b.fallPace.z, airTime(slow.s))
+      // A drop of the splash is in the same place of its arc.
+      for (const [text, within, more] of [[falls, 'waterSpray', { falling: false, nozzle: false }], [falls, 'materialSpray', { curtain: false, mist: false }], [rock, 'rockBurst', {}]]) {
+        const cycles = (g) => shaderLine(text, within, 'cycles')(g, { shift: 0, water: g.cascadePhase.y, ...more })
+        near(cycles(b), cycles(a))
+      }
+      // One torn off the sheet stays with the water it came from.
+      const water = shaderLine(falls, 'waterSpray', 'water')(b, { shift: 0, share: b.fallPace.w })
+      assert.equal(shaderLine(falls, 'waterSpray', 'cycles')(b, { shift: 0, water, falling: true, nozzle: false }), b.cascadePhase.y)
+      // And one in the air carries the tongue and the pulse it left with.
+      const released = shaderLine(falls, 'waterSpray', 'released'), pulse = falls.match(/let pulse=flowPulse\((g\.cascadePhase\.x\+shift-\(travel[^;]*)\);/)[1]
+      const left = (g, delay) => evaluate(`return ${pulse}`, ['g', 'shift', 'travel', 'delay', 'share'])(g, 0, 1, delay, g.fallPace.w)
+      near(left(b, 0) - left(b, .4), left(a, 0) - left(a, .4))
+      near(released(b, { travel: 1, delay: .4, share: b.fallPace.w, water }), 1 - (b.cascadePhase.y - .4 * fallTime(slow.s) / airTime(slow.s)))
+    }
+  } finally { plain.end(); slow.end() }
+})
+
+test('the river ripples and the flames of lava keep pace with slower falls', async () => {
+  const [falls, lava] = await Promise.all(['falls', 'lava-fire'].map(wgsl))
+  const travel = shaderFunction(falls, 'riverTravel'), flame = shaderLine(lava, 'fallsVent', 't')
+  const [plain, slow] = [stage({ fallDirection: 1, realHeight: 4 * LIP }), stage({ fallDirection: 1, ...slowly })]
+  try {
+    for (const { sim, s } of [plain, slow]) run(sim, 77, s)
+    // A river twice as fast as the jet. How many times faster does a ripple run down than the sheet it lies on?
+    const slide = ({ g }) => {
+      const { fallPace, physics, fluid, cascade, cascadePhase, upstream } = g(), jet = (1.48 + .75 * Math.sqrt(fluid.x / 10.5)) * cascade.z
+      const fast = { fallPace, physics, fluid, cascade, cascadePhase, upstream, inlet: { z: 2 * jet / physics.z } }
+      return fast.inlet.z * fallPace.z / (travel(fast, 0, 0) - travel(fast, 0, 1))
+    }
+    near(slide(plain), 1, .02)
+    // Squeezing the ripples stops at three times, so that they never crowd into lines.
+    near(slide(slow), 4 / 3, .02)
+    const { cascadePhase } = slow.g(), at = (y) => flame({ cascadePhase: { y } }, { r: { y: 0 }, HANG: .3 })
+    near((at(cascadePhase.y + .5) - at(cascadePhase.y) + 1) % 1, .15)
+  } finally { plain.end(); slow.end() }
+})
+
+test('moving the height or the time never jumps, and water never climbs back', async () => {
+  const [common, falls] = await Promise.all(['common', 'falls'].map(wgsl))
+  const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = shaderFunction(common, 'foldClock')
+  const { sim, s, g, end } = stage({ realHeight: 500 })
+  const places = [0, .5, 1]
+  // The time that the pulse passing each place has left the lip, and the folds there.
+  const read = () => { const now = g(); return [...places.map((laneTime) => -clock(now, { laneTime })), ...places.map((laneTime) => -fold(now, clock(now, { laneTime }))), now.cascadePhase.y, now.fallPace.y] }
+  const dt = 1 / 60
+  try {
+    run(sim, 60, s)
+    let last = read()
+    const steps = (count, change, direction = 1) => {
+      for (let i = 0; i < count; i++) {
+        change(i)
+        s.fallDirection = direction
+        run(sim, 2, s)
+        const now = read()
+        now.forEach((value, k) => {
+          const by = (value - last[k]) * direction
+          assert.ok(by > 0 && by < 4 * dt, `clock ${k} moved by ${by} at ${i}`)
+        })
+        last = now
+      }
+    }
+    steps(20, () => { s.realPace = 1 })
+    steps(20, () => { s.realPace = 0 })
+    steps(60, (i) => { s.realPace = 1; s.realHeight = 250 + 243 * Math.sin(i) })
+    steps(30, (i) => { s.realPace = .5 + .5 * Math.sin(1.7 * i) }, -1)
+    steps(30, () => { s.realHeight = 60 })
+    // While paused a slider moves nothing in the air.
+    s.realPace = .2; s.realHeight = 480
+    read().forEach((value, k) => { near(value, last[k], 1e-5) })
+    // Nor does a stopped fall.
+    s.fallDirection = 0
+    run(sim, 30, s)
+    read().forEach((value, k) => { near(value, last[k], 1e-5) })
+  } finally { end() }
+})
+
+test('a file, a link and a photo keep the clocks of a slower fall', async () => {
+  const s = m.validateSettings({ ...m.preset(0), ...slowly, realHeight: 60 })
+  const sim = new m.Simulation(), rig = new m.CameraRig()
+  rig.frame(s)
+  run(sim, 300, s)
+  s.realPace = .4
+  run(sim, 9, s)
+  const now = (from, at = s) => from.transit.paceUniforms(at, from.time, fallTime(at))
+  assert.notEqual(sim.transit.stretch, airTime(s) / fallTime(s), 'caught while it changes')
+  const text = m.sceneJSON(s, rig, sim, 0)
+  for (const file of [text, await m.readShare(new URL(await m.shareURL(text, site)).hash)]) {
+    const opened = new m.Simulation()
+    const { settings } = m.restoreScene(file, new m.CameraRig(), opened)
+    assert.deepEqual(opened.transit.snapshot(), sim.transit.snapshot())
+    assert.deepEqual(now(opened, settings), now(sim))
+    const photo = sim.forkForPhoto()
+    for (const each of [photo, opened]) run(each, 40, settings)
+    assert.deepEqual(now(opened, settings), now(photo))
+  }
+  for (const pace of [[1, 2, 3], 'long', [0, 0, 0, 1], [0, 0, 1, null]]) {
+    const data = JSON.parse(text)
+    data.physics.transit.pace = pace
+    assert.throws(() => m.restoreScene(JSON.stringify(data), rig, sim))
+  }
+})
+
+test('behind the gate a change of pace makes no flash, and the water still adds up', () => {
+  const s = m.validateSettings({ ...m.preset(0), worksEnabled: true, realHeight: 60, realPace: 1, fallDirection: 1 })
+  const sim = new m.Simulation(), rig = new m.CameraRig()
+  rig.frame(s)
+  run(sim, 1500, s)
+  for (const pace of [0, 1, .5, 0]) {
+    s.realPace = pace
+    const before = sim.transit.profile.slice()
+    run(sim, 1, s)
+    sim.transit.profile.forEach((q, i) => { near(q, before[i], .05) })
+    run(sim, 200, s)
+    near(sim.works.residual, 0, 1e-6)
+    const opened = new m.Simulation()
+    m.restoreScene(m.sceneJSON(s, rig, sim, 0), new m.CameraRig(), opened)
+    near(opened.works.residual, 0, 1e-6)
+  }
+})
+
+test('slower water falls along the same curve, and the panels keep its numbers', () => {
+  for (const patch of [{}, { jetLaunch: 100 }, { jetLaunch: 100, gravity: 3 }]) {
+    const s = m.validateSettings({ ...m.preset(0), realHeight: 60, ...patch }), slow = { ...s, realPace: 1 }
+    assert.equal(jetReach(slow), jetReach(s))
+    for (const u of [0, .5, 1]) assert.deepEqual(jetSection(slow, u), jetSection(s, u))
+    const [rows, more] = [s, slow].map((of) => m.equations(of, 0).Waterfall)
+    const extra = more.filter((row) => !rows.some((r) => r.label === row.label))
+    assert.deepEqual(extra.map((row) => row.label), ['True fall time'])
+    near(extra[0].value, airTime(slow), 1e-9)
+    near(more.find((row) => row.label === 'Signed transport').value, s.fallDirection * LIP / airTime(slow), 1e-9)
+    for (const label of ['Flight time', 'Vertical speed at impact', 'Peak return velocity', 'Spray apex above pool']) {
+      const value = (list) => list.find((row) => row.label === label).value
+      assert.equal(value(more), value(rows), label)
+    }
+  }
+})
+
+test('a preset with surges brings the slower fall', () => {
+  // At full speed the fronts pass one spot too often on an upright phone.
+  for (const [name, recipe] of Object.entries(realFallsBank.recipes)) if (recipe.realSurges > 0) assert.equal(recipe.realPace, 1, name)
+})
 
 test('a push sent by hand falls with the water, and reverse lifts it back', () => {
   const sim = new m.Simulation()

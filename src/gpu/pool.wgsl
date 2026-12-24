@@ -101,7 +101,7 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
   let phase=1.18*(1.-g.cascadePhase.y);
   let k=24./sqrt(g.metalFoot.z);
   let omega=sqrt(g.physics.x*k+.001*g.fluid.z*k*k*k/13534.);
-  let frequency=omega*g.cascadePhase.y*g.physics.z*g.waves.y;
+  let frequency=omega*g.fallPace.y*g.physics.z*g.waves.y;
   let blur=(1.-smoothstep(.49,2.4,pixel*k))*smoothstep(.065,.29,pitch);
   let along=at.x/pitch+.5*count;
   var tilt=vec2f(0.);
@@ -138,7 +138,7 @@ fn plungeSurface(p:vec2f,q:vec2f,power:f32,radius:f32,cellSize:f32)->vec3f{
   let fringe=1.-smoothstep(.79,1.09+.14/radius,abs(q.x));
   let wet=fringe*lane.y;
   let fine=1.-smoothstep(.064,.17,cellSize);
-  let roll=smoothCell(vec2f(3.6*along+.57*tongue.y,d*2.36-4.71*g.cascadePhase.y));
+  let roll=smoothCell(vec2f(3.6*along+.57*tongue.y,d*2.36-4.71*g.fallPace.y));
   let turn=.226+.074*tongue.x+.14*(roll-.5);
   let shoulder=exp(-11.4*(d-turn)*(d-turn)/spread);
   let hollow=exp(-37.*d*d/spread);
@@ -167,7 +167,7 @@ fn waveVertex(id:u32)->Pool {
                   heightAt(ij+d.yx,data.x)-heightAt(ij-d.yx,data.x))*(.5*cells);
   let t=g.eye.w;
   let bank=.62*bankAt(ij,.18*cells)+.38*bankAt(ij,.42*cells);
-  let feed=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
+  let feed=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z);
   let stream=sqrt(feed/10.5);
   let delta=landing(coord,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let ring=plungeRing(delta,feed,t);
@@ -529,7 +529,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // the reflected image and transmitted bed meet the true silhouette.
   let meniscus=water*exp(-gap*64.)*(1.-smoothstep(.009,.048,pixel));
   let contact=water*(1.-smoothstep(.0,select(.105,.105+g.pondFrog.x,frog),select(gap,thickness,frog || post)));
-  let t=mix(g.eye.w,1.61*g.cascadePhase.y,g.sugar.w)*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
+  let t=mix(g.eye.w,1.61*g.fallPace.y,g.sugar.w)*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
   // Bend the current around the same contour. Cross-fade two bounded
   // displacements so the flow map cannot stretch with simulation time.
   let current=vec2f(-.33,.49+g.river.x*3.9);
@@ -592,7 +592,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let h=hatContact(p.xz,pixel);
     pads=vec4f(pads.xy+h.xy,max(pads.zw,h.zw));
   }
-  let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z);
+  let discharge=arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z);
   let stream=sqrt(discharge/10.5);
   let radius=landingRadius(stream,g.ice.x,g.impactSpan);
   var silver=vec2f(0.);
