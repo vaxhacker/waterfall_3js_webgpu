@@ -185,5 +185,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'A Measure of Rain': 'Champagne',
 
   // Water that passes for something else
+  'Zebra, Very Close': 'Graphite',
   'The River Practices Its Loops': 'Champagne',
 }

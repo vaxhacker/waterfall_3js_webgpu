@@ -1,5 +1,5 @@
 import type { ReelCue } from './reels'
-import { dissolve, shoot } from './shoot'
+import { cascade, dissolve, shoot } from './shoot'
 
 // The water does impressions. In every scene it looks like something else for
 // as long as you watch: a leaking moon, a sleeping leopard, a folded wing.
@@ -89,6 +89,40 @@ export const scenes = [
     },
     dissolve(13, 4),
     ['cave', 'lamplight', 'spots', 'surges'],
+  ),
+  act(
+    'Zebra, Very Close',
+    'Open highlands · Noon on black rock',
+    'White water, black rock, and you are standing right underneath. It has not noticed you yet.',
+    'Falls',
+    {
+      theme: 'Polar',
+      audioField: 12,
+      audioRoar: 34,
+      audioSpray: 26,
+      audioDrops: 0,
+      audioEuclid: 58,
+      audioRing1Voice: 1,
+      audioRing1Steps: 16,
+      audioRing1Pulses: 3,
+      audioRing1Pitch: -7,
+      audioRing1Level: 84,
+      audioRing2Voice: 3,
+      audioRing2Steps: 16,
+      audioRing2Pulses: 7,
+      audioRing2Pitch: 2,
+      audioRing2Level: 44,
+      audioRing3Voice: 7,
+      audioRing3Steps: 12,
+      audioRing3Pulses: 5,
+      audioRing3Pitch: 5,
+      audioRing3Level: 30,
+      audioHumanize: 12,
+      audioTempo: 92,
+      tempo: 92,
+    },
+    cascade(12, 3),
+    ['noon', 'stripes', 'blue sky', 'surges'],
   ),
 ]
 

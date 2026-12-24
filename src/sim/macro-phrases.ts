@@ -415,4 +415,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   falltime: [36, ['Short drop', 'bring the pool closer and let the waves come faster'], ['Long drop', 'raise the lip and leave the waves in the air']],
   handwriting: [37, ['Tight hand', 'pack the loops close together'], ['Loose hand', 'pull the line out into long waves']],
   inkwell: [37, ['Black ink', 'keep the line as dark as it goes'], ['Blue ink', 'water the ink until its color shows']],
+  skypaint: [36, ['Mustard sky', 'turn the sky past green to mustard'], ['Pink sky', 'turn the sky past violet to pink']],
 }

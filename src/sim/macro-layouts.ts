@@ -2129,4 +2129,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['coat', 'gaps', 'falltime', 'twist', 'rim', 'closeflow', 'channels', 'amber'],
     'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
   ),
+  'Zebra, Very Close': cast(
+    ['gaps', 'skypaint', 'closeflow', 'channels', 'whiteair', 'twist', 'falltime', 'contrast'],
+    'syncopation', { gaps: 'accent', falltime: 'rings', closeflow: 'surge', whiteair: 'hall' },
+  ),
 }
