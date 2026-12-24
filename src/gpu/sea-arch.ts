@@ -1,5 +1,5 @@
 import type { Settings } from '../sim/settings'
-import { bedrock, hash, strata, type Triangle } from './bedrock'
+import { bedrock, hash, strata, type Point, type Triangle } from './bedrock'
 import { bankScale } from './planting'
 
 export interface Boulder { x: number, y: number, rx: number, ry: number, tilt: number }
@@ -70,14 +70,19 @@ export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: bo
     // The face stands as far forward as the boulders did, or stones of the bank
     // would poke through. At the outer edge a shelf would stick out as a blade.
     const proud = q < 1 ? 1 : Math.max(0, Math.min(1, -flat / 2))
-    // Towards the ground the hollows between the shelves fill up, for a leg that
-    // is undercut above the bank seems to hang.
-    const out = shelf.out(level), full = out + Math.max(0, .45 - out) * Math.max(0, Math.min(1, 3 - y / 1.2))
-    const front = z - 1 - (.45 + full) * proud, back = -2.35 - z
+    // Each leg stands on one thick bed, 3 m high and upright. An undercut just
+    // above the bank would make the leg seem to hang.
+    const rise = y - .132 * (X - (X < 0 ? -6.5 : 6.5)), stand = Math.max(0, Math.min(1, (3 - rise) / .25))
+    const out = shelf.out(level) * (1 - stand) + .5 * stand
+    const front = z - 1 - (.45 + out) * proud, back = -2.35 - z
     const deep = Math.max(front, back)
     const p = Math.max(0, flat + .5), r = Math.max(0, deep + .5)
     return Math.sqrt(p * p + r * r) - .5 + Math.min(0, Math.max(flat, deep) + .5)
   }
+  // A pale bed so low would light up the whole foot.
+  const tone = (p: Point, shade: number) => Math.min(shade, 1.15 + 3 * Math.max(0, p[1] - 3))
   const wide = spread(2.6)
-  bedrock(tri, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .24 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z])
+  bedrock((a, b, c, material, shade, ...normals) => {
+    tri(a, b, c, material, [tone(a, shade[0]), tone(b, shade[1]), tone(c, shade[2])], ...normals)
+  }, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .24 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z])
 }
