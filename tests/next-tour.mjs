@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { contrast } from './desktop-ink.mjs'
 
-// The line below the toolbar and its two buttons in Tours, on a touch screen.
-// Without a GPU the tour stands still, so every state holds.
+// The follow action beside Play tour, in the toolbar and in the Tour Editor, on
+// a touch screen. Without a GPU the tour stands still, so every state holds.
 export async function checkNextTour(browser, script) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
   const errors = []
@@ -18,9 +18,12 @@ export async function checkNextTour(browser, script) {
     const app = page.locator('toolbar-fixture')
     const button = (name) => app.getByRole('button', { name, exact: true })
     const option = (name) => app.getByRole('option', { name, exact: true })
-    const says = (words) => page.waitForFunction((words) => document.querySelector('toolbar-fixture').shadowRoot
-      .querySelector('.next-tour [role=status]').textContent.trim() === words, words)
     const focused = (target) => target.evaluate((node) => node.matches(':focus'))
+    const follows = () => app.evaluate(({ tour: { tour: { loop, after } } }) => ({ loop, after }))
+    const inTours = app.locator('tour-library follow-action')
+    const choice = (name, within = inTours) => within.getByRole('button', { name, exact: true })
+    const pressed = (within = inTours) => within.locator('[aria-pressed=true]').innerText()
+    const settings = inTours.getByText('Morph settings', { exact: true })
     await app.evaluate(async (shell) => {
       shell.full = true
       shell.panel = false
@@ -30,99 +33,91 @@ export async function checkNextTour(browser, script) {
       shell.shadowRoot.append(sheet)
     })
 
-    // Without a tour there is nothing to come after.
-    await button('Choose a tour').click()
-    assert.equal(await button('Play after this one').count() + await button('Surprise me').count(), 0)
-    await button('Close tours').click()
+    // Four choices, and nothing more until one of them leads to another tour.
     await app.evaluate((shell) => shell.setTour('tour'))
     await button('Choose a tour').click()
-    assert.ok(await button('Play after this one').isDisabled(), 'that tour is on screen')
-    await option('Moonfall').click()
+    assert.deepEqual(await inTours.locator('.segments button').allInnerTexts(), ['Stop', 'Loop', 'Another tour', 'Random'])
+    assert.deepEqual([await pressed(), await settings.count()], ['Loop', 0])
+    await choice('Stop').click()
+    assert.deepEqual(await follows(), { loop: false, after: undefined })
+    await choice('Random').click()
+    assert.deepEqual([await follows(), await settings.count()], [{ loop: false, after: {} }, 1])
+    assert.equal(await app.locator('tour-preview footer span').first().innerText().then((words) => words.split(' · ')[1]), 'Then random')
 
+    // Another tour asks which one. Cancel changes nothing.
+    await choice('Another tour').press('Enter')
+    const first = await app.evaluate((shell) => shell.tour.tour.name)
+    await app.getByRole('heading', { name: `Which tour follows “${first}”?` }).waitFor()
+    assert.equal(await inTours.count() + await button('Play tour').count(), 0)
+    assert.ok(await focused(button('Cancel')))
+    await button('Cancel').press('Enter')
+    assert.ok(await focused(choice('Random')))
+    await choice('Another tour').click()
+    await option('Moonfall').click()
+    assert.deepEqual(await follows(), { loop: false, after: { tour: 'Moonfall' } })
+    assert.ok(await focused(button('Next tour: Moonfall')))
+    assert.equal(await option(first).getAttribute('aria-selected'), 'true', 'still the tour that was selected')
+
+    // The morph is the usual one until someone opens the settings and moves something.
+    assert.ok(!await inTours.locator('morph-controls').isVisible())
+    await settings.click()
+    const kind = inTours.getByLabel('Change into the next tour')
+    await kind.selectOption('Cascade morph')
+    await inTours.getByRole('slider', { name: 'Out', exact: true }).fill('3')
+    await inTours.getByRole('slider', { name: 'Warp', exact: true }).fill('9')
+    const { after } = await follows()
+    assert.deepEqual([after.tour, after.morph.mode, after.morph.out, after.morph.warp], ['Moonfall', 'Cascade morph', 3, 9])
+
+    // Everything is inside the window and readable.
+    for (const [width, height] of [[320, 640], [390, 844], [600, 900], [844, 390], [1280, 800]]) {
+      await page.setViewportSize({ width, height })
+      const over = await inTours.evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect()
+        return [...node.renderRoot.querySelectorAll('button, summary, transition-fields, morph-controls')].filter((part) => {
+          const box = part.getBoundingClientRect()
+          return box.left < left - 1 || box.right > right + 1 || part.scrollWidth > part.clientWidth + 1 && !part.matches('.tour')
+        }).map((part) => part.textContent.trim() || part.localName)
+      })
+      assert.deepEqual(over, [], `${width} × ${height}`)
+    }
     const faint = []
     for (const theme of ['Lagoon', 'DOS ASCII', 'Windows 95', 'Windows 11', 'Amiga Workbench', 'NeXTSTEP']) {
       await app.evaluate((shell, theme) => shell.setTheme(theme), theme)
-      const targets = ['Present', 'Play after this one', 'Surprise me'].map((name) => [name, button(name)])
+      await inTours.scrollIntoViewIfNeeded()
+      const targets = [...['Stop', 'Another tour', 'Next tour: Moonfall'].map((name) => [name, choice(name)]), ['Morph settings', settings]]
       for (const [name, count, ratio] of await contrast(page, targets))
         if (count < 10 || ratio < 4.5) faint.push(`${theme}: ${name} ${ratio}`)
     }
     assert.deepEqual(faint, [])
+    await button('Close tours').click()
 
-    // The focus goes back to the toolbar, without a tip over the line.
-    const back = async () => {
-      assert.ok(await focused(button('Choose a tour')))
-      await page.waitForTimeout(700)
-      assert.equal(await app.locator('control-tip tip-surface').count(), 0)
-    }
-    await button('Play after this one').press('Enter')
-    await says('Next: Moonfall')
-    await back()
+    // The toolbar opens the same list, and closes it again.
+    const bar = app.locator('.tour-actions').getByRole('combobox', { name: 'Follow action' })
+    assert.equal(await bar.inputValue(), 'Another tour')
+    await bar.selectOption('Loop')
+    assert.deepEqual(await follows(), { loop: true, after: undefined })
+    await bar.selectOption('Another tour')
+    assert.equal(await bar.inputValue(), 'Loop', 'until a tour is picked')
+    await option('After dark').click()
+    assert.equal(await app.locator('tour-library').count(), 0)
+    assert.deepEqual([await follows(), await bar.inputValue()], [{ loop: false, after: { tour: 'After dark' } }, 'Another tour'])
+    assert.ok(await focused(button('Choose a tour')))
+    // A built-in tour keeps it on this device.
+    await app.evaluate((shell) => shell.setTour('idle'))
     await button('Choose a tour').click()
-    await option('The Orchard Above the Storm').click()
-    await button('Play after this one').click()
-    await says('Next: The Orchard Above the Storm')
+    assert.equal(await pressed(), 'Another tour')
 
-    // Close to the toolbar and clear of everything else, with room for a finger.
-    // The way back from something opened stands below it.
-    await app.evaluate(async ({ sharing }) => {
-      sharing.opened = 'Night walk by the river'
-      await sharing.updateComplete
-    })
-    for (const [width, height] of [[320, 640], [360, 740], [375, 667], [376, 740], [390, 844], [475, 900], [476, 900], [600, 900],
-      [810, 900], [811, 760], [844, 390], [1160, 760], [1440, 900]]) {
-      await page.setViewportSize({ width, height })
-      const found = await app.evaluate((shell) => {
-        const box = (query) => (query === 'go-back' ? shell.sharing : shell).shadowRoot.querySelector(query)?.getBoundingClientRect()
-        const text = box('.next-tour span')
-        const cross = box('.next-tour button')
-        const area = { left: text.left, top: Math.min(text.top, cross.top), right: cross.right, bottom: cross.top + 44 }
-        const over = ['.brand', '.mobile-help', '.chooser', '.utilities', '.readouts', '.dock', 'go-back'].filter((query) => {
-          const other = box(query)
-          return other?.width && other.left < area.right && other.right > area.left && other.top < area.bottom && other.bottom > area.top
-        })
-        return { over, back: box('go-back').height > 40, inside: area.left >= 0 && area.right <= innerWidth, named: text.width > 80, wide: cross.width >= 44 }
-      })
-      assert.deepEqual(found, { over: [], back: true, inside: true, named: true, wide: true }, `${width} × ${height}`)
-    }
-    await button('Keep the opened scene').click()
-
-    // A finger just below the cross still meets it. The keyboard stays in the toolbar.
-    const cross = await button('Cancel next tour').boundingBox()
-    await page.touchscreen.tap(cross.x + 22, cross.y + cross.height + 6)
-    await says('')
-    assert.equal(await button('Cancel next tour').count(), 0)
-    await back()
-    await button('Choose a tour').click()
-    await button('Surprise me').click()
-    await says('Next: Surprise')
-
-    // An open editor lets go of a tour that ends, although its player goes on.
-    await app.evaluate(async (shell) => {
-      await shell.setTour('tour')
-      shell.timelineOpen = true
-    })
-    await button('Choose a tour').click()
+    // The Tour Editor has the same control for its draft.
+    await button('Edit tour').click()
+    const editor = app.locator('tour-editor'), draft = editor.locator('follow-action')
+    await draft.waitFor()
+    assert.equal(await pressed(draft), 'Another tour')
+    await choice('Next tour: After dark', draft).click()
     await option('Moonfall').click()
-    await button('Play after this one').click()
-    const editor = app.locator('tour-editor')
-    await editor.getByRole('button', { name: 'Pause tour', exact: true }).waitFor()
-    const pass = () => app.evaluate((shell) => {
-      shell.tour.seek(shell.tour.tour.cues.length - 1)
-      shell.tour.depart()
-      shell.requestUpdate()
-    })
-    await pass()
-    await editor.getByRole('button', { name: 'Play tour', exact: true }).waitFor()
-
-    // Presenting, the line also names the tour that starts.
-    await app.evaluate((shell) => shell.setTour('manual'))
-    await button('Choose a tour').click()
-    await button('Surprise me').click()
-    await says('Next: Surprise')
-    const name = await app.evaluate((shell) => shell.tour.follow.tour.name)
-    await pass()
-    await says(name)
-    await says('Next: Surprise')
+    assert.deepEqual(await editor.evaluate(({ draft }) => draft.after), { tour: 'Moonfall' })
+    assert.ok(await focused(choice('Next tour: Moonfall', draft)))
+    await editor.getByRole('button', { name: 'Undo tour edit', exact: true }).click()
+    assert.equal(await choice('Next tour: After dark', draft).count(), 1)
 
     // A tour of macros leaves them still when it stops, also halfway through
     // the fade into its first scene. Reduced motion fades into every tour.
@@ -144,7 +139,7 @@ export async function checkNextTour(browser, script) {
     })
     assert.deepEqual(routed, [['macro1', 'macro2'], []])
     assert.deepEqual(errors, [])
-    console.log('Next tour: names, focus, ink in six looks, room at 13 sizes, editor and presenting view passed')
+    console.log('Follow action: four choices, picking a tour, morph settings, five sizes, ink in six looks, toolbar and editor passed')
   } finally {
     await page.close()
   }

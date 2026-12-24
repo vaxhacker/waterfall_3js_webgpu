@@ -10,6 +10,8 @@ import { timecode, type SelectCue, type MoveCue } from './tour-sequence'
 import { limit, hundredths, liveOffset, splitJoin, tourTiming, type TourTiming } from '../sim/tour-timing'
 import actions from './styles/tour-actions.css'
 import './cue-rhythm'
+import './follow-action'
+import './transition-fields'
 import './shot-controls'
 import type { ShotMove } from '../sim/shot'
 import type { TourPosition } from '../sim/tour-scrub'
@@ -18,7 +20,6 @@ import { skipUnused } from '../sim/config'
 import { emit } from './fields'
 import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
-import { action } from './shared'
 import { presets, type Settings } from '../sim/settings'
 import {
   cue,
@@ -32,17 +33,21 @@ import {
   addTours,
   saveTour,
   tours,
+  readFollow,
+  type AfterTour,
   type Cue,
-  type NextTour,
+  type Follow,
   type Tour,
   type TourPlayer,
+  withFollow,
 } from '../sim/tours'
 import './morph'
 import { fadeChannels, transitionDefaults } from '../sim/transition'
-import { fadeVisibility, minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
+import { fadeVisibility, minHold, type SlideOptions, type TransitionShape } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
 const draftKey = 'cascade:tour-draft'
+const followKey = 'cascade.tour-follow.v1'
 
 export function cueChooser(player: TourPlayer, jump: (position: number) => void) {
   const { position, held, departing, current, exit, remaining, progress, tour } = player
@@ -77,28 +82,6 @@ export function tourHold(player: TourPlayer, toggle: () => void) {
   </button>`
 }
 
-export function tourLoop(loop: boolean, toggle: () => void) {
-  return html`<button
-    class="loop icon"
-    type="button"
-    aria-label="Loop tour"
-    aria-pressed=${loop}
-    data-tip=${loop ? 'Repeat from the first scene. Turn off to stop after the final scene.' : 'Stop after the final scene. Turn on to repeat.'}
-    @click=${toggle}
-  >
-    ${icon('repeat', 16)}<span>Loop</span>
-  </button>`
-}
-
-/** One line below the toolbar: the tour that waits, and a way to call it off.
- * The presenting view has no dock, so its hints show here too. */
-export function tourNext(next: NextTour | undefined, cancel: () => void, hint: string) {
-  return html`<div class="next-tour">
-    <span role="status">${hint || (next ? `Next: ${next.surprise ? 'Surprise' : next.tour.name}` : nothing)}</span>
-    ${next ? action('close', 'Cancel next tour', cancel, 13) : nothing}
-  </div>`
-}
-
 export function firstTour() {
   const first = tours[0]
   if (!first) throw Error('The tour library is empty.')
@@ -112,9 +95,40 @@ export function savedTours(): Tour[] {
     return []
   }
 }
-/** The same tour as Tours lists it, whichever way its loop switch stands. */
+/** The same tour as Tours lists it, whatever its follow action. */
 export const findTour = (tour: Tour, saved: readonly Tour[] = savedTours()) =>
-  [...tours, ...saved].find(known => sameTour({ ...known, loop: tour.loop }, tour))
+  [...tours, ...saved].find(known => sameTour(withFollow(known, tour), tour))
+/** The follow actions that someone chose for built-in tours, by name. */
+function keptFollows(): Record<string, Follow> {
+  try {
+    return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(followKey) ?? '{}') as object)
+      .map(([name, follow]) => [name, readFollow(follow)]))
+  } catch {
+    return {}
+  }
+}
+/** A tour from the list with the follow action it has now. */
+export function withKeptFollow(tour: Tour): Tour {
+  const kept = tours.includes(tour) ? keptFollows()[tour.name] : savedTours().find(({ name }) => name === tour.name)
+  return kept ? withFollow(tour, kept) : tour
+}
+/** Keep the follow action of a tour in the list. One that was only opened keeps it while it plays. */
+export function keepFollow(tour: Tour) {
+  const known = findTour(tour)
+  if (!known) return
+  const { loop, after } = tour
+  try {
+    if (tours.includes(known)) localStorage.setItem(followKey, JSON.stringify({ ...keptFollows(), [tour.name]: { loop, after } }))
+    else localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), withFollow(known, tour)))
+  } catch {
+    // Private windows and full disks refuse.
+  }
+}
+/** The tour that a follow action names, if it is still there. */
+export function tourAfter({ tour: name, saved }: AfterTour) {
+  const found = (saved ? savedTours() : tours).find(tour => tour.name === name)
+  return found && withKeptFollow(found)
+}
 /** Add shared tours to the saved ones. Returns how many were new. */
 export function keepTours(incoming: readonly Tour[]) {
   const { added, text } = addTours(localStorage.getItem(storageKey), incoming)
@@ -131,7 +145,7 @@ function newName() {
 type Run = 'play-tour' | 'present-tour'
 export type PlayTourAt = TourPosition & { paused?: boolean }
 type Transport = 'pause' | 'resume'
-export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => void, transport?: Transport) {
+export function tourActions(tour: Tour, run: (action: Run) => void, transport?: Transport) {
   const pause = transport === 'pause'
   const label = pause ? 'Pause tour' : transport === 'resume' ? 'Resume tour' : 'Play tour'
   return html`<div class="actions">
@@ -142,7 +156,6 @@ export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => 
     <button @click=${() => run('present-tour')} aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view.">
       ${icon('slideshow', 17)}Present
     </button>
-    ${tourLoop(tour.loop, loop)}
     <library-link .item=${tour}></library-link>
   </div>`
 }
@@ -239,7 +252,7 @@ export class TourEditor extends LitElement {
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!this.draft) {
-      const first = this.player?.tour ?? firstTour()
+      const first = this.player?.tour ?? withKeptFollow(firstTour())
       this.source = this.draft = this.player ? structuredClone(first) : first
       if (this.player) {
         this.activeCue = this.player.position
@@ -389,6 +402,10 @@ export class TourEditor extends LitElement {
     if (place) this.select(place)
     if (!this.gesture) this.remember(before)
   }
+  /** Take a follow action, also from the list of tours. */
+  follow({ loop, after }: Follow) {
+    this.updateDraft({ loop, after })
+  }
   private replace(tour: Tour, opened = false) {
     this.finish()
     const before = this.draft && this.state()
@@ -434,6 +451,9 @@ export class TourEditor extends LitElement {
     const cues = [...this.draft.cues]
     cues[this.activeCue] = next
     this.updateDraft({ cues }, place)
+  }
+  focusFollow() {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('follow-action')?.focus({ preventScroll: true }))
   }
   focusScene() {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>('.scene-name')?.focus({ preventScroll: true }))
@@ -562,18 +582,16 @@ export class TourEditor extends LitElement {
       </div>
     </div>`
   }
-  private number(key: 'hold' | 'out' | 'in') {
-    const label = { hold: 'Hold', out: 'Out', in: 'In' }[key]
-    const item = this.active
-    const min = key === 'hold' ? minHold(item) : 0
-    const max = key === 'hold' ? 180 : 10
-    return html`<label>${label} · s<input type="number" aria-label=${`${label} seconds ${this.activeCue + 1}`}
-        min=${min} max=${max} step=".01" .value=${String(item[key])}
+  private hold() {
+    const { hold } = this.active
+    const min = minHold(this.active)
+    return html`<label class="hold">Hold · s<input type="number" aria-label=${`Hold seconds ${this.activeCue + 1}`}
+        min=${min} max="180" step=".01" .value=${String(hold)}
         @change=${(e: Event) => {
           const input = e.currentTarget as HTMLInputElement
-          const value = Number.isFinite(input.valueAsNumber) ? limit(input.valueAsNumber, min, max) : item[key]
+          const value = Number.isFinite(input.valueAsNumber) ? limit(input.valueAsNumber, min, 180) : hold
           input.value = String(value)
-          if (value !== item[key]) this.edit({ [key]: value })
+          if (value !== hold) this.edit({ hold: value })
         }}></label>`
   }
   private placement() {
@@ -638,17 +656,9 @@ export class TourEditor extends LitElement {
       </section>
       <section class="timing" ?data-selected=${showExit}>
         <h3>Timing <span>${timecode(start)} – ${timecode(exit + duration)}</span></h3>
-        <div class="timers">
-          ${this.number('hold')}
-          ${item.mode === 'Cut' ? nothing : html`${this.number('out')}${this.number('in')}`}
-        </div>
-        <label class="transition">
-          <span>${after ? 'To ' + after.scene : 'Exit off · Last scene'}</span>
-          <select aria-label=${`Transition ${i + 1}`} data-tip=${transitions[item.mode]}
-            @change=${(e: Event) => this.edit({ mode: (e.currentTarget as HTMLSelectElement).value as Transition })}>
-            ${Object.keys(transitions).map(mode => html`<option .selected=${item.mode === mode}>${mode}</option>`)}
-          </select>
-        </label>
+        <transition-fields .cue=${i + 1} .options=${item} .label=${`Transition ${i + 1}`}
+          .heading=${after ? 'To ' + after.scene : 'Exit off · Last scene'}
+          @transition-change=${(e: CustomEvent<Partial<SlideOptions>>) => this.edit(e.detail)}>${this.hold()}</transition-fields>
         ${balance ? html`<label class="balance" style=${`--at:${100 * item.out / join}%`}>
           <span>Balance <b>${hundredths(join)} s</b></span>
           <div class="handoff">
@@ -742,7 +752,7 @@ export class TourEditor extends LitElement {
           <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
           <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
         </div>
-        ${tourActions(draft, () => this.updateDraft({loop: !draft.loop}), this.run, this.transport)}
+        ${tourActions(draft, this.run, this.transport)}
       </header>
       <div class="meta">
         <div class="tour-status" role="status">${this.message ||
@@ -752,6 +762,7 @@ export class TourEditor extends LitElement {
             @change=${() => this.updateDraft({ openMacros: !draft.openMacros })}/>Open Macros on play
         </label>
       </div>
+      <follow-action .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
       ${cache(this.json === null ? html`
         <tour-sequence .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
           .preview=${this.preview} .playing=${this.playing && !this.paused}

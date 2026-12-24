@@ -126,13 +126,22 @@ Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, 
 
 The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
+## Go to a random scene
+
+Press **0** or the die beside the scene arrows. Press again for another. None comes back within the last twenty, and scenes that flash are left out. Your volume stays as it is. Undo returns to the scene you had, with your edits. On a phone, tap the WaterfallSim symbol to find the die.
+
 ## Give someone a tour
 
 Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://thewaterfall.co/#t=qniljl) in the list to cue its first scene. It flows in from the scene on screen when the menu closes, and stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene. A tour opened from a link starts with its first scene at once.
 
-**Loop** is on by default for built-in tours. Change it beside **Play tour** or use the repeat icon on the transport. With looping off, playback rests on the last shot. Turning Loop off during a return transition lets that transition finish.
+**Follow action**, beside **Play tour**, sets what happens when a tour ends:
 
-While a tour plays, select another one and choose **Play after this one**. The tour on screen finishes its last scene, even with Loop on, and flows into the next. The line below the toolbar names it. Press × there to cancel, or choose another tour to replace it. **Surprise me** picks one at random and names it when it starts. Then it picks another, until you cancel or choose a tour. Tours marked **Flashes** are left out. Where the morph into a tour would flash, a plain fade takes its place.
+- **Stop** rests on the last shot.
+- **Loop** starts the tour again. Built-in tours begin with this one.
+- **Another tour** asks which one and starts it. After that, the follow action of that tour counts, so two tours can lead to each other all night. If the tour you picked is gone, this one rests on its last shot and says so.
+- **Random** starts a random tour, then another, until you stop or choose something else. None comes back within the last twenty, and tours marked **Flashes** are left out.
+
+The next tour comes in with a morph. Open **Morph settings** to choose another transition, its length and its shape. A plain fade takes its place with reduced motion and where the morph would flash. The toolbar has the follow action too while a tour plays, and so does the Tour Editor. Your choice stays with the tour, also when you save or share it. Turning Loop off during a return transition lets that transition finish.
 
 [![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 
@@ -277,7 +286,7 @@ Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Edi
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
-3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
+3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. **Follow action** sets what comes after the last scene.
 4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
@@ -815,6 +824,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
 | Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |
+| 0 | Random scene |
 | Space / period | Play or pause / one physics tick |
 | B / R | Freeze and orbit / recenter |
 | [ / ] | Previous / next preset |

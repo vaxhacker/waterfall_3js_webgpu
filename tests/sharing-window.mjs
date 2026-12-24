@@ -439,7 +439,7 @@ async function checkWayBack(browser, script) {
   Object.assign(work, {
     'looping tour': el => {
       el.playTour(window.catalog.tours[1])
-      el.loopTour()
+      el.followTour({ ...el.tour.tour, loop: !el.tour.tour.loop })
     },
     'saved tour': el => {
       const { parseTour, saveTour, tours } = window.catalog
@@ -774,9 +774,9 @@ const steps = (names) => {
         await run(6)
         await free()
       }, 100)
-      for (const surprise of [false, true]) await listen(surprise ? 'a surprise' : 'a tour that waited', async () => {
+      for (const random of [false, true]) await listen(random ? 'a random tour' : 'a tour that waited', async () => {
         await paste(tour('First'))
-        await app.evaluate((el, [next, surprise]) => el.playNext(next, surprise), [tour('Next'), surprise])
+        await app.evaluate((el, [next, random]) => el.playNext(next, random), [tour('Next'), random])
         const there = () => app.evaluate(el => el.tour.tour.name === 'Next' && !el.tour.entering)
         let leaving = 0
         for (let i = 0; i < 24 && !await there(); i++) {
@@ -784,7 +784,7 @@ const steps = (names) => {
           await run(0.5)
         }
         assert.ok(await there())
-        if (leaving > 10.1) louder.push(`${surprise ? 'a surprise' : 'a tour that waited'}, on the way in: played at ${leaving.toFixed(1)}`)
+        if (leaving > 10.1) louder.push(`${random ? 'a random tour' : 'a tour that waited'}, on the way in: played at ${leaving.toFixed(1)}`)
         await run(0.8)
         await free()
       }, 100)
@@ -884,9 +884,9 @@ const steps = (names) => {
       await edit({ flow: 3.21 })
       await open(JSON.stringify(tour('Opened', 3, 6)))
       await app.evaluate((el, [next, last]) => {
-        el.playNext(next)
-        el.tour.follow.begin = () => el.playNext(last)
-      }, [tour('Next', 8, 12), tour('Last', 3)])
+        localStorage.setItem('cascade.tours.v1', [next, last].reduce(window.catalog.saveTour, null))
+        el.followTour({ ...el.tour.tour, loop: false, after: { tour: 'Next', saved: true } })
+      }, [{ ...tour('Next', 8, 12), loop: false, after: { tour: 'Last', saved: true } }, tour('Last', 3)])
       assert.deepEqual(await run(6.5), ['Next', 1, 0.5, 'Last'])
       await open(shared(7, { flow: 6 }))
       assert.deepEqual(await flow(), [7, 6])
