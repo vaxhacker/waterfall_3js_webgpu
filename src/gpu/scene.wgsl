@@ -1128,6 +1128,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant){
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
+    // Seen edge on, the stone of a cave faces more stone and not the sky.
+    if(cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
       let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
       color=floodStain(color,memory,fine);
