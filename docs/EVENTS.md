@@ -22,6 +22,7 @@
 | Sound | Sound on, off, waiting or interrupted, a microphone, tab or file that did not connect, and a tape effect that stopped |
 | Capture | Videos, animations, photos and replays that are ready, and why one failed |
 | Sharing | Something shared that could not be opened |
+| Achievements | Each one you unlock, with what it was for, and starting over |
 | Performance | Auto fit changing the quality, landscapes built without the helper, and moments when the page stood still for a quarter of a second or more |
 | ON AIR | Connecting, live, reconnecting and ended |
 | Network | A lost connection, and files that did not load |
