@@ -250,10 +250,13 @@ test('sums are worked for falls that drop, and only for them', () => {
   const text = (id) => workedFor(entryOf(id))?.text.join(' ')
   assert.match(text('niagara'), /51–54 m in 3\.2–3\.3 seconds and land at 32–33 m\/s/)
   assert.match(text('kaieteur'), /226 m in 6\.8 seconds and land at 67 m\/s/)
+  assert.match(text('krimml'), /At 5\.6 m³\/s the water carries 7\.7 MW down/)
   for (const id of ['blood-falls', 'denmark-strait', 'dry-falls', 'boyoma', 'churchill', 'guaira']) assert.equal(text(id), undefined, id)
   for (const fall of falls) {
     const drop = leapOf(fall)
     if (drop !== undefined) assert.ok(high(drop) <= high(fall.height ?? drop), fall.id)
+    // Ten thousand kilowatts would mean that the two ends of a range are far apart.
+    assert.doesNotMatch(text(fall.id) ?? '', /\d\d,\d{3} kW/, fall.id)
   }
 })
 

@@ -562,8 +562,8 @@ const krimml: Fall = {
   river: 'Krimmler Ache',
   height: 380,
   drop: 140,
-  flow: [0.36, 57],
-  notes: { drop: 'The upper and lower steps are about 140 m each.', flow: 'The mean of the lowest and the highest flows of each year. The mean of all is 5.6 m³/s.' },
+  flow: 5.6,
+  notes: { drop: 'The upper and lower steps are about 140 m each.', flow: 'The long-term mean. The lowest flow of a year is 0.36 on average, and the highest 57.' },
   kind: 'Tiered, three steps',
   text: [
     {
