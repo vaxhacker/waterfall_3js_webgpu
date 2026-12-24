@@ -418,6 +418,7 @@ test('a stream keeps a second picture only while a title is over it', () => {
 
 test('every built-in tour has a title of its own, in all eight styles', () => {
   const titles = m.tours.map(({ intro }) => intro)
+  assert.deepEqual(m.tours.filter(({ intro }) => !intro).map(({ name }) => name), [], 'tours without a line in tour-intros.ts')
   for (const { name, intro } of m.tours) assert.deepEqual(m.readIntro(intro), intro, name)
   assert.equal(new Set(titles.map(({ text }) => text)).size, m.tours.length)
   for (const id of m.styleIds) {
