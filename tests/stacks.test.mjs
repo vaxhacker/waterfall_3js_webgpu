@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { surgeStop } from './src/ui/surge-start'
       export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
+      export { regions } from './src/sim/setting-options'
       export { placeNames } from './src/ui/falls-names'
       export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
@@ -49,7 +50,6 @@ test('one step brings the surges, whatever keeps them away', () => {
     'dry behind the gate': { ...tall, worksEnabled: true, worksGate: 0, flow: 0 },
     reversed: { ...tall, fallDirection: -1 },
     lava: { ...tall, liquid: 'Magma' },
-    roof: { ...tall, region: 'Power station' },
   }
   const said = new Set()
   for (const [name, s] of Object.entries(scenes)) {
@@ -61,7 +61,16 @@ test('one step brings the surges, whatever keeps them away', () => {
     assert.equal(m.surgeStop(fixed), undefined, name)
     assert.equal(m.fallsLook(fixed), 'Surge', name)
   }
-  assert.ok(said.size >= 8, 'each says what it is')
+  assert.ok(said.size >= 7, 'each says what it is')
+})
+
+test('no landscape stands in the way, the power station included', () => {
+  assert.ok(m.regions.includes('Power station'))
+  for (const region of m.regions) {
+    const s = { ...tall, region }
+    assert.equal(m.surgeStop(s), undefined, region)
+    assert.ok(m.fallsLook(s), region)
+  }
 })
 
 test('a scene without the look gets the whole preset, and one with it keeps its own', () => {
