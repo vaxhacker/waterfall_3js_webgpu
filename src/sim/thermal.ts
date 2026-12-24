@@ -34,8 +34,11 @@ export function bubbleNumbers(s: Settings, radius: number, relativeSpeed = 0) {
 
 // Dimensionless superheat drives an empirical vent model. Density, viscosity,
 // capillary pressure and gravity determine the bubble and ejection scales.
+/** Full heat arrives 20 °C over the boiling point. Ice holds it back. */
+export const activeHeat = (excess: number, freeze: number) =>
+  Math.min(1, Math.max(0, excess / 20)) * (1 - freeze / 100)
 export function boiling(s: Settings) {
-  const heat = Math.min(1, Math.max(0, (s.temperature - s.boilingPoint) / 20)) * (1 - s.freeze / 100)
+  const heat = activeHeat(s.temperature - s.boilingPoint, s.freeze)
   const drag = 1 + (0.18 * Math.log10(1 + s.viscosity)) / s.fluidity
   const radius = s.bubble * (0.55 + 0.45 * heat) * (s.tension / 72) ** 0.15
   const rise = Math.sqrt(2 * s.gravity * radius) / drag

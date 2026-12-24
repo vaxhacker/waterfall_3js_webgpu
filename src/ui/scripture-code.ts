@@ -1,11 +1,11 @@
 import phrases from '../sim/scripture-phrases.json'
 import { scriptureCuts } from '../sim/scripture-design'
+import { letters, scriptureLine } from '../sim/scripture-words'
 
 export const columns = 31
 export const rows = 9
 export const skip = columns + 1
 const size = columns * rows
-const letters = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '')
 const corpus = Object.values(phrases).map(p => letters(p.text)).join('')
 
 export type TypeSlug = { char: string; row: number; column: number }
@@ -30,13 +30,9 @@ export function phrasePlate(index: number): PhrasePlate {
   if (known) return known
   const cut = scriptureCuts[index]
   if (!cut) throw new RangeError('Missing reading')
-  const { text, starts } = phrases[cut.file as keyof typeof phrases]
+  const { text, starts, words, subject } = scriptureLine(index)
   const [chapter, verse] = cut.verse.split(':').map(Number) as [number, number]
-  const words = text.split(/\s+/)
   const source = words.map(letters)
-  const name = new Set(cut.title.split(/\s+/).map(letters))
-  const subject = source.flatMap((w, i) => name.has(w) && w.length > 2 ? [i] : [])
-  if (!subject.length) subject.push(source.reduce((best, w, i) => w.length > source[best]!.length ? i : best, 0))
 
   // Centre the title word even when the opening of the sentence wraps.
   const focus = subject[0]!
