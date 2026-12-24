@@ -491,7 +491,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
       }
       if (inner) {
         const floor = vertex({ p: shell(-0.2, 0, 0).lerp(shell(-0.2, 1, 0), 0.5), part: part.ear, stuff: stuff.dark, cover: 0, sky: 0 })
-        for (let k = 0; k < columns.length - 1; k++) faces.push(floor, table[0]![k + 1]!, table[0]![k]!)
+        for (let k = 0; k < columns.length - 1; k++) faces.push(floor, table[0]![k]!, table[0]![k + 1]!)
       }
       return table
     }

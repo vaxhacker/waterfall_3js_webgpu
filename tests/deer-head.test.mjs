@@ -8,7 +8,8 @@ const { outputFiles } = await build({
       export { headForm } from './src/gpu/deer-head-forms'
       export { antlers } from './src/gpu/deer-antlers'
       export { DeerMesh, deerStride } from './src/gpu/deer-form'
-      export { deerRoles, rigOf } from './src/gpu/deer-rig'
+      export { rigOf } from './src/gpu/deer-rig'
+      export { deerRoles } from './src/sim/placed-deer'
       export { deerKinds } from './src/sim/deer'`, resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
