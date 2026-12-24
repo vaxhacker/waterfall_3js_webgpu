@@ -7,8 +7,14 @@ import type { Terrain } from '../sim/terrain'
 const fine = 3, columns = (slideLanes - 1) * fine + 1
 
 /** Triangles over the front of the rock. Its rows follow the ledges. */
-export function slideMesh(p: RockProfile, cell = .06) {
-  const rows = rockRows(p, cell), reach = p.half + p.fade, across = Math.round(2 * reach / cell), wide = across + 1
+export function slideMesh(p: RockProfile) {
+  // The water needs rows that follow the ledges closely. Across, the stone is smoother.
+  const reach = p.half + p.fade, across = Math.round(2 * reach / .08), wide = across + 1
+  let cell = .06, rows = rockRows(p, cell)
+  while (rows.count * across > 30000) {
+    cell *= 1.1
+    rows = rockRows(p, cell)
+  }
   const vertices = new Float32Array(rows.count * wide * 8), indices = new Uint32Array((rows.count - 1) * across * 6)
   for (let r = 0, k = 0; r < rows.count; r++) for (let c = 0; c < wide; c++, k += 8) {
     const x = p.x + (2 * c / across - 1) * reach, y = rows.height(r, x)

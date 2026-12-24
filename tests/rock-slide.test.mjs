@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * from './src/sim/rock-profile'
+      export * from './src/sim/rock-slide'
+      export * from './src/sim/slide-flow'
+      export {slideMesh} from './src/gpu/rock-slide'
+      export {tallTime} from './src/sim/cascade'
+      export {landingShape,primaryOnly} from './src/sim/whitewater'
+      export {canStrikeRock} from './src/sim/rock-contact'
+      export {designSurface} from './src/sim/designer-flow'
+      export {waterfallPrograms} from './src/ui/designer-programs'
+      export {defaults} from './src/sim/settings'
+      export {laterDefaults} from './src/sim/later-settings'
+    `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+  target: 'es2022',
+  loader: { '.wgsl': 'text' },
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { defaults, slideLanes, rockVectors } = m
+const lanesAt = 4 * (4 + rockVectors)
+const falls = Object.fromEntries(['Sable steps', 'Bridalveil fan', 'Chapel slide', 'Mosquito steps']
+  .map((name) => [name, { ...defaults, ...m.waterfallPrograms[name] }]))
+const lane = (flow, row, i) => flow.data.subarray(lanesAt + 8 * (row * slideLanes + i), lanesAt + 8 * (row * slideLanes + i) + 8)
+
+test('without a rock slope the falls keep their time, their landing and their side streams', () => {
+  assert.equal(defaults.slideRun, 0)
+  assert.equal(m.laterDefaults.slideRun, 0)
+  for (const patch of [{}, { slideSteps: 5, slideCut: 1, slideGather: -1 }]) {
+    const s = { ...defaults, ...patch }
+    assert.equal(m.tallTime(s), 1)
+    assert.equal(m.slideShape(s), '')
+    assert.deepEqual(m.landingShape(s), m.landingShape(defaults))
+    assert.equal(m.primaryOnly(s), m.primaryOnly(defaults))
+  }
+})
+
+test('worlds and falls without a rock face keep falling free, and the slide leaves no rock spray behind', () => {
+  const s = { ...falls['Sable steps'], rockSpray: 1 }
+  assert.ok(m.slides(s))
+  assert.ok(!m.canStrikeRock(s))
+  for (const patch of [{ space: 'Orbit' }, { riverEnabled: true }, { hardFloor: true }, { waterfallShape: 'Horseshoe' }, { region: 'Power station' }]) {
+    assert.ok(!m.slides({ ...s, ...patch }))
+    assert.ok(m.slideBlocked({ ...s, ...patch }).endsWith('.'))
+  }
+})
+
+test('water stays on the stone or in front of it, never turns back, and its lanes never cross', () => {
+  for (const [name, s] of Object.entries(falls)) for (const feed of [1, 10.5, 24]) {
+    const flow = new m.SlideFlow(m.slideFront(s))
+    flow.solve(feed)
+    assert.ok(flow.rows > 60 && flow.rows <= m.maxRows, name)
+    let aloft = 0
+    for (let r = 0; r < flow.rows; r++) for (let i = 0; i < slideLanes; i++) {
+      const [x, y, lift, time, speed, deep, white] = lane(flow, r, i)
+      assert.ok([x, y, lift, time, speed, deep, white].every(Number.isFinite), `${name} ${r} ${i}`)
+      assert.ok(lift >= 0 && speed > 0 && speed < 12 && deep > 0 && white >= 0 && white <= 1, `${name} ${r} ${i}`)
+      if (i) assert.ok(x > lane(flow, r, i - 1)[0], `${name}: lanes ${i - 1} and ${i} cross in row ${r}`)
+      if (r) {
+        const above = lane(flow, r - 1, i)
+        assert.ok(y <= above[1] + .02 && time > above[3], `${name} ${r} ${i}`)
+      }
+      aloft += lift > .02
+    }
+    assert.ok(aloft < .75 * flow.rows * slideLanes, `${name}: most of the water runs on stone`)
+  }
+})
+
+test('water slows on ledges, lands below them, and takes longer than through the air', () => {
+  const s = falls['Sable steps'], p = m.slideFront(s), flow = new m.SlideFlow(p)
+  flow.solve(10.5)
+  const speeds = (test_) => {
+    const all = []
+    for (let r = 4; r < flow.rows - 1; r++) for (let i = 8; i < 41; i++) {
+      const [x, y, lift, , speed] = lane(flow, r, i)
+      if (y > .2 && lift < .01 && test_(m.rockFacing(p, x, y)[1])) all.push(speed)
+    }
+    return all.reduce((a, b) => a + b, 0) / all.length
+  }
+  assert.ok(speeds((up) => up > .9) < .75 * speeds((up) => up < .3))
+  assert.ok(flow.data[9] > slideLanes / 2, 'landings')
+  assert.ok(m.tallTime(s) > 1.5 && m.tallTime(s) < 6)
+  const slow = new m.SlideFlow(p)
+  slow.solve(1)
+  assert.ok(slow.seconds > flow.seconds, 'a thin film is slower')
+})
+
+test('the pool, the drawing of the falls and the mesh agree about where the water arrives', () => {
+  for (const [name, s] of Object.entries(falls)) {
+    const { x, z, half } = m.slideCourse(s), shape = m.landingShape(s)
+    assert.ok(Math.abs(x + .53) < .35 + .12 * half, `${name} arrives at x ${x}`)
+    assert.ok(Math.abs(-3.14 + 3.02 * shape[3] - z) < .05 && shape[0] === half && shape[7] === 0, name)
+    const surface = m.designSurface({ ...s, pulse: 0 }, 0), foot = surface.filament(0)(surface.station(1))
+    assert.ok(Math.abs(foot.z - 3.26 - z) < .7 && foot.y > 6.2, `${name}: ${foot.z - 3.26} and ${z}`)
+    const { vertices, indices } = m.slideMesh(m.slideFront(s))
+    assert.ok(indices.length / 3 <= 60000, name)
+    for (let k = 0; k < vertices.length; k += 8 * 97)
+      assert.ok(Math.abs(Math.hypot(vertices[k + 3], vertices[k + 4], vertices[k + 5]) - 1) < 1e-3, name)
+  }
+})
+
+test('the shader reads the table where the processor writes it', async () => {
+  const source = await readFile('src/gpu/slide-water.wgsl', 'utf8')
+  assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
+  assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
+  assert.equal(4 + rockVectors, 25)
+  assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))
+})

@@ -86,7 +86,7 @@ import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { RockSlide } from './rock-slide'
-import { slideShape } from '../sim/rock-slide'
+import { slides, slideShape } from '../sim/rock-slide'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
@@ -663,6 +663,12 @@ export class Renderer {
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
+    if (slides(s)) {
+      p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
+      if (falling) p.warm('slideSheet', shaped)
+      if (falling && s.spray) p.warm('slideSpray', shaped)
+      if (falling && s.spray && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+    }
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
@@ -1241,7 +1247,7 @@ export class Renderer {
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
-    const slide = this.slideKey ? this.slide : undefined
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
     slide?.update(riverFlow(s))
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
@@ -2283,6 +2289,11 @@ export class Renderer {
         const rocks = this.stones!.any
         // Several small bursts need fewer drops each than one big one.
         pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
+      }
+      if (slide && flowing && s.spray > 0 && s.freeze < 100) {
+        if (veiled) this.mist!.veil(pass, mistPlan)
+        pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
+        pass.draw(6, Math.round([900, 2800, 6500][q]! * (mirror ? .4 : 1)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       if (veiled) this.mist!.veil(pass, mistPlan)

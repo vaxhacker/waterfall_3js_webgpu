@@ -23,8 +23,9 @@ export const rockSlide = defineDials({
 })
 export const slideKeys = Object.keys(rockSlide.defaults) as (keyof typeof rockSlide.defaults)[]
 
+export type SlideWorld = Pick<Settings, 'slideRun' | 'space' | 'pattern' | 'region' | 'riverEnabled' | 'hardFloor' | 'waterfallShape'>
 /** Why the main falls can't run down rock here, or nothing when they can. */
-export function slideBlocked(s: Settings) {
+export function slideBlocked(s: SlideWorld) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no gorge, so the falls have no rock to run down.'
   if (s.region === 'Power station') return 'The power station takes the place of the falls here.'
   if (s.riverEnabled) return 'Upstream river is on, and its falls don’t run down rock yet.'
@@ -33,7 +34,7 @@ export function slideBlocked(s: Settings) {
     return `${s.waterfallShape} falls take a path of their own that doesn’t run down rock yet.`
   return ''
 }
-export const slides = (s: Settings) => s.slideRun > 0 && !slideBlocked(s)
+export const slides = (s: SlideWorld) => s.slideRun > 0 && !slideBlocked(s)
 
 /** The stone reaches this high under the water at the lip, 6.4 m in nappe.ts. */
 export const slideTop = 6.43
@@ -55,7 +56,10 @@ export function slideFront(s: Settings): RockProfile {
   const steps = drops.map((drop, i): RockStep => {
     const height = drop * slideTop, back = y, along = count > 1 ? i / (count - 1) : 0
     y -= height
-    if (i) middle += (.35 + .3 * Math.max(0, gather)) * (2 * vary(i, 3) - 1)
+    // A wide fall has less room to wander.
+    if (i) middle += (.35 + .3 * Math.max(0, gather)) * Math.min(1, 1.2 / lip) * (2 * vary(i, 3) - 1)
+    // The pool takes the falls straight below the lip, see landing.wgsl.
+    if (i === count - 1) middle = .19
     const narrow = gather > 0 ? mix(1, 1 - .78 * gather, along ** 1.3) : mix(1, 1 - 1.5 * gather, along)
     const half = (gather < 0 && count === 1 ? lip : lip * narrow * (i ? .82 + .36 * vary(i, 4) : 1)) + .06
     return {
