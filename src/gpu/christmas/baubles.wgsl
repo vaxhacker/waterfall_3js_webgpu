@@ -251,7 +251,7 @@ fn xmasHookPoint(v:XmasHung)->array<vec3f,2>{
     // Up from the loop, over the twig, and a little way down behind it.
     let t=f32(clamp(row,17u,26u)-17u)/9.;
     let twig=.011+.05*size;
-    let over=v.form.w+twig*.6;
+    let over=twig*.6;
     side=vec3f(1.,0.,0.);
     if(t<.36){
       out=vec3f(0.,0.,1.);
