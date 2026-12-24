@@ -147,6 +147,7 @@ const { outputFiles } = await build({
       'ui/stability',
       'sim/liquid-forms',
       'gpu/local-reflection',
+      'gpu/relief',
       'sim/suspended',
       'sim/sphere-contacts',
       'sim/channel',

@@ -4,7 +4,7 @@
 struct Lens { vp:mat4x4f, inv:mat4x4f, light:mat4x4f, eye:vec4f }
 @group(0) @binding(0) var<uniform> lens:Lens;
 @group(0) @binding(1) var blend:sampler;
-@group(0) @binding(2) var<uniform> amount:vec4f; // contact, local, reach
+@group(0) @binding(2) var<uniform> amount:vec4f; // contact, local, reach, share of the widest step
 
 // The level of Bloom on each of seven materials, then how far they follow the matte.
 @group(0) @binding(3) var<uniform> levels:array<vec4f,2>;
@@ -65,7 +65,11 @@ fn sent(uv:vec2f)->vec4f{
   let near=textureSampleLevel(finer,blend,q.uv,0.);
   // The mean brightness keeps only the broad levels, so it follows large
   // shapes. The glow keeps every level, for a bright core and a long tail.
-  return vec4f(near.rgb+wide.rgb*.82,mix(wide.a,near.a,select(0.,.5,q.level>=4u)));
+  // Here level counts down from the widest step. That one comes in by its
+  // share, so a growing picture never jumps from one number of steps to the next.
+  let share=amount.w;
+  let keep=select(select(0.,.5-.5*share,q.level==1u),1.-.5*share,q.level==0u);
+  return vec4f(near.rgb+wide.rgb*.82*select(1.,share,q.level==0u),mix(wide.a,near.a,keep));
 }
 
 fn depthAt(uv:vec2f)->f32{

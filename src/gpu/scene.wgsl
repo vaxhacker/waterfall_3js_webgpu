@@ -1288,8 +1288,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
-    lit=color*lightColor()*reflectedLight*warmth*0.38*mix(1.,.45+.55*l,g.bounce.w)+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
-    if(atLake()&&cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
+    // Sun against shade takes from the fill where the sun does not reach.
+    let fill=reflectedLight*warmth*mix(1.,.45+.55*l,g.bounce.w);
+    lit=color*lightColor()*fill*0.38+rim*skyTint()*0.026+color*(ambient*(1.-.1*g.bounce.w)+lightColor()*(light*l*0.34*(1.+.85*g.bounce.w)))+lightColor()*l*spec*0.74*(1.+.4*g.bounce.w);
+    if(atLake()&&cliff){lit+=color*lakeSun(light,l,fill,n.y);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;

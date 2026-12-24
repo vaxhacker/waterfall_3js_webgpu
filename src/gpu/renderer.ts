@@ -769,6 +769,8 @@ export class Renderer {
       p.warm('probePool')
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
+    if (!edit && (s.contactShade || s.localContrast || (s.bloomReach && s.bloom)))
+      p.warmOwn('relief', (inTurn) => Relief.warm(this.device, inTurn))
     if (s.freeze > 0) p.warm('ice', shaped)
     if (hasIceCone(s)) {
       for (const key of ['icicles', 'iceGround', 'iceShell'] as const) p.warm(key, shaped)
@@ -3190,10 +3192,10 @@ export class Renderer {
     if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
       this.relief ??= new Relief(device, this.uniforms[0]!)
       // The first eight levels belong to Bloom, and so does the first bit.
-      const zones = relief.reach && masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+      const zones = masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
       this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
-    }
+    } else this.relief?.rest()
     // Refraction samples the second world's linear radiance directly.
     // Avoid a spare full-size texture, second shutter and double tonemapping.
     if (layer?.source) {
