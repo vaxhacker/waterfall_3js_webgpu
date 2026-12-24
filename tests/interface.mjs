@@ -1306,19 +1306,25 @@ const equations = bench(async (page) => {
     const root = panel.shadowRoot
     const sample = () => [
       root.querySelector('header b').textContent,
-      root.querySelector('figure path:last-child').getAttribute('d'),
+      root.querySelector('live-plot').shadowRoot.querySelector('canvas').toDataURL(),
     ]
+    // A figure draws once it is known to be in sight.
+    const drawn = async () => {
+      await panel.updateComplete
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    }
+    await drawn()
     const initial = sample()
     panel.paused = false
     panel.base = { ...panel.base }
     panel.time = 10
-    await panel.updateComplete
+    await drawn()
     const edited = sample()
     panel.time = 10.01
-    await panel.updateComplete
+    await drawn()
     const playing = sample()
     panel.paused = true
-    await panel.updateComplete
+    await drawn()
     return { initial, edited, playing, paused: sample() }
   })
   assert.notEqual(sampled.initial[0], sampled.edited[0])
