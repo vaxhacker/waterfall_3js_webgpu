@@ -1,0 +1,17 @@
+:host { display: contents; }
+:host([hidden]) { display: none; }
+div {
+  position: fixed;
+  z-index: 11;
+  bottom: 74px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+on-air-lamp { font-size: 11px; }
+button { padding: 7px 11px; background: #ffffff1f; }

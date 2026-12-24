@@ -731,6 +731,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   if(dosed()){glow=phaseShare(4.,phases.weights)+phaseShare(5.,phases.weights);}
   color+=tint*glow*(0.52+0.77*turbulence);
   var white=skyTint()*(.78+.45*l+cells*.4);
+  var churn=vec3f(.5,.5,0.);
   if(water>0.){
     // A crest squeezes air against the upstream face. Behind the rock,
     // residual foam hangs in small eddies after the pressure subsides.
@@ -789,6 +790,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     foam*=1.-water*pocket.x*(.67-.31*coverage);
     if(v.roller.x>.001){
       let air=plungeFroth(p,pixel);
+      churn=air;
       let lift=sat(v.roller.x*1.5);
       let opacity=sat(g.fx.y*1.52)*lift*mix(1.,g.bubbleSkin.z*supply,wetFoam);
       let billow=plungeLight(air,n,l);
@@ -816,6 +818,15 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let drift=portCurrent(p.xz,raw,discharge);
     foam=max(foam,drift*openWater()*sat(g.fx.y*2.));
     white+=drift*(.56*skyTint()+.081*lightColor());
+  }
+  // Foam takes the same pale light as the falls that feed it.
+  let pale=whiteLight()*water;
+  if(pale>0.){white=mix(white,paleLight(white),pale);}
+  let line=footLine();
+  if(line>0.){
+    let foot=footPool(white,foam,line,delta*vec2f(1.,g.impactAxis.z),v.roller.xy,lane.y,churn,.62*turbulence+.38*grainFoam,n,l);
+    white=foot.rgb;
+    foam=foot.a;
   }
   color*=1.-throat*vec3f(.84,.67,.58);
   color=mix(color,white,foam*(1.-.92*metal));

@@ -191,8 +191,11 @@ test('the upper teeth shed paired drops in both views, independent of whitewater
 test('only the fall pass writing depth replaces the coverage used at the waterline', () => {
   const { renderer, device, maps, output } = setup()
   try {
-    const { curtain, glisten } = renderer.p
-    for (const [pass, write] of [[curtain, true], [glisten, false]]) {
+    // Clear water and water struck by the scene's rock, in both looks.
+    const kinds = [false, true].flatMap(struck => [[struck, false], [struck, true]])
+    const passes = kinds.flatMap(kind => [[renderer.p.falls('Curtain', ...kind), true], [renderer.p.falls('Glisten', ...kind), false]])
+    assert.equal(new Set(passes.map(([pass]) => pass)).size, 8)
+    for (const [pass, write] of passes) {
       assert.equal(pass.depthStencil.depthWriteEnabled, write)
       // A transparent veil crossing a bank must preserve the rock's tag
       // or the pool can draw a false patch of foam in front of the rock.

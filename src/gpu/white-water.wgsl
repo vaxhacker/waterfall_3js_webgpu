@@ -1,0 +1,90 @@
+// Falling water full of air is a white solid, not a tinted film. Bubbles
+// and drops only turn light aside, so what goes in comes back out. The
+// share that returns to the front grows with the thickness of trapped air.
+struct WhiteBody {
+  color:vec3f,
+  cover:f32, // opacity of this skin
+}
+// Light coming back from thick foam at this point, how far the skin below
+// may close, and how much of the scene's water colour the trapped air
+// sheds. All three stay zero for every other liquid.
+var<private> whiteFoam:vec3f;
+var<private> whiteSolid:f32;
+var<private> whiteAir:f32;
+
+// Broad thickness of the air-filled water, in doublings about its mean:
+// columns that stand below the lip, and bulges that fall with the mesh.
+fn whiteMass(x:f32,release:f32,bulge:f32)->f32{
+  return 7.*realColumn(x,release,realDrift(x,release)).x+4.*bulge;
+}
+// Light bounced between white walls refills a crease. Fit to path tracing
+// for an albedo of 0.9 (Jimenez et al. 2016, equation 33).
+fn whiteCrease(open:f32)->f32{
+  return open*(3.17-open*(3.674-1.504*open));
+}
+// behind: the scene seen through clear water. gloss: light off its surface.
+// strands: strands and air cells, centred on zero. tall: thickness from the
+// pattern of a tall fall, in doublings. light: share of the sun that arrives.
+// bulge: the roll of the mesh here, from waterRidge.
+fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32)->WhiteBody{
+  let t=v.coords.z;
+  let release=t+v.ledge.x-g.cascadePhase.y;
+  let velocity=vec2f(1.9*g.cascade.z,2.*g.jetSection.y*t); // metres per flight, out and down
+  let sun=g.sun.xyz;
+  // The sheet faces out from its arc, and the falls as a whole bow outwards.
+  let span=clamp((v.source.y-BRINK.x)/(3.9*g.cascade.y),-.6,.6);
+  let n=normalize(vec3f(1.1*span,velocity/length(velocity)));
+
+  // The sheet gathers into heavier columns as it falls. One look towards
+  // the light, .17 m on, finds the lit flank of a column and the shaded one.
+  let fold=g.realBody.z*mix(.6,1.,t)*mix(.4,1.,realRoom());
+  let mass=whiteMass(v.source.y,release,bulge);
+  let key=normalize(vec3f(clamp(1.7*sun.x,-1.,1.),.62,.55));
+  let along=.17*(key.z*velocity.x-key.y*velocity.y)/dot(velocity,velocity);
+  let ahead=v.source.y+.17*key.x;
+  let tilt=.6*fold*(whiteMass(ahead,release+along,waterRidge(ahead,phase+along).x)-mass);
+  // Thin and thick water both level off, so tones do not pile up at the ends.
+  let broad=fold*mass+1.6*tall;
+  let level=broad/sqrt(1.+.1*broad*broad);
+
+  // Air crossed by a ray, in metres, grows as the square of flight time.
+  let raw=46.5*2.*g.jetSection.z*g.jetSection.y*(t*t+.04)*mix(.3,1.,sectionChord(v.coords.x))*gas*g.realBody.y;
+  let mean=raw/(1.+raw/(1.7*g.realBody.y));
+  let veil=v.layer>.5;
+  // A ray through thick water crosses many strands and sees their average, so
+  // a heavy column is smooth and white and only thin water shows each strand.
+  // Strands are finer against the depth of a tall fall, so more of them blend.
+  let cliff=realTallness(g.realLand.y);
+  let even=mean*exp2(level);
+  let fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
+  let depth=even*exp2(.6*fine)*select(1.,.5,veil);
+  let share=depth/(2.+depth);       // comes back out of the front
+  let straight=exp(-3.*depth);      // passes without being turned aside
+  let through=1.-share-straight;    // leaks out of the far side
+  whiteAir=.5*(1.-straight);
+
+  // Creases between strands see less light than their crests.
+  let open=whiteCrease(1.25/((1.+exp(-.9-.6*level))*(1.+exp(-.9-1.3*fine))));
+  // The gorge hides more of the sky further down, but not from a tall cliff.
+  let sky=1.-mix(.58,.2,cliff)*t;
+  let nl=dot(n,sun)-tilt;
+  // A camera set for daylight takes most of the yellow out of the sun.
+  let glare=paleLight(lightColor());
+  let direct=.318*light*mix(glare,lightColor(),.4);
+  // The side of the sky near the sun is the brightest part of the shade.
+  let glow=.3*glare*(1.-.6*light)*sat(.1+.75*dot(n,key)-tilt);
+  let fill=paleLight(skyTint())*(.46+.36*n.y);
+  let front=1.1*open*(direct*sat((nl+.3)/1.3)+sky*(glow+fill));
+  let rear=open*(direct*sat(-nl)+.1*sky*fill);
+  const FOAM=vec3f(.9,.92,.93);
+  whiteFoam=FOAM*front;
+  // A veil lets the water behind it glow through. The main sheet carries
+  // its own picture of the rock behind, or fades on screens without one.
+  if(veil){return WhiteBody(whiteFoam,share);}
+  let color=FOAM*(share*front+through*rear);
+  if(g.brinkLight.z<=0.||g.detail.z>0.){
+    let cover=1.-straight*smoothstep(.05,.3,t);
+    return WhiteBody((color+gloss*straight+behind*(cover-1.+straight))/max(.05,cover),cover);
+  }
+  return WhiteBody(color+straight*(gloss+behind*(1.-.5*smoothstep(.08,.5,t))),1.);
+}

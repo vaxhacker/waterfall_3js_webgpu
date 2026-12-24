@@ -1,0 +1,40 @@
+/* The row of buttons under the fader. Some belong to mix-transport. Its
+   wrapper has no box, so they all line up in the footer. */
+div:has(> .transport) {
+  display: contents;
+}
+.transport {
+  min-width: 83px;
+}
+/* An owner with little room can leave out the word. */
+.transport span {
+  display: var(--transport-label, inline);
+}
+.transport svg,
+.options svg {
+  color: var(--aqua);
+}
+@container (max-width: 533px) {
+  :is(footer, div) button {
+    padding: 0 8px;
+    min-width: 34px;
+    min-height: 38px;
+  }
+}
+@container (max-width: 390px) {
+  :is(footer, div) button,
+  div .transport {
+    min-width: 36px;
+    padding: 0 6px;
+    gap: 3px;
+  }
+}
+@container (max-width: 326px) {
+  .options svg {
+    display: none;
+  }
+  :is(footer, div) button {
+    padding: 0 5px;
+    font-size: 11.5px;
+  }
+}
