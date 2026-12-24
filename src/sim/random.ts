@@ -54,6 +54,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
+import { deer, deerChoices } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -393,6 +394,8 @@ export const lockGroups = {
   Wildlife: [
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
+    ...keys(deer.defaults),
+    ...keys(deerChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -910,6 +913,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(relics.defaults),
   ...keys(treeRoots.defaults),
   ...keys(poppies.defaults),
+  ...keys(deer.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -1093,7 +1097,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key))
+        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(deerChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (
