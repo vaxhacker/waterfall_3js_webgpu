@@ -708,10 +708,10 @@ export const worldCircuit: Place[] = [
       skyYaw: -100,
       backdrop: 'Sunset clouds',
       waterfallShape: 'Curtain',
-      // Sixty metres of water, slowed so that a surge can be followed all the
-      // way down. Starts from the Tall and heavy preset.
-      timeScale: 0.45,
+      // Sixty metres of water that takes as long to land as it really would, so
+      // a surge can be followed all the way down. Starts from Tall and heavy.
       realHeight: 60,
+      realPace: 1,
       realLight: 1,
       realCoarsen: 1,
       realGaps: 0.55,
