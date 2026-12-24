@@ -33,8 +33,17 @@ const saved = (settings, index) => {
 }
 const site = 'https://example.org/'
 
+// Scenes that were there before and have surges now.
+const surging = [
+  // Real falls
+  'Niagara · Horseshoe Falls', 'Victoria Falls', 'Multnomah Falls', 'Latourell Falls',
+  'Iguazú Falls', 'Angel Falls', 'Yosemite Falls', 'Kaieteur Falls', 'Dettifoss', 'Seljalandsfoss',
+  'Gullfoss', 'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls',
+  'Sutherland Falls', 'Rhine Falls', 'Shoshone Falls',
+]
+
 // Scenes made for this water. Every other one keeps the look it had before.
-const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {}))])
+const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging])
 
 test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {
