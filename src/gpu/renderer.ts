@@ -29,6 +29,7 @@ import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
+import { plantsSway } from '../sim/airjet'
 import { rippleUniforms } from '../sim/ripples'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
@@ -96,8 +97,8 @@ import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
-import { SceneObjects, sceneObjects } from './scene-objects'
-import { PoppyBed } from './poppy-bed'
+import { objectsMove, SceneObjects, sceneObjects } from './scene-objects'
+import { poppyObject } from './poppy-object'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { WaveGrid } from './solver'
@@ -197,9 +198,9 @@ const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.q
 
 function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
-  const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
-  const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
-  if (!plants && !moving && !(s.poppies && s.poppyNod)) return 0
+  const plants = s.foliage && plantsSway(s)
+  const moving = objectsMove(s) || palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
+  if (!plants && !moving) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
 
@@ -363,8 +364,6 @@ export class Renderer {
   private fireMap?: FireMap
   /** What stands in the scene with buffers of its own. */
   private readonly objects: SceneObjects
-  /** The poppies on the banks, while a scene grows any. */
-  poppies?: PoppyBed
   grove?: PalmGrove
   private branches?: BranchDraw
   private pond?: PondLayout
@@ -394,7 +393,7 @@ export class Renderer {
   private readonly shared: GPUBindingResource[]
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
-  private poppySun?: GPUBindGroup
+  private groveSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
@@ -544,7 +543,7 @@ export class Renderer {
         perMeter: 1,
         variant: ordinary,
       },
-      this.uniforms[0]!,
+      [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!],
     )
   }
   preview(format: GPUTextureFormat, s: Settings, prepared?: LandscapeData) {
@@ -671,11 +670,9 @@ export class Renderer {
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
       for (const kind of sceneObjects) if (kind.grows(s)) p.warmObjectSun(kind.passes)
-      if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
     }
     for (const kind of sceneObjects) if (kind.grows(s)) p.warmObject(kind.passes, shaped)
-    if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
@@ -969,17 +966,17 @@ export class Renderer {
       p.warm('groveShadow')
     }))
     if (!screen.deferred) screen.paint(this.device, {
-      ...frame, layout: p.poppyFrame, pipeline: p.grove, shadowPipeline: p.groveShadow,
+      ...frame, layout: p.objectFrame, pipeline: p.grove, shadowPipeline: p.groveShadow,
       bindSun: (camera) => this.group(p.sunFrame, [{ buffer: camera }, this.shared[0]!, this.shared[1]!]),
     }, force)
   }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
-    const { windowFrame: frame, p } = this
+    const { windowFrame: frame, p } = this, { passes } = poppyObject
     if (!frame) return
-    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warm('poppies')))
+    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warmObject(passes)))
     if (screen.deferred) return
-    screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
+    screen.paint(this.device, { ...frame, layout: p.objectFrame, pipeline: p.object(passes) }, force)
   }
   /** An object or a look that is being compiled still has to catch up with the settings. */
   get growing() {
@@ -1025,7 +1022,6 @@ export class Renderer {
     this.fireMap?.destroy()
     this.mist?.destroy()
     this.objects.destroy()
-    this.poppies?.destroy()
     this.grove?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
@@ -1482,18 +1478,9 @@ export class Renderer {
     frame.detail = q
     frame.finish = !!film || this.assets.finishTrees
     objects.plant(shows)
-    // Automation can cross zero often, so a mapped bed waits for its return.
-    if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
-    else if (this.poppies && !s.routes.poppies) {
-      this.poppies.destroy()
-      delete this.poppies
-    }
-    // Rocks someone places leave the poppies where they grow.
-    this.poppies?.plant(s, this.land, this.area)
-    const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
     // The plain palms stay up until the passes of the grove are compiled.
     const newPalms = shows('palms', palmGrove(s), `${s.shadows}`)
-    if (newPalms) this.grove ??= new PalmGrove(device, p.poppyFrame)
+    if (newPalms) this.grove ??= new PalmGrove(device, p.objectFrame)
     else if (this.grove && !palmGrove(s) && !s.routes.palms) {
       this.grove.destroy()
       delete this.grove
@@ -2129,7 +2116,6 @@ export class Renderer {
         s.vineFruit,
         branches?.revision,
         objects.revision,
-        poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
         branches && s.gravity,
         s.ruinWear,
@@ -2166,7 +2152,7 @@ export class Renderer {
         s.bearing,
         // windSample only displaces foliage. A crosswind animating the
         // fire and spray can't change the depth of the bare landscape.
-        s.foliage || poppies ? s.wind : 0,
+        s.foliage ? s.wind : 0,
         // Plants shrink away from falling water, as clearOfFalls in scene.wgsl.
         s.foliage ? [discharge, s.freeze, sheetWind(s), s.sideJets > 0.05, ...landingShape(s, shape)].join() : '',
         s.sway,
@@ -2245,16 +2231,10 @@ export class Renderer {
       }
       this.bankVertices(pass, count, density, start)
       objects.drawSun(pass)
-      if (poppies) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
-        pass.setPipeline(p.poppyShadow)
-        pass.setBindGroup(0, this.poppySun)
-        poppies.draw(pass, 'all', false, 1)
-      }
       if (grove && s.palmShade > 0) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        this.groveSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setPipeline(p.groveShadow)
-        pass.setBindGroup(0, this.poppySun)
+        pass.setBindGroup(0, this.groveSun)
         grove.draw(pass, 'all')
       }
       pass.setBindGroup(0, bindings.scan!)
@@ -2442,10 +2422,6 @@ export class Renderer {
         frame.from = 'capture'
         frame.variant = ordinary
         objects.draw(pass)
-        if (poppies) {
-          pass.setPipeline(p.poppies)
-          poppies.draw(pass, 'all', false, 0)
-        }
         if (grove) {
           pass.setPipeline(p.grove)
           grove.draw(pass, 'all')
@@ -2541,12 +2517,6 @@ export class Renderer {
         grove.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature || !q ? 0 : i ? 1 : 2)
         pass.setPipeline(variant(p.grove))
         grove.draw(pass, i ? 'mirror' : 'camera')
-      }
-      if (poppies) {
-        const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
-        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
-        pass.setPipeline(variant(p.poppies))
-        poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
       }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.

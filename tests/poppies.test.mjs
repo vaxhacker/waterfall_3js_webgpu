@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup, standing } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -88,7 +88,7 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
     return device.log.draws.filter(([vertex]) => vertex?.startsWith('poppy'))
   }
   assert.equal(frame({}).length, 0)
-  assert.equal(renderer.poppies, undefined)
+  assert.equal(standing(renderer, 'poppies'), undefined)
   const before = device.log.live
   assert.equal(frame({ poppies: 50 }).length, 0, 'nothing is drawn while its passes compile')
   await renderer.looks.pending
@@ -96,7 +96,7 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', as
   assert.deepEqual([...drawn].sort(), ['poppySun', 'poppyVS'])
   assert.ok(device.log.live > before)
   assert.equal(frame({}).length, 0)
-  assert.equal(renderer.poppies, undefined)
+  assert.equal(standing(renderer, 'poppies'), undefined)
   assert.equal(device.log.live, before)
   renderer.destroy()
 })

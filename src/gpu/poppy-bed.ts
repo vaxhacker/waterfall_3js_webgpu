@@ -1,3 +1,8 @@
+/**
+ * Poppies on one patch of ground: where each stem stands, what grows on it with
+ * the present settings, and the lists that the graphics card draws. How a scene
+ * uses a bed is in poppy-object.ts.
+ */
 import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
 import type { Settings } from '../sim/settings'
@@ -155,6 +160,7 @@ export class PoppyBed {
   private readonly mesh: Mesh
   private roots: { terrain: Terrain; place: string; banks: ReturnType<typeof poppyRoots> } | undefined
   private grown = ''
+  private wind: number | undefined
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
   private readonly head = new Vector4()
@@ -189,6 +195,11 @@ export class PoppyBed {
     if (this.grown !== grown) {
       this.grown = grown
       this.stand(poppyStems(s, this.roots.banks))
+    }
+    // The shader bends the stems, and their shadows with them.
+    if (this.wind !== s.wind) {
+      this.wind = s.wind
+      this.revision++
     }
     this.dress(s)
   }

@@ -1,3 +1,7 @@
+/**
+ * The wind machine: its settings, its presets, and the push of its air on a
+ * point. The shaders use the same cone.
+ */
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -198,6 +202,9 @@ export const airRecipes = {
   },
   Off: { fanPower: 0, fogClouds: 0 },
 } satisfies Record<string, Partial<Settings>>
+
+/** Whether the wind, or a wind machine that pulses, keeps plants moving. */
+export const plantsSway = (s: Settings) => !!(s.sway || (s.fanPower && s.fanPulse && s.fanHz))
 
 const radians = Math.PI / 180
 function direction(yaw: number, tilt: number) {

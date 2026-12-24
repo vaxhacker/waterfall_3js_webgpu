@@ -16,8 +16,6 @@ import motes from './motes.wgsl'
 import mistShader from './mist.wgsl'
 import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
-import poppyShader from './poppy.wgsl'
-import { vertexLayout as poppyLayout } from './poppy-mesh'
 import { groveLayout } from './palm-mesh'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
@@ -203,8 +201,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   ])
   const bright = layoutFor(device, [texture(0), texture(1, true), texture(5), texture(6), texture(7)])
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
-  // One bed of poppies: its settings and the look of each kind.
-  const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  // The numbers that a thing in the scene brings along for its own shaders.
+  const objectFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
@@ -264,11 +262,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
-  let poppies: ShaderSource | undefined
-  function poppyModule() {
-    poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
-    return poppies
-  }
   let grove: ShaderSource | undefined
   function groveModule() {
     grove ??= shader('Palm grove', airjetShader, scene, groveShader)
@@ -302,7 +295,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       falls?: FallsLook
       geometry?: boolean
       scanned?: boolean
-      stems?: boolean
       buffers?: GPUVertexBufferLayout[]
       grove?: boolean
       depth?: 'write' | 'read'
@@ -319,7 +311,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.buffers ?? (opts.grove ? [groveLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : []),
+        buffers: opts.buffers ?? (opts.grove ? [groveLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : []),
       },
       fragment: {
         module,
@@ -446,12 +438,27 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     )
   // A thing that stands in the scene, for a camera and for the sun. Its two
   // entry points name the passes, so that drawing makes no text.
-  const objectDescriptor = ({ vertex, fragment, buffers }: ObjectPasses) =>
-    descriptor(env, vertex, fragment, { buffers, depth: 'write' })
-  const objectSunDescriptor = ({ label, sun, buffers }: ObjectPasses): GPURenderPipelineDescriptor => ({
+  const objectModules = new Map<ObjectPasses, ShaderSource>()
+  function objectModule(own: ObjectPasses) {
+    if (!own.files) return env
+    let source = objectModules.get(own)
+    if (!source) {
+      source = shader(own.label, ...own.files)
+      objectModules.set(own, source)
+    }
+    return source
+  }
+  const objectDescriptor = (own: ObjectPasses) =>
+    descriptor(objectModule(own), own.vertex, own.fragment, {
+      buffers: own.buffers,
+      depth: 'write',
+      ...(own.files && { extra: objectFrame }),
+    })
+  const objectSunDescriptor = (own: ObjectPasses): GPURenderPipelineDescriptor => ({
     ...shadowDescriptor(false),
-    label: `${label} sun shadow`,
-    vertex: { module: env.module(sun), entryPoint: sun, buffers },
+    label: `${own.label} sun shadow`,
+    ...(own.files && { layout: layout(sunFrame, objectFrame) }),
+    vertex: { module: objectModule(own).module(own.sun), entryPoint: own.sun, buffers: own.buffers },
   })
   const drawing = (output: GPUTextureFormat) =>
     descriptor(grade, 'quad', 'finish', { extra: finish, output, drawing: true })
@@ -471,18 +478,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'hempSun', buffers: [geo] },
       fragment: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'fanCutout', targets: [] },
     }),
-    poppies: () => descriptor(poppyModule(), 'poppyVS', 'poppyFS', { stems: true, depth: 'write', extra: poppyFrame }),
-    poppyShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Poppy sun shadow',
-      layout: layout(sunFrame, poppyFrame),
-      vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
-    }),
-    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { grove: true, depth: 'write', extra: poppyFrame }),
+    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { grove: true, depth: 'write', extra: objectFrame }),
     groveShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Palm grove sun shadow',
-      layout: layout(sunFrame, poppyFrame),
+      layout: layout(sunFrame, objectFrame),
       vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
     }),
     sphere: sphereDescriptor,
@@ -633,14 +633,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get hempShadow() {
       return effect('hempShadow')
     },
-    poppyFrame,
+    objectFrame,
     sunFrame,
-    get poppies() {
-      return effect('poppies')
-    },
-    get poppyShadow() {
-      return effect('poppyShadow')
-    },
     get grove() {
       return effect('grove')
     },

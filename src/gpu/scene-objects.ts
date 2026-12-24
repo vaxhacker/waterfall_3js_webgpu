@@ -5,11 +5,12 @@
  */
 import type { Settings } from '../sim/settings'
 import type { Look } from './looks'
+import { poppyObject } from './poppy-object'
 import type { ObjectParts, ObjectView, SceneObject, Standing } from './scene-object'
 import { treeRootObject } from './tree-root-object'
 
 /** In the order in which the sun and the captures draw them. */
-export const sceneObjects: readonly SceneObject[] = [treeRootObject]
+export const sceneObjects: readonly SceneObject[] = [treeRootObject, poppyObject]
 
 /** Whether a shadow moves by itself, so that the sun has to keep up with it. */
 export function objectsMove(s: Settings) {
@@ -25,23 +26,26 @@ class Slot {
   drawn: Standing | undefined = undefined
   /** Which shadow of it the sun has seen. Nothing if it throws none. */
   shade: number | undefined = undefined
-  sunInputs: GPUBindGroup | undefined = undefined
+  sunGroup: GPUBindGroup | undefined = undefined
   constructor(readonly kind: SceneObject) {}
 }
 
 /** The objects of one renderer. */
 export class SceneObjects {
   private readonly slots = sceneObjects.map((kind) => new Slot(kind))
+  /** What the sun reads for all objects that have shader files of their own. */
+  private shared: GPUBindGroup | undefined
   /** Changes whenever the shadow of any object would. */
   revision = 0
 
   /** `frame` is what the objects are told. The renderer fills it in again for
-   * every frame and every pass, so that none of them makes a new one. `numbers`
-   * are those that every shader reads. */
+   * every frame and every pass, so that none of them makes a new one.
+   * `sunInputs` are the first three that every shader has: its numbers, the
+   * noise and how to read it. */
   constructor(
     private readonly parts: ObjectParts,
     readonly frame: ObjectView,
-    private readonly numbers: GPUBuffer,
+    private readonly sunInputs: readonly GPUBindingResource[],
   ) {}
 
   /** Make, grow and let go, until all stand as these settings ask. `shows`
@@ -97,18 +101,23 @@ export class SceneObjects {
     for (const slot of this.slots) {
       const { drawn, kind, shade } = slot
       if (!drawn || shade === undefined) continue
-      slot.sunInputs ??= this.sunInputs(kind)
+      slot.sunGroup ??= this.sunGroup(kind)
       pass.setPipeline(this.parts.p.objectSun(kind.passes))
-      pass.setBindGroup(0, slot.sunInputs)
+      pass.setBindGroup(0, slot.sunGroup)
       kind.drawSun(drawn, pass)
     }
   }
-  private sunInputs({ passes }: SceneObject) {
-    const { device, p } = this.parts
-    return device.createBindGroup({
-      layout: p.objectSun(passes).getBindGroupLayout(0),
-      entries: [{ binding: 0, resource: { buffer: this.numbers } }],
-    })
+  private sunGroup({ passes }: SceneObject) {
+    const { p } = this.parts
+    // The shaders of the landscape read nothing but the numbers.
+    if (!passes.files)
+      return this.group(p.objectSun(passes).getBindGroupLayout(0), this.sunInputs.slice(0, 1))
+    this.shared ??= this.group(p.sunFrame, this.sunInputs)
+    return this.shared
+  }
+  private group(layout: GPUBindGroupLayout, resources: readonly GPUBindingResource[]) {
+    const entries = resources.map((resource, binding) => ({ resource, binding }))
+    return this.parts.device.createBindGroup({ layout, entries })
   }
 
   destroy() {
