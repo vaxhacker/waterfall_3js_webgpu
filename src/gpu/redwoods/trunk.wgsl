@@ -198,6 +198,8 @@ fn redTall(far:f32)->f32{return clamp(.25*far,2.,10.);}
 // Corners stand closer along the outline of a trunk, where the relief shows
 // against the sky. The same as edging in trunk.ts.
 fn redEdge(facing:f32)->f32{return mix(.42,2.2,smoothstep(.12,.62,abs(facing)));}
+// Trunks that stand back in the haze need fewer corners. The same as sparse in trunk.ts.
+fn redSparse(far:f32)->f32{return 1.+.6*smoothstep(22.,40.,far);}
 struct RedCorner { s:RedSurface, p:vec3f, a:f32, h:f32, part:vec2f }
 // One corner of a patch. The outermost ring of cells is a skirt that hangs into
 // the wood and closes the gaps beside a coarser patch.
@@ -214,7 +216,7 @@ fn redCorner(part:RedPart,id:u32,sunk:f32)->RedCorner{
   // Take from the relief only what the corners can carry, by the distance and
   // not by the patch, so that nothing jumps when a patch divides.
   let far=distance(s.p,scenePoint(g.eye.xyz));
-  let cell=max(part.span.w,abs(part.turn.w)*far*redEdge(dot(s.n,redView(s.p)))*max(1.,.25*redTall(far)));
+  let cell=max(part.span.w,abs(part.turn.w)*far*redSparse(far)*redEdge(dot(s.n,redView(s.p)))*max(1.,.25*redTall(far)));
   var bark=-1.3;
   var part_=vec2f(0.);
   if(sunk==0.){
@@ -526,22 +528,26 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
     // It thins out into single tufts, and lodges in cracks and on ledges.
     let single=mix(noise(vec2f(winding*t.foot.w*92.,h*47.)+t.own.x*30.),.5,smoothstep(.004,.012,slim));
     let wet=saturate(.08+.72*damp*mix(.5,1.,low)-1.2*clamp(hollow,-.25,.12)-2.4*clamp(crease,-.06,.05)+.30*clamp(n.y,-.4,.7)+.60*(tufts-.5)+.5*(single-.5));
+    // High up and on the dry side even the best place is too poor, by what patchHold asks for.
+    let ground=saturate(.12+.55*wet+.35*shaded+.25*smoothstep(-.35,.75,q.n.y));
+    let room=.42+.95*ground>mix(1.55,-.12,sqrt(saturate(amount)));
     let shoots=select(1.-smoothstep(.0075,.0110,pixel),0.,plain);
     var skin=vec4f(0.);
     var lean=q.n;
-    if(shoots<1.){skin=redMossAfar(q.p,q.n,wet,shaded,min(1.,amount),redSeed(t));}
-    if(shoots>0.){
+    if(room&&shoots<1.){skin=redMossAfar(q.p,q.n,wet,shaded,min(1.,amount),redSeed(t));}
+    if(room&&shoots>0.){
       let drawn=mossSkin(FEATHER,q.p,q.n,wet,shaded,min(1.,amount),.5,redSeed(t),1.6*pixel);
       // Toward the edge of a cushion fewer and fewer shoots are left.
       let around_=vec2f(winding*t.foot.w,h);
       let dust=.50*noise(around_*vec2f(125.,80.)+t.own.x*70.)+.50*noise(around_*vec2f(330.,210.)+t.own.x*20.);
-      let spread=patchHold(q.p,q.n,saturate(.12+.55*wet+.35*shaded+.25*smoothstep(-.35,.75,q.n.y)),2.*min(1.,amount),.5,redSeed(t));
+      let spread=patchHold(q.p,q.n,ground,2.*min(1.,amount),.5,redSeed(t));
       skin=mix(skin,vec4f(drawn.color,smoothstep(.10,.60,drawn.cover)*smoothstep(-.05,.12,1.25*spread-dust-.10)),shoots);
       lean=mix(q.n,drawn.normal,shoots);
     }
     moss=.92*laid*skin.a;
     let green=mix(skin.rgb,vec3f(.105,.120,.030)*(.5+skin.g*3.),.40);
-    paint=mix(paint,max(green,vec3f(.024,.032,.009))*mix(.50,1.08,smoothstep(-.22,.05,hollow))*mix(.70,1.06,smoothstep(-.04,.02,crease)),moss);
+    // In a furrow it is dark, but still green and a little brighter than the wood.
+    paint=mix(paint,max(green*mix(.50,1.08,smoothstep(-.22,.05,hollow))*mix(.70,1.06,smoothstep(-.04,.02,crease)),vec3f(.056,.092,.020)*mix(.75,1.25,tufts)),moss);
     // Its shoots stand on the relief of the bark.
     n=normalize(n+.85*moss*(lean-q.n));
     thin=.3*moss;
