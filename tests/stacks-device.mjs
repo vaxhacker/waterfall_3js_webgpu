@@ -130,9 +130,11 @@ export async function checkStacks(page) {
     assert.ok(higher.y < tall.y)
     await drag([higher.x + 30, higher.y + 16], [higher.x + 30, higher.y + 76])
     assert.ok(await base('realHeight') < 100)
+    await role('slider', 'Height').press('Home')
+    assert.equal(await base('realHeight'), 10, 'the lowest falls that do not flicker')
     assert.equal(await role('slider', 'Height').getAttribute('aria-valuetext'), `${await base('realHeight')} m`)
 
-    // Under 9 m a line of words takes room from the scale. The hand never slips.
+    // The scale stops at ten metres, and the hand never slips.
     await patch({ realHeight: 16 })
     const { x, y } = await box(height), seen = []
     await page.mouse.move(x + 30, y + 16)
@@ -142,7 +144,7 @@ export async function checkStacks(page) {
       seen.push(await base('realHeight'))
     }
     await page.mouse.up()
-    assert.ok(Math.min(...seen) < 9, `down to ${Math.min(...seen)} m`)
+    assert.equal(Math.min(...seen), 10)
     assert.ok(seen.every((m, i) => !i || Math.abs(m - seen[i - 1]) <= 1), seen.join(' '))
     assert.ok(Math.abs(seen.at(-1) - 16) <= 1, `back at ${seen.at(-1)} m`)
     await patch({ realHeight: 60 })

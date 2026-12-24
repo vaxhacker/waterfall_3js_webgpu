@@ -304,6 +304,10 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
   const slow = { surgeRate: .25 }
   assert.equal(m.calmPatch(low, slow).patch, slow)
+  // Falls lower than ten metres flicker with or without surges.
+  assert.equal(m.calmPatch(tall, { realHeight: 6.4 }).patch.realHeight, 10)
+  assert.equal(m.calmPatch(tall, { realHeight: 6.4, realSurges: 0 }).patch.realHeight, 10)
+  assert.equal(m.surgeStop({ ...tall, ...m.calmPatch(tall, { realHeight: 6.4 }).patch }), undefined, 'ten metres are enough for surges')
   // Pulled up in a scene without surges, they bring the time of a real fall along.
   const wide = { ...tall, realSurges: 0, realPace: 0, ...m.realFallsBank.recipes['Wide and heavy'] }
   assert.deepEqual(m.calmPatch(wide, { realSurges: .5 }).patch, { realSurges: .5, realPace: 1 })
