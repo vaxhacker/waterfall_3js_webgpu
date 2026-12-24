@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
+import { airTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
 import './company-seal'
@@ -13,14 +14,12 @@ import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
 import { surgeKeys } from './surge-drawings'
-import { calm, fallPatch, kindPatch, likeWhich, namedFalls, surprisePatch } from './surge-patches'
+import { calmPatch, fallPatch, type HeldPace, kindPatch, likeWhich, namedFalls, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 
 /** What a small window opens over the falls when asked. A wide one has room for all of it. */
 type Fold = 'shape' | 'falls'
-/** What sets how fast the surges may follow each other. */
-const paced = ['surgeRate', 'surgeKind', 'realHeight'] as const satisfies (keyof Settings)[]
 
 /** Stacks: heavy pushes of water, sent over the lip by hand, in every kind
  * that real falls have. The parts do the work. This only lays them out and
@@ -42,8 +41,8 @@ export class StacksStudio extends SettingsPanel {
   private ready?: string | undefined
   /** What this window has changed in the scene, as it was before. */
   private original: Partial<Settings> = {}
-  /** The pace that was asked for, where the falls keep a slower one. */
-  private held?: { asked: number, kept: number } | undefined
+  /** Set while the falls keep a slower pace than the one pulled here. */
+  private held?: HeldPace | undefined
   /** An edit that has been looked at. */
   private passed?: Partial<Settings>
 
@@ -55,14 +54,14 @@ export class StacksStudio extends SettingsPanel {
    * the surges flicker goes on with the fastest calm pace, in the same step. */
   private edit(event: CustomEvent<Partial<Settings>>) {
     const { detail: patch } = event, { settings: s } = this
-    if (patch !== this.passed && paced.some(key => key in patch)) {
-      const asked = patch.surgeRate ?? this.asked(), after = { ...s, ...patch }, kept = Math.min(asked, calm(after))
-      this.held = kept < asked ? { asked, kept } : undefined
-      if (kept !== after.surgeRate) {
+    if (patch !== this.passed) {
+      const calm = calmPatch(s, patch, this.asked())
+      if ('surgeRate' in calm.patch) this.held = calm.held
+      if (calm.patch !== patch) {
         event.stopImmediatePropagation()
-        this.passed = { ...patch, surgeRate: kept }
+        this.passed = calm.patch
         this.requestUpdate()
-        this.tune(this.passed)
+        this.tune(calm.patch)
         return
       }
     }
@@ -99,6 +98,9 @@ export class StacksStudio extends SettingsPanel {
   }
   private readonly startOver = () => {
     const back = this.original
+    this.held = undefined
+    // Back exactly as it was, whatever pace that is.
+    this.passed = back
     if (Object.keys(back).length) this.tune(back)
     this.original = {}
   }
@@ -113,7 +115,11 @@ export class StacksStudio extends SettingsPanel {
         <ink-button @click=${() => this.tune(stop.patch)}>${stop.label}</ink-button></div>` : nothing}
       <kind-list .value=${s.surgeKind} @choose=${({ detail: kind }: CustomEvent<Settings['surgeKind']>) => this.tune(kindPatch(s, kind, live))}></kind-list>
       <surge-word .value=${s.realSurges}></surge-word>
-      <div class="bars">${surgeKeys.map(key => html`<surge-bar .param=${key} .value=${key === 'surgeRate' ? this.asked() : s[key]} .shown=${s[key]}></surge-bar>`)}</div>
+      <div class="bars">
+        ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${s.surgeRate}></surge-bar>`
+          : html`<surge-bar .param=${key} .value=${s[key]}></surge-bar>`)}
+        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 })]}></surge-bar>
+      </div>
       <div class="deeds">
         <ink-button @click=${() => this.tune(surprisePatch(s, live))}>Surprise me</ink-button>
         <ink-button @click=${this.startOver}>Start over</ink-button>

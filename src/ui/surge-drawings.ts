@@ -1,13 +1,18 @@
 import { svg, type TemplateResult } from 'lit'
-import type { surgeShape } from '../sim/surge-kinds'
+import { surgeShape } from '../sim/surge-kinds'
 
-export type SurgeKey = 'surgeSize' | 'surgeRate' | keyof typeof surgeShape.defaults
+type ShapeKey = keyof typeof surgeShape.defaults
+/** How large the surges are and how fast they follow, and what bends them. */
+export const surgeKeys = ['surgeSize', 'surgeRate', ...Object.keys(surgeShape.defaults) as ShapeKey[]] as const
+export type SurgeKey = (typeof surgeKeys)[number]
+export type DrawnKey = SurgeKey | 'realPace'
 /** A slider drawn as what it means. */
 export interface SurgeDrawing {
   label: string
   /** Every doubling takes the same room. */
   log?: boolean
-  /** Shown is the number beside it, which can differ from the setting. */
+  /** Shown is the number beside it, which can differ from the setting. For a
+   * time it is the seconds. */
   draw(value: number, position: number, shown: number): TemplateResult | TemplateResult[]
   /** What a place on the drawing means along the scale, both from 0 to 1. */
   at?: (across: number) => number
@@ -24,7 +29,7 @@ const least = .3
 /** How deep the points of a torn edge hang, and where they rise again. */
 const points = [1, .55, .85, .4, 1, .65, .9, .5, .75, 1]
 
-export const surgeDrawings: Record<SurgeKey, SurgeDrawing> = {
+export const surgeDrawings: Record<DrawnKey, SurgeDrawing> = {
   /** One surge, as wide as they come. Either end follows the hand. */
   surgeSize: {
     label: 'Size', log: true,
@@ -91,5 +96,12 @@ export const surgeDrawings: Record<SurgeKey, SurgeDrawing> = {
       return svg`<path class="stream" d="M0 10${`q10 -${bend} 20 0q10 ${bend} 20 0`.repeat(4)}"/>`
     },
   },
+  /** Where one drop is at every beat of its fall. */
+  realPace: {
+    label: 'Fall time',
+    draw: (_, __, seconds) => {
+      const beats = Math.round(Math.max(4, Math.min(24, 2 + 2.8 * seconds)))
+      return [line(tall - 1), ...many(beats + 1, i => block((i / beats) ** 2 * (wide - 5), 5))]
+    },
+  },
 }
-export const surgeKeys = Object.keys(surgeDrawings) as SurgeKey[]

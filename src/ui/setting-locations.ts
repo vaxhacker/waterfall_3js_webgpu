@@ -757,6 +757,7 @@ export const otherLocations:Record<string,string[]>={
   "rapids": ["Apps › Upstream River"],
   "rasterLines": ["Apps › PHiLTER"],
   "realHeight": ["Apps › Stacks"],
+  "realPace": ["Apps › Stacks"],
   "realSurges": ["Apps › Stacks"],
   "reflection": ["Apps › Riveria"],
   "ripple": ["Apps › RiPPLEZ","Apps › Riveria"],

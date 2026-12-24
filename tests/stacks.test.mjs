@@ -16,11 +16,12 @@ const { outputFiles } = await build({
       export { fallsLook } from './src/sim/real-falls'
       export { realFallsBank } from './src/ui/real-falls'
       export { surgeStop } from './src/ui/surge-start'
-      export { surgeKinds, surgeShape } from './src/sim/surge-kinds'
+      export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
       export { placeNames } from './src/ui/falls-names'
-      export { fallPatch, kindPatch, likeWhich, namedFalls, surprisePatch } from './src/ui/surge-patches'
+      export { calmPatch, fallPatch, kindPatch, likeWhich, namedFalls, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
+      export { shareOf, timeAt } from './src/ui/time-span'
       export { word, wordWidth } from './src/ui/stacks-letters'
       export { otherLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
@@ -63,11 +64,11 @@ test('one step brings the surges, whatever keeps them away', () => {
 test('a scene without the look gets the whole preset, and one with it keeps its own', () => {
   const recipe = m.realFallsBank.recipes['Tall and heavy']
   assert.deepEqual(m.surgeStop({ ...m.defaults, look: tall.look, region: tall.region }).patch, recipe)
-  assert.deepEqual(m.surgeStop({ ...tall, realHeight: 140, realSurges: 0 }).patch, { realSurges: 1 })
+  assert.deepEqual(m.surgeStop({ ...tall, realHeight: 140, realSurges: 0 }).patch, { realSurges: 1, realPace: 1 })
   // A small fall with a look of its own only grows.
   const own = { ...m.defaults, look: tall.look, region: tall.region, realHeight: 8, realLight: .5, realSurges: .3 }
   assert.deepEqual(m.surgeStop(own).patch, { realHeight: 60 })
-  assert.deepEqual(m.surgeStop({ ...own, realSurges: 0 }).patch, { realHeight: 60, realSurges: 1 })
+  assert.deepEqual(m.surgeStop({ ...own, realSurges: 0 }).patch, { realHeight: 60, realSurges: 1, realPace: 1 })
   // A frozen drawing of a small fall needs two steps, and says so one by one.
   assert.deepEqual(m.surgeStop({ ...tall, freeze: 100 }).patch, { freeze: 0 })
 })
@@ -211,12 +212,44 @@ test('names of falls make room for each other, and the chosen one stays at its h
   assert.deepEqual(m.placeNames([], -1, 500), [])
 })
 
+test('the falls never take a pace that flickers, and give the asked one back', () => {
+  const low = { ...tall, realHeight: 10, realPace: 1, surgeKind: 'Tongues', surgeRate: 1 }
+  const pulled = m.calmPatch(low, { surgeRate: 3 })
+  assert.deepEqual(Object.keys(pulled.patch), ['surgeRate'], 'in one step')
+  assert.ok(pulled.patch.surgeRate <= m.calmPace(low) && pulled.patch.surgeRate > m.calmPace(low) - .011)
+  assert.deepEqual(pulled.held, { asked: 3, kept: pulled.patch.surgeRate })
+  const held = { ...low, ...pulled.patch }
+  const higher = m.calmPatch(held, { realHeight: 100 }, 3)
+  assert.ok(higher.patch.surgeRate > held.surgeRate, 'a taller fall gives more of it back')
+  assert.equal(higher.patch.realHeight, 100)
+  assert.deepEqual(m.calmPatch(held, { surgeKind: 'Rockets' }, 3), { patch: { surgeKind: 'Rockets', surgeRate: 3 }, held: undefined })
+  const size = { surgeSize: 2 }
+  assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
+  const slow = { surgeRate: .25 }
+  assert.equal(m.calmPatch(low, slow).patch, slow)
+  for (const surgeKind of m.surgeKinds) for (const realHeight of [6, 9, 60, 500]) for (const realPace of [0, 1]) {
+    const s = { ...tall, surgeKind, realHeight, realPace }
+    assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= m.calmPace(s) + 1e-9)
+  }
+})
+
+test('a time is shown and typed in seconds', () => {
+  const span = [1.2, 3.67]
+  assert.equal(m.timeAt(span, 0), 1.2)
+  assert.ok(Math.abs(m.timeAt(span, 1) - 3.67) < 1e-9)
+  assert.equal(m.shareOf(span, '3.7'), 1, 'the end as it is shown')
+  assert.equal(m.shareOf(span, ' 1,2 '), 0)
+  assert.ok(Math.abs(m.timeAt(span, m.shareOf(span, '2.5')) - 2.5) < .01)
+  for (const typed of ['', 'x', '1.1', '3.8', '-2']) assert.equal(m.shareOf(span, typed), undefined, typed)
+  assert.equal(m.shareOf([1.2, 1.2], '1.2'), 0, 'a fall as low as it is drawn')
+})
+
 test('every slider draws its whole range', () => {
   const words = part => Array.isArray(part) ? part.map(words).join('') : part?.values ? part.strings.map((text, i) => text + words(part.values[i] ?? '')).join('') : String(part ?? '')
-  for (const key of m.surgeKeys) {
+  for (const key of [...m.surgeKeys, 'realPace']) {
     const [, low, high] = m.controls[key], { draw, at, label } = m.surgeDrawings[key], looks = new Set()
     for (let i = 0; i <= 8; i++) {
-      const drawn = words(draw(low + (high - low) * i / 8, i / 8))
+      const value = low + (high - low) * i / 8, drawn = words(draw(value, i / 8, key === 'realPace' ? 1.2 + 9 * value : value))
       assert.doesNotMatch(drawn, /NaN|undefined|Infinity/, `${key} at ${i / 8}`)
       looks.add(drawn)
     }
@@ -240,7 +273,7 @@ test('the letters stay inside their line', () => {
 })
 
 test('search and jumps find the app', () => {
-  for (const key of ['realSurges', 'realHeight', 'surgeKind', ...m.surgeKeys]) {
+  for (const key of ['realSurges', 'realHeight', 'realPace', 'surgeKind', ...m.surgeKeys]) {
     assert.ok(m.otherLocations[key].includes('Apps › Stacks'), key)
     assert.equal(m.settingPlace(key).app, 'stacks', key)
   }

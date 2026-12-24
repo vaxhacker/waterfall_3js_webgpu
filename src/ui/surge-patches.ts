@@ -24,8 +24,19 @@ export const fallPatch = (s: Settings, name: string, live = s): Patch => ({ ...s
 export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({ name }) =>
   Object.entries(whole(name)).every(([key, value]) => (key === 'surgeRate' ? pace : s[key as keyof Settings]) === value))?.name ?? ''
 
-/** The fastest pace that a scene can take without flicker, as a value of the setting. */
-export const calm = (s: Settings) => Math.floor(100 * calmPace(s) + 1e-6) / 100
+/** What sets how fast the surges may follow each other. */
+const paced = ['surgeRate', 'surgeKind', 'realHeight', 'realPace'] as const satisfies (keyof Settings)[]
+/** A pace that was asked for, and the slower one that the falls keep. */
+export interface HeldPace { asked: number, kept: number }
+
+/** The same edit, with a pace that does not flicker. Asked is the pace pulled
+ * before. It comes back as soon as the water has time for it. */
+export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { patch: Patch, held?: HeldPace | undefined } {
+  if (!paced.some(key => key in patch)) return { patch }
+  const wish = patch.surgeRate ?? asked, after = { ...s, ...patch }
+  const kept = Math.min(wish, Math.floor(100 * calmPace(after) + 1e-6) / 100)
+  return { patch: kept === after.surgeRate ? patch : { ...patch, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
+}
 
 /** Another kind, amount, height and shape, all inside what looks good. */
 export function surprisePatch(s: Settings, live = s, random = Math.random): Patch {
