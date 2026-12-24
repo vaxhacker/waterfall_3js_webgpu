@@ -10,26 +10,44 @@ const falling: Entry = {
       title: 'Faster all the way down',
       text: [
         'Every second a falling thing gains another 9.8 m/s. With no air in the way, water off the 51 m [Horseshoe Falls](niagara) would land after 3.2 seconds at 114 km/h. Off [Kaieteur](kaieteur), 226 m high, it would take 6.8 seconds and land at 240. Weight makes no difference. A stone and a river would come down side by side.',
+        'With air it is another matter, and people argued about that for two thousand years because both sides had seen something true.',
       ],
     },
     {
-      title: 'Then the air pushes back',
+      title: 'Clay balls in Bologna',
       text: [
-        'The push of the air grows with the square of the speed, and a small drop has little weight for the area it shows to the air. Within a few meters it reaches a steady speed and gains no more. A 1 mm drop settles at about 4 m/s. The largest raindrops reach about 10. Bigger ones flatten in the wind of their own fall and burst.',
-        'So a high, thin fall does not land like a hammer. A 3 mm drop would take 102 seconds to come down the 807 m plunge of [Angel Falls](angel). Without air it would take 13. The [Staubbach](staubbach) breaks into spray, and the wind often carries it away.',
+        'Among the first to measure it with care were two Jesuits. In the 1640s Giovanni Battista Riccioli expected to show that Galileo was wrong. He and his helpers sat up for three nights to count the swings of a pendulum against the stars, until they knew how long one beat took. Then his friend Francesco Maria Grimaldi climbed the Asinelli Tower with balls of clay, and Riccioli stood below with a second pendulum.',
+        'A ball fell 10 Roman feet in five beats, 40 in ten and 90 in fifteen. The distance grew as the square of the time, just as Galileo had said. Riccioli went straight to a former pupil of Galileo, who was in bed with gout, and told him. The man was beside himself with joy. Their figure for gravity was 5 to 9 percent off, depending on how long a Roman foot is taken to be.',
+        'Then they dropped pairs: a solid ball and one of the same size with a hollow inside, half as heavy. The solid one burst on the pavement while the other was still at least 15 feet up. So much for a stone and a river. As soon as there is air, size and weight count, and for water that is the part that matters.',
+      ],
+    },
+    {
+      title: 'What the air does to a drop',
+      text: [
+        'The push of the air grows with the square of the speed, and a small drop has little weight for the area it shows to the air. Within a few meters it reaches a steady speed and gains no more. A 1 mm drop settles at about 4 m/s. The largest raindrops reach about 10.',
+        'Bigger ones do not last. High-speed film shows how the wind of its own fall presses a big drop flat, blows it up like a bag and bursts it, all in a few thousandths of a second.',
+        'So a high, thin fall does not land like a hammer. A 3 mm drop would take 102 seconds to come down the 807 m plunge of [Angel Falls](angel). Without air it would take 13. The [Staubbach](staubbach) breaks into [spray](spray), and the wind often carries it away.',
       ],
     },
     {
       title: 'Why a big river lands hard',
       text: [
         'Size is what beats the air. A lump of water 10 cm across could reach nearly 40 m/s if it held together. In a thick sheet the outside breaks up first and takes the wind, and the middle keeps more of its speed. That is how a great river comes to dive into its [plunge pool](plunge-pool).',
+        'In between, water does something that neither a drop nor a stone does. It bunches into heads with tails, which overtake the thin water ahead of them. That has an article of its own: [surges, comets and arrowheads](surges).',
       ],
     },
     {
-      title: 'Where the energy goes',
+      title: 'Joule’s cascade',
       text: [
-        'Falling water has to give up its energy at the foot. It goes into churning, [sound](sound) and, in the end, heat. There is little to feel. The water would warm by about a quarter of a degree for every 100 m.',
+        'Falling water has to give up its energy at the foot. It goes into churning, a little sound, and in the end heat. In 1845 James Joule had just measured with a paddle wheel in a can of water how much heat a given amount of work makes. Readers who lived among the cascades of Wales or Scotland, he wrote, could check him with a thermometer. The Niagara River should come out about a fifth of a degree Fahrenheit warmer at the foot.',
+        'He was right about the sum and too hopeful about the thermometer. The air at the foot of a fall is a little warmer anyway, and the spray cools as it evaporates, by more than the effect that he was after. Physics books like to tell that he tried it himself on his honeymoon in the Alps. The story goes back to his friend William Thomson, later Lord Kelvin. A physicist who went through Joule’s writings for a result found none.',
         'A turbine gets in first and takes the energy as [electricity](hydropower).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The diagram above lets two pieces of water go together, one in a vacuum and one in air. On the set, [Height to suggest](control:realHeight) is the control that makes a small picture look like a high fall. It slows the whole sheet, because that is what [height looks like](fire-falls) from a distance.',
       ],
     },
   ],
@@ -57,6 +75,12 @@ const falling: Entry = {
       ],
     },
     {
+      title: 'Joule’s sum',
+      text: [
+        'The warming is ΔT = g × H / c, with c = 4,186 J/kg per degree for water. For 51 m that is 9.81 × 51 / 4,186 = 0.12 °C. Joule took 160 feet and his own value for heat and came to a fifth of a degree Fahrenheit, which is 0.11 °C. For 100 m it is 0.23. Air sinking through the same 51 m warms by up to 0.5 °C, four times as much.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'Drops split and join on the way down. A big fall drags air with it, so drops inside it meet less wind than a drop alone. The water leaves the lip with some speed of its own, and thin mountain air holds it back less. Nothing here says when a sheet breaks up. No measured rule was found that fits falls of all sizes.',
@@ -64,10 +88,15 @@ const falling: Entry = {
     },
   ],
   diagram: 'falling',
-  scenes: ['Angel Falls'],
-  see: ['spray', 'plunge-pool', 'measuring', 'angel', 'staubbach'],
+  scenes: ['Angel Falls', 'Terminal Velocity'],
+  see: ['surges', 'spray', 'plunge-pool', 'measuring', 'other-worlds', 'staubbach'],
   sources: [
+    { title: 'Doubting, Testing, and Confirming Galileo: Riccioli’s experiments, 1651 (translation)', publisher: 'arXiv', url: 'https://arxiv.org/pdf/1204.3267' },
+    { title: 'Beyond Galileo: Riccioli’s experiments regarding falling bodies and air drag (translation)', publisher: 'arXiv', url: 'https://arxiv.org/pdf/1205.4663' },
+    { title: 'J. P. Joule: On the existence of an equivalent relation between heat and mechanical power (1845)', publisher: 'ChemTeam', url: 'https://chemteam.info/Chem-History/Joule-Heat-1845.html' },
+    { title: 'Joule’s waterfall measurements: a great story, but… (2010)', publisher: 'American Journal of Physics, University of Rochester copy', url: 'https://www.pas.rochester.edu/~tim/study/assumptions%20in%20science%20AmJPhys.pdf' },
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
+    { title: 'How raindrops fall (2009)', publisher: 'Nature', url: 'https://www.nature.com/articles/news.2009.705' },
     { title: 'Trickle-down theory: how raindrops form', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/article/raindrop-size-physics/' },
     { title: 'Raindrop fall velocities from an optical array probe and 2-D video disdrometer', publisher: 'Atmospheric Measurement Techniques', url: 'https://amt.copernicus.org/articles/11/1377/2018/' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
@@ -84,20 +113,29 @@ const discharge: Entry = {
       title: 'One second of river',
       text: [
         'Flow is the volume of water that goes by in a second. Multiply the width of a river by its depth and its speed. The [Rhine Falls](rhine) are 150 m wide. At the average flow of 366 m³/s the sums below put the water at the edge about 0.6 m deep, moving at 4 m/s.',
-        'Held as a single cube, one second of the Rhine would stand 7.2 m high. One second of the [Niagara River](niagara) would stand 18 m, and the Congo at [Inga](inga) 34.',
+        'Held as a single cube, one second of the Rhine would stand 7.2 m high. One second of the Niagara River would stand 18 m, and the Congo at [Inga](inga) 34.',
       ],
     },
     {
-      title: 'How it is measured',
+      title: 'A monk works it out',
       text: [
-        'Nobody can put a bucket under a river. Hydrologists divide the river into strips from bank to bank and measure depth and speed in each. They do that at high water and low. After that a gauge only has to read the height of the surface, and a table turns height into flow.',
-        'Many falls have no gauge near them. Where a figure here comes from another place or a short record, the note beside it says so.',
+        'For most of history nobody could have told you the flow of a river, because people looked at the width and the depth and forgot the third number. Benedetto Castelli, a Benedictine and a pupil of Galileo, put it in order in a book of 1628. Along one river the cross-section times the speed is the same everywhere. Where the bed is narrow the water has to run faster. It sounds obvious. Engineers had been building aqueducts and turning rivers for centuries without it.',
+        'Then somebody had to measure the speed, and not only at the surface where a float goes by. In 1732 Henri Pitot pushed a bent glass tube into the Seine with its mouth upstream. The water stood higher in the tube than in the river, and the difference gave the speed at the mouth of the tube, at any depth he liked. Airplanes still measure their speed with his tube.',
+      ],
+    },
+    {
+      title: 'How it is done now',
+      text: [
+        'Hydrologists divide the river into 25 or 30 strips from bank to bank and measure depth and speed in each, with a little propeller or with sound that echoes off the grit in the water. They do that at high water and low. After that a gauge only has to read the height of the surface, and a table turns height into flow.',
+        'On the Niagara River such measurements began in 1897, from a railway bridge at Buffalo.',
+        'Many falls have no gauge near them. Where a figure here comes from another place or a short record, the note beside it says so. It also matters which number is meant. The mean over many years, the mean of the wettest month and the highest flood are three different things, and lists of the greatest falls mix them freely.',
       ],
     },
     {
       title: 'What the edge does',
       text: [
         'A river that is about to go over an edge speeds up and gets thinner. There is nothing downstream to hold it. At the lip it runs at about seven tenths of the depth it had a little way back.',
+        'That is why the brink of a great fall is so much less deep than people think. The Horseshoe is less than a meter deep on average, with much more in the bend and much less at the sides. In the 1950s there was so little left over at the sides, after the power stations had taken their part, that the two countries filled in the ends and made the crest 355 feet shorter. The water has looked better since.',
         'Where the banks squeeze a river it must run deeper or faster, or both. The Nile goes through a gap 6 to 8 m wide at [Murchison Falls](murchison).',
       ],
     },
@@ -105,6 +143,12 @@ const discharge: Entry = {
       title: 'How far out it lands',
       text: [
         'Water that leaves the lip quickly lands farther from the cliff. By the sums below, water leaving the Horseshoe on a summer day comes down some 15 m out. That is one reason there can be open air [behind a fall](behind-the-fall).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Flow rate](control:flow) goes from a few threads to a flood. Watch the lip in [Clear Over the Lip](scene:Clear Over the Lip) while you turn it up: first the gaps close, then the sheet thickens, and only then does it reach farther out. In [HEADWORKS](app:headworks) you sit at the gates of a whole valley.',
       ],
     },
   ],
@@ -132,6 +176,12 @@ const discharge: Entry = {
       ],
     },
     {
+      title: 'Measuring with a fall',
+      text: [
+        'The rule can be turned around. If a small fall drops freely from a level edge, its depth at the lip gives the flow with no propeller at all: q = √(9.81 × (d / 0.715)³). A stream 2 m wide that is 10 cm deep at the brink carries 2 × √(9.81 × 0.14³) = 0.33 m³/s.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'Real edges are rough, curved and broken by rocks, so the depth changes from meter to meter. A steep river that already outruns its own waves does not pass through the critical depth at the lip. The speed is taken as level, with no air drag on the way down.',
@@ -140,16 +190,20 @@ const discharge: Entry = {
   ],
   diagram: 'channel',
   scenes: ['Rhine Falls', 'Clear Over the Lip', 'Flood Stage'],
-  see: ['seasons', 'hydropower', 'plunge-pool', 'rhine', 'inga'],
+  see: ['seasons', 'hydropower', 'plunge-pool', 'white-water', 'hunting-for-falls', 'inga'],
   sources: [
+    { title: 'Benedetto Castelli, scientist of the day', publisher: 'Linda Hall Library', url: 'https://www.lindahall.org/about/news/scientist-of-the-day/benedetto-castelli' },
+    { title: 'Pitot, Henri', publisher: 'Complete Dictionary of Scientific Biography, Encyclopedia.com', url: 'https://encyclopedia.com/science/dictionaries-thesauruses-pictures-and-press-releases/pitot-henri' },
     { title: 'How streamflow is measured', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/how-streamflow-measured' },
+    { title: 'Drainage of the Niagara River', publisher: 'Niagara Falls Info', url: 'https://niagarafallsinfo.com/niagara-falls-history/niagara-falls-geology/niagara-geological-areas/drianage-of-the-niagara-river' },
     { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
     { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
-    { title: 'Rheinfall', publisher: 'Gemeinde Neuhausen am Rheinfall', url: 'https://neuhausen.ch/rheinfall' },
-    { title: 'Abfluss Rhein - Neuhausen, Flurlingerbrücke 2288 (Jahrestabelle 2020)', publisher: 'Bundesamt für Umwelt (Swiss Federal Office for the Environment)', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
-    { title: 'Glacial and Engineering Geology Aspects of the Niagara Falls and Gorge (1982 field guide)', publisher: 'New York State Geological Association', url: 'https://www.nysga-online.org/wp-content/uploads/2019/06/NYSGA-1982-B2-Glacial-And-Engineering-Geology-Aspects-Of-The-Niagara-Falls-And-Gorge.pdf' },
+    { title: 'Niagara Falls, a natural wonder made by hand (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
+    { title: 'Niagara Falls', publisher: 'The Canadian Encyclopedia', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
     { title: 'Assessment of source regions of the Zambezi River (2025)', publisher: 'Hydrology and Earth System Sciences (Copernicus)', url: 'https://hess.copernicus.org/articles/29/4557/2025/' },
     { title: 'Murchison Falls National Park', publisher: 'Uganda Wildlife Authority', url: 'https://ugandawildlife.org/national-parks/murchison-falls-national-park/' },
+    { title: 'Rhine Falls', publisher: 'Rheinfall Schaffhausen', url: 'https://www.rheinfall.ch/en/' },
+    { title: 'Abfluss Rhein - Neuhausen, Flurlingerbrücke 2288 (Jahrestabelle 2020)', publisher: 'Bundesamt für Umwelt (Swiss Federal Office for the Environment)', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
   ],
 }
 
