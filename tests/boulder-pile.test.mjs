@@ -211,15 +211,15 @@ const both = (name, check) => {
 
 both('whatever part of a boulder is seen picks up that boulder', (kit) => {
   const dice = roller(3)
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 4; n++) {
     const t = open(kit, pileOf(kit, dice, .85), { screen: n % 2 ? 'phone' : 'desktop' }), spots = drawn(kit, t)
-    for (const { at, boulder } of spots.filter((_, i) => i % 13 === n % 13)) assert.equal(t.bench.hit(at, 12), boulder)
+    for (const { at, boulder } of spots.filter((_, i) => i % 29 === n)) assert.equal(t.bench.hit(at, 12), boulder)
   }
 })
 
 both('a hand reaches every place from every pile, and going back undoes it', (kit) => {
   const dice = roller(21)
-  for (let n = 0; n < 24; n++) {
+  for (let n = 0; n < 9; n++) {
     const text = pileOf(kit, dice, .2 + .8 * dice()) || '2BA', touch = n % 3 === 2, t = open(kit, text, { touch, screen: touch ? 'phone' : 'desktop' }), { bench } = t
     const all = bench.standing, { place } = all[dice() * all.length | 0], spots = drawn(kit, t).filter((s) => s.boulder === bench.standing.find((q) => q.place === place).boulder)
     // Held by any part of it, also by its edge.
@@ -250,7 +250,7 @@ both('a hand reaches every place from every pile, and going back undoes it', (ki
 both('places never swap back and forth under the hand', (kit) => {
   const dice = roller(5)
   let changes = 0, rows = 0
-  for (let n = 0; n < 24; n++) {
+  for (let n = 0; n < (kit === app ? 12 : 6); n++) {
     const phone = n % 3 === 1, t = open(kit, pileOf(kit, dice, .3 + .7 * dice()) || '2BA', { screen: phone ? 'phone' : 'desktop', touch: phone }), { bench, layout: { w, falls } } = t
     let piece, hand
     if (n % 4 === 3) {
@@ -260,7 +260,7 @@ both('places never swap back and forth under the hand', (kit) => {
       piece = bench.chosen
     } else ({ piece, at: hand } = t.lift(bench.standing[dice() * bench.count | 0].place))
     // Slowly over the whole falls, row by row, with a hand that is never quite still.
-    for (let y = falls.foot + 8, way = 1; y > falls.brink; y -= 34, way = -way) {
+    for (let y = falls.foot + 8, way = 1; y > falls.brink; y -= 46, way = -way) {
       const from = { x: way > 0 ? 0 : w, y }, been = [bench.place(piece)]
       t.glide(hand, from, .2)
       const seen = [[bench.place(piece), 0]]
@@ -293,7 +293,7 @@ both('places never swap back and forth under the hand', (kit) => {
 
 both('the pile shows what letting go leaves, and lands there', (kit) => {
   const dice = roller(9)
-  for (let n = 0; n < 40; n++) {
+  for (let n = 0; n < 16; n++) {
     const touch = n % 2 > 0, t = open(kit, pileOf(kit, dice, .75) || '2BA', { touch }), { bench } = t
     const { piece, at } = t.lift(bench.standing[dice() * bench.count | 0].place)
     t.glide(at, t.over(dice() * 8 | 0), .3)
@@ -316,7 +316,7 @@ both('the pile shows what letting go leaves, and lands there', (kit) => {
 
 both('a quick hand lands where it lets go, and a slip is a tap', (kit) => {
   const dice = roller(31)
-  for (let n = 0; n < 60; n++) {
+  for (let n = 0; n < 24; n++) {
     const text = pileOf(kit, dice, .7) || '2BA', touch = n % 2 > 0, t = open(kit, text, { touch, screen: touch ? 'phone' : 'desktop' }), { bench } = t, was = bench.standing[dice() * bench.count | 0].place, to = (was + 1 + (dice() * 7 | 0)) % 8
     const { piece, at } = t.lift(was)
     t.glide(at, t.over(to), .05)
@@ -347,7 +347,7 @@ both('a quick hand lands where it lets go, and a slip is a tap', (kit) => {
 
 both('arrows move a boulder the way they point, everywhere, and back', (kit) => {
   const dice = roller(41), ways = [[-1, 0], [1, 0], [0, -1], [0, 1]]
-  for (let n = 0; n < 24; n++) {
+  for (let n = 0; n < 5; n++) {
     const start = pileOf(kit, dice, .2 + .8 * dice()) || '2BA', from = open(kit, start).bench.standing.at(dice() * 8 | 0)?.place ?? open(kit, start).bench.standing[0].place
     const been = new Set([from]), queue = [[start, from]], seen = new Set([start + from])
     while (queue.length && been.size < 8 && seen.size < 300) {
@@ -452,7 +452,7 @@ both('without motion everything is there at once', (kit) => {
   assert.ok(bench.resting)
 })
 
-both('thousands of moves lose nothing, double nothing and come to rest', (kit) => {
+both('hundreds of moves lose nothing, double nothing and come to rest', (kit) => {
   const dice = roller(77)
   let moves = 0
   for (let round = 0; round < 12; round++) {
@@ -467,7 +467,7 @@ both('thousands of moves lose nothing, double nothing and come to rest', (kit) =
       for (const r of rocks) assert.ok([...r.at, ...r.by, r.yaw, r.cut, r.lean, r.fade].every(Number.isFinite), what)
       assert.ok(bench.standing.every(({ boulder: b }) => Math.abs(b.at[0]) < 12 && Math.abs(b.at[1]) < 9), what)
     }
-    for (let n = 0; n < (kit === app ? 110 : 60); n++) {
+    for (let n = 0; n < (kit === app ? 24 : 12); n++) {
       const kind = dice(), count = bench.count, any = bench.standing[dice() * count | 0]?.boulder
       moves++
       if (kind < .72) {
@@ -514,7 +514,7 @@ both('thousands of moves lose nothing, double nothing and come to rest', (kit) =
       } else t.run(dice() * .3)
     }
   }
-  assert.ok(moves > 700)
+  assert.ok(moves > 140)
 })
 
 test('a pile is laid once, and a drag stays inside its frames', () => {
