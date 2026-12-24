@@ -34,7 +34,7 @@ Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [s
 
 [Prints and camera movement](../PERFORMANCE.md#motion-detail-and-printing-in-121) · [Play a macro bank](../reviews/MACROS.md) · [Scene browser](../SCENE-DISCOVERY.md) · [Parameter panel](../PARAMETERS.md) · [Timeline design](../TOUR-TIMELINE.md)
 
-The [control study](../PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric controls and 1,879 modulation destinations. [Photo measurements](../PERFORMANCE.md#motion-detail-and-printing-in-121) include the full 16K print. [Sound handoffs](../audio/TOURS.md) include Macro Sessions and After Rain.
+The [control study](../PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric controls and 1,879 modulation destinations. [Photo measurements](../PERFORMANCE.md#motion-detail-and-printing-in-121) include the full 16K print. [Sound handoffs](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/TOURS.md) include Macro Sessions and After Rain.
 
 ### Photo and acoustics
 
@@ -162,10 +162,10 @@ The [WebGPU study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592
 - [x] [Independent audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
 - [x] Check the [407 scenes and 55 tours](../CATALOG.md). Inspect 105 [paired views](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) and 29 Chrome renders from the [original review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md), including every new shot. The gallery contains renders taken in different phases of development.
 - [x] Confirm 1,985 settings appear in the Lit control audit. All 1,839 mappable sliders expose a route. Test search, macro assignments, banks, animated previews, multiple themes, PNG import, stick, landing point and camera controls.
-- [x] [Measure the audio](../audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](../audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
+- [x] [Measure the audio](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
 - [x] [Compare native rendering](../PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
 - [x] [Document scene state, rendering and audio](../architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
-- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](../audio/QA.md) explains the measurement method.
+- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/QA.md) explains the measurement method.
 - [x] Publish [1.2.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) and [Pages build](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50581470949). Cold start, update deferral and reload recovery passed in Chrome. The release matched all 43 files and both entry URLs, including the lightweight start.
 
 ## Maintenance updates

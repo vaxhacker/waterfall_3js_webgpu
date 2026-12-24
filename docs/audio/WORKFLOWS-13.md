@@ -2,7 +2,7 @@
 
 **The first decision is whether a click will open an editor or change the mix.** The current interface gives both actions the same shape, pressed state and location. A person can open Chant, see the chant controls and still be unable to hear a note. A different click on the same screen can replace their EQ.
 
-[Inspect the edits in the browser study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/audio-1.3.html) · [Measured levels](LEVELS-13.md) · [Audio tests](QA.md)
+[Inspect the edits in the browser study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/audio-1.3.html) · [Measured levels](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/LEVELS-13.md) · [Audio tests](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/QA.md)
 
 ## What each control does today
 

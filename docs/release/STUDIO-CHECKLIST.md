@@ -650,7 +650,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 ### Worlds and art
 
 - [x] Separate lunar sky cycle, light, reflections, eclipses and tidal controls from the low-gravity lunar waterfall, vacuum, vapor and freezing model. Document the approximation and verify independent operation.
-- [x] Integrate authored hemp and other plant variations and six new scenes. Check the [score review](../audio/SCORE-13.md) for the 436 scene sound pass.
+- [x] Integrate authored hemp and other plant variations and six new scenes. Check the [score review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/SCORE-13.md) for the 436 scene sound pass.
 - [x] Integrate the [solid floor model](../HARD-FLOOR.md) with water, drainage and impacts.
 - [ ] Verify the integrated controls for both systems and review all openings, including sound and transitions, after the strip changes.
 - [ ] Independent rendered asset pass, including the Mayan temples and each prop family. Prioritize grounding, material detail, silhouettes and credible light. Keep the style controls reproducible across scenes. Compare frames before and after changes.
@@ -714,7 +714,7 @@ The public version is [1.3.0](https://github.com/vaxhacker/waterfall_3js_webgpu/
 
 ## Maintenance
 
-- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) and [sound review](../audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
+- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) and [sound review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
 
 - [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
 

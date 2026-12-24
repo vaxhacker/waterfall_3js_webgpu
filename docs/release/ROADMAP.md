@@ -28,7 +28,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.2 • Water and studio
 
-[Technical audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) · [Audio measurements](../audio/QA.md) · [Tour playback](../audio/TOURS.md) · [Architecture](../architecture/README.md)
+[Technical audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) · [Audio measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/QA.md) · [Tour playback](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/audio/TOURS.md) · [Architecture](../architecture/README.md)
 
 ### Verified in 1.2.0
 
