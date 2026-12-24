@@ -166,16 +166,16 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { pinch: 'accent', whirl: 'rings', backwash: 'surge' },
   ),
   'Paper Canyon': cast(
-    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'spray', 'see', 'sun'],
-    'negative', { pattern: 'reverse', bowfall: 'surge', spray: 'scatter' },
+    ['pattern', 'folio', 'gild', 'notches', 'bowfall', 'mist', 'see', 'sun'],
+    'negative', { pattern: 'reverse', bowfall: 'surge', mist: 'scatter' },
   ),
   'Negative Time': cast(
-    ['pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
+    ['pattern', 'warp', 'twist', 'notches', 'chute', 'glitter', 'surge', 'cobalt'],
     'negative', { pattern: 'reverse', warp: 'drone', glitter: 'scatter' },
   ),
   'Strange Attractor': cast(
-    ['warp', 'pattern', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
-    'orbit', { warp: 'trails', pattern: 'scatter', wave: 'drone' },
+    ['warp', 'twist', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
+    'orbit', { warp: 'trails', twist: 'scatter', wave: 'drone' },
   ),
   'The Sunken Forum': cast(
     ['birds', 'wings', 'bowfall', 'notches', 'vines', 'see', 'sun', 'amber'],
@@ -255,7 +255,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { moon: 'drone', lava: 'fire', crust: 'scatter' },
   ),
   'Gravity Rose': cast(
-    ['twist', 'pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'chroma'],
+    ['twist', 'pattern', 'warp', 'wave', 'notches', 'chute', 'glitter', 'chroma'],
     'orbit', { twist: 'trails', pattern: 'drone', glitter: 'scatter' },
   ),
   'Terminal Velocity': cast(

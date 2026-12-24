@@ -94,8 +94,12 @@ export const bank05 = {
     audioMixFallsBass: -1.8,
   },
   'Negative Time': {
+    // It drew the sunken rocks as cracks on the opaque plasma.
+    ao: false,
     frameY: 3.32,
-    zonePoolBrightness: -0.64,
+    // A calmer glow on the pool and banks leaves the wave crests clear.
+    zonePoolBrightness: -1,
+    wetness: 40,
     zoneStoneBrightness: 0.64,
     tintStoneHue: 255,
     tintStoneAmount: 34,
@@ -429,6 +433,7 @@ export const bank05 = {
   },
   'Lissajous Falls': {
     stars: 0.47,
+    elevation: 30,
     zoneStoneBrightness: 0.34,
     sideJets: 0.56,
     zoneSheetBrightness: 0.27,
@@ -483,6 +488,7 @@ export const bank05 = {
   'π = 4': {
     frameY: 2.26,
     zonePoolBrightness: -0.43,
+    zoneStoneBrightness: -0.4,
     zoneStoneSaturation: -16,
     zoneSheetBrightness: 0.42,
     foam: 43,
@@ -503,7 +509,10 @@ export const bank05 = {
     audioMixRingsDry: 2.1,
   },
   'Paper Canyon': {
+    frameX: -0.4,
     frameY: 3.78,
+    horizonDepth: 1.8,
+    skyYaw: 28,
     folioInk: 0.97,
     folioPaper: 0.63,
     folioGold: 1.1,
@@ -553,21 +562,26 @@ export const bank05 = {
 
   // Dual LFO
   // The 0.16 and 0.24 Hz oscillators meet every 12.5 seconds.
-  // At 96 BPM four turns of the 20-step pattern take exactly that long.
+  // At 144 BPM four turns of the rings take exactly that long, and 30 steps
+  // split evenly into both three and two. A faster fall direction flickers.
+  // Ambient occlusion would draw the ground's creases on the metal pool.
   'Three Against Two': {
     frameX: -0.29,
+    fallDirection: 0.4,
+    ao: false,
     fillHue: 190,
     fillPower: 5.9,
+    fillY: 3.6,
     keyHue: 35,
     keyColor: 0.54,
     zoneStoneBrightness: 0.32,
     metalRough: 0.159,
     zonePoolBrightness: -0.33,
-    audioTempo: 96,
-    audioRing1Steps: 20,
+    audioTempo: 144,
+    audioRing1Steps: 30,
     audioRing1Voice: 1,
     audioRing1Level: 91,
-    audioRing2Steps: 20,
+    audioRing2Steps: 30,
     audioRing2Voice: 7,
     audioRing2Pitch: 7,
     audioRing2Level: 86,
@@ -585,7 +599,6 @@ export const bank05 = {
   },
   'Fault Line': {
     zoneStoneSaturation: -27,
-    zoneStoneBrightness: -0.34,
     zonePoolBrightness: -0.54,
     ashLight: 0.99,
     skyPower: 0.48,
