@@ -1877,7 +1877,7 @@ export class Renderer {
         Object.keys(liquids).indexOf(s.liquid),
         s.vibrance / 100,
         s.bloom / 100,
-        s.shafts / 100 * (redwoods ? canopyRays(s) : 1),
+        s.shafts / 100 * (redwoods ? canopyRays(s, photoreal) : 1),
         s.mist / 100,
         s.gravity,
         s.wind,

@@ -206,7 +206,8 @@ export class RedwoodGrove {
     const { sequoia } = this
     // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
     const own = Object.assign(draftFrame(s), { redwoodKind: redwoodKinds[+sequoia]! })
-    if (this.ground !== terrain || this.place !== place) this.land = landHeight(own, terrain, surveyed(farLand(own)))
+    // A window stands on ground of its own, whatever land the scene has.
+    if (this.ground !== terrain || this.place !== place) this.land = given ? (x, z) => terrain.at(x, z) : landHeight(own, terrain, surveyed(farLand(own)))
     this.ground = terrain
     this.place = place
     this.given = given

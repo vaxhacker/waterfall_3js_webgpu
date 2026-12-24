@@ -6,13 +6,13 @@ import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { herdOf } from './src/gpu/deer-sites'; export { standPalms } from './src/gpu/palm-sites'; export { deerGroups, writeDeer } from './src/sim/placed-deer'; export { rootedPatches } from './src/gpu/planting'; export { redwoodGround } from './src/sim/redwoods'; export { fallenGiant } from './src/gpu/redwoods/floor'; export { groundAt, rootsOf, woodAt } from './src/gpu/redwoods/foot'`,
+    contents: `export { dice, landHeight, redwoodSites, redwoodStand, surveyed, taper, trunkAt } from './src/gpu/redwoods/sites'; export { herdOf } from './src/gpu/deer-sites'; export { standPalms } from './src/gpu/palm-sites'; export { deerGroups, writeDeer } from './src/sim/placed-deer'; export { rootedPatches } from './src/gpu/planting'; export { redwoodGround } from './src/sim/redwoods'; export { fallenGiant, floor } from './src/gpu/redwoods/floor'; export { groundAt, rootsOf, woodAt } from './src/gpu/redwoods/foot'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { deerGroups, dice, fallenGiant, groundAt, herdOf, landHeight, redwoodGround, redwoodSites, redwoodStand, rootedPatches, rootsOf, standPalms, surveyed, taper, trunkAt, woodAt, writeDeer } =
+const { deerGroups, dice, fallenGiant, floor, groundAt, herdOf, landHeight, redwoodGround, redwoodSites, redwoodStand, rootedPatches, rootsOf, standPalms, surveyed, taper, trunkAt, woodAt, writeDeer } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the dice of the redwoods roll from 0 to 1, evenly and the same each time', () => {
@@ -109,6 +109,29 @@ test('no root of a redwood bridges the air or falls down a cliff', () => {
       assert.ok(down < 2.3, `${redwoodSeed}: ${down} m down in one stride`)
     }
   }
+})
+
+test('litter and sorrel lie on the ground, also on the top of a high cliff', () => {
+  for (const name of ['Please Do Not Pull the Thread', 'Hidden Sanctuary']) {
+    const { s, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), redwoods: 14 })
+    const land = surveyed(landHeight(s, renderer.terrain)), part = floor.create(), plots = []
+    part.grow({ s, wood: redwoodSites(s, renderer.terrain), giant: undefined, sequoia: false, land, soil: 0 })
+    part.aim({ view: 'camera', eye: { x: 0, y: 9, z: 0 }, pixels: 1e6, level: 2, sees: () => true, patience: 1, unfinished() {} }, (pass, _mesh, row) => { if (pass === 'duff') plots.push([...row]) })
+    // The middle of a plot in the shader, redEarthAt and redUnpack in floor.wgsl, against the mean of nine places.
+    const off = plots.filter((row) => (row[28] >> 7) % 16 > 2).map(([x, z, cell, seed, ...corners]) => {
+      const nine = [2, 3, 4].flatMap((i) => [2, 3, 4].map((j) => land(x + i * cell, z + j * cell))), ground = nine.reduce((sum, y) => sum + y) / 9
+      return { ground, off: Math.abs(Math.floor(seed) + Math.floor(corners[24] / 2048) / 500 - 1 - ground) }
+    })
+    assert.ok(off.filter(({ ground }) => ground > 7.3).length > 60, `${name} has high ground`)
+    assert.ok(off.every(({ off }) => off < .01), `${name}: ${Math.max(...off.map(({ off }) => off))} m off`)
+  }
+})
+
+test('no trunk hangs over the streets of a city with a sluice', () => {
+  const { s, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === 'Rain Debt')), redwoods: 9 })
+  const wood = redwoodSites(s, renderer.terrain).filter(({ wood }) => wood === 'tree')
+  assert.ok(wood.length > 20)
+  for (const { x, y, z, deep } of wood) if (Math.hypot(x, z) > 20) assert.ok(y < .2 && y - deep < 0 && z < s.basin - 8, `a tree at ${x}, ${z} stands at ${y}`)
 })
 
 test('every root of a redwood begins inside its trunk, also on a rock that leans against the foot', () => {

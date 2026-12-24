@@ -224,9 +224,9 @@ fn redElderSkin(e:RedElder,id:u32)->RedLimbSkin{
   let join=smoothstep(.22,.75,v.join.z);
   let own=v.at.zw*vec2f(.42,.21);
   let trunk=v.join.xy*vec2f(.42,.21);
-  let bark=mix(textureSample(redBark,redSampler,own,0),textureSample(redBark,redSampler,trunk,0),join);
+  let bark=mix(textureSampleBias(redBark,redSampler,own,0,redPass()),textureSampleBias(redBark,redSampler,trunk,0,redPass()),join);
   // Fibres, where a pixel can show them.
-  let fibre=mix(textureSample(redBark,redSampler,own*vec2f(4.,3.),2),textureSample(redBark,redSampler,trunk*vec2f(4.,3.),2),join);
+  let fibre=mix(textureSampleBias(redBark,redSampler,own*vec2f(4.,3.),2,redPass()),textureSampleBias(redBark,redSampler,trunk*vec2f(4.,3.),2,redPass()),join);
   let slope=(bark.yz-.5)*2.4+(fibre.yz-.5)*1.4;
   // Ridges run along the limb, whichever way it turns.
   let u=cross(face,dpdy(v.p))*dpdx(own.x)+cross(dpdx(v.p),face)*dpdy(own.x);
@@ -480,7 +480,7 @@ fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
   if(g.neonPalm.x<=0.){return n;}
   let view=redView(v.p);
   let off=redSprayStem(v.uv,v.look.x);
-  let rib=1.-smoothstep(.55,1.35,abs(off)/max(1e-6,length(vec2f(dpdx(off),dpdy(off)))));
+  let rib=1.-smoothstep(.55,1.35,abs(off)/max(1e-6,g.sampling.x*length(vec2f(dpdx(off),dpdy(off)))));
   let close=(1.-smoothstep(.005,.009,redPixelSize(v.p,false)))*smoothstep(.10,.25,v.uv.y);
   let some=f32(v.look.x<3.&&v.look.y==0.&&v.look.z>.5)*(1.-redSequoia());
   return normalize(mix(view,normalize(cross(view,vec3f(.31,.9,.27))),rib*close*some));
@@ -492,7 +492,7 @@ fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
   // bare. The tufts of a sequoia are thicker, so theirs are 3.5.
   let size=select(pixel,max(pixel,mix(.07,.035,redSequoia())),v.look.w<0.);
   let mass=redLeafMass(v,size);
-  let bias=redLeafBias(v,size,mass)+log2(size/pixel);
+  let bias=redLeafBias(v,size,mass)+log2(size/pixel)+redPass();
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   if(leaf.a<redLeafCut(v,bias,mass)+.7*(1.-redSprayFacing(v))){discard;}
   let m=redLeafMatter(v,leaf);
@@ -518,7 +518,7 @@ struct RedEdgeOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locatio
   let v=RedSprayOut(e.pos,e.p,e.n,e.uv,e.look,e.light);
   let size=redPixelSize(v.p,false);
   let mass=redLeafMass(v,size);
-  let bias=redLeafBias(v,size,mass);
+  let bias=redLeafBias(v,size,mass)+redPass();
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   let cut=redLeafCut(v,bias,mass);
   let sequoia=redSequoia()>0.;
