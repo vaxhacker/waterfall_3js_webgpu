@@ -267,7 +267,8 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const make = device.createBuffer.bind(device), buffers = {}
     device.createBuffer = (d) => {
       const buffer = make(/^(Moss|Lichen)/.test(d.label ?? '') ? { ...d, usage: d.usage | B.COPY_SRC | B.COPY_DST } : d)
-      return buffers[d.label] = buffer
+      buffers[d.label] = buffer
+      return buffer
     }
     const plan = strandPlan(device, { module: () => module })
     const drawing = device.createBindGroupLayout({ entries: [

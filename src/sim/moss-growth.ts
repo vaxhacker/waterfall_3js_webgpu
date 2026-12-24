@@ -6,7 +6,7 @@ type Pace = 'mossSpread' | 'mossSpeed'
 /** Whether something moves a setting by itself, directly or through a macro. */
 const automated = (s: Settings, wanted: Parameter) => !!s.routes[wanted] || hasMacroRoute(s, (key) => key === wanted)
 /** Whether a scene wears one of the new kinds, covered by it or not. */
-export const wearsCoat = (s: Settings) => s.mossKind !== 'Carpet' || s.lichenKind !== 'Stain'
+const wearsCoat = (s: Settings) => s.mossKind !== 'Carpet' || s.lichenKind !== 'Stain'
 /** Automation can take these through zero and back, so what they grow waits. */
 const thinning: readonly Parameter[] = ['mossCover', 'lichen', 'mossHang', 'mossStalks']
 export const coatReturns = (s: Settings) => wearsCoat(s) && thinning.some((key) => automated(s, key))
@@ -18,7 +18,7 @@ export class MossGrowth {
   /** Cover on top of Spread, in percent. Unknown until the scene has run. */
   private added: number | undefined
   /** The values last set by hand. */
-  private readonly set: Partial<Record<Pace, number>> = {}
+  private readonly set: Record<Pace, number | undefined> = { mossSpread: undefined, mossSpeed: undefined }
 
   clear() {
     this.added = this.set.mossSpread = this.set.mossSpeed = undefined
