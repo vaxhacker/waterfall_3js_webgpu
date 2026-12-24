@@ -25,15 +25,20 @@ function facing(a: Point, b: Point, c: Point, d: Point): Point {
 
 /** Close together in front of the falls, farther apart where the shore recedes. */
 function columns(form: CliffForm, preview: boolean) {
-  const near = preview ? 0.2 : 0.09, side: number[] = []
-  let at = 0, step = near
-  while (at < form.reach) {
-    side.push(at)
-    if (at > 9) step = Math.min(preview ? 4 : 2, step * (preview ? 1.09 : 1.045))
-    at += step
+  const near = preview ? 0.2 : 0.1
+  const walk = (side: number) => {
+    const list: number[] = []
+    let at = 0, step = near
+    while (at < form.reach) {
+      list.push(side * at)
+      if (at > 9) step = Math.min(preview ? 4 : 2, step * (preview ? 1.09 : 1.045))
+      // Fine enough at the mouth of a cave to draw its broken outline.
+      const mouth = !preview && at < 22 && form.mouths.some((m) => Math.abs(side * at - m.at) < m.wide)
+      at += mouth ? Math.min(step, 0.034 + 0.0016 * at) : step
+    }
+    return [...list, side * form.reach]
   }
-  side.push(form.reach)
-  return [...side.slice(1).reverse().map((a) => -a), ...side]
+  return [...walk(-1).slice(1).reverse(), ...walk(1)]
 }
 
 /** Heights of one column from the bottom up. Two rows hold the face of a bed,
@@ -44,7 +49,7 @@ function heights(form: CliffForm, along: number, depth: number, preview: boolean
   if (!preview) {
     for (let i = -4; i < 3; i++) list.push(shelfTop + 0.03 * i)
     // The roofs of the caves.
-    for (let y = 0.07; y < 1.35; y += 0.055) list.push(y)
+    for (let y = 0.06; y < 1.4; y += 0.04) list.push(y)
   }
   const last = Math.ceil(9.4 / bedHeight)
   for (let bed = 1; bed < last; bed++) {
@@ -386,6 +391,19 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
       limb([at.x, y + 0.03, at.z], over, girth, girth * 0.7, kind)
       limb(over, hung, girth * 0.7, 0.004, kind)
     }
+  }
+  // Behind them the forest closes. Little of each tree shows, so few and
+  // large sprays do.
+  for (let i = 0; i < 300; i++) {
+    start(30000 + i)
+    const side = i % 2 ? 1 : -1, along = side * (1.5 + 62 * r() ** 1.3), rank = r(), type = r(), tall = r(), deep = r()
+    if (rank > 1.4 * share) continue
+    const at = back(along, 0.9 + 4.2 * deep)
+    if (inStream(at.x, at.z, 0.7)) continue
+    const kind: Species = type < 0.5 ? 'maple' : type < 0.75 ? 'birch' : 'spruce'
+    sprays = (Math.abs(along) < 15 ? 0.6 : 0.3) * dense
+    tone = Math.min(5, Math.floor(6 * (0.55 * r() + 0.5 * form.noise(0.31 * along + 9, 52))))
+    tree(at.x, at.z, 1.5 + 1.1 * tall + 1.1 * deep + (kind === 'spruce' ? 0.5 : 0), kind, 0.05 * (r() - 0.5), 0.05 * (r() - 0.5))
   }
   sprays = dense
   for (let i = 0; i < 620; i++) {

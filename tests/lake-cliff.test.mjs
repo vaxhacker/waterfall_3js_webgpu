@@ -15,7 +15,8 @@ const { outputFiles } = await build({
       export { lakeCliffBank } from './src/ui/lake-cliff'
       export { settingLocations } from './src/ui/setting-locations'
       export { preset, presets } from './src/sim/settings'
-      export { restoreScene, sceneJSON, validateSettings } from './src/sim/config'
+      export { randomScene, restoreScene, sceneJSON, validateSettings } from './src/sim/config'
+      export { shuffleDefaults } from './src/sim/random'
       export { readShare, shareURL } from './src/sim/share'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -136,6 +137,14 @@ test('the falls have air behind them and deep water below', () => {
 test('beside the stream it is the shared front, so water laid on that lies on the stone', () => {
   const s = { ...lake, cliffBelly: 0 }, form = m.cliffForm(s), front = m.lakeCliffProfile(s)
   for (const y of [6.2, 6]) assert.ok(Math.abs(form.out(0, y) - (m.rockOut(front, -0.72, y) + 3.26)) < 0.05)
+})
+
+test('random scenes leave the cliff and its settings alone', () => {
+  for (const wild of [false, true]) for (let i = 0; i < 60; i++) {
+    const { settings } = m.randomScene(m.preset(0), { ...m.shuffleDefaults, wild, seed: `lake ${i}` })
+    assert.notEqual(settings.region, 'Lake cliff')
+    for (const [key, value] of Object.entries(m.lakeCliff.defaults)) assert.equal(settings[key], value, key)
+  }
 })
 
 test('people find all eight settings in one place', () => {
