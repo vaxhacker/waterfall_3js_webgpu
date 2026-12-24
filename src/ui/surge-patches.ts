@@ -1,4 +1,4 @@
-import { defaults, type Settings } from '../sim/settings'
+import { controls, defaults, type Settings } from '../sim/settings'
 import { calmPace, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
 import { readPattern, writePattern } from '../sim/surge-pattern'
 import type { NamedFall } from './falls-names'
@@ -25,7 +25,12 @@ function whole(name: string): Patch {
   delete mix.surgeRound
   return mix
 }
-export const fallPatch = (s: Settings, name: string, live = s): Patch => ({ ...start(s, live), ...whole(name) })
+/** Falls that are thin beside their height, as a share of the width of the scene's own. */
+const slim: Partial<Record<string, number>> = { 'Upper Yosemite Fall': .5, 'Staubbach Fall': .5, 'Bridalveil Fall': .6 }
+/** Like a real fall. Lip is the width that the scene has without one. */
+export const fallPatch = (s: Settings, name: string, live = s, lip = s.lip): Patch => ({
+  ...start(s, live), ...whole(name), lip: Number(Math.max(controls.lip[1], lip * (slim[name] ?? 1)).toFixed(2)),
+})
 /** The real fall that a scene is like in everything, or an empty name. Pace is
  * the one that was asked for, where the falls keep a slower one. */
 export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({ name }) =>
@@ -53,13 +58,13 @@ export function roundPatch(placed: string, surgeRound: number): { surgeRound: nu
 }
 
 /** Another kind, amount, height and shape, all inside what looks good. */
-export function surprisePatch(s: Settings, live = s, random = Math.random): Patch {
+export function surprisePatch(s: Settings, live = s, lip = s.lip, random = Math.random): Patch {
   const near = (low: number, high: number) => Number((low + random() * (high - low)).toFixed(2))
   /** Most falls keep the shape of their kind. */
   const seldom = (key: keyof typeof surgeShape.defaults, low: number, high: number) => random() < .67 ? asItComes[key] : near(low, high)
   const others = surgeKinds.filter(kind => kind !== s.surgeKind)
   return {
-    ...start(s, live),
+    ...start(s, live), lip,
     surgeKind: others[Math.floor(random() * others.length)] ?? s.surgeKind,
     realSurges: near(.6, 1), realHeight: Math.round(20 * 22 ** random()),
     surgeSize: near(.7, 1.6), surgeRate: near(.6, 1.4), surgeEdge: near(.3, 1.8), surgeTail: near(.6, 2.2),

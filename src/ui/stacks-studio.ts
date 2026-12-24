@@ -112,6 +112,8 @@ export class StacksStudio extends SettingsPanel {
     this.ready = ready
   }
   private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
+  /** The width of the falls without the thin ones among the real falls. */
+  private get lip() { return this.original.lip ?? this.settings.lip }
   private get repeating() { return this.placing || !!this.settings.surgePattern }
   /** Off takes the pushes away, and on brings them back. It begins with a zigzag. */
   private readonly repeat = () => {
@@ -124,7 +126,7 @@ export class StacksStudio extends SettingsPanel {
   private pattern(name: PatternName) { return layPattern(name, this.readTurn?.() ?? 0, this.settings.surgeRound) }
   private readonly make = ({ detail: name }: CustomEvent<string>) => {
     this.fold = undefined
-    this.tune(fallPatch(this.settings, name, this.live))
+    this.tune(fallPatch(this.settings, name, this.live, this.lip))
   }
   private readonly startOver = () => {
     const back = this.original
@@ -156,7 +158,7 @@ export class StacksStudio extends SettingsPanel {
         <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 })]}></surge-bar>
       </div>
       <div class="deeds">
-        <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live))}></ink-button>
+        <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live, this.lip))}></ink-button>
         <ink-button label="Start over" hint="Bring back the scene as it was before this window changed it." @click=${this.startOver}></ink-button>
         <company-seal></company-seal>
       </div>

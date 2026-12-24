@@ -168,6 +168,10 @@ test('a kind comes as its picture shows it, in one step', () => {
 
 test('a real fall is a whole mix, and its name shows while the scene is like it', () => {
   assert.ok(m.namedFalls.every(({ name }) => !('surgeRound' in m.fallPatch(tall, name))), 'the pushes that come round stay as they are')
+  const thin = m.namedFalls.filter(({ name }) => m.fallPatch({ ...tall, lip: 1 }, name).lip < 1).map(({ name }) => name)
+  assert.deepEqual(thin, ['Upper Yosemite Fall', 'Staubbach Fall', 'Bridalveil Fall'])
+  assert.equal(m.fallPatch({ ...tall, lip: .43 }, 'Victoria Falls', tall, .86).lip, .86, 'the next one has the width of the scene again')
+  assert.equal(m.fallPatch({ ...tall, lip: .2 }, 'Staubbach Fall').lip, .2)
   assert.ok(m.namedFalls.length >= 6)
   for (const [i, { name, height }] of m.namedFalls.entries()) {
     assert.ok(!i || height <= m.namedFalls[i - 1].height, 'the tallest first')
@@ -187,7 +191,7 @@ test('a surprise is always another kind, and stays inside every range', () => {
   const seen = new Set()
   let s = plain
   for (let i = 0; i < 300; i++) {
-    const patch = m.surprisePatch(s, s, random)
+    const patch = m.surprisePatch(s, s, 1.2, random)
     assert.notEqual(patch.surgeKind, s.surgeKind)
     for (const key of [...m.surgeKeys, 'realHeight', 'realSurges']) {
       const [, low, high] = m.controls[key]
