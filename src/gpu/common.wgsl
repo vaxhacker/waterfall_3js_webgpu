@@ -274,6 +274,8 @@ struct Globals {
   realMist:vec4f, // puffs, drop glow, two words of the feed over the last 12 s
   realBody:vec4f, // white water, trapped air, fold shading, strand growth
   realClump:vec4f, // open columns, falling clumps, clump size, surges
+  surgeForm:vec4f, // surge size, surge pace
+  surgeSent:array<vec4f,8>, // sent by hand: place on the lip, flights since, size (0 ends the list), seed
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;

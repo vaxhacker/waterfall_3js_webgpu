@@ -14,7 +14,7 @@ export const realFallsBank: ParameterBankSpec = {
   base: realFalls.defaults,
   fields: ['realHeight', 'realLight', 'realFootLine'],
   groups: [
-    { title: 'Falling water', open: true, fields: ['realAir', 'realShade', 'realCoarsen', 'realGaps', 'realClumps', 'realClumpSize', 'realSurges'] },
+    { title: 'Falling water', open: true, fields: ['realAir', 'realShade', 'realCoarsen', 'realGaps', 'realClumps', 'realClumpSize', 'realSurges', 'surgeSize', 'surgeRate'] },
     { title: 'Mist', open: true, fields: ['realPlume', 'realVeil', 'realPuffs', 'realGlow'] },
   ],
 }
