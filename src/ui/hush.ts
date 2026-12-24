@@ -9,6 +9,7 @@ import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
 import { deerHead, deerPose } from './deer-samples'
+import { herdInView, looksOf } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
 import { antlers, coat, deerKinds, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -86,6 +87,13 @@ export class HushStudio extends InstrumentPanel {
     else this.write(herding?.change(slot, patch))
   }
 
+  /** The herd of a look comes to where the picture shows it. */
+  private arrange(e: CustomEvent<Partial<Settings>>) {
+    if (!this.land || !e.detail.deer) return
+    e.stopPropagation()
+    this.tune({ ...e.detail, deer: herdInView({ ...this.settings, ...e.detail }, this.land) })
+  }
+
   private level(key: Parameter, help?: string) {
     const [name, , , step] = controls[key], idle = hushIdle(key, this.settings), value = this.live?.[key] ?? this.settings[key]
     const moving = !idle && value !== this.settings[key]
@@ -102,7 +110,7 @@ export class HushStudio extends InstrumentPanel {
       <div class="air" aria-hidden="true"></div>${word}
       <deer-portrait .watchVideo=${this.watchVideo} .kind=${s.deerKind} .role=${role} .number=${Math.max(0, slot)}
         .age=${s.deerAntlers} .drawnAge=${live.deerAntlers}></deer-portrait>
-      <look-pill label="Ready-made look" .looks=${hushLooks} .settings=${s}></look-pill>
+      <look-pill label="Ready-made look" .looks=${looksOf(hushLooks, s)} .settings=${s} @tune=${this.arrange}></look-pill>
       <section class="watching" aria-label="Movement">${watching.map(key => this.level(key, key === 'deerAlert' ? advice[key] : undefined))}</section>
       <section class="antlers" aria-label="Antlers">${antlers.map(key => this.level(key))}</section>
       <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .watchVideo=${this.watchVideo} @deer-add=${(e: CustomEvent<{ x: number, z: number }>) => this.add(e.detail)}></deer-map>

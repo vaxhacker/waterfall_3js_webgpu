@@ -182,16 +182,22 @@ async function desktop(browser) {
   await asked()
   await button('Next ready-made look').click()
   const looks = await page.evaluate(() => window.hushLooks), names = Object.keys(looks), pill = studio.locator('look-pill')
-  assert.deepEqual(await asked(), [looks[names[0]]])
+  /** Everything a look sets, with as many deer. Where they stand depends on the scene. */
+  const picked = async (name) => {
+    const [{ deer, ...rest }, more] = await asked(), { deer: herd, ...look } = looks[name]
+    assert.equal(more, undefined)
+    assert.deepEqual([rest, deer.length], [look, herd.length], name)
+  }
+  await picked(names[0])
   assert.match(await pill.locator('[part~=trigger]').first().textContent(), new RegExp(names[0]))
   await button('Previous ready-made look').click()
-  assert.deepEqual(await asked(), [looks[names.at(-1)]])
+  await picked(names.at(-1))
   await choice('Red').click()
   assert.deepEqual(await asked(), [{ deerKind: 'Red deer' }])
   assert.equal(await choice('Stag').count(), 1, 'a red buck is a stag')
   assert.match(await pill.locator('[part~=trigger]').first().textContent(), /Your own/)
   await button('Next ready-made look').click()
-  assert.deepEqual(await asked(), [looks[names[0]]], 'the next one follows the last one')
+  await picked(names[0]) // The next one follows the last one.
 
   // Every setting is there once, with its LFO and pin buttons.
   assert.ok(await studio.getByText('How often they lift their heads, prick their ears and look around.').isVisible())

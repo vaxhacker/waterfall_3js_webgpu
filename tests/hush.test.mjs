@@ -11,9 +11,10 @@ const { outputFiles } = await build({
       export { deer, deerChoices } from './src/sim/deer'
       export * from './src/sim/placed-deer'
       export { validateSettings } from './src/sim/config'
-      export { groundUnder } from './src/gpu/deer-sites'
+      export { groundUnder, landOf } from './src/gpu/deer-sites'
       export { drawLand, poolArea } from './src/ui/deer-land'
       export { Herding, herdingOf } from './src/ui/herding'
+      export { herdInView, looksOf, openingShots, pictureShapes, timesWhole } from './src/ui/herd-view'
       export { antlers, coat, hushIdle, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
       export { otherLocations } from './src/ui/setting-locations'
     `,
@@ -47,6 +48,30 @@ test('every look sets every deer setting and stands on the ground of very differ
       for (const deer of herd) assert.equal(deer.stance, slots[deer.slot].stance, `${name}: ${deer.animal.role} in ${at}`)
     }
   }
+})
+
+test('every look shows a whole deer in the opening picture, on a phone held upright and on a computer', () => {
+  assert.deepEqual(h.pictureShapes, [390 / 844, 1440 / 900])
+  const wide = ['Ice Cathedral', 'First Snow', 'Hailstone']
+  for (const at of ['Golden Hour', 'Milkweed at Noon', 'The Drowned Arcade', 'Ember Grotto', 'Jade Monsoon', 'Silver Meadow', 'Paper Canyon', 'Lunar Falls', ...wide]) {
+    const { s, terrain } = scene(at)
+    for (const [name, look] of Object.entries(h.hushLooks)) {
+      const there = h.validateSettings({ ...s, ...look, deer: h.herdInView({ ...s, ...look }, terrain) }), { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain)
+      const [phone, desk] = h.openingShots(there, terrain).map((shot) => herd.filter((deer) => h.timesWhole([shot], deer, land)).length)
+      assert.ok(desk, `${name}: no whole deer on a computer in ${at}`)
+      // An upright phone opens these on the falls and the pool, with no ground in sight.
+      assert.ok(phone || wide.includes(at), `${name}: no whole deer on a phone in ${at}`)
+      assert.equal(herd.length, h.readDeer(look.deer).filter(Boolean).length, `${name}: somebody is missing in ${at}`)
+    }
+  }
+})
+
+test('a look keeps its name wherever its deer stand, and loses it with one of them', () => {
+  const look = h.hushLooks['Red stag'], herd = h.readDeer(look.deer), named = (deer) => h.looksOf(h.hushLooks, { ...base, deer })['Red stag'].deer === deer
+  assert.ok(named(look.deer))
+  assert.ok(named(h.writeDeer(herd.map((deer) => deer && { ...deer, x: deer.x + 1, heading: 10 }))))
+  assert.ok(!named(h.writeDeer(herd.slice(0, 2))))
+  assert.ok(!named(h.writeDeer(herd.map((deer) => deer && { ...deer, stance: 'Lying down' }))))
 })
 
 test('deer are added beside each other until the scene is full', () => {

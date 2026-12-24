@@ -109,7 +109,8 @@ export class DeerHerd {
    * when all of them are just as they were. */
   move(now: Settings, time: number, poses?: readonly DeerPose[]) {
     // Whoever is about to leave does not put on the coat of the next.
-    const s = this.last = this.coming && this.last ? this.last : now, grown = this.size ? s.deerSize / this.size : 1
+    const s = this.coming && this.last || now, grown = this.size ? s.deerSize / this.size : 1
+    this.last = s
     this.antlers = ageOf(s)
     for (const [i, placed] of this.deer.entries()) {
       const deer = grown === 1 ? placed : { ...placed, size: grown * placed.size, placed: placed.size }

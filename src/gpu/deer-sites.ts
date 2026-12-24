@@ -227,23 +227,33 @@ export function herdOf(s: Settings, terrain: Terrain): Deer[] {
 }
 /** A place in the list gives a deer its own size, shade and habits. */
 export const seedOf = (slot: number) => (.37 + .618034 * slot) % 1
+const bodyOf = (s: Settings, { role }: PlacedDeer, slot: number): Body => {
+  const seed = seedOf(slot)
+  return { animal: { kind: s.deerKind, role }, seed, size: authoredSettings(s).deerSize * (.96 + .08 * seed) }
+}
+const wishOf = ({ x, z, heading }: PlacedDeer): Spot => ({ x, z, heading: heading * Math.PI / 180 })
+function standing({ ground }: Land, slot: number, body: Body, spot: Spot, stance: DeerStance, route: readonly Path[] = []): Deer {
+  const tall = girth(body.animal, body.size) * .865
+  const heights = squareOf(body).map(([side, fore]) => holdAt(ground, ...ahead(spot, fore, side), tall).y)
+  return { slot, ...body, stance, ...spot, y: heights.reduce((sum, y) => sum + y) / heights.length, ground, route }
+}
 /** One deer where it was put, or on the nearest ground that carries it, clear
  * of the others. */
-export function settle(s: Settings, land: Land, { x, z, heading, role, stance }: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
-  const { ground } = land, seed = seedOf(slot), body: Body = { animal: { kind: s.deerKind, role }, seed, size: authoredSettings(s).deerSize * (.96 + .08 * seed) }
-  const wish = { x, z, heading: heading * Math.PI / 180 }
-  const stand = (spot: Spot, stance: DeerStance, route: readonly Path[] = []): Deer => {
-    const heights = squareOf(body).map(([side, fore]) => { const [x, z] = ahead(spot, fore, side); return holdAt(ground, x, z, girth(body.animal, body.size) * .865).y })
-    return { slot, ...body, stance, ...spot, y: heights.reduce((sum, y) => sum + y) / heights.length, ground, route }
-  }
+export function settle(s: Settings, land: Land, placed: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
+  const { stance } = placed, body = bodyOf(s, placed, slot), wish = wishOf(placed)
   if (stance === 'Walking') {
     const walk = roomToWalk(land, body, wish, others)
-    if (walk) return stand(walk.home, stance, walk.route)
+    if (walk) return standing(land, slot, body, walk.home, stance, walk.route)
   }
   // Water or a level bed is worth a few steps, and no more.
   const spot = nearestSpot(land, body, wish, stance, others, stance === 'Drinking' || stance === 'Lying down' ? 2.5 : 8)
-  if (spot) return stand(spot, stance)
+  if (spot) return standing(land, slot, body, spot, stance)
   // With no water in reach a thirsty deer grazes, and one that finds no level bed stays on its feet.
   const second: DeerStance = stance === 'Drinking' ? 'Grazing' : 'Standing', other = nearestSpot(land, body, wish, second, others)
-  return other && stand(other, second)
+  return other && standing(land, slot, body, other, second)
+}
+/** The same deer, but only if it can stand right there as it is. */
+export function standsAt(s: Settings, land: Land, placed: PlacedDeer, slot: number): Deer | undefined {
+  const body = bodyOf(s, placed, slot), spot = nearestSpot(land, body, wishOf(placed), placed.stance, [], .25)
+  return spot && standing(land, slot, body, spot, placed.stance)
 }

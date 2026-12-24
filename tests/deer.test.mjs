@@ -194,7 +194,8 @@ test('another kind takes over only when every one of its deer is whole', async (
   /** What a frame shows of each deer: bodies and antlers together, and heads. */
   const frame = (patch = {}) => {
     device.log.draws.length = 0
-    renderer.render(output, rig, sim, scene.s = { ...scene.s, ...patch }, 0)
+    Object.assign(scene.s, patch)
+    renderer.render(output, rig, sim, { ...scene.s }, 0)
     const count = (name) => { const ids = device.log.draws.filter(([, fragment]) => fragment === name).map((draw) => draw.at(-1)); return renderer.deer.deer.map((_, id) => ids.filter((i) => i === id).length) }
     return { kinds: [...new Set(renderer.deer.deer.map(({ animal }) => animal.kind))], bodies: count('deerFS'), heads: count('deerHeadFS') }
   }
