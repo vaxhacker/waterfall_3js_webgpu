@@ -313,30 +313,6 @@ export async function checkHistory(page, picture = async () => {}) {
     ['morph stopped', false, undefined],
   ] })
 
-  // The same for a mix with that scene in it, and for a level set while muted.
-  const muted = await app.evaluate(async (el) => {
-    const { audio } = el.lab, was = audio.ceiling, out = []
-    const mark = (name) => { el.edits.look(); out.push([name, !!el.sceneOwner.shared, audio.ceiling]) }
-    const own = (index) => { el.edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }); el.edits.look() }
-    own(2)
-    const loud = JSON.parse(el.lab.json()); loud.settings.audioLevel = 95
-    el.applyShared(JSON.stringify(loud)); mark('shared')
-    el.edits.gesture.serial++; el.change({ detail: { audioLevel: 10 } }); mark('quieter')
-    el.edits.undo(); mark('undone')
-    el.openMix(4)
-    await el.updateComplete
-    el.edits.look()
-    el.lab.crossfader.seek(0.6); el.syncMix(); el.finishMix('apply'); mark('mixed')
-    const id = el.edits.history.line.at
-    own(6); mark('own')
-    el.edits.go(id); mark('back to the mix')
-    audio.ceiling = was
-    return out
-  })
-  assert.deepEqual(muted, [
-    ['shared', true, 20], ['quieter', true, 10], ['undone', true, 20], ['mixed', true, 20], ['own', false, undefined], ['back to the mix', true, 20],
-  ])
-
   // Leave the scene as it was found.
   await app.evaluate((el, id) => el.edits.go(id), start.at)
 }
@@ -499,6 +475,36 @@ export async function checkHistoryStart(browser, url) {
     await ready()
     assert.equal((await now()).tour, name)
     assert.ok((await now()).size >= 2, 'the steps from before are still there')
+  })
+  // While muted, a scene from someone else shows the volume it was saved with. Undo, and going back to a mix with it, keep the listener's own.
+  await visit(async ({ page, ready, go }) => {
+    await go('')
+    await ready()
+    const levels = await page.evaluate(async () => {
+      const el = document.querySelector('cascade-lab'), { lab, edits } = el, out = []
+      const mark = (name) => { edits.look(); out.push([name, !!el.sceneOwner.shared, lab.audio.ceiling]) }
+      const own = (index) => { edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }); edits.look() }
+      own(2)
+      const loud = JSON.parse(lab.json())
+      loud.settings.audioLevel = 95
+      el.applyShared(JSON.stringify(loud)); mark('shared')
+      edits.gesture.serial++
+      el.change({ detail: { audioLevel: 10 } }); mark('quieter')
+      edits.undo(); mark('undone')
+      el.openMix(4)
+      await el.updateComplete
+      edits.look()
+      lab.crossfader.seek(0.6)
+      el.syncMix()
+      el.finishMix('apply'); mark('mixed')
+      const id = edits.history.line.at
+      own(6); mark('own')
+      edits.go(id); mark('back to the mix')
+      return out
+    })
+    assert.deepEqual(levels, [
+      ['shared', true, 20], ['quieter', true, 10], ['undone', true, 20], ['mixed', true, 20], ['own', false, undefined], ['back to the mix', true, 20],
+    ])
   })
   // A slow disk holds up nothing, and what it finds comes too late to replace a choice.
   for (const choose of [false, true]) await visit(async ({ page, started, ready, work, now, undo, go }) => {
