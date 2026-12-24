@@ -312,7 +312,7 @@ Phones, tablets and software adapters start compiling when they did before. An i
 
 ### Earlier startup measurements
 
-The [earlier startup measurements](GUIDE.md#measurements-during-development) used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
+The first startup measurements used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
 
 A cold 1.1 run in Chrome 154.0.8037.57 used SwiftShader at 384 × 216. The first content paint arrived at **252 ms**. The first WebGPU submission arrived at **1,088 ms**, and its queue notification at **16,159 ms**. The next four submissions advanced the simulation clock. The landscape worker reported ready at 16,483 ms and the first twelve material layers at 49,802 ms. The run made one geometry request and zero canvas readbacks. Resource requests initiated by the first submit totaled 4,060,205 encoded bytes. The longest recorded main-thread task was 271 ms.
 

@@ -815,6 +815,8 @@ The chain icon in the scene library copies a short **preset** link. The icon nex
 
 Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
 
+Keep a note about the shot in **Apps → DITT0**. Each preset has one document you can edit, stored in this browser. Your private text stays out of shared links and exports.
+
 ### Trade scenes and tours
 
 Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together.
@@ -914,23 +916,7 @@ The corner indicator reads **SDR** when the browser or display cannot provide [e
 
 **Waterfall Sim score** runs The Emerald Window, Copper Mine and Symbiotic Sea. At 1080p Ultra or 4K Ultra each shot warms up for 2.5 seconds and measures 8 seconds. A steady 60 FPS scores 1,000. Each scene contributes `0.8 × mean FPS + 0.2 × 1% low`. The result averages the three and multiplies by 1,000 / 60. Compare runs at the same resolution and refresh rate. Quick check is unscored. Download the results as JSON.
 
-### Measurements during development
-
-These older figures document earlier versions. Read the [current timing study](PERFORMANCE.md) for the 1.1 build, its test conditions and raw trace fields.
-
-A cold Chrome 154 profile using SwiftShader at 384 × 216 produced these single-run measurements. The baseline had 174 scenes and the next build had 180, before the final tour additions. Material uploads now run in bounded batches and the terrain worker receives one decoded mesh. The startup path performed no CPU image readbacks.
-
-| Milestone | Baseline | Updated |
-| --- | ---: | ---: |
-| Initial bytes requested | 3,544,886 | 3,129,802 |
-| First contentful paint | 196 ms | 208 ms |
-| First canvas submission | 1,049 ms | 1,107 ms |
-| First GPU work complete | 13,577 ms | 11,731 ms |
-| First 12 full material layers | 84,216 ms | 45,218 ms |
-
-The earliest preview and canvas submission were slightly slower in this run. Detailed materials finished sooner. These software-renderer numbers do not predict hardware FPS.
-
-Separate Chrome tests measured Lit updates and forced layout at 1200 × 800, with two warmups and 25 samples. Median library opening fell from 56.6 to 10.1 ms, filtering and clearing from 40.0 to 10.8 ms, and hover from 0.73 to 0.24 ms. These timings exclude GPU work, decoding and paint. On the 228-scene build, median open, filter and hover cost 13.3, 12.1 and 0.25 ms respectively. Use `npm run play -- --test --interface --ui-performance` for a local comparison.
+### What each detail level costs
 
 Shutter history requires one additional 8-byte-per-pixel texture, around 63 MiB at 4K and 1 GiB at 16K. The caustic map is twice the wave grid size along each axis. Activating the time lens draws the primary spray twice. All three effects start off. The **Off** recipe releases the extra targets on the next rendered frame.
 
@@ -946,11 +932,7 @@ Resolution is independent of mesh detail. At 16∶9, 4K, 8K and 16K request 3840
 
 ## Extending WaterfallSim
 
-The [Lit controls](../src/ui) compose [shared stylesheets](../src/ui/styles) inside shadow roots. Use [FlowAction](../src/ui/action.ts) for a toolbar action and [SettingsPanel](../src/ui/fields.ts) for a settings group. Import the styles a component needs, then place its own rules last. The [build plugin](../build/styles.mjs) compiles static CSS once per module. Scene colors, typography and glass controls travel as inherited custom properties. See the [style guide](../src/ui/styles/README.md).
-
-A new prop starts in [the prop registry](../src/gpu/props.ts). Give it an id, WGSL vertex and fragment entry points, an instance-count function and either a static vertex count or a mesh generator keyed by quality. Macaws use a generated mesh. The grove and bats use procedural vertices. Mark blended draws as transparent and order them after opaque geometry. The registry caches each generated mesh until disposal.
-
-For a slider, add its default and range to [settings](../src/sim/settings.ts), give it a [tooltip](../src/ui/advice.ts), then use the reusable [SettingsPanel](../src/ui/fields.ts) in one of the [scene folders](../src/ui/scene-folders.ts). [Texture studio](../src/ui/texture.ts) is a small example. The [texture definitions](../src/sim/textures.ts) generate slider bounds, initial values and help from one table. New parameters still need a simulation or shader consumer and a test. Keep the order of packed shader uniforms synchronized with [Globals](../src/gpu/common.wgsl).
+[Add a feature](architecture/EXTENDING.md) lists the places to edit for a setting, an app, an instrument or an object in the scene. The [style guide](../src/ui/styles/README.md) covers the look of the controls.
 
 ## Implementation
 

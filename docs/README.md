@@ -1,36 +1,65 @@
-# WaterfallSim field guide
+# WaterfallSim guide
 
-[Play](https://thewaterfall.co/) · [Browse scenes and tours](CATALOG.md) · [Run locally](GUIDE.md#run-locally) · [Project home](../README.md)
+[Play](https://thewaterfall.co/) · [All scenes and tours](CATALOG.md) · [Where to start](SHOWCASE.md) · [All keys](GUIDE.md#controls) · [Back to the README](../README.md)
 
-## Make something
+[GUIDE.md](GUIDE.md) walks through the whole app. The pages below go deeper into one part each.
 
-| I want to… | Start here |
+## Play
+
+| I want to… | Read |
 | --- | --- |
-| Shape a waterfall | [First changes](GUIDE.md#shaping-the-water) · [Waterfall designer](GUIDE.md#design-your-own-fall) · [Droplets](DROPLETS.md) · [Foam](WHITEWATER.md) · [Fog, mist and embers](DRYFT.md) · [Hanging orbs](SPHERES.md) |
-| Change the picture | [Video devices](VIDEO.md) · [Color](COLOR.md) · [Eyedropper](PROBE.md) · [Light and motion](LIGHTS-AND-MOTION.md) · [Moonbeamz](MOONBEAMZ.md) |
-| Put on a show | [Tour builder](GUIDE.md#build-a-tour) · [Titles](GUIDE.md#open-a-tour-with-a-title) · [Scene macros](GUIDE.md#scene-macros) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Match cuts](MATCH-CUTS.md) |
-| Stream it | [ON AIR](TWITCH.md) |
-| Make music | [Sound](GUIDE.md#score-a-scene) · [Instrument windows](STUDIO-MAP.md) · [Mixer](GUIDE.md#mix-the-channels) · [Audio input](audio/INPUT.md) |
-| Animate a setting | [Modulation](GUIDE.md#move-a-slider-automatically) · [Impact and audio routing](GUIDE.md#route-audio-and-water-impacts) |
-| Find a setting or reset an edit | [Explorer](PARAMETERS.md#explorer) · [Try the rainbow example](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene) |
-| Type commands or write your own | [WaterfallLISP](LISP.md) |
-| Let an AI agent in the browser work the simulator | [WebMCP](WEBMCP.md) |
+| Find a scene | [Where to start](SHOWCASE.md) · [Search and filters](SCENE-DISCOVERY.md) · [Ten directed tours](TOURS.md) · [Reverse Label, a pale tour](REVERSE-LABEL.md) |
+| Throw, pour and splash | [The tools](TOOLS.md) · [First things to try](GUIDE.md#try-this-first) |
+| Play on a phone or a small graphics card | [Phones and tablets](GUIDE.md#play-on-a-phone-or-tablet) · [Device limits](GUIDE.md#device-limits) |
+| Find a setting | [Explorer](PARAMETERS.md#explorer) · [Every app window](STUDIO-MAP.md) |
 | Undo, or go back to an earlier version | [History](HISTORY.md) |
-| See what you have unlocked | [Achievements](ACHIEVEMENTS.md) |
-| Read about waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |
-| See what went wrong | [Event Viewer](EVENTS.md) |
-| Share a result | [URLs, images and video](GUIDE.md#save-and-remix) · [All controls](GUIDE.md#controls) |
+| Keep, share or record a scene | [Save and remix](GUIDE.md#save-and-remix) · [Instant replay](REPLAY.md) · [Photos](GUIDE.md#print-a-frozen-frame) |
+| Read about real waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |
+| See what I have unlocked | [Achievements](ACHIEVEMENTS.md) |
 
-## Look under the hood
+## Shape the water
 
-- [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
-- [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
-- [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
-- [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
-- [Performance](PERFORMANCE.md) and [scene handoffs](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
-- [Design principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
-- [Art direction](ART-DIRECTION.md), [opening shots](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md) and [scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
+| | |
+| --- | --- |
+| The fall | [Waterfall Designer](GUIDE.md#design-your-own-fall) · [Ribbons](RIBBONS.md) · [Whitewater](WHITEWATER.md) · [Droplets](DROPLETS.md) · [HEADWORKS, a gate at the top](HEADWORKS.md) |
+| The pool | [Floods](FLOOD.md) · [Hard floor](HARD-FLOOR.md) · [Riveria, a swimming pool](RIVERIA.md) · [Carving the spillway](SPILLWAY.md) |
+| Other liquids | [Liquid Love, blends](LIQUID-LOVE.md) · [Syrup](SYRUP.md) · [Gallium and Caldera, metal and lava](GALLIUM-AND-CALDERA.md) · [Dye](DYE.md) · [Hanging orbs](SPHERES.md) |
+| Air and weather | [Local Forecast](REGIONAL-WEATHER.md) · [DRYFT, fog and embers](DRYFT.md) · [Lunar Falls, almost no air](LUNAR-FALLS.md) |
+| The banks | [Growroom, plants](GROWROOM.md) · [Growing vines and lamps](BRANCHES.md) · [Campfire](CAMPFIRE.md) · [The Drowned Forge](FORGE.md) · [ALT4R, a stone altar](ALT4R.md) · [Museum reliefs](MUSEUM-RELIEFS.md) · [Wet patterns](WET-PATTERNS.md) |
 
-## Follow the release
+## Change the picture
 
-[Roadmap](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Scene-by-scene review](reviews/CATALOG-14.md) · [Test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md) · [Release checks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)
+| | |
+| --- | --- |
+| Camera | [Framing and diving](CAMERA.md) · [The Rain Camera](rain-camera.md) · [Close-ups](GUIDE.md#photograph-a-drop) |
+| Light | [Lamps and motion](LIGHTS-AND-MOTION.md) · [Light in moving water](FALLING-LIGHT.md) · [Moonbeamz](MOONBEAMZ.md) · [Orrery, sun and moon](ORRERY.md) · [Prisms of Winter, halos and bows](PRISMS-OF-WINTER.md) |
+| Color | [K0LORS](COLOR.md) · [Probe, the eyedropper](PROBE.md) · [Darkroom, film](DARKROOM.md) |
+| Effects | [The video devices](VIDEO.md) · [PHiLTER](PHILTER.md) · [Illustrated worlds](ART-DIRECTION.md) |
+| Windows | [Six workstation desktops](WORKSTATIONS.md) |
+
+## Make sound
+
+| | |
+| --- | --- |
+| Mixing | [Mixer](GUIDE.md#mix-the-channels) · [Every instrument](STUDIO-MAP.md) · [Sound patches to try](audio/SOUND-PATCHES.md) |
+| Let the scene play | [Living Score](LIVING-SCORE.md) · [Sens0R](audio/SENSOR.md) · [Moving settings by LFO or sound](GUIDE.md#move-a-slider-automatically) |
+| Sound from outside | [Input](audio/INPUT.md) · [Music from another tab](GUIDE.md#play-music-from-another-tab) |
+| Instruments | [Agate](audio/AGATE.md) · [BAD MATH](audio/TEKHER.md) · [Didgeridoo](audio/DIDGERIDOO.md) · [Divine Moment of Truth](audio/CARRIER.md) · [Grains](audio/GRAINS.md) · [PAN•FORD](audio/PAN-FORD.md) · [Rainmaker](audio/RAINMAKER.md) · [Rivet](audio/RIVET.md) · [Sankyoku](audio/SANKYOKU.md) · [SP1R1TB0X](audio/SPIRIT.md) · [Steel pan](audio/steel-pan.md) · [Tiny Acid](audio/TINY-ACID.md) · [WF-2080](audio/WF-2080.md) |
+| Voices and radio | [APOLLO](audio/APOLLO.md) · [2815](audio/2815.md) · [SCRIPTURE](audio/SCRIPTURE.md) |
+| Effects | [Chains](audio/EFFECT-CHAINS.md) · [Equalizer](audio/EQ.md) · [Echo](audio/MULTITAP.md) · [Tape](audio/TAPE.md) · [Reverb](audio/REVERB-STUDY.md) · [BLKH0LE](audio/BLKH0LE.md) · [Multiband and bus glue](audio/MULTIBAND.md) · [Master Converter](audio/CONVERTER.md) |
+
+## Put on a show
+
+[Build a tour](GUIDE.md#build-a-tour) · [Morpheus, blends between shots](MORPHEUS.md) · [Match cuts](MATCH-CUTS.md) · [Titles](GUIDE.md#open-a-tour-with-a-title) · [Scene macros](GUIDE.md#scene-macros) · [Macros of every scene](reviews/MACROS.md) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Stream to Twitch](TWITCH.md) · [WaterfallLISP, a command line](LISP.md) · [WebMCP, for AI agents in the browser](WEBMCP.md)
+
+## Work on the code
+
+- [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and a sound through the code.
+- [How we write code](architecture/CODE.md) · [Add a feature](architecture/EXTENDING.md) · [What to improve](architecture/LIBRARIES.md)
+- [Testing](TESTING.md) · [Performance](PERFORMANCE.md) · [The event log](EVENTS.md)
+- [What is built, and where the physics is approximate](FEATURES.md) · [Where settings belong](UX-PRINCIPLES.md) · [How settings are named and found](PARAMETERS.md)
+- [Sources and licenses of everything by others](../public/THIRD-PARTY-NOTICES.txt)
+
+## Follow the project
+
+[Changes](release/CHANGES.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Ideas](IDEAS.md) · [Scene by scene](reviews/CATALOG-14.md) · [Final review list](reviews/SCENE-FINAL.md)
