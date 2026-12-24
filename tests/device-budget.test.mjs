@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export * from './src/sim/device-budget'
+    export { sceneSize } from './src/sim/scene-size'
     export * from './src/sim/auto-fit'
     export {resolution, sizes, preset, presets, copySettings} from './src/sim/settings'
     export {renderSettings} from './src/sim/modulation'
