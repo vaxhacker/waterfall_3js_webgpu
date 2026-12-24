@@ -1,55 +1,59 @@
 import { html, LitElement, type PropertyValues } from 'lit'
+import type { MoonfallLight } from '../gpu/moonfall-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { moonBlocked, warmMoon, type MoonState } from '../sim/moonlight'
-import type { CameraRig } from '../sim/camera'
-import { framedFalls } from '../sim/framed-falls'
-import { wholeScene, type SceneCrop } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
+import { emit } from './events'
 import { discSurveyed, paintDisc, surveyDisc } from './lunar-disc'
-import { glassPlan, lookFor, paintOptics, paintSky, type GlassPlan } from './moon-optics'
-import './scene-glass'
+import { exampleCrop, glassPlan, lookFor, paintOptics, paintSky, type GlassPlan, type Look } from './moon-optics'
+import './moonfall-glass'
 import styles from './styles/moon-projection.css'
 
-/** The picture behind the glass: the running scene, with the moon of the
- * shared Orrery enlarged above the falls and its light projected over them.
- * The water, spray, bow and glint are the scene's own. It only shows. */
+/** The picture behind the glass: an example waterfall, the same over every
+ * scene, under the enlarged moon of the shared Orrery. The trims light it as
+ * they light the scene. Without a moon in the sky the disc is gray and the
+ * falls lie in the dark. It only shows.
+ *
+ * @fires printable once the falls are there for the prints */
 export class MoonProjection extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, state: { attribute: false }, plan: { attribute: false }, rig: { attribute: false },
+    settings: { attribute: false }, state: { attribute: false }, plan: { attribute: false },
     watchVideo: { attribute: false }, label: {},
   }
   /** The moving scene, with modulation. */
   declare settings: Settings
   declare state: MoonState
   declare plan: GlassPlan
-  declare rig?: CameraRig | undefined
   declare watchVideo?: VideoFeed | undefined
   declare label: string
   private readonly drawn: Record<string, string> = {}
   private still?: HTMLCanvasElement
   private taken = -Infinity
+  private takenIn = ''
   private pending = 0
   private painted = -Infinity
+  private lit: { key: string, light: MoonfallLight } = { key: '', light: { color: [0, 0, 0], mist: 0, bow: 0, glint: 0 } }
 
   constructor() {
     super()
     this.plan = glassPlan(1052, 586, false)
-    this.label = 'The moon over the waterfall, live'
+    this.label = 'The moon over an example waterfall'
   }
-  private readonly cut = (shape: number): SceneCrop => {
-    const { scene, height } = this.plan, box = height - scene.top
-    return this.rig ? framedFalls(this.rig.camera, shape, (scene.lip - scene.top) / box, (scene.foot - scene.top) / box) : wholeScene
-  }
-  /** Keep a small copy of the scene for the preset prints. The canvas of the
+  private readonly cut = (shape: number) => exampleCrop(this.plan, shape)
+  /** Keep a small copy of the falls for the preset prints. The canvas of the
    * live picture can only be read while its frame is being shown. */
   private readonly keep = (event: Event) => {
     event.stopPropagation()
-    const now = performance.now(), live = this.renderRoot.querySelector('scene-glass')?.shadowRoot?.querySelector('canvas')
-    if (!live || now - this.taken < 2500) return
+    const now = performance.now(), live = this.renderRoot.querySelector('moonfall-glass')?.shadowRoot?.querySelector('canvas')
+    // In a resting scene no later picture follows, so a new light counts at once.
+    if (!live || now - this.taken < 2500 && this.takenIn === this.lit.key) return
     this.taken = now
+    this.takenIn = this.lit.key
+    const first = !this.still
     this.still ??= Object.assign(document.createElement('canvas'), { width: 320, height: 160 })
     this.still.getContext('2d')?.drawImage(live, 0, 0, 320, 160)
+    if (first) emit(this, 'printable', undefined)
   }
   /** Draw this picture with other trims and the moon they give, for a print. */
   readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>, state: MoonState) => {
@@ -76,7 +80,7 @@ export class MoonProjection extends LitElement {
     d.drawImage(optics, 0, 0, plan.width, plan.height)
     d.globalCompositeOperation = 'source-over'
     const disc = this.renderRoot.querySelector<HTMLCanvasElement>('.moon'), { x, y, radius } = plan.moon
-    if (disc && !disc.hidden) d.drawImage(disc, x - radius, y - radius, radius * 2, radius * 2)
+    if (disc && this.risen) d.drawImage(disc, x - radius, y - radius, radius * 2, radius * 2)
     c.drawImage(sheet, (canvas.width - w) / 2, 0)
   }
   /** Repaint a layer only when something it shows has changed. */
@@ -103,7 +107,7 @@ export class MoonProjection extends LitElement {
       canvas.height = Math.round(height / 2)
       paintOptics(c, plan, s, look)
     })
-    if (this.risen) this.disc()
+    this.disc()
   }
   /** The disc is the one costly drawing. It waits for the window to open the
    * first time, and follows a fast Orrery clock at most twice a second. */
@@ -118,8 +122,10 @@ export class MoonProjection extends LitElement {
       }, wait)
       return
     }
-    this.layer('moon', [...state.sun, state.shadow, state.star, state.radius, s.moonType], (_c, canvas) => {
-      paintDisc(canvas, state, warmMoon(s.moonType) ? [1, .86, .7] : [1, 1, 1])
+    // A sky without a moon keeps its place with a plain full disc, grayed out.
+    const face = this.risen ? state : { sun: [0, 0, 1] as const, shadow: 0, star: 0, radius: 0 }
+    this.layer('moon', [...face.sun, face.shadow, face.star, face.radius, s.moonType], (_c, canvas) => {
+      paintDisc(canvas, face, warmMoon(s.moonType) ? [1, .86, .7] : [1, 1, 1])
       this.painted = performance.now()
     })
   }
@@ -128,17 +134,24 @@ export class MoonProjection extends LitElement {
     this.pending = 0
     super.disconnectedCallback()
   }
+  /** The numbers the falls are lit by. The same object while none of them
+   * changes, so a resting picture is not drawn again. */
+  private lightOf({ light, tint, mist, bow, glint }: Look) {
+    const color = [light * tint[0], light * tint[1], light * tint[2]] as const, key = [...color, mist, bow, glint].map(n => n.toFixed(3)).join()
+    if (key !== this.lit.key) this.lit = { key, light: { color, mist, bow, glint } }
+    return this.lit.light
+  }
   private get risen() {
     const reason = moonBlocked(this.settings, this.state)
     return reason !== 'No moon' && reason !== 'Below horizon'
   }
   protected override render() {
-    const { width, height, moon, scene } = this.plan, share = (n: number, of: number) => n / of * 100 + '%'
+    const { width, height, moon, scene } = this.plan, look = lookFor(this.settings, this.state), share = (n: number, of: number) => n / of * 100 + '%'
     return html`<canvas class="sky" aria-hidden="true"></canvas>
-      <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} .label=${this.label} @scene-frame=${this.keep}
-        style=${`top:${share(scene.top, height)};--lip:${share(scene.lip - scene.top, height - scene.top)}`}></scene-glass>
+      <moonfall-glass .watchVideo=${this.watchVideo} .cut=${this.cut} .light=${this.lightOf(look)} .label=${this.label} @scene-frame=${this.keep}
+        style=${`top:${share(scene.top, height)};--lip:${share(scene.lip - scene.top, height - scene.top)}`}></moonfall-glass>
       <canvas class="optics" aria-hidden="true"></canvas>
-      <canvas class="moon" aria-hidden="true" ?hidden=${!this.risen} style=${`left:${share(moon.x - moon.radius, width)};top:${share(moon.y - moon.radius, height)};width:${share(moon.radius * 2, width)};--cut:${share(scene.lip + 8 - moon.y + moon.radius, moon.radius * 2)}`}></canvas>
+      <canvas class="moon" aria-hidden="true" ?data-off=${!this.risen} style=${`left:${share(moon.x - moon.radius, width)};top:${share(moon.y - moon.radius, height)};width:${share(moon.radius * 2, width)};--cut:${share(scene.lip + 8 - moon.y + moon.radius, moon.radius * 2)}`}></canvas>
       <div class="shade" aria-hidden="true"></div>`
   }
 }
