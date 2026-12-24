@@ -73,7 +73,7 @@ export class SettingGlides implements ReactiveController {
     }
     if (Object.keys(patch).length) {
       this.place.tune(patch)
-      // The edit itself can end a tour, which is no reason to stop.
+      // The edit itself can end a morph, which is no reason to stop.
       this.owners = this.place.owners()
       const after = this.place.settings()
       for (const [key, move] of this.moves) move.left = after[key]

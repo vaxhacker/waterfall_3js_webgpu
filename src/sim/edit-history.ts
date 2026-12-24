@@ -234,7 +234,7 @@ export class EditHistory extends EventTarget {
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
       const pick = (values: Values) => Object.fromEntries(left.map((key) => [key, values[key]])) as Values
-      if (left.length) this.keep({ ...last, at, before: pick(before), after: pick(after) })
+      if (left.length) this.keep({ ...last, at, origin: { ...last.origin, ...origin }, before: pick(before), after: pick(after) })
       else {
         // It is back where it started, so nothing happened.
         this.drop(last.id)

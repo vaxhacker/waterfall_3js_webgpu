@@ -114,6 +114,8 @@ export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
   readTick?(): number | undefined
+  /** Settings under someone's hand, with their values. LFOs and sound wait. */
+  held?(): ReadonlyMap<Parameter, number> | undefined
 }
 export type ChainSignal = number | ChainDetector
 
@@ -243,6 +245,8 @@ export function carryFeedback(surface: Settings, frame: Settings) {
   return frame
 }
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
+  const held = typeof input === 'number' ? undefined : input.held?.()
+  if (held) keys = keys.filter((key) => !held.has(key))
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   // Evaluate each stage from its own control sample. Master assignments
@@ -256,6 +260,8 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
     }
     const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
     apply(base, out, targets, signals, input, t, plan?.linked)
+    // A macro that moves by itself leaves them alone too.
+    if (held) for (const [key, value] of held) out[key] = value
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin

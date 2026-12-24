@@ -77,7 +77,8 @@ export class Stage {
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
     if (!this.incoming) {
-      if (!landscapes.has(target)) return
+      // An edit of the rock on screen can have taken its place in the queue.
+      if (!landscapes.has(target)) return landscapes.prefetch(target, true)
       // A cut or fade swaps the world in place. On a phone, hold a second
       // one only for a morph, which draws both.
       if (landscapes.compact && !blending) return
@@ -91,6 +92,11 @@ export class Stage {
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
+  }
+  /** Someone changed a setting on the way there. It is still the same scene. */
+  retarget(target: Settings) {
+    if (this.planned) this.planned = target
+    if (this.blend) this.blend = { ...this.blend, target }
   }
   cancel() {
     this.planned = undefined

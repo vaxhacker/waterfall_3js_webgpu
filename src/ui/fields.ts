@@ -3,6 +3,7 @@ import { findMarks, type ControlMarks } from './control-marks'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
+import type { SettingHold } from '../sim/drivers'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
@@ -48,6 +49,7 @@ export interface SliderDress {
   seed: string
 }
 
+/** @fires hold-setting when a hand takes the slider and when it lets go */
 export class FlowSlider extends ParameterRoutes {
   static override properties: PropertyDeclarations = {
     rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
@@ -68,7 +70,7 @@ export class FlowSlider extends ParameterRoutes {
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
-  private readonly hand = new HeldValue(this)
+  private readonly hand = new HeldValue(this, () => emit<SettingHold>(this, 'hold-setting', { key: this.param, hold: this.hand }))
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
@@ -89,7 +91,9 @@ export class FlowSlider extends ParameterRoutes {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     // A hold belongs to one setting of one scene. Each scene has its own routes.
-    if (changed.has('param') || (changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes)) this.hand.end()
+    // A tour that moves on leaves the value under the hand, so there it goes on.
+    if (changed.has('param') || (changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes &&
+      this.value !== this.hand.value)) this.hand.end()
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)

@@ -7,7 +7,8 @@ export class HeldValue implements ReactiveController {
   value: number | undefined
   private watching: AbortController | undefined
 
-  constructor(private readonly host: ReactiveControllerHost) {
+  /** `changed` is told when a hold starts and when it ends. */
+  constructor(private readonly host: ReactiveControllerHost, private readonly changed: () => void) {
     host.addController(this)
   }
 
@@ -36,6 +37,7 @@ export class HeldValue implements ReactiveController {
     const { signal } = this.watching
     // Nothing more is heard once another window has the focus.
     addEventListener('blur', this.end, { signal })
+    this.changed()
     return signal
   }
 
@@ -48,6 +50,7 @@ export class HeldValue implements ReactiveController {
     this.watching?.abort()
     if (this.value === undefined) return
     this.value = undefined
+    this.changed()
     this.host.requestUpdate()
   }
 

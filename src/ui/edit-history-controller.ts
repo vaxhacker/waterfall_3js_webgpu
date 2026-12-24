@@ -201,10 +201,32 @@ export class EditHistoryController implements ReactiveController {
     this.volume = scene.heldVolume
   }
 
+  /** A setting was changed and the tour plays on. What the tour did until then
+   * is a step before it. What it moves during one drag is no part of the edit. */
+  duringTour(before: Settings, after: Settings) {
+    const { history, place } = this
+    if (!history || !place) return
+    const { index, owner, heldVolume } = this.shell.edited
+    if (place.owner === owner && place.line.visit.index === index && this.continues()) place.line.seen = before
+    else {
+      this.moved = 'tour'
+      this.compare(history, place, { index, settings: before }, owner)
+    }
+    this.moved = undefined
+    this.compare(history, place, { index, settings: after }, owner)
+    this.moved = 'tour'
+    this.volume = heldVolume
+  }
+  /** Whether this belongs to the last edit. */
+  private continues(at = Date.now()) {
+    const { gesture, last } = this
+    return gesture.serial === last.serial && (gesture.held || at - last.at < pause)
+  }
+
   private compare(history: EditHistory, place: Place, { index, settings }: SceneSlot, owner: SceneOwner) {
     const { line } = place
     if (line.seen === settings && place.owner === owner) return
-    const { gesture, last } = this
+    const { gesture } = this
     const at = Date.now()
     // Turning the sound on can move the volume. Nobody moved the slider.
     const held = this.shell.edited.heldVolume
@@ -213,7 +235,7 @@ export class EditHistoryController implements ReactiveController {
     const skip = limit !== undefined && (held === undefined || held === this.volume) &&
       settings.audioLevel === (held ?? Math.min(line.seen.audioLevel, limit)) ? 'audioLevel' : undefined
     if (index === line.visit.index && !this.moved && (place.owner === owner || this.unchanged(line, settings))) {
-      const join = gesture.serial === last.serial && at - last.at < pause
+      const join = this.continues(at)
       line.seen = audible(line.seen, this.volume)
       if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) this.last = { serial: gesture.serial, at }
     } else if (index !== line.visit.index || !this.unchanged(line, settings))
