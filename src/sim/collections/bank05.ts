@@ -70,7 +70,10 @@ export const bank05 = {
     zonePoolBrightness: -0.63,
     zoneStoneBrightness: 0.48,
     zoneStoneSaturation: -21,
+    // A slow fall keeps the bright beads under the flash limit on a tall screen.
+    fallDirection: 0.45,
     fillPower: 4.8,
+    fillY: 3.4,
     fillHue: 35,
     audioSteel: 53,
     audioSteelMallet: 42,
