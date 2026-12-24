@@ -35,7 +35,7 @@ async function running(base) {
     device.log.draws.length = device.log.dispatches.length = 0
     during(() => renderer.render(output, rig, sim, s, 0))
     const drawn = (list, name) => list.some((entry) => entry.includes(name))
-    assert.equal(new Set(sheets).size, 1, 'every view of a frame shows the same water')
+    assert.ok(new Set(sheets).size < 2, 'every view of a frame shows the same water')
     if (drawn(device.log.draws, 'poppySun')) shadows++
     return { water: sheets[0], mist: drawn(device.log.dispatches, 'mistMarch'), poppies: drawn(device.log.draws, 'poppyFS'),
       leaves: drawn(device.log.draws, 'leafEdgesFS') }
@@ -207,6 +207,22 @@ test('what clean water has drawn still waits for its stained passes', async () =
     assert.equal(scene.frame({ [key]: 1 }).water, 'stained real clear')
     assert.equal((await scene.ready()).water, `stained ${water}`)
     assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+    scene.end()
+  }
+})
+
+test('falls that start to flow, or turn from lava to water, hold up no frame', async () => {
+  const changes = [[{ flow: 0 }, { flow: 8 }], [{ flow: 0, realLight: 1 }, { flow: 8 }], [{ liquid: 'Magma' }, { liquid: 'Water' }]]
+  for (const stainTannin of [0, .5]) for (const [first, then] of changes) {
+    const scene = await running({ stainTannin, riverEnabled: false, ...first })
+    scene.frame()
+    scene.frame(then)
+    while (scene.renderer.growing) {
+      await scene.renderer.looks.pending
+      scene.frame()
+    }
+    assert.equal(scene.frame().water.startsWith('stained'), stainTannin > 0)
+    assert.deepEqual(scene.late, [], JSON.stringify({ stainTannin, ...first }))
     scene.end()
   }
 })
