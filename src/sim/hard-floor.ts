@@ -9,6 +9,7 @@ import { envelope, type CascadeTransit } from './cascade'
 import { riverFlow } from './discharge'
 import { fallTime, LIP } from './nappe'
 import type { Settings } from './settings'
+import { sideSprings } from './side-springs'
 import type { Terrain } from './terrain'
 
 export const floorDials = defineDials({
@@ -233,8 +234,7 @@ export class HardFloor {
     const force = Math.min(6, Math.sqrt(s.plunge) * 0.33 * 2 * LIP / flight)
     const velocity = Math.min(3, distance / flight)
     const volume = arrival === undefined ? flow * dt * s.fallDirection : arrival * dt
-    const side = s.riverEnabled || s.region === 'Power station' ? 0 :
-      Math.min(0.32, 0.23 * s.sideJets * (1 - shape[0] * shape[11]))
+    const side = Math.min(0.32, 0.23 * sideSprings(s) * (1 - shape[0] * shape[11]))
     for (let i = 0; i < count; i++) {
       const lane = (i + 0.5) / count
       const pitch = lane * shape[4]

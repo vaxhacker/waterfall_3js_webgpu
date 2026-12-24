@@ -324,8 +324,8 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
   const slow = { surgeRate: .25 }
   assert.equal(m.calmPatch(low, slow).patch, slow)
-  // The falls go slower than the slider in thin, fast water. The scene keeps a value of the slider.
-  const thin = { ...low, realPace: 0, gravity: 25, fluidity: 2, surgeRate: .25 }, [, least] = m.controls.surgeRate
+  // Faint surges go slower than the slider in thin, fast water. The scene keeps a value of the slider.
+  const thin = { ...low, realSurges: .1, realLight: 0, realClumps: 0, realPace: 0, gravity: 25, fluidity: 2, surgeRate: .25 }, [, least] = m.controls.surgeRate
   assert.ok(m.calmPace(thin) < least)
   assert.deepEqual(m.calmPatch(thin, { surgeRate: 1 }), { patch: { surgeRate: least }, held: { asked: 1, kept: least } })
   assert.equal(m.calmPatch(thin, slow).patch, slow, 'its low end is not held')
@@ -337,7 +337,7 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   const wide = { ...tall, realSurges: 0, realPace: 0, ...m.realFallsBank.recipes['Wide and heavy'] }
   assert.deepEqual(m.calmPatch(wide, { realSurges: .5 }).patch, { realSurges: .5, realPace: 1 })
   const fast = m.calmPatch({ ...wide, realSurges: .5 }, { realSurges: .8 })
-  assert.ok(fast.patch.surgeRate < .6 && !('realPace' in fast.patch), 'the time of surges that came before stays')
+  assert.deepEqual(fast.patch, { realSurges: .8 }, 'the time of surges that came before stays, and is calm by itself')
   for (const surgeKind of m.surgeKinds) for (const realHeight of [6, 9, 60, 500]) for (const realPace of [0, 1]) {
     const s = { ...tall, surgeKind, realHeight, realPace }
     assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= Math.max(least, m.calmPace(s)) + 1e-9)
@@ -358,6 +358,14 @@ test('a time is shown and typed in seconds', () => {
   assert.ok(Math.abs(m.timeAt(calm, m.shareOf(calm, '1.9')) - 1.9) < .01)
   assert.equal(m.shareOf(calm, '1.8'), undefined, 'too fast to be calm')
   assert.equal(m.shareOf(calm, '2.5'), m.shareOf(span, '2.5'), 'the same seconds are the same setting')
+  // Water that would flicker takes its time, whatever the setting.
+  const held = [...span, 0, 2.3]
+  assert.deepEqual(m.endsOf(held), [2.3, 3.67])
+  assert.equal(m.timeAt(held, .3), 2.3)
+  assert.equal(m.timeAt(held, .9), m.timeAt(span, .9))
+  assert.equal(m.shareOf(held, '2.2'), undefined)
+  assert.equal(m.timeAt(held, m.shareOf(held, '2.3')).toFixed(1), '2.3')
+  assert.deepEqual(m.endsOf([...span, 0, 4]), [4, 4], 'also when that is longer than the longest')
 })
 
 /** The seconds between every two moments that differ, the short way round. */

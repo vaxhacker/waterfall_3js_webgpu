@@ -1,5 +1,8 @@
 import { defineDials } from './dials'
+import { slides } from './rock-slide'
+import { slideLanding } from './slide-flow'
 import type { Settings } from './settings'
+import { besideFalls } from './side-springs'
 import { shareOf } from './liquid-mix'
 import { designerUniforms } from './designer'
 import { riverFlow } from './discharge'
@@ -704,6 +707,7 @@ export const curtainKeys = [
   'threadScale', 'fallShear', 'threadSoftness', 'rollWater', 'sideJets',
   'plumeHeight', 'plumeSpread', 'impactWidth', 'impactSurge',
   'toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity',
+  'stainTannin', 'stainSilt', 'stainClay', 'stainStreaks',
 ] as const satisfies readonly (keyof Settings)[]
 /** Foam floating on the pool. The Foam app edits these. */
 export const foamKeys = [
@@ -717,7 +721,8 @@ export const foamKeys = [
 
 function recipesFor(keys: readonly (keyof Settings)[], names: readonly (keyof typeof waterRecipes)[]) {
   return Object.fromEntries(names.map((name) => {
-    // Rock spray depends on the rocks of a scene, so it has no default here.
+    // Rock spray depends on the rocks of a scene, and the stain on its river, so
+    // they have no default here.
     const full: Partial<Settings> = { ...whitewater.defaults, foamLife: 1, ...waterRecipes[name] }
     return [name, Object.fromEntries(keys.filter((key) => key in full).map((key) => [key, full[key]]))]
   })) as Record<string, Partial<Settings>>
@@ -735,6 +740,7 @@ export const foamRecipes = recipesFor(foamKeys, [
 // Reduced form of sculptFall at the pool. For a twisted jet, rotate
 // the impact axes and compress the span with the same bounded z travel.
 export function landingShape(s: Settings, shape = designerUniforms(s)) {
+  if (slides(s)) return slideLanding(s)
   const mix = shape[0]
   const turn = shape[6] * Math.PI * 2
   const dx = 1 + mix * (Math.cos(turn) - 1)
@@ -756,7 +762,7 @@ export function landingShape(s: Settings, shape = designerUniforms(s)) {
   ] as const
 }
 export function primaryOnly(s: Settings, shape = designerUniforms(s)) {
-  return shape[0] * shape[11] >= 0.87 || !s.sideJets
+  return shape[0] * shape[11] >= 0.87 || !besideFalls(s)
 }
 export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
   return [
@@ -767,7 +773,7 @@ export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
     s.airPath,
     s.airPockets,
     s.frothSize,
-    s.sideJets,
+    besideFalls(s),
     s.plumeHeight,
     s.plumeSpread,
     Number(primaryOnly(s, shape)),

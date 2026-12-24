@@ -47,6 +47,7 @@ import { growroomApp } from './growroom-app'
 import { hallApp } from './hall-app'
 import { headworksApp } from './headworks-app'
 import { historyApp } from './history-app'
+import { hushApp } from './hush-app'
 import { icicleApp } from './icicle-app'
 import { infinityApp } from './infinity-app'
 import { inputApp } from './input-app'
@@ -60,12 +61,14 @@ import { loupeApp } from './loupe-app'
 import { metalApp } from './metal-app'
 import { mixerApp } from './mixer-app'
 import { moonbeamzApp } from './moonbeamz-app'
+import { oldGrowthApp } from './old-growth-app'
 import { onairApp } from './onair-app'
 import { opiumApp } from './opium-app'
 import { orbitApp } from './orbit-app'
 import { orbitaApp } from './orbita-app'
 import { orreryApp } from './orrery-app'
 import { panfordApp } from './panford-app'
+import { peltApp } from './pelt-app'
 import { philterApp } from './philter-app'
 import { pourApp } from './pour-app'
 import { rainmakerApp } from './rainmaker-app'
@@ -90,6 +93,7 @@ import { synthApp } from './synth-app'
 import { tekherApp } from './tekher-app'
 import { texturesApp } from './textures-app'
 import { timelineApp } from './timeline-app'
+import { tinselApp } from './tinsel-app'
 import { walkerApp } from './walker-app'
 import { wf2080App } from './wf2080-app'
 import { whitewaterApp } from './whitewater-app'
@@ -137,6 +141,10 @@ export const instrumentApps = [
   growroomApp,
   opiumApp,
   frondzApp,
+  peltApp,
+  hushApp,
+  oldGrowthApp,
+  tinselApp,
   chromaApp,
   gripApp,
   forecastApp,

@@ -4,6 +4,8 @@ Open **Apps → Soundscape → APOLLO** or **Recording → Source → APOLLO**. 
 
 Solo **APOLLO** in Mixer to isolate the radio. Field recorder and [SCRIPTURE](SCRIPTURE.md) have independent strips, effects and sends. Opening a window, selecting a preset or tuning a reel never switches on Master audio.
 
+![APOLLO 11 receiver, radio level, waveform and tape position](../studio/apollo-live.webp)
+
 ## Apollo 8 · Christmas Eve 1968
 
 Choose the **Apollo 8 · Genesis** preset to hear the crew’s message from lunar orbit on December 24, 1968. William Anders introduces the reading. He, Jim Lovell and Frank Borman take turns reading Genesis 1:1–10, then Borman signs off. The preset leaves Level alone, switches off added Static, Fade and Nudge, and keeps the noise on the original recording. **Flight** repeats the entire 1 minute 55.6 second excerpt after 30 seconds of quiet.

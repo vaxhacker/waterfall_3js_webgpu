@@ -1,5 +1,6 @@
 import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
+import { slideHolds } from './rock-slide'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
@@ -9,6 +10,8 @@ import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { lettering } from './setting-options'
 import { copySettings } from './frames'
+import { turnIce } from './ice-cone'
+import { patternPicks } from './pattern-picks'
 import { controls, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
@@ -42,9 +45,15 @@ export interface SlideOptions extends Partial<TransitionShape> {
   in: number
 }
 export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
-// A wet field belongs to its deck. Morphing the seed would erase its
-// history on every frame. A direct seed edit or explicit route still works.
-const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
+// A pattern belongs to its scene through a morph, see pattern-picks.ts. An edit,
+// a macro or a modulation route still changes it. So do the scales of the folds,
+// ridges and threads in the water, of its bright patches, and of the bubbles in
+// syrup. They are drawn as far down as the water has fallen since the scene
+// began, in units of this scale. Moving it would move all of them past in a rush,
+// faster the longer the scene was open.
+const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble'])
+const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
+const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
 const water = new Set<Parameter>([
@@ -120,6 +129,7 @@ const smooth = (x: number) => {
 export function morphTravel(t: number, lag: number, lane: 0 | 0.5 | 1) {
   return smooth((t - lane * lag) / (1 - lag))
 }
+const waterTravel = (t: number, stagger: boolean, lag: number) => stagger ? morphTravel(t, lag, 0) : smooth(t)
 
 /** Share the player's actual opacity curve with the timing editor. */
 export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase: number) {
@@ -144,6 +154,8 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
   interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  const way = waterTravel(t, stagger, lag)
+  turnIce(s, surface, surface === to ? from : to, surface === to ? 1 - way : way, water)
   // Every open window is drawn again for each new colour, which holds up the
   // waterfall. The windows change their look once, all together, halfway.
   const side = t < 0.5 ? from : to
@@ -167,6 +179,9 @@ export function pairedMorph(from: Settings, to: Settings) {
       const a = morphSurface(from)
       const b = morphSurface(to)
       interpolate(from, to, t, stagger, lag, a, changed, b)
+      const way = waterTravel(t, stagger, lag)
+      turnIce(a, from, to, way, water)
+      turnIce(b, to, from, 1 - way, water)
       return [carryFeedback(from, a), carryFeedback(to, b)] as const
     },
   }
@@ -223,8 +238,9 @@ function interpolate(
     // A slider step of one percent, degree or millimetre is an editing
     // increment. Applying it to animation makes light and focus visibly hop.
     const discrete = step === 1 && unit !== '%' && unit !== '°' && unit !== 'mm'
-    s[key] = Math.max(min, Math.min(max, discrete ? Math.round(value) : value))
-    if (other) other[key] = s[key]
+    const next = Math.max(min, Math.min(max, discrete ? Math.round(value) : value))
+    if (!slideHolds(key, s)) s[key] = next
+    if (other && !slideHolds(key, other)) other[key] = next
   }
 }
 

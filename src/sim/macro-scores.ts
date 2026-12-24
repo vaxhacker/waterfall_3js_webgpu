@@ -567,4 +567,51 @@ export const scores: Readonly<Record<string, Score>> = {
   'Photographs of the Sunlit Side': ['Bracket the exposure', 1, 4, -5, 3, 2, 6, -7, 8],
   'The Soup Gets a Rating': ['Seconds', 1, 4, -5, 2, 3, 7, -6, 8],
   'Blue Sky, Moon Still Up': ['Weather at last', 1, 2, -3, 5, 6, 4, -7, 8],
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': ['Pour a copper moon', -1, 3, 5, 2, 4, 6, -7, 8],
+  'The River Practices Its Loops': ['A capital letter', 1, 2, -7, 4, 3, 5, -6, 8],
+  'The Leopard Is Asleep': ['It turns over', 1, 2, -6, 3, 5, 4, -7, 8],
+  'Please Do Not Pull the Thread': ['One row undone', 1, 2, -5, 3, 4, 6, -7, 8],
+  'The House Lights Go Down': ['Second act', 1, 2, -6, 3, 5, 4, -7, 8],
+  'The Pool Opens One Eye': ['It looks at you', 1, 3, -6, 2, 5, 4, -7, 8],
+  'Zebra, Very Close': ['One stripe back', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Cream, No Sugar': ['One more stir', 1, 3, -5, 2, 4, 6, -7, 8],
+  'One Wing, Folded': ['Every feather up', 1, 2, -4, 3, 6, 5, -7, 8],
+  'Something Is Standing in the Cave': ['One step forward', 2, 1, -6, 3, 5, 4, -7, 8],
+  'Nine Minutes of Sun': ['Eight minutes left', 1, 2, -5, 3, 6, 4, -7, 8],
+  'Make a Wish': ['One more year', -1, 2, 4, 3, -5, 6, -7, 8],
+
+  // Grand Marais · the cliff
+  'Spray Falls': ['Last boat back', -3, 1, -5, 4, 2, 6, -7, 8],
+  'Munising Falls · Winter': ['Someone left a light on', 1, 3, -6, -2, 5, 4, -7, 8],
+  'Munising Falls': ['Sun on the back wall', 1, -3, 4, 2, 6, 5, -7, 8],
+  'Miners Falls': ['Give it a week', -1, 2, 5, -4, 3, 6, -7, 8],
+  'Bridalveil Falls': ['Twice as long tonight', -3, 1, -2, -6, 5, 4, 7, 8],
+
+  // Grand Marais · the woods
+  'Tahquamenon Falls': ['Root beer, no ice', 1, 2, -5, 4, 3, 6, -7, 8],
+  'Mosquito Falls': ['Two stairs at a time', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Sable Falls': ['Gold over the top', 1, 2, 3, -7, 5, 4, -6, 8],
+  'Chapel Falls': ['The mist lets go', -1, 3, 2, 4, 6, -5, 7, 8],
+
+  // Lost Property
+  'Open All Winter': ['Last guest', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Boat Hire Closes at Six': ['One oar each', 1, 2, 3, -4, 5, 6, -7, 8],
+  'None of Them Look Up': ['Mind the one behind', 1, 2, 4, 3, -5, 6, -7, 8],
+  'Do Not Shake the Lighthouse': ['Somebody shook it', 1, 2, 4, -3, 5, 6, -7, 8],
+  'The Other Side of the Lilies': ['Room for one frog', 1, 2, -3, 4, 5, 6, -7, 8],
+  'Down in Front': ['Sit down please', 1, 2, 3, -4, 5, 6, -7, 8],
+  'Nobody Told the Poppies': ['They opened anyway', 1, 3, 2, -4, 5, 6, -7, 8],
+  'The Ceiling Needs Watering': ['Mind your head', 1, 2, -3, 4, 5, 6, -7, 8],
+  'On the Rocks': ['Another round', 1, 2, 3, -4, 5, 6, -7, 8],
+  'The Tree Was Left On': ['Last one out', 1, 3, 2, -4, 5, 6, -7, 8],
+  'The Five-Second Rule': ['One each', 1, 2, 4, -3, 5, 6, -7, 8],
+  'Someone Is Keeping Count': ['Day five', 1, 2, 4, -3, 5, 6, -7, 8],
+
+  // A Week in December
+  'The Lights Stay On Tonight': ['Lights out at midnight', -1, 2, 5, 3, 4, 6, -7, 8],
+  'The Train Is on Time': ['Express service', 1, 4, -6, 3, 2, 5, -7, 8],
+  'Candles for the Ice': ['Every candle at once', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Nobody Lives Out Here': ['Brighter than the sky', 2, 1, -4, 3, 5, 6, -7, 8],
 }

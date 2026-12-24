@@ -1,6 +1,7 @@
 // One definition is all that a new app takes, besides its element.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -124,14 +125,18 @@ test('no setting belongs to two apps', () => {
 })
 
 test('the element of every app is loaded', async () => {
-  const read = (name) => readFile(`src/ui/${name}.ts`, 'utf8').catch(() => '')
+  const read = (path) => readFile(path, 'utf8').catch(() => '')
+  const imported = async (path, pattern) =>
+    Promise.all(
+      [...(await read(path)).matchAll(pattern)].map(([, name]) =>
+        read(resolve(dirname(path), `${name}.ts`)),
+      ),
+    )
   // Together with the others, with the window, or when somebody wants to see it.
-  const [studios, view] = await Promise.all([read('instrument-studios'), read('instrument-view')])
-  const names = [
-    ...studios.matchAll(/^import '\.\/(.*)'/gm),
-    ...view.matchAll(/(?:from |import\()'\.\/(.*)'/g),
+  const files = [
+    ...(await imported('src/ui/instrument-studios.ts', /^import '(\..*)'/gm)),
+    ...(await imported('src/ui/instrument-view.ts', /(?:from |import\()'(\..*)'/g)),
   ]
-  const files = await Promise.all(names.map(([, name]) => read(name)))
   for (const { element } of m.instrumentApps)
     if (element !== 'trial-studio')
       assert.ok(

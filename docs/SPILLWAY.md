@@ -18,4 +18,4 @@
 
 For a side view in either scene, try **View azimuth** at −84°, **View elevation** at 12° and **Target height** at 7.25 m. Watch the water pass behind the incisors.
 
-The cheek arches, recessed temples and orbital rims draw on the [OpenStax skull diagrams](https://openstax.org/books/anatomy-and-physiology-2e/pages/7-2-the-skull). See [Illustrated worlds](reviews/ART-DIRECTION.md) for ink and painting references.
+The cheek arches, recessed temples and orbital rims draw on the [OpenStax skull diagrams](https://openstax.org/books/anatomy-and-physiology-2e/pages/7-2-the-skull). See [Illustrated worlds](ART-DIRECTION.md) for ink and painting references.

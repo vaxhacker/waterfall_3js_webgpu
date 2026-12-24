@@ -738,3 +738,29 @@ test('small Low views trace pool reflections on screen and skip only the redunda
     close(state)
   }
 })
+
+test('a rock slope throws its shadow once it is there, also where nothing else moves', async () => {
+  const { s, device, output, rig, sim, renderer } = setup({ foliage: false })
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  const live = m.validateSettings({ ...s, slideRun: 3.2, slideSteps: 3 })
+  let drawn = false, shaded = false
+  const frame = (at) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, at, 0)
+    const rock = m.slides(at) ? renderer.slide?.mesh.indices.length : undefined
+    drawn = device.log.draws.some(([vs]) => vs === 'slideStoneVS')
+    // The map of the sun has no fragment shader. It keeps what it holds until it is drawn again.
+    if (device.log.draws.some(([, fs]) => fs === undefined)) shaded = device.log.draws.some(([, fs, count]) => fs === undefined && count === rock)
+  }
+  frame(s)
+  frame(s)
+  frame(live)
+  assert.equal(drawn, false, 'its shaders are still being compiled')
+  for (let i = 0; i < 20 && !drawn; i++) {
+    await renderer.looks.pending
+    frame(live)
+  }
+  assert(drawn)
+  assert(shaded, 'the rock is in the map of the sun')
+})

@@ -20,7 +20,7 @@ const columns = [
     ['Tools', ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed']],
   ],
   [
-    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['boulder', 'growroom', 'opium', 'frondz', 'oldgrowth', 'pelt', 'hush', 'tinsel', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
     ['Video', ['bash', 'demo', 'julia', 'saver']],
   ],

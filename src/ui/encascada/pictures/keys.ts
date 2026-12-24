@@ -30,7 +30,7 @@ export const diagramPictures: Record<Diagram, PaintKey> = {
   year: plate(year.size, (c) => year.paintYear(c, { share: 2.2, month: 4 }, 4), 1.1),
 }
 
-export const subjectPictures: Record<Subject, PaintKey> = {
+export const subjectPictures = {
   falls: (c, w, h) => {
     c.translate(0, -h * 0.12)
     broadFall(c, w, h * 1.3)
@@ -41,4 +41,4 @@ export const subjectPictures: Record<Subject, PaintKey> = {
     melt(c, { x: w * 0.34, y: 0, width: w * 0.66, height: h, left: 0.4 }, (ink, sw, sh) => columnWall(ink, sw, sh * 1.2, 7))
     dapple(c, w, h, 3, 0.2)
   },
-}
+} satisfies Partial<Record<Subject, PaintKey>>

@@ -115,13 +115,13 @@ const gold = night(
     orreryEnabled: true,
     orreryLatitude: 0,
     orreryBearing: 90,
-    orreryHour: 68,
+    orreryHour: 71,
     orrerySpin: 0,
     orreryRate: 0,
     orreryTilt: 0,
     // Larger, and the black disc is wider than a phone.
-    orrerySun: 6,
-    orreryMoonRadius: 6.6,
+    orrerySun: 7,
+    orreryMoonRadius: 7.6,
     orreryMoonInclination: 0,
     orreryMoonNode: 0,
     orreryMoonPeri: 0,
@@ -458,7 +458,7 @@ const down = night(
     frameX: -0.72,
     frameY: 6,
     frameZ: -2,
-    framePitch: -10,
+    framePitch: -7,
     fov: 74,
     sky: 'Moonlight',
     backdrop: 'Deep space',
@@ -470,9 +470,9 @@ const down = night(
     exposure: -0.4,
     planetType: 'Earth',
     // The whole disc clears the lip of the fall.
-    planet: 20,
+    planet: 24,
     longitude: 0,
-    latitude: 31,
+    latitude: 33,
     planetPhase: -60,
     rings: 0,
     limbPower: 4,
@@ -526,14 +526,15 @@ const jellies = night(
     // Deep water smears the animals seen through it.
     depth: 2.4,
     ripple: 4,
-    tintWaterHue: 205,
-    tintWaterSaturation: 60,
-    tintWaterLightness: 24,
-    tintWaterAmount: 65,
+    // More blue than this, or less clear, and the gold on the floor goes out.
+    tintWaterHue: 235,
+    tintWaterSaturation: 90,
+    tintWaterLightness: 14,
+    tintWaterAmount: 70,
     swell: 0,
     normal: 8,
     reflection: 150,
-    clearWater: 0.25,
+    clearWater: 1.2,
     absorption: 0.25,
     waterfallShape: 'Horsetail',
     flow: 9,
@@ -550,7 +551,7 @@ const jellies = night(
     sun: 0,
     elevation: 64,
     sunRadius: 5,
-    exposure: -1,
+    exposure: -0.8,
     contrast: 1.15,
     jellies: 24,
     animalSize: 1.4,
@@ -727,8 +728,8 @@ export const cues: ReelCue[] = [
     framePitch: -26, audioBrinGlass: 0, audioBrinFelt: 20,
   }),
   // At the foot of the fall, with the gold coming down.
-  shoots(gold, circle(5 * bar, bar, toward(22, [-0.7, 0.6, 9]), eye), move('View', { push: 10 }), {
-    timeScale: 0.35, frameRadius: 15, frameY: 5.6, framePitch: -22, fov: 62, audioBells: 52,
+  shoots(gold, circle(5 * bar, bar, toward(27, [-0.7, 0.6, 9]), eye), move('View', { push: 10 }), {
+    orreryHour: 63, timeScale: 0.35, frameRadius: 15, frameY: 5.6, framePitch: -22, fov: 62, audioBells: 52,
   }),
 
   // The black disc becomes the hole in the middle of the lake.
@@ -739,7 +740,7 @@ export const cues: ReelCue[] = [
 
   // Down the plug, and it comes up behind ice.
   shoots(ember, dissolve(4 * bar, bar), move('View', { push: 22, yaw: 12 }), { audioDrops: 0 }),
-  shoots(ember, circle(5 * bar, bar, heart, toward(31, [-0.72, 2.5, 17.7])), move('View', { push: 10, yaw: -18 }), {
+  shoots(ember, circle(5 * bar, bar, heart, toward(33, [-0.72, 2.5, 17.7])), move('View', { push: 10, yaw: -18 }), {
     frameRadius: 4.6, frameY: 3.4, framePitch: -16, frameYaw: 12, audioEuclid: 62,
   }),
 

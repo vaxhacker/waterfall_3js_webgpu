@@ -71,6 +71,7 @@ export interface ShellFeeds {
   dye: DyeFlow
   traceRevision: number // changes when the dye has to be drawn again
   readTerrain: () => Terrain | undefined
+  readLand: () => Terrain | undefined // the same without the boulders someone placed
   terrain: Terrain | undefined
 
   // Camera and pictures

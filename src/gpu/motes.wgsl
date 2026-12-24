@@ -24,6 +24,8 @@ fn cinderPath(age:f32,r:vec4f,ash:bool)->vec3f {
 // Use the same parametric landing site as the falling sheet, including the
 // curved rim, split curtains, altered width and two-stage plunge.
 fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
+  // Water that ran down rock has no throw and arrives at the foot of the rock.
+  if(g.impactAxis.w==0.){return vec3f(-.53+2.*x*g.impactSpan.x,.08,-3.14+3.02*g.impactSpan.w);}
   let s=stream(lane);
   let span=s.y*g.cascade.y*(.13+.87*flow)*1.25;
   let reach=(1.48+.75*flow)*g.cascade.z*mix(1.,.52,sqrt(g.ice.x));
@@ -70,7 +72,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let lane=select(0u,index%5u,r.w<.34*g.entrain.w && g.plunging.z==0.);
     // Mist follows the last parcel reaching the pool after a gate shuts.
     let impact=select(g.fluid.x,g.discharge[3].w,g.glitter.w>0.);
-    let flow=sqrt(impact*flowPulse(t-age-g.fallPace.z)/10.5);
+    let flow=sqrt(impact*flowPulse(sceneAhead()-age-g.fallPace.z)/10.5);
     let x=r.y-.5;
     let chute=g.skyPort.x>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(impact<=0.||index%3u!=2u);
     let drain=g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(impact<=0.||index%2u==0u);
@@ -103,6 +105,13 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     detail=t;
     alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.,r.xyz)*bankShare();
     if(lane>0u){alpha*=1.-g.fallShape.x*g.fallPath.w;}
+    // Off a rock it arrives slower, and throws up less. The same in mote-air.ts.
+    if(g.impactAxis.w==0.&&!chute&&!drain){
+      p=mix(origin,p,.4);
+      motion*=.4;
+      size*=.6;
+      alpha*=.35;
+    }
     if(chute){alpha=g.mistShape.w*.64*sin(PI*u)*sat(g.cityDrain.w)*(1.-g.ice.x);}
     if(drain){
       let energy=sat(.26*g.cityDrain.w*sqrt(g.cityDrain.z)+.13);

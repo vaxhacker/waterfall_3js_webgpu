@@ -88,6 +88,7 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     dye: { attribute: false },
     traceRevision: { attribute: false },
     readTerrain: { attribute: false },
+    readLand: { attribute: false },
     terrain: { attribute: false },
     rig: { attribute: false },
     readTargetDistance: { attribute: false },
@@ -127,6 +128,7 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
   declare dye?: ShellFeeds['dye']
   declare traceRevision?: ShellFeeds['traceRevision']
   declare readTerrain?: ShellFeeds['readTerrain']
+  declare readLand?: ShellFeeds['readLand']
   declare terrain?: ShellFeeds['terrain']
   declare rig?: ShellFeeds['rig']
   declare readTargetDistance?: ShellFeeds['readTargetDistance']
