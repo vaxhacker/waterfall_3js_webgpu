@@ -106,9 +106,34 @@ test('a scene that opens with them draws them in its first frame, and can let th
   scene.end()
 })
 
-test('a photo draws the right look at once', async () => {
+test('a slider that goes back to 0 before its passes are compiled holds up no frame', async () => {
+  const scene = await running()
+  scene.frame()
+  // An LFO crosses 0 many times while the first compile still runs.
+  for (const realLight of [1, 0, .4, .2, 0, 0, .3]) assert.equal(scene.frame({ realLight }).water, 'plain clear', `White water ${realLight}`)
+  assert.equal((await scene.ready()).water, 'real clear')
+  assert.equal(scene.frame({ realLight: 0 }).water, 'real clear', 'the new sheet at 0 stands in for the plain one')
+  assert.equal((await scene.ready()).water, 'plain clear')
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('another scene opens with its own look', async () => {
+  const scene = await running(), all = Object.assign({}, ...steps.map(([, patch]) => patch))
+  scene.frame()
+  scene.renderer.clear()
+  assert.deepEqual(scene.frame(all), { water: 'real struck', mist: true, poppies: true, leaves: true })
+  assert.equal(scene.renderer.growing, false)
+  scene.end()
+})
+
+test('a saved picture and a photo draw the right look at once', async () => {
   const scene = await running(), { looks } = scene.renderer
   scene.frame()
+  assert.equal(scene.frame({ realLight: 1 }).water, 'plain clear')
+  scene.renderer.finishTrees = true
+  assert.equal(scene.frame().water, 'real clear', 'a PNG of a scene that is still waiting')
+  scene.renderer.finishTrees = false
   assert.equal(looks.shows('mist', true, 'clear', true, () => assert.fail('a photo waits for nothing')), true)
   assert.equal(looks.shows('mist', true, 'clear', false, async () => {}), false)
   scene.end()

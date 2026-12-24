@@ -2,6 +2,9 @@
 export type Look =
   | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window'
 
+/** These also wait when another scene opens. */
+const patient: ReadonlySet<Look> = new Set<Look>(['wet rock', 'lava fire', 'poppy window'])
+
 /** A live scene keeps the look it has until the passes of a new one are
  * compiled. A first frame or a photo draws the right look at once. */
 export class Looks {
@@ -13,6 +16,10 @@ export class Looks {
   /** Settles when the looks that were asked for can be drawn. */
   get pending() {
     return this.compiling.size ? Promise.all(this.compiling.values()) : undefined
+  }
+  /** Another scene opens. Its first frame owes nothing to the one before. */
+  open() {
+    for (const look of this.without) if (!patient.has(look)) this.without.delete(look)
   }
   /** Whether this frame draws the look. Another kind of it has other passes. */
   shows(look: Look, on: boolean, kind: string, photo: boolean, compile: () => Promise<unknown>) {
