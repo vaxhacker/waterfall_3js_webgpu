@@ -154,6 +154,29 @@ test('a setting changed while a scene holds stays until the tour moves on, with 
   assert.ok(step < 5, `the largest step is ${step}`)
 })
 
+test('the first scene of a tour that follows takes a setting back too', () => {
+  const { cues } = stops('Soft morph')
+  const tours = () => {
+    const app = start({ name: 'First', loop: false, cues: cues.slice(0, 1) })
+    app.shell.playNext({ name: 'Next', loop: true, cues: [cues[2], cues[1]] })
+    app.run(3)
+    return app
+  }
+  const at = ({ shell, base }) => [shell.tour.tour.name, shell.tour.position, base.mist, base.flow]
+  const app = tours()
+  app.tune({ mist: 5 })
+  app.run(7)
+  assert.deepEqual(at(app), ['Next', 0, 40, 4])
+
+  const held = tours(), hand = held.grab('mist')
+  hand.move(5)
+  held.run(7)
+  assert.deepEqual(at(held), ['Next', 0, 5, 4], 'still held as the next tour began')
+  hand.release()
+  held.run(8)
+  assert.deepEqual(at(held), ['Next', 1, 80, 6])
+})
+
 test('in a fade the scene on screen keeps the change, and the scene after it starts fresh', () => {
   const before = start(stops('Fade'))
   before.run(4.5)

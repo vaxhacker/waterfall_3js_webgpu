@@ -132,13 +132,13 @@ Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the 
 
 **Loop** is on by default for built-in tours. Change it beside **Play tour** or use the repeat icon on the transport. With looping off, playback rests on the last shot. Turning Loop off during a return transition lets that transition finish.
 
-Change any setting while a tour plays. The tour goes on and leaves that one setting to you until its next scene. An LFO on it waits while you hold the slider, then moves around the value you chose. A change during a morph lasts through the scene that arrives.
-
 While a tour plays, select another one and choose **Play after this one**. The tour on screen finishes its last scene, even with Loop on, and flows into the next. The line below the toolbar names it. Press × there to cancel, or choose another tour to replace it. **Surprise me** picks one at random and names it when it starts. Then it picks another, until you cancel or choose a tour. Tours marked **Flashes** are left out. Where the morph into a tour would flash, a plain fade takes its place.
 
 [![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 
 [Phone layout](studio/tours-390.webp) · [Live tile example](../renders/Live-tiles.webp)
+
+Change any setting while a tour plays. The tour goes on and leaves that one setting to you until its next scene. An LFO on it waits while you hold the slider, then moves around the value you chose. A change during a morph lasts through the scene that arrives.
 
 Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with stills rendered from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
