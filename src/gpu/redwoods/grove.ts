@@ -1,4 +1,4 @@
-import { Frustum, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
+import { Vector3, type Matrix4 } from 'three'
 import type { Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
@@ -8,6 +8,7 @@ import type { RedwoodAir } from './air'
 import { crown } from './crown'
 import { fallenGiant, floor } from './floor'
 import { foot } from './foot'
+import { Lens } from './lens'
 import { takeMaterials, type RedwoodBake } from './materials'
 import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
 import { landHeight, redwoodSites, surveyed, type Land, type Redwood, type Wood } from './sites'
@@ -86,9 +87,12 @@ interface Drawn {
   known: ReadonlyMap<string, Batches>
   /** Those in use, in the order they are drawn. */
   batches: readonly Batch[]
+  /** Pixels to a metre, whatever else it was chosen for, and what it covers. */
+  pixels: number
   look: readonly number[]
+  lens: Lens
 }
-const nothingDrawn = (): Drawn => ({ buffer: undefined, known: new Map(Object.keys(parts).map((name) => [name, new Map()])), batches: [], look: [] })
+const nothingDrawn = (): Drawn => ({ buffer: undefined, known: new Map(Object.keys(parts).map((name) => [name, new Map()])), batches: [], pixels: 0, look: [], lens: new Lens() })
 /** One number for each mesh. */
 const meshKey = (mesh: Mesh) => 'quads' in mesh ? mesh.quads : -(65536 * mesh.grid[0] + mesh.grid[1])
 
@@ -133,9 +137,6 @@ export class RedwoodGrove {
   /** Room to gather the rows of a view before they go to the graphics card. */
   private rows = new Float32Array()
   private given: Clearing | undefined
-  private readonly frustum = new Frustum()
-  /** The six sides of the view, four numbers each. */
-  private readonly sides = new Float64Array(24)
   private readonly middle = new Vector3()
   private readonly spot = new Vector3()
   wood: readonly Redwood[] = []
@@ -201,18 +202,18 @@ export class RedwoodGrove {
 
   /** Choose what the camera or the pool's mirror sees, and how finely to draw it. */
   aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, level: number) {
-    const slack = view === 'mirror' ? mirrorExtent(s) : 0, linear = linearProjection(s)
-    const look = [this.revision, pixels, level, slack, +linear, eye.x, eye.y, eye.z, ...vp.elements], before = this.drawn[view]
-    if (look.every((value, i) => value === before.look[i])) return
-    before.look = look
-    if (!linear) return this.collect(view, eye, pixels, level, () => true)
-    this.frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
-    const { sides } = this, up = view === 'mirror' ? -1 : 1
-    for (const [i, { normal: { x, y, z }, constant }] of this.frustum.planes.entries()) sides.set([x, up * y, z, constant + slack], 4 * i)
-    this.collect(view, eye, pixels, level, (x, y, z, radius) => {
-      for (let i = 0; i < 24; i += 4) if (sides[i]! * x + sides[i + 1]! * y + sides[i + 2]! * z + sides[i + 3]! < -radius) return false
-      return true
-    })
+    const slack = view === 'mirror' ? mirrorExtent(s) : 0, linear = linearProjection(s), target = this.drawn[view], { lens } = target
+    const look = [this.revision, level, slack, +linear]
+    // A bent picture shows everything, wherever the camera points.
+    if (look.every((value, i) => value === target.look[i]) && Math.abs(pixels / target.pixels - 1) < .03 && (linear ? lens.covers(vp, eye) : lens.reaches(eye))) return
+    target.look = look
+    target.pixels = pixels
+    lens.set(vp, eye, this.nearest(eye), view === 'mirror', slack)
+    this.collect(view, eye, pixels, level, linear ? (x, y, z, radius) => lens.sees(x, y, z, radius) : () => true)
+  }
+  /** Metres from the eye to the nearest trunk. */
+  private nearest({ x, y, z }: Vector3) {
+    return Math.max(0, Math.min(...this.wood.map((tree) => Math.hypot(tree.x - x, Math.max(0, tree.y - y), tree.z - z) - 1.5 * tree.radius)))
   }
   /** Choose what can throw a shadow on the scene. `light` is the matrix of its depth map. */
   shine(light: Matrix4, level: number) {

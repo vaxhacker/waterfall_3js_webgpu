@@ -9,6 +9,8 @@ const { outputFiles } = await build({
       export { redwoods, redwoodChoices } from './src/sim/redwoods'
       export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
       export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
+      export { Lens } from './src/gpu/redwoods/lens'
+      export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'
       export { default as common } from './src/gpu/common.wgsl'
       export { foothills, hillHeights } from './src/gpu/foothills'
       export { assignable } from './src/sim/destinations'
@@ -23,7 +25,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, common, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -145,6 +147,47 @@ test('no two files of the redwoods define the same name, which would silently re
   const names = [common, ...redwoodShaders].flatMap((file) => [...file.matchAll(/^(?:fn|struct|const|override|alias)\s+(\w+)/gm)].map(([, name]) => name))
   assert.ok(names.length > 200)
   assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [])
+})
+
+test('a view that is kept holds every ball that a camera within it can see', () => {
+  const camera = new PerspectiveCamera(50, 1.6, .1, 900), lens = new Lens(), frustum = new Frustum(), ball = new Sphere(), slack = .4
+  camera.coordinateSystem = WebGPUCoordinateSystem
+  let n = 7
+  const random = () => {
+    n = n * 16807 % 2147483647
+    return n / 2147483647
+  }
+  const look = (yaw, pitch, x, z) => {
+    camera.position.set(x, 2, z)
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    camera.updateMatrixWorld()
+    camera.updateProjectionMatrix()
+    return new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  }
+  for (const mirror of [false, true]) {
+    let kept = 0, balls = 0
+    for (let i = 0; i < 400; i++) {
+      const yaw = 6 * random(), pitch = random() - .4, x = 9 * random(), z = 14 * random()
+      lens.set(look(yaw, pitch, x, z), camera.position, 11, mirror, slack)
+      assert.ok(lens.covers(look(yaw, pitch, x, z), camera.position))
+      const vp = look(yaw + .16 * (random() - .5), pitch + .16 * (random() - .5), x + .3 * (random() - .5), z + .3 * (random() - .5))
+      if (!lens.covers(vp, camera.position)) continue
+      kept++
+      frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
+      for (let k = 0; k < 60; k++) {
+        const [bx, by, bz, radius] = [80 * (random() - .5), 60 * (random() - .5), 80 * (random() - .5), 3 * random()]
+        ball.center.set(bx, mirror ? -by : by, bz)
+        ball.radius = radius + slack
+        if (!frustum.intersectsSphere(ball)) continue
+        balls++
+        assert.ok(lens.sees(bx, by, bz, radius))
+      }
+    }
+    assert.ok(kept > 60 && kept < 340 && balls > 400, `${kept} views kept, ${balls} balls`)
+    lens.set(look(0, 0, 0, 0), camera.position, 11, mirror, 0)
+    assert.ok(!lens.covers(look(.3, 0, 0, 0), camera.position) && !lens.covers(look(0, 0, .4, 0), camera.position))
+    assert.ok(!lens.sees(0, 2, 40, 1) && lens.sees(0, 2, -40, 1))
+  }
 })
 
 test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', async () => {
