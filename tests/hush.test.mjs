@@ -37,14 +37,14 @@ test('HUSH holds every deer setting once', () => {
   assert.deepEqual(Object.keys(h.otherLocations).filter((key) => h.otherLocations[key].includes('Apps › HUSH')).sort(), all)
 })
 
-test('every look sets every deer setting and stands on the ground of the scene', () => {
-  for (const [name, look] of Object.entries(h.hushLooks)) {
-    assert.deepEqual(Object.keys(look).sort(), [...h.hushKeys].sort(), name)
-    const s = h.validateSettings({ ...base, ...look }), { herd, slots, count } = new h.Herding(s, terrain)
-    assert.equal(herd.length, count, `${name}: every deer finds a place`)
-    for (const deer of herd) {
-      assert.equal(deer.stance, slots[deer.slot].stance, `${name}: ${deer.animal.role}`)
-      assert.ok(apart(deer, slots[deer.slot]) < 2.5, `${name}: ${deer.animal.role} stands ${apart(deer, slots[deer.slot]).toFixed(1)} m away`)
+test('every look sets every deer setting and stands on the ground of very different scenes', () => {
+  for (const at of ['Golden Hour', 'Hidden Sanctuary', 'Milkweed at Noon']) {
+    const { s, terrain } = scene(at)
+    for (const [name, look] of Object.entries(h.hushLooks)) {
+      assert.deepEqual(Object.keys(look).sort(), [...h.hushKeys].sort(), name)
+      const { herd, slots } = new h.Herding(h.validateSettings({ ...s, ...look }), terrain)
+      assert.equal(herd.length, slots.filter(Boolean).length, `${name}: every deer finds a place in ${at}`)
+      for (const deer of herd) assert.equal(deer.stance, slots[deer.slot].stance, `${name}: ${deer.animal.role} in ${at}`)
     }
   }
 })

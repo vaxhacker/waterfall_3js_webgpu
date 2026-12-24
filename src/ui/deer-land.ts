@@ -25,7 +25,7 @@ function blotch(x: number, y: number) {
   return (1 - v) * ((1 - u) * hash(i, j) + u * hash(i + 1, j)) + v * ((1 - u) * hash(i, j + 1) + u * hash(i + 1, j + 1))
 }
 
-const shoal: Color = [139, 163, 152], deep: Color = [38, 68, 67], foam: Color = [247, 243, 233]
+const shoal: Color = [146, 171, 159], deep: Color = [50, 86, 84], foam: Color = [247, 243, 233]
 const wet: Color = [120, 98, 76], sand: Color = [190, 163, 129], earth: Color = [158, 134, 100], moss: Color = [137, 132, 88], stone: Color = [150, 132, 109]
 const sun = [-.52, .7, -.49] as const
 
@@ -33,13 +33,15 @@ const sun = [-.52, .7, -.49] as const
  * window. `opening` is the width of the falls, 1 as built. */
 export function drawLand(terrain: Terrain, { x: left, z: far, across }: LandArea, width: number, height: number, opening = 1) {
   const pixels = new Uint8ClampedArray(4 * width * height), step = across / width, d = terrain.spacing
-  /** Heights between the samples. */
-  const high = (x: number, z: number) => {
-    const { x: px, z: pz } = terrain.samplePosition(x - d / 2, z - d / 2), u = sat((x - px) / d), v = sat((z - pz) / d)
-    return (1 - v) * ((1 - u) * terrain.at(px, pz) + u * terrain.at(px + d, pz)) + v * ((1 - u) * terrain.at(px, pz + d) + u * terrain.at(px + d, pz + d))
-  }
+  // The samples of the terrain first, then the heights between them.
+  const { x: x0, z: z0 } = terrain.samplePosition(left - 2 * d, far - 2 * d), n = Math.ceil(across / d) + 6, rows = Math.ceil(height * step / d) + 6
+  const samples = new Float32Array(n * rows)
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) samples[j * n + i] = terrain.at(x0 + i * d, z0 + j * d)
   const heights = new Float32Array((width + 2) * (height + 2))
-  for (let j = 0; j < height + 2; j++) for (let i = 0; i < width + 2; i++) heights[j * (width + 2) + i] = high(left + (i - .5) * step, far + (j - .5) * step)
+  for (let j = 0; j < height + 2; j++) for (let i = 0; i < width + 2; i++) {
+    const x = (left + (i - .5) * step - x0) / d, z = (far + (j - .5) * step - z0) / d, a = floor(x), b = floor(z), u = x - a, v = z - b, at = b * n + a
+    heights[j * (width + 2) + i] = (1 - v) * ((1 - u) * samples[at]! + u * samples[at + 1]!) + v * ((1 - u) * samples[at + n]! + u * samples[at + n + 1]!)
+  }
 
   const half = 1.9 * opening
   for (let j = 0; j < height; j++) for (let i = 0; i < width; i++) {
@@ -48,13 +50,16 @@ export function drawLand(terrain: Terrain, { x: left, z: far, across }: LandArea
     let color: Color
     if (h < 0) {
       color = mix(mix(shoal, deep, smooth(.05, 1.5, -h + .35 * (broad - .5))), foam, .5 * (1 - smooth(0, .07, -h)))
+      // Rings run out from the falls and fade.
+      const away = hypot(x - outlet.x, 1.25 * (z - outlet.z)), ring = max(0, sin(4.6 * away + 1.4 * broad)) ** 12
+      color = mix(color, shoal, .16 * broad + .34 * ring * exp(-away / 6))
     } else {
       // Steep land is bare stone, flat land carries moss, and it is wet beside the water.
-      const dx = (heights[at + 1]! - heights[at - 1]!) / (2 * step), dz = (heights[at + width + 2]! - heights[at - width - 2]!) / (2 * step), n = 1 / hypot(dx, 1, dz)
-      color = mix(mix(sand, earth, smooth(.2, 1.6, h)), moss, .75 * smooth(.45, .75, broad) * smooth(.4, .9, n))
-      color = mix(color, stone, 1 - smooth(.25, .75, n))
+      const dx = (heights[at + 1]! - heights[at - 1]!) / (2 * step), dz = (heights[at + width + 2]! - heights[at - width - 2]!) / (2 * step), flat = 1 / hypot(dx, 1, dz)
+      color = mix(mix(sand, earth, smooth(.2, 1.6, h)), moss, .75 * smooth(.45, .75, broad) * smooth(.4, .9, flat))
+      color = mix(color, stone, 1 - smooth(.25, .75, flat))
       color = mix(wet, color, smooth(0, .22, h))
-      const light = (.62 + .62 * max(0, n * (sun[1] - sun[0] * dx - sun[2] * dz))) * (.93 + .14 * fine)
+      const light = (.7 + .56 * max(0, flat * (sun[1] - sun[0] * dx - sun[2] * dz))) * (.93 + .14 * fine)
       color = [color[0] * light, color[1] * light, color[2] * light]
     }
     // The river comes to the lip, falls, and turns the pool white where it lands.

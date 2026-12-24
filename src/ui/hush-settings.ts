@@ -22,7 +22,10 @@ const one = (role: DeerRole, stance: DeerStance, x: number, z: number, heading: 
 const herds = {
   buck: deerGroups['A buck at the water'],
   family: deerGroups['Doe and fawn on the bank'],
-  mist: deerGroups['A small herd in the mist'],
+  snow: [
+    one('male', 'Standing', 3.6, 2.2, -45), one('female', 'Grazing', 5, 1.4, -100), one('female', 'Standing', -4.4, 3, 60),
+    one('fawn', 'Standing', -5.2, 4.2, 95), one('female', 'Lying down', 5.8, 3.6, -30),
+  ],
   fawns: [one('fawn', 'Standing', 3.4, 2.2, -40), one('fawn', 'Lying down', 4.6, 3, -75), one('female', 'Grazing', 5.6, 1.6, -110)],
   drinking: [one('female', 'Drinking', -3.9, 3.2, 80), one('fawn', 'Drinking', -4.2, 4.6, 95), one('male', 'Standing', -5.6, 2.4, 60)],
   bucks: [one('male', 'Standing', 3.3, 2.4, -50), one('male', 'Grazing', 5, 3.6, -100)],
@@ -41,7 +44,7 @@ export const hushLooks = {
   'Doe at dawn': look('family', { deerAntlers: .7, deerAlert: .5, deerWinter: .15 }),
   'Fawns in spots': look('fawns', { deerSpots: 1.3, deerAlert: .7, deerMovement: .7, deerColor: -.15 }),
   'Drinking at dusk': look('drinking', { deerAntlers: .55, deerAlert: .3, deerWinter: .35, deerWet: .15 }),
-  'First snow': look('mist', { deerAntlers: .9, deerWinter: 1, deerFur: 1.5, deerColor: .2, deerMovement: .3 }),
+  'First snow': look('snow', { deerAntlers: .9, deerWinter: 1, deerFur: 1.5, deerColor: .2, deerMovement: .3 }),
   'Velvet summer': look('bucks', { deerAntlers: .75, deerVelvet: 1, deerColor: -.1, deerFur: .8 }),
   'Red stag': look('stags', { deerKind: 'Red deer', deerAntlers: 1, deerFur: 1.3, deerWinter: .3 }),
   'Fallow herd': look('fallow', { deerKind: 'Fallow deer', deerAntlers: .95, deerSpots: 1.2 }),

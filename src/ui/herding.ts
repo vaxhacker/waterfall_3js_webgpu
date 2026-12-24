@@ -37,11 +37,11 @@ export class Herding {
     this.herd = herdOf(s, terrain)
     this.ground = groundUnder(terrain)
   }
-  get count() { return this.slots.filter(Boolean).length }
+  get count() { return this.herd.length }
   get full() { return this.count >= deerLimit }
   at(slot: number) { return this.herd.find((deer) => deer.slot === slot) }
   /** This deer, or the first there is. -1 without any. */
-  chosen(slot: number) { return this.slots[slot] ? slot : this.slots.findIndex(Boolean) }
+  chosen(slot: number) { return this.at(slot) ? slot : this.herd[0]?.slot ?? -1 }
 
   private write(slot: number, deer: PlacedDeer | null) {
     return writeDeer(this.slots.map((old, i) => i === slot ? deer : old))
@@ -68,7 +68,8 @@ export class Herding {
   }
   /** Another deer, at a place or beside the chosen one. */
   add(wish: DeerWish, beside = -1, place?: { x: number, z: number }) {
-    const slot = this.slots.indexOf(null), near = this.at(beside)
+    // One that found no ground here gives up its place.
+    const slot = this.slots.findIndex((_, i) => !this.at(i)), near = this.at(beside)
     if (slot < 0) return
     // It looks across the pool, or another way than its neighbour.
     const spot = place ? { ...place, heading: Math.atan2(-.7 - place.x, 4 - place.z) * 180 / Math.PI }

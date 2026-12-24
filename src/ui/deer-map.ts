@@ -97,8 +97,8 @@ export class DeerMap extends LitElement {
       this.renderRoot.querySelector<HTMLElement>('.deer[aria-pressed=true]')?.focus({ preventScroll: true })
     }
     const { terrain, settings, size: { w, h } } = this, canvas = this.renderRoot.querySelector('canvas')
-    // One sample for each CSS pixel. The land has no finer detail.
-    const width = Math.round(w), height = Math.round(h), drawn = [width, height, settings?.opening].join()
+    // Half as many pixels as the page. The land has no finer detail.
+    const width = Math.round(w / 2), height = Math.round(h / 2), drawn = [width, height, settings?.opening].join()
     if (!terrain || !canvas || !width || !height || drawn === this.drawn && terrain === this.shown) return
     this.drawn = drawn
     this.shown = terrain
