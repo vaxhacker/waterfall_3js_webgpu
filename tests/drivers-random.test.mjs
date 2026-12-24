@@ -196,6 +196,8 @@ function play(steps) {
         // It goes with the look.
         if (key === 'lettering' && taken.has('look')) continue
         if (key === 'macroMap' && alike(bank(base), bank(theirs))) continue
+        // A lens without a length of its own gets it from these two.
+        if (key === 'lensMm' && (taken.has('sensor') || taken.has('fov'))) continue
         check('only what was taken', false, `${key} is ${JSON.stringify(base[key])?.slice(0, 90)}, untouched ${JSON.stringify(theirs[key])?.slice(0, 90)}, after ${at()}`)
       }
       // A changed scene restarts the clock of its LFOs where they are. In a blend their rates move, and then that shows.
@@ -236,8 +238,10 @@ function play(steps) {
   /** `set` is what someone chose. The rest of the change came with it. */
   function took(before, after, set) {
     const pass = a.track.passage
+    // A glide that has not moved anything yet is no change.
+    const edited = every.some((key) => !Object.is(before[key], after[key]))
     // Also when the picture has not caught up yet, as before the first one of a tour.
-    rebuilt ||= !!a.tour && !a.lab.stage.renderer.matches(after)
+    rebuilt ||= edited && !!a.tour && !a.lab.stage.renderer.matches(after)
     const byMacro = new Set(macros(before).flatMap(({ targets }, i) => (m.macroKeys[i] in set ? targets.map(({ key }) => key) : [])))
     // A theme has its colors and a macro its settings. Those go where it goes.
     const along = (key) => lasts(key) && (key in set || byMacro.has(key) || ('theme' in set && windows.has(key)))

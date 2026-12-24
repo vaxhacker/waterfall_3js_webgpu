@@ -382,6 +382,18 @@ test('a value that an agent or Lisp names goes along, but not the liquid beside 
   }
 })
 
+// Found by the random runs: a macro moved the sensor, and the focal length on the way was another one.
+test('a lens without a length of its own keeps its angle of view when the sensor goes along', () => {
+  const app = launch(m, { tour: trial(m, { own: { lensMm: [110, 0, 0], fov: [46, 54, 54], sensor: [24, 24, 24] } }) })
+  app.run(5)
+  app.tune({ sensor: 36 })
+  let last
+  while (app.track.active) { last = app.base; app.frame() }
+  const { lensMm, fov, sensor } = app.base
+  assert.deepEqual([app.tour.position, lensMm, fov, sensor], [1, 0, 54, 36])
+  near(Math.round(last.lensMm), Math.round(m.baseFocalLength(app.base)), 'the morph ends at the focal length that the next scene has')
+})
+
 test('a worker that cannot build does not stop the tour', () => {
   const app = slowly('Soft morph', { broken: true })
   app.dwell(5.8); app.rock()
