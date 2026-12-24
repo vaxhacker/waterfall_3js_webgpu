@@ -106,7 +106,7 @@ small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 
   .tree { left: 0; width: calc(100% + 36px); }
   canvas.ferns { left: 0; width: calc(100% - 18px); }
   .falls, small.person { display: none; }
-  .rule span { left: auto; right: 0; padding: 2px 9px 2px 4px; border-radius: 3px; background: var(--scale-plate, #dce3dfe0); }
+  .rule span { left: auto; right: 0; padding: 2px 9px 2px 4px; border-radius: 3px; background: #dce3dfe0; }
   .rule span::before { left: auto; right: 0; width: 5px; }
 }
 @container (width < 120px) {

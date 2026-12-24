@@ -168,28 +168,24 @@ export function surveyed(height: Land): Land {
 const compass = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)] as const)
 const winds = compass.filter((_, i) => i % 3 === 0)
 
-/** The ground that a foot spreads over, from the ground around it. It rises no faster from one side to the
- * next than this, or beside a drop the foot would end in a bulge high over it. Rock hides the rest. */
-function footing(ring: readonly number[], most: number) {
-  const low = ring.map((h) => Math.min(most, h))
-  for (let round = 0; round < 2; round++) for (let i = 0; i < 16; i++) {
-    const k = round ? 15 - i : i, last = low[(k + (round ? 1 : 7)) % 8]!
-    low[k % 8] = Math.min(low[k % 8]!, last + .9)
-  }
-  return low
-}
+/** The ground that a foot spreads over, from the ground around it and never above `highest`. It rises by
+ * .9 m at most from one side to the next, or beside a drop the foot would end in a bulge high over it.
+ * Rock hides the rest. */
+const footing = (ring: readonly number[], highest: number) => ring.map((_, k) =>
+  Math.min(highest, ...ring.map((h, j) => h + .9 * Math.min(Math.abs(k - j), 8 - Math.abs(k - j)))))
 
-/** Where the mouth of a burnt hollow opens: as near to the wanted bearing as there is even, dry ground
- * in front of it. Over a drop its floor would jut out. */
+/** Where the mouth of a burnt hollow opens: as near to the wanted bearing as there is even ground in front
+ * of it, or the water itself for a foot that stands in it. Over a drop its floor would jut out. */
 function mouthBearing(wanted: number, x: number, y: number, z: number, radius: number, land: Land) {
+  const wading = Math.abs(y) < .5
   let best = 2.6, bearing: number | undefined
   for (let k = 0; k < 24; k++) {
     const turn = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12
     if (.7 * Math.abs(turn) > best) break
     const c = Math.cos(wanted + turn), s = Math.sin(wanted + turn)
     const front = [1.1, 1.5, 1.9].flatMap((far) => [-.5, 0, .5].map((side) => land(x + (c * far - s * side) * radius, z + (s * far + c * side) * radius)))
-    const lowest = Math.min(...front)
-    if (lowest < Math.max(y - 1.1, y > 0 ? .03 : -Infinity)) continue
+    const lowest = Math.max(Math.min(...front), wading ? 0 : -Infinity)
+    if (lowest < Math.max(y - 1.1, y > 0 && !wading ? .03 : -Infinity)) continue
     const cost = .7 * Math.abs(turn) + 1.6 * Math.max(0, y - .35 - lowest) + .5 * Math.max(0, Math.max(...front) - y - .5)
     if (cost < best) [best, bearing] = [cost, wanted + turn]
   }

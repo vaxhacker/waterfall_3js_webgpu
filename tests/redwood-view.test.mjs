@@ -63,7 +63,11 @@ for (let part = 0; part < parts; part++) test(`in no scene and no look a foot en
           const a = turn * Math.PI / 12, ground = land(x + Math.cos(a) * wide * far, z + Math.sin(a) * wide * far)
           assert.ok(y - deep < ground, `${feet} ends ${(y - deep - ground).toFixed(2)} m up`)
         }
-        if (hollow) for (const far of [1.1, 1.5]) assert.ok(land(x + Math.cos(scar) * far * radius, z + Math.sin(scar) * far * radius) > y - 1.5, `${feet} opens over a drop`)
+        // The water stands before the mouth of one that opens at its edge.
+        if (hollow) for (const far of [1.1, 1.5]) {
+          const ground = land(x + Math.cos(scar) * far * radius, z + Math.sin(scar) * far * radius)
+          assert.ok(Math.abs(y) < .5 || ground > y - 1.5, `${feet} opens over a drop`)
+        }
       }
       const most = Math.max(...hidden(s, terrain, wood, falls))
       if (show) console.log(most.toFixed(2), told)
