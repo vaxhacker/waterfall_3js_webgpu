@@ -131,8 +131,8 @@ export const scenes = [
   ),
   act(
     'The House Lights Go Down',
-    'Red water · Gold floor',
-    'A red curtain comes down and keeps coming down. The play is behind it, and nobody has seen the end.',
+    'Red water · One follow spot',
+    'The curtain comes down and keeps coming down. The spot is still looking for whoever is supposed to take the bow.',
     'Drones',
     {
       theme: 'Volcanic glass',
@@ -151,7 +151,7 @@ export const scenes = [
       audioPanFordNotes: 2,
     },
     dissolve(13, 4),
-    ['theater', 'curtain', 'red', 'footlights'],
+    ['theater', 'curtain', 'red', 'spotlight'],
   ),
   act(
     'Something Is Standing in the Cave',

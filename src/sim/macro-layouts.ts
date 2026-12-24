@@ -2210,8 +2210,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { gaps: 'accent', falltime: 'rings', closeflow: 'surge', whiteair: 'hall' },
   ),
   'The House Lights Go Down': cast(
-    ['coat', 'footlights', 'closeflow', 'channels', 'floorcloth', 'splinter', 'twist', 'glow'],
-    'surge', { coat: 'hall', closeflow: 'surge', footlights: 'drone' },
+    ['drape', 'part', 'followspot', 'houselights', 'draft', 'floorcloth', 'falltime', 'film'],
+    'surge', { drape: 'hall', part: 'surge', houselights: 'drone' },
   ),
   'Something Is Standing in the Cave': cast(
     ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
