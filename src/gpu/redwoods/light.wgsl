@@ -26,6 +26,7 @@ fn redDamp(p:vec3f,n:vec3f,up:f32,reach:f32)->f32{
   let toward=normalize(vec3f(red.place.x,0.,red.place.y)-vec3f(p.x,0.,p.z)+vec3f(1e-4));
   return saturate(.30+.36*dot(n,toward)+.6*max(0.,n.y)+.5*exp(-max(0.,up)/max(.1,reach)));
 }
+const RED_SNOW=vec3f(.76,.85,.92);
 // Snow that lies on a face, from the scene's Frost.
 fn redSnow(n:vec3f,hold:f32)->f32{
   return red.place.z*smoothstep(.40,.72,n.y+.35*(hold-.5)+.25*red.place.z);

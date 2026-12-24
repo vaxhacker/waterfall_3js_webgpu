@@ -130,11 +130,26 @@ function spots(s: Settings) {
 
 /** The height of the land at any place, near the pool or out on the hills. */
 export type Land = (x: number, z: number) => number
-export function landHeight(s: Settings, terrain: Terrain): Land {
-  const hill = hillHeights(s)
+export function landHeight(s: Settings, terrain: Terrain, hill: Land = hillHeights(s)): Land {
   return (x: number, z: number) => {
     const near = terrain.at(x, z)
     return near > -2.3 ? near : hill(x, z)
+  }
+}
+
+/** The same heights for thousands of questions: each point of a grid is worked
+ * out when it is first needed, and between them the ground is even. */
+export function surveyed(height: Land): Land {
+  const step = .2, half = 384, across = 2 * half + 1, known = new Float32Array(across * across).fill(NaN)
+  const at = (i: number, j: number) => {
+    const k = i + across * j
+    if (Number.isNaN(known[k]!)) known[k] = height((i - half) * step, (j - half) * step)
+    return known[k]!
+  }
+  return (x, z) => {
+    const u = x / step + half, v = z / step + half, i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j
+    if (i < 0 || j < 0 || i >= across - 1 || j >= across - 1) return height(x, z)
+    return (at(i, j) * (1 - s) + at(i + 1, j) * s) * (1 - t) + (at(i, j + 1) * (1 - s) + at(i + 1, j + 1) * s) * t
   }
 }
 
