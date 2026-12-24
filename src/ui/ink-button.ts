@@ -7,14 +7,18 @@ import styles from './styles/ink-button.css'
 export class InkButton extends LitElement {
   static override styles = styles
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true }
-  static override properties = { expanded: { type: Boolean }, pressed: { type: Boolean } }
+  static override properties = { label: {}, hint: {}, expanded: { type: Boolean }, pressed: { type: Boolean } }
+  declare label: string
+  /** What it does, for whoever asks. */
+  declare hint: string
   /** Set for a button that opens something. */
   declare expanded?: boolean
   /** Set for a button that stays on. */
   declare pressed?: boolean
 
   protected override render() {
-    return html`<button type="button" aria-expanded=${this.expanded ?? nothing} aria-pressed=${this.pressed ?? nothing}><slot></slot></button>`
+    return html`<button type="button" aria-expanded=${this.expanded ?? nothing} aria-pressed=${this.pressed ?? nothing}
+      aria-description=${this.hint}>${this.label}</button>`
   }
 }
 customElements.define('ink-button', InkButton)

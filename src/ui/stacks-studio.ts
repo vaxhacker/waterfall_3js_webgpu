@@ -112,7 +112,7 @@ export class StacksStudio extends SettingsPanel {
       <height-scale .value=${s.realHeight}></height-scale>
       <falls-names .falls=${namedFalls} .value=${likeWhich(s, this.asked())} @choose=${this.make}></falls-names>
       ${stop ? html`<div class="stop" data-no-tips><output role="status">${stop.text}</output>
-        <ink-button @click=${() => this.tune(stop.patch)}>${stop.label}</ink-button></div>` : nothing}
+        <ink-button .label=${stop.label} .hint=${stop.text} @click=${() => this.tune(stop.patch)}></ink-button></div>` : nothing}
       <kind-list .value=${s.surgeKind} @choose=${({ detail: kind }: CustomEvent<Settings['surgeKind']>) => this.tune(kindPatch(s, kind, live))}></kind-list>
       <surge-word .value=${s.realSurges}></surge-word>
       <div class="bars">
@@ -121,13 +121,13 @@ export class StacksStudio extends SettingsPanel {
         <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 })]}></surge-bar>
       </div>
       <div class="deeds">
-        <ink-button @click=${() => this.tune(surprisePatch(s, live))}>Surprise me</ink-button>
-        <ink-button @click=${this.startOver}>Start over</ink-button>
+        <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live))}></ink-button>
+        <ink-button label="Start over" hint="Bring back the scene as it was before this window changed it." @click=${this.startOver}></ink-button>
         <company-seal></company-seal>
       </div>
       <div class="folds">
-        <ink-button .expanded=${fold === 'shape'} @click=${() => this.open('shape')}>Shape</ink-button>
-        <ink-button .expanded=${fold === 'falls'} @click=${() => this.open('falls')}>Falls</ink-button>
+        <ink-button label="Shape" hint="Every slider that bends the surges." .expanded=${fold === 'shape'} @click=${() => this.open('shape')}></ink-button>
+        <ink-button label="Falls" hint="Real falls to be like, by name." .expanded=${fold === 'falls'} @click=${() => this.open('falls')}></ink-button>
       </div>
     </article>`
   }
