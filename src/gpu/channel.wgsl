@@ -111,6 +111,10 @@ fn riverBank(p:vec3f)->vec3f {
   // Without an upstream reach, bend the existing cap and abutment
   // together. Pin the foundations at the pool and the outside banks.
   if(g.channel.x==0.){
+    // Water that runs down rock has a bed of its own, see rock-slide.ts. The
+    // stones of the free lip stay below it. A reach of 0 marks such a slide.
+    let own=select(0.,1.-smoothstep(.9,1.7,abs(p.x-BRINK.x)-1.95*g.cascade.y),g.impactAxis.w==0.);
+    if(own>0.){return p-vec3f(0.,own*max(0.,p.y-6.1),0.);}
     let edge=smoothstep(5.53,6.35,p.y)*smoothstep(-4.67,-3.49,p.z);
     let rock=p+edge*vec3f(0.,.041,.115)*sillGroove(p.x);
     if(g.fallShape.x==0. || (g.fallSite.x==0. && g.fallSite.y==0.)){return rock;}

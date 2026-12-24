@@ -50,6 +50,7 @@ export function settingTags(s: Settings) {
     if (s.gateLights) add('sluice lamps')
   }
   if (s.region === 'Pyramids') add('egypt', 'desert')
+  if (s.region === 'Lake cliff') add('sandstone', 'headland', 'shore', 'lake')
   if (s.region === 'Ancient ruins') add('temple', 'columns', 'architecture')
   if (s.relicGate || s.relicBays) add('temple', 'flooded city', 'architecture')
   if (s.relicIbis) add('ibis', 'stone birds')

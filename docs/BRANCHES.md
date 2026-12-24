@@ -4,7 +4,7 @@ Open **The All-Night Substation**. Under **World → Growth & vines → Branchin
 
 ![A flowering vine on the mossy spillway pier beside the lamp, with the station windows lit behind it](media/lamp-garden.webp)
 
-Turn **Overgrown structures** down to remove the moss and lichen on the pier. Leave it up and lower **Vine wall coverage** to see the carpet alone. **Vine cliff coverage** controls the rock banks separately.
+Turn **Growth on buildings** down to remove the moss and lichen on the pier. Leave it up and lower **Vine wall coverage** to see the carpet alone. **Vine cliff coverage** controls the rock banks separately.
 
 | Recipe | Try it in | What to watch |
 | --- | --- | --- |

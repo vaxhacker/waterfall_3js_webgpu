@@ -1,11 +1,12 @@
 import { iceThickness } from '../sim/environment'
+import { iceShown } from '../sim/ice-cone'
 import { riverFlow } from '../sim/discharge'
 import type { Settings } from '../sim/settings'
 
 /** The ice settings, in the order the Ice waterfall folder lists them. */
 export const icicleKeys = [
   'freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip',
-  'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency',
+  'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency', 'iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps',
 ] as const satisfies readonly (keyof Settings)[]
 export type IcicleKey = (typeof icicleKeys)[number]
 
@@ -34,5 +35,5 @@ export function iceChanged(a?: Settings, b?: Settings) {
   if (a === b) return false
   if (!a || !b || a.routes !== b.routes || Math.round(riverFlow(a) * 4) !== Math.round(riverFlow(b) * 4) || a.lip !== b.lip) return true
   return icicleKeys.some(key => key === 'freeze'
-    ? Math.round(a.freeze * 2) !== Math.round(b.freeze * 2) : a[key] !== b[key])
+    ? Math.round(iceShown(a).freeze * 2) !== Math.round(iceShown(b).freeze * 2) : a[key] !== b[key])
 }

@@ -57,7 +57,7 @@ const originals = {
   Liquids: {
     'White Ribbon': 'Thick glue stretches into long white threads as it drops.',
     'Amber Thread': 'Honey draws out into glossy threads against the dark basalt.',
-    'Cherry Rush': 'Red punch spills into the meadow as four birds fly past.',
+    'Cherry Rush': 'Red punch spills into the gorge as four birds fly past.',
     'Alien Spring': 'Fast ripples run through a slick of green oil beneath floating rocks.',
   },
   Geothermal: {
@@ -333,6 +333,7 @@ const prior: (Preset & Caption)[] = [
       frameY: 1.88,
       frameZ: 1.61,
       focus: 11.98,
+      backdrop: 'Open fields',
       horizonStyle: 'Desert mesas',
       rockHeight: 0.69,
       skyPower: 0.78,
@@ -2036,6 +2037,8 @@ const prior: (Preset & Caption)[] = [
       embers: 97,
       smoke: 30,
       flicker: 55,
+      // At full speed the beads flickered on wide pictures too.
+      fallDirection: 0.62,
       flow: 6.2,
       lip: 1.14,
       breakup: 0.48,

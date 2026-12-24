@@ -138,8 +138,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { wind: 'birds', grass: 'crickets', shred: 'scatter', spray: 'bubbles' },
   ),
   'Hemp Garden': cast(
-    ['hemp', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
-    'breath', { hemp: 'answers', wind: 'birds', focus: 'distance' },
+    ['leaflets', 'wind', 'shade', 'focus', 'lacefall', 'see', 'white', 'glow'],
+    'breath', { leaflets: 'answers', wind: 'birds', focus: 'distance' },
   ),
   'Rain in Stillness': cast(
     ['rain', 'fog', 'airfall', 'rainpool', 'crest', 'wind', 'shade', 'glow'],
@@ -198,7 +198,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { rings: 'bells', planet: 'drone', ice: 'pluck', snow: 'scatter' },
   ),
   'Boiling Mud Flats': cast(
-    ['boil', 'vents', 'mud', 'vapor', 'splinter', 'ripples', 'sun', 'grade'],
+    ['boil', 'vents', 'mud', 'vapor', 'shade', 'stone', 'sun', 'grade'],
     'syncopation', { boil: 'bubbles', vents: 'scatter', mud: 'reverse', vapor: 'distance' },
   ),
   'Hot Springs': cast(
@@ -239,7 +239,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { rain: 'scatter', spillway: 'surge', grain: 'pluck' },
   ),
   'The Ninth Bath': cast(
-    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'dusk'],
+    ['pinch', 'chute', 'vapor', 'fog', 'pool', 'sun', 'polish', 'horizon'],
     'breath', { chute: 'surge', vapor: 'bubbles', fog: 'distance' },
   ),
   'Thundersnow': cast(
@@ -2190,5 +2190,55 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'Blue Sky, Moon Still Up': cast(
     ['moon', 'flow', 'fan', 'wind', 'mist', 'see', 'sun', 'glow'],
     'breath', { moon: 'drone', flow: 'surge', wind: 'birds' },
+  ),
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': cast(
+    ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'glow'],
+    'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
+  ),
+  'The River Practices Its Loops': cast(
+    ['handwriting', 'inkfeed', 'inkwell', 'inkweave', 'inkpool', 'whirl', 'flow', 'amber'],
+    'duet', { handwriting: 'bells', inkfeed: 'bubbles', flow: 'ebb', inkwell: 'hall' },
+  ),
+  'The Leopard Is Asleep': cast(
+    ['coat', 'gaps', 'falltime', 'twist', 'rim', 'closeflow', 'channels', 'amber'],
+    'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
+  ),
+  'Zebra, Very Close': cast(
+    ['gaps', 'skypaint', 'closeflow', 'channels', 'whiteair', 'twist', 'falltime', 'contrast'],
+    'syncopation', { gaps: 'accent', falltime: 'rings', closeflow: 'surge', whiteair: 'hall' },
+  ),
+  'The House Lights Go Down': cast(
+    ['coat', 'footlights', 'closeflow', 'channels', 'floorcloth', 'splinter', 'twist', 'glow'],
+    'surge', { coat: 'hall', closeflow: 'surge', footlights: 'drone' },
+  ),
+  'The Long Way Down': cast(
+    ['wave', 'gaps', 'falltime', 'twist', 'stars', 'dusk', 'horizon', 'glow'],
+    'breath', { wave: 'hall', gaps: 'surge', twist: 'bubbles' },
+  ),
+  'Something Is Standing in the Cave': cast(
+    ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
+    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', twist: 'hall' },
+  ),
+  'One Wing, Folded': cast(
+    ['gaps', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'glow'],
+    'orbit', { gaps: 'choir', fan: 'surge', twist: 'hall' },
+  ),
+  'The Pool Opens One Eye': cast(
+    ['whirl', 'poolpivot', 'colour', 'lunar', 'disc', 'longlight', 'froth', 'film'],
+    'orbit', { whirl: 'surge', colour: 'hall', disc: 'bubbles' },
+  ),
+  'The Marble Won’t Set': cast(
+    ['rapids', 'river', 'spillway', 'moon', 'cobalt', 'stars', 'slab', 'focus'],
+    'surge', { rapids: 'surge', river: 'hall', spillway: 'bubbles' },
+  ),
+  'Please Do Not Pull the Thread': cast(
+    ['yarn', 'thread', 'wave', 'longlight', 'falltime', 'dusk', 'horizon', 'film'],
+    'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
+  ),
+  'Cream, No Sugar': cast(
+    ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
+    'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
   ),
 }
