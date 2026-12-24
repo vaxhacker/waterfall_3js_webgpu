@@ -83,15 +83,16 @@ fn surgeKnots(x:f32,release:f32,wear:f32,size:vec2f,pixel:f32,seed:f32)->f32{
 }
 
 // The highest of the round lumps around a point: its place within it, and how
-// high it stands there.
-fn surgeLump(p:vec2f)->vec3f{
+// high it stands there. Loose ones are larger and stray further, which can cut
+// one off at the side of the cells looked at.
+fn surgeLump(p:vec2f,loose:f32)->vec3f{
   let first=floor(p-.5);
   var top=vec3f(0.,0.,-1.);
   for(var j=0;j<4;j++){
     let cell=first+vec2f(f32(j&1),f32(j>>1u));
     let own=textureLoad(grain,vec2i(cell)&vec2i(511),0);
-    let size=.6+.6*own.z*own.z;
-    let q=(p-cell-.5-.7*(own.xy-.5))/size;
+    let size=mix(.55,.6,loose)+mix(.3,.6,loose)*own.z*own.z;
+    let q=(p-cell-.5-mix(.5,.7,loose)*(own.xy-.5))/size;
     let high=size*(1.-dot(q,q));
     if(high>top.z){top=vec3f(q,high);}
   }
@@ -106,7 +107,7 @@ fn surgeHeaps(p:vec2f)->f32{
   var light=0.;
   var part=.75;
   for(var j=0;j<3;j++){
-    let lump=surgeLump(at);
+    let lump=surgeLump(at,0.);
     light+=part*(dot(lump.xy,sun)+.35*sqrt(sat(lump.z))-.2);
     at=2.2*at+.5*lump.xy+17.;
     part*=.55;
@@ -196,8 +197,9 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   let dark=1.-.6*b.strong*(1.-side*side)*(1.-inside)*exp(min(d,0.)/size/(.24*b.unit));
   let tail=1.-smoothstep(.1,k.tail.x-k.tail.y*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
   var cover=b.strong*inside*tail*smoothstep(1.,.45,side);
-  // The long backs of billows end before the search for older ones does.
+  // Long trails end before the search for older surges does.
   if(surgeKinds&&k.kind.x==BILLOWS){cover*=1.-smoothstep(.65,1.,up/(.5*k.need.z-.85));}
+  else if(surgeKinds&&k.need.z>=8.){cover*=1.-smoothstep(.7,1.,up/(.5*k.need.z-.3));}
   if(surgeKinds){cover*=1.-p.dust;}
   // The knots stay near the front of a large surge too.
   let near=exp(-4.*up*max(1.,size));
@@ -221,8 +223,11 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
   let at=p.along/size.x-beat.y;
   let local=fract(at)*size.x;
   let first=floor(at)-beat.x;
+  // One more can reach up here from below, with a soft front or the shadow under
+  // it. Left out, it would end in a level line across the falls.
+  let last=select(-1,-2,surgeKinds&&local<.5*size.x);
   // Large ones hang and trail across more of their neighbours.
-  for(var i=i32(ceil(k.need.z*max(1.,grow)));i>=-1;i--){
+  for(var i=i32(ceil(k.need.z*max(1.,grow)));i>=last;i--){
     // Two sets of lanes overlap by half and take turns, so that each front
     // covers its neighbours. A lane holds one surge every other turn.
     let turn=2.*first+f32(i);
@@ -292,11 +297,12 @@ fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
 // how close the edge of a hole is and how much it glints, all 0 to 1.
 fn surgeNet(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec3f{
   let lanes=k.small.y/g.surgeForm.x;
-  let rows=1./(k.small.x*k.tail.x);
+  // A whole number, or the net would jump when the clock starts again.
+  let rows=round(1./(k.small.x*k.tail.x));
   let bend=realGrain(vec2f(1.9*track+2.,4.*release+6.)).xy-.5;
   let p=vec2f((track+.14*bend.x*age)*lanes,rows*release);
   let curl=realGrain(vec2f(.6*p.x+1.,.5*p.y+4.)).xy-.5;
-  let oval=surgeLump(p+vec2f(.8,.6)*curl).z;
+  let oval=surgeLump(p+vec2f(.8,.6)*curl,1.).z;
   // Some strings never let go. They join what hangs to the foot.
   let string=realGrain(vec2f(1.3*p.x+4.,.125*p.y+11.)).z;
   let push=realGrain(vec2f(k.large.y/g.surgeForm.x*track+31.,release/k.large.x+17.)).z;
@@ -393,6 +399,8 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   let slide=surgeSlide(k,age);
   var along=flight;
   let dust=surgeDust(k,track,flight+slide.x-g.surgeForm.z,age);
+  // Puffs of dust hang at different heights, or a gap would run level across.
+  if(surgeKinds&&k.kind.x==SMOKE){along+=.1*sin(1.2*track+1.)+.045*sin(2.9*track+4.);}
   var step=pixel/(9.*max(.1,age)); // a pixel in release phase
   var soft=max(step,.0015);
   if(surgeKinds){along+=slide.x; step*=slide.y; soft=max(step,.0015)+.06*dust+k.tail.z;}
@@ -418,7 +426,7 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   let p=SurgePoint(x,x+(.05*barb.x+.04*(foam.w-.5))*age,
     along+.03*wander.y+.004*barb.y+.005*(foam.z-.5),age,age+slide.x,soft,
     surgeHeavy(k.kind.x,track,along-g.cascadePhase.y),relief,knots,.0035*crumb.x+.0015*grit.x,streak.xyz,12.8*age/slide.y,dust);
-  var s=Surge(0.,.6,1.,1.,vec2f(track,release*12.8*age));
+  var s=Surge(0.,.6,1.,1.,vec2f(track,10.*release));
   // Between billows there is foam too, or an empty lane would show as a box.
   if(surgeKinds&&k.kind.x==BILLOWS){s.cover=.65*k.kind.y; s.light=.5;}
   // The water that makes a surge. A higher slider needs less of it. Too many
@@ -434,10 +442,12 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   s=surgeSent(k,Surge(share*s.cover,s.light,mix(1.,.85*s.shade,share),surgeBetween(k,amount,age)*(1.-.9*share*dust),s.at),p);
   if(!surgeKinds){return s;}
   if(k.kind.x==BILLOWS){
-    // Between the white heaps the water stands back in broad, dark hollows.
-    let hollow=realGrain(vec2f(2.1*x+19.,8.*release+23.));
-    let deep=smoothstep(.44,.7,.65*hollow.x+.35*hollow.y)*smoothstep(.16,.45,age);
-    s.light=s.light*(1.04+.95*surgeHeaps(s.at))*(1.-.5*deep)+.3*p.knots;
+    // Dark ridges of heaped water run down the fall. Pale, smooth water streams
+    // between them. The heaps make the sides of the ridges ragged.
+    let heaps=surgeHeaps(s.at);
+    let lane=realGrain(vec2f(3.4*x+19.,2.*release+23.));
+    let ridge=smoothstep(.4,.62,.7*lane.x+.3*lane.y+.12*heaps)*smoothstep(.1,.35,age);
+    s.light=s.light*mix(1.12+.35*heaps,.6+.8*heaps,ridge)+(.12+.18*ridge)*p.knots+.25*(1.-ridge)*(p.streak.z-.5);
   }
   return surgeDrift(s,x,release,share*dust);
 }

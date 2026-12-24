@@ -74,7 +74,7 @@ export const surgeLooks: Record<SurgeKind, Look> = {
     life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2, steady: 25, fronts: 5.2,
   },
   Billows: {
-    small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .32, .04], tail: [2, .2],
+    small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .32, .04], tail: [1.5, .2],
     life: [-.2, 9, .04, .22], between: 1, soft: .02, seconds: 3.6, fronts: 15.4,
   },
   Rolls: {
