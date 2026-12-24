@@ -2,13 +2,17 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
 import { monitorStatus } from './monitor-status'
-import { phraseGap, phrasePan, type ScriptureFrame } from '../sim/scripture'
-import { scripture, scriptureCollections, scriptureModes, scripturePool, scripturePresets } from '../sim/scripture-design'
-import type { Settings } from '../sim/settings'
-import { scriptureDelayIdle, scriptureTimingIdle } from './instrument-catalog'
+import { phraseBars, phraseGap, phrasePan, startingPhrase, type ScriptureFrame } from '../sim/scripture'
+import { composeLine } from '../sim/scripture-cadence'
+import { inTime, scripture, scriptureCadences, scriptureCollections, scriptureLandings, scriptureModes, scriptureNoteNames,
+  scripturePool, scripturePresets, scriptureTimings, timedEchoes } from '../sim/scripture-design'
+import type { Parameter, Settings } from '../sim/settings'
+import { scriptureDelayIdle, scriptureRhythmIdle, scriptureTimingIdle } from './instrument-catalog'
 import { InstrumentPanel } from './instrument-panel'
 import { requiredElements } from './required-element'
 import { initial, seal } from './scripture-illumination'
+import type { ScriptureBars } from './scripture-bars'
+import './scripture-bars'
 import type { ScriptureMatrix } from './scripture-matrix'
 import './scripture-matrix'
 import { delayLength, overview, reading, reply, scope } from './scripture-traces'
@@ -30,17 +34,20 @@ const changedSelection = (s: Settings, before?: Settings) => !before ||
 
 export class ScriptureStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { base: { attribute: false } }
+  static override properties = { base: { attribute: false }, word: { state: true } }
   declare base?: Settings
+  /** The word chosen in the verse or the bars. */
+  private declare word: number
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private frame: ScriptureFrame | undefined
   private display?: {
     status: HTMLElement; peak: HTMLElement; time: HTMLElement; head: HTMLElement; speaker: HTMLElement
     gate: HTMLElement; cursor: HTMLElement; canvas: HTMLCanvasElement; title: HTMLElement; credit: HTMLElement
-    index: HTMLElement; matrix: ScriptureMatrix
+    index: HTMLElement; matrix: ScriptureMatrix; bars: ScriptureBars
   }
   constructor() {
     super()
+    this.word = -1
     new VisibleMeter(this, 55, () => this.running && !!this.settings.audioScripture, () => this.paint())
   }
 
@@ -91,6 +98,7 @@ export class ScriptureStudio extends InstrumentPanel {
       speaker: find('.speaker'), gate: find('.gate'), cursor: find('.cursor'),
       canvas: find<HTMLCanvasElement>('canvas'), title: find('.title'), credit: find('.credit'),
       index: find('.index'), matrix: find<ScriptureMatrix>('scripture-matrix'),
+      bars: find<ScriptureBars>('scripture-bars'),
     }
   }
   protected override updated(changed: PropertyValues<this>) {
@@ -110,7 +118,7 @@ export class ScriptureStudio extends InstrumentPanel {
     const frame = this.readVoice?.() as ScriptureFrame | undefined
     this.frame = frame?.cut === undefined ? undefined : frame
     // Only a new phrase needs a different source overview.
-    if (previous !== this.current) this.requestUpdate()
+    if (previous !== this.current) this.word = -1
     else this.refresh()
   }
   private drawn: ScriptureFrame | undefined
@@ -125,6 +133,7 @@ export class ScriptureStudio extends InstrumentPanel {
     const rate = f?.rate ?? 2 ** (this.settings.audioScripturePitch / 12)
     const length = f?.cut === index ? f.duration : cut.seconds
     d.matrix.follow(index, speaking && moving ? f.position : undefined)
+    d.bars.follow(index, f?.score && (moving ? f.score : { ...f.score, now: -Infinity }))
     write(d.title, cut.title)
     write(d.credit, reference(index) + ' · ' + cut.reader)
     write(d.status, this.status)
@@ -139,7 +148,7 @@ export class ScriptureStudio extends InstrumentPanel {
     if (speaking && moving) d.head.style.left = 100 * f.position / length + '%'
     const position = speaking ? (f.position / rate).toFixed(1) + ' / ' : ''
     write(d.time, position + (length / rate).toFixed(2) + ' s')
-    const end = delayLength(this.settings)
+    const end = delayLength(timedEchoes(this.settings))
     const elapsed = f?.elapsed
     const tail = moving && this.settings.audioScriptureWet && elapsed !== undefined && elapsed >= 0 && elapsed < end
     d.cursor.hidden = !tail
@@ -195,7 +204,8 @@ export class ScriptureStudio extends InstrumentPanel {
     const a = phrasePan(s,-range), b = phrasePan(s,range)
     const spread = 'left:' + ((a + 1) * 50) + '%;right:' + ((1 - b) * 50) + '%'
     return html`<div class="field">
-      <scripture-matrix></scripture-matrix>
+      <scripture-matrix @pick-word=${this.pick}></scripture-matrix>
+      <scripture-bars .settings=${this.settings} .word=${this.word} ?idle=${!!this.untimed} @pick-word=${this.pick}></scripture-bars>
       <div class="position" data-tip=${scripture.advice.audioScripturePan}>
         <div class="scale"><span>L</span><span>Voice · ${pan(s.audioScripturePan)}</span><span>R</span></div>
         <div class="rail">
@@ -221,8 +231,15 @@ export class ScriptureStudio extends InstrumentPanel {
     </div>`
   }
 
+  private readonly pick = (e: CustomEvent<number>) => {
+    this.word = e.detail
+    this.display?.matrix.light(e.detail)
+  }
+  private get untimed() { return this.still('audioScriptureCadence') }
+  private still(key: Parameter) { return scriptureRhythmIdle(key, this.settings)?.hint }
+
   private player() {
-    const s = this.settings
+    const s = timedEchoes(this.settings)
     return html`<section class="player" aria-label="Voice and echoes">
       <div class="record">
         <div><strong class="title"></strong><div class="credit"></div></div>
@@ -254,15 +271,46 @@ export class ScriptureStudio extends InstrumentPanel {
   private timing() {
     const s = this.settings
     if (this.mode) {
-      const duration = reading(this.selected).seconds / 2 ** (s.audioScripturePitch / 12)
-      const length = duration + (s.audioScriptureWet ? delayLength(s) : 0)
+      const duration = inTime(s) ? this.length : reading(this.selected).seconds / 2 ** (s.audioScripturePitch / 12)
+      const length = duration + (s.audioScriptureWet ? delayLength(timedEchoes(s)) : 0)
       const cue = this.mode === 2
       const hint = 'Selected reading at the current pitch plus its echo envelope.' +
         (cue ? '' : ' Includes Start delay. A live cue skips that wait.')
       return html`<span data-tip=${hint}>${cue ? 'Cue length' : 'Finish'} · ${(cue ? length : length + s.audioScriptureLead).toFixed(2)} s</span>`
     }
+    if (inTime(s)) {
+      const least = phraseBars(s,-1), most = phraseBars(s,1)
+      return html`<span>Pause · ${least === most ? least : least + '–' + most} ${most === 1 ? 'bar' : 'bars'}</span>`
+    }
     const min = phraseGap(s,-1).toFixed(1), max = phraseGap(s,1).toFixed(1)
     return html`<span>Pause · ${min === max ? min : min + '–' + max} s</span>`
+  }
+
+  private get length() {
+    const s = this.settings
+    const { start, end } = composeLine(this.selected, startingPhrase(this.selected,0).seed, s)
+    return (end - start) * 15 / s.audioTempo
+  }
+
+  private rhythm() {
+    const s = this.settings, idle = this.untimed
+    const list = (key: Parameter, label: string, options: readonly string[], rest = idle) => this.indexed(key,label,options,rest)
+    const knob = (key: Parameter, label: string, rest = idle) => this.slider(key,label,undefined,true,rest)
+    return html`<div class="bank rhythm">
+      <h4>Rhythm <span>${idle ? 'Free' : `${Math.round(s.audioTempo * 10) / 10} BPM`}</span></h4>
+      <div class="steps">
+        <div class="lists">
+          ${this.indexed('audioScriptureTiming','Timing',scriptureTimings)}
+          ${list('audioScriptureCadence','Cadence',scriptureCadences)}
+          ${list('audioScriptureLand','Landing word',scriptureLandings)}
+          ${list('audioScriptureLeftNote','Left echo',scriptureNoteNames, idle ?? this.idle)}
+          ${list('audioScriptureRightNote','Right echo',scriptureNoteNames, idle ?? this.idle)}
+        </div>
+        ${knob('audioScripturePull','Cadence amount')}
+        ${knob('audioScriptureTurns','Word changes')}
+        ${knob('audioScriptureBars','Pause in bars',idle ?? scriptureTimingIdle('audioScriptureBars',s))}
+      </div>
+    </div>`
   }
 
   protected override render() {
@@ -270,8 +318,10 @@ export class ScriptureStudio extends InstrumentPanel {
     const repeat = scriptureTimingIdle('audioScriptureGap', s)
     const lead = scriptureTimingIdle('audioScriptureLead', s)
     const echo = (key: 'Left'|'Right'|'Feedback'|'Duck'|'Attack'|'Release'|'Width', label: string) =>
-      this.slider(`audioScripture${key}`,label,undefined,true,this.idle)
-    return html`<article aria-label="SCRIPTURE" ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}>
+      this.slider(`audioScripture${key}`,label,undefined,true,this.idle ?? this.still(`audioScripture${key}`))
+    const echoes = timedEchoes(s), bars = this.still('audioScriptureGap')
+    return html`<article aria-label="SCRIPTURE" ?data-dry=${!!this.idle} ?data-single=${!!repeat} ?data-cued=${!!lead}
+      ?data-free=${!!this.untimed} ?data-barred=${!!bars} ?data-left=${!!this.still('audioScriptureLeft')} ?data-right=${!!this.still('audioScriptureRight')}>
       <header>
         <h3 aria-label="SCRIPTURE">${initial}CRIPTURE</h3>
         <div class="gilt">${seal}</div>
@@ -285,15 +335,16 @@ export class ScriptureStudio extends InstrumentPanel {
           ${this.dial('audioScripturePitch','Pitch')}
           ${this.dial('audioScripturePan','Position')}
           ${this.slider('audioScriptureSpread','Scatter',undefined,true,repeat)}
-          ${this.slider('audioScriptureGap','Pause',undefined,true,repeat)}
+          ${this.slider('audioScriptureGap','Pause',undefined,true,repeat ?? bars)}
           ${this.slider('audioScriptureJitter','Variation',undefined,true,repeat)}
           ${this.slider('audioScriptureLead','Start delay',undefined,true,lead)}
           ${this.dial('audioScriptureCue','Cue ↑ 50%')}
         </div>
       </div>
+      ${this.rhythm()}
       <div class="bank delay">
         <h4>Delay <span>${!s.audioScriptureWet ? 'Echoes off' :
-          !s.audioScriptureWidth || s.audioScriptureLeft === s.audioScriptureRight ? 'Mono' : 'Stereo'}</span></h4>
+          !s.audioScriptureWidth || echoes.audioScriptureLeft === echoes.audioScriptureRight ? 'Mono' : 'Stereo'}</span></h4>
         <div class="knobs">
           ${this.dial('audioScriptureWet','Echo level')}
           ${echo('Width','Echo width')}

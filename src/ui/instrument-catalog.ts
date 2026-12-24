@@ -54,7 +54,7 @@ import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
 import { panFord } from '../sim/pan-ford-design'
 import { apollo } from '../sim/apollo-design'
-import { scripture } from '../sim/scripture-design'
+import { inTime, scripture, scriptureRhythm } from '../sim/scripture-design'
 import { brin } from '../sim/brin-design'
 import { city } from '../sim/city-design'
 import { wf2080 } from '../sim/wf2080-design'
@@ -152,7 +152,7 @@ export const instruments = {
   synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
   apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
-  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: Object.keys(scripture.controls) },
+  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
   walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
@@ -212,10 +212,24 @@ export const instrumentOn = (bus: Bus) => sources.get(bus)
 const delayDials: readonly Field[] = [
   'audioScriptureWidth','audioScriptureLeft','audioScriptureRight','audioScriptureDuck',
   'audioScriptureFeedback','audioScriptureAttack','audioScriptureRelease',
+  'audioScriptureLeftNote','audioScriptureRightNote',
 ]
+const timedDials: readonly string[] = [...Object.keys(scriptureRhythm.controls), 'scriptureWords'].filter(key => key !== 'audioScriptureTiming')
+const echoNotes: Partial<Record<Field, Parameter>> = {
+  audioScriptureLeft: 'audioScriptureLeftNote', audioScriptureRight: 'audioScriptureRightNote',
+}
+/** Why Timing leaves a control idle, and the control that wakes it. */
+export function scriptureRhythmIdle(key: Field, s: Settings): { focus: Field; hint: string } | undefined {
+  const timed = inTime(s) || !!s.routes.audioScriptureTiming
+  if (!timed) return timedDials.includes(key)
+    ? { focus: 'audioScriptureTiming', hint: 'Choose In time to use this.' } : undefined
+  if (key === 'audioScriptureGap') return { focus: 'audioScriptureBars', hint: 'In time counts its pause in bars.' }
+  const note = echoNotes[key]
+  if (note && (s[note] || s.routes[note])) return { focus: note, hint: 'This echo follows a note. Choose In ms to set it here.' }
+}
 export function scriptureTimingIdle(key: Field, s: Settings) {
   const mode = Math.round(s.audioScriptureMode)
-  if (mode && (key === 'audioScriptureJitter' || key === 'audioScriptureGap' || key === 'audioScriptureSpread'))
+  if (mode && (key === 'audioScriptureJitter' || key === 'audioScriptureGap' || key === 'audioScriptureBars' || key === 'audioScriptureSpread'))
     return 'Select Continuous playback to use this stored setting.'
   if (mode === 2 && key === 'audioScriptureLead')
     return 'On cue plays immediately. Start delay applies to Continuous and Once.'
@@ -248,6 +262,8 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     return { focus: 'variance', hint: 'Raise Variation to stretch the drops.' }
   if (key === 'dropBias' && s.dropMin === s.dropMax && !s.routes.dropMin && !s.routes.dropMax)
     return { focus: 'dropMin', hint: 'Set two different radii to use Size bias.' }
+  const rhythm = scriptureRhythmIdle(key, s)
+  if (rhythm) return rhythm
   const reason = scriptureTimingIdle(key, s)
   if (reason) return { focus: 'audioScriptureMode', hint: reason }
   if (delayDials.includes(key)) {
