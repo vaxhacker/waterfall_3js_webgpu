@@ -25,8 +25,9 @@ export class PressDrag {
   start(event: PointerEvent, gesture: Gesture) {
     if (!event.isPrimary || event.button !== 0 || this.grab) return
     const target = event.currentTarget as HTMLElement
-    // A native range would move its own thumb. Other elements take the focus
-    // by themselves, without the ring that belongs to the keyboard.
+    // A native range would move its own thumb, and it also does that on
+    // touchstart, which its owner prevents. Other elements take the focus by
+    // themselves, without the ring that belongs to the keyboard.
     if (target instanceof HTMLInputElement) {
       event.preventDefault()
       target.focus({ preventScroll: true })

@@ -2,7 +2,7 @@
 
 [Try the library](https://thewaterfall.co/) · [Scene index](CATALOG.md) · [Controls](GUIDE.md#finding-a-scene-by-feel)
 
-## A path through 413 scenes
+## A path through the library
 
 If you know a name, type it and press Enter. If you remember a look, open **Filters**, choose **Light → Fire** and **Place → Cave**. Try a different light with the same setting. A number beside a choice counts scenes that would match it under your other constraints. Clear the extra filters to leave your text search and category in place.
 

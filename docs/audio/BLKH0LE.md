@@ -8,8 +8,6 @@ A stereo delay network can keep a note in the air for several minutes. Open **Mi
 
 Play a recording in **APOLLO** with Master audio on. Add **BLKH0LE** on the APOLLO strip. Choose **Dust chamber**, turn **Hold** off, lower **Duck** to zero and start with **Mix** at 30%. Listen between words, then take **Mix** up to 100% for the reflections alone. **Last transmission** waits twelve seconds before the first echo. Switching sounds keeps your Mix, Hold and power settings.
 
-[See the level check](../reviews/START-24.md#apollo-through-blkh0le) for the same recording as an insert and on Master.
-
 ## Make a cloud from one sound
 
 1. Use a short, clear source such as Steel pan. Set **Mix** near 25% on that source. Try **Glass pulsar** and listen to the pitched sound that follows each strike.

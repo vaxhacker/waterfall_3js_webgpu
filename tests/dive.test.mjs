@@ -23,7 +23,10 @@ function pose(s = dive) {
 test('Waterline is opt-in for every preset and older scenes. All nine dials take direct and macro routes', () => {
   const keys = Object.keys(m.defaults).filter(k => k.startsWith('dive'))
   assert.equal(keys.length,11)
-  for (let i = 0; i < m.presets.length; i++) assert.equal(m.preset(i).diveEnabled,false)
+  // Only scenes that were made under water start there.
+  const under = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
+  for (let i = 0; i < m.presets.length; i++)
+    if (!under.has(m.presets[i].name)) assert.equal(m.preset(i).diveEnabled,false)
   const { rig, sim } = pose()
   const legacy = JSON.parse(m.sceneJSON(m.defaults,rig,sim,0))
   assert.equal(Object.hasOwn(legacy.camera,'dive'),false)

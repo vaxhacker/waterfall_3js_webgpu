@@ -1,6 +1,7 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { icon } from './icons'
+import { radioPlace } from './radio-keys'
 import styles from './styles/color-swatches.css'
 
 const colors = [
@@ -30,18 +31,8 @@ export class ColorSwatches extends LitElement {
   declare subject: string
   declare color: string
   private move(e: KeyboardEvent, i: number) {
-    if (e.ctrlKey || e.altKey || e.metaKey) return
-    const next =
-      e.key === 'Home'
-        ? 0
-        : e.key === 'End'
-          ? colors.length - 1
-          : e.key === 'ArrowRight' || e.key === 'ArrowDown'
-            ? (i + 1) % colors.length
-            : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
-              ? (i + colors.length - 1) % colors.length
-              : -1
-    if (next < 0) return
+    const next = radioPlace(e, i, colors.length)
+    if (next === undefined) return
     e.preventDefault()
     e.stopPropagation()
     const button = this.renderRoot.querySelectorAll('button')[next]!

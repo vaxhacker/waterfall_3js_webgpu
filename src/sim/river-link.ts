@@ -1,7 +1,7 @@
 import { riverFlow } from './discharge'
 import { bindWorks, type Headworks } from './headworks'
 import { worksRunning } from './headworks-design'
-import { riverSupply } from './inflow'
+import { flowFor, riverSupply } from './inflow'
 import { isMacro } from './macro-dials'
 import { copySettings } from './frames'
 import { controls, type Parameter, type Settings } from './settings'
@@ -20,11 +20,18 @@ function steers(s: Settings, key: Parameter) {
 }
 
 /** Unlinking hands the river's present motion to its own settings, so neither
- * the falls nor the channel jumps. Reads the authored scene, never a sampled
- * LFO value. Anything set in the same edit wins. Only a person's edit comes
- * through here. Loading a saved unlinked scene leaves its values alone. */
+ * the falls nor the channel jumps. Linking keeps the falls as well. A linked
+ * river multiplies the flow setting, so that is divided out first. Reads the
+ * authored scene, never a sampled LFO value. Anything set in the same edit
+ * wins. Only a person's edit comes through here. Loading a saved unlinked
+ * scene leaves its values alone. */
 export function unlinkRiver(s: Settings, patch: Partial<Settings>, works?: Headworks): Partial<Settings> {
-  if (patch.riverLinked !== false || !s.riverLinked || !s.riverEnabled) return patch
+  if (!s.riverEnabled || patch.riverLinked === undefined || patch.riverLinked === s.riverLinked) return patch
+  if (patch.riverLinked) {
+    const next = { ...s, ...patch }, flow = flowFor(next, s.flow)
+    // Rounding puts the slider back exactly. Without any feed no flow will do.
+    return next.riverEnabled && Number.isFinite(flow) ? { flow: within('flow', Number(flow.toPrecision(12))), ...patch } : patch
+  }
   // The working gate knows its actual release. Automation of the water could
   // leave a passing LFO value in it, so use the authored gate then.
   const steady = works && worksRunning(s) && !(Object.keys(s.routes) as Parameter[]).some(key => steers(s, key)) ? bindWorks(copySettings(s), works) : s

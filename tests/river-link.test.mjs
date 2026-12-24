@@ -84,9 +84,29 @@ test('edits made at the same moment win, and a passing LFO value is not kept', (
   assert.equal(patch.routes, undefined)
 })
 
-test('other edits, relinking and unlinked or dry scenes pass through untouched', () => {
+test('linking the river again brings back the same falls, however often it is done', () => {
+  for (const profile of Object.values(m.riverProfiles)) {
+    const s = scene(profile)
+    let next = s
+    for (let round = 0; round < 3; round++) {
+      next = unlink(next)
+      next = { ...next, ...m.unlinkRiver(next, { riverLinked: true }) }
+      close(m.riverSupply(next), m.riverSupply(s))
+      // The lip takes 24 at most. Below that the slider is back where it was too.
+      if (m.riverSupply(s) < 24) assert.equal(next.flow, s.flow)
+    }
+  }
+  // The channel can change in the same edit, and a flow in it wins.
+  const free = scene({ riverLinked: false, flow: 9 }), link = patch => ({ ...free, ...m.unlinkRiver(free, { riverLinked: true, ...patch }) })
+  close(m.riverSupply(link({ riverWidth: 6, riverSpeed: .8 })), 9)
+  assert.equal(link({ flow: 4, riverWidth: 6 }).flow, 4)
+})
+
+test('other edits and dry or motionless rivers pass through untouched', () => {
   for (const [s, patch] of [
-    [scene({}), { flow: 3 }], [scene({ riverLinked: false }), { riverLinked: true }],
+    [scene({}), { flow: 3 }], [scene({}), { riverLinked: true }],
     [scene({ riverLinked: false }), { riverLinked: false }], [scene({ riverEnabled: false }), { riverLinked: false }],
+    [scene({ riverEnabled: false, riverLinked: false }), { riverLinked: true }],
+    [scene({ riverLinked: false }), { riverLinked: true, riverEnabled: false }], [scene({ riverLinked: false, riverSpeed: 0 }), { riverLinked: true }],
   ]) assert.equal(m.unlinkRiver(s, patch), patch)
 })

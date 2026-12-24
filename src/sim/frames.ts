@@ -4,8 +4,10 @@
  * loading the scenes themselves, so nothing here may import from settings.ts
  * except types.
  */
+import { authored, authoredSettings } from './authored-settings'
 import { carryForecast } from './forecast-cycle'
 import { carryWorks } from './headworks'
+import { carryIce, settleIce } from './ice-cone'
 import type { Settings } from './settings'
 
 // The simulation and renderer read a few hundred out of thousands of
@@ -19,24 +21,15 @@ export function draftFrame(source: Settings): Settings {
   frames.add(frame)
   carryForecast(source, frame)
   carryWorks(source, frame)
+  carryIce(source, frame)
   return frame
 }
 
-// The scene a frame or a copy was made from, before an LFO, a morph or a
-// device limit changed any of its values. Boulders and shore life read it to
-// stay put while the water moves. A frame finds its scene by its prototype,
-// so only a full copy has to remember one.
-const authored = new WeakMap<Settings, Settings>()
-export function authoredSettings(s: Settings): Settings {
-  for (;;) {
-    const from = authored.get(s) ?? (Object.getPrototypeOf(s) as Settings | null)
-    if (!from || from.lip === undefined) return s
-    s = from
-  }
-}
+export { authoredSettings }
 /** A blend that is kept is a scene of its own from now on. */
 export function keepBlend(s: Settings) {
   authored.delete(s)
+  settleIce(s)
   return s
 }
 
@@ -55,6 +48,7 @@ export function copySettings(source: Settings) {
     result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
+  carryIce(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }

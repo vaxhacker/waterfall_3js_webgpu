@@ -22,7 +22,7 @@ const captions: Partial<Record<Parameter, string>> = {
   rollWater: 'Curl', crestRefract: 'Refraction', crestGlint: 'Glints', fallScatter: 'Backlight', fallThickness: 'Thickness',
   sheetLocal: 'Reflections', sheetBlur: 'Mirror blur', sheetRipple: 'Ripple', sheetHaze: 'Diffusion', sheetLuster: 'Mirror gain',
   plumeHeight: 'Height', plumeSpread: 'Spread', plunge: 'Impulse', toeLift: 'Rebound', toeReach: 'Reach', sprayGrain: 'Fineness',
-  rockSpray: 'Rock spray', plumeDensity: 'Opacity', impactWidth: 'Depth', impactSurge: 'Surge',
+  rockSpray: 'Rock spray', plumeDensity: 'Opacity', impactWidth: 'Depth', impactSurge: 'Surge', stainStreaks: 'Streaks',
 }
 type Bank = 'sheet' | 'impact'
 /** The faders need this much room. A narrower window shows the face smaller. */

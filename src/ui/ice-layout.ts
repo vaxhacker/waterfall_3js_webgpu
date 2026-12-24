@@ -9,7 +9,8 @@ export type Part = Point & { name: Point; value: Point } & (
   { kind: 'knob' | 'thermometer'; r: number } | { kind: 'lever' | 'slide'; from: number; to: number })
 export type PanelKey = 'airTemp' | 'iceHours' | 'iceGrowth' | (typeof knobs)[number]
 
-const knobs = ['translucency', 'iceFissure', 'iceScatter', 'iceGlaze', 'iceVeins', 'iceDrip', 'iceGrain', 'frost'] as const
+const knobs = ['translucency', 'iceFissure', 'iceScatter', 'iceGlaze', 'iceVeins', 'iceDrip', 'iceGrain', 'frost',
+  'iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps'] as const
 
 /** What hangs behind the glass, measured from the corner of the glass. */
 function falls(width: number, height: number, phone: boolean) {
@@ -31,15 +32,21 @@ export type Falls = ReturnType<typeof falls>
 export function chest(width: number, height: number) {
   const phone = width < 632, tall = phone ? clamp((height - 580) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
   const sign = Math.round(phone ? mix(96, 146, tall) : mix(118, 204, tall))
-  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 300 : 266), frame = phone ? 11 : 15
+  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 300 : Math.round(mix(282, 306, tall))), frame = phone ? 11 : 15
   const door = { x: m, y: top, width: width - m * 2 - (phone ? 14 : 24), height: bottom - top }
   const glass = { x: door.x + frame, y: door.y + frame, width: door.width - frame * 2, height: door.height - frame * 2 }
   const panel = { y: bottom + (phone ? 6 : 9), height: height - bottom - (phone ? 12 : 17) }, y = panel.y
   const knob = (i: number): Part => {
-    const column = i % 4, row = i >> 2, r = phone ? 14 : 19
+    const column = i % 4, row = i >> 2, r = phone ? 12 : Math.round(mix(11.6, 15, tall))
     const x = phone ? m + 4 + (width - m * 2 - 8) * (column + .5) / 4 : m + 312 + (width - m * 2 - 316) * (column + .5) / 4
-    const at = y + (phone ? 126 + row * 81 : 62 + row * 102)
-    return { kind: 'knob', x, y: at, r, name: { x, y: at - r - 11 }, value: { x, y: at + r + (phone ? 14 : 15) } }
+    if (phone) {
+      // Three rows leave no height for a value below its knob.
+      const at = y + 118 + row * 56
+      return { kind: 'knob', x: x - 20, y: at, r, name: { x, y: at - r - 11 }, value: { x: x + 21, y: at + 2 } }
+    }
+    // The rows share the height between the first name and the strip.
+    const at = y + 43 + r + row * (panel.height - 104 - r * 2) / 2
+    return { kind: 'knob', x, y: at, r, name: { x, y: at - r - 11 }, value: { x, y: at + r + 11 } }
   }
   const lever = (i: number): Part => {
     if (!phone) {
@@ -95,8 +102,8 @@ export function boundsOf({ falls: at, glass, rail, margin, phone, parts }: Chest
   }
   const part = parts[key], { name, value } = part
   if (part.kind === 'slide') return box(name.x - 4, name.y - 14, value.x + 33, part.y + 14)
-  const half = part.kind === 'thermometer' ? Math.max(part.r + 2, 50) : 37
-  return box(part.x - half, name.y - (key === 'translucency' && !phone ? 25 : 14), part.x + half, Math.max(value.y + 11, 'r' in part ? part.y + part.r : 0))
+  const half = part.kind === 'thermometer' ? Math.max(part.r + 2, 50) : phone && part.kind === 'knob' ? 43 : 37
+  return box(name.x - half, name.y - (key === 'translucency' && !phone ? 25 : 14), name.x + half, Math.max(value.y + 11, 'r' in part ? part.y + part.r : 0))
 }
 export const tipOf = ({ stem }: Falls, s: Settings) => mix(stem.from, stem.to, fraction('icicles', s.icicles))
 export const halfOf = ({ belly }: Falls, s: Settings) => mix(belly.from, belly.to, fraction('iceRidge', s.iceRidge))
