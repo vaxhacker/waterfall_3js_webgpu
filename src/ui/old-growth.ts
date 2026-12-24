@@ -1,8 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
-import type { Redwood } from '../gpu/redwoods/sites'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { fitCrop, heightInPicture, inPicture, pictureAspect, wholeScene } from '../sim/scene-crop'
+import { fallsCrop, wholeScene } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import { advice } from './advice'
 import { choices } from './catalog'
@@ -14,6 +13,7 @@ import './face-picker'
 import './far-trees'
 import './maker-mark'
 import './program-bar'
+import './redwood-glass'
 import './scene-glass'
 import './tall-type'
 import './tree-scale'
@@ -27,18 +27,17 @@ const picks: Readonly<Record<TreeChoice, readonly FaceChoice[]>> = {
 const looks: readonly FaceChoice[] = Object.keys(treeLooks).map(id => ({ id, label: id }))
 const feet = (metres: number) => Math.round(metres * 3.28084)
 
-/** The window for giant redwoods: the foot of the nearest one as the scene
- * shows it, and the whole tree to scale, whose top sets the height. */
+/** The window for giant redwoods: the foot of the first one with the falls
+ * beside it, live, and the whole tree to scale, whose top sets the height. */
 export class OldGrowthStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false }, readTrunks: { attribute: false }, visible: { state: true }, chosen: { state: true },
+    live: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false }, visible: { state: true }, chosen: { state: true },
   }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   declare rig?: CameraRig | undefined
-  declare readTrunks?: (() => readonly Redwood[] | undefined) | undefined
-  /** Metres of the trunk in the picture. */
+  /** Metres of the trunk in the picture of its foot, once there is one. */
   declare private visible: number | undefined
   /** The look applied last. */
   declare private chosen: string | undefined
@@ -49,27 +48,12 @@ export class OldGrowthStudio extends InstrumentPanel {
     return oldGrowthKeys.some(key => previous[key] !== live[key])
   }
 
-  /** The first giant, or the next one that the camera sees, from its foot to
-   * the top of the picture. */
-  private readonly foot = (shape: number) => {
-    const camera = this.rig?.camera
-    if (!camera) return wholeScene
-    const aspect = pictureAspect(camera)
-    for (const { wood, x, y, z } of this.readTrunks?.() ?? []) {
-      const at = wood === 'tree' ? inPicture(camera, x, y + 3, z) : undefined
-      if (!at || at.x < .04 || at.x > .96) continue
-      const crop = fitCrop(aspect, shape, at.x), top = heightInPicture(camera, x, z, crop.y - crop.height / 2)
-      this.see(top === undefined ? top : top - y)
-      return crop
-    }
-    this.see(undefined)
-    return fitCrop(aspect, shape, .5)
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (!planted(this.settings)) this.visible = undefined
   }
-  /** The camera breathes a little. The lines beside the picture need not follow that. */
-  private see(metres: number | undefined) {
-    const seen = metres !== undefined && metres > 1 && metres < this.settings.redwoodHeight ? Math.round(metres) : undefined
-    if (seen !== this.visible && planted(this.settings)) this.visible = seen
-  }
+  /** Without redwoods the picture shows the falls. */
+  private readonly falls = (shape: number) => this.rig ? fallsCrop(this.rig.camera, shape, 3) : wholeScene
 
   private slide(key: Parameter, name: string) {
     return this.liveLevel(key, { name, live: this.live, idle: oldGrowthIdle(key, this.settings) })
@@ -100,7 +84,9 @@ export class OldGrowthStudio extends InstrumentPanel {
     return html`<article aria-label="OLD GROWTH">
       <far-trees aria-hidden="true"></far-trees>
       <div class="picture">
-        <scene-glass .watchVideo=${this.watchVideo} .cut=${this.foot} label="The foot of a redwood at the falls, live"></scene-glass>
+        ${grown ? html`<redwood-glass .watchVideo=${this.watchVideo}
+          @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail }}></redwood-glass>` : nothing}
+        ${this.visible === undefined ? html`<scene-glass .watchVideo=${this.watchVideo} .cut=${this.falls}></scene-glass>` : nothing}
         <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
         ${grown ? nothing : html`<button class="plant" @click=${this.plant}>Grow redwoods</button>`}
       </div>
@@ -108,7 +94,7 @@ export class OldGrowthStudio extends InstrumentPanel {
         .look=${{
           kind: s.redwoodKind, height: s.redwoodHeight, girth: s.redwoodGirth, limbs: s.redwoodLimbs / 100, crown: s.redwoodCrown,
           lean: s.redwoodLean, flare: s.redwoodFlare, hollow: s.redwoodHollow, bark: s.redwoodBark, color: s.redwoodColor, moss: s.redwoodMoss,
-        }} .watchVideo=${this.watchVideo} .height=${height} .ferns=${s.redwoodFerns} .inView=${grown ? this.visible : undefined}></tree-scale>
+        }} .watchVideo=${this.watchVideo} .height=${height} .ferns=${s.redwoodFerns} .inView=${this.visible}></tree-scale>
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}
         .note=${matching || !this.chosen ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="height">

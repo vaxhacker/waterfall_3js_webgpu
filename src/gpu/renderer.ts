@@ -14,8 +14,9 @@ import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
-import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
-import type { RedwoodPortrait } from './redwood-portrait'
+import type { PoppyMonitor } from './poppy-monitor'
+import type { RedwoodPicture } from './redwood-picture'
+import type { SceneFrame } from './window-camera'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -358,8 +359,6 @@ export class Renderer {
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
   private redwoods?: RedwoodGrove
-  /** The trunks that stand in this scene, the most important one first. */
-  get trunks() { return this.redwoods?.wood }
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -394,7 +393,7 @@ export class Renderer {
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
+  private latest: Omit<SceneFrame, 'terrain' | 'globals' | 'format'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -921,11 +920,18 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
   }
-  /** The first redwood once more, whole, for a window. */
-  paintRedwood(screen: RedwoodPortrait, force: boolean) {
-    const { latest, redwoods, p, device } = this
+  /** The first redwood once more for a window, from its foot or whole. */
+  paintRedwood(screen: RedwoodPicture, force: boolean) {
+    const { latest, terrain, p, device } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
-    screen.paint(device, { ...latest, trees: redwoods, globals: this.frameData, pipeline: p.redwood,
+    // The grove outlives a while in another space, or without trees under automation.
+    const redwoods = latest.s.redwoods > 0 && latest.s.space === 'Gorge' ? this.redwoods : undefined
+    screen.deferred = !!redwoods && !this.looks.shows('redwood window', true, '', false, () => {
+      p.warm('probePool')
+      return p.settled()
+    })
+    if (screen.deferred) return
+    screen.paint(device, { ...latest, terrain, trees: redwoods, globals: this.frameData, format: p.format, pipeline: p.redwood,
       clear: () => new RedwoodGrove(device, p.redwoodFrame, p.redwoodBark, !!redwoods?.fine, !!redwoods?.sequoia) }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */

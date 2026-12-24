@@ -100,15 +100,15 @@ export class TreeScale extends LivePicture {
   }
 
   protected override render() {
-    const { look, inView: seen, height, pull } = this, foot = footRadius(look)
+    const { look, inView, height, pull } = this, foot = footRadius(look), seen = inView && Math.min(inView, height)
     const person = Math.max(7, foot + 1.4)
     return html`<div class="land" style=${`--top:${height};--person:${person};--falls:${Math.min(15, person + 7.4)}`}>
       ${seen ? html`<svg class="seen" viewBox=${`0 0 100 ${scaleTop}`} preserveAspectRatio="none">
         <path d=${`M0 0 52 ${scaleTop - seen}H100V${scaleTop}H0Z`}/><path class="edge" d=${`M0 0 52 ${scaleTop - seen}H100`}/></svg>` : nothing}
       <i class="axis"></i>
       <canvas class="falls"></canvas><canvas class="tree" ?hidden=${this.real}></canvas>
-      <redwood-glass class="tree" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
-        @tree-shown=${(event: CustomEvent<boolean>) => { this.real = event.detail }}></redwood-glass><canvas class="ferns"></canvas>
+      <redwood-glass class="tree" shot="whole" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
+        @tree-shown=${(event: CustomEvent<number | undefined>) => { this.real = event.detail !== undefined }}></redwood-glass><canvas class="ferns"></canvas>
       <svg class="person" viewBox="0 0 100 180"><path d=${personPath}/></svg>
       <div class="rule">${marks.map(mark => html`<span style=${`--at:${mark}`}>${mark}</span>`)}</div>
       <small class="person">1.8 m</small><small class="falls">6 m</small>

@@ -1,6 +1,6 @@
 import type { LoupeFeed } from './loupe'
 import type { PoppyShot } from './poppy-monitor'
-import type { RedwoodShot } from './redwood-portrait'
+import type { RedwoodShot } from './redwood-picture'
 import type { SceneView } from './scene-monitor'
 import { InstrumentDisplay } from './instrument-display'
 

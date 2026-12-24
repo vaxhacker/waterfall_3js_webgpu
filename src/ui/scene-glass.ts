@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
 import type { PoppyShot } from '../gpu/poppy-monitor'
-import type { RedwoodShot } from '../gpu/redwood-portrait'
+import type { RedwoodShot } from '../gpu/redwood-picture'
 import type { SceneView } from '../gpu/scene-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { type SceneCrop, wholeScene } from '../sim/scene-crop'

@@ -12,9 +12,7 @@ const { outputFiles } = await build({
       export { redwoodChoices, redwoods } from './src/sim/redwoods'
       export { controls, defaults } from './src/sim/settings'
       export { choices } from './src/ui/catalog'
-      export { heightInPicture, inPicture } from './src/sim/scene-crop'
       export { otherLocations } from './src/ui/setting-locations'
-      export { PerspectiveCamera } from 'three'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -22,7 +20,7 @@ const { outputFiles } = await build({
 })
 const {
   oldGrowthIdle, oldGrowthKeys, planted, treeGroups, treeLooks, tallText, footRadius, redwoodChoices, redwoods, controls, defaults, choices,
-  heightInPicture, inPicture, otherLocations, PerspectiveCamera,
+  otherLocations,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
 test('OLD GROWTH holds every redwood setting once', () => {
@@ -65,18 +63,4 @@ test('the tall letters cover the name and every number', () => {
   }
   assert.deepEqual(tallText('', { height: 100 }), { width: 0, glyphs: [] })
   assert.ok(footRadius({ girth: 9, flare: 2 }) > footRadius({ girth: 9, flare: 1 }))
-})
-
-test('the height at the edge of the picture lands on that edge', () => {
-  const camera = new PerspectiveCamera(45, 16 / 9, .1, 200)
-  for (const [y, look] of [[2, 3], [1.2, 9], [8, 1]]) {
-    camera.position.set(1, y, 12)
-    camera.lookAt(2, look, 0)
-    camera.updateMatrixWorld()
-    for (const down of [0, .4, .9]) {
-      const height = heightInPicture(camera, 7.6, .6, down)
-      assert.ok(Math.abs(inPicture(camera, 7.6, height, .6).y - down) < 1e-6)
-    }
-  }
-  assert.equal(heightInPicture(camera, 0, 40), undefined, 'nothing behind the camera')
 })
