@@ -237,6 +237,8 @@ export const bank05 = {
     audioMixFieldPan: 8,
   },
   'Quiet Current': {
+    elevation: 35,
+    galaxyGain: 0.4,
     frameY: 2.16,
     frameZ: -0.97,
     framePitch: 3.7,
