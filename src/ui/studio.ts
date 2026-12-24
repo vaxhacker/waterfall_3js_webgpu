@@ -40,7 +40,10 @@ export class SceneStudio extends LitElement {
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
   }
-  private apply!: (text: string) => void
+  private apply!: (text: string, shared: boolean) => void
+  /** Whether the text is someone else's: a file, or what they made as it is on
+   * screen. What the person types is their own. */
+  private shared = false
   private revision = 0
 
   // A large PNG read or link compression may finish after another file,
@@ -52,6 +55,10 @@ export class SceneStudio extends LitElement {
       this.link = ''
       this.requestUpdate()
     }
+  }
+  private typed = () => {
+    this.shared = false
+    this.edited()
   }
   private currentCopy() {
     const latest = beginCopy()
@@ -65,8 +72,9 @@ export class SceneStudio extends LitElement {
     this.index = 0
     this.options = shuffleDefaults
   }
-  async open(mode: StudioMode, json: string, apply: (text: string) => void) {
+  async open(mode: StudioMode, json: string, apply: (text: string, shared: boolean) => void, shared = false) {
     this.edited()
+    this.shared = shared
     this.mode = mode
     if (mode === 'shuffle') this.updateOptions({ seed: this.freshSeed() })
     this.apply = apply
@@ -122,6 +130,7 @@ export class SceneStudio extends LitElement {
       const data = png ? await sceneFromPNG(file) : await readJSON(file)
       if (!current()) return
       this.editor.value = this.pretty(data)
+      this.shared = true
       this.edited()
       this.status = 'Loaded ' + file.name + '. Choose Apply to restore it.'
     } catch (error) {
@@ -130,7 +139,7 @@ export class SceneStudio extends LitElement {
   }
   private restore() {
     try {
-      this.apply(this.editor.value)
+      this.apply(this.editor.value, this.shared)
       this.dialog.close()
     } catch (error) {
       this.status = String(error)
@@ -341,7 +350,7 @@ export class SceneStudio extends LitElement {
         the ripple grid. Links share your camera and settings. Use a file to keep thrown objects.
       </p>
       <textarea
-        @input=${this.edited}
+        @input=${this.typed}
         aria-label="Scene JSON"
         spellcheck="false"
         autocapitalize="off"

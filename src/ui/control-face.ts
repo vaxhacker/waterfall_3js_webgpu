@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg } from 'lit'
-import type { ControlStyle } from '../sim/macro-look'
+import type { ControlStyle, Wallpaper } from '../sim/macro-look'
 import { Density } from './hardware/density'
-import { knobs, side, type Knob, type KnobName, type Scale } from './hardware/knobs'
+import { knobs, partFor, side, type Knob, type KnobName, type Scale } from './hardware/knobs'
 import { turned, type Picture } from './hardware/lathe'
 import styles from './styles/control-face.css'
 
@@ -46,9 +46,9 @@ const scales: Record<Scale, (at: number) => unknown> = {
 
 /** A part looks the same wherever it is used, so shade each one once. */
 const pictures = new Map<string, Picture>()
-function picture(kind: KnobName, density: number, turn: number) {
-  const key = `${kind}/${density}/${turn.toFixed(3)}`
-  const found = pictures.get(key) ?? turned(knobs[kind].part, side, density, turn)
+function picture(kind: KnobName, wall: Wallpaper | undefined, density: number, turn: number) {
+  const key = `${kind}/${wall}/${density}/${turn.toFixed(3)}`
+  const found = pictures.get(key) ?? turned(partFor(kind, wall), side, density, turn)
   pictures.set(key, found)
   return found
 }
@@ -57,8 +57,10 @@ function picture(kind: KnobName, density: number, turn: number) {
  * range inside: it keeps the keyboard, the name and the value. */
 export class ControlFace extends LitElement {
   static override styles = styles
-  static override properties = { kind: { reflect: true }, at: { type: Number } }
+  static override properties = { kind: { reflect: true }, wall: {}, at: { type: Number } }
   declare kind: ControlStyle
+  /** The wallpaper it stands on, which may have knobs of its own colour. */
+  declare wall?: Wallpaper | undefined
   /** The value from 0 to 1. */
   declare at: number
   private readonly density = new Density(this)
@@ -73,10 +75,10 @@ export class ControlFace extends LitElement {
     const pitch = ribs ? 2 * Math.PI / ribs : 0, frames = 4
     const turn = pitch ? Math.floor(angle(this.at) * Math.PI / 180 % pitch / pitch * frames + frames) % frames / frames * pitch : 0
     const density = this.density.now
-    const key = [this.kind, density, turn].join('/')
+    const key = [this.kind, this.wall, density, turn].join('/')
     if (key === this.drawn) return
     this.drawn = key
-    const { size, data } = picture(this.kind, density, turn)
+    const { size, data } = picture(this.kind, this.wall, density, turn)
     if (canvas.width !== size) canvas.width = canvas.height = size
     canvas.getContext('2d')!.putImageData(new ImageData(data, size, size), 0, 0)
   }

@@ -42,7 +42,7 @@ path { fill: none; }
 .lip { translate: 0 1px; stroke: var(--edge); stroke-width: 4.6; }
 .arc { stroke: var(--lamp); stroke-width: 2.4; }
 
-.pointer { stroke: var(--pointer, #f4f5f5); }
+.pointer { stroke: var(--pointer, var(--panel-pointer, #f4f5f5)); }
 :host([kind='Machined knob']) { --pointer: #191714; }
 :host([kind='Machined knob']) .cut:has(> [style]) { stroke: #fffc; }
 

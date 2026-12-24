@@ -103,12 +103,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   bottom: calc(100% + 18px);
 }
 .target b { display: none; letter-spacing: 0; }
-.target:has(:focus-visible) { outline: 2px solid white; outline-offset: 3px; }
-.target:has(input:is(:active,:focus,:hover)) {
-  color: var(--yellow);
-  border-color: var(--yellow);
-  background: #06100ff2;
+@media (forced-colors: active) {
+  .target:has(:focus-visible) { outline: 2px solid white; outline-offset: 3px; }
 }
+.target:has(input:is(:active,:focus,:hover)) { color: var(--yellow); background: #06100ff2; }
+.target:has(input:is(:active, :hover)) { border-color: var(--yellow); }
 .target:has(input:is(:active,:focus,:hover)) span { display: none; }
 .target:has(input:is(:active,:focus,:hover)) b { display: inline; }
 .hallWidth { left: 15%; top: 56%; }
@@ -210,9 +209,8 @@ select {
   font: 600 11px/1.25 ui-monospace, monospace;
   pointer-events: none;
 }
-.screen:has(.look input:focus-visible)::after {
-  outline: 2px solid white;
-  outline-offset: -3px;
+@media (forced-colors: active) {
+  .screen:has(.look input:focus-visible)::after { outline: 2px solid white; outline-offset: -3px; }
 }
 @container (width < 310px) {
   .look .bearing { left: 8px; bottom: 10px; font-size: 10px; }

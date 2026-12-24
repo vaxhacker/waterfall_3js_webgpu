@@ -134,7 +134,9 @@ input {
 }
 input::-webkit-slider-thumb { appearance: none; height: 16px; width: 16px; }
 input::-moz-range-thumb { width: 16px; height: 16px; }
-.chart:has(input:focus-visible) { outline: 2px solid var(--cursor); outline-offset: 4px; }
+@media (forced-colors: active) {
+  .chart:has(input:focus-visible) { outline: 2px solid var(--cursor); outline-offset: 4px; }
+}
 @container (width < 750px) {
   :host { grid-template-columns: minmax(0, 1fr); }
   .waterfall { grid-template-columns: minmax(0, 1fr) minmax(126px, .9fr); }

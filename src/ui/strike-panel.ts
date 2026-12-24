@@ -4,7 +4,7 @@ import { strikeHigh, strikes } from '../sim/strike-design'
 import { InstrumentPanel } from './instrument-panel'
 import styles from './styles/strike-panel.css'
 
-type Gate = 'audioDidgeridooStrike' | 'audioSankyokuStrike' | 'audioSteelStrike'
+type Gate = 'audioDidgeridooStrike' | 'audioSankyokuStrike' | 'audioSteelStrike' | 'audioPanFordStrike'
 type Pitch = 'audioSteelNote' | 'audioSankyokuString'
 
 export abstract class StrikePanel extends InstrumentPanel {

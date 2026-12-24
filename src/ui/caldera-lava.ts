@@ -121,6 +121,56 @@ function ember(ctx: CanvasRenderingContext2D, glow: CanvasGradient, time: number
   ctx.globalAlpha = 1
 }
 
+// Seats of the flames: on the pool, down the sheet and along the brink.
+const seats = Array.from({ length: 52 }, (_, i) => {
+  const a = (i * .618034) % 1, b = (i * .754878 + .3) % 1
+  if (i % 4 === 1) {
+    const t = .04 + .84 * b, bend = Math.sqrt(t)
+    return { x: 272 + 105 * bend + a * (300 - 19 * bend + 20 * t), y: lip + (pool - lip) * t, size: .62 }
+  }
+  if (i % 4 === 2) return { x: 30 + a * 545, y: 60 + 22 * b, size: .55 }
+  const t = .02 + .9 * b * b
+  return { x: 350 - 240 * t + a * (560 + 220 * t), y: pool + (height - pool) * t, size: .7 + .75 * t }
+}).sort((a, b) => a.y - b.y)
+
+/** Tongues of fire in the grain and colors of the lava they stand on. */
+function burn(pixels: Uint32Array, grain: Uint8Array, colors: Uint32Array, s: Settings, time: number) {
+  const fire = s.magmaFire / 100
+  for (const [i, seat] of seats.entries()) {
+    const breath = wave(time * (.5 + .4 * wave(i * 7)) + i * 2.4)
+    const strength = unit((fire * 1.25 - ((i * .381966) % 1) + .12) * 5) * (.5 + .5 * breath)
+    const tall = strength * seat.size * (34 + 46 * wave(i * 3.7)) * Math.sqrt(s.magmaFlame)
+    if (tall < 3) continue
+    const wide = 4 + tall * .24
+    // 8% of the flames burn clear blue at the foot.
+    const clean = (i * .2938) % 1 < .08
+    for (let up = 0; up < tall; up++) {
+      const t = up / tall, y = Math.round(seat.y) - up
+      if (y < 0 || y >= height) continue
+      const sway = ((grain[tile(i * 37, up * 1.6 - time * 62)] ?? 128) - 128) * .09 * t * seat.size
+      const half = wide * Math.sqrt(t + .12) * (1 - t) ** .8 * 1.7
+      const middle = seat.x + sway
+      for (let x = Math.max(0, Math.round(middle - half)); x <= Math.min(width - 1, middle + half); x++) {
+        const edge = Math.abs(x - middle) / (half + .5)
+        const lick = (grain[tile(x * 3 + i * 11, y * 1.5 + time * 96)] ?? 128) / 255
+        const heat = 1.12 - edge * .8 - t * .72 + (lick - .5) * .8
+        if (heat < .32) continue
+        const at = y * width + x
+        const foot = clean ? unit(1 - t * 5) * unit(heat * 2 - 1.1) * .6 : 0
+        pixels[at] = mix(pixels[at] ?? 0, colors[Math.min(250, 62 + heat * 176) | 0] ?? 0, unit(heat * 2.2 - .5))
+        if (foot > 0) pixels[at] = mix(pixels[at] ?? 0, 0xffff8a3c, foot)
+      }
+    }
+  }
+}
+// Blend packed pixels two channels at a time.
+function mix(from: number, to: number, amount: number) {
+  const k = Math.round(amount * 256), rest = 256 - k
+  const even = (((from & 0xff00ff) * rest + (to & 0xff00ff) * k) >>> 8) & 0xff00ff
+  const odd = ((((from >>> 8) & 0xff) * rest + ((to >>> 8) & 0xff) * k) & 0xff00)
+  return (0xff000000 | even | odd) >>> 0
+}
+
 /** Each open instrument reuses one working image and its fixed backdrop.
  * Only the moving surfaces need shading after the first paint. */
 export function calderaRenderer(ctx: CanvasRenderingContext2D) {
@@ -184,6 +234,7 @@ export function calderaRenderer(ctx: CanvasRenderingContext2D) {
         pixels[out] = colors[Math.max(0, Math.min(255, glow)) | 0] ?? 0
       }
     }
+    if (s.magmaFire > 0) burn(pixels, grain, colors, s, time)
     ctx.putImageData(image, 0, 0)
     ember(ctx, splash, time, s.magmaHeat)
   }

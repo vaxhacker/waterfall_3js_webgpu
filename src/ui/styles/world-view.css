@@ -1,0 +1,58 @@
+:host { display: block; position: relative; overflow: hidden; background: #2c2a72; box-shadow: 0 0 0 1px #000; }
+canvas { position: absolute; width: 100%; height: 100%; }
+.grip {
+  appearance: none;
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.grip:active { cursor: grabbing; }
+@media (forced-colors: active) {
+  .grip:focus-visible { opacity: 1; background: none; border-radius: 50%; outline-offset: -8px; }
+}
+.grip::-webkit-slider-thumb { appearance: none; width: 0; height: 0; }
+.grip::-moz-range-thumb { width: 0; height: 0; border: 0; }
+.tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 4px 0 8px;
+  color: var(--ink);
+  background: var(--face);
+  box-shadow: inset 1.5px 1.5px var(--lit), inset -1.5px -1.5px var(--low), 0 0 0 1px #000, 4px 4px 0 1px #0006;
+  font: italic 700 13px/1 var(--sans);
+  white-space: nowrap;
+}
+.tag precise-value {
+  display: flex;
+  box-sizing: border-box;
+  height: 18px;
+  align-items: center;
+  background: var(--rose);
+  border: 1px solid var(--low);
+  font-style: normal;
+}
+p.off { inset: 7px auto auto 7px; padding: 0 9px 0 8px; margin: 0; }
+.add {
+  appearance: none;
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin: 0;
+  padding: 0 0 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.add .tag { position: static; padding-right: 9px; background: var(--rose); }
+.add:active .tag { box-shadow: inset 1.5px 1.5px var(--low), inset -1.5px -1.5px var(--lit), 0 0 0 1px #000; }
+p:not(.off) { position: absolute; inset: auto 12px 12px; margin: 0; color: #fff; font: 13px/1.4 var(--sans); }
+:host([small]) .tag { height: 22px; padding-left: 6px; gap: 5px; font-size: 12px; }

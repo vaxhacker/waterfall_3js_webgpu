@@ -28,7 +28,7 @@ option {
 option:disabled {
   color: color-mix(in srgb, var(--field-ink) 65%, var(--field-fill));
 }
-select:enabled:is(:focus-visible,:hover) { border-color: var(--aqua); }
+select:enabled:hover { border-color: var(--aqua); }
 button.command {
   background: var(--desk-button-surface, #ffffff0a);
   box-shadow: var(--desk-bevel, none);

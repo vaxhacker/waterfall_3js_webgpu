@@ -266,10 +266,6 @@ tip-surface {
     background: var(--desk-paper);
     outline: 1px solid;
   }
-  .command:enabled:focus-visible {
-    outline: 1px dotted;
-    outline-offset: -5px;
-  }
 }
 @container style(--desk-chrome: win3) {
   .command { border-radius: 3px; box-shadow: var(--desk-bevel),0 0 0 1px #000; }

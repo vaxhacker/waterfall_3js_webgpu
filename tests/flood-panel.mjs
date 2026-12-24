@@ -48,14 +48,14 @@ export async function checkFloodPanel(page) {
     assert.equal((await state()).floodBase,0)
     assert.equal((await state()).flow,7.1)
     assert.equal((await state()).hardFloor,false)
-    assert.equal(await bank.locator('flow-slider').count(),9)
+    assert.equal(await bank.locator('flow-slider').count(),10)
     const fields = await host.evaluate(async el => {
       const keys = Object.keys(el.settings).filter(k => k.startsWith('flood'))
       const missed = []
       for (const key of keys) if (!await window.model.revealSetting(el,key)) missed.push(key)
       return { count: keys.length, missed, changes:el.changes.length }
     })
-    assert.deepEqual(fields,{ count:10, missed:[], changes:2 })
+    assert.deepEqual(fields,{ count:11, missed:[], changes:2 })
     await preset.selectOption('Spring thaw')
     const rise = bank.getByRole('slider',{name:'Pool rise',exact:true})
     await rise.press('End')
@@ -86,7 +86,7 @@ export async function checkFloodPanel(page) {
       await el.updateComplete
     })
     assert.equal(await preset.count(),0)
-    console.log('Flood memory, 10 field jumps, live gauge, keyboard changes and 245–340 px layouts passed')
+    console.log('Flood memory, 11 field jumps, live gauge, keyboard changes and 245–340 px layouts passed')
   } finally {
     await host.evaluate(el=>el.remove())
     await page.setViewportSize(viewport)

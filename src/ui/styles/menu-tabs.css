@@ -1,0 +1,45 @@
+:host { display: block; font: italic 700 14px/1.15 var(--menu-font, sans-serif); color: var(--menu-ink, #0f0e15); }
+nav { height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; }
+button {
+  appearance: none;
+  margin: 0;
+  padding: 5px 8px 4px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: normal;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:hover { background: #ffffff2e; }
+button[aria-selected=true], .option {
+  background: #c6c2d1;
+  box-shadow: inset 2px 2px var(--menu-lit, #e6e3ee), inset -2px -2px var(--menu-low, #5b566b), 0 0 0 1px var(--menu-low, #5b566b);
+}
+u { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.option { position: relative; display: inline-flex; align-items: center; height: 25px; margin: 5px 8px; }
+select {
+  appearance: none;
+  height: 100%;
+  padding: 0 38px 0 9px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+option { background: #c6c2d1; color: #0f0e15; }
+i {
+  position: absolute;
+  right: 10px;
+  width: 14px;
+  height: 6px;
+  pointer-events: none;
+  box-shadow: inset 1px 1px var(--menu-lit, #e6e3ee), inset -1px -1px var(--menu-low, #5b566b), 0 0 0 1px var(--menu-low, #5b566b);
+}
+@media (forced-colors: active) {
+  button[aria-selected=true] { outline: 2px solid Highlight; }
+}

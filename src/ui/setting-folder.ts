@@ -24,6 +24,7 @@ export class SettingFolderView extends SettingsPanel {
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
+    selected: {},
   }
   static override styles = [...super.styles, controlStack]
   declare folder: Folder
@@ -34,6 +35,8 @@ export class SettingFolderView extends SettingsPanel {
   declare floodMonitor?: FloodMonitor | undefined
   declare mix?: Crossfader | undefined
   declare paused: boolean
+  /** The setting in use. See setting-marks. */
+  declare selected?: Field | undefined
   private near = true
   private stale = false
   private readonly watch = new IntersectionObserver((entries) => {
@@ -80,7 +83,7 @@ export class SettingFolderView extends SettingsPanel {
     return html`${pieces.map(({ place, folder }) => html`<simulation-folder .place=${place} .folder=${folder} .settings=${settings}
         .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused}></simulation-folder>`)}
       ${fields.length ? html`<setting-list located .fields=${fields} .settings=${settings} .pins=${pins}
-        .tags=${tags} .changes=${changes}></setting-list>` : nothing}`
+        .tags=${tags} .changes=${changes} .selected=${this.selected}></setting-list>` : nothing}`
   }
 }
 customElements.define('setting-folder', SettingFolderView)

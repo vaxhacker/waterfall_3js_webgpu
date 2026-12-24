@@ -38,6 +38,11 @@ test('source line references stay within the linked document, alongside named he
   for (const name of ['missing', 'L0', 'L5', 'L3-L1', 'L2-L5']) assert.ok(!hasAnchor(sample, name), name)
 })
 
+test('every scene list marks the lightning scenes', async () => {
+  for (const file of ['docs/CATALOG.md', 'docs/reviews/MACROS.md', 'docs/reviews/SCENE-FINAL.md'])
+    assert.match(await read(file), /\[Florida Electric\]\([^)]*\) ⚡/, file)
+})
+
 test('documentation images, internal anchors and short links point to the current catalog', async () => {
   const catalog = await read('docs/CATALOG.md')
   const direct = new Set(links(catalog))

@@ -22,10 +22,6 @@ canvas {
   touch-action: none;
   user-select: none;
 }
-.profile:focus-visible {
-  outline: 2px solid var(--aqua);
-  outline-offset: -3px;
-}
 .profile i {
   position: absolute;
   width: 13px;

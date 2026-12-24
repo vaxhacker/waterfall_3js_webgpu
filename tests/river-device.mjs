@@ -1,5 +1,63 @@
 import assert from 'node:assert/strict'
 
+/** Pointing at the river in the Apps panel makes a new plate each time. An
+ * empty sheet stays bare until a sketch is on it, and a plate still kept opens
+ * whole. A plate painted for anything else is never shown again. */
+async function checkOpening(view) {
+  const open = (patch = {}, { width = 600, density = 1, next } = {}) => view.evaluate(async (host, { patch, width, density, next }) => {
+    const { applyPatch } = window.model, base = applyPatch(host.base, { riverEnabled: true })
+    const el = document.createElement('river-block'), frame = () => new Promise(requestAnimationFrame)
+    const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: density })
+    try {
+      el.settings = applyPatch(base, patch)
+      el.style.cssText = `display:block;position:fixed;left:0;top:0;width:${width}px;height:440px;z-index:10000`
+      document.body.append(el)
+      const layer = (at) => el.shadowRoot.querySelectorAll('canvas')[at]
+      const pixels = (c) => c?.width ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : []
+      const look = () => `${layer(0).width} ${pixels(layer(0)).reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0)}`
+      const loose = () => pixels(layer(2)).some((v) => v) ||
+        [...el.shadowRoot.querySelectorAll('.call, figure-grip')].some((e) => getComputedStyle(e).opacity !== '0')
+      let frames = 0, bare = 0
+      for (; frames < 2000 && !pixels(layer(0)).some((v) => v); frames++) {
+        if (loose()) bare++
+        await frame()
+      }
+      const early = look(), marked = loose()
+      await el.updateComplete
+      if (next) {
+        el.settings = applyPatch(base, next)
+        await new Promise((done) => setTimeout(done, 900))
+        await el.updateComplete
+      }
+      return { frames, bare, marked, early, picture: look() }
+    } finally {
+      el.remove()
+      Object.defineProperty(window, 'devicePixelRatio', own)
+    }
+  }, { patch, width, density, next })
+  const first = await open(), again = await open()
+  assert.equal(first.bare, 0, `something lay on an empty sheet for ${first.bare} frames`)
+  assert.ok(first.marked && again.marked)
+  assert.notEqual(first.early, first.picture, 'a sketch comes first')
+  assert.ok(again.frames <= 4, `a second plate took ${again.frames} frames`)
+  assert.deepEqual([again.early, again.picture], [first.picture, first.picture])
+
+  // Reach moves the bed under the lip without being a river setting.
+  const reach = { reach: 1.9 }, far = await open(reach)
+  assert.notEqual(far.picture, first.picture, 'a changed Reach repaints the bed')
+  // Two other sizes push every older plate and scenery out.
+  const wide = await open({}, { width: 800 }), sharp = await open({}, { density: 2 })
+  assert.equal(new Set([first, wide, sharp].map((o) => o.picture)).size, 3)
+  for (const [name, old, ...how] of [['Reach', far, reach], ['plain', first, {}], ['wide', wide, {}, { width: 800 }], ['sharp', sharp, {}, { density: 2 }]]) {
+    const fresh = await open(...how)
+    assert.notEqual(fresh.early, fresh.picture, `the ${name} plate outlived two newer ones`)
+    assert.equal(fresh.picture, old.picture, `the ${name} plate differs from a fresh painting`)
+  }
+  // A view that is already open follows it too.
+  assert.equal((await open({}, { next: reach })).picture, far.picture)
+}
+
 /** The river window through the same .base and .settings split as the desktop.
  * The unlink rule itself is in river-link.test.mjs. */
 export async function checkRiver(page) {
@@ -50,6 +108,7 @@ export async function checkRiver(page) {
   try {
     // Opening edits nothing, and direct feed takes the stops away.
     await app.locator('river-block[painted]').waitFor()
+    await checkOpening(view)
     assert.equal(await app.locator('figure-grip').count(), 0)
     assert.ok(await shot.isDisabled())
     assert.equal(await view.evaluate((el) => el.edits.length), 0)
@@ -60,7 +119,7 @@ export async function checkRiver(page) {
 
     // Each stop moves its own setting, stays under the pointer and repaints the block.
     for (const [name, key, dx, dy, sign] of [
-      ['Length', 'riverLength', 0, -12, 1], ['Meander', 'meander', -25, 0, 1], ['Width', 'riverWidth', -12, 0, 1],
+      ['Length', 'riverLength', 0, -12, 1], ['Meander', 'meander', -25, 0, -1], ['Width', 'riverWidth', -12, 0, 1],
       ['Width at the opposite bank', 'riverWidth', 12, 0, 1], ['Slope', 'riverGrade', 0, -10, 1], ['Depth', 'riverDepth', 0, 15, 1],
     ]) {
       const before = await base(key), edits = await view.evaluate((el) => el.edits.length), picture = await painted()
@@ -84,7 +143,8 @@ export async function checkRiver(page) {
     await pull(bend, 0, 0)
     await page.mouse.up()
     assert.equal(await base('meander'), 1.234)
-    await bend.press('ArrowLeft')
+    // The river bends the way the stop goes, here as in the scene.
+    await bend.press('ArrowRight')
     assert.equal(await base('meander'), 1.24)
     await bend.press('End')
     assert.equal(await base('meander'), 3)
@@ -97,6 +157,53 @@ export async function checkRiver(page) {
     await call.getByRole('textbox').fill('1.115')
     await call.getByRole('textbox').press('Enter')
     assert.equal(await base('riverDepth'), 1.115)
+
+    // The river's water is the waterfall's while linked and its own otherwise.
+    for (const [riverLinked, keys] of [[true, ['turbulence', 'chop', 'foam']], [false, ['riverTurbulence', 'riverChop', 'riverFoam']]]) for (const key of keys) {
+      const looks = []
+      for (const at of [1, 2]) {
+        await view.evaluate((el, { riverLinked, key, at }) => el.set({ riverLinked, rapids: .6, [key]: window.model.controls[key][at] }), { riverLinked, key, at })
+        await page.waitForTimeout(350)
+        looks.push(await painted())
+      }
+      assert.ok(differs(...looks) > .01, `${key} repainted ${differs(...looks)}`)
+      await set({ [key]: await page.evaluate((key) => window.model.defaults[key], key) })
+    }
+    await set({ riverLinked: true, rapids: await page.evaluate(() => window.model.defaults.rapids) })
+
+    // Changed behind the scene library, a tour or Help, it never comes back as it was.
+    for (const first of [{}, { meander: 2 }]) {
+      const seen = await app.locator('river-block').evaluate(async (el, first) => {
+        const host = document.querySelector('#river-test'), wait = (ms) => new Promise((done) => setTimeout(done, ms))
+        const land = el.shadowRoot.querySelector('canvas')
+        const look = () => {
+          const data = land.width ? land.getContext('2d').getImageData(0, 0, land.width, land.height).data : []
+          return data.some((v) => v) ? data.reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0) : 0
+        }
+        await el.updateComplete
+        // The second time a new picture is still on its way when the window hides.
+        host.set(first)
+        await wait(first.meander ? 60 : 0)
+        const before = look()
+        host.style.display = 'none'
+        await wait(100)
+        host.set({ meander: -2.5, riverWidth: 7 })
+        await wait(first.meander ? 0 : 400)
+        host.style.display = 'block'
+        const looks = new Set()
+        for (const from = performance.now(); performance.now() - from < 1500;) {
+          looks.add(look())
+          await new Promise(requestAnimationFrame)
+        }
+        await el.updateComplete
+        looks.add(look())
+        looks.delete(0)
+        host.set({ meander: .8, riverWidth: 4.2 })
+        return { old: looks.has(before), looks: looks.size }
+      }, first)
+      assert.equal(seen.old, false, 'the old river came back')
+      assert.ok(seen.looks <= 2, `${seen.looks} pictures on the way back`)
+    }
 
     // Automation shows beside the authored value and is never written back.
     await set({}, { meander: 2.1, riverWidth: 5 })

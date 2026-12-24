@@ -68,21 +68,25 @@ The Macros panel is built from pieces that know nothing about macros. All of the
 
 ```ts
 import './panel-surface'
+import './program-bar'
 
-html`<panel-surface .kind=${'Walnut'} data-shape="dial">
+html`<panel-surface .kind=${'Champagne'}>
+  <program-bar slot="bar" label="Preset" .options=${presets}></program-bar>
   ${this.slider('flow', 'Discharge', undefined, false, undefined,
-    { control: 'Synth knob', label: 'Masking tape', seed: 'my-panel/flow', roll: 'my-panel', tone: 0 })}
+    { control: 'Machined knob', label: 'Masking tape', wall: 'Champagne', inlaid: true, seed: 'my-panel/flow' })}
 </panel-surface>`
 ```
 
-- [PanelSurface](../panel-surface.ts) paints a wallpaper and its screws or trim behind whatever you put inside. It hands readable colors down as `--wall-ink`, `--wall-mark`, `--wall-base` and `--wall-light`. The list at the top of [its stylesheet](panel-surface.css) explains each one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its base.
-- [ControlFace](../control-face.ts) draws a knob, fader or lever. Set `--at` from 0 to 1 to move it, and put a native range inside. The native range keeps the keyboard, the name and the value. `controlShape(kind)` tells you whether it is a dial, an upright fader or a level one.
-- [LabelStrip](../label-strip.ts) writes a name on tape, a plate or the panel. The same `seed` always tears the tape and forms the letters the same way. Strips with the same `roll` come off one roll. It is hidden from assistive technology, so keep a real label beside it.
-- [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A dial turns with a drag up or right. The wheel moves a drawn control only while it has the focus.
+- [PanelSurface](../panel-surface.ts) paints a wallpaper behind whatever you put inside. It hands readable colors down as `--panel-ink`, `--panel-key`, `--panel-slot` and `--panel-lamp`. The list at the top of [panel-looks.css](panel-looks.css) explains each one. What you put in its `bar` slot keeps the theme of the window as well, so a list or a menu that opens from there is the ordinary one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its wall.
+- [Scenery](../hardware/scenery.ts) paints the wallpapers that are pictures, on a canvas, once for each size of the panel. Keep every colour above the foot at 4.5:1 against the panel's ink. No control stands in the foot, so only there may a picture be brighter or darker. The knobs take colours to match from `coats` in [knobs](../hardware/knobs.ts).
+- [ControlFace](../control-face.ts) draws a knob. Set `at` from 0 to 1 to turn it, and put a native range inside. The native range keeps the keyboard, the name and the value. `isKnob(kind)` tells you whether a control style is drawn or stays a slider.
+- [TapeLabel](../tape-label.ts) writes a name in marker on masking tape. The same `seed` always tears the tape and forms the letters the same way. It is hidden from assistive technology, so keep a real label beside it.
+- [ProgramBar](../program-bar.ts) is one row for the presets of a window: a list with a key at either end, and one [ActionMenu](../action-menu.ts) for the rest.
+- [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A knob turns with a drag up or right. The wheel moves it only while it has the focus.
 - [LookSample](../look-sample.ts) is a small panel made from the same parts, or one part alone with `only`.
 - [MacroLookPicker](../macro-look-picker.ts) chooses a ready-made look or mixes one. It reports a `tune` event with `macroLook`, or with `undefined` to let the scene choose.
 
-Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick looks for well-known scenes in [scene-looks.ts](../../sim/scene-looks.ts). Names of wallpapers, controls and labels are saved in scenes and links, so never rename one. Handwriting, stencils and engraving are drawn in [lettering](../lettering/pen.ts) from strokes, so they need no font file. The stop tab, carved stone and typed card use the system’s own type, and so does any letter that the alphabets lack.
+Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick looks for well-known scenes in [scene-looks.ts](../../sim/scene-looks.ts). Names of wallpapers, controls and labels are saved in scenes and links, so never rename one. The handwriting on tape is drawn in [lettering](../lettering/pen.ts) from strokes, so it needs no font file. A name with a letter that the alphabet lacks is set in type.
 
 ## Draw a live picture
 

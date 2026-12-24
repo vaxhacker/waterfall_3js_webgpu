@@ -14,12 +14,8 @@
   border-radius: 0;
 }
 .trigger:where(:enabled):hover { background: transparent; }
-.trigger:is(:hover, :focus-visible, [aria-expanded='true']) waterfall-orb {
-  box-shadow: 0 0 0 2px #defefe, 0 0 12px #00e0ff8c;
-}
-.trigger:not([data-finish='glass']):is(:hover, :focus-visible, [aria-expanded='true']) waterfall-orb {
-  box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff;
-}
+.trigger:is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 2px #defefe, 0 0 12px #00e0ff8c; }
+.trigger:not([data-finish='glass']):is(:hover, [aria-expanded='true']) waterfall-orb { box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff; }
 @media (prefers-reduced-motion: no-preference) {
   waterfall-orb { transition: transform .16s ease-out; }
   .trigger[data-finish='glass']:is(:hover, :focus-visible) waterfall-orb { transform: translateY(-1px) scale(1.04); }
@@ -84,8 +80,8 @@ label {
   flex: 1;
   min-inline-size: 0;
 }
-label:focus-within {
-  border-color: color-mix(in srgb, var(--aqua) 66%, transparent);
+@media (forced-colors: active) {
+  label:focus-within { border-color: color-mix(in srgb, var(--aqua) 66%, transparent); }
 }
 input[type='search'] {
   width: 100%;
@@ -279,7 +275,9 @@ i {
     outline: 1px dotted;
     outline-offset: -2px;
   }
-  #launcher label:focus-within { outline: 1px dotted currentColor; outline-offset: -4px; }
+  @media (forced-colors: active) {
+    #launcher label:focus-within { outline: 1px dotted currentColor; outline-offset: -4px; }
+  }
 }
 @media (forced-colors: active) {
   [role='option'][aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }

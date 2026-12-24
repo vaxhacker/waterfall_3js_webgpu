@@ -147,9 +147,6 @@ nav button:where(:enabled):hover {
     display: none;
   }
 }
-nav button:focus-visible {
-  outline-offset: -3px;
-}
 nav button[aria-selected='true'],
 nav button[aria-selected='true']:hover {
   color: var(--trim);

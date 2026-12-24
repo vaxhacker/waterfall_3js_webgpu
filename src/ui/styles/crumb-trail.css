@@ -38,9 +38,6 @@ button[aria-current='page'] {
   color: inherit;
   font-weight: 600;
 }
-button:focus-visible {
-  outline-offset: -2px;
-}
 @media (pointer: coarse) {
   button {
     min-height: 44px;

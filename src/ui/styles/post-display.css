@@ -21,7 +21,6 @@ figure {
   user-select: none;
 }
 .glass:active { cursor: grabbing; }
-.glass:focus-visible { outline: 2px solid var(--aqua, white); outline-offset: 1px; }
 canvas { width: 100%; height: 100%; position: absolute; inset: 0; pointer-events: none; }
 figcaption {
   display: flex;

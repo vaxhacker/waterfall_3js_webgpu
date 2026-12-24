@@ -1,0 +1,32 @@
+:host { display: block; min-width: 0; }
+.boulder {
+  --aqua: #a9d4e6;
+  --ui-muted: #9aa8af;
+  --desk-font: "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pad: 20px;
+  position: relative;
+  overflow: hidden;
+  font: 500 15px/1.25 var(--desk-font);
+  letter-spacing: normal;
+  color: #e6edf0;
+  color-scheme: dark;
+  background: #07090b;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lower { position: absolute; left: 0; right: 0; bottom: 12px; }
+say-line { padding: 0 var(--pad); }
+.why { position: absolute; left: 0; right: 0; top: calc(var(--lower) + 16px); max-width: 480px; margin: 0 auto; padding: 0 24px; text-align: center; font-size: 18px; font-weight: 600; line-height: 1.4; text-wrap: balance; text-shadow: 0 1px 4px #000; }
+rock-formation-controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); column-gap: 28px; padding: 16px 20px; }
+maker-mark { display: flex; justify-content: flex-end; padding: 0 20px 14px; --maker-ink: var(--ui-muted); }
+
+.phone { --pad: 14px; --stones-pad: 14px; --stones-align: flex-start; --shelf-size: 13px; --say-size: clamp(15px, 4.2vw, 17px); --say-pad: 11px; --say-gap: 6px; }
+
+/* On its side a phone has the falls on the left and everything else beside them. */
+.side { --stones-wrap: wrap; --stones-width: auto; --stones-gap: 9px 5px; --say-size: clamp(14px, 1.9vw, 16px); --say-wrap: normal; }
+.side::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--right) + 30px); background: linear-gradient(90deg, #080b0d00, #080b0de6 44px); pointer-events: none; }
+.side .lower { left: auto; top: 0; width: var(--right); z-index: 1; display: flex; flex-direction: column; pointer-events: none; }
+.side .lower > * { pointer-events: auto; }
+.side stone-chips { --stones-pad: 14px; overflow: visible; }
+.side say-line { margin-top: auto; }
+.side .why { left: auto; right: 0; top: 22px; width: var(--right); box-sizing: border-box; z-index: 2; }

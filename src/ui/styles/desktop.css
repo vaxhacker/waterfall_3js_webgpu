@@ -81,10 +81,6 @@
     filter: brightness(.8);
     box-shadow: var(--desk-field);
   }
-  .glass > header:has(h2) :focus-visible {
-    outline: 2px solid var(--desk-head-ink);
-    outline-offset: -2px;
-  }
 }
 
 @container style(--desk-chrome: workbench) or style(--desk-chrome: geos) or

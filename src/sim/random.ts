@@ -27,7 +27,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
-import { ingredientDials, lava } from './lava'
+import { ingredientDials, lava, lavaFire } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
@@ -68,6 +68,7 @@ import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { placedDefaults } from './placed-rocks'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -177,6 +178,7 @@ export const lockGroups = {
     ...keys(nappe.defaults),
     ...keys(rockSpray.defaults),
     ...keys(realFalls.defaults),
+    ...keys(placedDefaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -212,6 +214,7 @@ export const lockGroups = {
     ...keys(mixtureDefaults),
     ...keys(ingredientDials.defaults),
     ...keys(lava.defaults),
+    ...keys(lavaFire.defaults),
     ...keys(withLiquid('Water')),
     'gravity',
     'fluidity',
@@ -912,6 +915,8 @@ const fixed = new Set<keyof Settings>([
   ...keys(resortDefaults),
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
+  ...keys(placedDefaults),
+  ...keys(lavaFire.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',

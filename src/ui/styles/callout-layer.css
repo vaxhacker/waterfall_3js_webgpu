@@ -34,7 +34,6 @@ button {
 b { display: none; }
 button:hover { color: #0000c0; }
 button[aria-pressed="true"] { color: #800000; text-decoration: underline; }
-:focus-visible { outline: 1px dotted #000; outline-offset: -1px; }
 /* On a small plate the number is enough; the caption gives the name. */
 @container plate (max-width: 520px) {
   span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

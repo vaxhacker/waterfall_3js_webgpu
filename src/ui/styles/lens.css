@@ -306,7 +306,9 @@ precise-value { font: 600 12px/1.1 ui-monospace, monospace; }
 }
 :where(.ring) input:active { cursor: grabbing; }
 .ring:hover .knurl { filter: brightness(1.2); }
-.ring:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .ring:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 2px; }
+}
 .banks { padding-top: 2px; }
 .banks section {
   display: grid;

@@ -7,6 +7,7 @@ import './face-picker'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import { nameList, sampleWidth } from './look-sample'
+import { titleStripes } from './title-stripes'
 import styles from './styles/macro-look-picker.css'
 
 /** Room to stand beside the panel instead of over it. */
@@ -31,6 +32,7 @@ export class MacroLookPicker extends LitElement {
   declare private open?: boolean
   private watching: AbortController | undefined
   private opener: HTMLElement | undefined
+  private readonly stripes = titleStripes(this)
 
   constructor() {
     super()
@@ -155,7 +157,7 @@ export class MacroLookPicker extends LitElement {
     const now = look ?? automatic
     const match = look && matchingScheme(look)
     const name = look ? match?.name ?? 'Custom' : automatic.name
-    return html`<div id="sheet" popover="auto" role="dialog" aria-label="Look of this panel" aria-describedby="chosen"
+    return html`<div class="glass" id="sheet" popover="auto" role="dialog" aria-label="Look of this panel" aria-describedby="chosen"
         @beforetoggle=${(event: ToggleEvent) => {
           // The menus inside are popovers of their own.
           if (event.target !== event.currentTarget) return
@@ -168,10 +170,10 @@ export class MacroLookPicker extends LitElement {
           if (event.target === event.currentTarget && event.newState === 'open') void this.opened()
         }}>
         ${this.open ? html`<header>
-            <h2>Panel look</h2><small id="chosen">${look ? name : `Automatic · ${name}`}</small>
-            <button type="button" class="square" aria-label="Close" @click=${() => this.sheet.hidePopover()}>${icon('close', 16)}</button>
+            <h2 class="handle" ${this.stripes}><span class="grip" aria-hidden="true"></span>Panel look<small id="chosen">${look ? name : `Automatic · ${name}`}</small></h2>
+            <button type="button" class="square" aria-label="Close panel look" @click=${() => this.sheet.hidePopover()}>${icon('close', 17)}</button>
           </header>
-          <div class="grid" role="listbox" aria-label="Looks" @keydown=${this.walk}>
+          <div class="grid" id="content" role="listbox" aria-label="Looks" @keydown=${this.walk}>
             ${this.tile(automatic.name, automatic, undefined, !look, 'The look this scene picks for itself.', !look || !match)}
             ${schemes.map(scheme => this.tile(scheme.name, scheme, scheme, scheme === match, scheme.note, scheme === match))}
           </div>

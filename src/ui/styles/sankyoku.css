@@ -232,7 +232,6 @@ section {
   border: 1px solid #3c251c;
   background: var(--voice);
 }
-.fader input:focus-visible { outline: 2px solid var(--voice); outline-offset: 1px; }
 .fader parameter-routes { min-width: 0; }
 .fader:not(:hover, :focus-within, [data-mapped]) parameter-routes { opacity: .78; }
 .fader button.pin { width: 18px; min-height: 21px; margin: 0; }

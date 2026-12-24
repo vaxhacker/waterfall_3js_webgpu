@@ -37,7 +37,7 @@ hr {
   height: 100%;
   margin: 0;
   border: 0;
-  background: var(--panel-deck, var(--panel-rail, #ffffff14));
+  background: var(--panel-deck, none);
   box-shadow: 0 1px 0 var(--panel-cut, #0004), 0 2px 0 var(--panel-lip, #0000);
 }
 div { display: grid; justify-items: center; gap: 5px; }

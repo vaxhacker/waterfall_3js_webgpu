@@ -237,7 +237,6 @@ figcaption {
   padding-inline-end: 8px;
   container-type: inline-size;
 }
-.rack:focus-visible { outline-offset: -3px; }
 h3 {
   display: flex;
   align-items: center;

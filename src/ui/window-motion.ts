@@ -22,6 +22,9 @@ export class WindowMotion implements ReactiveController {
   private readonly stripes: ReturnType<typeof titleStripes>
 
   private panel: HTMLElement | undefined
+  /** The top to go back to on expanding, while a folded window is held
+   * below the Apps button. */
+  private held: string | undefined
   private leaveStack: (() => void) | undefined
 
   constructor(
@@ -72,13 +75,32 @@ export class WindowMotion implements ReactiveController {
     // height after changing left forces a second layout during a drag.
     const right = innerWidth - host.offsetWidth - space
     const bottom = innerHeight - host.offsetHeight - space
-    host.style.left = Math.max(space, Math.min(x, right)) + 'px'
-    host.style.top = Math.max(space, Math.min(y, bottom)) + 'px'
+    const left = Math.max(space, Math.min(x, right)), top = Math.max(space, Math.min(y, bottom))
+    const clear = this.belowApps(left, top)
+    host.style.left = left + 'px'
+    host.style.top = (clear ?? top) + 'px'
+    this.held = clear === undefined ? undefined : top + 'px'
+  }
+  /** Where a folded window goes if its title bar would cover the Apps
+   * button. An open window may use the whole height of a short screen. */
+  private belowApps(left: number, top: number) {
+    const host = this.panel
+    if (!host || this.panelSelector || !this.host.folded) return
+    const root = host.getRootNode()
+    const button = root instanceof ShadowRoot ? root.querySelector('.utilities instrument-menu')?.getBoundingClientRect() : undefined
+    if (!button?.width) return
+    if (left >= button.right || left + host.offsetWidth <= button.left) return
+    if (top >= button.bottom || top + host.offsetHeight <= button.top) return
+    return Math.ceil(button.bottom) + 8
   }
   private readonly fit = () => {
     const host = this.panel
     if (!host) return
     if (!host.offsetWidth || !host.offsetHeight) return
+    if (this.held !== undefined) {
+      host.style.top = this.held
+      this.held = undefined
+    }
     if (host.hasAttribute('floating')) this.place(host.offsetLeft, host.offsetTop)
     else if (!this.panelSelector) {
       // An automatic dock follows the viewport and CSS breakpoints. Never
@@ -86,12 +108,18 @@ export class WindowMotion implements ReactiveController {
       const ceiling = innerHeight - host.offsetHeight - 8
       const y = host.offsetTop
       if (y > ceiling) host.style.top = Math.max(8, ceiling) + 'px'
+      const clear = this.belowApps(host.offsetLeft, Math.min(y, Math.max(8, ceiling)))
+      if (clear !== undefined) {
+        this.held = host.style.top
+        host.style.top = clear + 'px'
+      }
     }
   }
   private readonly dock = () => {
     const host = this.panel
     if (!host) return
     this.grab = undefined
+    this.held = undefined
     host.style.removeProperty('left')
     host.style.removeProperty('top')
     if (host.hasAttribute('floating')) {
