@@ -13,7 +13,13 @@ import controlStack from './styles/control-stack.css'
 import styles from './styles/scene-recipe.css'
 
 const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Macros', 'Mixer', 'Sound', 'Apps']
-const section = (field: EditableKey) => pathFor(field).split(' › ')[0] ?? ''
+/** The first step of the path to a setting. It depends on the setting alone, and sorting asks for it thousands of times. */
+const sections = new Map<EditableKey, string>()
+const section = (field: EditableKey) => {
+  let name = sections.get(field)
+  if (name === undefined) sections.set(field, name = pathFor(field).split(' › ')[0] ?? '')
+  return name
+}
 
 /** The settings that make a scene, with its authored values. Render ahead of scroll, so a complex
  * preset doesn't construct hundreds of sliders during a scene change. */
