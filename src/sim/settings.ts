@@ -3933,6 +3933,10 @@ const sources: Preset[] = [
       boltRate: 3.1,
       lightning: 77,
       chainLinks: 6,
+      // Centre the chain on the columns, so it leaps from one side to the other.
+      boltX: -0.3,
+      boltSpread: 0.6,
+      branches: 2,
       sky: 'Moonlight',
       weather: 'Rain',
       rain: 36,
