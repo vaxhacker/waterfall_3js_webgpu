@@ -318,3 +318,15 @@ test('no short line about things holds the page for long', () => {
     assert.ok(user + system < 10e6, `${line.slice(0, 60)} took ${Math.round((user + system) / 1000)} ms`)
   }
 })
+test('(setf) and (incf) change a part of a thing', () => {
+  const at = after("(lfo 'a :rate 2 :depth 40)")
+  assert.equal(after("(setf (lfo 'a :rate) 4 (track 'drone :mute) t)", at).rateA, 4)
+  assert.equal(after("(setf (track 'drone :mute) t)").audioMixDroneMute, 1)
+  assert.equal(after("(incf (lfo 'a :depth) 10)", at).depthA, 50)
+  assert.equal(after("(dolist (x '(a b)) (incf (lfo x :rate) .5))", at).rateA, 2.5)
+  assert.deepEqual(after("(setf (lfo 'a :drives) '(flow))").routes, { flow: 1 })
+  // All of one at once is a copy.
+  assert.equal(after("(setf (lfo 'b) (lfo 'a))", at).depthB, 40)
+  refuses("(setf (lfo 'a :depth) 900)", /depth-a takes 0 to 100/)
+  refuses("(setf (lfo 'e :depth) 9)", /no LFO e/)
+})

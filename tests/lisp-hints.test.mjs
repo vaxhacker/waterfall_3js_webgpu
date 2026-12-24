@@ -264,3 +264,11 @@ test('(describe) knows LFOs and tracks', () => {
     assert.equal(more.length, 0)
   }
 })
+test('(describe) shows what a function takes when nothing is given', () => {
+  const made = '(defun rush (n &optional (m 2) k) (flow (* n m)))'
+  const { ask, say } = talk(made)
+  const [{ fill }] = ask("(describe 'rush)")
+  assert.equal(fill.replace(/\s+/g, ' '), made)
+  assert.equal(talk(fill).say('(rush 3)'), 'flow 6 m³/s')
+  assert.equal(say('(rush 3)'), 'flow 6 m³/s')
+})
