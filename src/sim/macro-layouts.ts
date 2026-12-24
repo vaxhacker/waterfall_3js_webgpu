@@ -174,8 +174,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { pattern: 'reverse', warp: 'drone', glitter: 'scatter' },
   ),
   'Strange Attractor': cast(
-    ['warp', 'pattern', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
-    'orbit', { warp: 'trails', pattern: 'scatter', wave: 'drone' },
+    ['warp', 'twist', 'chute', 'wave', 'splinter', 'key', 'rim', 'glow'],
+    'orbit', { warp: 'trails', twist: 'scatter', wave: 'drone' },
   ),
   'The Sunken Forum': cast(
     ['birds', 'wings', 'bowfall', 'notches', 'vines', 'see', 'sun', 'amber'],
