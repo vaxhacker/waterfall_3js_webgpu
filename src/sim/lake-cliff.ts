@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { machineExcavated } from './machines'
 import { rockNoise, rockOut, type RockProfile } from './rock-profile'
 import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from './river-line'
 import { slideFront, slides } from './rock-slide'
@@ -32,6 +33,8 @@ export const lakeCliffTerrain = [
 ] as const satisfies readonly (keyof typeof lakeCliff.defaults)[]
 
 export const hasLakeCliff = (s: Pick<Settings, 'region'>) => s.region === 'Lake cliff'
+/** False where a city or a machine has taken the land away. */
+export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t

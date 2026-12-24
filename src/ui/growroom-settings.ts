@@ -1,4 +1,4 @@
-import { hasLakeCliff } from '../sim/lake-cliff'
+import { lakeLand } from '../sim/lake-cliff'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 
@@ -15,7 +15,7 @@ export const replants = (patch: Partial<Settings>) => 'hempForm' in patch || 'pl
 // Search and the controls agree on prerequisites. Keep the sheen control
 // mounted while automation moves the clusters through zero.
 export function detailGate(key: Field, s: Settings) {
-  if (hasLakeCliff(s) && [...canopy, ...details, 'shrubs', 'grass', 'plantVariation'].includes(key))
+  if (lakeLand(s) && [...canopy, ...details, 'shrubs', 'grass', 'plantVariation'].includes(key))
     return { focus: key, hint: 'A lake cliff has no bank for these plants. Choose another landscape to grow them.' } as const
   if (s.hempForm === 'Classic fans' && details.some(item => item === key))
     return { focus: 'hempForm', hint: 'Choose a different Hemp appearance to edit leaf and flower details.' } as const
