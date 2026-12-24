@@ -777,11 +777,15 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let pushed=air*.41+sqrt(sat(v.foam.x))*(.66+.21*breaking);
     let islands=g.raft.z*(.15+.85*bubbles)*(pushed+air*decay*.31);
     let landed=max(air*supply,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+abs(v.foam.y)*.68*sat(supply);
-    let coverage=smoothstep(.45,.93,(landed+gathered+islands*max(supply,sat(v.foam.x)))*g.fx.y+flecks*.91);
+    var coverage=smoothstep(.45,.93,(landed+gathered+islands*max(supply,sat(v.foam.x)))*g.fx.y+flecks*.91);
     let channelGap=smoothstep(.14,.54,.66*grainFoam+.34*turbulence);
     let deepBubbles=sat(.39*air*supply+v.foam.x*.76);
     let broken=coverBand(coverage,channelGap,deepBubbles,ridges,breaking);
     foam=mix(foam,broken*sat(g.fx.y*6.),water);
+    if(stained()){
+      foam=stainRafts(p.xz,delta.y*g.impactAxis.z,foam,pixel);
+      coverage=max(coverage,foam);
+    }
 
     // Filter small bubbles over a pixel and a short shutter interval.
     // Both patterns follow bank-tangent advection, fading out at reset.

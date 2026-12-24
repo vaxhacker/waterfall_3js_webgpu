@@ -76,13 +76,14 @@ fn stainWater(bed:vec3f,body:vec3f,path:f32,sun:f32)->StainWater{
 // Tongues of water that keep clear of air from the lip on. Each has its place
 // on the lip, where the bed is smooth. They are broad, and air eats into them
 // from the sides until all but the heaviest have turned to cream.
-fn stainTongue(x:f32,release:f32,t:f32)->f32{
+fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
   let a=realGrain(vec2f(.83*x+37.,.23*release+11.))-.5;
   let b=realGrain(vec2f(2.1*x+.5*a.y+.3*a.z*t+83.,.55*release+47.))-.5;
   let c=realGrain(vec2f(5.7*x+.7*b.y+.5*b.z*t+9.,1.3*release+71.)).x-.5;
-  let lane=.5*a.x+.5*b.x+.2*c;
-  let worn=mix(-.55,.42-.42*g.stainForm.y,smoothstep(0.,.95,pow(t,.65)));
-  return smoothstep(-.12,.2,lane-worn);
+  // Smooth at the lip, and torn into threads where the air gets in.
+  let lane=.5*a.x+.5*b.x+.2*c-.16*clamp(fine,-1.5,1.5)*smoothstep(.06,.45,t);
+  let worn=mix(-.55,.52-.4*g.stainForm.y,smoothstep(0.,.8,pow(t,.65)));
+  return smoothstep(-.16,.24,lane-worn);
 }
 // Color shows where a sheet stops, so let it thin to nothing at its sides and
 // end in threads. Return the share of its water that is left, and its cover.
@@ -121,6 +122,25 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   // bend does with the light that enters it from above. Under the lip light
   // reaches the rock through the same water.
   let rough=.8*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-8.*water));
-  let glow=max(.3*turn,.42*rough*straight)*exp(-(.9+1.3*rough)*water*g.stain.rgb)*open;
+  let glow=max(.36*turn,.42*rough*straight)*exp(-(1.5+1.5*rough)*water*g.stain.rgb)*open;
   return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
+}
+
+// What stains such a river also makes its foam last. It leaves the foot of the
+// falls in rafts that drift off over the dark water, wear away and part.
+// at: metres in the plane of the pool. off: metres past the landing. foam: what
+// the pool has there. Return its cover with the rafts.
+fn stainRafts(at:vec2f,off:f32,foam:f32,pixel:f32)->f32{
+  let amount=g.stainForm.z*sat(1.2*g.raft.z)*sat(2.*g.fx.y);
+  if(amount<=0.||off<=0.){return foam;}
+  let way=vec2f(-g.impactAxis.y,g.impactAxis.x);
+  // Slow eddies hold their place in the pool and bend the rafts that pass.
+  let eddy=vec2f(noise(at*.45+7.),noise(at.yx*.45+31.))-.5;
+  let q=at-.28*g.cascadePhase.x*way+1.7*eddy;
+  let form=.53*noise(.42*q)+.29*noise(1.25*q+17.)+.18*noise(3.9*q+5.);
+  let away=smoothstep(.3,2.8,off);
+  let bar=mix(.32,.53,away)+.12*smoothstep(4.,13.,off);
+  let raft=smoothstep(bar-.015,bar+.025+pixel,form);
+  let crumbs=.5*smoothstep(bar-.1,bar,form)*smoothstep(.5,.7,noise(9.*q));
+  return mix(foam,max(foam*mix(1.,raft,away),max(raft,crumbs)*away),amount);
 }

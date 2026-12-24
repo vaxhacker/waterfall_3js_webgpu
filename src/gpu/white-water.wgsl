@@ -65,7 +65,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     // Stained water is one clear body with threads on it, smooth at the lip.
     side=stainSide(v.coords.x,t,fine);
     fine*=mix(1.,mix(.55,.12,roll),g.stainForm.z);
-    tongue=g.stainForm.z*stainTongue(v.source.y,release,t);
+    tongue=g.stainForm.z*stainTongue(v.source.y,release,t,fine);
     body*=(1.-mix(.45,.9,roll)*tongue)*side.x;
   }
   let depth=body*exp2(.6*fine)*select(1.,.5,veil);
@@ -95,6 +95,9 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     // They tear off below the lip, and not where the water still runs clear.
     if(veil){return WhiteBody(whiteFoam,share*side.y*(1.-.9*max(roll*g.stainForm.z,tongue)));}
     let sheet=stainSheet(body,depth,water*side.x*exp2(.5*level),tongue,roll,t,FOAM*front,FOAM*rear,stainGlow(light));
+    // The small streams beside the main one lie on it, and lines would show where
+    // they cut through it. Only their torn skins stay.
+    if(v.source.x>.5){side.y*=1.-g.stainForm.z;}
     let lit=sheet.body+mix(straight,1.,.8*g.stainForm.z*max(roll,.4*tongue))*side.x*gloss;
     if(g.brinkLight.z<=0.||g.detail.z>0.){
       let cover=1.-dot(sheet.clear,vec3f(.3,.6,.1))*smoothstep(.05,.3,t);

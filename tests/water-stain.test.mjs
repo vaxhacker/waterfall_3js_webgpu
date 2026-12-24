@@ -111,12 +111,22 @@ test('only water takes the stain, and other liquids thin it', () => {
   half.absorb.forEach((value, i) => { assert.ok(Math.abs(value - half.water * whole.absorb[i]) < 1e-9) })
 })
 
-test('Random leaves the stain as it is, so that a seed gives the scene it gave before', () => {
-  for (const wild of [false, true]) for (const stainTannin of [0, .7]) {
+test('Random takes the water of the scene it draws, and only Remix and a lock keep the stain', () => {
+  const roll = (stainTannin, options) => {
     let q = 7
-    const { settings } = m.randomScene({ ...m.preset(3), stainTannin }, { ...m.shuffleDefaults, seed: 7, wild }, () => (q = q * 48271 % 2147483647) / 2147483647)
-    for (const key of keys) assert.equal(settings[key], key === 'stainTannin' ? stainTannin : waterStain.defaults[key], `${key} ${wild}`)
+    const random = () => {
+      q = q * 48271 % 2147483647
+      return q / 2147483647
+    }
+    return m.randomScene({ ...m.preset(3), stainTannin }, { ...m.shuffleDefaults, seed: 7, ...options }, random).settings
   }
+  for (const wild of [false, true]) {
+    const plain = roll(0, { wild }), stained = roll(.7, { wild })
+    for (const key of keys) assert.equal(stained[key], waterStain.defaults[key], `${key} ${wild}`)
+    assert.deepEqual(stained, plain, 'a seed gives the same scene from either river')
+    assert.equal(roll(.7, { wild, locks: ['Water'] }).stainTannin, .7)
+  }
+  assert.equal(roll(.7, { remix: true, currentIndex: 3 }).stainTannin, .7)
 })
 
 test('the shaders get the stain last, and nothing else changes but the pigment of water', async () => {
