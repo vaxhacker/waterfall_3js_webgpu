@@ -158,9 +158,11 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   // Wet sandstone, darker than dry stone, with the beds showing as thin lines
   // that follow the lip.
   let bed=abs(fract(7.*lip+3.*coarse)-.5);
-  var stone=vec3f(.12,.1,.078)*mix(.3,1.6,coarse)*mix(.55,1.35,rough)*mix(.5,1.4,slab.z);
+  var stone=vec3f(.118,.112,.07)*mix(.3,1.6,coarse)*mix(.55,1.35,rough)*mix(.5,1.4,slab.z);
   stone*=mix(1.,.72+.5*smoothstep(.02,.2,bed),near*exp(-1.6*lip));
   stone*=mix(1.,mix(.35,1.,slab.w),near);
+  // Trees shade the stream in patches, and dark algae cover the stone there.
+  stone*=mix(.22,1.3,smoothstep(.32,.7,realGrain(vec2f(.46*x+31.,.24*d+3.)).w));
   // The ledge above keeps light from its foot. Its own lip is worn pale.
   stone*=1.-ledges*(.8*exp(-foot/.14)-.3*exp(-lip/.07));
   // The surface gathers sunlight into a loose net on the stone.
@@ -171,12 +173,12 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   let water=stainWater(stone,vec3f(0.),deep*(1.+1./max(.4,-into.y)),sun);
   // Trees and banks stand in the way of the low sky.
   let ray=reflect(-v,n);
-  let mirror=min(vec3f(2.),environment(vec3f(ray.x,abs(ray.y),ray.z),.24))*mix(.18,1.1,smoothstep(.06,.7,abs(ray.y)));
+  let mirror=min(vec3f(2.),environment(vec3f(ray.x,abs(ray.y),ray.z),.24))*mix(.18,1.35,smoothstep(.06,.6,abs(ray.y)));
   // The steep sides of the smallest waves catch the bright sky above the trees.
   let facet=realGrain(vec2f(17.*x+4.*ripples.x,9.*track.y+3.*ripples.y));
   let glint=near*smoothstep(.62,.95,facet.x*.75+.35*wrinkled+.16*ripples.y);
   let color=mix(water.bed*(.55+.45*sun)*(.1+.9*stainLight(sun))+water.body,mirror,min(.6,schlick(.02,sat(dot(v,n)))))+
-    .22*glint*skyTint()+min(vec3f(1.2),ggx(n,v,.11,.02)*sun*lightColor());
+    .3*glint*skyTint()+min(vec3f(1.2),ggx(n,v,.11,.02)*sun*lightColor());
   // Only where water goes over an edge does it catch air: a thin line, and a few
   // threads that trail from it.
   let past=stainSlab(x,d,pixel).y;
