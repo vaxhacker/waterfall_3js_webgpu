@@ -391,6 +391,110 @@ test('a value that an agent or Lisp names goes along, but not the liquid beside 
   }
 })
 
+// What an agent does with a tool counts like what a hand or a glide does.
+const use = (app, name, input) => m.agentTools.find((tool) => tool.name === name).run(app.shell.agentHost, input)
+/** What History has for the step it is at, where that is not what the screen shows. */
+const strays = (app) => {
+  const { history } = app, state = history.state(history.line.at, app.base)
+  return Object.keys(state).filter((key) => key !== 'lfoClock' && JSON.stringify(state[key]) !== JSON.stringify(app.base[key]))
+}
+const lately = (app, from) => app.history.trail(app.history.line.at).filter((id) => id > from).map((id) => app.history.step(id)).reverse()
+const inMorph = (mode, more = {}) => {
+  const tour = trial(m, { mode, ...more }), app = launch(m, { tour })
+  app.run(4.5)
+  assert.ok(app.track.active && app.tour.position === 0)
+  return { app, tour, from: app.history.line.at }
+}
+
+test('a slow change by an agent in a morph is one step, and goes on to its end with the tour', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const liquid of [undefined, 'Magma']) {
+    const { app, tour, from } = inMorph(mode), what = `${mode}${liquid ? ' with a liquid' : ''}`
+    use(app, 'change_settings', { settings: { flow: 17, ...(liquid ? { liquid } : {}) }, seconds: 2 })
+    assert.deepEqual([app.tour?.tour, app.track.active], [tour, true], `${what}: the tour goes on`)
+    app.run(1)
+    assert.ok(app.base.flow !== 17 && app.shell.agentHost.gliding.has('flow'), `${what}: it is on its way`)
+    const edits = lately(app, from).filter(({ kind }) => kind === 'edit')
+    assert.deepEqual([edits.length, edits[0].after.flow, edits[0].after.liquid], [1, app.base.flow, liquid], `${what}: one step`)
+    app.run(3)
+    const { settings: own } = tour.cues[1], { flow, liquid: shown, viscosity, density } = app.base
+    assert.deepEqual([app.tour.position, app.track.active, flow, shown, viscosity, density],
+      [1, false, 17, own.liquid, own.viscosity, own.density], `${what}: only what the agent moved is in the next scene`)
+    app.run(8)
+    assert.deepEqual([app.tour.position, app.base.flow], [2, tour.cues[2].settings.flow], `${what}: and the one after has its own`)
+    app.shell.stopTour(); app.update()
+    assert.deepEqual(strays(app), [], what)
+  }
+})
+
+test('the view that an agent resets in a morph stays in its scene', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const { app } = inMorph(mode, { more: { lensMm: 90, targetY: 3 } }), { app: twin } = inMorph(mode, { more: { lensMm: 90, targetY: 3 } })
+    use(app, 'do_action', { action: 'reset_view' })
+    app.update()
+    assert.notEqual(app.base.lensMm, twin.base.lensMm, mode)
+    app.run(4); twin.run(4)
+    assert.deepEqual([app.tour.position, app.track.active], [1, false], mode)
+    assert.deepEqual(m.difference(twin.base, app.base).after, {}, mode)
+  }
+})
+
+test('an agent takes back a slow change in a tour whole, and it does not go on', async () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const seconds of [1, 5]) {
+    const { app } = inMorph(mode), what = `${mode}, ${seconds} s`, flow = app.base.flow
+    use(app, 'change_settings', { settings: { mist: 91, wind: 3 }, seconds })
+    app.run(1.2)
+    const { history } = app, step = history.line.at
+    const { result } = await use(app, 'do_action', { action: 'undo' })
+    app.update()
+    assert.ok(result.startsWith('Undid'), `${what}: ${result}`)
+    assert.deepEqual([app.tour, app.shell.agentHost.gliding.size, strays(app)], [null, 0, []], what)
+    const { mist, wind } = history.step(step).before
+    assert.deepEqual([app.base.mist, app.base.wind], [mist, wind], `${what}: both are back`)
+    app.run(3)
+    assert.deepEqual([app.base.mist, app.base.wind], [mist, wind], `${what}: and stay`)
+    const again = await use(app, 'do_action', { action: 'redo' })
+    app.update()
+    assert.ok(again.result?.startsWith('Redid'), `${what}: ${JSON.stringify(again)}`)
+    assert.deepEqual([app.base.mist, app.base.wind, strays(app)], [history.step(step).after.mist, history.step(step).after.wind, []], what)
+    assert.ok(Number.isFinite(flow))
+  }
+})
+
+test('a slow change that waited for Photo still holds its setting', () => {
+  const { app } = inMorph('Soft morph'), holds = () => !!app.shell.drivers.above('tour')?.has('flow')
+  use(app, 'change_settings', { settings: { flow: 17 }, seconds: 3 })
+  app.run(0.5)
+  assert.equal(holds(), true)
+  const before = app.base.flow
+  Object.defineProperty(app.shell, 'photo', { value: { busy: true }, configurable: true })
+  for (let i = 0; i < 20; i++) app.tick(0.05)
+  assert.deepEqual([app.base.flow, holds()], [before, true])
+  delete app.shell.photo
+  app.run(0.5)
+  assert.ok(app.base.flow !== before && app.base.flow !== 17 && holds())
+  app.run(3)
+  assert.deepEqual([app.base.flow, holds()], [17, false])
+})
+
+test('a drag during a slow change is one step, and the slow change goes on in another', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const { app, from } = inMorph(mode, { hold: 4, out: 4, back: 4 })
+    use(app, 'change_settings', { settings: { mist: 91 }, seconds: 5 })
+    app.run(1)
+    const hand = app.grab('flow')
+    for (let i = 0; i < 20; i++) { hand.move(5 + i / 4); app.frame() }
+    hand.release()
+    const left = app.base.flow
+    app.run(1.5)
+    const edits = lately(app, from).filter(({ kind }) => kind === 'edit')
+    assert.deepEqual(edits.map(({ after }) => Object.keys(after).sort().join()), ['mist', 'flow,mist', 'mist'], mode)
+    assert.deepEqual([edits[1].after.flow, edits[2].after.mist], [left, app.base.mist], mode)
+    app.run(6)
+    app.shell.stopTour(); app.update()
+    assert.deepEqual([app.base.mist, app.base.flow, strays(app)], [91, left, []], mode)
+  }
+})
+
 // Found by the random runs: a macro moved the sensor, and the focal length on the way was another one.
 test('a lens without a length of its own keeps its angle of view when the sensor goes along', () => {
   const app = launch(m, { tour: trial(m, { own: { lensMm: [110, 0, 0], fov: [46, 54, 54], sensor: [24, 24, 24] } }) })
