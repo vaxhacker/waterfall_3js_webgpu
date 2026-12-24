@@ -9,7 +9,8 @@ const { outputFiles } = await build({
       export * from './src/sim/deer'
       export * from './src/sim/placed-deer'
       export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
-      export { preset, presets } from './src/sim/settings'
+      export { controls, preset, presets } from './src/sim/settings'
+      export { morph } from './src/sim/slides'
       export { deerMotion } from './src/gpu/deer-motion'
       export { strideOf, walk } from './src/gpu/deer-gait'
       export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
@@ -283,6 +284,26 @@ function herdIn(name, placed, patch = {}) {
     return { tall, points: spots.flatMap(({ x, z, heading }) => [-.42, 0, .42].map((at) => [x + at * tall * Math.sin(heading), z + at * tall * Math.cos(heading)])) }
   }) }
 }
+
+test('while one scene changes into another, every deer stays where it is or walks on', () => {
+  const from = { ...m.preset(at), deer: r.writeDeer([doe, { ...doe, stance: 'Walking', x: -4.6, z: 4 }]) }, to = m.preset(m.presets.findIndex(({ name }) => name === 'Lunar Falls')), { terrain } = m.landscapes.read(from)
+  const walker = r.herdOf(from, terrain)[1], start = Array.from({ length: 60 }, (_, i) => i).find((time) => {
+    const { x, z } = r.deerMotion(walker, from, time)
+    return Math.hypot(x - walker.x, z - walker.z) > .5
+  })
+  assert.ok(start, 'nobody is on its way')
+  for (const key of Object.keys(r.deer.defaults)) for (const ends of [[1, 2], [2, 1]]) {
+    const [a, b] = ends.map((end) => r.controls[key][end]), herd = r.herdOf({ ...from, [key]: a }, terrain)
+    let was
+    for (let i = 0; i <= 90; i++) {
+      const s = r.morph({ ...from, [key]: a }, { ...to, [key]: b }, i / 91, false)
+      if (i % 30 === 1) assert.deepEqual(r.herdOf(s, terrain).map(({ x, z }) => [x, z]), herd.map(({ x, z }) => [x, z]), `${key}: the herd is placed again`)
+      const now = herd.map((deer) => r.deerMotion(deer, s, start + i / 60))
+      for (const [id, { x, z }] of was?.entries() ?? []) assert.ok(Math.hypot(now[id].x - x, now[id].z - z) < .03, `${key} from ${a} to ${b}: deer ${id} jumps ${Math.hypot(now[id].x - x, now[id].z - z).toFixed(2)} m`)
+      was = now
+    }
+  }
+})
 
 test('nobody stands in the way of a walking deer, whoever came first', () => {
   let walks = 0
