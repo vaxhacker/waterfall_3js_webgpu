@@ -109,6 +109,7 @@ import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
 import { inBlocks } from '../sim/long-clock'
+import { pulsePlaces } from '../sim/cascade'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
@@ -1408,11 +1409,10 @@ export class Renderer {
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
     const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
-    const layerShifts = new Float32Array(40)
-    layerShifts.set(clock.followLayers(s, photographic(s), {
+    const { shifts, places, pool } = clock.followLayers(s, photographic(s), {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
-    }))
+    })
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
@@ -2039,7 +2039,12 @@ export class Renderer {
         ...cityService,
         ...waterLightUniforms(s, orbit?.star),
         ...metalUniforms(transit[1]!, fallPace[0]!, metal),
-        ...layerShifts,
+        ...inBlocks(camera.pictureTime),
+        ...shifts, 0, 0,
+        ...places,
+        ...pool,
+        ...sim.swell.turns(s, camera.pictureTime),
+        ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
         s.macroVignette,

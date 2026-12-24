@@ -65,8 +65,15 @@ const follows = (text, before, beads = 'x') => {
 
 // The sheet gets the threads, the streaks and the neon light of its pixels as numbers.
 const silver = ['fallingSheet', 'silverSection', 'silverAt', 'silverCord', 'silverFoot', 'silverDrift', 'silverWidth', 'neonFalls']
-const strays = (texts) => Object.entries(texts).flatMap(([file, text]) => silver.flatMap((name) => calls(text, name)
-  .filter(({ args, before }) => follows(args, before).water).map(({ args }) => `${file}: ${name}(${args})`)))
+const strays = (texts) => Object.entries(texts).flatMap(([file, text]) => [
+  ...silver.flatMap((name) => calls(text, name).filter(({ args, before }) => follows(args, before).water).map(({ args }) => `${file}: ${name}(${args})`)),
+  ...threads(text).filter((time) => follows(time, '').water).map((time) => `${file}: sheetTime, ${time}`),
+])
+/** The clock that the sheet starts from where it is drawn in threads. */
+const threads = (text) => {
+  const start = text.indexOf('fn sheetTime(')
+  return start < 0 ? [] : [inside(text, text.indexOf('{', start)).match(/var folds=([^;]*);/)[1]]
+}
 
 test('no bead, foot or wake of liquid metal counts from the clock of the water', () => {
   assert.deepEqual(strays(files), [])

@@ -70,8 +70,19 @@ fn pondHue(angle:f32)->vec3f{
 fn frogLength(seed:f32)->f32{
   return g.pondFrog.x*(.91+.19*hash(35.*seed));
 }
-// Fine wrinkles of the pool, shared with the flames that ride its crust.
-fn ripples(p:vec2f)->f32 {return drivenRipples(driftResting(p));}
-fn drivenRipples(p:DriftCells)->f32 {
-  return driftNoise(p)*0.57+driftNoise(driftMoved(driftScaled(p,vec2f(2.3)),vec2f(11.2)))*0.27+driftNoise(driftScaled(p,vec2f(5.1)))*0.16;
+// The patterns that every pixel of the pool looks up. As for the falls in common.wgsl,
+// the processor hands over how far the current has carried each of them. What only
+// few pools have starts from the wrinkles and scales them by one or two decimals.
+const WRINKLES=0u; const CROSS_WRINKLES=1u; const CHURN=2u; const BUBBLING=3u; const RAFTS=4u; const FOAM_CELLS=5u; const GLINTS=6u;
+fn onCurrent(p:vec2f,pattern:u32)->vec2f{
+  let pair=g.poolPlaces[pattern/2u];
+  return p+select(pair.xy,pair.zw,(pattern&1u)==1u);
+}
+// Fine wrinkles of the pool, and a second train of them across the first. The flames
+// on lava ride its crust, so they count them the same way. In quarters of a metre.
+fn ripples(p:vec2f)->f32 {
+  return noise(p)*0.57+noise(p*2.3+11.2)*0.27+noise(p*5.1)*0.16;
+}
+fn poolWrinkles(at:vec2f)->vec2f{
+  return vec2f(ripples(onCurrent(at,WRINKLES)),ripples(onCurrent(at.yx*1.3,CROSS_WRINKLES)))-.5;
 }

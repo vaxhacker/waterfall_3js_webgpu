@@ -8,21 +8,26 @@ import { syrupShare } from './syrup'
  * at the lip and the time of the scene. */
 const names = ['flights', 'seconds', 'beads', 'splash', 'lip', 'scene'] as const
 export type FallClocks = Record<(typeof names)[number], number>
+/** How much of each clock a layer counts. */
+type Rates = Partial<FallClocks>
+const times = (rates: Rates, by: number) =>
+  Object.fromEntries(Object.entries(rates).map(([name, rate]) => [name, rate * by])) as Rates
 
-/** How much of each clock a layer counts. `within` names the layer that the
+/** A layer whose clock the shader works with. `within` names the layer that the
  * shader starts from, and `by` its factor there. The pool counts up. In the
  * sheet, a place is where the water is, less what has gone by. */
-interface Layer { rates: Partial<FallClocks>, by: number, within?: string | undefined, up: boolean }
-const layer = (rates: Partial<FallClocks>, by = 1, within?: string, up = false): Layer => ({ rates, by, within, up })
-const times = (rates: Partial<FallClocks>, by: number) =>
-  Object.fromEntries(Object.entries(rates).map(([name, rate]) => [name, rate * by])) as Partial<FallClocks>
+interface Layer { rates: Rates, by: number, within?: string | undefined, up: boolean }
+const layer = (rates: Rates, by = 1, within?: string, up = false): Layer => ({ rates, by, within, up })
+
+/** One size of the clumps against the next. */
+const clumpMarks = 2 ** 1.0704
 
 /** Layers of the water that a setting makes faster or slower: the larger the
  * folds, the fewer of them pass. The place of a fold is how far it has come, a
  * sum over the time of the scene. The setting times the clock is another place,
  * and in a scene that was open for a day the smallest move of the setting would
  * throw thousands of folds past. The shader cannot look back, so the sums are
- * made here. The order is that of the names in common.wgsl. */
+ * made here. The order of `shader` is that of the names in common.wgsl. */
 export function waterLayers(s: Settings, photoreal: boolean) {
   const syrup = syrupShare(s), thick = Math.log10(1 + s.viscosity), size = s.fallScale
   // The threads of a photographed sheet are drawn in flights, all else in seconds.
@@ -30,59 +35,144 @@ export function waterLayers(s: Settings, photoreal: boolean) {
   const mesh = { seconds: 1 - syrup, flights: 1.61 * syrup }
   const sheet = threads ? { beads: 1.18 * (1 - syrup), flights: 1.61 * syrup } : mesh
   const travel = s.travel * s.eddies / (1 + .57 * thick)
-  const pool = { scene: travel * (1 - syrup), splash: 1.61 * travel * syrup }, current = .49 + 3.9 * s.current
+  const pool = { scene: travel * (1 - syrup), splash: 1.61 * travel * syrup }
   const on = (name: 'mesh' | 'sheet', by: number) => layer(times(name === 'mesh' ? mesh : sheet, by), by, name)
-  return {
+  const crust = 2 ** ((50 - s.magmaPlate) / 32)
+  const shader = {
     mesh: layer(mesh),
     meshFolds: on('mesh', 1 / size),
     meshBends: on('mesh', 1 / Math.max(.49, size)),
     meshWave: on('mesh', 7 + 4 / (1 + .64 * thick)),
     sheet: layer(sheet),
-    folds: on('sheet', 1 / size),
-    packets: layer(times(sheet, 1 / size / s.cellScale), 1 / s.cellScale, 'folds'),
-    clumps: on('sheet', 1 / s.frothSize),
     gas: on('sheet', .27 / Math.max(.0003, s.syrupBubble * .001)),
-    crust: on('sheet', 2 ** ((50 - s.magmaPlate) / 32)),
+    crust: on('sheet', crust),
     grit: on('sheet', 1 / s.sandGrain),
-    ridges: layer({ flights: 1 / Math.max(.57, size) }, 1 / Math.max(.57, size)),
-    combs: layer({ flights: 1 / Math.max(.62, Math.sqrt(size)) }, 1 / Math.max(.62, Math.sqrt(size))),
     coils: layer({ flights: s.syrupCoils }, s.syrupCoils),
     meltClumps: layer({ seconds: 1 / s.frothSize }, 1 / s.frothSize),
-    meltCrust: layer({ seconds: 2 ** ((50 - s.magmaPlate) / 32) }, 2 ** ((50 - s.magmaPlate) / 32)),
-    pool: layer(pool, 1, undefined, true),
-    current: layer(times(pool, current), current, 'pool', true),
+    meltCrust: layer({ seconds: crust }, crust),
     rings: layer({ lip: s.foamDrift }, s.foamDrift, undefined, true),
+    lava: layer({ scene: s.fluidity }, s.fluidity, undefined, true),
   }
+  // Which of the fixed sizes the clumps of a tall fall have, see realOctave in real-shape.wgsl.
+  const height = Math.min(500, Math.max(6.4, s.realHeight))
+  const clumps = Math.floor(.5 + .9343 * Math.log2((height / 60) ** .3 / s.realClumpSize))
+  /** Layers that every pixel looks up, see `sheetPatterns` and `poolPatterns`. */
+  const pixels = {
+    water: { flights: 1 },
+    sheet,
+    clumps: times(sheet, 1 / s.frothSize),
+    folds: times(sheet, 1 / size),
+    packets: times(sheet, 1 / size / s.cellScale),
+    combs: { flights: 1 / Math.max(.62, Math.sqrt(size)) },
+    ridges: { flights: 1 / Math.max(.57, size) },
+    marks: { flights: clumpMarks ** clumps },
+    pool,
+    current: times(pool, .49 + 3.9 * s.current),
+  } satisfies Record<string, Rates>
+  return { shader, pixels, clumps }
 }
-export type WaterLayer = keyof ReturnType<typeof waterLayers>
+export type WaterLayers = ReturnType<typeof waterLayers>
+
+/** The patterns of the falling sheet, each with its layer and with how many cells
+ * of the noise pass in one unit of it. The numbers are those of the shaders, and
+ * tests/layer-clocks.test.mjs compares them. The order is that of the names in
+ * common.wgsl. A pixel looks up some twenty of them, so it gets each place ready. */
+export const sheetPatterns = {
+  swirl: ['sheet', 1.74 * 1.94],
+  strands: ['sheet', 1.74 * 2.54],
+  fine: ['sheet', 1.74 * 7.75],
+  lumps: ['sheet', 1.74 * 1.04],
+  striae: ['sheet', 1.74 * .8],
+  wisps: ['sheet', 1.74 * 3.2],
+  front: ['clumps', 1.74 * 4.62],
+  turbulence: ['clumps', 1.74 * 4.62 * 1.82],
+  bubbles: ['clumps', 1.74 * 4.62 * 3.11],
+  face: ['folds', 1.74 * 3.84],
+  pockets: ['folds', 1.74 * 3.84 * 1.54],
+  filaments: ['folds', 1.74 * 3.84 * 2.41],
+  granules: ['folds', 1.74 * 3.84 * 12],
+  airCells: ['folds', 1.74 * 3.84 * 9.7],
+  needles: ['folds', 1.74 * 3.84 * 1.38],
+  eddies: ['packets', 1.74 * 3.84 * 2.13],
+  comb: ['combs', 3.18],
+  ridge: ['ridges', 5.26],
+  ridgeCurl: ['ridges', 5.26 * 1.94],
+  beading: ['water', 61],
+  braids: ['water', 61 * 3.14],
+  drifts: ['water', 6.5],
+  column: ['water', .23],
+  columnEdges: ['water', .41],
+  lanes: ['water', 1.9],
+  laneThreads: ['water', 4.3],
+  frays: ['water', 111],
+  bundles: ['water', 13],
+  largeClumps: ['marks', 28],
+  smallClumps: ['marks', 28 * clumpMarks],
+} as const satisfies Record<string, readonly [layer: keyof WaterLayers['pixels'], cells: number]>
+/** The noise repeats after 512 cells. Finer copies of it that a pattern adds have
+ * two decimals in their scale, so all of them come round again after this many. */
+export const patternRound = 51200
+
+/** The same for the pool. While the water, and the current down it, go one unit
+ * each, so many cells of a pattern pass across the pool and so many down it. */
+const wrinkled = (by: number) => [[.33 * by, 0], [0, -by]] as const
+export const poolPatterns = {
+  wrinkles: wrinkled(1),
+  crossWrinkles: [[.7, -1.3], [.7 + 1.3 * .33, 0]],
+  churn: wrinkled(1.3),
+  bubbling: wrinkled(5.3),
+  rafts: wrinkled(2.57),
+  foamCells: wrinkled(6.5),
+  glints: [[-1.8, 0], [-1.8, 0]],
+} as const satisfies Record<string, readonly (readonly [water: number, current: number])[]>
+const withoutRounds = (place: number) => place - patternRound * Math.round(place / patternRound)
 
 /** The sums, for one picture after the other. */
 export class LayerClocks {
-  private before?: { layers: Record<WaterLayer, Layer>, clocks: FallClocks }
+  private before?: { rates: Record<string, Rates>, clocks: FallClocks }
   /** How far each layer is from its setting times its clock. It stays at zero
    * until a setting moves, and a scene that nobody touches looks as it did. */
-  private apart: Partial<Record<string, number>> = {}
-  /** Two numbers for each layer: what the shader has to add to the place it
-   * works out, over whole blocks of 512, and those blocks. It has already taken
-   * off what the clocks and the layer before it are over their own blocks. */
-  follow(layers: Record<WaterLayer, Layer>, clocks: FallClocks) {
-    const { before } = this, over: Partial<Record<string, number>> = {}, apart: Partial<Record<string, number>> = {}
-    this.before = { layers, clocks }
-    const shifts = Object.entries(layers).flatMap(([name, { rates, by, within, up }]) => {
-      let off = this.apart[name] ?? 0, whole = 0
+  private apart: Record<string, number> = {}
+  /** What the shaders get, for the layers and for the patterns. A layer has two
+   * numbers: what the shader has to add to the place it works out, over whole
+   * blocks of 512, and those blocks. It has already taken off what the clocks and
+   * the layer before it are over their own blocks. A pattern has its place. */
+  follow({ shader, pixels, clumps }: WaterLayers, clocks: FallClocks) {
+    const { before, apart: past } = this
+    const rates: Record<string, Rates> = {}, apart: Record<string, number> = {}, over: Record<string, number> = {}
+    const keep = (name: string, now: Rates) => {
+      let off = past[name] ?? 0
       for (const clock of names) {
-        const rate = rates[clock] ?? 0, last = before?.layers[name as WaterLayer].rates[clock] ?? 0
+        const rate = now[clock] ?? 0, last = before?.rates[name]?.[clock] ?? 0
         if (before && rate !== last) off -= (rate - last) * before.clocks[clock]
-        if (rate) whole += rate * clockBlock * inBlocks(clocks[clock])[1]
       }
+      rates[name] = now
       apart[name] = off
+      return off
+    }
+    const shifts = Object.entries(shader).flatMap(([name, { rates: own, by, within, up }]) => {
+      let whole = 0
+      for (const clock of names) if (own[clock]) whole += own[clock] * clockBlock * inBlocks(clocks[clock])[1]
       const taken = within ? by * over[within]! : 0
-      const [rest, blocks] = inBlocks(off + whole - taken)
+      const [rest, blocks] = inBlocks(keep(name, own) + whole - taken)
       over[name] = taken + rest
       return up ? [rest, blocks] : [-rest, -blocks]
     })
+    const come = Object.fromEntries(Object.entries(pixels).map(([name, own]: [string, Rates]) => {
+      // Clumps change in steps, and the small ones of one step are the large ones of
+      // the next. Both have to be in the same place then, so they get no sum.
+      let place = name === 'marks' ? 0 : keep(`pixels ${name}`, own)
+      for (const clock of names) if (own[clock]) place += own[clock] * clocks[clock]
+      return [name, place]
+    }))
+    const places = Object.values(sheetPatterns).map(([name, cells]) => {
+      return withoutRounds(-cells * come[name]!)
+    })
+    const pool = Object.values(poolPatterns).flatMap((pattern) => pattern.map(([water, current]) => withoutRounds(water * come.pool! + current * come.current!)))
+    this.before = { rates, clocks }
     this.apart = apart
-    return shifts
+    // Where the bends of the current start over, twice in a unit of its water.
+    return { shifts, places: [...places, clumps, 0], pool: [...pool, .5 * come.pool! % 1, 0] }
   }
   fork() {
     return Object.assign(new LayerClocks(), this)

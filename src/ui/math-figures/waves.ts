@@ -15,7 +15,7 @@ const pool: MathFigure = {
   note: () => 'Four swells added up. Drag sideways to shift them.',
   draw(pen, frame) {
     const rows = 26, columns = 72, top = bound(frame)
-    const rise = pen.height * 0.13, field = swellField(frame.s, frame.t)
+    const rise = pen.height * 0.13, field = swellField(frame.s, frame.t, frame.swell)
     for (const row of steps(rows)) {
       const near = row / (rows - 1)
       const half = pen.width * (0.3 + 0.24 * near)
@@ -48,10 +48,10 @@ const section: MathFigure = {
     const top = bound(frame) * 100
     const chart = pen.chart({ from: 0, to: 12 }, { from: -top * 1.05, to: top * 1.05 }, { x: 'm', y: 'cm' })
     const one = (i: number) => (x: number) => {
-      const term = swellTerms(frame.s, frame.t, x)[i]!
+      const term = swellTerms(frame.s, frame.t, x, 0, frame.swell)[i]!
       return 100 * term.size * Math.sin(term.angle)
     }
-    const field = swellField(frame.s, frame.t), sum = (x: number) => 100 * field(x, 0)
+    const field = swellField(frame.s, frame.t, frame.swell), sum = (x: number) => 100 * field(x, 0)
     names.forEach((_, i) => { chart.curve(one(i), plotInk.series[i]!, { width: 1 }) })
     chart.curve(sum, plotInk.text, { width: 2.2, count: 160 })
     pen.legend(names.map((name, i) => [name, plotInk.series[i]!] as const))
@@ -62,15 +62,15 @@ const section: MathFigure = {
 /** Arrows joined tip to tail. The height of the last tip is the swell. */
 const arrows: MathFigure = {
   id: 'arrows', name: 'Four arrows make the wave',
-  note: ({ s, t }) => `At the pool’s center: ${show(100 * swellSum(swellTerms(s, t)), 2)} cm`,
+  note: ({ s, t, swell }) => `At the pool’s center: ${show(100 * swellSum(swellTerms(s, t, 0, 0, swell)), 2)} cm`,
   height: 150,
-  draw(pen, { s, t }) {
+  draw(pen, { s, t, swell }) {
     const total = Math.max(1e-6, swellTerms(s, t).reduce((sum, { size }) => sum + size, 0))
     const middle = pen.height / 2 + 5, scale = (pen.height / 2 - 20) / total
     let tip: Point = { x: pen.height / 2 + 4, y: middle }
     const start = pen.height + 14
     pen.line([{ x: 8, y: middle }, { x: pen.width - 8, y: middle }], plotInk.axis, 1)
-    const chain = swellTerms(s, t).map((term, i) => {
+    const chain = swellTerms(s, t, 0, 0, swell).map((term, i) => {
       const from = tip, size = term.size * scale
       tip = { x: from.x + size * Math.cos(term.angle), y: from.y - size * Math.sin(term.angle) }
       pen.ring(from, size, plotInk.axis)
@@ -80,7 +80,7 @@ const arrows: MathFigure = {
     const seconds = 6
     const past = steps(121).map((i): Point => ({
       x: start + ((pen.width - 26 - start) * i) / 120,
-      y: middle - scale * swellSum(swellTerms(s, t - (seconds * i) / 120)),
+      y: middle - scale * swellSum(swellTerms(s, t - (seconds * i) / 120, 0, 0, swell)),
     }))
     pen.line([tip, past[0]!], plotInk.quiet, 1, [2, 3])
     pen.line(past, plotInk.text)

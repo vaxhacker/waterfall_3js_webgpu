@@ -36,5 +36,5 @@ export const freeMetal: MetalTrail = { behind: 0, late: 0, held: 0 }
  * then never flown further than the water, and are as exact as it is. */
 export function metalUniforms(cycles: number, seconds: number, { behind, late, held }: MetalTrail) {
   const [flights, whole] = inBlocks(cycles - behind), [over, blocks] = inBlocks(seconds - late)
-  return [flights, held, over, 0, whole, blocks, 0, 0]
+  return [flights, held, over, 0, whole, blocks]
 }

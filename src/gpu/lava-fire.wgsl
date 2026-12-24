@@ -56,12 +56,12 @@ fn poolVent(i:u32,time:f32)->Vent{
   let start=vec2f(-7.9,-4.1);
   let r=vec3f(hash(f32(i)+.37),hash(f32(i)+611.),hash(f32(i)+1307.));
   let at=(vec2f(f32(i%48u),f32(i/48u))+r.xy)/cells;
-  let drift=vec2f(.032,.16)*time*g.cascade.x;
+  let drift=lavaDrift(time-g.eye.w);
   let u=fract(at+drift/area);
   var xz=start+u*area;
   var vent=Vent(vec3f(xz.x,0.,xz.y),0.,0.,r.z,vec2f(0.));
   let rim=smoothstep(0.,.05,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));
-  let stream=sqrt(arrivalFlow(1.)*flowPulse(fallSeconds(-g.fallPace.z))/10.5);
+  let stream=sqrt(arrivalFlow(1.)*flowPulse(-g.fallPace.z)/10.5);
   let q=landing(xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   vent.fresh=exp(-.48*dot(q,q))*sat(stream*2.);
   let gas=gasLeft(xz-drift,r.z,time,.24*vent.fresh)*rim;
@@ -75,9 +75,7 @@ fn poolVent(i:u32,time:f32)->Vent{
   vent.fuel=gas*seamFire(lavaCrust(rock*g.caldera.z+seam.xy,run,.008),r.z);
   vent.seam=seam.zw;
   // The pool wrinkles its crust. Step onto the seam where it is drawn.
-  let flow=g.eye.w*g.waves.y*g.pattern.w/(1.+g.fluid.y*.57);
-  let wave=xz*4.-flow*vec2f(-.33,.49+g.river.x*3.9);
-  xz-=(vec2f(ripples(wave),ripples(wave.yx*1.3+flow*.7))-.5)*(.31/1.45);
+  xz-=poolWrinkles(xz*4.)*(.31/1.45);
   vent.p=vec3f(xz.x,floatingSurface(xz).x,xz.y);
   return vent;
 }
@@ -112,17 +110,17 @@ fn fallsVent(i:u32,time:f32)->Vent{
   // The same warped material coordinates as the shaded sheet.
   let track=mix(body.p.x,body.source.y,g.fallShape.x);
   let uv=FallCells(track*5.,clockPaced(foldClock(body.clock),1.74));
-  let front=flowNoise(fallMoved(layerScaled(fallScaled(uv,vec2f(.53,4.62)),1./g.entrain.z,MELT_CLUMPS),vec2f(.42*t,t)));
-  let swirl=flowNoise(fallMoved(fallScaled(uv,vec2f(.92,1.94)),vec2f(t,t*3.+.73*front)));
+  let front=flowNoise(fallAtOctaves(fallMoved(layerScaled(fallScaled(uv,vec2f(.53,4.62)),1./g.entrain.z,MELT_CLUMPS),vec2f(.42*t,t))));
+  let swirl=flowNoise(fallAtOctaves(fallMoved(fallScaled(uv,vec2f(.92,1.94)),vec2f(t,t*3.+.73*front))));
   let visc=1./(1.+g.fluid.y*.64);
   let curl=g.striae.w*visc;
   let bend=(swirl-.5)*(.84+.67*t)+curl*(front-.5)*(.36+1.38*t);
   let q=fallMoved(uv,vec2f(bend*visc,curl*.13*(front-.5)));
-  let gas=gasLeft(vec2f(track,2.*r.y),r.z,time,.1+.1*t)*ends*sat(3.*flowPulse(releasePulse(body.clock)));
+  let gas=gasLeft(vec2f(track,2.*r.y),r.z,time,.1+.1*t)*ends*sat(3.*releasePulse(body.clock));
   if(gas<.02){return vent;}
-  let strands=thread(fallScaled(q,vec2f(4.86*g.striae.x,2.54)),0.);
-  let clump=flowNoise(fallMoved(fallScaled(q,vec2f(1.07,1.04)),vec2f(front*.73)));
-  let streak=smoothstep(.25,.61,stillNoise(vec2f(track*3.1+t*.23+.46*front,8.5)));
+  let strands=thread(fallAtOctaves(fallScaled(q,vec2f(4.86*g.striae.x,2.54))),0.);
+  let clump=flowNoise(fallAtOctaves(fallMoved(fallScaled(q,vec2f(1.07,1.04)),vec2f(front*.73))));
+  let streak=smoothstep(.25,.61,flowNoise(vec2f(track*3.1+t*.23+.46*front,8.5)));
   let sheet=sat((clump*.48+strands*.52-.29)*4.9)*(.33+streak*.67)*ribbonCoverage(x,t,vec3f(front,swirl,strands));
   let side=select(1.,g.entrain.w*(1.-g.fallShape.x*g.fallPath.w),slot>0u);
   // Seams pass quickly here. They feed the flame and do not switch it.
@@ -267,7 +265,7 @@ fn lavaSpark(id:u32,i:u32)->LavaFlame{
   var speed=vec3f(0.);
   var power=1.;
   if(spatter){
-    let stream=sqrt(arrivalFlow(1.)*flowPulse(fallSeconds(-g.fallPace.z))/10.5);
+    let stream=sqrt(arrivalFlow(1.)*flowPulse(-g.fallPace.z)/10.5);
     let along=(2.*throwSeed-1.)*landingRadius(stream,g.ice.x,g.impactSpan);
     let reach=mix(g.impactAxis.w*(1.48+.75*stream),3.02,g.impactSpan.w);
     start=vec3f(-.53+.38*g.jetFlight.x+g.impactAxis.x*along,poolStage()+.03,-3.14+reach+g.impactAxis.y*along);

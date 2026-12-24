@@ -34,7 +34,7 @@ fn realTallness(height:f32)->f32{return sat(.31*log2(max(6.4,height)/6.4));}
 // marks per metre against the first, and the share of the finer one.
 fn realOctave(form:vec2f)->vec3f{
   let at=.5+.9343*log2(pow(clamp(form.x,6.4,500.)/60.,.3)/form.y);
-  let k=floor(at);
+  let k=g.patterns[7].z; // floor(at), as the processor counts the clumps that have passed
   return vec3f(k,exp2(1.0704*k),at-k);
 }
 fn realGrain(p:vec2f)->vec4f{
@@ -43,21 +43,21 @@ fn realGrain(p:vec2f)->vec4f{
   return textureSampleLevel(grain,linear,(cell+.5+f*f*(3.-2.*f))/512.,0.);
 }
 // Slow wander of the water and its patchiness, shared by everything below.
-fn realDrift(track:f32,release:Fallen)->vec4f{
-  return realGrain(vec2f(1.9*track+2.,clockCells(release,6.5,9.)))-.5;
+fn realDrift(track:f32,run:f32)->vec4f{
+  return realGrain(carried(vec2f(1.9*track+2.,6.5*run+9.),DRIFTS))-.5;
 }
 // Columns and strands keep their place on the lip, where stones part the
 // river. They waver on the way down and change over several flights. Return
 // the broad columns and the finer strands inside them, centred on zero.
-fn realColumn(x:f32,release:Fallen,drift:vec4f)->vec3f{
-  let a=realGrain(vec2f(1.31*x+.14*drift.x+61.,clockCells(release,.23,5.)))-.5;
-  let b=realGrain(vec2f(3.17*x+.7*a.y+.3*drift.x+9.,clockCells(release,.41,29.))).g-.5;
+fn realColumn(x:f32,run:f32,drift:vec4f)->vec3f{
+  let a=realGrain(carried(vec2f(1.31*x+.14*drift.x+61.,.23*run+5.),COLUMN))-.5;
+  let b=realGrain(carried(vec2f(3.17*x+.7*a.y+.3*drift.x+9.,.41*run+29.),COLUMN_EDGES)).g-.5;
   return vec3f(.62*a.x+.38*b,a.yz);
 }
-fn realLane(x:f32,release:Fallen,drift:vec4f)->vec2f{
-  let column=realColumn(x,release,drift);
-  let c=realGrain(vec2f(7.9*x+.6*column.z+.8*drift.y+23.,clockCells(release,1.9,3.))).b-.5;
-  let d=realGrain(vec2f(18.7*x+.9*column.y+1.7*drift.y+71.,clockCells(release,4.3,41.))).a-.5;
+fn realLane(x:f32,run:f32,drift:vec4f)->vec2f{
+  let column=realColumn(x,run,drift);
+  let c=realGrain(carried(vec2f(7.9*x+.6*column.z+.8*drift.y+23.,1.9*run+3.),LANES)).b-.5;
+  let d=realGrain(carried(vec2f(18.7*x+.9*column.y+1.7*drift.y+71.,4.3*run+41.),LANE_THREADS)).a-.5;
   return vec2f(column.x,(.62*c+.3*d)*(1.+1.6*drift.z));
 }
 // One line of falling water. Its strength steps from node to node along the
@@ -77,8 +77,7 @@ fn realLine(column:f32,at:f32,crisp:f32)->vec2f{
 }
 // Two neighbouring lines, each led by its rounded middle. Return the strength
 // above its mean and the drop in strength toward the water below.
-fn realRank(along:FallCells,seed:f32,lead:f32,crisp:f32)->vec2f{
-  let p=fallAt(along);
+fn realRank(p:vec2f,seed:f32,lead:f32,crisp:f32)->vec2f{
   let x=p.x-.5;
   let i=floor(x);
   let f=x-i;
@@ -94,27 +93,26 @@ fn realKeep(cells:f32)->f32{return 1.-smoothstep(.3,1.15,cells);}
 // Finer ones would flicker instead of falling. In flights.
 fn realShutter()->f32{return 1./(180.*g.physics.z);}
 
-// Metres along the lip, release phase and age in flights. Pixel is the width
+// Metres along the lip, flights from it and age in flights. Pixel is the width
 // of a pixel in metres and the shutter. Weights are strands, columns and
 // clumps. Form is the height to suggest in metres and the clump size.
-fn realWater(track:f32,release:Fallen,age:f32,pixel:vec2f,weights:vec3f,form:vec2f)->RealWater{
+fn realWater(track:f32,run:f32,age:f32,pixel:vec2f,weights:vec3f,form:vec2f)->RealWater{
   let stage=realStage(age,form.x);
   let tall=realTallness(form.x);
   let size=realOctave(form);
   // One flight of release phase spans 12.8 t metres here.
   let blur=max(pixel.x/(12.8*max(.05,age)),pixel.y);
-  let drift=realDrift(track,release);
-  let still=realLane(track,release,drift);
+  let drift=realDrift(track,run);
+  let still=realLane(track,run,drift);
   let patches=drift.wz+.5;
-  let fray=(realGrain(vec2f(23.*track+4.,clockCells(release,111.,19.)))-.5)*realKeep(max(23.*pixel.x,111.*blur));
+  let fray=(realGrain(carried(vec2f(23.*track+4.,111.*run+19.),FRAYS))-.5)*realKeep(max(23.*pixel.x,111.*blur));
   // Bundles of strands run ahead and give each front round lobes. The folds
   // of the noise point up, into the notches between them. A lobe deeper than
   // its width turns into a fang, so the shifts stay small.
   let sway=.3*drift.x*age*age;
-  let strand=2.*realGrain(vec2f(17.*track+31.+2.*sway,clockCells(release,13.,7.))).r-1.;
+  let strand=2.*realGrain(carried(vec2f(17.*track+31.+2.*sway,13.*run+7.),BUNDLES)).r-1.;
   let lobe=stage*(sqrt(strand*strand+.025)-.35);
-  let at=FallCells(track+sway+.05*stage*fray.x,
-    clockLater(clockLater(clockLater(release,.013*stage*fray.y),.027*drift.y),-.015*lobe/exp2(1.0704*(size.x+size.z))));
+  let at=vec2f(track+sway+.05*stage*fray.x,run+.013*stage*fray.y+.027*drift.y-.015*lobe/exp2(1.0704*(size.x+size.z)));
   let lead=stage*(.15+.7*patches.x);
   let crisp=mix(1.,.1+.5*patches.y,stage);
   // Two octaves of clumps. Each leads in patches of its own, so sizes stay
@@ -127,7 +125,7 @@ fn realWater(track:f32,release:Fallen,age:f32,pixel:vec2f,weights:vec3f,form:vec
     *smoothstep(vec2f(.075,0.)+.075*size.z,vec2f(.7,.6)+.1*size.z,vec2f(stage))
     *mix(vec2f(1.),.2+1.6*own,stage)
     *vec2f(realKeep(max(large.x*pixel.x,large.y*blur)),realKeep(max(small.x*pixel.x,small.y*blur)));
-  let heap=fray.z*(1.-.4*stage)+share.x*realRank(fallScaled(at,large),83.+64.*size.x,lead,crisp)+share.y*realRank(fallScaled(at,small),147.+64.*size.x,lead,crisp);
+  let heap=fray.z*(1.-.4*stage)+share.x*realRank(carried(at*large,LARGE_CLUMPS),83.+64.*size.x,lead,crisp)+share.y*realRank(carried(at*small,SMALL_CLUMPS),147.+64.*size.x,lead,crisp);
   // A rare heavy clump turns opaque. It must not turn into a white blot.
   let mass=heap.x/(1.+.6*max(0.,heap.x));
   // The clumps push the sides of a column out and in.
@@ -145,8 +143,8 @@ fn realWater(track:f32,release:Fallen,age:f32,pixel:vec2f,weights:vec3f,form:vec
 // clump front and readiness to tear, all 0 to 1. Any shader stage may call
 // it. It does not depend on the amounts of the sliders, only on the height
 // and the clump size, so scale the result by your own setting.
-fn realLump(track:f32,release:Fallen,age:f32)->vec4f{
-  let w=realWater(track,release,age,vec2f(0.,realShutter()),vec3f(1.),vec2f(g.realLand.y,g.realClump.z));
+fn realLump(track:f32,run:f32,age:f32)->vec4f{
+  let w=realWater(track,run,age,vec2f(0.,realShutter()),vec3f(1.),vec2f(g.realLand.y,g.realClump.z));
   return vec4f(w.thick,w.lane,w.front,w.tear);
 }
 // What the strand noise of the older shading fades to, how far, and the

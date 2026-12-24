@@ -37,7 +37,7 @@ test('a clock falls into whole blocks and the rest, and nothing changes in the f
 // own they jump with every block, and the water with them.
 const clocks = /\bg\.(?:cascadePhase|fallPace)\.(?:[xyrg]\w*|\w+[xyrg])\b|\bg\.(?:cascadePhase|fallPace|fallBlocks)\b(?!\.)|\bg\.fallBlocks\b|\bg\.metalClock\b(?!\.y\b)/g
 const parts = /\.(?:over|marks|blocks)\b/g
-const readers = ['fallFlight', 'beadFlight', 'fallSeconds', 'releaseSeconds', 'releasePulse', 'releaseLane', 'foldClock', 'waterSeconds', 'splashClock', 'splashFlight', 'beadSeconds', 'clockScaled', 'clockMixed']
+const readers = ['fallFlight', 'beadFlight', 'fallSeconds', 'flowPulse', 'sceneAhead', 'releaseSeconds', 'releaseLane', 'foldClock', 'waterSeconds', 'splashClock', 'splashFlight', 'beadSeconds', 'clockScaled', 'clockMixed']
 const body = (text, name) => {
   const start = text.indexOf(`fn ${name}(`)
   assert.ok(start >= 0, name)
@@ -83,7 +83,7 @@ const answers = async (rows) => {
       @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){
         if(id.x>=arrayLength(&rows)){return;}
         let r=rows[id.x]; // over, blocks, marks, period
-        result[id.x]=clockWithin(clockPaced(Fallen(r.x,vec2f(1.,0.),vec2f(r.y,0.)),r.z),r.w);
+        result[id.x]=clockWithin(clockPaced(Fallen(r.x,1.,r.y),r.z),r.w);
       }` })
     const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } })
     const entries = [source, result].map((buffer, binding) => ({ binding, resource: { buffer } }))

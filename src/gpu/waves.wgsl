@@ -118,7 +118,7 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     var contact=0.;
     if(abs(q.x)<1.14 && abs(q.y)*u.axis.z<2.6){
       let flights=frame.transfer.z+(t-frame.beads.y)*frame.transfer.w;
-      let phase=clockPaced(Fallen(1.-flights,vec2f(1.,0.),vec2f(-frame.beads.x,0.)),1.18);
+      let phase=clockPaced(Fallen(1.-flights,1.,-frame.beads.x),1.18);
       let tension=sqrt(clamp(u.forcing.z*(12500./485.),0.,1.));
       let pack=vec4f(frame.section.xy,frame.section.z*tension,frame.section.w);
       let offset=landing(coord+vec2f(0.,.12),u.input.y,u.input.z,u.input.w,u.span,u.axis);

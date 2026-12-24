@@ -151,7 +151,7 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
   let cycles=splashClock(shift/g.physics.z);
   let t=fract(hash(family+66.)+.102*r.y+clockRounds(cycles,period));
   let released=hit.t+t*period*g.fallPace.w;
-  let pulse=flowPulse(clockLater(fallSeconds(shift),-released*g.fallPace.z));
+  let pulse=flowPulse(shift-released*g.fallPace.z);
   let flow=sqrt(runoffFlow(hit.t)*pulse/10.5);
   let h=hit.t*hit.t;
   let span=s.y*g.cascade.y*mix(.13+.87*flow,1.,g.ice.x)*(.94+g.cascadePhase.w*h);

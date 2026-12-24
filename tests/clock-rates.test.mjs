@@ -12,13 +12,9 @@ const found = (clock) => Object.fromEntries(Object.entries(shaders).flatMap(([fi
 }))
 
 const falls = {
-  // The threads lie closer across the sheet, where no clock runs.
-  'cataract.wgsl': 'striae.x',
-  // The pulses and the valve, which the simulation counts the same way when the
-  // water lands, and the small ridges of the foam.
-  'common.wgsl': 'fractal.y fractal.z timing.x timing.y timing.z valve.y',
-  // Drops from the tips of the ice, and the threads again.
-  'falls.wgsl': 'fangTips jetSection.y striae.x',
+  // Drops from the tips of the ice.
+  'falls.wgsl': 'fangTips jetSection.y',
+  // The threads lie closer across the melt, where no clock runs.
   'lava-blaze.wgsl': 'striae.x',
   'lava-fire.wgsl': 'striae.x',
   // The wakes in liquid metal.
@@ -28,7 +24,7 @@ const scene = {
   'aquarium.wgsl': 'enamel.w physics.x school.w tank.y thermal.w thermal.z',
   'botany.wgsl': 'mycelium.z nocturne.x',
   'breakfast.wgsl': 'flight.y flight.z',
-  'common.wgsl': 'beat.x cascade.x checkGrid.w checkGrid.x checkGrid.z cycle.x cycle.z fluorescence.w marbling.y physics.x waves.y',
+  'common.wgsl': 'beat.x checkGrid.w checkGrid.x checkGrid.z cycle.x cycle.z fluorescence.w fractal.z marbling.y',
   'desktop.wgsl': 'enamel.w',
   'digital.wgsl': 'code.y code.z horizon.x scanline.x scanline.y terminal.z',
   'dive-bubbles.wgsl': 'bubbleCell.x bubbleCell.y fluid.y physics.x pool.z',
@@ -39,8 +35,8 @@ const scene = {
   'forge.wgsl': 'forgeGear.w',
   'foundry.wgsl': 'cityCloud.z cityGlow.w ice.x physics.x',
   'frog.wgsl': 'pondSites',
-  'lava-blaze.wgsl': 'cascade.x fluid.y lavaFire.y pattern.w physics.x waves.y',
-  'lava-fire.wgsl': 'fluid.y pattern.w physics.x waves.y',
+  'lava-blaze.wgsl': 'lavaFire.y physics.x',
+  'lava-fire.wgsl': 'physics.x',
   'macaw.wgsl': 'birds.x flock.w flock.x flock.y',
   'machines.wgsl': 'machineDrive.w machineLight.w',
   'marine.wgsl': 'school.w',
@@ -51,7 +47,7 @@ const scene = {
   'palms.wgsl': 'frond.w',
   'planetarium.wgsl': 'worldCloud',
   'pond-film.wgsl': 'pondBed.w pondLife.x pondSites',
-  'pool.wgsl': 'cascade.x funnel.w isleTurn.z skipping.z slick.y sludge.y sludge.z whirl.w whirl.z',
+  'pool.wgsl': 'funnel.w isleTurn.z skipping.z slick.y sludge.y sludge.z whirl.w whirl.z',
   'post.wgsl': 'airLens.y demo.z emulsion.x enamel.w fractal.z signal.x',
   'printmaking.wgsl': 'engraved.y offsetInk.x',
   'rainbow.wgsl': 'prismExtent.w',

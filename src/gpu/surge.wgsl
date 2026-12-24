@@ -383,10 +383,10 @@ fn surgeSheet(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->Su
 // How much water the river sends here. Tongues keep to its heavy columns and
 // come in bursts. Even the heaviest water leaves room between them. The other
 // kinds spread over the whole lip.
-fn surgeHeavy(kind:f32,track:f32,lasting:Fallen)->f32{
+fn surgeHeavy(kind:f32,track:f32,run:f32)->f32{
   if(surgeKinds&&kind>0.){return .1;}
-  let column=realColumn(track,lasting,realDrift(track,lasting)).x;
-  let burst=realGrain(vec2f(1.1*track+51.,clockCells(lasting,3.1,13.))).x;
+  let column=realColumn(track,run,realDrift(track,run)).x;
+  let burst=realGrain(vec2f(1.1*track+51.,clockCells(fallFlight(run),3.1,13.))).x;
   return min(.4,.45*sat(.5+2.2*column)+.6*burst-.19);
 }
 // What has come apart hangs in the air as thin, drifting cloud.
@@ -428,7 +428,7 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   // More of it would cut the tips off into blobs.
   let p=SurgePoint(x,x+(.05*barb.x+.04*(foam.w-.5))*age,
     along+.03*wander.y+.004*barb.y+.005*(foam.z-.5),age,age+slide.x,soft,
-    surgeHeavy(k.kind.x,track,fallFlight(along)),relief,knots,.0035*crumb.x+.0015*grit.x,streak.xyz,12.8*age/slide.y,dust);
+    surgeHeavy(k.kind.x,track,along),relief,knots,.0035*crumb.x+.0015*grit.x,streak.xyz,12.8*age/slide.y,dust);
   var s=Surge(0.,.6,1.,1.,vec2f(track,10.*release));
   // Between billows there is foam too, or an empty lane would show as a box.
   if(surgeKinds&&k.kind.x==BILLOWS){s.cover=.65*k.kind.y; s.light=.5;}

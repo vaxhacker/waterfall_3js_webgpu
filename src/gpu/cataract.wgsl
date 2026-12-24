@@ -59,19 +59,19 @@ fn corePath(down:f32,chord:f32,voids:f32,air:f32,entrained:f32,lane:f32)->vec2f{
 }
 
 struct Cataract {color:vec3f,coverage:f32,white:f32}
-fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:FallCells,footprint:f32,visibility:f32,
+fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
             scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,
             faceNormal:vec3f,speed:f32,thickness:f32,discharge:f32,pigment:vec3f)->Cataract{
  let down=v.coords.z;
  let upper=1.-smoothstep(.01,.64,down);
  let falling=smoothstep(.24,.93,down);
  let spray=g.cascade.w*min(1.3,g.fallMotion.y)*(1.-g.ice.x);
- let face=layerScaled(fallScaled(uv,vec2f(.51,3.84)),1./g.breakupFlow.w,FOLDS);
- let turbulence=flowNoise(fallMoved(face,vec2f(clump,2.31*clump)))-.5;
+ let face=uv*vec2f(.51,3.84)/g.breakupFlow.w;
+ let turbulence=flowNoise(carried(face+vec2f(clump,2.31*clump),FACE))-.5;
  let twist=g.breakupFlow.x*turbulence*(.34+1.73*down);
- let pocket=flowNoise(fallMoved(fallScaled(face,vec2f(.86,1.54)),vec2f(twist,twist*.57)));
- let filament=thread(fallScaled(fallMoved(face,vec2f(twist,pocket*.33)),vec2f(11.36,2.41)),footprint*4.83);
- let granules=thread(fallScaled(fallMoved(face,vec2f(pocket*.53)),vec2f(26.,12.)),footprint*14.);
+ let pocket=flowNoise(carried(face*vec2f(.86,1.54)+vec2f(twist,twist*.57),POCKETS));
+ let filament=thread(carried((face+vec2f(twist,pocket*.33))*vec2f(11.36,2.41),FILAMENTS),footprint*4.83);
+ let granules=thread(carried((face+pocket*.53)*vec2f(26.,12.),GRANULES),footprint*14.);
  let bulge=.52*pocket+.28*filament+.2*clump;
  let flume=(bulge-.5)*g.breakup.y;
  let profile=(.43-filament)*g.breakup.w+.36*flume;
@@ -109,14 +109,14 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:FallCells,footprint:f32,visibility:
  let chord=sectionChord(v.coords.x)*thickness*sqrt(g.breakup.x/.118);
  // Coarse pockets are carried into the impact fan. Smaller folds shear
  // along the lane clock, so the same roll acquires fine white threads.
- let phase=fallFlight(releaseLane(v.coords.y));
+ let phase=releaseLane(v.coords.y);
  let ridge=waterRidge(v.source.y,phase);
  var run=.5;
  if(resolved>0.){
    let size=max(.62,sqrt(g.breakupFlow.w));
-   let comb=layerScaled(FallCells(v.source.y*14.6*g.striae.x,clockPaced(phase,3.18)),1./size,COMBS);
+   let comb=vec2f(v.source.y*14.6*g.striae.x,phase*3.18)/size;
    let curl=vec2f(.72*ridge.y+.39*twist+.11*clump,.41*ridge.x+.13*pocket);
-   run=thread(fallMoved(comb,curl),footprint*3.1/size);
+   run=thread(carried(comb+curl,COMB),footprint*3.1/size);
  }
  let pockets=.55*(v.tongue-.5)+.32*ridge.x+.71*(run-.5)+.13*(filament-.5);
  let lane=smoothstep(-.24,.24,pockets*g.entrain.y*(1.-.78*mip));
@@ -156,7 +156,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:FallCells,footprint:f32,visibility:
  color*=max(.18,fold*(1.-hollow));
  // Transport the pale air cells in the same material coordinates as
  // the underlying strands. Their optical coverage is a volume estimate.
- let cells=thread(fallMoved(fallScaled(face,vec2f(18.5,9.7)),vec2f(3.4*twist,4.6*pocket)),footprint*7.);
+ let cells=thread(carried(face*vec2f(18.5,9.7)+vec2f(3.4*twist,4.6*pocket),AIR_CELLS),footprint*7.);
  let silver=smoothstep(.32,.78,cells+.24*(filament-.5));
  let cloud=section.y*g.jetAir.y*(.24+.72*falling)*(1.-.6*mip);
  color*=max(.31,1.+(silver-.46)*.91*cloud);
@@ -170,8 +170,8 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:FallCells,footprint:f32,visibility:
  // and let diffuse skylight fill thick troughs without erasing the crest.
  let density=g.scatterBody.x*sat(.16+entrained*.58+section.y*1.24);
  let shear=vec2f(twist,pocket+.43*turbulence);
- let packetUV=layerScaled(fallScaled(fallMoved(face,shear),vec2f(2.9,2.13)),1./g.scatterBody.y,PACKETS);
- let eddy=thread(fallMoved(packetUV,vec2f(.48*filament,.3*clump)),footprint*1.9/g.scatterBody.y);
+ let packetUV=(face+shear)*vec2f(2.9,2.13)/g.scatterBody.y;
+ let eddy=thread(carried(packetUV+vec2f(.48*filament,.3*clump),EDDIES),footprint*1.9/g.scatterBody.y);
  let billow=smoothstep(.18,.81,.59*eddy+.21*filament+.20*bulge);
  let cosine=max(.36,abs(dot(n,view)));
  let depth=clamp(d*(.65+.73*pocket)*(1.-.64*fringe)/cosine,.001,.92);
@@ -200,7 +200,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:FallCells,footprint:f32,visibility:
  // The resolved core reuses the filtered thread that placed the air.
  // Crossfade the two samples only where the volume becomes a thin film.
  // Blending UVs here would make a pulse slide sideways across the jet.
- let needleUV=fallScaled(fallMoved(face,vec2f(twist*.43+.11*eddy,.18*pocket)),vec2f(28.6,1.38));
+ let needleUV=carried((face+vec2f(twist*.43+.11*eddy,.18*pocket))*vec2f(28.6,1.38),NEEDLES);
  var micro=run;
  if(resolved<1.){micro=mix(thread(needleUV,footprint*9.23),run,resolved);}
  let boundary=smoothstep(.55,.93,micro)*(.23+.77*silver);
@@ -227,10 +227,10 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:FallCells,footprint:f32,visibility:
  let detail=1.-smoothstep(.036,.15,footprint);
  var beads=vec2f(.5);
  if(detail>0.){
-   let track=fallScaled(FallCells(v.source.y,phase),vec2f(42.*g.striae.x,61.));
-   let trace=fallMoved(track,vec2f(1.94*ridge.y+.58*turbulence,1.71*ridge.z+.87*pocket));
-   let bead=textureSampleLevel(grain,linear,fallAt(trace)/512.,0.).rg;
-   let braid=textureSampleLevel(grain,linear,fallAt(fallMoved(fallScaled(trace,vec2f(2.28,3.14)),bead*1.46))/512.,0.).rg;
+   let track=vec2f(v.source.y,phase)*vec2f(42.*g.striae.x,61.);
+   let trace=track+vec2f(1.94*ridge.y+.58*turbulence,1.71*ridge.z+.87*pocket);
+   let bead=textureSampleLevel(grain,linear,carried(trace,BEADING)/512.,0.).rg;
+   let braid=textureSampleLevel(grain,linear,carried(trace*vec2f(2.28,3.14)+bead*1.46,BRAIDS)/512.,0.).rg;
    let filmGrain=mix(bead,braid,.49*detail);
    beads=filmGrain;
    let wet=detail*sat(g.breakup.w*g.jetAir.y)*(1.-g.ice.x)*(.29+.71*start);

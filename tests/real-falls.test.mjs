@@ -152,7 +152,7 @@ builtin.smoothstep = (a, b, x) => { const u = builtin.sat((x - a) / (b - a)); re
 /** The clocks of the falls, see fall-clock.wgsl. A number with a clock in it is a
  * plain number in double precision. long-clock.test.mjs has the real thing. */
 Object.assign(builtin, {
-  Fallen: (over, marks, blocks) => over + 512 * (marks[0] * blocks[0] + marks[1] * blocks[1]),
+  Fallen: (over, marks, blocks) => over + 512 * marks * blocks,
   clockPaced: (f, rate) => f * rate, clockLater: (f, by) => f + by, clockWithin: (f) => f,
   // There is no syrup here, and no setting moves. layer-clocks.test.mjs has the rest.
   clockScaled: (f, rate) => f * rate, sheetClock: (water) => water, MESH: 0,
@@ -226,7 +226,7 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
   try {
     const frames = [plain, slow].map(({ sim, s, data }) => { run(sim, 200, s); return data() })
     const changed = fields.filter((name) => String(readGlobal(frames[0], name)) !== String(readGlobal(frames[1], name)))
-    assert.deepEqual(changed, ['cascadePhase', 'metalClock', 'fallPace', 'surgeForm', 'surgeBeat'])
+    assert.deepEqual(changed, ['cascadePhase', 'metalClock', 'patterns', 'fallPace', 'surgeForm', 'surgeBeat'])
     const [a, b] = frames.map((data) => vectors(data))
     assert.equal(a.cascadePhase.x, b.cascadePhase.x, 'the tap keeps its time')
     near(b.cascadePhase.y, a.cascadePhase.y / 2)
@@ -267,7 +267,7 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
       assert.equal(torn.length, 2)
       for (const code of torn) near(evaluate(`return ${code}`, ['g', 'ahead', 'shift'])(b, 0, 0), b.cascadePhase.y)
       // And one in the air carries the tongue and the pulse it left with.
-      const released = shaderLine(falls, 'waterSpray', 'released'), pulse = falls.match(/let pulse=flowPulse\((clockLater\(fallSeconds\(shift\),-\(travel[^;]*)\);/)[1]
+      const released = shaderLine(falls, 'waterSpray', 'released'), pulse = falls.match(/let pulse=flowPulse\((shift-\(travel[^;]*)\);/)[1]
       const left = (g, delay) => evaluate(`return ${pulse}`, ['g', 'shift', 'travel', 'delay', 'share'])(g, 0, 1, delay, g.fallPace.w)
       near(left(b, 0) - left(b, .4), left(a, 0) - left(a, .4))
       near(released(b, { travel: 1, delay: .4, share: b.fallPace.w, ahead: 0 }), 1 - (b.cascadePhase.y - .4 * fallTime(slow.s) / airTime(slow.s)))

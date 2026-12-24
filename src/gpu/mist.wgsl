@@ -70,7 +70,7 @@ fn mistMemory(i:u32)->f32{
 fn mistFeed(age:f32)->f32{
   let u=clamp(.5*age,0.,5.9999);
   let i=u32(u);
-  return mix(mistMemory(i),mistMemory(i+1u),fract(u))*flowPulse(fallSeconds(-age-g.fallPace.z));
+  return mix(mistMemory(i),mistMemory(i+1u),fract(u))*flowPulse(-age-g.fallPace.z);
 }
 // The same path the spray leaves from, at any height of the fall.
 fn mistRelease(lane:u32,x:f32,t:f32,flow:f32)->vec3f{

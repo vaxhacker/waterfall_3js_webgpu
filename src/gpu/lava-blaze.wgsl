@@ -38,11 +38,9 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
   if(!floatingWet(xz)){return vec4f(0.,0.,surface,0.);}
   // The same coordinates as the drawn crust, wrinkles included.
   let time=g.eye.w;
-  let drift=vec2f(.032,.16)*time*g.cascade.x;
-  let flow=time*g.waves.y*g.pattern.w/(1.+g.fluid.y*.57);
-  let wave=xz*4.-flow*vec2f(-.33,.49+g.river.x*3.9);
-  let rock=(xz-drift)*1.45+(vec2f(ripples(wave),ripples(wave.yx*1.3+flow*.7))-.5)*.31;
-  let stream=sqrt(arrivalFlow(1.)*flowPulse(fallSeconds(-g.fallPace.z))/10.5);
+  let drift=lavaDrift(0.);
+  let rock=(xz-drift)*1.45+poolWrinkles(xz*4.)*.31;
+  let stream=sqrt(arrivalFlow(1.)*flowPulse(-g.fallPace.z)/10.5);
   let q=landing(xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let fresh=exp(-.48*dot(q,q))*sat(stream*2.);
   let scale=g.caldera.z;
@@ -273,14 +271,14 @@ const STRAND_LAYERS=4u;
 // Hot strands of the falling sheet, by the formulas that draw them.
 fn strandHeat(x:f32,t:f32,clock:Fallen,track:f32)->f32{
   let uv=FallCells(track*5.,clockPaced(clock,1.74));
-  let front=flowNoise(fallMoved(layerScaled(fallScaled(uv,vec2f(.53,4.62)),1./g.entrain.z,MELT_CLUMPS),vec2f(.42*t,t)));
-  let swirl=flowNoise(fallMoved(fallScaled(uv,vec2f(.92,1.94)),vec2f(t,t*3.+.73*front)));
+  let front=flowNoise(fallAtOctaves(fallMoved(layerScaled(fallScaled(uv,vec2f(.53,4.62)),1./g.entrain.z,MELT_CLUMPS),vec2f(.42*t,t))));
+  let swirl=flowNoise(fallAtOctaves(fallMoved(fallScaled(uv,vec2f(.92,1.94)),vec2f(t,t*3.+.73*front))));
   let visc=1./(1.+g.fluid.y*.64);
   let curl=g.striae.w*visc;
   let q=fallMoved(uv,vec2f(((swirl-.5)*(.84+.67*t)+curl*(front-.5)*(.36+1.38*t))*visc,curl*.13*(front-.5)));
-  let strands=thread(fallScaled(q,vec2f(4.86*g.striae.x,2.54)),0.);
-  let clump=flowNoise(fallMoved(fallScaled(q,vec2f(1.07,1.04)),vec2f(front*.73)));
-  let streak=smoothstep(.25,.61,stillNoise(vec2f(track*3.1+t*.23+.46*front,8.5)));
+  let strands=thread(fallAtOctaves(fallScaled(q,vec2f(4.86*g.striae.x,2.54))),0.);
+  let clump=flowNoise(fallAtOctaves(fallMoved(fallScaled(q,vec2f(1.07,1.04)),vec2f(front*.73))));
+  let streak=smoothstep(.25,.61,flowNoise(vec2f(track*3.1+t*.23+.46*front,8.5)));
   let cover=sat((clump*.48+strands*.52-.29)*4.9)*(.33+streak*.67)*ribbonCoverage(x,t,vec3f(front,swirl,strands));
   let c=fallingCrust(layerScaled(fallScaled(q,vec2f(.9,2.48)),g.caldera.z,MELT_CRUST),t,.03);
   return smoothstep(.12,.5,cover)*mix(.45,1.,smoothstep(.3,.62,c.heat));
@@ -295,7 +293,7 @@ fn strandHeat(x:f32,t:f32,clock:Fallen,track:f32)->f32{
   // Gas gathers in slow patches. They hang back while the melt falls.
   let need=mix(.66,.2,sqrt(g.lavaFire.x));
   let pocket=.6*noise(vec2f(v.track*1.5+v.layer.y*7.,p.y*.55+time*.1))+.4*noise(vec2f(v.track*3.4+31.,p.y*1.2+time*.17));
-  let gas=smoothstep(need,need+.24,pocket)*near*smoothstep(.55,1.2,g.river.z)*sat(3.*flowPulse(releasePulse(v.sheet.z)));
+  let gas=smoothstep(need,need+.24,pocket)*near*smoothstep(.55,1.2,g.river.z)*sat(3.*releasePulse(v.sheet.z));
   if(gas<.01){discard;}
   let q=vec3f(p.x/size,p.y/size,v.layer.y*3.1+k*.5);
   let roll=noise(vec2f(q.x*.9+v.layer.y*5.,q.y*.7-climb))-.5;

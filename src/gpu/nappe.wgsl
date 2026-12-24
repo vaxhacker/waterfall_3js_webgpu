@@ -109,13 +109,13 @@ fn crestPath(across:f32,t:f32,lane:f32,layer:f32,seed:f32)->vec3f{
 // A broad pressure ridge with a narrower crest. In flight coordinates
 // the same parcel stretches vertically as it accelerates. Both interfaces
 // must move together, and their shading follows the same relief.
-fn waterRidge(x:f32,phase:Fallen)->vec3f{
+fn waterRidge(x:f32,lane:f32)->vec3f{
   let size=max(.57,g.breakupFlow.w);
-  let along=FallCells(1.51*x/size,clockScaled(clockPaced(phase,5.26),1./size,RIDGES));
-  let q=fallAt(along);
+  let along=vec2f(1.51*x,5.26*lane)/size;
+  let q=carried(along,RIDGE);
   let p=floor(q)+.5+smoothstep(vec2f(0.),vec2f(1.),fract(q));
   let roll=textureSampleLevel(grain,linear,p/512.,0.).rg-.5;
-  let curl=fallAt(fallMoved(fallScaled(along,vec2f(2.47,1.94)),1.49*vec2f(roll.y,-roll.x)));
+  let curl=carried(along*vec2f(2.47,1.94)+1.49*vec2f(roll.y,-roll.x),RIDGE_CURL);
   let split=textureSampleLevel(grain,linear,curl/512.,0.).rg-.5;
   return vec3f(.69*roll+.31*split,split.x);
 }
