@@ -31,7 +31,8 @@ const falling: Entry = {
     {
       title: 'Why a big river lands hard',
       text: [
-        'Size is what beats the air. A lump of water 10 cm across could reach nearly 40 m/s if it held together. In a thick sheet the outside breaks up first and takes the wind, and the middle keeps more of its speed. That is how a great river comes to dive into its [plunge pool](plunge-pool).',
+        'Size is what beats the air. A lump of water 10 cm across could reach nearly 40 m/s if it held together. Left alone, it does not. In Tomsk balloons of water 5 to 10 cm across were hung 3 m up, pricked with a needle and filmed at high speed. The bare ball of water went flat as a pancake. Then bubbles swelled up in it and burst, and it came apart into drops and lumps of 1 to 3 cm.',
+        'In a thick sheet the outside breaks up first and takes the wind, and the middle keeps more of its speed. That is how a great river comes to dive into its [plunge pool](plunge-pool).',
         'In between, water does something that neither a drop nor a stone does. It bunches into heads with tails, which overtake the thin water ahead of them. That has an article of its own: [surges, comets and arrowheads](surges).',
       ],
     },
@@ -97,6 +98,7 @@ const falling: Entry = {
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
     { title: 'How raindrops fall (2009)', publisher: 'Nature', url: 'https://www.nature.com/articles/news.2009.705' },
     { title: 'Trickle-down theory: how raindrops form', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/article/raindrop-size-physics/' },
+    { title: 'Features of the transformation of small water droplets and large water bombs in free fall (2015)', publisher: 'MATEC Web of Conferences, copy at Tomsk Polytechnic University', url: 'https://earchive.tpu.ru/jspui/bitstream/11683/15376/1/matecconf_tsotr_20152301034.pdf' },
     { title: 'Raindrop fall velocities from an optical array probe and 2-D video disdrometer', publisher: 'Atmospheric Measurement Techniques', url: 'https://amt.copernicus.org/articles/11/1377/2018/' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
   ],
@@ -164,6 +166,7 @@ const discharge: Entry = {
       formula: 'critical-depth',
       text: [
         'A calm river passes through one particular depth just before a free edge, where its flow carries the least energy. Hunter Rouse measured the depth at the edge itself in the 1930s and found 0.715 of that.',
+        'The figure is for a smooth, nearly level channel that ends in a free fall. The drop should be more than 0.6 of the critical depth and the channel at least 3 critical depths wide. Close to the banks the water at the edge is a little deeper than in the middle.',
         'Take 90 percent of the daytime treaty flow over the 670 m crest of the Horseshoe: q = 0.90 × 2,832 / 670 = 3.80 m²/s. Then the critical depth is (3.80² / 9.81)^⅓ = 1.14 m, the edge depth 0.81 m and the speed there 4.7 m/s.',
       ],
     },
@@ -196,6 +199,7 @@ const discharge: Entry = {
     { title: 'How streamflow is measured', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/how-streamflow-measured' },
     { title: 'Drainage of the Niagara River', publisher: 'Niagara Falls Info', url: 'https://niagarafallsinfo.com/niagara-falls-history/niagara-falls-geology/niagara-geological-areas/drianage-of-the-niagara-river' },
     { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
+    { title: 'Hydraulics: end depth in a free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit14/14_2f.pdf' },
     { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
     { title: 'The Niagara telecolorimeter (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
     { title: 'Niagara Falls', publisher: 'The Canadian Encyclopedia', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
@@ -231,6 +235,13 @@ const plungePool: Entry = {
       text: [
         'The sheet dives in, drags the pool water along with it and slows. It turns along the bed and rises away from the cliff in a boil. Some of the water runs back along the surface toward the fall and goes round again.',
         'The rising water is thick with bubbles. It looks solid and white and is lighter than the calm water beyond. Whatever floats lies lower in it, and the return current carries it back to the fall.',
+      ],
+    },
+    {
+      title: 'Air that goes under',
+      text: [
+        'Water needs some speed before it takes any air down with it. In laboratories very smooth jets pulled their first bubbles under at about 3.5 m/s, and rough ones at 0.8, a speed that water has after falling 3 cm. After a longer drop the surface is all folds, and the pool swallows the air that lies in them. Near Grenoble jets up to 21 cm thick were let fall as much as 9 m. At most such a jet takes down about three times its own volume of air. The bubbles measured 3 to 4 mm on average.',
+        'A higher fall does not always send its bubbles deeper. Of two thin laboratory jets that struck with the same push, the one with the longer drop carried in more air, and all that air lifted the cloud back up. We found no such measurements from under a great fall.',
       ],
     },
     {
@@ -278,6 +289,14 @@ const plungePool: Entry = {
       ],
     },
     {
+      title: 'What the tanks showed',
+      text: [
+        'The limits of 3.5 and 0.8 m/s come from several laboratories, most of them with round jets. By v² / 2g they belong to falls of 62 and 3 cm. A sheet 12 mm thick and 27 cm wide took its first air between 1.1 and 2.0 m/s. The authors warn that the first bubble has no sharp limit.',
+        'The three volumes of air are for a jet with a deeply folded surface that is still in one piece. For one with air already inside it the limit is about two. Jets that had broken up were left out, and most natural falls would be among those. Just under the surface as much as 69 percent of the mixture was air.',
+        'The jets with the same push were 3 to 10 mm thick, and their clouds of bubbles at most 45 cm deep. Bubbles larger than 1 mm rise at about 22 cm/s, so they escape where the water going down has slowed to that.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'Real falls arrive broken and full of air, and they slow sooner than a clean jet. The speeds here are upper limits. The laboratory jets were followed to about 100 thicknesses, and these sums go deeper. The diagram begins with a pool 14 m deep under the Horseshoe. That is an assumption and not a sounding.',
@@ -295,6 +314,9 @@ const plungePool: Entry = {
     { title: 'Kariba Dam rehabilitation project', publisher: 'European Union, delegation to Zambia', url: 'https://eeas.europa.eu/delegations/zambia/kariba-dam-rehabilitation-project-kdrp_en' },
     { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
     { title: 'Impinging jets, REC-ERC-80-8', publisher: 'United States Bureau of Reclamation', url: 'https://www.usbr.gov/tsc/techreferences/rec/REC-ERC-80-08.pdf' },
+    { title: 'P. D. Cummings and H. Chanson, An experimental study of individual air bubble entrainment at a planar plunging jet (1999)', publisher: 'Chemical Engineering Research and Design, copy at the University of Queensland', url: 'https://staff.civil.uq.edu.au/h.chanson/reprints/ichem99.pdf' },
+    { title: 'Air entrainment by turbulent plunging jets: effect of jet roughness revisited (2024)', publisher: 'Université Grenoble Alpes, on arXiv', url: 'https://arxiv.org/pdf/2411.05426' },
+    { title: 'Liquid inertia versus bubble cloud buoyancy in circular plunging jet experiments (2023)', publisher: 'Journal of Fluid Mechanics, on arXiv', url: 'https://arxiv.org/pdf/2311.17572' },
     { title: 'Stone sizing criteria, Technical Supplement 14C', publisher: 'United States Department of Agriculture', url: 'https://directives.nrcs.usda.gov/sites/default/files2/1712931137/7360.pdf' },
     { title: 'Stability analysis of waterfall cliff face at Niagara Falls', publisher: 'University of Tsukuba', url: 'https://tsukuba.repo.nii.ac.jp/record/21252/files/EG_116-1.pdf' },
     { title: 'Rate of recession of Niagara Falls, Bulletin 306', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
@@ -413,6 +435,14 @@ const spray: Entry = {
       ],
     },
     {
+      title: 'How far the splash goes',
+      text: [
+        'Most of what is thrown up stays low. In a laboratory in Chongqing a sheet of water fell 3 to 6 m into a pool, and the splash was caught in rain gauges. At the worst spot, 20 cm above the pool, it rained at the rate of 2 m an hour. At 50 cm it was a fourteenth of that.',
+        'Speed counts for most. At one gauge a quarter more speed brought nearly ten times the rain. Depth softens it: farther out, a pool three times as deep cut the rain to a third.',
+        'The finest droplets cannot be thrown at all. One of a tenth of a millimeter, shot out at 10 m/s, is stopped by the air within 30 cm. When a cloud stands high above a fall, moving air has carried it there.',
+      ],
+    },
+    {
       title: 'Where the charge comes from',
       text: [
         'The air near a waterfall is charged with negative electricity. At the Gartl fall in the Austrian Alps up to 60,000 negative ions were counted in a cubic centimeter of air, 120 times the level away from the water.',
@@ -446,13 +476,19 @@ const spray: Entry = {
       title: 'How long a drop stays up',
       formula: 'drop-speed',
       text: [
-        'A 1 mm drop falls at 4.0 m/s in still air. A breeze that rises faster than that carries it upward. A 5 mm drop needs 9.1 m/s. The formula was fitted to drops timed in a laboratory. It should not be used for mist finer than about 0.3 mm, and near 0.1 mm it gives nonsense.',
+        'A 1 mm drop falls at 4.0 m/s in still air. A breeze that rises faster than that carries it upward. A 5 mm drop needs 9.1 m/s. The formula was fitted to drops timed in a laboratory. It should not be used for mist finer than about 0.3 mm, and near 0.1 mm it gives nonsense. The drops themselves were timed at 1.17 m/s for 0.3 mm, 0.72 for 0.2 and 0.27 for 0.1.',
+      ],
+    },
+    {
+      title: 'How far a droplet can be thrown',
+      text: [
+        'If the drag grows in step with the speed, a droplet stops after its starting speed times its steady falling speed, divided by g. For 0.1 mm at 10 m/s that is 10 × 0.27 / 9.81 = 0.28 m. At such a speed the real drag is stronger, so it gets less far.',
       ],
     },
     {
       title: 'How far it drifts',
       text: [
-        'Throw drops 30 m up in a steady wind of 5 m/s and let them come down. The 5 mm drop lands 30 / 9.1 × 5 = 16 m away, the 1 mm drop 37 m, and one of 0.3 mm, which falls at 1.05 m/s, 143 m. That is why the plants around a fall stand in belts: the wind sorts the drops by size.',
+        'Throw drops 30 m up in a steady wind of 5 m/s and let them come down. The 5 mm drop lands 30 / 9.1 × 5 = 16 m away, the 1 mm drop 37 m, and one of 0.3 mm, at the measured 1.17 m/s, 128 m. That is why the plants around a fall stand in belts: the wind sorts the drops by size.',
         'The real belt is wider for the fine drops, because the air near a big fall rises and swirls, and narrower on a dry day, when they evaporate on the way.',
       ],
     },
@@ -465,6 +501,8 @@ const spray: Entry = {
     { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist (2006)', publisher: 'University at Buffalo, on ScienceDaily', url: 'https://www.sciencedaily.com/releases/2006/04/060415110854.htm' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
+    { title: 'Rain scavenging studies, progress report 7 (1970; prints the Gunn and Kinzer fall speeds of 1949)', publisher: 'University of Michigan, at the UNT Digital Library', url: 'https://digital.library.unt.edu/ark:/67531/metadc866998/m2/1/high_res_d/4068366.pdf' },
+    { title: 'Spatial distribution characteristics of splashing rainfall caused by nappe flow impingement on a plunge pool (2023)', publisher: 'Frontiers in Environmental Science', url: 'https://www.frontiersin.org/journals/environmental-science/articles/10.3389/fenvs.2023.1096960/pdf' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
     { title: 'Guide to Victoria Falls National Park', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/everything-you-need-to-know-victoria-falls-national-park-zimbabwe' },
     { title: 'Bridalveil Fall Viewing Area', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/bridalveil-fall.htm' },
@@ -588,6 +626,7 @@ const sound: Entry = {
       text: [
         'In the 1840s there were dams in Ohio, Connecticut and Massachusetts that annoyed the neighbors. When the water came over at a certain height, in one unbroken sheet, windows and doors shook in houses up to 2.5 miles away. A gentle breeze made it worse and a strong wind stopped it. Elias Loomis collected six cases in 1843 and estimated the beats. A long dam shook slowly and a short one fast, about as an organ pipe of that length would, lying on its side.',
         'A few obstacles on the crest, which broke the curtain up, were enough to spoil it.',
+        'Engineers in Liège have built such a weir at full size, 3.5 m wide with a drop of 3 m. At low flows the sheet comes down with bands across it and hums between 30 and 50 beats a second. It has been compared to a helicopter and to an amplified bass. They laid a thick mat of synthetic horsehair where the water landed, and the hum stayed the same. So it is the sheet that beats the air, and not the landing. Air shut in behind the sheet makes it louder and steadier but is not needed. What starts it was still being studied in 2018.',
       ],
     },
     {
@@ -639,6 +678,7 @@ const sound: Entry = {
   sources: [
     { title: 'The sound produced by a dripping tap is driven by resonant oscillations of an entrapped air bubble', publisher: 'Scientific Reports', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6014985/' },
     { title: 'A. J. Bedard, Waterfall low-frequency vibrations and infrasound: implications for avian migration and hazard detection', publisher: 'NOAA Institutional Repository', url: 'https://repository.library.noaa.gov/view/noaa/44367/noaa_44367_DS1.pdf' },
+    { title: 'Nappe oscillations on free-overfall structures: experimental analysis (2018)', publisher: 'Journal of Hydraulic Engineering, copy at the University of Liège', url: 'https://orbi.uliege.be/bitstream/2268/238862/1/Lodomez%20et%20al.%202018-%20Nappe%20oscillations%20on%20free%20overfall%20structures%20an%20experimental%20study.pdf' },
     { title: 'Seismic energy from waterfalls in Yellowstone National Park (2014)', publisher: 'American Geophysical Union', url: 'https://agu.confex.com/agu/fm14/webprogram/Paper25596.html' },
     { title: 'Acoustics as a tool for detecting and inferring streamflow', publisher: 'Boise State University and Sandia National Laboratories', url: 'https://www.osti.gov/servlets/purl/1643402' },
     { title: 'The disappearance of Ecuador’s tallest waterfall', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/the-disappearance-of-ecuadors-tallest-waterfall-146502/' },
@@ -660,6 +700,27 @@ const whiteWater: Entry = {
       text: [
         'A calm river is dark or blue, because light either goes in or bounces off one smooth surface. Break the water up and every bubble and drop is a mirror of its own. Light meets thousands of them, is turned at each one and comes back out in all directions. All colors come back together, and that looks white. Clouds, snow and the head on a glass of beer are white for the same reason.',
         'There is no white stuff in it. Let the foam stand for a minute and you have a bucket of plain water.',
+      ],
+    },
+    {
+      title: 'Not as white as it looks',
+      text: [
+        'The snow of Antarctica sends back nearly all the light that falls on it. Thick, fresh foam at sea sends back about half, and a thin patch less than a fifth. Foam looks so white because the water beside it is so dark. The foam was measured in Long Island Sound. We found no figures from a waterfall.',
+        'Mist does worse. A small drop turns most of the light only a little and lets it go on its way. So a cloud of spray can hide the cliff behind it and still look gray, and a thin veil of it lights up when you look toward the sun.',
+        'Bubbles driven deep send their light back through the water, and it comes out tinted. In the Sound they looked green.',
+      ],
+    },
+    {
+      title: 'Foam that stays',
+      text: [
+        'In a tank of filtered water most bubbles 4 mm across burst about 2 seconds after they came up, and the longest lasted some 10. Rafts of foam that turn in an eddy below a fall have help. Rotting leaves and wood give off compounds that work like soap, and with them the bubbles last. The foam gathers in lines where slow water meets fast, and turns brownish with age. It need not mean that somebody has spilled something.',
+      ],
+    },
+    {
+      title: 'Wet rock is dark',
+      text: [
+        'The same water that turns white in the air darkens whatever it lands on. For wet sand there are two explanations. Water between the grains makes each grain less of a mirror, so the light gets in deeper before it finds a way out. And some of the light on its way out is turned back at the skin of the water and has to try again. Each time a little more is lost. When it was measured, neither was enough alone.',
+        'Black volcanic sand from Hawaii lost a third of the little light it gave back. A black sand with smooth, shiny grains hardly changed. Those were trays of sand. We found no such measurements from a cliff.',
       ],
     },
     {
@@ -707,6 +768,19 @@ const whiteWater: Entry = {
       ],
     },
     {
+      title: 'Hidden, but gray',
+      text: [
+        'Count how often, on average, light would be turned aside on its way straight through a cloud and call the number τ. The part that comes straight through is e^−τ. A cloud of small drops that swallows nothing, over dark ground, sends back about τ / (13 + τ).',
+        'With τ = 3 only 5 percent gets straight through, and what lies behind is as good as gone. Yet the cloud sends back only 3 / 16 = 19 percent. To return half the light it needs τ = 13. The 13 is for the drops of a cloud in the sky and will be a little different for spray.',
+      ],
+    },
+    {
+      title: 'Foam in figures',
+      text: [
+        'In Long Island Sound the thickest foam returned about 50 percent of visible light, whitecaps 40 on average and thin foam 18. Older studies range from 40 to 75. The Antarctic snow returned 96 to 99.',
+      ],
+    },
+    {
       title: 'The board’s five feet',
       text: [
         'Depth times speed is the flow over each meter of the edge: 1.52 m × 4.57 m/s = 7.0 m²/s. Today’s summer flow, spread evenly over the Horseshoe, is 3.8. So the green can only live in the middle of the bend, where the river is deeper than its average, and that is where you see it.',
@@ -721,6 +795,12 @@ const whiteWater: Entry = {
     { title: 'The Niagara telecolorimeter (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
     { title: 'Self-aeration on chute and stepped spillways', publisher: 'University of Queensland', url: 'https://staff.civil.uq.edu.au/h.chanson/self_aer.html' },
     { title: 'The colour of a waterfall', publisher: 'Scottish Wildlife Trust', url: 'https://scottishwildlifetrust.org.uk/2019/06/the-colour-of-a-waterfall/' },
+    { title: 'H. M. Dierssen, Hyperspectral measurements, parameterizations, and atmospheric correction of whitecaps and foam (2019)', publisher: 'Frontiers in Earth Science', url: 'https://www.frontiersin.org/articles/10.3389/feart.2019.00014/full' },
+    { title: 'S. G. Warren, Optical properties of ice and snow (2019)', publisher: 'Philosophical Transactions of the Royal Society A, copy at the University of Utah', url: 'https://www.math.utah.edu/~golden/resources/anthony_jajeh/Warren_Optical_Props_ice_and_snow_Phil_trans_2018.pdf' },
+    { title: 'Radiative transfer revisited: two-stream models (lecture notes AT622)', publisher: 'Colorado State University', url: 'https://reef.atmos.colostate.edu/~odell/AT622/stephens_notes/AT622_section15.pdf' },
+    { title: 'Effects of salinity on surface lifetime of large individual bubbles (2017)', publisher: 'Journal of Marine Science and Engineering, copy at the University of Delaware', url: 'https://publicutility.ceoe.udel.edu/envfluids/assets/pdf/2017jmse.pdf' },
+    { title: 'Foam and foam lines', publisher: 'Environment Protection Authority Tasmania', url: 'https://epa.tas.gov.au/environment/water/water-topics/foam-and-foam-lines' },
+    { title: 'H. Zhang and K. J. Voss, Bidirectional reflectance study on dry, wet, and submerged particulate layers (2006)', publisher: 'Applied Optics, copy at the University of Miami', url: 'https://web3.physics.miami.edu/~voss/ken/RefPapers/056_ZV_AO_2006.pdf' },
     { title: 'Water color', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/water-color' },
     { title: 'Canyon Village and the Grand Canyon', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/planyourvisit/canyonplan.htm' },
     { title: 'Havasupai Falls', publisher: 'Arizona Geological Survey', url: 'https://azgs.arizona.edu/havasupai-falls' },
@@ -1017,8 +1097,9 @@ const surges: Entry = {
       title: 'Why a sheet comes apart',
       text: [
         'Falling water speeds up, so what is ahead keeps running away from what is behind. The sheet has to stretch, and it gets thinner until it tears. Cornish thought this mattered more than the rubbing of the air. The air then does the trimming. It holds back the edges and the small drops and leaves the heavy middle in front, and that draws the point.',
-        'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. By 33 times, less than half of what comes down is water.',
+        'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. Close to the crest more of it gets in from underneath than from above. By 18 times, half of what comes down is air. Past 33 there is no part of the sheet left that is as much as half water.',
         'For the summer daytime flow over the [Horseshoe](niagara) that first limit would lie about 26 m down, half the height. The weirs were far smaller than Niagara, so take it as a hint.',
+        'What is torn stays torn. Surface tension pulls the ragged edges back. A small hole can still close, but one that is wide compared with the thickness of the sheet only grows.',
       ],
     },
     {
@@ -1067,6 +1148,12 @@ const surges: Entry = {
       ],
     },
     {
+      title: 'How fast a hole opens',
+      text: [
+        'The edge of a thin sheet draws back at √(2σ / (ρ × d)), where σ is the surface tension, 0.073 N/m for water at room temperature, and d the thickness. For a sheet 1 cm thick that is √(2 × 0.073 / (1,000 × 0.01)) = 0.12 m/s, and for one of 1 mm 0.38 m/s. Beside water that comes down at 10 or 20 m/s this is slow. It is quick only where the sheet is already very thin.',
+      ],
+    },
+    {
       title: 'When roll waves start',
       formula: 'froude',
       text: [
@@ -1077,7 +1164,7 @@ const surges: Entry = {
     {
       title: 'Left out',
       text: [
-        'The sums treat each lump as a ball that keeps its size. Real ones lose water all the way down. The limits of 15 and 33 come from even sheets over sharp weirs in still air, not from a rough river edge with wind.',
+        'The sums treat each lump as a ball that keeps its size. Real ones lose water all the way down. The limits of 15, 18 and 33 come from even sheets over sharp weirs in still air, not from a rough river edge with wind.',
       ],
     },
   ],
@@ -1091,6 +1178,8 @@ const surges: Entry = {
     { title: 'John Tyndall, Niagara, in Fragments of Science', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/24527/pg24527.txt' },
     { title: 'Basil Hall, Travels in North America, volume 1 (1829)', publisher: 'Internet Archive', url: 'https://archive.org/details/travelsinnortham01hall' },
     { title: 'Air–Water Properties in Rectangular Free-Falling Jets (2021)', publisher: 'Water, MDPI', url: 'https://www.mdpi.com/2073-4441/13/11/1593' },
+    { title: 'Experimental characterization of air entrainment in rectangular free falling jets (2020)', publisher: 'Water, MDPI', url: 'https://www.mdpi.com/2073-4441/12/6/1773' },
+    { title: 'N. Savva and J. W. M. Bush, Viscous sheet retraction (2009)', publisher: 'Journal of Fluid Mechanics, copy at MIT', url: 'https://thales.mit.edu/bush/wp-content/uploads/2012/09/savva_JFM.pdf' },
     { title: 'Nonlinear evolution of small disturbances into roll waves in an inclined open channel (1992)', publisher: 'Journal of Fluid Mechanics', url: 'https://doi.org/10.1017/s0022112092002830' },
     { title: 'Free-surface instability correlations, Water-Supply Paper 1592-C', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/wsp/1592c-d/report.pdf' },
     { title: 'The Kumatologist: Vaughan Cornish’s Wave Studies', publisher: 'The Public Domain Review', url: 'https://publicdomainreview.org/collection/cornish-waves' },
@@ -1212,6 +1301,18 @@ const lightTricks: Entry = {
       ],
     },
     {
+      title: 'The silk in photographs',
+      text: [
+        'No eye sees the smooth white veil of the calendars. The camera makes it by keeping its eye open. Water at 20 m/s moves 4 cm in a five-hundredth of a second and is caught as lumps and drops. In a fifth of a second it draws a streak 4 m long.',
+      ],
+    },
+    {
+      title: 'Seeing clear water',
+      text: [
+        'A thin film running over rock has next to no color of its own. What gives it away is that the stones behind it wobble. Researchers in Japan showed people pictures that were bent as water bends them and had nothing else of water in them. A single still did not look like water. Set in motion, it looked like a clear liquid at once, even when the wobble was made up at random. A wobble of 3 to 10 times a second counted for most.',
+      ],
+    },
+    {
       title: 'Colors that are not dye',
       text: [
         'Pure water is very slightly blue, since it swallows a little of the red. It takes meters of it to show, so a thin sheet has no color and a deep brink like the [Horseshoe](niagara) has one. Algae and fine rock dust push it toward green. Bubbles hide all of that: they scatter every color alike, and [the water turns white](white-water).',
@@ -1250,6 +1351,7 @@ const lightTricks: Entry = {
     { title: 'Yosemite’s sunlit waterfall looks like glowing lava (2016)', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/photography/article/160219-yosemite-firefall-waterfall-sunset-pictures-nature' },
     { title: 'Falling Water, Rising Rocks, 1834', publisher: 'The Scientist', url: 'https://www.the-scientist.com/falling-water-rising-rocks-1834-69225' },
     { title: 'Waterfall illusion: still objects seem to move', publisher: 'EarthSky', url: 'https://earthsky.org/human-world/waterfall-optical-illusion-brain/' },
+    { title: 'T. Kawabe, K. Maruya and S. Nishida, Perceptual transparency from image deformation (2015)', publisher: 'Proceedings of the National Academy of Sciences', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4547276' },
     { title: 'Why is the ocean blue?', publisher: 'WebExhibits, Causes of Color', url: 'https://www.webexhibits.org/causesofcolor/5B.html' },
     { title: 'Scattering of light by particles produces the color of Río Celeste (2013)', publisher: 'PLOS ONE', url: 'https://doi.org/10.1371/journal.pone.0075165' },
     { title: 'Out of the blue: the sudden color shift of a tropical river (2023)', publisher: 'Environmental Microbiome', url: 'https://doi.org/10.1186/s40793-023-00464-2' },

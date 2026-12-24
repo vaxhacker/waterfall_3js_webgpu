@@ -2,6 +2,12 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.8.0 · Nearly every tool for AI agents
+
+- An AI agent in Chrome can now use nearly every tool of WaterfallSim, from slow changes and tours to macros, boulders and music.
+- A slow change is one step in History, however long it takes.
+- Encascada has 142 articles, with six more waterfalls and more on how water falls.
+
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
 - Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.
@@ -14,6 +20,7 @@
 - Twelve new scenes and their tour, The Water Does Impressions: a candle, a leopard, a zebra, a theater curtain and eight more.
 - Twelve more scenes and their tour, Lost Property: things that have turned up in the wrong place.
 - Three more tours: Once Around the Power Station, The Deer Were Here First, and Bring a Coat, from running lava to a fall frozen into a cone.
+- Four Christmas scenes and their tour, A Week in December: moonlight, fresh snow with a toy train, a frozen fall and northern lights.
 - Encascada has 136 articles: a new chapter on magma and lava, and 92 waterfalls from seven continents and the sea floor.
 - Stacked surges run in 44 more scenes.
 - The rowboat, the jetty and their lamps are rebuilt.

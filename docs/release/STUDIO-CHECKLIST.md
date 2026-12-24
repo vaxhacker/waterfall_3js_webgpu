@@ -580,7 +580,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] **Chillwave and synthwave.** Distinct waterfall presets with generative sound, editable macros, scene tags and a playable sequence. Check light, water silhouette, audio continuity and visual transitions. No hidden effects. See **Neon Current**. Its seven cues include **Brïn Éo** and **Fields of Perihelion**.
 
 - [ ] Centralize the WaterfallSim name, logo, byline and download names. Update display copy, artwork, docs, installers and build outputs. Preserve old links, saves, presets and file readers. Offer the fictional Waterfall Co. credits in Help.
-- [x] Keep the [idea index](../IDEAS.md), [25 waterfall references](../reviews/WATERFALL-REFERENCES.md) and approval numbers together. Keep studies separate from release scope.
+- [x] Keep the [idea index](../IDEAS.md), [real falls](../ENCASCADA.md) and approval numbers together. Keep studies separate from release scope.
 - [x] Review [A/B performance](../reviews/AB-EXPRESSIVE.md), [rock skipping](../reviews/SKIP-QUALITY.md), [dropped objects and filling](../reviews/DROP-FILL.md). Track implementation and tests separately.
 - [x] [Nothing but Rings](../reviews/IMPACT-LEVEL.md). Hold the pool level during repeated drops and skipping. Five WebGPU regressions cover solid banks, edges, off-centre impacts and the live terrain.
 - [x] [Hard floor](../HARD-FLOOR.md). Deduct the water in skip spray from the surface. In a sealed test basin the worst error after nine skips was below 0.05 mL, including drops still airborne.

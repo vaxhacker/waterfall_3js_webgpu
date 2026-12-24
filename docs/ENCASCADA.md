@@ -1,6 +1,6 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book has 136 articles. 92 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book has 142 articles. 98 are about waterfalls, on every continent and one under the sea. 25 tell how falls work and how they form, and 19 are about magma and lava. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
@@ -75,6 +75,8 @@ The mark is an **E** made of three rock ledges with one river stepping down them
 ## Add an article
 
 The words live apart from the parts that show them.
+
+Put new facts about real waterfalls and lava here. A guide or a report says what the simulator does and names the article for the rest.
 
 1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form and for lava, beside it in `water.ts`, `rock.ts` or `lava.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
 2. Another article has to lead to the new one, in its text or under **See also**. Keep a title that begins with “Falls” for a real fall, or a search for *Horseshoe Falls* will find the wrong page first.
