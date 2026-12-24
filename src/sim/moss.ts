@@ -30,7 +30,7 @@ export const mossDials = defineDials({
   mossSpread: [100, 'Spread', 0, 100, 1, '%',
     'Set how far moss and lichen have come, from the first dots through islands to full cover.'],
   mossSpeed: [0, 'Growth speed', -10, 10, .1, '%/s',
-    'Add this much cover each second, counted from Spread since one of the two was last set. Below zero it dies back. Zero keeps Spread.'],
+    'Add this much cover each second, counted from Spread. Below zero it dies back. A new speed goes on from the cover reached, and zero holds it.'],
   lichenCurl: [1, 'Lichen relief', 0, 3, .01, '×',
     'Raise the crusts and curled edges of lichen from the stone.'],
 })

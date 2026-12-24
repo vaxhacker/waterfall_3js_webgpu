@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { assignable } from './src/sim/destinations'
       export { shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
+      export { keepGrown } from './src/sim/moss-growth'
     `,
     resolveDir: process.cwd(),
   },
@@ -23,7 +24,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
-  assignable, shuffleDefaults, randomScene } =
+  assignable, shuffleDefaults, randomScene, keepGrown } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
 
@@ -84,6 +85,26 @@ test('growth counts from the moment it is set, however long the scene has run', 
   near(cover({ ...young, mossSpeed: 0 }, 1), .22)
   near(cover(young, 60), 1)
   near(cover({ ...young, mossSpeed: 0 }), .22)
+})
+
+test('a new speed set by hand goes on from the cover reached', () => {
+  const { sim, cover } = running(young, 0)
+  const edit = (s, patch) => ({ ...s, ...keepGrown(s, patch, sim.mossGrowth.cover(s, sim.time)) })
+  near(cover(young, 6), .34, .003)
+  const slower = edit(young, { mossSpeed: -1 })
+  assert.equal(slower.mossSpread, 34)
+  near(cover(slower, 4), .3)
+  const held = edit(slower, { mossSpeed: 0 })
+  near(cover(held, 5), .3)
+  near(cover(edit(held, { mossSpeed: 5 }), 2), .4)
+  // A look sets its own Spread. Undo brings the old one back.
+  near(cover(edit(held, { mossSpeed: 1, mossSpread: 100 })), 1)
+  near(cover(slower), .34)
+  // Nothing else moves Spread, and automation of Spread keeps its own.
+  for (const patch of [{ mossDepth: 2 }, { mossSpeed: young.mossSpeed }]) assert.equal(keepGrown(young, patch, .5), patch)
+  const patch = { mossSpeed: 1 }
+  assert.equal(keepGrown(plain, patch, .5), patch)
+  assert.equal(keepGrown({ ...young, routes: { mossSpread: 1 } }, patch, .5), patch)
 })
 
 test('automation of the speed bends the growth and never starts it again', () => {

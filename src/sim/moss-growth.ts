@@ -11,6 +11,13 @@ const wearsCoat = (s: Settings) => s.mossKind !== 'Carpet' || s.lichenKind !== '
 const thinning: readonly Parameter[] = ['mossCover', 'lichen', 'mossHang', 'mossStalks']
 export const coatReturns = (s: Settings) => wearsCoat(s) && thinning.some((key) => automated(s, key))
 
+/** A new Growth speed goes on from the cover reached, so Spread moves there with
+ * it. Only a person's edit comes through here. A Spread set in the same edit wins. */
+export function keepGrown(s: Settings, patch: Partial<Settings>, cover: number): Partial<Settings> {
+  if (patch.mossSpeed === undefined || patch.mossSpeed === s.mossSpeed || !wearsCoat(s) || automated(s, 'mossSpread')) return patch
+  return { mossSpread: Math.round(100 * cover), ...patch }
+}
+
 /** How far moss and lichen have come. Growth speed counts from the moment that
  * it or Spread was set, or that the first kind was put on. Automation of either
  * bends the growth and never starts it again. */
