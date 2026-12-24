@@ -2,6 +2,7 @@ import { requiredElements } from './required-element'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { iceThickness } from '../sim/environment'
+import { iceAge } from '../sim/ice-cone'
 import { riverFlow } from '../sim/discharge'
 import { worksFrame } from '../sim/headworks'
 import { worksRunning } from '../sim/headworks-design'
@@ -157,7 +158,7 @@ export class PourScope extends LitElement {
       if (this.dirty) this.sampledAt = now
       else if (now - this.sampledAt < 30) return
     }
-    if (!this.dirty && this.source.iceGrowth && this.model.s.freeze !== 500 * iceThickness(this.source, time)) {
+    if (!this.dirty && this.source.iceGrowth && Math.abs(iceAge(this.model.s) - 5 * iceThickness(this.source, time)) > 1e-9) {
       this.requestUpdate()
       return
     }

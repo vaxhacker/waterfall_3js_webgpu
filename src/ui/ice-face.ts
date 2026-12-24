@@ -1,4 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
+import { iceBlocked } from '../sim/ice-cone'
 import { riverFlow } from '../sim/discharge'
 import type { Settings } from '../sim/settings'
 import { IceBlades } from './ice-blades'
@@ -110,7 +111,7 @@ export class IceFace extends LitElement {
       this.stream()
     }
     this.layer('grips', ctx => paintGrips(ctx, layout, settings, live),
-      [size, Math.round(live.freeze * 2), settings.freeze, settings.icicles, settings.iceRidge, ...panelKeys.map(key => settings[key])].join())
+      [size, Math.round(live.freeze * 2), settings.freeze, settings.icicles, settings.iceRidge, ...panelKeys.map(key => settings[key]), iceBlocked(settings)].join())
   }
   protected override render() {
     const { x, y, width, height } = this.layout.glass

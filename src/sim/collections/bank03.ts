@@ -233,11 +233,13 @@ export const bank03 = {
     audioPlayhead: 62,
   },
   'The Sun at Your Back': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.9,
     audioBells: 22, audioRoot: 147, audioTempo: 67, audioBellWidth: 68, audioGrainRise: 32,
     audioGrainSize: 132, audioSongReply: 72, audioField: 27, audioSpray: 28, audioCycle: 8.9,
     audioSongGap: 7.9,
   },
   'A Bow by Moonlight': {
+    realHeight: 30, realPace: 1, realSurges: 0.9, surgeRate: 0.7,
     bowGain: 1.53, bowWidth: 0.43, bowMoon: 5.3, bowSaturation: 0.86, moonY: 51, stars: 0.51,
     audioRoot: 73, audioTempo: 67, audioBells: 19, audioBellWidth: 41, audioTapeBLevel: -1.4, audioSpray: 22,
     audioField: 31, audioCrickets: 33, audioCricketWidth: 79, audioCycle: 13.4, audioSwell: 39,
@@ -279,6 +281,7 @@ export const bank03 = {
     audioPulse: 35, audioEcho: 27, audioGrains: 31, audioBells: 25, audioRoar: 30, audioSpray: 21,
   },
   'Moon Crossing the Spray': {
+    realHeight: 40, realPace: 1, realSurges: 0.9, surgeRate: 0.7,
     fillPower: 6, fillHue: 217, fillColor: 0.61, ambient: 1.17, shadowFloor: 0.17, stars: 0.57,
     bowEcho: 0.18, bowGain: 1.12, fillY: 3.9, bowSaturation: 0.77,
     audioGrains: 24, audioGrainRise: 68, audioReverse: 71, audioResonance: 48, audioCricketHz: 2720,

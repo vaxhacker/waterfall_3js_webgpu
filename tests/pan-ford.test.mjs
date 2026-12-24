@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation']
+      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation', 'collections']
         .map(name => `export * from './src/sim/${name}'`),
       "export { traceHeight } from './src/ui/pan-ford-trace'",
     ].join('\n'),
@@ -28,7 +28,9 @@ test('PAN•FORD is silent in older scenes, owns one strip and leaves Return B c
   assert.equal(opened.audioPanFord, 0)
   assert.equal(opened.audioMixPanFordTapeB, -60)
   assert.deepEqual(m.mixerBuses.find(({ id }) => id === 'PanFord'), { id: 'PanFord', name: 'PAN•FORD', sources: ['audioPanFord'] })
-  for (const { name, options } of m.presets) assert.ok(!options.audioPanFord, name)
+  // Only scenes that were written for it start with it playing.
+  const written = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
+  for (const { name, options } of m.presets) assert.ok(!options.audioPanFord || written.has(name), name)
 })
 
 test('every preset recalls the whole instrument but not its level', () => {

@@ -34,6 +34,9 @@ const shortcuts: Partial<Record<Dial, string>> = {
   jetSpray: 'Spray',
   jetRelease: 'Release',
   jetSpeed: 'Speed',
+  slideRun: 'Slope',
+  slideRound: 'Rounding',
+  slideGather: 'Gather',
 }
 
 /** Native range, keyboard and precision semantics. The needle is the
