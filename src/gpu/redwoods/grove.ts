@@ -109,6 +109,8 @@ export class RedwoodGrove {
   wood: readonly Redwood[] = []
   /** Changes whenever the shadow of a still grove would. No two groves share one. */
   revision = 0
+  /** A part still has roots or the like to settle. */
+  private settling = false
 
   constructor(private readonly device: GPUDevice, { frame, haze, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
     this.materials = takeMaterials(device, bake, fine, sequoia)
@@ -147,8 +149,11 @@ export class RedwoodGrove {
       const { land } = this
       const grove: Grove = { s: own, wood: this.wood, giant: given || !this.wood.length ? undefined : fallenGiant(own, land), sequoia, land, soil: given?.soil ?? 0 }
       for (const [, part] of this.grown) part.grow(grove)
-      this.revision = ++growths
+      this.settling = true
     }
+    // Every frame of this counts as a new grove, for its shadows too.
+    if (this.settling) this.revision = ++growths
+    this.settling = false
     this.data.set([
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
       s.redwoodFlare, +sequoia, s.redwoodSway, s.redwoodCrown,
@@ -200,7 +205,7 @@ export class RedwoodGrove {
   }
   private collect(view: RedwoodView, eye: Vector3, pixels: number, level: number, sees: (x: number, y: number, z: number, radius: number) => boolean) {
     const target = this.drawn[view], batches: Batch[] = []
-    const sight: Sight = { view, eye, pixels, level, sees, unfinished: () => { target.look = [] } }
+    const sight: Sight = { view, eye, pixels, level, sees, unfinished: () => { this.settling = true } }
     let total = 0
     for (const [name, part] of this.grown) {
       const passes = new Map<string, Map<number, Batch>>()

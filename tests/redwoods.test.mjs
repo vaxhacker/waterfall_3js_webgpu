@@ -170,7 +170,11 @@ test('the other kind waits for its bark while the trees that stand go on', async
     return renderer.redwoods?.sequoia
   }
   assert.equal(kind({}), false)
+  // Roots settle over some frames, and until then the shadows are drawn anew.
+  for (let i = 0; i < 60; i++) kind({})
   const live = device.log.live, shade = renderer.shadowKey
+  kind({})
+  assert.equal(renderer.shadowKey, shade, 'a grove that stands still keeps its shadows')
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), false, 'still the coast redwoods')
   await renderer.looks.pending
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)
