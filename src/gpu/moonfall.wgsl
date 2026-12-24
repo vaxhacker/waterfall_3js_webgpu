@@ -10,8 +10,8 @@ struct Look {
 @group(0) @binding(2) var<uniform> look: Look;
 
 // Where things are in a still.
-const lip = 0.34;
-const foot = 0.7;
+const lip = 0.279;
+const foot = 0.693;
 const middle = 0.5;
 const shape = 1.7778;
 
@@ -68,26 +68,26 @@ fn lit(at: vec2f) -> vec3f {
 
   // Spray over the foot of the falls, where it catches the moon.
   let drift = cloud(vec2f(spot.x * 5. - t * .04, spot.y * 9. + t * .1));
-  let bank = exp(-pow(abs(spot.x) / .42, 2.) - pow((spot.y + .02) / select(.06, .15, spot.y < -.02), 2.));
+  let bank = exp(-pow(abs(spot.x) / .36, 2.) - pow((spot.y + .02) / select(.06, .15, spot.y < -.02), 2.));
   let spray = bank * smoothstep(.22, .82, drift);
-  c += look.moon * spray * look.mist * vec3f(.17, .2, .235);
+  c += look.moon * spray * look.mist * vec3f(.055, .088, .16);
 
   // The moonbow stands in that spray, red outside and violet inside.
-  let arc = length((spot - vec2f(0., .56)) * vec2f(1., 1.));
-  let across = (arc - .655) / .036;
+  let arc = length(spot - vec2f(0., .853));
+  let across = (arc - .943) / .03;
   if (abs(across) < 1.6) {
     let hue = clamp(.5 - .5 * across, 0., 1.);
     let band = exp(-across * across * 1.9);
     let spectrum = clamp(vec3f(1.5 - abs(hue - .1) * 3.4, 1.4 - abs(hue - .47) * 3.6, 1.45 - abs(hue - .87) * 3.2), vec3f(0.), vec3f(1.));
-    let faint = smoothstep(.62, .3, abs(spot.x)) * (.6 + .4 * drift);
+    let faint = smoothstep(.6, .22, abs(spot.x)) * (.6 + .4 * drift);
     // The eye sees most of a moonbow as white.
-    c += mix(vec3f(1.), spectrum, .72) * light * band * faint * look.bow * .055;
+    c += mix(vec3f(.8, .95, 1.2), spectrum, .58) * light * band * faint * look.bow * .06;
   }
 
   // Glint: broken light on the water under the moon.
   let wave = noise(vec2f(at.x * 95., at.y * 330. - t * 1.7)) * noise(vec2f(at.x * 41. + t * .5, at.y * 190. + t * .9));
-  let road = exp(-pow(spot.x / (.07 + .55 * near), 2.)) * smoothstep(.015, .07, spot.y);
-  c += look.moon * road * smoothstep(.34, .72, wave) * look.glint * .5;
+  let road = exp(-pow(spot.x / (.07 + .36 * near), 2.)) * smoothstep(.015, .07, spot.y);
+  c += look.moon * road * smoothstep(.34, .72, wave) * look.glint * vec3f(.3, .4, .56);
 
   c = c / (1. + .16 * c);
   return vec4f(pow(c, vec3f(1. / 2.2)), 1.);

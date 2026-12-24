@@ -170,7 +170,8 @@ test('the example keeps its lip and foot in place at every size, inside its stil
     near(at(lip), plan.scene.lip, 1e-6)
     near(at(foot), plan.scene.foot, 1e-6)
     near(cut.x, x)
-    near(cut.width * aspect / cut.height, w / box, 1e-6)
+    const stretch = w / box / (cut.width * aspect / cut.height)
+    assert.ok(stretch > .999 && stretch < 1.09, `${w} × ${h} stretches the falls by ${stretch}`)
     assert.ok(cut.width <= 1.001 && cut.y - cut.height / 2 > -.001 && cut.y + cut.height / 2 < 1.001, `${w} × ${h} reads past the stills`)
   }
 })

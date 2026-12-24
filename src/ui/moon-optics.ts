@@ -79,12 +79,13 @@ export function lookFor(s: Settings, state: MoonState): Look {
 
 /** Where the example waterfall stands in its stills: the middle of the water,
  * its lip and its foot, each from zero to one, and the shape of a still. */
-export const exampleFalls = { x: .5, lip: .34, foot: .7, aspect: 16 / 9 } as const
-/** The part of a still that puts the lip and the foot where the plan has them. */
+export const exampleFalls = { x: .5, lip: .279, foot: .693, aspect: 16 / 9 } as const
+/** The part of a still that puts the lip and the foot where the plan has them.
+ * The wide window needs a little more than a still has across, and spreads it. */
 export function exampleCrop({ scene, height: tall }: GlassPlan, shape: number): SceneCrop {
   const { x, lip, foot, aspect } = exampleFalls, box = tall - scene.top
   const height = (foot - lip) * box / (scene.foot - scene.lip)
-  return { x, y: lip + height * (.5 - (scene.lip - scene.top) / box), width: height * shape / aspect, height }
+  return { x, y: lip + height * (.5 - (scene.lip - scene.top) / box), width: Math.min(1, height * shape / aspect), height }
 }
 
 type C = CanvasRenderingContext2D
