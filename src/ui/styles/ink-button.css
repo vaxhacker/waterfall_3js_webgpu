@@ -16,8 +16,10 @@ button {
   white-space: nowrap;
   cursor: pointer;
 }
-button:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--stack-ink); background: #fff; }
-button[aria-pressed=true]:not(:hover, :focus-visible) { color: var(--stack-ink); background: var(--stack-face); }
+button[aria-pressed=true] { color: var(--stack-ink); background: var(--stack-face); }
+button:is(:focus-visible, [aria-expanded=true]) { color: var(--stack-ink); background: #fff; }
+/* After a tap on a phone the pointer counts as still there. */
+@media (hover: hover) { button:hover { color: var(--stack-ink); background: #fff; } }
 @media (forced-colors: active) {
   button:is(:focus-visible, [aria-expanded=true], [aria-pressed=true]) { outline: 2px solid Highlight; outline-offset: -2px; }
 }
