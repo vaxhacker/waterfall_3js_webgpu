@@ -361,7 +361,7 @@ export async function checkHiddenWindows(page) {
     await app.evaluate((el) => {
       el.tours.morphTo((el.index + 1) % 100, { mode: 'Soft morph', hold: 0, out: 20, in: 20 })
     })
-    await page.waitForFunction(() => document.querySelector('cascade-lab').track.active)
+    await page.waitForFunction(() => document.querySelector('cascade-lab').tours.track.active)
     await page.waitForTimeout(500)
     return app.evaluate(async (el) => {
       const base = el.editable
