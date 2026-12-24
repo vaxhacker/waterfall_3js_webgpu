@@ -1097,7 +1097,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key))
+        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(redwoodChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (

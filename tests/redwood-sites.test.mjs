@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { dice, redwoodSites, trunkAt } from './src/gpu/redwoods/sites'`,
+    contents: `export { dice, redwoodSites, taper, trunkAt } from './src/gpu/redwoods/sites'`,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { dice, redwoodSites, trunkAt } =
+const { dice, redwoodSites, taper, trunkAt } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('the dice of the redwoods roll from 0 to 1, evenly and the same each time', () => {
@@ -40,4 +41,28 @@ test('every number of every redwood is finite, whatever the grove', () => {
     }
     renderer.destroy()
   }
+})
+
+test('a sequoia stays a column where a coast redwood thins, in the shader as in the code', async () => {
+  // The National Park Service gives 17.5 feet at 60 feet and 14 at 180 for the General Sherman, 83.8 m tall.
+  const sherman = { height: 83.8, column: true }, coast = { height: 83.8 }
+  const kept = (tree) => taper(tree, 54.9) / taper(tree, 18.3)
+  assert.ok(Math.abs(kept(sherman) - 14 / 17.5) < .015, `${kept(sherman)}`)
+  assert.ok(kept(coast) < .6)
+  const wgsl = await readFile('src/gpu/redwoods/trunk.wgsl', 'utf8')
+  const body = wgsl.match(/fn redTaper\([^{]*\{([\s\S]*?)\n\}/)[1].replaceAll('let ', 'const ')
+  const shader = new Function('t', 'h', 'redSequoia', 'clamp', 'pow', 'max', body)
+  const clamp = (v, low, high) => Math.max(low, Math.min(high, v))
+  for (const [tree, kind] of [[sherman, 1], [coast, 0]]) for (let h = -2; h < 84; h += 1.7)
+    assert.ok(Math.abs(shader({ rise: { w: tree.height }, wood: { x: 0 } }, h, () => kind, clamp, Math.pow, Math.max) - taper(tree, h)) < 1e-9)
+})
+
+test('sequoias stand where the coast redwoods stood, with slimmer trees between them', () => {
+  const { s, renderer } = setup(m.preset(0)), grown = (redwoodKind) =>
+    redwoodSites({ ...s, redwoods: 24, redwoodKind }, renderer.terrain).filter(({ wood }) => wood === 'tree')
+  const coast = grown('Coast redwood'), sierra = grown('Giant sequoia'), slim = (wood) => wood.filter(({ radius }) => radius < .8).length
+  assert.deepEqual(sierra.map(({ x, z }) => [x, z]), coast.map(({ x, z }) => [x, z]))
+  assert.ok(sierra.every(({ column }) => column) && !coast.some(({ column }) => column))
+  assert.ok(slim(sierra) > slim(coast))
+  renderer.destroy()
 })

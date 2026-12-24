@@ -136,3 +136,21 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   assert.equal(device.log.live, before)
   renderer.destroy()
 })
+
+test('the other kind waits for its bark while the trees that stand go on', async () => {
+  const scene = setup({ ...m.preset(0), redwoods: 4 }), { s, device, output, rig, sim, renderer } = scene
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  const kind = (patch) => {
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return renderer.redwoods?.sequoia
+  }
+  assert.equal(kind({}), false)
+  const live = device.log.live
+  assert.equal(kind({ redwoodKind: 'Giant sequoia' }), false, 'still the coast redwoods')
+  await renderer.looks.pending
+  assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)
+  assert.equal(kind({}), false, 'what has been compiled comes back at once')
+  assert.equal(device.log.live, live)
+  renderer.destroy()
+})

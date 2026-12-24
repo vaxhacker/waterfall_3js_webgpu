@@ -80,6 +80,7 @@ export class RedwoodGrove {
   private readonly grown: readonly (readonly [string, GrownPart])[] = Object.entries(parts).map(([name, part]) => [name, part.create()])
   private key = ''
   private ground: Terrain | undefined
+  private given: readonly Redwood[] | undefined
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
   private readonly middle = new Vector3()
@@ -104,17 +105,21 @@ export class RedwoodGrove {
     this.shapes = device.createBindGroup({ label: 'Redwood trunks', layout: shapes, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
 
-  /** Grow the grove of a scene. `place` names its ground. */
-  plant(s: Settings, terrain: Terrain, place: string) {
+  /** Grow the grove of a scene. `place` names its ground. A picture of its own
+   * can give the trees it wants instead of the ones that stand there. */
+  plant(s: Settings, terrain: Terrain, place: string, given?: readonly Redwood[]) {
     const { sequoia } = this
     const key = [place, s.redwoods, s.redwoodSeed, s.redwoodPlace, s.redwoodLog, s.redwoodGirth, s.redwoodHeight, s.redwoodLean, s.redwoodFlare,
       s.redwoodHollow, s.redwoodLimbs, s.redwoodCrown, s.redwoodFerns].join()
-    if (this.key !== key || this.ground !== terrain) {
+    if (this.key !== key || this.ground !== terrain || this.given !== given) {
       this.key = key
       this.ground = terrain
-      this.wood = redwoodSites(s, terrain).slice(0, room)
+      this.given = given
+      // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
+      const own: Settings = { ...s, redwoodKind: sequoia ? 'Giant sequoia' : 'Coast redwood' }
+      this.wood = (given ?? redwoodSites(own, terrain)).slice(0, room)
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
-      const grove = { s, wood: this.wood, sequoia, land: landHeight(s, terrain) }
+      const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain) }
       for (const [, part] of this.grown) part.grow(grove)
       this.revision++
     }

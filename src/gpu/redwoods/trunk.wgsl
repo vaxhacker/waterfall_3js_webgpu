@@ -7,8 +7,11 @@ const RED_FIBER=vec2f(.40,.80); // the same for the fibres of layer 1
 const RED_LEVEL=.70;           // height of the bark where the trunk has its radius
 
 // Radius at a height as a share of the radius above the flare.
+// A standing sequoia is a column. The same curve as taper in sites.ts.
 fn redTaper(t:RedTree,h:f32)->f32{
-  return pow(max(.0004,1.-max(0.,h)/t.rise.w),mix(.78,.62,redSequoia()));
+  let s=clamp(h/t.rise.w,0.,1.);
+  if(redSequoia()==1.&&t.wood.x==0.){return pow(max(.0004,1.-s*s*s),.7);}
+  return pow(max(.0004,1.-s),.78);
 }
 struct RedBurl { off:vec2f, size:f32, near:f32 } // metres from its middle, its size, 1 on top to 0 beside it
 // Burls grow low on the trunk, and not on every tree.
