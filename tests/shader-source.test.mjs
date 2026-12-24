@@ -98,7 +98,8 @@ function everyModule() {
 test('each pipeline reads less than half of the largest shader family', () => {
   const { modules, pipelines } = everyModule()
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
-  for (const { code, label } of modules) assert.ok(code.length < 200_000, `${label} ${code.length}`)
+  // The largest family, the mist's, holds 469 KB. The rock's module has 206 KB since it can be a lake cliff.
+  for (const { code, label } of modules) assert.ok(code.length < 210_000, `${label} ${code.length}`)
 })
 
 test('a pipeline sets only switches that its shader has', () => {
