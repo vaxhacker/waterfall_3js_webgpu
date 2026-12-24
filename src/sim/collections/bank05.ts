@@ -182,7 +182,7 @@ export const bank05 = {
 
   // Motion
   'Through the Ferns': {
-    realHeight: 20, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.9,
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.9, surgeBetween: 0.6,
     frameZ: -0.75,
     framePitch: 8.7,
     frameRadius: 12.4,
@@ -391,8 +391,6 @@ export const bank05 = {
     audioDrops: 11,
   },
   'The Gorge Breathes': {
-    realHeight: 45, realPace: 1, realSurges: 0.7, surgeKind: 'Smoke', surgeSize: 1.2,
-    surgeRate: 0.6, surgeBetween: 1.5,
     frameY: 3.9,
     frameRadius: 14.8,
     zoneStoneSaturation: -23,
@@ -651,8 +649,7 @@ export const bank05 = {
 
   // In the Light
   'The Two Operators': {
-    realHeight: 30, realPace: 1, realSurges: 0.8, surgeKind: 'Smoke', surgeSize: 1.1,
-    surgeRate: 0.7, surgeBetween: 1.5,
+    realHeight: 30, realPace: 1, realSurges: 0.9, surgeSize: 1.1, surgeRate: 0.7,
     zoneStoneBrightness: 0.61,
     zonePlantsBrightness: 0.37,
     fillPower: 5.8,
@@ -785,7 +782,7 @@ export const bank05 = {
     audioMixFireBassHz: 169,
   },
   'Ultraviolet Orchard': {
-    realHeight: 30, realPace: 1, realSurges: 0.7, surgeRate: 0.8,
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
     lampFlare: 0.41,
     lampMist: 0.69,
     vineGlow: 2.26,
@@ -812,8 +809,8 @@ export const bank05 = {
     audioMixDronePan: -4,
   },
   'Parallax at Dam Seven': {
-    realHeight: 50, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.1,
-    surgeTail: 0.86,
+    realHeight: 50, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 1.1,
+    surgeBetween: 2,
     stars: 0.35,
     windowVariation: 0.86,
     windowHaze: 0.39,

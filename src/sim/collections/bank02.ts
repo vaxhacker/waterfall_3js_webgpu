@@ -141,8 +141,7 @@ export const bank02 = {
     audioResponse: 47,
   },
   'Niagara · Horseshoe Falls': {
-    realHeight: 54, realPace: 1, realSurges: 0.8, surgeKind: 'Tears', surgeSize: 0.9,
-    surgeWidth: 0.6,
+    realHeight: 54, realPace: 1, realSurges: 1, surgeSize: 1.2, surgeEdge: 0.8, surgeBetween: 0.5,
     frameYaw: 12,
     frameY: 3.35,
     crestRoll: 0.86,
@@ -167,7 +166,7 @@ export const bank02 = {
     audioMixFallsMidHz: 330,
   },
   'Victoria Falls': {
-    realHeight: 108, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
+    realHeight: 108, realPace: 1, realSurges: 1, surgeBetween: 0.5,
     skyPower: 0.55,
     sunHalo: 0.68,
     shafts: 31,
@@ -195,8 +194,6 @@ export const bank02 = {
     audioGrainRise: 70,
   },
   'Multnomah Falls': {
-    realHeight: 165, realPace: 1, realSurges: 0.7, surgeKind: 'Rockets', surgeSize: 0.9,
-    surgeRate: 0.9, surgeBetween: 1.4,
     fov: 38,
     frameY: 2.94,
     shadowFloor: 0.11,
@@ -220,7 +217,6 @@ export const bank02 = {
     audioCrickets: 15,
   },
   'Latourell Falls': {
-    realHeight: 68, realPace: 1, realSurges: 0.8, surgeSize: 0.7, surgeWidth: 0.7,
     shadowFloor: 0.08,
     fallArch: 0.26,
     mistFan: 0.8,
@@ -246,7 +242,6 @@ export const bank02 = {
     audioResponse: 49,
   },
   'Iguazú Falls': {
-    realHeight: 72, realPace: 1, realSurges: 1, surgeSize: 1.2, surgeWidth: 1.3, surgeEdge: 0.7,
     framePitch: 17,
     frameX: -1.06,
     fallGap: 8,
@@ -329,8 +324,6 @@ export const bank02 = {
   },
   // The three drops sound at steps 0, 3 and 8 of a 29-step cycle.
   'Yosemite Falls': {
-    realHeight: 436, realPace: 1, realSurges: 1, surgeKind: 'Rockets', surgeRate: 0.7,
-    surgeTail: 1.4, surgeBreak: 0.3,
     fallWaist: 0.77,
     fallFocus: 32,
     fallWave: 0.22,
@@ -367,7 +360,6 @@ export const bank02 = {
     audioResponse: 88,
   },
   'Kaieteur Falls': {
-    realHeight: 226, realPace: 1, realSurges: 0.9, surgeSize: 0.6,
     frameYaw: 20,
     frameX: -0.88,
     opening: 1.95,
@@ -463,7 +455,6 @@ export const bank02 = {
     audioCycle: 12.7,
   },
   'Seljalandsfoss': {
-    realHeight: 60, realPace: 1, realSurges: 0.8, surgeSize: 0.8, surgeRate: 0.9,
     shadowFloor: 0.15,
     skyPower: 0.42,
     sunHalo: 0.71,
@@ -490,8 +481,6 @@ export const bank02 = {
     audioMixBellsDry: 1.2,
   },
   'Gullfoss': {
-    realHeight: 21, realPace: 1, realSurges: 0.8, surgeKind: 'Billows', surgeSize: 0.9,
-    surgeRate: 1.2, surgeTail: 0.64,
     framePitch: 31,
     frameYaw: -42,
     riverFoam: 84,
@@ -532,8 +521,7 @@ export const bank02 = {
     audioMixGrainsTapeB: -3.5,
   },
   'Plitvice Lakes': {
-    realHeight: 62, realPace: 1, realSurges: 0.5, surgeKind: 'Beads', surgeSize: 0.8,
-    surgeBetween: 1.3,
+    realHeight: 62, realPace: 1, realSurges: 0.9, surgeSize: 0.8,
     fallIrregularity: 96,
     fallNotch: 127,
     fallFray: 72,
@@ -594,8 +582,7 @@ export const bank02 = {
     audioCrickets: 14,
   },
   'Bản Giốc–Detian Falls': {
-    realHeight: 30, realPace: 1, realSurges: 0.7, surgeKind: 'Tears', surgeSize: 0.8,
-    surgeWidth: 0.8,
+    realHeight: 30, realPace: 1, realSurges: 1,
     skyPower: 0.48,
     sunHalo: 0.67,
     fallIrregularity: 57,
@@ -656,8 +643,6 @@ export const bank02 = {
     audioCycle: 5,
   },
   'Tugela Falls': {
-    realHeight: 411, realPace: 1, realSurges: 0.5, surgeKind: 'Smoke', surgeSize: 0.8,
-    surgeRate: 0.6, surgeBetween: 1.5, surgeSway: 0.4,
     strata: 0.88,
     shadowFloor: 0.19,
     fallLace: 1.23,
@@ -702,8 +687,8 @@ export const bank02 = {
     audioCutoff: 6350,
   },
   'Sutherland Falls': {
-    realHeight: 248, realPace: 1, realSurges: 0.8, surgeKind: 'Rockets', surgeSize: 0.8,
-    surgeRate: 0.8, surgeBetween: 1.4,
+    realHeight: 248, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 0.8,
+    surgeRate: 0.8, surgeBetween: 2,
     skyPower: 0.42,
     shadowFloor: 0.09,
     groundFog: 37,
@@ -730,8 +715,6 @@ export const bank02 = {
     audioMixBirdsDry: 3.5,
   },
   'Rhine Falls': {
-    realHeight: 23, realPace: 1, realSurges: 0.6, surgeKind: 'Billows', surgeRate: 1.2,
-    surgeTail: 0.6,
     tintWaterSaturation: 53,
     tintWaterHue: 170,
     plumeSpread: 1.35,
@@ -753,7 +736,7 @@ export const bank02 = {
     audioPredelay: 36,
   },
   'Shoshone Falls': {
-    realHeight: 65, realPace: 1, realSurges: 0.9, surgeKind: 'Billows', surgeRate: 1.1,
+    realHeight: 65, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1, surgeBetween: 0.6,
     skyPower: 0.82,
     sunHalo: 0.77,
     fallIrregularity: 86,
@@ -924,7 +907,6 @@ export const bank02 = {
     audioCutoff: 7190,
   },
   'Valles Marineris · First Rain': {
-    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 0.7,
     gasPressure: 1150,
     fallIrregularity: 61,
     fallNotch: 88,
@@ -1052,7 +1034,6 @@ export const bank02 = {
     audioMixBirdsDry: 3.7,
   },
   'Clear Over the Lip': {
-    realHeight: 25, realPace: 1, realSurges: 0.7, surgeKind: 'Tears', surgeRate: 0.7,
     crestRefract: 1.46,
     crestRoll: 0.93,
     fallThickness: 0.157,
@@ -1107,7 +1088,7 @@ export const bank02 = {
     audioTapeBLevel: -3.8,
   },
   'The Downstream Side': {
-    realHeight: 25, realPace: 1, realSurges: 0.7, surgeRate: 0.8,
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
     reflection: 112,
     ripple: 62,
     shafts: 29,

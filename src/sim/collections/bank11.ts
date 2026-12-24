@@ -369,8 +369,7 @@ export const bank11 = {
     longitude: -33.6,
   },
   'Flood Control Room': {
-    realHeight: 50, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
-    surgeTail: 0.79,
+    realHeight: 50, realPace: 1, realSurges: 1, surgeSize: 1.2,
     audioMixDroneBass: -3.2,
     audioEqTrim: 0.7,
     audioRoar: 21,
@@ -460,7 +459,8 @@ export const bank11 = {
     audioPad: 37,
   },
   'The Drowned Moor': {
-    realHeight: 40, realPace: 1, realSurges: 0.7, surgeSize: 0.9, surgeRate: 0.9,
+    realHeight: 45, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 0.8,
+    surgeRate: 0.9, surgeBetween: 2,
     audioChoir: 34,
     audioPad: 46,
     frameX: -0.65,
@@ -472,8 +472,6 @@ export const bank11 = {
     fallArch: 1.34,
   },
   'Two Dawns at Longdendale': {
-    realHeight: 45, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.2,
-    surgeRate: 0.8, surgeTail: 0.74,
     elevation: 24,
     sunRadius: 2.04,
   },

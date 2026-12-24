@@ -21,8 +21,7 @@ export const scenes: ReelScene[] = [
     'The storm is somewhere else. Its flood gets here first.',
     'Falls',
     {
-      realHeight: 45, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 1.3,
-      surgeRate: 0.6, surgeTail: 0.68,
+      realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 0.6,
       region: 'Redwall canyon', bed: 'Sandstone', backdrop: 'Sunset clouds', sky: 'Sunset',
       sun: 14, elevation: 10, sunRadius: 1.6, sunlight: 1.4, ambient: 0.8, shafts: 60, skyYaw: 90, skyPower: 0.28, skySaturation: 1.2,
       tintSkyHue: 16, tintSkySaturation: 80, tintSkyLightness: 46, tintSkyAmount: 40,
@@ -73,8 +72,6 @@ export const scenes: ReelScene[] = [
     {
       // Storm light: the sun is still out behind the camera, and the front
       // has already covered the sky in front of it.
-      realHeight: 30, realPace: 1, realSurges: 0.8, surgeKind: 'Smoke', surgeBetween: 1.5,
-      surgeSway: 0.5,
       region: 'Open highlands', bed: 'Slate', backdrop: 'Sunset clouds', sky: 'Sunlight',
       skyYaw: 180, skyDrift: 0.5, skyPower: 0.17, skyContrast: 2, skySaturation: 0.5, sun: 150, elevation: 16, sunlight: 2.5, ambient: 0.5,
       haze: 0.5, aerialHaze: 0.8, hazeHue: 34, hazeAltitude: 9, hazeClouds: 1.7,

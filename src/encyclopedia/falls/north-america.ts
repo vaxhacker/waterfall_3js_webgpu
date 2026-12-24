@@ -194,7 +194,7 @@ const latourell: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Latourell Falls](scene:Latourell Falls) is an interpretation. It has the columns, the narrow jet and raking light. The lichen is missing, and the rock is a tenth of the real height.',
+        '[Latourell Falls](scene:Latourell Falls) is an interpretation. It has the columns, the narrow jet and raking light. The lichen is missing, and the drop is a tenth of the real one.',
       ],
     },
   ],
@@ -1000,7 +1000,7 @@ const shoshone: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Shoshone Falls](scene:Shoshone Falls) is an interpretation. Broken fans of water come down over dark rock at sunset, with the clouds reflected between them. The rock is 6.5 m high, a tenth of the real drop. The water takes as long to land as it would from the real height.',
+        '[Shoshone Falls](scene:Shoshone Falls) is an interpretation. Broken fans of water come down over dark rock at sunset, with the clouds reflected between them. The rock is 6.5 m high. The water takes as long to land as it would from 65 m, the usual figure for the real drop.',
       ],
     },
   ],

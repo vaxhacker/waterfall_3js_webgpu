@@ -409,8 +409,6 @@ export const bank07 = {
     audioBreakVelocity8: 109,
   },
   'Turbine House': {
-    realHeight: 35, realPace: 1, realSurges: 0.8, surgeKind: 'Rolls', surgeSize: 0.9,
-    surgeRate: 0.8,
     gateLights: 2.07,
     windowHaze: 0.41,
     windowReflection: 1.87,
@@ -859,7 +857,6 @@ export const bank07 = {
     audioCycle: 23.1,
   },
   'Fields of Perihelion': {
-    realHeight: 35, realPace: 1, realSurges: 0.8, surgeRate: 0.8,
     skyPower: 0.61,
     zoneSkyBrightness: -0.37,
     zoneStoneBrightness: 0.17,

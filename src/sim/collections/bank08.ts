@@ -3,7 +3,7 @@ import type { Settings } from '../settings'
 export const bank08 = {
   // Showpieces
   'Jade Cathedral': {
-    realHeight: 45, realPace: 1, realSurges: 0.9, surgeSize: 1.2, surgeRate: 0.7,
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 0.9, surgeRate: 0.9,
     frameY: 2.84,
     frameX: -0.34,
     skyPower: 0.39,
@@ -412,7 +412,7 @@ export const bank08 = {
 
   // Headliners
   'The Emerald Window': {
-    realHeight: 30, realPace: 1, realSurges: 0.8, surgeSize: 0.9, surgeRate: 0.9,
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 0.9, surgeRate: 0.9,
     frameY: 2.66,
     frameX: -0.36,
     sunHalo: 0.65,
@@ -455,7 +455,7 @@ export const bank08 = {
   },
   // Carry the bottom of the sheet past the stone on the right bank.
   'Before the Plunge': {
-    realHeight: 25, realPace: 1, realSurges: 0.7, surgeRate: 0.9,
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 0.9, surgeBetween: 0.6,
     zoneStoneSaturation: -11,
     zonePoolSaturation: 17,
     zonePoolBrightness: -0.15,
@@ -811,8 +811,6 @@ export const bank08 = {
     audioMixFallsPan: 7,
   },
   'Valles Marineris': {
-    realHeight: 60, realPace: 1, realSurges: 0.8, surgeKind: 'Rockets', surgeRate: 0.6,
-    surgeBetween: 1.4,
     frameX: -0.21,
     frameY: 5.23,
     sunHalo: 0.59,
