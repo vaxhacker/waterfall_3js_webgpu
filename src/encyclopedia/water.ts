@@ -914,33 +914,48 @@ const hydropower: Entry = {
       title: 'Water times height',
       text: [
         'A turbine takes the energy that a river would otherwise spend on churning and noise. Two things count. One is how much water goes through in a second. The other is how far it comes down, which engineers call the head. One cubic meter a second falling 100 m gives nearly 0.9 megawatts.',
-        'Twice the height is worth as much as twice the water. A small stream off a mountain can do the work of a river on a plain.',
+        'Twice the height is worth as much as twice the water. A small stream off a mountain can do the work of a river on a plain. At Bieudron in the Swiss Alps water comes down a pipe from 1,883 m up, the greatest head in use. Less than 75 m³ a second would run its 1,200 megawatts. The [Rhine Falls](rhine) have five times that water and 23 m, and would give 74.',
       ],
     },
     {
       title: 'Around the fall, not over it',
       text: [
         'A power plant needs the drop and not the view. Water is taken from the river above the lip and led down through a pipe or a tunnel. Whatever goes that way no longer goes over the edge.',
-        '[Churchill Falls](churchill) shrank to a trickle in 1971. The mean flow over the [Blue Nile Falls](blue-nile) went from about 128 m³/s to about 41 when a second plant opened. At [Marmore](marmore) the river is let back over the edge at set hours.',
+        '[Churchill Falls](churchill) shrank to a trickle in 1971. The mean flow over the [Blue Nile Falls](blue-nile) went from about 128 m³/s to about 41 when a second plant opened. At [Marmore](marmore) the river is let back over the edge at set hours. Which falls were lost, and which came back, is in [switched off and given back](dams-and-returns).',
+      ],
+    },
+    {
+      title: 'A wheel the size of a plate',
+      text: [
+        'The old wooden wheels could use a drop of a few meters. A mill at the foot of a high fall stood beside more power than it could touch. In the 1820s a French society offered a prize for something better, and Benoît Fourneyron, a young engineer from the mining school at Saint-Étienne, set to work with an idea of his teacher Claude Burdin. Water would be let in at the middle of a small closed wheel and thrown out through curved blades at the rim.',
+        'He won. In 1837 he put one under a head of 108 m at a works in the Black Forest. The wheel was 33 cm across, no larger than a big dinner plate. It ran at 2,300 turns a minute and gave 30 horsepower by one account and 60 by another. The bearings could not stand it for long, and it was replaced. By 1843 there were 129 of his turbines at work in Europe all the same, and the first big machines at [Niagara](niagara) in 1895 were of his kind.',
       ],
     },
     {
       title: 'Three wheels',
       text: [
-        'The Francis turbine dates from 1849 and is still one of the commonest. Water comes in around the rim, pushes past fixed blades and leaves by the middle. Kaplan’s wheel of 1919 looks like the propeller of a ship with blades that turn on their own roots. It suits a big river and a small drop. Pelton’s wheel of the 1870s is for great heights. Jets of water strike a ring of buckets in the open air.',
+        'James Francis came to America at 18 and became chief engineer at the mill town of Lowell in Massachusetts. He turned Fourneyron’s idea outside in. In the Francis turbine of 1849 water comes in around the rim, pushes past fixed blades and leaves by the middle. It is still one of the commonest.',
+        'Pelton’s wheel of the 1870s came out of the American gold mines and is for great heights. Jets of water strike a ring of buckets in the open air. The three at Bieudron make 400 megawatts each.',
+        'Kaplan’s wheel of 1919 looks like the propeller of a ship with blades that turn on their own roots. It suits a big river and a small drop.',
       ],
     },
     {
-      title: 'Early lights',
+      title: 'The river that went to the fair',
       text: [
-        'In 1885 current from [Montmorency](montmorency) lit 34 arc lamps in Québec City. In 1888 the [Rhine Falls](rhine) began to make aluminum. The Adams plant at [Niagara](niagara) started in 1895. At [Snoqualmie](snoqualmie) in 1899 engineers put the whole plant in a chamber cut in the rock under the falls.',
-        'The [Congo at Inga](inga) has more water than any other fall in this book except the one [under the sea](denmark-strait). Its two plants came in 1972 and 1982.',
+        'Power from a fall was good for whatever stood next to the fall. How it was first [turned into light](mills-and-light) is another story. In 1891 the city of Frankfurt held an exhibition of electricity, and its makers led a wire on poles from the Neckar at Lauffen, 175 km away. Three quarters of the power came out at the other end.',
+        'At the gate it lit 1,000 lamps and ran a pump, and the pump ran a waterfall. So water that had fallen at Lauffen fell again in Frankfurt, by wire. After that a factory no longer had to stand beside its waterfall, and a waterfall far from anywhere was suddenly worth a pipe.',
+      ],
+    },
+    {
+      title: 'Under the falls',
+      text: [
+        'At [Snoqualmie](snoqualmie) in 1899 engineers put the whole plant in a chamber cut in the rock under the falls. The [Congo at Inga](inga) has more water than any other fall in this book except the one [under the sea](denmark-strait). Its two plants came in 1972 and 1982 and use a small part of it.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Turbine House](scene:Turbine House) and [Flood Control Room](scene:Flood Control Room) are invented places, with real water. The simulator does not work out their power. The diagram here does.',
+        '[Turbine House](scene:Turbine House) and [Flood Control Room](scene:Flood Control Room) are invented places, with real water. The simulator does not work out their power. The diagram here does. In [HEADWORKS](app:headworks) you decide what goes to the wheel and what goes over the edge.',
       ],
     },
   ],
@@ -950,7 +965,14 @@ const hydropower: Entry = {
       formula: 'power',
       text: [
         'Churchill Falls has a head of 312.4 m and an average flow of 1,387.5 m³/s. At 90 percent that is 0.9 × 1,000 × 9.81 × 1,387.5 × 312.4 = 3,830 MW. The station is rated at 5,428 MW. It is built to take more than the average when power is wanted, and it stores water when it is not.',
-        'The big power stations on the Niagara stand several kilometers below the falls, and their water drops 85 to 93 m. At the larger figure and 90 percent, the whole river, 5,700 m³/s, would give 4,680 MW. A [treaty](niagara) keeps a good part of it on the falls.',
+        'The big power stations on the Niagara stand several kilometers below the falls, and the water of the American one drops about 93 m. At that figure and 90 percent, the whole river, 5,700 m³/s, would give 4,680 MW. A [treaty](niagara) keeps a good part of it on the falls.',
+      ],
+    },
+    {
+      title: 'How fast the little wheel had to turn',
+      text: [
+        'Water that has fallen 108 m comes in at √(2 × 9.81 × 108) = 46 m/s if nothing slows it. The rim of a wheel 33 cm across that turns 2,300 times a minute moves at π × 0.33 × 2,300 / 60 = 40 m/s, nearly as fast. That is what a turbine is for. It lets the water leave with little speed left.',
+        'At 80 percent, 30 horsepower from that height need only 26 liters a second.',
       ],
     },
     {
@@ -968,20 +990,17 @@ const hydropower: Entry = {
   ],
   diagram: 'power',
   scenes: ['Turbine House', 'Flood Control Room', 'The All-Night Substation'],
-  see: ['churchill', 'niagara', 'marmore', 'inga', 'discharge'],
+  see: ['mills-and-light', 'dams-and-returns', 'churchill', 'niagara', 'marmore', 'inga'],
   sources: [
+    { title: 'P.-L. Viollet, From the water wheel to turbines and hydroelectricity (2017)', publisher: 'Comptes Rendus Mécanique, Académie des sciences', url: 'https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.05.016.pdf' },
+    { title: 'Centenary of the water turbine (1927)', publisher: 'Grace’s Guide', url: 'https://www.gracesguide.co.uk/Centenary_of_the_Water_Turbine_(1927)' },
+    { title: 'Lauffen to Frankfurt 1891', publisher: 'Edison Tech Center', url: 'https://edisontechcenter.org/LauffenFrankfurt.html' },
     { title: 'Hydroelectric power', publisher: 'United States Bureau of Reclamation', url: 'https://www.usbr.gov/power/edu/pamphlet.pdf' },
     { title: 'Types of hydropower turbines', publisher: 'United States Department of Energy', url: 'https://www.energy.gov/cmei/water/types-hydropower-turbines' },
     { title: 'Types of turbines', publisher: 'Hydro-Québec', url: 'https://hydroquebec.com/learning/hydroelectricite/types-turbines.html' },
     { title: 'Churchill Falls: engineering and specifications', publisher: 'IEEE Canada', url: 'https://ewh.ieee.org/reg/7/millennium/churchill/cf_engineering.html' },
-    { title: 'Performance testing of the Robert Moses Niagara Power Plant and Sir Adam Beck Generating Station', publisher: 'Ontario Power Generation and New York Power Authority', url: 'https://ighem.org/Papers_IGHEM/267.pdf' },
-    { title: 'Newfoundland and Labrador Studies 2205, chapter 6, topic 2', publisher: 'Heritage Newfoundland & Labrador (Memorial University)', url: 'https://www.heritage.nf.ca/nl-studies-2205/chapter-6-topic-2.pdf' },
+    { title: 'Power plant profile: Robert Moses Niagara', publisher: 'Power Technology', url: 'https://www.power-technology.com/marketdata/power-plant-profile-robert-moses-niagara-us/' },
     { title: 'Evaluation of Current and Future Water Resources Development in the Lake Tana Basin, Ethiopia (IWMI Research Report 134)', publisher: 'International Water Management Institute', url: 'https://assets.publishing.service.gov.uk/media/57a08b3340f0b64974000a20/RR134.pdf' },
-    { title: 'History of electricity in Québec: Early years', publisher: 'Hydro-Québec', url: 'https://hydroquebec.com/history-electricity-in-quebec/timeline/early-years.html' },
-    { title: 'Schweizerische Metallurgische Gesellschaft', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/043004/2011-10-27/' },
-    { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
-    { title: 'Niagara Power Project', publisher: 'New York Power Authority', url: 'https://www.nypa.gov/power/generation/niagara-power-project' },
-    { title: 'About Snoqualmie Falls', publisher: 'Puget Sound Energy', url: 'https://www.pse.com/en/pages/facilities/snoqualmie-falls' },
     { title: 'Snoqualmie Falls generators begin producing electricity on July 31, 1899.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/3533' },
     { title: 'Questions and answers on World Bank support for the Grand Inga development programme (2024)', publisher: 'World Bank', url: 'https://www.worldbank.org/en/news/factsheet/2024/10/09/questions-and-answers-on-world-bank-support-for-the-democratic-republic-of-congos-afe-drc-grand-inga-development-program' },
   ],
