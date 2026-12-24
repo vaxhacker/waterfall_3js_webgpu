@@ -220,6 +220,28 @@ export const scenes = [
     dissolve(13, 4),
     ['dusk', 'feathers', 'white water', 'surges'],
   ),
+  act(
+    'The Pool Opens One Eye',
+    'Whirlpool · Moon in the water',
+    'The moon fell into the whirlpool and turned into an eye. It has not blinked yet, and neither should you.',
+    'Deep current',
+    {
+      theme: 'Polar',
+      audioField: 8,
+      audioRoar: 26,
+      audioSpray: 8,
+      audioDrops: 14,
+      audioPanFord: 36,
+      audioPanFordInterval: 4,
+      audioPanFordBars: 4,
+      audioPanFordNotes: 2,
+      audioWf2080: 30,
+      audioWf2080Sound: 0,
+      audioWf2080Bright: -26,
+    },
+    dissolve(13, 4, 40),
+    ['whirlpool', 'moon', 'eye', 'from above'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

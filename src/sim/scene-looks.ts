@@ -188,4 +188,5 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Zebra, Very Close': 'Graphite',
   'The River Practices Its Loops': 'Champagne',
   'The House Lights Go Down': 'Crimson',
+  'The Pool Opens One Eye': 'Space',
 }

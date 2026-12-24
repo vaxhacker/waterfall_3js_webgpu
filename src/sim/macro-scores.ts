@@ -555,4 +555,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'The Long Way Down': ['Longer way down', 1, 2, -5, 3, 4, 6, -7, 8],
   'Something Is Standing in the Cave': ['One step forward', 2, 1, -6, 3, 5, 4, -7, 8],
   'One Wing, Folded': ['Every feather up', 1, 2, -4, 3, 6, 5, -7, 8],
+  'The Pool Opens One Eye': ['It looks at you', 1, 3, -6, 2, 5, 4, -7, 8],
 }

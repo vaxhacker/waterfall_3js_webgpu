@@ -2149,4 +2149,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['gaps', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'glow'],
     'orbit', { gaps: 'choir', fan: 'surge', twist: 'hall' },
   ),
+  'The Pool Opens One Eye': cast(
+    ['whirl', 'poolpivot', 'colour', 'lunar', 'disc', 'longlight', 'froth', 'film'],
+    'orbit', { whirl: 'surge', colour: 'hall', disc: 'bubbles' },
+  ),
 }
