@@ -57,7 +57,11 @@ test('nothing jumps when the picture is resized or the camera comes closer', () 
 test('the streaks follow over about a second, and a new scene or a pause goes there at once', () => {
   const clock = new m.OpticalClock(), s = m.preset(0)
   let time = 5
-  const next = (aim, dt = 1 / 60, paused = false) => { clock.tick(time += dt, s); return clock.keepStreaks(aim, paused) }
+  const next = (aim, dt = 1 / 60, paused = false) => {
+    time += dt
+    clock.tick(time, s)
+    return clock.keepStreaks(aim, paused)
+  }
   assert.equal(next(.4), .4)
   let before = .4
   for (let i = 0; i < 60; i++) { const now = next(1); assert(now > before && now - before < .03); before = now }
@@ -70,4 +74,21 @@ test('the streaks follow over about a second, and a new scene or a pause goes th
   assert.equal(next(.3, 0, true), .3)
   clock.reset()
   assert.equal(next(.7), .7)
+})
+
+test('they follow as fast in slow motion', () => {
+  const after = (timeScale) => {
+    const clock = new m.OpticalClock(), s = { ...m.preset(0), timeScale }
+    let left
+    for (let i = 0; i <= 60; i++) { clock.tick(5 + i * timeScale / 60, s); left = clock.keepStreaks(i ? 1 : .2, false) }
+    return left
+  }
+  assert(after(1) > .9)
+  for (const scale of [.05, .25, 2]) assert(Math.abs(after(scale) - after(1)) < 1e-9)
+})
+
+test('a camera on its side counts as much', () => {
+  const s = named('Blue Hour at the Spill')
+  const upright = kept(s, phone)
+  for (const roll of [30, 60, 90]) assert(kept({ ...s, roll }, phone) < upright + .1, `${roll} degrees`)
 })

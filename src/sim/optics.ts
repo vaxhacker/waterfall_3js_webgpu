@@ -120,7 +120,9 @@ export class OpticalClock {
     return this.streaks = Math.abs(behind) < .002 ? aim : aim + behind
   }
   tick(time: number, s: Settings) {
-    const dt = this.step = this.previous < 0 || time < this.previous ? 0 : time - this.previous
+    const dt = this.previous < 0 || time < this.previous ? 0 : time - this.previous
+    // Seconds on screen, so that slow motion does not keep the streaks waiting.
+    this.step = dt / s.timeScale
     const turns =
       this.previous < 0 || time < this.previous ? time * s.vrSails : this.sailTurns + dt * s.vrSails
     this.sailTurns = turns - Math.floor(turns)
