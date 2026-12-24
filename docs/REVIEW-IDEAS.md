@@ -14,7 +14,7 @@ Use this page to find the decisions from the current review cycle. [Implementati
 | Color | Separate picking a band from editing it. Make the response graph the main control. Put local brightness, hue and saturation before any effect sends. Keep masks, tone, palette and tints in their own views. Only edit an effect’s material levels where the effect lives. | Local, transfer coverage in progress. [Material captures](reviews/materials/) |
 | Explorer | Let This scene list active controls. Keep a control under the pointer at its default. Move, dock or hide the panel. One place for device limits. Keep the FPS and resolution readout passive. | Local. [Design rules](UX-PRINCIPLES.md) |
 | Tours | Give navigation, Play and editing distinct roles. Restore readable text on light desktops. Expose cue volume policy, preserve hundredths of a second and rebuild a factory tour starting empty. | Local. [Rebuild test](../tests/tour-rebuild.mjs) · [Living Score](LIVING-SCORE.md) |
-| Spheres | A score can drive glow even with speakers off. Limit peak travel with editable ranges. Taper bridges as two neighbors approach a tie. Inspect adjacent frames and paused repeatability. | Local. [Capacitor Beach and Nickel Orchard](reviews/SPHERES.md) |
+| Spheres | A score can drive glow even with speakers off. Limit peak travel with editable ranges. Taper bridges as two neighbors approach a tie. Inspect adjacent frames and paused repeatability. | Local. [Capacitor Beach and Nickel Orchard](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SPHERES.md) |
 | Wet foliage | Break repetition with short sheaths, root contact, blade shapes and wet leaf transmission. Preserve overall scale across the realistic and stylized render paths. Give the hemp presets their own silhouettes, flowers and controls. | Local. [Water and bank study](REALISM-REVIEW.md) |
 | Hard floors | Specify the receiving surface. A real floor needs collision, runoff, drainage and a shallow water film. The checker pattern can also shade a liquid surface. | Local. [Solid floor](HARD-FLOOR.md) |
 | Scene sound | Tune each cue for its image and adjacent scenes. Measure changes in loudness, preserve listening level and keep separate cue sound graphs through crossfades. | Local. [Scene review](audio/SCORE-13.md) · [Level study](audio/LEVELS-13.md) |
@@ -40,7 +40,7 @@ Use this page to find the decisions from the current review cycle. [Implementati
 2. **Separate the three kinds of whitewater.** Give subsurface air, surface bubbles and airborne mist different motion, size and decay. Preserve the darker body of water behind the lip.
 3. **Keep highlight detail.** Soften the crest shadow through thicker water. Separate diffuse rock occlusion from glare. Measure clipping, flicker and sharpness on a pan. Check tiny droplets and leaf edges at native resolution.
 4. **Preserve scale.** Review scan resolution, real-world texel density, mipmaps, roughness, seams and near/far continuity. Check licenses, download size, memory and low-end fallbacks before adopting maps.
-5. **Measure the frame.** Distinguish CPU work, GPU work and time between displayed frames. Keep scene switches and initial compilation in separate runs. Temporal reconstruction needs rejection on moving water and cuts. [WebGPU audit](WEBGPU-AUDIT.md) · [Render study](RENDER-13.md)
+5. **Measure the frame.** Distinguish CPU work, GPU work and time between displayed frames. Keep scene switches and initial compilation in separate runs. Temporal reconstruction needs rejection on moving water and cuts. [WebGPU audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/WEBGPU-AUDIT.md) · [Render study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/RENDER-13.md)
 6. **Make controls discoverable.** Use one typed catalog for owners, dependencies, units, persistence, affected settings, aliases and examples. Keep the search query and highlight the actual match. [Parameter plan](PARAMETER-CATALOG-PLAN.md)
 
 ## What the crossfader changes
@@ -72,8 +72,8 @@ The [particle tests](../tests/motes.test.mjs) already cover fog, quenching and s
 
 ## Why an edit can be hard to see
 
-- The [light study](reviews/LIGHTING.md) changes a single source, freezes time and checks the rendered image. In Hidden Sanctuary removing the sun had the strongest effect. After Closing depended much more on its failing tubes. Source intensity, direct light, visible glow, fog and shadows have different jobs. Check the lamp's own editor before lifting the entire image.
-- A secondary waterfall could vanish *inside* its ledge. The [contact study](reviews/ROCK-IMPACT.md) checks 7,344 trajectories. Follow the nearest surface briefly, split over open water and apply pressure only where water can actually move.
+- The [light study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/LIGHTING.md) changes a single source, freezes time and checks the rendered image. In Hidden Sanctuary removing the sun had the strongest effect. After Closing depended much more on its failing tubes. Source intensity, direct light, visible glow, fog and shadows have different jobs. Check the lamp's own editor before lifting the entire image.
+- A secondary waterfall could vanish *inside* its ledge. The [contact study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ROCK-IMPACT.md) checks 7,344 trajectories. Follow the nearest surface briefly, split over open water and apply pressure only where water can actually move.
 - For sound, a **level** follows how strong something is. A **trigger** fires once. Make the difference audible and visible right on the instrument. A proposed example is a dry strike now plus a pitched reply on the next beat. [Living Score](LIVING-SCORE.md) uses the existing positive-trigger behavior.
 
 ## Environmental sound
@@ -89,7 +89,7 @@ The [particle tests](../tests/motes.test.mjs) already cover fog, quenching and s
 - **[The opening shot](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md)** compares the loading loop and live view. The sun changes banks. Keep the light continuous, expose the slender cascade against a shadow and let a sky change follow the first clear view of the water. The page includes playable scene and tour links.
 - **[Waterfall Designer](reviews/WATERFALL-PLAY.md)** shows how a split can produce seven ribbons. A previous ribbon override follows the shape. Try the spacing recipes on the page. A proposed drawing would let a drag on the edges, shoulders or outlet change the corresponding slider.
 - **[The library](SCENE-DISCOVERY.md)** already has six filters, saved stars, exact tags and a similar-scenes list. An optional similarity map and selective variation remain ideas.
-- **[Nothing but Rings](reviews/IMPACT-LEVEL.md)** tracks the square shelves left by dropped balls. A strike should push water aside. A downward-only impulse changes the average level with each hit.
+- **[Nothing but Rings](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/IMPACT-LEVEL.md)** tracks the square shelves left by dropped balls. A strike should push water aside. A downward-only impulse changes the average level with each hit.
 
 ## Review topics
 
@@ -102,5 +102,5 @@ The [particle tests](../tests/motes.test.mjs) already cover fog, quenching and s
 ## Safeguards and parked work
 
 - Inspect preset defaults, scope, saved links, morph transitions and undo before release. Keep A/B endpoints independent. Avoid erasing a tour draft, routes or a previously working audio input on navigation.
-- Validate keyboard, touch, 320 px width, light and dark themes, reduced motion and device limits. Retain recording and full-size captures. [UI checks](UI-QA-13.md) · [Audio testing](audio/QA.md) · [Test audit](TEST-AUDIT.md)
+- Validate keyboard, touch, 320 px width, light and dark themes, reduced motion and device limits. Retain recording and full-size captures. [UI checks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/UI-QA-13.md) · [Audio testing](audio/QA.md) · [Test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md)
 - The [tour timeline](TOUR-TIMELINE.md) and [streaming](TWITCH.md) have separate research. Slit scan and frozen-river work remain parked. The note editor, phase experiment, dishes and unwanted prop scenes stay out of the app.

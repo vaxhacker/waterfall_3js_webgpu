@@ -68,7 +68,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- | --- |
 | ![Empty curtain](docs/reviews/studio-27/hydro-0-stored.webp) | ![Crest reopening](docs/reviews/studio-27/hydro-0-release.webp) | ![Water hitting the pool](docs/reviews/studio-27/hydro-0-surge.webp) |
 
-[Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
+[Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
@@ -76,7 +76,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9) | [![Aurora and the floating hat below A Wizard’s Palace](docs/studio/wizard-palace-22.webp)](https://thewaterfall.co/#t=1g421vt) |
 
-[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WINDOWS-18.md) · [Scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 

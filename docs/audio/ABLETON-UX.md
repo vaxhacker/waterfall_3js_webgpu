@@ -214,7 +214,7 @@ Use the same definition for the label, precise entry, help on focus or tap, disa
 
 ## Release checks
 
-These are proposed acceptance tests. The [earlier automated checks](../UI-QA-13.md) cover many widths and search jumps. They do not establish comprehension.
+These are proposed acceptance tests. The [earlier automated checks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/UI-QA-13.md) cover many widths and search jumps. They do not establish comprehension.
 
 | Exercise | Pass condition and test starting point |
 | --- | --- |

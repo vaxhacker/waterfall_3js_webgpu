@@ -92,4 +92,4 @@ One comparison tracked the left water edge for 270 samples at 30 Hz, projecting 
 
 The High clear-weather ridge test in The Pale Choir reduced the share of samples with changes above 35 code values from 2.97% to 0.16%. Moving snow still contributes real differences. The revised photographic sheet costs extra shading work, so the hardware frame-time check stays open.
 
-For reproduction run `npm run play -- --test --background --window-performance`, `npm run play -- --test --background --toolbar` and `npm run test:gpu`. The last command requires the native WebGPU binding and local map assets described in [the test audit](TEST-AUDIT-14.md).
+For reproduction run `npm run play -- --test --background --window-performance`, `npm run play -- --test --background --toolbar` and `npm run test:gpu`. The last command requires the native WebGPU binding and local map assets described in [the test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md).

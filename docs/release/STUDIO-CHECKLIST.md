@@ -73,7 +73,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] **Final build.** Repeat the [release checks](RELEASE-CHECKLIST.md) on the assembled 1.4 candidate. Exercise the 70 Apps, 26 mixer sources, returns and master, including opening an instrument again from Return A.
 
-- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record [sustained playback measurements](../reviews/PLAYBACK-30.md) and what still needs Mac hardware.
+- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record [sustained playback measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-30.md) and what still needs Mac hardware.
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
 - [ ] **One final Astra Max pass per scene.** Use the [individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
@@ -108,8 +108,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel tile and phone variants. Check the space next to Input and the open menu at 320 px and above.
 - [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../reviews/WORKSTATIONS-30.md).
 - [x] **Appearance checks.** Check toolbar fit, caption and value contrast, live switching and link restoration. Keep previous scene indices stable.
-- [x] **[Note playback](../reviews/PLAYBACK-30.md).** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
-- [x] **Release checks.** Passed 595 studio tests with Dawn, 545 world tests, 87 simulation tests, 27 GPU suites and 135 browser audio tests. Switched all 40 classic desktops, opened all 58 app windows and checked 328 toolbar layouts. Replayed Into K-Space for 320 seconds at normal priority without missed pulses or reported underruns. The [constrained runs](../reviews/PLAYBACK-30.md) dropped audio under load. MacBook Safari remains open.
+- [x] **[Note playback](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-30.md).** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
+- [x] **Release checks.** Passed 595 studio tests with Dawn, 545 world tests, 87 simulation tests, 27 GPU suites and 135 browser audio tests. Switched all 40 classic desktops, opened all 58 app windows and checked 328 toolbar layouts. Replayed Into K-Space for 320 seconds at normal priority without missed pulses or reported underruns. The [constrained runs](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-30.md) dropped audio under load. MacBook Safari remains open.
 - [x] Verified [source df6cd5f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/df6cd5f) on [Pages bfaacb3](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bfaacb3). The public URL served Preview 30, build `1c08ceae78e3e277`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 29 · published
@@ -179,11 +179,11 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview 24 · published
 
-- [x] [Rain, snow and hail across the valley](../reviews/START-24.md#follow-the-flakes). Compare 45 pairs, top, reverse, underwater, close and wide views at unchanged particle budgets.
-- [x] [BLKH0LE and APOLLO](../reviews/START-24.md#apollo-through-blkh0le). Check the actual radio with a Recording insert and on Master. Keep dry signal at zero and correct the loss at high mix. Verify Hold, ducking, tail length and peak limits.
-- [x] [A/B Mix](../reviews/START-24.md#ab-mix). Align menu edges and test handles, fader, keyboard, touch and fixed positions across 132 layouts.
+- [x] [Rain, snow and hail across the valley](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md#follow-the-flakes). Compare 45 pairs, top, reverse, underwater, close and wide views at unchanged particle budgets.
+- [x] [BLKH0LE and APOLLO](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md#apollo-through-blkh0le). Check the actual radio with a Recording insert and on Master. Keep dry signal at zero and correct the loss at high mix. Verify Hold, ducking, tail length and peak limits.
+- [x] [A/B Mix](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md#ab-mix). Align menu edges and test handles, fader, keyboard, touch and fixed positions across 132 layouts.
 - [ ] Complete the entire A/B journey on a hardware GPU. Software rendering passed the camera and water checks. Loop gestures passed in the separate controls test.
-- [x] [Startup](../reviews/START-24.md#first-frame). Measure cold and repeat visits with a throttled connection. Keep landscape worker reuse, default quality and offline loading.
+- [x] [Startup](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md#first-frame). Measure cold and repeat visits with a throttled connection. Keep landscape worker reuse, default quality and offline loading.
 - [x] The Loupe follows sky behind the toolbar. Verify the top row and corners on WebGPU, desktop and touch placement, freeze and split.
 - [x] Give Waterfall Designer more desktop space. In the reference window, 918 × 677 becomes 990 × 697. Retain the viewport cap.
 - [x] Check K0LORS on desktop and touch. Open Color EQ first while preserving Materials, Palette, Tone and Tints.
@@ -238,8 +238,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [x] [Local Forecast](../REGIONAL-WEATHER.md). Move the existing weather controls to a shared panel. Verify 14 regional settings, precipitation response, keyboard and touch, 39 theme and width combinations, and 210 unchanged simulation readbacks.
 - [x] [Riveria](../reviews/RIVERIA-18.md). Fit the pool, preserve the bank and test with Liminal Spaces. Verify 192 combinations and height samples. Compare camera clearance in Orchid Gate and Flood Control Room.
-- [x] [Measure sound processing](../reviews/STRIPS-18.md) with idle sources, meters, muted tracks, channel tone, returns and an active EQ.
-- [x] [Measure Apps and Mixer performance](../reviews/WINDOWS-18.md) on translucent themes, including partial overlap, foreground changes and bright backgrounds.
+- [x] [Measure sound processing](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/STRIPS-18.md) with idle sources, meters, muted tracks, channel tone, returns and an active EQ.
+- [x] [Measure Apps and Mixer performance](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WINDOWS-18.md) on translucent themes, including partial overlap, foreground changes and bright backgrounds.
 - [x] Project lint at error level, TypeScript, catalog and package build passed. Node passed 504, 448 and 87 checks. Two GPU-only cases skipped in Node. The full WebGPU rerun on software Dawn passed 20/20 after an earlier native process abort. The rock-impact suite also passed three isolated runs.
 - [x] Chrome passed 125 audio checks, the compact WebGPU controls, the window benchmark, 328 toolbar layouts and an interface sweep of 6,851 controls and 6,703 mappings. Physical device testing remains open.
 - [x] Verified [source 5bfb3a1](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/5bfb3a1) on [Pages b7a4ff7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/b7a4ff7). The public URL served Preview 18, build `b039af4198dbdb54`. All 95 hosted files matched the release byte for byte.
@@ -259,7 +259,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Give Droplets fixed handles, live optical feedback and accessible adjustment. Check 140 drag targets across compact and full views.
 - [x] Light the notes on [Steel pan](../audio/steel-pan.md) and center the phrase presets. Test all 25 pitches on two simulated touch widths.
 - [x] Check Atari ST ink on desktop, small toolbar and phone. Complete the compact WebGPU control journey through display filters, desktop themes, vegetation, weather and object controls.
-- [x] Compare two playback buffers under graphics load. Verify Chrome follows the [requested buffer policy](../reviews/PLAYBACK-17.md) for reported counts of two and eight logical CPUs.
+- [x] Compare two playback buffers under graphics load. Verify Chrome follows the [requested buffer policy](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-17.md) for reported counts of two and eight logical CPUs.
 - [x] Playback continued through 16 recoveries in 955.5 seconds. No silent PCM run. Chrome reported 720 ms missed output while other tests ran on this machine.
 - [x] TypeScript, project lint, catalog and build passed. Node passed 502, 443 and 87 tests across three groups. Two GPU-only cases were skipped there and the separate software Dawn suite passed 20/20. Chrome passed 124 audio tests, 328 toolbar layouts and found all 6,851 controls and 6,703 expected mappings.
 - [x] Verified [source 562453b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/562453b) on [Pages 02364d7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/02364d7). The public URL served Preview 17, build `98bc0960b2f140b0`. All 95 published files matched the production build byte for byte.
@@ -279,14 +279,14 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [x] Verified [source 0097cb7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0097cb7) on [Pages 1d0d6e0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/1d0d6e0). The public index, app, terrain worker and both license files matched the release build.
 - [x] 1,003 unit checks passed. The two optional color readback checks ran in the separate native GPU suite. Chrome passed 118 audio checks and 328 toolbar layouts. There were no unmapped expected routes. This run used software graphics and cannot certify a physical GPU.
-- [x] Check [effect previews, Brïn Éo and the linked channel strip](../reviews/DEVICE-FIT-15.md) and [window performance](../reviews/STUDIO-WINDOW-PERFORMANCE-15.md).
+- [x] Check [effect previews, Brïn Éo and the linked channel strip](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/DEVICE-FIT-15.md) and [window performance](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/STUDIO-WINDOW-PERFORMANCE-15.md).
 
 ## Preview 14 · published
 
 - [x] Share the instrument preview and illustrated effect selector across Apps and the rack. Browsing is silent and selection inserts one effect.
 - [x] Fix Profile and Ribbons anchoring at all Designer widths. Keep keyboard, hover and Escape behavior. Sharpen glass markings.
 - [x] Add DITT0 private scene notes, sustained Brïn Éo layers and the draggable Divine Moment flower. Rename the generative patch BAD MATH without changing saved routes.
-- [x] Reduce unnecessary [window refreshes](../reviews/STUDIO-WINDOW-PERFORMANCE.md) and [GPU work](../reviews/RENDER-PERFORMANCE-14.md). Preserve quality defaults.
+- [x] Reduce unnecessary [window refreshes](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/STUDIO-WINDOW-PERFORMANCE.md) and [GPU work](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/RENDER-PERFORMANCE-14.md). Preserve quality defaults.
 - [x] Verify live control sampling across all presets and transient settings in the terrain worker. Repeat interface, native GPU and full release checks.
 - [x] Return K0LORS to compact swatches and a conventional color plane. Keep the artwork in the header. Check swatch, eyedropper and keyboard changes in the renderer.
 - [x] Add Changes and software licenses to Help. Generate repository and in-app release notes from one record.
@@ -311,12 +311,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Put the '80s digital reverb anywhere in the rack, including Aviary. Verify independent tails across channels and returns and seamless edits. Keep the single draggable EQ accessible after every strip change.
 - [x] **BLKH0LE** gets a separate insert with extreme predelay, brilliant long decay, a controllable sustain and release, signal ducking and a live singularity. Check stability, bypass, latency, tail level, stereo width and many active instances.
 - [x] **2815** generates a late-night city. Hear cars pass on wet asphalt, tires and engines at different distances, distant sirens and a soft bed of city sound. Let it breathe without a strict beat. Keep weather independent. Check sparse intervals, distance, stereo motion and the mix with sustained synths.
-- [x] [Check long playback in Into K-Space](../reviews/PLAYBACK-17.md) across scene changes, hide, suspend, resume, disabled audio and a throttled event loop. Track hidden voices and memory over an extended run.
+- [x] [Check long playback in Into K-Space](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-17.md) across scene changes, hide, suspend, resume, disabled audio and a throttled event loop. Track hidden voices and memory over an extended run.
 
 ### Image and performance
 
 - [x] Match the floating liquid reflections in the pool for spheres, beads and Möbius strips. Test mirrored highlights and transmission, scene reflections, angles and flicker in the Warp-style scenes.
-- [x] [Measure window responsiveness](../reviews/PLAYBACK-17.md) with several overlapping Apps and Mixer. Compare opaque, translucent, front, back, moved and collapsed windows. Keep live controls and shortcuts responsive.
+- [x] [Measure window responsiveness](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAYBACK-17.md) with several overlapping Apps and Mixer. Compare opaque, translucent, front, back, moved and collapsed windows. Keep live controls and shortcuts responsive.
 - [x] Add optional small, occasional workers on the factory roof. Verify scale, occlusion and contact with the roof before enabling them in any scene.
 
 ### Other requested studio work
@@ -486,7 +486,7 @@ Preview 33 includes 513 scenes and 76 named tours. The [change log](CHANGES.md) 
 - [x] Research documented museum textures, original scale, source credits and material options for ruins.
 - [x] Verify favorites after reloading and updating, and clarify the distinction between a favorite and a score.
 
-The launch check covered 1,228 startup and error layouts. The Apps check covered 328 toolbar layouts and dismissal without touching the canvas. Chrome repeated a saved 0.1% loop range, reopened the A/B link, and restored a renamed favorite on a fresh load. See [low-end timings](../reviews/LOW-GPU.md) and [scene evidence](../reviews/CATALOG-14.md).
+The launch check covered 1,228 startup and error layouts. The Apps check covered 328 toolbar layouts and dismissal without touching the canvas. Chrome repeated a saved 0.1% loop range, reopened the A/B link, and restored a renamed favorite on a fresh load. See [low-end timings](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/LOW-GPU.md) and [scene evidence](../reviews/CATALOG-14.md).
 
 ### Water and landscape checks from the latest playtest
 
@@ -535,7 +535,7 @@ The launch check covered 1,228 startup and error layouts. The Apps check covered
 - [ ] **Instrument design.** Include Field as a high-end portable recorder. Check Birds, Crickets, Grains, Euclidean beats, Reverb and all remaining sources per the detailed list below.
 - [x] **Simulation toggle.** Compare paused WebGPU images and camera projection after toggling, dragging and folding. Check compact placement and restoration.
 - [x] **Shared components.** Use typed Lit elements for rack devices, strip EQ, preset selection and instrument controls. Keep component styles scoped and verify touch layouts and keyboard operation.
-- [x] [Independent Astra 6.3 Max test audit](../reviews/TEST-AUDIT-14.md). Five deliberately broken builds exposed gaps. Added checks for each and corrected a timing defect of up to 5.033 mm. The full assembled run is separate.
+- [x] [Independent Astra 6.3 Max test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md). Five deliberately broken builds exposed gaps. Added checks for each and corrected a timing defect of up to 5.033 mm. The full assembled run is separate.
 
 ### Feature overview
 
@@ -582,10 +582,10 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [ ] Centralize the WaterfallSim name, logo, byline and download names. Update display copy, artwork, docs, installers and build outputs. Preserve old links, saves, presets and file readers. Offer the fictional Waterfall Co. credits in Help.
 - [x] Keep the [idea index](../IDEAS.md), [25 waterfall references](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/WATERFALL-REFERENCES.md) and approval numbers together. Keep studies separate from release scope.
 - [x] Review [A/B performance](../reviews/AB-EXPRESSIVE.md), [rock skipping](../reviews/SKIP-QUALITY.md), [dropped objects and filling](../reviews/DROP-FILL.md). Track implementation and tests separately.
-- [x] [Nothing but Rings](../reviews/IMPACT-LEVEL.md). Hold the pool level during repeated drops and skipping. Five WebGPU regressions cover solid banks, edges, off-centre impacts and the live terrain.
+- [x] [Nothing but Rings](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/IMPACT-LEVEL.md). Hold the pool level during repeated drops and skipping. Five WebGPU regressions cover solid banks, edges, off-centre impacts and the live terrain.
 - [x] [Hard floor](../HARD-FLOOR.md). Deduct the water in skip spray from the surface. In a sealed test basin the worst error after nine skips was below 0.05 mL, including drops still airborne.
 - [x] Carry river wakes through speed changes and reversals. Use the moving centres for both surface and sound.
-- [x] [Research waterfall rendering, game rivers and compute methods](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). See the [follow-up measurements](../reviews/RIVER-FLIGHT.md) for updated numbers.
+- [x] [Research waterfall rendering, game rivers and compute methods](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md). See the [follow-up measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/RIVER-FLIGHT.md) for updated numbers.
 - [x] Match the cross-section of the linked river to the outlet. Check normal flux including sideways motion over 100 sections.
 - [x] Launch beads from the moving sheet and check velocity, zero drag and size-dependent drift directly in the shader.
 - [x] Give each GPU impact its own tick. Compare grid values across five frame schedules, including eight outfalls.
@@ -623,11 +623,11 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [x] Serve the first local preview in isolation. Render Hidden Sanctuary in WebGPU, pin grass, compare live brightness, saturation, hue and restore pixels, check height and palette gating, then exit to Orbit. The [eyedropper review](../reviews/EYEDROPPER.md) records this workflow. The older automated window walkthrough still needs its Color navigation updated.
 - [x] Capture proposals for the [Waterfall Designer](../REVIEW-IDEAS.md), visual first impressions and environmental instruments. Treat the proposals separately from the approved release.
 - [ ] **Eyedropper first.** Compare public and local layouts, independently review the grass workflow, remove unrelated destinations, preserve the sample and prove the three adjustments change the selected material. Check a mixed edge, an absent material, a mask, bypass, keyboard, phones and ramp sampling.
-- [x] **Capacitor Beach.** [Measure sphere flicker across 11 scenes](../reviews/SPHERES.md). Record the motion gains and sharpness costs of the fix.
+- [x] **Capacitor Beach.** [Measure sphere flicker across 11 scenes](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SPHERES.md). Record the motion gains and sharpness costs of the fix.
 - [x] Rebuild all nine Living Score cues through the UI, including loop, timing, transition shape, Master volume policy and audio sidechains. Document the recipe and test the saved tour.
 - [x] **Acid Test No. 5.** Test the tour panel under its 3.11 Hot Dog theme. At five widths down to 320 px the cue preview no longer moves Play when the number of thumbnails changes.
 - [x] [Review the A/B workflow](../reviews/AB-PERFORMANCE.md) against live video mixers and the Octatrack. Evaluate preview, output, editing scope and continuous gestures. Keep the exploration separate from implementation.
-- [x] [Add a direct light position and aim editor](../reviews/LIGHTING.md) to existing key, fill and rim controls. Expose failure and restoration behavior beside each visible bulb. Check glare, dynamic range and a steady reduced-motion setting.
+- [x] [Add a direct light position and aim editor](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/LIGHTING.md) to existing key, fill and rim controls. Expose failure and restoration behavior beside each visible bulb. Check glare, dynamic range and a steady reduced-motion setting.
 - [ ] Measure and reduce temporal shimmer. Evaluate temporal reconstruction after fixing the scene, compare controlled native and scaled frames and document the DLSS boundary.
 - [ ] **Color.** Keep global grading here, give the EQ a direct instrument display, preserve all sample and ramp transfers at the destination, and keep window geometry stable. Show the effect of each setting on the live picture.
 - [ ] **Mixer and Input.** Complete the channel strip build, live input test and workflow review below. Compare each field with the 1.3 baseline before removing a duplicate.
@@ -714,7 +714,7 @@ The public version is [1.3.0](https://github.com/vaxhacker/waterfall_3js_webgpu/
 
 ## Maintenance
 
-- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](../TEST-AUDIT.md) and [sound review](../audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
+- [x] **[1.2.0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6)**. Run the [independent regression audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) and [sound review](../audio/REVIEW.md). Check all new shots in Chrome. The public build has its own [release check](RELEASE-CHECKLIST.md).
 
 - [x] **1.1.4** Test the four music responses across all 400 scenes. Check a 36 dB level change across four display rates, selectable sensitivity, Drop with Stick, and shared arrow navigation.
 
@@ -753,7 +753,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Review of 1.3
 
-[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](../UI-QA-13.md) · [Run a picture comparison](../TESTING.md)
+[Release checklist](RELEASE-CHECKLIST.md#13--studio-checks) · [Window and search checks](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/UI-QA-13.md) · [Run a picture comparison](../TESTING.md)
 
 - [x] Match the [ribbon gaps and spray](../RIBBONS.md) to the landing solver. Compare the new profiles in First Snow, Red Maple Pass and 16 other scenes.
 - [x] Connect [Living Score](../LIVING-SCORE.md) to real falling dye, new shoots, wet rock and the live granular instrument. Sweep the connected sliders after a scene round trip.

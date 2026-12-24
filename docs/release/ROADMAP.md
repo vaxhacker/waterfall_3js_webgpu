@@ -28,7 +28,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.2 • Water and studio
 
-[Technical audit](../TEST-AUDIT.md) · [Audio measurements](../audio/QA.md) · [Tour playback](../audio/TOURS.md) · [Architecture](../architecture/README.md)
+[Technical audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) · [Audio measurements](../audio/QA.md) · [Tour playback](../audio/TOURS.md) · [Architecture](../architecture/README.md)
 
 ### Verified in 1.2.0
 
@@ -119,7 +119,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 
 ## 1.4 • Studio and living environments
 
-[Water rendering study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Implementation measurements](../reviews/RIVER-FLIGHT.md) · [Instrument design study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/VST%20instrument%20design%20through%20time.md)
+[Water rendering study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Implementation measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/RIVER-FLIGHT.md) · [Instrument design study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/VST%20instrument%20design%20through%20time.md)
 
 1. Integrate the shared studio windows and the first three instruments. Test the visible controls and actual output together.
 2. Finish the console, audio input, effects, material editing and remaining sound instruments. Confirm that saved scenes retain their signal paths and all controls remain accessible.

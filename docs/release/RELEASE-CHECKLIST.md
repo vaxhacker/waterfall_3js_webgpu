@@ -14,7 +14,7 @@ See the [current playtest version](CHANGES.md) and the [latest deployment checks
 
 The waterfall appears while the browser downloads WaterfallSim. It stays in place as WebGPU prepares the terrain, textures and first frame. The progress indicator follows six startup stages. Shader compilation can keep it on the last stage longer on a first visit. Reduced motion keeps the water still.
 
-Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [scene-by-scene review](../reviews/CATALOG-14.md) for picture and music and the [test audit](../reviews/TEST-AUDIT-14.md) for failure cases.
+Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [scene-by-scene review](../reviews/CATALOG-14.md) for picture and music and the [test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md) for failure cases.
 
 - [x] Check the six device profiles in Chrome, automatic recovery, compact texture allocation after failure, touch zoom and rotation.
 - [x] Compare 42 image, depth, reflection and shadow readbacks with visibility filtering enabled and disabled.
@@ -79,11 +79,11 @@ The [control study](../PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric
 
 ## 1.3 • Studio checks
 
-The [catalog](../CATALOG.md) contains 430 scenes, 61 collections and 60 tours. Each of the 430 scenes has eight macros and eight variations. The [renderer study](../RENDER-13.md) reports software GPU results and the limits of those measurements.
+The [catalog](../CATALOG.md) contains 430 scenes, 61 collections and 60 tours. Each of the 430 scenes has eight macros and eight variations. The [renderer study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/RENDER-13.md) reports software GPU results and the limits of those measurements.
 
 The release checks cover 690 simulation and unit tests, 59 browser audio checks and a sweep of 558 sound controls. The Lit inventory covers 2,701 numeric controls, 2,566 modulation destinations and 28,021 tooltip cases. Passing those checks verifies that the controls exist and respond to the exercised inputs. It does not establish whether a first-time visitor can use them unaided.
 
-The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. The [color guide](../COLOR.md) includes material masks and a second scene seen through the first. [Camera moves and match cuts](../MATCH-CUTS.md) use the same editor as every tour.
+The [WebGPU study](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/WEBGPU-AUDIT.md) compares matched views and GPU commands. The [color guide](../COLOR.md) includes material masks and a second scene seen through the first. [Camera moves and match cuts](../MATCH-CUTS.md) use the same editor as every tour.
 
 - [x] Exercise seven editable camera moves, five Match recipes, fader reversals, keyboard controls and pause behavior. Check fixed deadlines during silence and lost audio.
 - [x] Render both sides of an optical cut. Compare the two projected landmarks, check the inverse used for picking and return both lenses to their original projection.
@@ -159,7 +159,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 
 ## 1.2 • Water and studio
 
-- [x] [Independent audit](../TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
+- [x] [Independent audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
 - [x] Check the [407 scenes and 55 tours](../CATALOG.md). Inspect 105 [paired views](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) and 29 Chrome renders from the [original review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md), including every new shot. The gallery contains renders taken in different phases of development.
 - [x] Confirm 1,985 settings appear in the Lit control audit. All 1,839 mappable sliders expose a route. Test search, macro assignments, banks, animated previews, multiple themes, PNG import, stick, landing point and camera controls.
 - [x] [Measure the audio](../audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](../audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
@@ -292,7 +292,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 
 ## After the 1.1 deployment
 
-- [x] [Audit the test suite](../TEST-AUDIT.md), rerun 18 edge cases and record remaining gaps and test environments.
+- [x] [Audit the test suite](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md), rerun 18 edge cases and record remaining gaps and test environments.
 - [x] Improve waterfall physics at the lip, in flight and at impact. Test continuity for alternate profiles, ice and reverse flow.
 - [ ] Explore surveyed terrain where reliable elevation data and reuse terms are available.
 - [x] Compare the [spatial reconstruction pass](../PERFORMANCE.md#spatial-reconstruction-in-12) with native rendering in software WebGPU. Check frame differences in motion, hatching, contrast and native bypass.

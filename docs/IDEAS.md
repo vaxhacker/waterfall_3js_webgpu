@@ -34,7 +34,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## W • Waterfall and river
 
-[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md) · [Contact data](reviews/ROCK-IMPACT.md)
+[Surface study and 4K measurements](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Photoreal%20waterfall%20surfaces.md) · [Water rendering research](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/reports/Rendering%20realistic%20waterfalls%20and%20rivers.md) · [Follow-up tests](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/RIVER-FLIGHT.md) · [Designer playtest](reviews/WATERFALL-PLAY.md) · [First impression with playable links](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FIRST-IMPRESSION.md) · [Contact data](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/ROCK-IMPACT.md)
 
 - W01 | Live | Shape width, crest, fall direction, flow, attack, decay, sustain, taper, breakup, thickness and travel. Reverse or suspend the falling water.
 - W02 | Live | Use the optional river with shared discharge or independent depth, grade, velocity, meanders, rapids and width. Drop onto the riverbed.
@@ -72,7 +72,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 - K08 | Pick | Drag a side view to change stone speed and tilt. Let spin steady the silhouette.
 - K09 | Pick | Give each impact a water tap whose tone, placement and strength follow the stone instead of the ambient clock.
 - K10 | Pick | Let two crossing wave crests catch a brief glint. Keep the spray pattern identical after saving and loading.
-- K11 | Local | Fix the square shelves after repeated ball drops in Nothing but Rings. [Compare actual frames](reviews/IMPACT-LEVEL.md).
+- K11 | Local | Fix the square shelves after repeated ball drops in Nothing but Rings. [Compare actual frames](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/IMPACT-LEVEL.md).
 - K12 | Study | Measured skips per throw, impact timing, wake detail, collision quality, aim and playback at different frame rates.
 
 ## F • Dropped objects and filling
@@ -98,7 +98,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## L • Lighting the falls
 
-[Six lighting comparisons](reviews/LIGHTING.md) · [Lighting and motion](LIGHTS-AND-MOTION.md)
+[Six lighting comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/LIGHTING.md) · [Lighting and motion](LIGHTS-AND-MOTION.md)
 
 - L01 | Live | Place Key, Fill and Rim. Change color temperature, hue, power, radius, beam, aim, visible tubes, circuits, flicker and dying bulbs.
 - L02 | Pick | Backlight designer. Drag a fixture on a side view of the falls. Set its height, setback and beam width against the live curtain using the shared Rim lamp.
@@ -113,7 +113,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## M • Materials and fidelity
 
-[Rendering limits](FEATURES.md#fidelity-and-validation-limits) · [Realism study](REALISM-REVIEW.md) · [WebGPU review](WEBGPU-AUDIT.md)
+[Rendering limits](FEATURES.md#fidelity-and-validation-limits) · [Realism study](REALISM-REVIEW.md) · [WebGPU review](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/WEBGPU-AUDIT.md)
 
 - M01 | Live | Blend two of 17 liquids. Explore honey, syrup, molasses, mercury, oil, magma, ice, sand, mud, methane, blood and unusual mixtures.
 - M02 | Live | Tune refractive index, depth absorption, Fresnel reflection, caustics, wetness, foam, surface detail and metallic response.
@@ -310,7 +310,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 ## P • Product, workflow and release
 
-[Interaction rules](UX-PRINCIPLES.md) · [Architecture](architecture/README.md) · [Test audit](TEST-AUDIT.md)
+[Interaction rules](UX-PRINCIPLES.md) · [Architecture](architecture/README.md) · [Test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/TEST-AUDIT.md)
 
 - P01 | Local | Use a central WaterfallSim identity, WɐtèrfɐllSim wordmark, new waterfall mark and Waterfall Co. byline wherever the product is identified.
 - P02 | Local | A small Credits link in Help with an intentionally fictional roster of researchers, royalty and Waterfall Co. executives. Keep real licenses separate.

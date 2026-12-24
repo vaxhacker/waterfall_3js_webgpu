@@ -27,10 +27,10 @@
 - [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
 - [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
 - [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
-- [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
+- [Performance](PERFORMANCE.md) and [scene handoffs](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
 - [Design principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.
 - [Art direction](reviews/ART-DIRECTION.md), [opening shots](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/JURY.md) and [scene comparisons](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/SCENES.md) document visual changes. [See asset credits](../public/THIRD-PARTY-NOTICES.txt).
 
 ## Follow the release
 
-[Roadmap](release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Scene-by-scene review](reviews/CATALOG-14.md) · [Test audit](reviews/TEST-AUDIT-14.md) · [Release checks](release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)
+[Roadmap](release/ROADMAP.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Scene-by-scene review](reviews/CATALOG-14.md) · [Test audit](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/TEST-AUDIT-14.md) · [Release checks](release/RELEASE-CHECKLIST.md) · [Run the tests](GUIDE.md#verification)
