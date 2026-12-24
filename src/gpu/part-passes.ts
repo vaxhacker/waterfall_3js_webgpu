@@ -5,26 +5,21 @@
 
 /** Every pass of these parts, named "part pass". */
 export const namedPasses = <Pass>(
-	parts: Readonly<
-		Record<string, { readonly passes: Readonly<Record<string, Pass>> }>
-	>,
+  parts: Readonly<Record<string, { readonly passes: Readonly<Record<string, Pass>> }>>,
 ) =>
-	new Map(
-		Object.entries(parts).flatMap(([name, { passes }]) =>
-			Object.entries(passes).map(([pass, spec]): [string, Pass] => [
-				`${name} ${pass}`,
-				spec,
-			]),
-		),
-	);
+  new Map(
+    Object.entries(parts).flatMap(([name, { passes }]) =>
+      Object.entries(passes).map(([pass, spec]): [string, Pass] => [`${name} ${pass}`, spec]),
+    ),
+  )
 
 /** An instance of so many rows of four numbers, at @location(0) and on. */
 export const rowLayout = (rows: number): GPUVertexBufferLayout => ({
-	arrayStride: 16 * rows,
-	stepMode: "instance",
-	attributes: Array.from({ length: rows }, (_, i) => ({
-		shaderLocation: i,
-		format: "float32x4",
-		offset: 16 * i,
-	})),
-});
+  arrayStride: 16 * rows,
+  stepMode: 'instance',
+  attributes: Array.from({ length: rows }, (_, i) => ({
+    shaderLocation: i,
+    format: 'float32x4',
+    offset: 16 * i,
+  })),
+})
