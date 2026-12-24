@@ -1,3 +1,5 @@
+/** The window of PAN•FORD: the falls with the loop over them, five groups of
+ * knobs, and a line for what moves the setting in hand. */
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../sim/pan-ford-design'
 import type { CameraRig } from '../sim/camera'

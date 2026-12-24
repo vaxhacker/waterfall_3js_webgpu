@@ -1,3 +1,5 @@
+/** The words below the preview in the Apps menu: what an app does, its lore
+ * and its keywords. */
 import { html, LitElement, nothing } from 'lit'
 import { searchTags } from '../sim/library-search'
 import { appDirectory, type AppId } from './app-directory'

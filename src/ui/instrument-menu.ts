@@ -1,3 +1,4 @@
+/** The Apps menu, with its search, favorites and previews. */
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'

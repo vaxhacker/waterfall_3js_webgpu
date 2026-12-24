@@ -1,3 +1,5 @@
+/** What an agent in the browser can do here: the tools, their input and what
+ * each answers. */
 import { readTourPatch } from '../sim/config'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { maxDocument, tooLarge } from '../sim/shared-document'

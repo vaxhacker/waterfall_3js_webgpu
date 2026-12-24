@@ -1,3 +1,5 @@
+/** A panel of sound settings, which doesn't draw again for settings that belong
+ * to another instrument. */
 import type { PropertyValues } from 'lit'
 import { SettingsPanel } from './fields'
 import { copyParkedLevels } from './mix-strip'

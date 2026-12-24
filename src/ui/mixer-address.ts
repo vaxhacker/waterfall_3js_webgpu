@@ -1,3 +1,4 @@
+/** Where in the Mixer a setting can be found: which strip, which effect. */
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
 import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
