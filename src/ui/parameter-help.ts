@@ -1,4 +1,5 @@
 import { readRocks } from '../sim/placed-rocks'
+import { readPattern } from '../sim/surge-pattern'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
 import { isChoice, isField, isSwitch, settingLabel } from './catalog'
@@ -129,9 +130,15 @@ function rockCount(text: unknown) {
   return n === 1 ? '1 boulder' : `${n || 'no'} boulders`
 }
 
+function pushCount(text: unknown) {
+  const n = readPattern(text).length
+  return n === 1 ? '1 push' : `${n || 'no'} pushes`
+}
+
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'rocks') return rockCount(value)
+  if (key === 'surgePattern') return pushCount(value)
   if (isChoice(key) || isSwitch(key)) return String(value)
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit

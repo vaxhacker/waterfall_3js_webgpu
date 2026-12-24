@@ -1,0 +1,37 @@
+import { riverFlow } from '../sim/discharge'
+import { worksRunning } from '../sim/headworks-design'
+import { shareOf } from '../sim/liquid-mix'
+import { fallsLook } from '../sim/real-falls'
+import { defaults, type Settings } from '../sim/settings'
+import { tallAndHeavy } from './real-falls'
+
+/** Why no surge comes down now, and the one step that changes it. */
+export interface SurgeStop { text: string, label: string, patch: Partial<Settings> }
+
+/** Falls lower than this take surges, but too faint to see. */
+const small = 9
+const photographic: readonly Settings['look'][] = ['Photorealistic', 'Ultra photorealistic']
+
+/** What the scene lacks of its own. The look of a real tall fall comes from
+ * the "Tall and heavy" preset. A scene that has a real look keeps it. */
+function missing(s: Settings): Partial<Settings> {
+  if (!fallsLook(s)) return tallAndHeavy
+  const { realHeight, realSurges, realPace } = tallAndHeavy
+  // Surges need the time of a real fall. They flicker when they rush past.
+  return { ...s.realHeight < small && { realHeight }, ...s.realSurges <= 0 && { realSurges, realPace } }
+}
+
+/** Reads the authored settings, and the water as it runs right now. What an LFO
+ * moves is not stuck where it stands, and its swing can pass through nothing. */
+export function surgeStop(s: Settings, live = s): SurgeStop | undefined {
+  const stop = (text: string, label: string, patch: Partial<Settings> = {}): SurgeStop => ({ text, label, patch: { ...missing(s), ...patch } })
+  if (s.region === 'Power station') return stop('The power station stands in the way.', 'Open the gorge', { region: defaults.region })
+  if (s.fallDirection <= 0) return stop('The water isn’t falling.', 'Let it fall', { fallDirection: 1 })
+  if (riverFlow(s.routes.flow ? s : live) <= 0) return stop('The falls are dry.', 'Turn on the water', { flow: s.flow || defaults.flow, ...worksRunning(s) && { worksEnabled: false } })
+  if (s.freeze > 25) return stop('The falls are frozen.', 'Thaw them', { freeze: 0 })
+  if (shareOf(s, 'Water') < .3) return stop('Only water comes down in surges.', 'Use water', { liquid: 'Water', liquidB: 'Water', mixDoseC: 0, mixDoseD: 0 })
+  if (!photographic.includes(s.look)) return stop('A drawn look can’t show surges.', 'Use a photographic look', { look: 'Ultra photorealistic' })
+  if (s.realSurges <= 0 && !s.routes.realSurges) return stop('No surges in this scene.', 'Start the surges')
+  if (s.realHeight < small && !s.routes.realHeight) return stop('This fall is too small for surges.', 'Make it tall')
+  return
+}

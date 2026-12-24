@@ -485,6 +485,10 @@ export class Lab {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareRocks(this.budget.render(this.live))
   }
+  prepareSurges(patch: Partial<Settings>) {
+    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    this.renderer?.prepareSurges(this.budget.render(this.live), patch)
+  }
   prepareFire() {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     void this.renderer?.prepareFire(this.budget.render(this.live))

@@ -1,0 +1,16 @@
+/* The ink is blended with this colour alone. Without a layer of its own it
+   would be blended again with every frame of the falls. */
+:host { display: block; min-width: 0; min-height: 0; isolation: isolate; background: var(--stack-face); }
+/* One row, or whatever grid --kinds asks for. */
+div {
+  display: grid;
+  grid: var(--kinds, 100% / auto-flow minmax(80px, 1fr));
+  gap: 0 3px;
+  height: 100%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+kind-picture { scroll-snap-align: start; }
+/* In two columns an odd one takes the last row. */
+kind-picture:last-child:nth-child(odd) { grid-column: var(--odd-kind, auto); }

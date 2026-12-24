@@ -1,0 +1,23 @@
+:host { display: block; }
+button {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: var(--ink-height, 38px);
+  margin: 0;
+  padding: 0 var(--ink-side, 10px);
+  color: #fff;
+  background: var(--stack-ink);
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  line-height: var(--ink-height, 38px);
+  text-align: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button:is(:hover, :focus-visible, [aria-expanded=true]) { color: var(--stack-ink); background: #fff; }
+button[aria-pressed=true]:not(:hover, :focus-visible) { color: var(--stack-ink); background: var(--stack-face); }
+@media (forced-colors: active) {
+  button:is(:focus-visible, [aria-expanded=true], [aria-pressed=true]) { outline: 2px solid Highlight; outline-offset: -2px; }
+}

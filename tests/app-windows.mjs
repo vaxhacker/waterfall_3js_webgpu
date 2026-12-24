@@ -67,6 +67,7 @@ export const apps = {
   boulder: 'boulder-studio',
   flood: 'flood-studio',
   ripplez: 'ripplez-studio',
+  stacks: 'stacks-studio',
   whitewater: 'whitewater-studio',
   foam: 'foam-studio',
   wrlds: 'wrlds-studio',
