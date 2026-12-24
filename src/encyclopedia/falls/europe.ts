@@ -470,7 +470,7 @@ const rhine: Fall = {
       title: 'Work and argument',
       text: [
         'The falls stopped every boat between Lake Constance and Basel. Goods went around by road, and the little castle of Wörth below the falls was the place where they changed from one to the other. Salmon came as far as the basin and were caught there, until power stations lower down shut them out. Young eels still get past, crawling up the wet rock at the side. Mills used the water from the 12th century, iron forges from 1404.',
-        'In 1887 the ironworks asked for up to 75 m³/s to make aluminum. The geologist Albert Heim gave a lecture against it, sums included. In 1888 Europe’s first aluminum smelter started all the same, on [power](hydropower) from the falls. A committee to protect them was formed in 1951, when the present power station was finished. In May 2014 voters in Schaffhausen turned down a law that would have let more plants onto the Rhine, 59 percent against. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
+        'In 1887 the ironworks asked for up to 75 m³/s to make aluminum. The geologist Albert Heim gave a lecture against it, sums included. In 1888 Europe’s first factory to make aluminum with electricity started all the same, on [power](hydropower) from the falls. A committee to protect them was formed in 1951, when the present power station was finished. In May 2014 voters in Schaffhausen turned down a law that would have let more plants onto the Rhine, 59 percent against. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
       ],
     },
     {
