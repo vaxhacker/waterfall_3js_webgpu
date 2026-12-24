@@ -14,9 +14,10 @@ const { outputFiles } = await build({
       export { placeTree } from './src/gpu/christmas/monitor'
       export { habits } from './src/gpu/christmas/shape'
       export { Planting } from './src/ui/planting'
-      export { inside, openingShots } from './src/ui/opening-view'
+      export { openingShots } from './src/ui/opening-view'
       export * from './src/ui/tinsel-settings'
-      export { treesInView } from './src/ui/trees-in-view'
+      export * from './src/ui/trees-in-view'
+      export { treeSpot } from './src/gpu/christmas/sites'
       export { otherLocations } from './src/ui/setting-locations'
     `,
   },
@@ -52,16 +53,27 @@ test('every look sets everything, and no two are alike', () => {
 })
 
 test('every look stands in the opening picture, on a phone held upright and on a computer', () => {
-  // An upright phone opens these on the falls and the pool, with no ground for a tree in sight.
-  const wide = ['Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']
-  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Four Stacks', ...wide]) {
+  // An upright phone opens some of these on the falls and the pool. A look can
+  // be cut off, or out of sight, only where not even the smallest tree has a better place.
+  const height = h.treeHeights[0]
+  const nowhere = (shot, land, look, shows) => {
+    const radius = h.habits[look.xmasKind].wide * height * look.xmasWidth
+    for (let x = -6.7; x < 5.4; x += .3) for (let z = -3.6; z < 8.5; z += .3) {
+      const y = land.ground(x, z), tree = { x, y, z, height, radius }
+      if (y > .03 && y < 2.4 && shows(shot, tree, land) && h.treeSpot(land, tree, [], .1)) return false
+    }
+    return true
+  }
+  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Four Stacks', 'Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']) {
     const { s, terrain } = scene(at)
     for (const [name, look] of Object.entries(h.tinselLooks)) for (const upright of [true, false]) {
       const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain, upright) }), { all } = new h.Planting(there, terrain)
       assert.equal(all.length, h.readTrees(look.xmasTrees).filter(Boolean).length, `${name}: a tree is missing in ${at}`)
-      const [phone, desk] = h.openingShots(there, terrain).map((shot) => all.filter(({ x, y, z, height }) => h.inside(shot, [x, y + .1 * height, z]) && h.inside(shot, [x, y + height, z])).length)
-      if (!upright) assert.ok(desk, `${name}: no whole tree on a computer in ${at}`)
-      else if (!wide.includes(at)) assert.ok(phone, `${name}: no whole tree on a phone in ${at}`)
+      const shot = h.openingShots(there, terrain)[upright ? 0 : 1], land = h.landOf(there, terrain), where = `on ${upright ? 'a phone' : 'a computer'} in ${at}`
+      if (all.some((tree) => h.isWhole(shot, tree, land))) continue
+      assert.ok(upright, `${name}: no whole tree ${where}`)
+      assert.ok(nowhere(shot, land, look, h.isWhole), `${name}: no whole tree ${where}, and there is ground for one`)
+      if (!all.some((tree) => h.glimpse(shot, tree, land))) assert.ok(nowhere(shot, land, look, h.glimpse), `${name}: no tree ${where}, and there is ground for one`)
     }
   }
 })

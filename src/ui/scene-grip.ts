@@ -121,7 +121,8 @@ export abstract class SceneGrip<Thing extends Standing> extends LitElement {
       const now = this.under(px + across, py + down, ground)
       if (!now) return
       if (turning) return held.face(Math.atan2(now.x - x, now.z - z) * degrees)
-      const hand = this.ring.hand = { x: x + now.x - origin.x, z: z + now.z - origin.z }
+      const hand = { x: x + now.x - origin.x, z: z + now.z - origin.z }
+      this.ring.hand = hand
       return held.to(hand.x, hand.z)
     })
   }

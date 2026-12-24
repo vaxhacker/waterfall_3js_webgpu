@@ -222,7 +222,8 @@ async function desktop(browser) {
   }
   assert.equal(await studio.locator('flow-slider').count(), 17)
   for (const name of ['Width', 'Fullness', 'Snow', 'Sway', 'Lights', 'Brightness', 'Bulb size', 'Tempo', 'Baubles', 'Bauble size', 'Shine', 'Small ornaments', 'Garland turns', 'Topper glow', 'Topper size', 'Presents', 'Toy train']) {
-    await slider(name).press('ArrowLeft')
+    // The train stands still in this look, so it can only go faster.
+    await slider(name).press(name === 'Toy train' ? 'ArrowRight' : 'ArrowLeft')
     assert.equal(Object.keys((await asked())[0] ?? {}).length, 1, name)
   }
   await button('Map LFO · Snow').click()
