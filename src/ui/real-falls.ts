@@ -17,7 +17,7 @@ export const surgeMixes: Readonly<Record<string, Partial<Settings>>> = {
     realLight: .8, realAir: 1, realCoarsen: .6, realGaps: .3, realClumps: .6, realPlume: .4, realVeil: .35 },
   'Victoria Falls': { surgeKind: 'Billows', realHeight: 108, realPace: 1, realSurges: 1, surgeSize: 1.2,
     realLight: 1, realAir: .6, realCoarsen: .4, realGaps: .4, realClumps: .8, realPlume: .6, realVeil: .5 },
-  'Horseshoe Falls': { surgeKind: 'Tears', realHeight: 54, realPace: 1, realSurges: .9, surgeWidth: 1.3,
+  'Horseshoe Falls': { surgeKind: 'Tears', realHeight: 54, realPace: 1, realSurges: .9, surgeWidth: .6,
     realLight: .5, realAir: .4, realCoarsen: .3, realGaps: .3, realClumps: .4, realPlume: .5, realVeil: .35 },
   'Iguazú, side curtain': { surgeKind: 'Beads', realHeight: 72, realPace: 1, realSurges: 1, surgeSize: .9,
     realLight: .8, realCoarsen: .5, realGaps: .8, realClumps: .6, realPlume: .5, realVeil: .5 },

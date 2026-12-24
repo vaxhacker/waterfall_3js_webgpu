@@ -102,7 +102,7 @@ fn surgeLump(p:vec2f)->vec3f{
 // belly of each lump is dark. About -.8 to .8.
 fn surgeHeaps(p:vec2f)->f32{
   let sun=vec2f(.35*sign(g.sun.x),.8);
-  var at=vec2f(3.,2.6)*p+.9*(realGrain(2.3*p+9.).xy-.5);
+  var at=vec2f(4.6,3.)*p+.9*(realGrain(2.3*p+9.).xy-.5);
   var light=0.;
   var part=.75;
   for(var j=0;j<3;j++){
@@ -168,7 +168,7 @@ fn surgeBow(deep:f32,round:f32,side:f32)->f32{
 }
 // Light on the kinds other than Tongues. Up is in spacings from the front.
 fn surgeLight(kind:f32,p:SurgePoint,up:f32,near:f32)->f32{
-  if(kind==BILLOWS){return .74+.2*smoothstep(0.,.5,up);}
+  if(kind==BILLOWS){return .62+.24*smoothstep(0.,.5,up);}
   // A white roller leads a thin, combed back.
   if(kind==ROLLS){return .5+.5*exp(-5.*up)+.55*near*p.knots+.3*(p.streak.x-.5);}
   if(kind==SMOKE){return .8+.15*exp(-3.*up)+.1*(p.streak.z-.5);}
@@ -426,8 +426,8 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   if(k.kind.x==BILLOWS){
     // Between the white heaps the water stands back in broad, dark hollows.
     let hollow=realGrain(vec2f(2.1*x+19.,8.*release+23.));
-    let deep=smoothstep(.5,.74,.65*hollow.x+.35*hollow.y)*smoothstep(.16,.45,age);
-    s.light=s.light*(1.04+.8*surgeHeaps(s.at))*(1.-.42*deep)+(.1+.14*deep)*p.knots;
+    let deep=smoothstep(.44,.7,.65*hollow.x+.35*hollow.y)*smoothstep(.16,.45,age);
+    s.light=s.light*(1.04+.95*surgeHeaps(s.at))*(1.-.5*deep)+.3*p.knots;
   }
   return surgeDrift(s,x,release,share*dust);
 }
