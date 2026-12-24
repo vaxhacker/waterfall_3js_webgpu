@@ -79,6 +79,10 @@ export class EditHistoryController implements ReactiveController {
   /** Where the scene was before the mix, for Cancel. */
   private before: Place | undefined
   private moved: 'morph' | 'tour' | undefined
+  /** The last edit made in the tour that plays. */
+  private tourEdit: number | undefined
+  /** What the steps add up to, while a drag leaves out what the tour moves. */
+  private told: Settings | undefined
   /** The step a morph is on its way to, with its settings. */
   private toward: { id: number; settings: Settings } | undefined
   /** Such a morph was stopped, so the screen shows no step at all. */
@@ -198,7 +202,8 @@ export class EditHistoryController implements ReactiveController {
       this.run = undefined
       this.runSerial = this.gesture.serial
     }
-    this.running = new Set(keys)
+    const names = new Set(keys)
+    this.running = names.size ? names : undefined
   }
   /** The next edit is a step of its own, however soon it comes. A drag goes on as one. */
   apart() {
@@ -225,15 +230,50 @@ export class EditHistoryController implements ReactiveController {
       if (this.sides) this.mixApplied(history, scene.owner)
       if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
-    this.expect = this.moved = this.toward = undefined
-    this.running = undefined
+    this.expect = this.moved = this.toward = this.tourEdit = this.running = undefined
     this.volume = scene.heldVolume
+  }
+
+  /** A setting was changed and the tour plays on. What the tour did until then
+   * is a step before it. What it moves during one drag is no part of the edit,
+   * and makes a step when the tour ends or something else is changed. */
+  duringTour(from: Settings, to: Settings, rest: (settings: Settings, first: boolean) => Settings) {
+    const { history, place } = this
+    if (!history || !place) return
+    const { line } = place, { index, owner, heldVolume } = this.shell.edited
+    const drag = this.stays(place) && this.continues(line)
+    const before = drag ? from : rest(from, true), after = drag ? to : rest(to, false)
+    if (drag && line.seen !== this.told) this.told = { ...line.seen }
+    if (drag) line.seen = before
+    else {
+      this.moved = 'tour'
+      this.compare(history, place, { index, settings: before }, owner)
+    }
+    this.moved = undefined
+    this.compare(history, place, { index, settings: after }, owner)
+    if (drag && this.told) line.seen = Object.assign(this.told, difference(before, after).after)
+    this.moved = 'tour'
+    this.running = undefined
+    this.tourEdit = history.line.at
+    this.volume = heldVolume
+  }
+  /** Whether the scene of the last step is still on screen. */
+  private stays({ owner, line }: Place) {
+    const { edited } = this.shell
+    return owner === edited.owner && line.visit.index === edited.index
+  }
+  /** Whether the next edit belongs to the last step. A slow change goes on in
+   * its own step. During a drag it is a part of that. */
+  private continues(line: Line, at = Date.now()) {
+    const { gesture, last, running } = this
+    const byHand = gesture.serial === last.serial && (gesture.held || at - last.at < pause)
+    return running ? (line.at === this.run || (byHand && gesture.held)) && 'all' : byHand
   }
 
   private compare(history: EditHistory, place: Place, { index, settings }: SceneSlot, owner: SceneOwner) {
     const { line } = place
     if (line.seen === settings && place.owner === owner) return
-    const { gesture, last } = this
+    const { gesture } = this
     const at = Date.now()
     // Turning the sound on can move the volume. Nobody moved the slider.
     const held = this.shell.edited.heldVolume
@@ -250,12 +290,12 @@ export class EditHistoryController implements ReactiveController {
         for (const key of Object.keys(settings) as (keyof Settings)[]) if (running.has(key)) Object.assign(byHand, { [key]: line.seen[key] })
         history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })
       }
-      const join = running ? line.at === this.run && 'all' : gesture.serial === last.serial && at - last.at < pause
+      const join = this.continues(line, at), own = running && (!join || line.at === this.run)
       line.seen = audible(line.seen, this.volume)
       if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) {
-        this.last = running ? { serial: -1, at: 0 } : { serial: gesture.serial, at }
+        this.last = own ? { serial: -1, at: 0 } : { serial: gesture.serial, at }
         // Back where it started, it has no step, and must not go on in the one before.
-        if (running) this.run = join && !history.step(this.run ?? 0) ? undefined : line.at
+        if (own) this.run = join && !history.step(this.run ?? 0) ? undefined : line.at
       }
     } else if (index !== line.visit.index || !this.unchanged(line, settings))
       history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
@@ -336,8 +376,16 @@ export class EditHistoryController implements ReactiveController {
     return message
   }
   undo(held = false): string | undefined {
-    if (!this.settle() || !this.history) return
+    const at = this.history?.line.at
+    // An edit made while the tour plays is a step of its own, and Undo takes that back.
+    const from = this.shell.edited.moving === 'tour' && this.tourEdit !== at ? at : undefined
+    if (!this.settle(true) || !this.history) return
     const { history } = this
+    // The tour had yet to show its first scene. The edit before it stays.
+    if (from !== undefined && from === history.line.at) {
+      this.moved = undefined
+      return this.report('Stopped the tour')
+    }
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
       if (!this.travel(history.line.at)) return
@@ -399,7 +447,7 @@ export class EditHistoryController implements ReactiveController {
   }
 
   /** Finish what is under way, so Undo never skips an edit. */
-  private settle() {
+  private settle(undoing = false) {
     const { shell, history } = this
     const { moving, heading, settings } = shell.edited
     if (!history || !this.place || this.gesture.held || moving === 'score') return false
@@ -410,8 +458,13 @@ export class EditHistoryController implements ReactiveController {
       this.paused = false
       this.toward = this.moved = undefined
       this.adrift = true
-    } else if (heading === undefined) shell.halt()
-    else {
+    } else if (heading === undefined) {
+      // What the tour moved since an edit of this scene goes back with it.
+      this.paused = undoing && this.stays(this.place) && this.tourEdit === history.line.at
+      shell.halt()
+      this.paused = false
+      this.moved = this.tourEdit = undefined
+    } else {
       // Redo opens the scene a morph was going to, not the blend it had reached.
       this.paused = true
       shell.halt()

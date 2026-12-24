@@ -6,6 +6,7 @@ import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dia
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
+import type { Held } from './drivers'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { hasIceCone } from './ice-cone'
@@ -104,6 +105,8 @@ export interface ChainDetector {
   readonly value: number
   lane?(id: ChainLane): number
   readTick?(): number | undefined
+  /** Settings under someone's hand. LFOs and sound wait. */
+  held?(): ReadonlyMap<Parameter, Held> | undefined
 }
 export type ChainSignal = number | ChainDetector
 
@@ -253,6 +256,10 @@ function running(base: Settings, clock: LfoClock, t: number): LfoClock {
   return run!.ahead.some(Boolean) ? { ...clock, cycles: clock.cycles.map((cycles, i) => cycles + run!.ahead[i]!) } : clock
 }
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
+  const held = typeof input === 'number' ? undefined : input.held?.()
+  // What someone holds stands still before a macro passes it on or an LFO
+  // runs at it. So their targets do not jump when it is taken.
+  const keepHeld = () => { if (held) for (const [key, setting] of held) out[key] = setting.valueIn(base) }
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   // Evaluate each stage from its own control sample. Master assignments
@@ -261,11 +268,13 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const route = (signals: number[], loop: boolean) => {
     if (plan) {
       apply(base, out, plan.sources, signals, input, t)
+      keepHeld()
       for (const master of plan.masters)
         writeMaster(base, out, master.key, loop ? master.feedback : master.direct)
     }
     const targets = loop ? feedback : keys.filter((key) => !internal.has(key) && !isMacro(key))
     apply(base, out, targets, signals, input, t, plan?.linked)
+    keepHeld()
   }
   const origin = t + 1e-10 < base.lfoClock.time ? initialClock : base.lfoClock
   let clock = origin

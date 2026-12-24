@@ -7,6 +7,7 @@ import type { Terrain } from './terrain'
 import { BesideTrunks } from './trunks'
 import type { Simulation } from './dynamics'
 import { DiveTrack } from './dive'
+import { diveDials } from './dive-design'
 import type { Settings } from './settings'
 import {
   Matrix4,
@@ -81,6 +82,12 @@ export function clearBank(
   const extent = clamp((radius - 1.4) / 1.4, 0, 1)
   return pitch + (Math.min(1.5, horizon) - pitch) * extent * extent * (3 - 2 * extent) * strength * 0.01
 }
+
+/** What moves the camera by itself. */
+export const cameraMoves = [
+  'path', 'drift', 'push', 'crane', 'panArc', 'tiltArc', 'rollArc', 'intro', 'settle', 'breath', 'breathPeriod',
+  'diveEnabled', 'diveLoop', ...(Object.keys(diveDials.controls) as (keyof typeof diveDials.controls)[]),
+] as const satisfies readonly (keyof Settings)[]
 
 export class CameraRig {
   readonly dive = new DiveTrack()

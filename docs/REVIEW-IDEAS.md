@@ -17,7 +17,7 @@ Use this page to find the decisions from the current review cycle. [Implementati
 | Spheres | A score can drive glow even with speakers off. Limit peak travel with editable ranges. Taper bridges as two neighbors approach a tie. Inspect adjacent frames and paused repeatability. | Local. [Capacitor Beach and Nickel Orchard](reviews/SPHERES.md) |
 | Wet foliage | Break repetition with short sheaths, root contact, blade shapes and wet leaf transmission. Preserve overall scale across the realistic and stylized render paths. Give the hemp presets their own silhouettes, flowers and controls. | Local. [Water and bank study](REALISM-REVIEW.md) |
 | Hard floors | Specify the receiving surface. A real floor needs collision, runoff, drainage and a shallow water film. The checker pattern can also shade a liquid surface. | Local. [Solid floor](HARD-FLOOR.md) |
-| Scene sound | Tune each cue for its image and adjacent scenes. Measure changes in loudness, preserve listening level and keep separate cue sound graphs through crossfades. | Local. [Scene review](audio/SCORE-13.md) · [Level study](audio/LEVELS-13.md) |
+| Scene sound | Tune each cue for its image and adjacent scenes. Measure changes in loudness, preserve listening level and keep separate cue sound graphs through crossfades. | Local. [Check the sound](GUIDE.md#check-the-sound) |
 
 ## Mixer, Input and instrument ideas
 
@@ -102,5 +102,5 @@ The [particle tests](../tests/motes.test.mjs) already cover fog, quenching and s
 ## Safeguards and parked work
 
 - Inspect preset defaults, scope, saved links, morph transitions and undo before release. Keep A/B endpoints independent. Avoid erasing a tour draft, routes or a previously working audio input on navigation.
-- Validate keyboard, touch, 320 px width, light and dark themes, reduced motion and device limits. Retain recording and full-size captures. [UI checks](UI-QA-13.md) · [Audio testing](audio/QA.md) · [Test audit](TEST-AUDIT.md)
+- Validate keyboard, touch, 320 px width, light and dark themes, reduced motion and device limits. Retain recording and full-size captures. [UI checks](UI-QA-13.md) · [Audio testing](GUIDE.md#check-the-sound) · [Test audit](TEST-AUDIT.md)
 - The [tour timeline](TOUR-TIMELINE.md) and [streaming](TWITCH.md) have separate research. Slit scan and frozen-river work remain parked. The note editor, phase experiment, dishes and unwanted prop scenes stay out of the app.

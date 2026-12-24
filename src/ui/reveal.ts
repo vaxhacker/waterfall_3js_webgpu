@@ -14,7 +14,7 @@ export type Landing = boolean | string
 
 const others = '[data-setting], flow-slider, flow-select'
 /** The control someone sees around an input: its dial, name and readout. */
-function wholeControl(found: HTMLElement, field: Field): HTMLElement {
+export function wholeControl(found: HTMLElement, field: Field): HTMLElement {
   const item = found.closest<HTMLElement>(`[data-setting="${field}"]`) ?? found
   const root = item.getRootNode()
   if (root instanceof ShadowRoot) {

@@ -92,7 +92,7 @@ preset-picker {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.34fr) minmax(0, 1fr);
   align-items: start;
   gap: var(--gap);
-  padding: 15px var(--gap) 17px;
+  padding: 13px var(--gap) 15px;
 }
 /* A layer for each column. In one layer a slider that moves draws the
    header and the other columns again. */
@@ -103,7 +103,7 @@ preset-picker {
 section {
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 section.ice {
@@ -126,8 +126,9 @@ h3::after {
   border-block: 1px solid currentColor;
   opacity: .5;
 }
-main { min-width: 0; display: grid; gap: 12px; }
+main { min-width: 0; display: grid; gap: 10px; }
 main flow-select { margin-inline: 4px; }
+.shade { min-width: 0; margin-inline: 4px; }
 .dial, .rail { min-width: 0; }
 .pair {
   display: grid;

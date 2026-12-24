@@ -1,5 +1,6 @@
 import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
+import { hasLakeCliff } from './lake-cliff'
 import { slideHolds } from './rock-slide'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
@@ -59,6 +60,18 @@ const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
 const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
+/** What goes along into the next scene of a blend once someone moved it: every
+ * slider, and the look of the windows. Rock, framing and patterns belong to
+ * their scene. */
+const lasting = new Set<string>([...keys.filter(assignable), ...appearanceKeys])
+/** Whether a setting that someone moved goes along into the next scene. */
+export const goesAlong = (key: string) => lasting.has(key)
+/** A scene that is changed in a blend. A lake cliff is cut for its falls, and a
+ * blend moves the water and not the rock, whoever moves it. */
+export const editUnderway = (s: Settings, patch: Partial<Settings>): Settings =>
+  hasLakeCliff(s) ? Object.assign(copySettings(s), patch) : { ...s, ...patch }
+/** These belong to the person watching, whatever scene comes. */
+const personal = new Set<string>(['audioLevel', 'quality', 'hdr', 'size'])
 const water = new Set<Parameter>([
   'fallDelay',
   'fallSmoothing',
@@ -259,6 +272,8 @@ export interface SlideFrame {
   mode: Transition
   visibility: number
   incoming: boolean
+  /** The arriving scene without what someone took from it on the way. */
+  authored?: Settings
 }
 
 const hurrySeconds = 0.5
@@ -268,7 +283,17 @@ interface Passage {
   to: Settings
   next: number
   swapped: boolean
+  /** Both scenes are on screen and their controls move together. */
+  blend: boolean
+  authored?: Settings
   wearing?: Wearing
+}
+/** What someone holds goes along into another scene as it is now. Returns
+ * nothing if all of these have it there already. */
+export function carried(held: Iterable<Parameter>, now: Settings, ...scenes: readonly Settings[]) {
+  const patch: Partial<Settings> = {}
+  for (const key of held) if (lasting.has(key) && scenes.some(scene => scene[key] !== now[key])) patch[key] = now[key]
+  return Object.keys(patch).length ? patch : undefined
 }
 /** A scene whose look the windows already have, while its fade still runs. */
 export interface Wearing {
@@ -283,6 +308,8 @@ export class SlideTrack {
   private passage: Passage | null = null
   private pace = 1
   private hurried = false
+  /** Told when a running transition goes on between other settings. */
+  constructor(private readonly changed?: (from: Settings, to: Settings) => void) {}
   get active() {
     return this.passage !== null
   }
@@ -300,12 +327,31 @@ export class SlideTrack {
     this.pace = Math.max(this.pace, 1 + (brisk - 1) * Math.min(1, (this.pace - 1) / brisk + dt * 9))
     return dt * this.pace
   }
-  editVisible(edit: (settings: Settings) => Settings | undefined) {
+  /** Someone changed these on the way. The scene on screen keeps them all. In
+   * a blend the next scene is on its way in already, so they last through that
+   * one too. Anything else starts fresh with the next scene. Outside a blend
+   * this returns the scene on screen, which stays the same one from here on.
+   * `along` leaves out what only came with a choice. */
+  take(change: Partial<Settings>, along: (key: keyof Settings) => boolean) {
     const p = this.passage
     if (!p) return
-    const key = p.swapped ? 'to' : 'from'
-    const next = edit(p[key])
-    if (next) p[key] = next
+    if (p.swapped) this.put(p, {}, change)
+    else this.put(p, change, Object.fromEntries(Object.entries(change)
+      .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
+    return p.blend ? undefined : p.swapped ? p.to : p.from
+  }
+  private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
+    // An edit that moved the oscillators' clock starts their feedback again.
+    const edit = (s: Settings, patch: Partial<Settings>) => {
+      if (!Object.keys(patch).length) return s
+      const next = p.blend ? editUnderway(s, patch) : { ...s, ...patch }
+      return patch.lfoClock ? next : carryFeedback(s, next)
+    }
+    if (Object.keys(to).some(key => key !== 'lfoClock' && !personal.has(key))) p.authored ??= p.to
+    p.from = edit(p.from, from)
+    p.to = edit(p.to, to)
+    if (p.wearing) p.wearing = { ...p.wearing, settings: p.to }
+    this.changed?.(p.from, p.to)
   }
   /** The destination is on screen, though its entrance is still running. */
   get arriving() {
@@ -313,6 +359,14 @@ export class SlideTrack {
   }
   get passing(): Passing | undefined {
     return this.passage ? (this.passage.swapped ? 'arriving' : 'leaving') : undefined
+  }
+  /** The two scenes of a running blend. */
+  get blend(): { readonly from: Settings; readonly to: Settings } | undefined {
+    return this.passage?.blend ? this.passage : undefined
+  }
+  /** The arriving scene without what someone changed on the way, if they did. */
+  get authored() {
+    return this.passage?.authored
   }
   get wearing() {
     return this.passage?.wearing
@@ -330,6 +384,8 @@ export class SlideTrack {
     options: SlideOptions,
     destination?: number,
     arrival?: Settings,
+    /** Settings that someone holds. They keep their value in the next scene. */
+    held?: Iterable<Parameter>,
   ): SlideFrame | undefined {
     this.elapsed += this.paced(dt, options.hold + options.out + options.in - this.elapsed)
     if (this.elapsed < options.hold) return
@@ -341,12 +397,15 @@ export class SlideTrack {
       to: arrival ?? preset(next, settings),
       next,
       swapped: false,
+      blend: isBlend(mode),
     }
     const pass = this.passage
     const time = this.elapsed - options.hold
     const { complete, incoming, phase, progress: t } = transitionClock(options, time)
     const blending = isBlend(mode)
     const swap = (blending ? complete : incoming) && !pass.swapped
+    const keep = held && !pass.swapped && (blending || swap) ? carried(held, settings, pass.from, pass.to) : undefined
+    if (keep) this.put(pass, keep, keep)
     if (swap) pass.swapped = true
     if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
@@ -368,6 +427,7 @@ export class SlideTrack {
       mode,
       visibility,
       incoming,
+      ...(pass.authored ? { authored: pass.authored } : {}),
     }
   }
 }
