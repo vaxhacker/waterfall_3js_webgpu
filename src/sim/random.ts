@@ -56,6 +56,7 @@ import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
 import { palmChoices, palmDefaults, palmDials } from './palms'
 import { mossChoices, mossDefaults, mossDials } from './moss'
+import { deer, deerChoices } from './deer'
 import { redwoodChoices, redwoods } from './redwoods'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
@@ -74,6 +75,7 @@ import { fallsLook, realFalls } from './real-falls'
 import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { veil } from './veil'
@@ -402,6 +404,9 @@ export const lockGroups = {
   Wildlife: [
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
+    ...keys(placedDeerDefaults),
+    ...keys(deer.defaults),
+    ...keys(deerChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -927,6 +932,8 @@ const fixed = new Set<keyof Settings>([
   ...keys(repeatDefaults),
   ...keys(palmDials.defaults),
   ...keys(mossDials.defaults),
+  ...keys(placedDeerDefaults),
+  ...keys(deer.defaults),
   ...keys(redwoods.defaults),
   ...framingKeys,
   ...diveKeys,
@@ -1123,7 +1130,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
-        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) &&
+        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key) &&
         !Object.hasOwn(redwoodChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)

@@ -101,6 +101,7 @@ const elements = {
   opium: literal`opium-studio`,
   frondz: literal`frondz-studio`,
   pelt: literal`pelt-studio`,
+  hush: literal`hush-studio`,
   oldgrowth: literal`old-growth-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
@@ -140,6 +141,7 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readTurn: { attribute: false },
     readTerrain: { attribute: false },
+    readLand: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
@@ -175,6 +177,8 @@ export class InstrumentView extends AudioPanel {
   /** Rounds that the repeating pushes over the lip have made. */
   declare readTurn?: () => number
   declare readTerrain?: () => Terrain
+  /** The same without the boulders someone placed. */
+  declare readLand?: () => Terrain | undefined
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
@@ -253,6 +257,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'opium' || this.app === 'frondz' || this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
+    if (this.app === 'hush') return html`<hush-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo} ?preview=${!this.standalone}
+      .readTerrain=${this.readTerrain} .readLand=${this.readLand} .pins=${this.pins}></hush-studio>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`

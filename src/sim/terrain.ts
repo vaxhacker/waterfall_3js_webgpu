@@ -24,6 +24,15 @@ export function faceHeight(face: Float32Array, x: number, d: number) {
 }
 
 /** Orthographic raster of the riverbed, shared by object collisions and the GPU shoreline. */
+/** One plant of the banks. */
+export interface PlantSpot {
+  x: number; z: number
+  /** The height it comes up to, and how far it reaches to the sides, in meters. */
+  top: number; wide: number
+  /** The setting that thins it out, and the share of that from which it is there. */
+  kind: 'shrubs' | 'grass' | 'hemp' | 'foreground'; from: number
+}
+
 export class Terrain {
   branches: readonly BranchSite[] | undefined
   face: Float32Array | undefined
@@ -33,6 +42,10 @@ export class Terrain {
   /** Giant trunks that the camera goes around. */
   trunks: Trunks | undefined
   readonly heights = new Float32Array(N * N)
+  /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
+  solid: Uint8Array<ArrayBuffer> | undefined
+  /** Whatever grows in front of a deer can hide it. */
+  plants: readonly PlantSpot[] | undefined
   private readonly dx: number
   private readonly origin: number
   private ridges: Float32Array | undefined
@@ -52,6 +65,8 @@ export class Terrain {
     const next = new Terrain(new Float32Array(), 0, this.dx * N, 0)
     next.heights.set(this.heights)
     next.branches = this.branches
+    next.solid = this.solid
+    next.plants = this.plants
     next.trunks = this.trunks
     return next
   }
@@ -119,10 +134,15 @@ export class Terrain {
         heights[index] = Math.max(heights[index]!, ay + u * (by - ay) + v * (cy - ay))
       }
   }
-  at(x: number, z: number) {
+  /** The number of the cell around a place, or -1 outside. */
+  cell(x: number, z: number) {
     const i = Math.round(x / this.dx) + N / 2,
       j = Math.round(z / this.dx + this.origin)
-    return i < 0 || j < 0 || i >= N || j >= N ? -2.4 : this.heights[i + j * N]!
+    return i < 0 || j < 0 || i >= N || j >= N ? -1 : i + j * N
+  }
+  at(x: number, z: number) {
+    const cell = this.cell(x, z)
+    return cell < 0 ? -2.4 : this.heights[cell]!
   }
   // A height belongs to the exact point rasterized on a triangle. The
   // requested coordinates may already be in midair past a sharp edge.

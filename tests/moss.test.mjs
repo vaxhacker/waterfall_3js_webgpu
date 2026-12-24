@@ -37,9 +37,9 @@ test('every scene keeps the flat moss and lichen it had', () => {
   }
 })
 
-test('later settings follow the moss, so older links keep their places', () => {
-  const all = Object.keys(m.defaults), first = all.findIndex((key) => keys.includes(key))
-  assert.deepEqual(all.slice(first, first + keys.length).sort(), [...keys].sort())
+test('the new settings stay together, so links keep their places', () => {
+  const all = Object.keys(m.defaults), first = Math.min(...keys.map((key) => all.indexOf(key)))
+  assert.deepEqual(all.slice(first, first + keys.length).sort(), [...keys].sort(), 'links count on the order, so later settings follow the moss')
   assert.ok(first > all.indexOf('palms'), 'and the moss follows the palms')
   assert.ok(Object.keys(mossDials.controls).every(assignable))
 })

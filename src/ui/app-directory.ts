@@ -175,6 +175,10 @@ const entries = {
     'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte',
     'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
   ],
+  hush: [
+    'deer buck stag hart doe hind fawn calf antlers velvet herd whitetail white-tailed red fallow roe animals wildlife watchfulness bank',
+    'M9 12.5Q9 10 12 10t3 2.5l-1.3 7Q12 21 10.3 19.5ZM9 12.5 4.5 11Q5.5 14 9.2 14M15 12.5l4.5-1.5q-1 3-4.7 3M10.5 10Q6 8.5 6.5 3M8 7.3 9.5 4M13.5 10Q18 8.5 17.5 3M16 7.3 14.5 4',
+  ],
   oldgrowth: [
     'old growth redwoods giant redwood sequoia sequoias big trees tall trees forest grove plants trunk bark log heartwood',
     'M9 22q1.5-3 1.5-9V2h3v11q0 6 1.5 9M4 22h16M10.5 6 6 8M13.5 5l4.5 2M10.5 10l-3.5 1.5M13.5 9l3.5 1.5',
@@ -316,7 +320,7 @@ export const appFolders = [
     ['River & pool', ['river', 'headworks', 'flood', 'ripplez', 'foam', 'resort']],
     ['Other liquids', ['liquid', 'gallium', 'caldera', 'walker', 'chroma']]),
   folder('Throw & pour', 'splash', '#6fe3d4', ['', ['pour', 'splash', 'skip', 'drop']]),
-  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'frondz', 'oldgrowth', 'campfire', 'altar', 'wrlds', 'hall']]),
+  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'hush', 'frondz', 'oldgrowth', 'campfire', 'altar', 'wrlds', 'hall']]),
   folder('Sky & light', 'suno', '#ffd479', ['', ['skybox', 'forecast', 'suno', 'moonbeamz', 'orrery', 'beamz', 'dryft']]),
   folder('Camera & tours', 'lens', '#ffb27a', ['', ['orbit', 'grip', 'lens', 'loupe', 'speed', 'timeline']]),
   folder('Filters & effects', 'color', '#ffb27a', ['', ['color', 'textures', 'darkroom', 'philter', 'bash', 'demo', 'julia', 'saver']]),
