@@ -58,7 +58,7 @@ const birds: Entry = {
       title: 'When the curtain fails',
       text: [
         'Canada has about 80 percent of the black swifts of North America. Their number there fell by more than half between 1973 and 2012. At Johnston Canyon in Banff the count went from between 8 and 13 pairs in 1975 to a single pair in 2013.',
-        'The causes are largely unknown. Two are suspected: fewer flying insects, and less snow. A swift needs its water to run until September, and in a [warmer mountain](warming-climate) the melt ends sooner.',
+        'The causes are largely unknown. Two are suspected: fewer flying insects, and less snow. A swift needs its water to run until September, and on a warmer mountain the melt ends sooner.',
       ],
     },
     {
