@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -299,4 +300,19 @@ test('search returns the best article first even when its place is far down the 
   assert.equal(contents('mosi oa tunya')[0].articles[0].id, 'victoria')
   assert.deepEqual(contents('mosi oa tunya', 'europe'), [])
   assert.deepEqual(contents('xylophone'), [])
+})
+
+test('the guides give the numbers of articles that the book has', async () => {
+  const of = (...ids) => entries.filter(({ subject }) => ids.includes(subject)).length
+  const [all, real, work, lava] = [entries.length, falls.length, of('water', 'rock'), of('lava')]
+  const inScenes = falls.filter(({ scenes: list }) => list?.length && presets.slice(136, 140).concat(presets.slice(179, 195)).some(({ name }) => name === list[0])).length
+  for (const [file, ...words] of [
+    ['README.md', `${all} articles cover ${real} real falls`],
+    ['docs/FEATURES.md', `${real} real falls`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
+    ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${work} tell how falls work`, `${lava} are about magma and lava`],
+    ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],
+  ]) {
+    const text = await readFile(file, 'utf8')
+    for (const part of words) assert.ok(text.includes(part), `${file} does not say “${part}”`)
+  }
 })
