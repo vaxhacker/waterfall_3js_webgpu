@@ -93,6 +93,8 @@ test('water slows on ledges, lands below them, and takes longer than through the
   assert.ok(speeds((up) => up > .9) < .75 * speeds((up) => up < .3))
   assert.ok(flow.data[9] > slideLanes / 2, 'landings')
   assert.ok(m.tallTime(s) > 1.5 && m.tallTime(s) < 6)
+  assert.ok(m.slideBlow(s) > .15 && m.slideBlow(s) < .85, `strikes the pool with ${m.slideBlow(s)} of a free fall`)
+  assert.equal(m.slideBlow({ ...s, slideRun: 0 }), 1)
   const slow = new m.SlideFlow(p)
   slow.solve(1)
   assert.ok(slow.seconds > flow.seconds, 'a thin film is slower')

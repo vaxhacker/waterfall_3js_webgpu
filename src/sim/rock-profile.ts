@@ -46,12 +46,15 @@ export interface RockProfile {
   bed: number
   /** Broad unevenness of the face, in metres. */
   lumps: number
-  /** How far the ledges wander up and down, in metres. */
+  /** How far the ledges wander up and down, in metres. Their depth varies with it. */
   wander: number
   /** The middle stands out further than the sides. */
   bow: number
   seed: number
   steps: readonly RockStep[]
+  /** A stone that stands out of the front: how far across from x its middle
+   * is, its height and its size, half its width. */
+  boss?: { across: number; y: number; size: number }
 }
 
 export const maxSteps = 8
@@ -84,6 +87,13 @@ const wander = (p: RockProfile, i: number, u: number) =>
 const share = (step: RockStep, drop: number) =>
   1 - (1 - Math.min(1, Math.max(0, drop / step.nose))) ** step.curve
 
+/** What the stone in the front adds: a flat top and a longer, ragged foot. */
+function bossOut({ across, y: at, size }: NonNullable<RockProfile['boss']>, u: number, y: number, seed: number) {
+  const a = (u - across) / size, b = (y - at) / size
+  const d = a * a + (b > 0 ? 4 : .6) * b * b + .5 * (rockNoise(2.1 * u / size + 50, 2.3 * y / size, seed) - .5)
+  return d < 1 ? .95 * size * Math.min(1, 1 - d) ** .6 : 0
+}
+
 /** How far the stone stands out in z, at x and a height over the pool. */
 export function rockOut(p: RockProfile, x: number, y: number) {
   const u = x - p.x, { steps } = p, d = Math.min(p.top - p.foot, Math.max(0, p.top - y)) / p.top
@@ -93,7 +103,7 @@ export function rockOut(p: RockProfile, x: number, y: number) {
     const step = steps[i]!, drop = step.y + wander(p, i, u) - y
     if (drop <= 0) break
     const s = share(step, drop)
-    z += step.depth * (i ? .8 + .4 * rockNoise(1.17 * u, 9.5 + i, p.seed) : 1) * s
+    z += step.depth * (i ? 1 + (.4 + 2 * p.wander) * (rockNoise(1.17 * u, 9.5 + i, p.seed) - .5) : 1) * s
     // The face below the nose, down to the next ledge.
     const r = (drop - step.nose) / Math.max(.05, step.y - step.nose - (steps[i + 1]?.y ?? p.foot))
     middle = mix(middle, step.middle, s)
@@ -108,6 +118,7 @@ export function rockOut(p: RockProfile, x: number, y: number) {
   z += p.lumps * (rockNoise(.71 * u + 40, .93 * y, p.seed) + .4 * rockNoise(2.3 * u, 2.9 * y + 20, p.seed) - .7)
   const across = Math.min(1, Math.abs(u) / p.half)
   z += p.bow * (1 - across * across)
+  if (p.boss) z += bossOut(p.boss, u, y, p.seed)
   return p.z - steps[0]!.depth + mix(z, steps[0]!.depth - p.back, smooth(p.half, p.half + p.fade, Math.abs(u)))
 }
 
@@ -151,6 +162,12 @@ export function rockRows(p: RockProfile, cell: number) {
   rows.push({ step: p.steps.length - 1, nose: 1, below: 1 })
   return {
     count: rows.length,
+    /** The ledge a row belongs to, how far over its nose it lies, and how far
+     * down the face below, both 0 to 1. */
+    place(row: number) {
+      const { step, nose, below } = rows[row]!
+      return { step, out: share(p.steps[step]!, nose * p.steps[step]!.nose), below }
+    },
     height(row: number, x: number) {
       const { step: i, nose, below } = rows[row]!, step = p.steps[i]!, next = p.steps[i + 1]
       const from = step.y + wander(p, i, x - p.x) - nose * step.nose
@@ -168,7 +185,7 @@ export function packRock(p: RockProfile, out = new Float32Array(4 * rockVectors)
     p.half, p.fade, p.back, p.steps.length,
     p.run, p.bulge, p.notch, p.wander,
     p.beds, p.bed, p.lumps, p.bow,
-    p.seed, 0, 0, 0,
+    p.seed, p.boss?.across ?? 0, p.boss?.y ?? 0, p.boss?.size ?? 0,
   ])
   p.steps.forEach((s, i) => { out.set([s.y, s.nose, s.depth, s.curve, s.middle, s.half, s.cut, s.flare], 20 + 8 * i) })
   return out

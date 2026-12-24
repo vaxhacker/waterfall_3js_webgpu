@@ -87,6 +87,7 @@ import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { RockSlide } from './rock-slide'
 import { slides, slideShape } from '../sim/rock-slide'
+import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
@@ -1809,7 +1810,7 @@ export class Renderer {
         s.skyRise,
         s.skyPower,
         s.turbulence,
-        s.plunge,
+        s.plunge * slideBlow(s),
         s.chop,
         s.foamLife,
         s.filmNm,

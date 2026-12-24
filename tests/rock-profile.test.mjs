@@ -17,6 +17,8 @@ const front = {
 const step = (y, nose, depth, curve, middle = 0, half = 1.8, cut = 0, flare = 1) => ({ y, nose, depth, curve, middle, half, cut, flare })
 const fronts = {
   steps: { ...front, steps: [step(6.44, .18, 2.6, 4), step(4.6, .3, .9, 4, -.2, 1.4, .1), step(2.1, .4, 1.3, 5, .3, .6, .2)] },
+  boss: { ...front, wander: .2, boss: { across: -.6, y: 3.9, size: .45 },
+    steps: [step(6.44, .18, 2.6, 4), step(4.6, .3, .9, 4, -.2, 1.4, .1), step(2.1, .4, 1.3, 5, .3, .6, .2)] },
   slope: { ...front, run: 5, bulge: .9, notch: 0, beds: .02, steps: [step(6.44, .3, 2.6, 2, 0, .4, 0, 4)] },
   bowl: { ...front, half: 30, run: .4, bulge: -1.6, steps: [step(6.44, .12, 1.2, 3, 0, 40, .5)] },
   beds: { ...front, run: .3, beds: .22, bed: .4, wander: .3,
@@ -38,6 +40,13 @@ test('the front steps out from the lip to the pool, and only a cut steps back', 
   const cut = m.rockOut({ ...fronts.steps, ...plain }, -.72, 1.2), whole = m.rockOut({ ...fronts.steps, ...plain,
     steps: fronts.steps.steps.map((s) => ({ ...s, cut: 0 })) }, -.72, 1.2)
   assert.ok(whole - cut > .1 && whole - cut < .21)
+})
+
+test('a stone stands out of the front where it is set and nowhere else', () => {
+  const { boss, ...bare } = fronts.boss, x = bare.x + boss.across
+  assert.ok(m.rockOut(fronts.boss, x, boss.y) - m.rockOut(bare, x, boss.y) > .5 * boss.size)
+  for (const [dx, dy] of [[1.6, 0], [-1.6, 0], [0, 1.2], [0, -1.9]])
+    assert.equal(m.rockOut(fronts.boss, x + dx * boss.size, boss.y + dy * boss.size), m.rockOut(bare, x + dx * boss.size, boss.y + dy * boss.size))
 })
 
 test('a notch lies behind the stone beside it, and the sides fall back', () => {
