@@ -235,6 +235,35 @@ test('a view that is kept holds every ball that a camera within it can see', () 
   }
 })
 
+test('trees that were not expected never hold up a frame, and their shaders are read one at a time', async () => {
+  const { s, device, output, rig, sim, renderer } = setup(), grown = { ...s, redwoods: 5 }
+  const { createShaderModule, createRenderPipeline, createComputePipeline } = device, step = () => new Promise((done) => setTimeout(done))
+  let read = 0, most = 0, shaders = 0
+  device.createShaderModule = (spec) => {
+    if (/^(Redwood|Forest)/.test(spec.label)) {
+      shaders++
+      most = Math.max(most, ++read)
+    }
+    return createShaderModule(spec)
+  }
+  device.queue.onSubmittedWorkDone = async () => {
+    await step()
+    read = 0
+  }
+  const waited = (spec) => assert.ok(!/red|Red|Forest|bake/.test(spec.label), `a frame waited for ${spec.label}`)
+  device.createRenderPipeline = (spec) => { waited(spec); return createRenderPipeline(spec) }
+  device.createComputePipeline = (spec) => { waited(spec); return createComputePipeline(spec) }
+  device.createComputePipelineAsync = async (spec) => createComputePipeline(spec)
+  let frames = 0
+  for (; !renderer.redwoods && frames < 400; frames++) {
+    renderer.render(output, rig, sim, grown, 0)
+    await step()
+  }
+  assert.ok(renderer.redwoods && shaders > 30 && frames > shaders / 2, `${shaders} shaders in ${frames} frames`)
+  assert.equal(most, 1)
+  renderer.destroy()
+})
+
 test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', async () => {
   const { s, device, output, rig, sim, renderer } = setup()
   const names = new Set([...redwoodPasses.values()].flatMap(({ vertex, sun }) => [vertex, sun ?? vertex]))
@@ -300,12 +329,9 @@ test('the other kind waits for its bark while the trees that stand go on', async
   await renderer.looks.pending
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)
   assert.notEqual(renderer.shadowKey, shade, 'the sequoias cast shadows of their own')
-  // The first frame drew the coast redwoods without waiting, so they wait once on the way back.
-  kind({})
-  await renderer.looks.pending
+  assert.equal(kind({}), false, 'what has been compiled comes back at once')
+  assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true, 'and so does the other kind')
   assert.equal(kind({}), false)
-  assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true, 'what has been compiled comes back at once')
-  assert.equal(kind({}), false, 'and so does the first kind')
   assert.equal(device.log.live, live)
   renderer.destroy()
 })

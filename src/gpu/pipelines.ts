@@ -409,11 +409,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // Hints can overlap or arrive too late. Drawing never waits on a
   // promise. An immediate cut keeps the pipeline it built synchronously.
   const compiling = new Map<string, Promise<GPURenderPipeline | undefined>>()
-  function warm(key: string, make: Factory, shaped?: boolean) {
+  function warm(key: string, make: Factory, shaped?: boolean): Promise<unknown> | undefined {
     const known = cache.get(key)
     if (known) {
-      if (shaped !== undefined) variants.warm(known, shaped)
-      return
+      return shaped === undefined ? undefined : variants.warm(known, shaped)
     }
     let pending = compiling.get(key)
     if (!pending) {
@@ -431,7 +430,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       )
       compiling.set(key, pending)
     }
-    variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
+    const job = shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped))
+    variants.queue(job)
+    return job
   }
   let globeModule: ShaderSource | undefined
   function sphereDescriptor() {
@@ -672,18 +673,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     redwoodSun: (key: string) => optional(`redwood sun ${key}`, redwoodSun(key)),
     /** Everything the first frame with redwoods will ask for, or a window that shows one alone. */
     warmRedwoods(sequoia: boolean, shadows: boolean, shaped?: boolean, alone = false) {
-      const job = redwoodBark()(sequoia).warm((start) => variants.inTurn(start))
-      if (job) variants.queue(job)
+      const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start), starts = redwoodBark()(sequoia).warm(inTurn)
       for (const [key, { sun, alone: apart }] of redwoodPasses) {
         if (apart && !alone) continue
-        if (shadows && sun) warm(`redwood sun ${key}`, redwoodSun(key))
-        warm(`redwood ${key}`, redwood(key), shaped)
+        if (shadows && sun) starts.push(() => warm(`redwood sun ${key}`, redwoodSun(key)))
+        starts.push(() => warm(`redwood ${key}`, redwood(key), shaped))
       }
-      if (shadows) warm('redwoodFar', effects.redwoodFar)
-      if (alone) return
-      const air = redwoodAir().warm((start) => variants.inTurn(start))
-      if (air) variants.queue(air)
-      warm('redwoodAir', effects.redwoodAir, shaped)
+      if (shadows) starts.push(() => warm('redwoodFar', effects.redwoodFar))
+      if (!alone) starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))
+      return variants.spread(starts)
     },
     get scanShadow() {
       return effect('scanShadow')

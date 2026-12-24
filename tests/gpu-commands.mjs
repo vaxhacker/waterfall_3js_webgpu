@@ -309,6 +309,7 @@ export function deviceForAudit() {
     queue: {
       writeTexture: noop,
       submit: noop,
+      onSubmittedWorkDone: async () => {},
       writeBuffer(buf, start, data, off = 0, count = data.length - off) {
         buf.use()
         assert.ok(start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')

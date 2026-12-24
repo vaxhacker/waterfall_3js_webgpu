@@ -1,10 +1,12 @@
+import { ComputePasses } from '../compute-passes'
 import { ShaderSource } from '../shader-source'
 import bakeShader from './bake.wgsl'
 import { redwoodImages } from './images'
 import type { RedwoodImage } from './parts'
 
-/** Every compute pass of one image, by the name of its entry point. */
-const steps = (image: RedwoodImage) => [...image.scratch ? [image.scratch] : [], image.draw, image.halve]
+/** Every compute pass, by its image and the name of its entry point. */
+const steps = new Map(redwoodImages.flatMap((image) => [...image.scratch ? [image.scratch] : [], image.draw, image.halve]
+  .map((step) => [`${image.label} ${step}`, [image, step] as const] as const)))
 
 export type RedwoodBake = ReturnType<typeof redwoodBake>
 /** The compute passes that draw bark and leaves. Nothing is built until a scene grows a redwood. */
@@ -12,27 +14,14 @@ export function redwoodBake(device: GPUDevice) {
   const plan = (sequoia: boolean) => {
     const files = new Map(redwoodImages.map((image) => [image, new ShaderSource(device, image.label,
       `const PI=3.14159265;\nconst SEQUOIA=${+sequoia}.;\n`, bakeShader, image.shader)]))
-    const built = new Map<string, GPUComputePipeline>()
-    const spec = (image: RedwoodImage, entryPoint: string): GPUComputePipelineDescriptor =>
-      ({ label: entryPoint, layout: 'auto', compute: { module: files.get(image)!.module(entryPoint), entryPoint } })
-    let preparing: Promise<unknown> | undefined
-    const key = (image: RedwoodImage, step: string) => `${image.label} ${step}`
+    const passes = new ComputePasses(device, (step: string) => {
+      const [image, entryPoint] = steps.get(step)!
+      return { label: entryPoint, layout: 'auto', compute: { module: files.get(image)!.module(entryPoint), entryPoint } }
+    })
     return {
-      step(image: RedwoodImage, step: string) {
-        const known = built.get(key(image, step)) ?? device.createComputePipeline(spec(image, step))
-        built.set(key(image, step), known)
-        return known
-      },
-      /** Compile ahead of the first frame. That frame builds whatever is still missing. */
-      warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
-        if (!device.createComputePipelineAsync) return
-        preparing ??= Promise.all(redwoodImages.flatMap((image) => steps(image).map((step) =>
-          inTurn(() => device.createComputePipelineAsync(spec(image, step))).then(
-            (pipeline) => { if (!built.has(key(image, step))) built.set(key(image, step), pipeline) },
-            () => { preparing = undefined },
-          ))))
-        return preparing
-      },
+      step: (image: RedwoodImage, step: string) => passes.take(`${image.label} ${step}`),
+      /** Each starts one compilation. */
+      warm: (inTurn: <T>(start: () => Promise<T>) => Promise<T>) => [...steps.keys()].map((step) => () => passes.warm(step, inTurn)),
     }
   }
   const plans: ReturnType<typeof plan>[] = []

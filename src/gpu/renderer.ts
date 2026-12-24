@@ -637,7 +637,10 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.redwoods > 0) p.warmRedwoods(s.redwoodKind === 'Giant sequoia', !edit && s.shadows, shaped)
+    if (s.redwoods > 0) {
+      const giant = s.redwoodKind === 'Giant sequoia', shadows = !edit && s.shadows
+      this.looks.prepare(giant ? 'sequoias' : 'redwoods', `${shadows} ${shaped}`, p.warmRedwoods(giant, shadows, shaped))
+    }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -928,10 +931,8 @@ export class Renderer {
     const { latest, p, device } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
     const { s } = latest, sequoia = s.redwoodKind === 'Giant sequoia', fine = this.quality > 0
-    screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false, () => {
-      p.warmRedwoods(sequoia, false, false, true)
-      return p.settled()
-    })
+    screen.deferred = !this.looks.shows(sequoia ? 'sequoia window' : 'redwood window', true, '', false,
+      () => p.warmRedwoods(sequoia, false, undefined, true))
     if (screen.deferred) return
     screen.paint(device, { ...latest, globals: this.frameData, sequoia, fine, pipeline: p.redwood,
       clear: () => new RedwoodGrove(device, p.redwoodLayouts, fine, sequoia) }, force)

@@ -1,4 +1,5 @@
 import type { Settings } from '../../sim/settings'
+import { ComputePasses } from '../compute-passes'
 import { Billows, type MistScene } from '../mist'
 import type { ShaderSource } from '../shader-source'
 
@@ -45,30 +46,17 @@ export function airPlan(device: GPUDevice, source: ShaderSource) {
     { binding: 1, visibility: F, texture: { viewDimension: '3d' } },
     { binding: 2, visibility: F, texture: { sampleType: 'depth' } },
   ] })
-  const spec: GPUComputePipelineDescriptor = { label: 'Forest fog', layout: device.createPipelineLayout({ bindGroupLayouts: [frame, work] }),
-    compute: { module: source.module('redAirMarch'), entryPoint: 'redAirMarch' } }
-  const billows: GPUComputePipelineDescriptor = { label: 'Fog billows', layout: 'auto',
-    compute: { module: source.module('mistBake'), entryPoint: 'mistBake' } }
-  const built = new Map<GPUComputePipelineDescriptor, GPUComputePipeline>()
-  const take = (one: GPUComputePipelineDescriptor) => {
-    const known = built.get(one) ?? device.createComputePipeline(one)
-    built.set(one, known)
-    return known
-  }
-  let preparing: Promise<unknown> | undefined
+  const layout = device.createPipelineLayout({ bindGroupLayouts: [frame, work] })
+  const steps = new ComputePasses(device, (entryPoint: 'redAirMarch' | 'mistBake') => entryPoint === 'mistBake'
+    ? { label: 'Fog billows', layout: 'auto', compute: { module: source.module(entryPoint), entryPoint } }
+    : { label: 'Forest fog', layout, compute: { module: source.module(entryPoint), entryPoint } })
   return {
     frame, work, view,
-    get march() { return take(spec) },
-    get bake() { return take(billows) },
-    /** Compile ahead of the first frame. That frame builds whatever is still missing. */
-    warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
-      if (!device.createComputePipelineAsync) return
-      preparing ??= Promise.all([spec, billows].map((one) => inTurn(() => device.createComputePipelineAsync(one)).then(
-        (pipeline) => { if (!built.has(one)) built.set(one, pipeline) },
-        () => { preparing = undefined },
-      )))
-      return preparing
-    },
+    get march() { return steps.take('redAirMarch') },
+    get bake() { return steps.take('mistBake') },
+    /** Each starts one compilation. */
+    warm: (inTurn: <T>(start: () => Promise<T>) => Promise<T>) =>
+      (['redAirMarch', 'mistBake'] as const).map((step) => () => steps.warm(step, inTurn)),
   }
 }
 
