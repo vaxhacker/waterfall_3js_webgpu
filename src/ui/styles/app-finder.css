@@ -85,6 +85,8 @@ small {
   -webkit-line-clamp: 2;
 }
 .pin .app-icon { color: var(--icon); }
+.pin b { font-size: 17px; line-height: 22px; }
+.room { box-sizing: border-box; visibility: hidden; }
 .row, .pin { --icon: var(--desk-text, var(--hue)); }
 .entry { position: relative; }
 .row {

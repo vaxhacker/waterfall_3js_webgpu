@@ -74,7 +74,9 @@ export async function checkInputWindow(app, page) {
   await input.waitFor({state:'detached'})
   assert.ok(await menu.trigger.evaluate(el => el.matches(':focus')))
   await menu.trigger.click()
-  assert.equal(await menu.dialog.locator('[data-app=input] i').count(),0)
+  // Its row is there, without the mark of an open window.
+  await (await menu.show('input')).waitFor()
+  assert.equal(await menu.dialog.locator('.row[data-app=input] i').count(),0)
   await menu.search.fill('sidechain mic')
   await menu.search.press('Enter')
   await button(input,'Undo Add Spray').click()

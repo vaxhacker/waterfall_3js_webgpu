@@ -48,6 +48,8 @@ export class InstrumentMenu extends LitElement {
   declare private expanded: boolean
   /** Kept between visits, so the menu opens on the last app it showed. */
   declare private look: AppLook | undefined
+  /** The last one with something in it. A search that finds nothing has none. */
+  private last: AppLook = { app: 'designer' }
   declare private query: string
   declare private roomy: boolean
   private opened: ReadonlySet<AppId> = new Set()
@@ -56,7 +58,7 @@ export class InstrumentMenu extends LitElement {
   constructor() {
     super()
     this.expanded = false
-    this.look = { app: 'designer' }
+    this.look = this.last
     this.query = ''
     this.roomy = this.canPreview.matches
   }
@@ -122,6 +124,7 @@ export class InstrumentMenu extends LitElement {
       return
     }
     this.query = ''
+    this.look ??= this.last
     this.expanded = true
     this.drawer.showPopover()
     this.place()
@@ -191,7 +194,10 @@ export class InstrumentMenu extends LitElement {
       </button>
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1" ?data-roomy=${this.roomy}
           @toggle=${this.toggle} @keydown=${this.key} @open-app=${this.choose}
-          @app-look=${(e: CustomEvent<AppLook | undefined>) => { this.look = e.detail }}>
+          @app-look=${(e: CustomEvent<AppLook | undefined>) => {
+            this.look = e.detail
+            this.last = e.detail ?? this.last
+          }}>
         ${this.expanded ? this.directory() : nothing}
       </div>`
   }

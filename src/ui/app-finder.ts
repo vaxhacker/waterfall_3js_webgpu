@@ -26,6 +26,8 @@ type Row = { key: string; level: number; folder: AppFolder; part?: AppPart | und
 const storageKey = 'waterfallsim.app-stars.v1'
 /** Shown until the first star. */
 const starters: readonly AppId[] = ['designer', 'boulder', 'forecast', 'orbit', 'color', 'agate', 'mixer', 'timeline']
+/** Two rows of favorites. */
+const places = 8
 const folderKey = (folder: AppFolder, part?: AppPart) =>
   ['folder', appFolders.indexOf(folder), part ? folder.parts.indexOf(part) : ''].join('-')
 const lookKey = (look?: AppLook) => !look ? '' : 'app' in look ? 'app-' + look.app : folderKey(look.folder, look.part)
@@ -44,6 +46,7 @@ export class AppFinder extends LitElement {
     inner: { state: true },
     query: { state: true },
     stars: { state: true },
+    every: { state: true },
   }
   static override styles = [...foundation, meterStyles, styles, looks]
   declare settings?: Settings
@@ -59,7 +62,11 @@ export class AppFinder extends LitElement {
   declare private inner: AppPart | undefined
   declare private query: string
   declare private stars: ReadonlySet<AppId>
+  /** More favorites than fit in two rows are shown when asked for. */
+  declare private every: boolean
   private delay = 0
+  /** Room for favorites, kept until the menu closes, so taking the first star does not move the folders. */
+  private room = 0
   private pointer = ''
 
   constructor() {
@@ -67,6 +74,7 @@ export class AppFinder extends LitElement {
     new MenuMeters(this, () => this.audio)
     this.at = ''
     this.query = ''
+    this.every = false
     this.stars = loadStars(storageKey, savedApps)
   }
   override connectedCallback() {
@@ -135,9 +143,10 @@ export class AppFinder extends LitElement {
   settle() {
     const shown = this.rows().find(({ key }) => key === lookKey(this.look))
     // A new search may still be on its way to its first preview.
-    if (!shown) return
+    if (!shown && this.query.trim()) return
     clearTimeout(this.delay)
-    this.at = shown.key
+    // A favorite can be on show while its folder is closed.
+    this.at = lookKey(this.look)
   }
   /** Undo one step. False when there is nothing left to undo. */
   back() {
@@ -285,13 +294,20 @@ export class AppFinder extends LitElement {
     </div>`
   }
   private pins() {
-    const ids = this.stars.size ? [...this.stars] : starters
+    const all = this.stars.size ? [...this.stars] : starters
+    const long = all.length > places
+    const ids = long && !this.every ? all.slice(0, places - 1) : all
+    const used = Math.min(places, ids.length + (long ? 1 : 0))
+    this.room = Math.max(this.room, Math.ceil(used / 4) * 4)
     return html`<h3 class="bar">${this.stars.size ? 'Favorites' : 'Start here'}</h3>
       <div class="pins" role="group" aria-label=${this.stars.size ? 'Favorites' : 'Start here'}>
         ${ids.map((id) => html`<button type="button" class="pin" data-pin=${id} style=${'--hue:' + appPlace(id).folder.tint}
           aria-label=${'Open ' + appDirectory[id].title} aria-description=${appNotes[id].hint}
           @pointermove=${(e: PointerEvent) => this.hover(e, { key: 'app-' + id, level: 1, app: id, ...appPlace(id) })}
           @click=${() => this.open(id)}>${appIcon(id, 22)}<span>${appDirectory[id].title}</span></button>`)}
+        ${long ? html`<button type="button" class="pin" data-more aria-expanded=${this.every} aria-label=${this.every ? 'Fewer favorites' : 'All favorites'}
+          @click=${() => { this.every = !this.every }}><b>${this.every ? '−' : '+' + (all.length - ids.length)}</b><span>${this.every ? 'Fewer' : 'More'}</span></button>` : nothing}
+        ${Array.from({ length: this.room - used }, () => html`<div class="pin room" aria-hidden="true"></div>`)}
       </div>`
   }
   protected override render() {

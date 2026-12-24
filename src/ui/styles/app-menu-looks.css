@@ -86,10 +86,7 @@
   input { height: 28px; }
   .row { font-size: 13px; }
   .pin { height: 53px; gap: 1px; }
-  @media (hover: none) {
-    :host(app-finder) { --row: 44px; --folder-row: 46px; }
-    .cap { min-height: 42px; }
-  }
+  @media (hover: none) { .cap { min-height: 42px; } }
 }
 
 /* ---- Windows 95 to Me: the Start menu, with its strip and yellow folders ---- */
@@ -1130,4 +1127,10 @@
   .row[aria-selected='true'], .open { background: linear-gradient(90deg, #ffc27a, #ff8a3c 45%, #f0602a); color: #230a02; box-shadow: 0 0 18px #ff5a1473; }
   .frame { border-radius: 0; clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 24px) 100%, 0 100%, 0 20px); }
   .open { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% 70%, calc(100% - 11px) 100%, 0 100%, 0 28%); }
+}
+
+/* Fingers need the same room on every desktop. Last, so that no look is smaller. */
+@media (hover: none) {
+  :host(app-finder) { --row: 44px; --folder-row: 46px; }
+  .find, .pin { min-height: 44px; }
 }

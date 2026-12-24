@@ -397,6 +397,12 @@ async function checkPreviewPane(root, page, names) {
     const { width, height } = el.querySelector('.face').getBoundingClientRect()
     return width < 60 || height < 40
   }).length), 0)
+  // A pointer that moves over the small pictures leaves them where they are.
+  for (const down of [.2, .5, .8, .4]) {
+    await page.mouse.move(frame.left + frame.width * down, frame.top + frame.height * down, { steps: 2 })
+    await frames(page)
+    assert.equal(await sheet.locator('app-preview').count(), 17, 'Small pictures stay')
+  }
   // Alt, Ctrl and Meta belong to the browser and the system.
   for (const held of ['altKey', 'ctrlKey', 'metaKey']) {
     const taken = await search.evaluate((el, held) => !el.dispatchEvent(new KeyboardEvent('keydown',
@@ -404,6 +410,10 @@ async function checkPreviewPane(root, page, names) {
     assert.equal(taken, false, held)
     assert.equal(await active(), folder)
   }
+  // Encascada is too much to load for a small picture. Its icon stands for it.
+  await dialog.locator('.folder[aria-label="System"]').hover()
+  await page.waitForFunction((sheet) => sheet.shadowRoot.querySelectorAll('app-preview').length === sheet.ids.length - 1, await sheet.elementHandle())
+  assert.equal(await sheet.locator('[data-tile="encascada"] app-preview').count(), 0)
   // Typed text keeps its own cursor keys.
   await show('agate')
   await search.press('ArrowLeft')
@@ -439,7 +449,7 @@ async function checkPreviewPane(root, page, names) {
 }
 
 async function checkAppFavorites(root, page) {
-  const { host, dialog, search, show } = launcher(root)
+  const { host, dialog, search, show, trigger } = launcher(root)
   const star = (title) => dialog.getByRole('button', { name: 'Favorite ' + title, exact: true })
   const pins = () => dialog.locator('[data-pin]').evaluateAll((all) => all.map((el) => el.dataset.pin))
   const results = () => dialog.getByRole('option').evaluateAll((rows) => rows.map((el) => el.dataset.app))
@@ -451,6 +461,8 @@ async function checkAppFavorites(root, page) {
   // Eight good places to start, until the first star.
   assert.equal((await pins()).length, 8)
   assert.equal(await dialog.getByRole('group', { name: 'Start here' }).count(), 1)
+  const top = () => dialog.locator('#choices').evaluate((el) => el.getBoundingClientRect().top)
+  const folders = await top()
   await title.getByText('Agate', { exact: true }).waitFor()
   assert.equal(await caption.locator('button.tag').count(), 3)
   assert.match(await caption.locator('.lore').textContent(), /stones/)
@@ -465,6 +477,21 @@ async function checkAppFavorites(root, page) {
   await search.fill('')
   assert.equal(await dialog.getByRole('group', { name: 'Favorites', exact: true }).count(), 1)
   assert.deepEqual(await pins(), ['agate', 'skip'])
+  assert.equal(await top(), folders, 'A star leaves the folders in place')
+  // Many favorites still take two rows, and the rest is one click away.
+  const finder = dialog.locator('app-finder')
+  const stars = (ids) => finder.evaluate((el, ids) => {
+    el.stars = new Set(ids)
+    return el.updateComplete
+  }, ids)
+  await stars(['agate', 'skip', 'boulder', 'orbit', 'mixer', 'color', 'lens', 'fire', 'birds', 'steel'])
+  assert.equal((await pins()).length, 7)
+  assert.equal(await top(), folders)
+  await dialog.getByRole('button', { name: 'All favorites' }).click()
+  assert.equal((await pins()).length, 10)
+  await dialog.getByRole('button', { name: 'Fewer favorites' }).click()
+  assert.equal((await pins()).length, 7)
+  await stars(['agate', 'skip'])
   await search.fill('no app here')
   assert.equal((await results()).length, 0)
   await title.getByText('Nothing found').waitFor()
@@ -493,6 +520,36 @@ async function checkAppFavorites(root, page) {
   assert.deepEqual(await saved(), [])
   await search.fill('')
   assert.equal((await pins()).length, 8)
+  // The same from a favorite, with others crossed on the way to its preview.
+  await dialog.locator('[data-pin="boulder"]').hover()
+  await title.getByText('Boulder', { exact: true }).waitFor()
+  await dialog.evaluate(async (el) => {
+    const finder = el.querySelector('app-finder')
+    finder.shadowRoot.querySelector('[data-pin="orbit"]').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', screenX: 6, screenY: 6 }))
+    el.querySelector('app-showcase').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  })
+  assert.match(await title.textContent(), /Boulder/)
+  // A search without a result is forgotten when the menu opens again.
+  await search.fill('no app here')
+  await title.getByText('Nothing found').waitFor()
+  await dialog.evaluate((el) => el.hidePopover())
+  await dialog.waitFor({ state: 'hidden' })
+  await trigger.click()
+  await title.getByText('Boulder', { exact: true }).waitFor()
+  assert.equal(await search.inputValue(), '')
+  // One row of favorites is enough for one star, from the next visit on.
+  await star('Boulder').click()
+  assert.equal(await top(), folders)
+  await dialog.evaluate((el) => el.hidePopover())
+  await dialog.waitFor({ state: 'hidden' })
+  await trigger.click()
+  assert.ok(await top() < folders - 30)
+  await star('Boulder').click()
+  await dialog.evaluate((el) => el.hidePopover())
+  await dialog.waitFor({ state: 'hidden' })
+  await trigger.click()
+  assert.equal(await top(), folders)
   assert.equal(await dialog.isVisible(), true)
   assert.equal(await page.evaluate(() => localStorage.getItem('cascade.scene-stars.v1')), sceneBefore)
   assert.deepEqual(await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled]), initial)
@@ -547,6 +604,13 @@ export async function checkTouchLauncher(browser, script) {
       assert.ok(hit.width >= 40 && hit.height >= 40, JSON.stringify(hit))
       await keyboardClosed()
     }
+    // Every desktop leaves room for a finger.
+    for (const theme of ['Windows 95', 'Windows XP', 'Windows 7', 'Mac OS X Aqua', 'Mac OS X Brushed', 'macOS Dark', 'NeXTSTEP', 'DOS ASCII', 'Solaris OpenWindows', 'CDE'])
+      await inTheme(page.locator('toolbar-fixture'), theme, async () => {
+        const low = await dialog.evaluate((el) => [...el.querySelector('app-finder').shadowRoot.querySelectorAll('.find, .row, .pin')]
+          .filter((part) => part.offsetHeight < 44).map((part) => `${part.className} ${part.offsetHeight}`))
+        assert.deepEqual(low, [], theme)
+      })
     await search.tap()
     assert.ok(await search.evaluate(el => el.matches(':focus')))
     await search.fill('#light')
