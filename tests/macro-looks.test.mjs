@@ -217,30 +217,54 @@ test('names are spelled with their accents', () => {
   assert.equal(write('Tiếng'), undefined)
 })
 
-for (const mode of ['Soft morph', 'Cascade morph']) test(`${mode} changes the look of the windows once, halfway`, () => {
-  // A desktop theme on one side, so that every part of the look has to agree.
-  const from = { ...preset(0), theme: 'Lagoon', ...m.palette('Lagoon'), roundness: 20, flow: 2 }
-  const to = { ...preset(0), theme: 'Windows 95', ...m.palette('Windows 95'), roundness: 0, flow: 8 }
-  const dressed = settings => {
-    const worn = new Map()
-    m.updateWindowStyle({
-      getPropertyValue: key => worn.get(key) ?? '',
-      setProperty: (key, value) => worn.set(key, value),
-      removeProperty: key => worn.delete(key),
-    }, settings)
-    return JSON.stringify([...worn])
-  }
-  const track = new m.SlideTrack(), looks = [], flows = new Set()
+const dressed = settings => {
+  const worn = new Map()
+  m.updateWindowStyle({
+    getPropertyValue: key => worn.get(key) ?? '',
+    setProperty: (key, value) => worn.set(key, value),
+    removeProperty: key => worn.delete(key),
+  }, settings)
+  return JSON.stringify([...worn])
+}
+/** What the windows and the Macros panel look like in each frame of a fade between two scenes. */
+function fade(mode, a, b, from = preset(a), to = preset(b)) {
+  const track = new m.SlideTrack(), frames = []
   for (let i = 0; i < 80; i++) {
-    const frame = track.advance(0.05, 0, from, { mode, hold: 0, out: 2, in: 2 }, 1, to)
-    looks.push(dressed(frame.settings))
-    flows.add(frame.settings.flow)
+    const frame = track.advance(0.05, a, from, { mode, hold: 0, out: 2, in: 2 }, b, to)
+    const { scene = m.presets[frame.index].name, settings = frame.complete ? to : from } = track.wearing ?? {}
+    frames.push({ frame, windows: dressed(frame.settings), macros: JSON.stringify([scene, m.lookFor(settings, scene)]) })
     if (frame.complete) break
   }
-  const changes = looks.flatMap((look, i) => i && look !== looks[i - 1] ? [i / looks.length] : [])
-  assert.equal(changes.length, 1)
-  assert.ok(Math.abs(changes[0] - 0.5) < 0.03, `changed at ${changes[0]}`)
-  assert.equal(looks[0], dressed(from))
-  assert.equal(looks.at(-1), dressed(to))
-  assert.ok(flows.size > 40, 'the waterfall still blends')
+  const changes = part => frames.flatMap((at, i) => i && at[part] !== frames[i - 1][part] ? [i] : [])
+  return { frames, from, to, changes, middle: frames.findIndex(({ frame }) => frame.progress >= 0.5) }
+}
+
+for (const mode of ['Soft morph', 'Cascade morph']) test(`${mode} changes the look of the windows once, halfway`, () => {
+  // A desktop theme on one side, so that every part of the look has to agree.
+  const { frames, from, to, changes, middle } = fade(mode, 0, 1,
+    { ...preset(0), theme: 'Lagoon', ...m.palette('Lagoon'), roundness: 20, flow: 2 },
+    { ...preset(0), theme: 'Windows 95', ...m.palette('Windows 95'), roundness: 0, flow: 8 })
+  assert.deepEqual(changes('windows'), [middle])
+  assert.equal(frames[0].windows, dressed(from))
+  assert.equal(frames.at(-1).windows, dressed(to))
+  assert.ok(new Set(frames.map(({ frame }) => frame.settings.flow)).size > 40, 'the waterfall still blends')
+})
+
+test('lettering that follows the scene changes with the rest of the window', () => {
+  const lettered = m.presets.findIndex(({ name }) => name === 'Bonus Lagoon')
+  assert.equal(preset(lettered).look, 'PlayStation')
+  for (const [a, b] of [[0, lettered], [lettered, 0]]) {
+    const { frames, to, changes, middle } = fade('Soft morph', a, b)
+    assert.deepEqual(changes('windows'), [middle])
+    assert.equal(frames.at(-1).windows, dressed(to))
+  }
+})
+
+test('the Macros panel takes on the next scene with the other windows', () => {
+  const other = m.presets.findIndex((_, i) => !m.sameLook(m.lookFor(preset(i), m.presets[i].name), m.lookFor(preset(0), m.presets[0].name)))
+  const { changes, middle } = fade('Cascade morph', 0, other)
+  assert.deepEqual(changes('macros'), [middle])
+  // A matched cut keeps the old scene to its last frame.
+  const cut = fade('Match', 0, other)
+  assert.deepEqual(cut.changes('macros'), [cut.frames.length - 1])
 })
