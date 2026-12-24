@@ -6,7 +6,7 @@ import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
 import './company-seal'
 import './falls-names'
-import { emit, SettingsPanel } from './fields'
+import { emit, type Field, SettingsPanel } from './fields'
 import './height-scale'
 import './ink-button'
 import './kind-list'
@@ -15,7 +15,7 @@ import { layPattern, type PatternName } from './push-pattern'
 import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
-import { leastFallTime, surgeKeys } from './surge-drawings'
+import { leastFallTime, type SurgeKey, surgeKeys } from './surge-drawings'
 import { calmPatch, fallPatch, fullLip, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
@@ -110,6 +110,15 @@ export class StacksStudio extends SettingsPanel {
     const ready = stop ? `${this.sceneName} ${stop.text}` : kinds ? `${this.sceneName} kinds` : undefined
     if (ready && ready !== this.ready) emit(this, 'prepare-surges', stop ? stop.patch : { surgeKind: surgeKinds.find(kind => kind !== s.surgeKind) })
     this.ready = ready
+  }
+  /** Called by a jump that wants the control of a setting on show. A small
+   * window keeps most of them folded away. */
+  openSetting(field: Field) {
+    const always = field === 'surgeSize' || field === 'surgeRate', bar = field === 'realPace' || surgeKeys.includes(field as SurgeKey)
+    if (field === 'surgeRound') this.placing = true
+    else if (bar) this.fold = always && !this.repeating ? this.fold : 'shape'
+    // Shape covers the word, and the names cover Repeat.
+    else if (field === 'realSurges' || field === 'surgePattern') this.fold = undefined
   }
   private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
   /** The width of the falls without the thin ones among the real falls. A
