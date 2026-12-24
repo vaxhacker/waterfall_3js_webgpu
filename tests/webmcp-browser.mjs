@@ -205,6 +205,27 @@ try {
   assert.deepEqual((await use('get_status')).moving, {})
   await use('do_action', { action: 'undo' })
   assert.equal((await use('get_settings', { keys: ['flow'] }))[0].value, start, 'one undo takes the whole move back')
+  // A small change over a longer time has pauses of more than a second in it.
+  const small = Number((start + (to > start ? 0.3 : -0.3)).toFixed(1))
+  await page.waitForTimeout(1100)
+  const count0 = (await use('read_history')).found
+  await use('change_settings', { settings: { flow: small }, seconds: 6 })
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').glides.targets.size, null, { timeout: 12_000 })
+  assert.equal((await use('get_settings', { keys: ['flow'] }))[0].value, small)
+  const { found: count1, results: [slow] } = await use('read_history')
+  await use('do_action', { action: 'undo' })
+  assert.equal((await use('get_settings', { keys: ['flow'] }))[0].value, start, `one step, not several: ${count0} to ${count1}, ${JSON.stringify(slow)}`)
+  // A tour gives way at once, so its next scene can't end the move.
+  await use('play_tour', { name: tour.name })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').tour)
+  assert.equal((await use('read_history')).results.some(({ here }) => here), false)
+  const still = (await use('get_settings', { keys: ['flow'] }))[0].value
+  await use('change_settings', { settings: { flow: still < 12 ? 20 : 4 }, seconds: 600 })
+  const under = await use('get_status')
+  assert.equal(under.tour, null)
+  assert.equal(Object.keys(under.moving).length, 1)
+  await use('load_scene', { name: found.name })
+  await page.waitForTimeout(100)
   // A change on the way ends the move.
   await use('change_settings', { settings: { flow: to }, seconds: 60 })
   await use('change_settings', { settings: { flow: start } })

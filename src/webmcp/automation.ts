@@ -2,6 +2,7 @@ import { sceneSensors } from '../sim/scene-detectors'
 import { sensorLabel } from '../sim/scene-signals'
 import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '../sim/settings'
 import { frequency } from '../sim/modulation'
+import type { AgentHost } from './host'
 
 /** The bit of the sidechain in a route. The four LFOs have the ones below. */
 export const chainBit = 16
@@ -36,14 +37,22 @@ export function automationOf(settings: Settings, key: string) {
   return sources.filter(({ bit }) => mask & bit).map(({ bit, id }) => {
     const range = settings.routeRanges[target]?.[bit]
     const amount = settings.routeAmounts[target]?.[bit] ?? 1
+    const lane = settings.chainLanes[target] ?? 0
+    // A detector that is turned round turns the setting round once more.
+    const down = amount < 0 !== (!id && lane <= 3 && settings.chainDepth < 0)
     return {
-      ...(id ? { source: id, shape: settings[`shape${id}`], seconds: short(1 / frequency(settings, id)) } : laneSource(settings.chainLanes[target] ?? 0)),
+      ...(id ? { source: id, shape: settings[`shape${id}`], seconds: short(1 / frequency(settings, id)) } : laneSource(lane)),
       ...(range ? { low: range.min, high: range.max } : {}),
       ...(range && Math.abs(amount) === 1 ? {} : { amount: `${short(amount * 100)}%` }),
-      ...(range && amount < 0 ? { reversed: true } : {}),
+      ...(range && down ? { reversed: true } : {}),
     }
   })
 }
+/** Something follows the audio that someone connected, so the values on screen
+ * tell how loud it is around them. Macros and LFOs pass that on to others. */
+export const hears = ({ settings, input }: Pick<AgentHost, 'settings' | 'input'>) =>
+  !!input && input !== 'Water' && input !== 'Mix' &&
+  (Object.keys(settings.routes) as Parameter[]).some((key) => ((settings.routes[key] ?? 0) & chainBit) && (settings.chainLanes[key] ?? 0) <= 3)
 /** The settings that an LFO moves. */
 export const movedBy = (settings: Settings, id: Channel) =>
   (Object.keys(settings.routes) as Parameter[]).filter((key) => (settings.routes[key] ?? 0) & bitOf(id))

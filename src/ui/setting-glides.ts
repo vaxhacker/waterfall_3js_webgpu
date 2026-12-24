@@ -19,6 +19,8 @@ interface Place {
   tune(patch: Partial<Settings>): void
   /** The scene, tour and so on that a move belongs to. Another one ends it. */
   owners(): readonly unknown[]
+  /** The next change belongs to the same edit, however long ago the last one was. */
+  goOn(): void
 }
 
 /** Moves settings to new values over time, all together once per picture. A
@@ -27,6 +29,8 @@ export class SettingGlides implements ReactiveController {
   private readonly moves = new Map<Parameter, Move>()
   private owners: readonly unknown[] = []
   private frame: number | undefined
+  /** They have changed something since they started. */
+  private under = false
 
   constructor(host: ReactiveControllerHost, private readonly place: Place) {
     host.addController(this)
@@ -36,6 +40,7 @@ export class SettingGlides implements ReactiveController {
   }
   start(glides: Glides) {
     if (this.moved()) this.stop()
+    if (!this.moves.size) this.under = false
     this.owners = this.place.owners()
     const settings = this.place.settings()
     const start = performance.now()
@@ -75,7 +80,9 @@ export class SettingGlides implements ReactiveController {
       if (value !== left) patch[key] = value
       if (t === 1) done.push(key)
     }
+    if (this.under) this.place.goOn()
     if (Object.keys(patch).length) {
+      this.under = true
       this.place.tune(patch)
       // The edit itself can end a tour, which is no reason to stop.
       this.owners = this.place.owners()

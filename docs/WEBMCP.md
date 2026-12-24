@@ -36,11 +36,12 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 
 A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
-Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A wrong name or value changes nothing, and the answer says what is accepted.
+Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step, and ends a tour that is playing. A wrong name or value changes nothing, and the answer says what is accepted.
 
 ## What it can't do
 
-- Read your files, saved scenes, stream key or microphone. No tool touches them.
+- Read your files, saved scenes or stream key. No tool touches them.
+- Listen to you. It can let the scene follow a microphone or tab that you connected, but while it does, the tools leave out the moving values, which would tell how loud it is.
 - Record, stream, save or share anything. A scene, tour or mix it makes stays in the page until you save it.
 - Start the sound before you have clicked the page once. Chrome doesn't allow it.
 - Change anything while Photo or a benchmark is open.

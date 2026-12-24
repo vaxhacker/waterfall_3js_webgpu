@@ -378,9 +378,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get mix() {
       const mix = shell.lab.crossfader
       const name = (side: Side) => presets[mix?.slot(side).index ?? -1]?.name ?? ''
-      return mix && { a: name('A'), b: name('B'), position: Math.round(100 * mix.dial), moving: mix.moving }
+      return mix && { a: name('A'), b: name('B'), position: Math.round(100 * mix.dial), moving: mix.moving, ...(mix.coverage ? { style: mix.coverage } : {}) }
     },
     get history() { return shell.edits.history },
+    get unrecorded() { return !!shell.edited.moving },
     get events() { return eventLog.events },
     get view() { return shell.view },
     set view(view: View) { shell.view = view },
@@ -388,7 +389,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       shell.glides.stop(Object.keys(patch))
       shell.change(new CustomEvent('tune', { detail: patch }))
     },
-    glide: glides => shell.glides.start(glides),
+    glide(glides) {
+      // The first small step would end a tour or morph anyway. Until then either could end the move.
+      if (shell.edited.moving) shell.halt()
+      shell.glides.start(glides)
+    },
     loadScene: index => shell.load(index),
     json: () => shell.lab.json(),
     openScene: json => shell.applyShared(json),
@@ -411,6 +416,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     sweepMix(seconds) {
       const mix = shell.lab.crossfader
       if (!mix) return
+      // Every step of a slow change would stop the sweep.
+      shell.glides.stop()
       mix.loop = false
       mix.seconds = seconds
       mix.play()
@@ -694,6 +701,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     settings: () => this.editable,
     tune: (detail) => this.change(new CustomEvent('tune', { detail })),
     owners: () => [this.sceneOwner, this.tour, this.track.active],
+    goOn: () => this.edits.goOn(),
   })
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false

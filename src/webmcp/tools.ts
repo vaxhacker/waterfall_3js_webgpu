@@ -38,7 +38,7 @@ export const agentTools: readonly AgentTool[] = [
   {
     name: 'get_settings',
     title: 'Read settings',
-    description: 'Read settings by key. live is given where something such as an LFO or a macro is moving the value now.',
+    description: 'Read settings by key. live is given where something such as an LFO or a macro is moving the value now, except while settings follow a microphone or other audio.',
     inputSchema: object({ keys: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 50 } }, ['keys']),
     annotations: readsShared,
     run(host, { keys }) {

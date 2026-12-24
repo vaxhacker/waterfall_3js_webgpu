@@ -2,7 +2,7 @@ import { readTourPatch } from '../sim/config'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { choices, isChoice, isField, settingLabel } from '../ui/catalog'
-import { automationOf } from './automation'
+import { automationOf, hears } from './automation'
 import type { AgentHost, AgentTool, Args } from './host'
 
 export const text = (args: Args, key: string) => {
@@ -48,7 +48,7 @@ export function describe(host: AgentHost, key: string) {
   const live = host.live[key]
   const automation = automationOf(host.settings, key)
   return {
-    key, ...(isField(key) ? { label: settingLabel(key) } : {}), value, ...(live !== value ? { live } : {}), ...allowed(key),
+    key, ...(isField(key) ? { label: settingLabel(key) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
     ...(automation.length ? { automation } : {}),
   }
 }

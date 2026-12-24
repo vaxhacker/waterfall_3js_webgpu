@@ -1,35 +1,39 @@
 import { sources } from '../sim/event-log'
 import { findEvents } from '../ui/event-words'
 import { sceneName, stepWords } from '../ui/step-words'
-import type { AgentHost, AgentTool } from './host'
+import type { AgentHost, AgentTool, Args } from './host'
 import { limit, number, object, oneOf, page, query, readsShared, text } from './input'
 
 const time = (at: number) => new Date(at).toISOString()
 const clip = (words: string, most: number) => words.length > most ? `${words.slice(0, most)}…` : words
 
 /** Every step, newest first, and the start of the session as step 0. */
-function steps({ history }: AgentHost) {
-  if (!history) return []
+function readHistory({ history, unrecorded }: AgentHost, args: Args) {
+  if (!history) return { found: 0, results: [] }
   const { line } = history
   const version = new Set(history.trail(line.tip))
-  const place = (id: number) => ({ ...(id === line.at ? { here: true } : {}), ...(version.has(id) ? {} : { otherVersion: true }) })
-  return [
-    ...[...history.children().values()].flat().sort((a, b) => b.id - a.id).map((step) => {
-      const { name, effect } = stepWords(step)
-      return { step: step.id, name, effect, time: time(step.at), ...place(step.id) }
+  const steps = [...history.children().values()].flat().sort((a, b) => b.id - a.id)
+  return {
+    ...page([...steps, undefined], args, (step) => {
+      const id = step?.id ?? 0
+      const { name, effect } = step ? stepWords(step) : { name: sceneName(history.root), effect: 'The start' }
+      return {
+        step: id, name, effect, time: time(step?.at ?? history.began),
+        ...(id === line.at && !unrecorded ? { here: true } : {}), ...(version.has(id) ? {} : { otherVersion: true }),
+      }
     }),
-    { step: 0, name: sceneName(history.root), effect: 'The start', time: time(history.began), ...place(0) },
-  ]
+    ...(unrecorded ? { note: 'A tour or morph is on screen. It becomes a step when it ends.' } : {}),
+  }
 }
 
 export const logTools: readonly AgentTool[] = [
   {
     name: 'read_history',
     title: 'Read the history',
-    description: 'The changes to the scene in this session, newest first, for go_to_step. here marks the one on screen. otherVersion marks steps that were undone before something else was done. They can still be reached.',
+    description: 'The changes to the scene in this session, newest first, for go_to_step. here marks the one on screen. otherVersion marks steps on another branch: undone before something else was done, or from the other side of a mix. They can still be reached.',
     inputSchema: object({ limit }),
     annotations: readsShared,
-    run: (host, args) => page(steps(host), args, (step) => step),
+    run: readHistory,
   },
   {
     name: 'go_to_step',
@@ -42,7 +46,7 @@ export const logTools: readonly AgentTool[] = [
       const { history } = host
       if (step === undefined || !history || (step !== 0 && !history.step(step))) throw Error('There is no such step. read_history lists them.')
       host.goToStep(step)
-      if (history.line.at !== step) throw Error('The page is busy with a change. Try again in a moment.')
+      if (history.line.at !== step) throw Error('The page could not go to that step. get_status and read_history show where it is now.')
       return { step, scene: host.scene }
     },
   },

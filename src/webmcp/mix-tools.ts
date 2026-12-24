@@ -8,11 +8,11 @@ export const mixTools: readonly AgentTool[] = [
   {
     name: 'mix_scenes',
     title: 'Mix two scenes',
-    description: 'Blend the scene on screen, A, with another one, B. Give scene to start. position sets the blend, and sweep_seconds crosses over to the other scene in that time. Without scene it moves the mix that is open. Changes to settings go to the side that shows more.',
+    description: 'Blend the scene on screen, A, with another one, B. Give scene to start. position sets the blend, and sweep_seconds crosses over to the other scene. Without scene it moves the mix that is open. Changes to settings usually go to the side that shows more. A change stops a sweep, and a sweep stops slow changes.',
     inputSchema: object({
       scene: { type: 'string', description: 'The scene for B, a name from find_scenes.' },
       position: { type: 'number', minimum: 0, maximum: 100, description: '0 shows only A, 50 half of each and 100 only B.' },
-      sweep_seconds: { type: 'number', minimum: 0.25, maximum: 30, description: 'Time to cross over, after position is set.' },
+      sweep_seconds: { type: 'number', minimum: 0.25, maximum: 30, description: 'Time for a full pass from one scene to the other, after position is set. From in between it takes less.' },
     }),
     annotations: {},
     run(host, args) {
@@ -29,12 +29,13 @@ export const mixTools: readonly AgentTool[] = [
   {
     name: 'finish_mix',
     title: 'Finish the mix',
-    description: 'apply makes one scene of the blend as it is now. keep leaves both scenes live and only puts the mixer away. cancel goes back to the scene from before the mix.',
+    description: 'apply makes one scene of the blend as it is now, on the landscape that shows more. keep leaves both scenes live and only puts the mixer away. cancel goes back to the scene from before the mix.',
     inputSchema: object({ action: { type: 'string', enum: endings } }, ['action']),
     annotations: {},
     run(host, args) {
       const action = oneOf(args, 'action', endings)
       if (!host.mix) throw Error('No mix is open.')
+      if (action === 'apply' && host.mix.style) throw Error('This mix shows one scene through parts of the other, which can’t become one scene. Use keep or cancel.')
       host.finishMix(action)
       if (action !== 'keep' && host.mix) throw Error('The mix is still open. The page could not finish it.')
       return { done: action, scene: host.scene, mix: host.mix ?? null }

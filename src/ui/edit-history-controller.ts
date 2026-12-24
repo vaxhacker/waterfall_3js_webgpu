@@ -178,6 +178,10 @@ export class EditHistoryController implements ReactiveController {
       .catch(() => { this.whole = true; history.all() })
   }
 
+  /** A slow change is still going on, so what it does next is part of the same step. */
+  goOn() {
+    this.last.at = Date.now()
+  }
   /** Record what changed since the last look. */
   look() {
     const scene = this.shell.edited

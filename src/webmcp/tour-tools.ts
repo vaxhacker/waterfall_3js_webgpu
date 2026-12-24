@@ -1,5 +1,8 @@
+import { presetPatch } from '../sim/config'
 import { plainText } from '../sim/plain-text'
+import { applyPatch } from '../sim/recipe'
 import { sceneCatalog } from '../sim/scene-search'
+import { preset } from '../sim/settings'
 import { transitions, type Transition } from '../sim/slides'
 import { maxIntro, plainLook } from '../sim/tour-intro'
 import { searchTours } from '../sim/tour-search'
@@ -27,12 +30,12 @@ function stop(value: unknown, i: number) {
     const args = value as Args
     const unknown = Object.keys(args).filter((key) => !stopKeys.includes(key))
     if (unknown.length) throw Error(`A scene has no ${unknown.join(', ')}. It takes ${stopKeys.join(', ')}.`)
-    const { name } = named(sceneCatalog(), text(args, 'scene'), 'scene', searchScenes)
+    const { name, index } = named(sceneCatalog(), text(args, 'scene'), 'scene', searchScenes)
     const mode = args.transition === undefined ? 'Soft morph' : oneOf(args, 'transition', changes)
     const half = mode === 'Cut' ? 0 : (number(args, 'transitionSeconds', 0, 20) ?? 3) / 2
     return {
       scene: name, hold: number(args, 'seconds', 1, 180) ?? 10, mode, out: half, in: half, keepVolume: true,
-      ...(args.settings === undefined ? {} : { patch: { $mix: 1, ...readPatch(args.settings) } }),
+      ...(args.settings === undefined ? {} : { patch: presetPatch(index, applyPatch(preset(index), readPatch(args.settings))) }),
     }
   } catch (error) {
     throw Error(`Scene ${i + 1}: ${error instanceof Error ? error.message : String(error)}`)

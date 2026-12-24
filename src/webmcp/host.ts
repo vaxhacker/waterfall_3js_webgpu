@@ -43,8 +43,10 @@ export interface AgentHost {
   readonly input: string | undefined
   /** The tour that is playing, with its scenes. */
   readonly playing: Tour | undefined
-  readonly mix: { readonly a: string; readonly b: string; readonly position: number; readonly moving: boolean } | undefined
+  readonly mix: { readonly a: string; readonly b: string; readonly position: number; readonly moving: boolean; readonly style?: 'through' | 'zones' } | undefined
   readonly history: EditHistory | undefined
+  /** A tour or morph is on screen, which the history leaves out until it ends. */
+  readonly unrecorded: boolean
   /** Oldest first. */
   readonly events: readonly LoggedEvent[]
   view: View
@@ -60,7 +62,7 @@ export interface AgentHost {
   startMix(index: number): void
   /** 0 is all A and 1 is all B. */
   moveMix(position: number): void
-  /** Cross to the other side in this time. */
+  /** Cross to the other side, at the speed of a full pass in this time. Ends slow changes. */
   sweepMix(seconds: number): void
   finishMix(action: MixAction): void
   goToStep(id: number): void

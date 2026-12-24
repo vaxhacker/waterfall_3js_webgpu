@@ -16,7 +16,8 @@ const { outputFiles } = await build({
       export { assignable, modulate } from './src/sim/modulation'
       export { readTourPatch } from './src/sim/config'
       export { entries } from './src/encyclopedia/index'
-      export { presets } from './src/sim/settings'
+      export { preset, presets } from './src/sim/settings'
+      export { applyPatch } from './src/sim/recipe'
     `,
     resolveDir: process.cwd(),
   },
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { agentTools, runTool, offerTools, defaults, tours, EditHistory, EventLog, logger, modulate, readTourPatch, entries, presets } =
+const { agentTools, runTool, offerTools, defaults, tours, EditHistory, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -37,7 +38,7 @@ function shell(more = {}) {
     blocked: undefined, scene: 'Golden Hour', loading: false, paused: false, sound: 'off', tour: undefined,
     settings: { ...defaults }, live: { ...defaults }, apps: new Set(['fire']),
     view: { azimuth: 10, elevation: 5, distance: 12, target: [0, 2, 0] },
-    orbiting: false, gliding: new Map(), input: undefined, playing: undefined, mix: undefined, history: undefined, events: [],
+    orbiting: false, gliding: new Map(), input: undefined, playing: undefined, mix: undefined, history: undefined, unrecorded: false, events: [],
     glide: note('glide'), moveMix: note('moveMix'), sweepMix: note('sweepMix'),
     startMix(index) { calls.push(['startMix', index]); this.mix = { a: this.scene, b: presets[index].name, position: 0, moving: false } },
     finishMix(action) { calls.push(['finishMix', action]); if (action !== 'keep') this.mix = undefined },
@@ -221,6 +222,10 @@ test('settings follow the water and the music', async () => {
     const at = (signal) => Number(modulate(host.settings, 0, signal).bloom.toFixed(1))
     assert.deepEqual([at(0), at(chainDepth / 100)], [from, to], `depth ${chainDepth}`)
   }
+  // Turned round twice is not turned round.
+  assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', low: 10, high: 60, reversed: true }])
+  await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'music' })
+  assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', low: 10, high: 60 }])
   host.settings = { ...host.settings, sceneDepth: 0 }
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
 })
@@ -233,6 +238,7 @@ test('automation refuses what it cannot do and changes nothing', async () => {
     [{ ...flow, to: 5 }, /two different numbers/], [{ key: 'flow', from: 5 }, /two different/], [{ ...flow, to: 1e9 }, /to must be a number/],
     [{ ...flow, source: 'moon' }, /source must be one of/], [{ ...flow, source: 'rain', seconds: 3 }, /for an LFO/], [{ ...flow, source: 'music', shape: 'Sine' }, /for an LFO/],
     [{ ...flow, hits: true }, /hits is for/], [{ ...flow, source: 'bass', hits: true }, /hits is for/], [{ ...flow, hits: 'yes', source: 'rain' }, /true or false/],
+    [{ key: 'glitter', from: 0.2, to: 0.4 }, /whole numbers/], [{ key: 'macro12', from: 0, to: 50 }, /has no macro12/],
     [{ ...flow, seconds: 0 }, /seconds must be/], [{ ...flow, shape: 'Star' }, /shape must be one of/],
   ]) assert.match((await use('automate_setting', args)).error ?? 'no error', reason, JSON.stringify(args))
   assert.match((await use('stop_automation', { keys: ['flow'] })).error, /flow is not automated/)
@@ -277,8 +283,53 @@ test('an agent can read a tour, jump in it and make its own', async () => {
   assert.equal(calls.length, before)
 })
 
-test('two scenes mix only when there are two', async () => {
+test('a stop of a new tour keeps everything else of its scene', async () => {
   const { calls, use } = shell()
+  const { contrast } = defaults
+  await use('make_tour', { name: 'All of it', scenes: presets.slice(0, 50).map(({ name }) => ({ scene: name, settings: { contrast: contrast + 0.01 } })) })
+  // These hold settings that came later, which a saved tour without them turns off.
+  const later = ['Flowers for the Blue One', 'Skógafoss', 'Ribbon Candy, Still Warm', 'Jade Monsoon']
+  await use('make_tour', { name: 'Later', scenes: later.map((scene) => ({ scene, settings: { contrast: contrast + 0.01 } })) })
+  for (const [, tour] of calls) for (const cue of tour.cues) {
+    const scene = preset(presets.findIndex(({ name }) => name === cue.scene))
+    const changed = Object.keys(scene).filter((key) => JSON.stringify(scene[key]) !== JSON.stringify(cue.settings[key]))
+    assert.deepEqual(changed, ['contrast'], cue.scene)
+  }
+  // A choice brings its followers along, as it does on screen.
+  await use('make_tour', { name: 'Quicksilver', scenes: [{ scene: presets[0].name, settings: { liquid: 'Honey' } }] })
+  assert.equal(calls.at(-1)[1].cues[0].settings.viscosity, applyPatch(preset(0), { liquid: 'Honey' }).viscosity)
+})
+
+test('an LFO that other LFOs worked starts afresh for the next setting', async () => {
+  const { host, use } = shell()
+  await use('automate_setting', { key: 'flow', from: 5, to: 15, source: 'A', seconds: 10 })
+  await use('automate_setting', { key: 'rateA', from: 1, to: 4, source: 'B' })
+  await use('automate_setting', { key: 'depthA', from: 0, to: 20, source: 'C' })
+  await use('stop_automation', { keys: ['flow'] })
+  assert.equal((await use('automate_setting', { key: 'rain', from: 0, to: 40, seconds: 20 })).automation[0].source, 'A')
+  assert.deepEqual(Object.keys(host.settings.routes), ['rain'])
+  assert.deepEqual(reach(host.settings, 'rain'), [0, 40])
+  assert.notEqual((await use('automate_setting', { key: 'rateB', from: 1, to: 2 })).automation[0].source, 'B', 'none moves its own speed unasked')
+})
+
+test('an agent cannot listen through a setting that follows a microphone', async () => {
+  const { host, use } = shell({ input: 'Mic' })
+  const read = async (key) => (await use('get_settings', { keys: [key] }))[0]
+  host.live = { ...host.live, bloom: 44, flow: 3 }
+  assert.equal((await read('bloom')).live, 44, 'nothing follows it yet')
+  await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'bass' })
+  for (const key of ['bloom', 'flow']) assert.ok(!('live' in await read(key)), key)
+  for (const input of [undefined, 'Water', 'Mix']) {
+    host.input = input
+    assert.equal((await read('bloom')).live, 44, String(input))
+  }
+  host.input = 'Mic'
+  await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'impact' })
+  assert.equal((await read('bloom')).live, 44, 'the sensors only follow the scene')
+})
+
+test('two scenes mix only when there are two', async () => {
+  const { calls, host, use } = shell()
   assert.match((await use('mix_scenes', { position: 50 })).error, /No mix is open/)
   assert.match((await use('finish_mix', { action: 'apply' })).error, /No mix/)
   assert.equal(calls.length, 0)
@@ -288,6 +339,8 @@ test('two scenes mix only when there are two', async () => {
   assert.match((await use('mix_scenes')).error, /Give scene, position/)
   assert.ok((await use('mix_scenes', { position: 101 })).error)
   assert.equal((await use('get_status')).mix.b, name)
+  host.mix.style = 'through'
+  assert.match((await use('finish_mix', { action: 'apply' })).error, /Use keep or cancel/)
   assert.ok((await use('finish_mix', { action: 'keep' })).mix)
   assert.equal((await use('finish_mix', { action: 'cancel' })).mix, null)
 })
@@ -322,6 +375,9 @@ test('an agent finds its way through the history', async () => {
   assert.match(results[0].effect, /12/)
   assert.deepEqual(await use('go_to_step', { step: 0 }), { step: 0, scene: 'Golden Hour' })
   assert.equal((await use('read_history')).results.at(-1).here, true)
+  host.unrecorded = true
+  assert.ok(!(await use('read_history')).results.some(({ here }) => here), 'a tour is no step')
+  assert.match((await use('read_history')).note, /tour or morph/)
   for (const step of [99, -1, 0.5, undefined]) assert.ok((await use('go_to_step', { step })).error, String(step))
   assert.equal(calls.length, 1)
 })
