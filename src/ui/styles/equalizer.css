@@ -83,7 +83,6 @@ header button:not(.pin) {
 header button:active { transform: translateY(1px); }
 section button:hover:enabled { border-color: var(--eq-ink); }
 header button:not(.pin):enabled:hover { background: #fffbee; color: #090c0c; border-color: #2b3031; }
-.history :focus-visible, .listen :focus-visible { outline-color: #202726; }
 input[type=checkbox] { accent-color: var(--eq-ink); margin: 0; width: 16px; height: 16px; }
 input[type=checkbox], .active label { cursor: pointer; }
 :disabled { opacity: .6; }

@@ -36,7 +36,6 @@ studio-tabs { flex: 1; min-width: 0; }
 @media (height >= 520px) {
   .live { max-height: min(53dvh, 400px); overflow: auto; scrollbar-width: thin; }
   .toolbar { position: sticky; top: 0; z-index: 1; }
-  .toolbar button:focus-visible { outline-offset: -3px; }
 }
 @media (height < 520px) {
   studio-tabs { flex: none; }

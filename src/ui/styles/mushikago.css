@@ -184,7 +184,9 @@ h2 svg { transform: rotate(-4deg); }
 .pull:hover .silk svg, .pull:focus-within .silk svg {
   filter: drop-shadow(0 0 4px #ffb643);
 }
-.pull:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 1px; }
+@media (forced-colors: active) {
+  .pull:has(:focus-visible) { outline: 2px solid var(--aqua); outline-offset: 1px; }
+}
 .banks, section, .knobs {
   display: grid;
   min-width: 0;

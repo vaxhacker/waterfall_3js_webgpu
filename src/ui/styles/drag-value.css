@@ -15,7 +15,7 @@ button, label {
 }
 button { cursor: ew-resize; touch-action: none; user-select: none; position: relative; }
 output { display: block; padding-bottom: calc(var(--value-foot, 6) * var(--part-u)); }
-label { color: #ffdea4; }
+label { color: #ffdea4; touch-action: none; }
 input { min-width: 1ch; max-width: 100%; caret-color: #ffe5ae; padding-bottom: calc(var(--value-foot, 6) * var(--part-u)); }
 input::selection { color: #fff3d8; background: #29516a; }
 input:focus-visible { outline: none; }

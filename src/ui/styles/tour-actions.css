@@ -12,9 +12,11 @@
   gap: 6px;
   padding-inline: 9px;
   white-space: nowrap;
+  color: var(--desk-field-ink, inherit);
   background: var(--desk-control,#ffffff12);
   box-shadow: var(--desk-motion,none);
 }
+.actions button:disabled { opacity: .5; cursor: default; }
 .actions library-link { flex: 0 0 34px; }
 .actions .play {
   flex: 1.12;

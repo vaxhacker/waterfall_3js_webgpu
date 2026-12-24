@@ -183,10 +183,6 @@ h2 svg {
   background: var(--thumb);
   box-shadow: var(--relief);
 }
-.lane input:focus-visible {
-  outline: 2px solid #fff;
-  box-shadow: 0 0 0 6px #0c1020a1;
-}
 .lane input:hover, .lane input:active { filter: brightness(1.18); }
 .caption {
   width: 100%;

@@ -67,7 +67,6 @@ flow-select { display: block; min-width: 0; }
   white-space: nowrap;
   font-weight: 660;
 }
-.status button:focus-visible { outline: 2px solid white; }
 .physical {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);

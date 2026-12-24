@@ -94,7 +94,7 @@
     repeating-radial-gradient(#192023 0 1px,#32373e 1px 2px);
 }
 .gate:active, .gate:active .cap { cursor: grabbing; }
-.gate:is(:hover,:focus-visible) .cap::after { border-color: #fff4c2; }
+.gate:hover .cap::after { border-color: #fff4c2; }
 @media (forced-colors: active) {
   .gate, .cap, .socket { border: 1px solid CanvasText; }
   .shaft { background: CanvasText; }

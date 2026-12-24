@@ -3,6 +3,7 @@ import { addEffect } from './rack-ui.mjs'
 import { programBar } from './program-bar.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
+import { checkExplorerMix, checkMixThemes } from './explorer-mix.mjs'
 import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkHistory } from './history-window.mjs'
@@ -40,6 +41,8 @@ export async function checkStudioWindows(page) {
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
   await checkSimulationWindow(page)
   await checkExplorerWindow(page)
+  await checkExplorerMix(page)
+  await checkMixThemes(page)
   await checkAchievementsWindow(page)
   await checkHistory(page)
   await checkColorWindow(page)
@@ -113,11 +116,11 @@ export async function checkStudioWindows(page) {
   const master = consoleRow.locator('mix-strip[track=Master]')
   // The mixer opens on the sources this scene uses. These steps need them all.
   const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
-  assert.ok(await sources.count() < 26)
+  assert.ok(await sources.count() < 27)
   await everySource()
-  assert.equal(await sources.count(), 26)
+  assert.equal(await sources.count(), 27)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 26)
+  assert.equal(await sources.getByRole('slider').count(), 27)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
@@ -276,7 +279,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 26 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 27 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
   await button('Close Simulation').click()
   await page.keyboard.press('k')

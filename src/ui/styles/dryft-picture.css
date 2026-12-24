@@ -1,6 +1,6 @@
 :host { display: block; position: relative; height: 100%; border-radius: inherit; --glass-ink: #f6e4c6; }
-.glass { position: absolute; inset: 0; overflow: hidden; isolation: isolate; border-radius: inherit; background: #090813; touch-action: none; }
-scene-glass { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glass { position: absolute; inset: 0; overflow: hidden; isolation: isolate; border-radius: inherit; background: radial-gradient(90% 120% at 50% 108%, #3a2a55 0, #1b1730 38%, #0b0a16 78%); touch-action: none; }
+particle-chamber { position: absolute; inset: 0; }
 .tint, .glint, .traces, .brand { position: absolute; pointer-events: none; }
 .tint, .glint, .traces { inset: 0; width: 100%; height: 100%; }
 .tint {

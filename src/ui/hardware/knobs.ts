@@ -1,4 +1,5 @@
-import { linear, type Finish } from './light'
+import type { Wallpaper } from '../../sim/macro-look'
+import { linear, type Colour, type Finish } from './light'
 import type { Part } from './lathe'
 
 /** What is printed or set into the panel around a knob. */
@@ -69,3 +70,40 @@ export const knobs = {
   },
 } as const satisfies Record<string, Knob>
 export type KnobName = keyof typeof knobs
+
+/** The colours a wallpaper gives to the knobs that stand on it. */
+interface Coat {
+  /** The cap you hold. */
+  readonly cap?: string
+  /** The foot around it. */
+  readonly foot?: string
+  /** The dark glass over the lamps. */
+  readonly glass?: string
+  /** What bare metal does to white light. */
+  readonly metal?: Colour
+}
+const coats: Partial<Record<Wallpaper, Coat>> = {
+  Tropical: { cap: '#e01f63', metal: [1, 0.86, 0.62] },
+  Ice: { cap: '#e6f1f6', foot: '#9fc4d6', glass: '#062a44', metal: [0.86, 0.95, 1] },
+  Lava: { cap: '#191211', foot: '#140d0c', glass: '#0d0504', metal: [0.62, 0.56, 0.54] },
+  Ruins: { cap: '#5a3a1c', foot: '#3b2411', metal: [0.98, 0.7, 0.36] },
+}
+const roles = new Map<Finish, keyof Coat>([
+  [rubber, 'cap'], [lacquer, 'cap'], [satin, 'foot'], [paint, 'foot'], [milled, 'foot'], [smoked, 'glass'],
+  [spun, 'metal'], [polished, 'metal'], [chrome, 'metal'],
+])
+function coated(finish: Finish, coat: Coat): Finish {
+  const role = roles.get(finish)
+  if (role === 'metal') {
+    const { metal } = coat, { gloss: [r, g, b] } = finish
+    return metal ? { ...finish, gloss: [r * metal[0], g * metal[1], b * metal[2]] } : finish
+  }
+  const hex = role && coat[role]
+  return hex ? { ...finish, body: linear(hex) } : finish
+}
+
+/** A knob as it is made for one wallpaper. */
+export function partFor(kind: KnobName, wall: Wallpaper | undefined): Part {
+  const { part } = knobs[kind] as Knob, coat = wall && coats[wall]
+  return coat ? { ...part, rings: part.rings.map(ring => ring.finish ? { ...ring, finish: coated(ring.finish, coat) } : ring) } : part
+}

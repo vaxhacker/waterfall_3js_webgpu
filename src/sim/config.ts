@@ -23,6 +23,7 @@ import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
 import { hempForms, horizonStyles, plantLayouts } from './scenery'
+import { mistStations } from './cascade'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
@@ -32,7 +33,8 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
-import { laterDefaults } from './rock-spray'
+import { laterDefaults } from './later-settings'
+import { readRocks } from './placed-rocks'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -267,7 +269,10 @@ function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Set
   const result: Record<string, unknown> = {}
   for (const key of keys) {
     const value = o[key]
-    if (key === 'effectChains') result[key] = readEffectChains(value)
+    if (key === 'rocks') {
+      readRocks(value)
+      result[key] = value
+    } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'macroLook') result[key] = readMacroLook(value)
@@ -354,10 +359,13 @@ export function differsFromPreset(index: number, settings: Settings) {
     Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
 }
 
-/** For JSON.stringify. Leaves out later settings that are off, so files made
- * before them keep their bytes. */
+/** For JSON.stringify. Leaves later settings that are off out of a scene's
+ * settings, so files made before them keep their bytes. Routes and sidechain
+ * lanes are numbers under the same names, and always stay. */
 export const skipUnused = (key: string, value: unknown) =>
-  isLater(key) && value === laterDefaults[key] ? undefined : value
+  key === 'settings' && value
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || setting !== laterDefaults[name]))
+    : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
@@ -573,12 +581,16 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const runoff = transit?.runoff
   if (runoff !== undefined && (!Array.isArray(runoff) || runoff.length !== 16))
     throw Error('Invalid runoff history')
+  const mist = transit?.mist
+  if (mist !== undefined && (!Array.isArray(mist) || mist.length !== mistStations))
+    throw Error('Invalid mist history')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
         cycles: number(transit.cycles, -1e8, 1e8),
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
+        ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)

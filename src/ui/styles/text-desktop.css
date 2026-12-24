@@ -67,10 +67,6 @@
     filter: none;
   }
 
-  .glass > header .handle:focus-visible {
-    outline: 1px dashed var(--desk-head-ink);
-    outline-offset: -1px;
-  }
 
   .glass > nav button {
     border-radius: var(--desk-corner);
@@ -90,7 +86,9 @@
     color: var(--desk-face);
   }
 
-  .glass .search:focus-within { border-color: var(--desk-pick); }
+  @media (forced-colors: active) {
+    .glass .search:focus-within { border-color: var(--desk-pick); }
+  }
   .glass input[type=search]::placeholder { color: #ccc; font-size: 11px; }
   .glass :is(.favorites, .replay):enabled:is(:hover, [aria-pressed=true]) {
     background-color: var(--desk-pick);

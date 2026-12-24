@@ -290,6 +290,29 @@ export async function checkHistory(page, picture = async () => {}) {
   })
   assert.deepEqual(own, { steps: 0, levels: [0, 5, 5, 0, 5] })
 
+  // A scene from someone else opens at the listener's volume. Going back to
+  // it, or blending into it, must not play it at the level it was saved with.
+  const shared = await app.evaluate(async (el) => {
+    const { audio } = el.lab, was = audio.ceiling, out = []
+    const mark = (name) => { el.edits.look(); out.push([name, !!el.sceneOwner.shared, audio.ceiling]) }
+    const own = (index) => { el.edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }) }
+    own(2); mark('own')
+    const loud = JSON.parse(el.lab.json()); loud.settings.audioLevel = 95; loud.settings.flow = 7
+    el.applyShared(JSON.stringify(loud)); mark('shared')
+    const id = el.edits.history.line.at
+    own(4); mark('own again')
+    el.edits.go(id); mark('back to it')
+    el.edits.go(id - 1); mark('before it')
+    el.edits.morph(id); const during = audio.ceiling
+    el.edits.undo(); mark('morph stopped')
+    audio.ceiling = was
+    return { out, during }
+  })
+  assert.deepEqual(shared, { during: 20, out: [
+    ['own', false, undefined], ['shared', true, 20], ['own again', false, undefined], ['back to it', true, 20], ['before it', false, undefined],
+    ['morph stopped', false, undefined],
+  ] })
+
   // Leave the scene as it was found.
   await app.evaluate((el, id) => el.edits.go(id), start.at)
 }

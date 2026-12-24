@@ -1,11 +1,12 @@
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
+import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
-import { choices, isChoice, isSwitch, switches, sliderLabel } from './catalog'
+import { choices, isChoice, isSwitch, settingLabel, switches, sliderLabel } from './catalog'
 import './precise-value'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
@@ -13,7 +14,7 @@ import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
 import dressedStyles from './styles/dressed-slider.css'
-import type { ControlStyle, LabelStyle } from '../sim/macro-look'
+import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
 import { isKnob } from './control-face'
 import './tape-label'
 import { liquidSwatches } from './liquid-swatches'
@@ -23,18 +24,23 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from './advice'
+import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
+import { updateWindowStyle } from './window-theme'
 
-export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
-export type Field = SettingKey<number | string | boolean>
+/** Settings a common control can edit. Boulders are one text that only Boulder writes. */
+export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
+export type Field = SettingKey<number | string | boolean> | 'rocks'
 
 /** A drawn control and label for a slider. The range input, the exact value,
  * the routes and the spoken name are the same with or without it. */
 export interface SliderDress {
   control: ControlStyle
   label: LabelStyle
+  /** The wallpaper behind it. */
+  wall?: Wallpaper
   /** Set into a panel that lends its material. A plain window keeps its own slider. */
   inlaid: boolean
   /** Names the scene and the control, so its tape is always the same strip. */
@@ -42,16 +48,27 @@ export interface SliderDress {
 }
 
 export class FlowSlider extends ParameterRoutes {
-  static override properties = {
-    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false },
+  static override properties: PropertyDeclarations = {
+    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
+    text: {}, count: {type:Number}, hint: {},
   }
   declare rotary: boolean
   declare dress?: SliderDress | undefined
+  /** Shorter text for a narrow face. The full label stays the name. */
+  declare caption?: string
   declare idleHint?: string
+  /** The value in words, where its number says little. */
+  declare text?: string
+  /** See PreciseValue. The slider then moves by one whole thing at a time. */
+  declare count?: number
+  /** Says what this control does when the setting's own help would mislead. */
+  declare hint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
+  /** The way an arrow key that is down moves the value. */
+  private arrow = 0
 
   private sliderHint() {
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
@@ -64,25 +81,31 @@ export class FlowSlider extends ParameterRoutes {
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
+    // A wallpaper colours the panel. The popup keeps the window theme.
+    const { dress, sources } = this, popup = dress && this.renderRoot.querySelector<HTMLElement>('.amount')
+    if (popup && sources) updateWindowStyle(popup.style, sources)
     if (!changed.has('dress')) return
-    const { dress } = this
     if (dress) {
       this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : dress.inlaid ? 'slider' : 'name')
       this.setAttribute('lettering', dress.label)
     } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
   }
   protected override render() {
-    const [name, min, max, step, unit] = controls[this.param]
+    const [name, low, max, fine, unit] = controls[this.param], { count } = this
+    const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
     const label = this.label ?? name
     const value = this.value
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
-    const digits = String(step).split('.')[1]?.length ?? 0
-    const display = value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const digits = String(fine).split('.')[1]?.length ?? 0
+    const display = this.text ?? value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
-      const raw = log ? min * (max / min) ** (x / 1000) : x
-      emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
+      const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
+      // One notch of a logarithmic slider can be finer than its step. An
+      // arrow key must still move it.
+      const way = log && next === value ? this.arrow : 0
+      emit(this, 'tune', { [this.param]: Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits)) })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
@@ -92,7 +115,7 @@ export class FlowSlider extends ParameterRoutes {
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
-    const description = this.idleHint ?? this.sliderHint()
+    const description = this.idleHint ?? this.hint ?? this.sliderHint()
     const resets = turning || isMacro(this.param)
     const hint = turning
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
@@ -113,22 +136,25 @@ export class FlowSlider extends ParameterRoutes {
         max=${log ? 1000 : max}
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
+        aria-label=${this.caption ? label : nothing}
         aria-valuetext=${display}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
+        @keydown=${log ? (e: KeyboardEvent) => { this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0 } : nothing}
+        @keyup=${log ? () => { this.arrow = 0 } : nothing}
         @pointerdown=${turning ? start : nothing}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
         @wheel=${drawn ? wheel : nothing}
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
-    return html`<div class="row">
-        <label part="label" data-tip=${description} for="v"><span>${label}</span>${
+    return html`<div class="row" part="row">
+        <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
+        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing
@@ -154,7 +180,7 @@ export class FlowSlider extends ParameterRoutes {
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
         <span class="wheel" part="wheel"></span>${input}
-      </div>` : drawn ? html`<control-face .kind=${dress.control} .at=${pct}>${input}</control-face>` : input}
+      </div>` : drawn ? html`<control-face .kind=${dress.control} .wall=${dress.wall} .at=${pct}>${input}</control-face>` : input}
       ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }
@@ -223,14 +249,6 @@ export class FlowSelect extends LitElement {
 }
 customElements.define('flow-select', FlowSelect)
 
-function concealed(frame: HTMLElement) {
-  // A covered window under native CSS blur still contributes its face.
-  // Only the shared glass actually hides the layer (see stage.css).
-  return frame.hidden || frame.hasAttribute('folded') ||
-    (frame.hasAttribute('covered') && !frame.hasAttribute('front') &&
-      !!frame.parentNode?.querySelector('studio-glass[active]'))
-}
-
 // Keep the controls in the owning panel's shadow root so layout, focus and
 // composed tune/map-lfo events work the same in standalone and nested panels.
 export abstract class SettingsPanel extends LitElement {
@@ -252,15 +270,10 @@ export abstract class SettingsPanel extends LitElement {
       const frame = this.parentElement
       if (frame?.localName === 'studio-window' && concealed(frame)) {
         if (!this.wake) {
-          this.wake = new MutationObserver(() => {
-            if (concealed(frame)) return
-            this.wake?.disconnect()
+          this.wake = onceShown(frame, () => {
             this.wake = undefined
             this.requestUpdate()
           })
-          this.wake.observe(frame, { attributes: true, attributeFilter: ['folded', 'hidden', 'front', 'covered'] })
-          const glass = frame.parentNode?.querySelector('studio-glass')
-          if (glass) this.wake.observe(glass, { attributes: true, attributeFilter: ['active'] })
         }
         return false
       }
@@ -287,6 +300,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
+    if (key === 'rocks') return html`<div class="toggle-row" data-setting="rocks"><span>${settingLabel(key)}</span>
+      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings.rocks)} · Boulder ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

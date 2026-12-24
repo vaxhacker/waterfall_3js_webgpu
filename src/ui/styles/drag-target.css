@@ -9,5 +9,6 @@
   user-select: none;
   -webkit-user-select: none;
 }
-[part='target']:focus { outline: none; }
-[part='target']:focus-visible { outline: 2px solid var(--focus, #f9ba65); outline-offset: 1px; }
+@media not (forced-colors: active) {
+  [part='target']:focus { outline: none; }
+}

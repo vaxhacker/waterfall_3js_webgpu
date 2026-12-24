@@ -144,6 +144,8 @@ export async function checkSoundTours(page) {
             const { settings: s, time, distance, area, impact } = sample(current)
             mixer.update(riverFlow(s) * (1 - s.freeze / 100), distance, s, time, area, undefined, impact)
             mixer.schedule(i / 25)
+            // Recorded instruments fetch their takes when the first scene opens.
+            if (!i) await mixer.ready
             await window.checkStudio(mixer, processors)
             // Hold the offline clock while the room response decodes.
             if (impulses === before + 1 && (entering.audioRoom || entering.audioSize !== 100) &&

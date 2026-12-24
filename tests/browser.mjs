@@ -552,6 +552,9 @@ export async function smokeTest(url) {
       await page.getByLabel('Search presets').fill('Hidden Sanctuary')
       await page.getByLabel('Search presets').press('Enter')
       await page.locator('.scene').getByText('Hidden Sanctuary', { exact: true }).waitFor()
+      // While paused the first scene cuts. Flowing in could take minutes on
+      // software WebGPU.
+      await button('Pause').click()
       await button('Choose a tour').click()
       await page.getByRole('option', {name: 'In One Breath', exact: true}).click()
       await button('Play tour').click()

@@ -16,6 +16,18 @@ export const schemes = [
     note: 'A brushed faceplate with turned aluminium knobs and engraved names.' },
   { name: 'Crimson', wallpaper: 'Crimson', control: 'Gloss knob', label: 'Print',
     note: 'A red synth with a black deck, gloss knobs and white print.' },
+  { name: 'Tropical', wallpaper: 'Tropical', control: 'Gloss knob', label: 'Print',
+    note: 'Jungle leaves over a lagoon, with hibiscus pink knobs.' },
+  { name: 'Space', wallpaper: 'Space', control: 'Machined knob', label: 'Print',
+    note: 'A ringed giant rising out of the dark, with polished metal knobs.' },
+  { name: 'Ice', wallpaper: 'Ice', control: 'Light ring', label: 'Engraved',
+    note: 'Icebergs in a polar sea, with white knobs in rings of cold light.' },
+  { name: 'Lava', wallpaper: 'Lava', control: 'Light ring', label: 'Print',
+    note: 'A black crust cracking over the melt, with knobs in rings of embers.' },
+  { name: 'Ruins', wallpaper: 'Ruins', control: 'Machined knob', label: 'Engraved',
+    note: 'A stepped temple cut in sandstone, with bronze knobs and carved names.' },
+  { name: 'Neon', wallpaper: 'Neon', control: 'Gloss knob', label: 'Print',
+    note: 'Glass tubes running down a night wall, with black gloss knobs.' },
   { name: 'Plain', wallpaper: 'Plain', control: 'Slider', label: 'Plain',
     note: 'The panel without any decoration.' },
 ] as const satisfies readonly Scheme[]
@@ -98,6 +110,29 @@ const regions: Partial<Record<Settings['region'], Place>> = {
   Pyramids: 'stone', 'Ancient ruins': 'stone', 'Redwall canyon': 'stone', 'Sea arch': 'pool',
 }
 
+/** Places with a look of their own, in any colours. */
+const worlds: Readonly<Record<string, SchemeName>> = {
+  Space: 'Space', 'The Grand Tour': 'Space', 'Binary Light': 'Space',
+  'Hotline Broward County': 'Tropical',
+  Geothermal: 'Lava',
+  Ruins: 'Ruins', 'Cloud Terraces': 'Ruins', 'The Sunken Meridian': 'Ruins',
+  Electronica: 'Neon', 'Neon Runoff': 'Neon', 'Neon Current': 'Neon', 'Divine Moment of Truth': 'Neon', 'Into K-Space': 'Neon',
+}
+const grounds: Partial<Record<Settings['region'], SchemeName>> = {
+  'Outer space': 'Space', 'Lunar surface': 'Space', 'Frozen moon': 'Space',
+  'Ancient ruins': 'Ruins', Pyramids: 'Ruins',
+}
+/** The world a scene is in, by its collection, then by what stands in it and
+ * how hot it is, and last by the ground. */
+function worldOf(collection: string, { region, theme, palms, iceHours, temperature }: Settings): SchemeName | undefined {
+  if (Object.hasOwn(worlds, collection)) return worlds[collection]
+  if (region === 'Power station') return
+  if (palms >= 4) return 'Tropical'
+  if (iceHours > 0 || region === 'Frozen moon' && theme === 'Polar') return 'Ice'
+  if (temperature >= 100 || theme === 'Volcanic glass') return 'Lava'
+  return grounds[region]
+}
+
 const places = new Map(presets.map(({ name }, index) => [name, index]))
 const found = new Map<string, Scheme>()
 
@@ -109,10 +144,11 @@ export function automaticScheme(scene: string | undefined): Scheme {
   if (scene === undefined || index === undefined) return schemes[0]
   let scheme = found.get(scene)
   if (!scheme) {
-    const { look, region, theme } = presetView(index)
+    const settings = presetView(index), { look, region, theme } = settings, collection = category(scene)
     const place = drawn[look] ?? (region === 'Power station' ? 'works' : undefined) ??
-      collections[category(scene)] ?? regions[region] ?? 'river'
-    scheme = schemeNamed(sceneLooks[scene] ?? shelves[place][tones.indexOf(themeTones[theme] ?? 'grey')]!)
+      collections[collection] ?? regions[region] ?? 'river'
+    scheme = schemeNamed(sceneLooks[scene] ?? (drawn[look] ? undefined : worldOf(collection, settings)) ??
+      shelves[place][tones.indexOf(themeTones[theme] ?? 'grey')]!)
     found.set(scene, scheme)
   }
   return scheme

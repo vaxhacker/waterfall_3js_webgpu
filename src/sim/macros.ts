@@ -226,7 +226,8 @@ export function packMacros(s: Settings) {
     })),
     positions: macros(s).map((_, i) => s[macroKeys[i]!]),
     library: s.macroLibrary.takes.length ? s.macroLibrary : undefined,
-    look: s.macroLook,
+    // Automatic is a choice too. Written down, it can be brought back.
+    look: s.macroLook ?? null,
   })
 }
 
@@ -242,7 +243,7 @@ export function unpackMacros(text: string): Partial<Settings> {
     macroMap,
     macroLibrary:readLibrary('library' in value ? value.library : undefined),
   }
-  // A bank stored without a look leaves the panel as it is.
+  // An older bank says nothing about the look, and leaves the panel as it is.
   if ('look' in value) patch.macroLook = readMacroLook(value.look)
   macroMap.forEach((slot, i) => {
     const key = macroKeys[i]!

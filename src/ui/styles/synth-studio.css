@@ -148,7 +148,6 @@ flow-slider[rotary] {
   background: var(--ink);
   color: #ffe393;
 }
-.shell flow-slider button.pin:focus-visible { outline-color: var(--ink); }
 flow-slider::part(knob) {
   background:
     conic-gradient(from 136deg, var(--plate) 0 88deg, transparent 88deg),

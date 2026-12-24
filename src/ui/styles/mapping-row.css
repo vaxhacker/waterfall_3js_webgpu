@@ -42,7 +42,6 @@ p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); f
   border-radius: 50%;
   background: var(--signal);
 }
-.sockets button:focus-visible { outline: 1.6px solid #9ee5ff; border-radius: 50%; }
 .amount {
   position: absolute;
   inset: auto 0 calc(100% + 10 * var(--part-u));

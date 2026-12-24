@@ -1,11 +1,11 @@
 import type { Preview } from './browser'
-import { LitElement, html, type PropertyValues } from 'lit'
-import { sameTour, tours, type Tour } from '../sim/tours'
+import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { sameTour, type Tour } from '../sim/tours'
 import { foundation } from './foundation'
 import { emit } from './fields'
 import { action } from './shared'
 import { icon } from './icons'
-import { firstTour, savedTours, tourActions } from './tours'
+import { findTour, firstTour, savedTours, tourActions } from './tours'
 import './tour-picker'
 import styles from './styles/tour-library.css'
 import actions from './styles/tour-actions.css'
@@ -17,10 +17,13 @@ export class TourLibrary extends LitElement {
   static override properties = {
     renderer: { attribute: false },
     activeTour: { attribute: false },
+    live: { attribute: false },
     selected: { state: true },
   }
   declare renderer?: Preview
   declare activeTour?: Tour
+  /** Whether that tour has started. */
+  declare live?: boolean
   declare selected: Tour
   private readonly saved = savedTours()
   private source: Tour | null
@@ -33,7 +36,7 @@ export class TourLibrary extends LitElement {
     const active = this.activeTour
     if (!changes.has('activeTour') || !active) return
     if (changes.get('activeTour') && sameTour(this.selected, active)) return
-    this.source = [...tours, ...this.saved].find(t => sameTour({ ...t, loop: active.loop }, active)) ?? null
+    this.source = findTour(active, this.saved) ?? null
     this.selected = active
   }
   focusSearch() {
@@ -49,6 +52,15 @@ export class TourLibrary extends LitElement {
     if (live) emit(this, 'tour-loop', this.selected.loop)
   }
   private close = () => emit(this, 'dismiss', null)
+  private next() {
+    return html`<div class="actions">
+      <button ?disabled=${!!this.activeTour && sameTour(this.activeTour, this.selected)}
+        aria-description="The tour on screen finishes its last scene first, even if it loops. Replaces a tour that already waits."
+        @click=${() => emit(this, 'play-next', structuredClone(this.selected))}>${icon('right', 16)}Play after this one</button>
+      <button aria-description="A random tour comes next, and after it another, until you cancel or choose one."
+        @click=${() => emit(this, 'surprise-next', null)}>${icon('shuffle', 16)}Surprise me</button>
+    </div>`
+  }
 
   protected override render() {
     return html`<div class="backdrop" @click=${this.close}></div>
@@ -61,6 +73,7 @@ export class TourLibrary extends LitElement {
         <tour-picker .renderer=${this.renderer} .source=${this.source}
           .saved=${this.saved} .draft=${this.selected} @select-tour=${this.select}>
           ${tourActions(this.selected, this.toggleLoop, mode => emit(this, mode, structuredClone(this.selected)))}
+          ${this.live ? this.next() : nothing}
           <button class="edit" aria-label="Edit tour" aria-description="Open a copy in the Tour Editor. Keep the current scene and playback."
             @click=${() => emit(this, 'edit-tour', this.selected)}>
             ${icon('sliders', 16)}Edit tour ${icon('right', 16)}

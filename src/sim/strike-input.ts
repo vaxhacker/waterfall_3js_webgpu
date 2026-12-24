@@ -44,7 +44,7 @@ type Frame = SoundScene & Partial<Pick<Settings, 'routeRanges'>>
 /** One listener per playable voice per deck. All windows, the shared
  * strip and manual play use the same voice. No additional audio path. */
 export function strikeListener(id: VoiceId, edge?: EdgeReader) {
-  if (id !== 'Didgeridoo' && id !== 'Steel' && id !== 'Sankyoku') return
+  if (id !== 'Didgeridoo' && id !== 'Steel' && id !== 'Sankyoku' && id !== 'PanFord') return
   const key = `audio${id}Strike` as const
   const rise = risingEdge()
   let mask = 0

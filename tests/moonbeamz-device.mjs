@@ -269,29 +269,27 @@ export async function checkMoonbeamz(page) {
     await tips.evaluate(el => el.remove())
     await drain()
 
-    // Mapping, pinning and the way to the source, all in the strip.
+    // Mapping and pinning with the ordinary buttons and popup.
     await grip('mist').click()
     await key('Map Moonlit mist').click()
-    const socket = name => app.locator('mapping-keys').getByRole('button', { name: `${name} · Moonlit mist` })
+    const routes = app.locator('parameter-routes')
+    const socket = name => routes.getByRole('button', { name: `${name} · Moonlit mist` })
     for (const [name, bit] of [['LFO A', 1], ['LFO B', 2], ['LFO C', 4], ['LFO D', 8], ['Sidechain', 16]]) {
       await socket(name).click()
       assert.equal((await read('routes')).moonBeamMist, bit)
-      await socket('Amount and range').click()
-      // The amount takes the place of the meter and never leaves the strip.
-      const depth = app.getByRole('slider', { name: `${name} amount · Moonlit mist` })
-      assert.equal(await meter.count(), 0)
-      const [editor, deck] = [await app.locator('mapping-keys .amount').boundingBox(), await app.locator('.deck').boundingBox()]
-      assert.ok(editor.y >= deck.y - 1 && editor.y + editor.height <= deck.y + deck.height, 'the falls stay clear')
-      await depth.press('ArrowLeft')
-      assert.equal((await read('routeAmounts')).moonBeamMist[bit], .99)
-      if (bit === 16) await app.locator('mapping-keys .input-link').click()
-      else await app.getByRole('button', { name: 'Close amount' }).click()
+      await socket(name).press('ArrowDown')
+      assert.ok(await routes.locator('.amount').evaluate(box => box.matches(':popover-open')))
       await meter.waitFor()
+      await app.getByRole('slider', { name: `${name} amount · Moonlit mist` }).press('ArrowLeft')
+      assert.equal((await read('routeAmounts')).moonBeamMist[bit], .99)
+      if (bit === 16) await routes.locator('.input-link').click()
+      else await app.getByRole('button', { name: 'Close amount' }).click()
       await socket(name).click()
       assert.equal((await read('routes')).moonBeamMist ?? 0, 0)
     }
-    await app.locator('mapping-keys').getByRole('button', { name: 'Pin Moonlit mist' }).click()
-    await app.locator('mapping-keys').getByRole('button', { name: 'Unpin Moonlit mist' }).click()
+    assert.equal(await routes.locator('.channels button').count(), 5, 'no buttons of its own')
+    await routes.getByRole('button', { name: 'Pin Moonlit mist' }).click()
+    await routes.getByRole('button', { name: 'Unpin Moonlit mist' }).click()
     assert.deepEqual((await drain()).filter(([name]) => name.startsWith('open') || name.startsWith('pin')), [['open-input', { target: 'moonBeamMist' }], ['pin-setting', 'moonBeamMist'], ['pin-setting', 'moonBeamMist']])
     await key('Back').click()
     assert.equal(await strip(), 'detail')
@@ -330,15 +328,12 @@ export async function checkMoonbeamz(page) {
     assert.deepEqual(rest, [])
     for (const [k, v] of Object.entries(before)) if (!owned.includes(k)) assert.deepEqual(await read(k), v, k)
     assert.match(await app.locator('.presets').innerText(), /02\s*Copper Veil/)
-    await key('Session').click()
     await apply({ moonBeamReach: 2.2 })
     assert.match(await app.locator('.presets').innerText(), /Custom/)
-    await key('Store optics').click()
+    assert.equal(await key('Session').count(), 0)
     await key('Plain').click()
     assert.equal(await read('moonShafts'), 0)
-    await key('My optics preset').click()
-    assert.equal(await read('moonBeamReach'), 2.2)
-    await key('Back').click()
+    assert.match(await app.locator('.presets').innerText(), /Plain moonlight/)
     assert.equal(await strip(), 'presets')
     // A press on clear glass puts the strip away and changes nothing.
     await drain()
@@ -373,7 +368,7 @@ export async function checkMoonbeamz(page) {
     for (const width of [1100, 940, 760, 640, 430, 390, 360]) {
       await page.setViewportSize({ width, height: 844 })
       await view.evaluate((el, w) => { el.style.height = w < 700 ? '100dvh' : '' }, width)
-      for (const open of ['', 'detail', 'map', 'presets', 'session', 'orrery', 'linked']) {
+      for (const open of ['', 'detail', 'map', 'presets', 'orrery', 'linked']) {
         const issues = await app.evaluate(async (el, page) => {
           el.page = page
           await el.updateComplete
@@ -384,7 +379,7 @@ export async function checkMoonbeamz(page) {
           for (const [name, r] of boxes) if (r.left < deck.left - 1 || r.right > deck.right + 1 || r.bottom > deck.bottom + 2) found.push(name + ' leaves the strip')
           for (const [i, [a, r]] of boxes.entries()) for (const [b, q] of boxes.slice(i + 1))
             if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1.5 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1.5) found.push(`${a} covers ${b}`)
-          for (const n of root.querySelectorAll('.brand, .key, .data > *, .jump, .slot')) if (n.scrollWidth > n.clientWidth + 1) found.push(`${n.className || n.localName} is cut: ${n.textContent.trim()}`)
+          for (const n of root.querySelectorAll('.brand, .key, .data > *, .jump')) if (n.scrollWidth > n.clientWidth + 1) found.push(`${n.className || n.localName} is cut: ${n.textContent.trim()}`)
           if (el.scrollWidth > el.clientWidth + 1) found.push('studio')
           return found
         }, open)

@@ -13,7 +13,7 @@ const result = await build({
     contents: `
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
-   import {defaults} from './src/sim/settings'
+   import {defaults,palette} from './src/sim/settings'
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
      render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
@@ -21,6 +21,11 @@ const result = await build({
      async setTour(mode){
        this.presenting=mode==='manual'
        this.tour=mode==='idle'?undefined:new TourPlayer(tours[0],this.presenting)
+       this.requestUpdate()
+       await this.updateComplete
+     }
+     async setTheme(theme){
+       this.lab.settings={...this.lab.settings,...palette(theme),theme}
        this.requestUpdate()
        await this.updateComplete
      }
@@ -39,6 +44,7 @@ try {
   await mkdir('.cache', { recursive: true })
   await (await import('./launch-browser.mjs')).checkLaunch(browser)
   await (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
+  await (await import('./next-tour.mjs')).checkNextTour(browser, result.outputFiles[0].text)
   const sharing = await import('./sharing-window.mjs')
   await sharing.checkSharing(browser, await sharing.sharingFixture())
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
@@ -164,6 +170,7 @@ try {
     ? undefined
     : { samples: [[1280, 720, tools], [820, 560, tools]] })
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
+  if (!toolsOnly) await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
   await (await import('./tool-pullouts.mjs')).checkToolPullouts(fixture, page)
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
   console.log(JSON.stringify(failures))

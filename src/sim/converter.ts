@@ -1,17 +1,10 @@
+import { audioModule } from './audio-module'
 import { converterKeys, type ConverterDesign } from './converter-design'
 import { converterDelay, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
 import { peakReader } from './audio-nodes'
 
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
-async function load(ctx: BaseAudioContext) {
-  const url = URL.createObjectURL(new Blob([converterSource()], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(converterSource)
 
 // Each analyser sees both ears independently. Connecting only on demand
 // keeps the stage cheap when its editor is folded or another strip is open.
@@ -87,8 +80,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
   }
   async function start() {
     try {
-      if (!modules.has(ctx)) modules.set(ctx, load(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (closed || !active || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, converterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],

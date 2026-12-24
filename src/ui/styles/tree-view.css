@@ -45,9 +45,8 @@ li[aria-selected='true'] > .row {
   background: color-mix(in srgb, var(--aqua) 15%, transparent);
   box-shadow: inset 2px 0 var(--aqua);
 }
-li:focus-visible > .row {
-  outline: 2px solid var(--aqua, Highlight);
-  outline-offset: -2px;
+@media (forced-colors: active) {
+  li:focus-visible > .row { outline: 2px solid var(--aqua, Highlight); outline-offset: -2px; }
 }
 li[aria-level='1'] > .row {
   font-weight: 600;
@@ -108,20 +107,14 @@ small {
   flex: 0 1 auto;
   min-width: 0;
 }
-/* Only on the row in use, so the column stays quiet. */
+/* Only on the selected row. */
 .action {
   display: none;
   flex: none;
   margin-block: -3px;
 }
-li:focus > .row > .action,
 li[aria-selected='true'] > .row > .action {
   display: flex;
-}
-@media (hover: hover) {
-  .row:hover > .action {
-    display: flex;
-  }
 }
 .count {
   flex: none;

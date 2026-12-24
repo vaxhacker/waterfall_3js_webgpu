@@ -33,7 +33,8 @@ header {
   margin: 0 -18px 14px;
   border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
   color: var(--desk-text, inherit);
-  background: var(--desk-heading, hsl(var(--tint) 10% / .97));
+  /* The list scrolls below it. */
+  --stack-bar: hsl(var(--tint) 14% / .97);
 }
 header svg { color: var(--aqua); }
 h2 {

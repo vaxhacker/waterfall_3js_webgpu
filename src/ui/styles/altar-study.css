@@ -27,10 +27,6 @@ figure {
   user-select: none;
   touch-action: pan-y pinch-zoom;
 }
-figure:focus-visible {
-  outline: 2px solid #ffd27f;
-  outline-offset: -3px;
-}
 :host([sample]) figure { padding-bottom: 0; }
 .plate {
   position: relative;

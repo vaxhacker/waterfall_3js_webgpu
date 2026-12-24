@@ -1,0 +1,46 @@
+import { defineDials } from './dials'
+import { LIP } from './nappe'
+import type { Settings } from './settings'
+
+/** Every amount starts at zero, so a scene keeps its present look until one is raised. */
+export const realFalls = defineDials({
+  realLight: [0, 'White water', 0, 1, .01, '×',
+    'Light the falls as thick water full of air. Heavy streams turn white, folds get a sunny and a shaded side, and thin water shows the rock behind. Leave it at zero for glassy close-ups.'],
+  realAir: [1, 'Trapped air', .1, 4, .01, '×',
+    'Set how much air whitens the water. Less air leaves a clear, darker sheet. More turns it solid white. Needs White water.'],
+  realShade: [1, 'Fold shading', 0, 2, .01, '×',
+    'Set the difference between the sunny and the shaded side of each fold. Needs White water.'],
+  realCoarsen: [0, 'Strand growth', 0, 2, .01, '×',
+    'Give tall falls broader strands. Falls of a few metres keep fine ones, so raise the height first.'],
+  realGaps: [0, 'Open columns', 0, 1, .01, '×',
+    'Part the falls into uneven columns with darker water or rock between them. Works best on tall, wide falls.'],
+  realClumps: [0, 'Falling clumps', 0, 1, .01, '×',
+    'Gather the water into ragged clumps that fall with it. Falls of a few metres have none, so raise the height first.'],
+  realClumpSize: [1, 'Clump size', .3, 3, .01, '×',
+    'Make the falling clumps smaller or larger. Easiest to see close up.'],
+  realFootLine: [0, 'Landing line', 0, 1, .01, '×',
+    'Draw a thin, broken white line where the falls meet the pool, with darker water in front. Best on small falls. Try half when the camera is close.'],
+  realHeight: [LIP, 'Height to suggest', LIP, 500, .1, 'm',
+    'Make the falls behave like taller ones. Tall falls gather into clumps and throw a higher plume of mist, which hides the landing line. The rocks stay the same size.'],
+  realPlume: [0, 'Rising plume', 0, 2, .01, '×',
+    'Lift a widening column of mist from the landing. Taller falls lift it higher.'],
+  realVeil: [0, 'Shed mist', 0, 2, .01, '×',
+    'Let mist peel off the lower falls as well as rise from the pool.'],
+  realPuffs: [.6, 'Mist puffs', 0, 1, .01, '×',
+    'Send the mist up in uneven bursts along the landing. At zero it rises steadily.'],
+  realGlow: [0, 'Drop glow', 0, 1, .01, '×',
+    'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
+})
+
+/** Whether the falls need the shader that carries these settings. */
+export const reshapesFalls = (s: Settings) =>
+  s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
+
+export function realFallsUniforms(s: Settings) {
+  return [
+    s.realFootLine, s.realHeight, s.realVeil, s.realPlume,
+    s.realPuffs, s.realGlow, 0, 0,
+    s.realLight, s.realAir, s.realShade, s.realCoarsen,
+    s.realGaps, s.realClumps, s.realClumpSize, 0,
+  ]
+}

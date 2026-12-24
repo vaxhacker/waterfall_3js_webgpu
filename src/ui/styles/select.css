@@ -72,10 +72,6 @@ select:hover {
            style(--control-chrome: win3) or style(--control-chrome: classic) or style(--control-chrome: motif) {
   .input svg:last-child { background: var(--desk-paper); }
   .input svg:last-child path { d: path('M4 9h16l-8 8Z'); stroke: none; fill: currentColor; }
-  select:focus-visible {
-    outline: 1px dotted currentColor;
-    outline-offset: -4px;
-  }
   select:is(:active, :open) + svg:last-child { box-shadow: var(--desk-field); padding-top: 7px; }
 }
 @container style(--control-chrome: win3) {
@@ -119,10 +115,8 @@ select:hover {
     background: linear-gradient(130deg,#e6edff,#86acf3);
     box-shadow: inset 0 0 0 1px #83a7e6,inset 1px 1px 1px 1px #fffe;
   }
-  select:is(:hover,:focus-visible,:open) + svg:last-child {
-    background: linear-gradient(130deg,#fff1d6,#ffbe66);
-    box-shadow: inset 0 0 0 1px #d88c21;
-  }
+  select:is(:hover,:focus-visible,:open) + svg:last-child { background: linear-gradient(130deg,#fff1d6,#ffbe66); }
+  select:is(:hover, :open) + svg:last-child { box-shadow: inset 0 0 0 1px #d88c21; }
 }
 @container style(--desk-name: Windows XP Olive) and style(--control-chrome: luna) {
   .input { --list-line: #a4ad89; }
@@ -142,10 +136,8 @@ select:hover {
     box-shadow: inset 0 0 0 1px #707070, inset 0 0 0 2px #fffe;
     border-radius: 3px;
   }
-  select:is(:hover,:focus-visible,:open) {
-    background: linear-gradient(#eaf6fd,#d7eefb 49%,#bee6fd 51%,#a7d9f4);
-    box-shadow: inset 0 0 0 1px #3c7fb1, inset 0 0 0 2px white;
-  }
+  select:is(:hover,:focus-visible,:open) { background: linear-gradient(#eaf6fd,#d7eefb 49%,#bee6fd 51%,#a7d9f4); }
+  select:is(:hover, :open) { box-shadow: inset 0 0 0 1px #3c7fb1, inset 0 0 0 2px white; }
   .input svg:last-child path { d: path('M5 10h14l-7 6Z'); stroke: none; fill: currentColor; }
 }
 @container style(--control-chrome: aqua) or style(--control-chrome: brushed) {
@@ -221,10 +213,7 @@ select:hover {
       background: var(--desk-list,var(--desk-pick,var(--aqua)));
       color: var(--desk-list-ink,var(--desk-pick-text,#071e25));
     }
-    select:not([data-swatches]) option:is(:focus-visible,:hover):enabled {
-      outline: 1px dotted currentColor;
-      outline-offset: -2px;
-    }
+    select:not([data-swatches]) option:hover:enabled { outline: 1px dotted currentColor; outline-offset: -2px; }
     @media (pointer: coarse) {
       select:not([data-swatches]) option:not([hidden]) { min-height: 44px; }
     }

@@ -1,3 +1,4 @@
+import { audioModule } from './audio-module'
 import { delayBank } from './audio-timing'
 import { watchMeter } from './worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
@@ -5,16 +6,8 @@ import { processorName, processorSource, type GlueMeter } from './glue-processor
 
 export type KeyReader = (source: number) => number | undefined
 export type GlueReading = GlueMeter & { state: 'loading' | 'active' | 'waiting' | 'unavailable' }
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
 
-async function load(ctx: BaseAudioContext) {
-  const url = URL.createObjectURL(new Blob([processorSource()], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(processorSource)
 
 /** The dry signal already goes straight to the safety limiter. A single
  * optional insert adds a synchronized stereo correction on that same bus. */
@@ -80,8 +73,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
 
   async function start() {
     try {
-      if (!modules.has(ctx)) modules.set(ctx, load(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (closed || !frame || !blend(frame) || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, processorName, {
         numberOfInputs: detector ? 2 : 1, numberOfOutputs: 1, outputChannelCount: [2],

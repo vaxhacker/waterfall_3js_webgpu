@@ -8,6 +8,8 @@ export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined 
 /** A scene as it arrived, kept as its differences from the preset. */
 export interface Visit {
   readonly index: number
+  /** Someone else made it, so it stays at the listener's own volume. */
+  readonly shared?: boolean
   readonly loaded: Values
 }
 /** How a step came about, for the person reading the list. */
@@ -40,6 +42,7 @@ export const opens = ({ kind }: Pick<Step, 'kind'>) => kind !== 'edit' && kind !
 /** A scene by its name, which outlives its place in the library. */
 interface SavedVisit {
   readonly scene: string
+  readonly shared?: boolean
   readonly loaded: Values
 }
 /** A step to store. Only one that opens a scene says which. */
@@ -68,13 +71,13 @@ export interface Line {
 // rewrite their clock to stay in phase. None of them is an edit.
 const outside = new Set<string>(['lfoClock', 'size', 'quality', 'hdr'])
 const keys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => !outside.has(key))
-const saveVisit = ({ index, loaded }: Visit): SavedVisit => ({ scene: presets[index]?.name ?? '', loaded })
+const saveVisit = ({ index, shared, loaded }: Visit): SavedVisit => ({ scene: presets[index]?.name ?? '', ...(shared ? { shared } : {}), loaded })
 /** Settings can go between versions of the app. */
 const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
-function readVisit({ scene, loaded }: SavedVisit): Visit {
+function readVisit({ scene, shared, loaded }: SavedVisit): Visit {
   const index = presetIndex(scene)
   if (index < 0) throw Error('A scene of this history is gone')
-  return { index, loaded: present(loaded) }
+  return { index, ...(shared ? { shared } : {}), loaded: present(loaded) }
 }
 const same = (a: unknown, b: unknown) =>
   a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))
@@ -109,9 +112,9 @@ export class EditHistory extends EventTarget {
   root: Visit
   began: number
 
-  constructor(index: number, now: Settings, at = Date.now(), private readonly limit = 10_000) {
+  constructor(index: number, now: Settings, at = Date.now(), private readonly limit = 10_000, shared = false) {
     super()
-    this.root = this.visit(index, now)
+    this.root = this.visit(index, now, shared)
     this.began = at
     this.line = this.follow({ at: 0, tip: 0, floor: 0, visit: this.root, seen: now })
   }
@@ -180,8 +183,8 @@ export class EditHistory extends EventTarget {
   private changed() {
     this.dispatchEvent(new Event('change'))
   }
-  private visit(index: number, now: Settings): Visit {
-    return { index, loaded: difference(preset(index, now), now).after }
+  private visit(index: number, now: Settings, shared: boolean): Visit {
+    return { index, ...(shared ? { shared } : {}), loaded: difference(preset(index, now), now).after }
   }
   private push(line: Line, step: Omit<Step, 'id' | 'parent'>) {
     const full: Step = { id: ++this.count, parent: line.at, ...step }
@@ -194,8 +197,8 @@ export class EditHistory extends EventTarget {
   }
 
   /** Another scene is on screen. */
-  open(line: Line, index: number, now: Settings, kind: StepKind, origin: Origin = {}, at = Date.now()) {
-    const visit = this.visit(index, now)
+  open(line: Line, index: number, now: Settings, kind: StepKind, origin: Origin = {}, at = Date.now(), shared = false) {
+    const visit = this.visit(index, now, shared)
     line.seen = now
     const last = this.steps.get(line.at)
     // Going through the scenes one by one is one step while nothing is edited.
@@ -208,9 +211,9 @@ export class EditHistory extends EventTarget {
     this.push(line, { at, kind, visit, before: {}, after: {}, origin })
   }
   /** The other side of a mix opens a scene and goes its own way from here. */
-  fork(from: Line, index: number, now: Settings, origin: Origin = {}, at = Date.now()) {
+  fork(from: Line, index: number, now: Settings, origin: Origin = {}, at = Date.now(), shared = false) {
     const line = this.follow({ ...from, seen: now })
-    line.floor = this.push(line, { at, kind: 'open', visit: this.visit(index, now), before: {}, after: {}, origin }).id
+    line.floor = this.push(line, { at, kind: 'open', visit: this.visit(index, now, shared), before: {}, after: {}, origin }).id
     return line
   }
   /** The scene was edited. Edits that `join` belong to the step before.

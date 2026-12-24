@@ -2,11 +2,11 @@
 
 Open **Apps → DRYFT** to place fog and mist and to mix ash, embers, pollen, fireflies and glitter. It holds every setting that used to sit in **World → Particles & fog**. Saved scenes, links, macros and LFO routes keep working, because the settings are the same ones. Opening the app changes nothing.
 
-![DRYFT with the running scene behind its glass, handles on the fog, mist and embers, and eight glass tubes below](studio/dryft.webp)
+![DRYFT with particles drifting in its glass chamber, handles on the fog, mist and embers, and eight glass tubes below](studio/dryft.webp)
 
 ## The picture
 
-The glass shows the scene as it runs. Handles stand where the fog bank, the landing and the campfire are, and they follow the camera.
+The glass is a chamber with the particles alone in it, not a view of the scene. They follow the settings and the clock of the scene. Handles stand where the fog bank, the landing and the campfire are. The chamber is always seen from the front, wherever the camera is.
 
 | Drag | What changes |
 | --- | --- |
@@ -18,7 +18,7 @@ The glass shows the scene as it runs. Handles stand where the fog bank, the land
 
 A drag moves a value from where it was, so a press alone changes nothing. Hold **Shift** to drag finely. Arrow keys move the handle that has the focus. **Escape** during a drag puts the old value back.
 
-When something is out of the picture, its handle waits at the edge. When it is behind the camera, there is no handle. The eye hides all of them.
+When something is out of the picture, its handle waits at the edge. The eye hides all of them.
 
 The wind arrow shows the wind the particles feel, which is the wind of the scene times **Particle wind**. In still air it stays at zero. The wind itself belongs to **Local Forecast**.
 
@@ -39,24 +39,24 @@ Press a tube, a name or a handle to open that layer beside the tubes. The pictur
 ![Embers open in the console, with lifetime, lift, spread and rotation as brass parts](reviews/dryft/embers.webp)
 
 - Drag a part, or use the arrow keys. Press its value to type. Double-click a part to reset it.
-- The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. The wave button opens the amount and the range of a source.
+- The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. Hold a source, or press **↓** on it, to open its amount and range.
 - Ground fog has a plan view. Campfire ash and embers fly on the same settings. Both kinds of ash share their flakes. The console names the layer that moves along.
 - **Presets** shows what each one leaves in the tubes and applies it at once. **Reset** restores the original particles and leaves the fire and the wind of the scene alone.
-- **Engine** holds wind, eddies and seed. **Sources** freezes or frees the falls and puts out or lights the campfire. These are settings of the scene. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
+- **Engine** holds wind, eddies and seed. **Sources** says whether the falls and the campfire are running and counts what they feed. When one is off, press the sentence under it to go to its setting. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
 
 On a phone the console stands under the picture and everything else is the same.
 
-<img src="reviews/dryft/phone.webp" width="300" alt="DRYFT on a phone, with the scene above eight tubes in two rows">
+<img src="reviews/dryft/phone.webp" width="300" alt="DRYFT on a phone, with the chamber above eight tubes in two rows">
 
 ## Try it
 
-1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **Engine → Sources** and freeze the waterfall. The mist clears and the fog stays.
+1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **World → Ice waterfall** and set **Frozen fraction** to 100%. The mist clears and the fog stays.
 2. Light the fire and raise both **Falling ash** and **Campfire ash**. Open **Campfire** and douse it. Campfire ash fades over a few seconds. Falling ash carries on.
 3. Open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
 
 ## Drawing cost
 
-The picture is a copy of a frame the scene has already drawn, at most 24 times a second. It stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
+The particles in the chamber are drawn at most 30 times a second. Above 200 in a layer, fewer are drawn than the tube counts. Drawing stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
 
 ## Tests
 

@@ -1,6 +1,8 @@
 /** How a scene's Macros panel is dressed. These names are saved in scenes and
  * links, so keep them when a drawing changes. */
-export const wallpapers = ['Plain', 'Graphite', 'Champagne', 'Crimson'] as const
+export const wallpapers = [
+  'Plain', 'Graphite', 'Champagne', 'Crimson', 'Tropical', 'Space', 'Ice', 'Lava', 'Ruins', 'Neon',
+] as const
 export const controlStyles = ['Slider', 'Light ring', 'Machined knob', 'Gloss knob'] as const
 export const labelStyles = ['Plain', 'Print', 'Engraved', 'Masking tape'] as const
 

@@ -101,7 +101,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     size=g.mistShape.x*(.31+1.48*u)*(.69+.67*r.z)*vec2f(1.,g.mistShape.y);
     spin=.42*g.mistFlow.w*travel;
     detail=t;
-    alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.,r.xyz);
+    alpha=g.mistShape.w*.49*sin(PI*u)*min(1.,flow)*(1.-g.ice.x)*ribbonCoverage(x,1.,r.xyz)*bankShare();
     if(lane>0u){alpha*=1.-g.fallShape.x*g.fallPath.w;}
     if(chute){alpha=g.mistShape.w*.64*sin(PI*u)*sat(g.cityDrain.w)*(1.-g.ice.x);}
     if(drain){

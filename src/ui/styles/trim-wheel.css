@@ -70,7 +70,9 @@ input {
   touch-action: none;
 }
 input:active { cursor: grabbing; }
-:host(:not([data-pointer])) .drum:has(~ input:focus-visible) { outline: 2px solid var(--focus, #be5817); outline-offset: 2px; }
+@media (forced-colors: active) {
+  :host(:not([data-pointer])) .drum:has(~ input:focus-visible) { outline: 2px solid var(--focus, #be5817); outline-offset: 2px; }
+}
 @media (forced-colors: active) {
   .drum { border: 1px solid CanvasText; }
   i { background: Highlight; forced-color-adjust: none; }
