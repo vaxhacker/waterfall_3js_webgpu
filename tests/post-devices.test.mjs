@@ -189,6 +189,16 @@ test('the orbit worker draws the pixels of the page, one picture at a time', () 
     assert.equal(workers[0].closed, true, 'nothing draws behind a hidden display')
     assert.equal(draw({}, 32), true, 'a display that is shown again never waits for the picture it left')
     assert.equal(workers.length, 2)
+    // A page without a working worker draws the picture itself.
+    const plan = m.orbitPlan(base, .37), expected = new Uint8ClampedArray(4 * 32 * 18)
+    new m.ScreenStudy(32, 18, m.orbitGrid(32, 18)).orbit(expected, base, .37)
+    shown.length = 0
+    workers[1].onerror({ preventDefault() {} })
+    assert.equal(workers[1].closed, true)
+    assert.equal(raster.draw({ plan, width: 32, height: 18 }, drawn => shown.push(drawn)), true)
+    globalThis.Worker = class { constructor() { throw Error('Blocked') } }
+    assert.equal(new m.OrbitRaster().draw({ plan, width: 32, height: 18 }, drawn => shown.push(drawn)), true)
+    assert.deepEqual(shown.map(({ pixels }) => pixels), [expected, expected, expected])
   } finally {
     Object.assign(globalThis, { Blob })
     Object.assign(URL, { createObjectURL, revokeObjectURL })

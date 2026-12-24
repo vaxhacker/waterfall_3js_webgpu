@@ -16,21 +16,47 @@ function rasterThread(draw: typeof orbitPicture, sample: typeof bilinear, grid: 
   }
 }
 
-/** Draws orbit pictures beside the frames of the waterfall, one at a time. */
+function drawHere({ plan, width, height }: Job): OrbitPixels {
+  const started = performance.now(), pixels = new Uint8ClampedArray(4 * width * height)
+  orbitPicture(bilinear, pixels, orbitGrid(width, height), width, height, plan)
+  return { pixels, spent: performance.now() - started }
+}
+
+/** Draws orbit pictures beside the frames of the waterfall, one at a time.
+ * Without a working worker it draws them on the page. */
 export class OrbitRaster {
   private worker: Worker | undefined
   private busy = false
+  private failed = false
 
   /** False while an earlier picture, wanted or not, is still being drawn. */
   draw(job: Job, show: (drawn: OrbitPixels) => void) {
     if (this.busy) return false
-    this.busy = true
-    this.worker ??= this.start()
-    this.worker.onmessage = ({ data }: MessageEvent<OrbitPixels>) => {
-      this.busy = false
-      show(data)
+    if (this.failed) {
+      show(drawHere(job))
+      return true
     }
-    this.worker.postMessage(job)
+    const fail = () => {
+      this.failed = true
+      this.close()
+      show(drawHere(job))
+    }
+    try {
+      this.worker ??= this.start()
+      const { worker } = this
+      this.busy = true
+      worker.onerror = event => {
+        event.preventDefault()
+        if (worker === this.worker) fail()
+      }
+      worker.onmessage = ({ data }: MessageEvent<OrbitPixels>) => {
+        this.busy = false
+        show(data)
+      }
+      worker.postMessage(job)
+    } catch {
+      fail()
+    }
     return true
   }
   close() {
