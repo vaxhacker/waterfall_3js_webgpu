@@ -10,6 +10,7 @@ import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame } from '../sim/slides'
 import { draftFrame, type Settings } from '../sim/settings'
 import { landscapes } from './cache'
+import { fieldKey } from './field'
 import type { Renderer } from './renderer'
 import type { LandscapeData } from './preparation'
 
@@ -31,6 +32,10 @@ export class Stage {
   renderer?: Renderer
   private incoming: Stage | null = null
   private planned: Settings | undefined
+  /** Whether both worlds are drawn on the way to the planned one. */
+  private meets = false
+  /** The last landscape that a blend waited for. */
+  private sought = ''
   get arriving() {
     return this.incoming
   }
@@ -71,6 +76,7 @@ export class Stage {
     if (this.planned !== target) {
       this.cancel()
       this.planned = target
+      this.meets = blending
       // The next stop of a tour is chosen, not guessed. Phones build it too.
       landscapes.prefetch(target, true)
       this.renderer.prefetch(this.budget.render(target))
@@ -82,20 +88,43 @@ export class Stage {
       // one only for a morph, which draws both.
       if (landscapes.compact && !blending) return
       this.arrival(target, true).renderer!.warm(this.budget.render(target), blending)
-      // Interpolating from no vines or a dry mud flat can change the
-      // outgoing mesh too. Give the actual destination first priority.
-      if (blending && source) {
-        const midway = morph(source, target, 0.5, false)
-        if (!this.renderer.matches(midway)) landscapes.prefetch(midway)
-      }
+      // Give the actual destination first priority.
+      if (blending && source) this.prefetchMidway(source, target)
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
   }
+  // Interpolating from no vines or a dry mud flat can change the outgoing
+  // mesh too.
+  private prefetchMidway(source: Settings, target: Settings) {
+    const midway = morph(source, target, 0.5, false)
+    if (!this.renderer!.matches(midway)) landscapes.prefetch(midway)
+  }
   /** An edit of the rock on screen is built first, and can take the place of
-   * the next scene in the queue or in memory. Ask for that one again after it. */
-  replan() {
-    if (this.planned && !this.incoming) landscapes.prefetch(this.planned, true)
+   * the next scene in the queue or in memory. Ask for that one again after it.
+   * A blend also needs the edited rock with what the next scene adds to it. */
+  replan(source: Settings) {
+    if (!this.planned) return
+    if (!this.incoming) landscapes.prefetch(this.planned, true)
+    else if (this.meets && !this.blend) this.prefetchMidway(source, this.planned)
+  }
+  /** Rock was edited and a blend is to go on from there. This gives a wait for
+   * the next landscape that it needs and nobody has built: the one on screen,
+   * the next scene, then the one between them. One that the worker cannot
+   * build is asked for only once, and then the page builds it as ever. */
+  lacking(shown: Settings, from: Settings, to: Settings) {
+    const { renderer } = this
+    if (!renderer) return
+    // A phone has room for one landscape. Hand it to the next scene before
+    // another one takes its place.
+    if (!this.incoming && landscapes.has(to)) this.prepare(to, true, 0, 1, shown)
+    const midway = morph(from, to, 0.5, false)
+    const needed = [!renderer.matches(shown) && shown, !this.incoming && to, !renderer.matches(midway) && midway]
+      .find((settings) => settings && !landscapes.has(settings))
+    const key = needed ? fieldKey(needed) : ''
+    const again = key === this.sought
+    this.sought = again ? '' : key
+    return needed && !again ? landscapes.request(needed) : undefined
   }
   /** Someone changed a setting on the way there. It is still the same scene. */
   retarget(target: Settings) {

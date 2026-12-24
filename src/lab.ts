@@ -913,7 +913,7 @@ export class Lab {
     }
     // Its landscape is ready, or without a worker the page has to build it.
     this.following = undefined
-    if (following) this.stage.replan()
+    if (following) this.stage.replan(settings)
     return settings
   }
   clear(framing = this.settings) {
@@ -1175,7 +1175,7 @@ export class Lab {
       this.tendSound()
       return
     }
-    if (this.waitingForScene) this.stage.replan()
+    if (this.waitingForScene) this.stage.replan(this.settings)
     this.waitingForScene = this.tended = undefined
     // A tour keeps the next cue staged throughout each hold. Count these
     // normal single-scene frames. Ignore cuts and blends on either side

@@ -105,7 +105,7 @@ import {
   type Tour,
   withFollow,
 } from './sim/tours'
-import { carried, defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
+import { carried, defaultSlides, goesAlong, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, isListed, keepFollow, tourAfter, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
@@ -116,7 +116,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { copySettings, defaults, keepBlend, type Parameter, preset, presets, settingNames, tools, type Settings, type Tool } from './sim/settings'
+import { controls, copySettings, defaults, keepBlend, type Parameter, preset, presets, settingNames, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -210,6 +210,8 @@ const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
+/** What is built once for a whole scene. */
+const rock = (Object.keys(controls) as Parameter[]).filter((key) => !goesAlong(key) && !framingKeys.some((framing) => framing === key))
 
 /** What the scene hands to every open window. */
 interface WindowView {
@@ -725,6 +727,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** Another scene takes the screen, from the tour that plays if there is one. */
   private newScene() {
     this.inputScene = { shared: this.tour?.tour.shared }
+    this.newRock = false
     this.limitVolume()
   }
   /** Let a transition on screen land first, so that nothing snaps. */
@@ -845,6 +848,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private exitPresentation = () => {
     this.presenting = false
     this.updateLayout()
+  }
+  /** The next stop, with the quality, output size and volume that are in use. */
+  private planned(next: Cue) {
+    const { lab, upcoming: plan } = this
+    const { settings: { quality, hdr, size, audioLevel }, audio: { enabled: sound } } = lab
+    if (plan?.cue !== next || plan.sound !== sound ||
+        plan.settings.quality !== quality || plan.settings.hdr !== hdr || plan.settings.size !== size)
+      this.upcoming = { cue: next, settings: this.tourSound(next), sound }
+    else if (sound && plan.settings.audioLevel !== audioLevel) {
+      // The world that is ready can stay. Only its volume is new.
+      plan.settings = { ...plan.settings, audioLevel }
+      lab.stage.retarget(plan.settings)
+    }
+    return this.upcoming!.settings
   }
   private tourSound(cue: Cue) {
     return this.keepVolume(cueSettings(cue, this.lab.settings))
@@ -1317,32 +1334,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
     }
     if (transitionTime === undefined) {
-      if (this.tour && next) {
-        const display = this.lab.settings
-        const plan = this.upcoming
-        if (
-          plan?.cue !== next ||
-          plan.settings.quality !== display.quality ||
-          plan.settings.hdr !== display.hdr ||
-          plan.settings.size !== display.size ||
-          plan.sound !== this.lab.audio.enabled
-        )
-          this.upcoming = { cue: next, settings: this.tourSound(next), sound: this.lab.audio.enabled }
-        else if (plan.sound && plan.settings.audioLevel !== display.audioLevel) {
-          // The world that is ready can stay. Only its volume is new.
-          plan.settings = { ...plan.settings, audioLevel: display.audioLevel }
-          this.lab.stage.retarget(plan.settings)
-        }
-        const remaining = this.tour.holdRemaining
+      if (this.tour && next)
         this.lab.stage.prepare(
-          this.upcoming!.settings,
+          this.planned(next),
           isBlend(this.tour.exit.mode),
-          remaining,
+          this.tour.holdRemaining,
           elapsed,
-          display,
+          this.lab.settings,
           this.tour.exit.waterReveal,
         )
-      }
       return
     }
     if (this.tour && !next) {
@@ -1373,17 +1373,27 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const after = this.tour.later(2)
       if (after) landscapes.prefetch(this.tourSound(after))
     }
+    const arrival = next && !this.track.active ? this.planned(next) : this.arrival?.settings
+    // The page stands still if it has to build new rock itself. A fade shows
+    // the rock that is there until the worker is done. A blend waits.
+    if (this.newRock && this.tour) {
+      const { lab, track } = this
+      const blend = track.active ? track.blend : arrival && isBlend(options.mode) && { from: lab.settings, to: arrival }
+      if (blend) {
+        // Rock does not go along. A glide of it would hold up the tour for as long as it lasts.
+        this.glides.stop(rock)
+        this.waitingForMorph = lab.stage.lacking(lab.settings, blend.from, blend.to)
+        if (this.waitingForMorph) return
+      }
+      this.newRock = false
+    }
     const frame = this.track.advance(
       transitionTime,
       this.index,
       this.lab.settings,
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
-      next && !this.track.active
-        ? this.upcoming?.cue === next
-          ? this.upcoming.settings
-          : this.tourSound(next)
-        : this.arrival?.settings,
+      arrival,
       this.tour ? this.drivers.above('tour')?.keys() : undefined,
     )
     if (!frame) return
@@ -2301,18 +2311,21 @@ export class CascadeLab extends LitElement implements HistoryShell {
    * that back. */
   private takeFromTour(settings: Settings) {
     const { lab, track } = this
+    const { settings: before } = lab
     // The step this makes keeps the blend, with what is shared in it.
     if (track.active && this.fromOthers) this.sceneOwner.shared = true
-    this.edits.duringTour(this.settled(lab.settings), this.settled(settings))
+    this.edits.duringTour(this.settled(before), this.settled(settings))
+    this.newRock ||= lab.stage.renderer?.matches(settings) === false
+    lab.settings = settings
     if (track.active) {
       const change: Record<string, unknown> = {}
-      for (const key of settingNames) if (settings[key] !== lab.settings[key]) change[key] = settings[key]
-      track.take(change)
-      // New rock is built first. The blend waits for it.
-      if (lab.stage.renderer?.matches(settings) === false) this.waitingForMorph = landscapes.request(settings)
+      for (const key of settingNames) if (settings[key] !== before[key]) change[key] = settings[key]
+      lab.settings = track.take(change) ?? settings
+      if (this.newRock) lab.follow(before)
     }
-    lab.settings = settings
   }
+  /** Rock was changed that a blend may still have to wait for. */
+  private newRock = false
   private change = (e: CustomEvent<Partial<Settings>>) => {
     const patch = unlinkRiver(this.editable, finitePatch(e.detail), this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()

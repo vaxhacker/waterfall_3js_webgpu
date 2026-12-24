@@ -49,6 +49,8 @@ const pictureKeys = keys.filter(key => !windows.has(key))
 /** What goes along into the next scene of a blend once someone moved it: every
  * slider, and the look of the windows. Rock and framing belong to their scene. */
 const lasting = new Set<string>([...(Object.keys(controls) as Parameter[]).filter(assignable), ...appearanceKeys])
+/** Whether a setting that someone moved goes along into the next scene. */
+export const goesAlong = (key: string) => lasting.has(key)
 /** These belong to the person watching, whatever scene comes. */
 const personal = new Set<string>(['audioLevel', 'quality', 'hdr', 'size'])
 const water = new Set<Parameter>([
@@ -301,13 +303,15 @@ export class SlideTrack {
   }
   /** Someone changed these on the way. The scene on screen keeps them all. In
    * a blend the next scene is on its way in already, so they last through that
-   * one too. Anything else starts fresh with the next scene. */
+   * one too. Anything else starts fresh with the next scene. Outside a blend
+   * this returns the scene on screen, which stays the same one from here on. */
   take(change: Partial<Settings>) {
     const p = this.passage
     if (!p) return
-    if (p.swapped) return this.put(p, {}, change)
-    this.put(p, change, Object.fromEntries(Object.entries(change)
+    if (p.swapped) this.put(p, {}, change)
+    else this.put(p, change, Object.fromEntries(Object.entries(change)
       .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key)))))
+    return p.blend ? undefined : p.swapped ? p.to : p.from
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
     // An edit that moved the oscillators' clock starts their feedback again.
@@ -328,6 +332,10 @@ export class SlideTrack {
   }
   get passing(): Passing | undefined {
     return this.passage ? (this.passage.swapped ? 'arriving' : 'leaving') : undefined
+  }
+  /** The two scenes of a running blend. */
+  get blend(): { readonly from: Settings; readonly to: Settings } | undefined {
+    return this.passage?.blend ? this.passage : undefined
   }
   /** The arriving scene without what someone changed on the way, if they did. */
   get authored() {

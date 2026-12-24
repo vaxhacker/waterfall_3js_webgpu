@@ -17,6 +17,8 @@ const numbers = Object.keys(controls)
 const every = Object.keys(m.preset(0))
 /** What goes along into the next scene of a blend. */
 const lasts = (key) => windows.has(key) || (key in controls && assignable(key))
+/** What the scene is built from. In a blend it stays where it is. */
+const rock = (key) => !lasts(key) && !m.framingKeys.includes(key)
 const internal = (key) => key === 'tempo' || /^(rate|depth|phase|sync|division|shape|envelope|loop|attack|decay|sustain|hold|release|swing|skew|steps|smooth|pulse|random|jitter)[A-D]$/.test(key)
 // The clock of the oscillators starts again with every edit.
 const aside = new Set(['lfoClock', ...personal])
@@ -100,8 +102,9 @@ const plans = (seed, steps) => { const d = dice(seed); return Array.from({ lengt
 
 function tourOf(m, step, name = 'Trial') {
   if (step.kind === 'macros') return { ...m.macroTour, loop: step.loop, ...(step.after && { after: step.after }), cues: m.macroTour.cues.slice(0, 3).map((c) => ({ ...c, settings: c.settings, hold: Math.max(c.hold / 4, 1), out: step.out, in: step.back, mode: step.mode[0] })) }
-  return { ...trial(m, { mode: step.mode, hold: step.hold ?? 3, out: step.out ?? 1, back: step.back ?? 1, loop: step.loop ?? false, scenes: step.scenes,
-    more: { routes: step.routes ?? {}, depthA: 20, depthB: 15, rateA: 0.4, rateB: 0.15 } }), name, ...(step.after && { after: step.after }), ...(step.shared ? { shared: true } : {}) }
+  const tour = trial(m, { mode: step.mode, hold: step.hold ?? 3, out: step.out ?? 1, back: step.back ?? 1, loop: step.loop ?? false, scenes: step.scenes,
+    more: { routes: step.routes ?? {}, depthA: 20, depthB: 15, rateA: 0.4, rateB: 0.15 } })
+  return { ...tour, name, ...(step.after && { after: step.after }), ...(step.shared ? { shared: true } : {}) }
 }
 
 /** Enough to notice that a tour was written to. */
@@ -121,6 +124,8 @@ function play(steps) {
   /** What glides, as the glides themselves should have it. */
   const gliding = new Map()
   let slider, mirrored = false, lastEdit
+  /** The rock was changed since the last step of a transition. */
+  let rebuilt = false
   /** The tour as it was opened, with a sum of its numbers. */
   let written
   /** The scene in which the watcher's own quality or volume changed, and the one in which anything did. */
@@ -201,6 +206,7 @@ function play(steps) {
   }
   function took(before, after) {
     const pass = a.track.passage
+    rebuilt ||= !!a.tour && m.fieldKey(before) !== m.fieldKey(after)
     stirred = a.shell.inputScene
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
@@ -244,6 +250,10 @@ function play(steps) {
     const blend = was?.blend ?? now?.blend, arrived = a.shell.inputScene !== scene
     // A fade that comes to its end changed scenes in its middle already.
     const swapped = !was?.swapped && (arrived || !!now?.swapped)
+    if (rebuilt && !still && (was || now || arrived)) {
+      if (blend) for (const key of gliding.keys()) if (rock(key)) gliding.delete(key)
+      rebuilt = false
+    }
     if (blend && !was) for (const [key, it] of taken) if (lasts(key) && key !== 'patternSeed') it.until = 'back'
     // What is held goes along with a blend, and over a cut.
     for (const key of held) if (assignable(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after' })
@@ -416,7 +426,7 @@ function play(steps) {
     f()
     // A cut to a stop starts fresh, apart from what is held.
     if (a.shell.inputScene === scene) return
-    taken.clear()
+    taken.clear(); rebuilt = false
     for (const key of held) if (assignable(key)) taken.set(key, { value: before[key], until: 'next' })
   }
   function letGo(f) {

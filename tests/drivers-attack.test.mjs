@@ -248,3 +248,72 @@ test('a slider for rock or framing lets go when the next scene has its own value
     assert.deepEqual([hand.held, hand.shows, app.base[key]], [false, 1, 1], `${key} after a ${mode}`)
   }
 })
+
+// Vines come in with the second scene, so the way there needs a landscape that neither of the two has.
+const vines = { foliage: [true], vineDensity: [0, 40, 0], vineDrop: [0, 30, 0], branchCover: [0, 30, 0] }
+const phone = { compact: true, limit: 48e6, mesh: 30e6 }
+const slowly = (mode, worker = {}) => {
+  const app = launch(m, { worker, tour: trial(m, { mode, hold: 6, own: vines }) })
+  app.until = (so, most = 60) => { let i = 0; while (!so() && i < most * 20) { app.frame(); i++ } return i / 20 }
+  app.dwell = (seconds) => app.until(() => app.tour.position === 0 && app.tour.elapsedHold >= seconds - 1e-6)
+  app.rock = () => { app.grab('rockHeight').move(Number((app.base.rockHeight + 0.05).toFixed(2))).release(); app.frame() }
+  /** How long until the next stop is there. */
+  app.lands = () => app.until(() => app.tour.position === 1 && !app.track.active)
+  return app
+}
+
+// Probed: the page built it at the first picture of the blend, and in a cascade again when the vines came in.
+test('a blend waits for rock that was changed, so that the page never has to build it', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const worker of [{}, phone]) {
+    const cases = {
+      'early in the hold': (app) => { app.dwell(3); app.rock(); app.dwell(6) },
+      'just before the end': (app) => { app.dwell(5.8); app.rock() },
+      'right before Next': (app) => { app.dwell(3); app.rock(); app.shell.stepCue(1) },
+      'on the way': (app) => { app.dwell(5.9); app.until(() => app.track.active); app.rock() },
+    }
+    for (const [name, change] of Object.entries(cases)) {
+      const app = slowly(mode, worker), what = `${mode}, ${name}${worker === phone ? ', on a phone' : ''}`
+      change(app)
+      // On a phone the page builds the way to a scene that nobody touched, as it always has.
+      const before = name === 'on the way' && worker === phone ? app.page.length : 0
+      const rest = app.lands()
+      app.run(1)
+      assert.deepEqual(app.page.slice(before).map(({ time }) => time), [], what)
+      assert.ok(rest < 6, `${what} takes ${rest} s`)
+    }
+  }
+})
+
+// Probed: 28 s, and up to ten minutes for the longest glide.
+test('a glide of rock does not hold up the tour, and a hand only while it moves', () => {
+  for (const mode of ['Soft morph', 'Fade']) for (const before of [5, 5.9]) {
+    const app = slowly(mode)
+    app.dwell(before)
+    if (before > 5.5) { app.until(() => app.track.active); app.run(0.5) }
+    app.shell.glides.start(new Map([['rockHeight', { to: 1.6, seconds: 30 }]]))
+    const rest = app.lands()
+    assert.ok(rest < 6.5, `${mode}, a glide from ${before} s takes ${rest} s`)
+  }
+  const app = slowly('Soft morph')
+  app.dwell(5)
+  const hand = app.grab('rockHeight'), from = app.base.rockHeight
+  for (let i = 1; i <= 100; i++) { hand.move(from + i * 0.002); app.frame() }
+  assert.deepEqual([app.tour.position, app.track.active], [0, false], 'it waits for the rock under the hand')
+  assert.ok(app.until(() => app.track.active) < 2, 'and goes on once the hand rests, though it still holds')
+  hand.release()
+})
+
+test('the second half of a fade goes on while the rock of its new scene moves', () => {
+  const app = slowly('Fade')
+  app.dwell(6); app.until(() => app.track.arriving)
+  app.shell.glides.start(new Map([['rockHeight', { to: 1.6, seconds: 5 }]]))
+  assert.ok(app.lands() < 2.5)
+  app.run(5)
+  assert.deepEqual([app.base.rockHeight, app.page.length], [1.6, 0])
+})
+
+test('a worker that cannot build does not stop the tour', () => {
+  const app = slowly('Soft morph', { broken: true })
+  app.dwell(5.8); app.rock()
+  assert.ok(app.lands() < 7)
+})

@@ -25,6 +25,7 @@ const entry = `
   export { difference } from './src/sim/edit-history'
   export { applyPatch } from './src/sim/recipe'
   export { isBlend } from './src/sim/slides'
+  export * as slides from './src/sim/slides'
   export { snap } from './src/ui/press-drag'
   export { agentTools } from './src/webmcp/tools'
 `
@@ -77,7 +78,46 @@ export async function load(root = process.cwd(), name = '') {
 
 export const pointer = (type, more = {}) => Object.assign(new Event(type), { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', clientX: 0, clientY: 0, ...more })
 
-export function launch(m, { tour, slow = 0, mouse = true, chance = 1 } = {}) {
+/** The real queue of landscapes, with a worker that takes some seconds for each and does one at a time. `mesh` is
+ * the size of one, and the queue has a `limit`. Returns what the app does before and in a picture. */
+function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 20e6, broken = false }) {
+  const { landscapes, fieldKey } = m
+  for (const key of ['has', 'prefetch', 'request']) delete landscapes[key]
+  Object.assign(landscapes, { compact, limit, bytes: 0, current: undefined, next: undefined })
+  landscapes.cache.clear()
+  globalThis.Worker ??= class {}
+  const built = () => ({
+    vertices: { buffer: { byteLength: mesh } }, field: { values: new Float32Array(0) },
+    architecture: { bounds: new Float32Array(0) }, terrain: { heights: new Float32Array(0) },
+  })
+  let time = 0, job
+  landscapes.worker.build = () => ({ then(done) { job = { at: time + seconds, done } } })
+  /** Take one, like a renderer does. */
+  const read = (settings) => {
+    if (!landscapes.has(settings)) {
+      page.push({ time: +time.toFixed(2), settings })
+      landscapes.store(fieldKey(settings), built(), true)
+    }
+    landscapes.read(settings)
+  }
+  return {
+    tick(dt) {
+      time += dt
+      if (!job || time < job.at - 1e-9) return
+      const { done } = job
+      job = undefined
+      done(broken ? undefined : built())
+    },
+    read,
+    draw(settings, renderer) {
+      if (renderer.matches(settings)) return
+      read(settings)
+      renderer.show(settings)
+    },
+  }
+}
+
+export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } = {}) {
   m.fresh(chance)
   // Landscapes take this many seconds to build. None by default.
   const built = new Map()
@@ -89,13 +129,17 @@ export function launch(m, { tour, slow = 0, mouse = true, chance = 1 } = {}) {
     has, prefetch, compact: false,
     request(s) { prefetch(s); return has(s) ? undefined : () => !has(s) },
   })
+  /** Landscapes that nobody had built when they were drawn. The page stands still for each. */
+  const page = [], real = worker && queue(m, page, worker)
+  if (!worker) delete landscapes.worker.build
   const card = (settings, terrain) => {
     let key = settings && fieldKey(settings)
     return {
       terrain, growing: false, budget: undefined,
       matches: (s) => fieldKey(s) === key,
       sync(s) { if (has(s) || landscapes.has(s)) key = fieldKey(s) },
-      partner: (s) => card(s, terrain),
+      show(s) { key = fieldKey(s) },
+      partner(s) { real?.read(s); return card(s, terrain) },
       clear() {}, prefetch() {}, warm() {}, stageUpload() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
     }
   }
@@ -113,7 +157,7 @@ export function launch(m, { tour, slow = 0, mouse = true, chance = 1 } = {}) {
   lab.beforeRender = shell.advanceTour
   const sliders = []
   const app = {
-    m, shell, lab, sliders,
+    m, shell, lab, sliders, page,
     get history() { return shell.edits.history },
     get base() { return shell.editable },
     get live() { return lab.live },
@@ -123,6 +167,7 @@ export function launch(m, { tour, slow = 0, mouse = true, chance = 1 } = {}) {
     /** What the page does before a picture. Glides take their steps here. */
     tick(dt) {
       stopwatch += dt
+      real?.tick(dt)
       m.clock.now += dt * 1000
       m.drawFrame()
     },
@@ -134,11 +179,15 @@ export function launch(m, { tour, slow = 0, mouse = true, chance = 1 } = {}) {
     picture(dt) {
       if (lab.waitingForScene?.()) return
       // Older versions have no `replan`.
-      if (lab.waitingForScene) lab.stage.replan?.()
+      if (lab.waitingForScene) lab.stage.replan?.(lab.settings)
       lab.waitingForScene = undefined
       shell.advanceTour(dt)
       lab.stage.warmHidden?.()
-      lab.stage.renderer?.sync?.(lab.settingsToDraw())
+      const drawn = lab.settingsToDraw(), { stage } = lab
+      if (real) {
+        real.draw(drawn, stage.renderer)
+        if (stage.blend && stage.incoming) real.draw(stage.blend.target, stage.incoming.renderer)
+      } else stage.renderer?.sync?.(drawn)
       if (!lab.sim.paused) {
         lab.sim.signalTime += Math.min(0.1, dt)
         const { blend, incoming } = lab.stage
