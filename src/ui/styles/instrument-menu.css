@@ -296,6 +296,8 @@ i {
   }
   .directory [role='option']:hover .app-icon,
   .directory:not(:has([role='option']:hover)) [data-peek] .app-icon { color: inherit; }
+  .directory:not(:has([aria-selected='true'])) [role='option']:hover .about,
+  .directory:not(:has([aria-selected='true'], [role='option']:hover)) [data-peek] .about { color: inherit; }
 }
 @container style(--desk-chrome: win3) or style(--desk-chrome: classic) {
   .directory h3 {

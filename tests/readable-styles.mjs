@@ -70,6 +70,16 @@ export const views = {
     await read(some, [['button under the mouse', morph]], morph)
     await set({ popup: null })
   },
+  // The list of apps, with the mouse on a row and before it is on any.
+  async Apps({ app, page, read }) {
+    const menu = app.locator('.utilities instrument-menu'), row = menu.locator('[role=option]').nth(3)
+    await menu.evaluate((el) => { el.view = 'list' })
+    await menu.getByRole('button', { name: 'Apps', exact: true }).click()
+    await read(some, [['app under the mouse', row.locator('.about')]], row)
+    await menu.locator('[data-peek]').waitFor()
+    await read(some, [['app in the preview', menu.locator('[data-peek] .about')]])
+    await page.keyboard.press('Escape')
+  },
 }
 
 /** tests/desktop-ink.mjs reads the toolbar and UI Settings the same way. */
