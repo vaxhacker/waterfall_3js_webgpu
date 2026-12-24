@@ -1824,6 +1824,7 @@ export async function checkExplorer(browser) {
   await views(page)
   await tagRecovery(page)
   await focusStays(page)
+  await resetKeepsFocus(page)
   await keepsItsPlace(page)
   await noKeyIsLost(page)
   await usableControls(page)
