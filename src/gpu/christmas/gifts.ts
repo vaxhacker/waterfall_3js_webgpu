@@ -1,6 +1,7 @@
 import type { XmasTheme } from '../../sim/christmas'
+import type { Settings } from '../../sim/settings'
 import { themeColors } from './baubles'
-import { cross, giftUnit, heightIn, layGifts, standReach, type Field, type Gift } from './heap'
+import { cross, giftUnit, heightIn, layGifts, reachOf, standReach, type Field, type Gift } from './heap'
 import type { XmasPart } from './parts'
 import { dice, type ChristmasTree, type Point3 } from './shape'
 import { collarOf, crests, floorOf, groundOf, groundTiles, laySkirt, press, skirtTiles, tileCells, type Skirt } from './skirt'
@@ -128,6 +129,11 @@ function heapOf(tree: ChristmasTree, foot: Foot, many: number, train: boolean): 
 /** Whether the ground around a tree carries a track for the toy train. Takes
  * several milliseconds, so ask once for each place. */
 export const carriesTrain = (tree: ChristmasTree, presents: number) => !!heapOf(tree, footOf(tree), Math.round(presents), true).track
+/** How far the presents of a tree lie from its trunk, in meters. Takes as long. */
+export function heapReach(tree: ChristmasTree, { xmasGifts, xmasTrain }: Pick<Settings, 'xmasGifts' | 'xmasTrain'>) {
+  const many = Math.round(xmasGifts)
+  return Math.max(0, ...heapOf(tree, footOf(tree), many, xmasTrain > 0).gifts.slice(0, many).map((gift) => reachOf(gift)))
+}
 
 /** The stand: what, and its measures. */
 function standRows(tree: ChristmasTree, { ground, skirt }: Foot, id: number) {
