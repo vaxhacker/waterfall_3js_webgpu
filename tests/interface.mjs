@@ -103,7 +103,8 @@ const { outputFiles } = await build({
    import {assignable} from './src/sim/modulation'
    import {schemes} from './src/sim/macro-schemes'
    import {macros} from './src/sim/macros'
-   Object.assign(window.model,{schemes,macros})
+   import {laterDefaults} from './src/sim/later-settings'
+   Object.assign(window.model,{schemes,macros,laterDefaults})
    const inspector=document.querySelector('flow-inspector')
    inspector.settings={...defaults}
    inspector.time=1
@@ -360,6 +361,7 @@ try {
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
+  await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
@@ -399,6 +401,7 @@ try {
   await (await import('./icicle-device.mjs')).checkIcicle(page)
   await (await import('./spheres-device.mjs')).checkSpheres(page)
   await (await import('./foam-device.mjs')).checkFoam(page)
+  await (await import('./short-windows.mjs')).checkShortWindows(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)

@@ -16,6 +16,7 @@ import { isPrintKey } from '../sim/print-curve'
 import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
+import { poppies, poppyKinds } from '../sim/poppies'
 import {
   themes,
   planetTypes,
@@ -90,6 +91,8 @@ export const choices = {
   altarStone: ['Shrine finish', altarStones],
   altarMark: ['Sigil', altarMarks],
   hempForm: ['Hemp appearance', hempForms],
+  poppyKind: ['Kind of poppy', poppyKinds],
+  poppyOther: ['Second poppy', poppyKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -300,6 +303,9 @@ const synonyms: Partial<Record<Field, string>> = {
   hempResin: 'cannabis trichomes resin frost sparkle gloss',
   hempFiber: 'hemp fibres fibers hairs pistils stalk',
   hempTint: 'hemp foliage palette purple plum gold',
+  ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
+    key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
+  ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -432,6 +438,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   audioGrains: ['grain', 'grains', 'granular', 'granular synth', 'grain synth', 'grain links'],
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
+  poppies: ['poppy', 'opium', 'opium poppy'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

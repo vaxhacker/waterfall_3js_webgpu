@@ -1417,6 +1417,8 @@ export class CascadeLab extends LitElement {
       if (picker) this.tourPicker = undefined
       else if (this.mixAsked) {
         const asked = this.mixAsked
+        // It can take the keyboard only once the library has closed.
+        this.requestUpdate()
         void this.updateComplete.then(() => asked.focus({ preventScroll: true }))
       } else if (this.mixPicker) void this.fader?.focusSlider()
       else this.renderRoot.querySelector<HTMLButtonElement>('.scene')?.focus({ preventScroll: true })
@@ -1488,7 +1490,7 @@ export class CascadeLab extends LitElement {
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
+      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readQuench=${this.readQuench}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
@@ -1505,16 +1507,7 @@ export class CascadeLab extends LitElement {
           this.hiddenUI=false
           this.score.showWidget()
         } else if (e.detail === 'timeline') void this.editTour()
-        else if (e.detail === 'color') {
-          this.menu(null)
-          this.hiddenUI = false
-          void this.showColor()
-        } else if (e.detail === 'mixer' || e.detail === 'input') {
-          // An open window can still be behind the scene library or Help.
-          this.menu(null)
-          this.hiddenUI = false
-          void this.showStudio(e.detail)
-        }
+        else if (e.detail === 'color' || e.detail === 'mixer' || e.detail === 'input') void this.openStudio(e.detail)
         else if (isToolApp(e.detail)) this.editTool(e.detail)
         else void this.openInstrument(e.detail)
       }}></instrument-menu>`
@@ -1743,11 +1736,20 @@ export class CascadeLab extends LitElement {
     await panel?.expand()
     return panel
   }
-  private async editTour(tour?: Tour) {
+  /** Like the other apps, it opens beside an Explorer in front. */
+  private openStudio(id: StudioId, then?: (panel: StudioWindow | null) => void) {
+    // An open window can still be behind the scene library or Help.
     this.menu(null)
     this.hiddenUI = false
-    const panel = await this.showStudio('timeline')
-    if (tour) panel?.querySelector<TourEditor>('tour-editor')?.open(tour)
+    return this.runJump(id, async () => {
+      const panel = await this.showStudio(id)
+      then?.(panel)
+    })
+  }
+  private editTour(tour?: Tour) {
+    return this.openStudio('timeline', (panel) => {
+      if (tour) panel?.querySelector<TourEditor>('tour-editor')?.open(tour)
+    })
   }
   private draftScene = (event: CustomEvent<{ index: number; scene: string }>) => {
     const editor = event.currentTarget as TourEditor
@@ -2735,7 +2737,7 @@ export class CascadeLab extends LitElement {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader}
+          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader} .ready=${lab.ready}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
@@ -2902,7 +2904,7 @@ export class CascadeLab extends LitElement {
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
