@@ -36,6 +36,7 @@ import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
 import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
+import { deer, deerChoices, type DeerKind } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -58,6 +59,7 @@ import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
 import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { waterStain } from './water-stain'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { rockSlide } from './rock-slide'
@@ -1062,6 +1064,7 @@ export const controls = {
   ...surgeRepeat.controls,
   ...palmDials.controls,
   ...mossDials.controls,
+  ...deer.controls,
   ...rockSlide.controls,
   ...lakeCliff.controls,
   ...waterStain.controls,
@@ -1128,6 +1131,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     palmPlace: PalmPlace
     mossKind: MossKind
     lichenKind: LichenKind
+    deerKind: DeerKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1139,6 +1143,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     surgePattern: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
+    /** Placed deer as one short text, see placed-deer.ts. */
+    deer: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1293,6 +1299,9 @@ export const defaults: Settings = {
   // Links and saved work count on the order of settings. New ones go last.
   ...palmDefaults,
   ...mossDefaults,
+  ...placedDeerDefaults,
+  ...deer.defaults,
+  ...deerChoices,
   ...rockSlide.defaults,
   ...lakeCliff.defaults,
   ...waterStain.defaults,

@@ -231,6 +231,21 @@ test('the shore follows the wide crest of a horseshoe and of Victoria', () => {
   assert.equal(m.fieldKey({ ...lake, fallStrength: 60 }), m.fieldKey(lake), 'a straight crest leaves the rock alone')
 })
 
+test('no part of the wall turns inside out under a wide crest', () => {
+  for (const waterfallShape of ['Horseshoe', 'Victoria']) for (const fallStrength of [50, 100]) for (const lip of [0.6, 1.05, 1.7]) {
+    for (const shape of [{}, { cliffBelly: -80, cliffShore: 45 }, { cliffBelly: 100 }, { cliffShore: -100 }]) {
+      const s = { ...lake, riverEnabled: true, waterfallShape, fallStrength, lip, ...shape }, form = m.cliffForm(s)
+      const at = (along, y) => { const p = form.spot(along), d = form.out(along, y); return [p.x + p.nx * d, p.z + p.nz * d] }
+      let folded = 0
+      for (let y = 0.15; y < 6.2; y += 0.3) for (let along = -14; along < 14; along += 0.1) {
+        const p = at(along, y), q = at(along + 0.1, y), { nx, nz } = form.spot(along + 0.05), step = (q[0] - p[0]) * nz - (q[1] - p[1]) * nx
+        if (step < -0.01) folded -= step * 0.3
+      }
+      assert.ok(folded < 0.05, `${waterfallShape} ${fallStrength}, lip ${lip}, ${JSON.stringify(shape)}: ${folded.toFixed(2)} m² of the wall inside out`)
+    }
+  }
+})
+
 test('nothing stands in front of a wall that recedes', () => {
   for (const shape of [{ cliffBelly: -90, cliffShore: 62 }, { cliffBelly: -100, cliffCaves: 100 }, { cliffBelly: 0, cliffCaves: 100 }]) {
     const s = { ...lake, ...shape, terrainSeed: 836, cliffLedges: 70 }, form = m.cliffForm(s), walls = []
