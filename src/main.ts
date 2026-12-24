@@ -111,7 +111,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { copySettings, defaults, keepBlend, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
+import { copySettings, defaults, keepBlend, type Parameter, preset, presets, settingNames, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -2283,8 +2283,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (track.active && this.fromOthers) this.sceneOwner.shared = true
     this.edits.duringTour(this.settled(lab.settings), this.settled(settings))
     if (track.active) {
-      track.take(Object.fromEntries((Object.keys(settings) as (keyof Settings)[])
-        .filter((key) => settings[key] !== lab.settings[key]).map((key) => [key, settings[key]])))
+      const change: Record<string, unknown> = {}
+      for (const key of settingNames) if (settings[key] !== lab.settings[key]) change[key] = settings[key]
+      track.take(change)
       // New rock is built first. The blend waits for it.
       if (lab.stage.renderer?.matches(settings) === false) this.waitingForMorph = landscapes.request(settings)
     }
