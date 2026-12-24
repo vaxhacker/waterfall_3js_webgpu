@@ -92,6 +92,7 @@ import {
   type Cue,
   type Follow,
   type Tour,
+  withFollow,
 } from './sim/tours'
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
@@ -689,7 +690,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const player = this.tour, picker = this.followPicker
     if (picker) this.menu(null)
     if (picker?.editor) return picker.editor.follow(tour)
-    const live = !!player && sameTour({ ...player.tour, loop: tour.loop, after: tour.after }, tour)
+    const live = !!player && sameTour(withFollow(player.tour, tour), tour)
     if (live) player.setFollow(tour)
     // Whoever changes a tour that came at random means this one time.
     if (!live || !player.atRandom) keepFollow(tour)
@@ -2612,7 +2613,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           <div class="tour-actions">
             ${tour ? tourHold(tour, this.holdTour) : nothing}
             ${tour ? html`<follow-action compact .tour=${tour.tour} @pick-next=${() => this.pickNext(tour.tour)}
-              @follow-change=${({ detail }: CustomEvent<Follow>) => this.followTour({ ...tour.tour, ...detail })}></follow-action>` : nothing}
+              @follow-change=${({ detail }: CustomEvent<Follow>) => this.followTour(withFollow(tour.tour, detail))}></follow-action>` : nothing}
             ${tour ? html`<button class="stop" aria-label="Stop tour"
               title=${`Stop ${tour.tour.name} · ${tour.position + 1} / ${tour.tour.cues.length}`}
               @click=${this.stopTour}><span class="stop-mark"></span></button>` : nothing}

@@ -1,6 +1,6 @@
 import type { Preview } from './browser'
 import { LitElement, html, type PropertyValues } from 'lit'
-import { sameTour, type Follow, type Tour } from '../sim/tours'
+import { sameTour, withFollow, type Follow, type Tour } from '../sim/tours'
 import { foundation } from './foundation'
 import { emit } from './fields'
 import { action } from './shared'
@@ -66,7 +66,7 @@ export class TourLibrary extends LitElement {
     emit(this, 'cue-tour', this.selected)
   }
   private follow(follow: Follow, tour = this.selected) {
-    this.selected = { ...tour, ...follow }
+    this.selected = withFollow(tour, follow)
     emit(this, 'follow-tour', this.selected)
   }
   private close = () => emit(this, 'dismiss', null)

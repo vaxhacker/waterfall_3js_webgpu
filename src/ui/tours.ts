@@ -39,6 +39,7 @@ import {
   type Follow,
   type Tour,
   type TourPlayer,
+  withFollow,
 } from '../sim/tours'
 import './morph'
 import { fadeChannels, transitionDefaults } from '../sim/transition'
@@ -96,7 +97,7 @@ export function savedTours(): Tour[] {
 }
 /** The same tour as Tours lists it, whatever its follow action. */
 export const findTour = (tour: Tour, saved: readonly Tour[] = savedTours()) =>
-  [...tours, ...saved].find(known => sameTour({ ...known, loop: tour.loop, after: tour.after }, tour))
+  [...tours, ...saved].find(known => sameTour(withFollow(known, tour), tour))
 /** The follow actions that someone chose for built-in tours, by name. */
 function keptFollows(): Record<string, Follow> {
   try {
@@ -109,7 +110,7 @@ function keptFollows(): Record<string, Follow> {
 /** A tour from the list with the follow action it has now. */
 export function withKeptFollow(tour: Tour): Tour {
   const kept = tours.includes(tour) ? keptFollows()[tour.name] : savedTours().find(({ name }) => name === tour.name)
-  return kept ? { ...tour, loop: kept.loop, after: kept.after } : tour
+  return kept ? withFollow(tour, kept) : tour
 }
 /** Keep the follow action of a tour in the list. One that was only opened keeps it while it plays. */
 export function keepFollow(tour: Tour) {
@@ -118,7 +119,7 @@ export function keepFollow(tour: Tour) {
   const { loop, after } = tour
   try {
     if (tours.includes(known)) localStorage.setItem(followKey, JSON.stringify({ ...keptFollows(), [tour.name]: { loop, after } }))
-    else localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), { ...known, loop, after }))
+    else localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), withFollow(known, tour)))
   } catch {
     // Private windows and full disks refuse.
   }
