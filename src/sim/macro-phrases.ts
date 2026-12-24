@@ -426,7 +426,9 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   thinice: [36, ['Thick ice', 'grow the ice until it nearly closes over the lava'], ['Thin ice', 'melt it down to a few clear icicles']],
   dimmer: [37, ['Night light', 'turn the lamp down to a small red glow'], ['Left on full', 'light the roots right up to the leaves']],
   rootStep: [34, ['Feet together', 'pull a thick bundle of roots in under the trunk'], ['Long stride', 'stand the tree wide on a few thin legs']],
-  behindFalls: [36, ['Green lamp', 'turn the lamp down and let it go green'], ['Blue lamp', 'turn it up and push it through in blue']],
-  leanIn: [37, ['After you', 'let the water slide politely round the stone'], ['Move over', 'throw the whole fall at it']],
+  rinse: [37, ['Just a lick', 'let the water slide over the sweets without a splash'], ['Proper rinse', 'throw the whole fall at them']],
+  flavors: [36, ['Vanilla', 'take the blue out of the falls'], ['Violet', 'tint the falls a strong violet']],
+  funsize: [35, ['Fun size', 'narrow the falls and shrink the sweets with them'], ['Family pack', 'widen the falls and let the sweets grow']],
+  holdup: [36, ['Back in the bag', 'take most of the light away'], ['Up to the light', 'shine a low, strong sun straight into the sweets']],
   tally: [36, ['Early days', 'leave two lines on each dull pod'], ['A long wait', 'cut six lines into each one and polish the pods']],
 }

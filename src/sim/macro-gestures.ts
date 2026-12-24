@@ -447,8 +447,10 @@ export const gestures = {
   thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceScatter', -0.25, 1.18]],
   dimmer: ['Dimmer', ['keyPower', 5.2, 1.18], ['keyHue', 24, 0.96], ['lampMist', 0.2, 1.08]],
   rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootReach', -1.4, 1.08], ['rootDensity', -0.9, 1.18]],
-  behindFalls: ['Lamp behind the falls', ['keyHue', 78, 0.96], ['sheetBeam', 1.3, 1.08], ['keyPower', 44, 1.18]],
-  leanIn: ['Lean on the stone', ['rockSpray', 0.9, 0.94], ['impactSurge', 0.62, 1.08], ['toeLift', 0.7, 1.18]],
+  rinse: ['Rinse the sweets', ['rockSpray', 0.7, 0.94], ['spray', 44, 1.08], ['impactSurge', 0.62, 1.18], ['toeLift', 0.7, 1.31]],
+  flavors: ['Flavor the water', ['zoneSheetShift', 120, 0.96], ['zoneSheetSaturation', 60, 1.08]],
+  funsize: ['Pick a size', ['fallFlare', 0.32, 0.92], ['fallWaist', 0.25, 1.08], ['fallSpread', 0.18, 1.18]],
+  holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
   tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
 } as const satisfies Record<string, Gesture>
 
