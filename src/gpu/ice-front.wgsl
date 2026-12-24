@@ -500,7 +500,9 @@ fn frontFlight(drop:f32)->vec2f{
   let lump=smoothstep(mix(-.1,.2,torn),mix(.35,.85,torn),body);
   let veil=mix(.75,.34,torn);
   let foot=1.-smoothstep(.9,1.,u)*.6;
-  let cover=sat(rim*max(lump,veil*(.5+n0)))*v.look.y*v.fall.y*foot;
+  // Each has more and less water at its own times, and the change falls with it.
+  let share=v.fall.y*(.7+.5*noise(vec2f((front.turn.z-v.st.z)*.05+seed*11.,seed*3.)));
+  let cover=sat(rim*max(lump,veil*(.5+n0)))*v.look.y*sat(share)*foot;
   if(cover<.004){discard;}
   let lit=frontSun(v.look.z,v.p.y);
   let n=normalize(v.n);
