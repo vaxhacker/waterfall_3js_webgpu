@@ -170,6 +170,7 @@ test('every palm finds dry, firm ground, clear of the falls and of the camera', 
         assert.ok(!wet(x, z), `${told}: not under the falling water`)
         assert.ok(y > 3 || !wet(x + lean[0] * height, z + lean[1] * height), `${told}: with its crown beside it`)
         assert.ok(ground > .05 && Math.abs(ground - .18 - y) < .01, `${told}: on the ground`)
+        for (const way of [.4, .7, 1]) assert.ok(terrain.at(x + lean[0] * height * way, z + lean[1] * height * way) < y + height * way, `${told}: its trunk grows into no rock`)
         assert.ok(z >= -1 || Math.abs(x - middle) >= 2.7, `${told}: beside the falls`)
         assert.ok(z >= -3 || Math.abs(x - middle) >= 4.1, `${told}: beside the river above them`)
         assert.ok(Math.hypot(x - eye[0], z - eye[1]) >= 1.8, `${told}: clear of the camera`)

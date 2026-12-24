@@ -21,6 +21,8 @@ export interface Palm {
 /** A plant with big leaves under the palms. */
 export interface Shrub { x: number; y: number; z: number; size: number; form: 0 | 1 | 2; turn: number; dice: number; leaves: number }
 
+/** How deep a trunk goes into the ground. */
+const root = .18
 type Spot = readonly [x: number, z: number]
 type Side = -1 | 1
 type Ground = { x: number; y: number; z: number }
@@ -28,6 +30,10 @@ type Ground = { x: number; y: number; z: number }
 type Stand = Ground & { toward: Spot }
 /** Where a palm would like to stand, and between which heights. */
 type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number }
+/** What sets palm number `i` apart from the others. */
+const phaseOf = (i: number) => 13.71 * i + .7
+/** Its height before any setting changes it. */
+const tallness = (i: number) => 2.8 + 1.7 * hash(phaseOf(i))
 
 /** A chain of numbers that is the same every time, whatever the settings. */
 export function dice(seed: number) {
@@ -101,14 +107,14 @@ function fallsPlan(s: Settings) {
 /** The land ends a little farther out. */
 const onLand = (at: number) => Math.max(-10.5, Math.min(10.5, at))
 /** The nearest free ground to where a palm would like to stand. */
-function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (x: number, z: number, wish: Wish) => boolean) {
+function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (site: Ground, wish: Wish) => boolean) {
   const { low = 0, high } = wish, x = onLand(wish.x), z = onLand(wish.z), bounds = poolSite(s), outward = Math.atan2(0, x - middle)
   for (let ring = 0; ring < 28; ring++) {
     const ways = ring ? Math.min(20, 6 + 2 * ring) : 1
     for (let k = 0; k < ways; k++) {
       const turn = outward + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 2 * Math.PI / ways
       const site = plantSite(terrain, x + .4 * ring * Math.cos(turn), z + .4 * ring * Math.sin(turn), 'palm', s, 1, taken, bounds, high)
-      if (!site || site.y < low || !free(site.x, site.z, wish)) continue
+      if (!site || site.y < low || !free(site, wish)) continue
       taken.push(site)
       return site
     }
@@ -172,24 +178,31 @@ function wishes(s: Settings, terrain: Terrain, view: ReturnType<typeof openingVi
   }
 }
 
-/** How far a crown usually hangs over from its foot, in metres. */
-const over = 1.1
+const around = [[0, 0], [.35, 0], [-.35, 0], [0, .35], [0, -.35]] as const
+/** Whether a trunk with its crown this far aside and up meets no rock on its way. */
+const open = (terrain: Terrain, { x, y, z }: Ground, [ax, az]: Spot, up: number) => [.4, .55, .7, .85, 1].every((way) =>
+  around.every(([dx, dz]) => terrain.at(x + way * ax + dx, z + way * az + dz) < y - root + up * way))
+
 /** Where every palm stands. `roots` are the places palms always had on the banks. */
 export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): Palm[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
   const falls = fallsPlan(s), view = openingView(s)
-  // Up on the cliff a crown is above the water.
-  const free = (x: number, z: number, { toward, low }: Wish) =>
-    !falls.near(x, z) && !view.blocked(x, z) && (!!low || !falls.under(x + over * toward[0], z + over * toward[1], .2))
-  const stand = (want: Wish): Stand | undefined => {
+  const stand = (want: Wish, i: number): Stand | undefined => {
+    // Judge a palm by its usual height and lean, or it would step aside while a slider moves.
+    const up = tallness(i)
+    const free = (site: Ground, { toward, low }: Wish) => {
+      const { x, z } = site, crown: Spot = [.3 * up * toward[0], .3 * up * toward[1]]
+      // Up on the cliff a crown is above the water.
+      return !falls.near(x, z) && !view.blocked(x, z) && open(terrain, site, crown, up) && (!!low || !falls.under(x + crown[0], z + crown[1], .2))
+    }
     const { x, z, toward } = want
     // Land without a cliff has the banks to offer.
     const site = settle(s, terrain, want, taken, free) ?? (want.low ? settle(s, terrain, { x, z, toward }, taken, free) : undefined)
-    return site && { x: site.x, y: site.y - .18, z: site.z, toward }
+    return site && { x: site.x, y: site.y - root, z: site.z, toward }
   }
   const place = () => {
     const wish = wishes(s, terrain, view, roots)
-    return Array.from({ length: count }, (_, i) => stand(wish(i)))
+    return Array.from({ length: count }, (_, i) => stand(wish(i), i))
   }
   /** Only a palm that would stand in the falls gives up the place it had. */
   const asBefore = () => {
@@ -199,18 +212,18 @@ export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): 
     })
     const wet = ({ x, z }: Stand) => falls.under(x, z, 0)
     taken.push(...places.filter((at) => at.y > -50 && !wet(at)))
-    return places.slice(0, count).map((at) => at.y < -50 ? undefined : wet(at) ? stand(at) : at)
+    return places.slice(0, count).map((at, i) => at.y < -50 ? undefined : wet(at) ? stand(at, i) : at)
   }
   const stands = palmsUnmoved(s) ? asBefore() : place()
   return stands.flatMap((stand, i) => stand ? growPalm(s, i, stand) : [])
 }
 /** Palm number `i` of a grove, on its own ground. */
 export function growPalm(s: Settings, i: number, { x, y, z, toward }: Stand): Palm {
-  const phase = 13.71 * i + .7
+  const phase = phaseOf(i)
   // Spread the second kind evenly instead of leaving it to luck.
   const kind = 100 * ((.31 + .618034 * i) % 1) < s.palmShare ? s.palmOther : s.palmKind
   const form = palmForms[kind], own = hash(phase * 1.7), plain = kind === 'Coconut'
-  const height = (2.8 + 1.7 * hash(phase)) * s.palmHeight * form.height
+  const height = tallness(i) * s.palmHeight * form.height
   // Straight kinds stand straight. A jungle palm reaches for the light.
   const bow = plain ? 1 : .45 + .8 * Math.abs(form.bend) * (.35 + own)
   const lean = s.palmLean * bow, stray = plain ? 0 : .3 * bow * s.palmLean * (2 * hash(phase * 2.9) - 1)
