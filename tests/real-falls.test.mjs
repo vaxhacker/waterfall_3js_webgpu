@@ -758,6 +758,33 @@ test('pushes keep their way when Fall direction or the time swings through rever
   }
 })
 
+test('in reverse the oldest push changes its size bit by bit, whatever swings', () => {
+  const { sin, PI, abs } = Math
+  const eight = writePattern(Array.from({ length: 8 }, (_, i) => ({ across: 20 * i - 70, moment: 12 * i })))
+  const swings = {
+    'the round from 3 to 12': (x) => ({ surgeRound: 7.5 + 4.5 * x }), 'the time from .05 to 2': (x) => ({ timeScale: 1.02 + .97 * x }),
+    'the height from 36 to 84 m': (x) => ({ realHeight: 60 + 24 * x }), 'the direction from -2 to -.5': (x) => ({ fallDirection: -1.25 + .75 * x }),
+  }
+  for (const surgePattern of [eight, '-60:0 60:4 -20:8 20:12 0:50']) for (const [name, at] of Object.entries(swings)) for (const hertz of [.1, .5, 2]) {
+    const surges = new Surges()
+    let clock = 600, before, faint = 0
+    for (let i = 0; i <= 60 * 40; i++) {
+      const s = Object.assign(Object.create(water), { surgeKind: 'Rolls', realPace: 1, surgePattern, surgeRound: 6, timeScale: 1, fallDirection: -1 }, at(sin(2 * PI * hertz * i / 60)))
+      const passed = i ? s.fallDirection * s.timeScale / 60 : 0
+      clock += passed
+      surges.advance(s, clock)
+      const step = abs(passed / surgeSeconds(s)), now = new Map(pushesOf(surges.uniforms(s, 0, clock)).map((push) => [`${push[0]} ${push[3]}`, push]))
+      for (const [key, [, flown, size]] of before ?? []) {
+        const next = now.get(key)?.[2] ?? 0
+        if (flown > step && flown < 1.5) assert.ok(abs(next - size) < .1 + 3 * step / .35, `${name} at ${hertz} Hz, ${surgePattern}: one goes from ${size.toFixed(2)} to ${next.toFixed(2)} at ${(i / 60).toFixed(2)} s`)
+        if (size < .5) faint++
+      }
+      before = now
+    }
+    if (surgePattern === eight) assert.ok(faint > 20, `${name}: there is one that dwindles`)
+  }
+})
+
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
   const surges = new Surges()
   const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))

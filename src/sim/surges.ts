@@ -46,6 +46,11 @@ function clocks(beat: Beat, turn: number, { since, pushes }: Carried): Clock[] {
   const before = oldest(pushes)
   return [clock, { turn: turnOf(beat, before), after: -Infinity, until: leftAt(beat, before) }]
 }
+/** The i-th push of the pattern in that round, wherever it is at this turn. */
+const pushAt = ({ pushes, round: length, own }: Beat, turn: number, i: number, round: number): Repeating => {
+  const { across, moment } = pushes[i]!
+  return { across: across / 100, round, nth: nthAt(pushes, i), flown: (turn - moment / 100 - round) * length / own, seed: Math.abs(round * 31 + i * 97 + 53) % 512 }
+}
 /** Whether a push leaves in that round. A shorter round gives some a later
  * moment. One that had left before the change does not leave again then, and
  * none follows too soon on those that had. */
@@ -61,26 +66,24 @@ const leaves = ({ pushes, round: length, own, speed }: Beat, before: readonly Re
  * change. */
 function repeating(beat: Beat, now: number, carried: Carried) {
   const { pushes, round: length, own } = beat, { pushes: before } = carried, list = [...before]
-  for (const { turn, after, until } of clocks(beat, now, carried)) pushes.forEach(({ across, moment }, i) => {
+  for (const { turn, after, until } of clocks(beat, now, carried)) pushes.forEach(({ moment }, i) => {
     for (let round = Math.floor(Math.min(turn, until) - moment / 100); round + moment / 100 > after; round--) {
-      const flown = (turn - moment / 100 - round) * length / own
-      if (flown > last + length / own) break
-      if (flown > 0 && round + moment / 100 < until && leaves(beat, before, turn, i, round))
-        list.push({ across: across / 100, round, nth: nthAt(pushes, i), flown, seed: Math.abs(round * 31 + i * 97 + 53) % 512 })
+      const push = pushAt(beat, turn, i, round)
+      if (push.flown > last + length / own) break
+      if (push.flown > 0 && round + moment / 100 < until && leaves(beat, before, turn, i, round)) list.push(push)
     }
   })
   return list
 }
-/** Flights until the next one leaves, in reverse as if the water fell again. */
+/** The next one to leave, in reverse as if the water fell again. */
 function nextOne(beat: Beat, now: number, carried: Carried) {
-  const { pushes, round: length, own } = beat, { pushes: before } = carried
-  const waits = before.filter(({ flown }) => flown <= 0).map(({ flown }) => -flown)
+  const { pushes } = beat, { pushes: before } = carried, waiting = before.filter(({ flown }) => flown <= 0)
   for (const { turn, after, until } of clocks(beat, now, carried)) pushes.forEach(({ moment }, i) => {
     let round = Math.ceil(Math.max(turn, after) - moment / 100)
     while (round + moment / 100 <= after || round + moment / 100 < until && !leaves(beat, before, turn, i, round)) round++
-    if (round + moment / 100 < until) waits.push((round - turn + moment / 100) * length / own)
+    if (round + moment / 100 < until) waiting.push(pushAt(beat, turn, i, round))
   })
-  return Math.min(...waits)
+  return oldest(waiting)
 }
 
 /** Heavy pushes of water sent over the lip by hand. Each remembers when it
@@ -142,16 +145,19 @@ export class Surges {
    * time from now on, those in the air would jump. They fall on from where they
    * were instead, and the clock has only the later ones. */
   private carry(beat: Beat, passed: number): Carried & { turn: number } {
-    const { beat: before, carried } = this
-    let { turn } = this
+    const { beat: before, turn, carried } = this
     // Pushes that are put somewhere else show there at once.
-    if (!before || before.text !== beat.text && !samePlaces(before, beat)) return { ...nothing, turn }
+    if (!before?.pushes.length || before.text !== beat.text && !samePlaces(before, beat)) return { ...nothing, turn }
     if (before.round === beat.round && before.own === beat.own && before.speed === beat.speed) return { ...before.text === beat.text ? carried : nothing, turn }
-    const all = repeating(before, turn, carried), air = all.filter(({ flown }) => flown > 0)
-    // In reverse the clock keeps to the push that is the next over the lip.
-    if (air.length && passed < 0) turn = turnOf(beat, air.reduce((a, b) => b.flown < a.flown ? b : a))
-    // It brings those that are over the lip already.
-    return { turn, since: turn, pushes: all.filter((push) => push.flown > 0 || leftAt(beat, push) <= turn) }
+    const all = repeating(before, turn, carried)
+    if (passed < 0) {
+      // In reverse the last one that went over the lip stays the next. The clock
+      // keeps to it, and has only those that come after it.
+      const next = nextOne(before, turn, carried), since = leftAt(beat, next)
+      return { turn: turnOf(beat, next), since, pushes: [...new Set([...all, next])].filter((push) => push.flown > 0 || leftAt(beat, push) <= since) }
+    }
+    // When the water falls again, it comes down first.
+    return { turn, since: Math.max(turn, ...all.filter(({ flown }) => flown <= 0).map((push) => leftAt(beat, push))), pushes: all }
   }
   /** Fronts that follow each other too fast at one place flicker. So a second
    * push within `apart` flights waits for its turn, and while one waits there
@@ -201,7 +207,7 @@ export class Surges {
     const size = Math.max(.5, Math.min(2, surgeSize))
     for (const { across, flown, seed } of repeating(beat, turn, carried)) if (flown > 0 && flown <= last) list.push([across, flown, size, seed])
     list.sort((a, b) => b[1] - a[1]).splice(0, list.length - Surges.most)
-    this.fadeOldest(list, nextOne(beat, turn, carried))
+    this.fadeOldest(list, -nextOne(beat, turn, carried).flown)
     return list
   }
   /** The next push of the pattern takes the place of the oldest. On tall falls
