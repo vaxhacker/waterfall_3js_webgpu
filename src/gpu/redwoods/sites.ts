@@ -89,7 +89,7 @@ const amongSequoias = (near: boolean, one: number, two: number) =>
 function sprouts({ x, z }: Spot, random: () => number): Spot[] {
   const count = 4 + Math.floor(3 * random()), first = 2 * Math.PI * random()
   const ring = Array.from({ length: count }, (_, k): Spot => {
-    const turn = first + (k + .5 * (random() - .5)) * 2 * Math.PI / count, away = 2.7 + 1.1 * random()
+    const turn = first + (k + .3 * (random() - .5)) * 2 * Math.PI / count, away = 3.2 + .8 * random()
     return { x: x + Math.cos(turn) * away, z: z + Math.sin(turn) * away, girth: .45 + .4 * random(), tall: .78 + .22 * random(), family: 'sprout' }
   })
   return [{ x, z, girth: .8, tall: 1, family: 'stump' }, ...ring]
@@ -160,7 +160,9 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     }
     if (best > 40) return
     const [thick, tall] = !young ? [1, 1] as const : (sequoia ? amongSequoias : amongCoast)(order < most + saplings, random(), random())
-    const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * thick), height = s.redwoodHeight * spot.tall * tall
+    // A stump and the trunks around it keep clear of each other at any girth.
+    const widest = spot.family === 'stump' ? 2 : spot.family ? 1.1 : Infinity
+    const radius = Math.max(.14, Math.min(widest, .5 * s.redwoodGirth * spot.girth * thick)), height = s.redwoodHeight * spot.tall * tall
     const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
     const y = land(x, z)
     // A trunk rises straight from ground that is not. Its foot follows the slope.
@@ -182,8 +184,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       ground: ring.map((h) => Math.max(-1.7, Math.min(1.7, h - level))),
     }
     if (spot.family !== 'stump') return tree
-    // Never so wide that it reaches the ring, whatever the girth.
-    return { ...tree, wood: 'stump', radius: Math.min(2, .5 * s.redwoodGirth * spot.girth), height: s.redwoodHeight, length: 1.1 + 2.2 * random(), broken: true, bend: 0 }
+    return { ...tree, wood: 'stump', radius: Math.min(widest, .5 * s.redwoodGirth * spot.girth), height: s.redwoodHeight, length: 1.1 + 2.2 * random(), broken: true, bend: 0 }
   }
   const young = most + Math.round(fillers * Math.min(1, .15 + count / most))
   for (const [i, spot] of spots(s).entries()) {
