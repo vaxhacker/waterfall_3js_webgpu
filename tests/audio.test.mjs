@@ -27,7 +27,6 @@ const { outputFiles } = await build({
       export { watchMeter } from './src/sim/worklet-meter'
       export { PulseClock } from './src/sim/pulse-clock'
       export { moveFader, SoundMixer } from './src/sim/sound-morph'
-      export { defaults as sceneDefaults } from './src/sim/settings'
       export { createRainmaker } from './src/sim/rainmaker'
       export { createSankyoku } from './src/sim/sankyoku'
       export * from './src/sim/audio-nodes'
@@ -58,6 +57,10 @@ const { outputFiles } = await build({
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+// Apart from the sound, whose bundle is loaded many times into one page: the
+// settings bring Three.js along, and it warns when it is there twice.
+const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
+const { defaults: sceneDefaults } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
 equalizerTests(model)
@@ -486,7 +489,7 @@ test('listening to one channel lasts through a blend of two scenes with the same
   const heard = []
   const desk = Object.create(model.SoundMixer.prototype)
   Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
-  const same = { ...model.sceneDefaults }
+  const same = { ...sceneDefaults }
   const mix = (b) => ({ side: 'A', reverse: false, position: 0.4, slot: (side) => ({ settings: side === 'A' ? same : b }) })
   const stop = desk.monitor('Birds')
   for (let i = 0; i < 3; i++) desk.scrub(mix({ ...same, hue: same.hue + 20 }))
