@@ -201,7 +201,7 @@ function pelt(form: HeadForm, season: 0 | 1) {
     // Outwards from the bare nose: a dark ring, a white band, then the cheek. Over the bridge there is no white.
     const beside = smooth(3, 12, x - 0.4 * max(0, p.y)), past = back - 16 - 0.3 * max(0, p.y + 6)
     color = blend(color, c.noseRing, (1 - smooth(6, 12, past)) * (1 - chin))
-    color = blend(color, c.chin, band * beside * (0.5 + 0.4 * smooth(-14, 2, p.y)) * smooth(6, 12, past) * (1 - smooth(13, 25, past)))
+    color = blend(color, c.chin, band * beside * (0.42 + 0.38 * smooth(-14, 2, p.y)) * smooth(6, 12, past) * (1 - smooth(13, 25, past)))
     const spot = exp(-(((back - 41) / 9) ** 2) - ((p.y + 34) / 5) ** 2) * smooth(8, 16, x)
     color = blend(color, [0.13, 0.1, 0.085], lipSpot * clamp(1.25 * spot))
     // A pale ring around the eye, widest above and behind it.
@@ -275,13 +275,13 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
   function bare(p: Vector3, u: number, v: number) {
     const x = abs(p.x)
     const pad = smooth(-1.4, 1.4, (curve(form.nose.pad, p.y) - x) / broad) * smooth(-1.6, 1.6, (p.z - form.nose.back) / broad - 0.012 * (x / broad) ** 2 + 8 * smooth(-6, -20, p.y / broad))
-    const lip = (1 - smooth(form.mouth - 0.2, form.mouth + 0.25, u)) * (1 - smooth(0.12, 0.34, abs(v - lips)))
+    const thin = mix(1, 0.4, smooth(form.mouth - 3, form.mouth, u))
+    const lip = (1 - smooth(form.mouth - 0.3, form.mouth + 0.15, u)) * (1 - smooth(0.07 * thin, 0.26 * thin, abs(v - lips)))
     return max(pad, lip)
   }
   function skullSite(u: number, v: number): Required<Site> {
     const p = skin(u, v), e = 0.03
     const flow = skin(min(lastRow, u + e), v).sub(skin(max(0, u - e), v))
-    const across = skin(u, min(lastPoint, v + e)).distanceTo(skin(u, max(0, v - e)))
     // Fur grows from the nose back, and leans away from the middle line on the forehead.
     flow.normalize()
     const naked = bare(p, u, v)
@@ -289,7 +289,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
     return {
       p, flow, part: lower ? part.jaw : part.skull, stuff: naked > 0.5 ? stuff.leather : stuff.fur, share: lower ? jawShare(u, v) : 0,
       sky: 1 - 0.45 * exp(-(((v - lips) / 0.12) ** 2)) * (1 - smooth(form.mouth - 0.2, form.mouth + 0.4, u)) - 0.3 * smooth(6.6, 9, v),
-      cover: 1 - naked, uv: [300 - p.z + 0.3 * p.y, (v * across) / (2 * e)], dye: undefined,
+      cover: 1 - naked, uv: [300 - p.z + 0.3 * p.y, 12 * broad * v], dye: undefined,
     }
   }
 

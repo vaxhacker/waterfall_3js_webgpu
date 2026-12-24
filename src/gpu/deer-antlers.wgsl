@@ -2,8 +2,8 @@
 fn deerStalk(s:DeerSpot)->DeerPaint{
   let look=herd.looks[s.id];
   let kind=u32(look.who.x);
-  let summer=array<vec3f,3>(vec3f(.214,.098,.050),vec3f(.186,.084,.040),vec3f(.189,.089,.042))[kind];
-  let winter=array<vec3f,3>(vec3f(.122,.089,.061),vec3f(.114,.084,.061),vec3f(.114,.084,.063))[kind];
+  let summer=array<vec3f,3>(vec3f(.205,.116,.070),vec3f(.196,.104,.060),vec3f(.215,.125,.068))[kind];
+  let winter=array<vec3f,3>(vec3f(.140,.109,.080),vec3f(.130,.100,.072),vec3f(.145,.113,.085))[kind];
   let brow=mix(summer,winter,look.coat.x);
   return DeerPaint(deerDye(s.id,brow),s.n,.62,s.skin.x,.35,vec3f(0.),1.,0.);
 }

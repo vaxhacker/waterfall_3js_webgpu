@@ -142,10 +142,12 @@ interface Build {
   /** Size of the eyes beside hers. */
   eye: number
   iris: number
-  ear: { length: number; width: number; base: number; axis?: Point }
+  /** `at` is a place on her skull. Under antlers the ears sit lower and further back. */
+  ear: { length: number; width: number; base: number; axis?: Point; at?: Point }
   coat: Partial<Coat>
 }
 
+const underAntlers: Point = [44, 36, 0]
 const redCoat: Partial<Coat> = {
   cheek: [0x745b49, 0x63584d], forehead: [0x6e4a33, 0x564a3f], bridge: [0x5d5049, 0x524b45], crown: [0x5a3d2a, 0x453a31],
   throat: [0x9c8a77, 0x8d8275], chin: [0xb3aca1, 0xaea89f], eyeRing: [0x9a8a78, 0x8f8678], earBack: [0x7a6350, 0x6a6057], band: 0.12, lipSpot: 0.35,
@@ -161,7 +163,7 @@ const builds: Record<Animal['kind'], Record<Animal['role'], Build | undefined>> 
     male: {
       along: [[0, 0], [107, 117], [215, 235], [295, 320]], above: [[0, 1.12], [107, 1.1], [165, 1.1], [225, 1.15], [290, 1.14]],
       below: [[0, 1.12], [75, 1.18], [165, 1.15], [225, 1.14], [290, 1.14]], wide: [[0, 1.1], [60, 1.17], [107, 1.17], [165, 1.16], [225, 1.17], [290, 1.17]],
-      eye: 1.04, iris: 0.15, ear: { length: 165, width: 44, base: 20 }, coat: {},
+      eye: 1.04, iris: 0.15, ear: { length: 165, width: 44, base: 20, axis: [0.93, 0.2, -0.3], at: underAntlers }, coat: {},
     },
     female: undefined,
     // A high, round brow over a short, fine muzzle, and eyes nearly as large as hers.
@@ -176,7 +178,7 @@ const builds: Record<Animal['kind'], Record<Animal['role'], Build | undefined>> 
     male: {
       along: [[0, 0], [107, 153], [215, 326], [295, 446]], above: [[0, 1.48], [50, 1.5], [107, 1.46], [165, 1.42], [225, 1.52], [290, 1.62]],
       below: [[0, 1.5], [75, 1.54], [165, 1.44], [225, 1.42], [290, 1.55]], wide: [[0, 1.48], [60, 1.52], [107, 1.5], [165, 1.4], [225, 1.46], [290, 1.66]],
-      eye: 1.18, iris: 0.75, ear: { length: 205, width: 52, base: 27, axis: [0.78, 0.6, -0.26] }, coat: redCoat,
+      eye: 1.18, iris: 0.75, ear: { length: 205, width: 52, base: 26, axis: [0.93, 0.24, -0.3], at: underAntlers }, coat: redCoat,
     },
     female: {
       along: [[0, 0], [107, 133], [215, 283], [295, 386]], above: [[0, 1.25], [50, 1.22], [107, 1.18], [165, 1.2], [225, 1.28], [290, 1.36]],
@@ -194,7 +196,7 @@ const builds: Record<Animal['kind'], Record<Animal['role'], Build | undefined>> 
     male: {
       along: [[0, 0], [107, 109], [215, 211], [295, 291]], above: [[0, 1], [50, 1.07], [107, 1.07], [165, 0.99], [225, 0.93], [290, 0.92]],
       below: [[0, 1], [75, 1.06], [165, 0.98], [225, 0.9], [290, 0.92]], wide: [[0, 1], [60, 1.09], [107, 1.09], [165, 0.98], [225, 0.9], [290, 0.92]],
-      eye: 1, iris: 0.35, ear: { length: 132, width: 39, base: 19 }, coat: fallowCoat,
+      eye: 1, iris: 0.35, ear: { length: 132, width: 39, base: 18, axis: [0.94, 0.16, -0.3], at: underAntlers }, coat: fallowCoat,
     },
     female: {
       along: [[0, 0], [107, 98], [215, 189], [295, 261]], above: [[0, 0.88], [50, 0.95], [107, 0.94], [165, 0.85], [225, 0.8], [290, 0.8]],
@@ -239,7 +241,7 @@ function bend(plain: HeadForm, { along, above, below, wide, eye, iris, ear, coat
       at: point(nose.at), axis: nose.axis, length: nose.length * broad, height: nose.height * broad, back: run(along, nose.back),
       pad: nose.pad.map(([y, half]) => [y * curve(y > 0 ? above : below, tip), half * broad]),
     },
-    ear: { at: point(plain.ear.at), axis: ear.axis ?? plain.ear.axis, face: plain.ear.face, length: ear.length, width: ear.width, base: ear.base },
+    ear: { at: point(ear.at ?? plain.ear.at), axis: ear.axis ?? plain.ear.axis, face: plain.ear.face, length: ear.length, width: ear.width, base: ear.base },
     coat: { ...plain.coat, ...coat },
     from: {
       plain,
@@ -269,11 +271,11 @@ function joinNeck(net: HeadForm['net'], { ring, skull }: Rig): Point[][] {
   const ahead = (p: Vector3) => p.clone().sub(middle).dot(axis)
   const rows = net.slice(0, -1).map((row, i) => row.map((point) => {
     const p = new Vector3(...point), far = ahead(p)
-    if (i < net.length - 5 || far > 30 * size) return p
+    if (i < net.length - 6 || far > 60 * size) return p
     const flat = p.clone().sub(middle).addScaledVector(axis, -far), high = flat.dot(up)
     const skin = oval(max(0, far), Math.atan2(flat.x / ring.wide, high / (high > 0 ? ring.nape : ring.throat)))
     const inside = flat.length() < skin.clone().sub(middle).addScaledVector(axis, -max(0, far)).length()
-    return inside ? p.lerp(skin, min(1, max(0, (30 * size - far) / (14 * size)))) : p
+    return inside ? p.lerp(skin, min(1, max(0, (60 * size - far) / (36 * size)))) : p
   }))
   const before = rows.at(-1)!, end = before.map((_, k) => oval(0, (k * Math.PI) / last))
   const between = before.map((p, k) => oval(min(14 * size, 0.5 * max(0, ahead(p))), (k * Math.PI) / last))

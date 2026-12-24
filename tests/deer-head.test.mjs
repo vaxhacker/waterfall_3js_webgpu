@@ -66,7 +66,7 @@ for (const animal of animals)
 
 test('a curve keeps its last value past its end', () => {
   const line = [[0, 3], [10, 7], [20, 9]]
-  assert.deepEqual([-5, 0, 10, 20, 20.5].map((x) => m.curve(line, x)), [3, 3, 7, 9, 9])
+  for (const [x, y] of [[-5, 3], [0, 3], [10, 7], [20, 9], [20.5, 9]]) assert.ok(Math.abs(m.curve(line, x) - y) < 1e-9, `${m.curve(line, x)} at ${x}`)
 })
 
 test('a fawn is no small doe, and a stag no large one', () => {
@@ -138,4 +138,17 @@ for (const kind of m.deerKinds)
     assert.ok(Math.abs(left - right) > 1e-4 && Math.abs(left / right - 1) < 0.15, `${left} and ${right}`)
     assert.notEqual(left, reachOf(grow(stag, 1, 0.8), (p) => p[0]))
     assert.ok(grow(stag, 1, 0.3, 3).indices.length < 0.1 * grow(stag, 1, 0.3, 0).indices.length)
+  })
+
+for (const kind of m.deerKinds)
+  test(`the antlers stand clear of the ears: ${kind}`, () => {
+    const stag = { kind, role: 'male' }, atlas = m.rigOf(stag).at.head
+    const { view, count, at } = read(m.deerHead(m.headForm(stag), 1, 0), 48), ears = []
+    // The outer half of an ear, on the side of the left antler.
+    for (let i = 0; i < count; i++) if (view.getUint8(48 * i + 28) === 1 && view.getUint8(48 * i + 30) > 110 && at(i)[0] > 0) ears.push(at(i))
+    for (const age of [0.3, 1]) {
+      const horn = grow(stag, age), points = Array.from({ length: horn.count }, (_, i) => minus(horn.at(i), atlas)).filter(([x]) => x > 0)
+      const gap = Math.min(...points.map((p) => Math.min(...ears.map((ear) => Math.hypot(...minus(p, ear))))))
+      assert.ok(ears.length && gap > 0.003, `${gap} m at age ${age}`)
+    }
   })
