@@ -1,7 +1,7 @@
 // The moving pool and floating props share the same analytic wake height.
-fn plungeRing(delta:vec2f,feed:f32,t:f32)->f32{
+fn plungeRing(delta:vec2f,feed:f32)->f32{
   let impact=length(delta*vec2f(1.17,g.impactAxis.z));
-  return g.wakeSize.x*(1.-g.ice.x)*sin((impact*8.-t*g.waves.y*6.5*g.wakeSize.y)/g.wakeSize.w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
+  return g.wakeSize.x*(1.-g.ice.x)*sin(impact*8./g.wakeSize.w-g.poolPlaces[3].w)*exp(-impact*0.65/g.wakeSize.z)*feed*.009*sat(abs(g.cascadePhase.z)*5.);
 }
 // A frog presses a trough behind an expanding crest. Both pool vertices
 // and the floating leaf sample the height and its analytic xz gradient.
@@ -70,7 +70,19 @@ fn pondHue(angle:f32)->vec3f{
 fn frogLength(seed:f32)->f32{
   return g.pondFrog.x*(.91+.19*hash(35.*seed));
 }
-// Fine wrinkles of the pool, shared with the flames that ride its crust.
+// The patterns that every pixel of the pool looks up. As for the falls in common.wgsl,
+// the processor hands over how far the current has carried each of them. What only
+// few pools have starts from the wrinkles and scales them by one or two decimals.
+const WRINKLES=0u; const CROSS_WRINKLES=1u; const CHURN=2u; const BUBBLING=3u; const RAFTS=4u; const FOAM_CELLS=5u; const GLINTS=6u;
+fn onCurrent(p:vec2f,pattern:u32)->vec2f{
+  let pair=g.poolPlaces[pattern/2u];
+  return p+select(pair.xy,pair.zw,(pattern&1u)==1u);
+}
+// Fine wrinkles of the pool, and a second train of them across the first. The flames
+// on lava ride its crust, so they count them the same way. In quarters of a metre.
 fn ripples(p:vec2f)->f32 {
   return noise(p)*0.57+noise(p*2.3+11.2)*0.27+noise(p*5.1)*0.16;
+}
+fn poolWrinkles(at:vec2f)->vec2f{
+  return vec2f(ripples(onCurrent(at,WRINKLES)),ripples(onCurrent(at.yx*1.3,CROSS_WRINKLES)))-.5;
 }

@@ -80,7 +80,7 @@ export interface Reading {
 
 // A cross-section through world z=0 of all four GPU swell components.
 // Dynamic wave-grid displacement and local impacts are additional terms.
-export const swellAt = (x: number, t: number, s: Settings) => swellSum(swellTerms(s, t, x))
+export const swellAt = (x: number, t: number, s: Settings, apart?: readonly number[]) => swellSum(swellTerms(s, t, x, 0, apart))
 
 export function equations(
   s: Settings,
@@ -90,6 +90,7 @@ export function equations(
   signalTime = t,
   audioTick?: number,
   targetDistance?: number,
+  swell?: readonly number[],
 ) {
   const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<Topic, Reading[]>
   const section =
@@ -123,7 +124,7 @@ export function equations(
     (0.74 * Math.sqrt(s.gravity * s.waveK) * s.travel * s.fluidity * s.pi) / Math.PI,
     'rad/s',
   )
-  waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s) * 100, 'cm')
+  waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s, swell) * 100, 'cm')
   const gated = worksRunning(s)
   if (floodActive(s)) {
     if (gated) {
