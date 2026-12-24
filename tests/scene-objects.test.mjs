@@ -7,6 +7,7 @@ import { objectSlot, setup, standing } from './gpu-commands.mjs'
 const asks = {
   'placed rocks': { rocks: '2BA' },
   'tree roots': { mangroves: 6 },
+  'ice cone': { freeze: 60, airTemp: -10, iceColumn: 1, iceCone: 0.6, iceSeeps: 0.5 },
   poppies: { poppies: 50 },
   'palm grove': { palms: 6, palmKind: 'Royal', palmShade: 0.5 },
 }
@@ -38,7 +39,7 @@ test('every object is in both orders once, and has a line in this file', () => {
 for (const [id, patch] of Object.entries(asks)) {
   test(`${id}: nothing at first, then drawn with a shadow, and freed`, async () => {
     const { s, device, renderer, frame } = still()
-    const { kind } = objectSlot(renderer, id)
+    const { kind, passes } = objectSlot(renderer, id)
     const plain = frame()
     assert.equal(standing(renderer, id), undefined)
     const before = device.log.live
@@ -50,9 +51,9 @@ for (const [id, patch] of Object.entries(asks)) {
     const owned = standing(renderer, id)
     assert.ok(owned)
     assert.ok(device.log.live > before)
-    if (kind.passes) {
-      assert.ok(drawn.has(kind.passes.vertex) && drawn.has(kind.passes.sun), [...drawn].join())
-      assert.ok(!plain.has(kind.passes.vertex) && !plain.has(kind.passes.sun))
+    for (const { vertex, sun } of passes) {
+      assert.ok(drawn.has(vertex) && drawn.has(sun), [...drawn].join())
+      assert.ok(!plain.has(vertex) && !plain.has(sun))
     }
 
     // Nothing moves in the next frame, so the sun is not asked again.
@@ -60,7 +61,7 @@ for (const [id, patch] of Object.entries(asks)) {
     const again = frame(patch)
     assert.equal(standing(renderer, id), owned)
     assert.equal(renderer.objects.revision, settled)
-    assert.ok(!kind.passes || !again.has(kind.passes.sun))
+    for (const { sun } of passes) assert.ok(!again.has(sun))
 
     frame()
     const kept = !!kind.keeps?.(s)

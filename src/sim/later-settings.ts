@@ -1,20 +1,14 @@
+/**
+ * Settings that came after scenes were being shared, with the values that
+ * older links and files get for them.
+ */
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
-import { deer, deerChoices } from './deer'
-import { iceCone } from './ice-cone'
 import { insertDefaults } from './insert-design'
 import { mixerDefaults } from './mixer'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
 import { groupDefaults } from './setting-groups'
-import { lakeCliff } from './lake-cliff'
-import { mossDefaults } from './moss'
-import { placedDeerDefaults } from './placed-deer'
-import { placedTreesDefaults } from './placed-trees'
-import { xmas, xmasChoices } from './christmas'
-import { redwoodChoices, redwoods } from './redwoods'
-import { rockSlide } from './rock-slide'
-import { waterStain } from './water-stain'
 import { wf2080 } from './wf2080-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
@@ -35,17 +29,4 @@ export const laterDefaults = {
   ...strip('Wf2080'),
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
-  ...mossDefaults,
-  ...placedDeerDefaults,
-  ...deer.defaults,
-  ...deerChoices,
-  ...rockSlide.defaults,
-  ...lakeCliff.defaults,
-  ...waterStain.defaults,
-  ...iceCone.defaults,
-  ...redwoods.defaults,
-  ...redwoodChoices,
-  ...placedTreesDefaults,
-  ...xmas.defaults,
-  ...xmasChoices,
 }

@@ -61,7 +61,6 @@ import bambooEdgesShader from './bamboo-edges.wgsl'
 import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
-import iceConeShader from './ice-cone.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import whiteWater from './white-water.wgsl'
@@ -352,11 +351,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
-  let frozen: ShaderSource | undefined
-  function frozenModule() {
-    frozen ??= shader('Ice column', snowLight, iceConeShader)
-    return frozen
-  }
   let mosses: ShaderSource | undefined
   function mossModule() {
     mosses ??= shader('Moss and lichen', ...landscape, slideWaterShader, mossSkin, mossShader, lichenShader, strandShader)
@@ -616,27 +610,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'hempSun', buffers: [geo] },
       fragment: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'fanCutout', targets: [] },
     }),
-    icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { vertices: [instanceLayout], depth: 'write', extra: objectFrame }),
-    iceGround: () => descriptor(frozenModule(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: objectFrame }),
-    iceShell: () => descriptor(frozenModule(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: objectFrame }),
-    iceShellShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Ice column sun shadow',
-      layout: layout(sunFrame, objectFrame),
-      vertex: { module: frozenModule().module('iceShellSun'), entryPoint: 'iceShellSun', buffers: [] },
-    }),
-    icicleShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Icicle sun shadow',
-      layout: layout(sunFrame, objectFrame),
-      vertex: { module: frozenModule().module('icicleSun'), entryPoint: 'icicleSun', buffers: [instanceLayout] },
-    }),
-    iceGroundShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Frozen spray sun shadow',
-      layout: layout(sunFrame, objectFrame),
-      vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
-    }),
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
@@ -873,24 +846,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     objectFrame,
     sunFrame,
-    get icicles() {
-      return effect('icicles')
-    },
-    get iceGround() {
-      return effect('iceGround')
-    },
-    get iceShell() {
-      return effect('iceShell')
-    },
-    get iceShellShadow() {
-      return effect('iceShellShadow')
-    },
-    get icicleShadow() {
-      return effect('icicleShadow')
-    },
-    get iceGroundShadow() {
-      return effect('iceGroundShadow')
-    },
     mossFrame,
     strandFrame,
     strandSteps,

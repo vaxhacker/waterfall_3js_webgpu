@@ -71,12 +71,12 @@ import { hasLakeCliff } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
-import { objectsMove, SceneObjects, sceneObjects } from './scene-objects'
+import { objectsMove, passesOf, SceneObjects, sceneObjects } from './scene-objects'
+import { iceConeObject } from './ice-cone-object'
 import { palmGroveObject } from './palm-grove-object'
 import { placedRockObject } from './placed-rock-object'
 import { poppyObject } from './poppy-object'
 import { treeRootObject } from './tree-root-object'
-import { IceConeDraw } from './ice-cone'
 import { hasIceCone } from '../sim/ice-cone'
 import { redwoodsGrow } from '../sim/redwoods'
 import { MossCoat, coatPlants, coatSupports, strandsGrow } from './moss-coat'
@@ -347,7 +347,6 @@ export class Renderer {
   private fireMap?: FireMap
   /** What stands in the scene with buffers of its own. */
   private readonly objects: SceneObjects
-  private iceCone?: IceConeDraw
   private moss?: MossCoat
   /** The deer, while a scene has any. */
   deer?: DeerHerd
@@ -529,6 +528,7 @@ export class Renderer {
         land: this.land,
         terrain: this.terrain,
         rocks: undefined,
+        level: 0,
         palms: this.roots,
         // How fine and how soon
         detail: 0,
@@ -704,10 +704,10 @@ export class Renderer {
       p.warm('shadow')
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
-      for (const kind of sceneObjects) if (kind.passes && kind.grows(s)) p.warmObjectSun(kind.passes)
+      for (const kind of sceneObjects) if (kind.grows(s)) for (const own of passesOf(kind)) p.warmObjectSun(own)
       if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
-    for (const kind of sceneObjects) if (kind.passes && kind.grows(s)) p.warmObject(kind.passes, shaped)
+    for (const kind of sceneObjects) if (kind.grows(s)) for (const own of passesOf(kind)) p.warmObject(own, shaped)
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)
@@ -726,10 +726,6 @@ export class Renderer {
       p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
     if (s.freeze > 0) p.warm('ice', shaped)
-    if (hasIceCone(s)) {
-      for (const key of ['icicles', 'iceGround', 'iceShell'] as const) p.warm(key, shaped)
-      if (!edit && s.shadows) for (const key of ['icicleShadow', 'iceGroundShadow', 'iceShellShadow'] as const) p.warm(key)
-    }
     if (s.barrelCount > 0) p.warm('barrels', shaped)
     if (s.outfallCount > 0) p.warm('outfalls', shaped)
     if (s.shardCount > 0) {
@@ -1152,7 +1148,6 @@ export class Renderer {
     this.fireMap?.destroy()
     this.mist?.destroy()
     this.objects.destroy()
-    this.iceCone?.destroy()
     this.moss?.destroy()
     this.deer?.destroy()
     this.redwoods?.destroy()
@@ -1563,9 +1558,10 @@ export class Renderer {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
+    // Only boulders and ice ask how far the pool stands above its normal height.
+    const level = this.rocks || hasIceCone(s) ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
     // Boulders follow the pool. A scene without them keeps its contact.
-    const level = this.rocks ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
-    const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
+    const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, this.rocks ? level : 0)
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
     const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : '', wantsStain = stainActive(s)
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
@@ -1672,15 +1668,13 @@ export class Renderer {
     frame.land = this.land
     frame.terrain = this.terrain
     frame.rocks = this.rocks
+    frame.level = level
     frame.detail = q
     frame.finish = wait
     frame.flooded = this.flooded
     frame.parted = parted
     objects.plant(shows)
     const { replaced } = objects
-    if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.objectFrame)
-    this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q)
-    const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     // Each plant has passes of its own, so each waits for them alone.
     const coats = coatPlants(s)
     const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, coats.includes(plant), `${coatSupports(s)}`))
@@ -1784,7 +1778,7 @@ export class Renderer {
     if (pondActive(s)) {
       this.pond ??= new PondLayout()
       habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
-      if (iceCone) habitat = iceCone.thin(habitat)
+      habitat = objects.drawn(iceConeObject)?.thin(habitat) ?? habitat
     }
     const planted = s.foliage && this.terrain.branches?.length
     if (planted) this.branches ??= new BranchDraw()
@@ -1927,7 +1921,6 @@ export class Renderer {
         s.vineFruit,
         branches?.revision,
         objects.revision,
-        iceCone?.revision,
         deer?.revision,
         redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark, shaded].join(),
         christmas?.revision,
@@ -2050,10 +2043,6 @@ export class Renderer {
       }
       this.bankVertices(pass, count, density, start)
       objects.drawSun(pass)
-      if (iceCone) {
-        pass.setBindGroup(0, objects.sunView)
-        iceCone.draw(pass, () => p.icicleShadow, () => p.iceGroundShadow, () => p.iceShellShadow)
-      }
       if (deer) {
         pass.setBindGroup(0, objects.sunView)
         deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
@@ -2262,7 +2251,6 @@ export class Renderer {
         objects.drawStone(pass)
         drawSlide(pass, ordinary)
         objects.draw(pass)
-        iceCone?.draw(pass, () => p.icicles, () => p.iceGround, () => p.iceShell)
         if (deer) {
           deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
@@ -2371,7 +2359,6 @@ export class Renderer {
       objects.drawStone(pass)
       drawSlide(pass, variant)
       objects.draw(pass)
-      iceCone?.draw(pass, () => variant(p.icicles), () => variant(p.iceGround), () => variant(p.iceShell))
       if (deer) {
         const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
         // The height of the animal in pixels chooses its skin.

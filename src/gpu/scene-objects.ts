@@ -4,6 +4,7 @@
  * described in a file of its own, in the shape of scene-object.ts.
  */
 import type { Settings } from '../sim/settings'
+import { iceConeObject } from './ice-cone-object'
 import type { Look } from './looks'
 import { palmGroveObject } from './palm-grove-object'
 import { placedRockObject } from './placed-rock-object'
@@ -15,6 +16,7 @@ import { treeRootObject } from './tree-root-object'
 export const sceneObjects: readonly SceneObject[] = [
   placedRockObject,
   treeRootObject,
+  iceConeObject,
   poppyObject,
   palmGroveObject,
 ]
@@ -24,6 +26,7 @@ export const sceneObjects: readonly SceneObject[] = [
 export const cameraOrder: readonly SceneObject[] = [
   placedRockObject,
   treeRootObject,
+  iceConeObject,
   palmGroveObject,
   poppyObject,
 ]
@@ -34,16 +37,28 @@ export function objectsMove(s: Settings) {
   return false
 }
 
+/** Every pass of a kind, however many it has. */
+export function passesOf({ passes }: SceneObject): readonly ObjectPasses[] {
+  if (!passes) return []
+  return 'vertex' in passes ? [passes] : passes
+}
+
 /** One kind of object, in the scene of one renderer. */
 class Slot {
-  /** What it owns, from the first frame that shows it. */
+  readonly passes: readonly ObjectPasses[]
+  /** The pass that is set for it. Of several, it sets each itself. */
+  readonly only: ObjectPasses | undefined
+  /** What it owns, from the first frame that asks for it. */
   owned: Standing | undefined = undefined
   /** The same, if this frame draws it. */
   drawn: Standing | undefined = undefined
   /** Which shadow of it the sun has seen. Nothing if it throws none. */
   shade: number | undefined = undefined
   sunGroup: GPUBindGroup | undefined = undefined
-  constructor(readonly kind: SceneObject) {}
+  constructor(readonly kind: SceneObject) {
+    this.passes = passesOf(kind)
+    this.only = this.passes.length === 1 ? this.passes[0] : undefined
+  }
 }
 
 /** The objects of one renderer. */
@@ -74,17 +89,15 @@ export class SceneObjects {
     for (const slot of this.slots) {
       const { kind } = slot
       const asked = kind.grows(s)
-      const ready = kind.look ? shows(kind.look, asked, `${s.shadows}`) : asked
-      if (ready) {
-        slot.owned ??= kind.create(parts)
-        slot.drawn = kind.plant(slot.owned, frame) ? slot.owned : undefined
-      } else {
-        slot.drawn = undefined
-        if (!asked && slot.owned && !kind.keeps?.(s)) {
-          slot.owned.destroy()
-          slot.owned = undefined
-        }
+      if (asked) slot.owned ??= kind.create(parts)
+      else if (slot.owned && !kind.keeps?.(s)) {
+        slot.owned.destroy()
+        slot.owned = undefined
       }
+      const object = asked ? slot.owned : undefined
+      const grown = !!object && kind.plant(object, frame)
+      const seen = kind.look ? shows(kind.look, grown, `${s.shadows}`) : grown
+      slot.drawn = seen ? object : undefined
       const shade = !slot.drawn || kind.casts?.(s) === false ? undefined : slot.drawn.revision
       if (shade !== slot.shade) {
         slot.shade = shade
@@ -114,15 +127,16 @@ export class SceneObjects {
   /** The stone, for the camera that `frame` describes. */
   drawStone(pass: GPURenderPassEncoder) {
     const { frame } = this
-    for (const { drawn, kind } of this.slots) if (drawn && !kind.passes) kind.draw(drawn, pass, frame)
+    for (const { drawn, kind, passes } of this.slots)
+      if (drawn && !passes.length) kind.draw(drawn, pass, frame)
   }
   /** All that has passes of its own, for the same camera. */
   draw(pass: GPURenderPassEncoder) {
     const { frame } = this
     const slots = frame.from === 'capture' ? this.slots : this.cameraSlots
-    for (const { drawn, kind } of slots) {
-      if (!drawn || !kind.passes) continue
-      pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
+    for (const { drawn, kind, passes, only } of slots) {
+      if (!drawn || !passes.length) continue
+      if (only) pass.setPipeline(frame.variant(frame.p.object(only)))
       kind.draw(drawn, pass, frame)
     }
   }
@@ -131,10 +145,11 @@ export class SceneObjects {
   drawSun(pass: GPURenderPassEncoder) {
     const { p } = this.parts
     for (const slot of this.slots) {
-      const { drawn, kind, shade } = slot
-      if (!drawn || !kind.passes || shade === undefined) continue
-      slot.sunGroup ??= this.sunGroup(kind.passes)
-      pass.setPipeline(p.objectSun(kind.passes))
+      const { drawn, kind, passes, shade, only } = slot
+      const first = passes[0]
+      if (!drawn || !first || shade === undefined) continue
+      slot.sunGroup ??= this.sunGroup(first)
+      if (only) pass.setPipeline(p.objectSun(only))
       pass.setBindGroup(0, slot.sunGroup)
       kind.drawSun(drawn, pass, p)
     }
@@ -142,13 +157,16 @@ export class SceneObjects {
   /** The shadows of the stone, with group 0 of the scanned rocks. The renderer
    * keeps them while nothing but plants move. */
   drawStoneSun(pass: GPURenderPassEncoder) {
-    for (const { drawn, kind } of this.slots)
-      if (drawn && !kind.passes) kind.drawSun(drawn, pass, this.parts.p)
+    for (const { drawn, kind, passes } of this.slots)
+      if (drawn && !passes.length) kind.drawSun(drawn, pass, this.parts.p)
   }
   private sunGroup(passes: ObjectPasses) {
     // The shaders of the landscape read nothing but the numbers.
     if (passes.files) return this.sunView
-    return this.group(this.parts.p.objectSun(passes).getBindGroupLayout(0), this.sunInputs.slice(0, 1))
+    return this.group(
+      this.parts.p.objectSun(passes).getBindGroupLayout(0),
+      this.sunInputs.slice(0, 1),
+    )
   }
   /** What the sun gives to all shaders that are not part of the landscape. */
   get sunView() {

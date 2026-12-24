@@ -1,3 +1,8 @@
+/**
+ * Scene files: settings, camera and the running simulation as JSON, and back.
+ * A file is checked as a whole before anything changes. Links, tours and A/B
+ * slots use the same checks for their settings.
+ */
 import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
 import { ingredientDials, lava } from './lava'
@@ -37,12 +42,6 @@ import { earlierScenes } from './earlier-scenes'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
-import { readDeer } from './placed-deer'
-import { lichenKinds, mossKinds } from './moss'
-import { deerKinds } from './deer'
-import { redwoodKinds, redwoodLogs, redwoodPlaces } from './redwoods'
-import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from './christmas'
-import { readTrees } from './placed-trees'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -87,18 +86,6 @@ const choices = {
   plantLayout: plantLayouts,
   hempForm: hempForms,
   ...groupOptions,
-  mossKind: mossKinds,
-  lichenKind: lichenKinds,
-  deerKind: deerKinds,
-  redwoodKind: redwoodKinds,
-  redwoodPlace: redwoodPlaces,
-  redwoodLog: redwoodLogs,
-  xmasKind: xmasKinds,
-  xmasLightColor: xmasLightColors,
-  xmasLightShow: xmasLightShows,
-  xmasTheme: xmasThemes,
-  xmasTopper: xmasToppers,
-  xmasGarland: xmasGarlands,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -294,10 +281,6 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const read = groupReaders.get(key)
     if (read) {
       read(value)
-      result[key] = value
-    } else if (key === 'deer' || key === 'xmasTrees') {
-      if (key === 'deer') readDeer(value)
-      else readTrees(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
