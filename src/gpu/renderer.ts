@@ -498,10 +498,10 @@ export class Renderer {
   }
   prefetch(s: Settings, compile = true) {
     streamedMaps(this.maps)?.request(s)
-    return compile ? this.compile(s) : undefined
+    return compile ? this.compileScene(s) : undefined
   }
   /** Compile what a scene draws in the background. Requests no materials. */
-  compile(s: Settings) {
+  compileScene(s: Settings) {
     return this.p.gather(() => this.hint(s, false))
   }
   // Compile the active geometry's optional attachments without requesting

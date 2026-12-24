@@ -728,7 +728,7 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
-      await stage.renderer?.compile(settings)
+      await stage.renderer?.compileScene(settings)
       if (this.disposed || signal.aborted) return
       before = performance.now()
       // A returning scene can already be resident. Submit its opening as
@@ -1234,7 +1234,7 @@ export class Lab {
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
-            if (!landscapes.compact) this.renderer?.compile(this.budget.render(next))
+            if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
           }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
