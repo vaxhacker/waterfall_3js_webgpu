@@ -1,5 +1,7 @@
-import { once } from './once'
 import { presets } from './settings'
+
+// Browsers and Node disagree about the last digit of a computed colour.
+const rounded = (_: string, value: unknown) => (typeof value === 'number' ? Number(value.toPrecision(9)) : value)
 
 /** Names a scene by everything its author set. Any edit gives a new name. */
 export function pictureKey(index: number) {
@@ -8,7 +10,7 @@ export function pictureKey(index: number) {
   // FNV-1a over two halves. This tells versions of a scene apart. It guards nothing.
   let a = 0x811c9dc5
   let b = 0x1000193
-  for (const letter of scene.name + JSON.stringify(scene.options)) {
+  for (const letter of scene.name + JSON.stringify(scene.options, rounded)) {
     const code = letter.codePointAt(0)!
     a = Math.imul(a ^ code, 0x01000193)
     b = Math.imul(b ^ code, 0x5bd1e995)
@@ -17,13 +19,22 @@ export function pictureKey(index: number) {
   return [a, b].map((half) => (half >>> 0).toString(36).padStart(7, '0')).join('')
 }
 
-// Its own file. Start doesn't wait for it.
-const shipped = once(() => import('./shipped-pictures.json').then(({ default: { pictures } }) => pictures as Record<string, string>, () => ({}) as Record<string, string>))
+// Its own file. Start doesn't wait for it. After a failed download the next card tries again.
+let shipped: Promise<Record<string, string>> | undefined
+const load = () =>
+  (shipped ??= import('./shipped-pictures.json').then(
+    ({ default: pictures }): Record<string, string> => pictures,
+    (): Record<string, string> => {
+      shipped = undefined
+      return {}
+    },
+  ))
 
 /** The picture that `npm run pictures` drew of this scene. A scene edited
  * since then has none, so the page draws it, as it draws every scene when
  * the app runs from a file. */
 export async function shippedPicture(index: number) {
-  const file = (await shipped())[pictureKey(index)]
+  // Each entry holds the file, then the drawing code that made it.
+  const file = (await load())[pictureKey(index)]?.split(' ')[0]
   return file && `gallery/${file}.webp`
 }

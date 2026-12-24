@@ -209,16 +209,17 @@ test('a card that scrolls out of view stops its download', async (t) => {
 })
 
 test('every scene and tour has a picture that shows it as it is now', async () => {
-  const { digest, pictures } = JSON.parse(await readFile(list, 'utf8'))
-  const { scenes, tours, defaults } = await readScenes()
+  const pictures = JSON.parse(await readFile(list, 'utf8'))
+  const { scenes, tours, shared } = await readScenes()
   const redo = 'Run `npm run pictures` and commit what it changes.'
   assert.deepEqual(scenes.filter(({ key }) => !pictures[key]).map(({ name }) => name), [], `New or edited scenes have no picture. ${redo}`)
   const names = new Set(scenes.map(({ name }) => name))
   assert.deepEqual(tours.filter(({ cues }) => !names.has(cues[0]?.scene)).map(({ name }) => name), [], 'These tours start with a scene that does not exist')
-  assert.equal((await drawingDigest(defaults)).digest, digest, `Scenes are drawn differently since the pictures were made. ${redo}`)
+  const { digest } = await drawingDigest(shared)
+  assert.deepEqual(scenes.filter(({ key }) => pictures[key].split(' ')[1] !== digest).map(({ name }) => name), [], `Scenes are drawn differently since these pictures were made. ${redo}`)
   assert.equal(Object.keys(pictures).length, scenes.length, `The list names scenes that are gone. ${redo}`)
   const files = await readdir(folder)
-  assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((name) => name + '.webp').sort(), redo)
+  assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((entry) => entry.split(' ')[0] + '.webp').sort(), redo)
   let size = 0
   for (const file of files) size += (await stat(`${folder}/${file}`)).size
   assert.ok(size < 8e6, `The pictures take ${(size / 1e6).toFixed(1)} MB`)
@@ -235,6 +236,10 @@ test('an edited scene gets a new name, so its old picture never shows', async ()
   try {
     assert.notEqual(pictureKey(3), before)
     assert.equal(await shippedPicture(3), undefined)
+    // Chrome and Node differ in the last digit of some colours.
+    const edited = pictureKey(3)
+    options.flow = 12.750000000000002
+    assert.equal(pictureKey(3), edited)
   } finally {
     if (flow === undefined) delete options.flow
     else options.flow = flow

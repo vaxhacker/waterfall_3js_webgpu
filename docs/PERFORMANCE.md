@@ -324,7 +324,7 @@ The [desktop test](../tests/performance-trace.mjs) measures from clicking **Live
 
 The pictures of the scene and tour libraries [come with the app](../src/sim/shipped-pictures.ts), 6.4 MB for 513 scenes. A tour shows its first scene. Before, each visitor's graphics card drew them one at a time, and again after every update. A card downloads its picture when it scrolls into view and stops if it leaves. Start downloads none of them.
 
-[`npm run pictures`](../build/scene-pictures.mjs) builds the app and draws what is outdated: new and edited scenes, or all of them after a change to [what draws a scene](../build/picture-source.mjs). A picture that still looks the same keeps its file. A [test](../tests/pictures.test.mjs) fails while a scene or tour has no current picture. If one is missing anyway, and in the offline edition, the page draws it.
+[`npm run pictures`](../build/scene-pictures.mjs) builds the app and draws what is outdated: new and edited scenes, or all of them after a change to [what draws a scene](../build/picture-source.mjs). A picture that still looks the same keeps its file. The [list](../src/sim/shipped-pictures.json) names, for each picture, the drawing code that made it, so a merge of two branches can't hide an old one. A [test](../tests/pictures.test.mjs) fails while a scene or tour has no current picture. If one is missing anyway, and in the offline edition, the page draws it.
 
 The scene library builds the cards around the current scene first and [the others between frames](../src/ui/browser.ts). Later collections hold their place, so the list keeps its length. Scrolling further than the cards reach builds the ones in view at once.
 
