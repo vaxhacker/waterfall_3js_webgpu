@@ -460,6 +460,12 @@ export const gestures = {
   flavor: ['Change the flavor', ['zonePoolShift', 100, 0.96], ['zonePoolSaturation', 30, 1.18]],
   plug: ['Pull the plug', ['whirlDepth', 1.6, 1.08], ['foamCurl', 0.62, 1.18]],
   roast: ['Change the roast', ['zonePoolBrightness', -0.9, 0.96], ['sunlight', -0.5, 1.18]],
+
+  // The falls near Grand Marais. None of these moves the lip or the reach,
+  // because the cliff is built for both.
+  riverrise: ['Raise the river', ['flow', 6.6, 0.92], ['fallFlare', 0.42, 1.08], ['jetAir', 23, 1.18]],
+  stripes: ['Stripe the cliff', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08], ['surfaceContrast', 0.22, 1.18]],
+  lowsun: ['Move the sun', ['elevation', 9, 0.95], ['sunHalo', 0.5, 1.08], ['skySaturation', -0.5, 1.02], ['skyPower', 0.18, 1.14]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

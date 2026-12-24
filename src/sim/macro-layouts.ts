@@ -2241,4 +2241,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
     'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
   ),
+
+  // Grand Marais · the cliff
+  'Spray Falls': cast(
+    ['riverrise', 'stripes', 'lowsun', 'kick', 'longlight', 'mist', 'autumn', 'glow'],
+    'breath', { riverrise: 'surge', lowsun: 'hall', kick: 'bubbles', mist: 'balance' },
+  ),
 }

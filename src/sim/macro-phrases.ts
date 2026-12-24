@@ -436,4 +436,8 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   cup: [36, ['Left hand', 'slide the middle of the whirl to the left'], ['Right hand', 'slide the middle of the whirl to the right']],
   roast: [35, ['Light roast', 'let more light into the cup'], ['Dark roast', 'let the cup go dark around the cream']],
   plug: [37, ['Level cup', 'fill the hole in the middle'], ['Down the drain', 'pull the middle down and let it swallow']],
+
+  riverrise: [38, ['Low river', 'let the river run low'], ['High river', 'send the whole river over the edge']],
+  stripes: [36, ['Bare stone', 'let the stains fade out of the cliff'], ['Painted rock', 'run more iron and black down the cliff']],
+  lowsun: [35, ['Sun going down', 'let the sun sink to the lake'], ['An hour earlier', 'lift the sun back off the water']],
 }
