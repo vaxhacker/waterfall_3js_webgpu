@@ -159,7 +159,7 @@ export async function checkTitles(browser) {
   await text.fill('First Snow')
   assert.deepEqual(await last(), { text: 'First Snow', style: 'bulletin', place: undefined, size: 'Large', hold: 4 })
 
-  if (!await fields.locator('title-sample').count()) await fields.locator('summary').click()
+  assert.ok(await fields.locator('title-sample').first().isVisible(), 'and its looks are still unfolded')
   for (const [width, columns] of [[1190, 8], [730, 4], [480, 2], [304, 2]]) {
     await page.locator('#box').evaluate((el, w) => { el.style.width = `${w}px` }, width)
     await painted(page)

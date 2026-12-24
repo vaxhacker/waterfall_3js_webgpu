@@ -86,7 +86,11 @@ export async function checkTourEditing(page) {
       await page.keyboard.press('Tab')
       assert.equal((await read()).steps, steps + 1)
       assert.match(await status(), /Unsaved/)
+      // Folded, it shares the line of the follow action, so the editor is no longer than before.
+      const top = part => el.locator(part).boundingBox().then(({ y }) => y)
+      assert.equal(await top('tour-intro'), await top('follow-action'))
       await fields.getByText('Lost Kingdom').click()
+      assert.ok(await top('tour-intro') < await top('follow-action'))
       await fields.getByRole('button', { name: 'Trailhead' }).click()
       await fields.getByLabel('Position').selectOption('Bottom left')
       assert.equal((await read()).steps, steps + 3)

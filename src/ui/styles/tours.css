@@ -157,7 +157,7 @@ header { gap: 8px; }
   grid-template-columns: minmax(0,1fr) minmax(0,.94fr) minmax(0,1.16fr);
   gap: 5px;
   min-width: 0;
-  --panel: clamp(235px, 100dvh - 506px, 357px);
+  --panel: clamp(235px, 100dvh - 460px, 357px);
   grid-auto-rows: var(--panel);
 }
 section {
@@ -228,7 +228,12 @@ section {
 label { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
 .level { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px; }
 shot-controls, morph-controls { margin: 0; }
-tour-intro, follow-action { padding: 3px 3px 6px; }
+/* The title and the follow action share a line while both are short. */
+.ends { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.ends > * { padding: 3px 3px 6px; }
+tour-intro { flex: 99 1 540px; }
+follow-action { flex: 1 1 auto; }
+tour-intro[open], follow-action.long { flex-basis: 100%; }
 .hold input { font: bold var(--timer-size, 16px) var(--code); width: 100%; color: var(--selection); padding-inline: var(--timer-pad, 6px); }
 .balance span { display: flex; justify-content: space-between; }
 .balance b { color: var(--selection); font: bold 12px var(--code); }

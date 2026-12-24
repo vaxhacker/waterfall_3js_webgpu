@@ -25,9 +25,10 @@ interface Option {
  */
 export class TourIntro extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { tour: { attribute: false }, open: { state: true } }
+  static override properties = { tour: { attribute: false }, open: { type: Boolean, reflect: true } }
   declare tour: Tour
-  declare private open: boolean
+  /** Its look is unfolded. */
+  declare open: boolean
   /** The look of the last title here. A text that was cleared comes back in it. */
   private look = plainLook
 
@@ -71,7 +72,7 @@ export class TourIntro extends LitElement {
           @input=${(e: Event) => this.change({ text: (e.currentTarget as HTMLInputElement).value })}
           @blur=${() => emit(this, 'intro-typed', null)}></label>
       ${intro ? html`<button type="button" @click=${() => emit(this, 'show-intro', intro)}>${icon('eye', 15)}Show now</button>
-        <details @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
+        <details ?open=${this.open} @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
           <summary>${titleStyles[intro.style].name}</summary>
           ${this.open ? this.looks(intro) : nothing}
         </details>` : nothing}`
