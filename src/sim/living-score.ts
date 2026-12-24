@@ -114,7 +114,6 @@ export const livingScore: ReelScene[] = [
       ...garden,
       ...branchRecipes.Maidenhair,
       ...frame(-0.5, 3.8, -2.3, 11, 4, 11.9),
-      realHeight: 25, realPace: 1, realSurges: 0.8, surgeRate: 0.9,
       growSeconds: 15,
       growStart: 68,
       growCycle: 0.39,
@@ -592,7 +591,6 @@ export const livingScore: ReelScene[] = [
     {
       ...kiln.patch,
       ...frame(-1, 2.53, -1.31, -18.5, 3.3, 8.6, 49),
-      realHeight: 35, realPace: 1, realSurges: 0.9, surgeSize: 1.1,
       terrainSeed: 751,
       region: 'Basalt needles',
       theme: 'Canopy',

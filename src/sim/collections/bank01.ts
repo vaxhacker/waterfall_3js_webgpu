@@ -2,7 +2,6 @@ import type { Settings } from '../settings'
 
 export const bank01 = {
   'Fernwater Falls': {
-    realHeight: 30, realPace: 1, realSurges: 0.9, surgeSize: 0.9,
     frameYaw: -23.5, framePitch: 20, frameX: 1.12, frameY: 2.42, fov: 46, mistOpacity: 0.39,
     leafTransmission: 1.74, shafts: 48, ambient: 1.63, fallBend: -0.26, fallShear: 1.21,
     threadScale: 1.43,

@@ -41,16 +41,15 @@ const surging = [
   'Gullfoss', 'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls',
   'Sutherland Falls', 'Rhine Falls', 'Shoshone Falls',
   // Forest and gorge
-  'Fernwater Falls', 'Jade Monsoon', 'Jade Cathedral',
-  'The Emerald Window', 'The Last Bend', 'Milkweed at Noon',
-  'Green Counterpoint', 'Gold at the Outcrop', 'The Sun at Your Back', 'Double Rainbow All the Way',
-  'The Third Red Edge', 'Rain Returning to the Sea', 'Macaw Crossing', 'Through the Ferns',
+  'Jade Monsoon', 'Jade Cathedral',
+  'The Emerald Window',
+  'Macaw Crossing', 'Through the Ferns',
   'Wind Through Reeds', 'Red Maple Pass', 'At Grass Height', 'October Narrows',
-  'The Birds Answer First', 'The Downstream Side', 'Before the Plunge', 'Upland Switchback',
+  'The Birds Answer First', 'Before the Plunge', 'Upland Switchback',
   // Canyon and desert
   'Grand Canyon · The Lost Spillway', 'Valles Marineris · First Rain', 'Valles Marineris',
-  'Weathering Yard', 'Radio at the Narrows', 'Off Air at Dawn', 'Rain at the Narrows',
-  'Fields of Perihelion', 'Last Flight Out', 'The Glass Is Falling', 'Golden Hour',
+  'Weathering Yard', 'Radio at the Narrows', 'Off Air at Dawn',
+  'Last Flight Out', 'The Glass Is Falling', 'Golden Hour',
   'Pocketful of Sun', 'Two Signals West', 'Death Valley · Badwater Break',
   // Flood, storm and night
   'Hailstone', 'Flood Stage', 'The Drowned Forge', 'Two Dawns at Longdendale',
@@ -60,8 +59,8 @@ const surging = [
   'Moss on the Spillway', 'Four Stacks', 'Turbine House', 'The Grid Came Back Green',
   'Sodium Over the Cut', 'Flood Control Room', 'Parallax at Dam Seven',
   // Soft water and close views
-  'A Bow by Moonlight', 'Moon Crossing the Spray', 'The Gorge Breathes',
-  'The Two Operators', 'The Field Leans In', 'One Step from the Edge', 'Clear Over the Lip',
+  'Moon Crossing the Spray', 'The Gorge Breathes',
+  'The Two Operators', 'The Field Leans In',
   'Inside the Plume',
 ]
 
