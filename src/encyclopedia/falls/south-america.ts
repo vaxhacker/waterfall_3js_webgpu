@@ -335,40 +335,26 @@ const gocta: Fall = {
   drop: 540,
   notes: { height: 'Two drops together, 231 and 540 m', drop: 'The lower fall' },
   kind: 'Tiered, two drops',
+  rock: 'Sandstone',
   names: 'La Chorrera, “the spout”. Gocta is said to copy the call of the yellow-tailed woolly monkey.',
   text: [
     {
       title: 'Two drops',
       text: [
-        'The upper fall is 231 m and the lower is 540 m, one above the other on a wall that the village of Cocachimba looks straight at. From below they seem to join. December to April brings the most water, and May to November the best paths.',
+        'The upper fall is 231 m and the lower is 540 m, one above the other on a wall that the village of Cocachimba looks straight at. From below they seem to join. The cliff is sandstone. December to April brings the most water, and May to November the best paths.',
       ],
     },
     {
       title: 'Known all along',
       text: [
-        'In 2005 a German economist, Stefan Ziemendorff, was in the valley to work on drains and spent a day off looking for ruins. In the distance he saw a waterfall that was on no map. (One official account puts this in 2002.) The next March he came back with instruments and told the press that he had found the third highest in the world.',
-        'Some 200 people lived under it. They had watched it swell in the rains every year since the village was founded in the 1950s. Nobody had thought it worth mentioning, and nobody had thought it was unusual. Its place in the lists depends on who is [measuring](measuring), so no rank is given here.',
-        'The first road reached Cocachimba the year after the announcement, and electric light the year after that.',
-      ],
-    },
-    {
-      title: 'The mermaid',
-      text: [
-        'They had not been to look, either. A man of the village told a reporter in 2010 that his grandparents used to warn children off: go there and you will be enchanted, and you will stay. A certain Gregorio had been seen at the pool with a fair-haired mermaid. When his wife came upon them, the mermaid took him by the hand and pulled him under, and he was not seen again.',
-        'It took the safe return of several dozen tourists, he said, before people stopped being afraid.',
+        'In 2005 a German economist, Stefan Ziemendorff, spent a day off in the valley looking for ruins. In the distance he saw a waterfall that was on no map. (One official account puts this in 2002.) In March 2006 he told the press that he had measured the third highest in the world.',
+        'Some 200 people lived under it and had watched it swell in the rains every year. Nobody had thought it worth mentioning. Its place in the lists depends on who is [measuring](measuring), so no rank is given here.',
       ],
     },
     {
       title: 'What makes the water',
       text: [
-        'Above the cliff, between 2,500 and 3,000 m, lies the jalca, a wet grassland on thick peat. It soaks up rain and fog and lets the water go slowly, so the falls still run when it has not rained. The farming community of San Pablo holds a large part of it, and in 2019 asked the environment ministry to recognize 2,604 hectares as a reserve. A survey with satellite pictures and soil cores found that nearly half of the peat that feeds Gocta lies inside.',
-      ],
-    },
-    {
-      title: 'Two rare neighbors',
-      text: [
-        'The yellow-tailed woolly monkey lives in cloud forest in this corner of Peru and nowhere else. Science lost sight of it for nearly fifty years. In 1974 an expedition found one being kept as a pet in a village. It is now on a Peruvian coin.',
-        'The marvelous spatuletail is a hummingbird with only four tail feathers. In the male the outer two are long wires with a shining disc at each end, bigger than the bird’s own head. He has muscles to steer them with, and waves them at the female. About 110 kinds of birds and 41 of orchids have been listed around the falls.',
+        'Above the cliff, between 2,500 and 3,000 m, lies the jalca, a wet grassland on thick peat. It soaks up rain and fog and lets the water go slowly, so the falls still run when it has not rained.',
       ],
     },
   ],
@@ -379,9 +365,7 @@ const gocta: Fall = {
     { title: 'Let\'s go to Gocta, one of the highest waterfalls in the world!', publisher: 'PromPerú (peru.travel)', url: 'https://www.peru.travel/stories/lets-go-to-gocta-one-of-the-highest-waterfalls-in-the-world' },
     { title: 'A secret waterfall (World of Wonders, 2011)', publisher: 'Slate', url: 'https://slate.com/life/2011/02/a-secret-waterfall.html' },
     { title: 'Un esfuerzo conjunto para conservar el agua de Gocta', publisher: 'Actualidad Ambiental (SPDA, Peru)', url: 'https://www.actualidadambiental.pe/conservacion-catarata-gocta-amazonas/' },
-    { title: 'Área de conservación privada comunal San Pablo - Catarata Gocta', publisher: 'SINIA, Peru’s environment ministry', url: 'https://sinia.minam.gob.pe/documentos/area-conservacion-privada-comunal-san-pablo-catarata-gocta-provincia' },
-    { title: 'Who’s that monkey on Peru’s money?', publisher: 'Re:wild', url: 'https://www.rewild.org/blog/whos-that-yellow-tailed-woolly-monkey-on-perus-money' },
-    { title: 'Marvelous Spatuletail', publisher: 'American Bird Conservancy', url: 'https://abcbirds.org/birds/marvelous-spatuletail/' },
+    { title: 'Gocta Falls, Yaku Mama', publisher: 'American Alpine Journal', url: 'https://publications.americanalpineclub.org/articles/13201214537' },
   ],
 }
 
@@ -403,7 +387,7 @@ const yumbilla: Fall = {
       title: 'Out of a cave',
       text: [
         'The stream begins in the dark. It runs out of a cave called San Francisco, 2,723 m up, and comes down in four separate falls through cloud forest.',
-        'That is why photographs of the whole thing are rare. A cliff like the one at [Gocta](gocta), up the valley, shows itself at once. Here you see a piece at a time.',
+        'That is why photographs of the whole thing are rare. A cliff like the one at [Gocta](gocta) shows itself at once. Here you see a piece at a time.',
       ],
     },
     {
@@ -413,20 +397,12 @@ const yumbilla: Fall = {
         'Peru’s mapping institute measured the whole in 2007, a year after Gocta had made the news, and got 895.4 m. That is 124 m more than its famous neighbor. A study at once called it the third highest in the world, which is what Gocta had been called. Neither figure says how many steps you may count and still speak of one fall. See [measuring](measuring).',
       ],
     },
-    {
-      title: 'A village and its falls',
-      text: [
-        'Tree ferns, alders, bromeliads and orchids line the path. The Andean cock-of-the-rock lives here, and so does the marvelous spatuletail, the hummingbird described under [Gocta](gocta).',
-        'People in Cuispes say that the name means “heart in love”. The district and a tourism association from the village keep up the trails and signs. In 2023 the town built a tree nursery, and 26 farming families signed agreements to look after the forest above them. The forest is what keeps the water coming.',
-      ],
-    },
   ],
   see: ['gocta', 'measuring', 'angel', 'seasons'],
   sources: [
     { title: 'Inventario de Recursos Turísticos: Catarata de Yumbilla', publisher: 'MINCETUR (Peru\'s Ministry of Foreign Trade and Tourism)', url: 'https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=5882' },
     { title: 'Yumbilla: la madre de las cataratas', publisher: 'El Comercio (Lima)', url: 'https://elcomercio.pe/vamos/peru/yumbilla-madre-cataratas-380472-noticia/' },
     { title: 'La catarata de Yumbilla, en Perú, es la tercera más alta del mundo, según un estudio', publisher: 'Consumer (Eroski)', url: 'https://www.consumer.es/medio-ambiente/la-catarata-de-yumbilla-en-peru-es-la-tercera-mas-alta-del-mundo-segun-un-estudio.html' },
-    { title: 'Environmental committees and their hard work in the Waterfall Valley', publisher: 'Sociedad Peruana de Derecho Ambiental', url: 'https://spda.org.pe/en/historia/environmental-committees-and-their-hard-work-in-the-waterfall-valley/' },
   ],
 }
 
@@ -449,27 +425,19 @@ const pauloAfonso: Fall = {
       text: [
         'The São Francisco crosses a dry country of cactus and thorn, and here it used to fall into a crack. Richard Burton, who came in November 1867 after months in a canoe, thought that [Niagara](niagara) was the monarch of cataracts and this the king of rapids. There was not one fall but a string of them, tangled and steep, and at the end the whole river was jammed into a gorge 260 feet deep. At its narrowest the gorge was 51 feet across.',
         'Burton told visitors to go first to the place called the Mother of the Rapids, where all the water came together, and to look down. What he saw, he wrote, did not seem to be water but a froth of milk.',
-        'The emperor Pedro II had been there with his court in October 1859. The poet Castro Alves named a book after the falls and never saw them.',
-      ],
-    },
-    {
-      title: 'The thread mill',
-      text: [
-        'Delmiro Gouveia dealt in hides and had fled Pernambuco after a quarrel with its rulers. He settled at Pedra, a railway station and half a dozen huts, bought the bank of the river at the falls, and hung a power station on the wall of the gorge. It started in January 1913 with 1,100 kW, the first on the river. It lit the town and drove a mill that made sewing thread, the first in Brazil.',
-        'He offered to send power to the city of Recife. The governor replied that a proposal so good for the state must hide some swindle.',
-        'His thread sold as far off as Chile and Peru. A British company, Machine Cotton, tried to buy him out, and he refused. On 10 October 1917 he was shot on his own porch. Who ordered it was never cleared up. In 1929 the British firm got control of the mill. The next year it was taken apart and the machines were thrown into the São Francisco.',
       ],
     },
     {
       title: 'From mill to grid',
       text: [
-        'In 1948 the federal government set up a company to harness the whole river here. Its engineer, Otávio Marcondes Ferraz, put the turbines more than 80 m underground beside the falls. The station began work in 1955. Some 20,000 people had come to a nearly empty place to look for work on it, and a city grew up around the site. Four more stations followed.',
+        'Delmiro Gouveia hung the first power station on the São Francisco on the wall of the gorge. It started in January 1913 with 1,100 kW, for a mill that made sewing thread.',
+        'In 1948 the federal government set up a company to harness the whole river here. Its engineer, Otávio Marcondes Ferraz, put the turbines underground beside the falls, more than 80 m below the river. The station began work in 1955. Four more followed.',
       ],
     },
     {
       title: 'By permission',
       text: [
-        'The water now goes through the turbines, and the rock is dry. The falls show themselves only when the company has more water than it can use and opens the gates. After more than 12 dry years that happened in the first months of 2022. Visitors came to see it. On 2 May the gates were shut again, and it was over.',
+        'The water now goes through the turbines, and the rock is dry. The falls show themselves only when the company has more water than it can use and opens the gates. The rains fall from November to May, so that is when there is a chance. After more than 12 dry years it happened early in 2022. On 2 May the gates were shut again, and it was over.',
       ],
     },
   ],
@@ -491,7 +459,6 @@ const pauloAfonso: Fall = {
     { title: 'Paulo Afonso (Coleção de Monografias 362)', publisher: 'IBGE (Brazil\'s statistics and geography institute), Biblioteca', url: 'https://biblioteca.ibge.gov.br/visualizacao/periodicos/113/col_mono_n362_pauloafonso.pdf' },
     { title: 'GOUVEIA, Delmiro', publisher: 'CPDOC, Fundação Getulio Vargas', url: 'https://cpdoc.fgv.br/sites/default/files/verbetes/primeira-republica/GOUVEIA,%20Delmiro.pdf' },
     { title: 'O caminho da Axia Energia nas águas do Rio São Francisco', publisher: 'Memória da Eletricidade', url: 'https://www.memoriadaeletricidade.com.br/blog/143067/o-caminho-da-eletrobras-chesf-nas-aguas-do-rio-sao-francisco' },
-    { title: 'On the history of the lower São Francisco', publisher: 'Zenodo (journal article)', url: 'https://zenodo.org/records/2542140' },
   ],
 }
 
