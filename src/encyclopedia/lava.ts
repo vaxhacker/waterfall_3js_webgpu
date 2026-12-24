@@ -1053,7 +1053,7 @@ const under: Entry = {
 
 const floods: Entry = {
   id: 'flood-basalts',
-  title: 'The greatest flows',
+  title: 'Laki and the great flows',
   subject: 'lava',
   summary: 'Laki, Eldgjá, the Columbia River and Siberia: lava by the thousand cubic kilometers.',
   text: [
@@ -1074,19 +1074,19 @@ const floods: Entry = {
       title: 'The Columbia',
       text: [
         'The [walls of the Columbia Gorge](multnomah), of [Palouse Falls](palouse) and of [Dry Falls](dry-falls) are the edges of something bigger. Some 350 flows covered 210,000 km² of Washington, Oregon and Idaho, most of them between 17 and 15 million years ago. Together they hold 210,000 km³. The two numbers happen to be the same, so spread out evenly the lava would be 1 km deep. Some flows followed the old Columbia River through the mountains and reached the Pacific, more than 600 km from their vents.',
-        'How does lava get that far before it sets? For a long time the answer was speed, a flood of lava that was over in days or weeks. Then Stephen Self, Thorvaldur Thordarson and others found the same marks in them that they had seen [on Kīlauea](pahoehoe-and-aa), and took the opposite view. The flows had a roof. They were fed from below and swelled up over years. One study gives at least 8 years for one of these flow fields, 17 for a second and 19 for a third.',
+        'How does lava get that far before it sets? For a long time the answer was speed, a flood of lava that was over in days or weeks. Then Stephen Self, Thorvaldur Thordarson and others found the same marks in them that they had seen [on Kīlauea](pahoehoe-and-aa), and took the opposite view. The flows had a roof. They were fed from below and swelled up over years. One study gives at least 8 years for one of these flow fields, 17 for a second and 19 for a third, and a review of 2014 speaks of years to decades.',
       ],
     },
     {
       title: 'A thousand kilometers',
       text: [
-        'The longest flows known are in India. Lava at Rajahmundry near the east coast matches that of the Deccan Traps on the other side of the country, and if it is the end of the same flows, they ran for about 1,000 km. The Deccan Traps are among the suspects in the extinction 66 million years ago that finished off the dinosaurs.',
+        'The longest flows on Earth may be in India. Lava at Rajahmundry near the east coast matches that of the Deccan Traps on the other side of the country, and if it is the end of the same flows, they ran for about 1,000 km. The Deccan Traps are among the suspects in the extinction 66 million years ago that finished off the dinosaurs.',
       ],
     },
     {
       title: 'Siberia',
       text: [
-        'The Siberian Traps are the largest of all on land, at least 3 million km³ counting what stayed underground. They came out 252 million years ago, at the time when nine tenths of the species in the sea and three quarters of those on land died. Seth Burgess and Samuel Bowring dated both in 2015. Two thirds of the lava came in the 300,000 years before the extinction and during it, and the dying itself took 60,000 years or so. Gas is the main suspect again. Much of it may have come out of the ground, where magma spread through layers of coal, limestone and salt and cooked them.',
+        'The Siberian Traps are the largest on land in the last 540 million years, some 3 million km³ counting what stayed underground. They came out 252 million years ago, at the time when nine tenths of the species in the sea and three quarters of those on land died. Seth Burgess and Samuel Bowring dated both in 2015. Two thirds of the lava came in the 300,000 years before the extinction and during it, and the dying itself took 60,000 years or so at most. Gas is the main suspect again. Much of it may have come out of the ground, where magma spread through layers of coal, limestone and salt and cooked them.',
       ],
     },
     {
@@ -1101,7 +1101,7 @@ const floods: Entry = {
       title: 'Large, and not fast',
       text: [
         'Laki: 14.7 km³ in eight months is 14.7 billion m³ in 21 million seconds, 700 m³ a second on average, about twice the [Rhine Falls](rhine). The Palouse Falls flow field is 190 km³. In its 19.3 years it needed only 310 m³ a second. That is less than the Rhine Falls, day and night for a generation.',
-        'The whole Columbia group took some 750,000 years. That is 0.28 km³ a year, or 9 m³ a second. A small river can do it, if it never stops.',
+        'Nearly all of the Columbia group, 95 percent, came in some 760,000 years. That is 0.26 km³ a year, or 8 m³ a second. A model of 2023 allows for 0.2 to 0.9 km³. A small river can do it, if it never stops.',
       ],
     },
     {
@@ -1119,11 +1119,14 @@ const floods: Entry = {
     { title: 'Laki fissure eruption, 1783', publisher: 'University of Rhode Island', url: 'https://volcano.uri.edu/lava/LakiEruption/Lakierupt.html' },
     { title: '8 June, 1783: how the “Laki-eruptions” changed history', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/blog/history-of-geology/8-june-1783-how-the-laki-eruptions-changed-history/' },
     { title: 'Volcanic eruption influenced Iceland’s conversion to Christianity', publisher: 'University of Cambridge', url: 'https://www.cam.ac.uk/research/news/volcanic-eruption-influenced-icelands-conversion-to-christianity' },
+    { title: 'High-resolution ice-core analyses identify the Eldgjá eruption and a cluster of Icelandic and trans-continental tephras between 936 and 943 CE', publisher: 'Journal of Geophysical Research (copy at the National Science Foundation)', url: 'https://par.nsf.gov/servlets/purl/10566101' },
+    { title: 'Eruption history of the Columbia River Basalt Group constrained by high-precision U-Pb and ⁴⁰Ar/³⁹Ar geochronology', publisher: 'Earth and Planetary Science Letters (copy at the National Science Foundation)', url: 'https://par.nsf.gov/servlets/purl/10471412' },
     { title: 'Columbia River basalts erupted faster than thought', publisher: 'Earth Magazine', url: 'https://www.earthmagazine.org/article/columbia-river-basalts-erupted-faster-thought/' },
     { title: 'The Columbia River Basalt Group: from the gorge to the sea', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/columbia-river-basalt-group-gorge-sea' },
     { title: 'Oregon: a geologic history, unit 8. Columbia River Basalt', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/ims/ims-028/unit08.htm' },
     { title: 'A new model for the emplacement of Columbia River basalts as large, inflated pahoehoe lava flow fields', publisher: 'Geophysical Research Letters', url: 'https://www.usgs.gov/publications/a-new-model-emplacement-columbia-river-basalts-large-inflated-pahoehoe-lava-flow' },
     { title: 'Architecture and emplacement of flood basalt flow fields: case studies from the Columbia River Basalt Group', publisher: 'British Geological Survey (abstract at the NERC Open Research Archive)', url: 'https://nora.nerc.ac.uk/id/eprint/500328/' },
+    { title: 'Emplacement characteristics, time scales, and volcanic gas release rates of continental flood basalt eruptions on Earth', publisher: 'Geological Society of America (copy at the University of Leeds)', url: 'https://eprints.whiterose.ac.uk/id/eprint/80399/8/Self%20et%20al%2C%202014%2C%20GSA%2C%20CFB_volcanism.pdf' },
     { title: 'Correlation of the Deccan and Rajahmundry Trap lavas: are these the longest and largest lava flows on Earth?', publisher: 'Journal of Volcanology and Geothermal Research', url: 'https://www.usgs.gov/publications/correlation-deccan-and-rajahmundry-trap-lavas-are-these-longest-and-largest-lava-flows' },
     { title: 'High-precision geochronology confirms voluminous magmatism before, during, and after Earth’s most severe extinction', publisher: 'Science Advances', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4643808/' },
   ],
