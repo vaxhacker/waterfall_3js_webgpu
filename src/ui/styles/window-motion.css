@@ -1,7 +1,7 @@
 /* A layer for each window. Overlapping windows otherwise share one, so
    every step of a drag paints the contents again and bringing a window
    forward draws them all. A transform would trap fixed menus inside. */
-:host(:is(studio-window, flow-inspector)) {
+:host(studio-window) {
   will-change: left, top;
 }
 .handle {
@@ -18,6 +18,9 @@
 .handle:active {
   cursor: grabbing;
 }
+/* A slot has no box of its own. Chrome forgets `touch-action` for a finger on
+   the text in one, and takes the drag away as soon as it begins. */
+.handle slot { pointer-events: none; }
 .grip {
   flex: none;
   height: 18px;

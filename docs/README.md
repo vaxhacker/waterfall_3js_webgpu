@@ -8,8 +8,8 @@
 | --- | --- |
 | Shape a waterfall | [First changes](GUIDE.md#shaping-the-water) · [Waterfall designer](GUIDE.md#design-your-own-fall) · [Droplets](DROPLETS.md) · [Foam](WHITEWATER.md) · [Fog, mist and embers](DRYFT.md) · [Hanging orbs](SPHERES.md) |
 | Change the picture | [Video devices](VIDEO.md) · [Color](COLOR.md) · [Eyedropper](PROBE.md) · [Light and motion](LIGHTS-AND-MOTION.md) · [Moonbeamz](MOONBEAMZ.md) |
-| Put on a show | [Tour builder](GUIDE.md#build-a-tour) · [Scene macros](GUIDE.md#scene-macros) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Match cuts](MATCH-CUTS.md) |
-| Stream it, with the names of scenes and tours | [ON AIR](TWITCH.md) · [LEGEND](LEGEND.md) |
+| Put on a show | [Tour builder](GUIDE.md#build-a-tour) · [Titles](GUIDE.md#open-a-tour-with-a-title) · [Scene macros](GUIDE.md#scene-macros) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Match cuts](MATCH-CUTS.md) |
+| Stream it | [ON AIR](TWITCH.md) |
 | Make music | [Sound](GUIDE.md#score-a-scene) · [Instrument windows](STUDIO-MAP.md) · [Mixer](GUIDE.md#mix-the-channels) · [Audio input](audio/INPUT.md) |
 | Animate a setting | [Modulation](GUIDE.md#move-a-slider-automatically) · [Impact and audio routing](GUIDE.md#route-audio-and-water-impacts) |
 | Find a setting or reset an edit | [Explorer](PARAMETERS.md#explorer) · [Try the rainbow example](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene) |
@@ -23,7 +23,9 @@
 
 ## Look under the hood
 
-- [Architecture diagrams](architecture/README.md) follow a frame, a tour handoff and an audio signal through the code.
+- [Architecture](architecture/README.md) follows a frame, a scene change, a saved file and an audio signal through the code, with diagrams.
+- [Add a feature](architecture/EXTENDING.md) lists every place to edit for a setting, an app, an instrument or an object in the scene.
+- [What to improve](architecture/LIBRARIES.md) says what slows new features down, and which parts could become libraries.
 - [Feature checklist](FEATURES.md) covers what's implemented and where the physics uses approximations.
 - [Performance](PERFORMANCE.md) and [scene handoffs](reviews/SCENE-PERFORMANCE.md) describe the measurements and their limits.
 - [Design principles](UX-PRINCIPLES.md) and [finding controls](PARAMETERS.md) explain where settings belong.

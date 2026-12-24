@@ -30,6 +30,11 @@ export class StudioWindow extends LitElement {
     super()
     new SteadyBar(this)
     new WindowSize(this)
+    // H can hide the window in the middle of a drag. Its pads have no size
+    // then, so the hand moves nothing until the window is back.
+    this.addEventListener('pointermove', (event) => {
+      if (this.hidden) event.stopImmediatePropagation()
+    }, { capture: true })
   }
 
   protected override firstUpdated() {

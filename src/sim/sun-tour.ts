@@ -110,7 +110,7 @@ export const binaryLight = [
       lip: 0.91,
       flow: 7.9,
       wetness: 36,
-      fallDirection: -0.82,
+      fallDirection: -0.38,
       threadScale: 1.28,
       airPath: 1.26,
       haze: 0.56,
@@ -148,7 +148,7 @@ export const binaryLight = [
       metalRough: 0.12,
       keyHue: 25,
     },
-    cascade(24, 6, 11),
+    dissolve(24, 6),
     ['dual suns', 'twin suns', 'red giant', 'pyramids', 'upward'],
   ),
   orbit(

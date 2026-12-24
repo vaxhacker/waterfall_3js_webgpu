@@ -13,10 +13,10 @@ import { cavern } from './cavern'
 import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry } from 'three'
 import { station } from './station'
-import { insetRelief } from './reliefs'
 import { ruins } from './ruins'
 import { terraceArchitecture } from './terraces'
 import { floodedCity } from './relics'
+import { pyramids } from './pyramids'
 import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
@@ -657,123 +657,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     }
     seed = groveSeed
   }
-  // Fractional material codes distinguish dressed stone, casing and metal
-  // inlays without another vertex buffer or an extra draw call.
-  const casing = 6.125,
-    gilding = 6.25,
-    carving = 6.375,
-    ashlar = 6.4375
-  function face(a: Vertex, b: Vertex, c: Vertex, d: Vertex, kind: number, tone: number) {
-    tri(a, b, c, kind, tone)
-    tri(a, c, d, kind, tone)
-  }
-  function course(
-    x: number,
-    z: number,
-    w: number,
-    d: number,
-    bottom: number,
-    top: number,
-    taper = 1,
-    kind = 6,
-  ) {
-    const ring = (y: number, r: number): Vertex[] => [
-      [x - w * r, y, z + d * r],
-      [x + w * r, y, z + d * r],
-      [x + w * r, y, z - d * r],
-      [x - w * r, y, z - d * r],
-    ]
-    const a = ring(bottom, 1),
-      b = ring(top, taper)
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4
-      face(a[i]!, a[j]!, b[j]!, b[i]!, kind, 0.93)
-    }
-    face(b[0]!, b[1]!, b[2]!, b[3]!, bottom < 0 ? 4 : kind, 0.97)
-    if (bottom > 0) face(a[3]!, a[2]!, a[1]!, a[0]!, kind, 0.71)
-  }
   if (s.region === 'Pyramids') {
-    const savedSeed = seed
-    // A continuous core supports the toothed casing, even where individual
-    // blocks have spalled. The final course closes to a true apex.
-    for (const [cx, z, size] of [
-      [-8.8, -17.8, 14.1],
-      [9.4, -14, 11.25],
-      [1.1, -32, 19.1],
-    ] as const) {
-      const height = size * s.monumentHeight
-      const x = cx * s.monumentSpacing
-      const step = height / s.tiers
-      const retreat = (0.78 * size) / s.tiers
-      const cap = Math.max(1, Math.round(s.tiers * 0.069))
-      for (let k = 0; k < 4; k++) {
-        const angle = 0.54 + k * Math.PI * 0.5
-        const nx = Math.sin(angle),
-          nz = Math.cos(angle)
-        const at = (u: number, y: number, r: number): Vertex => [x + nx * r + nz * u, y, z + nz * r - nx * u]
-        const base = retreat * s.tiers
-        tri([x, 0.05, z], at(-base, 0.05, base), at(base, 0.05, base), 4, 0.8)
-        for (let i = 0; i < s.tiers; i++) {
-          const r = (s.tiers - i) * retreat
-          const y = step * i,
-            t = y + step
-          if (s.tiers - i <= cap) {
-            tri(at(-r, y, r), at(r, y, r), [x, height, z], gilding, 1)
-            break
-          }
-          const bottom = i === 0 ? -s.depth - 0.2 : y
-          face(at(-r, bottom, r), at(r, bottom, r), at(r, t, r), at(-r, t, r), casing, 0.72)
-          const inner = r - retreat
-          if (inner === 0) tri(at(-r, t, r), at(r, t, r), [x, t, z], gilding, 0.96)
-          else face(at(-r, t, r), at(r, t, r), at(inner, t, inner), at(-inner, t, inner), casing, 0.96)
-          // Stagger adjacent joints. Short return faces catch raking light.
-          const count = Math.ceil((2 * r) / (preview ? 2.25 : 1.03))
-          const offset = (i % 2) * 0.45
-          let left = -r
-          for (let j = 1; j <= count; j++) {
-            const right = j === count ? r : -r + (2 * r * (j - offset)) / count
-            const depth = Math.min(0.135, retreat * 0.56) * (0.44 + 0.56 * rand())
-            const upper = t - step * (0.02 + 0.09 * rand())
-            const tone = 0.77 + 0.38 * rand()
-            const l = left + 0.007,
-              h = right - 0.007
-            const a = at(l, y, r + depth),
-              b = at(h, y, r + depth)
-            const c = at(h, upper, r + depth * 0.89),
-              d = at(l, upper, r + depth * 0.89)
-            face(a, b, c, d, ashlar, tone)
-            face(d, c, at(h, t, r), at(l, t, r), ashlar, tone)
-            face(at(l, y, r), a, d, at(l, t, r), ashlar, tone)
-            face(b, at(h, y, r), at(h, t, r), c, ashlar, tone)
-            left = right
-          }
-        }
-      }
-    }
-    // Quarry-cut banks with tall tapering markers at the head of the pool.
-    for (const side of [-1, 1]) {
-      const x = -0.72 + side * 6.04
-      course(x, -4.15, 1.06, 1.12, -s.depth - 0.1, 4.63, 0.88)
-      if (side === 1) {
-        // Follow the marker's sloping face as the depth of the pool changes.
-        insetRelief(tri, 'ship', (u, v, d) => {
-          const y = 4.04 + v
-          const taper = 1 - 0.12 * ((y + s.depth + 0.1) / (4.73 + s.depth))
-          return [x + u, y, -4.15 + 1.12 * taper + d]
-        })
-      }
-      course(x, -4.15, 0.96, 1.03, 4.63, 4.94, 1.07, carving)
-      course(x, -4.15, 0.67, 0.67, 4.94, 5.21, 0.92)
-      course(x, -4.15, 0.42, 0.42, 5.21, 8.06, 0.67, carving)
-      course(x, -4.15, 0.282, 0.282, 8.06, 8.64, 0.01, gilding)
-      for (let j = 0; j < 5; j++) {
-        const u = x + side * (1.68 + j * 1.43)
-        const top = 4.18 - j * 0.58 + rand() * 0.22
-        course(u, -4.4, 0.72, 1.21, -s.depth - 0.1, top, 0.97)
-        course(u, -4.4, 0.75, 1.25, top, top + 0.18, 0.97, carving)
-      }
-    }
-    seed = savedSeed
+    pyramids(s, tri, preview)
   }
   if (s.region === 'Ancient ruins') {
     ruins(s, tri)

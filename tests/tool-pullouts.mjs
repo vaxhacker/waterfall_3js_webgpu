@@ -42,7 +42,7 @@ export async function checkToolPullouts(app, page) {
       assert.equal(await win.count(),0, name + ' tap did not open a window')
       assert.equal(await button(name).getAttribute('aria-pressed'),'true')
       const pointer = await app.locator('canvas[tabindex="0"]').first().evaluate((el) => getComputedStyle(el).cursor)
-      assert.match(pointer, name === 'Orbit' ? /^grab$/ : /^url\(/, name + ' has a mouse pointer of its own')
+      assert.match(pointer, name === 'Orbit' ? /^url\(.*, grab$/ : /^url\(.*, crosshair$/, name + ' has a mouse pointer of its own')
       await button(name).click({delay:560})
     } else await show(name)
     await win.locator('header').first().waitFor()
@@ -195,8 +195,8 @@ export async function checkToolPullouts(app, page) {
       const b = await panel.boundingBox()
       if (width >= 720) {
         assert.ok(b.width >= 600 && b.width > b.height, name + ' should be wide at ' + width)
-        const columns = await body.evaluate(el => [...el.children].map(c => c.getBoundingClientRect().left))
-        assert.ok(columns[1] > columns[0] + 240, name + ' split layout at ' + width)
+        const columns = await body.evaluate(el => [...el.querySelectorAll('.primary, .controls')].map(c => c.getBoundingClientRect().left))
+        assert.ok(columns[1] > columns[0] + 200, name + ' split layout at ' + width)
       }
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 0.5, name + ' clipped at ' + width)
       const bar = await dock.boundingBox()

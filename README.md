@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 531 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -17,6 +17,8 @@
 **Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+
+[**WaterfallSim 1.6**](docs/release/CHANGES.md) · **FRONDZ** grows palms by the falls. **Explorer** holds every setting and takes the place of the Simulation panel. Every tour opens with a title of its own, written in the Tour Editor. Rate scenes with stars, and fly to the Moon in **Twelve Reels Home**.
 
 [**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to another one, or to a random one. **SCRIPTURE** reads in time with the scene, and **LEGEND** shows scene names in your stream.
 
@@ -80,7 +82,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [76 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse [78 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -91,9 +93,11 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change **Ribbons**. The drawings show how the sheet separates. Drag **Lip**, **Waist** or **Landing** in the wireframe and watch the waterfall change. Drag the empty grid to orbit the drawing without moving your scene camera.
 
-Shape the receiving pool in **Simulation → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
+Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
 Look up a waterfall in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 83 articles cover 65 real falls and how waterfalls form and work. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+
+Rate scenes with one to five stars for the picture, water, camera, sound and more, beside a scene in the library. **Export ratings** copies them all as JSON.
 
 Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
 
@@ -226,7 +230,7 @@ Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Vict
 [![The A/B fader below two live falls with the editing panel on the right](renders/Crossfader.webp)](https://thewaterfall.co/#t=5bwk7j)
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
-- **Search for a setting** in Simulation or press **Y** for [Explorer](docs/PARAMETERS.md#explorer). Results show the path. Pin favorites or click a numeric readout to type an exact value.
+- **Search for a setting** in [Explorer](docs/PARAMETERS.md#explorer), or press **N** to open it. Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Apps → Input** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://thewaterfall.co/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.

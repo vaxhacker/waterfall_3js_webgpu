@@ -14,7 +14,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 
-**Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
+**Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Explorer. The Loupe controls affect only the inspection view.
 
 **Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
 
@@ -64,10 +64,10 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 
 | Owner | Job |
 | --- | --- |
-| Simulation → Quick | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
-| Simulation → Fluid → [Flood memory](reviews/FLOOD-22.md) | Raise the waterline by hand or run a cycle and watch the stone dry. |
-| Simulation → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
-| Simulation → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
+| Explorer → This scene | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
+| Explorer → Fluid → [Flood memory](reviews/FLOOD-22.md) | Raise the waterline by hand or run a cycle and watch the stone dry. |
+| Explorer → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
+| Explorer → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
@@ -84,6 +84,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
 | Apps → [Growroom](reviews/WATER-20.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
 | Apps → OPIUM | Plant poppies on both banks. Drag the strip from bud to dry pod and choose one of eight kinds. |
+| Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
 | Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |
 | Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. |
@@ -97,18 +98,18 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
-| Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
-| Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
+| Explorer → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
+| Explorer → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → [Encascada](ENCASCADA.md) | Search Contents, choose a topic or region, or open a model in Diagrams. Select a title to read the article. Reading leaves the scene alone. |
 | Apps → [History](HISTORY.md) | Every step of the session, with what it changed. Click one to go to it. |
 | Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → [Event Viewer](EVENTS.md) | What the app did and what went wrong, with search and copy. Nothing here changes the scene. |
-| Apps → [LEGEND](LEGEND.md) | The names of scenes and tours over the picture and the stream, in eight styles. Nothing here changes the scene. |
+| Apps → Tour Editor | Scenes, their order, holds and transitions. The [title](GUIDE.md#open-a-tour-with-a-title) that shows when the tour starts, in eight styles, and what follows when it ends. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |
-| Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
-| Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
+| Explorer → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
+| Explorer → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
 | Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |
 | Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
 | Macros | Move multiple scene controls together within the ranges of this scene’s assignments. Choose **Look** for the panel’s wallpaper, controls and labels. |

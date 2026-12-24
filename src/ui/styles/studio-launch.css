@@ -43,18 +43,13 @@ kbd {
   svg { display: block; width: 21px; }
   span { display: none; }
 }
-@media (max-width: 1660px) {
-  :host([kind='explorer']) button { width: 34px; padding: 0; }
-  :host([kind='explorer']) svg { display: block; width: 21px; }
-  :host([kind='explorer']) :is(span, kbd) { display: none; }
-}
 @media (max-width: 1500px) {
-  :host([kind='simulation']) kbd {display:none;}
+  :host([kind='explorer']) kbd {display:none;}
 }
 @media (max-width: 1460px) {
-  :host([kind='simulation']) button { width: 34px; padding: 0; }
-  :host([kind='simulation']) svg {display:block; width:21px;}
-  :host([kind='simulation']) span {display:none;}
+  :host([kind='explorer']) button { width: 34px; padding: 0; }
+  :host([kind='explorer']) svg {display:block; width:21px;}
+  :host([kind='explorer']) span {display:none;}
 }
 /* Preserve the title beside the launchers as panels fold to icons. */
 @media (min-width: 1091px) and (max-width: 1730px) {
@@ -68,11 +63,4 @@ kbd {
 @media (max-width: 375px) {
   :host([kind]) button { width: 25px; }
   :host([kind]) svg { width: 16px; }
-}
-@media (max-width: 720px) {
-  :host([kind='explorer']) button { width: 25px; }
-  :host([kind='explorer']) svg { width: 16px; }
-}
-@media (max-width: 460px) {
-  :host([kind='explorer']) button { width: 24px; margin-inline: -1px; }
 }

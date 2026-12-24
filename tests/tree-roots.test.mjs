@@ -168,7 +168,7 @@ test('mangrove roots leave the trunk above the water and end in the bed', () => 
 
 test('picking a root names it, and lilies keep their own tags', () => {
   const s = m.preset(0)
-  for (const [tag, label] of [[113, 'Tree root'], [114, 'Mangrove leaf'], [38, 'Lily pad'], [39, 'Water lily']]) {
+  for (const [tag, label] of [[113, 'Tree root'], [114, 'Mangrove leaf'], [38, 'Lily pad'], [39, 'Water lily'], [115, 'Poppy']]) {
     assert.equal(m.identify(tag, s).label, label)
     assert.equal(m.zoneForTag(tag), 'Plants')
   }
@@ -234,7 +234,7 @@ test('only a scene with roots compiles or draws them', async () => {
 })
 
 test('the settings sit beside the palms', () => {
-  assert.match(settingLocations['World › Palm trees'], /palmRoots/)
+  assert.match(settingLocations['World › Palm trees › Trunk'], /palmRoots/)
   assert.deepEqual(settingLocations['World › Mangroves & roots'].split(' ').sort(), keys.filter((k) => k !== 'palmRoots').sort())
 })
 

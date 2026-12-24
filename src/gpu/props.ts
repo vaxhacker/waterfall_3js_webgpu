@@ -303,9 +303,10 @@ export class PropPass {
       this.mesh(item, settings, item.meshLevel?.(settings, level) ?? 0)
     }
   }
-  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation) {
+  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation,
+    without?: string) {
     for (const item of this.catalog) {
-      if (mirror && item.submerged) continue
+      if (mirror && item.submerged || item.id === without) continue
       const count = item.instances(settings, sim)
       if (count <= 0) continue
       const pipeline = this.pipeline(item)

@@ -1,5 +1,5 @@
 import { controls, defaults, type Settings } from '../sim/settings'
-import { calmPace, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
+import { calmSurges, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-kinds'
 import { readPattern, writePattern } from '../sim/surge-pattern'
 import type { NamedFall } from './falls-names'
 import { respace } from './push-pattern'
@@ -39,6 +39,16 @@ export const fallPatch = (s: Settings, name: string, live = s, lip = s.lip): Pat
 export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({ name }) =>
   Object.entries(whole(name)).every(([key, value]) => (key === 'surgeRate' ? pace : s[key as keyof Settings]) === value))?.name ?? ''
 
+/** What the falls keep, in the steps of a slider and on the calm side of it. */
+const step = (kept: number, asked: number) =>
+  kept < asked ? Math.floor(100 * kept + 1e-6) / 100 : kept > asked ? Math.ceil(100 * kept - 1e-6) / 100 : asked
+/** The pace, the tail and the size that the falls show, wherever they were set.
+ * In very fast water the falls go slower than the pace slider does. */
+export function keptSurges(s: Settings) {
+  const { surgeRate, surgeTail, surgeSize } = calmSurges(s)
+  return { surgeRate: Math.max(controls.surgeRate[1], step(surgeRate, s.surgeRate)), surgeTail: step(surgeTail, s.surgeTail), surgeSize: step(surgeSize, s.surgeSize) }
+}
+
 /** What sets how fast the surges may follow each other, and what brings them. */
 const paced = ['surgeRate', 'surgeKind', 'realHeight', 'realPace', 'realSurges'] as const satisfies (keyof Settings)[]
 /** A pace that was asked for, and the slower one that the falls keep. */
@@ -53,35 +63,14 @@ export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { pat
   const low = patch.realHeight !== undefined && patch.realHeight < smallest
   const edit = first || low ? { ...patch, ...first && { realPace: tallAndHeavy.realPace }, ...low && { realHeight: smallest } } : patch
   const wish = edit.surgeRate ?? asked, after = { ...s, ...edit }
-  const kept = Math.min(wish, Math.floor(100 * calmPace(after) + 1e-6) / 100)
+  const kept = keptSurges({ ...after, surgeRate: wish }).surgeRate
   return { patch: kept === after.surgeRate ? edit : { ...edit, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
 }
 
 type Shape = Pick<Settings, 'surgeTail' | 'surgeSize'>
-const { log, exp, sqrt, abs, min, max, floor, ceil } = Math
-/** Percent of the worst part of the picture that may flicker. More than 25 is
- * too much. Pace, Repeat and little water between add to it, most in billows. */
-const calm = { Billows: log(15), Tears: log(19) }
-const [, shortest, longest] = controls.surgeTail
-/** The nearest tail that does not flicker. Long tails of billows lie over each
- * other, and tears with a short one come and go all at once. Where no tail of
- * billows is short enough, their size stops too. Fitted to 55 and 26 measured
- * scenes on the phone shape. Pushes among billows flicker sooner where the
- * falls between them are bare, so there the tail is shorter. The other kinds
- * are calm with every tail. */
+/** The nearest tail and size that do not flicker. */
 export function calmShape(s: Settings): Shape {
-  const { surgeSize, surgeTail } = s, size = log(surgeSize), low = log(s.realHeight / 60)
-  if (s.surgeKind === 'Billows') {
-    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - (low < 0 ? .39 : .304) * low
-    const most = (.6 + .4 * min(1, s.surgeBetween)) * exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
-    if (most >= shortest) return { surgeTail: min(surgeTail, floor(100 * most) / 100), surgeSize }
-    const largest = exp((calm.Billows - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
-    return { surgeTail: shortest, surgeSize: min(surgeSize, floor(100 * largest) / 100) }
-  }
-  if (s.surgeKind === 'Tears') {
-    const least = exp((2.121 + .731 * log(surgeSize * sqrt(s.surgeWidth)) - (low < 0 ? .38 : .256) * low - calm.Tears) / .799)
-    return { surgeTail: max(surgeTail, min(longest, ceil(100 * least) / 100)), surgeSize }
-  }
+  const { surgeTail, surgeSize } = keptSurges(s)
   return { surgeTail, surgeSize }
 }
 /** What sets how long a tail may be. */
@@ -100,9 +89,9 @@ export function shapePatch(s: Settings, patch: Patch, held?: HeldShape): { patch
 }
 
 /** Another round, with the pushes as far apart as they have to be. Placed is
- * the pattern as it was laid by hand. */
-export function roundPatch(placed: string, surgeRound: number): { surgeRound: number, surgePattern: string } {
-  const { pushes, round } = respace(readPattern(placed), surgeRound)
+ * the pattern as it was laid by hand, and speed that of the falls' clock. */
+export function roundPatch(placed: string, surgeRound: number, speed = 1): { surgeRound: number, surgePattern: string } {
+  const { pushes, round } = respace(readPattern(placed), surgeRound, speed)
   return { surgeRound: round, surgePattern: writePattern(pushes) }
 }
 

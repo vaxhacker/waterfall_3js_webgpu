@@ -1,4 +1,4 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
 import { converterKeys, type ConverterDesign } from './converter-design'
 import { converterDelay, converterTables, type ConverterMeter } from './converter-kernel'
 import { converterName, converterSource } from './converter-processor'
@@ -37,6 +37,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
   let after: ReturnType<typeof analyser> | undefined
   let active = false, closed = false, release = 0, watching = 0
   const last: Partial<ConverterDesign> = {}
+  const failure = sceneFailure(ctx)
   const meter: Reading = {
     state: 'loading', input: 0, output: 0, overload: 0,
     spectrum(input, output) {
@@ -65,6 +66,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     meter.input = meter.output = meter.overload = 0
   }
   function fail() {
+    failure.note()
     meter.state = 'unavailable'
     detach()
   }
@@ -106,7 +108,7 @@ export function masterConverter(source: AudioNode, target: AudioNode) {
     const on = s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
     if (!on && active) release = ctx.currentTime + 0.04
     active = on
-    if (meter.state === 'unavailable') return
+    if (failure.lasts) return
     if (before && (!on || ctx.currentTime > watching)) unwatch()
     if (!on && !node) return
     if (!on && ctx.currentTime >= release) return detach()

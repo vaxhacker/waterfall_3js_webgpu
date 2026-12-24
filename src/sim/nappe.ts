@@ -11,8 +11,12 @@ export const LIP = 6.4
 export function fallTime(s: Settings) {
   return (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * .12) * syrupDrag(s)) / s.fluidity
 }
-/** How long the water is really on its way down. */
+/** How long the water is really on its way down, in seconds of its own clock. */
 export const airTime = (s: Settings) => fallTime(s) * tallTime(s)
+/** Seconds of that clock in one second on screen, in either direction. What must
+ * not follow each other too fast on screen needs so many more of them. Slow
+ * motion counts as one, so there everything keeps its place in time. */
+export const clockSpeed = (s: Settings) => Math.max(1, Math.abs(s.fallDirection) * s.timeScale)
 
 export const nappe = defineDials({
   jetBulk: [1, 'Curtain depth', 0, 2.4, .01, '×',

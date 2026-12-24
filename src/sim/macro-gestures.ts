@@ -180,6 +180,9 @@ export const gestures = {
   fabric: ['Draw the sky', ['veilSag', 12, 1.08], ['veilHeight', 9], ['veilBillow', 0.61, 0.96], ['veilSpeed', 0.38, 0.92]],
   silk: ['Silk light', ['veilDensity', 0.54], ['veilHue', 48, 0.96], ['veilGlow', 0.56, 1.18], ['veilFringe', 0.74, 1.31]],
   shards: ['Open crown', ['shardTilt', 29, 1.08], ['shardSpread', 1.25, 0.92], ['shardLength', 0.81], ['shardSpeed', 7.2, 1.18]],
+  crescent: ['Crescent', ['lunarPhase', 46, 0.96], ['lunarAsh', 0.42, 1.08]],
+  beam: ['Return light', ['shardPower', 1.28, 1.31], ['shardGlow', 0.55, 1.18], ['shardSpill', 0.45, 1.46]],
+  coldside: ['Cold side', ['fillPower', 8.8, 1.18], ['fillRadius', -0.65, 1.08]],
   shardlight: ['Cold rods', ['shardPower', 1.28, 1.31], ['shardHue', 52, 0.96], ['shardGlow', 0.55, 1.18], ['shardSpill', 0.45, 1.46]],
   second: ['Second sun', ['sunBAzimuth', 5.2], ['sunBAlt', 3.7, 1.08], ['sunBSize', 2.7, 1.31]],
   third: ['Third sun', ['sunCAzimuth', -5.2], ['sunCAlt', 3.3, 1.08], ['sunCSize', 1.9, 1.31]],
@@ -429,6 +432,12 @@ export const gestures = {
   ghostline: ['Echo head', ['bashTrail', 0.4, 0.97], ['split', 14], ['bashJitter', 0.05, 1.21], ['glitch', 0.23]],
   coldmirror: ['Sky in water', ['sheetLocal', 0.32, 0.92], ['sheetBlur', -0.12], ['sheetLuster', 0.74], ['sheetRipple', 0.32, 1.16]],
 
+  lampcolour: ['Lamp colour', ['keyHue', 14, 0.96], ['orbHue', 14], ['keyColor', -0.22, 1.18]],
+  lampsize: ['Lamp size', ['orbRadius', 0.38], ['orbZ', 0.51, 1.18], ['orbLight', 0.49, 1.31]],
+  lampglass: ['Molten glass', ['orbIOR', 0.24, 0.96], ['orbRefraction', 0.47, 1.08], ['orbRipple', 0.09, 1.31]],
+  poppysize: ['Poppy size', ['poppySize', 0.94, 0.96], ['poppyHeight', 0.52, 1.08]],
+  poppylife: ['Bud to pod', ['poppyStage', 27, 0.96], ['poppyGlow', 0.84, 1.08], ['poppyAges', 19, 1.18]],
+
   // Lost Property
   poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
   parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],
@@ -441,7 +450,7 @@ export const gestures = {
   lilies: ['Let the light in', ['lilyDiameter', -26, 0.96], ['lilyCurl', 0.7, 1.08], ['lilyAge', 0.36, 1.18]],
   blossom: ['Close the flowers', ['lilySize', -26, 0.96], ['lilyOpen', -0.6, 1.08], ['lilyBlush', -0.5, 1.18]],
   raft: ['Drifting pads', ['pondSpread', 0.52, 0.96], ['pondZ', 0.9, 1.08], ['pondX', 0.65, 1.18]],
-  poppyBloom: ['Bud to pod', ['poppyStage', 36, 0.96], ['poppyAges', 24, 1.18], ['poppyCrumple', -0.24, 1.08]],
+  poppyBloom: ['Bud, flower, pod', ['poppyStage', 36, 0.96], ['poppyAges', 24, 1.18], ['poppyCrumple', -0.24, 1.08]],
   poppyBreeze: ['Nodding stems', ['poppySway', 0.9, 0.96], ['poppyHeight', 0.2, 1.18], ['poppyNod', 0.32, 1.08]],
   poppySilk: ['Petal silk', ['poppyGlow', 0.72, 0.92], ['poppySatin', 0.66, 1.18], ['poppyFringe', -0.42, 1.08]],
   thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceScatter', -0.25, 1.18]],

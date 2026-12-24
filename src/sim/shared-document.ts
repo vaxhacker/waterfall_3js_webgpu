@@ -3,6 +3,7 @@ import { differsFromPreset, restoreScene, skipUnused } from './config'
 import { Crossfader } from './crossfader'
 import { Simulation } from './dynamics'
 import { sceneFlashes } from './flashes'
+import { plainText } from './plain-text'
 import { savedSceneNames } from './scene-finder'
 import type { Credit } from './share'
 import { plainTour, readTourEntry, tourEntry, type Tour } from './tours'
@@ -37,14 +38,6 @@ const maxName = 120
 const maxTours = 100
 const maxStops = 2000
 
-// Names from strangers are only ever shown as text. Drop line breaks, control
-// characters and marks that reverse or stack up over neighboring text.
-const hidden = /[\p{Cc}\p{Cs}\p{Co}\p{Zl}\p{Zp}]|(?!\u200d)\p{Cf}/gu
-export function plainText(value: unknown, limit: number) {
-  if (typeof value !== 'string') return ''
-  const text = value.slice(0, limit * 8).replace(hidden, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1')
-  return [...text.replace(/\s+/g, ' ').trim()].slice(0, limit).join('').trimEnd()
-}
 export function readCredit(title: unknown, by: unknown): Credit {
   const name = plainText(title, maxTitle)
   const maker = plainText(by, maxMaker)

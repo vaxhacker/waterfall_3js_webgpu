@@ -117,7 +117,8 @@ footer .mix {
 }
 .caption small {
   margin-top: 3px;
-  color: var(--silver-ink, #dde9e8);
+  /* On a picture, whatever the window around it looks like. */
+  color: #dde9e8;
   font-size: clamp(11.5px, 0.85vw, 13px);
   line-height: 1.3;
 }
@@ -137,12 +138,26 @@ footer .mix {
 .mark {
   right: 10px;
   background: var(--aqua);
-  color: #072029;
+  color: var(--ui-on-accent);
   border-radius: 50%;
   padding: 4px;
 }
 .warning {
   left: 10px;
-  color: var(--silver-ink, #ffe0aa);
+  color: #ffe0aa;
   background: #1b140ee0;
+}
+.caption .stars {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 3px;
+  color: #ffd86b;
+}
+.stars svg {
+  display: block;
+  opacity: 0.55;
+}
+.stars [data-on] svg {
+  fill: currentColor;
+  opacity: 1;
 }

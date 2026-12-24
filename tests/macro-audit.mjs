@@ -211,10 +211,10 @@ export function macroAudit(m) {
         } else assert.equal(audio.length, 0, name)
         for (const end of ['low', 'high'])
           assert.ok(visual.filter((t) => t[end] !== t.home).length >= 2, `${name} · ${label} · ${end}`)
-        // pathFor returns the general Simulation screen for an unknown key.
+        // pathFor returns just Explorer for an unknown key.
         for (const { key } of targets) {
           assert.ok(m.canMap(key), key)
-          assert.notEqual(m.pathFor(key), 'Simulation', key)
+          assert.notEqual(m.pathFor(key), 'Explorer', key)
         }
         for (const { key, low, home, high } of visual) {
           if (rates.has(key) && home) {
