@@ -11,7 +11,8 @@ declare module '*.bin' {
   export default data
 }
 declare module '*.css' {
-  const styles: import('lit').CSSResult
+  /** The rules every sheet shares, then the sheet itself (build/styles.mjs). */
+  const styles: import('lit').CSSResult[]
   export default styles
 }
 declare module '*.svg' {

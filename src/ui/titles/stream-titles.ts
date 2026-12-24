@@ -1,10 +1,10 @@
 import type { Broadcast } from '../broadcast'
 import { TitlePress } from './press'
-import { TitleFrames, type SceneTitles } from './scene-titles'
+import { TitleFrames, type TourTitles } from './tour-titles'
 
-/** Lays the names over the picture that a stream sends. The page has its own
+/** Lays the titles over the picture that a stream sends. The page has its own
  * canvas for them, which a copy of the scene does not contain. */
-export function streamTitles(titles: SceneTitles, broadcast: Broadcast) {
+export function streamTitles(titles: TourTitles, broadcast: Broadcast) {
   const press = new TitlePress()
   broadcast.layer = {
     get stamp() { return titles.stamp },

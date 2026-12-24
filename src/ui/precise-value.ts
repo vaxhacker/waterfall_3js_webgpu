@@ -13,6 +13,7 @@ export class PreciseValue extends LitElement {
     label: {},
     value: { type: Number },
     text: {},
+    live: {},
     count: { type: Number },
     span: { attribute: false },
     editing: { type: Boolean, reflect: true },
@@ -22,6 +23,9 @@ export class PreciseValue extends LitElement {
   declare label: string
   declare value: number
   declare text: string
+  /** Shown in place of the text while automation moves the value. The set
+   * value is still the one that is typed. */
+  declare live?: string | undefined
   /** How many of the things shown a value of 1 stands for, as in bars. They
    * are then typed as well as shown. */
   declare count?: number
@@ -74,10 +78,10 @@ export class PreciseValue extends LitElement {
         part="value"
         type="button"
         aria-label=${'Edit value · ' + this.label}
-        aria-description=${`Current value ${this.count || this.span ? this.text : displayValue(this.param, this.value)}. Enter a value from ${range}.`}
+        aria-description=${`Current value ${this.count || this.span ? this.text : displayValue(this.param, this.value)}${this.live ? `, moved to ${this.live}` : ''}. Enter a value from ${range}.`}
         @click=${this.edit}
       >
-        <output aria-live="off">${this.text}</output>
+        <output aria-live="off">${this.live ?? this.text}</output>
       </button>`
     }
     return html`<input

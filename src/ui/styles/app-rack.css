@@ -69,6 +69,10 @@
 .channel-heading span {
   color: var(--aqua);
 }
+@media (height < 960px) and (pointer: fine) {
+  .app-chain { gap: 4px; }
+  .channel-heading button { min-height: 28px; }
+}
 mix-strip[hidden] {
   display: none;
 }

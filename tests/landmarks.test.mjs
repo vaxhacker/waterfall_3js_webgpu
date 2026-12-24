@@ -126,6 +126,41 @@ test('a scanned rock raster matches its expanded triangles at a nonzero mesh and
   assert.deepEqual(indexed.heights, reference.heights)
 })
 
+test('worn pyramids keep their size, their courses in order and the rocks around them', () => {
+  const model = scene('Dune Builder')
+  let bank
+  for (const tiers of [8, 54, 96]) {
+    const s = { ...model, tiers, monumentHeight: 1, monumentSpacing: 1 }
+    const { vertices, solidCount } = landscape(s, true)
+    const rest = [], caps = [], sunk = new Map()
+    let top = 0
+    for (let k = 0; k < solidCount * 8; k += 24) {
+      if (Math.floor(vertices[k + 6]) !== 6) {
+        rest.push(...vertices.subarray(k, k + 24))
+        continue
+      }
+      const [a, b, c] = [0, 8, 16].map((i) => new Vector3().fromArray(vertices, k + i))
+      top = Math.max(top, a.y, b.y, c.y)
+      assert.ok(b.sub(a).cross(c.sub(a)).length() > 1e-9, 'no empty triangle')
+      if (vertices[k + 6] === 6.25 && vertices[k + 1] > 9) caps.push(k, k + 8)
+      if (vertices[k + 6] !== 6.4375) continue
+      for (const i of [0, 8, 16]) {
+        assert.ok(Math.abs(new Vector3().fromArray(vertices, k + i + 3).length() - 1) < 1e-3)
+        const loss = (vertices[k + i + 7] - 1) % 2
+        assert.ok(loss >= 0 && loss < 1.2 && vertices[k + i + 1] - loss >= -s.depth - 0.21, 'erosion only lowers stone')
+        const place = vertices.slice(k + i, k + i + 3).join()
+        assert.equal(sunk.get(place) ?? loss, loss, 'faces that meet sink together')
+        sunk.set(place, loss)
+      }
+    }
+    assert.ok(Math.abs(top - 19.1) < 1e-4, 'the tallest point is the capstone')
+    assert.equal(caps.length, 24)
+    for (const k of caps) assert.equal(sunk.get(vertices.slice(k, k + 3).join()), 0, 'the course under a cap stays up')
+    bank ??= rest
+    assert.deepEqual(rest, bank)
+  }
+})
+
 test('the ice altar reaches the bed and leaves water on both sides of its exposed rock', () => {
   const s = scene('Altar of Ice')
   const { vertices, solidCount } = landscape(s)

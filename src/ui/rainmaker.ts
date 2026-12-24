@@ -124,6 +124,7 @@ export class RainmakerStudio extends InstrumentPanel {
     if (event.pointerId !== grip?.id) return
     const el = event.currentTarget as HTMLInputElement
     const box = el.getBoundingClientRect()
+    if (!box.width || !box.height) return
     const dx = event.clientX - grip.x, dy = event.clientY - grip.y
     if (!grip.axis && Math.hypot(dx, dy) > 3) grip.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'
     const range = max - min

@@ -16,7 +16,7 @@ export async function checkDiagramsInMotion(browser, code) {
     page.on('pageerror', (error) => errors.push(error.message))
     page.setDefaultTimeout(60000)
     try {
-      await page.route('https://diagrams.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"><flow-inspector hidden></flow-inspector>' }))
+      await page.route('https://diagrams.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0">' }))
       await page.goto('https://diagrams.test/')
       await page.addScriptTag({ content: code })
       await page.evaluate(async (article) => {

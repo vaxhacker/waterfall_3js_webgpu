@@ -171,7 +171,7 @@ test('directed presets and their tour cuts keep the lip, landing and hearth in f
     'Clear Return',
     'Hot Master',
   ]
-  // The inspector can offset a wide view by up to 0.24.
+  // A docked window can offset a wide view by up to 0.24.
   const layouts = [
     [16 / 9, 0],
     [16 / 9, 0.24],

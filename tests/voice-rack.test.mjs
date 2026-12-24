@@ -6,6 +6,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
+      export { PulseClock } from './src/sim/pulse-clock'
+      export { eventLog } from './src/sim/event-log'
       export * from './src/sim/strike-design'
       export * from './src/sim/settings'
       export * from './src/sim/modulation'
@@ -26,7 +28,7 @@ const { outputFiles } = await build({
   minify: true,
   write: false,
 })
-const { createVoiceRack, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
+const { createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -187,6 +189,63 @@ test('deck clocks retain swing timing and exclude late play, schedule and pause 
     ['play', 2, 0.1],
     ['close'],
   ])
+})
+
+test('a voice that fails in any call leaves the others alone and is left out until the next scene', () => {
+  const ids = ['Steel', 'Spirit', 'City'], calls = ['update', 'pulse', 'schedule', 'play', 'read', 'begin', 'silence', 'close']
+  const s = Object.fromEntries(ids.map(id => [`audio${id}`, 50]))
+  for (const broken of ['build', ...calls]) {
+    const history = []
+    let faulty = true
+    const factories = Object.fromEntries(ids.map(id => [id, () => {
+      const call = name => {
+        history.push(`${id} ${name}`)
+        if (faulty && id === 'Spirit' && name === broken) throw Error(`${name} failed`)
+      }
+      call('build')
+      return Object.fromEntries(calls.map(name => [name, () => call(name)]))
+    }]))
+    const count = text => history.filter(entry => entry === text).length
+    const rack = createVoiceRack({ ctx: { currentTime: 0 } }, {}, factories)
+    eventLog.clear()
+    for (let i = 0; i < 9; i++) {
+      rack.update(s, i)
+      rack.pulse(s, i, i, 0.1)
+      rack.schedule(s, i, i + 1)
+      for (const id of ids) {
+        rack.play(id, 0, 1)
+        rack.read(id)
+        rack.begin(id)
+      }
+    }
+    rack.silence()
+    rack.close()
+    for (const name of ['build', ...calls]) for (const id of ['Steel', 'City'])
+      assert.equal(count(`${id} ${name}`), /build|silence|close/.test(name) ? 1 : 9, `${id} ${name} after a fault in ${broken}`)
+    // A voice that was never finished has nothing to silence.
+    const ends = broken === 'build' ? 0 : 1
+    assert.deepEqual([count('Spirit silence'), count('Spirit close')], [ends, ends], broken)
+    // A window that cannot be drawn does not cost its voice the sound.
+    const display = broken === 'read'
+    assert.equal(count(`Spirit ${broken}`), /build|silence|close/.test(broken) ? 1 : display ? 9 : 3, broken)
+    if (display) assert.equal(count('Spirit pulse'), 9)
+    assert.equal(eventLog.events.length, 1, broken)
+    assert.match(eventLog.events[0].detail, new RegExp(`^Spirit\\n[^]*${broken} failed`))
+  }
+})
+
+test('a player that fails does not get the same step again', () => {
+  const clock = new PulseClock(), steps = []
+  const play = ({ step }) => {
+    steps.push(step)
+    if (step === 2) throw Error('failed')
+  }
+  clock.resume(0)
+  for (let i = 0; i < 20; i++) {
+    try { clock.schedule(i * 0.04, i * 0.04 + 0.22, 0.1, 0, play) } catch { /* The timer reports it. */ }
+  }
+  assert.deepEqual(steps, steps.map((_, i) => i))
+  assert.ok(steps.length > 8)
 })
 
 const playable = {

@@ -20,7 +20,7 @@ export class PourControls extends ToolControls {
       ${this.select('Nozzle shape', 'nozzle', nozzles)}
       ${this.toolDials('discharge', 'pourHeight', 'pourSpeed')}
       ${this.toggle('Continuous pour', 'pourLocked')}
-      ${this.primarySliders('pourWidth', 'pourSize', 'pourSpread', 'pourTilt')}
+      ${this.bank(this.sliders('pourWidth', 'pourSize', 'pourSpread', 'pourTilt'))}
       ${this.sliders('pourHeading', 'pourWobble', 'pourJets', 'pourSpin', 'pourPulse', 'pourRate', 'pourX', 'pourZ')}
       <button class="replay" @click=${() => this.tune({ ...pourDefaults, discharge: 1 })}>
         Reset nozzle

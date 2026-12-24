@@ -6,6 +6,7 @@ import { foundation } from './foundation'
 import { clock } from './on-air-clock'
 import './on-air-lamp'
 import styles from './styles/on-air.css'
+import { watchMeter } from './window-stack'
 
 const views: { id: StreamView; name: string; note: string }[] = [
   { id: 'scene', name: 'Scene only', note: 'Viewers see the falls. Menus and windows stay private.' },
@@ -29,15 +30,19 @@ export class OnAir extends LitElement {
     this.audible = false
     new BroadcastWatch(this, () => this.broadcast)
   }
+  // H hides the window and leaves it in the page. Then a failure has to be
+  // told elsewhere, and there is no small picture to draw.
   override connectedCallback() {
     super.connectedCallback()
-    if (this.hasUpdated) this.watch(true)
+    this.unwatch = watchMeter(this, visible => this.watch(visible))
   }
   override disconnectedCallback() {
+    this.unwatch?.()
+    this.unwatch = undefined
     this.watch(false)
     super.disconnectedCallback()
   }
-  protected override firstUpdated() { this.watch(true) }
+  private unwatch: (() => void) | undefined
   private watch(on: boolean) {
     if (this.broadcast && !this.preview) this.broadcast.previewing = on
   }

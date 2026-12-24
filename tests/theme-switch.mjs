@@ -10,12 +10,13 @@ export async function themeTest() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      import './src/ui/inspector'
+      import './src/ui/settings-explorer'
       import './src/ui/studio-window'
       import {updateWindowStyle} from './src/ui/window-theme'
       import {preset,palette} from './src/sim/settings'
       window.model={updateWindowStyle,preset,palette}
-      document.querySelector('flow-inspector').settings=preset(0)
+      const explorer=document.querySelector('settings-explorer')
+      if(explorer)explorer.settings=explorer.base=explorer.origin=preset(0)
     `,
     },
     plugins: [litStyles],
@@ -33,12 +34,13 @@ export async function themeTest() {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.setContent(
-      '<main><flow-inspector style="width:344px;max-height:636px"></flow-inspector></main>',
+      '<main><studio-window heading="Explorer" style="width:344px;height:636px"><settings-explorer></settings-explorer></studio-window></main>',
     )
     await page.addScriptTag({ content: outputFiles[0].text })
     const result = await page.evaluate(async () => {
-      const { updateWindowStyle, preset, palette } = window.model
-      const panel = document.querySelector('flow-inspector')
+      const { updateWindowStyle, preset, palette } = globalThis.model
+      const panel = document.querySelector('settings-explorer')
+      const window = panel.parentElement
       const style = document.querySelector('main').style
       const frame = () => new Promise(requestAnimationFrame)
       const workstations = ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp']
@@ -57,10 +59,9 @@ export async function themeTest() {
       const states = themes.map((theme) => ({ ...base, ...palette(theme), theme, desktopOpen: 160 }))
       const attach = async (s) => {
         updateWindowStyle(style, s)
-        panel.settings = s
-        panel.time = 0
+        panel.settings = panel.base = s
         await panel.updateComplete
-        return panel.shadowRoot.querySelector('section')
+        return window.shadowRoot.querySelector('section')
       }
       const sheet = await attach(states[0])
       await frame()
@@ -94,7 +95,7 @@ export async function themeTest() {
       // A new window still honours the desktop's configured reveal.
       const next = document.createElement('studio-window')
       next.heading = 'Audio mixer'
-      panel.after(next)
+      window.after(next)
       await next.updateComplete
       next.getBoundingClientRect()
       const revealed = next.shadowRoot
@@ -103,14 +104,23 @@ export async function themeTest() {
         .some((a) => a.animationName === 'window-reveal')
       // Every position of the Bevel slider must change a real control,
       // without moving that control out from under the pointer.
+      const inside = (root, name) => {
+        for (const el of root.querySelectorAll('*')) {
+          const found = el.localName === name ? el : el.shadowRoot && inside(el.shadowRoot, name)
+          if (found) return found
+        }
+      }
+      panel.shadowRoot.querySelector('search-field').dispatchEvent(new CustomEvent('search-change', { detail: 'Distant terrain' }))
+      for (let i = 0; i < 120 && !inside(panel.shadowRoot, 'flow-select')?.shadowRoot?.querySelector('svg'); i++) await frame()
+      const arrow = inside(panel.shadowRoot, 'flow-select').shadowRoot.querySelector('select + svg')
       const bevels = {}
       for (const s of states.filter(s => workstations.includes(s.theme))) {
         const shadows = new Set(), sizes = new Set()
         for (let depth = 0; depth <= 4; depth++) {
           await attach({ ...s, desktopRelief: depth })
-          const key = panel.shadowRoot.querySelector('nav button[aria-pressed=false]')
-          shadows.add(getComputedStyle(key).boxShadow)
-          sizes.add([key.offsetLeft, key.offsetTop, key.offsetWidth, key.offsetHeight].join(','))
+          const { x, y, width, height } = arrow.getBoundingClientRect()
+          shadows.add(getComputedStyle(arrow).boxShadow)
+          sizes.add([x, y, width, height].join(','))
         }
         bevels[s.theme] = { shadows: shadows.size, sizes: sizes.size }
       }
@@ -129,7 +139,7 @@ export async function themeTest() {
     const touch = await browser.newPage({
       hasTouch: true, reducedMotion: 'no-preference', viewport: { width: 390, height: 844 },
     })
-    await touch.setContent('<main><flow-inspector></flow-inspector></main>')
+    await touch.setContent('<main></main>')
     await touch.addScriptTag({ content: outputFiles[0].text })
     const frames = await touch.evaluate(async () => {
       const host = document.createElement('studio-window')

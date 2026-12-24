@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkMovedLevels } from './moved-levels.mjs'
 
 export async function checkOpium(page) {
   const original = page.viewportSize()
@@ -105,12 +106,12 @@ export async function checkOpium(page) {
     await button('Map LFO · Bloom stage').click()
     assert.deepEqual(await host.evaluate(el => el.signals), [['pin-setting', 'poppyKind'], ['map-lfo', { key: 'poppyStage', bit: 1 }]])
 
-    // The strip follows automation. The settings stay as they were set.
+    // The strip and the figure follow automation. The settings stay as they were set.
     await host.evaluate(el => { el.settings = { ...el.base, poppyStage: 90 } })
     await wait()
     assert.equal(await strip.locator('[data-now]').textContent(), 'Green pod')
     assert.equal(await stage.inputValue(), '50')
-    assert.equal(await panel.getByLabel('Live Bloom stage').textContent(), '→ 90%')
+    assert.match(await button('Edit value · Bloom stage').textContent(), /^\s*90%\s*$/)
 
     const missing = await host.evaluate(async el => {
       const { instruments, revealSetting } = window.model, lost = []
@@ -120,6 +121,8 @@ export async function checkOpium(page) {
     assert.deepEqual(missing, [], 'search reaches every control')
     assert.deepEqual(await asked(), [])
 
+    await checkMovedLevels(page, shell, panel, { poppies: 60, poppyKind: 'Scarlet fringe', poppyShare: 30, poppyCuts: 1 })
+    assert.deepEqual(await asked(), [])
     for (const width of [920, 768, 520, 390, 320]) {
       await page.setViewportSize({ width, height: 815 })
       await wait()

@@ -88,7 +88,7 @@ interface Read {
  * Only the current and previous optional takes are retained between cues. */
 export function fieldLibrary(
   ctx: BaseAudioContext,
-  original: Promise<FieldClip | undefined>,
+  original: () => Promise<FieldClip | undefined>,
   join: (buffer: AudioBuffer) => number,
 ) {
   const pending = new Map<number, Read>()
@@ -117,7 +117,7 @@ export function fieldLibrary(
   }
 
   function request(index: number) {
-    if (!index) return { ready: original, release() {} }
+    if (!index) return { ready: original(), release() {} }
     const clip = resident.get(index)
     if (clip) {
       resident.delete(index)

@@ -162,6 +162,26 @@ test('saved functions and variables work after a reload', () => {
   again.run("(forget 'calm)", m.defaults)
   assert.ok(!again.sources.has('setq calm'))
 })
+test('a list of functions works after a reload', () => {
+  const lisp = new m.SceneLisp()
+  const run = (line, on = lisp) => first(on.run(line, m.defaults))
+  run('(defvar fs (list (lambda (n) (* 2 n)) (quote calm) 7 (list (lambda () "deep"))))')
+  run('(defvar two (cons 1 (lambda (n) (+ n 1))))')
+  run('(defvar kept (list 1 (let ((n 5)) (lambda () n))))')
+  const again = new m.SceneLisp()
+  again.restore(lisp.sources.values())
+  for (const [line, answer] of [['(funcall (car fs) 3)', '6'], ['(funcall (car (car (cdr (cdr (cdr fs))))))', '"deep"'],
+    ['(funcall (cdr two) 4)', '5'], ['(funcall (car (cdr kept)))', '5']]) {
+    assert.equal(run(line), answer)
+    assert.equal(run(line, again), answer, line)
+  }
+  assert.equal(run('(cdr (cdr fs))', again), run('(cdr (cdr fs))'))
+  assert.equal(run('(car (cdr fs))', again), run('(car (cdr fs))'))
+  // Sixty doublings of one list still end quickly.
+  run('(defvar big (list (lambda () 1)))')
+  run('(dotimes (i 60) (setq big (list big big)))')
+  assert.ok(!lisp.sources.has('setq big'))
+})
 test('globals stay, and locals go with their scene', () => {
   const lisp = new m.SceneLisp()
   const run = (line, on = lisp) => first(on.run(line, m.defaults))

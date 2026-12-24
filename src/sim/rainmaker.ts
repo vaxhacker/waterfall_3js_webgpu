@@ -5,7 +5,7 @@ import { rainmakerKernel } from './rainmaker-kernel'
 
 /** One short stereo buffer per scheduler call, never a Web Audio node per
  * impact. Keep enough motion history for the listener's side of lookahead. */
-export const createRainmaker: VoiceBuilder = ({ ctx, gain, set }, destination) => {
+export const createRainmaker: VoiceBuilder = ({ ctx, lead, gain, set }, destination) => {
   const rate = ctx.sampleRate
   const { bed, render, frames, clear } = rainmakerKernel(rate)
   const left = new Float32Array(frames), right = new Float32Array(frames)
@@ -26,7 +26,7 @@ export const createRainmaker: VoiceBuilder = ({ ctx, gain, set }, destination) =
     // restart cannot reopen its queued buffers.
     if (stream) {
       set(stream.gain, 0, 0.003)
-      const end = ctx.currentTime + 0.03
+      const end = ctx.currentTime + lead + 0.03
       for (const source of playing) source.stop(end)
       stream = undefined
     }
