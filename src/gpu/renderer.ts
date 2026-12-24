@@ -105,6 +105,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
+import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
 import { foundryUniforms, skyService } from '../sim/foundry'
@@ -1489,11 +1490,11 @@ export class Renderer {
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), rock, () => {
+      (flowing || sim.transit.lingering), rock, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, shaped)
-      return this.compile(s, shaped)
-    })
+      void this.compile(s, shaped)
+    }))
     if (this.mist && !mistActive(s)) {
       this.mist.destroy()
       this.mist = undefined
@@ -1938,7 +1939,7 @@ export class Renderer {
         ...fangUniforms(s, this.terrain),
         ...drawingUniforms(s),
         ...syrupUniforms(s),
-        ...sheetUniforms(s, this.miniature),
+        ...sheetUniforms(s, this.miniature, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
         ...evergreenUniforms(s),
         ...airjetUniforms(s, sim.time),
         ...orbitUniforms(s),

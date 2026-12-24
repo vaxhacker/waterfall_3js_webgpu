@@ -22,6 +22,7 @@ import {
 import './device-limits'
 import './audio-status'
 import type { DeviceLimits } from '../sim/device-budget'
+import { logger } from '../sim/event-log'
 import { preset, presets } from '../sim/settings'
 import { action } from './shared'
 import { emit } from './fields'
@@ -195,11 +196,9 @@ export class ScorePanel extends LitElement {
     this.previous = lab.json()
     emit(this, 'begin-score', null)
     this.reduced = lab.camera.reducedMotion
-    this.priorAudio = lab.audio.enabled
-    if (this.priorAudio) {
-      lab.audio.update(0, 0, true)
-      lab.audio.enabled = false
-    }
+    // Sound that is still starting counts as on, and must not join halfway.
+    this.priorAudio = lab.audio.state !== 'off'
+    if (this.priorAudio) lab.audio.mute()
     this.lastMode = this.mode
     this.running = true
     this.sections = []
@@ -270,7 +269,9 @@ export class ScorePanel extends LitElement {
     lab.stats.enabled = this.monitor
     lab.stats.reset()
     lab.recordSize = undefined
-    lab.audio.enabled = this.priorAudio
+    if (this.priorAudio) void lab.audio.resume().then(() => lab.onStats(), (error: unknown) => {
+      logger('Sound').warn('Sound did not return after the score', error)
+    })
     lab.camera.reducedMotion = this.reduced
     lab.applyScene(this.previous, undefined, lab.audio.ceiling)
     emit(this, 'end-score', null)

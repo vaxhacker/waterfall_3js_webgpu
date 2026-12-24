@@ -36,6 +36,13 @@ export function patchView(s: Settings, patch: Partial<Settings>): Settings {
 
 /** Shared by the live editor and the preset-reproduction check. Changes
  * submitted explicitly in a recipe always win over selector defaults. */
+/** A pad without a size divides by zero. A scene that holds the result
+ * can't be opened again, so leave such numbers out. */
+export function finitePatch<T extends object>(patch: T): T {
+  const entries = Object.entries(patch), good = entries.filter(([, value]) => typeof value !== 'number' || Number.isFinite(value))
+  return good.length === entries.length ? patch : Object.fromEntries(good) as T
+}
+
 export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
   return { ...s, ...patchView(s, patch) }
 }
