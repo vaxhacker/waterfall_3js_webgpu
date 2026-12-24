@@ -1306,7 +1306,7 @@ const pele: Entry = {
       title: 'The laws',
       text: [
         'The people who watched the eruptions stated what they had learned as laws, kānāwai. Hoʻokikī is the law of continuous flow. Volcanoes must erupt, since they build the islands and islanders need islands. Kua ʻā is the law of the burning back. Where there is steam or a smell of sulfur the land is hot and lava will come again. Kanahele put it in modern terms. Don’t build a subdivision there, “because the subdivision will be very temporary”. Kai ʻokia, the law of the sea that separates, is about boundaries. Kīhoʻihoʻi is the law of quick restoration. As soon as the ground cools, things grow.',
-        'That growth has a name too. Hiʻiaka, the youngest sister, heals the land that Pele has covered. First come lichens, then ferns and ʻōhiʻa trees, and in the end a forest.',
+        'That growth has a name too. Hiʻiaka, the youngest sister, heals the land that Pele has covered. First come [lichens](moss-and-lichen), then ferns and ʻōhiʻa trees, and in the end a forest.',
       ],
     },
     {
