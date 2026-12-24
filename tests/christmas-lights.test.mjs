@@ -44,8 +44,8 @@ test('the string has every lamp, on the skin or inside it, and leaves no bare pl
     for (const { at: [x, y, z], along } of lamps) {
       assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-6)
       assert.ok(y > 0 && y < .99 * height, name)
-      const share = Math.hypot(x, z) / skinAt(tree, y, Math.atan2(z, x))
-      if (share > 1.12) outside++
+      // Needles reach 3 cm over the skin, and a lamp may lie on their tips.
+      if (Math.hypot(x, z) > 1.12 * skinAt(tree, y, Math.atan2(z, x)) + .02) outside++
     }
     assert.ok(outside <= .05 * xmasLights, `${name}: ${outside} lamps stand off the tree`)
     // Places all over the skin, and how far the nearest lamp is from each.

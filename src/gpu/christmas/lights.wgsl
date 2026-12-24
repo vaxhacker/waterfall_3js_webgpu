@@ -55,7 +55,7 @@ fn xmasLampLight(m:XmasMatter,local:vec3f,id:u32,n:vec3f,view:vec3f)->vec3f{
       let stray=xmasLampStray(order);
       let up=(order-place)*climb;
       let around=clamp(6.28318*way.y*up,-2.,2.);
-      let far=skin*(1.-stray.x);
+      let far=skin*(1.-stray.x)+.02;
       let d=out*(far*(1.-.5*around*around)-r)+side*far*around+vec3f(0.,(at+up+stray.y/way.y-h)*tall,0.);
       let d2=dot(d,d);
       let near=sat(1.-d2/(reach*reach));

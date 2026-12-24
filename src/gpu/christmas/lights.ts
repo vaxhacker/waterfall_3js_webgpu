@@ -55,7 +55,7 @@ export function lampsOf(tree: ChristmasTree, s: Settings): Lamp[] {
     const h = 1 - (whole - span * (order + .5) / many) ** (1 / power), turn = 2 * Math.PI * (turns * (h - low) + seed), { deep, off } = stray(order)
     const cos = Math.cos(turn), sin = Math.sin(turn)
     let y = Math.max(tree.skirt, (h + off / turns) * height)
-    const near = floors[Math.min(20, Math.floor(20 * y / height))]!, r = skinAt(near, y, turn) * (.97 - deep)
+    const near = floors[Math.min(20, Math.floor(20 * y / height))]!, r = skinAt(near, y, turn) * (.97 - deep) + .02
     // Lay it on the nearest bough that has twigs here.
     let lift = .3 * height / turns, found = false
     for (const bough of near.boughs) {
