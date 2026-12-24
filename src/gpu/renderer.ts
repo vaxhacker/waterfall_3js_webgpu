@@ -1983,6 +1983,7 @@ export class Renderer {
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
+      real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(s, transit[1]!))
       uniformLength = values.length + phases.length + real.length
       u.set(values)

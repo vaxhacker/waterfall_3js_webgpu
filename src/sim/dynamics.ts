@@ -10,7 +10,7 @@ import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
 import { airLoad, dragTravel } from './decompression'
-import { drawnTime, jetReach, fallTime } from './nappe'
+import { jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
 import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
@@ -984,7 +984,7 @@ export class Simulation {
             ((1.48 + 0.75 * Math.sqrt(riverFlow(s) / 10.5)) *
               jetReach(s) *
               (1 - 0.48 * Math.sqrt(s.freeze / 100))) /
-              drawnTime(s),
+              fallTime(s),
           )
       }
       if (!river && space === 'Klein bottle') wrapKlein(p, v, basin)

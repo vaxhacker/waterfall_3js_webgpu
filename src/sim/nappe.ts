@@ -1,18 +1,18 @@
 import { airLoad } from './decompression'
 import { defineDials } from './dials'
+import { tallTime } from './cascade'
 import { riverFlow } from './discharge'
 import type { Settings } from './settings'
 import { syrupDrag } from './syrup'
 
 export const LIP = 6.4
-/** How many times longer the water falls than from the lip it has here. */
-export const tallTime = (s: Settings) => (s.realHeight / LIP) ** (.5 * s.realPace)
-/** The time that belongs to the height drawn here. It shapes the sheet, so that
- * slower water falls along the same curve. Floating things keep it too. */
-export function drawnTime(s: Settings) {
+/** The flight of the falls as they are drawn here. It shapes the sheet, the
+ * landing and the spray, whatever height they suggest. */
+export function fallTime(s: Settings) {
   return (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * .12) * syrupDrag(s)) / s.fluidity
 }
-export const fallTime = (s: Settings) => tallTime(s) * drawnTime(s)
+/** How long the water is really on its way down. */
+export const airTime = (s: Settings) => fallTime(s) * tallTime(s)
 
 export const nappe = defineDials({
   jetBulk: [1, 'Curtain depth', 0, 2.4, .01, '×',
@@ -70,7 +70,7 @@ function outlet(s: Settings) {
 export function jetReach(s: Settings, feed=riverFlow(s)) {
   if (!s.jetLaunch) return s.reach
   const critical = Math.cbrt((s.gravity * feed) / outlet(s))
-  const ratio = critical * drawnTime(s) / (1.48 + .75 * Math.sqrt(feed / 10.5))
+  const ratio = critical * fallTime(s) / (1.48 + .75 * Math.sqrt(feed / 10.5))
   return s.reach * (1 + (Math.max(.22,Math.min(2.6,ratio))-1) * s.jetLaunch / 100)
 }
 
@@ -89,7 +89,7 @@ export function jetSection(s: Settings, u: number, feed=riverFlow(s)) {
   const width = outlet(s)
   const unitFlow = feed / width
   const distance = jetReach(s,feed) * (1-.48*Math.sqrt(s.freeze/100)) * (1.48+.75*Math.sqrt(feed/10.5))
-  const speed = Math.hypot(distance,2*LIP*u) / drawnTime(s)
+  const speed = Math.hypot(distance,2*LIP*u) / fallTime(s)
   const depth = unitFlow / speed
   const air = 2 * spread(s) * LIP * u * u
   const voidFraction = feed ? air / (depth + air) : 0
