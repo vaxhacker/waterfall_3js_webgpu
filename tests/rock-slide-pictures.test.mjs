@@ -119,3 +119,18 @@ test('mist rises where a slide meets the pool, and dry rock beside it stays clea
     assert.ok(mist.length > 100 && beside.length < .05 * mist.length, `${beside.length} of ${mist.length} pixels of mist lie beside the water`)
   } finally { w.end() }
 })
+
+test('liquid metal on a slide mirrors smoothly', when, async () => {
+  const w = await studio('Nickel Orchard', { ...steps, slideGather: .1 })
+  try {
+    // Its beds mirror the sky and the ground by turns, in bands across the
+    // water. A ring around every grain turned the color as often across them.
+    const data = await w.draw(), hue = (x, y) => data[4 * (y * width + x)] - data[4 * (y * width + x) + 2]
+    let across = 0, down = 0
+    for (let y = 60; y < 117; y++) for (let x = 214; x < 265; x++) {
+      across += Math.abs(hue(x + 1, y) - hue(x, y))
+      down += Math.abs(hue(x, y + 1) - hue(x, y))
+    }
+    assert.ok(down > 20000 && across < .62 * down, `${(across / down).toFixed(2)}`)
+  } finally { w.end() }
+})
