@@ -18,7 +18,7 @@ export interface Guest {
    * Without this it stays until the deck closes. */
   leaves?(faded: number, unheard: number): boolean
   /** Comes after each update, also while there is no part. */
-  follow?(settings: SoundScene, part: SoundPart | undefined, now: number): void
+  follow?: ((settings: SoundScene, part: SoundPart | undefined, now: number) => void) | undefined
 }
 
 export type Seat = ReturnType<ReturnType<typeof seating>>
@@ -62,6 +62,7 @@ export function seating(ctx: BaseAudioContext) {
       update(s: SoundScene, sceneTime: number, scene: SceneSound) {
         const now = ctx.currentTime
         if (guest) comeOrGo(guest, s, now)
+        if (!part && !guest?.follow) return
         guard.run(id, () => {
           part?.update?.(s, sceneTime, scene)
           guest?.follow?.(s, part, now)
