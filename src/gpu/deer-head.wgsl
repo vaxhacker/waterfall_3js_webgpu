@@ -56,7 +56,7 @@ struct DeerStrand {
   @location(1) normal:vec3f,
   @location(2) flow:vec3f,
   @location(3) paint:vec3f,
-  @location(4) along:vec2f, // from root to tip, open sky
+  @location(4) along:vec3f, // from root to tip, open sky, 1 on a thin ear
 }
 
 fn deerSpin(v:vec3f,axis:vec3f,angle:f32)->vec3f{
@@ -170,7 +170,10 @@ fn deerStreak(uv:vec2f,pixel:f32)->f32{
   let broad=1.-smoothstep(.5,2.,pixel);
   let a=noise(vec2f(uv.x*.55,uv.y*6.1));
   let b=noise(vec2f(uv.x*.16+7.,uv.y*1.7));
-  return (a-.5)*fine*1.1+(b-.5)*broad*.7;
+  // Tufts that lie together still show from a few metres away.
+  let tuft=1.-smoothstep(1.5,5.,pixel);
+  let c=noise(vec2f(uv.x*.075+3.,uv.y*.24));
+  return (a-.5)*fine*1.1+(b-.5)*broad*.7+(c-.5)*tuft*.34;
 }
 
 /** Wet leather: small round cells with grooves between them, in millimetres.
@@ -317,7 +320,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let grain=2.*root/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)))*g.sampling.x;
   // Whiskers finer than a pixel would be too dark together, so they go one by
   // one. Fur sinks into the skin before it is too short to hold still.
-  let stay=select(1.-smoothstep(.0007,.0014,grain),smoothstep(0.,.12,v.winter.w*.001*scale/grain-f32(v.kind.w)/255.),v.kind.w>0u)*select(1.,0.,v.kind.x==1u&&deerNick(v.p));
+  let stay=select(1.-smoothstep(.0006,.0012,grain),smoothstep(0.,.12,v.winter.w*.001*scale/grain-f32(v.kind.w)/255.),v.kind.w>0u)*select(1.,0.,v.kind.x==1u&&deerNick(v.p));
   let p=deerWorld(joint.p+look.w*stay*reach-joint.n*.0002);
   let tangent=deerTurn(joint.t+joint.n*v.flow.w*(1.-1.24*t)+side*v.normal.w*t);
   let toEye=scenePoint(g.eye.xyz)-p;
@@ -326,7 +329,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let at=warp(p+blade*edge*width);
   // Dark roots and light tips would glitter once a hair is only a few pixels long.
   let crisp=1.-.8*smoothstep(.0003,.0009,grain);
-  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec2f(t,f32(v.kind.z)/255.));
+  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec3f(t,f32(v.kind.z)/255.,select(0.,1.,v.kind.x==1u)));
 }
 @fragment fn deerHairFS(v:DeerStrand)->ZonePixel{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
@@ -336,6 +339,6 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let open=v.along.y;
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim)+deerGloss(t,n,view,paint)*mix(.6,1.1,v.along.x)*open;
+  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*v.along.z)+deerGloss(t,n,view,paint)*mix(.6,1.1,v.along.x)*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }

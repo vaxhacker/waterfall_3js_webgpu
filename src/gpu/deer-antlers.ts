@@ -94,7 +94,7 @@ const vec = ([x, y, z]: Point3) => new Vector3(x, y, z)
 const curveOf = (points: Vector3[]) => new CatmullRomCurve3(points, false, 'centripetal')
 /** Straight lines between the pairs of a profile. */
 function read(profile: Profile, x: number) {
-  const i = max(1, profile.findIndex(([at]) => at >= x)), [x0, y0] = profile[i - 1]!, [x1, y1] = profile[i]!
+  const next = profile.findIndex(([at]) => at >= x), i = next < 0 ? profile.length - 1 : max(1, next), [x0, y0] = profile[i - 1]!, [x1, y1] = profile[i]!
   return mix(y0, y1, min(1, max(0, (x - x0) / (x1 - x0))))
 }
 /** A number from 0 to 1 that belongs to a deer, a side and a place. */
@@ -191,9 +191,9 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
             n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
-            joints: [jointIndex.head], weights: [1], fur: stalk ? 0.006 : 0, skin: stalk ? skins.fur : skins.antler,
+            joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler,
             shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk ? 0 : 0.45 * exp(-cm / 1.6)),
-            // For the shader: halfway around, how much of a tip it is, and metres from the burr.
+            // For the shader: halfway around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
             thin: abs(1 - 2 * k / sides), spare: smooth(beam ? 0.6 : 0.35, 1, t), own: (start + cm) / 100,
           })
         })

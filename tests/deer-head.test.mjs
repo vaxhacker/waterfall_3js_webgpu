@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export { deerHead, headUniforms, restingHead } from './src/gpu/deer-head'
-      export { headForm } from './src/gpu/deer-head-forms'
+      export { curve, headForm } from './src/gpu/deer-head-forms'
       export { antlers } from './src/gpu/deer-antlers'
       export { DeerMesh, deerStride } from './src/gpu/deer-form'
       export { rigOf } from './src/gpu/deer-rig'
@@ -52,13 +52,22 @@ for (const animal of animals)
     assert.ok(Math.abs(reach(2, Math.max) / rig.skull - 1) < 0.06, `nose at ${reach(2, Math.max)} of ${rig.skull}`)
     assert.ok(Math.abs(reach(0, Math.max) + reach(0, Math.min)) < 1e-6, 'both halves are alike')
     assert.ok(facing(skin) > 0.995, `${facing(skin)} of the skin faces outwards`)
-    // The last row is the oval that the neck ends in.
+    // The nostrils are at the nose.
+    const { at, length } = form.nose, nostril = points.filter((_, i) => skin.view.getUint8(48 * i + 28) === 5)
+    const far = Math.max(...nostril.map(([x, y, z]) => Math.hypot(1000 * Math.abs(x) - at[0], 1000 * y - at[1], 1000 * z - at[2])))
+    assert.ok(nostril.length && far < 5 * length, `a nostril reaches ${far} mm`)
+    // The last row is the oval that the neck ends in, and lies just over it.
     const { middle, axis, wide, nape, throat } = rig.ring
     const row = form.net.at(-1).map((p) => p.map((x) => x / 1000))
     for (const p of row) assert.ok(Math.abs(dot(minus(p, middle), axis)) < 1e-6)
-    assert.ok(Math.abs(Math.hypot(...minus(row[0], middle)) - nape) < 1e-4 && Math.abs(Math.hypot(...minus(row.at(-1), middle)) - throat) < 1e-4)
-    assert.ok(Math.max(...row.map(([x]) => x)) > 0.98 * wide)
+    const over = [Math.hypot(...minus(row[0], middle)) - nape, Math.hypot(...minus(row.at(-1), middle)) - throat, Math.max(...row.map(([x]) => x)) - 0.985 * wide]
+    assert.ok(over.every((d) => d > 0.001 && d < 0.004), over.join())
   })
+
+test('a curve keeps its last value past its end', () => {
+  const line = [[0, 3], [10, 7], [20, 9]]
+  assert.deepEqual([-5, 0, 10, 20, 20.5].map((x) => m.curve(line, x)), [3, 3, 7, 9, 9])
+})
 
 test('a fawn is no small doe, and a stag no large one', () => {
   const measure = (kind, role) => {

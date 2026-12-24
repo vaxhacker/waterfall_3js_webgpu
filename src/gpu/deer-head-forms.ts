@@ -9,7 +9,7 @@ type Bump = readonly [x: number, y: number, z: number, rx: number, ry: number, r
 type Line = readonly (readonly [number, number])[]
 /** A smooth curve through [x, y] pairs that never swings past them. */
 export function curve(pairs: Line, x: number) {
-  const i = min(pairs.length - 1, max(1, pairs.findIndex(([at]) => at >= x)))
+  const next = pairs.findIndex(([at]) => at >= x), i = next < 0 ? pairs.length - 1 : max(1, next)
   const slope = (k: number) => {
     const [a, b] = [pairs[k - 1], pairs[k]]
     return a && b ? (b[1] - a[1]) / (b[0] - a[0]) : undefined
@@ -114,7 +114,7 @@ const whiteTailDoe: HeadForm = {
   tear: [[45, 16, 129], [40, 6, 152]],
   jaw: [0, 14, 52],
   coat: {
-    cheek: [0x927e69, 0x7a6d5e],
+    cheek: [0x8a6f59, 0x74675a],
     forehead: [0x765039, 0x594c3f],
     bridge: [0x625852, 0x5a524b],
     crown: [0x563f30, 0x463b32],
@@ -258,11 +258,13 @@ export const headForms = { 'white-tail doe': whiteTailDoe } satisfies Record<str
 function joinNeck(net: HeadForm['net'], { ring, skull }: Rig): Point[][] {
   const mm = 1000, middle = new Vector3(...ring.middle).multiplyScalar(mm), axis = new Vector3(...ring.axis).normalize()
   const up = new Vector3(0, axis.z, -axis.y), size = skull / 0.3, last = net[0]!.length - 1
-  /** The neck's own surface around its axis, from the nape at 0 to the throat at PI. */
+  /** The neck's own surface around its axis, from the nape at 0 to the throat
+   * at PI. The head lies two millimetres over it, since the body's skin is
+   * drawn in coarser steps. */
   const oval = (ahead: number, angle: number) => {
     const slim = mm * (1 - ahead / (700 * size)), c = Math.cos(angle)
-    return middle.clone().addScaledVector(axis, ahead).addScaledVector(up, slim * c * (c > 0 ? ring.nape : ring.throat))
-      .add(new Vector3(slim * ring.wide * Math.sin(angle), 0, 0))
+    return middle.clone().addScaledVector(axis, ahead).addScaledVector(up, (slim * (c > 0 ? ring.nape : ring.throat) + 2) * c)
+      .add(new Vector3((slim * ring.wide + 2) * Math.sin(angle), 0, 0))
   }
   const ahead = (p: Vector3) => p.clone().sub(middle).dot(axis)
   const rows = net.slice(0, -1).map((row, i) => row.map((point) => {
