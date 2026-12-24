@@ -1,3 +1,4 @@
+import { watchDropouts } from './audio-playback'
 import { atAudioTime } from './audio-timing'
 import type { SoundMixer } from './sound-morph'
 
@@ -13,6 +14,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
   let lastClock = ctx.currentTime
   let unchanged = 0
   let cancelRefill: (() => void) | undefined
+  const countDropouts = watchDropouts(ctx)
 
   const visible = () => !signal.aborted && !away && !document.hidden
   async function recover(stalled: boolean) {
@@ -33,6 +35,7 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
   }
   function checkClock() {
     if (!visible() || ctx.state !== 'running') return
+    countDropouts()
     const now = ctx.currentTime
     if (now !== lastClock) {
       lastClock = now

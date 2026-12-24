@@ -3,12 +3,44 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 export function playbackTests({
-  audioDefaults, audioNodes, createMixer, mixerBuses, playbackLatency, playbackStats,
+  audioDefaults, audioNodes, createMixer, hadDropouts, mixerBuses, playbackLatency, playbackStats, watchDropouts,
   PulseClock, scheduleAhead, processorSource, tapeSource, watchMeter,
 }) {
   test('only a small reported CPU budget requests extra playback headroom', () => {
     for (const count of [1, 2, 3, 4]) assert.equal(playbackLatency(count), 0.048)
     for (const count of [undefined, 0, NaN, -1, 2.5, 5, 8, 24, Infinity]) assert.equal(playbackLatency(count), 0.024)
+  })
+
+  test('a computer that drops sound opens its next session with a longer buffer, for a month', () => {
+    const saved = new Map(), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }
+    Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+    try {
+      const stats = { totalDuration: 5, underrunEvents: 9, underrunDuration: 0.4 }
+      const check = watchDropouts({ playbackStats: stats })
+      // Starting up can miss a buffer. So can one busy moment an hour.
+      for (let i = 0; i < 900; i++) {
+        if (i % 100 === 50) stats.underrunDuration += 0.048
+        check()
+      }
+      assert.equal(hadDropouts(), false)
+      stats.underrunDuration += 0.12
+      check()
+      assert.equal(hadDropouts(), true)
+      const day = 86400_000, now = Date.now()
+      assert.equal(hadDropouts(now + 29 * day), true)
+      assert.equal(hadDropouts(now + 31 * day), false)
+      assert.equal(hadDropouts(now - day), false)
+      watchDropouts({})()
+      storage.getItem = storage.setItem = () => { throw Error('blocked') }
+      assert.equal(hadDropouts(), false)
+      stats.underrunDuration += 1
+      check()
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'localStorage', before)
+      else delete globalThis.localStorage
+    }
+    for (const count of [undefined, 2, 24]) assert.equal(playbackLatency(count, true), 0.08)
   })
 
   test('output underruns come only from observed browser playback', () => {
