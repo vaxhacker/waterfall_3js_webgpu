@@ -93,6 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
+import { MossCoat, coatPlants, strandsGrow } from './moss-coat'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -135,6 +136,7 @@ import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
+import { lichenGrows, mossGrows } from '../sim/moss'
 import { sceneryUniforms } from '../sim/scenery'
 import {shapeUniforms} from '../sim/drop-profile'
 import { fireUniforms } from '../sim/fire'
@@ -182,6 +184,8 @@ function photographic(s: Settings) {
   return s.look === 'Photorealistic' || s.look === 'Ultra photorealistic'
 }
 
+/** The stone is drawn, and searched for places where moss hangs. */
+const stoneUsage = () => GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE
 const noSphereCasts = new Float32Array(20)
 
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
@@ -355,6 +359,7 @@ export class Renderer {
   private treeRoots?: TreeRootDraw
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
+  private moss?: MossCoat
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -478,10 +483,10 @@ export class Renderer {
     if (staged) {
       this.stone = device.createBuffer({
         size: vertices.byteLength,
-        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        usage: stoneUsage(),
       })
       this.uploadQueue = { vertices, cursor: 0 }
-    } else this.stone = this.assets.upload(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST)
+    } else this.stone = this.assets.upload(vertices, stoneUsage())
     this.bed = this.assets.upload(this.terrain.heights, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST)
     this.bodies = device.createBuffer({
       size: this.bodyData.byteLength,
@@ -628,6 +633,12 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
+    if (mossGrows(s) || lichenGrows(s)) {
+      p.warmMossWork()
+      if (strandsGrow(s)) p.warm('mossStrands', shaped)
+      for (const plant of coatPlants(s)) for (const support of ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : [])] as const)
+        p.warm(`${plant}${support}`, shaped)
+    }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -960,6 +971,7 @@ export class Renderer {
     this.mist?.destroy()
     this.treeRoots?.destroy()
     this.poppies?.destroy()
+    this.moss?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1113,7 +1125,7 @@ export class Renderer {
         this.device.queue.writeBuffer(this.stone, 0, vertices)
       } else {
         this.stone.destroy()
-        this.stone = this.assets.upload(vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST)
+        this.stone = this.assets.upload(vertices, stoneUsage())
       }
       this.shadowKey = ''
       this.releaseFixedShadow()
@@ -1407,7 +1419,7 @@ export class Renderer {
     const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
     const birdLevel = this.birdLevel(s, !!film)
     if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
-      this.assets.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
+      this.assets.upload(data, GPUBufferUsage.STORAGE | (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)))
     this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
@@ -1420,6 +1432,13 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
+    const mossy = shows('moss', mossGrows(s) || lichenGrows(s), `${coatPlants(s).join()} ${hasTreeRoots(s)} ${strandsGrow(s)}`)
+    if (this.moss && (!mossy || this.moss.quality !== q)) {
+      this.moss.destroy()
+      delete this.moss
+    }
+    if (mossy) this.moss ??= new MossCoat(device, p.mossFrame, q)
+    this.moss?.update(cmd, s, sim.time, !!film || this.assets.finishTrees)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2436,6 +2455,13 @@ export class Renderer {
         uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
       }, q, mirrorPass && !formsOnly)
     }
+    if (this.moss && strandsGrow(s) && !this.uploadQueue) {
+      const roots = treeRoots?.mesh
+      this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision}`, [
+        { vertices: this.stone, triangles: this.counts[0]! / 3 },
+        ...(roots ? [{ vertices: roots.vertices, indices: roots.indices, triangles: roots.count / 3, rooted: true }] : []),
+      ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!)
+    } else this.moss?.fell()
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
       const variant = i ? ordinary : primary
@@ -2488,6 +2514,21 @@ export class Renderer {
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
+      // Soft edges of moss blend over the stone and the sky behind it.
+      if (this.moss) {
+        pass.setBindGroup(1, this.moss.groups[i]!)
+        for (const plant of coatPlants(s)) {
+          pass.setVertexBuffer(0, this.stone)
+          pass.setPipeline(variant(p.coat(plant, 'Bank')))
+          const first = this.drawGaps(pass, hidden)
+          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
+          const scan = variant(p.coat(plant, 'Scan'))
+          this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
+          this.stones?.draw(pass, scan)
+          treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
+        }
+        this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
+      }
       this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
       if (s.shardCount > 0) {
         pass.setPipeline(variant(p.shards))

@@ -70,6 +70,10 @@ export class TreeRootDraw {
       vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
     }
   }
+  /** The mesh, for what grows on it. */
+  get mesh() {
+    return this.buffers
+  }
   get active() {
     return !!this.buffers
   }

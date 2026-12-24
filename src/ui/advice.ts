@@ -32,6 +32,7 @@ import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { treeRoots } from '../sim/tree-roots'
 import { poppies } from '../sim/poppies'
+import { mossDials } from '../sim/moss'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -156,6 +157,9 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...poppies.advice,
   poppyKind: 'Choose the poppy that grows on the banks.',
   poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
+  ...mossDials.advice,
+  mossKind: 'Choose the moss that grows here. Carpet is flat. Wild mix puts each of the others where it would grow.',
+  lichenKind: 'Choose the lichen that grows here. Raise Lichen colonies to see it. Wild mix puts each kind where it would grow.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

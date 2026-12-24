@@ -17,6 +17,7 @@ import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
+import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
 import {
   themes,
   planetTypes,
@@ -93,6 +94,8 @@ export const choices = {
   hempForm: ['Hemp appearance', hempForms],
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
+  mossKind: ['Kind of moss', mossKinds],
+  lichenKind: ['Kind of lichen', lichenKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -306,6 +309,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
   ])),
+  ...Object.fromEntries(Object.keys(mossDefaults).map(key => [
+    key, 'moss lichen sphagnum feather cushion old man beard crust green damp stone growth',
+  ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -439,6 +445,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
+  mossKind: ['moss', 'cushion moss', 'sphagnum'],
+  lichenKind: ['lichen', 'usnea', 'old man\'s beard'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

@@ -1,3 +1,4 @@
+import { lichenGrows, mossGrows, mossSpreadAt } from './moss'
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -310,16 +311,18 @@ export function growthAt(s: Settings, time: number) {
 }
 export function growthUniforms(s: Settings, time: number) {
   const rad = Math.PI / 180
+  // Under cushions and fronds the flat carpet is only a film, as far as they have spread.
+  const film = mossGrows(s) ? 0.6 * mossSpreadAt(s, time) * (1 - s.mossDry) : 1
   return [
     growthAt(s, time),
     s.growWave,
     s.growFront,
     s.growthWet,
-    s.mossCover,
+    s.mossCover * film,
     s.mossScale,
     s.mossHue * rad,
     s.mossPile,
-    s.lichen,
+    lichenGrows(s) ? 0 : s.lichen,
     s.lichenSize,
     s.lichenHue * rad,
     s.propGrowth,
