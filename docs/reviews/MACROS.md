@@ -605,7 +605,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–519</strong> · Flood by Appointment to Flowers for the Blue One</summary>
+<summary><strong>501–531</strong> · Flood by Appointment to Blue Sky, Moon Still Up</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -628,6 +628,18 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 517 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) | Earthrise + Colour rush | **1 Earthrise** · ↑ Vowel color, ↓ Drift period | **Let go of the rail** · Turn a bank of clouds over the globe. Brighten the edge of the planet. |
 | 518 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) | Reef light + School turn | **1 Reef light** · ↑ Vowel color, ↓ Drift period | **Up toward the big one** · Colour the swimmers with brighter light. Broaden the sunlight across the water. |
 | 519 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) | Periapsis + Ring plane | **1 Periapsis** · ↑ Vowel color, ↓ Drift period | **Turn your heads** · Bring the planet closer and change its phase. Spread the rings and tilt them into the light. |
+| 520 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) | Earthrise + Periapsis | **1 Earthrise** · ↑ Detune, ↓ Drift period | **Hold it steady** · Turn a bank of clouds over the globe. Open the lip and swell the falling sheet. |
+| 521 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) | Lunar phase + Moon relief | **1 Lunar phase** · ↑ Detune, ↓ Drift period | **The wall goes by** · Widen the moon and let its light spill further. Open the lip and swell the falling sheet. |
+| 522 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) | Return light + Sun break | **1 Return light** · ↑ Detune, ↓ Drift period | **Say when you see it** · Brighten the beam and light up the rocks. Soften the dry face of the rock. |
+| 523 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) | Breathing light + Discharge | **1 Breathing light** · ↑ Vowel color, ↓ Drift period | **Light in the next room** · Quicken the pulse of the machine lights. Open the lip and swell the falling sheet. |
+| 524 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) | Caustic light + Discharge | **1 Caustic light** · ↑ Detune, ↓ Drift period | **Round again** · Brighten the light below the drops. Open the lip and swell the falling sheet. |
+| 525 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) | Caustic light + Discharge | **1 Caustic light** · ↑ Bell spread, ↑ Swing | **Wait for the yes** · Brighten the light below the drops. Open the lip and swell the falling sheet. |
+| 526 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) | Crescent + Moon relief | **1 Crescent** · ↑ Detune, ↓ Drift period | **Coming down** · Fill the moon and lift its shaded part. Sharpen the relief and turn the moon. |
+| 527 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) | Caustic light + Discharge | **1 Caustic light** · ↑ Bell spread, ↑ Swing | **Look for the river** · Brighten the light below the drops. Open the lip and swell the falling sheet. |
+| 528 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) | Grazing light + Cold side | **2 Cold side** · ↑ Detune, ↓ Drift period | **Same again, other side** · Show wet detail across the stone. Brighten the cold light on the shaded side. |
+| 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) | Silver print + Grain | **2 Grain** · ↑ Detune, ↓ Drift period | **Bracket the exposure** · Bring the film colour into the bright edges. Open the lip and swell the falling sheet. |
+| 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) | Draw a thread + String out | **1 Draw a thread** · ↑ Reverb width, ↑ Reverb cutoff | **Seconds** · Stretch the glue into narrow threads. Open the lip and swell the falling sheet. |
+| 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) | Moonrise + Discharge | **1 Moonrise** · ↑ Detune, ↓ Drift period | **Weather at last** · Lift the moon and enlarge its disc. Open the lip and swell the falling sheet. |
 
 </details>
 
@@ -637,9 +649,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 519 scenes have 5,678 macro slots linking to 1,079 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,152 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,754 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,438,128 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,152 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 531 scenes have 5,780 macro slots linking to 1,080 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,248 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 26,205 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,447,316 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,248 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

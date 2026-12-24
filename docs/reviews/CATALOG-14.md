@@ -2,14 +2,14 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-519 scenes across 79 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+531 scenes across 80 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 43 | 43 |
 | [02 · Landmarks and expeditions](#group-02) | 47 | 47 |
 | [03 · Material studies](#group-03) | 39 | 39 |
-| [04 · Space and planetary light](#group-04) | 39 | 39 |
+| [04 · Space and planetary light](#group-04) | 51 | 51 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 42 | 42 |
@@ -277,6 +277,21 @@
 - [x] 498 · [The Gate Keeps Its Appointment](https://thewaterfall.co/#p=y8y1ty) — Ruined arch · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
 - [x] 499 · [The Other Half of the Arch](https://thewaterfall.co/#p=juum9h) — Still lake · A dark world’s bright rim. Checked from rendered stills and a measured mix, not by ear.
 - [x] 500 · [Fan Vault, Unfinished](https://thewaterfall.co/#p=r0waur) — Hanging stones · Aurora ribs. Checked from rendered stills and a measured mix, not by ear.
+
+### Twelve Reels Home
+
+- [x] 520 · [Everyone You Know, in Frame](https://thewaterfall.co/#p=6z81p0) — Cavern · The whole Earth over the falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 521 · [Too Close to Call It a Moon](https://thewaterfall.co/#p=1xom4el) — Redwall canyon · The Moon fills the sky. Checked from rendered stills and a measured mix, not by ear.
+- [x] 522 · [Somebody Down There Has a Light](https://thewaterfall.co/#p=1k7p2ve) — Redwall canyon · A green laser aimed home. Checked from rendered stills and a measured mix, not by ear.
+- [x] 523 · [Mind Your Head on the Hatch](https://thewaterfall.co/#p=1l7oj96) — Lunar surface · A docking ring around the falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 524 · [Check the Loop for Leaks](https://thewaterfall.co/#p=198ldf1) — Cavern · A coolant ring in the dark. Checked from rendered stills and a measured mix, not by ear.
+- [x] 525 · [Five by Five](https://thewaterfall.co/#p=1cncbfy) — Open highlands · Five lamps on black water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 526 · [Altitude, Then Altitude Rate](https://thewaterfall.co/#p=bf7f08) — Lunar surface · The Moon in the pool below. Checked from rendered stills and a measured mix, not by ear.
+- [x] 527 · [Water Supply, Oxygen, One Gold Visor](https://thewaterfall.co/#p=v2qmwy) — Lunar surface · The Earth in a gold visor. Checked from rendered stills and a measured mix, not by ear.
+- [x] 528 · [Turn It Before It Burns](https://thewaterfall.co/#p=1bb1505) — Basalt needles · Half sun, half cold shade. Checked from rendered stills and a measured mix, not by ear.
+- [x] 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) — Lunar surface · Black-and-white survey film. Checked from rendered stills and a measured mix, not by ear.
+- [x] 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) — Redwall canyon · Tomato soup. Checked from rendered stills and a measured mix, not by ear.
+- [x] 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) — Open highlands · A daytime Moon. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-05"></a>
 

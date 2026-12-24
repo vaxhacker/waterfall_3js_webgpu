@@ -223,7 +223,8 @@ for (const [seed, limit] of [[5, 40], [77, 5000], [901, 90], [31337, 20]])
       matches(read.state(id, now), history.state(id, now), `step ${id} after a reload`)
       assert.equal(!!read.step(id).visit.shared, !!visit.shared, 'who made a scene is kept')
     }
-    const fresh = applyPatch(read.line.seen, { flow: 12.5 })
+    // The walk can end on any flow, and an edit that changes nothing is no step.
+    const fresh = applyPatch(read.line.seen, { flow: read.line.seen.flow === 12.5 ? 7.5 : 12.5 })
     read.edit(read.line, fresh)
     assert.ok(!history.step(read.line.at), 'a new step never takes the number of an old one')
     for (const { id, parent } of kept) {

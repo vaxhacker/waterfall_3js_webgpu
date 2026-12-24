@@ -2141,4 +2141,54 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['planet', 'rings', 'wind', 'poppysize', 'flow', 'dusk', 'poppylife', 'glow'],
     'duet', { planet: 'choir', rings: 'rings', wind: 'birds', flow: 'surge' },
   ),
+
+  // Twelve Reels Home
+  'Everyone You Know, in Frame': cast(
+    ['earth', 'planet', 'limb', 'flow', 'pinch', 'longlight', 'shade', 'glow'],
+    'breath', { earth: 'drone', planet: 'bells', flow: 'surge', shade: 'hall' },
+  ),
+  'Too Close to Call It a Moon': cast(
+    ['lunar', 'disc', 'flow', 'pinch', 'stone', 'stars', 'shade', 'glow'],
+    'nocturne', { lunar: 'drone', flow: 'surge', stone: 'hall' },
+  ),
+  'Somebody Down There Has a Light': cast(
+    ['beam', 'sun', 'flow', 'pinch', 'stone', 'stars', 'night', 'glow'],
+    'negative', { beam: 'drone', flow: 'surge', stone: 'distance' },
+  ),
+  'Mind Your Head on the Hatch': cast(
+    ['iris', 'flow', 'fan', 'twist', 'stone', 'longlight', 'shade', 'glow'],
+    'breath', { iris: 'choir', flow: 'surge', twist: 'hall' },
+  ),
+  'Check the Loop for Leaks': cast(
+    ['gloworb', 'flow', 'pinch', 'twist', 'orbsize', 'lift', 'ribbonsail', 'glow'],
+    'orbit', { gloworb: 'drone', flow: 'surge', lift: 'hall' },
+  ),
+  'Five by Five': cast(
+    ['gloworb', 'flow', 'fan', 'longlight', 'orbsize', 'lift', 'twist', 'glow'],
+    'negative', { gloworb: 'bells', flow: 'surge', lift: 'distance' },
+  ),
+  'Altitude, Then Altitude Rate': cast(
+    ['crescent', 'disc', 'flow', 'fan', 'sun', 'stone', 'shade', 'glow'],
+    'nocturne', { crescent: 'drone', flow: 'surge', stone: 'hall' },
+  ),
+  'Water Supply, Oxygen, One Gold Visor': cast(
+    ['gloworb', 'flow', 'fan', 'stone', 'sun', 'longlight', 'film', 'glow'],
+    'duet', { gloworb: 'bells', flow: 'surge', stone: 'hall' },
+  ),
+  'Turn It Before It Burns': cast(
+    ['stone', 'coldside', 'flow', 'pinch', 'twist', 'stars', 'night', 'glow'],
+    'orbit', { coldside: 'drone', flow: 'surge', twist: 'trails' },
+  ),
+  'Photographs of the Sunlit Side': cast(
+    ['film', 'grain', 'stone', 'flow', 'fan', 'sun', 'longlight', 'glow'],
+    'negative', { grain: 'drone', stone: 'hall', flow: 'surge' },
+  ),
+  'The Soup Gets a Rating': cast(
+    ['glue', 'stretch', 'fan', 'flow', 'twist', 'mist', 'sun', 'glow'],
+    'duet', { glue: 'hall', fan: 'drone', flow: 'surge' },
+  ),
+  'Blue Sky, Moon Still Up': cast(
+    ['moon', 'flow', 'fan', 'wind', 'mist', 'see', 'sun', 'glow'],
+    'breath', { moon: 'drone', flow: 'surge', wind: 'birds' },
+  ),
 }
