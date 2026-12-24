@@ -104,13 +104,17 @@ const choices = {
 }
 type Choice = keyof typeof choices
 
-// Old scene files, tour cues and short links share the same title migration.
-export const previousTitles = new Map([
+/** The same scenes under a new name. They keep their stars. */
+export const renamedScenes = new Map([
   ['Somebody Left the Maze On', 'Somebody Left the Lights On'],
   ['100% Electronica', '300% Electronica'],
-  // Taken out. Its links, stars and saved tours open the scene before it.
+])
+/** Scenes that were taken out, and what opens in their place. */
+const removedScenes = new Map([
   ['The Bronze Meridian', 'The Fourteenth Mark'],
 ])
+// Old scene files, tour cues and short links share the same title migration.
+export const previousTitles = new Map([...renamedScenes, ...removedScenes])
 export function presetIndex(title: unknown) {
   if (typeof title !== 'string') return -1
   const name = previousTitles.get(title) ?? title
