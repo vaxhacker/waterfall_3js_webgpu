@@ -15,7 +15,7 @@ export const lampColors: Readonly<Record<XmasLightColor, readonly Color[]>> = {
 }
 
 /** Light that the trees throw on the scene: treeLamps in common.wgsl, two rows a tree. */
-export function treeLampUniforms(s: Settings, trees: readonly ChristmasTree[]) {
+export function treeLampUniforms(s: Settings, trees: readonly ChristmasTree[], _beat: number) {
   const colors = lampColors[s.xmasLightColor], mean = [0, 1, 2].map((i) => colors.reduce((sum, color) => sum + color[i]!, 0) / colors.length)
   const power = s.xmasGlow * Math.sqrt(s.xmasLights / 380)
   return trees.flatMap(({ x, y, z, height, radius }) => power > 0
@@ -29,9 +29,10 @@ export const lights: XmasPart = {
     halo: { vertex: 'xmasHaloVS', fragment: 'xmasHaloFS', rows: 2, blend: 'glow' },
   },
   grows: ['xmasLights', 'xmasLightColor'],
-  look: (s, time) => {
+  rate: (s) => .2 + 1.3 * s.xmasTempo,
+  look: (s, _time, beat) => {
     const colors = lampColors[s.xmasLightColor], mean = [0, 1, 2].map((i) => colors.reduce((sum, color) => sum + color[i]!, 0) / colors.length)
-    return [s.xmasLights ? s.xmasGlow : 0, s.xmasBulb, ['Steady', 'Twinkle', 'Breathe', 'Chase'].indexOf(s.xmasLightShow), time * (.2 + 1.3 * s.xmasTempo),
+    return [s.xmasLights ? s.xmasGlow : 0, s.xmasBulb, ['Steady', 'Twinkle', 'Breathe', 'Chase'].indexOf(s.xmasLightShow), beat,
       ...mean, 0, ...[0, 1, 2, 3, 4].flatMap((i) => [...colors[i % colors.length]!, 0])]
   },
   create() {

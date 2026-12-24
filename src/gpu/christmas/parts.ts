@@ -51,7 +51,11 @@ export interface XmasPart {
   passes: Readonly<Record<string, XmasPass>>
   /** The settings that grow() reads. The shader gets everything that can move without growing from `look`. */
   grows: readonly (keyof Settings)[]
-  /** Up to 32 numbers for xmasOwn(part, row) in the shader, for every frame. */
-  look?(s: Settings, time: number): readonly number[]
+  /** How fast the part's own clock runs, in its seconds per second. Its hand moves
+   * on in small steps, so nothing jumps while the rate is dragged. */
+  rate?(s: Settings): number
+  /** Up to 32 numbers for xmasOwn(part, row) in the shader, for every frame.
+   * `beat` is the part's own clock. */
+  look?(s: Settings, time: number, beat: number): readonly number[]
   create(): GrownPart
 }
