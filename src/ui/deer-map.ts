@@ -128,16 +128,22 @@ export class DeerMap extends LitElement {
   /** Moves it by meters. It stays on the map. */
   private move(across: number, down: number) {
     const { held, area, unit, size } = this
-    if (held) this.change(held.to(clamp(held.x + across, area.x, area.x + area.across), clamp(held.z + down, area.z, area.z + size.h / unit)))
+    if (!held) return
+    const x = clamp(held.x + across, area.x, area.x + area.across), z = clamp(held.z + down, area.z, area.z + size.h / unit)
+    this.change(held.to(x, z))
+    return { x, z }
   }
   private readonly grab = (event: PointerEvent) => {
     const held = this.take(slotOf(event))
     if (!held) return
     this.drag.start(event, {
       begin: () => this.toggleAttribute('held', true),
-      move: (across, down) => this.move(across / this.unit, down / this.unit),
+      move: (across, down) => { this.ring.hand = this.move(across / this.unit, down / this.unit) },
       undo: () => this.change(held.before),
-      end: () => this.toggleAttribute('held', false),
+      end: () => {
+        this.ring.hand = undefined
+        this.toggleAttribute('held', false)
+      },
     })
   }
   private readonly pull = ({ detail: { across, up } }: CustomEvent<Pull>) => {
@@ -185,11 +191,18 @@ export class DeerMap extends LitElement {
         <button type="button" class="off" style=${beside(142)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.sendAway(slot)}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></button>` : ''}`
   }
+  /** The hand's own spot, and a line from there to where the deer stands instead. */
+  private elsewhere(slot: number) {
+    const { herding, area, unit } = this, hand = herding?.missed(slot, this.ring.hand), deer = herding?.at(slot)
+    if (!hand || !deer) return ''
+    const [x, y, tx, ty] = [hand.x - area.x, hand.z - area.z, deer.x - area.x, deer.z - area.z].map((meters) => (meters * unit).toFixed(1))
+    return html`<svg class="hand" aria-hidden="true"><circle cx=${x!} cy=${y!} r="13"/><path d=${`M${x} ${y}L${tx} ${ty}`}/></svg>`
+  }
   protected override render() {
-    const { herding, herd } = this, chosen = herding?.chosen(this.ring.slot)
+    const { herding, herd } = this, chosen = herding?.chosen(this.ring.slot) ?? -1
     return html`<div class="ground" @click=${this.add}><canvas aria-hidden="true"></canvas>
         <deer-glass quiet outlined level="2" rate="12" .watchVideo=${this.watchVideo} .herd=${herd} .camera=${this.above} .follow=${this.follow} label="The deer from above"></deer-glass></div>
-      <div role="group" aria-label="Deer on the map">${repeat(herd, ({ slot }) => slot, (deer) => this.marks(deer, deer.slot === chosen))}</div>`
+      <div role="group" aria-label="Deer on the map">${repeat(herd, ({ slot }) => slot, (deer) => this.marks(deer, deer.slot === chosen))}</div>${this.elsewhere(chosen)}`
   }
 }
 customElements.define('deer-map', DeerMap)

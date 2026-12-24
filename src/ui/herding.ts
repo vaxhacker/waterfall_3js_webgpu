@@ -2,6 +2,7 @@ import { groundUnder, herdOf, settle, type Deer } from '../gpu/deer-sites'
 import { deerLimit, deerRange, readDeer, writeDeer, type PlacedDeer } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import type { Place } from './chosen-deer'
 
 /** What a deer is, without where. */
 export type DeerWish = Pick<PlacedDeer, 'role' | 'stance'>
@@ -43,6 +44,12 @@ export class Herding {
   /** This deer, or the first there is. -1 without any. */
   chosen(slot: number) { return this.at(slot) ? slot : this.herd[0]?.slot ?? -1 }
 
+  /** The place of the hand, if this deer had to stand somewhere else. */
+  missed(slot: number, hand: Place | undefined) {
+    const deer = this.at(slot)
+    return hand && deer && Math.hypot(hand.x - deer.x, hand.z - deer.z) > .15 ? hand : undefined
+  }
+
   private write(slot: number, deer: PlacedDeer | null) {
     return writeDeer(this.slots.map((old, i) => i === slot ? deer : old))
   }
@@ -67,7 +74,7 @@ export class Herding {
     }
   }
   /** Another deer, at a place or beside the chosen one. */
-  add(wish: DeerWish, beside = -1, place?: { x: number, z: number }) {
+  add(wish: DeerWish, beside = -1, place?: Place) {
     // One that found no ground here gives up its place.
     const slot = this.slots.findIndex((_, i) => !this.at(i)), near = this.at(beside)
     if (slot < 0) return

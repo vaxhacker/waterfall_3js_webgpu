@@ -45,7 +45,7 @@ const antlersOf: Record<DeerKind, Antler> = {
       { at: 0.58, to: [-2.6, 18, 0.5], bow: [1, 0, -1.3], from: 0.42, thick: 0.62 },
       { at: 0.77, to: [-3, 10.5, 1.5], bow: [0.8, 0, -0.6], from: 0.68, thick: 0.62 },
     ],
-    pitch: 0.6, foot: [0.026, 0.056, 0.03],
+    pitch: 0.4, foot: [0.025, 0.058, 0.046],
   },
   // Brow, bay and tray point forward, the crown is a cup of points at the top.
   'Red deer': {
@@ -61,13 +61,13 @@ const antlersOf: Record<DeerKind, Antler> = {
       { at: 0.88, to: [8, 13, -8], bow: [2, -2, -1], from: 0.78, thick: 0.56 },
       { at: 0.9, to: [-8, 13, 6], bow: [-1, -1.5, 1], from: 0.9, thick: 0.52 },
     ],
-    pitch: 0.5, foot: [0.027, 0.052, 0.028],
+    pitch: 0.33, foot: [0.026, 0.056, 0.048],
   },
   // Above two forward points the beam opens into a palm with a row of short points behind.
   'Fallow deer': {
     beam: [[0, 0, 0], [2.2, 4.5, -4.6], [6.8, 11.5, -10.8], [12.6, 20, -15.2], [17.6, 28.5, -16.4], [20.8, 37, -14.6], [22.4, 45, -10.8], [22.6, 52, -6]],
     radius: [[0, 2.1], [0.06, 1.75], [0.35, 1.45], [0.55, 1.05], [0.9, 0.7], [1, 0.3]],
-    palm: [[0, 0], [0.42, 0], [0.58, 2.8], [0.75, 5], [0.9, 5.2], [1, 2.4]],
+    palm: [[0, 0], [0.42, 0], [0.58, 2.8], [0.75, 5], [0.87, 5.3], [0.94, 4.6], [0.98, 3], [1, 0.8]],
     plane: [0.25, 0, 1],
     tines: [
       { at: 0.035, to: [2, 6, 15], bow: [1, -3, 0], from: 0.18, thick: 0.55 },
@@ -80,7 +80,7 @@ const antlersOf: Record<DeerKind, Antler> = {
       { at: 0.95, to: [-0.2, 7, -1.5], bow: [0, 0, 0.4], from: 0.86, thick: 0.9, flat: 2 },
       { at: 0.93, to: [-0.4, 5.5, 4.2], bow: [0, 0, 0.5], from: 0.92, thick: 0.9, flat: 1.9 },
     ],
-    pitch: 0.52, foot: [0.025, 0.055, 0.03],
+    pitch: 0.34, foot: [0.024, 0.057, 0.048],
   },
 }
 
@@ -94,7 +94,7 @@ const vec = ([x, y, z]: Point3) => new Vector3(x, y, z)
 const curveOf = (points: Vector3[]) => new CatmullRomCurve3(points, false, 'centripetal')
 /** Straight lines between the pairs of a profile. */
 function read(profile: Profile, x: number) {
-  const i = max(1, profile.findIndex(([at]) => at >= x)), [x0, y0] = profile[i - 1]!, [x1, y1] = profile[i]!
+  const next = profile.findIndex(([at]) => at >= x), i = next < 0 ? profile.length - 1 : max(1, next), [x0, y0] = profile[i - 1]!, [x1, y1] = profile[i]!
   return mix(y0, y1, min(1, max(0, (x - x0) / (x1 - x0))))
 }
 /** A number from 0 to 1 that belongs to a deer, a side and a place. */
@@ -111,8 +111,11 @@ interface Limb {
   size: (t: number) => readonly [wide: number, thick: number]
   /** Which way it is wide. */
   plane: Vector3
-  /** Centimetres from the burr where it begins. */
+  /** Centimetres from the burr where it begins, and how pale the beam is there. */
   start: number
+  pale: number
+  /** Whether it is a point on a palm, which has no neck. */
+  flat?: boolean
 }
 
 const varied = (seed: number, side: number, place: number, spread: number) => 1 + spread * (2 * chance(seed, side, place) - 1)
@@ -137,9 +140,9 @@ function limbsOf(antler: Antler, age: number, seed: number, side: number): Limb[
   const width = (t: number) => (palm ? broad * read(palm, t) : 0)
   const foot = thick(0.06)
   const limbs: Limb[] = [
-    { part: 'stalk', start: -4, plane: new Vector3(0, 0, 1), curve: curveOf([new Vector3(-0.6, -3.4, 1.4), new Vector3(-0.3, -1.6, 0.6), new Vector3(0, 0.15, 0)]),
-      size: (t) => [mix(1.5, 0.95, t) * foot, mix(1.5, 0.95, t) * foot] },
-    { part: 'beam', start: 0, plane: vec(plane), curve, size: (t) => [thick(t) + width(t), thick(t)] },
+    { part: 'stalk', start: -4, pale: 0, plane: new Vector3(0, 0, 1), curve: curveOf([new Vector3(-0.6, -3.4, 1.4), new Vector3(-0.3, -1.6, 0.6), new Vector3(0, 0.15, 0)]),
+      size: (t) => [mix(1.02, 0.86, t) * foot, mix(1.02, 0.86, t) * foot] },
+    { part: 'beam', start: 0, pale: 0, plane: vec(plane), curve, size: (t) => [thick(t) + width(t), thick(t)] },
   ]
   tines.forEach((tine, i) => {
     const { at, to, bow, thick: part, flat = 0 } = tine, size = tineSize(tine, i, age, seed, side)
@@ -151,12 +154,12 @@ function limbsOf(antler: Antler, age: number, seed: number, side: number): Limb[
     const on = (t: number, bent: number) => root.clone().addScaledVector(tip, t).addScaledVector(out, bent)
     const stem = max(0.35, part * base * (0.6 + 0.4 * size)), long = tip.length()
     limbs.push({
-      part: 'tine', start: at * length, curve: curveOf([root, on(0.36, 1), on(0.72, 0.75), on(1, 0)]),
+      part: 'tine', start: at * length, pale: smooth(0.6, 1, at), flat: flat > 0, curve: curveOf([root, on(0.36, 1), on(0.72, 0.75), on(1, 0)]),
       // One that is flat with a palm is wide along the beam, not across it.
       plane: flat ? curve.getTangentAt(at) : abs(to[2]) > to[1] ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1),
       size: (t) => {
         // Thick where it leaves the beam, then an even taper to a rounded point.
-        const flare = 1 + 0.75 * exp(-max(0, t * long - 0.6 * base) / (0.55 * base))
+        const flare = flat ? 1 : 1 + 0.75 * exp(-max(0, t * long - 0.6 * base) / (0.55 * base))
         const r = stem * flare * (0.08 + 0.92 * (1 - t) ** 0.62)
         return [r + broad * flat * size * (1 - smooth(0, 0.85, t)), r]
       },
@@ -195,7 +198,7 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
 
   for (const side of [1, -1]) {
     const { turn, place } = carried(animal, shape, side)
-    for (const { part, curve, size, plane, start } of limbsOf(shape, age, seed, side)) {
+    for (const { part, curve, size, plane, start, pale, flat } of limbsOf(shape, age, seed, side)) {
       const long = curve.getLength(), rows = max(3, Math.round(long / step)), stalk = part === 'stalk', beam = part === 'beam'
       const stations = Array.from({ length: rows + 1 }, (_, i) => i / rows)
       // More rows around the burr, which is less than a centimetre high.
@@ -213,10 +216,10 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
             n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
-            joints: [jointIndex.head], weights: [1], fur: stalk ? 0.006 : 0, skin: stalk ? skins.stalk : skins.antler,
-            shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk ? 0 : 0.45 * exp(-cm / 1.6)),
-            // For the shader: halfway around, how much of a tip it is, and metres from the burr.
-            thin: abs(1 - 2 * k / sides), spare: smooth(beam ? 0.6 : 0.35, 1, t), own: (start + cm) / 100,
+            joints: [jointIndex.head], weights: [1], fur: 0, skin: skins.antler,
+            shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk || flat ? 0 : 0.45 * exp(-cm / 1.6)),
+            // For the shader: halfway around, how much of a tip it is, and metres from the burr, less than 0 on the stalk.
+            thin: abs(1 - 2 * k / sides), spare: max(pale, smooth(beam ? 0.6 : 0.35, 1, t)), own: (start + cm) / 100,
           })
         })
       })

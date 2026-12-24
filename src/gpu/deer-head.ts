@@ -189,7 +189,8 @@ function pelt(form: HeadForm, season: 0 | 1) {
     const x = abs(p.x), back = front - p.z
     // The bridge is darker than the cheek, the forehead darker still.
     const top = smooth(0.2, 0.85, n.y)
-    let color = blend(c.cheek, c.bridge, max(top, 1 - smooth(50, 110, back)))
+    // The grey of the nose runs up the face like a mask, highest beside the bridge.
+    let color = blend(c.cheek, c.bridge, max(top, 1 - smooth(42, 122, back - 0.8 * max(0, p.y + 8))))
     color = blend(color, c.forehead, top * smooth(120, 170, back))
     color = blend(color, c.crown, smooth(0.5, 0.95, n.y) * smooth(195, 235, back) * (1 - smooth(14, 40, x)))
     // Throat, chin and the band behind the nose.
@@ -200,7 +201,7 @@ function pelt(form: HeadForm, season: 0 | 1) {
     // Outwards from the bare nose: a dark ring, a white band, then the cheek. Over the bridge there is no white.
     const beside = smooth(3, 12, x - 0.4 * max(0, p.y)), past = back - 16 - 0.3 * max(0, p.y + 6)
     color = blend(color, c.noseRing, (1 - smooth(6, 12, past)) * (1 - chin))
-    color = blend(color, c.chin, band * beside * (0.5 + 0.4 * smooth(-14, 2, p.y)) * smooth(6, 12, past) * (1 - smooth(13, 25, past)))
+    color = blend(color, c.chin, band * beside * (0.42 + 0.38 * smooth(-14, 2, p.y)) * smooth(6, 12, past) * (1 - smooth(13, 25, past)))
     const spot = exp(-(((back - 41) / 9) ** 2) - ((p.y + 34) / 5) ** 2) * smooth(8, 16, x)
     color = blend(color, [0.13, 0.1, 0.085], lipSpot * clamp(1.25 * spot))
     // A pale ring around the eye, widest above and behind it.
@@ -262,20 +263,25 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
   const vs = ticks([[earBlock.v[0], 4], [noseBlock.v[0], 7], [eyeBlock.v[0], 4], [earBlock.v[1], 12], [noseBlock.v[1], 4], [eyeBlock.v[1], 4], [lips, 8], [lastPoint, 26]])
 
   const broad = form.nose.length / 8.2
-  // The lower lip follows the jaw. Behind the corner of the mouth the cheek stretches between the two.
-  const jawShare = (u: number, v: number) =>
-    max(1 - smooth(form.mouth - 1.3, form.mouth, u), smooth(lips, lips + 1.6, v)) * (1 - smooth(8.6, 11.4, u))
+  // The jaw swings about its hinge, but the lower lip hangs from the corner of
+  // the mouth and opens like a V. The cheek stretches between lip and jaw.
+  const [tip, end] = [0, form.mouth].map((u) => skin(u, lips).z) as [number, number], hinge = form.jaw[2]
+  const lipShare = (u: number) => {
+    const { z } = skin(min(u, form.mouth), lips)
+    return clamp((((z - end) / (tip - end)) * (tip - hinge)) / (z - hinge))
+  }
+  const jawShare = (u: number, v: number) => mix(lipShare(u), 1, smooth(lips, lips + 2.2, v)) * (1 - smooth(8.6, 11.4, u))
   /** How bare the skin is: the nose pad and the edges of the lips. */
   function bare(p: Vector3, u: number, v: number) {
     const x = abs(p.x)
     const pad = smooth(-1.4, 1.4, (curve(form.nose.pad, p.y) - x) / broad) * smooth(-1.6, 1.6, (p.z - form.nose.back) / broad - 0.012 * (x / broad) ** 2 + 8 * smooth(-6, -20, p.y / broad))
-    const lip = (1 - smooth(form.mouth - 0.2, form.mouth + 0.25, u)) * (1 - smooth(0.12, 0.34, abs(v - lips)))
+    const thin = mix(1, 0.4, smooth(form.mouth - 3, form.mouth, u))
+    const lip = (1 - smooth(form.mouth - 0.3, form.mouth + 0.15, u)) * (1 - smooth(0.07 * thin, 0.26 * thin, abs(v - lips)))
     return max(pad, lip)
   }
   function skullSite(u: number, v: number): Required<Site> {
     const p = skin(u, v), e = 0.03
     const flow = skin(min(lastRow, u + e), v).sub(skin(max(0, u - e), v))
-    const across = skin(u, min(lastPoint, v + e)).distanceTo(skin(u, max(0, v - e)))
     // Fur grows from the nose back, and leans away from the middle line on the forehead.
     flow.normalize()
     const naked = bare(p, u, v)
@@ -283,7 +289,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
     return {
       p, flow, part: lower ? part.jaw : part.skull, stuff: naked > 0.5 ? stuff.leather : stuff.fur, share: lower ? jawShare(u, v) : 0,
       sky: 1 - 0.45 * exp(-(((v - lips) / 0.12) ** 2)) * (1 - smooth(form.mouth - 0.2, form.mouth + 0.4, u)) - 0.3 * smooth(6.6, 9, v),
-      cover: 1 - naked, uv: [300 - p.z + 0.3 * p.y, (v * across) / (2 * e)], dye: undefined,
+      cover: 1 - naked, uv: [300 - p.z + 0.3 * p.y, 12 * broad * v], dye: undefined,
     }
   }
 
@@ -491,7 +497,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = level < 2
       }
       if (inner) {
         const floor = vertex({ p: shell(-0.2, 0, 0).lerp(shell(-0.2, 1, 0), 0.5), part: part.ear, stuff: stuff.dark, cover: 0, sky: 0 })
-        for (let k = 0; k < columns.length - 1; k++) faces.push(floor, table[0]![k + 1]!, table[0]![k]!)
+        for (let k = 0; k < columns.length - 1; k++) faces.push(floor, table[0]![k]!, table[0]![k + 1]!)
       }
       return table
     }
@@ -832,7 +838,7 @@ function sow(form: HeadForm, sites: readonly Required<Site>[], normal: readonly 
     n.normalize()
     // Each hair leaves the common direction a little.
     flow.addScaledVector(n, -flow.dot(n)).normalize().addScaledVector(e1.copy(n).cross(flow), 0.42 * (roll() - 0.5)).normalize()
-    const tone = 0.86 + 0.28 * roll()
+    const tone = 0.91 + 0.18 * roll()
     const shaded = dye.map((x) => x * tone)
     put(first + ((i * stride) % count), {
       p, n, flow, curl: roll() - 0.5, lift: lift * (0.7 + 0.6 * roll()), joint: sites[mixers[0][0]]!.part, share, sky, chance: 0,

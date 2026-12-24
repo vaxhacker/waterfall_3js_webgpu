@@ -83,6 +83,14 @@ test('a deer goes where the hand puts it, and turns on the spot', () => {
   assert.equal(h.readDeer(start.change(0, { stance: 'Lying down' }))[0].stance, 'Lying down')
 })
 
+test('a hand over the falls learns where the deer stands instead', () => {
+  const { deer } = herding('').add(buck, -1, { x: 3.1, z: 2.6 }), falls = { x: -.7, z: -2 }, there = herding(herding(deer).hold(0).to(falls.x, falls.z))
+  assert.ok(apart(there.at(0), falls) > 1, 'nobody stands under the falls')
+  assert.equal(there.missed(0, falls), falls)
+  assert.equal(there.missed(0, there.at(0)), undefined)
+  assert.equal(there.missed(0, undefined), undefined)
+})
+
 test('the map shows water, land and white water where the scene has them', () => {
   const { x, z, across } = h.poolArea, w = 100, tall = 96, pixels = h.drawLand(terrain, h.poolArea, w, tall), ground = h.groundUnder(terrain)
   const mean = { water: [0, 0, 0, 0], land: [0, 0, 0, 0] }

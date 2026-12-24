@@ -11,10 +11,11 @@ const { outputFiles } = await build({
       export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
       export { deerMotion } from './src/gpu/deer-motion'
-      export { walk } from './src/gpu/deer-gait'
+      export { strideOf, walk } from './src/gpu/deer-gait'
       export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
       export { jointIndex, rigOf } from './src/gpu/deer-rig'
       export { groundUnder, herdOf } from './src/gpu/deer-sites'
+      export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
       export { settingLocations } from './src/ui/setting-locations'
       export { displayValue } from './src/ui/parameter-help'
@@ -66,16 +67,54 @@ test('ready arrangements find ground that carries them in very different scenes'
   }
 })
 
-test('a walking hoof on the ground stays where it is, and the deer ends square', () => {
-  const deer = flat('Walking'), path = { length: 4, at: (gone) => ({ x: 0, z: gone, heading: 0 }) }
-  const steps = Array.from({ length: 401 }, (_, i) => r.walk(deer, path, i / 100).feet)
-  for (let i = 1; i < steps.length; i++) steps[i].forEach((foot, k) => {
-    const before = steps[i - 1][k], moved = Math.hypot(foot.x - before.x, foot.z - before.z)
-    if (foot.y === 0 && before.y === 0) assert.ok(moved < 1e-9, `hoof ${k} slides ${moved} m at step ${i}`)
-    assert.ok(moved < .06, `hoof ${k} jumps ${moved} m at step ${i}`)
-  })
-  assert.ok(steps.every((feet) => feet.filter(({ y }) => y === 0).length >= 2), 'too few hooves on the ground')
-  steps[0].forEach((foot, k) => assert.ok(Math.abs(steps[400][k].z - foot.z - 4) < 1e-9))
+test('a deer stands where it was put, with every hoof on the ground, and moves only off water, walls and the falls', () => {
+  for (const name of ['Hidden Sanctuary', 'Milkweed at Noon', 'Golden Hour']) {
+    const s = m.preset(m.presets.findIndex((p) => p.name === name)), { terrain } = m.landscapes.read(s), ground = r.groundUnder(terrain), strands = r.openFalls(s)(0)
+    const left = Math.min(...strands.map(({ x }) => x)), right = Math.max(...strands.map(({ x }) => x)), front = Math.max(...strands.map(({ z }) => z))
+    let fair = 0, stays = 0
+    for (let x = -7.5; x <= 7.5; x += 1.5) for (let z = -3; z <= 8; z += .75) {
+      const [deer] = r.herdOf({ ...s, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 60 }]) }, terrain)
+      assert.ok(deer, `${name}: no place near ${x}, ${z}`)
+      const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), rig = r.rigOf(deer.animal), { spot } = r.solvePose(rig, pose, new Float32Array(r.poseFloats), 0, deer.size)
+      for (const [i, joint] of ['pasternL', 'pasternR', 'fetlockL', 'fetlockR'].entries()) {
+        // Above a hoof that lies on the ground the pastern stands at its own height.
+        const foot = pose.feet[i], up = pose.y + deer.size * spot[joint].y - foot.y
+        assert.ok(Math.abs(foot.y - ground(foot.x, foot.z)) < 1e-9 && up > .03 && up < 1.3 * deer.size * rig.at[joint][1], `${name}: ${joint} ${up.toFixed(3)} m over its hoof near ${x}, ${z}`)
+      }
+      // Ground a deer could stand on: dry, less steep than 35 degrees, and out of the falls.
+      const around = Array.from({ length: 12 }, (_, i) => ground(x + .35 * Math.cos(i * Math.PI / 6), z + .35 * Math.sin(i * Math.PI / 6)))
+      if (ground(x, z) < -.3 || Math.max(...around) - Math.min(...around) > .5 || (x > left - .5 && x < right + .5 && z < front + .6)) continue
+      const moved = Math.hypot(deer.x - x, deer.z - z)
+      fair++
+      if (moved < 1e-6) stays++
+      assert.ok(moved < .3, `${name}: ${moved.toFixed(2)} m from ${x}, ${z}`)
+    }
+    assert.ok(fair > 10 && stays > .75 * fair, `${name}: ${stays} of ${fair} stay`)
+  }
+})
+
+test('a walking hoof on the ground stays where it is and never hurries, and every walk ends square', () => {
+  // In a steady walk a hoof is in the air for .37 of a stride and covers one, so at its quickest it goes 2 / .37 times
+  // as fast as the body: 5.4 cm while that moves one. More would be a jump.
+  const names = ['hoofL', 'hoofR', 'clawL', 'clawR'], out = new Float32Array(r.poseFloats)
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const strides of [1.15, 1.7, 2.35, 3.39, 4.65]) {
+    const deer = { ...flat('Walking'), animal: { kind, role } }, rig = r.rigOf(deer.animal), length = strides * r.strideOf(deer), name = `${kind}, ${role}, ${strides} strides, hoof`
+    const path = { length, at: (gone) => ({ x: 0, z: gone, heading: 0 }) }, rest = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0)
+    const steps = Array.from({ length: Math.ceil(100 * length) + 1 }, (_, i) => r.walk(deer, path, Math.min(length, i / 100)))
+    steps.forEach(({ nod: _, ...pose }, i) => {
+      const { spot } = r.solvePose(rig, { ...rest, ...pose }, out), down = pose.feet.filter(({ y }) => y === 0)
+      assert.ok(down.length >= 2, `${kind}, ${role}: ${down.length} hooves on the ground at step ${i}`)
+      pose.feet.forEach((foot, k) => {
+        const before = steps[Math.max(0, i - 1)].feet[k], moved = Math.hypot(foot.x - before.x, foot.z - before.z)
+        if (foot.y === 0 && before.y === 0) assert.ok(moved < 1e-9, `${name} ${k} slides ${moved} m at step ${i}`)
+        assert.ok(moved < .06, `${name} ${k} jumps ${moved} m at step ${i}`)
+        if (foot.y > 0 || foot.tip) return
+        const { x, y, z } = spot[names[k]], [, sole] = rig.at[names[k]], miss = Math.hypot(x - foot.x, y - sole, z + pose.z - foot.z + .4 * sole)
+        assert.ok(miss < .02, `${name} ${k} is drawn ${miss} m from where it stands at step ${i}`)
+      })
+    })
+    steps[0].feet.forEach((foot, k) => assert.ok(Math.abs(steps.at(-1).feet[k].z - foot.z - length) < 1e-9, `${name} ${k} does not end square`))
+  }
 })
 
 test('hooves reach the place the pose gives them', () => {
@@ -86,6 +125,24 @@ test('hooves reach the place the pose gives them', () => {
     const sole = rig.at[name][1], rest = r.feetOf(rig)[i]
     assert.ok(Math.abs(spot[name].y - sole) < 1e-6, `${name} stands ${spot[name].y - sole} m off the ground`)
     assert.ok(Math.abs(pose.feet[i].z - rest[2]) < .05)
+  }
+})
+
+test('whoever eats or drinks brings the mouth to the grass or the water', () => {
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const stance of ['Grazing', 'Drinking']) for (const slope of [-.12, 0, .12]) {
+    const deer = { ...flat(stance), animal: { kind, role }, ground: (x, z) => slope * z }, rig = r.rigOf(deer.animal)
+    const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), { spot, spin } = r.solvePose(rig, pose, new Float32Array(r.poseFloats))
+    const mouth = spot.head.clone().set(0, -.16 * rig.skull, .86 * rig.skull).applyQuaternion(spin.head).add(spot.head)
+    const over = mouth.y - (stance === 'Drinking' ? Math.max(0, slope * mouth.z) : slope * mouth.z)
+    assert.ok(over > -.03 && over < .07, `${kind}, ${role}, ${stance}: the mouth is ${over.toFixed(3)} m over the ground`)
+  }
+})
+
+test('a resting deer lies on its folded legs, and none of them goes through the ground', () => {
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) {
+    const deer = { ...flat('Lying down'), animal: { kind, role } }, { spot } = r.solvePose(r.rigOf(deer.animal), r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), new Float32Array(r.poseFloats))
+    for (const [name, { y }] of Object.entries(spot)) assert.ok(y > -.04, `${kind}, ${role}: ${name} is ${y.toFixed(3)} m deep`)
+    assert.ok(spot.cannonL.z > spot.forearmL.z && spot.hoofL.z < spot.cannonL.z, 'the forelegs are not folded')
   }
 })
 

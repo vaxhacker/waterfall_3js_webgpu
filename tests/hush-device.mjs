@@ -112,17 +112,20 @@ async function desktop(browser) {
   assert.equal(await chosen.getAttribute('data-slot'), '1', 'the new one has the ring')
 
   // Drag, take back, and turn.
-  const before = await herd(), at = await middle(chosen), { width } = await map.boundingBox(), meter = width / 15.4
+  const before = await herd(), at = await middle(chosen), { width, ...corner } = await map.boundingBox(), meter = width / 15.4
   await drag(at, [at[0] + 1.2 * meter + 5, at[1] + .6 * meter])
   const moved = await herd()
   assert.ok(Math.hypot(moved[1].x - before[1].x, moved[1].z - before[1].z) > .5, 'the deer went along')
   assert.deepEqual(moved[0], before[0], 'the other stays')
   const again = await middle(chosen)
   await t.down(again)
-  await t.move(again, [again[0] - 60, again[1]])
+  await t.move(again, [corner.x + 7.3 * meter, corner.y + 2.4 * meter])
+  assert.equal(await studio.locator('.hand').count(), 1, 'under the falls the map marks where the hand is')
+  assert.equal(await page.locator('deer-grip .hand').count(), 1, 'and so does the scene')
   await page.keyboard.press('Escape')
   await t.up()
   assert.deepEqual(await herd(), moved, 'Escape puts it back')
+  assert.equal(await page.locator('.hand').count(), 0)
   const turn = studio.locator('drag-target.turn'), handle = await middle(turn), ring = await middle(chosen)
   await drag(handle, [ring[0] + 90, ring[1]])
   near((await herd())[1].heading, 90, 12, 'it faces right')

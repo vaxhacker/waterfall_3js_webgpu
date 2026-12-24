@@ -1,7 +1,17 @@
+/** The stalk under the burr is a part of the skull, in the fur of the forehead. */
+fn deerStalk(s:DeerSpot)->DeerPaint{
+  let look=herd.looks[s.id];
+  let kind=u32(look.who.x);
+  let summer=array<vec3f,3>(vec3f(.205,.116,.070),vec3f(.196,.104,.060),vec3f(.215,.125,.068))[kind];
+  let winter=array<vec3f,3>(vec3f(.140,.109,.080),vec3f(.130,.100,.072),vec3f(.145,.113,.085))[kind];
+  let brow=mix(summer,winter,look.coat.x);
+  return DeerPaint(deerDye(s.id,brow),s.n,.62,s.skin.x,.35,vec3f(0.),1.,0.);
+}
 // Antlers: furrowed and pearled brown bone below, polished pale points. While
 // they grow they wear velvet, a short soft fur.
 fn deerAntler(s:DeerSpot)->DeerPaint{
   let look=herd.looks[s.id];
+  if(s.skin.w<0.){return deerStalk(s);}
   let tip=s.skin.z;
   let along=s.skin.w*100.; // centimetres from the burr
   let around=s.skin.y*5.;

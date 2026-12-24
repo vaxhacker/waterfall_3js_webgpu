@@ -93,10 +93,19 @@ export class DeerGrip extends LitElement {
       begin: () => this.toggleAttribute('held', true),
       move: (across, down) => {
         const now = this.under(px + across, py + down, ground)
-        if (now) this.change(turning ? held.face(Math.atan2(now.x - x, now.z - z) * degrees) : held.to(x + now.x - origin.x, z + now.z - origin.z))
+        if (!now) return
+        if (turning) this.change(held.face(Math.atan2(now.x - x, now.z - z) * degrees))
+        else {
+          const hand = { x: x + now.x - origin.x, z: z + now.z - origin.z }
+          this.change(held.to(hand.x, hand.z))
+          this.ring.hand = hand
+        }
       },
       undo: () => this.change(held.before),
-      end: () => this.toggleAttribute('held', false),
+      end: () => {
+        this.ring.hand = undefined
+        this.toggleAttribute('held', false)
+      },
     })
   }
 
@@ -115,7 +124,17 @@ export class DeerGrip extends LitElement {
       ${chosen ? html`<svg class="ring">${svg`<path d=${`M${rim.map((spot) => `${spot.x.toFixed(1)} ${spot.y.toFixed(1)}`).join('L')}Z`}/>`}</svg>
         <div class="turn" data-tip="Drag to turn it." style=${`left:${nose!.x.toFixed(1)}px;top:${nose!.y.toFixed(1)}px`}
           @pointerdown=${(e: PointerEvent) => this.start(e, deer, true)} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}
-        >${hoofGrip(this.toward(deer))}</div>` : ''}`
+        >${hoofGrip(this.toward(deer))}</div>${this.elsewhere(deer)}` : ''}`
+  }
+  /** The hand's own spot, and a line from there to where the deer stands instead. */
+  private elsewhere({ slot, ground, x, y, z }: Deer) {
+    const hand = this.herding?.missed(slot, this.ring.hand)
+    if (!hand) return ''
+    const level = Math.max(0, ground(hand.x, hand.z)) + .02
+    const rim = Array.from({ length: 24 }, (_, i) => this.show(hand.x + .3 * Math.sin(Math.PI * i / 12), level, hand.z + .3 * Math.cos(Math.PI * i / 12)))
+    const from = this.show(hand.x, level, hand.z), to = this.show(x, y + .02, z), line = (spots: readonly (Spot | undefined)[]) =>
+      spots.every((spot) => spot !== undefined) ? `M${spots.map((spot) => `${spot.x.toFixed(1)} ${spot.y.toFixed(1)}`).join('L')}` : ''
+    return html`<svg class="ring hand">${svg`<path d=${`${line(rim)}Z${line([from, to])}`}/>`}</svg>`
   }
   /** Which way the print points in the picture, in degrees. */
   private toward({ x, y, z, heading }: Deer) {

@@ -5,10 +5,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export { deerHead, headUniforms, restingHead } from './src/gpu/deer-head'
-      export { headForm } from './src/gpu/deer-head-forms'
+      export { curve, headForm } from './src/gpu/deer-head-forms'
       export { antlers } from './src/gpu/deer-antlers'
       export { DeerMesh, deerStride } from './src/gpu/deer-form'
-      export { deerRoles, rigOf } from './src/gpu/deer-rig'
+      export { rigOf } from './src/gpu/deer-rig'
+      export { deerRoles } from './src/sim/placed-deer'
       export { deerKinds } from './src/sim/deer'`, resolveDir: process.cwd(),
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -51,13 +52,22 @@ for (const animal of animals)
     assert.ok(Math.abs(reach(2, Math.max) / rig.skull - 1) < 0.06, `nose at ${reach(2, Math.max)} of ${rig.skull}`)
     assert.ok(Math.abs(reach(0, Math.max) + reach(0, Math.min)) < 1e-6, 'both halves are alike')
     assert.ok(facing(skin) > 0.995, `${facing(skin)} of the skin faces outwards`)
-    // The last row is the oval that the neck ends in.
+    // The nostrils are at the nose.
+    const { at, length } = form.nose, nostril = points.filter((_, i) => skin.view.getUint8(48 * i + 28) === 5)
+    const far = Math.max(...nostril.map(([x, y, z]) => Math.hypot(1000 * Math.abs(x) - at[0], 1000 * y - at[1], 1000 * z - at[2])))
+    assert.ok(nostril.length && far < 5 * length, `a nostril reaches ${far} mm`)
+    // The last row is the oval that the neck ends in, and lies just over it.
     const { middle, axis, wide, nape, throat } = rig.ring
     const row = form.net.at(-1).map((p) => p.map((x) => x / 1000))
     for (const p of row) assert.ok(Math.abs(dot(minus(p, middle), axis)) < 1e-6)
-    assert.ok(Math.abs(Math.hypot(...minus(row[0], middle)) - nape) < 1e-4 && Math.abs(Math.hypot(...minus(row.at(-1), middle)) - throat) < 1e-4)
-    assert.ok(Math.max(...row.map(([x]) => x)) > 0.98 * wide)
+    const over = [Math.hypot(...minus(row[0], middle)) - nape, Math.hypot(...minus(row.at(-1), middle)) - throat, Math.max(...row.map(([x]) => x)) - 0.985 * wide]
+    assert.ok(over.every((d) => d > 0.001 && d < 0.004), over.join())
   })
+
+test('a curve keeps its last value past its end', () => {
+  const line = [[0, 3], [10, 7], [20, 9]]
+  for (const [x, y] of [[-5, 3], [0, 3], [10, 7], [20, 9], [20.5, 9]]) assert.ok(Math.abs(m.curve(line, x) - y) < 1e-9, `${m.curve(line, x)} at ${x}`)
+})
 
 test('a fawn is no small doe, and a stag no large one', () => {
   const measure = (kind, role) => {
@@ -128,4 +138,17 @@ for (const kind of m.deerKinds)
     assert.ok(Math.abs(left - right) > 1e-4 && Math.abs(left / right - 1) < 0.15, `${left} and ${right}`)
     assert.notEqual(left, reachOf(grow(stag, 1, 0.8), (p) => p[0]))
     assert.ok(grow(stag, 1, 0.3, 3).indices.length < 0.1 * grow(stag, 1, 0.3, 0).indices.length)
+  })
+
+for (const kind of m.deerKinds)
+  test(`the antlers stand clear of the ears: ${kind}`, () => {
+    const stag = { kind, role: 'male' }, atlas = m.rigOf(stag).at.head
+    const { view, count, at } = read(m.deerHead(m.headForm(stag), 1, 0), 48), ears = []
+    // The outer half of an ear, on the side of the left antler.
+    for (let i = 0; i < count; i++) if (view.getUint8(48 * i + 28) === 1 && view.getUint8(48 * i + 30) > 110 && at(i)[0] > 0) ears.push(at(i))
+    for (const age of [0.3, 1]) {
+      const horn = grow(stag, age), points = Array.from({ length: horn.count }, (_, i) => minus(horn.at(i), atlas)).filter(([x]) => x > 0)
+      const gap = Math.min(...points.map((p) => Math.min(...ears.map((ear) => Math.hypot(...minus(p, ear))))))
+      assert.ok(ears.length && gap > 0.003, `${gap} m at age ${age}`)
+    }
   })
