@@ -1,15 +1,29 @@
+import type { EditHistory } from '../sim/edit-history'
 import { sources } from '../sim/event-log'
 import { findEvents } from '../ui/event-words'
 import { sceneName, stepWords } from '../ui/step-words'
 import type { AgentHost, AgentTool, Args } from './host'
-import { limit, number, object, oneOf, page, query, readsShared, text } from './input'
+import { limit, number, object, oneOf, page, query, readsShared, text, whole } from './input'
 
 const time = (at: number) => new Date(at).toISOString()
 const clip = (words: string, most: number) => words.length > most ? `${words.slice(0, most)}…` : words
 
+/** All that one step changed. */
+function readStep(history: EditHistory, id: number) {
+  const step = history.step(id)
+  if (!step) throw Error(`There is no step ${id}. read_history lists them.`)
+  const { name, effect, changes, structure } = stepWords(step)
+  return {
+    step: id, name, effect, time: time(step.at), found: changes.size,
+    changes: [...changes].slice(0, 200).map(([key, { was, now }]) => ({ key, ...(was === now ? { automation: 'changed' } : { was, now }) })),
+    ...(structure.length ? { also: structure } : {}),
+  }
+}
 /** Every step, newest first, and the start of the session as step 0. */
 function readHistory({ history, unrecorded }: AgentHost, args: Args) {
   if (!history) return { found: 0, results: [] }
+  const one = whole(args, 'step', 1, Number.MAX_SAFE_INTEGER)
+  if (one !== undefined) return readStep(history, one)
   const { line } = history
   const version = new Set(history.trail(line.tip))
   const steps = [...history.children().values()].flat().sort((a, b) => b.id - a.id)
@@ -31,7 +45,7 @@ export const logTools: readonly AgentTool[] = [
     name: 'read_history',
     title: 'Read the history',
     description: 'The changes to the scene in this session, newest first, for go_to_step. here marks the one on screen. otherVersion marks steps on another branch: undone before something else was done, or from the other side of a mix. They can still be reached.',
-    inputSchema: object({ limit }),
+    inputSchema: object({ limit, step: { type: 'integer', minimum: 1, description: 'Give the number of a step to see everything it changed.' } }),
     annotations: readsShared,
     run: readHistory,
   },

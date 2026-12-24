@@ -41,7 +41,7 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 | `move_camera` | Point the camera |
 | `read_picture_at` `use_loupe` | See what is at a point, as Probe does, and magnify it |
 | `read_math` | Read the numbers of Live math |
-| `set_screen` `pick_tool` | Hide or show the controls and Live math, go to the river or the wide view, and choose what a drag does |
+| `set_screen` `pick_tool` | Hide or show the controls and Live math, go to the river or the wide view, open or close Macros, and choose what a drag does |
 | `find_articles` `read_article` | Look things up in [Encascada](ENCASCADA.md) |
 | `read_history` `go_to_step` | See the changes of this session and go back to any of them |
 | `read_events` | Read the [Event Viewer](EVENTS.md) to find out what went wrong |
@@ -55,7 +55,7 @@ Every tool uses the same code as the matching button. An agent's changes are ste
 ## What it can't do
 
 - Read your files, saved scenes or stream key. No tool touches them.
-- Listen to you. It can let the scene follow a microphone or tab that you connected, but while it does, the tools leave out the moving values, which would tell how loud it is.
+- Listen to you. It can let the scene follow a microphone or tab that you connected, but while it does, the tools leave out the moving values, which would tell how loud it is. Live math and Probe are closed to them then.
 - Record, stream, save or share anything. A scene, tour or mix it makes stays in the page until you save it.
 - Start the sound before you have clicked the page once. Chrome doesn't allow it.
 - Change anything while Photo or a benchmark is open.

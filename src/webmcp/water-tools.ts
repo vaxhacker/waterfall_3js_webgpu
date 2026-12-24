@@ -1,7 +1,9 @@
 import { boulderHints, boulderShapes } from '../sim/boulder-shapes'
 import { readRocks, rockBlocked, rockLimit, rockMaterialNames, writeRocks, type Boulder } from '../sim/placed-rocks'
 import { controls } from '../sim/settings'
+import { LIP } from '../sim/nappe'
 import { patternLimit, patternPushes, writePattern } from '../sim/surge-pattern'
+import { hears } from './automation'
 import type { AgentHost, AgentTool } from './host'
 import { list, number, object, oneOf, reads, whole } from './input'
 
@@ -17,7 +19,15 @@ const boulders = ({ settings }: AgentHost) => {
     ...(problem ? { problem } : {}),
   }
 }
-const surgeNote = ({ settings }: AgentHost) => settings.realSurges ? {} : { note: 'realSurges is 0, so the falls don’t show it. Raise it with change_settings.' }
+/** Whether it worked can depend on how loud it is around the person. */
+const untold = { note: 'The scene follows a microphone or other audio, so this can’t say whether it worked.' }
+function surgeNote({ settings }: AgentHost) {
+  const missing = [
+    ...(settings.realSurges ? [] : ['realSurges is 0']), ...(settings.realHeight > LIP ? [] : [`realHeight is not above ${LIP}`]),
+    ...(settings.realLight ? [] : ['realLight is 0, which leaves the water too clear to see one']),
+  ]
+  return missing.length ? { note: `The falls don’t show it yet: ${missing.join(', ')}. Raise that with change_settings.` } : {}
+}
 
 export const waterTools: readonly AgentTool[] = [
   {
@@ -116,7 +126,9 @@ export const waterTools: readonly AgentTool[] = [
     run(host, args) {
       const x = number(args, 'x', -10, 10), z = number(args, 'z', -3, 15)
       if (x === undefined || z === undefined) throw Error('Give x and z.')
-      if (!host.tapPool(x, z)) throw Error('There is no open water at that point.')
+      const ring = host.tapPool(x, z)
+      if (hears(host)) return { tapped: { x, z }, ...untold }
+      if (!ring) throw Error('There is no open water at that point.')
       return { tapped: { x, z } }
     },
   },
@@ -129,7 +141,9 @@ export const waterTools: readonly AgentTool[] = [
     run(host, args) {
       const action = oneOf(args, 'action', Object.keys(dyeActions) as (keyof typeof dyeActions)[])
       const { settings } = host
-      if (!host.dye(dyeActions[action])) {
+      const done = host.dye(dyeActions[action])
+      if (hears(host) && (action === 'release' || action === 'fill')) return { asked: action, ...untold }
+      if (!done) {
         if (action === 'restore') throw Error('No dye was cleared in this scene.')
         const wrong = [
           ...(settings.riverEnabled ? [] : ['riverEnabled must be true']), ...(settings.dyeEnabled ? [] : ['dyeEnabled must be true']),

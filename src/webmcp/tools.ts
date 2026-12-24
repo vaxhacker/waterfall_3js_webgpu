@@ -7,7 +7,7 @@ import { appDirectory, findApps, type AppId } from '../ui/app-directory'
 import { appNotes } from '../ui/app-notes'
 import { searchSettings } from '../ui/catalog'
 import type { Glide } from '../ui/setting-glides'
-import { stepWords } from '../ui/step-words'
+import { hears } from './automation'
 import { automationTools } from './automation-tools'
 import { bookTools } from './book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
@@ -36,35 +36,29 @@ function findSettings(host: AgentHost, args: Args) {
   return {
     ...page([...exact, ...found.filter((key) => !exact.includes(key))], args, (key) => describe(host, key)),
     ...(found.length ? part ? { note: `Nothing has all of these words. These have “${part}”.` } : {}
-      : { note: 'No setting has these words. Try one plain word for the thing itself, such as sky, sun, lightning, fog, colour or volume.' }),
+      : { note: 'No setting has these words. Try one plain word for the thing itself, such as sunset, lightning, fog, colour or volume.' }),
   }
-}
-
-/** What an undo or a redo did, in the words of History. */
-function changedStep({ history }: AgentHost, from: number | undefined, action: string) {
-  if (!history || from === undefined) return {}
-  const step = history.step(action === 'undo' ? from : history.line.at)
-  if (history.line.at === from || !step) return { note: `There is nothing to ${action}.` }
-  const { name, effect } = stepWords(step)
-  return { [action === 'undo' ? 'undone' : 'redone']: { name, effect } }
 }
 
 export const agentTools: readonly AgentTool[] = [
   {
     name: 'get_status',
     title: 'Read the simulator',
-    description: 'What WaterfallSim is showing now: scene, tour, A/B mix, pause, sound, camera and open apps. loading is true until a new scene is on screen. moving lists settings on their way to a value.',
+    description: 'What WaterfallSim is showing now: scene, tour, A/B mix, pause, sound, camera and open apps. loading is true until a new scene is on screen. morphingInto is the scene a morph leads to. moving lists settings on their way to a value. screen tells which controls and panels show.',
     inputSchema: object(),
     annotations: readsShared,
-    run: ({ scene, loading, tour, mix, paused, orbiting, sound, view, apps, gliding }) => ({
-      scene, loading, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound, camera: view, openApps: [...apps],
+    run: ({ scene, loading, tour, mix, paused, orbiting, sound, view, apps, gliding, settings, input, screen, morphingInto }) => ({
+      scene, loading, tour: tour ?? null, mix: mix ?? null, paused, frozenOrbit: orbiting, sound,
+      // The speed of a camera path can follow a microphone too.
+      camera: hears({ settings, input }) && (orbiting || settings.path !== 'Manual') ? null : view, openApps: [...apps],
+      ...(morphingInto ? { morphingInto } : {}), screen,
       moving: Object.fromEntries([...gliding].map(([key, { to }]) => [key, to])),
     }),
   },
   {
     name: 'find_settings',
     title: 'Search settings',
-    description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its place in the app, its value and its range or options, for change_settings.',
+    description: 'Search the settings of the waterfall, landscape, weather, light, camera, picture and sound. Returns each key with its place in the app, what it does, its value and its range or options, for change_settings. If the first ones don’t fit, raise limit.',
     inputSchema: object({ query: query('A name, place or option, for example “flow rate”, “moon” or “reverb”.'), limit }, ['query']),
     annotations: readsShared,
     run: findSettings,
@@ -77,7 +71,13 @@ export const agentTools: readonly AgentTool[] = [
     annotations: readsShared,
     run(host, { keys }) {
       if (!Array.isArray(keys) || !keys.length || keys.length > 50) throw Error('keys must be a list of 1 to 50 setting keys.')
-      return keys.map((key) => describe(host, String(key)))
+      return keys.map((key) => {
+        try {
+          return describe(host, String(key))
+        } catch (error) {
+          return { key: String(key), error: error instanceof Error ? error.message : String(error) }
+        }
+      })
     },
   },
   {
@@ -87,7 +87,7 @@ export const agentTools: readonly AgentTool[] = [
     inputSchema: object({
       settings: {
         type: 'object', additionalProperties: { type: ['number', 'string', 'boolean'] }, minProperties: 1,
-        description: 'Keys from find_settings with their new values, for example {"flow": 18, "rain": 0.4}.',
+        description: 'Keys from find_settings with their new values, for example {"flow": 18, "rain": 40}.',
       },
       seconds: { type: 'number', minimum: 0, maximum: 600, description: 'Move numbers there gradually in this time. Everything else changes at once. Leave it out for no delay.' },
     }, ['settings']),
@@ -230,13 +230,13 @@ export const agentTools: readonly AgentTool[] = [
     annotations: { untrustedContentHint: true },
     async run(host, args) {
       const action = oneOf(args, 'action', sceneActions)
-      const from = host.history?.line.at
-      await host.act(action, number(args, 'x', -10, 10), number(args, 'z', -3, 15))
+      const did = await host.act(action, number(args, 'x', -10, 10), number(args, 'z', -3, 15))
       if (action === 'sound_on' && host.sound !== 'running')
         throw Error('The browser has not started the sound. The person has to click the page once first.')
       return {
         done: action, scene: host.scene, paused: host.paused, sound: host.sound,
-        ...(action === 'undo' || action === 'redo' ? changedStep(host, from, action) : {}),
+        ...(did ? { result: did } : action === 'undo' || action === 'redo'
+          ? { note: `Nothing changed. There is nothing to ${action}, or the person is changing something right now.` } : {}),
       }
     },
   },
@@ -291,8 +291,6 @@ export async function runTool(tool: AgentTool, host: AgentHost, input: unknown):
     const known = Object.keys(tool.inputSchema.properties)
     const unknown = Object.keys(args).filter((key) => !known.includes(key))
     if (unknown.length) throw Error(`${tool.name} has no ${unknown.join(', ')}. ${known.length ? `It takes ${known.join(', ')}.` : 'It takes nothing.'}`)
-    // Two calls in the same second are still two steps.
-    if (!tool.annotations.readOnlyHint) host.begin()
     return await tool.run(host, args)
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }

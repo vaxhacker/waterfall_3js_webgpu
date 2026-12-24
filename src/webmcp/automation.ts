@@ -55,6 +55,7 @@ export function automationOf(settings: Settings, key: string) {
 export const hears = ({ settings, input }: Pick<AgentHost, 'settings' | 'input'>) =>
   !!input && input !== 'Water' && input !== 'Mix' &&
   (Object.keys(settings.routes) as Parameter[]).some((key) => ((settings.routes[key] ?? 0) & chainBit) && (settings.chainLanes[key] ?? 0) <= 3)
+export const listening = 'The scene follows a microphone or other audio, so this could tell how loud it is around the person. stop_automation ends that.'
 /** The settings that an LFO moves. */
 export const movedBy = (settings: Settings, id: Channel) =>
   (Object.keys(settings.routes) as Parameter[]).filter((key) => (settings.routes[key] ?? 0) & bitOf(id))

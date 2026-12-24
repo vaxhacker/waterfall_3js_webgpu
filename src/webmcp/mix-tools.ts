@@ -36,7 +36,7 @@ export const mixTools: readonly AgentTool[] = [
       const action = oneOf(args, 'action', endings)
       if (!host.mix) throw Error('No mix is open.')
       if (action === 'apply' && host.mix.style) throw Error('This mix shows one scene through parts of the other, which can’t become one scene. Use keep or cancel.')
-      const weaker = action === 'apply' && host.mix.position > 0 && host.mix.position < 100 ? host.sides?.[host.mix.position > 50 ? 0 : 1] : undefined
+      const weaker = action === 'apply' ? host.weaker : undefined
       host.finishMix(action)
       if (action !== 'keep' && host.mix) throw Error('The mix is still open. The page could not finish it.')
       const leftOut = weaker && choiceKeys.filter((key) => weaker[key] !== host.settings[key])

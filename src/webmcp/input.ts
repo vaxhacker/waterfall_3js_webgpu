@@ -4,6 +4,7 @@ import { macroLabel } from '../sim/macros'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { choices, isChoice, isField, settingLabel, textSettings } from '../ui/catalog'
+import { advice } from '../ui/advice'
 import { pathFor } from '../ui/paths'
 import { automationOf, hears } from './automation'
 import type { AgentHost, AgentTool, Args } from './host'
@@ -30,7 +31,9 @@ export const page = <T>(found: readonly T[], args: Args, show: (item: T) => unkn
 export function named<T extends { name: string }>(list: readonly T[], name: string, kind: string, search: (query: string) => readonly T[]) {
   const item = list.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
   if (item) return item
-  const near = name.trim() ? search(name).slice(0, 5).map((item) => item.name) : []
+  // A typing error in one word still leaves the others.
+  const words = name.trim() ? [name, ...name.split(/\s+/).filter((word) => word.length > 3)] : []
+  const near = (words.map(search).find((found) => found.length) ?? []).slice(0, 5).map((item) => item.name)
   throw Error(`There is no ${kind.replace('_', ' ')} called “${name}”. ${near.length ? `Is it one of these: ${near.join(', ')}?` : `Search with find_${kind}s.`}`)
 }
 export const searchScenes = (query: string) => query.trim() ? sceneCatalog().filter(sceneFilter(query)) : sceneCatalog()
@@ -58,6 +61,7 @@ export function describe(host: AgentHost, key: string) {
   const automation = automationOf(host.settings, key)
   return {
     key, ...(isField(key) ? { label: isMacro(key) ? macroLabel(host.settings, key) : settingLabel(key), where: pathFor(key, host.settings) } : {}), value, ...(live !== value && !hears(host) ? { live } : {}), ...allowed(key),
+    ...(Object.hasOwn(advice, key) ? { about: advice[key as keyof typeof advice] } : {}),
     ...(automation.length ? { automation } : {}),
   }
 }

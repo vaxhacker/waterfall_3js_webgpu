@@ -1,4 +1,4 @@
-import { isFall, regions, sayFlow, sayLength, subjects, type Entry, type Section } from '../encyclopedia/entry'
+import { high, isFall, regions, sayFlow, sayLength, subjects, type Entry, type Section } from '../encyclopedia/entry'
 import { entries, entryOf, titleOf } from '../encyclopedia/index'
 import { find } from '../encyclopedia/search'
 import { workedFor } from '../encyclopedia/worked'
@@ -8,19 +8,35 @@ const line = (entry: Entry) => ({
   id: entry.id, title: entry.title, summary: plainText(entry.summary), subject: subjects[entry.subject].title,
   ...(isFall(entry) ? { place: entry.place } : {}),
 })
-export function search(query: string, limit: number) {
-  const found = find(entries, query)
-  return { found: found.length, results: found.slice(0, limit).map(line) }
+export const orders = { highest: 'height', longest_drop: 'drop', widest: 'width', most_water: 'flow' } as const
+export function search(query: string, limit: number, order?: keyof typeof orders) {
+  let found = query.trim() || !order ? find(entries, query) : [...entries]
+  if (order) {
+    const key = orders[order]
+    // A fall with one drop has only a height.
+    const size = (entry: Entry) => {
+      const figure = isFall(entry) ? entry[key] ?? (key === 'drop' ? entry.height : undefined) : undefined
+      return figure === undefined ? -1 : high(figure)
+    }
+    found = found.filter((entry) => size(entry) >= 0).sort((a, b) => size(b) - size(a))
+  }
+  return { found: found.length, results: found.slice(0, limit).map((entry) => ({ ...line(entry), ...(order && isFall(entry) ? { kind: entry.kind, ...sizes(entry) } : {}) })) }
 }
 
 const section = ({ title, text, formula }: Section) => ({ title, text: text.map(plainText).join('\n\n'), ...(formula ? { formula } : {}) })
-function figures(entry: Entry) {
+function sizes(entry: Entry) {
   if (!isFall(entry)) return {}
-  const { place, region, river, kind, rock, names, height, drop, width, flow, notes } = entry
+  const { height, drop, width, flow } = entry
   return {
-    place, region: regions[region], river, kind, ...(rock ? { rock } : {}), ...(names ? { otherNames: names } : {}),
     ...(height === undefined ? {} : { height: sayLength(height) }), ...(drop === undefined ? {} : { longestDrop: sayLength(drop) }),
     ...(width === undefined ? {} : { width: sayLength(width) }), ...(flow === undefined ? {} : { flow: sayFlow(flow) }),
+  }
+}
+function figures(entry: Entry) {
+  if (!isFall(entry)) return {}
+  const { place, region, river, kind, rock, names, notes } = entry
+  return {
+    place, region: regions[region], river, kind, ...(rock ? { rock } : {}), ...(names ? { otherNames: names } : {}), ...sizes(entry),
     ...(notes ? { notes } : {}),
   }
 }

@@ -20,7 +20,7 @@ interface Place {
   /** The scene, tour and so on that a move belongs to. Another one ends it. */
   owners(): readonly unknown[]
   /** The next change is one of theirs, and perhaps the first. */
-  goOn(first: boolean): void
+  goOn(first: boolean, keys: Iterable<Parameter>): void
 }
 
 /** Moves settings to new values over time, all together once per picture. A
@@ -38,10 +38,11 @@ export class SettingGlides implements ReactiveController {
   hostDisconnected() {
     this.stop()
   }
-  /** Something that was changed for them already can be part of the same edit. */
+  /** These begin a new edit, which moves that are under way go on in. Something
+   * that was changed for them already can be part of it. */
   start(glides: Glides, begun = false) {
     if (this.moved()) this.stop()
-    if (!this.moves.size) this.under = begun
+    this.under = begun
     this.owners = this.place.owners()
     const settings = this.place.settings()
     const start = performance.now()
@@ -82,7 +83,7 @@ export class SettingGlides implements ReactiveController {
       if (t === 1) done.push(key)
     }
     if (Object.keys(patch).length) {
-      this.place.goOn(!this.under)
+      this.place.goOn(!this.under, this.moves.keys())
       this.under = true
       this.place.tune(patch)
       // The edit itself can end a tour, which is no reason to stop.

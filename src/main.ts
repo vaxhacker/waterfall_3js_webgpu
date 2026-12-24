@@ -380,26 +380,28 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const name = (side: Side) => presets[mix?.slot(side).index ?? -1]?.name ?? ''
       return mix && { a: name('A'), b: name('B'), position: Math.round(100 * mix.dial), moving: mix.moving, ...(mix.coverage ? { style: mix.coverage } : {}) }
     },
-    get sides() {
+    get weaker() {
       const mix = shell.lab.crossfader
-      return mix && [mix.slot('A').settings, mix.slot('B').settings] as const
+      return mix && mix.dial > 0 && mix.dial < 1 ? mix.slot(mix.side === 'A' ? 'B' : 'A').settings : undefined
     },
-    begin: () => shell.edits.apart(),
     get history() { return shell.edits.history },
     get unrecorded() { return !!shell.edited.moving },
     get events() { return eventLog.events },
     get view() { return shell.view },
     set view(view: View) { shell.view = view },
     change(patch) {
+      // Two calls in the same second are still two steps.
+      shell.edits.apart()
       shell.glides.stop(Object.keys(patch))
       shell.change(new CustomEvent('tune', { detail: patch }))
     },
     glide(glides, now) {
+      shell.edits.apart()
       // The first small step would end a tour or morph anyway. Until then either could end the move.
       if (shell.edited.moving) shell.halt()
       if (now) {
         shell.glides.stop(Object.keys(now))
-        shell.edits.goOn(true)
+        shell.edits.goOn(true, Object.keys(now))
         shell.change(new CustomEvent('tune', { detail: now }))
       }
       shell.glides.start(glides, !!now)
@@ -436,11 +438,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
       shell.stick(action)
       return shell.lab.sim.hearth.state
     },
-    screen(action) {
+    get screen() {
+      return { controls: !shell.hiddenUI, math: shell.math, macros: shell.macrosOpen, loupe: shell.magnifying, tool: shell.lab.tool }
+    },
+    get morphingInto() { return shell.destination === null || shell.tour ? undefined : presets[shell.destination]?.name },
+    setScreen(action) {
       if (action === 'hide_controls' || action === 'show_controls') {
         if (shell.hiddenUI !== (action === 'hide_controls')) shell.hide()
       } else if (action === 'open_math' || action === 'close_math') {
         if (shell.math !== (action === 'open_math')) void shell.showMath()
+      } else if (action === 'open_macros' || action === 'close_macros') {
+        if (shell.macrosOpen !== (action === 'open_macros')) shell.toggleMacros()
       } else if (action === 'river_view') shell.goUpstream()
       else if (action === 'wide_view') shell.home(true)
       else shell.exitPresentation()
@@ -524,7 +532,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       } else if (action === 'orbit_on' || action === 'orbit_off') {
         if (lab.camera.auto !== (action === 'orbit_on')) shell.bullet()
       } else if (action === 'reset_view') shell.home()
-      else if (action === 'undo' || action === 'redo') shell.edits[action]()
+      else if (action === 'undo' || action === 'redo') return shell.edits[action]()
       else shell.hearthAction(new CustomEvent('hearth-action', { detail: action }))
     },
   }))(this)
@@ -641,6 +649,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private reading: Reading | undefined
   private lastMark: Reading['world']
   private toggleProbe = () => {
+    this.looked?.()
     const returnToColor = typeof this.colorPicking === 'string' && this.colorPicking !== 'dye'
     const previous = this.probeReturn
     this.probeReturn = undefined
@@ -789,7 +798,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     settings: () => this.editable,
     tune: (detail) => this.change(new CustomEvent('tune', { detail })),
     owners: () => [this.sceneOwner, this.tour, this.track.active],
-    goOn: first => this.edits.goOn(first),
+    goOn: (first, keys) => this.edits.goOn(first, keys),
   })
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
@@ -1318,6 +1327,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** Put a state from the history on screen. */
   arrive({ index, settings, loaded, shared, edited }: Arrival) {
     const { lab } = this
+    // A slow change that was taken back must not go on.
+    this.glides.stop()
     if (!loaded) {
       // An applied mix can add something shared to a scene, or take it away.
       this.sceneOwner.shared = shared

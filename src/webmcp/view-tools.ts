@@ -1,7 +1,7 @@
 import { equations, topics } from '../sim/equations'
 import { tools } from '../sim/setting-options'
 import type { LoupeSettings } from '../ui/loupe'
-import { hears } from './automation'
+import { hears, listening } from './automation'
 import { screenActions, type AgentTool } from './host'
 import { flag, number, object, oneOf, readsShared } from './input'
 
@@ -17,9 +17,11 @@ export const viewTools: readonly AgentTool[] = [
     annotations: readsShared,
     async run(host, args) {
       if (host.blocked) throw Error(host.blocked)
+      if (hears(host)) throw Error(listening)
       const x = number(args, 'x', 0, 100), y = number(args, 'y', 0, 100)
       if (x === undefined || y === undefined) throw Error('Give x and y.')
       const reading = await host.look(x / 100, y / 100)
+      if (hears(host)) throw Error(listening)
       if (!reading) throw Error('The picture changed or could not be read. Try again.')
       const { hex, label, detail, zone, position, world } = reading
       return { colour: hex, is: label, detail, zone, position, ...(world ? { metres: world.map((value) => Number(value.toFixed(2))) } : {}) }
@@ -28,27 +30,28 @@ export const viewTools: readonly AgentTool[] = [
   {
     name: 'read_math',
     title: 'Read Live math',
-    description: 'The physics behind the scene right now, as in Live math: each quantity with its formula, value and unit. While settings follow a microphone or other audio, it uses the values from before that.',
+    description: 'The physics behind the scene right now, as in Live math: each quantity with its formula, value and unit. It is not available while settings follow a microphone or other audio.',
     inputSchema: object({ topic: { type: 'string', enum: topics } }, ['topic']),
     annotations: readsShared,
     run(host, args) {
       const topic = oneOf(args, 'topic', topics)
+      if (hears(host)) throw Error(listening)
       const { time, particles, skips, signalTime, audioTick, targetDistance } = host.clock
-      return equations(hears(host) ? host.settings : host.live, time, particles, skips, signalTime, audioTick, targetDistance)[topic]
+      return equations(host.live, time, particles, skips, signalTime, audioTick, targetDistance)[topic]
         .map(({ label, formula, value, unit }) => ({ name: label, formula, value: Number(value.toPrecision(5)), ...(unit ? { unit } : {}) }))
     },
   },
   {
     name: 'set_screen',
     title: 'Change what is on screen',
-    description: 'hide_controls leaves only the picture, and show_controls brings the controls back. open_math and close_math are for the Live math panel. river_view moves the camera to the upstream river, and wide_view shows the whole falls. leave_presentation ends the full-picture view of a tour, which plays on.',
+    description: 'hide_controls leaves only the picture, and show_controls brings the controls back. open_math and close_math are for the Live math panel, and open_macros and close_macros for the Macros panel. river_view moves the camera to the upstream river, and wide_view shows the whole falls. leave_presentation ends the full-picture view of a tour, which plays on.',
     inputSchema: object({ action: { type: 'string', enum: screenActions } }, ['action']),
     annotations: {},
     run(host, args) {
       const action = oneOf(args, 'action', screenActions)
       if (action === 'river_view' && !host.settings.riverEnabled) throw Error('There is no upstream river here. Set riverEnabled to true first.')
-      host.screen(action)
-      return { done: action }
+      host.setScreen(action)
+      return { done: action, screen: host.screen }
     },
   },
   {

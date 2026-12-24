@@ -39,8 +39,8 @@ export const sceneTools: readonly AgentTool[] = [
     run(host, args) {
       const to = oneOf(args, 'to', ways)
       host.browse(to)
-      // A random scene comes in with a morph, so its name is not there yet.
-      return to === 'random' ? { to, note: 'It is on its way. get_status has its name when it is there.' } : { to, scene: host.scene }
+      // Some come in with a morph, so the name is not there yet.
+      return to === 'random' || host.loading ? { to, note: 'It is on its way. get_status has its name when it is there.' } : { to, scene: host.scene }
     },
   },
   {

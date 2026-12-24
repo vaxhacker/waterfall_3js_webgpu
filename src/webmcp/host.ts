@@ -17,7 +17,7 @@ export const sceneActions = [
 ] as const
 export const tourActions = ['next', 'previous', 'hold', 'resume', 'stop', 'go_to'] as const
 export const screenActions = [
-  'hide_controls', 'show_controls', 'open_math', 'close_math', 'river_view', 'wide_view', 'leave_presentation',
+  'hide_controls', 'show_controls', 'open_math', 'close_math', 'open_macros', 'close_macros', 'river_view', 'wide_view', 'leave_presentation',
 ] as const
 export type ScreenAction = (typeof screenActions)[number]
 export type SceneAction = (typeof sceneActions)[number]
@@ -53,10 +53,8 @@ export interface AgentHost {
   /** The tour that is playing, with its scenes. */
   readonly playing: Tour | undefined
   readonly mix: { readonly a: string; readonly b: string; readonly position: number; readonly moving: boolean; readonly style?: 'through' | 'zones' } | undefined
-  /** The settings of A and B while they are mixed. */
-  readonly sides: readonly [Settings, Settings] | undefined
-  /** What an agent does next is a step of its own. */
-  begin(): void
+  /** The settings of the side of a mix that shows less, if any of it shows. */
+  readonly weaker: Settings | undefined
   readonly history: EditHistory | undefined
   /** A tour or morph is on screen, which the history leaves out until it ends. */
   readonly unrecorded: boolean
@@ -87,7 +85,9 @@ export interface AgentHost {
   dye(action: 'dose' | 'fill' | 'clear' | 'undo'): boolean
   /** Returns where the stick is now. */
   stick(action: 'Fire' | 'Pool' | 'Lift'): string
-  screen(action: ScreenAction): void
+  setScreen(action: ScreenAction): void
+  readonly screen: { controls: boolean; math: boolean; macros: boolean; loupe: boolean; tool: Tool }
+  readonly morphingInto: string | undefined
   /** What a drag on the picture does. */
   tool: Tool
   readonly loupe: LoupeSettings | undefined
@@ -105,7 +105,8 @@ export interface AgentHost {
   finishMix(action: MixAction): void
   goToStep(id: number): void
   setApp(id: AppId, open: boolean): void
-  act(action: SceneAction, x?: number, z?: number): void | Promise<void>
+  /** An undo or a redo returns what it did, if anything. */
+  act(action: SceneAction, x?: number, z?: number): Promise<string | undefined>
 }
 export type Args = Record<string, unknown>
 export interface AgentTool {

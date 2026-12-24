@@ -26,7 +26,9 @@ function readVerse(host: AgentHost, args: Args) {
 }
 function describeVerse(host: AgentHost, { name, place, index }: (typeof verses)[number]) {
   const { words, subject } = scriptureLine(index), { states, land } = wordMarks(host.settings.scriptureWords, index)
-  return { verse: name, place, words: words.map((word, i) => ({ number: i + 1, word, plays: wordStates[states[i] ?? 0] })), landingWord: (land ?? subject[0] ?? 0) + 1 }
+  const landing = scriptureLandings[host.settings.audioScriptureLand]
+  const landingWord = landing === 'First word' ? 1 : landing === 'Last word' ? words.length : (land ?? subject[0] ?? 0) + 1
+  return { verse: name, place, words: words.map((word, i) => ({ number: i + 1, word, plays: wordStates[states[i] ?? 0] })), landingWord }
 }
 const verse = { type: 'string', description: 'The title of a reading. Leave it out for the one in audioScriptureCut.' }
 
@@ -129,7 +131,11 @@ export const musicTools: readonly AgentTool[] = [
         scriptureWords: markWords(host.settings.scriptureWords, found.index, { states, land: landing === undefined ? old.land : landing as number - 1 }),
         ...(landing === undefined ? {} : { audioScriptureLand: scriptureLandings.indexOf('Picked word') }),
       })
-      return describeVerse(host, found)
+      const { settings } = host, unheard = [
+        ...(settings.audioScripture ? [] : ['audioScripture must be above 0']), ...(settings.audioScriptureTiming ? [] : ['audioScriptureTiming must be 1']),
+        ...(host.sound === 'running' ? [] : ['the sound must be on']),
+      ]
+      return { ...describeVerse(host, found), ...(unheard.length ? { note: `To hear it, ${unheard.join(', ')}.` } : {}) }
     },
   },
 ]
