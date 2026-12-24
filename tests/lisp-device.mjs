@@ -130,7 +130,7 @@ export async function checkLisp(page) {
       element.settings = scene
       host.replaceChildren(element)
     }
-    for (const name of ['tune', 'glide-settings', 'stop-glides', 'visit-scene', 'dismiss']) host.addEventListener(name, ({ detail }) => {
+    for (const name of ['tune', 'glide-settings', 'stop-glides', 'visit-scene', 'open-app', 'close-app', 'history-move', 'dismiss']) host.addEventListener(name, ({ detail }) => {
       events.push([name, detail instanceof Map ? [...detail] : detail])
       if (name === 'tune') host.firstElementChild.settings = scene = { ...scene, ...detail }
     })
@@ -227,6 +227,21 @@ export async function checkLisp(page) {
     await load()
     await say('(list brief)')
     await log.getByText('(defvar brief 2) keeps it.').waitFor()
+    await lisp.evaluate((el) => {
+      el.readOpenApps = () => new Set(['events'])
+      el.history = { back: () => 0, line: { at: 1 }, step: (id) => id === 1 ? { id, kind: 'edit', before: { flow: 1 }, after: { flow: 2 }, origin: {} } : undefined }
+      return el.updateComplete
+    })
+    await events()
+    await say('(flow 6) (open "history") (close "event viewer")')
+    assert.deepEqual((await events()).slice(-3), [['tune', { flow: 6 }], ['open-app', 'history'], ['close-app', 'events']])
+    await say('(undo)')
+    assert.deepEqual(await events(), [['history-move', -1]])
+    // Clicking a line puts it at the prompt.
+    await say('(open "ice")')
+    await log.getByRole('button', { name: /^Icicle/ }).click()
+    assert.equal(await input.inputValue(), '(open "Icicle")')
+    await input.fill('')
     assert.equal(await page.evaluate(() => window.lispLeaks), 0, 'keys stay in the prompt')
   } finally {
     await page.evaluate((key) => {

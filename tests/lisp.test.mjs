@@ -12,6 +12,9 @@ const { outputFiles } = await build({
       export { known } from './src/ui/setting-finder'
       export { defaults, preset, presets } from './src/sim/settings'
       export { applyPatch } from './src/sim/recipe'
+      export { EditHistory } from './src/sim/edit-history'
+      export { EventLog } from './src/sim/event-log'
+      export { appDirectory } from './src/ui/app-directory'
       export { waterfall } from './src/ui/falls-text'
       export { inked } from './src/ui/ascii-picture'
     `,
@@ -71,11 +74,13 @@ test('a call at the end of a function goes on for as long as it likes', () => {
   assert.throws(() => value('(defun sum (n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 5000)'), /too many times/)
 })
 test('every setting has a name of its own', () => {
+  const commands = ['scene', 'scenes', 'find', 'forget', 'open', 'close', 'events', 'history', 'undo', 'redo', 'help', 'bye']
+  assert.ok(!commands.some((name) => m.words.includes(name)))
   const keys = Object.keys(m.defaults).filter((key) => m.known(key) && key !== 'rocks')
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
   for (const key of keys) {
     assert.equal(m.fieldNamed(m.lispName(key)), key)
-    assert.ok(!m.words.includes(m.lispName(key)) && !['scene', 'scenes', 'find', 'forget', 'help', 'bye'].includes(m.lispName(key)), key)
+    assert.ok(!m.words.includes(m.lispName(key)) && !commands.includes(m.lispName(key)), key)
   }
 })
 test('a line changes settings, or nothing at all', () => {
@@ -129,7 +134,7 @@ test('answers show the value of the whole line', () => {
 })
 test('what a setting refuses is said, and nothing changes', () => {
   const lisp = new m.SceneLisp()
-  const sdr = lisp.run('(hdr t) (flow 18)', { ...m.defaults, hdr: false }, 'SDR output.')
+  const sdr = lisp.run('(hdr t) (flow 18)', { ...m.defaults, hdr: false }, { noHdr: 'SDR output.' })
   assert.deepEqual([sdr.patch, first(sdr)], [{}, 'SDR output. Nothing changed.'])
   assert.deepEqual(lisp.run('(hdr t)', { ...m.defaults, hdr: false }).patch, { hdr: true })
   assert.match(first(lisp.run('(rocks t)', m.defaults)), /There is no rocks/)
@@ -241,11 +246,85 @@ test('people can add functions, keep them and forget them', () => {
   assert.equal(first(lisp.run('(defun storm (n) (rain n) (sky "Sunset"))', m.defaults)), 'STORM')
   assert.match(first(lisp.run('(defun flow () 1)', m.defaults)), /already means something/)
   const again = new m.SceneLisp()
-  again.restore([...lisp.sources.values(), '(defun flow () 1)', '(((('])
+  again.restore([...lisp.sources.values(), '(defun if () 1)', '(((('])
   assert.deepEqual(again.sources, lisp.sources)
   assert.deepEqual(again.run('storm 90', m.defaults).patch, { rain: 90, sky: 'Sunset' })
   again.run("(forget 'storm)", m.defaults)
   assert.equal(again.sources.size, 0)
+})
+test('a name that has come to mean something stays yours', () => {
+  const lisp = new m.SceneLisp()
+  lisp.restore(['(defun open (n) (flow n))', '(defun undo () 5)'])
+  assert.deepEqual(lisp.run('(open 3)', m.defaults).patch, { flow: 3 })
+  assert.equal(first(lisp.run('(undo)', m.defaults)), '5')
+  assert.equal(first(lisp.run('(defun undo () 6)', m.defaults)), 'UNDO')
+  assert.ok(lisp.sources.has('defun open'))
+  lisp.run("(forget 'open)", m.defaults)
+  assert.deepEqual([...lisp.run('(open "history")', m.defaults).windows], [['history', true]])
+  assert.match(first(lisp.run('(defun open () 1)', m.defaults)), /already means something/)
+})
+test('apps open and close by name, together with the rest of the line', () => {
+  const lisp = new m.SceneLisp()
+  const windows = (line, openApps = new Set()) => [...lisp.run(line, m.defaults, { openApps }).windows]
+  for (const [line, id] of [['(open "event viewer")', 'events'], ['open "Event"', 'events'], ['(open "lisp")', 'lisp'], ['(open "infinity")', 'infinity'], ['(open "∞")', 'infinity'], ['(open "undo redo")', 'history']])
+    assert.deepEqual(windows(line), [[id, true]], line)
+  for (const [id, { title }] of Object.entries(m.appDirectory)) assert.deepEqual(windows(`(open ${m.show(title)})`), [[id, true]], title)
+  const some = lisp.run('(flow 3) (open "ice")', m.defaults)
+  assert.ok(some.lines.length > 2 && some.lines[1].fill.startsWith('(open "'))
+  assert.deepEqual([some.patch, some.windows.size], [{}, 0])
+  assert.match(first(lisp.run('(open "zzqq")', m.defaults)), /No app is called/)
+  // Only an open one can close.
+  const open = new Set(['events', 'lisp'])
+  assert.deepEqual(windows('(close "event")', open), [['events', false]])
+  assert.match(first(lisp.run('(close "history")', m.defaults, { openApps: open })), /No open window/)
+  assert.deepEqual(lisp.run('(close)', m.defaults, { openApps: open }).lines.map(({ text }) => text), ['Event Viewer', 'WaterfallLISP'])
+  assert.deepEqual(windows('(open "history") (flow 99)'), [])
+  const both = lisp.run('(flow 4) (open "history") (close "event viewer")', m.defaults, { openApps: open })
+  assert.deepEqual([both.patch, [...both.windows]], [{ flow: 4 }, [['history', true], ['events', false]]])
+})
+test('events are lists, newest first', () => {
+  const log = new m.EventLog()
+  log.add({ level: 'Information', source: 'Scene', message: 'Opened Lamp Street' })
+  log.add({ level: 'Error', source: 'Sound', message: 'The scene went silent' })
+  for (let i = 0; i < 20; i++) log.add({ level: 'Information', source: 'App', message: `Note ${i}` })
+  const { events } = log, lisp = new m.SceneLisp()
+  const run = (line) => lisp.run(line, m.defaults, { events })
+  const all = run('(events)').lines
+  assert.match(all[0].text, /Note 19$/)
+  assert.deepEqual([all.length, all.at(-1).fill], [14, '(open "Event Viewer")'])
+  // A source by its name, and otherwise words from the event.
+  assert.deepEqual(run('(events "scene")').lines.slice(0, -1).map(({ note }) => note), ['Scene'])
+  assert.deepEqual(run('(events "went silent")').lines.slice(0, -1).map(({ note }) => note), ['Sound, Error'])
+  assert.equal(first(run('(cdr (car (events "sound")))')), '("Error" "Sound" "The scene went silent")')
+  assert.equal(first(run('(length (events))')), '22')
+  assert.equal(first(run('(events "zzqq")')), 'No events match.')
+})
+test('the history is a list to go back and forth in', () => {
+  const lisp = new m.SceneLisp()
+  const start = { ...m.preset(0), flow: 8 }
+  const history = new m.EditHistory(0, start)
+  const run = (line) => lisp.run(line, start, { history })
+  assert.equal(first(run('(undo)')), 'Nothing to undo.')
+  history.edit(history.line, { ...start, flow: 12 })
+  history.edit(history.line, { ...start, flow: 12, mist: 40 })
+  const { lines } = run('(history)')
+  assert.deepEqual(lines.map(({ fill }) => fill), ['(history 2)', '(history 1)', '(history 0)'])
+  assert.match(lines[0].note, /Mist.*40.*Now/)
+  assert.deepEqual(run('(history "flow")').lines.map(({ fill }) => fill), ['(history 1)'])
+  assert.equal(first(run('(car (car (history)))')), '2')
+  assert.deepEqual(run('(history 1)').travel, { event: 'history-go', detail: 1 })
+  assert.deepEqual(run('(history 0)').travel, { event: 'history-go', detail: 0 })
+  assert.match(first(run('(history 9)')), /There is no step 9/)
+  assert.deepEqual(run('(undo)').travel, { event: 'history-move', detail: -1 })
+  assert.match(first(run('(redo)')), /Nothing to redo/)
+  history.go(history.line, 1, { ...start, flow: 12 })
+  assert.deepEqual(run('(redo)').travel, { event: 'history-move', detail: 1 })
+  // What would come of both at once is anyone's guess.
+  for (const line of ['(undo) (undo)', '(undo) (flow 3)', '(scene "lamp street") (undo)', '(flow 3 :over 2) (history 0)']) {
+    const answer = run(line)
+    assert.deepEqual([answer.travel, answer.patch, answer.visit, answer.lines[0].wrong], [undefined, {}, undefined, true], line)
+  }
+  assert.match(first(lisp.run('(history)', start)), /starts with the scene/)
 })
 test('scenes are found and loaded by name', () => {
   const lisp = new m.SceneLisp()
@@ -276,10 +355,10 @@ test('what can come next, at the caret', () => {
   const lisp = new m.SceneLisp()
   lisp.run('(defun storm () (rain 90)) (defun stone () 1) (defvar calm 4) (setq calmer 5)', m.defaults)
   /** The caret is at the bar. */
-  const at = (text) => {
+  const at = (text, app) => {
     const caret = text.indexOf('|')
     const line = text.replace('|', '')
-    const { from, to, typed, agreed, options, loose } = lisp.complete(line, caret, m.defaults)
+    const { from, to, typed, agreed, options, loose } = lisp.complete(line, caret, m.defaults, app)
     const put = (insert, end = to) => line.slice(0, from) + insert + line.slice(end)
     return { tab: agreed ? put(agreed, options.length > 1 ? from + typed.length : to) : line, names: options.map(({ text }) => text), take: (n) => put(options[n].insert), loose, options }
   }
@@ -305,6 +384,9 @@ test('what can come next, at the caret', () => {
   assert.deepEqual([near.loose, near.tab], [true, '(scene "lamp'])
   assert.equal(near.take(near.names.indexOf('High Water on Lamp Street')), '(scene "High Water on Lamp Street"')
   assert.ok(at('(height|').names.some((name) => name === 'rock-height') && at('(height|').loose)
+  assert.equal(at('(open "eve|').tab, '(open "Event Viewer"')
+  assert.equal(at('(events "ach|').tab, '(events "Achievements"')
+  assert.deepEqual(at('(close "|', { openApps: new Set(['history']) }).names, ['History'])
   // Every setting is listed with its value, and every scene can be taken.
   assert.ok(at('(scene |').options.every(({ insert }) => !lisp.run(`(scene ${insert})`, m.defaults).lines[0].wrong))
 })

@@ -1,6 +1,9 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
+import type { EditHistory } from '../sim/edit-history'
+import { eventLog } from '../sim/event-log'
 import { controls, type Settings } from '../sim/settings'
+import type { AppId } from './app-directory'
 import './ascii-picture'
 import './command-log'
 import type { Entry } from './command-log'
@@ -9,7 +12,7 @@ import type { CommandPrompt } from './command-prompt'
 import type { SceneVisit } from './encascada/scene-visit'
 import { emit } from './events'
 import { waterfall } from './falls-text'
-import { SceneLisp, type Answer } from './scene-lisp'
+import { SceneLisp, type Answer, type AppView } from './scene-lisp'
 import { KeepInView } from './keep-in-view'
 import type { Glides } from './setting-glides'
 import './size-grip'
@@ -56,16 +59,20 @@ function language() {
  *
  * @fires glide-settings settings to move over time, and where to
  * @fires stop-glides the settings to leave where they are, or all of them
+ * @fires open-app the app to open
+ * @fires close-app the app to close
  */
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, scene: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    settings: { attribute: false }, scene: { attribute: false }, history: { attribute: false }, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
   /** Stands for that scene. Another one takes its place when it loads. */
   declare scene: object | undefined
+  declare history: EditHistory | undefined
+  declare readOpenApps: (() => ReadonlySet<AppId>) | undefined
   /** Why HDR can't be turned on here, when it can't. */
   declare noHdr: string | undefined
   declare preview: boolean
@@ -76,6 +83,10 @@ class LispListener extends LitElement {
     super()
     this.preview = false
     this.text = ''
+  }
+  private get app(): AppView {
+    const { noHdr, history } = this
+    return { noHdr, history, openApps: this.readOpenApps?.() ?? new Set(), events: eventLog.events }
   }
   private get prompt() {
     return this.renderRoot.querySelector<CommandPrompt>('command-prompt')
@@ -104,7 +115,7 @@ class LispListener extends LitElement {
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
     const before = running.sources
-    const answer = running.run(input, this.settings, this.noHdr)
+    const answer = running.run(input, this.settings, this.app)
     entries = [...entries, { input, lines: answer.lines }].slice(-kept)
     store(before, running.sources)
     this.requestUpdate()
@@ -113,7 +124,7 @@ class LispListener extends LitElement {
     await this.renderRoot.querySelector<LitElement>('command-log')?.updateComplete
     this.sight.show()
   }
-  private carryOut({ visit, patch, glides, bye }: Answer) {
+  private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
     if (visit !== undefined) {
       arriving = true
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
@@ -124,9 +135,11 @@ class LispListener extends LitElement {
       emit(this, 'tune', patch)
     }
     if (glides.size) emit<Glides>(this, 'glide-settings', glides)
+    if (travel) emit(this, travel.event, travel.detail)
+    for (const [id, open] of windows) emit<AppId>(this, open ? 'open-app' : 'close-app', id)
     if (bye) emit(this, 'dismiss', null)
   }
-  private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings)
+  private readonly complete = (line: string, caret: number) => language().complete(line, caret, this.settings, this.app)
   /** A click anywhere continues typing, unless it pressed or selected something. */
   private readonly aim = (event: MouseEvent) => {
     const pressed = event.composedPath().some((node) => node instanceof HTMLButtonElement)

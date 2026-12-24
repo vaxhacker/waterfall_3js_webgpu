@@ -17,6 +17,9 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | Find a setting | `(find "fog")` |
 | Find a scene | `(scenes "rain")` |
 | Load a scene | `(scene "lamp street")`. If more than one name fits, it lists them |
+| Open or close an app | `(open "event viewer")`, `(close "event viewer")` |
+| See what the app did | `(events)`, or `(events "sound")` for one source or word |
+| Go back | `(undo)`, `(redo)`, or `(history)` and a click on a step |
 | See the basics | `(help)` |
 | Close the window | `(bye)` |
 
@@ -31,7 +34,7 @@ Drag the window’s bottom right corner to resize it, or double-click the corner
 (defun rush (n) (flow (min 24 (* n (flow)))))
 ```
 
-Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one.
+Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one. If a later version takes a name you use, yours stays until you forget it.
 
 | Level | Made with | Lasts |
 | --- | --- | --- |
@@ -48,7 +51,7 @@ x                                ; x belonged to the last scene
 (rush 3)                         ; works
 ```
 
-A line happens all at once. If any part of it fails, no setting, scene or function changes.
+A line happens all at once. If any part of it fails, no setting, scene, window or function changes. `(undo)`, `(redo)` and a step of the history need a line without other changes to the scene.
 
 A setting that moves with `:over` keeps moving when you hide or close the window. It stops when you change it yourself, load a scene or start a tour.
 
@@ -61,6 +64,7 @@ A setting that moves with `:over` keeps moving when you hide or close the window
 (cons 1 2)                             ; (1 . 2)
 (mapcar #'1+ '(1 2 3))                 ; (2 3 4)
 (scene (car (scenes "rain")))          ; load the first scene found
+(car (events "sound"))                 ; the latest one: time, level, source and text
 (dolist (p '((flow . 12) (mist . 40))) ; change settings from a list
   (funcall (car p) (cdr p)))
 ```

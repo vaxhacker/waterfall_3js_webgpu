@@ -281,6 +281,7 @@ export class Lisp {
   private readonly locals: Scope = { values: new Map(), above: this.globals }
   /** Locals of scenes before this one, to say where they went. */
   private readonly gone = new Map<string, Value>()
+  private restoring = false
   private left = 0
   private deep = 0
   constructor(private readonly world: World) {}
@@ -295,6 +296,12 @@ export class Lisp {
       after?.(form, last)
     }
     return last
+  }
+  /** Make again what was saved. A name that has come to mean something since
+   * stays theirs, until they forget it. */
+  restore(program: readonly Value[]) {
+    this.restoring = true
+    try { this.run(program) } finally { this.restoring = false }
   }
   /** What (defvar) made. */
   get globalNames(): readonly string[] {
@@ -361,7 +368,7 @@ export class Lisp {
     return !!this.find(name, this.locals)
   }
   private define(name: string, params: Value | undefined, body: readonly Value[], scope: Scope) {
-    if (words.includes(name) || this.world(name)) throw Error(`${name} already means something. Pick another name.`)
+    if (words.includes(name) || (!this.restoring && !this.functions.has(name) && this.world(name))) throw Error(`${name} already means something. Pick another name.`)
     const made = this.lambda(params, body, scope)
     // It is saved as text, so it has to fit.
     this.source(name, made)
