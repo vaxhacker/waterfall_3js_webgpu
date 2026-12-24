@@ -89,6 +89,24 @@ test('hooves reach the place the pose gives them', () => {
   }
 })
 
+test('whoever eats or drinks brings the mouth to the grass or the water', () => {
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) for (const stance of ['Grazing', 'Drinking']) for (const slope of [-.12, 0, .12]) {
+    const deer = { ...flat(stance), animal: { kind, role }, ground: (x, z) => slope * z }, rig = r.rigOf(deer.animal)
+    const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), { spot, spin } = r.solvePose(rig, pose, new Float32Array(r.poseFloats))
+    const mouth = spot.head.clone().set(0, -.16 * rig.skull, .86 * rig.skull).applyQuaternion(spin.head).add(spot.head)
+    const over = mouth.y - (stance === 'Drinking' ? Math.max(0, slope * mouth.z) : slope * mouth.z)
+    assert.ok(over > -.03 && over < .07, `${kind}, ${role}, ${stance}: the mouth is ${over.toFixed(3)} m over the ground`)
+  }
+})
+
+test('a resting deer lies on its folded legs, and none of them goes through the ground', () => {
+  for (const kind of r.deerKinds) for (const role of r.deerRoles) {
+    const deer = { ...flat('Lying down'), animal: { kind, role } }, { spot } = r.solvePose(r.rigOf(deer.animal), r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), new Float32Array(r.poseFloats))
+    for (const [name, { y }] of Object.entries(spot)) assert.ok(y > -.04, `${kind}, ${role}: ${name} is ${y.toFixed(3)} m deep`)
+    assert.ok(spot.cannonL.z > spot.forearmL.z && spot.hoofL.z < spot.cannonL.z, 'the forelegs are not folded')
+  }
+})
+
 test('at Movement 0 a deer holds still, and Watchfulness lifts its head only above it', () => {
   const at = (deerMovement, deerAlert) => Array.from({ length: 240 }, (_, i) => r.deerMotion(flat('Grazing'), { deerMovement, deerAlert }, i / 4))
   const still = at(0, 1)

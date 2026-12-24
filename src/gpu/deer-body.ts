@@ -82,7 +82,7 @@ export function bodyForms(animal: Animal): Tube[] {
     ] },
     { pair: true, joint: 'forearmL', blend: .012, soft: .02, flow: down, stations: [hard(by('forearmL', -.002, .032, -.034), .0125, .013, .012), hard(by('forearmL', -.004, .004, -.03), .012, .012, .011)] },
     // The breast, with a groove down its middle.
-    { pair: true, joint: ['chest', 'chest', 'chest'], blend: .035, flow: down, stations: [
+    { pair: true, joint: ['chest', 'chest', 'chest'], blend: .06, flow: down, stations: [
       flesh([.03 * across, at.armL[1] + .02 * deep, at.armL[2] + .018 * long], .03, .034, .034), flesh([.038 * across, at.armL[1] - .065 * deep, at.armL[2] - .02 * long], .034, .036, .034), flesh([.04 * across, at.forearmL[1] - .008 * deep, at.forearmL[2] + .02 * long], .028, .03, .03),
     ] },
   ]
@@ -132,7 +132,7 @@ export function bodyForms(animal: Animal): Tube[] {
     ] },
     // The calf thins out into the great tendon, and skin spans the hollow between it and the bone.
     { pair: true, joint: ['gaskinL', 'gaskinL', 'gaskinL', 'shankL'], blend: .03, soft: .02, flow: [0, -.9, -.4], fur: .012, stations: [
-      flesh(by('gaskinL', 0, -.03, -.125), .028, .06, .04), hard(by('gaskinL', -.005, -.095, -.135), .0145, .05, .028), hard(by('shankL', -.001, .082, -.012), .0085, .03, .014), hard(by('shankL', 0, .046, -.032), .0088, .012, .0095),
+      flesh(by('gaskinL', 0, -.03, -.125), .028, .06, .04), hard(by('gaskinL', -.005, -.095, -.135), .0145, .05, .028), hard(by('shankL', -.001, .082, -.012), .0095, .042, .014), hard(by('shankL', 0, .046, -.030), .0095, .030, .011),
     ] },
     { pair: true, joint: 'shankL', blend: .012, soft: .012, flow: down, fur: .010, stations: [
       hard(by('shankL', 0, .046, -.032), .0098, .0085, .0085), hard(by('shankL', 0, .006, -.022), .0125, .017, .0125), hard(by('shankL', 0, -.032, -.0145), .0118, .015, .0105),

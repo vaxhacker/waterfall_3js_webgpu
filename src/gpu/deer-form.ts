@@ -151,7 +151,7 @@ export class Form {
       const { limb, d, u, piece } = one, { tube } = limb
       if (d === nearest) top = one
       // The hair turns more slowly from one muscle to the next than the joints do.
-      const comb = Math.exp((nearest - d) / .035)
+      const comb = Math.exp((nearest - d) / .06)
       if (comb > .004) for (let k = 0; k < 3; k++) lay[k]! += comb * (tube.flow?.[k] ?? (tube.lay ?? 1) * data[piece * stride + 12 + k]!)
       const w = Math.exp((nearest - d) / limb.soft)
       if (w < .004) continue

@@ -1,19 +1,20 @@
 import { antlers } from './deer-antlers'
 import { bodyForms, pastRing } from './deer-body'
 import { DeerMesh, drawSkin, Form, type Mesh } from './deer-form'
+import { furOn } from './deer-fur'
 import { deerHead } from './deer-head'
 import { headForms } from './deer-head-forms'
 import { hooves } from './deer-hoof'
 import { markingsOf } from './deer-markings'
 import { rigOf, type Animal, type Point3 } from './deer-rig'
 
-/** Metres between points on the trunk, and across and along the legs, from an
- * animal that fills the frame to one across the pool. */
+/** Metres between points on the trunk, and across and along the legs, and the
+ * hairs on them, from an animal that fills the frame to one across the pool. */
 const levels = [
-  { trunk: .009, leg: [.0045, .011], head: 2 },
-  { trunk: .016, leg: [.007, .02], head: 1 },
-  { trunk: .03, leg: [.0105, .036], head: 0 },
-  { trunk: .05, leg: [.015, .06], head: 0 },
+  { trunk: .009, leg: [.0045, .011], head: 2, hairs: 60_000 },
+  { trunk: .016, leg: [.007, .02], head: 1, hairs: 18_000 },
+  { trunk: .03, leg: [.0105, .036], head: 0, hairs: 0 },
+  { trunk: .05, leg: [.015, .06], head: 0, hairs: 0 },
 ] as const
 export const deerLevels = levels.length
 
@@ -48,7 +49,10 @@ export interface SkinJob { part: 'body' | 'head' | 'antlers'; animal: Animal; le
 export interface Skin extends Mesh { hairs?: ArrayBuffer }
 
 export function makeSkin({ part, animal, level, age = 0, seed = 0 }: SkinJob): Skin {
-  if (part === 'body') return body(animal, level)
+  if (part === 'body') {
+    const skin = body(animal, level), { hairs } = levels[level]!
+    return hairs ? { ...skin, hairs: furOn(skin, hairs) } : skin
+  }
   if (part === 'head') return deerHead(headOf(animal).form, levels[level]!.head)
   const mesh = new DeerMesh()
   antlers(animal, age, seed, level, mesh)

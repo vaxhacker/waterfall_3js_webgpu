@@ -637,7 +637,7 @@ export class Renderer {
       if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key, shaped)
+    if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -2481,9 +2481,9 @@ export class Renderer {
         const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
         const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
         // The height of the animal in pixels chooses its skin.
-        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair) }, wait, ({ x, y, z, size }) => {
+        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair), ...i ? {} : { fur: variant(p.deerFur) }, ground: variant(p.deerGround) }, wait, ({ x, y, z, size }) => {
           const tall = size * pixels / Math.max(.3, Math.hypot(x - eye.x, y + .7 - eye.y, z - eye.z))
-          return Math.max(coarsest, i, tall > 700 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
+          return Math.max(coarsest, i, tall > 850 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
         })
       }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.

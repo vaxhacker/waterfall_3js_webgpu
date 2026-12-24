@@ -16,8 +16,8 @@ const { max, min, abs, hypot } = Math
 export function markingsOf(animal: Animal) {
   const { at, build: { upper: [wide, deep, long], trunk } } = rigOf(animal), barrel = barrelOf(animal), past = pastRing(animal)
   const hip = at.thighL, pin: Point3 = [hip[0] - .03 * wide, hip[1] - .01 * deep, hip[2] - .13 * long], elbow = at.forearmL, hock = at.shankL, knee = at.cannonL
-  const red = animal.kind === 'Red deer', fallow = animal.kind === 'Fallow deer', first = trunk[0]![0], [tx, ty, tz] = at.tail1
-  return ([px, y, z]: Point3, [nx, , nz]: Point3): Marking => {
+  const red = animal.kind === 'Red deer', fallow = animal.kind === 'Fallow deer', first = trunk[0]![0], [, ty, tz] = at.tail1
+  return ([px, y, z]: Point3, [nx, ny, nz]: Point3): Marking => {
     const x = abs(px), out = px < 0 ? -nx : nx, { middle, half, above, below } = barrel(max(first, z))
     const up = (y - middle) / (y > middle ? above : below), across = x / half, turn = Math.atan2(up, across) / (Math.PI / 2)
     const down = (1 - turn) * Math.PI / 4 * (half + (y > middle ? above : below))
@@ -25,7 +25,7 @@ export function markingsOf(animal: Animal) {
     const tail = smooth(tz + .015, tz - .015, z) * smooth(ty + .02, ty - .02, y) * smooth(.075, .05, x) * smooth(pin[1] - .27 * deep, pin[1] - .2 * deep, y)
 
     // White below, from between the forelegs to the groin, highest at the fold of the flank.
-    const groin = smooth(.02 * long, -.2 * long, z), belly = body * smooth(-.5 + .22 * groin, -.72 + .2 * groin, turn) * smooth(at.armL[2] + .03 * long, elbow[2], z)
+    const groin = smooth(.02 * long, -.2 * long, z), belly = body * smooth(.1, -.35, ny) * smooth(-.5 + .22 * groin, -.72 + .2 * groin, turn) * smooth(at.armL[2] + .03 * long, elbow[2], z)
     // And inside the legs, less and less toward hock and knee.
     const inside = smooth(.15, .75, -out) * smooth(.02, .05, x)
     const behind = inside * smooth(0, -.12 * long, z) * smooth(hock[1] - .06, hock[1] + .12 * deep, y) * smooth(hip[1] - .05, hip[1] - .16 * deep, y)
