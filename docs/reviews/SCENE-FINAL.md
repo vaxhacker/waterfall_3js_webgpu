@@ -29,7 +29,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 1 · [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · 5 tours — Pending
 - [ ] 129 · [Fernwater Falls](https://thewaterfall.co/#p=1fs7da5) · 1 tour — Pending
-- [ ] 130 · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · 1 tour — Pending
+- [ ] 130 · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · 2 tours — Pending
 - [ ] 131 · [Palm Spring](https://thewaterfall.co/#p=g6rfam) · 1 tour — Pending
 - [ ] 132 · [Bamboo Downpour](https://thewaterfall.co/#p=192uak1) — Pending
 - [ ] 133 · [Upland Switchback](https://thewaterfall.co/#p=16ot2jc) · 2 tours — Pending
@@ -189,7 +189,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 99 · [Scarlet in Profile](https://thewaterfall.co/#p=eyg4hh) · 1 tour — Pending
 - [ ] 100 · [Keeper of the Coals](https://thewaterfall.co/#p=1m1u1cv) · 1 tour — Pending
 - [ ] 101 · [The Sunken Sun](https://thewaterfall.co/#p=eixz1e) · 2 tours — Pending
-- [ ] 102 · [The River Stops](https://thewaterfall.co/#p=nww0l7) · 2 tours — Pending
+- [ ] 102 · [The River Stops](https://thewaterfall.co/#p=nww0l7) · 3 tours — Pending
 - [ ] 103 · [Porcelain Thread](https://thewaterfall.co/#p=wy1d0u) — Pending
 - [ ] 104 · [The Dreaming Reef](https://thewaterfall.co/#p=8utm2p) · 3 tours — Pending
 
@@ -699,7 +699,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 466 · [Silver Before Breakfast](https://thewaterfall.co/#p=17009he) · 1 tour — Pending
 - [ ] 467 · [Where the Pennies Went](https://thewaterfall.co/#p=wh2jrl) · 1 tour — Pending
 - [ ] 468 · [Nine Tons on the One](https://thewaterfall.co/#p=nsuvid) · 1 tour — Pending
-- [ ] 469 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) · 1 tour — Pending
+- [ ] 469 · [The Mountain Clears Its Throat](https://thewaterfall.co/#p=h5m2ah) · 2 tours — Pending
 - [ ] 470 · [The Blue Part of the Flame](https://thewaterfall.co/#p=u6q7ky) · 1 tour — Pending
 
 ### Please Stand By
@@ -808,17 +808,17 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 539 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) · 1 tour — Pending
 - [ ] 540 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) · 1 tour — Pending
 - [ ] 541 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) · 1 tour — Pending
-- [ ] 542 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) · 1 tour — Pending
-- [ ] 543 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) · 1 tour — Pending
+- [ ] 542 · [Nine Minutes of Sun](https://thewaterfall.co/#p=49mg8f) · 2 tours — Pending
+- [ ] 543 · [Make a Wish](https://thewaterfall.co/#p=1fxy43v) · 2 tours — Pending
 
 ### The Long Way to Grand Marais
 
 - [ ] 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) · 1 tour — Pending
-- [ ] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) · 1 tour — Pending
+- [ ] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) · 2 tours — Pending
 - [ ] 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) · 1 tour — Pending
 - [ ] 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) · 1 tour — Pending
 - [ ] 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) · 1 tour — Pending
 - [ ] 549 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) · 1 tour — Pending
-- [ ] 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) · 1 tour — Pending
-- [ ] 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) · 1 tour — Pending
+- [ ] 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) · 2 tours — Pending
+- [ ] 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) · 2 tours — Pending
 - [ ] 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) · 1 tour — Pending

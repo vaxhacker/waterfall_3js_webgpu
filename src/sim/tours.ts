@@ -12,6 +12,7 @@ import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
+import { bringACoat } from './coat-tour'
 import { stationWalk } from './station-walk'
 import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
@@ -708,6 +709,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
     })),
   })),
   deerDay,
+  bringACoat,
   stationWalk,
   environments,
   dubTour,
