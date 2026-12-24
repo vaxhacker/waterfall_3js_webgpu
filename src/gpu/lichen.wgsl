@@ -16,11 +16,11 @@ fn crustOf(v:Mossy,share:f32)->Crusted{
   return crustRaise(p,v.normal,share,mossScour(p));
 }
 @vertex fn lichenBankVS(v:Geometry)->Crusted{let m=mossBank(v,false);return crustOf(m,m.ground.w);}
-@vertex fn lichenBehindVS(v:Geometry)->Crusted{
+@vertex fn lichenBesideVS(v:Geometry)->Crusted{
   let m=mossBank(v,false);
-  var wall=crustOf(m,m.ground.w);
-  wall.ground.x*=1.-slideHides(m.p-m.normal*m.ground.x);
-  return wall;
+  var bank=crustOf(m,m.ground.w);
+  bank.ground.x*=1.-slideWets(m.p-m.normal*m.ground.x);
+  return bank;
 }
 @vertex fn lichenScanVS(v:Geometry,i:Instance)->Crusted{return crustOf(mossScan(v,i),1.);}
 @vertex fn lichenRootVS(v:Geometry)->Crusted{return crustOf(mossRoot(v),1.);}

@@ -330,7 +330,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let mosses: ShaderSource | undefined
   function mossModule() {
-    mosses ??= shader('Moss and lichen', ...landscape, mossSkin, mossShader, lichenShader, strandShader)
+    mosses ??= shader('Moss and lichen', ...landscape, slideWaterShader, mossSkin, mossShader, lichenShader, strandShader)
     return mosses
   }
   let strands: StrandPlan | undefined
@@ -585,12 +585,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
     mossSlide: () => mossCoat('moss', 'Slide'),
-    mossBehind: () => mossCoat('moss', 'Behind'),
+    mossBeside: () => mossCoat('moss', 'Beside'),
     lichenBank: () => mossCoat('lichen', 'Bank'),
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
     lichenSlide: () => mossCoat('lichen', 'Slide'),
-    lichenBehind: () => mossCoat('lichen', 'Behind'),
+    lichenBeside: () => mossCoat('lichen', 'Beside'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
     deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
     deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),

@@ -30,7 +30,7 @@ struct Survey {
   sort:u32,    // bank, tree roots, a rock of its own, or that of a slide
   start:u32,   // first of its corners in the list, and what they count from
   base:u32,
-  behind:u32,  // 1 for the wall that follows the rock of a slide
+  beside:u32,  // 1 for banks that the water of a slide may run over
   spare1:u32, spare2:u32,
   place:array<vec4f,3>, // rows of the matrix that stands a rock in the scene
 }
@@ -121,7 +121,7 @@ fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
 }
 fn placeOpen(p:vec3f)->bool{
   if(p.y<.02){return false;}
-  return survey.behind==0u||slideHides(p)<=0.;
+  return survey.beside==0u||slideWets(p)<=0.;
 }
 @compute @workgroup_size(64) fn mossMeasure(@builtin(global_invocation_id) id:vec3u){
   let piece=stonePiece(id.x);

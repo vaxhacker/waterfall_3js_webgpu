@@ -2700,7 +2700,7 @@ export class Renderer {
         ...this.stones?.supports ?? [], ...this.field.supports,
         ...(slide ? [slide.support] : []),
         ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
-        { vertices: this.stone, triangles: this.counts[0]! / 3, behind: !!slide && this.lake },
+        { vertices: this.stone, triangles: this.counts[0]! / 3, beside: !!slide },
       ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
     } else if (!waits) this.moss?.fell()
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
@@ -2775,7 +2775,7 @@ export class Renderer {
         pass.setBindGroup(1, this.moss.groups[i]!)
         for (const plant of this.moss.plants) {
           pass.setVertexBuffer(0, this.stone)
-          pass.setPipeline(variant(p.coat(plant, slide && this.lake ? 'Behind' : 'Bank')))
+          pass.setPipeline(variant(p.coat(plant, slide ? 'Beside' : 'Bank')))
           const first = this.drawGaps(pass, hidden)
           // Moss has a second layer that lines the gaps between its raised faces.
           // The mirror is too soft to show them.
