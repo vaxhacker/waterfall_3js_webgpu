@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { palmKinds, type PalmKind } from '../sim/palms'
+import { advice } from './advice'
 import { emit } from './events'
 import { palmShape } from './palm-shapes'
 import styles from './styles/palm-horizon.css'
@@ -29,7 +30,7 @@ export class PalmHorizon extends LitElement {
     const { kind, other } = this
     return html`<div role="radiogroup" aria-label="Kind of palm" @keydown=${this.keys}>${palmKinds.map(name => html`<button type="button"
       role="radio" aria-checked=${name === kind} ?data-second=${name === other && name !== kind} tabindex=${name === kind ? 0 : -1} ?data-entry=${name === kind}
-      aria-description=${name === other && name !== kind ? 'Mixed in' : nothing} @click=${() => emit(this, 'choose', name)}>
+      aria-label=${name} aria-description=${name === kind ? advice.palmKind : name === other ? 'Mixed in' : nothing} @click=${() => emit(this, 'choose', name)}>
       <svg viewBox="-39 -122 78 122" preserveAspectRatio="xMidYMax" aria-hidden="true"><path d=${palmShape(name)}/></svg><span>${name}</span></button>`)}</div>`
   }
 }
