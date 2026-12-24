@@ -29,6 +29,7 @@ import { PageRest } from './page-rest'
 import type { Play } from './achievements/watch'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
+import { SlideDrag } from './sim/slide-drag'
 import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
 import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
@@ -146,7 +147,7 @@ export class Lab {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(base, sim, this.chain)
+    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain)
     return {
       settings,
       time: sim.time,
@@ -163,6 +164,8 @@ export class Lab {
     this.audio.readTick,
   )
   settings: Settings = preset(0)
+  /** Holds the rock under a slide while a hand drags its shape. */
+  private readonly rock = new SlideDrag()
   constructor() {
     this.stage.detector = this.chain
     this.camera.frame(this.settings)
@@ -172,7 +175,7 @@ export class Lab {
     this.chain.syncWater(this.sim, this.settings)
   }
   get live() {
-    return liveSettings(this.settings, this.sim, this.chain)
+    return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -892,6 +895,7 @@ export class Lab {
    * water always runs over its own rock. */
   follow(before: Settings) {
     if (!this.ready || !this.renderer || this.waitingForScene) return
+    this.rock.edit(this.settings)
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
   }
@@ -911,7 +915,12 @@ export class Lab {
     }
     // Its landscape is ready, or without a worker the page has to build it.
     this.following = undefined
-    return settings
+    if (this.capture) return settings
+    const held = this.rock.view(settings) !== settings, drawn = this.rock.next(settings, performance.now() / 1000)
+    // A paused scene draws until the last rock stands, and the windows hear of it.
+    if (drawn !== settings) this.dirty = true
+    else if (held) this.onStats()
+    return drawn
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0

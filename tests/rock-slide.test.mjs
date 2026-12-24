@@ -19,6 +19,10 @@ const { outputFiles } = await build({
       export {defaults} from './src/sim/settings'
       export {assignable,liveSettings} from './src/sim/modulation'
       export {morph,pairedMorph} from './src/sim/slides'
+      export {SlideDrag} from './src/sim/slide-drag'
+      export {fieldKey,populate,fieldScans} from './src/gpu/field'
+      export {Terrain} from './src/sim/terrain'
+      export {preset,presets} from './src/sim/settings'
       export {laterDefaults} from './src/sim/later-settings'
     `,
     resolveDir: process.cwd(),
@@ -28,7 +32,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
   target: 'es2022',
-  loader: { '.wgsl': 'text' },
+  loader: { '.wgsl': 'text', '.bin': 'binary', '.css': 'text' },
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { defaults, slideLanes, rockVectors } = m
@@ -82,6 +86,74 @@ test('a morph and a modulator leave the rock standing, and two rocks are each so
   const widths = (base) => new Set([.2, .7, 1.1, 1.9].map((signalTime) => m.liveSettings({ ...base, ...swing }, { signalTime, time: signalTime }).lip))
   assert.ok(widths(defaults).size > 1, 'the modulator moves free falls')
   assert.deepEqual([...widths(steps)], [steps.lip])
+})
+
+test('a drag builds the rock a few times a second and ends on the last one, and any other scene comes at once', () => {
+  const drag = new m.SlideDrag(), base = falls['Sable steps']
+  assert.equal(drag.next(base, 0), base)
+  let built = new Set([m.slideShape(base)]), last = base, frames = 0
+  for (let i = 1; i <= 120; i++) {
+    last = { ...last, slideRun: 3.2 + .02 * i, flow: 5 + .05 * i, lip: .95 + .002 * i }
+    drag.edit(last)
+    // The windows ask between frames and may not bring a new rock.
+    assert.ok(built.has(m.slideShape(drag.view(last))))
+    const drawn = drag.next(last, 1 + i / 60)
+    if (!built.has(m.slideShape(drawn))) built.add(m.slideShape(drawn))
+    else frames++
+    assert.equal(drawn.flow, last.flow, 'everything else follows at once')
+  }
+  assert.ok(built.size >= 6 && built.size <= 9, `${built.size} rocks in two seconds`)
+  assert.ok(frames > 100)
+  // The hand rests, and the last value stands within a moment.
+  assert.equal(drag.next(last, 3.35), last)
+  assert.equal(drag.view(last), last)
+  // One step after a rest needs no wait.
+  const step = { ...last, slideSteps: 4 }
+  drag.edit(step)
+  assert.equal(drag.next(step, 9), step)
+  // A preset, another land and a free fall come at once, even within a drag.
+  const other = { ...falls['Chapel slide'] }
+  assert.equal(drag.next(other, 9.01), other)
+  for (const patch of [{ terrainSeed: 9, slideRun: 4 }, { slideRun: 0 }, { riverEnabled: true, slideRun: 4 }]) {
+    const next = { ...other, ...patch }
+    drag.edit(next)
+    assert.equal(drag.next(next, 9.02), next)
+    drag.next(other, 9.02)
+  }
+})
+
+test('the land knows of the slide: stones at its foot lie in the pool, and other land stays as it is', () => {
+  const free = m.preset(m.presets.findIndex((p) => p.name === 'Emerald Falls')), slid = { ...free, slideRun: 3.4 }
+  assert.notEqual(m.fieldKey(free), m.fieldKey(slid))
+  assert.equal(m.fieldKey(slid), m.fieldKey({ ...slid, slideRun: 5, slideSteps: 2, slideGather: 1 }), 'a drag never builds the land again')
+  assert.equal(m.fieldKey(free), m.fieldKey({ ...free, slideSteps: 6 }))
+  // The least share of a boulder beside the foot that stands in the water, and
+  // how far the lowest stone over the pool hangs clear of it.
+  const stones = (s) => {
+    const { draws, values } = m.populate(s, new m.Terrain(new Float32Array(0), 0, s.basin, s.depth)), { meshes, vertices } = m.fieldScans(), found = []
+    for (const { first, instances, start } of draws) {
+      const mesh = meshes.find((one) => one.start === start), id = meshes.indexOf(mesh)
+      if (id < 1 || id > 4) continue
+      for (let i = first; i < first + instances; i++) {
+        const row = values.subarray(i * 16 + 4, i * 16 + 8), x = values[i * 16 + 3], z = values[i * 16 + 11]
+        let low = Infinity, high = -Infinity
+        for (let v = mesh.base; v < mesh.base + mesh.count; v++) {
+          const y = row[0] * vertices[v * 8] + row[1] * vertices[v * 8 + 1] + row[2] * vertices[v * 8 + 2] + row[3]
+          low = Math.min(low, y), high = Math.max(high, y)
+        }
+        found.push({ x, z, low, high, tilt: Math.hypot(row[0], row[2]) / Math.hypot(...row.subarray(0, 3)) })
+      }
+    }
+    return found
+  }
+  const before = stones(free), after = stones(slid)
+  assert.equal(before.length, after.length)
+  const moved = after.filter((stone, i) => stone.low !== before[i].low || stone.tilt !== before[i].tilt)
+  assert.ok(moved.length >= 2 && moved.length < .3 * after.length, `${moved.length} of ${after.length} stones settle`)
+  for (const { low, high, tilt } of moved) {
+    assert.ok(-low >= .33 * (high - low), `a stone from ${low} to ${high} stands in the water`)
+    assert.ok(tilt < .2, `and lies flat: ${tilt}`)
+  }
 })
 
 test('water stays on the stone or in front of it, never turns back, and its lanes never cross', () => {
@@ -177,6 +249,6 @@ test('the stone under the slide still finds the lines of the bank shader it wets
   const scene = await readFile('src/gpu/scene.wgsl', 'utf8'), pipelines = await readFile('src/gpu/pipelines.ts', 'utf8')
   const body = pipelines.slice(pipelines.indexOf('function slideRock'), pipelines.indexOf('return slick'))
   const lines = [...body.matchAll(/\.replace\('([^']+)'/g)].map((found) => found[1])
-  assert.equal(lines.length, 3)
+  assert.equal(lines.length, 4)
   for (const line of lines) assert.ok(scene.includes(line), line)
 })

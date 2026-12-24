@@ -8,5 +8,6 @@
 }
 fn slideDamp(away:f32,p:vec3f,blotch:f32,fine:f32)->f32 {
   let ragged=away+.45*(blotch-.5)+.12*(fine-.5)+.30*(noise(vec2f(p.x*2.3+p.z,p.y*.8))-.5);
-  return 1.-smoothstep(.08,.62,ragged);
+  // Soaked at the water, and damp in tongues as far as its spray reaches.
+  return .72*(1.-smoothstep(.1,.5,ragged))+.28*(1.-smoothstep(.35,1.15,ragged));
 }

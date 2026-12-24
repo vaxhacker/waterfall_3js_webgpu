@@ -38,6 +38,13 @@ export const slides = (s: SlideWorld) => s.slideRun > 0 && !slideBlocked(s)
 /** The rock is built for the width of its falls. No morph and no modulator
  * moves that width while they run down it, or it would be built every frame. */
 export const slideHolds = (key: string, s: SlideWorld) => key === 'lip' && slides(s)
+/** Whether a loose stone of the bank reaches into the foot of a slide. There
+ * it lies in the pool and doesn't lean out over it, see field.ts. */
+export const slideSettles = (x: number, y: number, z: number, rx: number, ry: number, rz: number) => {
+  const aside = Math.abs(x + .72)
+  return y < 1.4 && y + ry > .4 && aside > 2.4 && aside - rx < 3.9 && z + rz > -2.4 && z - rz < 2.6
+}
+export const slideRests = 'Modulation rests here. The water runs down rock that is cut to this width, so it only moves when you set it.'
 
 /** The stone reaches this high under the water at the lip, 6.4 m in nappe.ts. */
 export const slideTop = 6.43

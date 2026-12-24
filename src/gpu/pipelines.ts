@@ -253,9 +253,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   let slick: ShaderSource | undefined
   function slideRock() {
     slick ??= shader('Rock under the falls', ...landscape.map((part) => part
-      .replace('var wet=max(damp,cap.x*.81);', 'cap=vec2f(0.);let soaked=slideDamp(v.local.x,p,blotch,fine);var wet=max(damp,.6*soaked);')
-      .replace('arm.r*(1.-wet*0.48)', 'arm.r*(1.-wet*0.48)*(1.-.2*soaked)')
-      .replace('if(kind>=0){film=max(cap.x,', 'if(kind>=0){film=max(.8*soaked,')), slideStoneShader)
+      .replace('var wet=max(damp,cap.x*.81);', 'cap=vec2f(0.);let soaked=slideDamp(v.local.x,p,blotch,fine);var wet=max(damp,.92*soaked);')
+      // Moss keeps off the stone that water runs over.
+      .replace('moss*0.83)*arm.r*(1.-wet*0.48)', 'moss*(0.83-.6*soaked))*arm.r*(1.-wet*0.48)*(1.-.34*soaked)')
+      .replace('if(kind>=0){film=max(cap.x,', 'if(kind>=0){film=max(.95*soaked,')
+      .replace('max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film)', 'max(0.,reflectedDir.y+0.3+.3*soaked)*schlick(0.04+.07*soaked,dot(view,n))*(0.48*wet+metallic+.33*film)')), slideStoneShader)
     return slick
   }
   let slide: ShaderSource | undefined

@@ -243,7 +243,8 @@ export async function checkDesigner(page) {
           await route.updateComplete
           if (
             route.param !== key ||
-            route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== 5
+            // Only a hand shapes the rock under the falls.
+            route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== (key.startsWith('slide') ? 0 : 5)
           )
             throw Error(`Mapping target ${key}`)
           keys.add(key)
@@ -252,7 +253,7 @@ export async function checkDesigner(page) {
       if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
       return keys.size
     })
-    assert.equal(all, 44)
+    assert.equal(all, 52)
     assert.equal(await writes(), 0, 'search and navigation only')
     assert.deepEqual(await dial('flow').boundingBox(), initial)
 
@@ -304,6 +305,27 @@ export async function checkDesigner(page) {
     await page.keyboard.press('Escape')
     await sidechain.click()
     assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
+    // Rock under the falls is cut to their width, so modulation rests there.
+    const maps = () => host.evaluate((el) => el.maps.length)
+    const [free, mapped] = [control('button', 'LFO A · Lip width'), control('button', 'LFO B · Lip width')]
+    const plain = await free.getAttribute('aria-description'), mapping = await maps()
+    await host.evaluate((el) => (el.settings = { ...el.settings, slideRun: 3 }))
+    await settle()
+    assert.match(await free.getAttribute('aria-description'), /^Modulation rests here\./)
+    assert.equal(await free.getAttribute('aria-disabled'), 'true')
+    // Playwright waits for an enabled button.
+    await free.dispatchEvent('click')
+    await free.press('ArrowDown')
+    assert.equal(await maps(), mapping, 'nothing connects')
+    assert.equal(await control('group', 'LFO A mapping · Lip width').count(), 0)
+    assert.match(await mapped.getAttribute('aria-description'), /rests here.*Click to disconnect\.$/)
+    assert.equal(await mapped.getAttribute('aria-disabled'), null)
+    await mapped.click()
+    assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 2 })
+    await host.evaluate((el) => (el.settings = { ...el.settings, slideRun: 0 }))
+    await settle()
+    assert.equal(await free.getAttribute('aria-disabled'), null)
+    assert.equal(await free.getAttribute('aria-description'), plain)
     const exact = control('textbox', 'Exact value · Lip width')
     await control('button', 'Edit value · Lip width').click()
     await exact.fill('1.235')

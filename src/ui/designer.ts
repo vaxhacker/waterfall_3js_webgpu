@@ -4,7 +4,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import { directionRecipes, envelope } from '../sim/cascade'
 import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
 import { nozzle, sputterValve } from '../sim/nozzle'
-import { slideBlocked } from '../sim/rock-slide'
+import { slideBlocked, slideHolds } from '../sim/rock-slide'
 import { controls, draftFrame, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText } from './designer-dial'
@@ -231,8 +231,10 @@ export class WaterfallDesigner extends SettingsPanel {
     const [, , , , count, gap] = designerUniforms(live)
     const selected = this.selected
     const text = controls[selected][0]
+    // Nothing but a hand moves these. While it does, the rock follows a little later.
+    const built = (key: Dial) => key.startsWith('slide') || slideHolds(key, s)
     const dial = (key: Dial, large = false) => html`<designer-dial ?large=${large}
-      .param=${key} .value=${s[key]} .live=${live[key]} .count=${count}
+      .param=${key} .value=${s[key]} .live=${built(key) ? s[key] : live[key]} .count=${count}
       .mapped=${!!s.routes[key]} .selected=${selected === key}
       .inactive=${dependency(key, live, count, gap) || null}
       @focusin=${() => {
@@ -273,7 +275,7 @@ export class WaterfallDesigner extends SettingsPanel {
       <footer>
         <div class="routing">
           <strong>${text}</strong>
-          <output aria-live="off">${dependency(selected, live, count, gap) || (s[selected] === live[selected] ? '' : '→ ') + dialText(selected, live[selected])}</output>
+          <output aria-live="off">${dependency(selected, live, count, gap) || (built(selected) || s[selected] === live[selected] ? '' : '→ ') + dialText(selected, built(selected) ? s[selected] : live[selected])}</output>
           ${this.routing(selected, text)}
         </div>
         ${guard(
