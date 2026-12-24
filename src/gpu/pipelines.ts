@@ -327,7 +327,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const strandSteps = () => (strands ??= strandPlan(device, mossModule()))
   function mossCoat(plant: CoatPlant, support: CoatSupport) {
     const scanned = support === 'Scan'
-    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
+    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { without: support === 'Slide' ? [] : ['slide'], geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
@@ -563,10 +563,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
     mossSlide: () => mossCoat('moss', 'Slide'),
+    mossBehind: () => mossCoat('moss', 'Behind'),
     lichenBank: () => mossCoat('lichen', 'Bank'),
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
     lichenSlide: () => mossCoat('lichen', 'Slide'),
+    lichenBehind: () => mossCoat('lichen', 'Behind'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),

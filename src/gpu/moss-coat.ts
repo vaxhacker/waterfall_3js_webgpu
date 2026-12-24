@@ -1,4 +1,5 @@
 import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../sim/moss'
+import { hasLakeCliff } from '../sim/lake-cliff'
 import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import { hasTreeRoots } from '../sim/tree-roots'
@@ -13,15 +14,17 @@ const lichenLayers: Record<LichenKind, readonly number[]> = {
   Stain: [], Map: [5], Rosettes: [6], Beards: [6, 8], 'Red cups': [6], Sunburst: [7], 'Wild mix': [5, 6, 7, 8],
 }
 export type CoatPlant = 'lichen' | 'moss'
-/** What a coat lies on: the banks, scanned stones, tree roots or the rock of a slide. */
-export type CoatSupport = 'Bank' | 'Scan' | 'Root' | 'Slide'
+/** What a coat lies on: the banks, scanned stones, tree roots, the rock of a
+ * slide, and banks that are the wall of a cliff right behind that rock. */
+export type CoatSupport = 'Bank' | 'Scan' | 'Root' | 'Slide' | 'Behind'
 /** The new kinds in a scene, in the order they are drawn: moss lies over lichen. */
 export function coatPlants(s: Settings): readonly CoatPlant[] {
   return [...(lichenGrows(s) ? ['lichen'] as const : []), ...(mossGrows(s) ? ['moss'] as const : [])]
 }
 /** What there is for them to lie on. Each has a pass of its own. */
 export function coatSupports(s: Settings): readonly CoatSupport[] {
-  return ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : []), ...(slides(s) ? ['Slide'] as const : [])]
+  return ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : []), 
+    ...(slides(s) ? ['Slide'] as const : []), ...(slides(s) && hasLakeCliff(s) ? ['Behind'] as const : [])]
 }
 /** The sheets of close detail that the kinds in a scene are made of. */
 function coatLayers(s: Settings): readonly number[] {
@@ -52,7 +55,7 @@ const undressed: Dress = { mossKind: 'Carpet', lichenKind: 'Stain', mossHang: 0 
 /** The settings that moss.wgsl reads, in the order of its MossLook. `cover` is
  * how far growth has come, from 0 to 1. While a new kind waits for its sheets,
  * `dress` is the one before it. */
-export function mossUniforms(s: Settings, cover: number, quality: number, view: CoatView = 'camera', dress: Dress = s, slide = false) {
+export function mossUniforms(s: Settings, cover: number, quality: number, view: CoatView = 'camera', dress: Dress = s) {
   const turn = (degrees: number) => (degrees * Math.PI) / 180
   const { mossKind, lichenKind, mossHang } = dress
   const moss = mossGrows({ mossKind, mossCover: s.mossCover }), lichen = lichenGrows({ lichenKind, lichen: s.lichen })
@@ -63,7 +66,6 @@ export function mossUniforms(s: Settings, cover: number, quality: number, view: 
     moss ? s.mossCover : 0, s.mossScale, s.mossPile, s.mossStalks,
     lichen ? s.lichen : 0, s.lichenSize, turn(s.lichenHue - natural.lichen), s.lichenCurl,
     view === 'mirror' ? 2 : steps[view === 'window' ? Math.max(1, quality) : quality]!, s.propGrowth, ...(view === 'window' ? dryward : [0, 0]),
-    +slide, 0, 0, 0,
   ]
 }
 
@@ -89,15 +91,15 @@ export class MossCoat {
     this.tiles = scene?.tiles ?? new MossTiles(device, quality ? 1024 : 512)
     this.views = scene ? ['window'] : ['camera', 'mirror']
     this.buffers = this.views.map((view) => device.createBuffer({
-      label: 'Moss in the ' + view, size: 112, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }))
+      label: 'Moss in the ' + view, size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }))
     this.groups = this.buffers.map((buffer) => device.createBindGroup({ layout, entries: [
       { binding: 0, resource: { buffer } }, { binding: 1, resource: this.tiles.view },
     ] }))
   }
   /** Ready the coat for this moment. `plants` have their passes. `all` draws
    * every missing sheet at once. Otherwise a new kind waits a few frames for its
-   * own, and the one before it stays. `slide` tells that the rock of a slide is drawn. */
-  update(cmd: GPUCommandEncoder, s: Settings, cover: number, plants: readonly CoatPlant[], all: boolean, slide = false) {
+   * own, and the one before it stays. */
+  update(cmd: GPUCommandEncoder, s: Settings, cover: number, plants: readonly CoatPlant[], all: boolean) {
     this.cover = cover
     this.layers = coatLayers(s)
     this.tiles.encode(cmd, this.layers, all)
@@ -106,7 +108,7 @@ export class MossCoat {
       this.dress = { mossKind: s.mossKind, lichenKind: s.lichenKind, mossHang: s.mossHang }
     }
     this.buffers.forEach((buffer, i) => {
-      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, cover, this.quality, this.views[i], this.dress, slide)))
+      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, cover, this.quality, this.views[i], this.dress)))
     })
   }
   /** Close detail is drawn one sheet a frame, so a new kind needs a few frames. */

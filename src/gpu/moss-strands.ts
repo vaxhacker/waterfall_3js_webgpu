@@ -80,6 +80,8 @@ export interface Support {
   place?: ArrayLike<number>
   /** The rock of a slide, whose vertices say how far its water is. */
   slide?: boolean
+  /** The wall of a cliff that follows the rock of a slide. */
+  behind?: boolean
 }
 const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
 interface View { items: GPUBuffer; order: GPUBuffer; pick: (slide: GPUBuffer) => GPUBindGroup; draw: readonly GPUBindGroup[] }
@@ -139,10 +141,10 @@ export class MossStrands {
       this.slide = slide
       this.picks = this.views.map(({ pick }) => pick(slide))
     }
-    const stones = all.map(({ vertices, indices, triangles, rooted, place, slide }) => {
+    const stones = all.map(({ vertices, indices, triangles, rooted, place, slide, behind }) => {
       const count = this.device.createBuffer({ label: 'Moss survey', size: 80, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
       const memory = count.getMappedRange(), corners = indices ? indices.format === 'uint32' ? 1 : 2 : 0
-      new Uint32Array(memory, 0, 5).set([triangles, corners, rooted ? 1 : place ? 2 : slide ? 3 : 0, indices?.start ?? 0, indices?.base ?? 0])
+      new Uint32Array(memory, 0, 6).set([triangles, corners, rooted ? 1 : place ? 2 : slide ? 3 : 0, indices?.start ?? 0, indices?.base ?? 0, +!!behind])
       new Float32Array(memory, 32).set(place ?? still)
       count.unmap()
       this.counts.push(count)

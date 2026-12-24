@@ -1644,7 +1644,7 @@ export class Renderer {
       delete this.moss
     }
     if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
-    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees, !!slide)
+    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees)
     const coated = this.moss?.plants ?? []
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
@@ -2665,7 +2665,7 @@ export class Renderer {
         ...this.stones?.supports ?? [], ...this.field.supports,
         ...(slide ? [slide.support] : []),
         ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
-        { vertices: this.stone, triangles: this.counts[0]! / 3 },
+        { vertices: this.stone, triangles: this.counts[0]! / 3, behind: !!slide && this.lake },
       ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
     } else if (!waits) this.moss?.fell()
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
@@ -2732,7 +2732,7 @@ export class Renderer {
         pass.setBindGroup(1, this.moss.groups[i]!)
         for (const plant of this.moss.plants) {
           pass.setVertexBuffer(0, this.stone)
-          pass.setPipeline(variant(p.coat(plant, 'Bank')))
+          pass.setPipeline(variant(p.coat(plant, slide && this.lake ? 'Behind' : 'Bank')))
           const first = this.drawGaps(pass, hidden)
           // Moss has a second layer that lines the gaps between its raised faces.
           // The mirror is too soft to show them.

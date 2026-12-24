@@ -152,7 +152,7 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   assert.equal(crusted[cover], plain[cover])
   const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
   assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
-  assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 28)
+  assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 24)
 })
 
 test('the buffers of what hangs are as long as the shader takes them to be', () => {
@@ -348,7 +348,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
     // The passes as they are. Only which places have grown is made up: all of them.
     const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
-    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteSeat', 'mossFind']
+    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteSeat', 'mossFind']
       .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
     const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
     const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}

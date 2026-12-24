@@ -29,7 +29,9 @@ struct Survey {
   corners:u32, // 0 in order, 1 by whole words, 2 by half words
   sort:u32,    // bank, tree roots, a rock of its own, or that of a slide
   start:u32,   // first of its corners in the list, and what they count from
-  base:u32, spare1:u32, spare2:u32, spare3:u32,
+  base:u32,
+  behind:u32,  // 1 for the wall that follows the rock of a slide
+  spare1:u32, spare2:u32,
   place:array<vec4f,3>, // rows of the matrix that stands a rock in the scene
 }
 @group(1) @binding(2) var<uniform> survey:Survey;
@@ -117,11 +119,15 @@ fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
   let r=sqrt(hash(seed*389.+1.7));
   return piece.a*(1.-r)+piece.b*(r*(1.-turn))+piece.c*(r*turn);
 }
+fn placeOpen(p:vec3f)->bool{
+  if(p.y<.02){return false;}
+  return survey.behind==0u||slideHides(p)<=0.;
+}
 @compute @workgroup_size(64) fn mossMeasure(@builtin(global_invocation_id) id:vec3u){
   let piece=stonePiece(id.x);
   for(var what=0u;what<3u;what++){
     for(var i=0u;i<piece.count[what];i++){
-      if(piecePoint(piece,what,i).y>=.02){atomicAdd(&tally[4u+what],1u);}
+      if(placeOpen(piecePoint(piece,what,i))){atomicAdd(&tally[4u+what],1u);}
     }
   }
 }
@@ -131,7 +137,7 @@ fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
     let share=.98*f32(siteRoom[what])/f32(max(1u,atomicLoad(&tally[4u+what])));
     for(var i=0u;i<piece.count[what];i++){
       let p=piecePoint(piece,what,i);
-      if(p.y<.02||hash(placeSeed(p)*211.+3.)>share){continue;}
+      if(!placeOpen(p)||hash(placeSeed(p)*211.+3.)>share){continue;}
       let slot=atomicAdd(&tally[what],1u);
       if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,piece.face);}
     }

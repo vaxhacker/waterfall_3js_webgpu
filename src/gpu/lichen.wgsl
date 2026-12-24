@@ -16,6 +16,12 @@ fn crustOf(v:Mossy,share:f32)->Crusted{
   return crustRaise(p,v.normal,share,mossScour(p));
 }
 @vertex fn lichenBankVS(v:Geometry)->Crusted{let m=mossBank(v,false);return crustOf(m,m.ground.w);}
+@vertex fn lichenBehindVS(v:Geometry)->Crusted{
+  let m=mossBank(v,false);
+  var wall=crustOf(m,m.ground.w);
+  wall.ground.x*=1.-slideHides(m.p-m.normal*m.ground.x);
+  return wall;
+}
 @vertex fn lichenScanVS(v:Geometry,i:Instance)->Crusted{return crustOf(mossScan(v,i),1.);}
 @vertex fn lichenRootVS(v:Geometry)->Crusted{return crustOf(mossRoot(v),1.);}
 // Lichen wants stone that dries, further from the water of a slide than moss.
