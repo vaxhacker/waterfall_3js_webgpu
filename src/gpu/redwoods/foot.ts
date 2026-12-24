@@ -92,7 +92,7 @@ function shootsOf(tree: Redwood, much: number, flare: number, land: Land): Shoot
   const { seed, radius, scar, hollow } = tree, random = dice(Math.round(seed * 1e6) + 77), list: Shoot[] = []
   const groups = Math.round(3 + 2.6 * radius)
   for (let i = 0; i < groups; i++) {
-    const middle = 2 * Math.PI * random(), count = 2 + Math.floor(7 * random() ** 1.5), wide = .10 + .16 * random(), size = random()
+    const middle = 2 * Math.PI * random(), count = 4 + Math.floor(10 * random() ** 1.4), wide = .10 + .20 * random(), size = random()
     for (let k = 0; k < count; k++) {
       // Every shoot is rolled, also those left out, so that more of them never move the first.
       const a = middle + wide * (random() - .5) * 2, far = woodAt(tree, a, flare) + .04 + .30 * random() ** 2

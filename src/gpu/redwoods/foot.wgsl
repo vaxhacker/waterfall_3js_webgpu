@@ -140,10 +140,30 @@ fn redLitter(p:vec2f,pixel:f32,salt:f32)->RedLitter{
     +.30*(noise(p.yx*163.+salt)-.5)*(1.-smoothstep(.0025,.0065,pixel)));
   var o=RedLitter(mix(vec3f(.036,.023,.016),vec3f(.138,.086,.054),saturate(.10+.55*lump+.75*(fine-.3))),
     vec2f(noise(p*4.3+vec2f(.31,0.)+salt)-lump,noise(p*4.3+vec2f(0.,.31)+salt)-lump)*.8,0.);
+  // Flakes of bark, as long as a finger.
+  let chips=1.-smoothstep(.006,.020,pixel);
+  if(chips>0.){
+    let q=p/.082+salt;
+    let base=floor(q-.5);
+    for(var j=0u;j<4u;j++){
+      let c=base+vec2f(f32(j&1u),f32(j>>1u));
+      let one=hash(dot(c,vec2f(17.31,59.73))+salt+3.3);
+      if(one>.46){continue;}
+      let two=hash(one*91.7+3.1);
+      let d=q-c-.5-.5*(vec2f(two,fract(one*7.3))-.5);
+      let way=6.2832*fract(one*13.7+two);
+      let e=abs(vec2f(d.x*cos(way)+d.y*sin(way),d.y*cos(way)-d.x*sin(way)))-vec2f(.30+.25*two,.09+.12*fract(one*31.));
+      let on=(1.-smoothstep(-.5*pixel/.082,.7*pixel/.082+.02,max(e.x,e.y)))*chips;
+      let tone=mix(vec3f(.070,.052,.042),vec3f(.205,.120,.078),fract(two*7.7));
+      o.paint=mix(o.paint*(1.-.45*(1.-smoothstep(0.,.10,max(e.x,e.y)))*chips),tone,on);
+      o.tilt=mix(o.tilt,.7*(vec2f(two,fract(one*19.))-.5),on);
+      o.top=max(o.top,.7*on);
+    }
+  }
   let seen=1.-smoothstep(.0012,.0042,pixel);
   if(seen<=0.){return o;}
   let plain=o.paint;
-  o.paint*=.45;
+  o.paint*=.62;
   for(var k=0u;k<7u;k++){
     // The last layer is a few twigs that still carry their needles.
     let twig=k==6u;
