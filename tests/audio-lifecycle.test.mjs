@@ -16,8 +16,8 @@ const bundle = await build({
   },
   bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',
 })
-// The event log is an EventTarget, which a bare context does not have.
-const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, Object.assign(scope, { EventTarget }))
+// The event log needs these two, which a bare context does not have.
+const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, Object.assign(scope, { Event, EventTarget }))
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Independently advance device time, display events and the coarse wall timer.
@@ -25,7 +25,13 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 function fixture() {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
   const counts = { refill: 0, suspend: 0, resume: 0, retired: 0 }
-  const timers = new Set(), markers = new Set()
+  const timers = new Set(), markers = new Set(), soon = new Set()
+  // The end of the graph. Analysers that hang from it read its last value.
+  const output = {
+    value: 0, probes: new Set(),
+    connect(node) { this.probes.add(node) },
+    disconnect(node) { assert.ok(this.probes.delete(node), 'Chrome refuses a second disconnect') },
+  }
   const signal = (target, type) => target.dispatchEvent(new Event(type))
   const state = next => {
     ctx.state = next
@@ -40,11 +46,23 @@ function fixture() {
     timers.add(callback)
     return callback
   }
+  events.setTimeout = (callback, ms) => {
+    assert.equal(ms, 100)
+    soon.add(callback)
+    return callback
+  }
   const poll = () => { for (const callback of timers) callback() }
+  const wait = () => {
+    for (const callback of soon) {
+      soon.delete(callback)
+      callback()
+    }
+  }
   Object.assign(ctx, {
     state: 'running', currentTime: 17, destination: {},
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
+    createAnalyser: () => ({ fftSize: 0, getFloatTimeDomainData: (data) => data.fill(0).fill(output.value, -1) }),
     createConstantSource() {
       return {
         offset: { value: 1 },
@@ -60,11 +78,12 @@ function fixture() {
   })
   const { watchPlayback } = load({
     window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
+    clearTimeout: id => soon.delete(id),
   })
   const stop = watchPlayback({
-    ctx, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
+    ctx, output, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
   })
-  return { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc }
+  return { ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
 
 test('a pull-only graph retires silent markers on the audio clock, including cancelled stops', () => {
@@ -103,6 +122,43 @@ test('a pull-only graph retires silent markers on the audio clock, including can
   assert.deepEqual(fired, ['finished'])
   assert.equal(markers.size, 0)
   stop()
+})
+
+test('new decks replace a sound that is no longer a number, once it has been seen twice', () => {
+  const { ctx, counts, output, soon, hide, poll: check, wait, stop, state } = fixture()
+  const poll = () => {
+    ctx.currentTime += 2
+    check()
+  }
+  poll()
+  assert.equal(soon.size, 0)
+  for (const [i, value] of [NaN, Infinity].entries()) {
+    output.value = value
+    poll()
+    assert.equal(counts.retired, i, 'one reading proves nothing')
+    wait()
+    assert.equal(counts.retired, i + 1)
+    output.value = 0
+    poll()
+    wait()
+    assert.equal(counts.retired, i + 1)
+  }
+  // It comes and goes, or the page is hidden and could not open new decks.
+  output.value = NaN
+  poll()
+  output.value = 0.5
+  wait()
+  output.value = NaN
+  hide(true)
+  poll()
+  assert.equal(soon.size, 0)
+  hide(false)
+  poll()
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 1, 1])
+  stop()
+  stop()
+  state('closed')
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 0, 0], 'a muted sound keeps no analyser')
 })
 
 test('a blocked resume waits for a real lifecycle change and leaves frozen or closed pages alone', async () => {

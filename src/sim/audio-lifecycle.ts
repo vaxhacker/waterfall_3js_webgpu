@@ -1,11 +1,14 @@
 import { openOutput, outputFailed } from './audio-output'
 import { watchDropouts } from './audio-playback'
 import { atAudioTime } from './audio-timing'
+import { logger } from './event-log'
 import type { SoundMixer } from './sound-morph'
+
+const log = logger('Sound')
 
 /** Only an already enabled, playing output owns this listener. Never call
  * FallsAudio.resume here. It can create a graph and change the mute switch. */
-export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'schedule' | 'retire'>) {
+export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'output' | 'schedule' | 'retire'>) {
   const { ctx } = studio
   const listeners = new AbortController()
   const { signal } = listeners
@@ -17,6 +20,11 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
   let answered = true, waited = 0
   let cancelRefill: (() => void) | undefined
   const countDropouts = watchDropouts(ctx)
+  const probe = ctx.createAnalyser()
+  probe.fftSize = 2048
+  studio.output.connect(probe)
+  const recent = new Float32Array(probe.fftSize)
+  let confirm: number | undefined
 
   const visible = () => !signal.aborted && !away && !document.hidden
   async function recover(stalled: boolean) {
@@ -43,10 +51,24 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
     waited = 0
     openOutput(ctx).catch(() => {})
   }
+  // A value that is not a number stays in a filter or a delay line for good and
+  // silences everything behind it. Only new decks clear it. The next frame opens
+  // them, so a hidden page waits. A value that has gone again needs no cure.
+  function broken() {
+    if (!visible() || ctx.state !== 'running') return false
+    probe.getFloatTimeDomainData(recent)
+    return !recent.every(Number.isFinite)
+  }
+  function renew() {
+    if (!broken()) return
+    log.warn('The sound broke down and was started again')
+    studio.retire()
+  }
   function checkClock() {
     if (!away && ctx.state === 'suspended' && outputFailed(ctx)) return reopen()
     if (!visible() || ctx.state !== 'running') return
     countDropouts()
+    if (broken()) confirm = window.setTimeout(renew, 100)
     const now = ctx.currentTime
     if (now !== lastClock) {
       lastClock = now
@@ -55,8 +77,11 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'sc
   }
   const check = window.setInterval(checkClock, 2000)
   function stop() {
+    if (signal.aborted) return
     listeners.abort()
     clearInterval(check)
+    clearTimeout(confirm)
+    studio.output.disconnect(probe)
     cancelRefill?.()
     cancelRefill = undefined
   }

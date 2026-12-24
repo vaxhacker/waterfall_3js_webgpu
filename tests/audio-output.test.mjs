@@ -8,14 +8,14 @@ import { build } from 'esbuild'
 const stubs = {
   'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
   'sound-morph': `export class SoundMixer {
-    constructor(ctx) { this.ctx = ctx; this.output = { context: ctx } }
+    constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
     schedule() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
   }`,
 }
 const { outputFiles } = await build({
   entryPoints: ['src/sim/sound.ts'], bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
   plugins: [{ name: 'stub', setup(b) {
-    b.onLoad({ filter: /sim\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+/.exec(path)[0]] }))
+    b.onLoad({ filter: /sim\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+(?=\.ts$)/.exec(path)[0]] }))
   } }],
 })
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)) }
@@ -71,11 +71,12 @@ function world(rate = 48000) {
       return started
     }
     async close() { this.set('closed') }
+    createAnalyser() { return { getFloatTimeDomainData() {} } }
     createConstantSource() { return { offset: {}, connect() {}, disconnect() {}, start() {}, stop() {} } }
   }
   const { FallsAudio } = runInNewContext(`${outputFiles[0].text}\napp`, {
     window: win, document: doc, AbortController, AudioContext, EventTarget, Event,
-    navigator: { hardwareConcurrency: 8 }, clearInterval: id => timers.delete(id),
+    navigator: { hardwareConcurrency: 8 }, clearInterval: id => timers.delete(id), clearTimeout,
   })
   const audio = new FallsAudio(), frame = paused => audio.update(1, 1, !!paused)
   const ctx = () => made.find(c => c.state !== 'closed')
