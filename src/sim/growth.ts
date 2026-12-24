@@ -1,4 +1,4 @@
-import { lichenGrows, mossGrows, mossSpreadAt } from './moss'
+import { lichenGrows, mossGrows } from './moss'
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -309,11 +309,12 @@ export function growthAt(s: Settings, time: number) {
   const cycle = 0.5 - 0.5 * Math.cos(u * Math.PI)
   return ((Math.min(1, u) * (1 - s.growCycle) + cycle * s.growCycle) * s.plantAge) / 100
 }
-/** `coats` tells which of the new kinds are drawn. Until then the flat growth stays. */
-export function growthUniforms(s: Settings, time: number, coats = { moss: mossGrows(s), lichen: lichenGrows(s) }) {
+/** `coats` tells which of the new kinds are drawn. Until then the flat growth stays.
+ * `cover` is how far these have come, from 0 to 1. */
+export function growthUniforms(s: Settings, time: number, coats = { moss: mossGrows(s), lichen: lichenGrows(s) }, cover = s.mossSpread / 100) {
   const rad = Math.PI / 180
   // Under cushions and fronds the flat carpet is only a film, as far as they have spread.
-  const film = coats.moss ? 0.6 * mossSpreadAt(s, time) * (1 - s.mossDry) : 1
+  const film = coats.moss ? 0.6 * cover * (1 - s.mossDry) : 1
   return [
     growthAt(s, time),
     s.growWave,

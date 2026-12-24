@@ -140,6 +140,7 @@ import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
 import { lichenGrows, mossGrows } from '../sim/moss'
+import { coatReturns } from '../sim/moss-growth'
 import { sceneryUniforms } from '../sim/scenery'
 import {shapeUniforms} from '../sim/drop-profile'
 import { fireUniforms } from '../sim/fire'
@@ -1357,7 +1358,7 @@ export class Renderer {
     if (!q) optics[3] = 0
     optics[18] = side
     optics[19] = +(s.shutter > 0 && !inspecting)
-    const resetPatterns = this.reset
+    const opening = this.reset
     if (this.reset && !motion) {
       grid.clear(cmd)
       this.reset = false
@@ -1389,7 +1390,7 @@ export class Renderer {
       const side = patternSide(q, this.miniature)
       // Keep a modulated field across brief zero crossings, but release
       // both surfaces on a plain bypass, a scene reset or a detail change.
-      const bypass = !s.patternMix && (!s.routes.patternMix || resetPatterns)
+      const bypass = !s.patternMix && (!s.routes.patternMix || opening)
       if (this.patterns && (bypass || this.patterns.side !== side)) {
         this.patterns.destroy()
         delete this.patterns
@@ -1397,7 +1398,7 @@ export class Renderer {
       }
       if (s.patternMix) {
         this.patterns ??= new WetFilm(device, side)
-        this.patterns.advance(cmd, grid, s, sim, steps, resetPatterns)
+        this.patterns.advance(cmd, grid, s, sim, steps, opening)
       } else this.patterns?.silence(sim)
     }
     if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain)
@@ -1480,13 +1481,15 @@ export class Renderer {
     // Each plant has passes of its own, so each waits for them alone.
     const coats = coatPlants(s)
     const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, coats.includes(plant), `${hasTreeRoots(s)}`))
-    const stands = shows('moss strands', strandsGrow(s)) && plants.length > 0
-    if (this.moss && (!plants.length || this.moss.quality !== q)) {
-      this.moss.destroy()
+    const strands = shows('moss strands', strandsGrow(s)), waits = coatReturns(s)
+    const another = !!this.moss && this.moss.quality !== q
+    if (another || (!plants.length && !waits)) {
+      this.moss?.destroy()
       delete this.moss
     }
     if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
-    this.moss?.update(cmd, s, sim.time, plants, !!film || this.assets.finishTrees)
+    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees)
+    const coated = this.moss?.plants ?? []
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -1944,7 +1947,7 @@ export class Renderer {
         ...transit,
         ...sprayUniforms(s, shape),
         ...veilUniforms(s,orbit),
-        ...growthUniforms(s, sim.time, { moss: plants.includes('moss'), lichen: plants.includes('lichen') }),
+        ...growthUniforms(s, sim.time, { moss: coated.includes('moss'), lichen: coated.includes('lichen') }, this.moss?.cover),
         ...(branches?.frame ?? bareBranches),
         ...illuminationUniforms(s),
         ...fireUniforms(s),
@@ -2275,7 +2278,7 @@ export class Renderer {
     const frozen = !motion && !steps ? film?.offset.batch : undefined
     const previousLight = bindings.frozen
     const mask = stream?.mask ?? 0xffffff
-    const sameLight = !!frozen && !resetPatterns && previousLight?.batch === frozen &&
+    const sameLight = !!frozen && !opening && previousLight?.batch === frozen &&
       previousLight.time === sim.time && previousLight.waves === grid.current && previousLight.mask === mask
     const skyKey = staticSkyKey(s, fullHeight, mask, lightning.power)
     const captureSky = !sameLight && (!skyKey || skyKey !== bindings.skyKey)
@@ -2467,14 +2470,15 @@ export class Renderer {
         uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
       }, q, mirrorPass && !formsOnly)
     }
-    if (this.moss && stands && !this.uploadQueue) {
+    const stands = strands && coated.length > 0 && !this.uploadQueue
+    if (this.moss && stands) {
       const roots = treeRoots?.mesh
       this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision} ${this.stones?.revision}`, () => [
         ...this.stones?.supports ?? [], ...this.field.supports,
         ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
         { vertices: this.stone, triangles: this.counts[0]! / 3 },
       ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!)
-    } else this.moss?.fell()
+    } else if (!waits) this.moss?.fell()
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
       const variant = i ? ordinary : primary
@@ -2542,7 +2546,7 @@ export class Renderer {
           this.stones?.draw(pass, scan)
           treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
         }
-        this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
+        if (stands) this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
       }
       this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
       if (s.shardCount > 0) {

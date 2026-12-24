@@ -1,4 +1,4 @@
-import { lichenGrows, lichenKinds, mossGrows, mossKinds, mossSpreadAt, type LichenKind, type MossKind } from '../sim/moss'
+import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../sim/moss'
 import type { Settings } from '../sim/settings'
 import { MossStrands, type StrandPlan, type Support } from './moss-strands'
 import { MossTiles } from './moss-tiles'
@@ -37,13 +37,20 @@ export type CoatView = 'camera' | 'mirror' | 'window'
 /** The way across that stone from its wet side to its dry one, over half its width. */
 export const dryward = [.55, -1.05] as const
 
-/** The settings that moss.wgsl reads, in the order of its MossLook. */
-export function mossUniforms(s: Settings, time: number, quality: number, view: CoatView = 'camera') {
+/** What decides which sheets of close detail are needed. */
+type Dress = Pick<Settings, 'mossKind' | 'lichenKind' | 'mossHang'>
+const undressed: Dress = { mossKind: 'Carpet', lichenKind: 'Stain', mossHang: 0 }
+
+/** The settings that moss.wgsl reads, in the order of its MossLook. `cover` is
+ * how far growth has come, from 0 to 1. While a new kind waits for its sheets,
+ * `dress` is the one before it. */
+export function mossUniforms(s: Settings, cover: number, quality: number, view: CoatView = 'camera', dress: Dress = s) {
   const turn = (degrees: number) => (degrees * Math.PI) / 180
-  const moss = mossGrows(s), lichen = lichenGrows(s)
+  const { mossKind, lichenKind, mossHang } = dress
+  const moss = mossGrows({ mossKind, mossCover: s.mossCover }), lichen = lichenGrows({ lichenKind, lichen: s.lichen })
   return [
-    mossKinds.indexOf(s.mossKind) - 1, lichenKinds.indexOf(s.lichenKind) - 1, mossSpreadAt(s, time), s.mossDry,
-    s.mossDepth, s.mossShoots, s.mossHang, s.mossHabitat,
+    mossKinds.indexOf(mossKind) - 1, lichenKinds.indexOf(lichenKind) - 1, cover, s.mossDry,
+    s.mossDepth, s.mossShoots, mossHang, s.mossHabitat,
     turn(s.mossHue - natural.moss), s.mossBlush, s.mossGlow, s.mossDrops,
     moss ? s.mossCover : 0, s.mossScale, s.mossPile, s.mossStalks,
     lichen ? s.lichen : 0, s.lichenSize, turn(s.lichenHue - natural.lichen), s.lichenCurl,
@@ -55,8 +62,11 @@ export function mossUniforms(s: Settings, time: number, quality: number, view: C
  * and the sheet of close detail. It exists only while a scene grows a kind. */
 export class MossCoat {
   readonly groups: readonly GPUBindGroup[]
-  /** The plants whose passes are ready to draw. */
+  /** The plants to draw. Their passes and sheets are ready. */
   plants: readonly CoatPlant[] = []
+  /** How far growth has come, from 0 to 1. */
+  cover = 1
+  private dress = undressed
   private layers: readonly number[] = []
   private readonly buffers: readonly GPUBuffer[]
   private readonly tiles: MossTiles
@@ -74,14 +84,20 @@ export class MossCoat {
       { binding: 0, resource: { buffer } }, { binding: 1, resource: this.tiles.view },
     ] }))
   }
-  /** Ready the coat for this moment. `all` draws every missing tile at once. */
-  update(cmd: GPUCommandEncoder, s: Settings, time: number, plants: readonly CoatPlant[], all: boolean) {
-    this.plants = plants
-    this.buffers.forEach((buffer, i) => {
-      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, this.quality, this.views[i])))
-    })
+  /** Ready the coat for this moment. `plants` have their passes. `all` draws
+   * every missing sheet at once. Otherwise a new kind waits a few frames for its
+   * own, and the one before it stays. */
+  update(cmd: GPUCommandEncoder, s: Settings, cover: number, plants: readonly CoatPlant[], all: boolean) {
+    this.cover = cover
     this.layers = coatLayers(s)
     this.tiles.encode(cmd, this.layers, all)
+    if (!this.growing) {
+      this.plants = plants
+      this.dress = { mossKind: s.mossKind, lichenKind: s.lichenKind, mossHang: s.mossHang }
+    }
+    this.buffers.forEach((buffer, i) => {
+      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, cover, this.quality, this.views[i], this.dress)))
+    })
   }
   /** Close detail is drawn one sheet a frame, so a new kind needs a few frames. */
   get growing() {

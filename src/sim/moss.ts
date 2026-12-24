@@ -30,16 +30,11 @@ export const mossDials = defineDials({
   mossSpread: [100, 'Spread', 0, 100, 1, '%',
     'Set how far moss and lichen have come, from the first dots through islands to full cover.'],
   mossSpeed: [0, 'Growth speed', -10, 10, .1, '%/s',
-    'Add this much cover each second, counted from Spread when the scene starts. Below zero it dies back. Zero stands still.'],
+    'Add this much cover each second, counted from Spread since one of the two was last set. Below zero it dies back. Zero keeps Spread.'],
   lichenCurl: [1, 'Lichen relief', 0, 3, .01, '×',
     'Raise the crusts and curled edges of lichen from the stone.'],
 })
 export const mossDefaults = { ...mossDials.defaults, ...mossChoices }
 
-export const mossGrows = (s: Settings) => s.mossKind !== 'Carpet' && s.mossCover > 0
-export const lichenGrows = (s: Settings) => s.lichenKind !== 'Stain' && s.lichen > 0
-
-/** How far moss and lichen have spread at a moment, 0 to 1. */
-export function mossSpreadAt(s: Pick<Settings, 'mossSpread' | 'mossSpeed'>, time: number) {
-  return Math.min(1, Math.max(0, (s.mossSpread + s.mossSpeed * time) / 100))
-}
+export const mossGrows = (s: Pick<Settings, 'mossKind' | 'mossCover'>) => s.mossKind !== 'Carpet' && s.mossCover > 0
+export const lichenGrows = (s: Pick<Settings, 'lichenKind' | 'lichen'>) => s.lichenKind !== 'Stain' && s.lichen > 0
