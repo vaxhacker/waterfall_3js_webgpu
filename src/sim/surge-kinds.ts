@@ -5,7 +5,7 @@ import type { Settings } from './settings'
 /** What a heavy push of water looks like on its way down. The first is the
  * look of Skógafoss, and the one a scene has unless it says otherwise. The
  * place in the list is the number the shader knows a kind by. */
-export const surgeKinds = ['Tongues', 'Rockets', 'Billows', 'Beats', 'Rolls', 'Tears', 'Smoke', 'Beads'] as const
+export const surgeKinds = ['Tongues', 'Rockets', 'Billows', 'Rolls', 'Tears', 'Smoke', 'Beads'] as const
 export type SurgeKind = (typeof surgeKinds)[number]
 export const surgeChoices = { surgeKind: 'Tongues' as SurgeKind }
 
@@ -55,38 +55,46 @@ interface Look {
   /** Least time a push takes from lip to pool. Without one it always falls with
    * the water. More than about three clear fronts a second past one spot flicker. */
   seconds?: number
+  /** Fronts that pass one spot halfway down while the water falls once, at Surge pace 1. */
+  fronts: number
 }
 const tongues: Look = {
   small: [.06, 2.6, 23, .65], large: [.14, .95, 15, .85], least: [.1, 0], front: [0, .5, .2], tail: [1.15, .4],
-  life: [.31, 9, .22, .62], between: 1,
+  life: [.31, 9, .22, .62], between: 1, fronts: 6.6,
 }
 export const surgeLooks: Record<SurgeKind, Look> = {
   Tongues: tongues,
   Rockets: {
     small: [.13, 5.2, 34, .8], large: [.27, 2.7, 26, .8], least: [-.12, -.22], front: [0, .16, .12], tail: [2.6, 2.4],
-    life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2,
+    life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2, fronts: 5.2,
   },
   Billows: {
     small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .4, .12], tail: [3, .2],
-    life: [-.2, 9, .04, .22], between: 1, soft: .006, seconds: 3.6,
-  },
-  Beats: {
-    ...tongues, small: [.045, .4, 3, .2], tail: [.55, 0], life: [.12, 9, .15, .45], between: .1, slide: .4, seconds: 6,
+    life: [-.2, 9, .04, .22], between: 1, soft: .006, seconds: 3.6, fronts: 15.4,
   },
   Rolls: {
     small: [.08, 2.2, 7, .45], large: [.17, 1.1, 6, .45], least: [-.35, -.35], front: [1, .2, .08], tail: [1.5, .2],
-    life: [.02, 9, .04, .2], between: .4, slide: 1, seconds: 4.6,
+    life: [.02, 9, .04, .2], between: .4, slide: 1, seconds: 4.6, fronts: 17.8,
   },
-  Tears: { ...tongues, small: [.0625, 6, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .55, seconds: 3.6 },
+  Tears: { ...tongues, small: [.0625, 6, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .55, seconds: 3.6, fronts: 4 },
   Smoke: {
     soft: .035, small: [.12, 2.2, 7, .9], large: [.24, 1.1, 5, 1], least: [-.05, -.15], front: [.3, .4, .15], tail: [2.6, 1.6],
-    life: [.1, 1.05, .08, .35], between: .3, slide: .35, dust: .62, seconds: 4.6,
+    life: [.1, 1.05, .08, .35], between: .3, slide: .35, dust: .7, seconds: 4.6, fronts: 3.5,
   },
-  Beads: { ...tongues, small: [.035, 8, 3, .4], large: [.07, 1.3, 3, .4], tail: [1, 0], life: [.05, 9, .02, .14], between: .12, seconds: 3.6 },
+  Beads: { ...tongues, small: [.035, 8, 3, .4], large: [.07, 1.3, 3, .4], tail: [1, 0], life: [.05, 9, .02, .14], between: .12, seconds: 3.6, fronts: 28.6 },
 }
 
 /** Seconds a push takes from lip to pool. Slower water takes it along. */
 export const surgeSeconds = (s: Settings) => Math.max(fallTime(s), surgeLooks[s.surgeKind].seconds ?? 0)
+
+/** The fastest Surge pace that does not flicker. No more than three clear fronts
+ * a second may pass one spot. Tongues fall with the water, so in fast water only
+ * a slow pace is calm. The other kinds take a time of their own. Their fronts
+ * hide each other or stay faint, which measured calm to the end of the slider. */
+export function calmPace(s: Settings) {
+  const { seconds, fronts } = surgeLooks[s.surgeKind]
+  return seconds ? 3 : Math.max(.25, Math.min(3, 3 * fallTime(s) / fronts))
+}
 
 const dials = Object.keys(surgeShape.defaults) as (keyof typeof surgeShape.defaults)[]
 /** Whether a scene has the surges it had before there were kinds. */

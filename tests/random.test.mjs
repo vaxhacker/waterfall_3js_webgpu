@@ -196,7 +196,7 @@ test('wild rolls every kind of surge, and a scene without surges rolls none', ()
     if (s.realSurges > 0 && s.realHeight > 6.4) kinds.add(s.surgeKind)
     else for (const key of shape) assert.equal(s[key], defaults[key], key)
   }
-  assert.equal(kinds.size, 8)
+  assert.equal(kinds.size, 7)
   const { settings: calm } = randomScene(preset(0), { ...shuffleDefaults, wild: false, seed: 'calm' })
   for (const key of shape) assert.equal(calm[key], defaults[key], key)
 })

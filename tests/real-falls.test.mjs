@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
-      export { plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
+      export { calmPace, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
       export { fallTime } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { fallsLook, fallTime, plainSurges, realFalls, realFallsBank, realFallsUniforms, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeShape, Surges } = await import(
+const { calmPace, fallsLook, fallTime, plainSurges, realFalls, realFallsBank, realFallsUniforms, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeShape, Surges } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }
 const controls = { ...realFalls.controls, ...surgeShape.controls }
@@ -292,11 +292,30 @@ test('a push falls at the pace of its kind', () => {
   }
 })
 
+test('separate jets with surges take the shader that keeps the gaps open', () => {
+  const jets = { ...water, waterfallShape: 'Curtain', fallBands: 4, fallGap: 8, fallStrength: 100 }
+  assert.equal(fallsLook(jets), 'Kinds')
+  assert.equal(fallsLook({ ...jets, fallBands: 1 }), 'Surge', 'one sheet, as at Skógafoss')
+  assert.equal(fallsLook({ ...jets, fallGap: -42 }), 'Surge', 'closed')
+  assert.equal(fallsLook({ ...jets, fallStrength: 0 }), 'Surge')
+  assert.equal(fallsLook({ ...jets, realSurges: 0, realLight: 1 }), 'Real', 'nothing changes without surges')
+})
+
+test('the calm pace keeps three fronts a second and stays on the slider', () => {
+  const [, least, most] = realFalls.controls.surgeRate
+  for (const kind of surgeKinds) for (const gravity of [.3, 1, 9.8, 25]) {
+    const s = { ...water, surgeKind: kind, gravity }, calm = calmPace(s)
+    assert.ok(calm >= least && calm <= most, `${kind} ${calm}`)
+    if (kind === 'Tongues' && calm > least) assert.ok(surgeLooks[kind].fronts * calm / fallTime(s) <= 3 + 1e-9)
+  }
+  assert.ok(calmPace(water) < 1, 'Tongues are too quick for the water as it falls today')
+})
+
 test('each ready-made fall has surges, and shows its kind whatever stood before', () => {
   assert.equal(Object.keys(surgeMixes).length, 8)
   const kinds = new Set()
   for (const [name, mix] of Object.entries(surgeMixes)) {
-    const s = { ...m.preset(0), surgeKind: 'Beats', surgeSway: 1, realGlow: 1, ...realFallsBank.base, ...mix }
+    const s = { ...m.preset(0), surgeKind: 'Rolls', surgeSway: 1, realGlow: 1, ...realFallsBank.base, ...mix }
     m.validateSettings(s)
     assert.equal(s.surgeKind, mix.surgeKind, name)
     assert.equal(fallsLook(s), name === 'Skógafoss' ? 'Surge' : 'Kinds', name)
