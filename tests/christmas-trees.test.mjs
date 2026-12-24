@@ -251,3 +251,20 @@ test('every wave comes back to where it began when its clock starts again', () =
   for (const speed of waves) assert.ok(Math.abs(1000 * speed - Math.round(1000 * speed)) < 1e-9, speed)
   assert.match(read('lights.wgsl'), /beat\*round\([^;]*\)\/1000\./)
 })
+
+test('trees that stand while the scene is edited stand where they would after it is opened again', () => {
+  const near = { ...two, xmasTrees: r.writeTrees([{ ...tree, x: 1.5, z: .8 }, { ...tree, x: -2, z: 1, height: r.treeHeight(2) }, tree]) }
+  const trees = new r.ChristmasTrees(device, {}), spots = (all) => all.map(({ x, z }) => [x, z])
+  trees.plant(near, floor, 'here')
+  trees.update(near, 0)
+  let moves = 0, before = spots(trees.trees).join()
+  for (const edit of [{ flow: 3 }, { wind: 2 }, { fallFlare: 1 }, { fallSpread: 1 }, { fallStrength: 1 }, { lip: 6 }, { palms: 16 }, { mangroves: 6 }, { freeze: 60 }]) {
+    const [key] = Object.keys(edit), [, least, most] = r.controls[key], s = { ...near, [key]: Math.min(most, Math.max(least, edit[key])) }
+    trees.plant(s, floor, 'here')
+    trees.update(s, 1, true)
+    assert.deepEqual(spots(trees.trees), spots(r.treesOf(s, floor)), key)
+    moves += +(spots(trees.trees).join() !== before)
+    before = spots(trees.trees).join()
+  }
+  assert.ok(moves > 1, 'the edits move some tree')
+})

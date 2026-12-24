@@ -86,6 +86,18 @@ export function landOf(s: Settings, terrain: Terrain): Land {
   }
 }
 
+const landKeys = new WeakMap<Settings, { terrain: Terrain; key: string }>()
+/** Changes whenever landOf() leaves other room: where the water comes down,
+ * where trunks stand, and the fire. An edit makes a new scene. */
+export function landKey(s: Settings, terrain: Terrain) {
+  const scene = authoredSettings(s), last = landKeys.get(scene)
+  if (last?.terrain === terrain) return last.key
+  const { left, right, front } = splashOf(scene)
+  const key = [+!!scene.fire, left, right, front, ...treeTrunks(scene, terrain).flatMap(({ x, z }) => [x, z])].join()
+  landKeys.set(scene, { terrain, key })
+  return key
+}
+
 interface Spot { x: number; z: number; heading: number }
 /** The size of an animal against the grown white-tail doe. */
 const girth = (animal: Animal, size: number) => size * rigOf(animal).at.bladeL[1] / .865
