@@ -2237,8 +2237,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['sun', 'spillway', 'gaps', 'falltime', 'wave', 'stone', 'dusk', 'glow'],
     'breath', { sun: 'hall', spillway: 'surge', wave: 'bubbles' },
   ),
-  'Somebody Is Filling the Valley': cast(
-    ['fog', 'sun', 'spillway', 'wave', 'horizon', 'dusk', 'focus', 'glow'],
-    'breath', { fog: 'distance', sun: 'drone', spillway: 'surge' },
+  'Please Do Not Pull the Thread': cast(
+    ['yarn', 'thread', 'wave', 'longlight', 'falltime', 'dusk', 'horizon', 'film'],
+    'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
   ),
 }

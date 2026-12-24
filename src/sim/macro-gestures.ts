@@ -451,6 +451,9 @@ export const gestures = {
   skypaint: ['Repaint the sky', ['zoneSkyCrayonHue', 150, 0.96], ['zoneSkyCrayonLightness', 12, 1.18]],
   stance: ['Change its stance', ['fallWaist', 0.46, 0.96], ['fallGather', -44, 1.08], ['fallSpread', 0.42, 1.18]],
   slab: ['Polish the slab', ['zonePoolBrightness', 0.8, 0.96], ['moonGlint', 1, 1.18]],
+  yarn: ['Dye the wool', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08]],
+  // The rock of the lake cliff is built for the width and the throw of its falls, so this leaves both alone.
+  thread: ['Pull the thread', ['flow', 7.7, 0.9], ['fallWaist', 0.62, 0.96], ['fallFlare', 0.74, 1.08], ['fallThickness', 0.071, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
