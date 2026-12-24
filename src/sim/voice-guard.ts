@@ -1,3 +1,6 @@
+/**
+ * Counts the faults of each part of the sound, and takes a part out that keeps failing.
+ */
 import { asText, logger } from './event-log'
 
 const log = logger('Sound')
@@ -15,6 +18,8 @@ export function voiceGuard() {
     faults.set(part, { count: count + (before && now - before.last < 10_000 ? before.count : 0), last: now })
   }
   return {
+    /** For the path of every frame, which calls its part without a function in between. */
+    out, note,
     run<T>(part: string, action: () => T): T | undefined {
       if (out(part)) return
       try {

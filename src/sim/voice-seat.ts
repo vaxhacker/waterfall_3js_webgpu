@@ -66,10 +66,14 @@ export function seating(ctx: BaseAudioContext) {
       update(s: SoundScene, sceneTime: number, scene: SceneSound) {
         if (guest) comeOrGo(guest, s)
         if (!part && !guest?.follow) return
-        guard.run(id, () => {
+        // guard.run, written out: a function per part in every frame costs about 3 µs
+        if (guard.out(id)) return
+        try {
           part?.update?.(s, sceneTime, scene)
           guest?.follow?.(s, part)
-        })
+        } catch (error) {
+          guard.note(id, error)
+        }
       },
       pulse(s: AudioDesign, step: number, when: number, duration: number) {
         if (part) guard.run(id, () => part?.pulse?.(s, step, when, duration))
