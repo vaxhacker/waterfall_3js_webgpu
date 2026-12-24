@@ -1,10 +1,11 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
 import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
-import { slideFront, slideKeys, slides } from '../sim/rock-slide'
+import { slideFront, slideKeys, slides, slideShape } from '../sim/rock-slide'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
+import { sheetWind } from '../sim/decompression'
 import { riverFlow } from '../sim/discharge'
 import { authoredSettings, type Settings } from '../sim/settings'
 import { lakeLand, landSettings } from './lake-cliff'
@@ -103,8 +104,8 @@ export class IceConeDraw {
     // The ice keeps to the scene's own water, so it stands still while an LFO
     // moves the falls.
     const own = authoredSettings(s), chill = Math.round(50 * full * (1 - ice.iceColumn)) / 50
-    const place = [chill, own.lip, own.fallSpread, own.fallFlare, own.wind, jetReach(own), riverFlow(own), own.riverEnabled, own.region,
-      ...designerUniforms(own), Math.round(level * 50) / 50].join()
+    const place = [chill, own.lip, own.fallSpread, own.fallFlare, jetReach(own), riverFlow(own), own.riverEnabled, own.region,
+      sheetWind(own), slideShape(own), ...designerUniforms(own), Math.round(level * 50) / 50].join()
     if (place !== this.place || !this.path) {
       this.place = place
       this.path = waterPath(own, level, 100 * chill)

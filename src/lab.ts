@@ -20,7 +20,9 @@ import { PalmMonitor } from './gpu/palm-monitor'
 import { MossMonitor } from './gpu/moss-monitor'
 import { MoonfallMonitor } from './gpu/moonfall-monitor'
 import { DeerMonitor } from './gpu/deer-monitor'
+import { TreeMonitor } from './gpu/christmas/monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
+import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
@@ -217,7 +219,9 @@ export class Lab {
     const { crossfader } = this
     const apply = (settings: Settings) => {
       const audioLevel = change(settings.audioLevel)
-      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, { ...settings, audioLevel })
+      // In a morph this runs with every picture. A copy knows the scene it came
+      // from, and the land and the boulders stay where that one has them.
+      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
     this.settings = apply(this.settings)
     for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)
@@ -418,7 +422,7 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | MoonfallMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | DeerMonitor | RedwoodMonitor | TreeMonitor | MoonfallMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
@@ -426,7 +430,7 @@ export class Lab {
     const monitor = !view ? new VideoMonitor(canvas) : 'view' in view ? new LoupeMonitor(canvas, view) : 'moonfall' in view ? new MoonfallMonitor(canvas, view)
       : 'cut' in view ? new SceneMonitor(canvas, view)
       : 'palms' in view ? new PalmMonitor(canvas, view) : 'moss' in view ? new MossMonitor(canvas, view)
-      : 'herd' in view ? new DeerMonitor(canvas, view) : new PoppyMonitor(canvas, view)
+      : 'herd' in view ? new DeerMonitor(canvas, view) : 'redwood' in view ? new RedwoodMonitor(canvas, view) : 'tree' in view ? new TreeMonitor(canvas, view) : new PoppyMonitor(canvas, view)
     let visible = false
     let attached = true
     const sync = () => {
@@ -1383,6 +1387,8 @@ export class Lab {
           else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else if (monitor instanceof DeerMonitor) renderer.paintDeer(monitor, refreshMonitors)
           else if (monitor instanceof MoonfallMonitor) monitor.paint(device, refreshMonitors, this.sim.paused)
+          else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
+          else if (monitor instanceof TreeMonitor) renderer.paintTree(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)

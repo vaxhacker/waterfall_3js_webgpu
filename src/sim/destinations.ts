@@ -8,6 +8,7 @@ import { maskTerrain } from './mask'
 import { palaceTerrain } from './palace'
 import { palmTerrain } from './palms'
 import { slideKeys } from './rock-slide'
+import { redwoodTerrain } from './redwoods'
 import { terraceTerrain } from './terraces'
 import { relicTerrain } from './relics'
 import { waterfrontTerrain } from './waterfront'
@@ -22,6 +23,7 @@ const terrain = new Set<Parameter>([
   ...maskTerrain,
   ...palaceTerrain,
   ...palmTerrain,
+  ...redwoodTerrain,
   ...terraceTerrain,
   ...relicTerrain,
   ...waterfrontTerrain,

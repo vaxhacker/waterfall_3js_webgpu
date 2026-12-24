@@ -1,3 +1,5 @@
+import type { LandPart } from '../sim/land-parts'
+
 interface Declaration {
   text: string
   name?: string | undefined
@@ -34,8 +36,6 @@ function declarations(file: string) {
 
 /** What some water or some land needs, and the rest is compiled without. */
 export type Part = 'stain' | 'slide' | LandPart
-/** What only some land is drawn with. */
-export type LandPart = 'lake' | 'objects'
 
 /** Where a shader asks for each part, always as `if(…){…}`, and what the
  * question becomes without it. Fixed there, so that no pipeline has to set a

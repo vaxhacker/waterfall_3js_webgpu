@@ -3,11 +3,13 @@ import type { PalmShot } from './palm-monitor'
 import type { MossShot } from './moss-monitor'
 import type { MoonfallShot } from './moonfall-monitor'
 import type { DeerShot } from './deer-monitor'
+import type { TreeShot } from './christmas/monitor'
 import type { PoppyShot } from './poppy-monitor'
+import type { RedwoodShot } from './redwood-monitor'
 import type { SceneView } from './scene-monitor'
 import { InstrumentDisplay } from './instrument-display'
 
-export type VideoFeed = (canvas: HTMLCanvasElement, view?: LoupeFeed | SceneView | PoppyShot | PalmShot | MossShot | DeerShot | MoonfallShot) => () => void
+export type VideoFeed = (canvas: HTMLCanvasElement, view?: LoupeFeed | SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot) => () => void
 
 // The input has already gone through the camera, grade, sensor and film.
 // Wide scopes letterbox internally. A responsive viewfinder keeps the

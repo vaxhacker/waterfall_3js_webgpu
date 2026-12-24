@@ -237,6 +237,7 @@ test('repeated midpoint crossings keep both simulations and one composite, endpo
     prefetch() {},
     clear() {},
     stageUpload() {},
+    growAhead() {},
     takeTargets() {},
     partner: () => {
       allocations++
