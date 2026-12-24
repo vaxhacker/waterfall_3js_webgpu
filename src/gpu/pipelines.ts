@@ -21,6 +21,13 @@ import lichenShader from './lichen.wgsl'
 import strandShader from './moss-strands.wgsl'
 import { strandPlan, type StrandPlan } from './moss-strands'
 import { warmMossTiles } from './moss-tiles'
+import deerShader from './deer.wgsl'
+import deerCoatShader from './deer-coat.wgsl'
+import deerHeadShader from './deer-head.wgsl'
+import deerAntlerShader from './deer-antlers.wgsl'
+import { deerLayout } from './deer-form'
+import { furLayout } from './deer-fur'
+import { hairLayout, skinLayout } from './deer-head'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -102,6 +109,7 @@ import lavaFire from './lava-fire.wgsl'
 import lavaBlaze from './lava-blaze.wgsl'
 import pool from './pool.wgsl'
 import lakeCliffShader from './lake-cliff.wgsl'
+import snowLight from './snow-light.wgsl'
 import lakeWaterShader from './lake-water.wgsl'
 import diveSurface from './dive-surface.wgsl'
 import diveOptics from './dive-optics.wgsl'
@@ -232,6 +240,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
   const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
+  // A herd of deer: the joints and the look of each animal.
+  const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, stainShader, neonShader, hue, zonesShader, digital, veilShader,
@@ -239,7 +249,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const landscape = [
       pyramidShader,
       bambooShader,
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, rockProfileShader, lakeCliffShader, snowLight, scene, treeRootShader, shiftShader,
       birdShader,
     ],
     env = shader('Landscape', ...landscape),
@@ -327,7 +337,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let frozen: ShaderSource | undefined
   function frozenModule() {
-    frozen ??= shader('Ice column', iceConeShader)
+    frozen ??= shader('Ice column', snowLight, iceConeShader)
     return frozen
   }
   let mosses: ShaderSource | undefined
@@ -340,6 +350,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function mossCoat(plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') {
     const scanned = support === 'Scan'
     return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
+  }
+  let deer: ShaderSource | undefined
+  function deerModule() {
+    deer ??= shader('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader)
+    return deer
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
@@ -372,8 +387,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
-      placed?: boolean
-      grove?: boolean
+      vertices?: GPUVertexBufferLayout
+      strip?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -388,7 +403,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.grove ? [groveLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.placed ? [instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ? [opts.vertices] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -414,6 +429,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           },
         ],
       },
+      ...(opts.strip ? { primitive: { topology: 'triangle-strip' } } : {}),
       ...(opts.depth
         ? {
             depthStencil: {
@@ -450,6 +466,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       },
     }
   }
+  const deerSun = (vs: string, buffer: GPUVertexBufferLayout): GPURenderPipelineDescriptor => ({
+    ...shadowDescriptor(false),
+    label: 'Deer sun shadow',
+    layout: layout(sunFrame, deerFrame),
+    vertex: { module: deerModule().module(vs), entryPoint: vs, buffers: [buffer] },
+  })
   // Keep optional effects out of the first frame. Each pipeline is compiled
   // once per device and shared with previews and incoming worlds.
   const cache = new Map<string, GPURenderPipeline>()
@@ -543,7 +565,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
-    icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { placed: true, depth: 'write', extra: poppyFrame }),
+    icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { vertices: instanceLayout, depth: 'write', extra: poppyFrame }),
     iceGround: () => descriptor(frozenModule(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
     iceShell: () => descriptor(frozenModule(), 'iceShellVS', 'iceShellFS', { depth: 'write', extra: poppyFrame }),
     iceShellShadow: (): GPURenderPipelineDescriptor => ({
@@ -564,7 +586,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
     }),
-    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { grove: true, depth: 'write', extra: poppyFrame }),
+    grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { vertices: groveLayout, depth: 'write', extra: poppyFrame }),
     groveShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
       label: 'Palm grove sun shadow',
@@ -578,6 +600,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
+    deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
+    deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
+    deerHair: () => descriptor(deerModule(), 'deerHairVS', 'deerHairFS', { vertices: hairLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deerFur: () => descriptor(deerModule(), 'deerFurVS', 'deerFurFS', { vertices: furLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deerGround: () => descriptor(deerModule(), 'deerGroundVS', 'deerGroundFS', { depth: 'read', transparent: true, extra: deerFrame }),
+    deerShadow: () => deerSun('deerSun', deerLayout),
+    deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -795,6 +824,28 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** One plant over one kind of support. */
     coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
+    deerFrame,
+    get deer() {
+      return effect('deer')
+    },
+    get deerHead() {
+      return effect('deerHead')
+    },
+    get deerHair() {
+      return effect('deerHair')
+    },
+    get deerFur() {
+      return effect('deerFur')
+    },
+    get deerGround() {
+      return effect('deerGround')
+    },
+    get deerShadow() {
+      return effect('deerShadow')
+    },
+    get deerHeadShadow() {
+      return effect('deerHeadShadow')
+    },
     get scanShadow() {
       return effect('scanShadow')
     },
@@ -811,11 +862,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('bambooWisp')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
-    async warmFlood(built: boolean, stones: boolean, own: readonly LandPart[], shaped?: boolean) {
+    async warmFlood(built: boolean, stones: boolean, slide: boolean, own: readonly LandPart[], shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
       await variants.ready(() => {
-        if (own.length) library.warmLand('floodRocks', own, shaped)
-        for (const key of [...(own.length ? [] : ['floodRocks'] as const), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+        const banks = ['floodRocks', ...(slide ? ['floodSlideStone'] as const : [])] as const
+        if (own.length) for (const pass of banks) library.warmLand(pass, own, shaped)
+        for (const key of [...(own.length ? [] : banks), 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
           ...(stones ? ['floodPlacedStone'] as const : [])] as const)
           warm(key, effects[key], shaped)
       })

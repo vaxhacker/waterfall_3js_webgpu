@@ -34,6 +34,7 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
+import { readDeer } from './placed-deer'
 import { readRocks } from './placed-rocks'
 import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
@@ -41,6 +42,7 @@ import { surgeKinds } from './surge-kinds'
 import { readPattern } from './surge-pattern'
 import { palmKinds, palmPlaces } from './palms'
 import { lichenKinds, mossKinds } from './moss'
+import { deerKinds } from './deer'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -127,6 +129,7 @@ const choices = {
   palmPlace: palmPlaces,
   mossKind: mossKinds,
   lichenKind: lichenKinds,
+  deerKind: deerKinds,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -304,8 +307,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks' || key === 'surgePattern') {
+    if (key === 'rocks' || key === 'deer' || key === 'surgePattern') {
       if (key === 'rocks') readRocks(value)
+      else if (key === 'deer') readDeer(value)
       else readPattern(value)
       result[key] = value
     } else if (key === 'scriptureWords') {

@@ -3,7 +3,7 @@ import { riverFlow, riverVelocity } from './discharge'
 import { backwater } from './headworks'
 import { riverSupply } from './inflow'
 import { jetSection } from './nappe'
-import { center, riverSection as section } from './river-line'
+import { acrossAt, center, crestReach, riverSection as section, shaped, shift, upstreamDistance } from './river-line'
 import type { Settings } from './settings'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
@@ -31,51 +31,13 @@ function relief(s: Settings, d: number, u: number) {
   return s.riverRiffles * peak * peak * lerp(0.08, 1, shoal) * smooth((d - 0.66) / 1.58)
 }
 
-// At the narrowest section a disappearing shoulder could double back and
-// give one (x,z) two water heights. A 30% shoulder keeps dx/du positive
-// even where the crest fades into a one-metre channel. Match channel.wgsl.
-function shift(s: Settings, d: number, u: number) {
-  const amount = s.fallStrength * 0.01 * (1 - smooth(d / Math.min(5, s.riverLength)))
-  if (s.waterfallShape === 'Victoria') return 3.1 * u * amount
-  if (s.waterfallShape !== 'Horseshoe') return 0
-  return 3.7 * amount * (Math.sin(2.73 * u) - 1.75 * u + 17.6 * u ** 5 * (1 - 0.7 * smooth(d / 3)))
-}
-
-// Solve the strictly increasing transverse map with a bounded Newton step.
-// Outside the bed, clamp only the parameter used to sample the edge.
-// All acceptance and collision distances use the actual bank in metres.
-function acrossAt(s: Settings, d: number, offset: number, width: number) {
-  const amount = s.fallStrength * 0.01 * (1 - smooth(d / Math.min(5, s.riverLength)))
-  if (s.waterfallShape === 'Victoria') return offset / (width + 3.1 * amount)
-  if (s.waterfallShape !== 'Horseshoe' || !amount) return offset / width
-  const reach = 3.7 * amount
-  const shoulder = 17.6 * (1 - 0.7 * smooth(d / 3))
-  let u = Math.max(-0.5, Math.min(0.5, offset / (width + 0.98 * reach)))
-  for (let i = 0; i < 5; i++) {
-    const side = shoulder * u ** 4
-    const error = width * u + reach * (Math.sin(2.73 * u) + u * (side - 1.75)) - offset
-    if (Math.abs(error) < 1e-10) break
-    const derivative = width + reach * (2.73 * Math.cos(2.73 * u) - 1.75 + 5 * side)
-    u = Math.max(-0.5, Math.min(0.5, u - error / derivative))
-  }
-  return u
-}
-
 // Fix the lip's longitudinal displacement to world x instead of carrying it
 // sideways with the meander. At a fixed x the bed now runs strictly upstream
 // as d increases, even under a fully curved lip on the shortest river.
 function brink(s: Settings, x: number) {
   const width = 3.9 * s.lip
   const u = Math.min(0.5, Math.max(-0.5, acrossAt(s, 0, x - x0, width)))
-  const lateral = x - shift(s, 0, u)
-  const reach = s.waterfallShape === 'Victoria'
-    ? 0.23 * Math.sin(12 * u) + 0.17 * Math.sin(27 * u)
-    : 3.7 * (1 - Math.cos(2.73 * u))
-  return { offset: sill(lateral, 0) - z0, reach: reach * s.fallStrength * 0.01 }
-}
-
-function shaped(s: Settings) {
-  return s.fallStrength > 0 && (s.waterfallShape === 'Horseshoe' || s.waterfallShape === 'Victoria')
+  return { offset: sill(x - shift(s, 0, u), 0) - z0, reach: crestReach(s, u) }
 }
 
 function channelZ(s: Settings, x: number, d: number) {
@@ -113,20 +75,6 @@ export function riverPoint(s: Settings, d: number, across = 0) {
   const { x, y, half } = section(s, d)
   const worldX = x + 2 * half * across + shift(s, d, across)
   return new Vector3(worldX, level(s, d, y, relief(s, d, 2 * across)), channelZ(s, worldX, d))
-}
-
-function upstreamDistance(station: number, length: number, offset: number, reach: number) {
-  if (station + offset + reach < -1e-8) return -1
-  let d = Math.max(0, station)
-  for (let step = 0; step < 6; step++) {
-    const a = saturate(d / 1.45)
-    const b = d / length
-    const error = station - d + offset * (1 - smooth(a)) + reach * (1 - smooth(b))
-    if (Math.abs(error) < 1e-10) break
-    const slope = 1 + (6 * offset * a * (1 - a)) / 1.45 + (6 * reach * b * (1 - b)) / length
-    d = Math.max(0, Math.min(length, d + error / slope))
-  }
-  return d
 }
 
 /** Mean core at the outlet. Constrain the excavation to the available rock.

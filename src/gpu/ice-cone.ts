@@ -1,6 +1,7 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
 import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
-import { cliffEdges } from '../sim/ice-ledges'
+import { cliffEdges, slideEdges } from '../sim/ice-ledges'
+import { slideFront, slideKeys, slides } from '../sim/rock-slide'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
@@ -78,6 +79,8 @@ export class IceConeDraw {
   private grown = ''
   private face: Float32Array | undefined
   private edges: RockEdge[] | undefined
+  private ledges: RockEdge[] | undefined
+  private slide = ''
   /** Changes with the ice, so the sun redraws its shadow. */
   revision = 0
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
@@ -124,10 +127,12 @@ export class IceConeDraw {
       ...this.table, ...pillars.flatMap((p) => [p.at, p.reach, p.half, p.out]),
     ])
     this.device.queue.writeBuffer(this.frame, 0, frame)
-    const face = terrain.face
-    if (face !== this.face) {
+    // A slide stands in front of the cliff, so both decide where icicles hang.
+    const face = terrain.face ?? terrain.behind, slide = slides(ice) ? slideKeys.map((key) => ice[key]).join() : ''
+    if (face !== this.face || slide !== this.slide) {
       this.face = face
-      this.edges = undefined
+      this.slide = slide
+      this.edges = this.ledges = undefined
       this.grown = ''
     }
     // Melting ice only shrinks in the shader, and its shadow follows in steps.
@@ -141,7 +146,10 @@ export class IceConeDraw {
     this.revision++
     const icicles = columnIcicles(ice, path, full, size.detail)
     if (ice.iceSeeps > 0 && lakeLand(ice)) this.edges ??= cliffEdges(landSettings(ice))
-    if (face) icicles.push(...seepIcicles(ice, this.edges ?? ((x, d) => faceHeight(face, x, d)), path, level, full, size.detail))
+    const wall = this.edges ?? (face && ((x: number, d: number) => faceHeight(face, x, d)))
+    if (wall) icicles.push(...seepIcicles(ice, wall, path, level, full, size.detail))
+    if (slide && ice.iceSeeps > 0) this.ledges ??= slideEdges(slideFront(ice))
+    if (this.ledges) icicles.push(...seepIcicles(ice, this.ledges, path, level, full, size.detail))
     icicles.push(...holeIcicles(ice, frozenGround(ice, path, full), full))
     if (s.iceDrip) icicles.push(...drips(icicles, level))
     this.count = icicles.length

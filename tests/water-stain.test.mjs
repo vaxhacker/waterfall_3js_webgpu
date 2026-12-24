@@ -152,6 +152,16 @@ test('the shaders get the stain last, and nothing else changes but the pigment o
   assert.deepEqual(changed(brown), ['tint', 'stain', 'stainForm'])
 })
 
+test('a cove keeps the stain of its stream and an open lake does not', () => {
+  const kept = (patch) => stainUniforms({ ...m.preset(0), ...tea, ...patch })[7]
+  assert.equal(kept({}), 1)
+  assert.equal(kept({ cliffShore: -62 }), 1, 'only a lake cliff has a shore')
+  const cove = (cliffShore) => kept({ region: 'Lake cliff', cliffShore })
+  assert.deepEqual([-100, 0, 20, 60, 100].map(cove), [0, 0, 0, 1, 1])
+  for (let shore = 21; shore <= 60; shore++) assert.ok(cove(shore) > cove(shore - 1) && cove(shore) - cove(shore - 1) < .04)
+  assert.equal(stainUniforms({ ...m.preset(0), region: 'Lake cliff', cliffShore: 80 })[7], 0, 'clean water has nothing to keep')
+})
+
 test('every shader asks for the stain before it uses one', async () => {
   const names = (await readdir('src/gpu')).filter((file) => file.endsWith('.wgsl') && file !== 'stain.wgsl')
   let uses = 0
@@ -159,7 +169,7 @@ test('every shader asks for the stain before it uses one', async () => {
     const code = (await readFile('src/gpu/' + file, 'utf8')).replace(/\/\/[^\n]*/g, '')
     // Cut out what stands behind the question, braces and all.
     let rest = code
-    // stainedPool() is the same question for a pool, and no on a lake.
+    // stainedPool() is the same question for a pool, and no on an open lake.
     const asked = /if\(stained(Pool)?\(\)\)/
     for (let at = rest.search(asked); at >= 0; at = rest.search(asked)) {
       const open = rest.indexOf('{', at)

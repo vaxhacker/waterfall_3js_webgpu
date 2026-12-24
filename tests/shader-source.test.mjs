@@ -110,7 +110,7 @@ test('each pipeline reads less than half of the largest shader family', () => {
 test('only the land that shows them compiles the code of a lake cliff and of the objects', () => {
   const { made } = everyModule()
   for (const [name, code, asks, count] of [
-    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
+    [/ at a lake\b/, /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/, /fn atLake\(\)->bool\{return g\.style/, { plain: 12, own: 12 }],
     [/ with objects$/, /fn (?:station\w*|sluiceLight|roofContact|pyramid\w*|course(?:Loss|Place)|bamboo\w*|altar\w*)\(/, /fn hasObjects\(\)->bool\{return true;\}/, { plain: 14, own: 10 }],
   ]) {
     const found = { plain: 0, own: 0 }

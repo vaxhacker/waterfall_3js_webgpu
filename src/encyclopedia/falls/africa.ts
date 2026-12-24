@@ -53,7 +53,7 @@ const victoria: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Victoria Falls](scene:Victoria Falls) is an interpretation. Dark ribs of rock divide a wide curtain at sundown, and mist fills the gorge. The drop is 6.5 m. The deepest real one is almost 17 times that.',
+        '[Victoria Falls](scene:Victoria Falls) is an interpretation. Dark ribs of rock divide a wide curtain at sundown, and mist fills the gorge. The rock is 6.5 m high, but the water takes as long to land as it would from 108 m, the deepest real drop.',
       ],
     },
   ],

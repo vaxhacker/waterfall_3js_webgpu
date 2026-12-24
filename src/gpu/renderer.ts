@@ -16,6 +16,7 @@ import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
 import type { PalmMonitor } from './palm-monitor'
 import type { MossFrame, MossMonitor } from './moss-monitor'
+import type { DeerMonitor } from './deer-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
 import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
@@ -94,7 +95,7 @@ import { slideDrops, slides, slideShape } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
-import { lakeCliffUniforms } from '../sim/lake-cliff'
+import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -106,6 +107,7 @@ import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { MossCoat, coatPlants, strandsGrow } from './moss-coat'
+import { DeerHerd } from './deer-herd'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -218,7 +220,7 @@ function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
   const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
   const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
-  if (!plants && !moving && !(s.poppies && s.poppyNod)) return 0
+  if (!plants && !moving && !(s.poppies && s.poppyNod) && !s.deer) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
 
@@ -401,6 +403,8 @@ export class Renderer {
   poppies?: PoppyBed
   grove?: PalmGrove
   private moss?: MossCoat
+  /** The deer, while a scene has any. */
+  deer?: DeerHerd
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -421,7 +425,7 @@ export class Renderer {
   private readonly uniforms: GPUBuffer[]
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
-  private land: Terrain
+  land: Terrain
   private ground: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
@@ -432,6 +436,7 @@ export class Renderer {
   private fanSun?: GPUBindGroup
   private treeSun?: GPUBindGroup
   private poppySun?: GPUBindGroup
+  private deerSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
@@ -583,9 +588,10 @@ export class Renderer {
   private plainArea: string
   /** Go on with the land that stands, while a worker builds the one that differs in its slide alone. */
   keepsLand = false
-  /** Whether a slide can rise or go on the land that stands. */
+  /** Whether a slide can rise or go on the land that stands. Only a few loose
+   * stones at its foot move, but the lake cliff is cut for it. */
   carries(s: Settings) {
-    return this.plainArea === plainKey(s)
+    return !hasLakeCliff(s) && this.plainArea === plainKey(s)
   }
   prefetch(s: Settings, compile = true) {
     streamedMaps(this.maps)?.request(s)
@@ -612,7 +618,7 @@ export class Renderer {
     return this.warmFlood(s, sends[0] ? !!sends[1] : undefined)
   }
   private warmFlood(s: Settings, shaped?: boolean) {
-    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, landParts(s), shaped)
+    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, slides(s), landParts(s), shaped)
   }
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
@@ -630,7 +636,7 @@ export class Renderer {
     if (own.includes('lake')) passes.push([stainActive(s) ? 'stainedPool' : 'pool', ['lake']])
     if (flooded) passes.push(['floodRocks', own])
     if (s.hardFloor) passes.push(['floor', own])
-    if (slides(s)) passes.push([flooded ? 'floodSlideStone' : 'slideStone', own])
+    if (slides(s)) for (const pass of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) passes.push([pass, own])
     return passes
   }
   // Everything these settings draw, compiled beside the scene.
@@ -720,6 +726,7 @@ export class Renderer {
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
+      if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
@@ -729,6 +736,7 @@ export class Renderer {
       for (const plant of coatPlants(s)) for (const support of ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : [])] as const)
         p.warm(`${plant}${support}`, shaped)
     }
+    if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -764,21 +772,17 @@ export class Renderer {
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
-      if (plain) p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
-      if (falling) {
-        p.warm('slideSheet', shaped)
-        p.warm('slideOver', shaped)
-      }
-      const splashes = falling && slideDrops(s, 2) > 0
-      if (splashes) p.warm('slideSpray', shaped)
-      if (splashes && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+      // Like the falls and their spray, these are there before a dial leaves 0.
+      if (plain) for (const key of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) p.warm(key, shaped)
+      for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
+      if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
-    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), falling && slides(s), lake, shaped)
+    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), slides(s), lake, shaped)
     // A scene that opens with a stain has no use for the passes without one.
     const sheets = staged && stain ? new Set<FallsLook>() : looks
     if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
@@ -1083,6 +1087,15 @@ export class Renderer {
       },
     }
   }
+  /** The deer once more, for a window. */
+  paintDeer(screen: DeerMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('deer window', true, '', false, () => p.ready(() => {
+      for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
+    }))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
+  }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
@@ -1091,9 +1104,9 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
-  /** Mangroves, palm roots, moss or a look that is being compiled still have to catch up with the settings. */
+  /** Mangroves, palm roots, moss, deer or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending || this.deer?.building)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1140,6 +1153,7 @@ export class Renderer {
     this.poppies?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
+    this.deer?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1288,6 +1302,7 @@ export class Renderer {
       // way can require more vertices, but the water and collision bed stay.
       const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
       const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
+      const sameScene = this.plainArea === plainKey(s)
       this.area = area
       this.own = landParts(s)
       this.bareArea = bareArea
@@ -1315,7 +1330,9 @@ export class Renderer {
       this.releaseFixedShadow()
       if (changedBed) {
         this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
-        this.clear()
+        // A slide that comes or goes is no other scene. The pool keeps its
+        // waves, and the frame goes on without what still compiles.
+        if (!sameScene) this.clear()
       }
     }
     this.raiseSlide(s)
@@ -1422,17 +1439,21 @@ export class Renderer {
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
+    const wait = !!film || this.assets.finishTrees
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
-      this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
-    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${this.own}`, () => this.warmFlood(s, shaped))
+      this.looks.shows(look, on, `${kind} ${shaped}`, wait, compile)
+    const run = slides(s)
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any} ${run} ${this.own}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
-    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own}`) ? this.slide : undefined
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${this.own} ${stainActive(s)} ${photographic(s) && mistActive(s)}`) ? this.slide : undefined
+    // Its rock keeps the pass of a flood until the dry one is there.
+    const dry = shows('dry slide', !slide || !this.flooded, `${this.own}`)
     slide?.update(riverFlow(s), sim.time)
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
       pass.setBindGroup(1, this.assets.bankPasses[0]!)
-      slide.drawStone(pass, variant(p.bank(this.flooded ? 'floodSlideStone' : 'slideStone', this.own)))
+      slide.drawStone(pass, variant(p.bank(dry ? 'slideStone' : 'floodSlideStone', this.own)))
     }
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
@@ -1550,7 +1571,7 @@ export class Renderer {
     const look = this.sheet
     for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
     // Both kinds of water look alike with the stain at 0, so the last one stays here too.
-    if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted}`)) this.stain = wantsStain
+    if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted} ${run}`)) this.stain = wantsStain
     const stain = this.stain
     shows(stain ? 'clean water' : 'stained water', false)
     // Until the stained passes are ready, nothing else may show the color either.
@@ -1675,6 +1696,14 @@ export class Renderer {
     if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
     this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees)
     const coated = this.moss?.plants ?? []
+    if (s.deer) this.deer ??= new DeerHerd(device, p.deerFrame)
+    else if (this.deer) {
+      this.deer.destroy()
+      delete this.deer
+    }
+    this.deer?.gather(s, this.land, this.area, wait)
+    const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
+    deer?.move(s, sim.time)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -1703,7 +1732,7 @@ export class Renderer {
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), rock, () => p.ready(() => {
+      (flowing || sim.transit.lingering), `${rock} ${run}`, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, shaped)
       void this.compile(s, shaped)
@@ -2310,6 +2339,7 @@ export class Renderer {
         poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
         iceCone?.revision,
+        deer?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2448,6 +2478,11 @@ export class Renderer {
         this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setBindGroup(0, this.poppySun)
         iceCone.draw(pass, () => p.icicleShadow, () => p.iceGroundShadow, () => p.iceShellShadow)
+      }
+      if (deer) {
+        this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setBindGroup(0, this.deerSun)
+        deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2649,6 +2684,9 @@ export class Renderer {
           pass.setPipeline(p.grove)
           grove.draw(pass, 'all')
         }
+        if (deer) {
+          deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
+        }
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
@@ -2752,6 +2790,14 @@ export class Renderer {
         poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
+      if (deer) {
+        const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
+        // The height of the animal in pixels chooses its skin.
+        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair), ...i ? {} : { fur: variant(p.deerFur) }, ground: variant(p.deerGround) }, wait, ({ x, y, z, size }) => {
+          const tall = size * perMeter / Math.max(.3, Math.hypot(x - eye.x, y + .7 - eye.y, z - eye.z))
+          return Math.max(coarsest, i, tall > 850 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
+        })
       }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
