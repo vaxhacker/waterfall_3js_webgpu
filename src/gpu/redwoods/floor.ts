@@ -8,12 +8,6 @@ export const floorLeaves: RedwoodImage = {
   label: 'Redwood floor', shader: bake, size: [[256, 512], [512, 1024]], layers: 5, draw: 'bakeFloor', halve: 'bakePlain',
 }
 
-/** Wood that lies or stands broken and is drawn like a trunk. The fallen giant
- * is rotten and has a shape of its own, see `fallenGiant`. */
-export function fallenWood(_s: Settings, _standing: readonly Redwood[], _land: Land): Redwood[] {
-  return []
-}
-
 /** The fallen giant: an axis from the end on the bank to the far end. */
 export interface Giant {
   x: number; y: number; z: number
@@ -229,6 +223,45 @@ function plantGround(ground: Ground, { shelter, open, taken }: Shade, much: numb
   for (const { x, z, size } of ferns) around(ground, x, z, .55 * size, (k, far) => { open[k] = open[k]! * (1 - .55 * (1 - smooth(.1, .55, far / size))) })
 }
 /** What has seeded itself on the giant. */
+/** Sorrel, twigs and cones on the giant's back: plots like those of the ground, but each follows the wood. */
+function layCarpet(giant: Giant, much: number, sequoia: boolean): Plant[] {
+  const { x, z, along: [ax, , az], radius, long } = giant, flat = Math.hypot(ax, az), ux = ax / flat, uz = az / flat
+  const wide = side * cell, plots: Plant[] = [], salt = dice(1409)
+  const ends = [x, x + ax * long, z, z + az * long] as const
+  const west = Math.min(ends[0], ends[1]) - radius, north = Math.min(ends[2], ends[3]) - radius
+  const across = Math.ceil((Math.abs(ax) * long + 2 * radius) / wide), down = Math.ceil((Math.abs(az) * long + 2 * radius) / wide)
+  /** The wood right below or above a place, and what lies there. */
+  const top = (px: number, pz: number) => {
+    const t = (px - x) * ux + (pz - z) * uz, off = (pz - z) * ux - (px - x) * uz
+    let a = 0, h = t / flat, at = giantAt(giant, a, clamp(h, 0, long))
+    for (let i = 0; i < 4; i++) {
+      a = Math.asin(clamp(off / radius, -.92, .92))
+      h += (t - (at.x - x) * ux - (at.z - z) * uz) / flat
+      at = giantAt(giant, a, clamp(h, 0, long))
+    }
+    const lies = smooth(.5, 1.1, h) * (1 - smooth(long - 1.9, long - 1.2, h)) * (1 - smooth(.62, .92, Math.abs(off) / radius))
+    const patch = .5 + .28 * Math.sin(1.7 * h + 2.6 * a) + .22 * Math.sin(4.3 * h - 3.1 * a + 1.4)
+    return { y: at.y + .05, lies, patch }
+  }
+  for (let v = 0; v < down; v++) for (let u = 0; u < across; u++) {
+    const px = west + u * wide, pz = north + v * wide, row = [px, pz, cell, salt()]
+    let most = 0, green = 0, low = Infinity, high = -Infinity
+    for (let j = 0; j <= side; j++) for (let i = 0; i <= side; i++) {
+      const { y, lies, patch } = top(px + i * cell, pz + j * cell)
+      const lush = sequoia ? 0 : lies * Math.min(1, 4 * much) * smooth(0, .4, patch - .62 + .55 * much)
+      most = Math.max(most, lies)
+      green = Math.max(green, lush)
+      low = Math.min(low, y)
+      high = Math.max(high, y)
+      row.push(pack(y, .66 * lies, 1, lush))
+    }
+    // The numbers of a plot reach up to 7.19 m.
+    if (most < .2 || high > 7.1) continue
+    row.push(0, 0, 0)
+    plots.push(plant(px + wide / 2, (low + high) / 2, pz + wide / 2, Math.hypot(wide / 2, wide / 2, (high - low) / 2) + .15, row, +(green > .1)))
+  }
+  return plots
+}
 function plantGiant(giant: Giant, much: number, { ferns, young }: Floor) {
   const roll = dice(2203)
   for (let h = .7; h < giant.long - 1.1; h += .30 + .34 * roll()) {
@@ -334,7 +367,7 @@ export const floor: RedwoodPart = {
     let wood: Grove['wood'] = [], soil = 0
     let giant: Grove['giant']
     let ground: Ground | undefined, read: Land | undefined
-    let green: Floor = { ferns: [], young: [] }, plots: Plant[] = []
+    let green: Floor = { ferns: [], young: [] }, plots: Plant[] = [], carpet: Plant[] = []
     const seen: Plant[] = []
     return {
       grow(grove) {
@@ -357,6 +390,7 @@ export const floor: RedwoodPart = {
         if (giant) plantGiant(giant, much * (sequoia ? .45 : 1.05), green)
         if (!soil) for (const tree of wood) if (tree.wood === 'stump') plantStump(tree, land, much * (sequoia ? .5 : 1.1), green)
         plots = layPlots(ground, shade, much, sequoia)
+        carpet = giant ? layCarpet(giant, much, sequoia) : []
       },
       aim(sight, draw) {
         const { view, eye, pixels, level, sees } = sight
@@ -398,18 +432,27 @@ export const floor: RedwoodPart = {
         })
         if (sun) return
         if (soil) draw('soil', { grid: [96, 48] }, [96, 48, soil, 0])
-        near(plots, mirror ? 70 : 8, (row, away, _size, { most }) => {
+        /** What lies and grows on a plot. */
+        const strew = (row: number[], away: number, most: number) => {
           const metre = pixels / away
-          row[54] = 1 / pixels
-          row[55] = 0
-          if (!soil) draw('duff', { grid: [side, side] }, row)
-          if (view !== 'camera' || !level) return
           const things = metre > 260 && level > 1 ? 46 : metre > 100 ? 30 : metre > 60 ? 12 : 0
           if (things) draw('bit', { quads: things }, row)
           if (!most) return
           const folded = metre > 150 && level > 1, leaves = metre > 70 ? 130 : metre > 40 ? 60 : 0
           row[55] = +folded
           if (leaves) draw('sorrel', { quads: leaves * (folded ? 3 : 1) }, row)
+        }
+        const strewn = view === 'camera' && level > 0
+        near(plots, mirror ? 70 : 8, (row, away, _size, { most }) => {
+          row[54] = 1 / pixels
+          row[55] = 0
+          if (!soil) draw('duff', { grid: [side, side] }, row)
+          if (strewn) strew(row, away, most)
+        })
+        if (strewn) near(carpet, 20, (row, away, _size, { most }) => {
+          row[54] = 1 / pixels
+          row[55] = 0
+          strew(row, away, most)
         })
       },
     }
