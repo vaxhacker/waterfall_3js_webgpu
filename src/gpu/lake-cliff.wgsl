@@ -149,6 +149,8 @@ fn lakeCliffStone(p:vec3f,kind:vec2f,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f3
   let turf=smoothstep(.12,.5,face.y)*(1.-ground)*smoothstep(.45,.7,noise(vec2f(s*1.3,k*.8)))*smoothstep(.3,1.,p.y);
   base=mix(base,vec3f(.05,.07,.024)*(.5+fine),.16*turf);
   base*=1.-.38*damp;
+  // Silt settles on whatever has lain in the lake for long.
+  if(loose){base=mix(base,vec3f(.19,.155,.1),.6*smoothstep(.05,-.35,p.y));}
   rough=mix(rough,select(.42,.62,loose),damp);
   base=.74*mix(vec3f(dot(base,vec3f(.3,.5,.2))),base,.86);
   let along=normalize(vec3f(face.z,0.,-face.x)+vec3f(.0001,0.,0.));
