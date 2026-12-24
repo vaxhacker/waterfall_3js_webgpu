@@ -55,6 +55,9 @@ import { EditHistoryController, type Arrival, type EditedScene, type HistoryShel
 import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
+import { fleeting, SceneTitles } from './ui/titles/scene-titles'
+import { streamTitles } from './ui/titles/stream-titles'
+import './ui/title-overlay'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
@@ -374,6 +377,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ready: lab.ready, adapter: lab.adapterLabel, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: this.tour?.tour.name,
       mix: !!lab.crossfader, sound: lab.audio.state, fit: lab.fit?.level, stream: this.broadcast.state,
       streamNote: this.broadcast.message,
+    }
+  })
+  /** Names of scenes over the picture. The stream lays them over its own. */
+  private readonly titles = new SceneTitles(this, () => {
+    const { lab, tour } = this
+    return {
+      ready: lab.ready, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: tour?.cued ? undefined : tour?.tour.name,
+      fleeting: !!tour && fleeting(tour.tour),
+      moving: lab.switching || this.track.active || this.destination !== null || !!tour?.departing || this.blended,
+      calm: this.calm.matches,
     }
   })
   private colorOpen = false
@@ -1437,6 +1450,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
+    streamTitles(this.titles, this.broadcast)
     this.broadcast.drawHidden = this.lab.drawHidden
     this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail, 'Warning'))
     // Viewers cannot see the library, so the falls keep running behind it.
@@ -1690,7 +1704,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The material preview applies the blend once, after modulation.
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
-      .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
+      .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .titles=${id === 'legend' ? this.titles : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' || id === 'stacks' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readQuench=${this.readQuench}
@@ -2965,6 +2979,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         }}
         @contextmenu=${(e: Event) => e.preventDefault()}
       ></canvas>
+      <title-overlay .titles=${this.titles} ?bare=${this.hiddenUI || this.presenting}></title-overlay>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <volume-panel .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
@@ -3181,7 +3196,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
-                      .broadcast=${id === 'onair' ? this.broadcast : undefined}
+                      .broadcast=${id === 'onair' ? this.broadcast : undefined} .titles=${id === 'legend' ? this.titles : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined}
                       .readOpenApps=${this.readOpenApps} @open-app=${this.openApp} @close-app=${this.closeApp}

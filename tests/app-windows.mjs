@@ -8,6 +8,7 @@ export const apps = {
   lisp: 'lisp-listener',
   events: 'event-viewer',
   onair: 'on-air',
+  legend: 'legend-studio',
   encascada: 'encascada-book',
   orbita:'clock-studio',
   textures:'texture-studio',
