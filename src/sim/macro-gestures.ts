@@ -467,7 +467,7 @@ export const gestures = {
   stripes: ['Stripe the cliff', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 34, 1.08], ['surfaceContrast', 0.22, 1.18]],
   lowsun: ['Move the sun', ['elevation', 9, 0.95], ['sunHalo', 0.5, 1.08], ['skySaturation', -0.5, 1.02], ['skyPower', 0.18, 1.14]],
   lantern: ['Turn up the lamp', ['rimPower', 34, 0.96], ['fillPower', 1.4, 1.08], ['rimSoftness', -0.4, 1.14]],
-  lampdye: ['Color the lamp', ['rimHue', 175, 0.82], ['fillHue', 175, 1.04], ['rimColor', 0.45, 0.94], ['fillColor', 0.45, 1.12]],
+  lampdye: ['Cool the lamp', ['rimKelvin', 4300, 0.95], ['fillKelvin', 4300, 1.04], ['rimColor', -0.3, 1.08], ['fillColor', -0.3, 1.14]],
   coldsnap: ['Cold snap', ['freeze', 36, 0.95], ['icicles', 0.9, 1.08], ['iceConeWidth', 0.22, 1.18]],
   cedar: ['Cedar water', ['stainTannin', 0.42, 0.94], ['stainStreaks', 0.44, 1.08], ['zoneSheetSaturation', 18, 1.18]],
   sunhour: ['Walk the sun', ['sun', 17, 0.94], ['elevation', 7, 1.04], ['sunHalo', 0.24, 1.12], ['skyPower', 0.24, 1.18]],

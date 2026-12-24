@@ -441,7 +441,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   stripes: [36, ['Bare stone', 'let the stains fade out of the cliff'], ['Painted rock', 'run more iron and black down the cliff']],
   lowsun: [35, ['Sun going down', 'let the sun sink to the lake'], ['An hour earlier', 'lift the sun back off the water']],
   lantern: [36, ['Low lamp', 'turn the lamp down and leave more of the ice to the moon'], ['Bright lamp', 'turn the lamp up until the whole fall glows']],
-  lampdye: [37, ['White lamp', 'take the color out of the lamp'], ['Blue lamp', 'turn the lamp blue behind the ice']],
+  lampdye: [37, ['Candle', 'bring the lamp down to candlelight'], ['Cold lamp', 'turn the lamp as cold as the moon']],
   coldsnap: [36, ['January thaw', 'let the ice break up around the water'], ['Deep winter', 'freeze the fall until it closes']],
   cedar: [36, ['Clear water', 'rinse the brown out of the water'], ['Cedar tea', 'steep the water until it turns amber']],
   sunhour: [38, ['Early light', 'send the sun back behind the trees'], ['Late morning', 'let the sun climb across the back wall']],
