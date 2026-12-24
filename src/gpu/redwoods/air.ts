@@ -13,13 +13,15 @@ const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.e
 const fog = (s: Settings) => 0.076 * s.redwoodFog ** 2 * (0.35 + 0.65 * Math.min(1, canopy(s) / 0.7))
 /** Redwoods in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
 export const canopyUniforms = (s: Settings) => [canopy(s), fog(s), s.redwoodSway, s.redwoodSeed]
-/** Share of the sky's light that is left under the crowns. */
-export const canopyDusk = (s: Settings) => 1 - 0.26 * canopy(s)
+/** The sky's light on rock, floor and water. The crowns take the sun away, but
+ * the bright fog and the lit wood all around light the ground from every side. */
+export const canopyDusk = (s: Settings) => 1 + 0.16 * canopy(s)
 
 /** Share of the scene's own Light shafts that is left. They are drawn over the
  * finished picture and lie flat on the trunks, so tree by tree the shafts in
- * the forest fog take their place. redShafts in air.wgsl undoes this share. */
-export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s)
+ * the forest fog take their place. In clear air a part of them comes back.
+ * redShafts in air.wgsl undoes this share. */
+export const canopyRays = (s: Settings) => 1 - 0.9 * canopy(s) * (0.6 + 0.4 * Math.min(1, fog(s) / 0.012))
 
 export type AirPlan = ReturnType<typeof airPlan>
 /** The passes of the forest fog. Nothing here is built until a scene grows a redwood. */

@@ -25,7 +25,7 @@ fn redFog(p:vec3f)->f32{
 fn redOpening(metres:f32)->f32{return mix(.20+3.*g.redwoods.y,1.,smoothstep(3.,30.,metres));}
 // The setting Light shafts, 1 at 70 %. canopyRays in air.ts took a share of it
 // from the rays that are drawn over the picture.
-fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x));}
+fn redShafts()->f32{return g.optics.z/(.7*(1.-.9*g.redwoods.x*(.6+.4*min(1.,g.redwoods.y/.012))));}
 // Sun and sky that fog at a place sends toward the eye. u is the cosine
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
@@ -39,7 +39,7 @@ fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
   // fog is dark at the feet of the trees and pale between their tops.
   let up=smoothstep(2.,64.,p.y-poolStage());
   let shut=g.redwoods.x*(1.-up);
-  let sky=skyTint()*mix(.24,.080,shut)*(.33+.67*g.ambient.x);
+  let sky=skyTint()*mix(.21,.064,shut)*(.33+.67*g.ambient.x);
   return sky+vec3f(.010,.014,.007)*shut+lightColor()*.007*(1.+.8*up)+beam;
 }
 fn redAirSun(p:vec3f,pace:f32)->f32{
