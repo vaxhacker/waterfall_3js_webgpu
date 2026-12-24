@@ -11,7 +11,7 @@ import { performMacros, settleTourMacros } from './sim/macro-sessions'
 import { focusPatch } from './sim/close-focus'
 import { ShotPath } from './sim/shot'
 import { positionShot } from './sim/tour-scrub'
-import { Crossfader, type Side } from './sim/crossfader'
+import { Crossfader, opposite, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import { refreshMix } from './ui/mix-part'
 import './ui/studio-glass'
@@ -989,7 +989,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.edits.mixCancelled()
     } else {
       this.edits.paused = action === 'cancel'
+      const { active } = mix, hurried = action === 'apply' && mix.hurry()
+      if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
       this.resetTrack()
+      // The deck that goes on has not been on screen yet, so it opens like any other scene.
+      if (hurried && mix.active !== active) lab.clear()
       if (action === 'cancel') {
         this.loadedScenes.carry(mix.slot('A'), original)
         this.inputScene = original
@@ -1028,10 +1032,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const mix = this.lab.crossfader
     if (!mix || !this.mixPicker) return this.load(index)
-    mix.choose(this.mixPicker, index)
-    this.limitVolume()
-    this.syncMix(this.mixPicker === mix.side ? 'active' : 'other')
+    const side = this.mixPicker
+    // A deck on screen plays on until the next land and its stone are there.
+    // One out of sight changes at once, and the stage waits before it shows it.
+    const waiting = mix.shows(side)
+      ? landscapes.requestBeside(preset(index, mix.active.settings), mix.slot(opposite(side)).settings)
+      : undefined
+    mix.choose(side, index, waiting)
+    if (waiting) refreshMix()
+    else this.showDeck(mix, side)
     this.menu(null)
+  }
+  private showDeck(mix: Crossfader, side: Side) {
+    this.limitVolume()
+    this.syncMix(side === mix.side ? 'active' : 'other')
   }
   private mixChanged = ({ detail }: CustomEvent<'active' | 'kept' | undefined>) => {
     if (detail !== 'kept') return this.syncMix(detail)
@@ -1045,6 +1059,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const mix = lab.crossfader
     if (!mix) return
     lab.holdVolume()
+    const { waitsAt } = lab.stage
+    if (!replace && waitsAt !== undefined) mix.postpone(waitsAt)
     const frame = mix.frame()
     lab.fade(frame, replace)
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
@@ -1189,7 +1205,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const mix = lab.crossfader
     // As with any other scene, the limit comes from what is playing now.
-    if (mix) Object.assign(mix.active, { shared, edited, token: undefined })
+    if (mix) Object.assign(mix.active, { shared, edited, token: undefined, next: undefined })
     else this.inputScene = { shared, edited }
     this.limitVolume()
     if (mix) {
@@ -1223,7 +1239,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!this.lab.stage.scrubbing) {
         mix.display(this.lab.settings)
         this.syncMix()
-      } else if (
+        return
+      }
+      for (const side of mix.arrive()) this.showDeck(mix, side)
+      if (
         mix.moving &&
         !this.lab.stage.waitingForPartner &&
         !this.popup &&
@@ -3170,7 +3189,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         .preview=${lab.ready ? lab.preview : undefined}
                         @dismiss=${() => this.menu(null)}
                         .index=${this.tourPicker?.scene ??
-                          (lab.crossfader && this.mixPicker ? lab.crossfader.slot(this.mixPicker).index : this.index)}
+                          (lab.crossfader && this.mixPicker ? lab.crossfader.chosen(this.mixPicker) : this.index)}
                         .endpoint=${this.tourPicker ? this.tourPicker.cue + 1 : this.mixPicker}
                         @choose=${(e: CustomEvent<number>) => this.choosePreset(e.detail)}
                         @mix-with=${(e: CustomEvent<number>) => this.openMix(e.detail)}

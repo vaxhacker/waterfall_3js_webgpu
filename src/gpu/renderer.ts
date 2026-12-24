@@ -627,24 +627,19 @@ export class Renderer {
   /** Compile what only this land is drawn with, before anything shows it. Gives
    * nothing once it is there, and for land that has no shaders of its own. */
   prepareLand(s: Settings) {
-    const passes = this.landPasses(s)
+    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined, passes = this.landPasses(s, shaped)
     if (!passes.length || !this.device.createRenderPipelineAsync) return undefined
-    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined
     return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLand(...pass, shaped) })
   }
-  private landPasses(s: Settings) {
-    const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = []
-    // Plain dry stone and clear water are always there. A land with parts
-    // leaves out the rest of the plain ones, so the land after it waits for them.
-    if (!own.length && !this.own.length) return passes
-    if (own.length) passes.push(['rocks', own])
+  private landPasses(s: Settings, shaped?: boolean) {
+    const own = landParts(s), flooded = floodActive(s), passes: [LandPass, typeof own][] = [['rocks', own]]
     // The water knows no objects.
-    if (own.includes('lake')) passes.push([stainActive(s) ? 'stained pool' : 'pool', ['lake']])
-    else if (this.own.includes('lake') && stainActive(s)) passes.push(['stained pool', []])
+    passes.push([stainActive(s) ? 'stained pool' : 'pool', own.filter((part) => part === 'lake')])
     if (flooded) passes.push(['floodRocks', own])
     if (s.hardFloor) passes.push(['floor', own])
     if (slides(s)) for (const pass of ['slideStone', ...(flooded ? ['floodSlideStone'] as const : [])] as const) passes.push([pass, own])
-    return passes
+    // Plain land waits only for what a land with parts had in its place.
+    return passes.filter(([pass, parts]) => parts.length || this.p.displaced(pass, shaped))
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
@@ -708,7 +703,7 @@ export class Renderer {
     if (hasTreeRoots(s)) prepare(treeRootProp)
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     const own = landParts(s), lake = own.includes('lake'), plain = !own.length
-    for (const pass of this.landPasses(s)) p.warmLand(...pass, shaped)
+    for (const pass of this.landPasses(s, shaped)) p.warmLand(...pass, shaped)
     if (shaped !== undefined) {
       for (const pipeline of [...(plain ? [p.rocks] : []), ...(lake ? [] : [p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
       if (falling) p.warmCoverage(p.curtain, shaped)

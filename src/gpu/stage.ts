@@ -48,6 +48,10 @@ export class Stage {
   get waitingForPartner() {
     return !this.incoming && !!this.pendingPartner?.()
   }
+  /** The end where a mix stays while its other deck cannot be shown. */
+  get waitsAt() {
+    return this.waitingForPartner ? this.blend?.progress : undefined
+  }
   get scrubbing() {
     return this.reversed !== undefined
   }
@@ -156,7 +160,7 @@ export class Stage {
     if (!this.incoming && endpoint) {
       // Opening the strip never blocks on building a hidden landscape.
       this.blend = frame
-      this.pendingPartner = landscapes.request(frame.target)
+      this.pendingPartner = landscapes.requestBeside(frame.target, frame.settings)
       this.renderer.prefetch(this.budget.render(frame.target))
     } else this.transition(frame)
   }
