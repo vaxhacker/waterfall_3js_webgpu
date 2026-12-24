@@ -90,18 +90,21 @@ export const apps = {
   droplets: 'droplet-studio',
 }
 
-export async function checkAppWindows(fixture, page) {
-  await page.setViewportSize({ width: 1420, height: 810 })
+const simulation = (fixture) =>
+  fixture.evaluate((el) => ({
+    audio: el.lab.audio.enabled,
+    settings: JSON.stringify(el.lab.settings),
+    paused: el.lab.sim.paused,
+  }))
+
+/** Opens these apps from the menu, folds them, opens them again and closes
+ * them. Every open window makes each frame slower for all of them, eight times
+ * slower with forty open, so give it a dozen or so at a time. */
+export async function checkAppWindows(fixture, page, some) {
   const menu = launcher(fixture)
-  await checkLauncher(fixture, page, apps)
-  const state = () =>
-    fixture.evaluate((el) => ({
-      audio: el.lab.audio.enabled,
-      settings: JSON.stringify(el.lab.settings),
-      paused: el.lab.sim.paused,
-    }))
+  const state = () => simulation(fixture)
   const initial = await state()
-  for (const [id, tag] of Object.entries(apps)) {
+  for (const [id, tag] of some) {
     await menu.choose(id)
     console.log('Checking Apps window', id)
     const shell = fixture.locator('studio-window#' + id)
@@ -134,12 +137,14 @@ export async function checkAppWindows(fixture, page) {
     assert.equal(await shell.count(), 1)
   }
   assert.deepEqual(await state(), initial)
-  const droplets = fixture.locator('#droplets')
-  await droplets.locator('header h2').dblclick()
-  assert.ok(await droplets.locator('droplet-studio').isHidden())
-  await droplets.locator('header h2').dblclick()
-  await droplets.locator('droplet-studio').waitFor()
-  for (const id of Object.keys(apps).reverse()) {
+  if (some.some(([id]) => id === 'droplets')) {
+    const droplets = fixture.locator('#droplets')
+    await droplets.locator('header h2').dblclick()
+    assert.ok(await droplets.locator('droplet-studio').isHidden())
+    await droplets.locator('header h2').dblclick()
+    await droplets.locator('droplet-studio').waitFor()
+  }
+  for (const [id] of some.toReversed()) {
     const shell = fixture.locator('studio-window#' + id)
     await shell
       .getByRole('button', { name: /^Close / })
@@ -147,6 +152,38 @@ export async function checkAppWindows(fixture, page) {
       .click()
     await shell.waitFor({ state: 'detached' })
   }
+  assert.deepEqual(await state(), initial)
+}
+
+/** The menu itself, every window open at once, and a window on a phone. */
+export async function checkAppMenu(fixture, page) {
+  await checkLauncher(fixture, page, apps)
+  const state = () => simulation(fixture)
+  const initial = await state()
+  // One frame takes long under so many windows, so they are opened and closed
+  // from inside the page, without a mouse that waits for frames.
+  const wrong = await fixture.evaluate(async (el, apps) => {
+    const wrong = [], shell = (id) => el.shadowRoot.querySelector('studio-window#' + id)
+    const find = (root, tag) => {
+      for (const node of root.querySelectorAll('*')) {
+        const found = node.localName === tag ? node : node.shadowRoot && find(node.shadowRoot, tag)
+        if (found) return found
+      }
+    }
+    for (const [id] of apps) {
+      await el.openInstrument(id)
+      if (!shell(id)?.hasAttribute('front')) wrong.push(id + ' did not open in front')
+    }
+    await new Promise(requestAnimationFrame)
+    for (const [id, tag] of apps) if (!find(shell(id), tag)?.getClientRects().length) wrong.push(id + ' is not shown')
+    for (const [id] of apps.toReversed()) {
+      shell(id).shadowRoot.querySelector('button[aria-label^="Close "]').click()
+      await el.updateComplete
+      if (shell(id)) wrong.push(id + ' did not close')
+    }
+    return wrong
+  }, Object.entries(apps))
+  assert.deepEqual(wrong, [])
   assert.deepEqual(await state(), initial)
   const mobile = launcher(fixture)
   for (const [width, target, icon] of [[320, 36, 36], [375, 44, 44]]) {
