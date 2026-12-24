@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export * from './src/sim/rock-slide'
       export * from './src/sim/slide-flow'
       export {slideMesh} from './src/gpu/rock-slide'
-      export {tallTime} from './src/sim/cascade'
+      export {tallTime} from './src/sim/nappe'
       export {landingShape,primaryOnly} from './src/sim/whitewater'
       export {canStrikeRock} from './src/sim/rock-contact'
       export {rockBlocked,rocksPlaced} from './src/sim/placed-rocks'
