@@ -42,7 +42,7 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
   let flow=time*g.waves.y*g.pattern.w/(1.+g.fluid.y*.57);
   let wave=xz*4.-flow*vec2f(-.33,.49+g.river.x*3.9);
   let rock=(xz-drift)*1.45+(vec2f(ripples(wave),ripples(wave.yx*1.3+flow*.7))-.5)*.31;
-  let stream=sqrt(arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.physics.z)/10.5);
+  let stream=sqrt(arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z)/10.5);
   let q=landing(xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let fresh=exp(-.48*dot(q,q))*sat(stream*2.);
   let scale=g.caldera.z;
@@ -307,7 +307,7 @@ fn strandHeat(x:f32,t:f32,clock:f32,track:f32)->f32{
   let sway=roll*(.05+.2*k)/max(.4,g.cascade.y);
   let x=clamp(v.sheet.x+sway,-.47,.47);
   let past=abs(v.sheet.x+sway)-abs(x);
-  let root=strandHeat(x,t,v.sheet.z+below*g.physics.z,v.track+(x-v.sheet.x))*exp(-past*past*180.);
+  let root=strandHeat(x,t,foldClock(v.sheet.z)+below*g.physics.z,v.track+(x-v.sheet.x))*exp(-past*past*180.);
   let shape=root*(.4+.6*gas)-.2-.34*k+lick*(.75+.75*k);
   let front=shape+fray*(.35+.4*k);
   let ends=smoothstep(.02,.12,v.sheet.y)*(1.-smoothstep(.95,1.03,v.sheet.y));
