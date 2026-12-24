@@ -1948,7 +1948,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         warmFonts()
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
-      this.achievements.follow(this.lab.live)
+      this.achievements.follow(this.lab.glance)
       this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
     }

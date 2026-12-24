@@ -187,6 +187,11 @@ export class Lab {
   get live() {
     return liveSettings(this.rock.view(this.settings), this.sim, this.chain)
   }
+  /** The same values for reading only: a view, whose own keys are just its
+   * changes. To spread, list, keep or send them, ask for `live`. */
+  get glance() {
+    return renderSettings(this.rock.view(this.settings), this.sim, this.chain)
+  }
   index = 0
   crossfader: Crossfader | undefined
   readonly keys = new Set<string>()
