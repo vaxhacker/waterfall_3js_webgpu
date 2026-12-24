@@ -224,7 +224,6 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Hot Springs': 'Lava',
   'Hotline 2400': 'Lava',
   'π = 4': 'Champagne',
-  'The Mirror Gives Way': 'Champagne',
   'Glass Harmonica': 'Champagne',
   'Paper Canyon': 'Ruins',
   'River Glass': 'Ruins',
