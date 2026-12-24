@@ -33,12 +33,10 @@ function exposed(box: DOMRect, above: Layer[], pad: number) {
   return { top, right, bottom, left }
 }
 
-// CSS puts Simulation just above the scene sample, or above the other
-// windows when the user brings it forward. Preserve DOM order for ties.
-function level(el: HTMLElement) {
-  const front = el.hasAttribute('front')
-  return el.localName === 'flow-inspector' ? (front ? 7 : 4) : (front ? 6 : 5)
-}
+// CSS puts the front window above the others. Preserve DOM order for ties.
+const level = (el: HTMLElement) => el.hasAttribute('front') ? 1 : 0
+/** One column beside the falls, which is open most of the time. */
+const isColumn = (el: HTMLElement) => el.hasAttribute('narrow')
 
 function desk(root: ShadowRoot) {
   const windows = new Set<HTMLElement>()
@@ -70,9 +68,9 @@ function desk(root: ShadowRoot) {
         const width = innerWidth, height = innerHeight
         if (share) {
           const open = layers.filter(({ el }) => !el.hasAttribute('folded'))
-          // Simulation alone keeps native glass. When an app already
-          // samples the scene, extend the same pass to the inspector.
-          if (open.some(({ el }) => el.localName === 'studio-window')) {
+          // A column alone keeps native glass. When another window already
+          // samples the scene, extend the same pass to the column.
+          if (open.some(({ el }) => !isColumn(el))) {
             softness = blur
             corner = radius
             for (const { box } of open) boxes.push(box)
@@ -127,13 +125,18 @@ function desk(root: ShadowRoot) {
   }
   const queue = () => { frame ||= requestAnimationFrame(update) }
   const resize = new ResizeObserver(queue)
-  const change = new MutationObserver(queue)
+  const change = new MutationObserver((changes) => {
+    // A column that becomes a wide window joins the scene sample.
+    if (changes.some(({ attributeName }) => attributeName === 'narrow')) observe()
+    else queue()
+  })
   function observe() {
     resize.disconnect()
     change.disconnect()
     window.removeEventListener('resize', queue)
-    const inspectorOnly = windows.size === 1 && windows.values().next().value?.localName === 'flow-inspector'
-    if (!windows.size || inspectorOnly || (windows.size < 2 && !frost)) {
+    const [only] = windows
+    if (!only || (windows.size < 2 && (!frost || isColumn(only)))) {
+      if (only) change.observe(only, { attributes: true, attributeFilter: ['narrow'] })
       cancelAnimationFrame(frame)
       update()
       if (!windows.size && !frost) desks.delete(root)
@@ -145,7 +148,7 @@ function desk(root: ShadowRoot) {
     change.observe(root.host, { attributes: true, attributeFilter: ['style'] })
     for (const el of windows) {
       resize.observe(el)
-      change.observe(el, { attributes: true, attributeFilter: ['front', 'hidden', 'folded', 'style'] })
+      change.observe(el, { attributes: true, attributeFilter: ['front', 'hidden', 'folded', 'narrow', 'style'] })
     }
     queue()
   }

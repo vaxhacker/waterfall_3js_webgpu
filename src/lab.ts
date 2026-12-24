@@ -51,7 +51,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { presets, preset, type Settings, type Tool } from './sim/settings'
+import { presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -124,7 +124,7 @@ export class Lab {
       fit.suspend()
       return
     }
-    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle)
+    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle,this.besideEffect)
     if(update==='resize') this.budgetFor(fit.limits)
     if(update==='remember') {
       this.limitsSaved=saveFitHint(fit.level) && this.limitsSaved
@@ -1034,6 +1034,56 @@ export class Lab {
     return !!this.waitingForScene
   }
   private lastPrefetch = -1
+  private ahead: {
+    slow: number[]
+    quick: number[]
+    /** The effect that compiles, and the frames finished meanwhile. */
+    job?: { frames: number; last: number; longest: number } | undefined
+    /** Frames have been seen to go on while an effect compiled. */
+    smooth: boolean
+    mixed: boolean
+    from: number
+  } | undefined
+  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  private get besideEffect() {
+    return !!this.ahead?.mixed && this.ahead.from === this.index
+  }
+  /** While a scene plays, compile the effects of all the others, one at a time.
+   * Some take seconds, and picking their scene would hold the last picture that
+   * long. Phones save their battery, and a software adapter needs the time.
+   * Firefox draws nothing while an effect compiles. So a quick one goes first,
+   * and only once frames kept coming do the slow ones follow. */
+  private lookAhead() {
+    const { renderer, fit } = this
+    // The first measurements of a device should see nothing but the scene.
+    if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
+    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, mixed: false, from: -1 }
+    const { ahead } = this
+    const start = performance.now()
+    while (!ahead.job && performance.now() - start < 1) {
+      const scenes = ahead.smooth && ahead.slow.length ? ahead.slow : ahead.quick
+      const [scene] = scenes
+      if (scene === undefined) return
+      const compiled = renderer.compileAhead(this.budget.render(preset(scene)))
+      if (compiled) {
+        const begun = performance.now(), job = { frames: 0, last: begun, longest: 0 }
+        ahead.job = job
+        ahead.mixed = true
+        ahead.from = this.index
+        void compiled.then(() => {
+          ahead.job = undefined
+          const now = performance.now(), longest = Math.max(job.longest, now - job.last)
+          if (job.frames > 1 && longest < (now - begun) / 2) ahead.smooth = true
+          // Whatever held the picture still that long must not happen again.
+          if (longest > 300 && longest > 0.8 * (now - begun) && this.drawing) ahead.slow = ahead.quick = []
+        })
+      } else scenes.shift()
+    }
+  }
+  /** Frames should be coming, one after the other. */
+  private get drawing() {
+    return this.measuringFrame && !this.waitingForScene && !this.photoOpen && !this.exposure && !this.obscured()
+  }
   private waitedFrom = 0
   private waitShown = false
   private reportWait(waiting: boolean, now = 0) {
@@ -1045,8 +1095,14 @@ export class Lab {
   }
   private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
     const submitted = this.pacer.submit(now)
+    const beside = this.ahead?.job
     void device.queue.onSubmittedWorkDone().then(() => {
       const completed = performance.now()
+      if (beside) {
+        beside.frames++
+        beside.longest = Math.max(beside.longest, completed - beside.last)
+        beside.last = completed
+      }
       this.pacer.complete(submitted, completed)
       if (sample) sample.completionMs = completed - sample.atMs
       if (this.disposed || this.failed) return
@@ -1339,7 +1395,9 @@ export class Lab {
         this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
-        if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
+        const settled = this.ready && !this.stage.preparing
+        const looked = this.lastPrefetch === this.index
+        if (settled && !looked) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
           if (next) {
@@ -1350,7 +1408,10 @@ export class Lab {
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
-          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        // Measure the scene alone for a while between two effects.
+        if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
+        else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
         this.frames = 0
         this.report = now
 

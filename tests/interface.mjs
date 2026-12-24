@@ -1,4 +1,4 @@
-// Component tests run separately from shader compilation so every inspector
+// Component tests run separately from shader compilation so every setting
 // branch can be exercised quickly, including devices with no WebGPU support.
 import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -12,6 +12,7 @@ import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
+import { explorerRows } from './explorer-rows.mjs'
 
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
@@ -22,7 +23,10 @@ const { outputFiles } = await build({
    import {createHintReview} from './tests/parameter-review.mjs'
    import {controlHint} from './src/ui/tip'
    import './src/ui/identity'
-   import './src/ui/inspector'
+   import './src/ui/settings-explorer'
+   import {folderPieces} from './src/ui/scene-folders'
+   import * as explorerFolders from './tests/explorer-folders.mjs'
+   import './src/ui/sidechain'
    import './src/ui/mixer'
    import {mixerPath,editors} from './src/ui/mixer-address'
    import {createInsert} from './src/sim/insert'
@@ -108,12 +112,9 @@ const { outputFiles } = await build({
    import {macros} from './src/sim/macros'
    import {laterDefaults} from './src/sim/later-settings'
    Object.assign(window.model,{schemes,macros,laterDefaults})
-   const inspector=document.querySelector('flow-inspector')
-   inspector.settings={...defaults}
-   inspector.time=1
-   inspector.addEventListener('tune',({detail})=>{
-     inspector.settings=applyPatch(inspector.settings,detail)
-   })
+   Object.assign(window.model,explorerFolders,{folderPieces})
+   const explorer=document.querySelector('settings-explorer')
+   if(explorer)explorerFolders.follow(explorer,{...defaults})
    window.schema=Object.keys(controls).filter(key=>!legacyColorKey(key))
    window.mappable=window.schema.filter(assignable)
    import {loadStudios} from './src/ui/studio-loader'
@@ -129,7 +130,7 @@ const { outputFiles } = await build({
 const dress =
   'body{--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123}'
 
-/** Gives a part of the suite its own page with the inspector on it. Unless it
+/** Gives a part of the suite its own page with Explorer on it, in one column. Unless it
  * is `bare`, the page is as the first part leaves it, with the page styles, one
  * pin and the instruments loaded. */
 const bench = (check, { bare = false } = {}) => async (browser) => {
@@ -142,7 +143,7 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.route(origin, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<flow-inspector style="width:278px;max-height:640px"></flow-inspector><control-tip></control-tip>',
+      body: '<settings-explorer style="width:300px;height:min(640px,100vh - 66px)"></settings-explorer><control-tip></control-tip>',
     }),
   )
   await page.goto(origin)
@@ -198,21 +199,19 @@ const performanceStudies = bench(async (page, browser) => {
 }, { bare: true })
 
 const panel = bench(async (page, browser) => {
-  const inspector = page.locator('flow-inspector')
+  const { el: explorer, row, open, button, search: find } = explorerRows(page)
+  const show = (patch) => page.evaluate((patch) => window.model.show(document.querySelector('settings-explorer'), { ...window.model.defaults, ...patch }), patch)
   await (await import('./active-strips.mjs')).checkActiveStrips(page)
   await (await import('./lfo-device.mjs')).checkLfoStudio(page)
   await (await import('./tour-rebuild.mjs')).checkTourRebuild(page)
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   await (await import('./tour-timeline.mjs')).checkTimeline(page, browser, outputFiles[0].text)
   await (await import('./tour-editing.mjs')).checkTourEditing(page)
-  const button = (name) => inspector.getByRole('button', { name, exact: true })
-  const find = inspector.getByLabel('Search settings', { exact: true })
-  assert.equal(await button('Quick').getAttribute('aria-pressed'), 'true')
-  await inspector.getByText(/All settings are at their defaults/).waitFor()
-  await inspector.evaluate((el) => (el.settings = { ...el.settings, flow: 6.11, spray: 0.345 }))
-  const quickList = inspector.locator('scene-recipe')
+  assert.equal(await row('~scene').getAttribute('aria-expanded'), 'true')
+  await explorer.getByText(/All settings are at their defaults/).waitFor()
+  await show({ flow: 6.11, spray: 0.345 })
+  const quickList = explorer.locator('scene-recipe')
   assert.equal(await quickList.locator('flow-slider').count(), 2)
-  assert.equal(await inspector.getByRole('button', { name: 'Scene recipe' }).count(), 0)
   const quickFlow = quickList.getByRole('slider', { name: 'Flow rate', exact: true })
   await quickFlow.focus()
   await quickFlow.evaluate((input) => {
@@ -220,8 +219,8 @@ const panel = bench(async (page, browser) => {
     input.dispatchEvent(new Event('input'))
   })
   await quickFlow.press('ArrowUp')
-  assert.ok(await inspector.evaluate((el) => el.settings.flow > window.model.defaults.flow))
-  await inspector.evaluate((el) => (el.settings = { ...window.model.defaults, flow: 6.11, spray: 0.345 }))
+  assert.ok(await explorer.evaluate((el) => el.settings.flow > window.model.defaults.flow))
+  await show({ flow: 6.11, spray: 0.345 })
   // A night of random tours must not fill the list with what is left of old rows.
   assert.ok(await quickList.evaluate(async (list) => {
     const { settings, scene } = list, { defaults } = window.model, sizes = []
@@ -237,7 +236,7 @@ const panel = bench(async (page, browser) => {
   }))
   // The slider shares compiled CSS across instances, while each shadow root
   // still inherits its scene color. Nothing gets a border from the focus.
-  const sliders = inspector.locator('flow-slider')
+  const sliders = explorer.locator('flow-slider')
   assert.ok(
     await sliders.evaluateAll(([a, b]) => {
       const first = a.shadowRoot.adoptedStyleSheets
@@ -245,7 +244,7 @@ const panel = bench(async (page, browser) => {
       return first.length > 0 && first.every((sheet) => second.includes(sheet))
     }),
   )
-  await inspector.evaluate((panel) => panel.style.setProperty('--aqua', '#89eca1'))
+  await explorer.evaluate((panel) => panel.style.setProperty('--aqua', '#89eca1'))
   const mapButton = button('Map LFO · Flow rate')
   await page.keyboard.press('Tab')
   await mapButton.focus()
@@ -259,22 +258,22 @@ const panel = bench(async (page, browser) => {
       .evaluate((el) => getComputedStyle(el).color),
     'rgb(137, 236, 161)',
   )
-  await inspector.evaluate((panel) => panel.style.removeProperty('--aqua'))
+  await explorer.evaluate((panel) => panel.style.removeProperty('--aqua'))
   assert.equal(await button('LFO A · Flow rate').count(), 0)
   await button('Map LFO · Flow rate').click()
-  await inspector.evaluate((panel) =>
+  await explorer.evaluate((panel) =>
     panel.addEventListener('map-lfo', ({ detail }) => (window.route = detail)),
   )
   await button('Sidechain · Flow rate').click()
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 16 })
-  await inspector.evaluate((panel) =>
+  await explorer.evaluate((panel) =>
     panel.addEventListener('route-amount', ({ detail }) => {
       window.amount = detail
-      panel.settings = { ...panel.settings, ...window.model.editMapping(panel.settings, detail) }
+      window.model.show(panel, { ...panel.settings, ...window.model.editMapping(panel.settings, detail) })
     }),
   )
   const channelA = button('LFO A · Flow rate')
-  const amount = inspector.getByLabel('LFO A amount · Flow rate', { exact: true })
+  const amount = explorer.getByLabel('LFO A amount · Flow rate', { exact: true })
   await channelA.hover()
   await page.mouse.down()
   await amount.waitFor()
@@ -289,38 +288,38 @@ const panel = bench(async (page, browser) => {
   assert.equal(await amount.inputValue(), '-100')
   await amount.press('ArrowRight')
   assert.equal(await page.evaluate(() => window.amount.amount), -0.99)
-  const mapRange = inspector.locator('route-range')
+  const mapRange = explorer.locator('route-range')
   await mapRange.getByRole('checkbox').check()
   assert.equal(await mapRange.getByLabel('Max', { exact: true }).inputValue(), '24')
   await mapRange.getByLabel('Min', { exact: true }).fill('3.125')
   await mapRange.getByLabel('Min', { exact: true }).press('Enter')
-  assert.equal(await inspector.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
+  assert.equal(await explorer.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
   const lower = mapRange.getByLabel('Min', { exact: true })
   await lower.fill('')
   await lower.press('Enter')
   assert.equal(await lower.inputValue(), '3.125')
-  assert.equal(await inspector.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
+  assert.equal(await explorer.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
   await mapRange.getByLabel('Curve', { exact: true }).fill('2.6')
   await mapRange.getByLabel('Curve', { exact: true }).press('Escape')
-  assert.equal(await inspector.evaluate((panel) => panel.settings.routeRanges.flow[1].curve), 1)
+  assert.equal(await explorer.evaluate((panel) => panel.settings.routeRanges.flow[1].curve), 1)
   await mapRange.getByRole('checkbox').uncheck()
-  assert.deepEqual(await inspector.evaluate((panel) => panel.settings.routeRanges), {})
+  assert.deepEqual(await explorer.evaluate((panel) => panel.settings.routeRanges), {})
   await amount.press('Enter')
   await channelA.click()
   assert.deepEqual(await page.evaluate(() => window.route), { key: 'flow', bit: 1 })
-  const exact = inspector.getByLabel('Exact value · Flow rate', { exact: true })
+  const exact = explorer.getByLabel('Exact value · Flow rate', { exact: true })
   await button('Edit value · Flow rate').click()
   await exact.fill('6.0375')
   await exact.press('Enter')
-  assert.equal(await inspector.evaluate((panel) => panel.settings.flow), 6.0375)
+  assert.equal(await explorer.evaluate((panel) => panel.settings.flow), 6.0375)
   await button('Edit value · Flow rate').click()
   assert.equal(await exact.inputValue(), '6.0375')
   await exact.fill('9')
   await exact.press('Escape')
-  assert.equal(await inspector.evaluate((panel) => panel.settings.flow), 6.0375)
+  assert.equal(await explorer.evaluate((panel) => panel.settings.flow), 6.0375)
   await button('Pin Flow rate').click()
   await find.fill('tempo')
-  const paths = await inspector
+  const paths = await explorer
     .locator('control-path')
     .evaluateAll((items) =>
       Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.querySelector('setting-jump').shadowRoot.textContent.trim()])),
@@ -328,12 +327,12 @@ const panel = bench(async (page, browser) => {
   assert.match(paths.audioTempo, /Apps › Орбита/)
   assert.match(paths.tempo, /Apps › LFO Studio/)
   await find.fill('mOoN styLe')
-  await inspector.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
+  await explorer.getByLabel('Moon style', { exact: true }).selectOption({ index: 1 })
   await button('Pin Moon style').click()
   await find.fill('anti-aliasing')
   await button('Pin Anti-aliasing · FXAA').click()
   await find.fill('zz-no-matches')
-  await inspector.getByText(/No settings found/).waitFor()
+  await explorer.getByText(/No settings found/).waitFor()
   await find.press('Escape')
   assert.equal(await find.inputValue(), '')
   // An app update can change a title or card order. Restore old stars by
@@ -342,7 +341,7 @@ const panel = bench(async (page, browser) => {
     localStorage.setItem('cascade.scene-stars.v1', JSON.stringify(['100% Electronica'])),
   )
   const star = async (active) => {
-    await inspector.evaluate((el) => {
+    await explorer.evaluate((el) => {
       el.style.visibility = 'hidden'
     })
     await page.evaluate(() => document.body.append(document.createElement('preset-browser')))
@@ -360,7 +359,7 @@ const panel = bench(async (page, browser) => {
       await first.click()
     }
     await panel.evaluate((el) => el.remove())
-    await inspector.evaluate((el) => el.style.removeProperty('visibility'))
+    await explorer.evaluate((el) => el.style.removeProperty('visibility'))
   }
   await star(false)
   await page.reload()
@@ -368,22 +367,22 @@ const panel = bench(async (page, browser) => {
   await star(true)
   await page.evaluate(() => localStorage.removeItem('cascade.scene-stars.v1'))
   console.log('Scene stars and renamed presets survived a full reload')
-  await button('Favorites').click()
+  await open('~favorites')
   await button('Unpin Flow rate').click()
   await button('Unpin Moon style').click()
   await button('Unpin Anti-aliasing · FXAA').click()
-  await inspector.getByText(/Pin a setting/).waitFor()
+  await explorer.getByText(/Pin a setting/).waitFor()
   await find.fill('LFO D · Attack')
   await button('Pin LFO D · Attack').click()
-  await button('World').click()
+  await open('World')
   assert.equal(await find.inputValue(), '')
-  await button('Quick').click()
+  await open('~scene')
   await mkdir('.cache', { recursive: true })
   await page.addStyleTag({ content: dress })
-  await inspector.screenshot({ path: '.cache/quick.png' })
+  await explorer.screenshot({ path: '.cache/explorer-scene.png' })
   assert.ok(
-    await inspector.evaluate((panel) =>
-      [...panel.shadowRoot.querySelectorAll('nav,.tools,article')].every(
+    await explorer.evaluate((panel) =>
+      [...panel.shadowRoot.querySelectorAll('.tools,.scroll')].every(
         (el) => el.scrollWidth <= el.clientWidth,
       ),
     ),
@@ -535,9 +534,8 @@ const darkroom = bench(async (page) => {
 })
 
 const macros = bench(async (page) => {
-  const inspector = page.locator('flow-inspector')
-  await checkParameterHints(page, inspector)
-  await exerciseMacros(inspector)
+  await checkParameterHints(page)
+  await exerciseMacros(page)
   await checkMacroLooks(page)
   await checkProbeHold(page)
   await (await import('./probe-browser.mjs')).checkProbeControls(page)
@@ -551,14 +549,15 @@ const color = bench(async (page, browser) => {
 
 let result
 const settings = bench(async (page) => {
-  const inspector = page.locator('flow-inspector')
-  const button = (name) => inspector.getByRole('button', { name, exact: true })
+  const { el: folders, open } = explorerRows(page)
   result = await page.evaluate(async () => {
     const seen = new Set(),
       mapped = new Set(),
       labels = new Set()
-    const inspector = document.querySelector('flow-inspector')
-    const root = inspector.shadowRoot
+    const explorer = document.querySelector('settings-explorer')
+    const show = (settings) => window.model.show(explorer, settings)
+    // The folder of Explorer that is read, and what it draws.
+    let folder = '', root
     const issues = []
     const locations = {}
     const hints = window.model.createHintReview()
@@ -578,9 +577,7 @@ const settings = bench(async (page) => {
       const color = window.model.colorLocation(key)
       if (color) return record(key, color)
       const path = []
-      let top = control
       for (let node = control; node && node !== root; node = node.parentNode ?? node.host) {
-        if (node.parentNode === root.querySelector('article')) top = node
         if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
         if (node.dataset?.panel) path.unshift(node.dataset.panel)
         if (node.localName === 'side-chain') {
@@ -603,17 +600,12 @@ const settings = bench(async (page) => {
           }
         }
       }
-      for (let el = top.previousElementSibling; el; el = el.previousElementSibling) {
-        if (!el.matches('.advanced')) continue
-        if (el.classList.contains('open')) path.unshift(el.dataset.group)
-        break
-      }
-      // Recipes list changed controls from any tab, not their home panels.
-      if (top.localName === 'scene-recipe') return
-      record(key, [inspector.tab, ...new Set(path)].join(' › '))
+      // This scene lists settings from any folder, not their home.
+      if (folder.startsWith('~')) return
+      record(key, [...new Set([...folder.split(' › '), ...path])].join(' › '))
     }
-    async function collect(start = root) {
-      await inspector.updateComplete
+    async function collect(start) {
+      await explorer.updateComplete
       // Traverse Lit panels at any depth. Strip controls, EQ sections and
       // recipe banks can all be composed without maintaining a tag list.
       const roots = [start]
@@ -724,15 +716,21 @@ const settings = bench(async (page) => {
         if (
           !select?.labels.length ||
           !select.getAttribute('aria-description') ||
-          select.value !== inspector.settings[field.field]
+          select.value !== explorer.settings[field.field]
         )
           issues.push(field.field)
         labels.add(field.label)
       }
     }
-    await inspector.updateComplete
+    /** Open a folder of Explorer and read the controls it draws. */
+    async function read(id) {
+      const drawn = await window.model.readFolder(explorer, id)
+      folder = id
+      for (root of drawn) await collect(root)
+    }
+    await explorer.updateComplete
     const bank = document.createElement('scene-macros')
-    bank.settings = bank.base = inspector.settings
+    bank.settings = bank.base = explorer.settings
     bank.compactSliders = true
     document.body.append(bank)
     await bank.updateComplete
@@ -743,8 +741,8 @@ const settings = bench(async (page) => {
     await bank.updateComplete
     await collect(bank.shadowRoot)
     bank.remove()
-    inspector.settings = {
-      ...inspector.settings,
+    show({
+      ...explorer.settings,
       riverEnabled: true,
       demo: 'Tunnel',
       demoMix: 0.5,
@@ -756,55 +754,32 @@ const settings = bench(async (page) => {
       glitch: 0.3,
       gradeFloor: 0,
       gradeCeiling: 8,
+    })
+    // Another choice brings these controls out.
+    const choices = {
+      'World › Power station': { region: 'Power station', citySluice: 0, cityBasin: 0, hallBays: 0, machineCut: 0 },
+      'Fluid › Flood memory': { floodEnabled: true, hardFloor: false },
+      'Fluid › Pressure & flight': { gasPressure: 100, liquid: 'Water', liquidMix: 0, freeze: 0 },
+      'Fluid › Pool & shoreline': { hardFloor: true, checkerBall: 1, checkerFloor: 1 },
+      'World › Checkerball & floor': { hardFloor: true, checkerBall: 1, checkerFloor: 1 },
+      'Fluid › Upstream river': { riverLinked: false },
     }
-    for (const nav of root.querySelectorAll('nav button')) {
-      nav.click()
-      await collect()
-      for (const button of root.querySelectorAll('.advanced')) {
-        button.click()
-        await collect()
-        if (inspector.expanded === 'Color studio') {
-          const studio = root.querySelector('color-studio')
-          for (const button of studio.shadowRoot.querySelectorAll('.targets button')) {
-            button.click()
-            await collect()
-          }
-        }
-        if (inspector.expanded === 'Power station') {
-          const prior = inspector.settings
-          inspector.settings = {
-            ...prior, region: 'Power station', citySluice: 0, cityBasin: 0, hallBays: 0, machineCut: 0,
-          }
-          await collect()
-          inspector.settings = prior
-        }
-        if (inspector.expanded === 'Flood memory') {
-          const prior = inspector.settings
-          inspector.settings = { ...prior, floodEnabled: true, hardFloor: false }
-          await collect()
-          inspector.settings = prior
-        }
-        if (inspector.expanded === 'Pressure & flight') {
-          const prior = inspector.settings
-          inspector.settings = { ...prior, gasPressure: 100, liquid: 'Water', liquidMix: 0, freeze: 0 }
-          await collect()
-          inspector.settings = prior
-        }
-        if (inspector.expanded === 'Pool & shoreline' || inspector.expanded === 'Checkerball & floor') {
-          const prior = inspector.settings
-          inspector.settings = { ...prior, hardFloor: true, checkerBall: 1, checkerFloor: 1 }
-          await collect()
-          inspector.settings = prior
-        }
-        if (inspector.expanded === 'Upstream river') {
-          inspector.settings = { ...inspector.settings, riverLinked: false }
-          await collect()
-          inspector.settings = { ...inspector.settings, riverLinked: true }
-        }
+    hints.inspect(explorer.shadowRoot)
+    await read('~scene')
+    for (const place of ['Fluid', 'World', 'Motion', 'Input', 'Mixer', 'Render']) {
+      // The controls between the folders come first.
+      const titles = window.model.folderPieces.get(place).filter((piece) => piece.place === place && piece.folder)
+      for (const id of [place, ...titles.map(({ folder }) => `${place} › ${folder}`)]) {
+        await read(id)
+        if (!choices[id]) continue
+        const prior = explorer.settings
+        show({ ...prior, ...choices[id] })
+        await read(id)
+        show(prior)
       }
     }
     const input = document.createElement('side-chain')
-    input.settings = inspector.settings
+    input.settings = explorer.settings
     const detector = new window.model.Sidechain(
       () => undefined,
       () => input.settings,
@@ -824,7 +799,7 @@ const settings = bench(async (page) => {
     input.remove()
     const mixer = document.createElement('sound-mixer')
     mixer.showAll = true
-    mixer.settings = { ...inspector.settings, audioWander: 10, audioArea: 30 }
+    mixer.settings = { ...explorer.settings, audioWander: 10, audioArea: 30 }
     // This pass enumerates every effect, including those absent from the first preset.
     const allEffects = Object.fromEntries(
       ['Master', ...window.model.channelIds].map((track) => [
@@ -927,12 +902,12 @@ const settings = bench(async (page) => {
     mixer.remove()
     for (const app of window.model.instrumentIds) {
       const view = document.createElement('instrument-view')
-      Object.assign(view, { app, standalone: ['campfire', 'dryft', 'foam'].includes(app), settings: inspector.settings, playing: false, audible: false })
+      Object.assign(view, { app, standalone: ['campfire', 'dryft', 'foam'].includes(app), settings: explorer.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
       if (app === 'gallium' || app === 'caldera') {
-        view.settings = { ...inspector.settings, liquid: 'Water', liquidMix: 100, liquidB: app === 'gallium' ? 'Liquid metal' : 'Magma' }
+        view.settings = { ...explorer.settings, liquid: 'Water', liquidMix: 100, liquidB: app === 'gallium' ? 'Liquid metal' : 'Magma' }
         await view.updateComplete
         await collect(view.shadowRoot)
       }
@@ -981,17 +956,17 @@ const settings = bench(async (page) => {
       }
       if (app === 'interface') {
         // The desktop-only effects include line pitch on striped title bars.
-        const saved = inspector.settings
+        const saved = explorer.settings
         view.settings = { ...saved, ...window.model.palette('Amiga Workbench') }
-        inspector.settings = view.settings
+        show(view.settings)
         await view.updateComplete
         await collect(view.shadowRoot)
-        inspector.settings = saved
+        show(saved)
       }
       if (app === 'lfo') {
         const rack = view.shadowRoot.querySelector('lfo-rack')
         view.settings = {
-          ...inspector.settings,
+          ...explorer.settings,
           envelopeA: true,
           envelopeB: true,
           envelopeC: true,
@@ -1043,7 +1018,7 @@ const settings = bench(async (page) => {
       }
       if (app === 'boulder') {
         // The scene inspected here has a river, where no boulder can stand.
-        view.settings = { ...inspector.settings, riverEnabled: false }
+        view.settings = { ...explorer.settings, riverEnabled: false }
         await view.updateComplete
         const studio = view.shadowRoot.querySelector('boulder-studio')
         await studio.updateComplete
@@ -1056,7 +1031,7 @@ const settings = bench(async (page) => {
         // The Apps panel's picture gets no pool feed. WebGPU can still work.
         if (/WebGPU/.test(shadowRoot.querySelector('pool-basin').message)) issues.push('RiPPLEZ preview blames WebGPU')
         // Ripple strength scales every wave, so at zero nothing else looks alive.
-        view.settings = { ...inspector.settings, ripple: 0 }
+        view.settings = { ...explorer.settings, ripple: 0 }
         await view.updateComplete
         await shadowRoot.host.updateComplete
         const alive = [...shadowRoot.querySelectorAll('.modules flow-slider')].filter(dial => !dial.closest('[data-idle]')).map(dial => dial.param)
@@ -1120,7 +1095,7 @@ const settings = bench(async (page) => {
         }
         // Each value stands alone in the console and brings its own mapping.
         for (const [orreryEnabled, orreryPhaseLock] of [[false, true], [true, true], [true, false]]) {
-          view.settings = { ...inspector.settings, orreryEnabled, orreryPhaseLock }
+          view.settings = { ...explorer.settings, orreryEnabled, orreryPhaseLock }
           await view.updateComplete
           await device.updateComplete
           for (const key of window.model.instruments.orrery.keys) {
@@ -1137,10 +1112,10 @@ const settings = bench(async (page) => {
         }
       }
       if (app === 'skybox') {
-        const saved = inspector.settings
+        const saved = explorer.settings
         for (const backdrop of ['Matrix rain', 'Red eclipse', 'Sunset clouds']) {
           view.settings = {
-            ...inspector.settings,
+            ...explorer.settings,
             backdrop,
             orreryEnabled: false,
             sunlight: 1,
@@ -1151,54 +1126,55 @@ const settings = bench(async (page) => {
             sundogs: 1,
             galaxyGain: 1,
           }
-          inspector.settings = view.settings
+          show(view.settings)
           await view.updateComplete
           await collect(view.shadowRoot)
         }
-        inspector.settings = saved
+        show(saved)
       }
       if (app === 'liquid') {
         // Rainbow film is local to an open oil inlet.
-        const saved = inspector.settings
-        view.settings = inspector.settings = { ...saved, liquid: 'Oil', liquidB: 'Water', liquidMix: 35, mixPattern: .9 }
+        const saved = explorer.settings
+        view.settings = { ...saved, liquid: 'Oil', liquidB: 'Water', liquidMix: 35, mixPattern: .9 }
+        show(view.settings)
         await view.updateComplete
         await collect(view.shadowRoot)
-        inspector.settings = saved
+        show(saved)
       }
       if (app === 'philter') {
         // Format controls appear once a video format is selected.
-        view.settings = { ...inspector.settings, look: 'Photorealistic', filter: 'CRT' }
+        view.settings = { ...explorer.settings, look: 'Photorealistic', filter: 'CRT' }
         await view.updateComplete
         await collect(view.shadowRoot)
       }
       if (app === 'textures') {
         // Capture mode-specific controls in their owning window.
-        const saved = inspector.settings
+        const saved = explorer.settings
         const editor = view.shadowRoot.querySelector('texture-studio')
         const modes = editor.shadowRoot.querySelector('face-picker').options.map(mode => mode.id)
         for (const look of modes) {
-          view.settings = inspector.settings = { ...saved, look }
+          view.settings = { ...saved, look }
+          show(view.settings)
           await view.updateComplete
           await collect(view.shadowRoot)
         }
-        inspector.settings = saved
+        show(saved)
       }
       view.remove()
     }
     for (const mode of ['through', 'zones']) {
       const sends = document.createElement('zone-sends')
-      Object.assign(sends, { mode, settings: inspector.settings })
+      Object.assign(sends, { mode, settings: explorer.settings })
       document.body.append(sends)
       await sends.updateComplete
       await collect(sends.shadowRoot)
       sends.remove()
     }
-    inspector.expanded = ''
     const grade = document.createElement('color-console')
     // Exercise conditional editors with their own sources present, then
     // test inactive-state guidance separately in color-browser.
     grade.settings = grade.base = {
-      ...inspector.settings,
+      ...explorer.settings,
       gradeMix: 95,
       neutralTint: 12,
       eqMix: 60,
@@ -1234,16 +1210,14 @@ const settings = bench(async (page) => {
       if (!(await grade.reveal(key))) issues.push('Jump to ' + key)
     }
     grade.remove()
-    for (const patch of [
-      { tab: 'Fluid', liquid: 'Magma' },
-      { tab: 'Fluid', liquid: 'Kool-Aid' },
-      { tab: 'World', space: 'Vortex' },
-      { tab: 'Render', filter: 'BBS ANSI', hdr: true },
+    for (const [id, patch] of [
+      ['Fluid', { liquid: 'Magma' }],
+      ['Fluid', { liquid: 'Kool-Aid' }],
+      ['World', { space: 'Vortex' }],
+      ['Render', { filter: 'BBS ANSI', hdr: true }],
     ]) {
-      const { tab, ...settings } = patch
-      inspector.tab = tab
-      inspector.settings = { ...inspector.settings, ...settings }
-      await collect()
+      show({ ...explorer.settings, ...patch })
+      await read(id)
     }
     return {
       issues,
@@ -1261,7 +1235,7 @@ const settings = bench(async (page) => {
     issues: [], empty: [], missing: [], missingRoutes: [],
   })
   const chooser = (label) => page.getByLabel(label, { exact: true })
-  // Re-enter the inspector from outside its shadow root for the delegated focus hint.
+  // Enter Explorer from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
   assert.equal(await chooser('Texture mode').count(), 0)
   await chooser('Shading view').scrollIntoViewIfNeeded()
@@ -1276,23 +1250,24 @@ const settings = bench(async (page) => {
   assert.equal(await chooser('Filter').count(), 0)
   await page.evaluate(() => {
     const view = document.createElement('instrument-view')
-    const source = document.querySelector('flow-inspector')
+    const source = document.querySelector('settings-explorer')
     Object.assign(view, { app: 'interface', settings: source.settings, playing: false, audible: false })
     view.addEventListener('tune', (e) => {
-      source.settings = view.settings = window.model.applyPatch(view.settings, e.detail)
+      view.settings = window.model.applyPatch(view.settings, e.detail)
+      window.model.show(source, view.settings)
     })
     document.body.append(view)
   })
   await chooser('Text mode').selectOption('PlayStation')
   await chooser('Window theme').selectOption('Aero glass')
   await page.evaluate(() => document.querySelector('instrument-view')?.remove())
-  await button('Motion').click()
-  assert.equal(await inspector.getByRole('button', { name: /GR1PH4ND/ }).count(), 0)
-  await button('Fluid').click()
-  assert.equal(await inspector.getByRole('button', { name: /Chroma Flow|Liquid Love|Walker House/ }).count(), 0)
-  await button('Render').click()
-  assert.equal(await inspector.getByRole('button', { name: 'Glitch & bash' }).count(), 0)
-  assert.equal(await inspector.getByRole('button', { name: 'Bash image' }).count(), 0)
+  await open('Motion')
+  assert.equal(await folders.getByRole('button', { name: /GR1PH4ND/ }).count(), 0)
+  await open('Fluid')
+  assert.equal(await folders.getByRole('button', { name: /Chroma Flow|Liquid Love|Walker House/ }).count(), 0)
+  await open('Render')
+  assert.equal(await folders.getByRole('button', { name: 'Glitch & bash' }).count(), 0)
+  assert.equal(await folders.getByRole('button', { name: 'Bash image' }).count(), 0)
   await (await import('./settings-elements.mjs')).checkSettingsElements(page)
 })
 
@@ -1615,6 +1590,7 @@ const equations = bench(async (page) => {
   assert.equal(await cards.count(), 0)
   await library.getByText('Show all scenes').click()
   assert.equal(await tags.locator('.saved').getAttribute('aria-pressed'), 'false')
+  await (await import('./scene-ratings-device.mjs')).checkRatings(page, library)
   await extra.click()
   await facets.getByRole('tab', { name: 'Character' }).press('ArrowRight')
   assert.equal(await facets.getByRole('tab', { name: 'Material' }).getAttribute('aria-selected'), 'true')

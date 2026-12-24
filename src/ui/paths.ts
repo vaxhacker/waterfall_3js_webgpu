@@ -17,8 +17,8 @@ const primary: Partial<Record<Field, string>> = {
   sugar: 'Fluid › Kool-Aid',
   warp: 'World › Vortex',
 }
-/** Simulation shows a control for it. An app can own it as well. */
-export const inSimulation = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(index.get(key) ?? '')
+/** A folder of the scene in Explorer has a control for it. An app can own it as well. */
+export const inExplorer = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(index.get(key) ?? '')
 export function pathFor(key: Field, scene?: Settings) {
   const app = instrumentFor(key, scene)
   if (app) return `Apps › ${instruments[app].title}`
@@ -27,7 +27,7 @@ export function pathFor(key: Field, scene?: Settings) {
   if (effect) return index.get(effect) ?? 'Render'
   const audio = mixerPath(key)
   if (audio) return audio
-  return primary[key] ?? index.get(key)?.replace('Color › Zones', 'Color › Materials') ?? 'Simulation'
+  return primary[key] ?? index.get(key)?.replace('Color › Zones', 'Color › Materials') ?? 'Explorer'
 }
 
 const windows = ['Input', 'Mixer', 'Color', 'Macros', 'Apps']
@@ -56,8 +56,8 @@ export function inspectorPath(key: Field, linked: boolean) {
 // A folder such as Spray & droplets may hold only settings that live elsewhere.
 const sections = new Set([...Object.keys(settingLocations), ...Object.values(otherLocations).flat()])
 
-// Only the four tabs with expandable groups use the second path segment
-// as a section button. A prerequisite such as “Fluid › Kool-Aid” is just a hint.
+// Only the four places with folders use the second path segment as the name
+// of one. A prerequisite such as “Fluid › Kool-Aid” is just a hint.
 export function inspectorGroup(path: string) {
   const [tab, group] = path.split(' › ')
   if (!group || !sections.has(path)) return

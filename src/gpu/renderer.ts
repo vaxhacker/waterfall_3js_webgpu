@@ -539,6 +539,11 @@ export class Renderer {
   compileScene(s: Settings) {
     return this.p.gather(() => this.hint(s, false))
   }
+  /** Compile one effect that a scene lacks, while another plays. Gives nothing
+   * once the scene has them all. */
+  compileAhead(s: Settings) {
+    return this.p.lookAhead(() => this.hint(s, false))
+  }
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.
   prepareWaterReveal(s: Settings) {
@@ -554,10 +559,11 @@ export class Renderer {
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
-    this.hint(s, false)
-    // A mask on screen or a mix can ask for more than the settings do.
-    if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
-    return this.p.settled()
+    return this.p.ready(() => {
+      this.hint(s, false)
+      // A mask on screen or a mix can ask for more than the settings do.
+      if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
+    })
   }
   private get hasArchitecture() {
     return this.architecture.start < this.architecture.end
@@ -642,7 +648,7 @@ export class Renderer {
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
-      LocalReflection.warm(this.device, p.inTurn)
+      p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
@@ -922,20 +928,14 @@ export class Renderer {
   paintPalms(screen: PalmMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    screen.deferred = !this.looks.shows('palm window', true, '', false, () => {
-      p.warm('grove')
-      return p.settled()
-    })
+    screen.deferred = !this.looks.shows('palm window', true, '', false, () => p.ready(() => p.warm('grove')))
     if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.grove }, force)
   }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => {
-      p.warm('poppies')
-      return p.settled()
-    })
+    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warm('poppies')))
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }

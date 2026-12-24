@@ -4097,6 +4097,20 @@ export function preset(index: number, current: Settings = defaults): Settings {
   return populatePreset({ ...defaults }, index, current)
 }
 
+const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
+/** Every scene, from this one on, by how long its effects compile. Falls that
+ * strike rock or follow a real one take seconds. */
+export function scenesToPrepare(from: number) {
+  const slow: number[] = [], quick: number[] = []
+  for (let i = 0; i < presets.length; i++) {
+    const scene = (from + i) % presets.length
+    const { options } = presets[scene]!
+    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0)
+    ;(heavy ? slow : quick).push(scene)
+  }
+  return { slow, quick }
+}
+
 export function resolution(size: Settings['size'], width: number, height: number, limit: number) {
   const target = [0, 1920, 3840, 7680, 15360][sizes.indexOf(size)] ?? 0
   const longest = Math.max(width, height, 1)

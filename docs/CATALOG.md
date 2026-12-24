@@ -84,12 +84,13 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Water Clocks In](https://thewaterfall.co/#t=1y78px1) | 2 min 43 s | 11 | Flood by Appointment | Each Skip a Lantern |
 | [Colourfast](https://thewaterfall.co/#t=bin093) | 2 min 50 s | 12 | One Red Stitch | One Red Stitch |
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
+| [The Night the Sun Went Missing](https://thewaterfall.co/#t=puh7jv) | 3 min 25 s | 12 | All the Gold Ran Out | Flowers for the Blue One |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 513 scenes across 78 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 519 scenes across 79 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -993,3 +994,14 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | 511 | [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | Water | Ultra photorealistic | Rain falls on an amber canal. For one bar in every eight, somebody opens the club door. |
 | 512 | [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | Water | Ultra photorealistic | A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open. |
 | 513 | [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) | Water | Ultra photorealistic | The lamp turns in time and a beam crosses the city once a bar. A horn answers every eight. |
+
+### The Night the Sun Went Missing
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 514 | [All the Gold Ran Out](https://thewaterfall.co/#p=1egbvmy) | Liquid metal | Ultra photorealistic | The sun has gone black, and what was in it is pouring over the cliff. The lake at the bottom is already full. |
+| 515 | [The Night Has a Plug](https://thewaterfall.co/#p=vg53rv) | Water | Ultra photorealistic | Somebody pulled it. The stars go round once more, and the fish go round with them. |
+| 516 | [The Ice Won’t Give It Back](https://thewaterfall.co/#p=xd7np3) | Water | Ultra photorealistic | The whole river froze around it in one night. It is still warm in there, and it is still beating. |
+| 517 | [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) | Water | Ultra photorealistic | The lake is on the ceiling and the river falls up into it. Hold on to something before you look down. |
+| 518 | [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) | Water | Ultra photorealistic | They think it is one of them, a big one, who came in with the tide and never says a word. |
+| 519 | [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) | Water | Ultra photorealistic | Nobody planted them. They turn to the planet all night, and in the morning they have to choose. |

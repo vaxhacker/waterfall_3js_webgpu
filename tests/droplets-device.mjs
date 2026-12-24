@@ -338,7 +338,7 @@ async function checkDropletTouch(browser, bundle) {
     const origin = 'https://cascade.test/'
     await page.route(origin, route => route.fulfill({
       contentType: 'text/html',
-      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style><flow-inspector hidden></flow-inspector>',
+      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style>',
     }))
     await page.goto(origin)
     await page.addScriptTag({ content: bundle })
