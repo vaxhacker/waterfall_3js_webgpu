@@ -119,6 +119,7 @@ const { outputFiles } = await build({
       export { ScriptureStudio } from './src/ui/scripture-studio'
       export { Wf2080Studio } from './src/ui/wf2080-studio'
       export { difference } from './src/sim/edit-history'
+      export { SideChain } from './src/ui/sidechain'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -149,7 +150,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -2037,6 +2038,39 @@ test('Ctrl+Z works on a color swatch, and is left to a field that takes text', (
     made.press((shell) => shell.historyKey(undoKey(field), field))
     assert.equal(made.lab.settings.mist, undone ? m.preset(20).mist : 77, type)
   }
+})
+test('Ctrl+Z in the Input window undoes in the whole app once nothing of its own is left', (t) => {
+  elements(t)
+  const made = recorded()
+  const { shell, lab } = made
+  const { mist, flow } = m.preset(20)
+  const side = new SideChain()
+  side.chain = lab.chain
+  side.tune = (detail) => made.tune(detail)
+  /** The window looks at the key first, then the page. */
+  const key = (more) => {
+    let on = true
+    const button = {}, event = undoKey(button, { stopPropagation() { on = false }, ...more })
+    side.keys(event)
+    if (on) made.press(() => shell.historyKey(event, button))
+  }
+  made.tune({ mist: 77 })
+  key()
+  assert.equal(lab.settings.mist, mist)
+  // An edit of its own comes first, whatever was changed elsewhere since.
+  side.editor.history.remember('Flow rate', lab.settings, { flow: 9 })
+  made.tune({ flow: 9 })
+  made.tune({ mist: 60 })
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60])
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'pressed again it never turns that round')
+  key({ shiftKey: true })
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 60])
+  key()
+  made.tune({ mist: 50 })
+  key()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, flow, 60], 'and then the newest change elsewhere')
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {

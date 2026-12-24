@@ -33,6 +33,8 @@ export abstract class RouteEditor extends SettingsPanel {
   protected chain?: Sidechain
   protected editor = editorState()
   private applying = false
+  /** What the last undo or redo here left on screen. */
+  private restored?: Settings
   protected get targets() { return this.renderRoot.querySelector<InputTargets>('input-targets') }
   protected get editName() { return 'Sens0R' }
   protected get previewOnly() { return false }
@@ -99,7 +101,10 @@ export abstract class RouteEditor extends SettingsPanel {
   }
   private restore(redo: boolean) {
     const patch = this.editor.history.restore(this.base, redo)
-    if (patch) this.write(patch)
+    if (patch) {
+      this.write(patch)
+      this.restored = this.base
+    }
     this.requestUpdate()
   }
   private keys = (e: KeyboardEvent) => {
@@ -111,8 +116,13 @@ export abstract class RouteEditor extends SettingsPanel {
         if (!this.targets?.editing) return
         void this.targets.back()
       }
-    } else if ((e.ctrlKey || e.metaKey) && /^(z|y)$/i.test(e.key)) this.restore(e.shiftKey || e.key.toLowerCase() === 'y')
-    else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
+    } else if ((e.ctrlKey || e.metaKey) && /^(z|y)$/i.test(e.key)) {
+      const redo = e.shiftKey || e.key.toLowerCase() === 'y'
+      // With nothing to restore here the key is for the whole app. Right after
+      // the last restore it is not, as that would turn the change round again.
+      if (!this.editor.history[redo ? 'redo' : 'undo'] && this.base !== this.restored) return
+      this.restore(redo)
+    } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
       e.stopPropagation()
       return
     } else return
