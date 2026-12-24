@@ -26,8 +26,9 @@ type Row = { key: string; level: number; folder: AppFolder; part?: AppPart | und
 const storageKey = 'waterfallsim.app-stars.v1'
 /** Shown until the first star. */
 const starters: readonly AppId[] = ['designer', 'boulder', 'forecast', 'orbit', 'color', 'agate', 'mixer', 'timeline']
-/** Two rows of favorites. */
-const places = 8
+/** The rows there are with the fullest folder open. */
+const most = appFolders.length + Math.max(...appFolders.map(({ parts }) =>
+  (parts[0]!.label ? parts.length : 0) + Math.max(...parts.map(({ ids }) => ids.length))))
 const folderKey = (folder: AppFolder, part?: AppPart) =>
   ['folder', appFolders.indexOf(folder), part ? folder.parts.indexOf(part) : ''].join('-')
 const lookKey = (look?: AppLook) => !look ? '' : 'app' in look ? 'app-' + look.app : folderKey(look.folder, look.part)
@@ -68,6 +69,8 @@ export class AppFinder extends LitElement {
   /** Room for favorites, kept until the menu closes, so taking the first star does not move the folders. */
   private room = 0
   private pointer = ''
+  private readonly low = matchMedia('(max-height: 800px)')
+  private readonly size = new ResizeObserver(() => this.fit())
 
   constructor() {
     super()
@@ -79,11 +82,14 @@ export class AppFinder extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
+    this.low.addEventListener('change', this.resized)
     // Open where the last visit ended.
     this.locate()
   }
   override disconnectedCallback() {
     clearTimeout(this.delay)
+    this.low.removeEventListener('change', this.resized)
+    this.size.disconnect()
     super.disconnectedCallback()
   }
   protected override shouldUpdate(changes: PropertyValues) {
@@ -101,6 +107,33 @@ export class AppFinder extends LitElement {
   }
   protected override firstUpdated() {
     this.reveal()
+  }
+  protected override updated(changes: PropertyValues) {
+    if (!changes.has('query')) return
+    this.size.disconnect()
+    for (const el of this.renderRoot.querySelectorAll('.tree, .pins')) this.size.observe(el)
+  }
+  /** Two rows of favorites, or one in a low window. */
+  private get places() {
+    return this.low.matches ? 4 : 8
+  }
+  private resized = () => {
+    this.room = 0
+    this.requestUpdate()
+  }
+  /** Rows just low enough that the fullest folder opens without scrolling.
+   * They stay the same for every folder, so nothing moves under the pointer. */
+  private fit() {
+    const tree = this.renderRoot.querySelector<HTMLElement>('.tree')
+    if (!tree || this.query.trim() || this.every) return
+    const across = (el: Element, ...sides: ('paddingTop' | 'paddingBottom' | 'marginTop' | 'marginBottom')[]) => {
+      const style = getComputedStyle(el)
+      return sides.reduce((sum, side) => sum + parseFloat(style[side]), 0)
+    }
+    let room = tree.clientHeight - across(tree, 'paddingTop', 'paddingBottom')
+    for (const el of tree.children as HTMLCollectionOf<HTMLElement>)
+      room -= el.id === 'choices' ? across(el, 'paddingTop', 'paddingBottom') : el.offsetHeight + across(el, 'marginTop', 'marginBottom')
+    this.style.setProperty('--fit', `${Math.max(18, Math.floor(room / most))}px`)
   }
   private get input() {
     return this.renderRoot.querySelector('input')!
@@ -294,7 +327,8 @@ export class AppFinder extends LitElement {
     </div>`
   }
   private pins() {
-    const all = this.stars.size ? [...this.stars] : starters
+    const { places } = this
+    const all = this.stars.size ? [...this.stars] : starters.slice(0, places)
     const long = all.length > places
     const ids = long && !this.every ? all.slice(0, places - 1) : all
     const used = Math.min(places, ids.length + (long ? 1 : 0))
