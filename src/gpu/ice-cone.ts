@@ -1,14 +1,15 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
 import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
-import { slideFront, slideKeys, slides, slideShape } from '../sim/rock-slide'
+import { lakeCliffTerrain } from '../sim/lake-cliff'
+import { slideFront, slideShape } from '../sim/rock-slide'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
 import { sheetWind } from '../sim/decompression'
 import { riverFlow } from '../sim/discharge'
 import { authoredSettings, type Settings } from '../sim/settings'
-import { lakeLand, landSettings } from './lake-cliff'
+import { cliffKey, lakeLand, landSettings } from './lake-cliff'
 import { thinPond } from './pond'
 
 /** One closed icicle for every size: a point at either end and rings between.
@@ -84,6 +85,7 @@ export class IceConeDraw {
   private edges: RockEdge[] | undefined
   private ledges: RockEdge[] | undefined
   private slide = ''
+  private shore = ''
   /** Changes with the ice, so the sun redraws its shadow. */
   revision = 0
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
@@ -132,10 +134,13 @@ export class IceConeDraw {
     ])
     this.device.queue.writeBuffer(this.frame, 0, frame)
     // A slide stands in front of the cliff, so both decide where icicles hang.
-    const face = terrain.face ?? terrain.behind, slide = slides(ice) ? slideKeys.map((key) => ice[key]).join() : ''
-    if (face !== this.face || slide !== this.slide) {
+    // With a river the land keeps no raster of its rock, so a lake cliff goes by its settings.
+    const face = terrain.face ?? terrain.behind, slide = slideShape(ice)
+    const shore = lakeLand(ice) ? [...cliffKey(ice), ...lakeCliffTerrain.map((key) => ice[key]), ice.terrainSeed].join() : ''
+    if (face !== this.face || slide !== this.slide || shore !== this.shore) {
       this.face = face
       this.slide = slide
+      this.shore = shore
       this.edges = this.ledges = undefined
       this.grown = ''
     }

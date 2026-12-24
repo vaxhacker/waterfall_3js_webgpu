@@ -103,9 +103,11 @@ export class SettingGlides implements ReactiveController {
     const before = this.place.settings()
     const patch: Partial<Record<Parameter, number>> = {}
     const done: Parameter[] = []
+    let lost = false
     for (const [key, { from, to, start, seconds, left }] of this.moves) {
       if (before[key] !== left) {
         this.moves.delete(key)
+        lost = true
         continue
       }
       const t = Math.min(1, Math.max(0, (now - start) / (seconds * 1000)))
@@ -114,6 +116,7 @@ export class SettingGlides implements ReactiveController {
       if (value !== left) patch[key] = value
       if (t === 1) done.push(key)
     }
+    if (lost) this.place.goOn(false, this.moves.keys())
     if (Object.keys(patch).length) {
       this.place.goOn(!this.under, this.moves.keys())
       this.under = true

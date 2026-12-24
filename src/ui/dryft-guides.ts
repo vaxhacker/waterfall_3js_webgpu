@@ -3,7 +3,7 @@ import type { Family } from '../sim/mote-air'
 import { inPicture, type PictureCamera, type SceneCrop } from '../sim/scene-crop'
 import { intoCrop, levelHit, outOfCrop, pictureRight, uprightHit } from '../sim/picture-ray'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { type ChamberAir, markedAge, mistClimb, mistTravel } from './dryft-air'
+import { type ChamberAir, markedAge, mistClimb, mistReach } from './dryft-air'
 import { deskLayer, type DeskPage, type DeskView } from './dryft-desk'
 import { travel } from './setting-step'
 
@@ -150,7 +150,7 @@ export function readGuides({ camera, crop, width, height, settings, live, air, v
     }
     if (foot && shown && shown.page > 0) page && scale('mist', 'plume', page, foot)
     else if (foot && right) {
-      const { width: wide, height: tall } = air.plume(), climb = mistClimb(live), reach = mistTravel(markedAge)
+      const { width: wide, height: tall } = air.plume(), climb = mistClimb(live), reach = mistReach(live)
       const end = (side: number) => show(site.x + side * right.x * wide / 2, tall, site.z + side * right.z * wide / 2)
       const inside = (spot?: Spot) => !!spot && spot.x > 20 && spot.x < width - 20
       const side = inside(end(phone ? -1 : 1)) || !inside(end(phone ? 1 : -1)) ? (phone ? -1 : 1) : phone ? 1 : -1

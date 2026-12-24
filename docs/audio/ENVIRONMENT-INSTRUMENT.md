@@ -16,7 +16,7 @@ Start each from a fresh **Hidden Sanctuary**, High quality, 1× time, no input c
 
 **Routing today.** On a destination slider open its waveform control, then hold the pink dot or focus it and press **↓**. An ordinary click toggles the connection. Choose the full name under **Scene · follow** or **Scene · trigger**. Set the signed amount. Editing connects it. Use relative amounts with **Map range** off unless a range is given. For ranges here use **+100%**, **Scale 1**, **Curve 1**. LFOs A–D can still modulate the same dial, but each dial has only one pink source.
 
-**Shared detector.** Under **Sound → Audio input & sidechain → Scene followers & triggers**, start with Scene depth 100%, Scene trim 0 dB, Follower attack 18 ms, Follower release 225 ms, Scene threshold −18 dB, Retrigger delay 105 ms and Trigger decay 320 ms. Each recipe lists its exceptions. These settings affect all ten scene sensors. Each sensor keeps its own timer. There is no need to connect Water or request a microphone.
+**Shared detector.** In **Apps → Sens0R**, start with Scene depth 100%, Scene trim 0 dB, Follower attack 18 ms, Follower release 225 ms, Scene threshold −18 dB, Retrigger delay 105 ms and Trigger decay 320 ms. Each recipe lists its exceptions. These settings affect all ten scene sensors. Each sensor keeps its own timer. There is no need to connect Water or request a microphone.
 
 ### 1. Skip a bass line
 

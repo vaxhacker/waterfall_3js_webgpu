@@ -10,9 +10,10 @@ import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { channels, lettering, lfoDials } from './setting-options'
+import { copySettings } from './frames'
 import { turnIce } from './ice-cone'
 import { patternPicks } from './pattern-picks'
-import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
+import { controls, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
   Match: 'Align a pair of details before cutting or dissolving. Choose the lip, the impact or a point from Probe.',
@@ -50,8 +51,11 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 // ridges and threads in the water, of its bright patches, and of the bubbles in
 // syrup. They are drawn as far down as the water has fallen since the scene
 // began, in units of this scale. Moving it would move all of them past in a rush,
-// faster the longer the scene was open.
-const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble'])
+// faster the longer the scene was open. The sky, the planet, its clouds and its
+// moon have turned by their rates times that same time, and so has the clock of
+// the orrery.
+const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble', 'skyDrift', 'orbitSpeed', 'moonSpeed', 'rotation',
+  'cloudSpeed', 'orreryRate', 'orrerySpin'])
 const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
 const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
@@ -285,6 +289,8 @@ interface Passage {
   blend: boolean
   authored?: Settings
   wearing?: Wearing
+  /** Dials of an LFO that someone changed. A blend leaves these alone. */
+  stays: Set<Parameter>
 }
 /** What someone holds goes along into another scene as it is now. Returns
  * nothing if all of these have it there already. */
@@ -334,9 +340,15 @@ export class SlideTrack {
     const p = this.passage
     if (!p) return
     if (p.swapped) this.put(p, {}, change)
-    else this.put(p, change, Object.fromEntries(Object.entries(change)
-      .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
+    else {
+      this.stay(p, Object.keys(change))
+      this.put(p, change, Object.fromEntries(Object.entries(change)
+        .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
+    }
     return p.blend ? undefined : p.swapped ? p.to : p.from
+  }
+  private stay(p: Passage, taken: Iterable<string>) {
+    if (p.blend) for (const key of taken) if (oscillators.has(key)) p.stays.add(key as Parameter)
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
     // An edit that moved the oscillators' clock starts their feedback again.
@@ -396,6 +408,7 @@ export class SlideTrack {
       next,
       swapped: false,
       blend: isBlend(mode),
+      stays: new Set(),
     }
     const pass = this.passage
     const time = this.elapsed - options.hold
@@ -404,6 +417,7 @@ export class SlideTrack {
     const swap = (blending ? complete : incoming) && !pass.swapped
     const keep = held && !pass.swapped && (blending || swap) ? carried(held, settings, pass.from, pass.to) : undefined
     if (keep) this.put(pass, keep, keep)
+    if (held && !pass.swapped) this.stay(pass, held)
     if (swap) pass.swapped = true
     if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)
@@ -413,6 +427,8 @@ export class SlideTrack {
       : incoming
         ? pass.to
         : pass.from
+    if (state !== pass.from && state !== pass.to)
+      for (const key of pass.stays) Object.assign(state, { [key]: pass.from[key] })
     if (complete) this.finish()
     return {
       shape: pass.shape,

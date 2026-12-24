@@ -1,4 +1,5 @@
-import { copySettings, detail, draftFrame, isFrame, resolution, type Settings } from './settings'
+import { copySettings, draftFrame, isFrame } from './frames'
+import { detail, resolution, type Settings } from './settings'
 import { frameTargets, type FrameTarget } from './performance'
 
 export const maxEdges = [0, 640, 960, 1280, 1600, 1920, 2560, 3840, 7680] as const
@@ -163,13 +164,6 @@ export function laptopStart(s: DeviceLimits, mode: string | null = null) {
     shadows: profile.shadows && s.shadows,
     edge: s.edge && s.edge < profile.edge ? s.edge : profile.edge,
   })
-}
-
-export function sceneSize(width: number, height: number, percent: DeviceLimits['renderScale']) {
-  return {
-    width: Math.max(1, Math.round((width * percent) / 100)),
-    height: Math.max(1, Math.round((height * percent) / 100)),
-  }
 }
 
 export function frameSize(

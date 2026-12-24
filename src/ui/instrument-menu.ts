@@ -55,6 +55,7 @@ export class InstrumentMenu extends LitElement {
     timelineOpen: { type: Boolean },
     mixerOpen: { type: Boolean },
     inputOpen: { type: Boolean },
+    widgetOpen: { type: Boolean },
     preview: { attribute: false },
     shown: { state: true },
     expanded: { type: Boolean, reflect: true },
@@ -72,6 +73,7 @@ export class InstrumentMenu extends LitElement {
   declare timelineOpen?: boolean
   declare mixerOpen?: boolean
   declare inputOpen?: boolean
+  declare widgetOpen?: boolean
   declare open?: ReadonlySet<AppId>
   declare private expanded: boolean
   declare private stars: ReadonlySet<AppId>
@@ -308,7 +310,7 @@ export class InstrumentMenu extends LitElement {
   }
   private row(id: AppId) {
     const active = this.results.ids[this.current] === id
-    const shown = id === 'color' || id === 'timeline' || id === 'mixer' || id === 'input'
+    const shown = id === 'color' || id === 'timeline' || id === 'mixer' || id === 'input' || id === 'widget'
       ? this[`${id}Open`] : this.open?.has(id)
     const bus = appBus(id)
     const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''

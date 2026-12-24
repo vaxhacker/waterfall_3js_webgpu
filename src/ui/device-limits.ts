@@ -12,7 +12,7 @@ import {
 } from '../sim/device-budget'
 import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import controls from './styles/performance-controls.css'
 import style from './styles/device-limits.css'

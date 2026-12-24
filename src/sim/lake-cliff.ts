@@ -1,7 +1,13 @@
+/**
+ * The sandstone shore of the Lake cliff formation: its settings, its shape and
+ * the numbers its shader reads.
+ */
 import { defineDials } from './dials'
+import { machineExcavated } from './machines'
 import { rockNoise, rockOut, type RockProfile } from './rock-profile'
 import { beforeCrest, crestAt, riverSection, riverShoulder, shaped, shift, wideHalf } from './river-line'
 import { slideFront, slides } from './rock-slide'
+import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
@@ -30,8 +36,16 @@ export const lakeCliff = defineDials({
 export const lakeCliffTerrain = [
   'cliffBelly', 'cliffShore', 'cliffCap', 'cliffLedges', 'cliffCaves', 'cliffShallows',
 ] as const satisfies readonly (keyof typeof lakeCliff.defaults)[]
+export const cliffSettings = settingGroup({
+  lock: 'Landscape',
+  dials: lakeCliff,
+  ground: lakeCliffTerrain,
+  words: 'sandstone lake shore headland',
+})
 
 export const hasLakeCliff = (s: Pick<Settings, 'region'>) => s.region === 'Lake cliff'
+/** False where a city or a machine has taken the land away. */
+export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
 
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t

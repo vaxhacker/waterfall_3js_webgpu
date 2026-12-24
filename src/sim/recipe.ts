@@ -2,7 +2,8 @@ import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
-import { controls, defaults, draftFrame, palette, withLiquid, type Settings, type Parameter } from './settings'
+import { draftFrame } from './frames'
+import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
  * With a route present a drum or grain pattern could be driving the image.

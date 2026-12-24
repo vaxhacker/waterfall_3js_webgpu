@@ -24,6 +24,8 @@ export async function checkHistory(page, picture = async () => {}) {
   const between = () => app.evaluate((el) => { el.edits.gesture.serial++ })
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.ready)
   await settle()
+  // The sheet draws only the lines in view. What ran before must not fill it.
+  await app.evaluate((el) => el.edits.clear())
   const start = await now()
 
   // A drag on a slider is one step, however many values it passes.
@@ -98,7 +100,12 @@ export async function checkHistory(page, picture = async () => {}) {
   await settle()
   const pair = await app.evaluate((el) => ['A', 'B'].map((side) => el.lab.crossfader.slot(side).index))
   const side = () => app.evaluate((el) => el.lab.crossfader.side)
-  await app.evaluate((el) => el.lab.crossfader.seek(1))
+  // The mix stays with A until the land of B is there, as it does for the fader.
+  await app.evaluate((el) => { el.lab.crossfader.seek(1); el.syncMix() })
+  await page.waitForFunction(() => {
+    const { crossfader } = document.querySelector('cascade-lab').lab
+    return crossfader.side === 'B' && !crossfader.moving
+  })
   assert.equal(await side(), 'B')
   const opened = await now()
   assert.deepEqual([opened.kind, opened.back], ['open', undefined], 'B starts with nothing to undo')

@@ -14,7 +14,7 @@ export type Landing = boolean | string
 
 const others = '[data-setting], flow-slider, flow-select'
 /** The control someone sees around an input: its dial, name and readout. */
-function wholeControl(found: HTMLElement, field: Field): HTMLElement {
+export function wholeControl(found: HTMLElement, field: Field): HTMLElement {
   const item = found.closest<HTMLElement>(`[data-setting="${field}"]`) ?? found
   const root = item.getRootNode()
   if (root instanceof ShadowRoot) {
@@ -38,6 +38,19 @@ function wholeControl(found: HTMLElement, field: Field): HTMLElement {
 function idleEcho(field: Field, s?: Settings) {
   if (!s || applies(field as Parameter, s)) return
   return s.audioPanFordTail < .5 ? `Echo type is ${tails[0]}` : `Echo repeat timing is ${s.audioPanFordSync < .5 ? 'Seconds' : 'Beats'}`
+}
+
+/** Whether a panel has a control for a setting now, at any depth. */
+export async function drawsSetting(panel: LitElement, field: Field): Promise<boolean> {
+  await panel.updateComplete
+  const root = panel.shadowRoot
+  if (!root) return false
+  if (root.querySelector(`[data-setting="${field}"]`)) return true
+  for (const el of root.querySelectorAll<LitElement & { param?: string; field?: string }>('*')) {
+    if ((el.matches('flow-slider, water-fader') && el.param === field) || (el.localName === 'flow-select' && el.field === field)) return true
+    if (el.shadowRoot && el.localName !== 'flow-slider' && (await drawsSetting(el, field))) return true
+  }
+  return false
 }
 
 /** Follow a setting through a panel's nested Lit controls. This is only

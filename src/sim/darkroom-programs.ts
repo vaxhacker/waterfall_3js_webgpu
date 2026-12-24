@@ -3,7 +3,7 @@ import { followKey, sendKey } from './zone-effects'
 import { zones } from './zones'
 
 const dials = [
-  'filmMix', 'iso', 'exposure', 'contrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate',
+  'filmMix', 'iso', 'exposure', 'contrast', 'localContrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate',
 ] as const satisfies readonly Parameter[]
 export type DarkroomDial = typeof dials[number]
 export const darkroomKeys = [
@@ -27,7 +27,7 @@ export function loadStock(s: Settings, stock: Settings['stock']): Partial<Settin
 type Print = Pick<Settings, DarkroomDial | 'stock' | 'filmBypass' | 'filmWet'>
 const clear: Print = {
   stock: 'Neutral', filmBypass: false, filmMix: 1, filmWet: 100, iso: 100, exposure: defaults.exposure,
-  contrast: 1, halation: 0, grain: 0, grainSize: 1.2, grainColor: 0.12, filmRate: 24,
+  contrast: 1, localContrast: 0, halation: 0, grain: 0, grainSize: 1.2, grainColor: 0.12, filmRate: 24,
 }
 export const darkroomPrograms = {
   'Clear base': clear,

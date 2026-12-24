@@ -108,6 +108,8 @@ const { outputFiles } = await build({
       export { eventLog } from './src/sim/event-log'
       export { fieldKey } from './src/gpu/field'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
+      export { InstrumentMenu } from './src/ui/instrument-menu'
+      export { soundPrograms } from './src/ui/mix-programs'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -136,7 +138,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1160,6 +1162,21 @@ test('a tour chosen on the way back to the first scene waits for another round',
   assert.deepEqual(paused.now, ['Short', 0, 'Long'])
 })
 
+test('while paused on the way back to the first scene, Next cuts to it, whatever follows the tour by now', () => {
+  for (const follow of [{ loop: true }, { loop: false }, { loop: false, after: {} }]) {
+    const { shell, lab, run } = watching(short)
+    run(3.5)
+    assert.ok(shell.tour.wrapping)
+    shell.followTour({ ...shell.tour.tour, ...follow })
+    run(0.1)
+    lab.sim.paused = true
+    shell.stepCue(1)
+    assert.deepEqual([shell.tour.tour.name, shell.tour.position, lab.index, shell.tour.departing], ['Short', 0, 0, false], JSON.stringify(follow))
+    shell.stepCue(1)
+    assert.equal(lab.index, 1)
+  }
+})
+
 test('a tour comes in with a morph, whatever ends the one before it', () => {
   for (const mode of Object.keys(m.transitions)) {
     const last = { scene: m.presets[0].name, mode, hold: 1, out: 1, in: 1, punch: 8, flash: 1 }
@@ -1558,6 +1575,29 @@ test('the die opens another scene each time, and Undo brings back the one before
   assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
 })
 
+test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
+  const { shell, run } = watching()
+  const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
+  const most = { changes: 0, strips: 0 }
+  shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
+  const settle = () => { shell.edits.look(); shell.achievements.measure() }
+  const press = () => shell.edits.gesture.serial++
+  settle()
+  shell.change({ detail: { flow: 5.5 } })
+  settle()
+  press()
+  shell.change({ detail: patch })
+  settle()
+  shell.edits.undo(); settle()
+  shell.edits.redo(); settle()
+  shell.randomScene()
+  run(1.6)
+  settle()
+  shell.edits.undo(); settle()
+  shell.edits.undo(); settle()
+  assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.
@@ -1926,6 +1966,50 @@ test('an A/B mix with a shared scene in it has the limit of what is kept', async
     shell.openMix(other)
     act({ shell, lab, to: (position) => { lab.crossfader.seek(position); shell.syncMix() } })
     assert.deepEqual(await made.heard(), expected, `${name}, ${muted ? 'muted' : 'with sound'}`)
+  }
+})
+
+/** Two scenes with the same boulders, whose falls seat them differently, mixed at `position`. */
+function boulderMix(position) {
+  const { shell, lab } = controller()
+  lab.stage.scrub = lab.stage.transition = lab.stage.prepare = () => {}
+  shell.canvas.focus = () => {}
+  lab.settings = { ...m.preset(0), rocks: '2BACAAAAAFAAADA' }
+  shell.openMix(m.sceneIndex('Red Maple Pass'))
+  const far = lab.crossfader.slot('B')
+  far.settings = { ...far.settings, rocks: lab.settings.rocks }
+  lab.crossfader.seek(position)
+  shell.syncMix()
+  return { shell, lab, boulders: () => seatKey(seatRocks(shell.editable)), onScreen: () => seatKey(seatRocks(lab.settings)) }
+}
+
+test('an applied A/B mix is what stays on screen at the next edit', () => {
+  const ways = {
+    'applied': (shell) => shell.finishMix('apply'),
+    'mixed with another scene': (shell) => shell.openMix(5),
+  }
+  for (const position of [0.4, 0.7]) for (const [name, leave] of Object.entries(ways)) {
+    const { shell, boulders } = boulderMix(position)
+    leave(shell)
+    const kept = boulders()
+    assert.ok(kept)
+    shell.change({ detail: { exposure: shell.editable.exposure + 0.01 } })
+    assert.equal(boulders(), kept, `${name} at ${position}`)
+  }
+})
+
+test('what flows out of an A/B mix starts from what is on screen', () => {
+  const ways = {
+    'a morph': (shell) => shell.morphTo(5),
+    'the die': (shell) => shell.randomScene(),
+    'a tour': (shell) => shell.playTour(m.tours.find(({ name }) => name === 'Water study')),
+  }
+  for (const position of [0.4, 0.7]) for (const [name, leave] of Object.entries(ways)) {
+    const { shell, lab, onScreen } = boulderMix(position)
+    const seen = onScreen()
+    leave(shell)
+    assert.ok(!lab.crossfader && (shell.tour || shell.destination !== null))
+    assert.equal(onScreen(), seen, `${name} at ${position}`)
   }
 })
 
@@ -2585,8 +2669,11 @@ test('a scene that keeps the last picture for a while says so until it is over',
     let ready
     lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
     lab.animate(20)
+    assert.equal(shell.agentHost.loading, false)
     shell.load(4)
+    assert.equal(shell.agentHost.loading, true, 'an agent hears of it at once')
     for (const now of [40, 60, 180]) lab.animate(now)
+    assert.equal(shell.agentHost.loading, true)
     assert.deepEqual(told, [], 'a short wait passes without a word')
     for (const now of [200, 220, 2000]) lab.animate(now)
     assert.deepEqual(told, [true])
@@ -2601,6 +2688,7 @@ test('a scene that keeps the last picture for a while says so until it is over',
     lab.animate(2020)
     lab.animate(2040)
     assert.deepEqual(told, [true, false], ending)
+    if (ending === 'ready') assert.equal(shell.agentHost.loading, false)
   }
 })
 
@@ -2822,6 +2910,129 @@ test('A slow map cannot commit an earlier hover, trigger redraws while pending o
   pending.shift()()
   await Promise.resolve()
   assert.deepEqual(readings, [ramp])
+})
+
+test('a hidden window gets a new scene all at once, when it is seen again', () => {
+  const { shell, lab } = controller()
+  shell.apps = new Set(['sensor'])
+  /** What the page hands to the window. */
+  const find = (part) => {
+    if (Array.isArray(part)) return part.map(find).find(Boolean)
+    if (part?.values?.[0] === shell.apps && !part.strings) return find([...shell.apps].map(part.values[2]))
+    if (!part?.strings) return
+    if (!part.strings.some((text) => text.includes('<instrument-view'))) return find(part.values)
+    return ['.owner=', '.sceneName=', '.base='].map((name) => part.values[part.strings.findIndex((text) => text.endsWith(name))])
+  }
+  const given = () => find(shell.render())
+  const first = given()
+  assert.deepEqual([first[0], first[1]], [shell.sceneOwner, m.presets[lab.index].name])
+  shell.hiddenUI = true
+  given()
+  shell.load(4)
+  const hidden = given()
+  assert.ok(hidden.every((value, i) => value === first[i]), 'a part of the new scene came early')
+  shell.hiddenUI = false
+  const shown = given()
+  assert.deepEqual(shown, [shell.sceneOwner, m.presets[4].name, shell.editable])
+  assert.ok(shown.every((value, i) => value !== first[i]))
+})
+
+test('an agent reads the camera where its path has taken it, and takes over from there', () => {
+  const { shell, lab } = controller()
+  const { camera } = lab, { agentHost } = shell
+  const onScreen = () => {
+    const s = { ...lab.live, zoomRise: 0, bankGuard: 0 }
+    camera.update(16 / 9, s.fov, 0, s)
+    return camera.camera.position.toArray()
+  }
+  const near = (a, b, what) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 0.01), `${what}: ${a} and ${b}`)
+  for (const path of ['Manual', 'Drift', 'Dolly', 'Crane', 'Orbit']) {
+    lab.settings = { ...m.preset(4), path, breath: 0, intro: 0, drift: 0.3, macroRatio: 0, diveEnabled: false }
+    camera.frame(lab.settings)
+    for (let i = 0; i < 250; i++) camera.advance(0.1, lab.settings, new Set())
+    const before = onScreen(), seen = agentHost.view
+    const [x, y, z] = before.map((n, i) => n - seen.target[i])
+    assert.ok(Math.abs(seen.distance - Math.hypot(x, y, z)) < 0.01, `${path} is ${seen.distance} m away`)
+    assert.ok(Math.abs(seen.azimuth) <= 360)
+    // Whatever is left out stays as it is.
+    agentHost.view = seen
+    assert.equal(lab.settings.path, 'Manual')
+    near(onScreen(), before, path)
+    assert.deepEqual(agentHost.view, seen, path)
+  }
+})
+
+test('Escape brings hidden controls back and leaves the Loupe window open', (t) => {
+  const elements = ['HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement']
+  for (const name of elements) globalThis[name] = class {}
+  t.after(() => { for (const name of elements) delete globalThis[name] })
+  const { shell } = controller()
+  const press = () => {
+    shell.key({ key: 'Escape', composedPath: () => [{}], preventDefault() {} })
+    return [shell.apps.has('loupe'), shell.hiddenUI, shell.presenting]
+  }
+  shell.apps = new Set(['loupe'])
+  shell.foreground = 'loupe'
+  shell.hide()
+  assert.deepEqual(press(), [true, false, false])
+  shell.presenting = true
+  assert.deepEqual(press(), [true, false, false])
+  assert.deepEqual(press(), [false, false, false], 'in sight it still closes')
+})
+
+test('an app closed while its editor loads opens again before that is over', async () => {
+  const { shell } = controller()
+  Object.defineProperty(shell, 'updateComplete', { value: Promise.resolve(true) })
+  // The editor never arrives.
+  const view = { updateComplete: new Promise(() => {}) }
+  shell.renderRoot.querySelector = (name) => (name === '#orrery' ? { async expand() {}, querySelector: () => view } : null)
+  const soon = () => new Promise(setImmediate)
+  void shell.openInstrument('orrery', 'orreryTilt')
+  await soon()
+  assert.deepEqual([...shell.apps], ['orrery'])
+  shell.toggleStudio('orrery', false)
+  shell.openApp({ detail: 'orrery' })
+  await soon()
+  assert.deepEqual([...shell.apps], ['orrery'])
+})
+
+test('an agent brings an app that is already open to the front', () => {
+  const { shell } = controller()
+  shell.apps = new Set(['campfire', 'orrery'])
+  Object.assign(shell, { foreground: 'orrery', hiddenUI: true })
+  shell.agentHost.setApp('campfire', true)
+  assert.deepEqual([[...shell.apps], shell.foreground, shell.hiddenUI], [['campfire', 'orrery'], 'campfire', false])
+  shell.agentHost.setApp('campfire', false)
+  shell.agentHost.setApp('campfire', false)
+  assert.deepEqual([...shell.apps], ['orrery'])
+})
+
+test('a scene loaded and changed in one line still knows its own values', () => {
+  const { shell } = controller()
+  const { flow, elevation } = m.preset(4)
+  shell.visitScene({ detail: { index: 4 } })
+  shell.change({ detail: { flow: flow / 2 } })
+  assert.deepEqual([shell.editable.flow, shell.loadedScene.flow], [flow / 2, flow])
+  // The sun that the book asks for belongs to the scene as it opens.
+  shell.visitScene({ detail: { index: 4, elevation: elevation + 1 } })
+  assert.equal(shell.loadedScene.elevation, elevation + 1)
+})
+
+test('Apps marks the performance Widget as open while it is', () => {
+  const { shell } = controller()
+  const panel = { monitor: false }
+  shell.renderRoot.querySelector = (name) => (name === 'score-panel' ? panel : { focus() {} })
+  const said = () => {
+    const menu = new InstrumentMenu(), { strings, values } = shell.appMenu(shell.lab.settings)
+    strings.forEach((text, i) => {
+      const [, name] = /\.(\w+)=$/.exec(text) ?? []
+      if (name) menu[name] = values[i]
+    })
+    return menu.row('widget').values.find((value) => /^(Open|Bring) /.test(value))
+  }
+  assert.match(said(), /^Open /)
+  panel.monitor = true
+  assert.match(said(), /^Bring .* forward/)
 })
 
 test('Live math drags the side of an A/B mix that takes the edit', () => {

@@ -15,7 +15,7 @@ These measurements come from an earlier 1.3 build. The CSVs retain titles in the
 
 ## Listen for
 
-Enable **Sound → Make sound** at a low level. Press **L** for the mixer. Choose **S** to solo a channel and **Clear solos** to restore the mix. Some scenes flash or move quickly.
+Press **L** for the mixer and enable **Audio** on Master at a low level. Choose **S** to solo a channel and **Clear solos** to restore the mix. Some scenes flash or move quickly.
 
 * [The Rain Camera](../rain-camera.md) alternates birds and keys. Follow the chords into the hollow sound of **The Listening Tube** at 150 seconds.
 * [Reverse Label](../REVERSE-LABEL.md) brings in a fast break at 65 seconds. Solo **Drums** and compare with **Tape B** muted.

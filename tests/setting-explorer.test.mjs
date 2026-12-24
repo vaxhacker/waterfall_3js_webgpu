@@ -29,6 +29,7 @@ const { outputFiles } = await build({
       export { openBodies, treeTrail } from './src/ui/tree-view'
       export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
       export { settingLabel } from './src/ui/catalog'
+      export { inspectorPath } from './src/ui/paths'
     `,
     resolveDir: process.cwd(),
   },
@@ -200,6 +201,20 @@ test('one tree holds the branches and every folder, down to each setting', () =>
   assert.deepEqual(m.trailTo(nodes, 'Fluid › Whirlpool › Gone').map(({ id }) => id), ['Fluid', 'Fluid › Whirlpool'], 'what is gone ends at the folder above')
   assert.deepEqual(m.fieldsIn(nodes[3]), ['whirlSpeed', 'wind', 'flow'])
   assert.deepEqual(m.foldersIn(nodes[1]), ['~changed', '~changed › Fluid', '~changed › Fluid › Whirlpool'])
+})
+
+test('a jump to Turbulence goes to the folder that has its slider', () => {
+  const model = new m.ExplorerTree()
+  for (const [riverEnabled, riverLinked, folder] of [
+    [false, true, 'Hydrodynamics'], [false, false, 'Hydrodynamics'], [true, false, 'Hydrodynamics'], [true, true, 'Upstream river'],
+  ]) {
+    const s = { ...defaults, riverEnabled, riverLinked }, home = model.home(s, 'turbulence')
+    assert.equal(home.id, `Fluid › ${folder}`)
+    assert.ok(home.named.includes('turbulence'))
+    // The path that a row prints names the same folder.
+    assert.equal(m.inspectorPath('turbulence', riverLinked, riverEnabled), home.id)
+  }
+  assert.equal(m.inspectorPath('riverSpeed', true, false), 'Apps › Upstream River')
 })
 
 test('a branch keeps its rows until its settings change', () => {

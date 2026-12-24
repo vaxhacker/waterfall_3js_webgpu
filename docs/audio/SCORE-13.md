@@ -6,7 +6,7 @@ The review covers 436 scenes. Of the original 430 mixes, 331 changed and 99 stay
 
 ## Listen along
 
-Enable **Sound → Make sound** at low volume. Press **L** for the [mixer](../GUIDE.md#mix-the-channels). Use **S** on a channel to isolate a part and **Clear solos** to return to the full mix. Some scenes flash or move quickly.
+Press **L** for the [mixer](../GUIDE.md#mix-the-channels) and enable **Audio** on Master at low volume. Use **S** on a channel to isolate a part and **Clear solos** to return to the full mix. Some scenes flash or move quickly.
 
 | Scene or tour | What to listen for |
 | --- | --- |

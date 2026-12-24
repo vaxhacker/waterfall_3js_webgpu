@@ -1,3 +1,6 @@
+/**
+ * What every setting is called, where it is listed and which words find it.
+ */
 import { once } from '../sim/once'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
@@ -16,13 +19,7 @@ import { isPrintKey } from '../sim/print-curve'
 import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
-import { poppies, poppyKinds } from '../sim/poppies'
-import { surgeKinds, surgeShape } from '../sim/surge-kinds'
-import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
-import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
-import { deer, deerChoices, deerKinds } from '../sim/deer'
-import { redwoodChoices, redwoodKinds, redwoodLogs, redwoodPlaces, redwoods } from '../sim/redwoods'
-import { xmas, xmasChoices, xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from '../sim/christmas'
+import { groupChoices, groupWords } from '../sim/setting-groups'
 import {
   themes,
   planetTypes,
@@ -72,7 +69,6 @@ import { diveSwitches } from '../sim/dive-design'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
-import { lakeCliff } from '../sim/lake-cliff'
 import { palace } from '../sim/palace'
 import { relics } from '../sim/relics'
 import { textureTerms } from '../sim/texture-programs'
@@ -98,24 +94,7 @@ export const choices = {
   altarStone: ['Shrine finish', altarStones],
   altarMark: ['Sigil', altarMarks],
   hempForm: ['Hemp appearance', hempForms],
-  poppyKind: ['Kind of poppy', poppyKinds],
-  poppyOther: ['Second poppy', poppyKinds],
-  surgeKind: ['Kind of surge', surgeKinds],
-  palmKind: ['Kind of palm', palmKinds],
-  palmOther: ['Second palm', palmKinds],
-  palmPlace: ['Where palms stand', palmPlaces],
-  mossKind: ['Kind of moss', mossKinds],
-  lichenKind: ['Kind of lichen', lichenKinds],
-  deerKind: ['Kind of deer', deerKinds],
-  redwoodKind: ['Kind of redwood', redwoodKinds],
-  redwoodPlace: ['Where they stand', redwoodPlaces],
-  redwoodLog: ['Fallen log', redwoodLogs],
-  xmasKind: ['Kind of Christmas tree', xmasKinds],
-  xmasLightColor: ['Color of the tree lights', xmasLightColors],
-  xmasLightShow: ['Movement of the tree lights', xmasLightShows],
-  xmasTheme: ['Colors of the decorations', xmasThemes],
-  xmasTopper: ['Tree topper', xmasToppers],
-  xmasGarland: ['Garland', xmasGarlands],
+  ...groupChoices,
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -332,29 +311,9 @@ const synonyms: Partial<Record<Field, string>> = {
   hempResin: 'cannabis trichomes resin frost sparkle gloss',
   hempFiber: 'hemp fibres fibers hairs pistils stalk',
   hempTint: 'hemp foliage palette purple plum gold',
-  ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
-    key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
-  ])),
-  ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
-    key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
-  ])),
-  ...Object.fromEntries(Object.keys(palmDefaults).map(key => [
-    key, 'palm trees fronds coconut royal date jungle beach island tropical plants',
-  ])),
-  ...Object.fromEntries(Object.keys(mossDefaults).map(key => [
-    key, 'moss lichen peat feather cushion old man beard crust green damp stone growth',
-  ])),
-  ...Object.fromEntries(['xmasTrees', ...Object.keys(xmasChoices), ...Object.keys(xmas.controls)].map(key => [
-    key, 'christmas tree xmas holiday noel yule fir spruce decorations ornaments baubles fairy lights tinsel garland star angel presents gifts',
-  ])),
+  ...groupWords,
   growthWet: 'dampness wet shade moss lichen mold',
   propGrowth: 'overgrown structures ruins walls masonry moss lichen',
-  ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
-    key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
-  ])),
-  ...Object.fromEntries([...Object.keys(redwoodChoices), ...Object.keys(redwoods.controls)].map(key => [
-    key, 'giant redwood sequoia trees forest grove trunk bark',
-  ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -362,7 +321,6 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(gradeKeys.map((key) => [key, 'colour ' + colorTerms(key)])),
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
-  ...Object.fromEntries(Object.keys(lakeCliff.controls).map((key) => [key, 'sandstone lake shore headland'])),
   signalTower: 'waterfront lighthouse beacon',
   ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, key.startsWith('wizardHat')
     ? 'wizard floating hat felt brim palace magic' : 'wizard palace towers gates castle observatory stone spire'])),

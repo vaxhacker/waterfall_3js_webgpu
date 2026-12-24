@@ -1,9 +1,0 @@
-.hoof {
-  display: block;
-  width: 30px;
-  height: 30px;
-  margin: 9px;
-  fill: #8a4a22;
-  filter: drop-shadow(0 1px 3px #0008);
-}
-.hoof circle { fill: #fffaf2; }

@@ -1,14 +1,15 @@
+/**
+ * Which settings automation can move, and which stay put because the landscape
+ * would have to be built again for every picture.
+ */
 import { framingKeys } from './framing'
-import { lakeCliffTerrain } from './lake-cliff'
 import { foundryTerrain } from './foundry'
 import { hallTerrain } from './liminal'
 import { resortTerrain } from './resort'
 import { machineTerrain } from './machines'
 import { maskTerrain } from './mask'
 import { palaceTerrain } from './palace'
-import { palmTerrain } from './palms'
-import { slideKeys } from './rock-slide'
-import { redwoodTerrain } from './redwoods'
+import { groupGround } from './setting-groups'
 import { terraceTerrain } from './terraces'
 import { relicTerrain } from './relics'
 import { waterfrontTerrain } from './waterfront'
@@ -22,13 +23,10 @@ const terrain = new Set<Parameter>([
   ...machineTerrain,
   ...maskTerrain,
   ...palaceTerrain,
-  ...palmTerrain,
-  ...redwoodTerrain,
+  ...groupGround,
   ...terraceTerrain,
   ...relicTerrain,
   ...waterfrontTerrain,
-  ...slideKeys,
-  ...lakeCliffTerrain,
   'cliffTrees',
   'terrainSeed',
   'basin',

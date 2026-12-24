@@ -16,7 +16,7 @@ Open **Pattern music** for a picture, instruments and editable links together. C
 
 The studies leave the master level, current input and existing pink routes alone. **Undo study** restores the earlier picture, instruments and links while keeping hand-edited values. Editing the routing directly or loading a scene ends that undo history.
 
-To play the film yourself, start with a picture-only look and choose a track in **Sound → Audio input & sidechain**. Open the waveform beside **Seed pulse**, tap the pink dot, then hold it or press **↓** to choose **Bass**. Try **Pattern level** on a filter and **Pattern trigger** on **Synth level**. The positive trigger advances the bass sequence. Both signals also work as **Bus glue** keys. Adjust **Scene trim**, **Scene threshold** and **Retrigger delay** in **Scene followers & triggers**. See [input and route controls](audio/MULTIBAND.md).
+To play the film yourself, start with a picture-only look and choose a track in **Apps → Input**. Open the waveform beside **Seed pulse**, tap the pink dot, then hold it or press **↓** to choose **Bass**. Try **Pattern level** on a filter and **Pattern trigger** on **Synth level**. The positive trigger advances the bass sequence. Both signals also work as **Bus glue** keys. Adjust **Scene trim**, **Scene threshold** and **Retrigger delay** in **Apps → Sens0R**. See [input and route controls](audio/MULTIBAND.md).
 
 ## Shape the film
 

@@ -4,7 +4,7 @@
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
-Try [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) for five original dub techno arrangements, or [300% Electronica](https://thewaterfall.co/#t=z3asz8) for nine scenes with individual synth patterns and matching visual tempos. Open **Sound → Make sound**, start at a low level and enable audio. Some scenes flash or move quickly.
+Try [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) for five original dub techno arrangements, or [300% Electronica](https://thewaterfall.co/#t=z3asz8) for nine scenes with individual synth patterns and matching visual tempos. Press **L** for the mixer, start at a low level and enable audio. Some scenes flash or move quickly.
 
 All 417 scenes produced sound in the stereo test. The largest measured differences between consecutive scenes are now the two sides of [Signal Check](https://thewaterfall.co/#p=10nt399). Its quiet droplets and bells leave space for microphone and tab audio during calibration. In the 55 tours, the same two changes were the only steps larger than 6 dB between stable holds.
 

@@ -2,7 +2,7 @@
 
 [Sound review](QA.md) · [Sound archive](REVIEW.md) · [Tour levels](TOURS.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
-Choose **Sound → Make sound → Mixes** to try one of these arrangements. Applying a mix preserves the master and channel strips. A muted or soloed strip can change what you hear. The measurements below use default strips and a 55% master.
+Press **L** for the mixer and choose one of these arrangements as its **Sound preset**. Applying a mix preserves the master and channel strips. A muted or soloed strip can change what you hear. The measurements below use default strips and a 55% master.
 
 ## Dub at Low Water
 

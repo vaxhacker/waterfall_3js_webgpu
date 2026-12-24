@@ -1,5 +1,6 @@
 import { Matrix4, OrthographicCamera, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame, type Settings } from '../sim/settings'
+import { draftFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PalmGrove, palmKey } from './palm-grove'
 import { palmForms } from './palm-kinds'

@@ -4,7 +4,7 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit, type Field, SettingsPanel } from './fields'
 import './maker-mark'
-import { pathFor, pathWindow } from './paths'
+import { inspectorPath, pathWindow } from './paths'
 import './preset-picker'
 import './river-block'
 import './river-seal'
@@ -47,7 +47,7 @@ export class UpstreamRiver extends SettingsPanel {
   }
   /** A setting with a home in another editor, and the way there. */
   private away(key: Field, name: unknown, value?: string) {
-    const path = pathFor(key)
+    const path = inspectorPath(key, this.settings.riverLinked, this.settings.riverEnabled)
     return html`<button type="button" class="away" aria-label=${`Open ${controls[key as Parameter][0]} in ${path}`} data-tip=${path}
       @click=${(e: Event) => emit(e.currentTarget as Element, `open-${pathWindow(path) ?? 'section'}`, key)}>${name}<i
       aria-hidden="true"></i>${value ? html` <b>${value}</b>` : nothing}</button>`

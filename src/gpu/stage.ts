@@ -8,7 +8,8 @@ import { Simulation } from '../sim/dynamics'
 import { advanceLive, liveSettings, renderSettings, type ChainDetector } from '../sim/modulation'
 import { alignShots, cleanMix } from '../sim/match-cut'
 import { morph, isBlend, type SlideFrame } from '../sim/slides'
-import { draftFrame, type Settings } from '../sim/settings'
+import { draftFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { stainActive } from '../sim/water-stain'
 import { landscapes } from './cache'
 import { fieldKey } from './field'
@@ -56,6 +57,13 @@ export class Stage {
   /** The end where a mix stays while its other deck cannot be shown. */
   get waitsAt() {
     return this.waitingForPartner ? this.blend?.progress : undefined
+  }
+  get progress() {
+    return this.blend?.progress
+  }
+  /** The other deck of the mix would come forward. */
+  crosses(incoming: boolean) {
+    return this.scrubbing && this.reversed !== incoming
   }
   get scrubbing() {
     return this.reversed !== undefined
