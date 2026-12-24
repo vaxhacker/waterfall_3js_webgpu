@@ -114,3 +114,9 @@ export function arrowStep(event: KeyboardEvent): readonly [across: number, up: n
   const size = event.shiftKey ? 10 : 1
   return [step[0] * size, step[1] * size]
 }
+/** One step up or down for a notch of the wheel, ten with Shift. Browsers
+ * report a wheel turned with Shift as a sideways one. */
+export function wheelStep(event: WheelEvent) {
+  const turned = event.ctrlKey ? 0 : event.deltaY || (event.shiftKey ? event.deltaX : 0)
+  return turned && (turned < 0 ? 1 : -1) * (event.shiftKey ? 10 : 1)
+}

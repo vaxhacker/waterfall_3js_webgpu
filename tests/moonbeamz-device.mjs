@@ -94,6 +94,19 @@ async function checkParts(page) {
     assert.ok(moved.length && moved.every(([name, d]) => name === 'adjust' && d.id === 'a') && moved.at(-1)[1].value > 5)
     await key('One').press('ArrowDown')
     assert.deepEqual(await drain(), [['adjust', { id: 'a', value: 4 }]])
+    // One notch is a step, or ten with Shift, which turns the wheel sideways.
+    await box.locator('trim-wheel').evaluate(el => { el.value = 1; return el.updateComplete })
+    const notch = async (target, x, y) => {
+      await target.hover()
+      await page.mouse.wheel(x, y)
+      await page.waitForTimeout(120)
+      return (await drain()).at(-1)?.[1]
+    }
+    assert.deepEqual([await notch(grip, 0, -100), await notch(wheel, 0, 100), await notch(key('One'), 0, -100)], [{ across: 0, up: 1 }, .9, { id: 'a', value: 6 }])
+    assert.deepEqual([await notch(grip, -100, 0), await notch(wheel, -100, 0), await notch(key('One'), -100, 0)], [undefined, undefined, undefined], 'sideways without Shift')
+    await page.keyboard.down('Shift')
+    assert.deepEqual([await notch(grip, -100, 0), await notch(wheel, -100, 0), await notch(key('One'), 100, 0)], [{ across: 0, up: 10 }, 1.9, { id: 'a', value: 0 }])
+    await page.keyboard.up('Shift')
     // The first movement chooses the direction, so the diagonal is no jump.
     await box.locator('trim-wheel').evaluate(el => { el.value = 2; return el.updateComplete })
     for (const [target, from] of [[wheel, 2], [key('One'), 5]]) {

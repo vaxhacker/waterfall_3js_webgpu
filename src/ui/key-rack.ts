@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { emit } from './events'
-import { arrowStep, oneWay, PressDrag, snap } from './press-drag'
+import { arrowStep, oneWay, PressDrag, snap, wheelStep } from './press-drag'
 import styles from './styles/key-rack.css'
 
 export interface RackKey {
@@ -66,9 +66,10 @@ export class KeyRack extends LitElement {
     this.set(key, key.range.value + (step[0] + step[1]) * key.range.step)
   }
   private turn(event: WheelEvent, key: RackKey) {
-    if (!event.deltaY || event.ctrlKey || !key.range) return
+    const step = key.range && wheelStep(event)
+    if (!step || !key.range) return
     event.preventDefault()
-    this.set(key, key.range.value + (event.deltaY < 0 ? 1 : -1) * key.range.step * (event.shiftKey ? 10 : 1))
+    this.set(key, key.range.value + step * key.range.step)
   }
   protected override render() {
     return html`<div part="rack" role="group" aria-label=${this.label}>${this.keys.map(key => {
