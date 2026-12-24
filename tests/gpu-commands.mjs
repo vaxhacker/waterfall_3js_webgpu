@@ -76,6 +76,7 @@ const { outputFiles } = await build({
       'sim/macros',
       'sim/macro-presets',
       'gpu/renderer',
+      'gpu/vertex-layouts',
       'gpu/pipelines',
       'gpu/shader-source',
       'gpu/probe',
@@ -329,7 +330,7 @@ export function deviceForAudit() {
             true,
             'invalid #' + u.findIndex((x) => !Number.isFinite(x)) + '/' + count,
           )
-          if (buf.size === 16384) assert.equal(count, globalsLength)
+          if (buf.size === 4 * m.frameRoom) assert.equal(count, globalsLength)
           log.uniforms.push(u)
         }
         if (buf.size === 20) log.samples.push(Array.from(data))

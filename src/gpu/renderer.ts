@@ -49,7 +49,7 @@ import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, wea
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan, type LakePass } from './pipelines'
-import { DEPTH, FLOAT } from './vertex-layouts'
+import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
 import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
@@ -392,7 +392,7 @@ export class Renderer {
   private readonly light = new Matrix4()
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
-  private readonly frameData = new Float32Array(4096)
+  private readonly frameData = new Float32Array(frameRoom)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   private slide?: RockSlide
