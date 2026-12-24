@@ -758,10 +758,11 @@ export class Renderer {
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
-    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), slides(s), lake, shaped)
+    // The sheet of the falls is there before Flow leaves 0.
+    if (stain) p.warmStained(looks, rock, photographic(s), slides(s), lake, shaped)
     // A scene that opens with a stain has no use for the passes without one.
     const sheets = staged && stain ? new Set<FallsLook>() : looks
-    if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
+    for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
       if (rock === 'parted') {
@@ -1504,6 +1505,7 @@ export class Renderer {
     const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
     const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
+    const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
@@ -1525,6 +1527,8 @@ export class Renderer {
     if (shows(wantsStain ? 'stained water' : 'clean water', true, `${rock} ${wanted} ${run}`)) this.stain = wantsStain
     const stain = this.stain
     shows(stain ? 'clean water' : 'stained water', false)
+    // Dry falls and other liquids do without the thin skins that glisten in front of water.
+    const glints = shows('glints', falls && photoreal && shareOf(s, 'Water') > 0, `${rock} ${look} ${stain}`)
     // Until the stained passes are ready, nothing else may show the color either.
     const inked = stain || !wantsStain ? s : Object.assign(draftFrame(s), { stainTannin: 0, stainSilt: 0 })
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes, metal)
@@ -1671,7 +1675,6 @@ export class Renderer {
     let uniformLength = 0
     let photoOffset = 0, mistOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
-    const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
       (flowing || sim.transit.lingering), `${rock} ${run}`, () => p.ready(() => {
@@ -2576,7 +2579,7 @@ export class Renderer {
       const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
       const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
       pass.drawIndexed(m * m * 6, opaque)
-      if (layered) {
+      if (layered && glints) {
         pass.setPipeline(variant(p.falls('Glisten', rock, look, stain)))
         pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
       }
@@ -2624,7 +2627,7 @@ export class Renderer {
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
+        if (spheres?.capture && falls){
           pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
@@ -2757,7 +2760,7 @@ export class Renderer {
         pass.setPipeline(variant(p.outfalls))
         pass.draw(12 * 24 * 6, Math.round(s.outfallCount))
       }
-      if (flowing || s.freeze > 0 || s.riverEnabled) {
+      if (falls) {
         const m = subdivisions[i]!
         if (!i && solid) {
           // The final target is free until we shade the pool. Reuse it as
