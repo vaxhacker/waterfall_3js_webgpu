@@ -50,7 +50,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { presets, preset, type Settings, type Tool } from './sim/settings'
+import { preparationOrder, presets, preset, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -1024,7 +1024,7 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
-  private ahead: { scene: number; left: number; busy: boolean; mixed: boolean; from: number } | undefined
+  private ahead: { scenes: number[]; busy: boolean; mixed: boolean; from: number } | undefined
   /** An effect compiled during this report, behind a scene that held its pace until then. */
   private get besideEffect() {
     return !!this.ahead?.mixed && this.ahead.from === this.index
@@ -1036,19 +1036,18 @@ export class Lab {
     const { renderer, fit } = this
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || (fit && !fit.useGovernor)) return
-    this.ahead ??= { scene: this.index, left: presets.length, busy: false, mixed: false, from: -1 }
+    this.ahead ??= { scenes: preparationOrder(this.index), busy: false, mixed: false, from: -1 }
     const { ahead } = this
     const start = performance.now()
-    while (ahead.left && !ahead.busy && performance.now() - start < 1) {
-      const job = renderer.compileAhead(this.budget.render(preset(ahead.scene)))
+    while (!ahead.busy && performance.now() - start < 1) {
+      const [scene] = ahead.scenes
+      if (scene === undefined) return
+      const job = renderer.compileAhead(this.budget.render(preset(scene)))
       if (job) {
         ahead.busy = ahead.mixed = true
         ahead.from = this.index
         void job.then(() => { ahead.busy = false })
-      } else {
-        ahead.scene = (ahead.scene + 1) % presets.length
-        ahead.left--
-      }
+      } else ahead.scenes.shift()
     }
   }
   private waitedFrom = 0

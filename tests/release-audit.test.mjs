@@ -170,24 +170,25 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   assert.equal(sent.length, 5)
 })
 
-test('the effects of the other scenes are prepared in turn, but not while a device is measured, on a phone or in software', async () => {
+test('the effects of the other scenes are prepared in turn, the slow ones first, but not while a device is measured, on a phone or in software', async () => {
   const look = async (change) => {
     const { lab } = controller()
     const asked = []
     let finish
     lab.stage.renderer.compileAhead = (settings) => {
-      asked.push(settings.region)
+      asked.push(settings.rockSpray > 0 || settings.realLight > 0 || settings.realSurges > 0)
       if (asked.length === 3) return new Promise((resolve) => { finish = resolve })
     }
     lab.fit = { useGovernor: true }
     change?.(lab)
     // Each frame spends a millisecond at most, so a slow one looks at fewer scenes.
-    const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.left !== 0; i++) lab.lookAhead() }
+    const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.scenes.length !== 0; i++) lab.lookAhead() }
     walk()
     const first = asked.length
     finish?.()
     await Promise.resolve()
     walk()
+    if (asked.length) assert.ok(asked[0] && asked.lastIndexOf(true) < asked.length / 4)
     return [first, asked.length]
   }
   // The third scene is asked again once its effect has compiled.
