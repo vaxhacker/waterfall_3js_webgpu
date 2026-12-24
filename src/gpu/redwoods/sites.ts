@@ -252,7 +252,8 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
       scar: scar ?? wanted, hollow: scar !== undefined ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
-      ground: footing(slope.map((h) => h - level), shore ? 0 : 1.7), deep: Math.max(giant ? 3.6 : 3, level - lowest + 1.4),
+      // At the water the widest part of the toes lies on its surface, not over it.
+      ground: footing(slope.map((h) => h - level), shore ? -.16 * radius : 1.7), deep: Math.max(giant ? 3.6 : 3, level - lowest + 1.4),
     }
     if (spot.family !== 'stump') return tree
     return { ...tree, wood: 'stump', radius: Math.min(widest, .5 * s.redwoodGirth * spot.girth), height: s.redwoodHeight, length: 1.1 + 2.2 * random(), broken: true, bend: 0 }
