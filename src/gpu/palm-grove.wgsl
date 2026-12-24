@@ -381,8 +381,9 @@ fn gvPlant(id:u32,plant:u32,index:f32,sun:bool)->Grove{
   let S=normalize(side-T*dot(side,T));
   let U=cross(S,T);
   // A heart is widest near the stalk and its lobes reach back past it.
-  let heart=pow(sin(PI*pow(min(1.,.1+.9*v),.62)),.8);
-  let paddle=pow(sin(PI*mix(.05,1.,pow(v,.9))),.55);
+  // At the tip a sine can come out a hair below zero, where pow has no answer.
+  let heart=pow(max(0.,sin(PI*pow(min(1.,.1+.9*v),.62))),.8);
+  let paddle=pow(max(0.,sin(PI*mix(.05,1.,pow(v,.9)))),.55);
   let wide=a.w*grown*select(paddle,heart,form==0.);
   let back=select(0.,.34*c*c*(1.-v)*(1.-v),form==0.);
   let wave=.05*sin(9.*v+5.*c+20.*dice)*c*c;
@@ -392,6 +393,14 @@ fn gvPlant(id:u32,plant:u32,index:f32,sun:bool)->Grove{
   return Grove(vec4f(0.),p,n,vec3f(0.),vec3f(.5+.5*c,v,form),vec4f(GV_BLADE,6.+form,age,dice));
 }
 
+// What casts shade: as many of the leaves as the setting says, and trunks as
+// wide. A higher setting only adds leaves. Each leaflet has one dice, so all
+// of its points go to the foot of the palm together.
+fn gvCast(v:Grove,one:u32,root:vec3f)->vec3f{
+  let share=gv.wind.w;
+  if(v.id.x==GV_BARK){return mix(gvAxis(gv.stems[one],v.uv.y),v.p,share);}
+  return select(root,v.p,v.id.w<share);
+}
 struct GroveIn { @builtin(vertex_index) id:u32, @location(0) what:u32 }
 fn gvPoint(i:GroveIn,sun:bool)->Grove{
   // Part, level, fineness, then the index of a frond or leaf and of its plant.
@@ -417,6 +426,7 @@ fn gvPoint(i:GroveIn,sun:bool)->Grove{
       default:{v=gvBunch(i.id,s,index,sun);}
     }
   }
+  if(sun){v.p=gvCast(v,one,root);}
   v.p=warp(root+(v.p-root)*plantProgress(root,seed));
   return v;
 }

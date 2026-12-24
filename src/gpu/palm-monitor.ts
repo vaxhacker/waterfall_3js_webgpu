@@ -1,5 +1,5 @@
 import { Matrix4, OrthographicCamera, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import type { Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PalmGrove, palmKey } from './palm-grove'
 import { palmForms } from './palm-kinds'
@@ -146,8 +146,9 @@ export class PalmMonitor {
     }))
     // Half of a trunk's lean goes to either side of its place.
     const palms = grown.map((palm, i) => ({ ...palm, x: spots[i]!.across * aspect * top / 2 - palm.lean[0] * palm.height / 2 }))
-    // The window has a sun's map of its own, whatever the scene does.
-    grove.stand({ ...s, palmShade: 1 }, palms, under(s, palms))
+    // The window has a sun's map of its own, so its crowns always cast some shade.
+    // An automated frame inherits its values, which a spread would lose.
+    grove.stand(Object.assign(draftFrame(s), { palmShade: .5 + .5 * s.palmShade }), palms, under(s, palms))
     const back = top / 2 / Math.tan(Math.PI / 14)
     camera.fov = 180 / 7
     camera.near = back / 8

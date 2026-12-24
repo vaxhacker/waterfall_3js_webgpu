@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { setup } from './gpu-commands.mjs'
+import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: { contents: `export { PalmMonitor } from './src/gpu/palm-monitor'\nexport { palmKinds } from './src/sim/palms'`, resolveDir: process.cwd() },
@@ -15,7 +15,7 @@ after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : 
 
 const wide = [930, 300], phone = [390, 276]
 /** A scene without palms and the example palms of the FRONDZ window beside it. */
-async function window(base, [across, down] = wide) {
+async function window(base, [across, down] = wide, live = (s) => s) {
   const scene = setup({ palms: 0, ...base }), { device, output, rig, sim, renderer } = scene, writes = []
   const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [across, down], format: 'bgra8unorm' }) }
   const monitor = new PalmMonitor({ width: 0, height: 0, getContext: () => screen }, {
@@ -34,7 +34,7 @@ async function window(base, [across, down] = wide) {
   return { ...scene, monitor, writes, tune(patch) { s = { ...s, ...patch } }, async pictures(frames, force = false) {
     writes.length = 0
     for (let i = 0; i < frames; i++) {
-      renderer.render(output, rig, sim, s, 0)
+      renderer.render(output, rig, sim, live(s, sim), 0)
       // Past the 24 pictures a second that the window allows itself.
       monitor.last = -Infinity
       renderer.paintPalms(monitor, force)
@@ -97,6 +97,25 @@ test('the example shows both kinds of a mixed grove, and the plants under it', a
   assert.ok(grove.shrubs.length > 0)
   assert.deepEqual(grove.shrubs.map(({ x, z }) => [x, z]), all.slice(0, grove.shrubs.length), 'a lower setting only takes plants away')
   w.end()
+})
+
+test('automation anywhere in the scene leaves the example as it is', async () => {
+  const look = { palmKind: 'Jungle', palmShare: 20, palmUnder: 40, palmSkirt: .5, palmShade: .4 }
+  const still = await window(look), moved = await window({ ...look, routes: { mist: 1 } }, wide, m.renderSettings)
+  for (const w of [still, moved]) while (!await w.pictures(1)) continue
+  const { stems, values } = moved.monitor.grove
+  assert.equal(stems.length, 5)
+  assert.deepEqual(stems, still.monitor.grove.stems)
+  assert.ok(values.every(Number.isFinite))
+  assert.deepEqual(values, still.monitor.grove.values)
+  still.end()
+  moved.end()
+  const growing = await window({ ...look, routes: { palmHeight: 1 } }, wide, (s, sim) => { sim.time = sim.signalTime += .7; return m.renderSettings(s, sim) })
+  while (!await growing.pictures(1)) continue
+  const before = growing.monitor.grove.stems[0].height
+  await growing.pictures(6)
+  assert.notEqual(growing.monitor.grove.stems[0].height, before, 'and automation of the palms shows')
+  growing.end()
 })
 
 test('the example stands in a straight space, however the scene is bent', async () => {
