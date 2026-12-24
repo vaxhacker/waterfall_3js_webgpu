@@ -550,4 +550,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'Open All Winter': ['Last guest', 1, 2, -5, 3, 4, 6, -7, 8],
   'Boat Hire Closes at Six': ['One oar each', 1, 2, 3, -4, 5, 6, -7, 8],
   'From the Next Bird Up': ['Mind the one behind', 1, 2, 4, 3, -5, 6, -7, 8],
+  'Do Not Shake the Lighthouse': ['Somebody shook it', 1, 2, 4, -3, 5, 6, -7, 8],
 }

@@ -414,4 +414,6 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   lavaTorch: [36, ['Pilot light', 'turn the burning gas down to a few low flames'], ['Whole fall alight', 'stand tall flames on every seam']],
   rockBoat: [35, ['Flat calm', 'let the lake set around the hull'], ['Rough crossing', 'lift and roll the skiff on hot waves']],
   lavaSeams: [37, ['Closed plates', 'heal the crust into broad dark slabs'], ['Fine cracks', 'open bright seams between small plates']],
+  shake: [38, ['Put it down', 'let the last of the snow settle'], ['Shake it', 'fill the glass with fast, slanting snow']],
+  thickGlass: [35, ['Thin as a bubble', 'let the tower stand at its own size'], ['Paperweight', 'swell the tower inside heavy glass']],
 }

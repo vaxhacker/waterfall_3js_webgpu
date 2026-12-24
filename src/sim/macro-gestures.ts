@@ -435,6 +435,8 @@ export const gestures = {
   lavaTorch: ['Burning gas', ['magmaFlame', 0.72, 0.92], ['magmaFire', 26, 1.18], ['magmaSparks', 28, 1.08]],
   rockBoat: ['Rock the boat', ['swell', 0.62, 0.94], ['ripple', 46, 1.08]],
   lavaSeams: ['Open seams', ['magmaFracture', 34, 0.96], ['magmaPlate', -30, 1.18], ['magmaFront', 27, 1.08], ['magmaHeat', 0.26, 1.31]],
+  shake: ['Shake the globe', ['rain', 40, 0.94], ['slant', 13, 1.18], ['fallSpeed', 0.9, 1.08], ['flakes', 0.55, 1.31], ['wind', 1.6, 1.44]],
+  thickGlass: ['Thicker glass', ['orbRefraction', 2.6, 0.96], ['orbIOR', 0.028, 1.08], ['orbAbsorb', 0.4, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

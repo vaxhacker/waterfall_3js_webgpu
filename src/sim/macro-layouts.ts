@@ -2129,4 +2129,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wings', 'birds', 'flow', 'froth', 'drift', 'stone', 'grade', 'glow'],
     'syncopation', { wings: 'macaw', birds: 'rings', flow: 'surge', froth: 'bubbles' },
   ),
+  'Do Not Shake the Lighthouse': cast(
+    ['shake', 'signal', 'skin', 'thickGlass', 'flow', 'stars', 'night', 'glow'],
+    'orbit', { shake: 'rings', signal: 'hall', thickGlass: 'chords', flow: 'ebb' },
+  ),
 }
