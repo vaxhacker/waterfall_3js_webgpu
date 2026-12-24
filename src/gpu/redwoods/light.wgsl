@@ -49,7 +49,7 @@ fn redSky(p:vec3f,n:vec3f)->vec3f{
   let low=shut*(1.-smoothstep(1.5,11.,p.y-poolStage()));
   let rest=low*(skyTint()*vec3f(.118,.140,.112)+vec3f(.064,.061,.028));
   // The eye opens at dusk and at night, so that the trunks do not sink into black.
-  return (cold+warm+rest)*(.33+.67*g.ambient.x)*(1.+shut*select(select(0.,.15,g.scene.y==1.),.7,g.scene.y==2.));
+  return (cold+warm+rest)*(.33+.67*g.ambient.x)*(1.+shut*select(select(0.,.15,g.scene.y==1.),.3,g.scene.y==2.));
 }
 fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
