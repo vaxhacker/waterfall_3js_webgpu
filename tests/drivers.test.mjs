@@ -14,7 +14,8 @@ const { outputFiles } = await build({
       export { macroKeys } from './src/sim/macro-dials'
       export { macroTour } from './src/sim/macro-sessions'
       export { modulate } from './src/sim/modulation'
-      export { preset, presets } from './src/sim/settings'
+      export { seatRocks } from './src/sim/rock-seat'
+      export { authoredSettings, preset, presets } from './src/sim/settings'
       export { tours } from './src/sim/tours'
     `,
   },
@@ -309,6 +310,18 @@ test('a click, a drag and a glide in a blend all last through the next scene, bu
     const arrived = picks.includes(key) ? m.preset(1)[key] : high
     assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base[key]], [1, false, arrived], `${key} after a ${way}`)
   }
+})
+
+test('a frozen orbit during a blend leaves the boulders and the land where they are', () => {
+  const tour = m.tours.find(({ cues }) => cues.some(({ scene }) => scene === 'Miners Falls')), app = start(tour)
+  app.shell.jumpToCue(tour.cues.findIndex(({ scene }) => scene === 'Miners Falls'))
+  app.run(14)
+  const before = app.base, rocks = m.seatRocks(before)
+  assert.ok(app.shell.track.blend && rocks.length, 'half way between two falls, with boulders')
+  app.lab.bullet()
+  assert.deepEqual([app.lab.sim.paused, app.base.path], [true, 'Manual'])
+  assert.equal(m.authoredSettings(app.base), m.authoredSettings(before))
+  assert.deepEqual(m.seatRocks(app.base), rocks)
 })
 
 test('quality and volume belong to the person, in every phase', () => {
