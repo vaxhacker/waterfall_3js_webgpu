@@ -437,6 +437,20 @@ export const gestures = {
   lampglass: ['Molten glass', ['orbIOR', 0.24, 0.96], ['orbRefraction', 0.47, 1.08], ['orbRipple', 0.09, 1.31]],
   poppysize: ['Poppy size', ['poppySize', 0.94, 0.96], ['poppyHeight', 0.52, 1.08]],
   poppylife: ['Bud to pod', ['poppyStage', 27, 0.96], ['poppyGlow', 0.84, 1.08], ['poppyAges', 19, 1.18]],
+
+  // The Water Does Impressions. The dye turns the water without the rock,
+  // and the waves open or close the pattern they fall in.
+  coin: ['Change the coin', ['lunarHue', 74, 0.96], ['zoneSheetCrayonHue', 74, 0.96], ['zonePoolCrayonHue', 74, 0.96], ['zoneSprayCrayonHue', 74, 0.96]],
+  coat: ['Change the coat', ['zoneSheetCrayonHue', 66, 0.96], ['zoneSheetCrayonLightness', 9, 1.18], ['zoneSprayCrayonHue', 66, 1.04]],
+  gaps: ['Open the gaps', ['surgeSize', 0.42, 0.95], ['surgeWidth', 0.55, 1.06], ['surgeTail', 0.7, 1.12]],
+  falltime: ['Hang in the air', ['realHeight', 110, 0.96], ['surgeRate', -0.42, 1.08], ['surgeEdge', 0.55, 1.18]],
+  handwriting: ['Loosen the hand', ['current', 1.3, 0.94], ['syrupCoils', -1.6, 1.18]],
+  floorcloth: ['Polish the floor', ['zonePoolCrayonLightness', 24, 0.94], ['zonePoolCrayonSaturation', 32, 1.18]],
+  footlights: ['Footlights', ['keyPower', 48, 1.08], ['keyTilt', 24, 0.96]],
+  inkwell: ['Thin the ink', ['dyeALightness', 34, 1.18], ['dyeBLightness', 34, 1.18], ['dyeCLightness', 34, 1.18]],
+  skypaint: ['Repaint the sky', ['zoneSkyCrayonHue', 150, 0.96], ['zoneSkyCrayonLightness', 12, 1.18]],
+  stance: ['Change its stance', ['fallWaist', 0.46, 0.96], ['fallGather', -44, 1.08], ['fallSpread', 0.42, 1.18]],
+  slab: ['Polish the slab', ['zonePoolBrightness', 0.8, 0.96], ['moonGlint', 1, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

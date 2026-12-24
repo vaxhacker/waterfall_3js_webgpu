@@ -2191,4 +2191,54 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['moon', 'flow', 'fan', 'wind', 'mist', 'see', 'sun', 'glow'],
     'breath', { moon: 'drone', flow: 'surge', wind: 'birds' },
   ),
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': cast(
+    ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'glow'],
+    'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
+  ),
+  'The River Practices Its Loops': cast(
+    ['handwriting', 'inkfeed', 'inkwell', 'inkweave', 'inkpool', 'whirl', 'flow', 'amber'],
+    'duet', { handwriting: 'bells', inkfeed: 'bubbles', flow: 'ebb', inkwell: 'hall' },
+  ),
+  'The Leopard Is Asleep': cast(
+    ['coat', 'gaps', 'falltime', 'twist', 'rim', 'closeflow', 'channels', 'amber'],
+    'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
+  ),
+  'Zebra, Very Close': cast(
+    ['gaps', 'skypaint', 'closeflow', 'channels', 'whiteair', 'twist', 'falltime', 'contrast'],
+    'syncopation', { gaps: 'accent', falltime: 'rings', closeflow: 'surge', whiteair: 'hall' },
+  ),
+  'The House Lights Go Down': cast(
+    ['coat', 'footlights', 'closeflow', 'channels', 'floorcloth', 'splinter', 'twist', 'glow'],
+    'surge', { coat: 'hall', closeflow: 'surge', footlights: 'drone' },
+  ),
+  'The Long Way Down': cast(
+    ['wave', 'gaps', 'falltime', 'twist', 'stars', 'dusk', 'horizon', 'glow'],
+    'breath', { wave: 'hall', gaps: 'surge', twist: 'bubbles' },
+  ),
+  'Something Is Standing in the Cave': cast(
+    ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
+    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', twist: 'hall' },
+  ),
+  'One Wing, Folded': cast(
+    ['gaps', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'glow'],
+    'orbit', { gaps: 'choir', fan: 'surge', twist: 'hall' },
+  ),
+  'The Pool Opens One Eye': cast(
+    ['whirl', 'poolpivot', 'colour', 'lunar', 'disc', 'longlight', 'froth', 'film'],
+    'orbit', { whirl: 'surge', colour: 'hall', disc: 'bubbles' },
+  ),
+  'The Marble Won’t Set': cast(
+    ['rapids', 'river', 'spillway', 'moon', 'cobalt', 'stars', 'slab', 'focus'],
+    'surge', { rapids: 'surge', river: 'hall', spillway: 'bubbles' },
+  ),
+  'Nine Minutes of Sun': cast(
+    ['sun', 'spillway', 'gaps', 'falltime', 'wave', 'stone', 'dusk', 'glow'],
+    'breath', { sun: 'hall', spillway: 'surge', wave: 'bubbles' },
+  ),
+  'Somebody Is Filling the Valley': cast(
+    ['fog', 'sun', 'spillway', 'wave', 'horizon', 'dusk', 'focus', 'glow'],
+    'breath', { fog: 'distance', sun: 'drone', spillway: 'surge' },
+  ),
 }

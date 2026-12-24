@@ -567,4 +567,18 @@ export const scores: Readonly<Record<string, Score>> = {
   'Photographs of the Sunlit Side': ['Bracket the exposure', 1, 4, -5, 3, 2, 6, -7, 8],
   'The Soup Gets a Rating': ['Seconds', 1, 4, -5, 2, 3, 7, -6, 8],
   'Blue Sky, Moon Still Up': ['Weather at last', 1, 2, -3, 5, 6, 4, -7, 8],
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': ['Pour a copper moon', -1, 3, 5, 2, 4, 6, -7, 8],
+  'The River Practices Its Loops': ['A capital letter', 1, 2, -7, 4, 3, 5, -6, 8],
+  'The Leopard Is Asleep': ['It turns over', 1, 2, -6, 3, 5, 4, -7, 8],
+  'Zebra, Very Close': ['One stripe back', 1, 2, -5, 3, 4, 6, -7, 8],
+  'The House Lights Go Down': ['Second act', 1, 2, -6, 3, 5, 4, -7, 8],
+  'The Long Way Down': ['Longer way down', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Something Is Standing in the Cave': ['One step forward', 2, 1, -6, 3, 5, 4, -7, 8],
+  'One Wing, Folded': ['Every feather up', 1, 2, -4, 3, 6, 5, -7, 8],
+  'The Pool Opens One Eye': ['It looks at you', 1, 3, -6, 2, 5, 4, -7, 8],
+  'The Marble Won’t Set': ['Nearly set', 1, 5, -3, 2, 4, 6, -7, 8],
+  'Nine Minutes of Sun': ['Eight minutes left', 1, 2, -5, 3, 6, 4, -7, 8],
+  'Somebody Is Filling the Valley': ['Up to the brim', 1, 3, -5, 2, 4, 6, -7, 8],
 }
