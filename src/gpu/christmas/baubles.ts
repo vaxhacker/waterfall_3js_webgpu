@@ -8,12 +8,12 @@ export type Color = readonly [number, number, number]
 /** The colors of a theme in linear light: the first is the most common. Garlands,
  * ribbons and wrapping paper take theirs from here too. */
 export const themeColors: Readonly<Record<XmasTheme, readonly [Color, Color, Color, Color]>> = {
-  'Red and gold': [[.6, .008, .012], [.95, .58, .17], [.24, .003, .014], [.95, .8, .58]],
-  'Silver and blue': [[.8, .85, .92], [.012, .05, .36], [.2, .5, .85], [.94, .96, 1]],
-  Nordic: [[.58, .014, .012], [.92, .89, .82], [.68, .45, .21], [.2, .25, .22]],
-  Jewels: [[.01, .36, .13], [.34, .02, .46], [.012, .1, .62], [.95, .5, .08]],
-  Candy: [[.95, .16, .36], [.22, .8, .68], [.96, .93, .9], [1, .5, .16]],
-  Woodland: [[.6, .2, .05], [.15, .23, .06], [.85, .7, .48], [.36, .025, .02]],
+  'Red and gold': [[.72, .008, .014], [1, .69, .3], [.3, .003, .02], [.97, .86, .68]],
+  'Silver and blue': [[.84, .88, .94], [.03, .13, .74], [.3, .62, .95], [.95, .97, 1]],
+  Nordic: [[.66, .012, .012], [.93, .9, .83], [.74, .5, .25], [.27, .38, .29]],
+  Jewels: [[.012, .48, .17], [.46, .03, .6], [.02, .16, .85], [1, .56, .14]],
+  Candy: [[1, .3, .5], [.32, .92, .76], [.97, .94, .91], [1, .6, .27]],
+  Woodland: [[.72, .27, .08], [.3, .42, .11], [.88, .74, .52], [.46, .03, .025]],
 }
 
 /** In the order of the XMAS_ numbers in baubles.wgsl, with the length from the loop
@@ -25,11 +25,11 @@ const figures = {
 type FigureName = keyof typeof figures
 const figureNames = Object.keys(figures) as FigureName[]
 /** What a figure is made of: the numbers that xmasFigureFS knows. */
-const metal = 0, lacquer = 1, clear = 2, wood = 3, felt = 4
+const metal = 0, lacquer = 1, wood = 2, felt = 3
 /** `tips`: points of a star, or 1 for a snowflake of rods. */
 interface Figure { name: FigureName; paint: Color; accent: Color; made: number; tips?: number }
 
-const gold: Color = [.95, .6, .2], silver: Color = [.82, .86, .92], white: Color = [.88, .87, .84], twine: Color = [.4, .27, .13], dough: Color = [.42, .19, .065]
+const gold: Color = [1, .7, .32], silver: Color = [.82, .86, .92], white: Color = [.88, .87, .84], twine: Color = [.4, .27, .13], dough: Color = [.5, .21, .065]
 /** The small ornaments of a theme, and the metal of its caps and hooks. */
 const dressed: Readonly<Record<XmasTheme, { cap: Color; figures: readonly Figure[] }>> = {
   'Red and gold': { cap: gold, figures: [
@@ -37,25 +37,25 @@ const dressed: Readonly<Record<XmasTheme, { cap: Color; figures: readonly Figure
     { name: 'star', paint: gold, accent: gold, made: metal, tips: 5 },
     { name: 'bell', paint: gold, accent: [.6, .01, .012], made: metal },
     { name: 'cookie', paint: dough, accent: white, made: felt },
-    { name: 'icicle', paint: [1, .95, .86], accent: gold, made: clear },
+    { name: 'icicle', paint: [1, .95, .86], accent: gold, made: lacquer },
   ] },
   'Silver and blue': { cap: silver, figures: [
-    { name: 'icicle', paint: [.9, .97, 1], accent: silver, made: clear },
-    { name: 'rods', paint: [.86, .92, 1], accent: silver, made: metal, tips: 1 },
+    { name: 'icicle', paint: [.9, .97, 1], accent: silver, made: lacquer },
+    { name: 'rods', paint: [.8, .88, 1], accent: silver, made: lacquer, tips: 1 },
     { name: 'star', paint: silver, accent: silver, made: metal, tips: 8 },
     { name: 'bell', paint: silver, accent: [.03, .1, .5], made: metal },
   ] },
   Nordic: { cap: twine, figures: [
-    { name: 'rods', paint: [.86, .62, .3], accent: [.55, .01, .01], made: wood },
+    { name: 'rods', paint: [.86, .5, .16], accent: [.55, .01, .01], made: wood },
     { name: 'heart', paint: [.55, .012, .012], accent: white, made: felt },
-    { name: 'star', paint: [.68, .46, .24], accent: twine, made: wood, tips: 5 },
-    { name: 'rods', paint: [.9, .7, .4], accent: [.55, .01, .01], made: wood },
-    { name: 'heart', paint: [.62, .4, .2], accent: [.8, .74, .62], made: wood },
+    { name: 'star', paint: [.66, .36, .13], accent: twine, made: wood, tips: 5 },
+    { name: 'rods', paint: [.92, .62, .28], accent: [.55, .01, .01], made: wood },
+    { name: 'heart', paint: [.64, .35, .13], accent: [.8, .74, .62], made: wood },
     { name: 'cone', paint: [.26, .13, .06], accent: [.72, .66, .56], made: wood },
   ] },
   Jewels: { cap: gold, figures: [
     { name: 'star', paint: gold, accent: gold, made: metal, tips: 8 },
-    { name: 'icicle', paint: [1, .93, .82], accent: gold, made: clear },
+    { name: 'icicle', paint: [1, .93, .82], accent: gold, made: lacquer },
     { name: 'bell', paint: gold, accent: [.3, .02, .42], made: metal },
     { name: 'cone', paint: gold, accent: [1, .85, .5], made: metal },
     { name: 'mushroom', paint: [.6, .006, .02], accent: [.9, .82, .66], made: lacquer },
@@ -73,7 +73,7 @@ const dressed: Readonly<Record<XmasTheme, { cap: Color; figures: readonly Figure
     { name: 'acorn', paint: [.5, .24, .07], accent: [.2, .1, .04], made: lacquer },
     { name: 'mushroom', paint: [.6, .012, .012], accent: [.85, .78, .64], made: lacquer },
     { name: 'cone', paint: [.3, .15, .06], accent: [.8, .74, .64], made: wood },
-    { name: 'rods', paint: [.7, .48, .24], accent: twine, made: wood },
+    { name: 'rods', paint: [.76, .44, .16], accent: twine, made: wood },
     { name: 'acorn', paint: [.42, .17, .05], accent: [.24, .13, .06], made: lacquer },
   ] },
 }
@@ -112,7 +112,7 @@ const tinted = (color: Color, roll: () => number): Color => {
 /** What a hook carries before its kind is known: large and deep ones below, small ones above and at the tips. */
 function room({ at, bough, room, out, dice: own }: Hook, tree: ChristmasTree) {
   const depth = 1 - Math.min(1, Math.hypot(at[0], at[2]) / Math.max(.05, bough.length)), roll = dice(own)
-  return { roll, at, room, open: Math.max(.3, 1 - 1.3 * depth), face: Math.atan2(out[2], out[0]) + 1.1 * (roll() - .5), size: (.024 + .0085 * tree.height) * (1.22 - .62 * bough.tier) * (.82 + .36 * roll()) * (1 + .5 * depth) }
+  return { roll, at, room, open: Math.max(.3, 1 - 1.3 * depth), face: Math.atan2(out[2], out[0]) + 1.1 * (roll() - .5), size: (.026 + .0095 * tree.height) * (1.22 - .62 * bough.tier) * (.82 + .36 * roll()) * (1 + .5 * depth) }
 }
 
 function glass(hook: Hook, i: number, tree: ChristmasTree, s: Settings): Ornament {
@@ -182,6 +182,7 @@ export const baubles: XmasPart = {
   passes: {
     glass: { vertex: 'xmasGlassVS', fragment: 'xmasGlassFS', sun: 'xmasGlassSun', rows: 5 },
     figure: { vertex: 'xmasFigureVS', fragment: 'xmasFigureFS', sun: 'xmasFigureSun', rows: 5 },
+    clear: { vertex: 'xmasFigureVS', fragment: 'xmasClearFS', rows: 5, blend: 'over' },
     hook: { vertex: 'xmasHookVS', fragment: 'xmasHookFS', sun: 'xmasHookSun', rows: 5 },
   },
   grows: ['xmasBaubles', 'xmasBaubleSize', 'xmasFigures', 'xmasShine', 'xmasTheme'],
@@ -197,7 +198,7 @@ export const baubles: XmasPart = {
           const seen = view === 'sun' ? Math.min(20, pixels * one.size) : pixels * one.size, place = [...one.at, one.size] as const
           if (one.figure) {
             const { mesh, columns, part } = figureMesh(one, seen)
-            draw('figure', mesh, [...place, ...one.paint, at, ...one.accent, one.finish, one.kind, one.seed, one.face, one.neck, columns, one.open, part, 0])
+            draw(one.figure.name === 'icicle' ? 'clear' : 'figure', mesh, [...place, ...one.paint, at, ...one.accent, one.finish, one.kind, one.seed, one.face, one.neck, columns, one.open, part, 0])
           } else {
             const fine = round(seen)
             draw('glass', { grid: [fine, fine / 2] }, [...place, ...one.paint, at, ...one.accent, one.finish, one.kind, one.seed, one.face, one.neck + bodies[one.kind]![0] * one.size, fine, one.open, one.pattern, 0])
