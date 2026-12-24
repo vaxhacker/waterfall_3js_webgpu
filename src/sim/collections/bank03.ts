@@ -21,7 +21,7 @@ export const bank03 = {
     audioOrbit: 15,
   },
   'Alien Spring': {
-    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -26, latitude: 16,
+    leafFall: 0, glitterGain: 0.74, glitter: 118, slickBands: 0.4, longitude: -24, latitude: 16,
     slickEdge: 1.36, slickMirror: 0.63, glitterSize: 7, bloom: 19, stars: 0.31, lensMm: 21,
     audioGrains: 39, audioGrainSize: 181, audioReverse: 81, audioGrainRise: 78, audioGrainQ: 38,
     audioGrainBurst: 59, audioGrainFigure: 1, audioGrainStride: 3, audioResonance: 78, audioTempo: 95,
