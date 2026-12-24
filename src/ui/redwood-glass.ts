@@ -15,11 +15,10 @@ export class RedwoodGlass extends SceneGlass {
     this.metres = 118
   }
   protected override look(): RedwoodShot {
-    const host = this
     return {
       redwood: true,
-      size: () => ({ ...host.size, metres: host.metres, left: host.trunk }),
-      shown: (there) => { emit(host, 'tree-shown', there) },
+      size: () => ({ ...this.size, metres: this.metres, left: this.trunk }),
+      shown: (there) => { emit(this, 'tree-shown', there) },
     }
   }
   private get trunk() {

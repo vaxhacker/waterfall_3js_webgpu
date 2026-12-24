@@ -91,7 +91,7 @@ export class RedwoodPortrait {
     try {
       const { color, depth, uniform } = this.targets(device, Math.min(widest, 2 * across), Math.min(widest, 2 * down))
       const grove = this.stand(frame, trees, first, key)
-      this.look(frame, grove, color.height, metres, left)
+      this.look(frame, grove, color, metres, left)
       device.queue.writeBuffer(uniform, 0, this.values)
       if (this.bound?.from !== frame.bind) this.bound = { from: frame.bind, group: frame.bind(uniform) }
       const cmd = device.createCommandEncoder({ label: 'Redwood in a window' })
@@ -128,8 +128,8 @@ export class RedwoodPortrait {
     return this.grove
   }
 
-  private look({ s, globals, photo, mist, mesh }: RedwoodFrame, grove: RedwoodGrove, height: number, metres: number, left: number) {
-    const { camera, values, vp } = this, width = this.held!.color.width, wide = metres * width / height
+  private look({ s, globals, photo, mist, mesh }: RedwoodFrame, grove: RedwoodGrove, { width, height }: GPUTexture, metres: number, left: number) {
+    const { camera, values, vp } = this, wide = metres * width / height
     camera.fov = 2 * Math.atan(metres / 2 / away) * 180 / Math.PI
     camera.aspect = width / height
     camera.near = away - 60
