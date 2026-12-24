@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
       export { jointIndex, rigOf } from './src/gpu/deer-rig'
       export { groundUnder, herdOf } from './src/gpu/deer-sites'
+      export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
       export { settingLocations } from './src/ui/setting-locations'
       export { displayValue } from './src/ui/parameter-help'
@@ -63,6 +64,32 @@ test('ready arrangements find ground that carries them in very different scenes'
     for (const { x, z, size } of found) assert.ok(ground(x, z) > -.3 * size, `${group} in ${name} stands in deep water`)
     found.forEach((a, i) => found.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .5, 'two deer share a place')))
     assert.deepEqual(r.herdOf(s, terrain).map(({ x, z }) => [x, z]), found.map(({ x, z }) => [x, z]))
+  }
+})
+
+test('a deer stands where it was put, with every hoof on the ground, and moves only off water, walls and the falls', () => {
+  for (const name of ['Hidden Sanctuary', 'Milkweed at Noon', 'Golden Hour']) {
+    const s = m.preset(m.presets.findIndex((p) => p.name === name)), { terrain } = m.landscapes.read(s), ground = r.groundUnder(terrain), strands = r.openFalls(s)(0)
+    const left = Math.min(...strands.map(({ x }) => x)), right = Math.max(...strands.map(({ x }) => x)), front = Math.max(...strands.map(({ z }) => z))
+    let fair = 0, stays = 0
+    for (let x = -7.5; x <= 7.5; x += 1.5) for (let z = -3; z <= 8; z += .75) {
+      const [deer] = r.herdOf({ ...s, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 60 }]) }, terrain)
+      assert.ok(deer, `${name}: no place near ${x}, ${z}`)
+      const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), rig = r.rigOf(deer.animal), { spot } = r.solvePose(rig, pose, new Float32Array(r.poseFloats), 0, deer.size)
+      for (const [i, joint] of ['pasternL', 'pasternR', 'fetlockL', 'fetlockR'].entries()) {
+        // Above a hoof that lies on the ground the pastern stands at its own height.
+        const foot = pose.feet[i], up = pose.y + deer.size * spot[joint].y - foot.y
+        assert.ok(Math.abs(foot.y - ground(foot.x, foot.z)) < 1e-9 && up > .03 && up < 1.3 * deer.size * rig.at[joint][1], `${name}: ${joint} ${up.toFixed(3)} m over its hoof near ${x}, ${z}`)
+      }
+      // Ground a deer could stand on: dry, less steep than 35 degrees, and out of the falls.
+      const around = Array.from({ length: 12 }, (_, i) => ground(x + .35 * Math.cos(i * Math.PI / 6), z + .35 * Math.sin(i * Math.PI / 6)))
+      if (ground(x, z) < -.3 || Math.max(...around) - Math.min(...around) > .5 || (x > left - .5 && x < right + .5 && z < front + .6)) continue
+      const moved = Math.hypot(deer.x - x, deer.z - z)
+      fair++
+      if (moved < 1e-6) stays++
+      assert.ok(moved < .3, `${name}: ${moved.toFixed(2)} m from ${x}, ${z}`)
+    }
+    assert.ok(fair > 10 && stays > .75 * fair, `${name}: ${stays} of ${fair} stay`)
   }
 })
 
