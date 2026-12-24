@@ -48,6 +48,7 @@ const extraModules = {
   RedwoodMonitor: 'src/gpu/redwood-monitor',
   randomScene: 'src/sim/config',
   shuffleDefaults: 'src/sim/random',
+  writeDeer: 'src/sim/placed-deer',
 }
 
 /** Reads the struct, which is a table in new checkouts and WGSL in old ones. */
@@ -285,6 +286,14 @@ const states = {
       stage.cancel()
     }
   },
+  // The shaders get long clocks in two parts, the second of which starts at 0.
+  'a week later'({ stage: { sim }, step }) {
+    const week = 7 * 86400
+    sim.time += week
+    sim.transit.seconds += week
+    sim.transit.cycles += week
+    for (let i = 0; i < 2; i++) step()
+  },
 }
 
 /** All uploads of a scene, each with the state it was in. */
@@ -312,16 +321,22 @@ function wildScenes({ m, extra: { randomScene, shuffleDefaults } }) {
 }
 
 /** Things that hardly a scene of the library has, in some that lack them. */
-function dressedScenes({ m }) {
+function dressedScenes({ m, extra: { writeDeer } }) {
+  // As many as may stand there. Some of them wade.
+  const herd = [1.5, 3, 5].flatMap((z) =>
+    [-5, -3.5, -2].map((x) => ({ role: 'female', stance: 'Standing', x, z, heading: 90 })),
+  )
   const dressings = [
     { redwoods: 12, redwoodFog: 0.6, haze: 1 },
     { redwoods: 9, redwoodKind: 'Giant sequoia', redwoodLog: 'In the pool', shafts: 60 },
     { stainTannin: 0.7, stainSilt: 0.4, stainStreaks: 0.5, mossKind: 'Cushion', lichenKind: 'Map' },
     { region: 'Bamboo grove', foliage: 80, foliageFilter: 1 },
+    ...(writeDeer ? [{ deer: writeDeer(herd) }] : []),
   ]
+  const base = m.presets.findIndex(({ name }) => name === 'Golden Hour')
   return dressings.map((dressing, i) => {
     const known = Object.entries(dressing).filter(([key]) => key in m.defaults)
-    return [`dressed ${i}`, { ...m.preset(40 * i + 3), ...Object.fromEntries(known) }]
+    return [`dressed ${i}`, { ...m.preset(base), ...Object.fromEntries(known) }]
   })
 }
 
