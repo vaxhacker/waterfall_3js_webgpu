@@ -32,6 +32,8 @@ import { eqProbe } from './insert-path'
 export type Listen = (
   base: Settings,
   other: boolean,
+  /** It plays beside another scene and is not about to go on by itself. */
+  beside: boolean,
 ) =>
   | {
       settings: Settings
@@ -473,8 +475,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const entering = !p.opened && p.kind === 'tour' && !p.entered
     p.opened = true
     const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
-    const first = live ? this.sample?.(p.from, p.entered) : undefined
-    const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered)
+    const first = live ? this.sample?.(p.from, p.entered, true) : undefined
+    const second = p.kind === 'cut' ? undefined : this.sample?.(p.to, !p.entered, p.kind === 'ab')
     this.fade.dive.update(first && second ? blendDive(first.listener, second.listener, p.progress) : listener)
     const floor = live ? mixTiming(first?.settings ?? p.from) : active.timing
     const timing = mixTiming(second?.settings ?? (p.kind === 'cut' ? design : p.to), floor)
@@ -536,7 +538,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
     const late = this.takeOver(p)
     const active = this.open(this.active), base = late ? p.to : p.from
-    const stage = this.sample?.(base, late !== p.entered)
+    const stage = this.sample?.(base, late !== p.entered, !late)
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
     const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing)
     if (timing) retiring.align(timing)

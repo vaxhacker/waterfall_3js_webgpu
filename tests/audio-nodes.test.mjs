@@ -14,12 +14,26 @@ const { outputFiles } = await build({
       export { createSpirit } from './src/sim/spirit'
       export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
-      export { liveGrains } from './src/sim/live-grains'`,
+      export { liveGrains } from './src/sim/live-grains'
+      export { SoundMixer } from './src/sim/sound-morph'
+      export { Crossfader } from './src/sim/crossfader'
+      export { renderSettings } from './src/sim/modulation'
+      export { defaults } from './src/sim/settings'
+      export const timers = standInTimers`,
     resolveDir: process.cwd(),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
+  loader: { '.bin': 'empty', '.webp': 'empty' },
+  // Whole decks run on a timer and look for recordings. Only this bundle sees these.
+  banner: { js: `
+    const standInTimers = new Set()
+    const window = Object.assign(new EventTarget(), { setInterval: run => { standInTimers.add(run); return run }, setTimeout: () => 0, clearTimeout() {} })
+    const clearInterval = run => standInTimers.delete(run)
+    const document = Object.assign(new EventTarget(), { hidden: false, createElement: () => ({ canPlayType: () => '' }) })
+    const fetch = async () => { throw Error('offline') }
+  ` },
 })
-const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const m = await import(`data:text/javascript;base64,${Buffer.from(`${outputFiles[0].text}\n//# sourceURL=audio-nodes.mjs`).toString('base64')}`)
 const { audioNodes, afterFade, stereoAnalysers, BarEntry } = m
 
 test('a silent layer leaves the graph only after its fade, and returns at once', () => {
@@ -117,7 +131,7 @@ function stage() {
     { get: (target, key) => target[key] ?? (() => {}) })
   const node = () => new Proxy({
     connect: to => to, disconnect() {}, start() { sources.push(this) }, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
-    stop(at) { this.end = at; stops.push(at) }, getChannelData: () => new Float32Array(64),
+    stop(at) { this.end = at; stops.push(at) }, getChannelData: () => new Float32Array(64), getFloatTimeDomainData() {},
   }, { get: (target, key) => target[key] ??= param() })
   const ctx = new Proxy({ currentTime: 5, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } },
     { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
@@ -197,6 +211,59 @@ test('a fast run lets the oldest steel note go each time, also where a fade has 
     ford.update({ ...s, audioPanFordEcho: 0 }, 1)
     assert.ok(starts.length > 12 && Math.min(...starts) >= ctx.currentTime + nodes.lead, `${starts}`)
   }
+})
+
+/** A real mixer with its decks. `run` plays a scene and says how many notes began. */
+function desk(t, sample) {
+  browser(t, ['cancelAndHoldAtTime'])
+  m.timers.clear()
+  t.after(() => m.timers.clear())
+  let begun = 0
+  const move = names => Object.fromEntries(names.map(name => [name, function() { return this }]))
+  const param = () => ({ value: 0, ...move(['setValueAtTime', 'setTargetAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime',
+    'setValueCurveAtTime', 'cancelScheduledValues', 'cancelAndHoldAtTime']) })
+  const params = ['gain', 'frequency', 'Q', 'detune', 'pan', 'delayTime', 'offset', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release']
+  const ctx = Object.assign(new EventTarget(), { currentTime: 5, sampleRate: 48000, state: 'running', createPeriodicWave: () => ({}) })
+  const node = () => Object.assign(new EventTarget(), Object.fromEntries(params.map(name => [name, param()])), {
+    context: ctx, fftSize: 2048, frequencyBinCount: 1024, connect: to => to, start() { begun++ },
+    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFloatFrequencyData', 'getFrequencyResponse']),
+  })
+  ctx.destination = node()
+  ctx.createBuffer = (count, length, sampleRate) => {
+    const channels = Array.from({ length: count }, () => new Float32Array(length))
+    return { numberOfChannels: count, length, sampleRate, duration: length / sampleRate, getChannelData: i => channels[i], copyToChannel: (from, i, at = 0) => channels[i].set(from, at) }
+  }
+  for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'BufferSource', 'ConstantSource', 'StereoPanner', 'Panner', 'WaveShaper', 'Delay', 'Convolver', 'Analyser', 'DynamicsCompressor', 'ChannelSplitter', 'ChannelMerger', 'IIRFilter'])
+    ctx[`create${kind}`] = node
+  const mixer = new m.SoundMixer(ctx, sample)
+  const run = (seconds, scene, mix) => {
+    const before = begun
+    for (let i = 0; i < seconds * 50; i++) {
+      ctx.currentTime += .02
+      const now = ctx.currentTime, s = typeof scene === 'function' ? scene(now) : scene
+      mixer.update(3, 8, m.renderSettings(s, { time: now, signalTime: now }), now, undefined, mix)
+      if (i % 2) for (const tick of m.timers) tick()
+    }
+    return begun - before
+  }
+  return { ctx, mixer, run }
+}
+const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('a scene is heard at its own pace beside another one, and the arriving one of a tour as it is seen', t => {
+  const a = { ...m.defaults, ...silent }, b = { ...a, audioRoar: a.audioRoar + 9 }, asked = new Map()
+  const { mixer, run } = desk(t, (base, _other, beside) => { asked.set(base, beside); return undefined })
+  const mix = new m.Crossfader({ index: 0, settings: a }, 1)
+  mix.slot('B').settings = b
+  mix.seek(.4)
+  run(.1, a, mix)
+  assert.deepEqual([asked.get(a), asked.get(b)], [true, true])
+  mixer.cancelTransition()
+  run(1, a)
+  asked.clear()
+  mixer.transition(a, { settings: a, target: b, mode: 'Soft morph', progress: .4, incoming: false, complete: false, swap: false })
+  run(.1, a)
+  assert.deepEqual([asked.get(a), asked.get(b)], [true, false])
 })
 
 test('Strata comes back on the bar even when its fall still waits', () => {

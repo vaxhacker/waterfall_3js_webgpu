@@ -110,6 +110,7 @@ const { outputFiles } = await build({
       export { seatKey, seatRocks } from './src/sim/rock-seat'
       export { InstrumentMenu } from './src/ui/instrument-menu'
       export { soundPrograms } from './src/ui/mix-programs'
+      export { renderSettings } from './src/sim/modulation'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -138,7 +139,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3053,4 +3054,28 @@ test('Live math drags the side of an A/B mix that takes the edit', () => {
   const base = find(shell.render())
   assert.equal(base, lab.crossfader.active.settings)
   assert.notEqual(base.warmth, lab.settings.warmth)
+})
+
+test('the sound of a side of a parked A/B mix moves at the speed of its own LFO', () => {
+  const { shell, lab } = listening({ scene: false }), { sim } = lab
+  const side = (index, rateA) => ({ ...m.preset(index), routes: { wind: 1 }, routeAmounts: {}, routeRanges: {}, macroMap: [], syncA: false, rateA })
+  shell.openMix(12)
+  const { crossfader: mix } = lab, a = side(0, 0.05)
+  mix.slot('A').settings = a
+  mix.slot('B').settings = side(12, 0.25)
+  mix.seek(0.4)
+  const { settings: picture } = mix.frame()
+  const rounds = () => {
+    renderSettings(picture, sim)
+    return lab.audio.sample(a, false, true).settings.lfoClock.cycles[0]
+  }
+  sim.signalTime = 100
+  const start = rounds()
+  for (let i = 0; i < 40; i++) {
+    // The picture is on its way between two readings of the sound.
+    renderSettings(picture, sim)
+    sim.signalTime += 0.1
+    rounds()
+  }
+  assert.ok(Math.abs(rounds() - start - 0.05 * 4) < 1e-6, `${rounds() - start} rounds in 4 s`)
 })

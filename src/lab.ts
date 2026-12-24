@@ -40,7 +40,7 @@ import { SlideTrack, type SlideOptions, type SlideFrame } from './sim/slides'
 import { SlideDrag } from './sim/slide-drag'
 import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
-import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
+import { advanceLive, carryFeedback, liveSettings, ownPace, renderSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
@@ -153,11 +153,11 @@ export class Lab {
   }
   /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
   get land() { return this.ready ? this.renderer?.land : undefined }
-  readonly audio: FallsAudio = new FallsAudio((base, other) => {
+  readonly audio: FallsAudio = new FallsAudio((base, other, beside) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
     const { sim, camera } = stage
-    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain)
+    const settings = liveSettings(other ? base : this.rock.view(base), sim, this.chain, beside ? ownPace : undefined)
     return {
       settings,
       time: sim.time,
