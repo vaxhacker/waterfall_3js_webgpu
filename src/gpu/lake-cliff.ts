@@ -256,8 +256,7 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
       tri(p, m, o, WOOD, tint(1, kind), pn, mn, on)
     }
   }
-  function bush(x: number, z: number, high: number) {
-    const y = form.top(x, z) - 0.05
+  function bush(x: number, z: number, high: number, y = form.top(x, z) - 0.05) {
     for (let i = 0; i < 46 * sprays; i++) {
       const a = r() * 2 * PI, e = r(), w = Math.sqrt(1 - e * e), q = high * (0.55 + 0.45 * r()), m: Point = [cos(a) * w, e, sin(a) * w]
       leaf([x + m[0] * q * 1.3, y + m[1] * q, z + m[2] * q * 1.3], m, (high * 0.17) / Math.sqrt(sprays), 0.5 + 0.55 * e, 'bush')
@@ -317,7 +316,19 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
     const high = (kind === 'spruce' ? 1.8 : 1.5) + (near ? 0.7 : 1.7) * tall, out = near ? 0.32 * r() ** 2 : 0.05 * (r() - 0.5)
     // Fewer and larger sprays make up the trees that stand far away.
     sprays = dense * Math.max(0.3, Math.min(1, 1.15 - Math.abs(along) / 45)) * (near || deep < 0.25 ? 1 : 0.6)
-    tree(at.x, at.z, high, kind, at.nx * out + 0.06 * (r() - 0.5), at.nz * out + 0.06 * (r() - 0.5))
+    const lean = near && i % 45 === 5 ? 0.75 : out
+    tree(at.x, at.z, high, kind, at.nx * lean + 0.06 * (r() - 0.5), at.nz * lean + 0.06 * (r() - 0.5))
+    if (!near || deep > 0.7 || preview) continue
+    // The soil has fallen away from the roots, which hang over the edge.
+    const y = form.top(at.x, at.z), girth = high * 0.009
+    for (let k = 0; k < 4; k++) {
+      const next = along + (k - 1.5) * 0.16 * (0.6 + r()), { x, z, nx, nz } = form.spot(next), level = form.top(x, z) - 0.02
+      const rim = form.out(next, level - 0.1) + 0.03, drop = 0.12 + 0.4 * r() ** 2, wave = 0.12 * (r() - 0.5)
+      const over: Point = [x + nx * rim, level - 0.04, z + nz * rim]
+      const hung: Point = [over[0] + nz * wave, level - drop, over[2] - nx * wave]
+      limb([at.x, y + 0.03, at.z], over, girth, girth * 0.7, kind)
+      limb(over, hung, girth * 0.7, 0.004, kind)
+    }
   }
   sprays = dense
   for (let i = 0; i < 620; i++) {
@@ -326,5 +337,12 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
     if (rank > 0.35 + 0.65 * share) continue
     const at = back(along, -0.02 + 1.5 * deep ** 1.6)
     if (!inStream(at.x, at.z, 0.25)) bush(at.x, at.z, 0.12 + 0.24 * tall)
+  }
+  // A few have taken hold on the slope below.
+  for (let i = 0; i < 26; i++) {
+    start(20000 + i)
+    const along = (i % 2 ? 1 : -1) * (4.5 + 26 * r()), y = 1.2 + 2.2 * r() ** 2, { x, z, nx, nz } = form.spot(along)
+    const d = form.out(along, y), level = form.out(along, y - 0.2) - d
+    if (level > 0.16 && r() < share) bush(x + nx * d, z + nz * d, 0.14 + 0.2 * r(), y - 0.03)
   }
 }

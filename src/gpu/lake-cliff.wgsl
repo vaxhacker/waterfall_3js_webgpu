@@ -6,36 +6,28 @@ fn atLake()->bool{return g.style.w==14.;}
 struct LakeStone { base:vec3f, normal:vec3f, rough:f32 }
 
 // Water seeps out along a bed and stains the stone below it. Each stripe
-// begins at that bed and runs down for its own length. rgb is what the
-// minerals leave, w how much of the stone they cover.
-fn seepStripes(s:f32,y:f32,horizon:i32,width:f32,reach:f32,share:f32,pixel:f32)->vec3f{
-  let h=f32(horizon);
-  // They waver a little on the way down.
-  let x=s/width+.55*(noise(vec2f(s*.9+h*7.,y*.8))-.5)+.2*(noise(vec2f(s*3.+h*3.,y*2.6))-.5);
+// begins at that bed and runs down for its own length. x is how much of the
+// stone it covers, y varies its colour, z is how wet it is. `wind` bends the
+// stripes a little on their way, and `share` is how many there are here.
+fn seepStripes(s:f32,down:f32,horizon:f32,width:f32,reach:f32,wind:f32,share:f32,pixel:f32)->vec3f{
+  if(down< -.05||down>1.33*reach||share<=0.){return vec3f(0.,.5,0.);}
+  let x=s/width+wind;
   let first=floor(x-.5);
-  var cover=0.;
-  var tone=.5;
-  var damp=0.;
-  for(var k=0;k<2;k++){
-    let i=first+f32(k);
-    let a=hash(i*1.31+h*41.7+width*97.);
-    let b=hash(i*2.17+h*23.1+11.+width*61.);
-    let c=hash(i*3.91+h*13.9+29.);
-    // Seeps gather in some stretches of the cliff and leave others clean.
-    let wetPart=smoothstep(.2,.8,noise(vec2f(s*.23+h*5.3,h*3.1+.5)));
-    let present=smoothstep(0.,.12,share*(.35+.95*wetPart)-a);
+  var found=vec3f(0.,.5,0.);
+  for(var k=0.;k<2.;k+=1.){
+    let i=first+k;
+    let present=smoothstep(0.,.12,share-hash(i*1.31+horizon*41.7));
     if(present<=0.){continue;}
-    let long=reach*(.18+1.15*b*b);
-    let down=-y/long;
-    let half=(.13+.33*c)*(1.-.45*sat(down));
+    let b=hash(i*2.17+horizon*23.1+11.);
+    let c=hash(i*3.91+horizon*13.9+29.);
+    let along=down/(reach*(.18+1.15*b*b));
+    let half=(.13+.33*c)*(1.-.45*sat(along));
     let soft=max(.09,.6*pixel/width);
     let side=1.-smoothstep(half-soft,half+soft,abs(x-i-.5));
-    let start=smoothstep(-.02,.03+pixel,-y-.12*b);
-    let fade=start*(1.-smoothstep(.35,1.,down));
-    let here=present*side*fade;
-    if(here>cover){cover=here;tone=c;damp=here*(1.-sat(1.4*down));}
+    let cover=present*side*smoothstep(-.02,.03+pixel,down-.12*b)*(1.-smoothstep(.35,1.,along));
+    if(cover>found.x){found=vec3f(cover,c,cover*(1.-sat(1.4*along)));}
   }
-  return vec3f(cover,tone,damp);
+  return found;
 }
 
 fn lakeCliffStone(p:vec3f,shade:f32,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f32,broad:f32,wet:f32,pixel:f32)->LakeStone{
@@ -96,14 +88,17 @@ fn lakeCliffStone(p:vec3f,shade:f32,face:vec3f,bumpy:vec3f,legacy:vec3f,fine:f32
     let onSlope=.55+.45*steep;
     // Under the cap: manganese and algae, nearly black, and some lime.
     let high=5.55+.12*(rockGrain(vec2f(.5*s,2.),seed)-.5);
-    let a0=seepStripes(s,p.y-high,0,.62,4.6,share,pixel);
-    let a1=seepStripes(s+40.,p.y-high,1,.19,2.6,.8*share,pixel);
-    let a2=seepStripes(s+90.,p.y-high+.3,2,.36,3.4,.42*share,pixel);
+    let wind=.55*(noise(vec2f(s*.9,p.y*.8))-.5)+.2*(noise(vec2f(s*3.,p.y*2.6))-.5);
+    // Seeps gather in some stretches of the cliff and leave others clean.
+    let many=share*(.35+.95*smoothstep(vec3f(.2),vec3f(.8),vec3f(noise(vec2f(s*.23,.5)),noise(vec2f(s*.23+31.,9.6)),noise(vec2f(s*.23+67.,17.8)))));
+    let a0=seepStripes(s,high-p.y,0.,.62,4.6,wind,many.x,pixel);
+    let a1=seepStripes(s,high-p.y,1.,.19,2.6,1.7*wind,.8*many.x,pixel);
+    let a2=seepStripes(s,high-.3-p.y,2.,.36,3.4,wind,.42*many.y,pixel);
     // Two more beds let water through, with iron in it.
-    let m0=seepStripes(s,p.y-3.95,3,.4,2.9,.85*share,pixel);
-    let m1=seepStripes(s+17.,p.y-3.95,4,.14,1.7,.75*share,pixel);
-    let l0=seepStripes(s,p.y-2.3,5,.5,2.5,.95*share,pixel);
-    let l1=seepStripes(s+31.,p.y-2.3,6,.17,1.5,.8*share,pixel);
+    let m0=seepStripes(s,3.95-p.y,3.,.4,2.9,wind,.85*many.y,pixel);
+    let m1=seepStripes(s,3.95-p.y,4.,.14,1.7,1.7*wind,.75*many.y,pixel);
+    let l0=seepStripes(s,2.3-p.y,5.,.5,2.5,wind,.95*many.z,pixel);
+    let l1=seepStripes(s,2.3-p.y,6.,.17,1.5,1.7*wind,.8*many.z,pixel);
     let rust=vec3f(.125,.022,.008);
     let orange=vec3f(.47,.135,.018);
     base=mix(base,vec3f(.62,.58,.5),.62*a2.x);

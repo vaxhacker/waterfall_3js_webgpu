@@ -66,6 +66,7 @@ import { diveSwitches } from '../sim/dive-design'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
+import { lakeCliff } from '../sim/lake-cliff'
 import { palace } from '../sim/palace'
 import { relics } from '../sim/relics'
 import { textureTerms } from '../sim/texture-programs'
@@ -313,6 +314,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(gradeKeys.map((key) => [key, 'colour ' + colorTerms(key)])),
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
+  ...Object.fromEntries(Object.keys(lakeCliff.controls).map((key) => [key, 'sandstone lake shore headland'])),
   signalTower: 'waterfront lighthouse beacon',
   ...Object.fromEntries(Object.keys(palace.controls).map(key => [key, key.startsWith('wizardHat')
     ? 'wizard floating hat felt brim palace magic' : 'wizard palace towers gates castle observatory stone spire'])),
