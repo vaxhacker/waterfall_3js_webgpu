@@ -79,6 +79,113 @@ fn stainWater(bed:vec3f,body:vec3f,path:f32,sun:f32)->StainWater{
   return StainWater(bed*stainClear(path),body*keep+g.stainForm.z*stainDeep()*stainLight(sun));
 }
 
+// A stained river that is shallow enough to show its bed runs like brown glass
+// over flat stone. How far this holds, from the depth of the river: where the
+// bed is out of sight, the river keeps its other look.
+fn stainShoal()->f32{
+  return g.stainForm.z*smoothstep(.3,.65,exp(-2.2*g.inlet.y*(g.stain.r+3.*g.stain.w)));
+}
+// Flat stone in thin beds that step down with the river. x: metres across. d:
+// metres upstream. Return the metres to the lip downstream and to the foot of the
+// next ledge upstream, the tone of the slab, and how open the joints are here.
+fn stainSlab(x:f32,d:f32,pixel:f32)->vec4f{
+  let broad=realGrain(vec2f(.29*x+5.,.21*d+21.));
+  // Stone breaks off in blocks, so the edge runs straight and then jumps.
+  let along=1.3*x+2.*broad.z;
+  let cell=floor(along);
+  let blocks=textureSampleLevel(grain,linear,(vec2f(cell,71.)+.5)/512.,0.);
+  let next=textureSampleLevel(grain,linear,(vec2f(cell+1.,71.)+.5)/512.,0.);
+  let jump=mix(blocks.x,next.x,smoothstep(.86,.95,along-cell));
+  let way=d+1.7*broad.x+.5*jump+.06*realGrain(vec2f(7.*x,3.)).y;
+  // Ledges stand one to three metres apart.
+  let turn=(way+.62*sin(1.13*way+.8))/1.9;
+  let row=floor(turn);
+  let stride=1.9/(1.+.7*cos(1.13*way+.8));
+  let across=.43*x+7.*fract(.618*row)+.3*broad.y+.17*broad.z;
+  let own=textureSampleLevel(grain,linear,(vec2f(3.*floor(across),9.*row)+.5)/512.,0.);
+  let side=min(fract(across),1.-fract(across))/.43;
+  // Some joints are open and some hardly show.
+  let joint=mix(1.,smoothstep(.003,.016+pixel,side),.8*own.z*own.z);
+  return vec4f((turn-row)*stride,(1.-turn+row)*stride,own.y,joint);
+}
+// Small waves that run with the river and cross each other. at: metres that move
+// with the water. Return their slope, and from -1 to 1 how much they gather
+// light on the bed.
+fn stainRipples(at:vec2f,pixel:f32)->vec3f{
+  let warp=realGrain(at*vec2f(.83,.61)+13.)-.5;
+  let bend=realGrain(vec2f(1.9*at.x+at.y,1.3*at.y-.7*at.x)+57.)-.5;
+  // Each comes and goes in patches of its own, or they would weave a cloth.
+  let here=smoothstep(vec4f(-.16),vec4f(.2),.6*warp.wzyx+.6*bend.yxwz);
+  var sum=vec3f(0.);
+  let ways=array<vec3f,4>(vec3f(.22,.975,.47),vec3f(-.33,.944,.31),vec3f(.5,.866,.19),vec3f(-.12,.993,.115));
+  for(var i=0;i<4;i++){
+    let way=ways[i];
+    let phase=2.*PI/way.z*dot(way.xy,at)+7.*warp[i]+4.5*bend[3-i]+1.7*f32(i);
+    let seen=(.15+here[i])*(1.-smoothstep(.18,.45,pixel/way.z));
+    sum+=seen*vec3f(way.xy*cos(phase),.3*sin(phase));
+  }
+  return sum;
+}
+// p: the surface. d: metres upstream of the lip. x: metres across. track:
+// metres that move with the water. wave: slope of its broad waves. depth: metres
+// of water. Return its color and in alpha its foam.
+fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,sun:f32)->vec4f{
+  let pixel=length(g.eye.xyz-p)*g.sampling.x/max(1.,g.screen.y);
+  let near=1.-smoothstep(.012,.07,pixel);
+  let ledges=smoothstep(.5,1.4,d);
+  let ripples=stainRipples(track,pixel);
+  // The river is calm between the ledges and wrinkled below them.
+  let wrinkled=.2+.8*smoothstep(.2,.85,realGrain(vec2f(.8*x+2.,.45*d+9.)).x);
+  let tilt=.4*wave+.085*wrinkled*ripples.xy;
+  let n=normalize(vec3f(tilt.x,1.,tilt.y));
+  // Look through the bent surface at the stone.
+  let into=refract(-v,n,.75);
+  let run=depth/max(.4,-into.y);
+  let at=p.xz+into.xz*run;
+  let slab=stainSlab(x+into.x*run,max(0.,d-into.z*run),pixel);
+  let lip=slab.x;
+  let foot=slab.y;
+  let coarse=dot(material(at*.19,0,1.).rgb,vec3f(.3,.5,.2));
+  let rough=dot(material(at.yx*.73,0,1.).rgb,vec3f(.3,.5,.2));
+  // Wet sandstone, darker than dry stone, with the beds showing as thin lines
+  // that follow the lip.
+  let bed=abs(fract(7.*lip+3.*coarse)-.5);
+  var stone=vec3f(.12,.1,.078)*mix(.3,1.6,coarse)*mix(.55,1.35,rough)*mix(.5,1.4,slab.z);
+  stone*=mix(1.,.72+.5*smoothstep(.02,.2,bed),near*exp(-1.6*lip));
+  stone*=mix(1.,mix(.35,1.,slab.w),near);
+  // The ledge above keeps light from its foot. Its own lip is worn pale.
+  stone*=1.-ledges*(.8*exp(-foot/.14)-.3*exp(-lip/.07));
+  // The surface gathers sunlight into a loose net on the stone.
+  let gather=exp(1.5*ripples.z);
+  stone*=mix(1.,.8*gather,.75*sun*near);
+  // Thin where it goes over a lip, and deeper at the foot of the next ledge.
+  let deep=depth*mix(1.,mix(.35,2.1,smoothstep(0.,1.,lip/max(.01,lip+foot))),ledges);
+  let water=stainWater(stone,vec3f(0.),deep*(1.+1./max(.4,-into.y)),sun);
+  // Trees and banks stand in the way of the low sky.
+  let ray=reflect(-v,n);
+  let mirror=min(vec3f(2.),environment(vec3f(ray.x,abs(ray.y),ray.z),.24))*mix(.18,1.1,smoothstep(.06,.7,abs(ray.y)));
+  // The steep sides of the smallest waves catch the bright sky above the trees.
+  let facet=realGrain(vec2f(17.*x+4.*ripples.x,9.*track.y+3.*ripples.y));
+  let glint=near*smoothstep(.62,.95,facet.x*.75+.35*wrinkled+.16*ripples.y);
+  let color=mix(water.bed*(.55+.45*sun)*(.4+.6*stainLight(sun))+water.body,mirror,min(.6,schlick(.02,sat(dot(v,n)))))+
+    .22*glint*skyTint()+min(vec3f(1.2),ggx(n,v,.11,.02)*sun*lightColor());
+  // Only where water goes over an edge does it catch air: a thin line, and a few
+  // threads that trail from it.
+  let past=stainSlab(x,d,pixel).y;
+  let clumps=realGrain(vec2f(2.3*x,.5*track.y)).x;
+  let sway=.018*sin(5.*past+4.*clumps+3.*x);
+  let fine=realGrain(vec2f(41.*(x+sway),1.3*track.y+7.)).x;
+  let coarser=realGrain(vec2f(13.*(x+sway),2.1*track.y+31.)).x;
+  let threads=mix(coarser,fine,.45*near);
+  let some=smoothstep(.34,.72,clumps);
+  let line=exp(-pow(past/max(.014+.03*some*coarser,1.1*pixel),2.))*(.12+.88*some)*(.35+.65*threads);
+  let tail=exp(-past/(.04+.22*some*coarser))*smoothstep(.4,.95,threads)*some;
+  // Bubbles ride down from the ledges, a few in each patch.
+  let speck=realGrain(vec2f(23.*x+2.*ripples.x,23.*track.y));
+  let specks=near*smoothstep(.93,.985,speck.x)*smoothstep(.45,.75,realGrain(vec2f(1.7*x+8.,.9*track.y)).z);
+  return vec4f(color,ledges*sat(line+.55*tail+.8*specks)*sat(1.8*g.streamBed.y)*sat(abs(g.inlet.z))*(.6+.4*sat(g.upstream.z)));
+}
+
 // Tongues of water that keep clear of air from the lip on. Each has its place
 // on the lip, where the bed is smooth. They are broad, and air eats into them
 // from the sides until all but the heaviest have turned to cream.
@@ -150,9 +257,18 @@ fn stainPlain(color:vec3f,x:f32,release:f32,t:f32,thick:f32)->vec3f{
   return mix(color,paleLight(color)*hue/(1.+.6*g.stain.w),g.stainForm.z);
 }
 // The front of a surge over a stained sheet. It is the same water with more air,
-// so its torn edge runs through the color of the sheet instead of ending in white.
-fn stainFront(pale:vec3f,sheet:vec3f,cover:f32)->vec3f{
-  return mix(pale,mix(sheet,pale*stainFoam(.3),smoothstep(.15,.95,cover)),g.stainForm.z);
+// so it is thick where white strands of the sheet run into it, and lets clear
+// water through between them. solid: how much of the sheet is there. light: how
+// bright the front is here, about 1 on average. The caller lights the front by
+// its power of 1.5 and has the sheet behind it in this shade.
+fn stainFront(pale:vec3f,sheet:vec3f,solid:f32,cover:f32,light:f32,shade:f32)->vec3f{
+  const LUMA=vec3f(.21,.72,.07);
+  let strands=dot(sheet,LUMA)/max(.001,dot(pale*stainFoam(.3),LUMA));
+  let thick=smoothstep(.2,1.,cover)*smoothstep(.35,1.3,light)*
+    mix(.4,1.,max(smoothstep(.45,1.,strands),1.-solid));
+  let foam=pale*mix(stainFoam(0.),stainFoam(.5),thick)*mix(1.,clamp(strands,.5,1.25),.6*solid);
+  let behind=mix(foam,sheet*shade/pow(max(.2,light),1.5),solid);
+  return mix(pale,mix(behind,foam,.85*thick),g.stainForm.z);
 }
 // What stains such a river also makes its foam last. It leaves the foot of the
 // falls in rafts that drift off over the dark water, wear away and part.

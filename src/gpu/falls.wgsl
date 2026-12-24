@@ -619,7 +619,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
     }
   }
   let reflection=min(vec3f(2.47),sky(reflect(-v,n)));
-  let water=mix(body,reflection,min(.4,.062+fres*.64))+
+  var water=mix(body,reflection,min(.4,.062+fres*.64))+
     min(vec3f(.91),ggx(n,v,.27,.021)*s*lightColor());
   let shore=smoothstep(.22,.48,abs(r.coords.x));
   let boil=smoothstep(.49,.88,froth+detail*.52+broad*.34);
@@ -631,6 +631,12 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   if(stained()){
     milk=stainMilk(milk,1.6*froth-.2);
     foam*=1.-.7*g.stainForm.y*g.stainForm.z*sat(crest);
+    let shoal=stainShoal();
+    if(shoal>0.){
+      let clear=stainShallows(r.world,d,lateral,track,slope,v,depth,s);
+      water=mix(water,clear.rgb,shoal);
+      foam=mix(foam,clear.a,shoal);
+    }
   }
   var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
   let sand=phaseShare(12.,phases.weights);
@@ -716,7 +722,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   var milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
   if(stained()){
     milk=stainMilk(milk,frost+.6);
-    white*=1.-.7*g.stainForm.y*g.stainForm.z;
+    white*=(1.-.7*g.stainForm.y*g.stainForm.z)*(1.-.85*stainShoal());
   }
   return mix(base,mix(film+glint,milk,white),cover);
 }
@@ -1095,11 +1101,14 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         }
         if(surging>0.){
           if(inSheet){
-            let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
+            var surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
             var cover=surge.cover*edge;
             if(surgeKinds){cover*=parted;}
             var pale=mix(.9*milk,1.05*whiteFoam,airy);
-            if(stained()){pale=stainFront(pale,color,cover);}
+            if(stained()){
+              surge.shade=mix(surge.shade,1.,.4*g.stainForm.z);
+              pale=stainFront(pale,color,alpha,cover,surge.light,surge.shade);
+            }
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
             if(surgeKinds){alpha*=surge.body;}
