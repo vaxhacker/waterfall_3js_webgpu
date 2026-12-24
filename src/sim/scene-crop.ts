@@ -16,6 +16,13 @@ const falls = { x: -.72, y: 3.24, z: -2.9, height: 6.48 }
 /** Width over height. */
 export const pictureAspect = ({ projectionMatrix: { elements: p } }: PictureCamera) => at(p, 5) / at(p, 0)
 
+/** How upright a picture is. Zero up to square, then rising smoothly to one
+ * where the width is three fifths of the height. Phones are narrower still. */
+export function uprightness(camera: PictureCamera) {
+  const narrow = clamp((1 - pictureAspect(camera)) / .4, 0, 1)
+  return narrow * narrow * (3 - 2 * narrow)
+}
+
 /** Where a point of the scene lands in the picture. Nothing for a point
  * behind the camera. */
 export function inPicture({ matrixWorld, projectionMatrix }: PictureCamera, x: number, y: number, z: number) {

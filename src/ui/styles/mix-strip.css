@@ -213,7 +213,7 @@ strong, .gates { grid-area: switches; }
   padding: 6px 9px;
   border-radius: 4px;
   box-shadow: inset 0 1px #ffefca55, inset 0 -1px #000b, 0 1px 4px #0007;
-  cursor: auto;
+  cursor: default;
 }
 :host([horizontal])::after { display:none; }
 :host([horizontal]) .level { padding:0; align-self:end; }
@@ -223,6 +223,9 @@ strong, .gates { grid-area: switches; }
 :host([horizontal]) .feeds { align-self:center; }
 :host([horizontal]) .gates { grid-template-columns: 1fr; gap: 7px; }
 :host([horizontal]) strip-tone { margin:0; }
+@media (height < 960px) {
+  :host([horizontal]) { padding-block: 3px; }
+}
 @container studio-chain (width < 686px) {
   :host([horizontal]) {
     grid-template:

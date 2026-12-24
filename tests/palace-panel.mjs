@@ -1,21 +1,15 @@
 import assert from 'node:assert/strict'
+import { explorerRows } from './explorer-rows.mjs'
 
 export async function checkPalacePanel(page) {
   const viewport = page.viewportSize()
   const host = page.locator('#palace-panel')
   await page.evaluate(() => {
-    const { defaults, applyPatch, palette, updateWindowStyle } = window.model
-    const panel = document.createElement('flow-inspector')
+    const { defaults, explore, palette, updateWindowStyle } = window.model
+    const panel = explore({ ...defaults, flow: 8.1 })
     panel.id = 'palace-panel'
-    panel.style.cssText = 'position:fixed;top:0;left:0;width:338px;max-height:94dvh;overflow:auto;z-index:500'
+    panel.style.cssText = 'position:fixed;top:0;left:0;width:338px;height:94dvh;z-index:500'
     updateWindowStyle(panel.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
-    panel.settings = { ...defaults, flow: 8.1 }
-    panel.time = 1
-    panel.changes = []
-    panel.addEventListener('tune', ({ detail }) => {
-      panel.settings = applyPatch(panel.settings, detail)
-      panel.changes.push(detail)
-    })
     document.body.append(panel)
   })
   const button = name => host.getByRole('button', { name, exact: true })
@@ -23,14 +17,13 @@ export async function checkPalacePanel(page) {
   const preset = host.getByLabel('A Wizard’s Palace preset', { exact: true })
   const value = key => host.evaluate((el, k) => el.settings[k], key)
   try {
-    await button('World').click()
-    await button('A Wizard’s Palace').click()
+    await explorerRows(page, host).open('World › A Wizard’s Palace')
     assert.equal(await bank.locator('flow-slider').count(), 14)
     const fields = await host.evaluate(async el => {
       const keys = Object.keys(el.settings).filter(k => /^palace|^wizardHat/.test(k))
       const missing = []
       for (const key of keys) if (!await window.model.revealSetting(el, key)) missing.push(key)
-      return { missing, changes: el.changes.length }
+      return { missing, changes: el.edits.length }
     })
     assert.deepEqual(fields, { missing: [], changes: 0 })
     await preset.selectOption('Hat alone')

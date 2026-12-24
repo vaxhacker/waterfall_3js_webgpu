@@ -31,8 +31,8 @@ export async function verifyDesktops(page) {
   const key = launcher(page.locator('cascade-lab')).trigger
   const keyBounds = await key.boundingBox()
   const themes = await field.locator('optgroup:not(:first-child) option').allTextContents()
-  const header = page.locator('flow-inspector header').first()
-  const panel = page.locator('flow-inspector')
+  const header = page.locator('studio-window#explorer header').first()
+  const panel = page.locator('studio-window#explorer')
   const seen = new Set()
   const app = page.locator('cascade-lab')
   await app.evaluate((root) => {
@@ -63,15 +63,12 @@ export async function verifyDesktops(page) {
     await page.waitForFunction((name) => document.querySelector('cascade-lab').lab.live.theme === name, theme)
     const view = await header.evaluate((h) => {
       const style = getComputedStyle(h)
-      const selected = getComputedStyle(h.getRootNode().querySelector('nav button[aria-pressed=true]'))
       return {
         bar: style.getPropertyValue('--desk-bar'),
         width: h.clientWidth,
         scroll: h.scrollWidth,
         ink: style.color,
-        selection: selected.getPropertyValue('--desk-pick'),
-        text: selected.color,
-        fill: selected.backgroundColor,
+        selection: style.getPropertyValue('--desk-pick'),
       }
     })
     if (desktopNames.includes(theme)) {
@@ -89,8 +86,6 @@ export async function verifyDesktops(page) {
         return [style.color, style.backgroundColor]
       })
       assert.ok(contrastRatio(foreground,background) >= 4.5, theme + ' macro button')
-      const contrast = contrastRatio(view.text,view.fill)
-      assert.ok(contrast >= 4.5, `${theme} selected tab contrast ${contrast.toFixed(2)}`)
     }
     seen.add(view.bar)
     if (

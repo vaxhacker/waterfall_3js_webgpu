@@ -1,17 +1,20 @@
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
+import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
 import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
+import { voiceGuard } from './voice-guard'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
-import { atAudioTime, audioNodes, noiseBuffer } from './audio-nodes'
+import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
+import type { FieldClip } from './field-monitor'
 import { createFieldPlayer } from './field-player'
 import { createGrains } from './grain-player'
 export { grainPitch, grainShape } from './grain-player'
@@ -83,9 +86,24 @@ export function soundLibrary(ctx: BaseAudioContext) {
   const gorge = noiseBuffer(ctx, true)
   const noise = noiseBuffer(ctx)
   const start = joinLoop(noise)
-  const recording = read('audio/water.wav')
-    .then((buffer) => ({ buffer, start: joinLoop(buffer) }))
-    .catch(() => undefined)
+  // Filtered noise plays in place of a recording that did not load. The next
+  // scene asks for it again.
+  const failure = sceneFailure(ctx)
+  let water: Promise<FieldClip | undefined> | undefined
+  let lost = false
+  function recording() {
+    if (lost && !failure.lasts) water = undefined
+    if (water) return water
+    lost = false
+    water = read('audio/water.wav')
+      .then((buffer) => ({ buffer, start: joinLoop(buffer) }))
+      .catch(() => {
+        failure.note()
+        lost = true
+        return undefined
+      })
+    return water
+  }
   const fields = fieldLibrary(ctx, recording, joinLoop)
   const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
   function backwards(source: AudioBuffer) {
@@ -97,7 +115,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, gorge, noise, start, recording, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 
@@ -124,7 +142,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
       if (!level) {
         if (live) {
           live.bank.tune(s, live.nodes.set)
-          cancel ??= atAudioTime(ctx, ctx.currentTime + 0.5, release)
+          cancel ??= afterFade(ctx, 0.5, release)
         }
         return
       }
@@ -133,6 +151,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
       const fresh = !live
       if (!live) {
         const nodes = audioNodes(ctx)
+        nodes.begin()
         live = { nodes, bank: build(nodes) }
       }
       // At a cold re-entry take the current tuning immediately. Preserve
@@ -206,6 +225,7 @@ export function createStudio(
   panFord.output.connect(bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
   const timeline = new PulseClock()
+  const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
@@ -258,6 +278,8 @@ export function createStudio(
   const deep = loop(noise, 0.78)
   const wind = loop(noise, 1.16)
   deep.loopStart = wind.loopStart = library.start
+  // Without an end, Firefox and Safari ignore the start and replay the seam.
+  deep.loopEnd = wind.loopEnd = noise.duration
   deep.start(0, deep.loopStart)
   wind.start(0, 1.1)
   const cascade = whitewater(nodes, deep, wind, water)
@@ -300,7 +322,7 @@ export function createStudio(
   // Slowly overlapping voices breathe at incommensurate rates. Two adjacent
   // fundamentals beat against one another as the detune control opens.
   const pad = gain(0)
-  const padEntry = new BarEntry(pad.gain, timeline)
+  const padEntry = new BarEntry(pad.gain, timeline, .035, nodes.start)
   pad.connect(inputs.Drone)
   const padBank = oscillatorBank(ctx, ({ oscillator, gain, pan }) => {
     const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {
@@ -382,39 +404,40 @@ export function createStudio(
     const j = step % 16
     if (!j) padEntry.downbeat(time)
     instruments.pulse(s, step, time, tick)
-    if (s.audioEuclid) percussion.pulse(s, step, time)
-    if (s.audioSynth) sequencer.pulse(s, step, time, tick)
-    if (s.audioPulse) soundscape?.pulse(step, time, s.audioRoot)
-    if (s.audioBeat) {
+    if (s.audioEuclid) parts.run('Rings', () => percussion.pulse(s, step, time))
+    if (s.audioSynth) parts.run('Synth', () => sequencer.pulse(s, step, time, tick))
+    if (s.audioPulse) parts.run('Choir and birds', () => soundscape?.pulse(step, time, s.audioRoot))
+    if (s.audioBeat) parts.run('Drums', () => {
       playBreak(s,step,(voice,fraction,level)=>{
         const due=time+fraction*tick
         if(voice===0)strike(drums,due,157*s.audioBreakRate,44*s.audioBreakRate,.25*s.audioBreakDecay,.83*level)
         else hit(due,voice===1,(voice===1?.85:.416)*level)
       })
-    }
-    if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) {
+    })
+    if (s.audioBells && (step % 13 === 0 || (j === 6 && Math.random() < 0.5))) parts.run('Bells', () => {
       const ratio = [2, 3, 4.5, 5, 4, 6, 3][Math.floor(step / 13) % 7]!
       const f = s.audioRoot * ratio
       const x = ((Math.random() * 2 - 1) * s.audioBellWidth) / 100
       strike(bells, time, f, f, 2.6, 0.37, x)
       strike(bells, time, f * 2.71, f * 2.71, 0.54, 0.1, x)
-    }
+    })
   }
 
   // Schedule on the audio clock, independently of GPU frame rate. Skip
   // missing intervals after a background tab wakes instead of playing a burst.
   let nextDrop = 0
   let timer: number | undefined
+  let silentFrom = 0
   function schedule(clock = ctx.currentTime, origin?: number) {
     const now = clock + 0.008
     const horizon = now + scheduleAhead
     const s = design
     const tick = 15 / s.audioTempo
-    waterPlayer.update(s)
-    soundscape?.schedule(s, now, horizon)
-    wildlife?.schedule(s, now, horizon)
-    fire?.schedule(s, now, horizon)
-    chant?.schedule(s, now, horizon)
+    parts.run('Field', () => waterPlayer.update(s))
+    parts.run('Choir and birds', () => soundscape?.schedule(s, now, horizon))
+    parts.run('Wildlife', () => wildlife?.schedule(s, now, horizon))
+    parts.run('Fire', () => fire?.schedule(s, now, horizon))
+    parts.run('Chant', () => chant?.schedule(s, now, horizon))
     instruments.schedule(s, now, horizon)
     if (timer === undefined) {
       // Restore only the voice rack's queued strikes and pending Strata
@@ -426,45 +449,49 @@ export function createStudio(
     }
     timeline.schedule(clock, horizon, tick, s.audioSwing, ({ step, time, seconds, swing, swung }) => {
       // The straight pulse can be past while a swung attack is still due.
-      if (time >= clock) grains.pulse(s, step, time, seconds)
+      if (time >= clock) parts.run('Grains', () => grains.pulse(s, step, time, seconds))
       pulse(step, swung, seconds, swing)
     })
-    infinity.schedule()
+    parts.run('Infinity', infinity.schedule)
     nextDrop = Math.max(nextDrop, now)
-    while (s.audioDrops && nextDrop < horizon) {
-      const f = 470 + Math.random() ** 2 * 2100
-      strike(
-        water,
-        nextDrop,
-        f,
-        f * 1.46,
-        0.048 + Math.random() * 0.074,
-        0.045 + Math.random() * 0.09,
-        2 * Math.random() - 1,
-      )
-      nextDrop += (0.25 + 1.5 * Math.random()) / (0.5 + s.audioDrops * 0.13)
-    }
-    grains.schedule(s, now, horizon)
+    if (s.audioDrops) parts.run('Drops', () => {
+      while (nextDrop < horizon) {
+        const f = 470 + Math.random() ** 2 * 2100
+        strike(
+          water,
+          nextDrop,
+          f,
+          f * 1.46,
+          0.048 + Math.random() * 0.074,
+          0.045 + Math.random() * 0.09,
+          2 * Math.random() - 1,
+        )
+        nextDrop += (0.25 + 1.5 * Math.random()) / (0.5 + s.audioDrops * 0.13)
+      }
+    })
+    parts.run('Grains', () => grains.schedule(s, now, horizon))
   }
 
   function silence() {
-    infinity.stop()
-    tail.clear()
-    padEntry.pause(ctx.currentTime)
-    instruments.silence()
-    ping.stop()
-    master.scope.monitor()
-    if (timer !== undefined) {
-      chant?.reset()
-      grains.pause()
-      tape.silence(() => {
-        master.silence()
-        mixer.silence()
-      })
-    }
+    // Stop the notes and close the output before anything that can fail.
+    const playing = timer !== undefined
+    if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     clearInterval(timer)
     timer = undefined
     set(output.gain, 0, 0.018)
+    parts.end('Infinity', infinity.stop)
+    parts.end('PanFord', tail.clear)
+    parts.end('Drone', () => padEntry.pause(ctx.currentTime))
+    instruments.silence()
+    parts.end('Echo', ping.stop)
+    master.scope.monitor()
+    if (!playing) return
+    parts.end('Chant', () => chant?.reset())
+    parts.end('Grains', grains.pause)
+    tape.silence(() => {
+      master.silence()
+      mixer.silence()
+    })
   }
   function update(
     flow: number,
@@ -477,38 +504,40 @@ export function createStudio(
     origin?: number,
   ) {
     design = s
+    if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
     tone.update(s)
     const standalone = s.effectChains?.Master
     const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)
     master.updateMaster(s, order, false, area)
-    percussion.update(s)
-    sequencer.update(s)
-    infinity.update(s)
+    parts.run('Rings', () => percussion.update(s))
+    parts.run('Synth', () => sequencer.update(s))
+    parts.run('Infinity', () => infinity.update(s))
     instruments.update(s, sceneTime)
     if (s.audioCarrier) {
-      carrierPair ??= createCarrier(nodes, inputs.Carrier, s)
-      carrierPair.update(s)
+      carrierPair ??= parts.build('Carrier', () => createCarrier(nodes, inputs.Carrier, s))
+      parts.run('Carrier', () => carrierPair?.update(s))
     } else if (carrierPair) {
-      carrierPair.stop()
+      parts.end('Carrier', carrierPair.stop)
       carrierPair = undefined
     }
     if (s.audioChant) {
-      chant ??= createChant(nodes, noise, inputs.Chant)
+      chant ??= parts.build('Chant', () => createChant(nodes, noise, inputs.Chant))
       lastChant = ctx.currentTime
     } else if (chant && ctx.currentTime - lastChant > 1) {
-      chant.stop()
+      parts.end('Chant', chant.stop)
       chant = undefined
     }
-    chant?.update(s)
+    parts.run('Chant', () => chant?.update(s))
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
-      soundscape ??= createSoundscape(nodes, inputs, wind)
-    soundscape?.update(s, sceneTime)
-    if (s.audioCrickets || s.audioBirdsong) wildlife ??= wildlifeVoices(nodes, inputs)
-    wildlife?.update(s)
-    if (s.audioFlame || s.audioTimber || s.audioEmbers) fire ??= createFire(nodes, noise, wind, inputs.Fire)
-    fire?.update(s)
+      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind))
+    parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
+    if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs))
+    parts.run('Wildlife', () => wildlife?.update(s))
+    if (s.audioFlame || s.audioTimber || s.audioEmbers)
+      fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
+    parts.run('Fire', () => fire?.update(s))
     const follow = s.audioResponse / 100
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
@@ -523,8 +552,10 @@ export function createStudio(
     if (bassFirst) nodes.initialize(bass.gain, loudness)
     else set(bass.gain, loudness, drop(bass.gain))
     bassFirst = false
-    headroom.update(s.audioPanFord > 0, Math.min(s.audioLevel, most))
-    tail.update(s, instruments.echo('PanFord'))
+    parts.run('PanFord', () => {
+      headroom.update(s.audioPanFord > 0, Math.min(s.audioLevel, most))
+      tail.update(s, instruments.echo('PanFord'))
+    })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
@@ -533,35 +564,37 @@ export function createStudio(
       set(strip.foam.frequency, cutoff)
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
-    cascade.update(s, intensity)
-    waterPlayer.update(s)
+    parts.run('Falls', () => cascade.update(s, intensity))
+    parts.run('Field', () => waterPlayer.update(s))
     set(field.gain, s.audioField * 0.01)
-    grains.update(s)
-    padBank.update(s, s.audioPad)
-    padEntry.update(s.audioPad * 0.0016, s.audioPadEnter, ctx.currentTime)
-    metalBank.update(s, s.audioNoise)
+    parts.run('Grains', () => grains.update(s))
+    parts.run('Drone', () => {
+      padBank.update(s, s.audioPad)
+      padEntry.update(s.audioPad * 0.0016, s.audioPadEnter, ctx.currentTime)
+    })
+    parts.run('Metal', () => metalBank.update(s, s.audioNoise))
     set(metal.gain, s.audioNoise * 0.037 * (0.67 + 0.0033 * s.audioNoise))
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
-    hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
+    parts.run('Bells', () => hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot))
     if (timer === undefined) {
       schedule(ctx.currentTime, origin)
       timer = 'startRendering' in ctx ? -1 : window.setInterval(schedule, 40)
     }
   }
   function close() {
-    tail.close()
-    headroom.close()
+    parts.end('PanFord', tail.close)
+    parts.end('PanFord', headroom.close)
     silence()
     pending.abort()
-    chant?.stop()
-    carrierPair?.stop()
-    waterPlayer.close()
+    parts.end('Chant', () => chant?.stop())
+    parts.end('Carrier', () => carrierPair?.stop())
+    parts.end('Field', waterPlayer.close)
     instruments.close()
-    padBank.close()
-    metalBank.close()
+    parts.end('Drone', padBank.close)
+    parts.end('Metal', metalBank.close)
     nodes.stop()
-    grains.close()
+    parts.end('Grains', grains.close)
     mixer.close()
     tape.close()
     master.close()

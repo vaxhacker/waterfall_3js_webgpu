@@ -314,7 +314,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 - P01 | Local | Use a central WaterfallSim identity, WɐtèrfɐllSim wordmark, new waterfall mark and Waterfall Co. byline wherever the product is identified.
 - P02 | Local | A small Credits link in Help with an intentionally fictional roster of researchers, royalty and Waterfall Co. executives. Keep real licenses separate.
-- P03 | Local | Move, hide, show and dock Simulation like the other windows. Double-click a title bar to fold it. Remove duplicate performance and reload actions.
+- P03 | Local | Move, hide, show and dock Explorer like the other windows. Double-click a title bar to fold it. Remove duplicate performance and reload actions.
 - P04 | Local | Put the current scene’s useful controls in Quick. Give every setting a clear home, shortcut, typed range, help text and search path.
 - P05 | Requested | Keep controls in place while editing. Use compact preset lists, visible effect scope, immediate slider feedback, clearly different tabs, actions and power switches.
 - P06 | Requested | Use shared Lit elements, strict TypeScript and modular CSS. Verify touch, keyboard, portrait, wide displays, bright themes and reduced motion.

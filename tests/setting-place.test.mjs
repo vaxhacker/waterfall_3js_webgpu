@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { appFor, settingPlace } from './src/ui/setting-place'
-      export { simulationEntry } from './src/ui/simulation-entry'
+      export { settingEntry } from './src/ui/setting-entry'
       export { JumpLine } from './src/ui/jump-line'
       export { pathFor } from './src/ui/paths'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
@@ -42,7 +42,7 @@ test('every setting has a control in the window a jump opens', () => {
     input: () => ['Input'],
     macros: () => ['Macros'],
     mix: () => ['A/B'],
-    simulation: () => ['Fluid', 'World', 'Motion', 'Render'],
+    explorer: () => ['Fluid', 'World', 'Motion', 'Render'],
   }
   const lost = keys.filter((key) => {
     const place = m.settingPlace(key)
@@ -60,7 +60,7 @@ test('every setting has a control in the window a jump opens', () => {
 test('an app that only borrows a control still opens for it, after the owner', () => {
   assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: 'Pour', app: 'pour' })
   assert.equal(m.appFor('flow'), 'designer')
-  assert.equal(m.settingPlace('whirlSpeed').window, 'simulation')
+  assert.equal(m.settingPlace('whirlSpeed').window, 'explorer')
   assert.equal(m.settingPlace('rasterLines', { ...m.defaults, filter: 'CRT' }).app, 'philter')
 })
 
@@ -73,7 +73,7 @@ test('a jump that waits for its window gives way to a later one', async () => {
     done.push(`${name} ${current() ? 'lands' : 'gives way'}`)
   })
   const slow = jump('designer', 'slow')
-  const quick = jump('flow-inspector', 'quick')
+  const quick = jump('explorer', 'quick')
   gates.quick()
   await quick
   // Back to the first window while it still loads. It waits its turn.
@@ -104,13 +104,13 @@ test('a setting that an app takes over leads to the switch in that app', () => {
     [crew, { ...roof, resortEnabled: true }, 'resortEnabled', 'resort'],
     [crew, { ...roof, resortEnabled: false, hallCut: 50 }, 'hallCut', 'hall'],
   ]) for (const key of keys) {
-    assert.equal(m.simulationEntry(key, scene).focus, focus, key)
+    assert.equal(m.settingEntry(key, scene).focus, focus, key)
     assert.equal(m.settingPlace(key, scene).app, app, key)
   }
-  // Flood Memory has these itself, or the gate is off. Only Simulation has
+  // Flood Memory has these itself, or the gate is off. Only Explorer has
   // the hard floor.
   assert.equal(m.settingPlace('floodSoak', works).app, 'flood')
-  assert.equal(m.settingPlace('floodBase', { ...works, hardFloor: true }).window, 'simulation')
+  assert.equal(m.settingPlace('floodBase', { ...works, hardFloor: true }).window, 'explorer')
   assert.equal(m.settingPlace('floodBase', { ...works, worksEnabled: false }).app, 'flood')
-  assert.equal(m.settingPlace('sugar', { ...m.defaults, liquid: 'Water' }).window, 'simulation')
+  assert.equal(m.settingPlace('sugar', { ...m.defaults, liquid: 'Water' }).window, 'explorer')
 })

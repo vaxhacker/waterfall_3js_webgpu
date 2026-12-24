@@ -1,5 +1,5 @@
 import { audioNodes, noiseBuffer } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import type { insertReverbDefaults } from './insert-design'
 import { createReverb } from './reverb'
@@ -41,6 +41,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
   let routes = 0
   let cancelIdle: (() => void) | undefined
   function open() {
+    if (first) nodes.begin()
     const pending = new AbortController()
     const gate = nodes.gain(0)
     const wet = nodes.gain(0)
@@ -76,7 +77,7 @@ export function reverbInsert(destination: AudioNode, library?: SpaceLibrary) {
     } else if (room && !cancelIdle) {
       // A bypass can outlive the path which first scheduled retirement.
       if (ctx.currentTime === 0) retire()
-      else cancelIdle = atAudioTime(ctx, ctx.currentTime + 0.22, retire)
+      else cancelIdle = afterFade(ctx, 0.22, retire)
     }
     if (room) {
       adjust(room.gate.gain, +(mix > 0))

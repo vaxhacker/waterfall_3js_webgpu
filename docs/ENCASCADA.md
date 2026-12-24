@@ -42,7 +42,7 @@ The **Technical notes** in an article set out the equations, the units, what was
 
 ## Go to the water
 
-The picture beside an article is the scene itself, drawn by the simulator while you look. **Play** runs it in the frame. **Load scene** replaces the scene you have now. A link such as **Flow rate** opens Simulation at that slider and leaves its value alone.
+The picture beside an article is the scene itself, drawn by the simulator while you look. **Play** runs it in the frame. **Load scene** replaces the scene you have now. A link such as **Flow rate** opens Explorer at that slider and leaves its value alone.
 
 All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what the scene keeps of the real place and what it leaves out.
 

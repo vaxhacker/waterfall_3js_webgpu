@@ -760,6 +760,8 @@ export const bank05 = {
     audioMixGrainsTapeB: -4,
   },
   'Burning through the Glass': {
+    flicker: 25,
+    flameSpeed: 0.55,
     firePower: 2.75,
     coalGlow: 1.22,
     zoneStoneBrightness: 0.31,

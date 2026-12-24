@@ -54,7 +54,7 @@ export async function checkLaunch(browser) {
     assert.equal(await meter.getAttribute('aria-valuetext'), 'Step 3 of 6, Loading terrain and textures')
     assert.deepEqual(await meter.evaluate(p => [p.value, p.max]), [2, 6])
     await page.screenshot({ path: '.cache/launch-loading.png' })
-    await app.getByRole('button', { name: 'Close Simulation' }).click()
+    await app.getByRole('button', { name: 'Close Explorer' }).click()
     await page.setViewportSize({ width: 390, height: 844 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await cover.locator('video').waitFor({ state: 'detached' })

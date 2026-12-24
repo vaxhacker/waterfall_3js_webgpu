@@ -1,24 +1,22 @@
 # Finding and playing controls in WaterfallSim
 
-**Keep the compact Simulation panel.** Try a category view in World first. For live use, offer two columns in Favorites when there is room. In the desktop test, widening the panel by 236 px still leaves three of eight pins below the fold. The two-column mockup fits all eight.
-
-The two layouts below are proposals. This revision changes names, help and search. Scene browsing, tab names, saved scenes, URLs and pin identifiers stay intact.
-
 ## Explorer
 
-Press **Y** to open Explorer beside Simulation. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
+Press **N** to open or close Explorer beside the falls. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
 
-Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
+Open a row to see its controls right under it. The rows for the scene, your favorites and the parts of the scene stay in sight while you scroll. The button beside the search makes the window wide, and narrow again.
 
-A wide window also shows details of the setting in use. Drag the lines between the columns to resize them, or double-click one for its usual width. In a narrower window, press a setting’s name to open its details below. On a phone the tree has the whole width, and a setting opens its control under its name. **All controls together** holds everything in a folder, including its pictures and tools.
+The wide window has more room. Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
 
-Explorer opens where you left it, with the same folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
+A wide window also shows details of the setting in use. Drag the lines between the columns to resize them, or double-click one for its usual width. In a narrower window, press a setting’s name to open its details below. On a phone it always is one column.
 
-**Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the selected setting, on its row in the tree and beside its control. On any row in the tree, press Shift + Enter. A setting without an app opens in Simulation. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
+Explorer opens where you left it, with the same width, folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
+
+**Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the selected setting, on its row in the tree and beside its control. On any row in the tree, press Shift + Enter. A setting without an app opens here. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
 
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
-**Favorites** uses your Simulation pins. Select a setting to add tags with the button beside it. Everything else about tags is in the **Tags** folder: filter by any combination of them, or choose **Rename or delete**. A tag under a setting leads to its folder. The browser stores tags by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
+**Favorites** holds the settings you pin in any window. Select a setting to add tags with the button beside it. Everything else about tags is in the **Tags** folder: filter by any combination of them, or choose **Rename or delete**. A tag under a setting leads to its folder. The browser stores tags by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
 
 **Macros** lists only the sliders connected to settings in this scene. Press **K** to edit the connections in Scene macros. An empty slot keeps its name and shows **Assign slider…**. Choose a setting to restore the fader and its saved pins and tags.
 
@@ -32,13 +30,13 @@ Search groups controls for a missing mixer effect under one **not in use** link 
 
 “Audio visualizer” describes a result you can get from the six music scenes. The same panel also responds to a microphone, a file, the generated mix or water moving in silence. A sidechain uses that signal to move connected sliders. Mixer controls what you hear.
 
-Quick and search now offer **Open audio input & sidechain**. Searching for `audio visualizer`, `mic` or `tab audio` leads there. Opening it never starts capture. The tab picker explains **Share tab audio**, and the mic control warns that playback will stop. The hints distinguish input EQ from output EQ, explain which sources bypass compression and say what a preset keeps. A channel silenced by a solo elsewhere now says **Silent** and explains how to hear it again.
+The Input folder and search offer **Open audio input & sidechain**. Searching for `audio visualizer`, `mic` or `tab audio` leads there. Opening it never starts capture. The tab picker explains **Share tab audio**, and the mic control warns that playback will stop. The hints distinguish input EQ from output EQ, explain which sources bypass compression and say what a preset keeps. A channel silenced by a solo elsewhere now says **Silent** and explains how to hear it again.
 
 Keep recognizable studio terms where the hint can teach the action. For **Gate hysteresis**, the hint reads “Let the input dip this far below the trigger before closing the gate. Raise it to avoid repeated triggers.” Test **Gate closing margin**, **Trigger blend** for **ADSR mix**, and **Water sensors** for **Water pickup** before any broader rename. Preserve the existing terms in search if those names change.
 
 ## What fits
 
-These measurements use isolated Lit controls in Chromium at 1440 × 800, with a 618 px panel, default text, closed sections and no active audio source. Counts include fully visible items. Scroll distances bring the entire target into view from the top. They exclude adjusting the value.
+These measurements are of the 292 px Simulation panel, which Explorer has replaced. They and the two proposals below are the reasons for its tree. They use isolated Lit controls in Chromium at 1440 × 800, with a 618 px panel, default text, closed sections and no active audio source. Counts include fully visible items. Scroll distances bring the entire target into view from the top. They exclude adjusting the value.
 
 | Panel width | Body height | World groups of 44 | Eight pins in one column | Scroll to Sky & sunlight | Scroll to Input trim |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -75,7 +73,7 @@ These are estimates. The mockups measure layout. No participant timings were col
 
 ## Where the main controls live
 
-The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. Sound in the Simulation panel handles input and its response. Search for **Bells mid gain** to open the right channel and focus the band, or **Audio tempo** to open the shared clock. A desktop Mixer leaves room for search at 1280 and 1440 px. On narrow screens, fold it with the minus button or press **L** to close it.
+The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. Input handles what comes in and how it moves the scene. Search for **Bells mid gain** to open the right channel and focus the band, or **Audio tempo** to open the shared clock. A desktop Mixer leaves room for search at 1280 and 1440 px. On narrow screens, fold it with the minus button or press **L** to close it.
 
 | Area | Place to edit |
 | --- | --- |
