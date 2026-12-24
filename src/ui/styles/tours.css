@@ -163,7 +163,7 @@ header { gap: 8px; }
 /* On a laptop the usual height would lay the window over the Pause button.
    This is the least that every panel fits into. */
 @media (height < 921px) {
-  .scene-name span { --panel: clamp(235px, 100dvh - 460px, 338px); }
+  .cue { --panel: clamp(235px, 100dvh - 460px, 338px); }
 }
 section {
   min-width: 0;
