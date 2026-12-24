@@ -1,3 +1,7 @@
+/**
+ * Carrier: a pair of tones, one for each ear, that beat against each other. Its
+ * dials and presets too.
+ */
 import type { audioNodes } from './audio-nodes'
 
 export const carrierDefaults = {
@@ -144,5 +148,5 @@ export function createCarrier(nodes: ReturnType<typeof audioNodes>, sink: AudioN
       rich.stop(end)
     }
   }
-  return { update, stop }
+  return { update, close: stop }
 }

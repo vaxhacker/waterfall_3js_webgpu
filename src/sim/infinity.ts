@@ -1,3 +1,6 @@
+/**
+ * The breaks of the ∞ strip: slices of a recorded loop, booked on the shared pulse.
+ */
 import type { audioNodes } from './audio-nodes'
 import type { PulseClock } from './pulse-clock'
 import { loopCut, printRate } from './infinity-cut'
@@ -134,5 +137,5 @@ export function createInfinity(nodes: ReturnType<typeof audioNodes>, bus: AudioN
     }
     nodes.set(level.gain,s.audioInfinity * .009, .005)
   }
-  return { update, schedule, stop }
+  return { update, schedule, silence: stop }
 }

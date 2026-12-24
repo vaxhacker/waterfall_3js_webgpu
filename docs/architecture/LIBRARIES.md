@@ -45,8 +45,8 @@ Done. [globals.ts](../../src/gpu/globals.ts) lists named blocks, and the struct,
 ### 4. One description per scene object, instrument and effect
 
 - **Scene object**, done: [scene-object.ts](../../src/gpu/scene-object.ts) describes one, and the renderer loops over the list in [scene-objects.ts](../../src/gpu/scene-objects.ts). Tree roots, poppies, palms and placed rocks are on it.
-- **Instrument:** 14 shared files become about 6. 16 of the 28 strips are still wired by hand in [sound-studio.ts](../../src/sim/sound-studio.ts).
-- **Effect:** an unknown effect becomes a compile error, not a Converter.
+- **Instrument:** done. Every part of a deck answers to the same calls, and [ensemble.ts](../../src/sim/ensemble.ts) lists whose turn it is. A new voice is a row in the strip list and a builder.
+- **Effect:** done. One row in [effect-chains.ts](../../src/sim/effect-chains.ts), and an effect that a rack does not know no longer compiles.
 - **Simulation state:** done. Every part has the methods of [`SavedPart`](../../src/sim/state-part.ts), and new scenes, photos and files loop over one list. Links are still an array by hand.
 
 ### 5. Take main.ts apart

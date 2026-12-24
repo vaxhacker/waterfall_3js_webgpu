@@ -100,11 +100,16 @@ Things to know:
 
 ## An instrument
 
-Copy a recent one that implements `InstrumentVoice` in [voice.ts](../../src/sim/voice.ts), such as [WF-2080](../../src/sim/wf2080.ts). Everything under *A setting* and *An app* applies, and also:
+Everything under *A setting* and *An app* applies. The sound itself takes one file and two lines. Write a builder that returns an `InstrumentVoice` from [voice.ts](../../src/sim/voice.ts), as [WF-2080](../../src/sim/wf2080.ts) does. It needs `update`, `silence` and `close`. The deck calls `pulse`, `schedule`, `play`, `begin` and `read` only if they are there.
 
-- `VoiceId` in voice.ts, the builder in [voice-rack.ts](../../src/sim/voice-rack.ts), and a strip at the **end** of [strip-catalog.ts](../../src/sim/strip-catalog.ts).
-- Four places in [audio-design.ts](../../src/sim/audio-design.ts): import, defaults, controls, advice.
-- [strike-input.ts](../../src/sim/strike-input.ts), if other signals may play it.
+| File | What | If forgotten |
+| --- | --- | --- |
+| [strip-catalog.ts](../../src/sim/strip-catalog.ts) | A row at the **end**: `{ id: 'Kazoo', name: 'Kazoo', sources: ['audioKazoo'] }` | Nothing else asks for it |
+| [voice-rack.ts](../../src/sim/voice-rack.ts) | The builder in `voiceBuilders` | Does not compile |
+| [audio-design.ts](../../src/sim/audio-design.ts) | Its dials in four places: import, defaults, controls, advice | Does not compile |
+| [strike-design.ts](../../src/sim/strike-design.ts) | `audioKazooStrike`, only if other signals may play it | It cannot be struck |
+
+The rest follows: its strip, building it when its level rises, half a second to fade before it leaves, its turn in every call, and a guard that keeps its faults away from the others.
 
 Rules the code relies on:
 
@@ -113,9 +118,22 @@ Rules the code relies on:
 - `pulse()` comes up to 0.22 s early. What `read()` reports must be what is heard now, so keep a short history.
 - Settings frames are reused. To compare with an earlier one, copy the values.
 
+A part that plays into several strips, shares its noise with another or needs a fixed moment does not fit the rack. It goes into [ensemble.ts](../../src/sim/ensemble.ts): give it a `seat`, name it in the lists of `turns`, and mark its strip with `ensemble: true`. The order of those lists is part of the sound, because the parts draw from one row of random numbers.
+
+`node build/compare-sound.mjs ../other-checkout` plays the same scenes in two checkouts and compares every call to the browser's audio. While the new instrument is off, no old scene may differ.
+
 ## An effect
 
-An effect that goes on every strip is the most expensive thing to add: about 40 places in 13 files. Search for `blkhole`, in any case, to find them all. Two are quiet. [insert-path.ts](../../src/sim/insert-path.ts) treats an effect it does not know as the Converter, and `crossesFader` in [sound-morph.ts](../../src/sim/sound-morph.ts) decides which side of the crossfader it is on. Each dial is multiplied by 31 tracks.
+An effect can go on every strip, and each of its dials is multiplied by 31 tracks. That makes it the most expensive thing to add.
+
+1. Declare its dials with `defineDials`, among them a bypass and a mix, as in [blkhole-design.ts](../../src/sim/blkhole-design.ts).
+2. Give it a row at the end of `processors` in [insert-design.ts](../../src/sim/insert-design.ts), and its keys in `DeviceKey` and `InsertKey` above it.
+3. Give it a row in `rackEffects` in [effect-chains.ts](../../src/sim/effect-chains.ts): its switch, its mix, the racks it may go into and its side of the crossfader. The menus, adding it and the crossfade follow from that.
+4. Now nothing compiles until every other place knows it: the `case` that builds it in [insert-path.ts](../../src/sim/insert-path.ts), what an older scene has of it in [rack-edit.ts](../../src/sim/rack-edit.ts), and in the mixer its editor, name and drawing.
+
+Two things stay **quiet** if forgotten. `update`, `processing` and `close` in insert-path.ts have to call it. If it has a tail, [insert.ts](../../src/sim/insert.ts) has to carry that over to a new order of the rack, as it does for the reverb.
+
+A file that names an effect the app does not know is refused, as it always was.
 
 ## A thing in the scene
 

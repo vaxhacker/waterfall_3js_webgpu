@@ -24,7 +24,7 @@ import { mixerAddress, type Editor } from './mixer-address'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
+import { availableEffects, isEffect, type RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
 import './audio'
 import './company-seal'
@@ -218,7 +218,7 @@ export class SoundMixer extends AudioPanel {
     this.track=track
     this.short=false
     if(device) {
-      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='BLKH0LE' || device==='Converter') this.effects.open(track,device)
+      if (isEffect(device)) this.effects.open(track,device)
       else this.fold(device,false)
     }
     const request=++this.selectionId
