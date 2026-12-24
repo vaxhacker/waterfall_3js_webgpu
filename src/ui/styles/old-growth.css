@@ -126,7 +126,9 @@ flow-slider::part(track):focus-visible { background: var(--field-strong); }
 }
 .height flow-slider::part(track) { position: absolute; inset: 0; opacity: 0; pointer-events: none; margin: 0; }
 
+/* Long branches pass behind the words. */
 .groups {
+  position: relative;
   grid-area: groups;
   display: flex;
   flex-direction: column;

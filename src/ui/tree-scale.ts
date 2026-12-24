@@ -92,7 +92,7 @@ export class TreeScale extends LivePicture {
   protected override render() {
     const { look, inView: seen, height, pull } = this, foot = footRadius(look)
     const person = Math.max(7, foot + 1.4)
-    return html`<div class="land" style=${`--top:${height};--person:${person};--falls:${person + 7.4}`}>
+    return html`<div class="land" style=${`--top:${height};--person:${person};--falls:${Math.min(15, person + 7.4)}`}>
       ${seen ? html`<svg class="seen" viewBox=${`0 0 100 ${scaleTop}`} preserveAspectRatio="none">
         <path d=${`M0 0 52 ${scaleTop - seen}H100V${scaleTop}H0Z`}/><path class="edge" d=${`M0 0 52 ${scaleTop - seen}H100`}/></svg>` : nothing}
       <i class="axis"></i>
