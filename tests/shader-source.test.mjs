@@ -93,6 +93,8 @@ function everyModule() {
     for (const lake of [false, true]) library.poolWater(lake, stain)
   }
   for (const lake of [false, true]) for (const pass of ['rocks', 'floodRocks', 'floor', 'slideStone', 'floodSlideStone']) library.bank(pass, lake)
+  for (const plant of ['moss', 'lichen']) for (const support of ['Bank', 'Scan', 'Root', 'Slide']) library.coat(plant, support)
+  for (const step of ['mossMeasure', 'mossSurvey', 'mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']) library.strandSteps().step(step)
   library.drawingOutput('bgra8unorm')
   return { modules: [...modules.values()], pipelines, made }
 }

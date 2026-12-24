@@ -1053,7 +1053,7 @@ export class Renderer {
     return {
       scene, make: () => new MossCoat(device, p.mossFrame, scene.quality, scene),
       stand: (cmd, coat, camera, stones) => {
-        if (strands) coat.stand(cmd, p.strandSteps(), p.strandFrame, 'window', () => stones.supports, [camera], shared[0]!, shared[1]!)
+        if (strands) coat.stand(cmd, p.strandSteps(), p.strandFrame, 'window', () => stones.supports, [camera], shared[0]!, shared[1]!, this.contact)
         else coat.fell()
       },
       draw: (pass, coat, stones) => {
@@ -1641,7 +1641,7 @@ export class Renderer {
       delete this.moss
     }
     if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
-    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees)
+    this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees, !!slide)
     const coated = this.moss?.plants ?? []
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
@@ -2663,7 +2663,7 @@ export class Renderer {
         ...(slide ? [slide.support] : []),
         ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
         { vertices: this.stone, triangles: this.counts[0]! / 3 },
-      ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!)
+      ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!, this.contact)
     } else if (!waits) this.moss?.fell()
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()

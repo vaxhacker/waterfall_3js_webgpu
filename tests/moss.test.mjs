@@ -152,7 +152,7 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   assert.equal(crusted[cover], plain[cover])
   const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
   assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
-  assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 24)
+  assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 28)
 })
 
 test('the buffers of what hangs are as long as the shader takes them to be', () => {
@@ -375,6 +375,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const strands = new MossStrands(device, plan, drawing, [look], image.createView({ dimension: '2d-array' }))
     const scene = device.createBindGroup({ layout: plan.frame, entries: [
       { binding: 0, resource: { buffer: look } }, { binding: 1, resource: image.createView({ dimension: '2d', arrayLayerCount: 1 }) }, { binding: 2, resource: device.createSampler() },
+      { binding: 13, resource: { buffer: make({ size: 16, usage: B.STORAGE }) } },
     ] })
     const { room } = strandLists[2], places = new Float32Array(4 * 20000)
     for (let i = 0; i < places.length; i += 4) places.set([Math.sin(i) * 5, (i % 97) / 40, Math.cos(i * 1.7) * 5], i)

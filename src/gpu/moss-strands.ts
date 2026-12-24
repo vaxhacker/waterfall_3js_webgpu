@@ -29,12 +29,13 @@ export type StrandPlan = ReturnType<typeof strandPlan>
 /** The passes that place what stands off the coat. Built when a scene first asks. */
 export function strandPlan(device: GPUDevice, source: ShaderSource) {
   const { COMPUTE: C } = GPUShaderStage
+  const read = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type: 'read-only-storage' } })
   const frame = device.createBindGroupLayout({ label: 'Moss scene', entries: [
     { binding: 0, visibility: C, buffer: {} },
     { binding: 1, visibility: C, texture: {} },
     { binding: 2, visibility: C, sampler: {} },
+    read(13),
   ] })
-  const read = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type: 'read-only-storage' } })
   const write = (binding: number): GPUBindGroupLayoutEntry => ({ binding, visibility: C, buffer: { type: 'storage' } })
   const survey = device.createBindGroupLayout({ label: 'Moss survey', entries: [
     { binding: 2, visibility: C, buffer: {} }, read(3), read(4), write(5), write(6),
