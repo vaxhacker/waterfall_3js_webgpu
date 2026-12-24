@@ -3,7 +3,7 @@ import { openFalls } from '../sim/rock-seat'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { holdAt, settleOver, squareOf } from './deer-footing'
-import type { Path } from './deer-gait'
+import { walk, type Path } from './deer-gait'
 import { rigOf, type Animal } from './deer-rig'
 
 /** One animal and the place it keeps to. */
@@ -55,7 +55,8 @@ type Body = Pick<Deer, 'animal' | 'size' | 'seed'>
 const along = [-.42, 0, .42] as const
 /** Whether an animal can stand somewhere: out of the falls and clear of the
  * others, on ground or in shallow water, with a firm hold for every hoof that
- * its legs can reach. On its way through, a hoof may come down beside an edge. */
+ * its legs can reach. A walk keeps to easier slopes, but there a hoof may come
+ * down beside an edge. */
 function carries(splash: Splash, ground: Deer['ground'], body: Body, spot: Spot, stance: DeerStance, others: readonly Deer[], passing = false) {
   const tall = girth(body.animal, body.size) * .865, lying = stance === 'Lying down', back = along.map((at) => ahead(spot, at * tall))
   if (back.some(([x, z]) => x > splash.left - .2 * tall && x < splash.right + .2 * tall && z < splash.front + .35 * tall)) return false
@@ -73,7 +74,7 @@ function carries(splash: Splash, ground: Deer['ground'], body: Body, spot: Spot,
   /** How far the ground comes up toward the back, over the slope of the trunk. */
   const bulge = Math.max(...back.map(([x, z], i) => ground(x, z) - y - along[i]! * tall * Math.sin(pitch)))
   if (lying) return long < .4 && across < .16 && Math.abs(bulge) < .09 * tall && back.every(([x, z]) => ground(x, z) > .02)
-  if (long > .52 || across > .28 || bulge > .3 * tall || (!passing && holds.some(({ firm }) => !firm))) return false
+  if (long > (passing ? .3 : .52) || across > (passing ? .17 : .28) || bulge > .3 * tall || (!passing && holds.some(({ firm }) => !firm))) return false
   if (stance !== 'Drinking') return true
   const [wx, wz] = ahead(spot, .95 * tall), [fx, fz] = ahead(spot, .35 * tall)
   // The mouth comes down to the water only from a low bank.
@@ -97,17 +98,34 @@ function nearestSpot(splash: Splash, ground: Deer['ground'], body: Body, spot: S
   return best
 }
 
+/** Walks a way once from end to end: no hoof finds a hole or a ledge, so the
+ * trunk stays nearly level and never jolts. */
+function isEasy(ground: Deer['ground'], body: Body, way: Path) {
+  const deer: Deer = { ...body, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground, route: [] }, tall = girth(body.animal, body.size) * .865
+  let before: number | undefined
+  for (let gone = 0; gone <= way.length; gone += .06 * tall) {
+    const { y, pitch, roll } = walk(deer, way, gone)
+    if (Math.abs(pitch) > .36 || Math.abs(roll) > .2 || (before !== undefined && Math.abs(y - before) > .036 * tall)) return false
+    before = y
+  }
+  return true
+}
+
 /** Out and back: a few steps ahead, and a narrow loop home. It is empty where
  * the ground leaves no room to walk. */
 function wayAround(splash: Splash, ground: Deer['ground'], body: Body, home: Spot, others: readonly Deer[]): readonly Path[] {
   const k = girth(body.animal, body.size), radius = .3 * k, turn = 1.9 * k
-  const free = (fore: number, side: number) => {
+  const free = (fore: number, side: number, turned = 0) => {
     const [x, z] = ahead(home, fore, side)
-    return carries(splash, ground, body, { x, z, heading: home.heading }, 'Walking', others, true)
+    return carries(splash, ground, body, { x, z, heading: home.heading + turned }, 'Walking', others, true)
   }
   for (const hand of [1, -1]) {
+    // There must be room for both lanes, and at either end for the turn.
+    const lanes = (fore: number) => free(fore, 0) && free(fore, 2 * radius * hand), loop = (fore: number, way: number) => free(fore + way * radius, radius * hand, way * hand * Math.PI / 2)
     let length = 0
-    while (length < 2.6 * k && free(length + .25 * k, 0) && free(length + .25 * k, 2 * radius * hand)) length += .25 * k
+    if (!lanes(0) || !loop(0, -1)) continue
+    while (length < 2.6 * k && lanes(length + .25 * k)) length += .25 * k
+    while (length >= 1.2 * k && !loop(length, 1)) length -= .25 * k
     if (length < 1.2 * k) continue
     /** Around the end of the loop. The hooves take more steps than the way is long. */
     const bend = (fore: number, start: number, t: number) => {
@@ -119,11 +137,12 @@ function wayAround(splash: Splash, ground: Deer['ground'], body: Body, home: Spo
       const [x, z] = ahead(home, fore, side)
       return { x, z, heading: home.heading + turned }
     }
-    return [
+    const ways: readonly Path[] = [
       { length, at: (d) => line(d, 0, 0) },
       { length: length + 2 * turn, at: (d) => d < turn ? bend(length, 0, d / turn)
         : d < turn + length ? line(length + turn - d, 2 * radius * hand, Math.PI * hand) : bend(0, Math.PI, (d - turn - length) / turn) },
     ]
+    if (ways.every((way) => isEasy(ground, body, way))) return ways
   }
   return []
 }
