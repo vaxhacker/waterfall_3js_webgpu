@@ -1532,7 +1532,7 @@ export class Renderer {
     const { shifts, places, pool } = clock.followLayers(s, photographic(s), {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
-    })
+    }, sim.transit.coilLead(s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active, falls = flowing || s.freeze > 0 || s.riverEnabled
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
@@ -1580,7 +1580,7 @@ export class Renderer {
         this.patterns.advance(cmd, grid, s, sim, steps, opening)
       } else this.patterns?.silence(sim)
     }
-    if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain)
+    if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain,false,sim.transit.coilLead(s))
     // A dry manual dropper needs no map. Retain it between automatic
     // pulses to avoid allocation churn. A blank paper or mask can stand alone.
     const pigment = s.dyeEnabled && s.riverEnabled && (s.dyeMask || s.dyePaper ||

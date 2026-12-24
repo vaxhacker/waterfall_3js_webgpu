@@ -314,6 +314,7 @@ export const scenes = [
       realGaps: 0.2,
       realClumps: 0.6,
       realSurges: 1,
+      surgeRate: 0.82,
       surgeSize: 1.2,
       // Clay in the water, from the river down into the brook.
       stainTannin: 0.85,
