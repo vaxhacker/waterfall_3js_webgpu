@@ -76,6 +76,7 @@ import { bindWorks } from './sim/headworks'
 import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { airState } from './sim/environment'
+import { mapValues } from './sim/typed'
 import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
@@ -129,6 +130,8 @@ import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
+import { type Lender, lentTo } from './ui/app-feeds'
+import { properties } from './ui/app-properties'
 import type { SentSurge } from './ui/lip-launcher'
 import type { PoolTap } from './ui/pool-basin'
 import { prepareBehindOpening } from './ui/behind-opening'
@@ -1750,6 +1753,62 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.requestUpdate()
     }
   }
+
+  /** What an app can ask for, see app-feeds.ts. Only the windows that need a
+   * feed read it, with every picture, so nothing here may start anything. */
+  private readonly feeds: Lender = {
+    // The scene on screen
+    owner: () => this.sceneOwner,
+    sceneToken: () => sceneToken(this.sceneOwner),
+    history: () => this.edits.history,
+    doused: () => this.lab.sim.quench.out,
+
+    // Clocks
+    readTime: () => this.readSimTime,
+    readSignalTime: () => this.readSignalTime,
+    readTurn: () => this.readTurn,
+
+    // The water and what stands in it
+    readTransit: () => this.readTransit,
+    readQuench: () => this.readQuench,
+    readSpheres: () => this.readSpheres,
+    dye: () => this.lab.sim.dye,
+    traceRevision: (live) => {
+      const { dye, paused } = this.lab.sim
+      const still = paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
+      return still ? dye.revision : Number(dye.canUndoWash)
+    },
+    readTerrain: () => this.readTerrain,
+    terrain: () => this.lab.sim.terrain,
+
+    // Camera and pictures. Without graphics there is nothing to watch.
+    rig: () => this.lab.camera,
+    readTargetDistance: () => this.readTargetDistance,
+    watchVideo: () => (this.error ? undefined : this.lab.watchVideo),
+    watchSky: () => (this.error ? undefined : this.lab.watchSky),
+    watchPool: () => (this.error ? undefined : this.lab.watchPool),
+    readBeamClock: () => this.lab.readBeamClock,
+    readSails: () => this.lab.readSails,
+    renderer: () => (this.lab.ready && !this.held && !this.replay.reviewing ? this.lab.preview : undefined),
+    loupe: () => this.loupeSettings,
+
+    // The app around the scene
+    broadcast: () => this.broadcast,
+    readOpenApps: () => this.readOpenApps,
+    noHdr: () => (this.lab.hdrAvailable ? undefined : this.lab.hdrMessage),
+  }
+  private readonly windowFeeds = mapValues(instruments, (app) => lentTo(app, true, this.feeds))
+  private readonly previewFeeds = mapValues(instruments, (app) => lentTo(app, false, this.feeds))
+
+  /** The live values for a window. Next to a second scene, or with a blend of
+   * liquids, they are the ones from before the two are made into one. */
+  private windowValues(id: InstrumentId, { live, frame }: WindowView, separate: boolean) {
+    const { unmixed, aged } = instruments[id]
+    const { sim } = this.lab
+    if (separate && aged && !this.held) return airState(frame(), sim.time, sim.airMotion)
+    return separate || unmixed === 'always' ? frame() : live
+  }
+
   private readonly previewInstrument = (id: AppId) => {
     const lab=this.lab
     if (id === 'timeline') return html`<tour-editor preview></tour-editor>`
@@ -1763,12 +1822,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .paused=${lab.sim.paused} .playing=${lab.audio.enabled}></side-chain>`
     // The material preview applies the blend once, after modulation.
     const source = instruments[id].unmixed ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
-    return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
-      .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
-      .rig=${instruments[id].needs.includes('rig') || id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
-      .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
-      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readSignalTime=${this.readSignalTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readQuench=${this.readQuench}
-      .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
+    return html`<instrument-view .app=${id}
+      .settings=${source} .base=${this.editable} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name}
+      .audio=${lab.audio} .playing=${!lab.sim.paused} .audible=${lab.audio.state === 'running'}
+      ${properties(this.previewFeeds[id], lab.live)}></instrument-view>`
   }
 
   private appMenu(live: Settings) {
@@ -3233,52 +3290,39 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${away}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : id === 'lisp' || id === 'stacks' ? sceneToken(this.sceneOwner) : undefined} .sceneToken=${id === 'lisp' || id === 'stacks' ? sceneToken(this.sceneOwner) : undefined}
-                      @open-mixer=${this.openMixer} @open-color=${this.openColor}
-                      @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
-                      .watchVideo=${this.error ? undefined : lab.watchVideo}
-                      .watchSky=${this.error ? undefined : lab.watchSky}
-                      .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} .readTurn=${this.readTurn} @send-surge=${this.sendSurge}
-                      .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readSignalTime=${this.readSignalTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain}
-                      .readQuench=${this.readQuench}
-                      .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
-                      .readSails=${id === 'wrlds' ? lab.readSails : undefined}
-                      .renderer=${id === 'encascada' && lab.ready && !away && !this.replay.reviewing ? lab.preview : undefined}
-                      @visit-scene=${this.visitScene}
-                      .noHdr=${id === 'lisp' && !lab.hdrAvailable ? lab.hdrMessage : undefined}
+                      .settings=${this.windowValues(id, seen, !!separate)} .base=${seen.base} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name}
+                      .audio=${lab.audio} .playing=${!sim.paused} .audible=${lab.audio.state === 'running'}
+                      ${properties(this.windowFeeds[id], live)}
+
+                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                       @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
                       @stop-glides=${(e: CustomEvent<string[] | undefined>) => this.glides.stop(e.detail ?? undefined)}
-                      @open-instrument=${this.showInstrument}
-                      .rig=${instruments[id].needs.includes('rig') || id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'stacks' ? lab.camera : undefined}
-                      .terrain=${id === 'flood' ? sim.terrain : undefined}
-                      @wake-voice=${this.wakeVoice}
-                      .broadcast=${id === 'onair' ? this.broadcast : undefined}
-                      .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-                      .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined}
-                      .readOpenApps=${this.readOpenApps} @open-app=${this.openApp} @close-app=${this.closeApp}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
                       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
                       @history-clear=${() => this.edits.clear()}
                       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
-                      .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
-                      @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
-                      @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}
-                      .dye=${id === 'chroma' ? sim.dye : undefined}
-                      .traceRevision=${id !== 'chroma' ? undefined :
-                        sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
-                          ? sim.dye.revision : Number(sim.dye.canUndoWash)}
-                      @dye-action=${this.dyeAction} @replay=${(e: CustomEvent) => {
-                        if (e.detail === 'dive') lab.camera.dive.reset()
-                        else lab.camera.arrival = 0
-                        lab.invalidate()
-                      }}
+
+                      @open-instrument=${this.showInstrument} @open-app=${this.openApp} @close-app=${this.closeApp}
+                      @open-mixer=${this.openMixer} @open-color=${this.openColor}
+                      @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch}
+                      @visit-scene=${this.visitScene}
+
+                      @hearth-action=${this.hearthAction} @dye-action=${this.dyeAction} @upstream=${this.goUpstream}
+                      @pool-tap=${this.tapPool} @send-surge=${this.sendSurge}
+                      @test-splash=${this.testSplash} @test-skip=${this.testSkip}
+                      @wake-voice=${this.wakeVoice}
+                      @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
+
+                      @loupe-change=${this.changeLoupe} @pick-lens=${this.beginLensPick}
+                      @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)} @reset-orbit=${() => this.home()}
                       @reset-shot=${() => this.change(new CustomEvent('tune', {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
-                      .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && instruments[id].aged && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || instruments[id].unmixed === 'always' ? seen.frame() : seen.live} .base=${seen.base}
-                      @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
-                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
+                      @replay=${(e: CustomEvent) => {
+                        if (e.detail === 'dive') lab.camera.dive.reset()
+                        else lab.camera.arrival = 0
+                        lab.invalidate()
+                      }}>
                     </instrument-view>
                   </studio-window>`)}
       ${

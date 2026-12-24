@@ -18,6 +18,7 @@ import type { Terrain } from '../sim/terrain'
 import { entriesOf } from '../sim/typed'
 import type { VoiceReading } from '../sim/voice'
 import type { AppId } from './app-directory'
+import type { Given } from './app-properties'
 import type { BeamClock } from './beam-stage'
 import type { Broadcast } from './broadcast'
 import type { Preview } from './browser'
@@ -69,7 +70,7 @@ export interface ShellFeeds {
   readSpheres: SphereFeed
   dye: DyeFlow
   traceRevision: number // changes when the dye has to be drawn again
-  readTerrain: () => Terrain
+  readTerrain: () => Terrain | undefined
   terrain: Terrain | undefined
 
   // Camera and pictures
@@ -102,4 +103,18 @@ export function givenTo(app: { needs: AppNeeds; windowNeeds?: AppNeeds }, inWind
   return needs.flatMap((need): readonly (readonly [property: string, need: AppNeed])[] =>
     typeof need === 'string' ? [[need, need]] : entriesOf(need),
   )
+}
+
+/** Has a reader for each feed that main.ts lends. It is handed the live settings. */
+export type Lender = {
+  readonly [Need in keyof ShellFeeds]: (live: Settings) => ShellFeeds[Need] | undefined
+}
+
+/** What the window or the preview of an app takes from the lender. */
+export function lentTo(app: Parameters<typeof givenTo>[0], inWindow: boolean, lender: Lender) {
+  const isLent = (need: AppNeed): need is keyof ShellFeeds => need in lender
+  const needs = new Set(givenTo(app, inWindow).map(([, need]) => need))
+  return [...needs]
+    .filter(isLent)
+    .map((need): Given<Settings> => ({ property: need, read: lender[need] }))
 }
