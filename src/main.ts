@@ -82,7 +82,7 @@ import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
 import { offerTools } from './webmcp/register'
-import type { AgentHost, View } from './webmcp/tools'
+import type { AgentHost, View } from './webmcp/host'
 import { plainText } from './sim/plain-text'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
@@ -371,21 +371,53 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get settings() { return shell.editable },
     get live() { return shell.lab.live },
     get apps() { return shell.readOpenApps() },
+    get orbiting() { return shell.lab.camera.auto },
+    get gliding() { return shell.glides.targets },
+    get input() { return shell.lab.chain.mode },
+    get playing() { return shell.tour?.tour },
+    get mix() {
+      const mix = shell.lab.crossfader
+      const name = (side: Side) => presets[mix?.slot(side).index ?? -1]?.name ?? ''
+      return mix && { a: name('A'), b: name('B'), position: Math.round(100 * mix.dial), moving: mix.moving }
+    },
+    get history() { return shell.edits.history },
+    get events() { return eventLog.events },
     get view() { return shell.view },
     set view(view: View) { shell.view = view },
-    change: patch => shell.change(new CustomEvent('tune', { detail: patch })),
+    change(patch) {
+      shell.glides.stop(Object.keys(patch))
+      shell.change(new CustomEvent('tune', { detail: patch }))
+    },
+    glide: glides => shell.glides.start(glides),
     loadScene: index => shell.load(index),
     json: () => shell.lab.json(),
     openScene: json => shell.applyShared(json),
-    playTour: tour => shell.startTour(new CustomEvent('play-tour', { detail: tour })),
-    controlTour(action) {
+    // A new tour keeps its own follow action, even if a saved one has its name.
+    playTour: tour => tours.includes(tour) ? shell.startTour(new CustomEvent('play-tour', { detail: tour })) : shell.playTour(tour),
+    controlTour(action, scene) {
       if (action === 'stop') shell.stopTour()
+      else if (action === 'go_to') shell.jumpToCue(scene ?? 0)
       else if (action === 'next' || action === 'previous') shell.stepCue(action === 'next' ? 1 : -1)
       else if (shell.tour && shell.tour.held !== (action === 'hold')) shell.holdTour()
     },
     setApp(id, open) {
       if (open !== shell.readOpenApps().has(id)) (open ? shell.openApp : shell.closeApp)(new CustomEvent('app', { detail: id }))
     },
+    startMix: index => shell.openMix(index),
+    moveMix(position) {
+      shell.lab.crossfader?.seek(position)
+      shell.syncMix()
+    },
+    sweepMix(seconds) {
+      const mix = shell.lab.crossfader
+      if (!mix) return
+      mix.loop = false
+      mix.seconds = seconds
+      mix.play()
+      shell.syncMix()
+    },
+    finishMix: action => shell.finishMix(action),
+    goToStep: id => shell.edits.go(id),
     async act(action, x, z) {
       const { lab } = shell
       const { sim } = lab
@@ -403,6 +435,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         // Until the first click Chrome keeps a new sound waiting, without an answer.
         if (action === 'sound_on' && !navigator.userActivation?.hasBeenActive) return
         if (lab.audio.enabled !== (action === 'sound_on')) await shell.sound()
+      } else if (action === 'orbit_on' || action === 'orbit_off') {
+        if (lab.camera.auto !== (action === 'orbit_on')) shell.bullet()
       } else if (action === 'reset_view') shell.home()
       else if (action === 'undo' || action === 'redo') shell.edits[action]()
       else shell.hearthAction(new CustomEvent('hearth-action', { detail: action }))

@@ -1,0 +1,49 @@
+import { sceneSensors } from '../sim/scene-detectors'
+import { sensorLabel } from '../sim/scene-signals'
+import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '../sim/settings'
+import { frequency } from '../sim/modulation'
+
+/** The bit of the sidechain in a route. The four LFOs have the ones below. */
+export const chainBit = 16
+export const bitOf = (id: Channel) => 1 << channels.indexOf(id)
+
+const music = { music: 0, bass: 1, midrange: 2, treble: 3 } as const
+const water = new Map(sceneSensors.map((sensor) => [sensor.name.toLowerCase(), sensor]))
+export const waterSources = [...water.keys()]
+export const musicSources = Object.keys(music)
+
+/** The sidechain lane of a source, or undefined for an LFO. */
+export function laneOf(source: string, hits: boolean): ChainLane | 0 | undefined {
+  if (Object.hasOwn(music, source)) return music[source as keyof typeof music]
+  const sensor = water.get(source)
+  return sensor && (hits ? sensor.trigger : sensor.level)
+}
+/** The words that automate_setting takes. A part of the score has only a name. */
+function laneSource(lane: number): { source: string; hits?: true } {
+  const found = Object.entries(music).find(([, id]) => id === lane)
+  if (found) return { source: found[0] }
+  for (const [source, { level, trigger }] of water) if (lane === level || lane === trigger) return { source, ...(lane === trigger ? { hits: true } : {}) }
+  return { source: sensorLabel(lane) }
+}
+const short = (value: number) => Number(value.toPrecision(4))
+
+/** What moves a setting by itself, in words an agent can pass on. */
+export function automationOf(settings: Settings, key: string) {
+  if (!Object.hasOwn(controls, key)) return []
+  const target = key as Parameter
+  const mask = settings.routes[target] ?? 0
+  const sources = [...channels.map((id) => ({ bit: bitOf(id), id })), { bit: chainBit, id: undefined }]
+  return sources.filter(({ bit }) => mask & bit).map(({ bit, id }) => {
+    const range = settings.routeRanges[target]?.[bit]
+    const amount = settings.routeAmounts[target]?.[bit] ?? 1
+    return {
+      ...(id ? { source: id, shape: settings[`shape${id}`], seconds: short(1 / frequency(settings, id)) } : laneSource(settings.chainLanes[target] ?? 0)),
+      ...(range ? { low: range.min, high: range.max } : {}),
+      ...(range && Math.abs(amount) === 1 ? {} : { amount: `${short(amount * 100)}%` }),
+      ...(range && amount < 0 ? { reversed: true } : {}),
+    }
+  })
+}
+/** The settings that an LFO moves. */
+export const movedBy = (settings: Settings, id: Channel) =>
+  (Object.keys(settings.routes) as Parameter[]).filter((key) => (settings.routes[key] ?? 0) & bitOf(id))

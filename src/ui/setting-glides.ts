@@ -42,6 +42,10 @@ export class SettingGlides implements ReactiveController {
     for (const [key, glide] of glides) this.moves.set(key, { ...glide, from: settings[key], left: settings[key], start })
     if (this.moves.size) this.frame ??= requestAnimationFrame(this.step)
   }
+  /** Where the moves lead. */
+  get targets(): Glides {
+    return this.moves
+  }
   /** Leave these where they are now, or everything. */
   stop(keys: Iterable<string> = [...this.moves.keys()]) {
     const names = new Set(keys)

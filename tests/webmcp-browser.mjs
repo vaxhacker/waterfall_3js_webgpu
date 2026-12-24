@@ -69,7 +69,7 @@ try {
   await page.goto(site)
   assert.ok(await page.evaluate(() => 'modelContext' in document), 'this Chrome has WebMCP')
   const count = () => page.evaluate(async () => (await document.modelContext.getTools()).length)
-  await page.waitForFunction(async () => (await document.modelContext.getTools()).length >= 15)
+  await page.waitForFunction(async () => (await document.modelContext.getTools()).length >= 26)
 
   const ask = (name, input = {}) => page.evaluate(async ([name, input]) => {
     const tool = (await document.modelContext.getTools()).find((tool) => tool.name === name)
@@ -176,7 +176,86 @@ try {
   assert.equal((await use('get_status')).tour.name, tour.name)
   assert.equal((await use('control_tour', { action: 'hold' })).tour.held, true)
   assert.equal((await use('control_tour', { action: 'resume' })).tour.held, false)
+  assert.equal((await use('control_tour', { action: 'go_to', scene: 2 })).tour.scene, 2)
+  assert.equal((await use('read_tour')).scenes.length, tour.scenes)
   assert.equal((await use('control_tour', { action: 'stop' })).tour, null)
+
+  // A tour of its own, which the person can go on with in the Tour Editor.
+  const [one, two] = (await use('find_scenes', { limit: 2 })).results
+  await use('make_tour', { name: 'Slow rain', title: 'Slow rain', scenes: [{ scene: one.name, seconds: 60, settings: { rain: 30 } }, { scene: two.name, transition: 'Fade' }] })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.tour.name === 'Slow rain')
+  await use('control_tour', { action: 'go_to', scene: 1 })
+  assert.equal((await use('get_settings', { keys: ['rain'] }))[0].value, 30)
+  await use('set_app', { id: 'timeline', open: true })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').renderRoot.querySelector('tour-editor')?.draft?.name === 'Slow rain')
+  await shot('3-tour')
+  await use('set_app', { id: 'timeline', open: false })
+  await use('control_tour', { action: 'stop' })
+
+  // Slowly to a new value, as one step that undo takes back.
+  await use('load_scene', { name: found.name })
+  const start = (await use('get_settings', { keys: ['flow'] }))[0].value
+  const to = start < flow.max / 2 ? flow.max : flow.min
+  assert.deepEqual((await use('change_settings', { settings: { flow: to }, seconds: 2 })).moving, { flow: to })
+  await page.waitForTimeout(900)
+  const between = (await use('get_settings', { keys: ['flow'] }))[0].value
+  assert.ok(between !== start && between !== to, `halfway from ${start} to ${to}: ${between}`)
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').glides.targets.size, null, { timeout: 6000 })
+  assert.equal((await use('get_settings', { keys: ['flow'] }))[0].value, to)
+  assert.deepEqual((await use('get_status')).moving, {})
+  await use('do_action', { action: 'undo' })
+  assert.equal((await use('get_settings', { keys: ['flow'] }))[0].value, start, 'one undo takes the whole move back')
+  // A change on the way ends the move.
+  await use('change_settings', { settings: { flow: to }, seconds: 60 })
+  await use('change_settings', { settings: { flow: start } })
+  assert.deepEqual((await use('get_status')).moving, {})
+
+  // Automation shows in the scene, and undo ends it too.
+  const moved = await use('automate_setting', { key: 'flow', from: flow.min, to: flow.max, seconds: 2 })
+  assert.equal(moved.automation[0].seconds, 2)
+  const seen = new Set()
+  for (let i = 0; i < 5; i++) {
+    seen.add((await use('get_settings', { keys: ['flow'] }))[0].live)
+    await page.waitForTimeout(230)
+  }
+  if (card) assert.ok(seen.size > 2, `the flow moves: ${[...seen]}`)
+  await shot('4-automation')
+  await use('do_action', { action: 'undo' })
+  assert.equal((await use('get_settings', { keys: ['flow'] }))[0].automation, undefined)
+  await use('automate_setting', { key: 'bloom', from: 0, to: 60, source: 'impact', hits: true })
+  await use('stop_automation', { keys: ['bloom'] })
+
+  const { results: steps } = await use('read_history')
+  // Not always the newest: what was undone stays in the list.
+  assert.equal(steps.filter(({ here }) => here).length, 1)
+  assert.ok(steps.length > 3)
+  const back = steps.find(({ here }) => !here)
+  await use('go_to_step', { step: back.step })
+  assert.equal((await use('read_history', { limit: 50 })).results.find(({ here }) => here).step, back.step)
+
+  // A mix opens, moves, crosses over by itself and closes again.
+  const first = (await use('get_status')).scene
+  const other = (await use('find_scenes', { query: 'night', limit: 1 })).results[0].name
+  assert.deepEqual((await use('mix_scenes', { scene: other, position: 40 })).mix, { a: first, b: other, position: 40, moving: false })
+  await shot('5-mix')
+  await use('mix_scenes', { position: 0, sweep_seconds: 1 })
+  if (card) await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader.position === 1)
+  assert.ok((await use('finish_mix', { action: 'keep' })).mix)
+  assert.deepEqual(await use('finish_mix', { action: 'cancel' }), { done: 'cancel', scene: first, mix: null })
+  await use('mix_scenes', { scene: other, position: 30 })
+  assert.equal((await use('finish_mix', { action: 'apply' })).mix, null)
+
+  await use('do_action', { action: 'orbit_on' })
+  const orbiting = await use('get_status')
+  assert.deepEqual([orbiting.frozenOrbit, orbiting.paused], [true, true])
+  await use('do_action', { action: 'orbit_off' })
+  await use('do_action', { action: 'resume' })
+  assert.deepEqual([(await use('get_status')).frozenOrbit, (await use('get_status')).paused], [false, false])
+
+  // The book comes in a file of its own, on the first question.
+  const [article] = (await use('find_articles', { query: 'Skógafoss' })).results
+  assert.match((await use('read_article', { id: article.id })).place, /Iceland/)
+  assert.ok((await use('read_events')).found > 0)
 
   // The tools go when the page's element does.
   await page.evaluate(() => { window.kept = document.querySelector('cascade-lab'); window.kept.remove() })
