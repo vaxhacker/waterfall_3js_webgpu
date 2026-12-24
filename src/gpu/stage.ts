@@ -77,8 +77,7 @@ export class Stage {
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
     if (!this.incoming) {
-      // An edit of the rock on screen can have taken its place in the queue.
-      if (!landscapes.has(target)) return landscapes.prefetch(target)
+      if (!landscapes.has(target)) return
       // A cut or fade swaps the world in place. On a phone, hold a second
       // one only for a morph, which draws both.
       if (landscapes.compact && !blending) return
@@ -92,6 +91,11 @@ export class Stage {
     }
     const frames = Math.max(1, Math.floor((remaining - 0.3) / Math.max(1 / 45, dt)))
     this.incoming?.renderer?.stageUpload(frames)
+  }
+  /** An edit of the rock on screen is built first, and can take the place of
+   * the next scene in the queue or in memory. Ask for that one again after it. */
+  replan() {
+    if (this.planned && !this.incoming) landscapes.prefetch(this.planned, true)
   }
   /** Someone changed a setting on the way there. It is still the same scene. */
   retarget(target: Settings) {

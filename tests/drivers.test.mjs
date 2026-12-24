@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
+      export { landscapes } from './src/gpu/cache'
       export { Drivers } from './src/sim/drivers'
       export { macros } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
@@ -439,6 +440,31 @@ test('a macro tour that ends or is stopped leaves a held slider where it is', ()
     assert.deepEqual([app.base[key], app.swung[key]], [value, value], `${key} when the tour ${stop ? 'is stopped' : 'ends'}`)
     hand.release()
     assert.equal(app.swung[key], value)
+  }
+})
+
+test('the rock of the next scene is asked for again when an edited one is built, also on a phone', () => {
+  const app = start(stops('Soft morph')), { lab } = app, asked = []
+  app.run(0.5)
+  assert.equal(lab.stage.planned.mist, 80)
+  let building = true
+  Object.assign(m.landscapes, {
+    has: () => !building,
+    request: () => () => building,
+    // A phone builds nothing that is not chosen.
+    prefetch: (settings, chosen = false) => { asked.push([settings.mist, chosen]) },
+  })
+  try {
+    lab.stage.renderer.matches = () => false
+    app.tune({ mist: 25 })
+    assert.equal(lab.settingsToDraw().mist, 20)
+    assert.deepEqual(asked, [], 'the edit goes first')
+    building = false
+    assert.equal(lab.settingsToDraw().mist, 25)
+    lab.settingsToDraw()
+    assert.deepEqual(asked, [[80, true]])
+  } finally {
+    for (const key of ['has', 'request', 'prefetch']) delete m.landscapes[key]
   }
 })
 
