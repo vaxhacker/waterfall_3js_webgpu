@@ -34,7 +34,7 @@ button {
 }
 button[data-lit] { background: var(--led); color: #030811; }
 button[aria-pressed="true"] { outline: 2px solid white; outline-offset: 2px; box-shadow: 0 0 0 6px #060c19df; }
-button:focus-visible, button:hover { outline: 3px solid #8fffee; outline-offset: 2px; }
+button:hover { outline: 3px solid #8fffee; outline-offset: 2px; }
 button[data-id="key"] { left: 10px; bottom: 10px; }
 button[data-id="fill"] { right: 10px; bottom: 10px; }
 button[data-id="rim"] { right: 10px; top: 10px; }
@@ -44,7 +44,6 @@ button[data-id="rim"] { right: 10px; top: 10px; }
   cursor: crosshair;
   touch-action: none;
 }
-.target:focus-visible { outline: 2px solid white; outline-offset: -2px; }
 .target::after {
   content: "";
   position: absolute;
@@ -61,7 +60,8 @@ button[data-id="rim"] { right: 10px; top: 10px; }
   background: radial-gradient(circle, #fff 0 1px, #10162599 2px 3px, transparent 3px);
   opacity: 0;
 }
-.target:is(:active,:focus-visible):not([data-miss])::after { opacity: 1; box-shadow: 0 0 0 2px #141c31, 0 0 0 3px var(--lamp); }
+.target:is(:active,:focus-visible):not([data-miss])::after { opacity: 1; }
+.target:active:not([data-miss])::after { box-shadow: 0 0 0 2px #141c31, 0 0 0 3px var(--lamp); }
 .legend { font-size: 11px; color: #b2c9de; font-weight: 500; }
 .sky, .readings {
   display: grid;

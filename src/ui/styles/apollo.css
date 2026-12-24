@@ -254,7 +254,6 @@ parameter-routes { justify-self:center; width:138px; max-width:100% }
   box-shadow:inset 0 2px 2px #c2873f,0 0 6px #efa54d66;
 }
 .keys button:hover,.memory select:hover { border-color:#f7cf9f }
-:where(.keys button,.wave,.memory select):focus-visible { outline:2px solid #b1f8ff; outline-offset:2px }
 .knobs {
   grid-template-columns:repeat(8,minmax(0,1fr));
   border-block:1px solid #121a1e;

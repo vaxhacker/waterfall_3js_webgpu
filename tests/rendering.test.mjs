@@ -82,7 +82,7 @@ test('shutting off the feed drains the curtain instead of erasing it', () => {
 })
 
 test('slow motion moves the water in every frame, and a pause leaves it where it is', () => {
-  const { s, device, maps, output, rig, sim, renderer } = setup({ timeScale: 0.1, riverEnabled: true })
+  const { s, device, maps, output, rig, sim, renderer } = setup({ timeScale: 0.1, riverEnabled: true, vrSails: 0.7 })
   const plan = m.photoPlan(127, 121, { edge: 0, samples: 4, budget: 'Normal' },
     { maxTextureDimension2D: 64, maxStorageBufferBindingSize: 64 * 64 * 16, maxBufferSize: 1 << 20 })
   const print = device.createTexture({ size: [plan.passWidth, plan.passHeight], format: 'rgba16float' })
@@ -109,10 +109,16 @@ test('slow motion moves the water in every frame, and a pause leaves it where it
     for (const i of [0, 1, 2]) assert.ok(Math.max(...rates[i]) < 1.01 * Math.min(...rates[i]), 'uneven speed')
     sim.paused = true
     assert.deepEqual(draw(0), last)
-    // A still photo is taken on the whole step.
-    const [seconds, , travel] = draw(0, print, rig.exposure(plan, m.photoSample(plan, 0, 0)))
-    assert.equal(seconds, Math.fround(sim.time))
-    assert.equal(travel, Math.fround(sim.riverTravel))
+    // A photo shows the moment on the screen and leaves the shared clock alone.
+    for (const paused of [true, false]) {
+      sim.paused = paused
+      const clock = { ...renderer.optics }
+      assert.ok(sim.remainder > 0 && clock.sailTurns > 0)
+      assert.deepEqual(draw(0, print, rig.exposure(plan, m.photoSample(plan, 0, 0))), last)
+      assert.deepEqual({ ...renderer.optics }, clock)
+      assert.deepEqual(draw(0), last)
+    }
+    assert.equal(sim.forkForPhoto().remainder, sim.remainder)
   } finally {
     renderer.destroy()
     output.destroy()
@@ -191,10 +197,10 @@ test('the upper teeth shed paired drops in both views, independent of whitewater
 test('only the fall pass writing depth replaces the coverage used at the waterline', () => {
   const { renderer, device, maps, output } = setup()
   try {
-    // Clear water and water struck by the scene's rock, in both looks.
-    const kinds = [false, true].flatMap(struck => [[struck, false], [struck, true]])
+    // Clear water, water struck by the scene's rock and water parted by placed rocks, in both looks.
+    const kinds = ['clear', 'struck', 'parted'].flatMap(rock => [[rock, false], [rock, true]])
     const passes = kinds.flatMap(kind => [[renderer.p.falls('Curtain', ...kind), true], [renderer.p.falls('Glisten', ...kind), false]])
-    assert.equal(new Set(passes.map(([pass]) => pass)).size, 8)
+    assert.equal(new Set(passes.map(([pass]) => pass)).size, 12)
     for (const [pass, write] of passes) {
       assert.equal(pass.depthStencil.depthWriteEnabled, write)
       // A transparent veil crossing a bank must preserve the rock's tag

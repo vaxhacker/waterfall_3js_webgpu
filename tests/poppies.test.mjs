@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { poppies, poppyChoices, poppyKinds, poppyLife, stemStage } from './src/sim/poppies'
+      export { PoppyBed, poppyRoots, poppyStems } from './src/gpu/poppy-bed'
+      export { buildPoppies } from './src/gpu/poppy-mesh'
+      export { assignable } from './src/sim/destinations'
+      export { lockGroups, shuffleDefaults } from './src/sim/random'
+      export { randomScene } from './src/sim/config'
+      export { poppyBank } from './src/ui/poppies'
+      export { searchSettings } from './src/ui/catalog'
+      export { settingLocations } from './src/ui/setting-locations'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const { poppies, poppyChoices, poppyKinds, poppyLife, stemStage, PoppyBed, poppyRoots, poppyStems, buildPoppies,
+  assignable, lockGroups, shuffleDefaults, randomScene, poppyBank, searchSettings, settingLocations } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const off = { ...poppies.defaults, ...poppyChoices }
+const keys = Object.keys(off)
+
+test('every scene starts without poppies', () => {
+  for (let i = 0; i < m.presets.length; i++) {
+    const s = m.preset(i)
+    for (const key of keys) assert.equal(s[key], off[key], m.presets[i].name + ' ' + key)
+  }
+})
+
+test('saved scenes keep their bytes, and older ones open without poppies', () => {
+  for (const index of [0, 45, 130]) {
+    const s = m.preset(index), rig = new m.CameraRig()
+    rig.frame(s)
+    const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), index)
+    const text = save(s)
+    for (const key of keys) assert.ok(!text.includes(`"${key}"`), key)
+    assert.deepEqual(m.validateSettings(JSON.parse(text).settings), s)
+    const grown = { ...s, poppies: 64, poppyKind: 'Corn poppy', poppyStage: 88, poppyCuts: 3 }
+    assert.deepEqual(m.validateSettings(JSON.parse(save(grown)).settings), grown)
+    assert.deepEqual(m.presetPatch(index, grown),
+      { ...m.presetPatch(index, s), poppies: 64, poppyKind: 'Corn poppy', poppyStage: 88, poppyCuts: 3 })
+  }
+  assert.throws(() => m.validateSettings({ ...m.preset(0), poppyKind: 'Rose' }))
+})
+
+test('the folder holds every poppy setting once, and search finds them', () => {
+  const shown = [...poppyBank.fields, ...poppyBank.groups.flatMap((group) => group.fields)]
+  assert.deepEqual([...shown].sort(), [...keys].sort())
+  const placed = Object.entries(settingLocations).filter(([path]) => path.startsWith('World › Poppies')).flatMap(([, list]) => list.split(' '))
+  assert.deepEqual(placed.sort(), [...keys].sort())
+  assert.equal(searchSettings('poppy')[0], 'poppies')
+  assert.equal(searchSettings('opium')[0], 'poppies')
+  assert.ok(searchSettings('seed pod').includes('poppyWax'))
+})
+
+test('Plants locks them, and random scenes leave them out', () => {
+  assert.ok(keys.every((key) => lockGroups.Plants.includes(key)))
+  for (const wild of [true, false]) {
+    const { settings } = randomScene(m.preset(3), { ...shuffleDefaults, seed: 'waterfall', wild })
+    for (const key of keys) assert.equal(settings[key], off[key], key)
+  }
+})
+
+test('every dial can be automated', () => {
+  assert.ok(Object.keys(poppies.controls).every(assignable))
+})
+
+test('nothing is stored or drawn at zero, and lowering Poppies frees it all', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const frame = (patch) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return device.log.draws.filter(([vertex]) => vertex?.startsWith('poppy'))
+  }
+  assert.equal(frame({}).length, 0)
+  assert.equal(renderer.poppies, undefined)
+  const before = device.log.live
+  assert.equal(frame({ poppies: 50 }).length, 0, 'nothing is drawn while its passes compile')
+  await renderer.looks.pending
+  const drawn = new Set(frame({ poppies: 50 }).map(([vertex]) => vertex))
+  assert.deepEqual([...drawn].sort(), ['poppySun', 'poppyVS'])
+  assert.ok(device.log.live > before)
+  assert.equal(frame({}).length, 0)
+  assert.equal(renderer.poppies, undefined)
+  assert.equal(device.log.live, before)
+  renderer.destroy()
+})
+
+test('no poppy setting moves a stem, and raising Poppies only adds to them', () => {
+  const { s, renderer } = setup(), { terrain } = renderer
+  const roots = poppyRoots(s, terrain), at = ({ x, y, z }) => [x, y, z].join()
+  const grown = (patch) => poppyStems({ ...s, poppies: 60, ...patch }, roots)
+  assert.deepEqual(poppyRoots({ ...s, poppies: 80, poppyKind: 'Corn poppy', poppyStage: 90 }, terrain), roots)
+  const all = new Set(grown({ poppies: 100 }).map(at)), some = grown({}).map(at)
+  assert.ok(some.length > 100 && some.length < all.size)
+  assert.ok(some.every((place) => all.has(place)))
+  for (const kind of poppyKinds) assert.deepEqual(grown({ poppyKind: kind, poppyStage: 90, poppySize: 2 }).map(at), some)
+  const left = grown({ poppySide: -1 })
+  assert.ok(left.length > 100 && left.every(({ x }) => x < -.5))
+  renderer.destroy()
+})
+
+test('a stem goes from bud to dry pod, and mixed ages spread both ways', () => {
+  const s = { poppyStage: 50, poppyAges: 0 }
+  assert.equal(stemStage(s, 1), 50)
+  assert.ok(stemStage({ ...s, poppyAges: 20 }, -1) < 50 && stemStage({ ...s, poppyAges: 20 }, 1) > 50)
+  assert.equal(stemStage({ poppyStage: 100, poppyAges: 100 }, 1), 100)
+  const { opens, falls, bare, dry } = poppyLife
+  assert.ok(opens < falls && falls < bare && bare < dry)
+})
+
+test('a bed of its own draws the stems it is given and shares the mesh', () => {
+  const device = deviceForAudit(), s = m.preset(0), layout = {}
+  const first = new PoppyBed(device, layout), alone = device.log.live, second = new PoppyBed(device, layout)
+  assert.equal(device.log.live, alone + 1)
+  const stem = { x: 0, y: 0, z: 0, height: 1, lean: [0, 0], yaw: 0, seed: .4, kind: 'Lilac', stage: 80, scale: 1, petals: 0, wax: 1, cuts: 0, beads: 0 }
+  second.dress(s)
+  second.stand([stem, { ...stem, x: 1, stage: 50, petals: 4 }])
+  assert.deepEqual(second.heads, [{ at: [0, 1, 0], stage: 80, kind: 'Lilac' }, { at: [1, 1, 0], stage: 50, kind: 'Lilac' }])
+  first.destroy()
+  second.destroy()
+  assert.equal(device.log.live, 0)
+})
+
+test('every level of the mesh fits the short indices that draw it', () => {
+  const { vertices, levels } = buildPoppies()
+  for (const [i, { base }] of levels.entries())
+    assert.ok((levels[i + 1]?.base ?? vertices.length) - base <= 65536, 'level ' + i)
+})

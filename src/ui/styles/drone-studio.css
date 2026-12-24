@@ -273,7 +273,6 @@ p {
   background: radial-gradient(ellipse at 43% 35%, #43ffda49, transparent 55%),
     radial-gradient(ellipse at 54% 83%, #ff9c688c, transparent 35%);
 }
-.sky:focus-visible { outline: 2px solid white; outline-offset: -4px; }
 .sky:active { cursor: grabbing; }
 .plot {
   position: absolute;
@@ -321,7 +320,7 @@ p {
   box-shadow: 0 0 4px #0d172b, inset 0 0 4px #0d172b;
 }
 .origin .sun::before, .origin .sun::after { display: none; }
-.sky:hover .sun::before, .sky:focus-visible .sun::before { border-width: 2px; }
+.sky:hover .sun::before { border-width: 2px; }
 .orbit[data-unison] .high {
   background: radial-gradient(circle, #fffffa, transparent 66%), linear-gradient(90deg, #99c7ff, #ffb36b);
 }

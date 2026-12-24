@@ -1,32 +1,35 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
+import { channels } from '../sim/modulation'
 import { matchCurrentSky, wrapDegrees } from '../sim/orrery'
 import { placeInSky, turnTo } from '../sim/orrery-plan'
 import { exactValue } from '../sim/recipe'
 import { fallsAt, wholeScene } from '../sim/scene-crop'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { cruise, findEvent, moonWaxing, phaseName, searchDays, setClock, type SkyEvent, type SkyEventKind } from '../sim/sky-clock'
-import { heights, type SkyEdit } from '../sim/sky-edit'
+import { heights, moveBody, type SkyEdit } from '../sim/sky-edit'
 import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
 import { settingScale, valueScale } from '../sim/value-scale'
 import { settingLabel } from './catalog'
 import './choice-list'
 import type { Choice } from './choice-list'
-import { glyph } from './console-glyphs'
 import './drag-value'
 import './drawer-button'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import './fact-list'
 import type { Fact } from './fact-list'
 import { SettingsPanel, type Field } from './fields'
-import './mapping-row'
+import { overtaken } from './jump-line'
+import './moved-by'
 import { clockwork, findKey, light, mechanics, orreryPrograms, paces } from './orrery-banks'
 import type { DialView } from './orrery-bezel'
 import './orrery-dial'
 import type { Reading } from './orrery-dial'
+import { motionOf, orbitOf, type Motion, type Place } from './orrery-motion'
 import { bodyModel, readSky, signed } from './orrery-positions'
 import { stars, wordmark } from './orrery-wordmark'
+import { lfoColors } from './parameter-routes'
 import { matchesRecipe } from './preset-picker'
 import { revealSetting } from './reveal'
 import { arc, glow, jewel, metals, rotate, slope, ticks, times } from './round-parts'
@@ -52,6 +55,11 @@ type Used = Field | Reading
 const readings: Readonly<Record<Reading, readonly [title: string, note: string]>> = {
   azimuth: ['Azimuth', '0° faces the falls'], altitude: ['Altitude', '0° is the horizon'], time: ['Time', 'One turn per day'],
 }
+/** The light the first mapped source has all over the app. */
+const lamp = (motion: Motion | undefined) => {
+  const letter = channels.find((_, i) => (motion?.sources ?? 0) & 1 << i)
+  return letter ? lfoColors[letter] : motion?.sources ? '#fa91bc' : 'var(--signal)'
+}
 const isReading = (used: Used | undefined): used is Reading => used === 'azimuth' || used === 'altitude' || used === 'time'
 const names: Readonly<Record<Body, string>> = { sun: 'Sun', moon: 'Moon', planet: 'Planet', B: 'Sun B', C: 'Sun C', lunar: 'Great Moon' }
 const equivalents: Partial<Record<Field, Field>> = {
@@ -65,7 +73,8 @@ const causes = ['orrerySeason', 'orreryYear', 'orrerySolar', 'orreryPhaseLock', 
   'orreryLatitude', 'orreryTilt', 'orreryBearing',
   ...['Mean', 'Period', 'Ecc', 'Inclination', 'Node', 'Peri', 'Radius'].flatMap(name => [`orreryMoon${name}`, `orreryPlanet${name}`])] as (keyof Settings)[]
 type Found = { previous?: SkyEvent, next?: SkyEvent, from: number }
-type Notice = { text: string, patch: Partial<Settings>, undo: Partial<Settings> }
+/** What was done, with the way back. Undo hands the keyboard back `to` a control that stays. */
+type Notice = { text: string, patch: Partial<Settings>, undo: Partial<Settings>, to: string }
 
 const same = (a: unknown, b: unknown) => a === b || typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-5
 const away = (days: number) => days < 1 ? `${(days * 24).toFixed(1)} h` : days < 100 ? `${days.toFixed(2)} d` : `${days.toFixed(0)} d`
@@ -115,7 +124,7 @@ export class OrreryStudio extends SettingsPanel {
     ...super.properties, live: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
     rig: { attribute: false }, watchVideo: { attribute: false }, compact: { type: Boolean, reflect: true },
     view: { state: true }, body: { state: true }, page: { state: true }, used: { state: true }, bank: { state: true }, chosen: { state: true },
-    strip: { state: true }, notice: { state: true }, amount: { state: true }, said: { state: true },
+    strip: { state: true }, notice: { state: true }, said: { state: true },
   }
   static override styles = [part, styles]
   /** Settings after mapping. */
@@ -136,13 +145,15 @@ export class OrreryStudio extends SettingsPanel {
   declare private bank: number
   declare private chosen: Field | undefined
   declare private notice: Notice | undefined
-  declare private amount: boolean
   /** The page of presets on show. */
   declare private strip: number
   declare private said: string
-  private speed = cruise
+  /** The last rate of a sky that is held now, with its direction. */
+  private pace = cruise
   /** What a drag has changed so far, to give back when it is cancelled. */
   private saved: Partial<Settings> | undefined
+  /** Puts a held body back under the hand while time carries it on. */
+  private hold: (() => void) | undefined
   private readonly sizes: Partial<Record<Parameter, number>> = {}
   private readonly found = new Map<SkyEventKind, Found>()
   private basis: readonly unknown[] = []
@@ -166,9 +177,10 @@ export class OrreryStudio extends SettingsPanel {
     this.body = 'sun'
     this.page = 'home'
     this.bank = this.strip = 0
-    this.compact = this.amount = false
+    this.compact = false
     this.said = ''
     new VisibleMeter(this, 100, () => !!this.rig || this.moving, () => {
+      this.hold?.()
       // The camera can turn while the sky stands still.
       if (this.moving || this.status !== this.sight().text) this.requestUpdate()
     })
@@ -219,15 +231,21 @@ export class OrreryStudio extends SettingsPanel {
     this.tune(edit)
   }
   private readonly start = () => { this.saved = {} }
-  private readonly end = () => { this.saved = undefined }
+  private readonly end = () => { this.saved = this.hold = undefined }
   private readonly cancel = () => {
     const saved = this.saved
-    this.saved = undefined
+    this.saved = this.hold = undefined
     if (saved && Object.keys(saved).length) this.tune(saved)
   }
   private turn(id: Body, azimuth: number) {
     const s = this.settings, seconds = this.seconds
     this.apply(turnTo(s, id, skyAt(s, seconds), azimuth, seconds))
+  }
+  /** A typed or stepped bearing. A drift is part of the number, so the body
+   * turns by the difference. */
+  private aim(id: Body, azimuth: number) {
+    const s = this.settings, seconds = this.seconds
+    this.apply(moveBody(s, id, seconds, wrapDegrees(azimuth - skyAt(s, seconds).bodies[id].azimuth), 0))
   }
   private place(id: Body, azimuth: number, altitude: number) {
     const s = this.settings, seconds = this.seconds
@@ -244,38 +262,52 @@ export class OrreryStudio extends SettingsPanel {
   private engaged(s: Settings, seconds: number): Settings {
     return s.orreryEnabled ? s : { ...s, ...matchCurrentSky(s, seconds) }
   }
-  private change(patch: Partial<Settings>) {
+  private change(patch: Partial<Settings>, to: string, text?: string) {
     const s = this.settings, seconds = this.seconds
     const undo = Object.fromEntries(Object.keys(patch).map(key => [key, s[key as keyof Settings]])) as Partial<Settings>
-    this.notice = { patch, undo, text: report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
+    this.notice = { patch, undo, to, text: text ?? report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
     this.said = this.notice.text
     this.apply(patch)
   }
   private engage(orbit: boolean) {
     if (orbit === this.orbit) return
     this.used = undefined
-    this.change(orbit ? matchCurrentSky(this.settings, this.seconds) : { orreryEnabled: false })
+    this.change(orbit ? matchCurrentSky(this.settings, this.seconds) : { orreryEnabled: false }, '.motion')
   }
-  /** Wind to a day and go on at a speed. By hand this engages the orbits. */
+  /** Wind to a day and go on at a speed. On Manual the clock stands still. */
   private clock(day: number | undefined, rate?: number) {
     const s = this.settings, seconds = this.seconds
-    if (s.orreryRate) this.speed = Math.abs(s.orreryRate)
-    const from = this.engaged(s, seconds)
-    const edit = setClock(from, seconds, day ?? skyAt(from, seconds).frame.day, rate ?? (s.orreryEnabled ? s.orreryRate : 0))
-    if (s.orreryEnabled) return this.apply(edit)
-    const patch = { ...matchCurrentSky(s, seconds), ...edit }
-    if (this.saved) this.apply(patch)
-    else this.change(patch)
+    if (!s.orreryEnabled) return
+    if (s.orreryRate) this.pace = s.orreryRate
+    this.apply(setClock(s, seconds, day ?? skyAt(s, seconds).frame.day, rate ?? s.orreryRate))
   }
-  private see() {
-    const id = this.body, on = this.sight().mark.on
+  /** Switch a body on or off. Its size or light comes back as it was. */
+  private see(id: Body, on: boolean) {
     const key: Parameter = id === 'sun' ? 'sunlight' : id === 'B' ? 'sunBPower' : id === 'C' ? 'sunCPower' : id === 'lunar' ? 'lunarRadius'
       : id === 'moon' ? this.orbit ? 'orreryMoonRadius' : 'moon' : this.orbit ? 'orreryPlanetRadius' : 'planet'
-    if (on) this.sizes[key] = this.settings[key]
+    if (!on) this.sizes[key] = this.settings[key]
     const usual: Partial<Record<Parameter, number>> = { planet: 7, moon: 3, lunarRadius: 9, sunBPower: 1, sunCPower: 1 }
-    this.apply({ [key]: on ? 0 : this.sizes[key] || usual[key] || defaults[key] || 1 })
+    this.apply({ [key]: on ? this.sizes[key] || usual[key] || defaults[key] || 1 : 0 })
     this.used = undefined
-    this.said = `${this.sight().mark.name} ${on ? 'hidden' : 'visible'}`
+    this.said = `${names[id]} ${on ? 'on' : 'off'}`
+  }
+
+  private motion(of: Place) { return motionOf(this.settings, this.body, of, this.seconds) }
+  /** Let go of a reading, so it stays where it is set. */
+  private stop(of: Place) {
+    const motion = this.motion(of)
+    if (!motion) return
+    this.used = undefined
+    this.change(motion.release, `[data-reading="${of}"]`, [motion.carried ? `${names[this.body]} holds here.` : '', motion.freed].filter(Boolean).join(' '))
+    // The pressed button is gone now.
+    void this.focusOn('.notice button')
+  }
+  /** Hold the one clock that turns every orbit, or start it again. */
+  private readonly holdSky = () => {
+    const held = !this.settings.orreryRate
+    this.used = undefined
+    this.clock(undefined, held ? this.pace : 0)
+    this.said = held ? 'The sky moves again' : 'The sky is held'
   }
 
   // Moving about the console never writes a setting.
@@ -309,20 +341,18 @@ export class OrreryStudio extends SettingsPanel {
     const from = this.page, used = this.used
     this.back()
     void this.focusOn(used && isReading(used) ? `[data-reading="${used}"]` : used ? 'setting-bank' : from === 'select' ? '.title' : from === 'presets' ? '.preset'
-      : from === 'mechanics' ? '.fine' : from === 'events' ? '.events' : from === 'guides' ? '.nav' : '.light')
+      : from === 'mechanics' ? '.fine' : from === 'events' ? '.events' : from === 'guides' ? '.guide' : '.light')
   }
   private async focusOn(selector: string) {
     await this.updateComplete
     const target = this.renderRoot.querySelector<HTMLElement>(selector)
     if (target && 'updateComplete' in target) await target.updateComplete
-    ;(target?.shadowRoot?.querySelector<HTMLElement>('[data-entry]') ?? target)?.focus({ preventScroll: true })
+    const entry = target?.shadowRoot?.querySelector<HTMLElement>('[data-entry]') ?? target
+    if (entry) focusWindow(entry)
   }
   private go(view: DialView) {
-    const again = view === this.view && this.page === 'home' && !this.used
     this.home()
     this.view = view
-    // A second press on the same view brings up its guides or its events.
-    if (again) this.page = view === 'clock' ? 'events' : 'guides'
   }
   private pick({ id, dragging }: { id: Body, dragging?: boolean }) {
     const again = id === this.body && this.page === 'home' && !this.used
@@ -334,7 +364,8 @@ export class OrreryStudio extends SettingsPanel {
   private press(spot: { id: Body, azimuth: number, altitude: number } | undefined) {
     if (this.page !== 'home' || this.used) this.home()
     else if (spot) this.place(spot.id, spot.azimuth, spot.altitude)
-    else if (this.view !== 'observatory') this.used = this.view === 'clock' ? 'time' : 'azimuth'
+    else if (this.view === 'orbit') this.used = 'azimuth'
+    else if (this.view === 'clock' && this.orbit) this.used = 'time'
   }
   private enter(id: string) {
     if (id !== 'own') return emit(this, 'open-instrument', id)
@@ -374,24 +405,26 @@ export class OrreryStudio extends SettingsPanel {
     const waits = !this.orbit && field.startsWith('orrery')
     for (const key of [field, waits ? undefined : equivalents[field], 'orreryEnabled'] as const) {
       if (!key) continue
+      if (overtaken(this)) return false
       this.turnToKey(key)
       await this.updateComplete
       const found = await revealSetting(this, key)
       if (!found) continue
       if (key === field) return found
       if (key === 'orreryEnabled') return `Switch ${this.orbit ? 'off' : 'on'} In orbit to set ${settingLabel(field)}.`
+      if (key === 'orreryPhaseLock') return `Turn ${this.settings[key] ? 'off' : 'on'} ${settingLabel(key)} to set ${settingLabel(field)}.`
       return `In orbit, ${settingLabel(key)} sets this.`
     }
     return false
   }
 
   // What the console says.
+  /** The chosen body where it is now, and where it is set. */
   private sight() {
-    const { marks } = readSky(this.shown, this.seconds, this.rig?.camera)
-    const mark = marks.find(({ id }) => id === this.body)
-    if (!mark) throw Error('Missing celestial body')
-    const text = !mark.on ? 'Off · Show' : mark.state + (!mark.star && mark.state !== 'Below horizon' && mark.state !== 'Out of frame' ? ` · ${(mark.light * 100).toFixed(0)}% lit` : '')
-    return { mark, text }
+    const [mark, set] = [this.shown, this.settings].map(s => readSky(s, this.seconds, this.rig?.camera).marks.find(({ id }) => id === this.body))
+    if (!mark || !set) throw Error('Missing celestial body')
+    const text = !mark.on ? 'Not in the sky' : mark.state + (!mark.star && mark.state !== 'Below horizon' && mark.state !== 'Out of frame' ? ` · ${(mark.light * 100).toFixed(0)}% lit` : '')
+    return { mark, set, text }
   }
   /** The setting a reading stands for, if one setting carries it. */
   private param(of: Reading): Parameter | undefined {
@@ -429,7 +462,7 @@ export class OrreryStudio extends SettingsPanel {
       const off = kind === 'meeting' ? !s.orreryPlanetRadius : moonless
       if (off) return { id: kind, name, value: kind === 'meeting' ? 'Planet off' : 'Moon off' }
       const { previous, next } = this.event(s, kind, day)
-      return { id: kind, name, value: next ? `in ${away(next.day - day)}` : 'None in 2 years', help: next ? `${next.name}, ${next.detail}. Press an arrow to wind the clock there.` : undefined, before: !!previous, after: !!next }
+      return { id: kind, name, value: next ? `in ${away(next.day - day)}` : 'None in 2 years', help: next ? `${next.name}, ${next.detail}.${this.orbit ? ' Press an arrow to wind the clock there.' : ''}` : undefined, before: this.orbit && !!previous, after: this.orbit && !!next }
     }
     if (this.page === 'events') return [fact('new', 'New moon'), fact('full', 'Full moon'), fact('meeting', 'Conjunction'), fact('eclipse', 'Eclipse')]
     const meeting = fact('meeting', 'Conjunction'), lit = `${(bodies.moon.light * 100).toFixed(0)}%`
@@ -443,8 +476,7 @@ export class OrreryStudio extends SettingsPanel {
     ]
   }
   private step({ id, way }: { id: string, way: -1 | 1 }) {
-    const s = this.engaged(this.settings, this.seconds)
-    const { day } = skyAt(s, this.seconds).frame, found = this.event(s, id as SkyEventKind, day)
+    const s = this.settings, { day } = skyAt(s, this.seconds).frame, found = this.event(s, id as SkyEventKind, day)
     const event = way < 0 ? found.previous : found.next
     if (!event) return
     this.clock(event.day)
@@ -467,42 +499,46 @@ export class OrreryStudio extends SettingsPanel {
             label="Orbit preset" @page-change=${(e: CustomEvent<number>) => { this.strip = e.detail }} @choose=${(e: CustomEvent<string>) => {
               e.stopPropagation()
               const next = paces.find(({ name }) => name === e.detail), orbits = orreryPrograms.find(({ name }) => name === e.detail)
-              if (next) {
-                const rate = next.rate * (Math.sign(s.orreryRate) || 1)
-                if (this.orbit) this.clock(undefined, rate)
-                else this.apply({ orreryRate: rate })
-              }
               this.home()
-              if (orbits) this.change(orbits.patch)
+              if (next) this.retime(next.rate * (Math.sign(s.orreryRate) || 1))
+              if (orbits) this.change(orbits.patch, '.preset')
               else this.said = e.detail
               void this.focusOn('.preset')
             }}></choice-list></div>` : nothing}
       ${strip && !this.compact ? nothing : html`<choice-list class="nav" look="nav" label="Views" .wide=${this.compact} .choices=${views} .selected=${this.view}
         @choose=${(e: CustomEvent<DialView>) => this.go(e.detail)}></choice-list>`}
       <h3 class="motion-name">Motion</h3>
-      <slide-switch class="motion" data-setting="orreryEnabled" label="In orbit" off="Manual" on="In orbit" .checked=${this.orbit} .held=${!s.orreryRate}
+      <slide-switch class="motion" ?data-runs=${this.orbit && !!s.orreryRate} data-setting="orreryEnabled" label="In orbit" off="Manual" on="In orbit" .checked=${this.orbit} .held=${!s.orreryRate}
         .help=${this.orbit ? 'Return every body to its hand-placed position.' : 'Engage the orbits from the positions you see now.'}
         @switch-change=${(e: CustomEvent<boolean>) => this.engage(e.detail)}></slide-switch>
       <h3 class="preset-name">Orbit preset</h3>
       <drawer-button class="preset" glyph="layers" .label=${program?.name ?? pace?.name ?? 'Custom'} .name=${`Orbit preset, ${program?.name ?? pace?.name ?? 'Custom'}`}
-        .open=${strip} @click=${() => { if (strip) this.home(); else this.flip('presets') }}></drawer-button>`
+        .open=${strip} help="Set how long a day takes, or load a whole sky." @click=${() => { if (strip) this.home(); else this.flip('presets') }}></drawer-button>`
   }
   private header() {
-    const { mark, text } = this.sight(), open = this.page === 'select'
+    const { mark, set, text } = this.sight(), open = this.page === 'select'
     this.status = text
     return html`<h3 class="kind">Celestial body</h3>
-      <drawer-button class="title" ?data-long=${mark.name.length > 7} .label=${mark.name} .name=${`Select body, ${mark.name}`} .open=${open} @click=${() => this.flip('select')}></drawer-button>
-      <button type="button" class="eye lit" ?data-seen=${mark.on && mark.state === 'In frame'} aria-pressed=${mark.on} aria-label=${`${mark.on ? 'Hide' : 'Show'} ${mark.name}, ${text}`}
-        @click=${this.see}>${glyph(mark.on ? 'eye' : 'hidden', 1.75)}<span>${text}</span></button><hr>`
+      <drawer-button class="title" ?data-long=${mark.name.length > 7} .label=${mark.name} .name=${`Select body, ${mark.name}`} .open=${open}
+        help="Choose the body to edit, or switch bodies on and off." @click=${() => this.flip('select')}></drawer-button>
+      <slide-switch class="shown" .checked=${set.on} .label=${`Show ${mark.name}`}
+        @switch-change=${(e: CustomEvent<boolean>) => this.see(this.body, e.detail)}></slide-switch>
+      <p class="place" ?data-seen=${mark.on && mark.state === 'In frame'}>${text}</p><hr>`
   }
-  private position(of: 'azimuth' | 'altitude') {
-    const { mark } = this.sight(), high = of === 'altitude', value = Number(mark[of].toFixed(3))
+  /** A reading is where the body is set, so it follows the hand and stands
+   * still under an oscillator. A line below it says what moves the body. The
+   * sky comes first and what can be let go after it, so each button keeps its
+   * place whatever the other one does. */
+  private position(of: Place) {
+    const { mark, set } = this.sight(), high = of === 'altitude', value = Number(set[of].toFixed(3))
+    const motion = this.motion(of), orbit = orbitOf(this.settings, this.body), held = orbit === 'held', carried = orbit === 'running' || !!motion?.carried
     const [label, note] = readings[of], direct = this.param(of), plain = !this.orbit || !['sun', 'moon', 'planet'].includes(this.body)
     const key = plain && direct && !(this.orbit && direct) ? direct : undefined
-    const text = (Math.abs(value) < .005 ? '0' : signed(value, this.moving || Number(value.toFixed(1)) === value ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
-    return html`<div class=${`reading ${of}`} ?data-on=${this.used === of}><h4>${label}</h4>
-      <drag-value data-reading=${of} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
-        .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.`}
+    const text = (Math.abs(value) < .005 ? '0' : signed(value, carried || Number(value.toFixed(1)) === value ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
+    return html`<div class=${`reading ${of}`} ?data-on=${this.used === of} style=${`--mover:${motion?.carried ? 'var(--signal)' : lamp(motion)}`}><h4>${label}</h4>
+      ${motion && !carried ? html`<output class="now" aria-live="off">→ ${signed(mark[of], 0)}°</output>` : nothing}
+      <drag-value data-reading=${of} ?data-long=${text.length > 7} ?data-carried=${carried} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
+        .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.${plain ? '' : ' In orbit the body moves along its path, so azimuth and altitude change together.'}`}
         .parse=${(typed: string) => {
           const input = typed.trim().replace('−', '-').replace(',', '.').replace(/°$/, '')
           if (key) return exactValue(key, input)
@@ -511,14 +547,20 @@ export class OrreryStudio extends SettingsPanel {
         }}
         @value-input=${(e: CustomEvent<number>) => {
           // Exact in, exact out: a typed position by hand is stored as typed.
-          if (key && !this.saved) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) })
-          else if (high) this.lift(this.body, e.detail)
-          else this.turn(this.body, e.detail)
+          if (key && !this.saved && motion?.carried) this.aim(this.body, e.detail)
+          else if (key && !this.saved) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) })
+          else {
+            const put = () => high ? this.lift(this.body, e.detail) : this.turn(this.body, e.detail)
+            put()
+            if (this.saved) this.hold = put
+          }
         }}
         @value-use=${() => { this.used = of }} @value-done=${() => { this.used = undefined }} @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
       <svg viewBox="-14 -14 28 28" aria-hidden="true" fill="none" stroke="#ebc987">${high
         ? svg`<path d="M-11 6H11" stroke-width="1.2"/><g transform=${`translate(-5 6) ${rotate(90 - value)}`}><path d="M0 0V-16" stroke-width="1.6"/><circle cy="-16" r="2.2" fill="#ebc987" stroke="none"/></g>`
-        : svg`<circle r="10" stroke-width="1.2"/><path d="M-3 0 0-13 3 0 0 6Z" fill="#e0b46b" stroke="none" transform=${rotate(value)}/>`}</svg></div>`
+        : svg`<circle r="10" stroke-width="1.2"/><path d="M-3 0 0-13 3 0 0 6Z" fill="#e0b46b" stroke="none" transform=${rotate(value)}/>`}</svg>
+      ${orbit ? html`<moved-by class="sky" .by=${held ? 'Sky held' : 'In orbit'} .act=${held ? 'Resume' : 'Hold sky'} ?held=${held} @stop-mover=${this.holdSky}></moved-by>` : nothing}
+      ${motion ? html`<moved-by class="loose" .by=${motion.by} .value=${`${mark.name} ${of}`} @stop-mover=${() => this.stop(of)}></moved-by>` : nothing}</div>`
   }
   private bankView() {
     const subject = this.view === 'clock' && this.page === 'mechanics' ? 'Clock' : this.sight().mark.name
@@ -532,12 +574,15 @@ export class OrreryStudio extends SettingsPanel {
       @use-setting=${(e: CustomEvent<Field | undefined>) => { this.used = e.detail }}></setting-bank>`
   }
   private fine() {
-    return html`<drawer-button class="fine" deeper glyph="sliders" .label=${this.view === 'clock' ? 'Clockwork' : 'Mechanics'} .open=${this.page === 'mechanics'}
+    const clock = this.view === 'clock'
+    return html`<drawer-button class="fine" deeper glyph="sliders" .label=${clock ? 'Clockwork' : 'Mechanics'} .open=${this.page === 'mechanics'}
+      .help=${clock ? 'Set the day, the spin of the sky and the tide.' : 'Set its size, its path and how it turns.'}
       @click=${() => this.flip('mechanics')}></drawer-button>`
   }
   private lighting() {
     const open = this.page === 'routes' || this.page === 'light' || this.page === 'index'
     return html`<drawer-button class="light" deeper glyph="light" .label=${this.page === 'light' || this.page === 'index' ? light(this.body, this.settings)?.title ?? '' : 'Light & sky'} .open=${open}
+      help="Light and surface, and the apps for the rest of the sky."
       @click=${() => {
         this.used = undefined
         if (open) this.back()
@@ -547,15 +592,15 @@ export class OrreryStudio extends SettingsPanel {
   private routes(): readonly Choice[] {
     const own = light(this.body, this.settings), star = this.body === 'sun' || this.body === 'B' || this.body === 'C'
     return [...own ? [{ id: 'own', label: own.title, note: own.note, glyph: star ? 'light' as const : 'world' as const }] : [],
-      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
-      ...star ? [{ id: 'suno', label: 'SunO)))', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
-      { id: 'beamz', label: 'Beamz', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
+      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz ↗', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
+      ...star ? [{ id: 'suno', label: 'SunO))) ↗', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
+      { id: 'beamz', label: 'Beamz ↗', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000 ↗', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
   }
   private bodies(): readonly Choice[] {
-    const s = this.shown, { sky, marks } = readSky(s, this.seconds, this.rig?.camera)
+    const s = this.settings, { sky, marks } = readSky(s, this.seconds)
     return (['planet', 'sun', 'moon', 'B', 'C', 'lunar'] as const).map(id => {
       const mark = marks.find(item => item.id === id)!, m = bodyModel(s, mark, sky)
-      return { id, label: mark.name, help: mark.state, lamp: mark.on, art: html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right}
+      return { id, label: mark.name, on: mark.on, art: html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right}
         .turn=${m.turn} .tilt=${m.tilt} .rings=${m.rings} .clouds=${m.clouds} .tint=${m.tint} .off=${!mark.on}></sky-body>` }
     })
   }
@@ -567,38 +612,39 @@ export class OrreryStudio extends SettingsPanel {
       const key = isReading(used) ? this.param(used) : used
       const heading = isReading(used) ? readings[used][0] : entry?.label ?? 'Clock rate'
       if (!key || !(key in controls)) return html`<div class="foot"><b>${heading}</b><p>${used === 'altitude' ? 'Typing a height tilts its orbit through that point.'
-        : used === 'time' ? 'Winding the clock engages the orbits.' : entry?.note}</p></div>`
-      const param = key as Parameter, s = this.settings
-      return html`<mapping-row class="map" .param=${param} .label=${isReading(used) ? `${readings[used][0]}` : entry?.label ?? 'Clock rate'} .heading=${heading} .wide=${this.compact} .sources=${s}
-        .mask=${s.routes[param] ?? 0} .amounts=${s.routeAmounts?.[param]} .ranges=${s.routeRanges?.[param]} .pinned=${this.pins?.includes(param)}
-        @amount-open=${(e: CustomEvent<boolean>) => { this.amount = e.detail }}>${this.marks?.draw(param, heading) ?? nothing}</mapping-row>`
+        : entry?.note}</p></div>`
+      return html`<div class="map"><b>${heading}</b>${this.routing(key as Parameter, heading)}</div>`
     }
     if (notice) return html`<div class="foot notice"><p>${notice.text}</p><button type="button" class="lit" @click=${() => {
       this.notice = undefined
       this.apply(notice.undo)
+      void this.focusOn(notice.to)
     }}>Undo</button></div>`
     const bank = this.banks[this.bank], entry = bank?.entries?.find(({ key }) => key === this.chosen) ?? bank?.entries?.[0]
     const [title, note, more] = page === 'mechanics' || page === 'light' ? [entry?.label ?? bank?.title, entry?.note ?? bank?.note]
-      : page === 'select' ? ['', 'Blue dots show visibility'] : page === 'presets' && this.compact ? ['', this.strip ? 'Each preset sets a whole sky.' : 'These change the rate and keep positions.'] : page === 'routes' ? ['Studio', 'Choose a destination'] : page === 'index' ? ['', '']
+      : page === 'select' ? ['', 'Name picks. Switch shows or hides.'] : page === 'presets' && this.compact ? ['', this.strip ? 'Each preset sets a whole sky.' : 'These change the rate and keep positions.'] : page === 'routes' ? ['Studio', '↗ opens another app'] : page === 'index' ? ['', '']
       : view === 'clock' ? page === 'events' ? ['Sky events', 'Two-body model', 'No calendar dates']
-        : [!this.orbit || !this.settings.orreryRate ? 'Sky paused' : !this.running ? 'Sky waits for the water' : this.settings.orreryRate > 0 ? 'Sky forward' : 'Sky reverse', 'One turn per day', this.running ? 'Waterfall running' : 'Waterfall paused']
-      : page === 'guides' ? view === 'orbit' ? ['Orbit guide', '0° faces the falls'] : ['Sky grid', '0° is the horizon']
-      : view === 'orbit' ? ['Plan view', 'Orbits not to scale'] : [this.orbit ? 'Inspecting orbit' : 'Place in the sky', 'Brackets show frame']
-    return html`<div class="foot" ?data-clock=${view === 'clock' && page !== 'mechanics'}><b>${title}</b><p>${note}</p>${more ? html`<p>${more}</p>` : nothing}</div>`
+        : [!this.orbit || !this.settings.orreryRate ? 'Sky paused' : !this.running ? 'Sky waits for the water' : this.settings.orreryRate > 0 ? 'Sky forward' : 'Sky reverse', this.orbit ? 'One turn per day' : 'Set Motion to In orbit', this.running ? 'Waterfall running' : 'Waterfall paused']
+      : page === 'guides' ? view === 'orbit' ? ['0° faces the falls', 'Orbits not to scale'] : ['0° is the horizon']
+      : view === 'orbit' ? ['Plan view', this.orbit ? 'Drag a body in its orbit' : 'Drag a body to turn it'] : [this.orbit ? 'Inspecting orbit' : 'Place in the sky', 'Brackets show frame']
+    const about = view !== 'clock' && (page === 'home' || page === 'guides')
+    return html`<div class=${about ? 'foot about' : 'foot'} ?data-clock=${view === 'clock' && page !== 'mechanics'}><b>${title}</b>${note ? html`<p>${note}</p>` : nothing}${more ? html`<p>${more}</p>` : nothing}</div>
+      ${about ? html`<drawer-button class="guide" data-no-tips deeper .glyph=${view === 'orbit' ? 'orbit' : 'horizon'} .label=${view === 'orbit' ? 'Orbit guide' : 'Sky grid'} .open=${page === 'guides'}
+        @click=${() => this.flip('guides')}></drawer-button>` : nothing}`
   }
   private time() {
     const s = this.settings, sky = skyAt(s, this.seconds), day = sky.frame.day, whole = Math.floor(day)
-    const rate = s.orreryRate, run = this.orbit ? Math.sign(rate) : 0, last = Math.abs(rate) || this.speed
+    const rate = s.orreryRate, run = this.orbit ? Math.sign(rate) : 0, last = Math.abs(rate || this.pace)
     const fine = this.page === 'mechanics'
     return html`<h3 class="day">Day ${(whole < 0 ? '−' : '+') + String(Math.abs(whole)).padStart(3, '0')}</h3>
-      <drag-value class="hour" data-reading="time" label="Celestial time" .value=${day} .text=${clockTime(day)} .entry=${clockTime(day)} .scale=${days} .travel=${1 / 320} .active=${this.used === 'time'}
+      <drag-value class="hour" data-reading="time" label="Celestial time" .value=${day} .text=${clockTime(day)} .entry=${clockTime(day)} .scale=${days} .travel=${1 / 320} .active=${this.used === 'time'} ?disabled=${!this.orbit}
         help="Hours, minutes and seconds of the model day" .parse=${(typed: string) => {
           const m = /^(\d\d?):([0-5]\d)(?::([0-5]\d))?$/.exec(typed.trim())
           return m && Number(m[1]) < 24 ? whole + (Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0)) / 86400 : undefined
         }}
         @value-input=${(e: CustomEvent<number>) => this.clock(e.detail)} @value-use=${() => { this.used = 'time' }} @value-done=${() => { this.used = undefined }}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
-      ${fine ? html`<p class="state">${run ? 'Running' : 'Paused'} · Model time</p><hr>` : html`<transport-keys subject="the sky" .direction=${run} @transport=${(e: CustomEvent<number>) => {
+      ${fine ? html`<p class="state">${run ? 'Running' : 'Paused'} · Model time</p><hr>` : html`<transport-keys subject="the sky" .direction=${run} ?disabled=${!this.orbit} @transport=${(e: CustomEvent<number>) => {
           this.used = undefined
           this.clock(undefined, e.detail * last)
         }}></transport-keys>
@@ -622,7 +668,8 @@ export class OrreryStudio extends SettingsPanel {
     if (view === 'clock') return html`${this.time()}${this.foot()}`
     const inside = page === 'mechanics' || page === 'light'
     return html`${compact && inside ? nothing : this.header()}
-      ${inside ? this.bankView() : page === 'select' ? html`<choice-list class="bodies" .look=${compact ? 'grid' : 'list'} label="Celestial bodies" .choices=${this.bodies()} .selected=${this.body}
+      ${inside ? this.bankView() : page === 'select' ? html`<choice-list class="bodies" label="Celestial bodies" .choices=${this.bodies()} .selected=${this.body}
+          @choice-switch=${(e: CustomEvent<{ id: Body, on: boolean }>) => this.see(e.detail.id, e.detail.on)}
           @choose=${(e: CustomEvent<Body>) => {
             this.body = e.detail
             this.home()
@@ -640,10 +687,11 @@ export class OrreryStudio extends SettingsPanel {
 
   protected override render() {
     const { page, view, used } = this
-    return html`<div class="face" data-page=${page} data-view=${view} ?data-used=${!!used} ?data-amount=${this.amount && !!used}
+    // On a phone a hint would cover the very controls it is about.
+    return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
-      <orrery-dial .settings=${this.shown} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
+      <orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
         .camera=${this.rig?.camera} .running=${this.running} .readTime=${this.readTime}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}
         @pick-body=${(e: CustomEvent<{ id: Body, dragging?: boolean }>) => this.pick(e.detail)}

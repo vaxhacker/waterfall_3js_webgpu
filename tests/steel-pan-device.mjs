@@ -157,7 +157,7 @@ export async function checkSteelPan(page) {
     assert.equal(await host.locator('[data-held]').count(), 0)
     await page.keyboard.down('Space')
     assert.equal(await note(12).getAttribute('data-key'), '')
-    assert.equal(await note(12).locator('.focus').evaluate(el => getComputedStyle(el).opacity), '1')
+    assert.equal(await note(12).locator('.focus').evaluate(el => getComputedStyle(el).opacity), '0', 'no border around the chosen note')
     await page.keyboard.up('Space')
     assert.equal(await host.locator('[data-key]').count(), 0)
     await page.keyboard.down('Enter')

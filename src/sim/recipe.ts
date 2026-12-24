@@ -2,7 +2,7 @@ import { audioDefaults } from './audio-design'
 import { isInsert } from './insert-design'
 import { isMacro } from './macro-dials'
 import { editMasters } from './macros'
-import { controls, defaults, palette, withLiquid, type Settings, type Parameter } from './settings'
+import { controls, defaults, draftFrame, palette, withLiquid, type Settings, type Parameter } from './settings'
 
 /** A paused shot can keep its pixels during a strip or instrument edit.
  * With a route present a drum or grain pattern could be driving the image.
@@ -13,27 +13,31 @@ export function isolatedAudioEdit(s: Settings, patch: Partial<Settings>) {
   return keys.length > 0 && keys.every((key) => Object.hasOwn(audioDefaults, key) || isInsert(key))
 }
 
+/** The scene after one edit, as a view over the scene before it. Its own
+ * fields are all that the edit changes, including the controls which follow a
+ * selector or a macro, so a long recipe can assign them to a private copy. */
+export function patchView(s: Settings, patch: Partial<Settings>): Settings {
+  const material = patch.liquid
+  const next = Object.assign(
+    draftFrame(s),
+    patch.path === 'Upstream' ? { frameRadius: 0 } : {},
+    patch.theme ? palette(patch.theme) : {},
+    material
+      ? {
+          ...withLiquid(material),
+          temperature: material === 'Methane' ? -170 : 18,
+          boilingPoint: material === 'Methane' ? -161.5 : 100,
+        }
+      : {},
+    patch,
+  )
+  return editMasters(s, next, patch)
+}
+
 /** Shared by the live editor and the preset-reproduction check. Changes
  * submitted explicitly in a recipe always win over selector defaults. */
 export function applyPatch(s: Settings, patch: Partial<Settings>): Settings {
-  const material = patch.liquid
-  return editMasters(
-    s,
-    {
-      ...s,
-      ...(patch.path === 'Upstream' ? { frameRadius: 0 } : {}),
-      ...(patch.theme ? palette(patch.theme) : {}),
-      ...(material
-        ? {
-            ...withLiquid(material),
-            temperature: material === 'Methane' ? -170 : 18,
-            boilingPoint: material === 'Methane' ? -161.5 : 100,
-          }
-        : {}),
-      ...patch,
-    },
-    patch,
-  )
+  return { ...s, ...patchView(s, patch) }
 }
 
 export type EditableKey = {

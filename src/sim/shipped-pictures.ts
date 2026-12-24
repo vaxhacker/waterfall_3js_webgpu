@@ -1,4 +1,4 @@
-import pictures from './shipped-pictures.json'
+import { once } from './once'
 import { presets } from './settings'
 
 /** Names a scene by everything its author set. Any edit gives a new name. */
@@ -17,10 +17,13 @@ export function pictureKey(index: number) {
   return [a, b].map((half) => (half >>> 0).toString(36).padStart(7, '0')).join('')
 }
 
+// Its own file. Start doesn't wait for it.
+const shipped = once(() => import('./shipped-pictures.json').then(({ default: { pictures } }) => pictures as Record<string, string>, () => ({}) as Record<string, string>))
+
 /** The picture that `npm run pictures` drew of this scene. A scene edited
  * since then has none, so the page draws it, as it draws every scene when
  * the app runs from a file. */
-export function shippedPicture(index: number) {
-  const file = (pictures as Record<string, string>)[pictureKey(index)]
+export async function shippedPicture(index: number) {
+  const file = (await shipped())[pictureKey(index)]
   return file && `gallery/${file}.webp`
 }

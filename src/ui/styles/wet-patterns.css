@@ -7,4 +7,5 @@ button {
   font-size: var(--ui-detail);
   border: var(--ui-stroke);
 }
-button:is(:hover, :focus-visible, [aria-pressed=true]) { color: var(--aqua); border-color: var(--aqua); }
+button:is(:hover, :focus-visible, [aria-pressed=true]) { color: var(--aqua); }
+button:is(:hover, [aria-pressed=true]) { border-color: var(--aqua); }

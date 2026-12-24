@@ -1,4 +1,5 @@
 import { ownerIcon } from './app-activity'
+import type { MacroAssignment } from './macro-target'
 import './macro-target'
 import type { MacroLookPicker } from './macro-look-picker'
 import './macro-look-picker'
@@ -23,6 +24,7 @@ import {
   unpackMacros,
 } from '../sim/macros'
 import type { Parameter, Settings } from '../sim/settings'
+import type { Wearing } from '../sim/slides'
 import { ActionMenu, type Action } from './action-menu'
 import { searchSettings, sliderLabel } from './catalog'
 import { isKnob } from './control-face'
@@ -40,7 +42,9 @@ export class SceneMacros extends SettingsPanel {
   static override properties = {
     base: { attribute: false },
     scene: {},
+    wearing: { attribute: false },
     tour: {},
+    tourName: {},
     editing: { state: true },
     query: { state: true },
     notice: { state: true },
@@ -49,8 +53,12 @@ export class SceneMacros extends SettingsPanel {
   static override styles = [...super.styles, styles]
   declare base: Settings
   declare scene?: string
+  /** From halfway through a fade, the scene to look like. Edits still go to `scene`. */
+  declare wearing?: Wearing | undefined
   /** Set when the app can play the macro tour, and while it plays. */
   declare tour?: 'ready' | 'playing' | undefined
+  /** What the playing tour is called. Any tour can open this panel. */
+  declare tourName?: string | undefined
   declare private editing: number | undefined
   declare private query?: string
   declare private notice?: string
@@ -63,12 +71,12 @@ export class SceneMacros extends SettingsPanel {
    * so keep the same objects until the look or the scene changes. */
   private dresses: SliderDress[] = []
   private dressed = ''
-  private dress({ wallpaper, control, label }: MacroLook, count: number) {
-    const key = [this.scene, wallpaper, control, label, count].join('/')
+  private dress({ wallpaper, control, label }: MacroLook, scene: string | undefined, count: number) {
+    const key = [scene, wallpaper, control, label, count].join('/')
     if (key !== this.dressed) {
       this.dressed = key
       const inlaid = wallpaper !== 'Plain'
-      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, inlaid, seed: `${this.scene}/${name}` }))
+      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, wall: wallpaper, inlaid, seed: `${scene}/${name}` }))
     }
     return this.dresses
   }
@@ -151,6 +159,15 @@ export class SceneMacros extends SettingsPanel {
     const value = next && targetValue(next, this.base[macroKeys[i]!])
     this.replace(i, { ...slot, targets }, value == null ? {} : { [key]: value })
     if (!targets.length) this.focusSearch()
+  }
+  /** The editor opens under its row, which can be the last one in view. */
+  private async showEditor(search: boolean) {
+    await this.updateComplete
+    const editor = this.renderRoot.querySelector('section')
+    if (!editor) return
+    if (search) this.focusSearch()
+    await Promise.all([...editor.querySelectorAll<MacroAssignment>('macro-assignment')].map(row => row.updateComplete))
+    editor.scrollIntoView({ block: 'nearest' })
   }
   private focusSearch() {
     this.renderRoot.querySelector<HTMLInputElement>('section input[type=search]')?.focus({ preventScroll: true })
@@ -279,9 +296,10 @@ export class SceneMacros extends SettingsPanel {
     }
     const hasSections = slots.some(slot => slot.section)
     const heading = (i: number) => slots[i]?.section ?? 'Scene'
-    const look = lookFor(this.base, scene)
+    const worn = this.wearing?.scene ?? scene
+    const look = lookFor(this.wearing?.settings ?? this.base, worn)
     const plain = look.wallpaper === 'Plain' && look.control === 'Slider' && look.label === 'Plain'
-    const dresses = plain ? [] : this.dress(look, slots.length)
+    const dresses = plain ? [] : this.dress(look, worn, slots.length)
     const key = (i: number) => scene + ':' + macroKeys[i]
     const row = (i: number) => {
       const slot = slots[i]!
@@ -294,14 +312,11 @@ export class SceneMacros extends SettingsPanel {
         aria-label=${`${action} macro ${i + 1} · ${slot.label}`}
         aria-expanded=${open}
         aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
-        @click=${async () => {
+        @click=${() => {
           this.editing = open ? undefined : i
           this.query = ''
           this.say()
-          if (!assigned && !open) {
-            await this.updateComplete
-            this.focusSearch()
-          }
+          if (!open) void this.showEditor(!assigned)
         }}>
         ${assigned ? icon('sliders', 16) : html`${look.label === 'Masking tape'
           ? html`<tape-label .text=${slot.label} .seed=${`${scene}/${macroKeys[i]}`}></tape-label>` : nothing
@@ -316,6 +331,7 @@ export class SceneMacros extends SettingsPanel {
     // Consecutive macros with one section name stand together on the panel.
     const starts = all.filter(i => i === 0 || heading(i) !== heading(i - 1))
     const playing = this.tour === 'playing'
+    const tourName = playing && this.tourName || macroTour.name
     const rows: Action[] = [
       { id: 'store', label: 'Store setup', apart: true,
         hint: 'Store the assignments, positions, named presets and look for this scene in this browser.' },
@@ -323,21 +339,21 @@ export class SceneMacros extends SettingsPanel {
         hint: 'Bring back the assignments, positions, named presets and look stored for this scene.' }] : []),
       { id: 'look', label: 'Look…', apart: true, detail: (this.base.macroLook ? matchingScheme(look)?.name : 'Automatic') ?? 'Custom',
         hint: 'Choose the wallpaper, controls and labels of this panel. The choice is saved with the scene.' },
-      ...(this.tour ? [{ id: 'tour', label: playing ? 'Stop tour' : 'Play tour', detail: macroTour.name,
+      ...(this.tour ? [{ id: 'tour', label: playing ? 'Stop tour' : 'Play tour', detail: tourName,
         hint: playing ? 'The controls stay where they are.' : 'The controls move by themselves. Take over any of them as you go.' }] : []),
     ]
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
-      <div class="deck">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
-        .playing=${playing ? macroTour.name : undefined} .notice=${this.notice}
+      <div class="deck" slot="bar">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
+        .playing=${playing ? tourName : undefined} .notice=${this.notice}
         .actions=${rows} @tune=${guard} @choose=${() => this.say()}
         @act=${this.act}></macro-preset-picker>`)}</div>
       ${repeat(starts, key, (from, n) => html`<div class="group">
         ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
       </div>`)}
-      <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
-        .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>
-    </panel-surface>`
+    </panel-surface>
+    <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
+      .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>`
   }
 }
 customElements.define('scene-macros', SceneMacros)

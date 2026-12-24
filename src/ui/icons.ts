@@ -25,6 +25,8 @@ const symbols = {
   json: 'M9 3H7Q5 3 5 6v3q0 3-3 3 3 0 3 3v3q0 3 2 3h2M15 3h2q2 0 2 3v3q0 3 3 3-3 0-3 3v3q0 3-2 3h-2',
   flip: 'M3 12h18M5 9l7-6 7 6H5zm0 6h14l-7 6z',
 
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   left: 'M15 5l-7 7 7 7',
   right: 'M9 5l7 7-7 7',
   down: 'M6 9l6 6 6-6',
@@ -35,6 +37,8 @@ const symbols = {
   open: 'M7 17 17 7M9 7h8v8',
   tag: 'M3 4v7l10 10 8-8L11 3H4a1 1 0 0 0-1 1ZM7.6 7.6h.02',
   folder: 'M3 5h6l2 3h10v11H3z',
+  // The streams on the Explorer button.
+  explorer: 'M2 6h4c4 0 4 6 8 6h4M2 12h12M2 18h4c4 0 4-6 8-6M20 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4',
   copy: 'M8 8h12v13H8zM16 5V3H4v13h1',
   copyImage: 'M7 3h14v14H7zM17 20H3V7M7 14l5-5 4 4 2-2 3 3M16.7 6.5a.7.7 0 1 0 1.4 0 .7.7 0 1 0-1.4 0',
   repeat: 'M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v2M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-2',

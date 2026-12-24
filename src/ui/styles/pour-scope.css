@@ -198,5 +198,9 @@ dd { margin: 0; font-size: clamp(10px, 3cqi, 12px); font-weight: 650; color: var
   .copper dl { display: grid; }
 }
 
-.glass:has(input:focus-visible) { outline: 2px solid white; }
-.copper .glass:has(input:focus-visible) { outline: 3px solid #fff6cc; outline-offset: 1px; }
+@media (forced-colors: active) {
+  .glass:has(input:focus-visible) { outline: 2px solid white; }
+}
+@media (forced-colors: active) {
+  .copper .glass:has(input:focus-visible) { outline: 3px solid #fff6cc; outline-offset: 1px; }
+}

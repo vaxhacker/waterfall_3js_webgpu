@@ -9,8 +9,12 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css), [pick lists](pick-list.css), [sharing forms](sharing-form.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
+| History | [Window](history-browser.css), [timeline](step-timeline.css), [sheet](step-sheet.css) and [details](step-details.css) |
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
+| WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
+| Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
+| OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 | Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), [labels](label-strip.css), [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 
@@ -52,6 +56,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [TreeView](../tree-view.ts) knows no settings. Give it `nodes`, the `expanded` ids and a slot named after each open node that has a body. By default a click opens a node. With `picks` a click chooses it instead, for content that shows elsewhere, and only the arrow opens it. `detail` draws the end of a row. Long trees are built as they scroll. It owns the arrow keys, Home, End, `*` and typing a name, but only while a row has focus.
 - [SearchField](../search-field.ts), [TagChips](../tag-chips.ts), [TagEditor](../tag-editor.ts) and [TagManager](../tag-manager.ts) work with plain text. [TagFilters](../tag-filters.ts) counts scenes unless you set `noun`. [TagShelf](../tag-shelf.ts) puts the filter and the manager together.
 - [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingFolder](../setting-folder.ts) is the controls of one folder. [SettingsFolders](../settings-folders.ts) adds those of the folders inside it, each under a heading.
+- [RowTable](../row-table.ts) is a table of any records, sorted by a click on a heading, with one row selected. Give it `columns` that read a row. Each cell has its column's id as a `part` to style from outside.
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
@@ -68,21 +73,25 @@ The Macros panel is built from pieces that know nothing about macros. All of the
 
 ```ts
 import './panel-surface'
+import './program-bar'
 
-html`<panel-surface .kind=${'Walnut'} data-shape="dial">
+html`<panel-surface .kind=${'Champagne'}>
+  <program-bar slot="bar" label="Preset" .options=${presets}></program-bar>
   ${this.slider('flow', 'Discharge', undefined, false, undefined,
-    { control: 'Synth knob', label: 'Masking tape', seed: 'my-panel/flow', roll: 'my-panel', tone: 0 })}
+    { control: 'Machined knob', label: 'Masking tape', wall: 'Champagne', inlaid: true, seed: 'my-panel/flow' })}
 </panel-surface>`
 ```
 
-- [PanelSurface](../panel-surface.ts) paints a wallpaper and its screws or trim behind whatever you put inside. It hands readable colors down as `--wall-ink`, `--wall-mark`, `--wall-base` and `--wall-light`. The list at the top of [its stylesheet](panel-surface.css) explains each one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its base.
-- [ControlFace](../control-face.ts) draws a knob, fader or lever. Set `--at` from 0 to 1 to move it, and put a native range inside. The native range keeps the keyboard, the name and the value. `controlShape(kind)` tells you whether it is a dial, an upright fader or a level one.
-- [LabelStrip](../label-strip.ts) writes a name on tape, a plate or the panel. The same `seed` always tears the tape and forms the letters the same way. Strips with the same `roll` come off one roll. It is hidden from assistive technology, so keep a real label beside it.
-- [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A dial turns with a drag up or right. The wheel moves a drawn control only while it has the focus.
+- [PanelSurface](../panel-surface.ts) paints a wallpaper behind whatever you put inside. It hands readable colors down as `--panel-ink`, `--panel-key`, `--panel-slot` and `--panel-lamp`. The list at the top of [panel-looks.css](panel-looks.css) explains each one. What you put in its `bar` slot keeps the theme of the window as well, so a list or a menu that opens from there is the ordinary one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its wall.
+- [Scenery](../hardware/scenery.ts) paints the wallpapers that are pictures, on a canvas, once for each size of the panel. Keep every colour above the foot at 4.5:1 against the panel's ink. No control stands in the foot, so only there may a picture be brighter or darker. The knobs take colours to match from `coats` in [knobs](../hardware/knobs.ts).
+- [ControlFace](../control-face.ts) draws a knob. Set `at` from 0 to 1 to turn it, and put a native range inside. The native range keeps the keyboard, the name and the value. `isKnob(kind)` tells you whether a control style is drawn or stays a slider.
+- [TapeLabel](../tape-label.ts) writes a name in marker on masking tape. The same `seed` always tears the tape and forms the letters the same way. It is hidden from assistive technology, so keep a real label beside it.
+- [ProgramBar](../program-bar.ts) is one row for the presets of a window: a list with a key at either end, and one [ActionMenu](../action-menu.ts) for the rest.
+- [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A knob turns with a drag up or right. The wheel moves it only while it has the focus.
 - [LookSample](../look-sample.ts) is a small panel made from the same parts, or one part alone with `only`.
 - [MacroLookPicker](../macro-look-picker.ts) chooses a ready-made look or mixes one. It reports a `tune` event with `macroLook`, or with `undefined` to let the scene choose.
 
-Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick looks for well-known scenes in [scene-looks.ts](../../sim/scene-looks.ts). Names of wallpapers, controls and labels are saved in scenes and links, so never rename one. Handwriting, stencils and engraving are drawn in [lettering](../lettering/pen.ts) from strokes, so they need no font file. The stop tab, carved stone and typed card use the system’s own type, and so does any letter that the alphabets lack.
+Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick looks for well-known scenes in [scene-looks.ts](../../sim/scene-looks.ts). Names of wallpapers, controls and labels are saved in scenes and links, so never rename one. The handwriting on tape is drawn in [lettering](../lettering/pen.ts) from strokes, so it needs no font file. A name with a letter that the alphabet lacks is set in type.
 
 ## Draw a live picture
 

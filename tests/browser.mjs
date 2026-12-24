@@ -84,6 +84,14 @@ export async function smokeTest(url) {
       })
       url = origin
     }
+    if (process.argv.includes('--history')) {
+      const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } })
+      const { checkHistoryReload, checkHistoryStart } = await import('./history-window.mjs')
+      await checkHistoryReload(context, url, { drawn: false })
+      await checkHistoryStart(browser, url)
+      console.log('History after a reload passed')
+      return
+    }
     await page.goto(url, { timeout: 10000 })
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')
@@ -546,6 +554,9 @@ export async function smokeTest(url) {
       await page.getByLabel('Search presets').fill('Hidden Sanctuary')
       await page.getByLabel('Search presets').press('Enter')
       await page.locator('.scene').getByText('Hidden Sanctuary', { exact: true }).waitFor()
+      // While paused the first scene cuts. Flowing in could take minutes on
+      // software WebGPU.
+      await button('Pause').click()
       await button('Choose a tour').click()
       await page.getByRole('option', {name: 'In One Breath', exact: true}).click()
       await button('Play tour').click()

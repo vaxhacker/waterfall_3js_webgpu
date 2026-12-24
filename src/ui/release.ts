@@ -1,3 +1,4 @@
+import { logger } from '../sim/event-log'
 import { foundation } from './foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
@@ -10,13 +11,18 @@ export const versionLabel = version ? 'v' + version + (build ? ' · ' + build.sl
 
 /** True when Try again brought this page its scene. */
 export let retried = false
+/** True when Try again left the scene behind, because it had stopped twice. */
+export let leftBehind = false
 
 /** Try again: bring the scene back, unless it already came back and stopped before it was `steady`. */
 export function reloadAfterFailure(snapshot: () => string, steady: boolean) {
   try {
     if (steady || !retried) sessionStorage.setItem(retryKey, snapshot())
-    // A link in the address could open the same scene again.
-    else history.replaceState(history.state, '', location.pathname + location.search)
+    // The history of this tab, or a link in the address, could open the same scene again.
+    else {
+      history.replaceState(history.state, '', location.pathname + location.search)
+      sessionStorage.setItem(retryKey, '')
+    }
   } catch {
     /* Without storage, the page opens as it would on any reload. */
   }
@@ -27,6 +33,7 @@ function sceneFromFailure() {
     const text = sessionStorage.getItem(retryKey)
     sessionStorage.removeItem(retryKey)
     retried = !!text
+    leftBehind = text === ''
     return text
   } catch {
     /* Storage can be off. */
@@ -161,6 +168,7 @@ export class ReleaseNotice extends LitElement {
       if (!page.ok || !(await page.text()).includes('name="cascade-version" content="' + release + '"'))
         return
       this.next = release
+      logger('App').info('A new version is ready', release)
       this.seconds = 15
     } catch {
       /* Keep running through transient network errors. */

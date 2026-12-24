@@ -2,29 +2,10 @@ import { updateStripes } from './title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 import { warpStyle } from './warp-theme'
 import { workstationStyle } from './workstation-theme'
+import { appearanceKeys } from '../sim/appearance'
 import { desktopFor, type Desktop } from '../sim/desktops'
 import type { Settings } from '../sim/settings'
 
-export const appearanceKeys = [
-  'theme',
-  'lettering',
-  'glassTint',
-  'accentHue',
-  'glassSaturation',
-  'glassShine',
-  'glassBorder',
-  'glassOpacity',
-  'glassBlur',
-  'roundness',
-  'desktopRelief',
-  'desktopStripe',
-  'desktopOpen',
-  'desktopShade',
-  'tipDelay',
-  'tipWidth',
-  'tipOpacity',
-  'tipSize',
-] as const satisfies readonly (keyof Settings)[]
 const appearance = new Set<keyof Settings>([...appearanceKeys, 'macroLook'])
 
 /** These CSS-only edits can leave a frozen canvas untouched. */
@@ -170,7 +151,6 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-ruler': `1px solid ${trim}`,
     'desk-motion': sunken,
     'desk-paper': paper,
-    'desk-heading': paper,
     'desk-panel-color': paper,
     'desk-panel': `${pattern}${shine},${tint}`,
     'desk-bar': dos ? tint : d.bar,

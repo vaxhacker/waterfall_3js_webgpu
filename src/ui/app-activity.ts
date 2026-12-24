@@ -1,3 +1,5 @@
+import { sliderLabel } from './catalog'
+import { modelIds, modelKeys } from './wrlds-settings'
 import { blendNames, shareOf } from '../sim/liquid-mix'
 import { moteLayers } from '../sim/mote-layers'
 import { moteCounts } from '../sim/motes'
@@ -88,9 +90,15 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'suno': return s.sunlight ? s.sky : ''
     case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
+    case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
+    case 'flood': return s.floodEnabled && !s.hardFloor ? 'Flood cycle' : ''
+    case 'whitewater': return s.flow ? 'Falling water' : ''
+    case 'foam': return s.flow && s.foam ? 'Pool foam' : ''
     case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
+    case 'icicle': return s.freeze > 0 ? 'Ice' : ''
+    case 'spheres': return s.orbCount >= .5 ? 'Suspended spheres' : ''
     case 'liquid': return blendNames(s).join(' + ')
     case 'gallium': return shareOf(s, 'Liquid metal') > 0 ? 'Liquid metal' : ''
     case 'caldera': return shareOf(s, 'Magma') > 0 ? 'Magma' : ''
@@ -98,6 +106,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
+    case 'opium': return s.poppies ? 'Poppies' : ''
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
       return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''

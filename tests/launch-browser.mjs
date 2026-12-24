@@ -123,13 +123,15 @@ async function checkRetry(browser, origin) {
   })
   const app = page.locator('cascade-lab')
   const opened = async () => {
-    await page.waitForFunction(() => document.querySelector('cascade-lab')?.hasUpdated)
+    // By then the history of this tab has brought its scene back, or not.
+    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits.store)
     return app.evaluate(({ lab, macrosOpen, message }) => ({
       index: lab.index, flow: lab.settings.flow, macros: macrosOpen, message, address: location.href,
     }))
   }
   // Draw the first frame, and keep the picture going for a number of seconds.
   const run = seconds => app.evaluate(({ lab }, seconds) => {
+    Object.defineProperty(lab, 'hasDevice', { value: true })
     lab.ready = true
     lab.onStats()
     window.later = seconds * 1000
@@ -163,11 +165,20 @@ async function checkRetry(browser, origin) {
     assert.deepEqual(await tryAgain(), kept)
     await run(60)
     assert.deepEqual(await tryAgain(), kept, 'A scene that ran for a minute comes back again')
+    assert.deepEqual(await tryAgain(), kept, 'A scene that never got its graphics is not at fault')
     await run(5)
     assert.deepEqual(await tryAgain(), start, 'A second failure right away opens the default scene')
+    await run(5)
+    assert.deepEqual(await app.evaluate(({ edits, lab }) => {
+      const scenes = []
+      for (const move of ['undo', 'redo']) {
+        edits[move]()
+        scenes.push([lab.index, lab.settings.flow])
+      }
+      return scenes
+    }), [[index, 6.3], [start.index, start.flow]], 'The scene that failed is one Undo away')
 
     // An update brings the scene back its own way. Its first failure is not a second one.
-    await run(5)
     await edit()
     await Promise.all([page.waitForEvent('domcontentloaded'), app.evaluate(el => {
       const notice = el.shadowRoot.querySelector('release-notice')
@@ -178,13 +189,14 @@ async function checkRetry(browser, origin) {
     const updated = { ...start, flow: 6.3, macros: true, message: 'Updated · Scene restored', address: `${origin}index.html` }
     assert.deepEqual(await opened(), updated)
     assert.deepEqual(await tryAgain(), { ...updated, message: 'Scene restored' })
+    await run(5)
     assert.deepEqual(await tryAgain(), { ...start, address: `${origin}index.html` })
 
-    // Without storage, the page reloads as it is.
+    // With no room to store the scene, the page reloads as it is. The history of this tab still has the scene.
     await run(60)
     await edit()
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') } })
-    assert.deepEqual(await tryAgain(), { ...start, address: `${origin}index.html` })
+    assert.deepEqual(await tryAgain(), { ...start, flow: 6.3, address: `${origin}index.html` })
     assert.deepEqual(errors, [])
     console.log('Try again kept the scene, gave way after a second failure and survived full storage')
   } finally {

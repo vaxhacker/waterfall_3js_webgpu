@@ -235,7 +235,9 @@ parameter-routes {
 .roll input::-webkit-slider-thumb { appearance: none; width: 20px; height: 40px; }
 .roll input::-moz-range-thumb { width: 20px; height: 40px; }
 .roll:hover .length::after { background: var(--tone); }
-.roll:has(input:focus-visible) { outline: 2px solid white; outline-offset: 2px; }
+@media (forced-colors: active) {
+  .roll:has(input:focus-visible) { outline: 2px solid white; outline-offset: 2px; }
+}
 .bass { --tone: var(--a); }
 .metal { --tone: var(--b); }
 .cord {

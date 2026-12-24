@@ -20,3 +20,13 @@ export const ingredientDials = defineDials({
   metalTension: [liquids['Liquid metal'].tension, 'Metal tension', 1, 500, 1, 'mN/m',
     'Set the tension of liquid metal in B, C or D while keeping the base liquid unchanged.'],
 })
+
+/** Gas burning over the lava. Off in every scene made before it. */
+export const lavaFire = defineDials({
+  magmaFire: [0, 'Lava fire', 0, 100, 1, '%',
+    'Light the gas that leaks from the hottest seams, the falling lava and the landing. More of them burn as you turn it up. Cooled crust stays bare. Zero is off.'],
+  magmaFlame: [1, 'Flame height', .15, 2.5, .01, 'm',
+    'Set how tall the tallest flames on the lava grow. Most stay lower.'],
+  magmaSparks: [35, 'Fire sparks', 0, 100, 1, '%',
+    'Throw embers from the flames and spatter from the landing. Needs lava fire.'],
+})

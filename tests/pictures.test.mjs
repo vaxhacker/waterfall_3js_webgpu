@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
+import { drawingDigest, folder, list, readScenes } from '../build/picture-source.mjs'
 import { build } from 'esbuild'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -165,7 +166,7 @@ test('a picture that came with the app needs no drawing, and a missing one does'
     return new Response(Uint8Array.of(1, 2), { headers: { 'Content-Type': 'image/webp' } })
   }
   const names = ['', 'here', 'gone', 'page', 'offline']
-  const cache = new PictureCache('shipped', (index) => names[index] ? `gallery/${names[index]}.webp` : undefined)
+  const cache = new PictureCache('shipped', async (index) => names[index] ? `gallery/${names[index]}.webp` : undefined)
   assert.equal((await cache.load(1)).size, 2)
   assert.deepEqual(asked, ['https://cascade.test/player/gallery/here.webp'])
   for (const index of [0, 2, 3, 4]) assert.equal(await cache.load(index), undefined, names[index])
@@ -177,23 +178,63 @@ test('a picture that came with the app needs no drawing, and a missing one does'
   assert.deepEqual(asked, [])
 })
 
-test('every shipped picture belongs to a scene as it is now', async () => {
-  const list = JSON.parse(await readFile('src/sim/shipped-pictures.json', 'utf8'))
-  const files = (await readdir('public/gallery')).sort()
-  assert.deepEqual(files, [...new Set(Object.values(list))].map((name) => name + '.webp').sort())
-  const keys = presets.map((_, index) => pictureKey(index))
-  assert.equal(new Set(keys).size, presets.length)
-  // An edited scene has no picture until the next `npm run pictures`. The page draws it.
-  for (const [index, key] of keys.entries())
-    assert.equal(shippedPicture(index), list[key] && `gallery/${list[key]}.webp`)
-  assert.equal(shippedPicture(presets.length), undefined)
+test('a card that scrolls out of view stops its download', async (t) => {
+  const { fetch } = globalThis
+  t.after(() => { globalThis.fetch = fetch })
+  const open = []
+  globalThis.fetch = (url, { signal } = {}) => new Promise((resolve, reject) => {
+    open.push(String(url))
+    signal.addEventListener('abort', () => {
+      open.splice(open.indexOf(String(url)), 1)
+      reject(signal.reason)
+    })
+  })
+  const queue = new ScenePictures(new PictureCache('scroll', async (index) => `gallery/${index}.webp`))
+  let draws = 0
+  queue.start(async () => { draws++; return image }, () => true)
+  try {
+    const passed = Array.from({ length: 40 }, (_, index) => request(queue, index))
+    await turn()
+    assert.equal(open.length, 40)
+    for (const { stop } of passed) stop()
+    const seen = request(queue, 50)
+    await turn()
+    await turn()
+    assert.deepEqual(open, ['https://cascade.test/player/gallery/50.webp'])
+    assert.equal(draws, 0, 'and nothing is drawn for them')
+    seen.stop()
+  } finally {
+    queue.dispose()
+  }
+})
+
+test('every scene and tour has a picture that shows it as it is now', async () => {
+  const { digest, pictures } = JSON.parse(await readFile(list, 'utf8'))
+  const { scenes, tours, defaults } = await readScenes()
+  const redo = 'Run `npm run pictures` and commit what it changes.'
+  assert.deepEqual(scenes.filter(({ key }) => !pictures[key]).map(({ name }) => name), [], `New or edited scenes have no picture. ${redo}`)
+  const names = new Set(scenes.map(({ name }) => name))
+  assert.deepEqual(tours.filter(({ cues }) => !names.has(cues[0]?.scene)).map(({ name }) => name), [], 'These tours start with a scene that does not exist')
+  assert.equal((await drawingDigest(defaults)).digest, digest, `Scenes are drawn differently since the pictures were made. ${redo}`)
+  assert.equal(Object.keys(pictures).length, scenes.length, `The list names scenes that are gone. ${redo}`)
+  const files = await readdir(folder)
+  assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((name) => name + '.webp').sort(), redo)
+  let size = 0
+  for (const file of files) size += (await stat(`${folder}/${file}`)).size
+  assert.ok(size < 8e6, `The pictures take ${(size / 1e6).toFixed(1)} MB`)
+})
+
+test('an edited scene gets a new name, so its old picture never shows', async () => {
+  assert.equal(new Set(presets.map((_, index) => pictureKey(index))).size, presets.length)
+  assert.match(await shippedPicture(3), /^gallery\/\w{12}\.webp$/)
+  assert.equal(await shippedPicture(presets.length), undefined)
   const { options } = presets[3]
   const before = pictureKey(3)
   const { flow } = options
   options.flow = 12.75
   try {
     assert.notEqual(pictureKey(3), before)
-    assert.equal(shippedPicture(3), undefined)
+    assert.equal(await shippedPicture(3), undefined)
   } finally {
     if (flow === undefined) delete options.flow
     else options.flow = flow

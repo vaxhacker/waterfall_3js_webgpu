@@ -259,6 +259,8 @@ export class PresetBrowser extends LitElement {
       ['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters', 'built'].some((key) => changes.has(key))
     )
       this.tiles?.start()
+    // Other cards can come into view without a scroll.
+    if (['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters'].some((key) => changes.has(key))) this.scrolled()
     if (
       !this.rolling &&
       changes.has('preview') &&
@@ -267,6 +269,15 @@ export class PresetBrowser extends LitElement {
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     )
       this.cue(this.inspected < 0 ? this.index : this.inspected, true)
+  }
+  /** The first match, also when its collection has not had its turn yet. */
+  private firstCard() {
+    const later = this.renderRoot.querySelector<HTMLElement>('.grid')?.dataset.later
+    if (later) {
+      this.built = new Set([...this.built, later])
+      this.performUpdate()
+    }
+    return this.renderRoot.querySelector<HTMLButtonElement>('.card')
   }
   /** Someone went further than the cards reach. Build what is in view first. */
   private scrolled = () => {
@@ -635,15 +646,14 @@ export class PresetBrowser extends LitElement {
                 placeholder="Names or #tags"
                 .value=${this.query}
                 @keydown=${(e: KeyboardEvent) => {
-                  const first = this.renderRoot.querySelector<HTMLButtonElement>('.card')
                   if (e.key === 'Enter' && !e.isComposing) {
                     // Selection restores focus to the launcher, which would also receive Enter.
                     e.preventDefault()
-                    first?.click()
+                    this.firstCard()?.click()
                   }
-                  if (e.key === 'ArrowDown' && first) {
+                  if (e.key === 'ArrowDown') {
                     e.preventDefault()
-                    first.focus()
+                    this.firstCard()?.focus()
                   }
                 }}
                 @input=${(e: Event) => this.filter(this.group, (e.target as HTMLInputElement).value)}

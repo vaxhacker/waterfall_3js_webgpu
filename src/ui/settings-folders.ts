@@ -37,6 +37,8 @@ export class SettingsFolders extends SettingsPanel {
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
+    ready: { type: Boolean },
+    selected: {},
     stray: { state: true },
   }
   static override styles = [...super.styles, styles]
@@ -48,6 +50,10 @@ export class SettingsFolders extends SettingsPanel {
   declare floodMonitor?: FloodMonitor | undefined
   declare mix?: Crossfader | undefined
   declare paused: boolean
+  /** The scene is on screen, so a mix can start. */
+  declare ready: boolean
+  /** The setting in use. */
+  declare selected?: Field | undefined
   /** A setting someone asked for that its folder leaves out for now. */
   declare private stray: Field | undefined
   private sections: readonly Folder[] = []
@@ -57,7 +63,7 @@ export class SettingsFolders extends SettingsPanel {
     super()
     this.tags = new Map()
     this.changes = new Map()
-    this.paused = false
+    this.paused = this.ready = false
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('folder')) return
@@ -89,7 +95,7 @@ export class SettingsFolders extends SettingsPanel {
     const { base, settings, pins } = this
     return html`<div class="stray"><small>This scene does not use it right now.</small>
       <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked)} .settings=${settings} .pins=${pins}
-        .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)}></setting-row></div>`
+        .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)} .selected=${field === this.selected}></setting-row></div>`
   }
   private heading(section: Folder) {
     // Say only what the breadcrumb above does not.
@@ -103,7 +109,7 @@ export class SettingsFolders extends SettingsPanel {
       ${repeat(this.growing.visible(this.sections), ({ id }) => id, (section) => html`<section>
         ${section.id === folder.id ? nothing : this.heading(section)}
         <setting-folder .folder=${section} .settings=${settings} .base=${base} .pins=${pins} .tags=${tags}
-          .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused}></setting-folder>
+          .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused} .selected=${this.selected}></setting-folder>
       </section>`)}
       ${this.growing.tail()}`
   }

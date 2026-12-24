@@ -1,19 +1,21 @@
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
-import { chromium } from 'playwright-core'
+import { noShaderPictures } from './shader-pictures.mjs'
+import { inGroups, runParts } from './side-by-side.mjs'
 import { mkdir } from 'node:fs/promises'
 
+if (process.argv.includes('--background')) await import('./background.mjs')
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
 const result = await build({
-  plugins: [litStyles],
+  plugins: [litStyles, noShaderPictures],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
-   import {defaults} from './src/sim/settings'
+   import {defaults,palette} from './src/sim/settings'
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
      render(){if(this.full)return super.render();return this.popup==='help'?this.shortcuts():this.top(defaults)}
@@ -24,8 +26,15 @@ const result = await build({
        this.requestUpdate()
        await this.updateComplete
      }
+     async setTheme(theme){
+       this.lab.settings={...this.lab.settings,...palette(theme),theme}
+       this.requestUpdate()
+       await this.updateComplete
+     }
    }
    customElements.define('toolbar-fixture',HeaderFixture)
+   import {loadStudios} from './src/ui/studio-loader'
+   window.loadStudios=loadStudios
   `,
   },
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
@@ -34,13 +43,18 @@ const result = await build({
   target: 'es2022',
 })
 const toolsOnly = process.argv.includes('--tools')
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
-try {
-  await mkdir('.cache', { recursive: true })
+await mkdir('.cache', { recursive: true })
+
+async function launch(browser) {
   await (await import('./launch-browser.mjs')).checkLaunch(browser)
   await (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
-  const sharing = await import('./sharing-window.mjs')
-  await sharing.checkSharing(browser, await sharing.sharingFixture())
+  await (await import('./next-tour.mjs')).checkNextTour(browser, result.outputFiles[0].text)
+}
+
+/** Gives a part of the suite its own page with the toolbar on it. Unless it is
+ * `bare`, the page is as the first part leaves it, with the entire window tree
+ * of the app and the instruments loaded. */
+const bench = (check, { bare = false } = {}) => async (browser) => {
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
@@ -66,6 +80,30 @@ try {
   await page.goto(origin)
   await page.addScriptTag({ content: result.outputFiles[0].text })
   const fixture = page.locator('toolbar-fixture')
+  if (!bare) {
+    await showWindows(fixture, page)
+    await page.evaluate(() => window.loadStudios())
+  }
+  await check(fixture, page)
+  assert.deepEqual(issues, [])
+  await page.close()
+}
+
+async function showWindows(fixture, page) {
+  await page.setViewportSize({ width: 1420, height: 810 })
+  await fixture.evaluate(async el => {
+    el.popup = null
+    el.full = true
+    el.requestUpdate()
+    await el.updateComplete
+    // Render the entire production window tree without starting a GPU.
+    const sheet = document.createElement('style')
+    sheet.textContent = '.loading{display:none}'
+    el.shadowRoot.append(sheet)
+  })
+}
+
+const header = bench(async (fixture, page) => {
   const failures = []
   let shortest = Infinity
   const widths = [
@@ -130,17 +168,7 @@ try {
     assert.ok(await link.evaluate(el=>el.matches(':focus')))
     assert.equal(await fixture.locator('company-seal').count(),0)
   }
-  await page.setViewportSize({ width: 1420, height: 810 })
-  await fixture.evaluate(async el => {
-    el.popup = null
-    el.full = true
-    el.requestUpdate()
-    await el.updateComplete
-    // Render the entire production window tree without starting a GPU.
-    const sheet = document.createElement('style')
-    sheet.textContent = '.loading{display:none}'
-    el.shadowRoot.append(sheet)
-  })
+  await showWindows(fixture, page)
   await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.utilities .volume'),
     () => fixture.evaluate(el => el.editable.audioLevel),
     () => page.screenshot({ path: '.cache/volume-panel.png' }))
@@ -150,26 +178,50 @@ try {
     () => fixture.evaluate(el => el.editable.audioLevel))
   await fixture.evaluate(el => { el.popup = null; el.panel = true; el.requestUpdate(); return el.updateComplete })
   await page.setViewportSize({ width: 1420, height: 810 })
-  if (!toolsOnly) {
-    await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
-    await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
-    await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
-    await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
-    await (await import('./handoffs.mjs')).checkHandoffs(fixture, page)
-    await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
-  }
+  if (!toolsOnly) await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
+  console.log(JSON.stringify(failures))
+  assert.equal(failures.length, 0)
+  console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
+}, { bare: true })
+
+const desktop = bench(async (fixture, page) => {
+  await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
+  await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
+  await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
+  await (await import('./handoffs.mjs')).checkHandoffs(fixture, page)
+  await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+})
+
+const previews = bench(async (fixture, page) => {
   const { auditPreviews } = await import('./preview-layout.mjs')
-  const tools = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed']
+  const tools = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed', 'history']
   await auditPreviews(fixture, page, process.env.WATERFALL_APP_LAYOUTS === '1'
     ? undefined
     : { samples: [[1280, 720, tools], [820, 560, tools]] })
-  if (!toolsOnly) await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
+})
+
+const { apps, checkAppMenu, checkAppWindows } = await import('./app-windows.mjs')
+const appMenu = bench(checkAppMenu)
+const appWindows = Object.fromEntries(inGroups(Object.entries(apps), 12).map((some) =>
+  [`windows from ${some[0][0]} to ${some.at(-1)[0]}`, bench((fixture, page) => checkAppWindows(fixture, page, some))]))
+
+const appsButton = bench(async (fixture, page) => {
+  await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
+})
+
+const pullouts = bench(async (fixture, page) => {
+  // The campfire is lit in the window of a phone.
+  await page.setViewportSize({ width: 375, height: 680 })
   await (await import('./tool-pullouts.mjs')).checkToolPullouts(fixture, page)
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
-  console.log(JSON.stringify(failures))
-  assert.deepEqual(issues, [])
-  assert.equal(failures.length, 0)
-  console.log(widths.length * 4, 'toolbar layouts passed, shortest title', shortest)
-} finally {
-  await browser.close()
-}
+})
+
+const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
+await runParts({
+  // This one listens to sound as it plays.
+  alone: sharing.sound,
+  sideBySide: {
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton }),
+    launch, ...sharing.others, header, pullouts, previews,
+  },
+})

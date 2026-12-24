@@ -42,11 +42,13 @@ export class FrameCapture {
   private readonly copy?: ReturnType<typeof copyImage>
   /** Whether the picture reached a file or the clipboard. */
   delivered = false
+  /** Why there is no picture. */
+  problem: unknown
   constructor(readonly clipboard = false) {
     if (clipboard) this.copy = copyImage(this.data)
   }
-  cancel(message = 'The frame could not be captured.') {
-    this.rejectFrame(new Error(message))
+  cancel(message = 'The frame could not be captured.', cause?: unknown) {
+    this.rejectFrame(new Error(message, { cause }))
   }
   encode(canvas: HTMLCanvasElement, scene: () => string) {
     try {
@@ -58,8 +60,8 @@ export class FrameCapture {
         if (json === undefined) this.resolveFrame(blob)
         else void tagPNG(blob, json).then(this.resolveFrame, this.rejectFrame)
       }, 'image/png')
-    } catch {
-      this.cancel()
+    } catch (error) {
+      this.cancel(undefined, error)
     }
   }
   async finish(blocked: (file: File) => void) {
@@ -83,6 +85,7 @@ export class FrameCapture {
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
       return 'PNG saved · Shift+C to copy'
     } catch (error) {
+      this.problem = error
       return error instanceof Error ? error.message : 'Could not save this frame.'
     }
   }

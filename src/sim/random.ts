@@ -27,7 +27,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
-import { ingredientDials, lava } from './lava'
+import { ingredientDials, lava, lavaFire } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
@@ -53,6 +53,7 @@ import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
+import { poppies, poppyChoices } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -68,6 +69,7 @@ import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { placedDefaults } from './placed-rocks'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -177,6 +179,7 @@ export const lockGroups = {
     ...keys(nappe.defaults),
     ...keys(rockSpray.defaults),
     ...keys(realFalls.defaults),
+    ...keys(placedDefaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -212,6 +215,7 @@ export const lockGroups = {
     ...keys(mixtureDefaults),
     ...keys(ingredientDials.defaults),
     ...keys(lava.defaults),
+    ...keys(lavaFire.defaults),
     ...keys(withLiquid('Water')),
     'gravity',
     'fluidity',
@@ -412,6 +416,8 @@ export const lockGroups = {
   Plants: [
     ...keys(evergreen.defaults),
     ...keys(treeRoots.defaults),
+    ...keys(poppies.defaults),
+    ...keys(poppyChoices),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -903,6 +909,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(altarDefaults),
   ...keys(relics.defaults),
   ...keys(treeRoots.defaults),
+  ...keys(poppies.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -912,6 +919,8 @@ const fixed = new Set<keyof Settings>([
   ...keys(resortDefaults),
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
+  ...keys(placedDefaults),
+  ...keys(lavaFire.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
@@ -1083,7 +1092,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
 
   if (wild) {
     for (const key of keys(choices))
-      if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key))
+      if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
+        !Object.hasOwn(poppyChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (

@@ -8,8 +8,8 @@ import { PerspectiveCamera, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection', 'modulation', 'macro-dials']
+      .map(name => `export * from './src/sim/${name}'`).join('\n') + `\nexport * from './src/ui/orrery-motion'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
 })
@@ -47,6 +47,88 @@ test('Leaving orbits names each body that returns to its hand-placed position', 
   assert.ok(moves.length > 0)
   for (const { id, degrees } of moves) near(degrees, apart(before.bodies[id], after.bodies[id]), 1e-9)
   assert.ok(!moves.some(({ id }) => !before.bodies[id].on && !after.bodies[id].on))
+})
+
+test('Orbits set off sideways, so no body flips over the zenith or is thrown up the sky by a drag', () => {
+  // Follow the Sun of every height in the gallery through a day, two degrees at
+  // a time. The higher it stands at noon, the faster its bearing goes by.
+  const heights = new Map(m.presets.map((_, i) => {
+    const s = { ...m.preset(i), orreryEnabled: false }
+    return [Math.round(Math.abs(m.skyAt(s, 0).bodies.sun.altitude)), s]
+  }))
+  for (const [height, s] of heights) if (height < 75) {
+    const running = { ...s, ...m.matchCurrentSky(s, 0) }, step = 2 / 360 / Math.abs(running.orreryRate * running.orrerySpin)
+    const bearings = Array.from({ length: 181 }, (_, i) => m.skyAt(running, i * step).bodies.sun.azimuth), most = 2.5 / Math.cos(Math.max(45, height) * Math.PI / 180)
+    for (const [i, to] of bearings.entries()) if (i) near(m.wrapDegrees(to - bearings[i - 1]), 0, most, `${height}° high, step ${i}`)
+  }
+  for (const name of named) {
+    const s = scene(name), running = { ...s, ...m.matchCurrentSky({ ...s, orreryEnabled: false }, 41) }, before = m.skyAt(running, 41)
+    for (const id of ['sun', 'moon', 'planet']) if (before.bodies[id].on) {
+      const { azimuth, altitude } = before.bodies[id]
+      const after = m.skyAt({ ...running, ...m.turnTo(running, id, before, azimuth + 20, 41) }, 41).bodies[id]
+      near(m.wrapDegrees(after.azimuth - azimuth), 20, .01, id)
+      near(after.altitude, altitude, 7, `${name} ${id}`)
+    }
+  }
+})
+
+test('Whatever moves a body by itself is named, and letting go leaves the body where it is set', () => {
+  let moved = 0
+  for (const [i, { name }] of m.presets.entries()) {
+    const s = m.preset(i), skies = [3, 4.3, 6.1, 9.7, 16].map(t => m.skyAt(m.modulate(s, t), t).bodies), set = m.skyAt(s, 3).bodies
+    for (const id of m.bodyIds) if (skies[0][id].on) for (const of of ['azimuth', 'altitude']) {
+      const motion = m.motionOf(s, id, of, 3), note = `${name}: ${id} ${of}`
+      if (skies.some(sky => Math.abs(m.wrapDegrees(sky[id][of] - skies[0][id][of])) > .05)) {
+        moved++
+        assert.ok(motion || m.orbitOf(s, id) === 'running', `${note} moves and nothing says why`)
+      }
+      if (!motion) continue
+      const still = { ...s, ...motion.release }
+      assert.equal(m.motionOf(still, id, of, 3), undefined, `${note} still moves`)
+      near(m.wrapDegrees(m.skyAt(still, 3).bodies[id][of] - set[id][of]), 0, .001, note)
+    }
+  }
+  assert.ok(moved > 20, String(moved))
+})
+
+test('The words for what moves a body name every mover that reaches it', () => {
+  const by = (patch, id = 'sun', of = 'azimuth') => m.motionOf({ ...m.defaults, ...patch }, id, of, 5)?.by
+  const orbit = { ...m.matchCurrentSky(m.defaults, 5), orreryRate: .002 }, drift = { planet: 6, orbitSpeed: .4 }
+  assert.equal(by({}), undefined)
+  assert.equal(by({ routes: { sun: 1 } }), 'LFO A')
+  assert.equal(by({ routes: { sun: 5 } }), 'LFO A+C')
+  assert.equal(by({ routes: { sun: 18 } }), 'LFO B + Sidechain')
+  assert.equal(by({ routes: { sun: 1 } }, 'sun', 'altitude'), undefined)
+  assert.equal(by({ routes: { flow: 1 } }), undefined)
+  assert.equal(by(drift, 'planet'), 'Drifting')
+  assert.equal(by(drift, 'planet', 'altitude'), undefined)
+  assert.equal(by({ ...drift, routes: { longitude: 2 } }, 'planet'), 'Drift + LFO B')
+  // The orbits are a matter of their own. They are held and never let go.
+  const turns = (patch, id = 'sun') => m.orbitOf({ ...m.defaults, ...patch }, id)
+  assert.deepEqual([turns({}), turns(orbit), turns({ ...orbit, orreryRate: 0 }), turns({ ...orbit, sunBPower: 1, sunBTrack: 0 }, 'B')], [undefined, 'running', 'held', undefined])
+  assert.equal(by(orbit), undefined)
+  // A macro moves nothing until a mapping turns it.
+  const target = key => ({ key, low: 0, high: 9, home: m.defaults[key], at: .5, curve: 1 }), routes = { [m.macroKeys[0]]: 1 }
+  const macroMap = [{ label: 'Dawn', targets: [target('sun'), target('flow')] }]
+  assert.equal(by({ macroMap }), undefined)
+  assert.equal(by({ macroMap, routes }), 'Dawn')
+  assert.deepEqual(m.motionOf({ ...m.defaults, macroMap, routes }, 'sun', 'azimuth', 5).release.macroMap[0].targets, [target('flow')])
+})
+
+test('A line and its notice name every setting that is let go, when it moves more than the reading above', () => {
+  const sky = { ...crowded, ...program('Spring tide') }
+  const words = (routes, id = 'sun', of = 'azimuth', s = sky) => {
+    const { by, freed, release } = m.motionOf({ ...s, routes }, id, of, 5)
+    assert.deepEqual(release.routes, {})
+    return [by, freed]
+  }
+  // Each of these moves every body of the model at once. North turns no height.
+  for (const [key, name] of [['orreryLatitude', 'Latitude'], ['orreryBearing', 'North'], ['orreryTilt', 'Axial tilt']])
+    for (const id of ['sun', 'moon', 'planet']) for (const of of key === 'orreryBearing' ? ['azimuth'] : ['azimuth', 'altitude'])
+      assert.deepEqual(words({ [key]: 2 }, id, of), [`LFO B on ${name}`, `LFO B let go of ${name}.`], `${id} ${of}`)
+  assert.deepEqual(words({ orreryLatitude: 1, orreryBearing: 16 }), ['LFO A + Sidechain on Latitude + North', 'LFO A + Sidechain let go of Latitude + North.'])
+  // A setting that is the number itself goes without saying in the line.
+  assert.deepEqual(words({ moonX: 1 }, 'moon', 'azimuth', crowded), ['Drift + LFO A', 'LFO A let go of Azimuth.'])
 })
 
 test('A dial drag tracks the pointer along each path and leaves the other bodies alone', () => {

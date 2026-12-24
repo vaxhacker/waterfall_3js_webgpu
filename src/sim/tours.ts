@@ -1,5 +1,5 @@
 import { inOneBreath } from './in-one-breath'
-import { readShot, type ShotMove } from './shot'
+import { readShot, shots, type ShotMove } from './shot'
 import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
@@ -28,7 +28,11 @@ export interface Tour {
   loop: boolean
   cues: Cue[]
   openMacros?: boolean
+  /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
+  shared?: boolean
 }
+/** A tour as it is saved or sent. */
+export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
 export function tourDuration({ cues, loop }: Tour) {
   if (cues.some((c) => c.wait)) return 'Manual stops'
@@ -237,13 +241,57 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   {
     name: 'Night shift',
     loop: true,
+    // Turn from the sun until dusk fills the sky and stop on Shift Change's own camera, so the
+    // cut redraws the same building in ink. Later a red planet takes Earth's seat above the water,
+    // then swings out to its own place. Each exit starts on a bar of its scene. The last one
+    // closes the blinds and opens them on the sun.
     cues: [
-      cue('Four Stacks', 10, 'Cut'),
-      cue('Shift Change', 8, 'Wipe'),
-      cue('Trouble in Paradise', 7, 'Iris'),
-      cue('Dune Builder', 7, 'Fade'),
-      cue('Mode 13h', 8, 'Cut'),
-      cue('C Drive', 6, 'Wipe'),
+      {
+        ...cue('Four Stacks', 12.15, 'Cut'),
+        patch: {
+          path: 'Manual',
+          intro: 0,
+          frameRadius: 21,
+          frameYaw: 18,
+          framePitch: 2,
+          frameX: 0.67,
+          frameY: 6.28,
+          frameZ: -4.7,
+          fov: 63,
+          skyYaw: 155,
+        },
+        shot: { ...shots['Slow push'], push: 0, yaw: -32, tilt: -4, ease: 60, start: 4, finish: 94 },
+      },
+      {
+        ...cue('Shift Change', 8.89, 'Wipe', 1.11, 1.11),
+        patch: { intro: 0 },
+        shot: { ...shots['Slow push'], push: 33, yaw: -10, start: 12 },
+      },
+      // The wipe, the macaws and the camera all travel to the right, and the flock is back in time
+      // for the iris. Keep the scene's own distance: closer, the inked water flashes on a phone.
+      {
+        ...cue('Trouble in Paradise', 7.78, 'Iris', 1.25, 1.25),
+        patch: { intro: 0, frameX: -6 },
+        shot: { target: 'Veil', strength: 100, across: 0, push: 0, yaw: 0, tilt: 0, ease: 60, start: 0, finish: 100 },
+      },
+      {
+        ...cue('Dune Builder', 5, 'Fade', 1.25, 1.25),
+        patch: { intro: 0 },
+        shot: { ...shots['Pull back'], push: -22, yaw: 11, tilt: 12, ease: 60 },
+      },
+      {
+        ...cue('Mode 13h', 7.93, 'Cut'),
+        patch: { path: 'Manual', intro: 0 },
+        shot: { ...shots['Slow push'], push: 0, yaw: -18, ease: 60, finish: 90 },
+      },
+      {
+        ...cue('C Drive', 10.08, 'Wipe', 1.52, 1.52),
+        wipeAngle: -90,
+        wipeSlats: 8,
+        wipeEdge: 40,
+        patch: { path: 'Manual', intro: 0, frameRadius: 22, frameYaw: -22.7 },
+        shot: { ...shots['Slow push'], push: 24, yaw: 25, ease: 60, start: 8, finish: 92 },
+      },
     ],
   },
   {
@@ -757,7 +805,8 @@ export function readTourEntry(entry: unknown) {
 
 /** The same tour in the least text: stops keep only what differs from their
  * scene. Browser saves, gists and packs all use it. */
-export function tourEntry(tour: Tour) {
+export function tourEntry(source: Tour) {
+  const tour = plainTour(source)
   if (!tour.cues.some(cue => 'settings' in cue)) return tour
   const { cues, ...header } = compactTour(tour)
   return { ...header, format: 2, shots: cues }
@@ -850,14 +899,32 @@ export function cueSettings(c: Cue, display: Settings): Settings {
     size: display.size,
   }
 }
+/** The tour that waits for the one on screen to end. */
+export interface NextTour {
+  readonly tour: Tour
+  readonly exit: SlideOptions
+  /** Named only when it starts. */
+  readonly surprise?: boolean
+  /** Called when it takes over. */
+  readonly begin?: () => void
+}
 export class TourPlayer {
+  /** Minus one while the tour flows in, before its first scene. */
   private index = 0
+  private entrance: SlideOptions | undefined
   private elapsed = 0
   private waiting: boolean
   private leaving = false
   private forced = false
-  private wrapping = false
+  /** On the way back from the last scene to the first. */
+  wrapping = false
   private lastAttack: number | undefined
+  /** Picked in the Tours window and not started yet. */
+  cued = false
+  /** What comes after the last scene, even if this tour loops. */
+  follow: NextTour | undefined
+  /** The tour whose scene is on screen. On the way in, that is the one before. */
+  staged: Tour | undefined
   /** Discard events that arrived while a dialog owned the clock. */
   disarm() {
     this.lastAttack = undefined
@@ -873,26 +940,43 @@ export class TourPlayer {
     this.waiting = !!this.current.wait
   }
   setLoop(loop: boolean) {
-    if (loop === this.tour.loop) return
-    // A wrap already rendering owns both endpoints. Finish its transition
-    // before honoring the new stop point on the next lap.
-    this.wrapping = this.leaving && this.index === this.tour.cues.length - 1 && !loop
-    this.tour = { ...this.tour, loop }
+    if (loop !== this.tour.loop) this.tour = { ...this.tour, loop }
   }
   get position() {
-    return this.index
+    return Math.max(0, this.index)
+  }
+  /** The stop that the next transition leads to. */
+  get coming() {
+    return (this.index + 1) % this.tour.cues.length
+  }
+  /** On the way in, before its first scene is there. */
+  get entering() {
+    return this.index < 0
   }
   get current() {
-    return this.tour.cues[this.index]!
+    return this.tour.cues[this.position]!
   }
-  /** The cue a number of steps from here. A tour that ends has none past its last. */
+  /** The tour that waits, once the last scene before it is on. */
+  private get onward() {
+    return this.index === this.tour.cues.length - 1 && !this.wrapping ? this.follow : undefined
+  }
+  /** The transition to the next scene. */
+  get exit(): SlideOptions {
+    return this.entrance ?? this.onward?.exit ?? this.current
+  }
+  private get dwell() {
+    return this.entrance ? 0 : this.current.hold
+  }
+  /** The cue a number of steps from here. A tour that ends has none past its
+   * last. Steps into the tour that waits stop at its first scene. */
   later(steps: number): Cue | undefined {
     const { cues, loop } = this.tour
-    const place = this.index + steps
+    const place = this.index + steps - (this.wrapping ? cues.length : 0)
+    if (this.follow && place >= cues.length) return place === cues.length ? this.follow.tour.cues[0] : undefined
     return cues[loop ? place % cues.length : place]
   }
   get next() {
-    return this.later(1) ?? (this.wrapping ? this.tour.cues[0] : undefined)
+    return this.later(1)
   }
   get held() {
     return this.manual || this.waiting
@@ -901,11 +985,10 @@ export class TourPlayer {
     return this.leaving
   }
   get holdRemaining() {
-    return Math.max(0, this.current.hold - this.elapsed)
+    return Math.max(0, this.dwell - this.elapsed)
   }
   get remaining() {
-    const c = this.current
-    return Math.max(0, c.hold + (this.next ? transitionDuration(c) : 0) - this.elapsed)
+    return Math.max(0, this.dwell + (this.next ? transitionDuration(this.exit) : 0) - this.elapsed)
   }
   get progress() {
     const total = this.elapsed + this.remaining
@@ -913,16 +996,19 @@ export class TourPlayer {
   }
   toggleHold() {
     this.disarm()
+    this.cued = false
     this.manual = !this.held
     this.waiting = false
   }
   get elapsedHold() {
-    return Math.min(this.elapsed, this.current.hold)
+    return Math.min(this.elapsed, this.dwell)
   }
   seek(index: number, elapsed = 0) {
     if (!Number.isInteger(index) || !this.tour.cues[index]) return false
     this.disarm()
     this.index = index
+    this.entrance = undefined
+    this.staged = this.tour
     // Only settled cues can be restored. Old snapshots start at zero.
     this.elapsed = Number.isFinite(elapsed) ? Math.min(this.current.hold, Math.max(0, elapsed)) : 0
     this.wrapping = this.leaving = this.forced = false
@@ -945,15 +1031,40 @@ export class TourPlayer {
     // the next cue. Explicit jumps and held scenes still start at zero.
     const carry = this.forced
       ? 0
-      : Math.max(0, this.elapsed - this.current.hold - transitionDuration(this.current))
-    this.seek((this.index + 1) % this.tour.cues.length)
+      : Math.max(0, this.elapsed - this.dwell - transitionDuration(this.exit))
+    this.seek(this.coming)
     if (!this.held) this.elapsed = carry
   }
   depart() {
     if (this.leaving || !this.next) return
-    this.leaving = this.forced = true
-    this.waiting = false
+    this.forced = true
+    this.waiting = this.cued = false
     this.elapsed = this.current.hold
+    this.leave()
+  }
+  /** Flow into the first scene from whatever is on screen. */
+  enter(entrance: SlideOptions, elapsed = 0) {
+    this.entrance = entrance
+    this.index = -1
+    this.elapsed = elapsed
+    this.waiting = false
+    this.leaving = true
+  }
+  private leave(rest = 0) {
+    const { onward } = this
+    if (onward) {
+      // The way out belongs to the tour that ends. Read it before the change.
+      const { tour, exit, begin } = onward
+      this.tour = tour
+      this.follow = undefined
+      this.enter(exit, rest)
+      begin?.()
+      return
+    }
+    // The way back to the first scene owns both ends. It finishes, whatever
+    // Loop is set to or comes to wait meanwhile.
+    this.wrapping = this.index === this.tour.cues.length - 1 && this.tour.loop
+    this.leaving = true
   }
   // Own the dwell clock here. Only the time beyond the hold goes to SlideTrack.
   // A hold requested during a transition takes effect on the arriving scene.
@@ -969,7 +1080,8 @@ export class TourPlayer {
     if (this.leaving) return dt
     if (early) this.elapsed = Math.max(this.current.hold, this.elapsed)
     if (this.elapsed + 1e-10 < this.current.hold) return
-    this.leaving = true
-    return Math.max(0, this.elapsed - this.current.hold)
+    const rest = Math.max(0, this.elapsed - this.current.hold)
+    this.leave(rest)
+    return rest
   }
 }

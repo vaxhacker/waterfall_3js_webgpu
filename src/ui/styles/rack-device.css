@@ -95,9 +95,6 @@ header[data-movable]:active {
   min-width: 32px;
   color: inherit;
 }
-.grip:focus-visible {
-  outline: 2px solid var(--aqua);
-}
 :host([data-placement="before"]) {
   box-shadow: 0 -3px var(--aqua);
 }

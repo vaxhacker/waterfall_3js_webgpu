@@ -14,7 +14,7 @@ const wrap = angle => ((angle % 360) + 540) % 360 - 180
 async function mount(page, { scene = '', patch = {}, time = 41, running = false, width = 1100 } = {}) {
   await page.evaluate(({ scene, patch, time, running, width }) => {
     document.getElementById('orrery-test')?.remove()
-    const { defaults, presets, preset, applyPatch } = window.model
+    const { defaults, presets, preset, applyPatch, modulate } = window.model
     const index = presets.findIndex(p => p.name === scene)
     if (scene && index < 0) throw Error('No scene ' + scene)
     const el = document.createElement('orrery-studio')
@@ -23,11 +23,14 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
     el.settings = { ...(scene ? preset(index) : defaults), ...patch }
     Object.assign(el, { pins: [], running, moment: time, reads: 0, writes: [], signals: [] })
     el.readTime = () => { el.reads++; return el.moment }
+    // Where the oscillators have everything now. The app works it out for every frame.
+    el.swing = () => { el.live = modulate(el.settings, el.moment) }
     el.addEventListener('tune', ({ detail }) => {
       el.writes.push(detail)
       el.settings = applyPatch(el.settings, detail)
+      if (el.live) el.swing()
     })
-    for (const type of ['pin-setting', 'map-lfo', 'open-instrument', 'get-audio', 'toggle-audio'])
+    for (const type of ['pin-setting', 'map-lfo', 'route-amount', 'open-instrument', 'get-audio', 'toggle-audio'])
       el.addEventListener(type, ({ detail }) => el.signals.push([type, detail]))
     document.body.append(el)
   }, { scene, patch, time, running, width })
@@ -57,7 +60,19 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
       await el.updateComplete
       return ['azimuth', 'altitude'].map(name => el.shadowRoot.querySelector(`[data-reading="${name}"]`).value)
     }),
-    state: async () => (await host.locator('.eye').innerText()).trim(),
+    state: async () => (await host.locator('.place').innerText()).trim(),
+    /** The lines under a reading, each as what moves the body and its button.
+     * Before them where the body is now, when something swings it. */
+    mover: of => host.locator(`.reading.${of}`).evaluate(async el => {
+      await el.getRootNode().host.updateComplete
+      const lines = [...el.querySelectorAll('moved-by')]
+      await Promise.all(lines.map(line => line.updateComplete))
+      const words = (root, ...parts) => parts.map(part => root.querySelector(part)?.textContent.trim()).filter(Boolean)
+      return [...words(el, '.now'), ...lines.map(line => words(line.shadowRoot, 'p', 'button').join('|'))]
+    }),
+    /** The button that lets go of a body, or the one that holds the sky. */
+    stopper: of => host.locator(`.reading.${of} moved-by`).last().getByRole('button'),
+    holder: of => host.locator(`.reading.${of} moved-by`).first().getByRole('button'),
     foot: async () => (await host.locator('.foot').innerText()).replace(/\s+/g, ' ').trim(),
     read: key => host.evaluate((el, k) => el.settings[k], key),
     settings: () => host.evaluate(el => JSON.stringify(el.settings)),
@@ -67,12 +82,20 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
     /** Move time and have the face look at it now, not at its next tick. */
     jump: time => host.evaluate(async (el, to) => {
       el.moment = to
+      if (el.live) el.swing()
       for (const part of [el, el.shadowRoot.querySelector('orrery-dial')]) {
         part.requestUpdate()
         await part.updateComplete
       }
     }, time),
     day: () => host.locator('[data-reading="time"]').evaluate(el => el.value),
+    /** The name of the control that has the keyboard. */
+    focused: () => host.evaluate(async el => {
+      await el.updateComplete
+      let node = document.activeElement
+      while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+      return node.getAttribute('aria-label') ?? node.textContent.trim()
+    }),
   }
   o.places = async () => {
     const all = {}
@@ -90,11 +113,12 @@ const center = async locator => {
 }
 
 /** Drag a body by an angle around a point, or cancel with Escape. */
-async function turn(page, handle, hub, degrees, cancel = false) {
+async function turn(page, handle, hub, degrees, cancel = false, pressed = () => {}) {
   const p = await center(handle)
   const x = p.x - hub.x, y = p.y - hub.y
   await page.mouse.move(p.x, p.y)
   await page.mouse.down()
+  await pressed()
   const to = angle => {
     const a = angle * Math.PI / 180
     return { x: hub.x + x * Math.cos(a) - y * Math.sin(a), y: hub.y + y * Math.cos(a) + x * Math.sin(a) }
@@ -113,12 +137,12 @@ export async function checkOrrery(page) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 800 })
   try {
-    for (const check of [checkMotion, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkRouting, checkIdle, checkLayouts]) await check(page)
+    for (const check of [checkMotion, checkMovers, checkHand, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkRouting, checkIdle, checkLayouts]) await check(page)
   } finally {
     await page.evaluate(() => document.getElementById('orrery-test')?.remove())
     await page.setViewportSize(size)
   }
-  console.log('Orrery motion, pages, jumps, dial, touch, observatory, clock, routing, idle drawing and layouts passed')
+  console.log('Orrery motion, movers, grip, pages, jumps, dial, touch, observatory, clock, routing, idle drawing and layouts passed')
 }
 
 /** Engaging and leaving orbits in the named scenes. */
@@ -137,7 +161,7 @@ async function checkMotion(page) {
     assert.equal(await o.button('Undo').count(), 0)
     await o.motion()
     const after = await o.places()
-    for (const id of bodies) if (!seen[id][2].startsWith('Off')) for (const i of [0, 1])
+    for (const id of bodies) if (seen[id][2] !== 'Not in the sky') for (const i of [0, 1])
       assert.ok(Math.abs(wrap(after[id][i] - seen[id][i])) < .06, `${scene} ${id} ${seen[id]} → ${after[id]}`)
     assert.deepEqual(await o.dial.boundingBox(), anchor, 'The dial stays put')
   }
@@ -156,12 +180,167 @@ async function checkMotion(page) {
   assert.equal(await o.button('Undo').count(), 0)
 }
 
+/** A number stands still where its body is set. The line below it names what
+ * moves the body and brings it to rest in one press. */
+async function checkMovers(page) {
+  const near = (a, b) => assert.ok(Math.abs(wrap(a - b)) < .06, `${a} ≉ ${b}`)
+  // Two oscillators swing the Sun around the bearing it is set to.
+  const o = await mount(page, { scene: 'Hidden Sanctuary' })
+  assert.deepEqual([await o.mover('azimuth'), await o.mover('altitude')], [[], []], 'Nothing moves it')
+  const swings = async line => {
+    await o.host.evaluate(el => el.swing())
+    const set = await o.place(), seen = new Set()
+    for (const time of [41, 42.3, 43.9]) {
+      await o.jump(time)
+      assert.deepEqual(await o.place(), set, 'The number stands still')
+      const [now, ...lines] = await o.mover('azimuth')
+      assert.match(now, /^→ [+−]?\d+°$/)
+      assert.deepEqual(lines, [line])
+      seen.add(now)
+    }
+    assert.equal(seen.size, 3)
+    assert.deepEqual(await o.mover('altitude'), [])
+    return set
+  }
+  await o.set({ routes: { sun: 3 } })
+  const set = await swings('LFO A+B|Stop'), mapped = await o.settings()
+  await o.stopper('azimuth').press('Enter')
+  assert.deepEqual(await o.writes(), [{ routes: {} }])
+  assert.deepEqual(await o.mover('azimuth'), [])
+  assert.equal(await o.foot(), 'LFO A+B let go of Azimuth. Undo')
+  assert.deepEqual(await o.place(), set)
+  // The pressed button is gone. The keyboard goes to the way back, and then to the number.
+  assert.equal(await o.focused(), 'Undo')
+  await page.keyboard.press('Enter')
+  assert.equal(await o.settings(), mapped)
+  assert.match(await o.focused(), /^Edit value · Sun azimuth/)
+  // A macro that is mapped itself swings the Sun as well.
+  await o.set({ macroMap: [{ label: 'Dawn', targets: [{ key: 'sun', low: -40, high: 60, home: set[0], at: .5, curve: 1 }] }], routes: { macro1: 1 } })
+  await swings('Dawn|Stop')
+  // A drifting planet carries its number along, and stays where it is stopped.
+  const d = await mount(page, { scene: 'Lunar Falls', running: true, patch: { orbitSpeed: .4 } })
+  await d.pick('planet')
+  assert.deepEqual(await d.mover('azimuth'), ['Drifting|Stop'])
+  const [from] = await d.place()
+  await d.jump(60)
+  const [to] = await d.place()
+  assert.ok(Math.abs(wrap(to - from)) > 1, `${from} → ${to}`)
+  // A bearing typed or stepped on the way is where the planet is now.
+  await d.click('.azimuth drag-value button')
+  await d.jump(60.4)
+  await page.keyboard.type('30')
+  await page.keyboard.press('Enter')
+  near((await d.place())[0], 30)
+  await page.keyboard.press('ArrowUp')
+  near((await d.place())[0], 30.1)
+  assert.deepEqual([...new Set((await d.writes()).flatMap(Object.keys))], ['longitude'])
+  await d.stopper('azimuth').click()
+  assert.match(await d.foot(), /holds here\. Undo$/)
+  await d.jump(90)
+  near((await d.place())[0], 30.1)
+  assert.deepEqual(await d.mover('azimuth'), [])
+  // One clock turns every orbit. It is held where it is and goes on from there.
+  const b = await mount(page, { scene: 'Lunar Falls', running: true })
+  await b.preset('Retrograde')
+  const rate = await b.read('orreryRate')
+  await b.jump(300)
+  for (const of of ['azimuth', 'altitude']) assert.deepEqual(await b.mover(of), ['In orbit|Hold sky'])
+  const held = await b.place()
+  await b.holder('altitude').click()
+  assert.equal(await b.read('orreryRate'), 0)
+  await b.jump(400)
+  for (const i of [0, 1]) near((await b.place())[i], held[i])
+  for (const of of ['azimuth', 'altitude']) assert.deepEqual(await b.mover(of), ['Sky held|Resume'])
+  await b.holder('azimuth').click()
+  assert.equal(await b.read('orreryRate'), rate)
+  for (const i of [0, 1]) near((await b.place())[i], held[i])
+  // With a mapping in the orbits, one place holds the sky and starts it again,
+  // to its lowest edge, and another lets go of the mapping and is empty after that.
+  const routes = { orreryLatitude: 1 }
+  await b.set({ routes })
+  const hold = await center(b.holder('azimuth')), edge = hold.y + hold.height / 2 - .8
+  for (const [y, wanted] of [[hold.y, 0], [hold.y, rate], [edge, 0], [edge, rate], [edge, 0]]) {
+    await page.mouse.click(hold.x, y)
+    assert.deepEqual([await b.read('orreryRate'), await b.read('routes')], [wanted, routes])
+  }
+  for (const of of ['azimuth', 'altitude']) {
+    const [now, ...lines] = await b.mover(of)
+    assert.match(now, /^→ [+−]?\d+°$/)
+    assert.deepEqual(lines, ['Sky held|Resume', 'LFO A on Latitude|Stop'])
+  }
+  const stop = await center(b.stopper('azimuth'))
+  await page.mouse.click(stop.x, stop.y)
+  assert.equal(await b.foot(), 'LFO A let go of Latitude. Undo')
+  assert.deepEqual([await b.read('orreryRate'), await b.read('routes')], [0, {}])
+  const rest = await b.settings()
+  await page.mouse.click(stop.x, stop.y)
+  assert.equal(await b.settings(), rest)
+}
+
+/** A body and its number stay under the hand, whatever else moves the body. */
+async function checkHand(page) {
+  const run = (o, each) => o.host.evaluate((el, by) => { el.clockwork = setInterval(() => { el.moment += by; if (el.live) el.swing(); el.requestUpdate() }, 40) }, each)
+  const rest = o => o.host.evaluate(el => clearInterval(el.clockwork))
+  const o = await mount(page, { scene: 'Hidden Sanctuary', patch: { routes: { sun: 1 }, routeAmounts: { sun: { 1: .6 } } } })
+  await o.host.evaluate(el => el.swing())
+  const lag = await turn(page, o.body('sun'), await center(o.dial), -40, false, () => run(o, .15))
+  assert.ok(lag < 2, `An oscillator pulls the Sun ${lag.toFixed(1)}px off the hand`)
+  await rest(o)
+  // The ring and the altitude grip start from where it is set as well.
+  await o.set({ routes: { sun: 1, elevation: 1 } })
+  await o.host.evaluate(el => el.swing())
+  const from = await o.read('sun'), hub = await center(o.dial), r = hub.width * .42
+  await page.mouse.move(hub.x, hub.y - r)
+  await page.mouse.down()
+  await page.mouse.move(hub.x + r, hub.y, { steps: 8 })
+  await page.mouse.up()
+  assert.ok(Math.abs(wrap(await o.read('sun') - from - 90)) < 1, `The ring turned the Sun from ${from} to ${await o.read('sun')}`)
+  await o.host.evaluate(el => { el.used = 'altitude' })
+  const height = await o.read('elevation')
+  await turn(page, o.dial.getByRole('slider', { name: 'Sun altitude' }), hub, -10)
+  assert.ok(Math.abs(await o.read('elevation') - height - 10) < .3, `The grip raised the Sun from ${height} to ${await o.read('elevation')}`)
+  // The number follows the hand from where the Sun is set, step by step.
+  await run(o, .15)
+  const start = await o.read('sun'), p = await center(o.host.locator('.azimuth drag-value')), read = []
+  const look = async () => read.push(number(await o.host.locator('.azimuth drag-value').evaluate(async el => { await el.updateComplete; return el.text })))
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 6; i++) {
+    await page.mouse.move(p.x + i * 10, p.y)
+    await page.waitForTimeout(40)
+    await look()
+  }
+  await page.waitForTimeout(200)
+  await look()
+  await page.mouse.up()
+  await look()
+  await rest(o)
+  for (const [i, value] of read.entries()) assert.ok(Math.abs(wrap(value - start - Math.min(6, i + 1) * 5)) < .2, `${start} → ${read}`)
+  // Held in the hand on a drifting planet, a number stays where it was put.
+  const d = await mount(page, { scene: 'Lunar Falls', running: true, patch: { orbitSpeed: 2 } })
+  await d.pick('planet')
+  await run(d, .1)
+  const q = await center(d.host.locator('.azimuth drag-value'))
+  await page.mouse.move(q.x, q.y)
+  await page.mouse.down()
+  await page.mouse.move(q.x + 50, q.y, { steps: 4 })
+  await page.waitForTimeout(150)
+  const [put] = await d.place(), stays = []
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(130)
+    stays.push((await d.place())[0])
+  }
+  await page.mouse.up()
+  await rest(d)
+  for (const value of stays) assert.ok(Math.abs(wrap(value - put)) < 1, `${put} → ${stays}`)
+}
+
 /** Every page opens in place, goes back three ways and writes nothing. */
 async function checkPages(page) {
   const o = await mount(page, { patch: crowded })
   const before = await o.settings(), anchor = await o.dial.boundingBox()
   const at = () => o.host.locator('.face').getAttribute('data-page')
-  const pages = [['.title button', 'select'], ['.preset button', 'presets'], ['.fine button', 'mechanics'], ['.light button', 'routes']]
+  const pages = [['.title button', 'select'], ['.preset button', 'presets'], ['.fine button', 'mechanics'], ['.light button', 'routes'], ['.guide button', 'guides']]
   for (const [button, name] of pages) {
     for (const back of ['same', 'escape', 'picture']) {
       await o.click(button)
@@ -182,7 +361,7 @@ async function checkPages(page) {
   if (await at() === 'index') await o.host.locator('.index').getByRole('button', { name: 'Rings', exact: true }).click()
   assert.equal(await at(), 'light')
   await o.bank.locator('drag-value button').click()
-  assert.equal(await o.host.locator('mapping-row').count(), 1)
+  assert.equal(await o.host.locator('parameter-routes').count(), 1)
   await page.keyboard.press('Escape')
   for (const level of ['light', 'index', 'routes', 'home']) {
     await o.host.locator('.face').evaluate(el => el.getRootNode().host.updateComplete)
@@ -199,24 +378,39 @@ async function checkPages(page) {
     return count
   })
   assert.equal(heard, 1)
-  // A second press on a view brings up its guides, or the events of the sky.
-  for (const [view, name] of [['orbit', 'guides'], ['observatory', 'guides'], ['clock', 'events']]) {
-    if (await o.host.locator('.face').getAttribute('data-view') !== view) await o.view(view)
-    assert.equal(await at(), 'home')
-    await o.view(view)
-    assert.equal(await at(), name)
-    await o.view(view)
-    assert.equal(await at(), 'home')
+  // Guides and events have a button of their own. A second press on a view does nothing.
+  for (const [view, name, page] of [['orbit', 'Orbit guide', 'guides'], ['observatory', 'Sky grid', 'guides'], ['clock', 'Sky events', 'events']]) {
+    for (let i = 0; i < 3; i++) {
+      await o.view(view)
+      assert.deepEqual([await at(), await o.dial.getAttribute('view')], ['home', view])
+    }
+    for (const wanted of [page, 'home']) {
+      await o.button(name).click()
+      assert.equal(await at(), wanted)
+      assert.equal(await o.dial.evaluate(async el => { await el.updateComplete; return el.hasAttribute('guides') }), wanted === 'guides')
+    }
   }
   assert.equal(await o.settings(), before)
   assert.deepEqual(await o.writes(), [])
-  // The eye hides a body and shows it again at the size it had.
+  // The switch hides a body and shows it again at the size it had.
   await o.view('orbit')
-  for (const id of ['sun', 'planet', 'moon', 'B', 'C', 'lunar']) {
+  for (const id of bodies) {
     await o.pick(id)
-    await o.click('.eye')
-    assert.equal(await o.state(), 'Off · Show', id)
-    await o.click('.eye')
+    await o.click('.shown button')
+    assert.equal(await o.state(), 'Not in the sky', id)
+    await o.click('.shown button')
+    assert.equal(await o.settings(), before, id)
+  }
+  // In the list a name chooses and closes. A switch does neither.
+  await o.pick('sun')
+  await o.click('.title button')
+  for (const id of bodies) {
+    const toggle = o.host.locator(`.bodies [data-switch="${id}"]`).getByRole('switch')
+    for (const on of ['false', 'true']) {
+      await toggle.click()
+      assert.equal(await toggle.getAttribute('aria-checked'), on, id)
+      assert.deepEqual([await at(), await o.host.locator('.title').evaluate(el => el.label)], ['select', 'Sun'])
+    }
     assert.equal(await o.settings(), before, id)
   }
 }
@@ -363,11 +557,11 @@ async function checkObservatory(page) {
     m[8] = Math.sin(a)
   }, angle)
   await look(Math.PI)
-  await o.host.locator('.eye').getByText('Out of frame').waitFor()
+  await o.host.locator('.place').getByText('Out of frame').waitFor()
   await page.waitForTimeout(250)
   assert.notEqual(await outline(), ahead)
   await look(0)
-  await o.host.locator('.eye').getByText('In frame').waitFor()
+  await o.host.locator('.place').getByText('In frame').waitFor()
   await page.waitForTimeout(250)
   assert.equal(await outline(), ahead)
   assert.deepEqual(await o.writes(), [])
@@ -390,7 +584,6 @@ async function checkObservatory(page) {
   // A press on the open sky puts the body there. In orbit it is for looking.
   const hub = await center(o.dial)
   await o.view('observatory')
-  if (await o.host.locator('.face').getAttribute('data-page') !== 'home') await o.view('observatory')
   await page.mouse.click(hub.x - 60, hub.y - 120)
   const put = await center(o.body('moon'))
   assert.ok(Math.hypot(put.x - hub.x + 60, put.y - hub.y + 120) < 2)
@@ -405,13 +598,28 @@ async function checkObservatory(page) {
 
 /** Celestial time runs, reverses, holds and winds apart from the water. */
 async function checkClock(page) {
-  const o = await mount(page, { scene: 'Lunar Falls', running: true })
+  const o = await mount(page, { scene: 'Lunar Falls', running: true, patch: { moon: 4 } })
   await o.view('clock')
+  // On Manual the clock stands still and says why. Nothing on it turns the orbits on.
+  assert.match(await o.foot(), /^Sky paused\W+Set Motion to In orbit/)
+  const face = o.dial.getByRole('slider', { name: 'Wind the celestial clock' }), middle = await center(face), reach = middle.width * .44
+  await page.mouse.move(middle.x, middle.y - reach)
+  await page.mouse.down()
+  await page.mouse.move(middle.x + reach, middle.y, { steps: 8 })
+  await page.mouse.up()
+  for (const key of ['PageUp', 'ArrowRight', 'Home']) await face.press(key)
+  await o.click('.events button')
+  const controls = o.host.locator('transport-keys button, [data-reading="time"] button, fact-list button')
+  assert.ok(await controls.count() > 6)
+  for (const control of await controls.all()) assert.ok(await control.isDisabled())
+  await page.keyboard.press('Escape')
   assert.deepEqual(await o.writes(), [])
-  // Playing by hand engages the orbits from the sky on show.
-  await o.host.locator('transport-keys button').last().click()
+  // A speed is kept for them. They start from the sky on show, at that speed.
+  await o.button('Double speed').click()
+  assert.deepEqual(await o.writes(), [{ orreryRate: .001 }])
+  await o.motion()
   assert.match(await o.foot(), /^In orbit\./)
-  assert.equal(await o.read('orreryEnabled'), true)
+  assert.equal(await o.read('orreryRate'), .001)
   await o.preset('Earth clock')
   await o.jump(4000)
   await page.keyboard.press('Escape')
@@ -499,13 +707,13 @@ async function checkRouting(page) {
   const use = async key => {
     await o.host.evaluate((el, k) => el.reveal(k), key)
     await page.keyboard.press('Enter')
-    await o.host.locator('mapping-row').waitFor()
+    await o.host.locator('parameter-routes').waitFor()
   }
   await o.motion()
   await exact('orreryYear', 365.256363)
   await exact('orreryMoonMean', -17.25)
   await use('orreryMoonMean')
-  const row = o.host.locator('mapping-row')
+  const row = o.host.locator('parameter-routes')
   await row.getByRole('button', { name: /^Pin / }).click()
   await row.locator('button[data-bit="1"]').click()
   await row.locator('button[data-bit="16"]').click()
@@ -524,14 +732,13 @@ async function checkRouting(page) {
   await o.host.evaluate(el => el.reveal('orreryMoonMean'))
   assert.match(await o.bank.locator('output.live').textContent(), /^→ 109\.3/)
   assert.equal(await o.read('orreryMoonMean'), -17.25)
-  // The amount opens in the console, over nothing else that can be used.
+  // The ordinary popup sets the amount. Escape closes it and leaves the row.
   await use('orreryMoonMean')
-  await row.locator('.depth').click()
-  await row.locator('.amount').waitFor()
-  const box = await row.locator('.amount').boundingBox(), dial = await o.dial.boundingBox()
-  assert.ok(box.x >= dial.x + dial.width - 12, 'The amount stays off the falls')
-  await row.locator('.depth').click()
-  await row.locator('.amount').waitFor({ state: 'detached' })
+  await row.locator('button[data-bit="1"]').click({ button: 'right' })
+  await row.getByRole('slider', { name: /^LFO A amount/ }).fill('40')
+  assert.deepEqual(await o.signals(), [['route-amount', { key: 'orreryMoonMean', bit: 1, amount: .4 }]])
+  await page.keyboard.press('Escape')
+  assert.deepEqual([await row.count(), await row.locator('.amount').count()], [1, 0])
   await o.host.evaluate(el => { el.live = undefined })
   // Phases align in one step.
   await o.preset('Totality')
@@ -576,6 +783,13 @@ async function checkRouting(page) {
   for (const key of ['moonLight', 'moonShafts']) {
     assert.equal(await o.host.evaluate((el, field) => el.reveal(field), key), false, key)
   }
+  // On Manual a pace is kept until the orbits are switched on.
+  const hand = await mount(page, { scene: 'Lunar Falls' })
+  await hand.preset('Time lapse')
+  assert.deepEqual(await hand.writes(), [{ orreryRate: .02 }])
+  assert.equal(await hand.button('Undo').count(), 0)
+  await hand.motion()
+  assert.equal(await hand.read('orreryRate'), .02)
 }
 
 /** Nothing redraws at rest. The trim sways only after a gesture. */
@@ -633,15 +847,17 @@ async function checkIdle(page) {
 
 /** One picture at every size: nothing cut off, nothing over the falls. */
 async function checkLayouts(page) {
-  const o = await mount(page, { patch: { ...crowded, orreryEnabled: true, orreryPlanetRadius: 4, orreryMoonRadius: 5 } })
+  // The Sun is chosen, held in its orbit and swung by every oscillator.
+  const o = await mount(page, { patch: { ...crowded, orreryEnabled: true, orreryPlanetRadius: 4, orreryMoonRadius: 5, orreryRate: 0, routes: { orreryTilt: 15 }, orrerySeason: 60 } })
+  assert.deepEqual((await o.mover('altitude')).slice(-2), ['Sky held|Resume', 'LFO A+B+C+D on Axial tilt|Stop'])
   for (const [width, height] of [[1200, 800], [1024, 768], [844, 390], [768, 1024], [390, 844], [320, 640]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(120)
     const small = width < 760
     let anchor
     for (const view of ['orbit', 'observatory', 'clock']) {
-      const home = async () => { if (await o.host.locator('.presets').count()) await page.keyboard.press('Escape'); await o.view(view); if (await o.host.locator('.face').getAttribute('data-page') !== 'home') await o.view(view) }
-      const steps = view === 'clock' ? ['', '.events button', '.fine button'] : ['', '.title button', '.fine button', '.light button', '.preset button']
+      const home = async () => { if (await o.host.locator('.presets').count()) await page.keyboard.press('Escape'); await o.view(view) }
+      const steps = view === 'clock' ? ['', '.events button', '.fine button', '.speed drag-value button'] : ['', '.title button', '.fine button', '.light button', '.guide button', '.preset button', '.azimuth drag-value button']
       for (const step of steps) {
         await home()
         if (step) await o.click(step)
@@ -658,6 +874,7 @@ async function checkLayouts(page) {
                 const x = Math.max(r.left, Math.min(hub[0], r.right)), y = Math.max(r.top, Math.min(hub[1], r.bottom))
                 if (Math.hypot(x - hub[0], y - hub[1]) < inner) out.push(`${n.localName}.${n.className} covers the falls`)
               }
+              if (n.localName === 'p' && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1)) out.push(`${n.textContent} is cut`)
               if (n.shadowRoot) walk(n.shadowRoot)
             }
           }

@@ -2,9 +2,9 @@
 
 [Catalog](../CATALOG.md) · [Scene comparisons](SCENES.md) · [Original review](JURY.md)
 
-Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. **Center all** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
+Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. The preset **Centered** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
 
-The panel itself belongs to the scene. A power station gets enamel levers, a comic gets ink and a caption box, a club gets glowing tape. [Choose or mix another look](../GUIDE.md#scene-macros) without changing what the faders do.
+The panel itself belongs to the scene. Palm Spring gets leaves and hibiscus, Saturn gets a planet and its rings, Caldera gets cracked lava. [Choose or mix another look](../GUIDE.md#scene-macros) without changing what the faders do.
 
 **Three ways in**
 
@@ -632,7 +632,7 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
 - 513 scenes have 5,621 macro slots linking to 1,065 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,104 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,512 links. A small change can be subtle in the final image.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,104 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,510 links. A small change can be subtle in the final image.
 - The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,429,854 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
 - The [preset checks](../../tests/macro-presets.mjs) compare all 4,104 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 

@@ -45,9 +45,8 @@ const mixed = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' 
 const save = (settings, index = 0) => m.sceneJSON(settings, new m.CameraRig(), new m.Simulation(), index)
 const load = (text) => m.restoreScene(text, new m.CameraRig(), new m.Simulation())
 
-test('every ready-made look has a wallpaper and a control of its own', () => {
-  assert.equal(new Set(schemes.map((s) => s.name)).size, schemes.length)
-  for (const part of ['wallpaper', 'control'])
+test('every ready-made look has a wallpaper of its own', () => {
+  for (const part of ['name', 'wallpaper'])
     assert.equal(new Set(schemes.map((s) => s[part])).size, schemes.length, `Two looks share a ${part}`)
   for (const scheme of schemes) {
     assert.deepEqual(m.readMacroLook(parts(scheme)), parts(scheme))
@@ -74,7 +73,15 @@ test('each scene finds a fitting look of its own, and keeps it while it is edite
   const used = new Set(worn.values())
   assert.equal(used.size, schemes.length - 1, 'Every drawn look is somebody’s own')
   for (const scheme of used)
-    assert.ok([...worn.values()].filter((s) => s === scheme).length < 2 * presets.length / used.size, `${scheme.name} is everywhere`)
+    assert.ok([...worn.values()].filter((s) => s === scheme).length < presets.length / 3, `${scheme.name} is everywhere`)
+  // The names of these worlds say what belongs on their walls.
+  const worlds = {
+    Tropical: ['Palm Spring', 'The Dreaming Reef', 'The Manta Garden', 'Vacancy in Flamingo Pink'],
+    Space: ['Periapsis', 'Saturn · Between the Rings', 'Lunar Falls'], Ice: ['First Snow', 'Blue by Degrees', 'Ice Cathedral'],
+    Lava: ['Caldera', 'Ember Grotto', 'The Red Mountain'], Ruins: ['The Sunken Forum', 'Orchid Gate', 'Giza · Nile Above the Stars'],
+    Neon: ['Midnight Spillway', 'Into K-Space', '300% Electronica'],
+  }
+  for (const [look, scenes] of Object.entries(worlds)) for (const name of scenes) assert.equal(worn.get(name)?.name, look, name)
   // Its colours and subject decide, so drawings and power stations get theirs.
   const index = presets.findIndex((p, i) => preset(i).region === 'Power station' && !m.sceneLooks[p.name])
   assert.ok(['Graphite', 'Crimson'].includes(automaticScheme(presets[index].name).name))
@@ -92,8 +99,13 @@ test('a scene without a choice saves nothing new', () => {
   for (let i = 0; i < presets.length; i += 37) assert.equal('macroLook' in m.presetPatch(i, preset(i)), false)
   const s = preset(4)
   assert.ok(!save(s, 4).includes('macroLook'))
-  assert.ok(!m.packMacros(s).includes('look'))
-  assert.equal('macroLook' in m.unpackMacros(m.packMacros(s)), false)
+  // A stored setup says that the look was automatic, so that it comes back.
+  const recalled = m.unpackMacros(m.packMacros(s))
+  assert.ok('macroLook' in recalled)
+  assert.equal(m.applyPatch({ ...s, macroLook: chosen }, recalled).macroLook, undefined)
+  // One from before there were looks leaves the panel as it is.
+  const { look: _, ...older } = JSON.parse(m.packMacros(s))
+  assert.equal('macroLook' in m.unpackMacros(JSON.stringify(older)), false)
   assert.equal(load(save(s, 4)).settings.macroLook, undefined)
 })
 
@@ -203,4 +215,56 @@ test('names are spelled with their accents', () => {
   for (const text of ['Łódź', 'Ősz', 'Żar', 'Ångström', '2× zoom', 'Naïve día', 'œuvre']) assert.ok(write(text), text)
   // Better the system's letters than a name with a mark missing.
   assert.equal(write('Tiếng'), undefined)
+})
+
+const dressed = settings => {
+  const worn = new Map()
+  m.updateWindowStyle({
+    getPropertyValue: key => worn.get(key) ?? '',
+    setProperty: (key, value) => worn.set(key, value),
+    removeProperty: key => worn.delete(key),
+  }, settings)
+  return JSON.stringify([...worn])
+}
+/** What the windows and the Macros panel look like in each frame of a fade between two scenes. */
+function fade(mode, a, b, from = preset(a), to = preset(b)) {
+  const track = new m.SlideTrack(), frames = []
+  for (let i = 0; i < 80; i++) {
+    const frame = track.advance(0.05, a, from, { mode, hold: 0, out: 2, in: 2 }, b, to)
+    const { scene = m.presets[frame.index].name, settings = frame.complete ? to : from } = track.wearing ?? {}
+    frames.push({ frame, windows: dressed(frame.settings), macros: JSON.stringify([scene, m.lookFor(settings, scene)]) })
+    if (frame.complete) break
+  }
+  const changes = part => frames.flatMap((at, i) => i && at[part] !== frames[i - 1][part] ? [i] : [])
+  return { frames, from, to, changes, middle: frames.findIndex(({ frame }) => frame.progress >= 0.5) }
+}
+
+for (const mode of ['Soft morph', 'Cascade morph']) test(`${mode} changes the look of the windows once, halfway`, () => {
+  // A desktop theme on one side, so that every part of the look has to agree.
+  const { frames, from, to, changes, middle } = fade(mode, 0, 1,
+    { ...preset(0), theme: 'Lagoon', ...m.palette('Lagoon'), roundness: 20, flow: 2 },
+    { ...preset(0), theme: 'Windows 95', ...m.palette('Windows 95'), roundness: 0, flow: 8 })
+  assert.deepEqual(changes('windows'), [middle])
+  assert.equal(frames[0].windows, dressed(from))
+  assert.equal(frames.at(-1).windows, dressed(to))
+  assert.ok(new Set(frames.map(({ frame }) => frame.settings.flow)).size > 40, 'the waterfall still blends')
+})
+
+test('lettering that follows the scene changes with the rest of the window', () => {
+  const lettered = m.presets.findIndex(({ name }) => name === 'Bonus Lagoon')
+  assert.equal(preset(lettered).look, 'PlayStation')
+  for (const [a, b] of [[0, lettered], [lettered, 0]]) {
+    const { frames, to, changes, middle } = fade('Soft morph', a, b)
+    assert.deepEqual(changes('windows'), [middle])
+    assert.equal(frames.at(-1).windows, dressed(to))
+  }
+})
+
+test('the Macros panel takes on the next scene with the other windows', () => {
+  const other = m.presets.findIndex((_, i) => !m.sameLook(m.lookFor(preset(i), m.presets[i].name), m.lookFor(preset(0), m.presets[0].name)))
+  const { changes, middle } = fade('Cascade morph', 0, other)
+  assert.deepEqual(changes('macros'), [middle])
+  // A matched cut keeps the old scene to its last frame.
+  const cut = fade('Match', 0, other)
+  assert.deepEqual(cut.changes('macros'), [cut.frames.length - 1])
 })

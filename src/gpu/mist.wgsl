@@ -535,13 +535,16 @@ fn mistBefore(uv:vec2f,w:f32,rect:vec4f,span:vec4f)->vec4f{
 }
 // Spray inside the plume is veiled only by the mist in front of it.
 @fragment fn mistSprayFS(v:SprayParticle)->ZonePixel{
-  var pixel=sprayPixel(v);
-  let uv=windowUV(v.pos.xy);
+  return mistOver(sprayPixel(v),v.pos,v.world.y);
+}
+fn mistOver(bare:ZonePixel,pos:vec4f,height:f32)->ZonePixel{
+  var pixel=bare;
+  let uv=windowUV(pos.xy);
   let q=(uv-mistSight.rect.xy)/mistSight.rect.zw;
   if(mistSight.span.z>0. && all(q>vec2f(0.)) && all(q<vec2f(1.))){
-    let veil=mistBefore(uv,1./v.pos.w,mistSight.rect,mistSight.span);
+    let veil=mistBefore(uv,1./pos.w,mistSight.rect,mistSight.span);
     // Graded as the layer is, so both keep one colour under a grade.
-    let haze=gradeLayer(veil.rgb/max(.0001,1.-veil.a),Z_SPRAY,v.world.y,1.,1.,v.pos.xy);
+    let haze=gradeLayer(veil.rgb/max(.0001,1.-veil.a),Z_SPRAY,height,1.,1.,pos.xy);
     pixel.color=vec4f(mix(haze,pixel.color.rgb,veil.a),pixel.color.a);
   }
   return pixel;

@@ -5,11 +5,11 @@ import { Simulation } from './dynamics'
 import { sceneFlashes } from './flashes'
 import { savedSceneNames } from './scene-finder'
 import type { Credit } from './share'
-import { readTourEntry, tourEntry, type Tour } from './tours'
+import { plainTour, readTourEntry, tourEntry, type Tour } from './tours'
 
 /** What people send each other as text: a scene file, a tour file, or a pack
- * of both. A scene or tour keeps its ordinary format with an optional title
- * and maker added, so any of the three opens wherever a file already did. */
+ * of both. A scene or tour keeps its ordinary format, so any of the three
+ * opens wherever a file already did. Older ones may name a title and maker. */
 export interface SharedScene {
   json: string
   index: number
@@ -149,25 +149,25 @@ function checkedText(text: string) {
   if (!fitsDocument(text)) throw tooLarge()
   return text
 }
-export function sceneText(json: string, credit: Credit = {}) {
+export function sceneText(json: string) {
   const { title: _title, by: _by, ...scene }: Fields = JSON.parse(json)
-  return checkedText(prettyScene({ ...credit, ...scene }))
+  return checkedText(prettyScene(scene))
 }
-export function tourText(tour: Tour, credit: Credit = {}, format: 'gist' | 'file' = 'gist') {
+export function tourText(tour: Tour, format: 'gist' | 'file' = 'gist') {
   if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
   // Prefer the full Tour Editor format when saving a file.
   if (format === 'file') {
-    const full = JSON.stringify({ ...credit, ...tour }, skipUnused, 2)
+    const full = JSON.stringify(plainTour(tour), skipUnused, 2)
     if (fitsDocument(full)) return full
   }
-  return checkedText(JSON.stringify({ ...credit, ...tourEntry(tour) }, null, 2))
+  return checkedText(JSON.stringify(tourEntry(tour), null, 2))
 }
 export interface PackContents {
   scene?: string
   tours: readonly Tour[]
   favorites: readonly string[]
 }
-export function packText({ scene, tours, favorites }: PackContents, credit: Credit = {}) {
+export function packText({ scene, tours, favorites }: PackContents) {
   // Open can recover a partially readable pack from elsewhere. Exports from
   // this app must always fit in full, including every selected tour.
   if (tours.length > maxTours)
@@ -177,7 +177,6 @@ export function packText({ scene, tours, favorites }: PackContents, credit: Cred
   const text = JSON.stringify(
     {
       pack: 1,
-      ...credit,
       ...(scene === undefined ? {} : { scene: JSON.parse(scene) }),
       ...(tours.length ? { tours: tours.map(tourEntry) } : {}),
       ...(favorites.length ? { favorites } : {}),

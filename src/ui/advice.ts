@@ -1,5 +1,5 @@
 import { altarDials } from '../sim/altar'
-import { ingredientDials, lava } from '../sim/lava'
+import { ingredientDials, lava, lavaFire } from '../sim/lava'
 import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
@@ -31,6 +31,7 @@ import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { treeRoots } from '../sim/tree-roots'
+import { poppies } from '../sim/poppies'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -48,6 +49,7 @@ import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
 import { realFalls } from '../sim/real-falls'
 import { rockSpray } from '../sim/rock-spray'
+import { placedAdvice } from '../sim/placed-rocks'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
 import { sandAdvice } from '../sim/sand'
@@ -127,6 +129,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   altarMark: 'Choose the upright engraving on the front of the stone.',
   altarStone: 'Finish the altar alone. Basalt uses the original scene stone.',
   ...lava.advice,
+  ...lavaFire.advice,
   ...ingredientDials.advice,
   ...beadShape.advice,
   ...terminal.advice,
@@ -150,6 +153,9 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...syrup.advice,
   ...evergreen.advice,
   ...treeRoots.advice,
+  ...poppies.advice,
+  poppyKind: 'Choose the poppy that grows on the banks.',
+  poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,
@@ -166,6 +172,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...nappe.advice,
   ...rockSpray.advice,
   ...realFalls.advice,
+  ...placedAdvice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,

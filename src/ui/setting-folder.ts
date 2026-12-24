@@ -24,6 +24,8 @@ export class SettingFolderView extends SettingsPanel {
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
+    ready: { type: Boolean },
+    selected: {},
   }
   static override styles = [...super.styles, controlStack]
   declare folder: Folder
@@ -34,6 +36,10 @@ export class SettingFolderView extends SettingsPanel {
   declare floodMonitor?: FloodMonitor | undefined
   declare mix?: Crossfader | undefined
   declare paused: boolean
+  /** The scene is on screen, so a mix can start. */
+  declare ready: boolean
+  /** The setting in use. See setting-marks. */
+  declare selected?: Field | undefined
   private near = true
   private stale = false
   private readonly watch = new IntersectionObserver((entries) => {
@@ -47,7 +53,7 @@ export class SettingFolderView extends SettingsPanel {
     super()
     this.tags = new Map()
     this.changes = new Map()
-    this.paused = false
+    this.paused = this.ready = false
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -78,9 +84,9 @@ export class SettingFolderView extends SettingsPanel {
     const { settings, base, pins, tags, changes } = this
     const { pieces, fields } = this.folder
     return html`${pieces.map(({ place, folder }) => html`<simulation-folder .place=${place} .folder=${folder} .settings=${settings}
-        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused}></simulation-folder>`)}
+        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused}></simulation-folder>`)}
       ${fields.length ? html`<setting-list located .fields=${fields} .settings=${settings} .pins=${pins}
-        .tags=${tags} .changes=${changes}></setting-list>` : nothing}`
+        .tags=${tags} .changes=${changes} .selected=${this.selected}></setting-list>` : nothing}`
   }
 }
 customElements.define('setting-folder', SettingFolderView)

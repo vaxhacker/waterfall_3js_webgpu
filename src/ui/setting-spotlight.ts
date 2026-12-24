@@ -100,10 +100,21 @@ export class SettingSpotlight extends LitElement {
 }
 customElements.define('setting-spotlight', SettingSpotlight)
 
+let wanted = false
+/** Only a jump from Explorer gets a ring. */
+export function ringJump(fromExplorer: boolean) {
+  wanted = fromExplorer
+}
+/** Explorer's own controls are where a jump starts, not where it ends. */
+function inExplorer(control: Element): boolean {
+  if (control.closest('settings-explorer')) return true
+  const root = control.getRootNode()
+  return root instanceof ShadowRoot && inExplorer(root.host)
+}
 /** Move the one ring to this element. */
 export function spotlight(control: Element) {
   document.querySelector('setting-spotlight')?.remove()
-  new SettingSpotlight().show(control)
+  if (wanted && !inExplorer(control)) new SettingSpotlight().show(control)
 }
 /** Put words beside the ring, if there is one. A window may cover the place
  * where the app announces them. */

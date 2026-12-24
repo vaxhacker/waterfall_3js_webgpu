@@ -3,11 +3,10 @@
 // Change exactly one key at a time and read both scene and printed RGB.
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { Color, SRGBColorSpace } from 'three'
 import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const tintKeys = Object.keys(m.defaults).filter((key) => key.startsWith('tint'))
 const keys = [...m.gradeKeys, ...tintKeys]
@@ -359,8 +358,7 @@ function gpuTest(name, check) {
     ? false
     : 'Set CASCADE_DAWN to a local Dawn binding for RGB measurements'
   test(name, { skip }, async (t) => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const adapter = await gpu.requestAdapter()
     assert.ok(adapter, 'Dawn could not find a WebGPU adapter')
     const device = await adapter.requestDevice()

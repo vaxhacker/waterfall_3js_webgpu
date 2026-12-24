@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'page-change', 'switch-change',
-  'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
+const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'choice-switch', 'page-change', 'switch-change',
+  'stop-mover', 'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
 
 /** One element alone, with its events on record. */
 async function mount(page, tag, props, width = 160) {
@@ -30,16 +30,19 @@ const middle = async locator => {
 export async function checkConsoleParts(page) {
   try {
     await checkValue(page)
+    await checkGrip(page)
+    await checkSlider(page)
     await checkMeter(page)
     await checkChoices(page)
     await checkButtons(page)
     await checkMapping(page)
+    await checkMover(page)
     await checkBank(page)
     await checkBody(page)
   } finally {
     await page.evaluate(() => document.getElementById('part-test')?.remove())
   }
-  console.log('Console value, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
+  console.log('Console value, grip, slider, dial, choices, switch, transport, facts, mapping, mover, bank and body parts passed')
 }
 
 async function checkValue(page) {
@@ -65,6 +68,101 @@ async function checkValue(page) {
   assert.deepEqual((await p.heard()).filter(([name]) => name !== 'value-use'), [['value-input', .25], ['value-done', null]])
   await page.keyboard.press('ArrowUp')
   assert.deepEqual((await p.heard()).at(-1), ['value-input', .51])
+  // The value moves on by itself. The open text waits for what is typed over it.
+  await page.mouse.click(at.x, at.y)
+  for (const value of [.6123, .7]) await p.set({ value })
+  await page.keyboard.type('.3')
+  await p.set({ value: .8 })
+  assert.equal(await field.inputValue(), '.3')
+  await page.keyboard.press('Enter')
+  assert.deepEqual((await p.heard()).slice(-2), [['value-input', .3], ['value-done', null]])
+}
+
+/** Right after a click opened the text, the next press still drags the value. */
+async function checkGrip(page) {
+  const p = await mount(page, 'drag-value', { label: 'Power', value: .5, text: '0.50', unit: '×' })
+  const at = await middle(p.host), open = () => p.host.locator('input').count()
+  const events = async () => (await p.heard()).map(([name]) => name).filter((name, i, all) => name !== all[i - 1])
+  // On the digits, and beside them.
+  for (const x of [at.x - 70, at.x + 60]) {
+    await page.mouse.click(at.x - 70, at.y)
+    assert.equal(await open(), 1, 'A click opens the text')
+    await p.heard()
+    await page.mouse.move(x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(x + 36, at.y, { steps: 4 })
+    await page.mouse.up()
+    assert.deepEqual(await events(), ['value-use', 'drag-start', 'value-input', 'drag-end'])
+    assert.equal(await open(), 0, 'The drag closes the text')
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await events(), ['value-use', 'value-input'], 'The keyboard goes on from the drag')
+  }
+  // A second click closes the text, and one more opens it again.
+  for (const count of [1, 0, 1]) {
+    await page.mouse.click(at.x - 70, at.y)
+    assert.equal(await open(), count)
+  }
+  // Typing keeps the text open under the pointer.
+  await page.keyboard.type('.7')
+  await page.mouse.click(at.x - 70, at.y)
+  assert.equal(await open(), 1)
+  await page.keyboard.press('Escape')
+  assert.deepEqual((await p.heard()).filter(([name]) => name === 'value-input'), [])
+  // A finger does the same: a tap opens the text and leaves it open.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  try {
+    await send('touchStart', at)
+    await send('touchEnd')
+    await p.host.locator('input').waitFor()
+    await page.waitForTimeout(400)
+    assert.equal(await open(), 1, 'A tap leaves the text open')
+    await p.heard()
+    await send('touchStart', at)
+    for (let i = 1; i <= 4; i++) await send('touchMove', { x: at.x + i * 9, y: at.y })
+    await send('touchEnd')
+    assert.deepEqual(await events(), ['value-use', 'drag-start', 'value-input', 'drag-end'])
+  } finally {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await cdp.detach()
+  }
+}
+
+/** One notch of a logarithmic slider is finer than its step. */
+async function checkSlider(page) {
+  const p = await mount(page, 'flow-slider', { param: 'viscosity', label: 'Viscosity', value: .1 }, 1000)
+  await p.host.evaluate(el => el.addEventListener('tune', e => { el.value = e.detail.viscosity }))
+  const track = p.host.locator('input[type=range]'), at = await track.boundingBox(), y = at.y + at.height / 2
+  // A slow drag to the right never goes back.
+  await page.mouse.move(at.x + 6, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 60; i++) await page.mouse.move(at.x + 6 + i, y)
+  await page.mouse.up()
+  const values = (await p.heard()).map(([, detail]) => detail.viscosity)
+  assert.ok(values.length > 30 && values.at(-1) > .1, String(values))
+  assert.deepEqual(values, values.toSorted((a, b) => a - b))
+  // A drag can end anywhere among the places that show the same value. The
+  // first arrow key still goes its own way.
+  for (const [raw, key, to] of [[.156, 'ArrowRight', .3], [.244, 'ArrowLeft', .1]]) {
+    await track.evaluate((input, raw) => {
+      const [, min, max] = window.model.controls.viscosity
+      const x = Math.round(Math.log(raw / min) / Math.log(max / min) * 1000)
+      for (const place of [x - 1, x, x + 1, x]) {
+        input.value = place
+        input.dispatchEvent(new Event('input'))
+      }
+    }, raw)
+    await p.host.evaluate(el => el.updateComplete)
+    assert.equal((await p.heard()).at(-1)[1].viscosity, .2)
+    await track.press(key)
+    assert.equal((await p.heard()).at(-1)[1].viscosity, to, `${key} after a drag`)
+  }
+  // An arrow key moves it by a whole step.
+  await p.set({ value: .1 })
+  await track.press('ArrowRight')
+  await track.press('ArrowRight')
+  assert.deepEqual((await p.heard()).map(([, detail]) => detail.viscosity), [.2, .3])
 }
 
 async function checkMeter(page) {
@@ -94,6 +192,22 @@ async function checkChoices(page) {
   await p.host.getByRole('button', { name: 'Choice a' }).focus()
   await page.keyboard.press('ArrowDown')
   assert.equal(await p.host.evaluate(el => el.shadowRoot.activeElement.textContent.trim()), 'Choice b')
+  // A short last page keeps the pager in its place.
+  const pager = () => p.host.locator('.pager').boundingBox(), first = await pager()
+  await p.set({ selected: 'e' })
+  assert.deepEqual(await pager(), first)
+  // A choice with a switch of its own: the name chooses, the switch does not.
+  const q = await mount(page, 'choice-list', { choices: choices.map((c, i) => ({ ...c, on: i !== 1 })), selected: 'a', label: 'Letters' })
+  const toggle = q.host.getByRole('switch', { name: 'Show Choice b' })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await q.heard()
+  await toggle.click()
+  await q.host.getByRole('button', { name: 'Choice b' }).click()
+  assert.deepEqual(await q.heard(), [['choice-switch', { id: 'b', on: true }], ['choose', 'b']])
+  // An arrow key goes on from the row of the switch.
+  await toggle.focus()
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await q.host.evaluate(el => el.shadowRoot.activeElement.dataset.id), 'c')
 }
 
 async function checkButtons(page) {
@@ -102,11 +216,16 @@ async function checkButtons(page) {
   assert.equal(await s.host.locator('[data-tip],[aria-description]').count(), 0, 'no hover hint over the picture')
   await s.host.getByRole('switch', { name: 'Sync' }).click()
   assert.deepEqual(await s.heard(), [['switch-change', true]])
+  // At the end of a row its two words are left out.
+  const lone = await mount(page, 'slide-switch', { label: 'Show Moon', on: '', off: '', checked: true })
+  assert.equal(await lone.host.getByRole('switch', { name: 'Show Moon' }).innerText(), '')
   const d = await mount(page, 'drawer-button', { label: 'More', open: false })
   assert.equal(await d.host.getByRole('button', { name: 'More' }).getAttribute('aria-expanded'), 'false')
   const t = await mount(page, 'transport-keys', { direction: 0, subject: 'the tape' })
   for (const i of [0, 1, 2]) await t.host.locator('button').nth(i).click()
   assert.deepEqual(await t.heard(), [['transport', -1], ['transport', 0], ['transport', 1]])
+  await t.set({ disabled: true })
+  for (const i of [0, 1, 2]) assert.ok(await t.host.locator('button').nth(i).isDisabled())
   const f = await mount(page, 'fact-list', { label: 'Now', facts: [{ id: 'x', name: 'Eclipse', value: 'in 2 d', before: false, after: true }, { id: 'y', name: 'Tide', value: '0' }] })
   assert.ok(await f.host.getByRole('button', { name: 'Previous eclipse' }).isDisabled())
   await f.host.getByRole('button', { name: 'Next eclipse' }).click()
@@ -124,6 +243,18 @@ async function checkMapping(page) {
   await p.host.locator('.depth').click()
   await p.host.locator('.amount').waitFor({ state: 'detached' })
   assert.deepEqual(await p.heard(), [['amount-open', false]])
+}
+
+async function checkMover(page) {
+  const p = await mount(page, 'moved-by', { by: 'LFO A', value: 'Moon azimuth' })
+  const { height } = await p.host.boundingBox()
+  assert.deepEqual(await p.host.locator('p, button').allInnerTexts(), ['LFO A', 'Stop'])
+  await p.host.getByRole('button', { name: 'Stop · Moon azimuth', description: 'LFO A' }).click()
+  assert.deepEqual(await p.heard(), [['stop-mover', null]])
+  // A long name takes a second line. Nothing of it is cut.
+  await p.set({ by: 'LFO A+B+C+D on Latitude' })
+  assert.ok((await p.host.boundingBox()).height > height)
+  assert.ok(await p.host.locator('p').evaluate(el => el.scrollHeight <= el.clientHeight + 1))
 }
 
 async function checkBank(page) {
@@ -147,4 +278,10 @@ async function checkBody(page) {
   assert.equal(await night(), 'scale(1)')
   await p.set({ lit: 1 })
   assert.equal(await night(), undefined)
+  // Off, it is a faint body in a list and an empty ring where it is chosen.
+  const drawn = () => p.host.locator('svg *').count(), whole = await drawn()
+  await p.set({ off: true })
+  assert.ok(await drawn() > whole / 2)
+  await p.set({ chosen: true })
+  assert.equal(await p.host.locator('svg > *').count(), 2)
 }

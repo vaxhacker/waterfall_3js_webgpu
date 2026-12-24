@@ -190,7 +190,7 @@ fn bankPigment(uv:vec3f,kind:i32,px:vec2f,fine:f32,blotch:f32)->vec3f {
     base=mix(vec3f(.088,.193,.036),vec3f(.215,.314,.073),young);
     base=mix(base,vec3f(.45,.261,.076),g.grove.z);
   }
-  if(kind==9){base=vec3f(.54,.392,.163);}
+  if(kind==9){base=vec3f(.43,.33,.18);}
   if(kind==11){base*=vec3f(.64,.93,1.29);}
   let resolved=1.-smoothstep(.15,.93,px.y);
   let rib=(1.-smoothstep(.012,.087+px.y*.48,w))*(1.-.71*t);

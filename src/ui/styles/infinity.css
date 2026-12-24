@@ -181,7 +181,8 @@ h2 {
   border: 6px solid transparent;
   border-top: 10px solid var(--lagoon);
 }
-.cursor { width: 2px; border-left: 2px solid #ffba65; box-shadow: -1px 0 #070812; }
+/* The cursor moves on its own layer, so the panel around it is not painted again for each step. */
+.cursor { width: 2px; border-left: 2px solid #ffba65; box-shadow: -1px 0 #070812; will-change: opacity; }
 .cursor::before { bottom: 0; border: 6px solid transparent; border-bottom: 10px solid #ffba65; }
 .scope input, .knob input {
   position: absolute;
@@ -193,7 +194,9 @@ h2 {
   touch-action: none;
   cursor: ew-resize;
 }
-.scope:has(input:focus-visible) { outline: 2px solid var(--lagoon); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .scope:has(input:focus-visible) { outline: 2px solid var(--lagoon); outline-offset: 3px; }
+}
 .scope:is(:hover, :focus-within) .flag { background: #ddffff; }
 .pads, .speed { display: grid; gap: 8px; min-width: 0; }
 .pads { grid-area: pads; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
@@ -212,7 +215,9 @@ h2 {
 }
 article :where(button:hover) { filter: brightness(1.07); }
 article :where(button:active) { transform: translateY(2px); }
-article :where(button:focus-visible, summary:focus-visible) { outline: 3px solid #134adf; outline-offset: 3px; }
+@media (forced-colors: active) {
+  article :where(button:focus-visible, summary:focus-visible) { outline: 3px solid #134adf; outline-offset: 3px; }
+}
 .pads button {
   min-height: clamp(74px, 10.5cqi, 90px);
   flex-direction: column;
@@ -312,7 +317,9 @@ precise-value { font-family: var(--mono); }
   transform: rotate(var(--turn));
 }
 .knob input { cursor: ns-resize; }
-.knob:has(input:focus-visible) { outline: 3px solid #134adf; border-radius: 50%; }
+@media (forced-colors: active) {
+  .knob:has(input:focus-visible) { outline: 3px solid #134adf; }
+}
 details { grid-area: mod; margin-top: -7px; min-width: 0; font-weight: 600; font-size: 13px; }
 summary { cursor: pointer; width: max-content; line-height: 28px; color: #303759; }
 .routes {

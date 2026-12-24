@@ -5,7 +5,8 @@ import type { AudioDesign } from './audio-design'
 /** A generative voice belongs to a scene deck, never to a window. The
  * deck owns transport, tempo, gain staging and the final channel graph. */
 export type VoiceId =
-  'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo' | 'Scripture'
+  'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo' | 'Scripture' |
+  'PanFord' | 'Wf2080'
 /** A monitor can observe a generative source without accepting note input. */
 export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata'
 export type VoiceNodes = ReturnType<typeof audioNodes>
@@ -27,9 +28,14 @@ export interface InstrumentVoice {
   schedule?(settings: AudioDesign, now: number, horizon: number): void
   /** Optional direct performance, while playing. */
   play?(note: number, velocity: number): void
+  /** The listener has just switched it on. Start from the first note, now.
+   * False while it is silent. */
+  begin?(): boolean
   read?(): VoiceReading | undefined
   silence(): void
   close(): void
   readonly ready?: Promise<unknown> | undefined
+  /** A signal between 0 and 1 that opens the way into the voice's own echo. */
+  readonly echo?: AudioNode
 }
 export type VoiceBuilder = (nodes: VoiceNodes, destination: AudioNode, clock?: PulseClock) => InstrumentVoice
