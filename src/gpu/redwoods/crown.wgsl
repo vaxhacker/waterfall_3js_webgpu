@@ -385,13 +385,22 @@ fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
   let dx=dpdx(uv)*size;
   let dy=dpdy(uv)*size;
-  let mip=max(0.,bias+.5*log2(max(1e-6,min(dot(dx,dx),dot(dy,dy)))));
+  let one=dot(dx,dx);
+  let two=dot(dy,dy);
+  let mip=max(0.,bias+.5*log2(max(1e-6,min(one,two))));
   if(layer==6.){return mix(.52,.20,saturate((mip-1.)*.17));}
   if(redDrawn()){return select(.13,.22,layer==5.);}
   let near=layer<3.;
   // Narrow sprays blur with distance. Where they would fade to haze, the cut sinks
   // and keeps their share. Nearer it stays high, or they would grow fat like leaves.
-  let coast=select(.52-.17*saturate((mip-5.1)*.75),.51-.09*saturate((mip-3.)*.33),near);
+  // One seen edge-on is averaged along its length too, as far as the sampler goes,
+  // and is read from a smaller copy beyond that. On Low the image is half as large,
+  // so each copy is as blurred as the next smaller one, and the sampler goes half as far.
+  let low=f32(size.x<=256.);
+  let stretch=.5*log2(max(1.,max(one,two)/max(1e-6,min(one,two))));
+  let read=mip+low+.5*min(stretch,3.-low)+max(0.,stretch-3.+low);
+  let far=max(.12,.52-.050*max(0.,read-4.4)-.06*max(0.,read-7.));
+  let coast=select(far,.51-.09*saturate((mip-3.)*.33),near);
   let sequoia=select(.54,.50+.11*saturate(mip*.5),near);
   return mix(coast,sequoia,redSequoia());
 }
