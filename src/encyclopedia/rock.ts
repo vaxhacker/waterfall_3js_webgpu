@@ -715,4 +715,82 @@ const otherWorlds: Entry = {
   ],
 }
 
-export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint, megafloods, outOfSight, otherWorlds]
+const lifeOfAFall: Entry = {
+  id: 'how-long-a-fall-lives',
+  title: 'How long a fall lives',
+  subject: 'rock',
+  summary: 'Some are born in a minute and gone in ten years. Some outlast an ice age.',
+  text: [
+    {
+      title: 'Born in seconds',
+      text: [
+        'On 21 September 1999 an earthquake tore through central Taiwan and lifted one side of a fault, in one place by about 10 m. Where the fault crossed a river there was suddenly a waterfall.',
+        'Most falls had a slower birth, but it is the same idea. Somewhere a river was given a step to deal with. The ground broke, or a [glacier dug the main valley deeper](hanging-valley) than the side valley, or lava dammed the river, or the sea ate the coast back and left the stream in the air. A river hates steps. From that day it works at getting rid of this one.',
+      ],
+    },
+    {
+      title: 'A short life in Taiwan',
+      text: [
+        'On the Tachia, the largest of those rivers, the new fall crept back 3 m a year at first. After 2005 it ran, at 220 m a year. On the Daan nothing much happened for some years, and then the river sawed a gorge a kilometer long and up to 17 m deep through the lifted rock in less than ten.',
+        'Kristen Cook and her colleagues watched it with cameras and lasers, and saw what comes after a gorge. The river upstream is broad, wild and full of gravel. It planes the walls off from the top end, 17 m a year. In 50 to 100 years there will be a flat riverbed again and no sign that anything was ever there. Earthquakes of that size come to the place every 300 to 500 years, so there must have been other falls before this one.',
+      ],
+    },
+    {
+      title: 'A long one in Hawaiʻi',
+      text: [
+        'On the island of Kauaʻi the sea stood higher 120,000 years ago, in the last warm time before ours. It cut the coast back and left a stream hanging over a cliff. That fall is still there. It is only 4 km inland. A team around Benjamin Mackey dated the surfaces that it left beside the stream: oldest at the coast, less than 10,000 years next to the fall. It has walked 33 mm a year.',
+        'So a fall can outlast an ice age, provided it keeps moving through the same kind of rock. Its height is handed on from place to place like a wave. Not one stone of the first cliff is left.',
+      ],
+    },
+    {
+      title: 'Ways to die',
+      text: [
+        'Falls wear down. If the rock is weak all through, the edge is rounded off and the step becomes a rapid. They run out of rock: a hard layer that slopes down upstream gets thinner in the face with every meter, until there is no cap left. They fill up from below. The heap of blocks at the foot of the [American Falls](niagara) reaches halfway up in places, and in the 1960s people feared that it would end as a rapid. The river was turned off in 1969 to look into it. The commission’s verdict was to leave the rocks where they are, because they probably hold the cliff up.',
+        'They are robbed, when a neighboring river cuts back faster and takes the water. Niagara did that to itself: since the island split the river, the Horseshoe has gone ahead and the smaller fall is left at the side. Or people [switch them off or drown them](dams-and-returns), as at [Guaíra](guaira), which is the quickest way and the only one with a date.',
+      ],
+    },
+    {
+      title: 'The second of February',
+      text: [
+        'Nature managed a date once, too. San Rafael in Ecuador was the highest fall in the country, 144 m, over an old lava flow that had dammed the Coca River. For months a hole had been growing in the riverbed just above the lip. On 2 February 2020 the whole river went down it and came out below, and the great fall was dry.',
+        'What followed was worse. Without the dam of lava the river was free to cut into everything that had piled up behind it, and it did, for almost 13 km in three years, taking roads, houses and pipelines with it. It carried off 500 million tonnes. The intake of the country’s largest power station is a few kilometers further up. Some researchers suspect that the station had a part in the collapse, others think that it was natural.',
+      ],
+    },
+    {
+      title: 'What about Niagara?',
+      text: [
+        'You will read that it reaches Lake Erie in so and so many thousand years and is then over. Take such numbers lightly. In the past the fall has gone at anything from 24 cm to 1.5 m a year. Now that much of the water goes through turbines it does about 10 cm. The date depends mainly on how much of the river we leave in it.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The diagram above moves [Niagara](retreat) back through its gorge. A scene stands still, but you can put two ages side by side: [Dettifoss](scene:Dettifoss), young and sharp, and [Rhine Falls](scene:Rhine Falls), of which the river has left a stack of rock in the middle and white water on both sides.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Lifetimes',
+      text: [
+        'If a fall keeps its height, its life is the distance it can go divided by its speed. The Kauaʻi fall has done 4,000 m in 120,000 years, 33 mm a year. Its valley goes on, so there is no end in sight. A fall 10 m high in the soft sandstone of Taiwan with a few kilometers of raised ground before it and 220 m a year has ten or twenty years.',
+        'The speed goes up with the water that arrives and down with the strength and height of the rock, and it depends on the stones in the river. A model that fits falls in many countries came out far too slow for Taiwan. Its authors put that down to the gravel.',
+      ],
+    },
+  ],
+  diagram: 'retreat',
+  scenes: ['Dettifoss', 'Rhine Falls', 'Niagara · Horseshoe Falls'],
+  see: ['retreat', 'knickpoint', 'megafloods', 'hanging-valley', 'dams-and-returns', 'guaira'],
+  sources: [
+    { title: 'Decadal changes in fault-scarp knickpoints following the 1999 Chi-Chi earthquake (2010)', publisher: 'European Geosciences Union', url: 'https://meetingorganizer.copernicus.org/EGU2010/EGU2010-3063-1.pdf' },
+    { title: 'Gorges are eradicated by downstream sweep erosion (2014)', publisher: 'GFZ German Research Centre for Geosciences', url: 'https://www.gfz.de/en/press/news/details/gorges-are-eradicated-by-downstream-sweep-erosion' },
+    { title: 'Knickpoint formation, rapid propagation, and landscape response: Kauaʻi, Hawaiʻi (2014)', publisher: 'Geological Society of America Bulletin, Caltech copy', url: 'https://lamb.caltech.edu/documents/19638/Mackey_etal_GSAB_2014.pdf' },
+    { title: 'Major fluvial erosion and a 500-Mt sediment pulse triggered by lava-dam failure, Río Coca (2024)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/publication/70252027' },
+    { title: 'Scientists assess unusual river erosion disaster in the Ecuadorian Amazon (2023)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/centers/pcmsc/news/federal-scientists-assess-unusual-river-erosion-disaster-ecuadorian-amazon' },
+    { title: 'The disappearance of Ecuador’s tallest waterfall (2020)', publisher: 'NASA Earth Observatory', url: 'https://earthobservatory.nasa.gov/images/146502/the-disappearance-of-ecuadors-tallest-waterfall' },
+    { title: 'When Niagara Falls was dewatered (1969)', publisher: 'History', url: 'https://www.history.com/articles/niagara-falls-dewatering-1969' },
+    { title: 'Niagara Falls is Moving', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/niagara-falls-moving' },
+  ],
+}
+
+export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint, megafloods, outOfSight, otherWorlds, lifeOfAFall]
