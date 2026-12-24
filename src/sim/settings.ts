@@ -3255,6 +3255,8 @@ const sources: Preset[] = [
       focus: 14.3,
       lensMm: 24,
       bed: 'Jade',
+      // Behind the arch the sun left the folds and the rings in flat shade.
+      sun: -115,
       opening: 2.43,
       skyPower: 0.73,
       whirlSpeed: 1.47,

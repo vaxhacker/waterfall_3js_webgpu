@@ -487,6 +487,7 @@ export const bank05 = {
   'π = 4': {
     frameY: 2.26,
     zonePoolBrightness: -0.43,
+    zoneStoneBrightness: -0.4,
     zoneStoneSaturation: -16,
     zoneSheetBrightness: 0.42,
     foam: 43,
