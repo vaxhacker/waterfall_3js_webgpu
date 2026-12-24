@@ -37,7 +37,7 @@ const site = 'https://example.org/'
 const surging = [
   // Real falls
   'Niagara · Horseshoe Falls', 'Victoria Falls', 'Multnomah Falls', 'Latourell Falls',
-  'Iguazú Falls', 'Angel Falls', 'Yosemite Falls', 'Kaieteur Falls', 'Dettifoss', 'Seljalandsfoss',
+  'Iguazú Falls', 'Yosemite Falls', 'Kaieteur Falls', 'Dettifoss', 'Seljalandsfoss',
   'Gullfoss', 'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls',
   'Sutherland Falls', 'Rhine Falls', 'Shoshone Falls',
   // Forest and gorge
@@ -60,7 +60,7 @@ const surging = [
   'Moss on the Spillway', 'Four Stacks', 'Turbine House', 'The Grid Came Back Green',
   'Sodium Over the Cut', 'Flood Control Room', 'Parallax at Dam Seven',
   // Soft water and close views
-  'A Bow by Moonlight', 'Moon Crossing the Spray', 'Blue Hour at the Spill', 'The Gorge Breathes',
+  'A Bow by Moonlight', 'Moon Crossing the Spray', 'The Gorge Breathes',
   'The Two Operators', 'The Field Leans In', 'One Step from the Edge', 'Clear Over the Lip',
   'Inside the Plume',
 ]

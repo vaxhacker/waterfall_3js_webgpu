@@ -116,7 +116,7 @@ const angel: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Angel Falls](scene:Angel Falls) is an interpretation. A thread of water leaves a sandstone edge and a crosswind pulls the spray aside. The rock is 6.5 m high, but the water falls as it would from 500 m and turns to drifting spray on the way. The real leap is 807 m.',
+        '[Angel Falls](scene:Angel Falls) is an interpretation. A thread of water leaves a sandstone edge and a crosswind pulls the spray aside. At a drop of 6.5 m the water arrives in one piece. The real stream could not.',
       ],
     },
   ],

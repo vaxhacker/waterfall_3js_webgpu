@@ -276,8 +276,6 @@ export const bank02 = {
     audioCrickets: 13,
   },
   'Angel Falls': {
-    realHeight: 500, realPace: 1, realSurges: 0.8, surgeKind: 'Smoke', surgeSize: 1.2,
-    surgeRate: 0.6, surgeBetween: 1.5, surgeSway: 0.3,
     frameYaw: 21,
     framePitch: -8,
     fov: 36,
@@ -623,7 +621,8 @@ export const bank02 = {
   },
   // Eight beats at 96 BPM match the five-second water swell.
   'Jog Falls': {
-    realHeight: 253, realPace: 1, realSurges: 0.9, surgeSize: 0.9, surgeRate: 0.8,
+    realHeight: 253, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 0.9,
+    surgeRate: 0.8, surgeBetween: 2,
     fallIrregularity: 48,
     fallNotch: 49,
     fallFray: 44,
@@ -853,7 +852,7 @@ export const bank02 = {
     audioMixBellsPan: -6,
   },
   'Death Valley · Badwater Break': {
-    realHeight: 20, realPace: 1, realSurges: 0.8, surgeKind: 'Beads', surgeBetween: 1.3,
+    realHeight: 20, realPace: 1, realSurges: 0.8, surgeKind: 'Rolls', surgeBetween: 2,
     fallIrregularity: 76,
     fallNotch: 101,
     fallFray: 67,
