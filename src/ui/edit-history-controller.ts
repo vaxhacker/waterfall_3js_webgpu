@@ -366,13 +366,20 @@ export class EditHistoryController implements ReactiveController {
   }
   /** Cancel returned to the scene before the mix. What was tried on both sides stays in the list. */
   mixCancelled() {
-    const { history, before } = this
-    if (!history || !before || !this.sides) return
-    const { line } = before
-    this.place = { owner: this.shell.edited.owner, line }
+    const { history, before, sides, shell: { edited } } = this
+    if (!history || !before || !sides) return
+    // A mix from a link or an update was not made of the scene before it. Its
+    // side A can be what is left. Anything else is a scene of its own.
+    const kept = [before, sides.A].find(({ line }) =>
+      line.visit.index === edited.index && !difference(line.seen, edited.settings, 'audioLevel').size)
+    this.place = kept ?? before
+    const { line } = this.place
     this.endMix(history)
     history.follow(line)
-    line.seen = this.shell.edited.settings
+    if (kept) {
+      kept.owner = edited.owner
+      line.seen = edited.settings
+    }
     history.select(line)
   }
 

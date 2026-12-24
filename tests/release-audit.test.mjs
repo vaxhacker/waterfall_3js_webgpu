@@ -118,6 +118,7 @@ const { outputFiles } = await build({
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
       export { Wf2080Studio } from './src/ui/wf2080-studio'
+      export { difference } from './src/sim/edit-history'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -148,7 +149,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore, difference } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1721,6 +1722,98 @@ test('an open A/B mix keeps apart what presets set through an update and the way
   assert.deepEqual(updated.most, two, 'side A')
   updated.shell.finishMix('cancel'); updated.settle()
   assert.deepEqual(updated.most, two, 'Cancel after an update')
+})
+
+/** The shell with its history, which looks at the scene after every press as the page does. */
+function recorded(made = watching()) {
+  const { shell, lab } = made
+  const said = []
+  lab.stage.scrub = () => {}
+  shell.hint = (text) => said.push(text)
+  shell.edits.look()
+  const press = (act) => {
+    shell.edits.gesture.serial++
+    act(shell)
+    shell.edits.look()
+  }
+  return Object.assign(made, {
+    said, press,
+    tune: (detail) => press(() => shell.change({ detail })),
+    undo: () => press(() => shell.edits.undo()),
+    fade: (position) => press(() => { lab.crossfader.seek(position); shell.syncMix() }),
+    /** The scene on screen, the one that History stands on, and settings of the first. */
+    at: (...keys) => [shell.edited.index, shell.edits.history.line.visit.index, ...keys.map((key) => shell.editable[key])],
+  })
+}
+/** A mix of scenes 30 and 31 from someone else. */
+const linkedMix = (position) => {
+  const { lab, press, fade } = recorded()
+  press((shell) => shell.load(30))
+  press((shell) => shell.openMix(31))
+  fade(position)
+  return lab.json()
+}
+test('Cancel leaves History on the scene that is on screen, also for a mix from a link or an update', () => {
+  const { mist, flow } = m.preset(30)
+  const opened = (position, before = recorded()) => {
+    before.tune({ flow: 9 })
+    before.press((shell) => shell.applyShared(linkedMix(position)))
+    return before
+  }
+  for (const position of [0.4, 0.7]) {
+    const ways = { 'over a scene': opened(position) }
+    // It can be the first thing that a page opens.
+    const first = watching()
+    first.shell.applyShared(linkedMix(position))
+    ways['at the start'] = recorded(first)
+    // The page came back with a mix of its own.
+    const mine = recorded()
+    mine.press((shell) => shell.load(30))
+    mine.press((shell) => shell.openMix(31))
+    mine.fade(position)
+    ways['after an update'] = recorded(returns.update(mine))
+    const edited = recorded(returns.update(mine))
+    edited.tune({ flow: 5 })
+    ways['after an edit and an update'] = recorded(returns.update(edited))
+    // Someone else's scene was on top of it for a while.
+    const back = mine.shell.sharingHost.session()
+    mine.press((shell) => shell.applyShared(loudScene))
+    mine.press(back)
+    ways.Back = mine
+    for (const [way, made] of Object.entries(ways)) {
+      made.press((shell) => shell.finishMix('cancel'))
+      assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], way)
+      made.tune({ mist: 77 })
+      made.undo()
+      assert.deepEqual(made.at('mist', 'flow'), [30, 30, mist, flow], `Undo ${way} takes back the slider alone`)
+    }
+  }
+  // Undo right after Cancel goes to the scene before the link, and all of it.
+  const made = opened(0.4)
+  made.press((shell) => shell.finishMix('cancel'))
+  made.undo()
+  assert.deepEqual(made.at('flow'), [20, 20, 9])
+  assert.equal(difference(made.lab.settings, { ...m.preset(20), flow: 9 }).size, 0)
+  // An edit of side A stays, and is undone by itself.
+  const edited = opened(0.4)
+  edited.tune({ mist: 77 })
+  edited.press((shell) => shell.finishMix('cancel'))
+  const { size } = edited.shell.edits.history
+  assert.deepEqual(edited.at('mist'), [30, 30, 77])
+  edited.undo()
+  assert.deepEqual([edited.shell.edits.history.size, ...edited.at('mist')], [size, 30, 30, mist])
+})
+test('Cancel of a mix made here is no step, whatever was tried in it', () => {
+  const made = recorded()
+  made.tune({ flow: 9 })
+  made.press((shell) => shell.openMix(12))
+  made.tune({ flow: 11 })
+  made.fade(0.8)
+  made.tune({ mist: 77 })
+  const { history } = made.shell.edits
+  const { size } = history
+  made.press((shell) => shell.finishMix('cancel'))
+  assert.deepEqual([history.size, history.line.at, ...made.at('flow')], [size, 1, 20, 20, 9])
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
