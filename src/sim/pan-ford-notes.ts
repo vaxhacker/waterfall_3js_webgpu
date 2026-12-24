@@ -23,7 +23,7 @@ interface Ringing {
  * apart. Both start together, so every note swells alike. `pitch` tunes them
  * all in cents, also while they sound. */
 export function createNotes(
-  { ctx, gain, filter, slowly, track, set }: VoiceNodes, reference: number, pitch: AudioNode, output: AudioNode,
+  { ctx, lead, gain, filter, slowly, track, set }: VoiceNodes, reference: number, pitch: AudioNode, output: AudioNode,
 ) {
   const overtones = ctx.createPeriodicWave(
     new Float32Array(partials.length + 2), Float32Array.from([0, 0, ...partials]), { disableNormalization: true })
@@ -108,7 +108,8 @@ export function createNotes(
       for (const note of [...ringing]) if (note.at > now) note.stop(now)
     },
     quiet() {
-      for (const note of [...ringing]) note.stop(ctx.currentTime)
+      const now = ctx.currentTime
+      for (const note of [...ringing]) note.stop(note.at > now ? now : now + lead)
     },
   }
 }

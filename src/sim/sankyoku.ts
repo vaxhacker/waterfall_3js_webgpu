@@ -37,7 +37,7 @@ function registerPitch(hz: number, steps: number) {
 
 /** One deck, one clock and one stereo destination. Each part can be muted
  * independently while its companions continue the same cycle. */
-export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, destination) => {
+export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter }, destination) => {
   const output = gain(0)
   const limit = ctx.createWaveShaper()
   limit.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.84 * Math.tanh((i / 512 - 1) / 0.84))
@@ -77,9 +77,11 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
 
   function damp(hit: Strike, now: number) {
     if (hit.end <= now) return
-    if (now > hit.at) hit.choke.gain.setTargetAtTime(0, now, 0.0026)
-    hit.end = now
-    for (const source of hit.sources) source.stop(now <= hit.at ? now : now + 0.021)
+    // A pluck still to come never sounds. One that rings needs time to fade.
+    const waits = hit.at >= now, start = waits ? now : Math.max(now, ctx.currentTime + lead)
+    if (!waits) hit.choke.gain.setTargetAtTime(0, start, 0.0026)
+    hit.end = start
+    for (const source of hit.sources) source.stop(waits ? start : start + 0.021)
   }
 
   function silence() {

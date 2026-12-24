@@ -112,12 +112,11 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
 
   function damp(hit: Strike, now: number) {
     if (hit.end <= now) return
-    hit.end = now
-    if (hit.at >= now) hit.source.stop(now)
-    else {
-      hit.gate.gain.setTargetAtTime(0, now, 0.003)
-      hit.source.stop(now + 0.024)
-    }
+    // A stroke still to come never sounds. One that rings needs time to fade.
+    const waits = hit.at >= now, start = waits ? now : Math.max(now, ctx.currentTime + nodes.lead)
+    hit.end = start
+    if (!waits) hit.gate.gain.setTargetAtTime(0, start, 0.003)
+    hit.source.stop(waits ? start : start + 0.024)
   }
   function silence() {
     for (const hit of ringing) damp(hit, ctx.currentTime)

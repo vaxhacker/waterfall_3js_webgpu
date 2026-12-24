@@ -10,7 +10,9 @@ const { outputFiles } = await build({
       export { createChant } from './src/sim/chant'
       export { createDidgeridoo } from './src/sim/didgeridoo'
       export { createPanFord } from './src/sim/pan-ford'
+      export { createSankyoku } from './src/sim/sankyoku'
       export { createSpirit } from './src/sim/spirit'
+      export { createSteelPan } from './src/sim/steel-pan'
       export { createTekher } from './src/sim/tekher'
       export { liveGrains } from './src/sim/live-grains'`,
     resolveDir: process.cwd(),
@@ -111,8 +113,8 @@ test('a part is taken away after its fade, with the lead', t => {
 test('instruments stop after their fade, also where the fade has to wait', async t => {
   for (const names of [['cancelAndHoldAtTime'], []]) {
     browser(t, names)
-    const fades = [], stops = []
-    const param = () => new Proxy({ value: 0, setTargetAtTime: (value, at, slope) => { if (!value) fades.push(at + 4 * slope) } },
+    const fades = [], starts = [], stops = []
+    const param = () => new Proxy({ value: 0, setTargetAtTime: (value, at, slope) => { if (!value) { starts.push(at); fades.push(at + 4 * slope) } } },
       { get: (target, key) => target[key] ?? (() => {}) })
     const node = () => new Proxy({
       connect: to => to, disconnect() {}, start() {}, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
@@ -123,17 +125,20 @@ test('instruments stop after their fade, also where the fade has to wait', async
     const nodes = audioNodes(ctx), s = { ...m.audioDefaults }
     const voices = {
       audioDidgeridoo: m.createDidgeridoo, audioPanFord: m.createPanFord, audioSpirit: m.createSpirit, audioTekher: m.createTekher,
+      audioSteel: m.createSteelPan, audioSankyoku: m.createSankyoku,
       audioChant: (...args) => { const chant = m.createChant(args[0], node(), args[1]); return { update: chant.update, close: chant.stop } },
     }
     for (const [level, create] of Object.entries(voices)) {
       const voice = create(nodes, node())
-      const heard = { ...s, [level]: 80 }
+      const heard = { ...s, [level]: 80, audioSteelHits: 9 }
       voice.update(heard, 0)
-      for (let step = 0; level === 'audioTekher' && step < 16; step++) voice.pulse(heard, step, ctx.currentTime + .01, .1)
+      for (let step = 0; step < 16; step++) voice.pulse?.(heard, step, ctx.currentTime + .01, .1)
+      voice.schedule?.(heard, ctx.currentTime, ctx.currentTime + .9)
       ctx.currentTime += 1
-      fades.length = stops.length = 0
+      fades.length = starts.length = stops.length = 0
       voice.close()
       assert.ok(fades.length && stops.length, `${level} fades and stops`)
+      assert.ok(Math.min(...starts) >= ctx.currentTime + nodes.lead, `${level} fades before the browser hears of it`)
       assert.ok(Math.min(...stops) >= Math.max(...fades), `${level} is cut off ${Math.max(...fades) - Math.min(...stops)} s before its fade ends`)
     }
     const held = [], gone = []
