@@ -416,6 +416,8 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
     along+.03*wander.y+.004*barb.y+.005*(foam.z-.5),age,age+slide.x,soft,
     surgeHeavy(k.kind.x,track,along-g.cascadePhase.y),relief,knots,.0035*crumb.x+.0015*grit.x,streak.xyz,12.8*age/slide.y,dust);
   var s=Surge(0.,.6,1.,1.,vec2f(track,release*12.8*age));
+  // Between billows there is foam too, or an empty lane would show as a box.
+  if(surgeKinds&&k.kind.x==BILLOWS){s.cover=.65*k.kind.y; s.light=.5;}
   // The water that makes a surge. A higher slider needs less of it. Too many
   // small ones would look like scales.
   let least=mix(.66,.45,amount);
