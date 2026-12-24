@@ -70,7 +70,7 @@ export function forksOf(tree: ChristmasTree, at: number, full: number): Fork[] {
     if (!kept) continue
     const shorter = { ...twig, length: twig.length * (.6 + .4 * kept) }
     years(shorter.length, (a, b, left) => {
-      const own = roll(), side = a || !left ? Math.min(1.25, .6 + .28 * left) * (.8 + .4 * roll()) * Math.min(1, Math.max(0, (.35 + .8 * full - own) / .15)) : 0
+      const own = roll(), side = a || !left ? Math.min(1.25, .6 + .28 * left) * (.7 + .3 * full + .3 * full ** 6) * (.8 + .4 * roll()) * Math.min(1, Math.max(0, (.35 + .8 * full - own) / .15)) : 0
       grow(twigPoint(shorter, a), twigPoint(shorter, b), a ? side : .7 * side, left ? 0 : tip, .001 + .0012 * (1 - a), roll(), snowOnTwig(twig))
     })
   }

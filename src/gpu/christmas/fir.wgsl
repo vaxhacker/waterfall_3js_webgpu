@@ -30,7 +30,7 @@ fn xmasBark(at:vec2f)->f32{return sat(1.7*(.62*noise(at*vec2f(150.,34.))+.38*noi
   let out=normalize(v.n);
   let fine=1.-smoothstep(.002,.008,pixel);
   let n=normalize(out-fine*1.3*(vec3f(-out.z,0.,out.x)*slope.x+vec3f(0.,slope.y,0.)));
-  var paint=mix(xmasOwn(XMAS_FIR,5u).rgb*.3,mix(vec3f(.15,.138,.12),xmasOwn(XMAS_FIR,5u).rgb,.35),mix(.6,high,fine));
+  var paint=mix(xmasOwn(XMAS_FIR,5u).rgb*.4,mix(vec3f(.23,.21,.185),xmasOwn(XMAS_FIR,5u).rgb,.3),mix(.6,high,fine));
   // The saw left pale wood at the foot, and the bark chipped at its edge.
   paint=mix(paint,vec3f(.4,.3,.19)*(.8+.3*noise(at*vec2f(600.,60.))),1.-smoothstep(.012,.016,at.y+.012*high));
   var m=xmasPlain(paint,n);
@@ -214,11 +214,16 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   return xmasSunPlace(q.p,u32(v.along.w));
 }
 @fragment fn xmasForkFS(v:XmasForkOut)->ZonePixel{
+  let line=fwidth(v.uv.x);
   if(xmasSunk(v.p)){discard;}
   let look=xmasOwn(XMAS_FIR,1u);
   let wood=v.uv.z==2.;
   let n=normalize(v.n+v.side*v.uv.x*.6);
   var m=xmasPlain(v.paint.rgb,n);
+  // Close up a needle has a groove along its middle, and two pale stripes below.
+  let x=abs(v.uv.x);
+  let stripes=smoothstep(.1,.3,x)*(1.-smoothstep(.55,.75,x));
+  m.paint*=1.+select(1.-smoothstep(.2,.7,line),0.,wood)*select(.5*smoothstep(0.,.4,x)-.4,1.1*stripes-.5,v.uv.z==1.);
   m.open=v.paint.a;
   m.thin=select(look.w,0.,wood);
   m.rough=select(mix(.65,.4,length(v.side)),.8,wood);
