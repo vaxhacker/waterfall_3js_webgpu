@@ -389,9 +389,9 @@ fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   return mix(coast,sequoia,redSequoia());
 }
 // A leaf seen along its flat side would show as a row of dashes. It fades out before.
-fn redSprayCutAt(v:RedSprayOut,bias:f32)->f32{
+fn redSprayFacing(v:RedSprayOut)->f32{
   let across=normalize(cross(dpdx(v.p),dpdy(v.p)));
-  return redLeafEdge(v.uv,v.look.x,bias)+.7*(1.-smoothstep(.05,.17,abs(dot(across,redView(v.p)))));
+  return smoothstep(.05,.17,abs(dot(across,redView(v.p))));
 }
 struct RedSprayDark { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) layer:f32 }
 @vertex fn redSpraySun(s:RedStorey,@builtin(vertex_index) id:u32)->RedSprayDark{
@@ -427,7 +427,7 @@ fn redLeafFace(n:vec3f,p:vec3f)->vec3f{return select(n,redView(p),g.neonPalm.x>0
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
   let bias=redLeafBias(v.look.x);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
-  if(leaf.a<redSprayCutAt(v,bias)){discard;}
+  if(leaf.a<redLeafEdge(v.uv,v.look.x,bias)+.7*(1.-redSprayFacing(v))){discard;}
   let m=redLeafMatter(v,leaf);
   return redPixel(m,v.p,redLeafFace(m.n,v.p),v.pos);
 }
@@ -436,12 +436,13 @@ fn redLeafFace(n:vec3f,p:vec3f)->vec3f{return select(n,redView(p),g.neonPalm.x>0
 @fragment fn redSprayEdgeFS(v:RedSprayOut)->ZonePixel{
   let bias=redLeafBias(v.look.x);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
-  let cut=redSprayCutAt(v,bias);
-  if(leaf.a>=cut||leaf.a<.08||redDrawn()){discard;}
+  let cut=redLeafEdge(v.uv,v.look.x,bias);
+  let facing=redSprayFacing(v);
+  if(leaf.a>=cut+.7*(1.-facing)||leaf.a<.08||redDrawn()){discard;}
   let m=redLeafMatter(v,leaf);
   var pixel=redPixel(m,v.p,redLeafFace(m.n,v.p),v.pos);
   // The fog lies on the picture already, so an edge brings its own share.
-  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*pow(leaf.a/cut,1.5));
+  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*facing*pow(min(1.,leaf.a/cut),1.5));
   return pixel;
 }
 
