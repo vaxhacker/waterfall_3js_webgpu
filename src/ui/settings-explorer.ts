@@ -201,7 +201,14 @@ export class SettingsExplorer extends SettingsPanel {
     this.addEventListener('keydown', (event) => {
       if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) event.stopPropagation()
     })
-    this.addEventListener('focusout', this.letGo)
+  }
+
+  /** The browser does not tell this element when focus moves from one of its
+   * parts to another. Its shadow root hears that too. */
+  protected override createRenderRoot() {
+    const root = super.createRenderRoot()
+    root.addEventListener('focusout', this.letGo)
+    return root
   }
 
   override connectedCallback() {
