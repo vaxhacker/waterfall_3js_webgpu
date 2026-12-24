@@ -428,13 +428,16 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
   private math = false
   /** What the open windows were given last, while they are out of sight. */
   private held: WindowView | undefined
+  /** The person asked for less motion. */
+  readonly calm = matchMedia('(prefers-reduced-motion: reduce)')
+
+  // Topics with a file of their own. They reach each other through the shell.
   readonly owners = new SceneOwners(this.lab, () => this.tours.shared)
   readonly edits = new EditHistoryController(this)
   readonly probe = new ProbeController(this)
   readonly windows = new WindowController(this)
   private readonly jumps = new JumpController(this)
   readonly mix = new MixController(this)
-  readonly calm = matchMedia('(prefers-reduced-motion: reduce)')
   readonly tours = new TourController(this)
   private get tour() {
     return this.tours.player
@@ -485,7 +488,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     lab.invalidate()
     this.requestUpdate()
   }
-  // For the probe, which needs the picture to itself.
+
+  // For the probe, which needs the picture to itself
   get covered() {
     return !!this.popup || this.hiddenUI || this.tours.presenting
   }
@@ -498,6 +502,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     this.popup = null
     this.updateLayout()
   }
+
   /** The button last pressed with a pointer. Any key turns :focus-visible on
    * in Chrome, so that cannot tell a clicked button from one reached by Tab. */
   private clicked: EventTarget | undefined
@@ -876,7 +881,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     this.popup = null
     this.updateLayout()
   }
-  // What an app in its window is given and asks for.
+
+  // What an app in its window is given and asks for
   private get sceneOwner() {
     return this.owners.current
   }
@@ -935,7 +941,8 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     if (id === 'widget') this.score.hideWidget()
     else this.windows.toggle(id, false)
   }
-  // For the windows.
+
+  // For the windows
   showControls() {
     this.menu(null)
     this.hiddenUI = false
@@ -950,6 +957,7 @@ export class CascadeLab extends LitElement implements HistoryShell, ProbeShell, 
     const button = id === 'speed' ? '.speed button' : `[data-editor="${id}"]`
     this.renderRoot.querySelector<HTMLButtonElement>(button)?.focus({ preventScroll: true })
   }
+
   /** Use the same scene load as the library. Include any selected sun height
    * in the scene Explorer remembers. On a phone, fold the book to show it. */
   private visitScene = (event: CustomEvent<SceneVisit>) => {

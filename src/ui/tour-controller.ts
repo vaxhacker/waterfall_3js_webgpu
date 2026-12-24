@@ -13,7 +13,13 @@ import { joinTours, randomTour } from '../sim/next-tour'
 import { RandomScenes } from '../sim/random-scene'
 import { keepBlend, preset, presets, type Settings } from '../sim/settings'
 import { ShotPath } from '../sim/shot'
-import { defaultSlides, isBlend, type SlideOptions, SlideTrack } from '../sim/slides'
+import {
+  defaultSlides,
+  isBlend,
+  type SlideFrame,
+  type SlideOptions,
+  SlideTrack,
+} from '../sim/slides'
 import { positionShot } from '../sim/tour-scrub'
 import {
   type Cue,
@@ -282,17 +288,11 @@ export class TourController {
   readonly jumpTo = (position: number, offset?: number) => {
     const { player, shell } = this
     const { lab } = shell
-    if (
-      !player ||
-      !(offset === undefined ? player.seek(position) : player.playAt(position, offset))
-    )
-      return
+    if (!player) return
+    const there = offset === undefined ? player.seek(position) : player.playAt(position, offset)
+    if (!there) return
     this.track.reset()
-    this.upcoming = undefined
-    this.loading = undefined
-    this.landing = undefined
-    this.ahead = 0
-    this.shown = undefined
+    this.forgetWay()
     present(shell.canvas)
     shell.owners.next(player.tour.shared)
     lab.index = sceneIndex(player.current.scene)
@@ -333,6 +333,14 @@ export class TourController {
     player.seek(length - 1)
     player.depart()
     this.jumpTo(0)
+  }
+  /** Whatever was still to come is off. */
+  private forgetWay() {
+    this.upcoming = undefined
+    this.loading = undefined
+    this.landing = undefined
+    this.ahead = 0
+    this.shown = undefined
   }
   private skip(by: 1 | -1) {
     this.ahead += by
@@ -469,15 +477,11 @@ export class TourController {
       this.macrosWait = false
       if (this.presenting) this.exitPresentation()
     }
-    this.morphOptions = undefined
-    this.loading = undefined
-    this.afterMorph = undefined
-    this.landing = undefined
-    this.ahead = 0
-    this.shown = undefined
+    this.forgetWay()
     this.destination = null
     this.arrival = undefined
-    this.upcoming = undefined
+    this.afterMorph = undefined
+    this.morphOptions = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
     if (this.track.active) owners.loaded.set(owners.single, keepBlend(lab.settings))
     if (shared) owners.single.shared = true
@@ -490,107 +494,49 @@ export class TourController {
     if (ends) edits.look()
   }
 
-  private advanceShot({ shot, hold }: Cue, start: number, end: number) {
-    const { lab } = this.shell
-    if (shot && hold > 0)
-      this.shotPath.advance(lab.camera, lab.settings, shot, start / hold, end / hold)
-  }
-  /** Before every picture. An A/B mix, a tour and a morph never run at once. */
+  // Before every picture
+  /** Take one step. An A/B mix never runs together with a tour or a morph. */
   readonly advance = (dt: number, seeking = false) => {
-    const { shell } = this
+    const { player, shell } = this
     const { lab } = shell
-    const mix = lab.crossfader
-    if (mix) return void shell.mix.advance(mix, dt)
-    if (this.player) this.lookAhead(this.player)
-    if (
-      (!this.player && this.destination === null) ||
-      (!seeking && lab.sim.paused) ||
-      shell.interrupted
-    ) {
-      this.player?.disarm()
+    if (lab.crossfader) return void shell.mix.advance(lab.crossfader, dt)
+    if (player) this.lookAhead(player)
+
+    const idle = !player && this.destination === null
+    if (idle || (!seeking && lab.sim.paused) || shell.interrupted) {
+      player?.disarm()
       return
     }
-    const manual = this.destination !== null
     // Keep the outgoing world running while a cold destination loads.
     if (this.loading?.()) return
     this.loading = undefined
-    const next = this.player?.next
+
     const elapsed = Math.min(dt, 0.2)
-    const chain = lab.chain
-    const attack = chain.mode && chain.mode !== 'Water' ? chain.accent : undefined
-    if (this.player && !this.player.held && !this.player.departing) {
-      const start = this.player.elapsedHold
-      this.advanceShot(this.player.current, start, start + elapsed)
-    }
-    const playing = this.player?.tour
-    const transitionTime = this.player ? this.player.tick(elapsed, attack) : elapsed
-    if (this.player && playing !== this.player.tour) {
-      // The tour that waited takes over. Chosen late, it can still be loading:
-      // the scene on screen runs on, and the way in starts when it is there.
-      if (!playing?.loop) shell.achievements.did('tour-end')
-      this.loading = landscapes.request(this.cueSound(this.player.current))
-      if (this.loading) {
-        this.player.enter(this.player.exit)
-        return
-      }
-    }
-    if (transitionTime === undefined) {
-      if (this.player && next) {
-        const display = lab.settings
-        const plan = this.upcoming
-        if (
-          plan?.cue !== next ||
-          plan.settings.quality !== display.quality ||
-          plan.settings.hdr !== display.hdr ||
-          plan.settings.size !== display.size ||
-          plan.sound !== lab.audio.enabled ||
-          (lab.audio.enabled && plan.settings.audioLevel !== display.audioLevel)
-        )
-          this.upcoming = { cue: next, settings: this.cueSound(next), sound: lab.audio.enabled }
-        const remaining = this.player.holdRemaining
-        lab.stage.prepare(
-          this.upcoming!.settings,
-          isBlend(this.player.exit.mode),
-          remaining,
-          elapsed,
-          display,
-          this.player.exit.waterReveal,
-        )
-      }
+    const next = player?.next
+    const time = player ? this.passTime(player, elapsed) : elapsed
+    if (this.loading) return
+    if (time === undefined) {
+      if (player && next) this.prepare(player, next, elapsed)
       return
     }
-    if (this.player && !next) {
+    if (player && !next) {
       shell.achievements.did('tour-end')
       this.reset()
       shell.requestUpdate()
       return
     }
-    const morphOptions = this.morphOptions ?? this.options
-    const options: SlideOptions = manual
-      ? {
-          ...morphOptions,
-          hold: 0,
-          mode:
-            this.morphOptions?.mode ??
-            (isBlend(morphOptions.mode) ? morphOptions.mode : 'Cascade morph'),
-        }
-      : this.player
-        ? { ...this.player.exit, hold: 0 }
-        : this.options
-    if (manual && options.out + options.in === 0) {
-      options.in = options.out = 0.75
-    }
+
     // An immediate exit has no dwell in which to build its destination.
     // Use the preceding transition, including the wrap of a looping tour.
-    if (this.player && !this.track.active && next?.hold === 0 && !this.ahead) {
-      const after = this.player.later(2)
+    if (player && !this.track.active && next?.hold === 0 && !this.ahead) {
+      const after = player.later(2)
       if (after) landscapes.prefetch(this.cueSound(after))
     }
     const frame = this.track.advance(
-      transitionTime,
+      time,
       lab.index,
       lab.settings,
-      options,
+      this.transition,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       next && !this.track.active
         ? this.upcoming?.cue === next
@@ -599,55 +545,120 @@ export class TourController {
         : this.arrival?.settings,
     )
     if (!frame) return
+    this.show(frame)
+    shell.requestUpdate()
+    return frame
+  }
+  /** Let a tour run on. Returns the time to spend on a transition, if one is due. */
+  private passTime(player: TourPlayer, elapsed: number) {
+    const { achievements, lab } = this.shell
+    if (!player.held && !player.departing) {
+      const start = player.elapsedHold
+      this.advanceShot(player.current, start, start + elapsed)
+    }
+    const { chain } = lab
+    const attack = chain.mode && chain.mode !== 'Water' ? chain.accent : undefined
+    const playing = player.tour
+    const time = player.tick(elapsed, attack)
+    if (player.tour === playing) return time
+
+    // The tour that waited takes over. Chosen late, it can still be loading:
+    // the scene on screen runs on, and the way in starts when it is there.
+    if (!playing.loop) achievements.did('tour-end')
+    this.loading = landscapes.request(this.cueSound(player.current))
+    if (this.loading) player.enter(player.exit)
+    return time
+  }
+  private advanceShot({ shot, hold }: Cue, start: number, end: number) {
+    const { lab } = this.shell
+    if (shot && hold > 0)
+      this.shotPath.advance(lab.camera, lab.settings, shot, start / hold, end / hold)
+  }
+  /** Get the next stop ready while this one holds. */
+  private prepare(player: TourPlayer, next: Cue, elapsed: number) {
+    const { audio, settings, stage } = this.shell.lab
+    let plan = this.upcoming
+    if (
+      plan?.cue !== next ||
+      plan.settings.quality !== settings.quality ||
+      plan.settings.hdr !== settings.hdr ||
+      plan.settings.size !== settings.size ||
+      plan.sound !== audio.enabled ||
+      (audio.enabled && plan.settings.audioLevel !== settings.audioLevel)
+    )
+      this.upcoming = plan = { cue: next, settings: this.cueSound(next), sound: audio.enabled }
+    const { mode, waterReveal } = player.exit
+    const left = player.holdRemaining
+    stage.prepare(plan.settings, isBlend(mode), left, elapsed, settings, waterReveal)
+  }
+  /** How the transition looks. A morph takes what was chosen for it. */
+  private get transition(): SlideOptions {
+    if (this.destination === null)
+      return this.player ? { ...this.player.exit, hold: 0 } : this.options
+    const chosen = this.morphOptions ?? this.options
+    const blend = isBlend(chosen.mode) ? chosen.mode : 'Cascade morph'
+    const options = { ...chosen, hold: 0, mode: this.morphOptions?.mode ?? blend }
+    if (options.out + options.in === 0) options.in = options.out = 0.75
+    return options
+  }
+  /** Put a picture of the transition on screen, and go on from there if it was the last. */
+  private show(frame: SlideFrame) {
+    const { canvas, lab } = this.shell
     lab.index = frame.index
     lab.audio.transition(lab.settings, frame)
     lab.settings = frame.settings
     // The next stop may have been prepared before the sound came on.
     lab.holdVolume()
     lab.stage.transition(frame)
-    const passed = !frame.complete && this.ahead && this.player?.later(1 + this.ahead)
-    if (passed) {
-      this.track.hurry()
-      // Build the scene the presses lead to while this one lands. A phone
-      // caches one landscape, so wait until this transition has used its own.
-      if (!this.requested && (isBlend(frame.mode) || frame.incoming)) {
-        this.requested = true
-        landscapes.request(this.cueSound(passed))
-      }
-    }
-    let onward: number | undefined
-    if (frame.complete) {
-      shell.owners.next(this.player?.tour.shared)
-      this.destination = null
-      this.upcoming = undefined
-      if (this.arrival) {
-        const { loaded, shared, edited } = this.arrival
-        Object.assign(shell.owners.single, { shared, edited })
-        shell.owners.loaded.set(shell.owners.single, loaded)
-        this.arrival = undefined
-        shell.edits.arrived()
-      }
-      if (this.player) {
-        this.player.advance()
-        this.shown = undefined
-        // The first fraction of this hold can fall inside the callback
-        // that completed the previous transition.
-        this.advanceShot(this.player.current, 0, this.player.elapsedHold)
-        if (this.ahead) this.leaveFor(this.player.position + this.ahead)
-        this.ahead = 0
-      } else onward = this.afterMorph
-      this.afterMorph = undefined
-    }
+    if (!frame.complete && this.ahead) this.hurryOn(frame)
+    const onward = frame.complete ? this.arrive() : undefined
     if (frame.swap) lab.invalidate()
-    present(shell.canvas, frame)
+    present(canvas, frame)
+
     const { landing } = this
     if (frame.complete && landing) {
       this.landing = undefined
       landing()
     } else if (onward !== undefined && onward !== frame.index)
       this.morphTo(onward, this.morphOptions)
-    shell.requestUpdate()
-    return frame
+  }
+  /** Next was pressed again while this transition ran. */
+  private hurryOn(frame: SlideFrame) {
+    const passed = this.player?.later(1 + this.ahead)
+    if (!passed) return
+    this.track.hurry()
+    // Build the scene the presses lead to while this one lands. A phone
+    // caches one landscape, so wait until this transition has used its own.
+    if (this.requested || !(isBlend(frame.mode) || frame.incoming)) return
+    this.requested = true
+    landscapes.request(this.cueSound(passed))
+  }
+  /** The transition is over. Returns the scene to morph to next, if one was asked for. */
+  private arrive() {
+    const { player, shell } = this
+    const { edits, owners } = shell
+    const onward = player ? undefined : this.afterMorph
+    owners.next(player?.tour.shared)
+    this.destination = null
+    this.afterMorph = undefined
+    this.upcoming = undefined
+    if (this.arrival) {
+      const { loaded, shared, edited } = this.arrival
+      Object.assign(owners.single, { shared, edited })
+      owners.loaded.set(owners.single, loaded)
+      this.arrival = undefined
+      edits.arrived()
+    }
+    if (player) {
+      player.advance()
+      this.shown = undefined
+      // The first fraction of this hold can fall inside the callback
+      // that completed the previous transition.
+      this.advanceShot(player.current, 0, player.elapsedHold)
+      if (this.ahead) this.leaveFor(player.position + this.ahead)
+      this.ahead = 0
+    }
+    return onward
   }
 
   // Over a reload
