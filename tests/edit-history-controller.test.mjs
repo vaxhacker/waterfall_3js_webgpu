@@ -270,3 +270,24 @@ test('checking a step changes nothing in it', () => {
     assert.ok(JSON.stringify(validateSettings(scene)) === JSON.stringify(scene), presets[index].name)
   })
 })
+
+test('Undo stops a tour that has yet to show its first scene, and keeps the edit before it', () => {
+  const shell = new Shell()
+  const { edits } = shell
+  // As in main.ts, what a tour leaves on screen is recorded when it ends.
+  shell.halt = () => { shell.put({ moving: undefined }); edits.look() }
+  const edit = (change) => { shell.put({ settings: applyPatch(shell.scene.settings, change) }); edits.look() }
+  const start = () => { shell.put({ moving: 'tour' }); edits.look() }
+  edits.look()
+  edit({ mist: 71 })
+  const { at } = edits.history.line
+  start()
+  assert.equal(edits.undo(), 'Stopped the tour')
+  assert.deepEqual([edits.history.line.at, shell.scene.settings.mist, shell.scene.moving], [at, 71, undefined])
+
+  // Once a scene of the tour is there, Undo goes back to the one before.
+  start()
+  shell.put({ index: 3, settings: preset(3), owner: {} })
+  edits.undo()
+  assert.deepEqual([edits.history.line.at, shell.scene.index, shell.scene.settings.mist], [at, 0, 71])
+})
