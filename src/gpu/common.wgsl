@@ -647,20 +647,28 @@ fn gradeTarget(c:vec3f,grade:vec4f)->vec3f{
  return mix(c,painted,grade.w);
 }
 // Christmas trees glow over their whole height. The nearest part of the glow
-// lights the ground, and its reflection the water.
+// lights what is around them for a few meters, and smooth things mirror all of it.
 fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
+  let ray=reflect(-view,n);
+  let level=dot(ray.xz,ray.xz)+1e-5;
+  let mirror=(1.-rough)*(1.-rough)*(.05+.95*pow(1.-sat(dot(n,view)),5.));
+  // Light goes into clear water and glass and mostly stays there.
+  let paint=albedo*(.2+.8*smoothstep(.12,.4,rough));
   var sum=vec3f(0.);
   for(var i=0u;i<7u;i++){
     let foot=g.treeLamps[2u*i];
     if(foot.w<=0.){continue;}
     let lamp=g.treeLamps[2u*i+1u];
-    let at=vec3f(foot.x,clamp(p.y+.5*lamp.w,foot.y,foot.y+foot.w),foot.z);
-    let d=warp(at)-p;
-    let distance2=dot(d,d)+lamp.w*lamp.w;
-    let dir=normalize(d+vec3f(0.,.0001,0.));
-    let halfDir=normalize(dir+view+vec3f(0.,.00001,0.));
-    let spec=pow(sat(dot(n,halfDir)),mix(90.,4.,sat(rough+.3)))*(1.-rough)*.3;
-    sum+=lamp.rgb/distance2*(albedo*(.06+sat(dot(n,dir)))+spec);
+    let d=warp(vec3f(foot.x,clamp(p.y+.8*lamp.w,foot.y,foot.y+foot.w),foot.z))-p;
+    let far=length(d);
+    let gap=max(0.,far-lamp.w);
+    let near=1./((.4+gap*gap)*(1.+.08*gap*gap));
+    // How high the mirrored ray passes the tree, and how far beside its middle.
+    let along=max(0.,dot(d.xz,ray.xz))/level;
+    let up=(p.y+ray.y*along-foot.y)/foot.w;
+    let miss=distance(d.xz,ray.xz*along)/(lamp.w*max(.3,1.3-up)+.5*rough*far);
+    let image=exp(-2.5*miss*miss)*smoothstep(-.35,.05,up)*smoothstep(1.3,.7,up);
+    sum+=lamp.rgb*(paint*near*(.1+.9*sat(.25+.75*dot(n,d)/max(.001,far)))+mirror*image*2.4/foot.w);
   }
   return sum;
 }
