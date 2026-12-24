@@ -3,7 +3,7 @@ import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
 import { SpherePass } from './suspended'
 import { macroAmount } from '../sim/close-focus'
-import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
+import { activeFilter, activeProfile, glassUniforms } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
@@ -41,12 +41,14 @@ import { textureUniforms } from '../sim/textures'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
-import { precipitationCount, surfaceWater } from '../sim/weather-input'
-import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
+import { precipitationCount } from '../sim/weather-input'
+import { riverVelocity, riverSurface, riverFlow, focalLength, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan } from './pipelines'
-import { at, globalsLength, globalsRoom } from './globals'
+import { at, globalsLength } from './globals'
+import { PackedGlobals } from './globals-packing'
+import { writers } from './globals-writers'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -65,19 +67,10 @@ import {
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
-import { PIT } from '../sim/hearth'
 import {
-  textureIds,
-  regions,
   authoredSettings,
   draftFrame,
-  weatherTypes,
-  beds,
   detail,
-  liquids,
-  models,
-  skies,
-  spaces,
   type Settings,
 } from '../sim/settings'
 import { landscapes } from './cache'
@@ -134,7 +127,7 @@ import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
-import { jetReach, nappeUniforms } from '../sim/nappe'
+import { nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
 import { plainSurges } from '../sim/surge-kinds'
 import { MistVolume, mistActive } from './mist'
@@ -355,7 +348,8 @@ export class Renderer {
   private readonly light = new Matrix4()
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
-  private readonly frameData = new Float32Array(globalsRoom)
+  private readonly packed = new PackedGlobals(writers)
+  private readonly frameData = this.packed.numbers
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   private fireMap?: FireMap
@@ -1531,129 +1525,79 @@ export class Renderer {
     if (planted) this.branches ??= new BranchDraw()
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
+    this.packed.write({
+      s,
+      sim,
+      camera,
+      clock,
+      terrain: this.terrain,
+      dt,
+
+      fullWidth,
+      fullHeight,
+      scaleX,
+      scaleY,
+      dx,
+      dy,
+      stride,
+      samples: film?.plan.samples ?? 1,
+      q,
+      miniature: this.miniature,
+      extended: displayFormat === FLOAT,
+      mirrorMode: batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
+      inspecting,
+
+      waveCells: grid.n,
+      meshSize,
+      birdLevel,
+      leafEdges,
+      loadedMaps: stream?.mask ?? 0xffffff,
+      reliefLayers,
+      patternSide: this.patterns?.side ?? 0,
+      scannedHemp: !!fans,
+
+      light,
+      sun,
+      sunScreen,
+      orbit,
+      moonBounce,
+      moonBeam,
+      moonGain,
+      lightning,
+
+      discharge,
+      shape,
+      transit,
+      impact: this.impact,
+      strikes,
+      pond: habitat,
+      misty,
+      surging: look === 'Surge',
+
+      roots: this.roots,
+      shoots: branches?.frame ?? bareBranches,
+      heat,
+      forge: forgeData,
+      skyPort: cityService,
+      checker,
+      spheres: sphereCasts,
+      capture: origin,
+
+      filmWet,
+      printContrast,
+      halation,
+      stockAmount,
+      optics,
+      sends,
+      dyed: !!this.dyeAtlas,
+
+      mix,
+      effect,
+      reveal: layer?.source === false ? layer : undefined,
+    })
     {
+      // What globals-writers.ts does not write yet.
       const values = [
-        ...camera.vp.elements,
-        ...camera.inverse.elements,
-        ...light.elements,
-        ...camera.camera.position.toArray(),
-        sim.time + exposureStep,
-        ...sun.toArray(),
-        lensExposure(s),
-        discharge,
-        Math.log10(1 + s.viscosity),
-        s.tension,
-        s.ior,
-        s.ripple / 100,
-        s.travel,
-        s.normal / 100,
-        s.reflection / 100,
-        ...liquids[s.liquid].tint,
-        s.absorption,
-        beds.indexOf(s.bed),
-        skies.indexOf(s.sky),
-        spaces.indexOf(s.space),
-        Object.keys(liquids).indexOf(s.liquid),
-        s.vibrance / 100,
-        s.bloom / 100,
-        s.shafts / 100,
-        s.mist / 100,
-        s.gravity,
-        s.wind,
-        fallTime(s),
-        s.warp,
-        grid.n,
-        meshSize,
-        0,
-        +s.shadows,
-        s.wetness / 100,
-        s.foam / 100,
-        s.spray / 100,
-        +s.trace,
-        +s.aa,
-        +s.ao,
-        models.indexOf(s.model),
-        q,
-        fullWidth,
-        fullHeight,
-        sunScreen.z > 1 ? 9 : (sunScreen.x * 0.5 + 0.5 - dx) / scaleX,
-        (0.5 - sunScreen.y * 0.5 - dy) / scaleY,
-        textureIds.indexOf(s.look),
-        (s.grain / 100) * filmWet,
-        s.textureScale,
-        regions.indexOf(s.region),
-        s.fluidity,
-        s.lip,
-        jetReach(s, discharge),
-        s.breakup,
-        s.attack,
-        s.hold,
-        s.decay,
-        s.pulse / 100,
-        s.beads,
-        s.stretch,
-        s.variance / 100,
-        orbit?.sunlight ?? s.sunlight,
-        s.freeze / 100,
-        s.icicles,
-        s.frost / 100,
-        s.translucency / 100,
-        weatherTypes.indexOf(s.weather),
-        s.rain / 100,
-        s.slant,
-        s.fallSpeed,
-        s.flakes,
-        s.fluff / 100,
-        surfaceWater(s, sim.airMotion.moisture),
-        s.leafFall / 100,
-        s.shrubs / 100,
-        s.grass / 100,
-        s.hemp / 100,
-        s.sway,
-        s.hempHeight,
-        s.hempLeaf,
-        s.autumn / 100,
-        +s.foliage,
-        s.waveK,
-        s.phase,
-        s.harmonic,
-        s.chaos,
-        s.fire ? sim.quench.burn * s.firePower : 0,
-        s.flame,
-        s.warmth,
-        s.flicker / 100,
-        s.embers / 100,
-        s.smoke / 100,
-        s.steam / 100,
-        s.fire ? sim.quench.burn : 0,
-        sim.hearth.tip.x + dt * sim.hearth.velocity.x,
-        sim.hearth.tip.y + dt * sim.hearth.velocity.y,
-        sim.hearth.tip.z + dt * sim.hearth.velocity.z,
-        sim.hearth.heat,
-        ...sim.hearth.steamAt.toArray(),
-        sim.hearth.steam,
-        focusDistance(s, sim.time, s.followFocus ? camera.targetDistance : undefined),
-        s.aperture / 100,
-        +s.bars,
-        +s.inverted,
-        ...PIT.toArray(),
-        +(s.fire || sim.hearth.state !== 'Ready'),
-        +(sim.hearth.state === 'Floating'),
-        s.roll,
-        +(displayFormat === FLOAT),
-        s.highlights,
-        s.breeze,
-        (s.bearing * Math.PI) / 180,
-        s.gust,
-        s.gustPeriod,
-        s.flutter,
-        s.windScale,
-        s.fernFlex,
-        s.grassFlex,
-        s.hempFlex,
-        s.leafSpeed,
-        s.twirl,
-        s.swirl,
         s.pi / Math.PI,
         s.folds,
         s.rate,
@@ -2028,7 +1972,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values)
+      u.set(values, at.cycle)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)

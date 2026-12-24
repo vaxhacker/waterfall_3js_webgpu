@@ -324,17 +324,16 @@ export const globals = {
     impactSpan: 'vec4f', // half the width of the landing, bend at Horseshoe, Victoria and Multnomah
     impactAxis: 'vec4f', // xz along the landing, its depth, reach of the jet
   },
-  greatMoon: {
+  skyVeils: {
+    // A great moon
     lunarDisc: 'vec4f', // radius, azimuth, altitude, phase
     lunarLight: 'vec4f', // hue, power, halo, spill
     lunarFace: 'vec4f', // roll, relief, ashen light, cloud
-  },
-  veil: {
+    // Curtains of light
     veilSky: 'vec4f', // density, bearing, height, span
     veilFold: 'vec4f', // sag, billow, folds, speed
     veilLight: 'vec4f', // hue, glow, fringe, haze
-  },
-  shards: {
+    // Shards that float
     shardField: 'vec4f', // count, xyz
     shardShape: 'vec4f', // length, width, tilt, variation
     shardOrbit: 'vec4f', // radius, spread, angle, speed
@@ -479,14 +478,14 @@ export const globals = {
     coiling: 'vec4f', // fold, coils, beads, gloss
     sugar: 'vec4f', // light, air, spray, share of syrup in the mix
   },
-  crest: {
+  whitewater: {
+    // The brink and the falling sheet
     brinkLight: 'vec4f', // roll, clarity, refraction, glint
     breakup: 'vec4f', // thickness, chunks, lace, grain
     breakupFlow: 'vec4f', // roll, bells, scatter, scale
     raft: 'vec4f', // drift, curl and raft of the foam, surge at the impact
     rebound: 'vec4f', // lift and reach of the toe, grain of the spray, density of the plume
-  },
-  foam: {
+    // Foam on the pool
     bubbleFeed: 'vec4f', // feed, drainage, breaks, renewal
     bubbleCell: 'vec4f', // size, spread, growth, stretch
     bubbleRaft: 'vec4f', // lace, clusters, shear, coasting
