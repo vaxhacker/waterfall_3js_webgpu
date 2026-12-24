@@ -82,6 +82,17 @@ export class Surges {
         if (flown > 0) list.push([across / 100, flown, size, Math.abs(round * 31 + i * 97 + 53) % 512])
       }
     })
-    return list.sort((a, b) => b[1] - a[1]).slice(-Surges.most)
+    list.sort((a, b) => b[1] - a[1]).splice(0, list.length - Surges.most)
+    this.fadeOldest(list, s, own, last)
+    return list
+  }
+  /** The next push of the pattern takes the place of the oldest. On tall falls
+   * that one may still be in sight, so it dwindles before it goes. */
+  private fadeOldest(list: Flying[], s: Settings, own: number, last: number) {
+    const [oldest] = list
+    if (!oldest || list.length < Surges.most) return
+    const waits = patternPushes(s.surgePattern).map(({ moment }) => Math.ceil(this.turn - moment / 100) - this.turn + moment / 100)
+    const next = Math.min(...waits) * s.surgeRound / own
+    if (oldest[1] + next < last) oldest[2] *= Math.max(.01, Math.min(1, next / Math.min(.35, list.at(-1)![1] + next)))
   }
 }
