@@ -144,7 +144,7 @@ function controller() {
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
   lab.beforeRender = shell.advanceTour
-  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, matches: () => true, syncTerrain() {} }
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
   lab.pacer.allow = () => true
@@ -169,6 +169,36 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   tune({ region: 'Pyramids' })
   tune({ riverEnabled: true })
   assert.equal(sent.length, 5)
+})
+
+test('the effects of the other scenes are prepared in turn, the slow ones first, but not while a device is measured, on a phone or in software', async () => {
+  const look = async (change) => {
+    const { lab } = controller()
+    const asked = []
+    let finish
+    lab.stage.renderer.compileAhead = (settings) => {
+      asked.push(settings.rockSpray > 0 || settings.realLight > 0 || settings.realSurges > 0)
+      if (asked.length === 3) return new Promise((resolve) => { finish = resolve })
+    }
+    lab.fit = { useGovernor: true }
+    change?.(lab)
+    // Each frame spends a millisecond at most, so a slow one looks at fewer scenes.
+    const walk = () => { for (let i = 0; i < 2000 && lab.ahead?.scenes.length !== 0; i++) lab.lookAhead() }
+    walk()
+    const first = asked.length
+    finish?.()
+    await Promise.resolve()
+    walk()
+    if (asked.length) assert.ok(asked[0] && asked.lastIndexOf(true) < asked.length / 4)
+    return [first, asked.length]
+  }
+  // The third scene is asked again once its effect has compiled.
+  assert.deepEqual(await look(), [3, m.presets.length + 1])
+  for (const change of [
+    (lab) => { lab.fit = { useGovernor: false } },
+    (lab) => { lab.pacer.software = true },
+    (lab) => { lab.handheld = true },
+  ]) assert.deepEqual(await look(change), [0, 0])
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
@@ -2421,6 +2451,44 @@ test('Auto fit keeps the full picture on a slow screen while the GPU is idle', a
     if (gpuMs === 4) assert.deepEqual([lab.fit.level, lab.governor.scale], [level, 1], `${hz} Hz`)
     else assert.ok(lab.fit.level < level, 'a busy GPU still gets a lighter picture')
   }
+})
+
+test('slow frames beside an effect being prepared leave the picture alone, and a struggling scene prepares none', async () => {
+  const { lab } = controller()
+  lab.adapterLabel = 'nvidia'
+  lab.spatial = { prepare() {}, clear() {} }
+  const jobs = []
+  lab.stage.renderer.compileAhead = () => new Promise((resolve) => jobs.push(resolve))
+  lab.recheck()
+  let now = performance.now()
+  const play = async (hz, seconds) => {
+    for (let frame = 0; frame < seconds * hz; frame++) {
+      lab.pacer.measure(1000 / hz)
+      now += 1000 / hz
+      lab.animate(now)
+      await undefined
+    }
+  }
+  const size = () => [lab.fit.level, lab.governor.scale]
+  await play(60, 20)
+  assert.equal(jobs.length, 1)
+  const before = size()
+  for (const hz of [40, 20, 12]) await play(hz, 4)
+  assert.deepEqual(size(), before)
+  assert.equal(jobs.length, 1, 'one at a time')
+  jobs[0]()
+  await play(30, 0.7)
+  assert.deepEqual(size(), before, 'the end of the effect is not held against the scene')
+  await play(30, 5)
+  assert.notDeepEqual(size(), before, 'a scene that is slow by itself still gets a lighter picture')
+  assert.equal(jobs.length, 1)
+  await play(60, 30)
+  assert.equal(jobs.length, 2)
+  // Another scene is measured whatever compiles.
+  const other = size()
+  lab.index = 1
+  await play(30, 5)
+  assert.notDeepEqual(size(), other)
 })
 
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {

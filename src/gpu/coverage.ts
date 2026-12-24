@@ -43,6 +43,9 @@ export class CoveragePipelines {
   private readonly queued = new Set<Promise<unknown>>()
   private needed: Set<Promise<unknown>> | undefined
   private turn: Promise<unknown> | undefined
+  // Set only while looking ahead: how many more effects may start.
+  private spare: number | undefined
+  private readonly begun = new Set<string>()
   constructor(private readonly device: GPUDevice) {}
   /** From here on, compile one pipeline after another, for a phone's memory. */
   takeTurns() {
@@ -80,6 +83,26 @@ export class CoveragePipelines {
     }
     return needed.size ? Promise.allSettled(needed) : undefined
   }
+  /** Start one effect of a scene that nobody has asked for yet. Resolves when
+   * it has compiled. Gives nothing once the scene has all it needs. One that
+   * failed is not tried again, and phones do not look ahead. */
+  lookAhead(hints: () => void) {
+    if (this.turn) return
+    this.spare = 1
+    try {
+      return this.gather(hints)
+    } finally {
+      this.spare = undefined
+    }
+  }
+  /** Whether a missing effect may start to compile now. */
+  mayStart(key: string) {
+    if (this.spare === undefined) return true
+    if (!this.spare || this.begun.has(key)) return false
+    this.begun.add(key)
+    this.spare--
+    return true
+  }
   /** Wait for every hint, and for those queued meanwhile. A pipeline that
    * failed is built when it is drawn. */
   async settled() {
@@ -97,7 +120,8 @@ export class CoveragePipelines {
   warm(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants
     const pending = this.pending[+shaped]!
-    if (cache.has(original)) return
+    // Few scenes use zones, so looking ahead leaves their masks alone.
+    if (cache.has(original) || this.spare !== undefined) return
     let job = pending.get(original)
     if (!job) {
       job = this.compile(this.descriptor(original, shaped)).then(

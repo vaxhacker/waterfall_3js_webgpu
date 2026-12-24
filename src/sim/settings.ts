@@ -4090,6 +4090,18 @@ export function preset(index: number, current: Settings = defaults): Settings {
   return populatePreset({ ...defaults }, index, current)
 }
 
+const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
+/** Every scene, in the order to prepare its effects. Falls that strike rock or
+ * follow a real one take seconds, so their scenes come first. */
+export function preparationOrder(from: number) {
+  const scenes = presets.map((_, i) => (from + i) % presets.length)
+  const slow = scenes.filter((i) => {
+    const options = presets[i]!.options
+    return slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0)
+  })
+  return [...new Set([...slow, ...scenes])]
+}
+
 export function resolution(size: Settings['size'], width: number, height: number, limit: number) {
   const target = [0, 1920, 3840, 7680, 15360][sizes.indexOf(size)] ?? 0
   const longest = Math.max(width, height, 1)

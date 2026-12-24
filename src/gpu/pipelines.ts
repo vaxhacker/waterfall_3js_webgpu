@@ -386,6 +386,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     }
     let pending = compiling.get(key)
     if (!pending) {
+      if (!variants.mayStart(key)) return
       const spec = make()
       pending = variants.compile(spec).then(
         (result) => {
@@ -561,6 +562,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
     gather: (hints: () => void) => variants.gather(hints),
+    lookAhead: (hints: () => void) => variants.lookAhead(hints),
+    mayStart: (key: string) => variants.mayStart(key),
     inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
@@ -575,7 +578,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return rayGrid
     },
     warmRayGrid() {
-      if (rayGrid || !device.createComputePipelineAsync) return
+      if (rayGrid || !device.createComputePipelineAsync || (!preparingRays && !variants.mayStart('rayGrid'))) return
       preparingRays ??= variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
         () => { preparingRays = undefined },
@@ -750,7 +753,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mist,
     /** Everything the first frame with mist will ask for. */
     warmMist(rock: Rock, shaped?: boolean) {
-      const job = mist(rock).warm((start) => variants.inTurn(start))
+      const job = variants.mayStart('mist:' + rock) && mist(rock).warm((start) => variants.inTurn(start))
       if (job) variants.queue(job)
       warm('mistLayer', effects.mistLayer, shaped)
       const spray = rock === 'clear' ? 'mistSpray' : `${rock}MistSpray` as const

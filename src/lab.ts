@@ -50,7 +50,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { presets, preset, type Settings, type Tool } from './sim/settings'
+import { preparationOrder, presets, preset, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -123,7 +123,7 @@ export class Lab {
       fit.suspend()
       return
     }
-    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle)
+    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle,this.besideEffect)
     if(update==='resize') this.budgetFor(fit.limits)
     if(update==='remember') {
       this.limitsSaved=saveFitHint(fit.level) && this.limitsSaved
@@ -1032,6 +1032,32 @@ export class Lab {
     return !!this.waitingForScene
   }
   private lastPrefetch = -1
+  private ahead: { scenes: number[]; busy: boolean; mixed: boolean; from: number } | undefined
+  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  private get besideEffect() {
+    return !!this.ahead?.mixed && this.ahead.from === this.index
+  }
+  /** While a scene plays, compile the effects of all the others, one at a time.
+   * Some take seconds, and picking their scene would hold the last picture that
+   * long. Phones save their battery, and a software adapter needs the time. */
+  private lookAhead() {
+    const { renderer, fit } = this
+    // The first measurements of a device should see nothing but the scene.
+    if (!renderer || this.pacer.software || this.handheld || this.compact || (fit && !fit.useGovernor)) return
+    this.ahead ??= { scenes: preparationOrder(this.index), busy: false, mixed: false, from: -1 }
+    const { ahead } = this
+    const start = performance.now()
+    while (!ahead.busy && performance.now() - start < 1) {
+      const [scene] = ahead.scenes
+      if (scene === undefined) return
+      const job = renderer.compileAhead(this.budget.render(preset(scene)))
+      if (job) {
+        ahead.busy = ahead.mixed = true
+        ahead.from = this.index
+        void job.then(() => { ahead.busy = false })
+      } else ahead.scenes.shift()
+    }
+  }
   private waitedFrom = 0
   private waitShown = false
   private reportWait(waiting: boolean, now = 0) {
@@ -1336,7 +1362,9 @@ export class Lab {
         this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
-        if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
+        const settled = this.ready && !this.stage.preparing
+        const looked = this.lastPrefetch === this.index
+        if (settled && !looked) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
           if (next) {
@@ -1347,7 +1375,10 @@ export class Lab {
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
-          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        // Measure the scene alone for a while between two effects.
+        if (this.ahead?.mixed) this.ahead.mixed = this.ahead.busy
+        else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
         this.frames = 0
         this.report = now
 
