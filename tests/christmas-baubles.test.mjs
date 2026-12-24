@@ -57,6 +57,14 @@ test('they cover the tree on every side, large ones below and small ones above',
   assert.ok(mean(low) > 1.25 * mean(high))
 })
 
+test('hardly any are buried in the needles', () => {
+  for (const xmasKind of r.xmasKinds) for (const height of [4.2, 7]) {
+    const { tree, hung } = dressed({ xmasKind }, height)
+    const buried = hung.filter((one) => reach(one) < .85 * r.skinAt(tree, one.at[1], Math.atan2(one.at[2], one.at[0]))).length
+    assert.ok(buried <= .08 * hung.length, `${xmasKind} ${height} m: ${buried} of ${hung.length}`)
+  }
+})
+
 test('hardly any two hang inside one another', () => {
   const { hung } = dressed()
   let inside = 0
@@ -84,6 +92,17 @@ test('every theme has colors of its own and small ornaments of several kinds', (
   })
   assert.ok(sets.every((names) => names.length >= 3))
   assert.equal(new Set(sets.map(String)).size, sets.length)
+})
+
+test('no ball looks like an eye: a dent holds bright foil and never sits in a white ball', () => {
+  for (const xmasTheme of r.xmasThemes) {
+    const dented = [2.4, 4.2, 6].flatMap((height) => dressed({ xmasTheme }, height).hung.filter(({ figure, kind }) => !figure && kind === 3))
+    assert.ok(dented.length > 3, xmasTheme)
+    for (const { paint, accent } of dented) {
+      assert.ok(Math.min(...paint) < .6, `${xmasTheme}: white around a dent`)
+      assert.ok(.2126 * accent[0] + .7152 * accent[1] + .0722 * accent[2] > .65, `${xmasTheme}: dark in a dent`)
+    }
+  }
 })
 
 test('one look stays far below 1500 instances, and small on screen means few triangles', () => {

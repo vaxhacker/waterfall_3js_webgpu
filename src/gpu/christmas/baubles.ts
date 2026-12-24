@@ -77,6 +77,8 @@ const dressed: Readonly<Record<XmasTheme, { cap: Color; figures: readonly Figure
     { name: 'acorn', paint: [.42, .17, .05], accent: [.24, .13, .06], made: lacquer },
   ] },
 }
+/** The foil in the dent of a ball: gold or silver, whatever hangs around it. */
+const foilOf = (theme: XmasTheme) => dressed[theme].cap === silver ? silver : gold
 /** Glass bodies in the order of xmasGlassSkin: from the middle to the cap, and down to the end, in sizes. */
 const bodies = [[1, 1], [1.33, 1.1], [.84, 1.64], [1, 1]] as const
 
@@ -119,8 +121,8 @@ function placeAt({ at, bough: { tier }, room, out, dice: seed }: Hook, tree: Chr
     at, tier, seed, open: Math.max(.3, 1 - 1.5 * depth), face: Math.atan2(out[2], out[0]) + 1.1 * (roll() - .5), roomy: room > 3 * most * grown,
     /** Its size, when it would be `long` at size 1. */
     sized: (long: number) => grown * Math.min(most, Math.max(least, (room - .014) / (long * grown))),
-    /** Deep in the tree or close above the next twig: only when nothing better is left. */
-    poor: depth > .28 || room < 2.4 * least * grown,
+    /** From 1 in the open down to .2 deep in the needles or close above the next twig. */
+    worth: Math.max(.2, Math.min(1, 1.2 - 4 * depth) * Math.min(1, room / (2.4 * least * grown))),
   }
 }
 type Place = ReturnType<typeof placeAt>
@@ -129,11 +131,13 @@ function glass({ at, tier, seed, open, face, roomy, sized }: Place, i: number, s
   const roll = dice(seed + .5), colors = themeColors[s.xmasTheme], color = [0, 1, 0, 2, 1, 3][i % 6]!
   const form = roll(), showy = roomy && tier < .6 && roll() < .45, kind = showy ? (form < .6 ? 3 : 2) : form < .78 ? 0 : form < .92 ? 1 : 2
   const [top, bottom] = bodies[kind]!, size = sized(.32 + top + bottom) * s.xmasBaubleSize * (kind === 1 ? .9 : 1)
+  // A white ball with a dent looks like an eye, and on a gold one a gold star is lost.
+  const foil = foilOf(s.xmasTheme), full = colors.filter((one) => Math.min(...one) < .5 && Math.hypot(one[0] - foil[0], one[1] - foil[1], one[2] - foil[2]) > .3), paint = kind === 3 ? full[i % full.length]! : colors[color]!
   // Mirror glass, satin and glitter by the shine that is asked for.
   const dull = (i * .618034 + .31) % 1 >= s.xmasShine, glitter = roll() < .4, vary = roll(), neck = .014 + .32 * size
   return {
     kind, at, size, neck, low: neck + (top + bottom) * size, wide: size * (kind === 1 ? .97 : 1), open, face, seed,
-    paint: tinted(colors[color]!, roll), accent: colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * vary : .12 * vary * (1 - s.xmasShine),
+    paint: tinted(paint, roll), accent: kind === 3 ? foil : colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * vary : .12 * vary * (1 - s.xmasShine),
     pattern: kind === 3 ? 0 : showy || roll() < .42 ? 1 + Math.floor(5 * roll()) : 0,
   }
 }
@@ -147,27 +151,44 @@ function figure({ at, seed, open, face, sized }: Place, i: number, s: Settings):
   }
 }
 
-/** Hang everything on a tree. Nothing touches the trunk or the ground, and nothing
- * its neighbor while there are places for all. */
+/** Hang everything on a tree: each piece where the largest gap is, so that the
+ * small ornaments fill what the glass leaves bare. Nothing touches the trunk or
+ * the ground, and nothing its neighbor while there are places for all. */
 export function dress(tree: ChristmasTree, s: Settings): Ornament[] {
   const hung: Ornament[] = [], taken = new Set<Point3>(), solids: { x: number; y: number; z: number; wide: number; tall: number }[] = []
-  const bodyOf = ({ at: [x, y, z], neck, low, wide }: Ornament) => ({ x, y: y - .5 * (neck + low), z, wide, tall: .5 * (low - neck) })
   for (const [make, seed, setting] of [[glass, .11, s.xmasBaubles], [figure, .37, s.xmasFigures]] as const) {
-    const most = Math.round(setting)
-    if (!most) continue
-    let count = 0, left = hooks(tree, seed, Math.ceil(2.2 * most) + 24 + 2 * taken.size).filter(({ at }) => !taken.has(at)).map((hook) => placeAt(hook, tree))
-    // First the good places, then the poor ones, and last those that touch another piece.
-    for (const pass of [0, 1, 2]) left = left.filter((place) => {
-      if (count === most || (!pass && place.poor)) return count < most
-      const one = make(place, count, s), { at: [x, , z] } = one, { y, wide, tall } = bodyOf(one)
-      if (y - tall < tree.ground(x, z) + .02 || Math.hypot(x, z) - wide < tree.trunk * (1 - .9 * (y - tall) / tree.height) + .01) return false
-      if (pass < 2 && solids.some((other) => Math.abs(y - other.y) < tall + other.tall && Math.hypot(x - other.x, z - other.z) < wide + other.wide)) return true
+    const first = hung.length, end = first + Math.round(setting)
+    if (end === first) continue
+    const places = hooks(tree, seed, Math.ceil(2.2 * setting) + 24 + 2 * first).filter(({ at }) => !taken.has(at)).map((hook) => placeAt(hook, tree))
+    // Square of the distance to the nearest piece, less where the place is poor.
+    const worth = Float64Array.from(places, (place) => place.worth ** 2), gap = worth.map((value) => value * tree.height ** 2)
+    const close = (x: number, y: number, z: number) => {
+      for (let i = 0; i < places.length; i++) {
+        const { at } = places[i]!, value = ((at[0] - x) ** 2 + (at[1] - y) ** 2 + (at[2] - z) ** 2) * worth[i]!
+        if (value < gap[i]!) gap[i] = value
+      }
+    }
+    for (const { x, y, z } of solids) close(x, y, z)
+    // Those that would touch another piece wait until all other places are taken.
+    const waiting: number[] = []
+    while (hung.length < end) {
+      let next = -1, most = 0
+      for (let i = 0; i < gap.length; i++) if (gap[i]! > most) { most = gap[i]!; next = i }
+      const touching = next < 0
+      if (touching) next = waiting.shift() ?? -1
+      if (next < 0) break
+      const one = make(places[next]!, hung.length - first, s), { at: [x, top, z], neck, low, wide } = one, y = top - .5 * (neck + low), tall = .5 * (low - neck)
+      gap[next] = 0
+      if (y - tall < tree.ground(x, z) + .02 || Math.hypot(x, z) - wide < tree.trunk * (1 - .9 * (y - tall) / tree.height) + .01) continue
+      if (!touching && solids.some((other) => Math.abs(y - other.y) < tall + other.tall && (x - other.x) ** 2 + (z - other.z) ** 2 < (wide + other.wide) ** 2)) {
+        waiting.push(next)
+        continue
+      }
       hung.push(one)
       solids.push({ x, y, z, wide, tall })
       taken.add(one.at)
-      count++
-      return false
-    })
+      close(x, y, z)
+    }
   }
   return hung
 }
