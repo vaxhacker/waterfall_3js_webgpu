@@ -523,7 +523,7 @@ const lakes: Entry = {
     {
       title: 'Breathing',
       text: [
-        'Some lakes rise and fall. At Kīlauea bubbles collected under the crust, and the surface went up by as much as 20 m in silence. Then it broke, the gas came out with a great deal of spatter, and the lake dropped back. This is called gas pistoning.',
+        'Some lakes rise and fall. At Kīlauea bubbles collected under the crust, and the surface went up by as much as 20 m while the spattering died down. Then it broke, the gas came out with a great deal of spatter, and the lake dropped back. This is called gas pistoning.',
         'Where a lake spatters all the time, one would look for the spring. It is usually the drain. For a quarter of a century a small fountain called Old Faithful played in Halemaʻumaʻu, 9 to 15 m high and every 40 seconds or so. Thomas Jaggar suspected as early as the 1910s that it stood over a sinkhole, and observations of the later lake have borne this out.',
       ],
     },
@@ -537,7 +537,7 @@ const lakes: Entry = {
     {
       title: 'The friar and the gold',
       text: [
-        'The Spaniards in Nicaragua thought that the lake in Masaya might be molten gold. In April 1538 Fray Blas del Castillo had himself let down into the crater in a basket, with an iron helmet, a hammer, a wooden cross and a flask of wine. At the end of the month, with seven men and the governor watching, he got an iron pot into the melt on a chain. It came up full of slag. On a later try the pot stuck fast and the chain broke, and the governor forbade any more of it.',
+        'The Spaniards in Nicaragua thought that the lake in Masaya might be molten gold. In April 1538 Fray Blas del Castillo had himself let down into the crater in a rope sling, with an iron helmet, a hammer, a wooden cross and a gourd of wine. At the end of the month he went again in a party of seven, and the governor came to watch. They let an iron pot down into the melt on a chain. Twice it brought up nothing and once it came up full of slag. The fourth time it stuck, and a good length of chain stayed down there with it. The governor would not let them go on. We have this from Gonzalo Fernández de Oviedo, who had been at the rim himself some years before.',
       ],
     },
     {
@@ -575,7 +575,7 @@ const lakes: Entry = {
     { title: 'Kīlauea volcano’s Old Faithful, a thing of the past', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-kilauea-volcanos-old-faithful-a-thing-past' },
     { title: 'Halemaʻumaʻu lava lake of old', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-halemaumau-lava-lake-old' },
     { title: 'The overflows of Halemaʻumaʻu crater', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-overflows-halemaumau-crater' },
-    { title: 'Masaya volcano, the mouth of hell', publisher: 'Volcano Café', url: 'https://www.volcanocafe.org/masaya-volcano-the-mouth-of-hell/' },
+    { title: 'Crónicas de viajeros: Nicaragua, volumen I (Oviedo on Masaya, in Spanish)', publisher: 'Libro Libre, edited by Jaime Incer (copy at the Enrique Bolaños library)', url: 'https://www.enriquebolanos.org/media/publicacion/LL_CronicasviajerosNicaraguaVolIJaimeIncer.pdf' },
     { title: 'Hubert Howe Bancroft: History of Central America, volume 2', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/58669/pg58669-images.html' },
   ],
 }
