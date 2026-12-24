@@ -42,11 +42,12 @@ import type { ProbeRequest } from './sim/eyedropper'
 import './ui/scene-macros'
 import './ui/mixer'
 import './ui/volume-panel'
+import { loadRandomChoices, saveRandomChoices } from './ui/random-panel'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
 import type { SettingsExplorer } from './ui/settings-explorer'
-import type { VolumePanel } from './ui/volume-panel'
+import type { AnchoredPanel } from './ui/anchored-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
@@ -80,6 +81,7 @@ import { readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { leftBehind, reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import { joinTours, surpriseTour } from './sim/next-tour'
+import { RandomMode, RandomPicks, type RandomChoices, type RandomStop } from './sim/random-mode'
 import {
   readTourEntry,
   sameTour,
@@ -95,7 +97,7 @@ import {
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { cueChooser, findTour, tourHold, tourLoop, tourNext, type PlayTourAt, type TourEditor } from './ui/tours'
+import { comingNext, cueChooser, findTour, tourHold, tourLoop, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
@@ -166,6 +168,7 @@ const help = [
   ['Reset camera and lens', 'R'],
   ['Wide view of the falls', 'Shift + R'],
   ['Previous or next scene', '← → · [  ]'],
+  ['Random scene · Random mode', '0 · Hold the die'],
   ['A/B scene crossfader', '/'],
   ['Previous or next tour cue', '← → · PgUp PgDn'],
   ['First or last cue', 'Home · End'],
@@ -196,6 +199,8 @@ const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
+/** Random mode starts to build the next scene this long before it comes on. */
+const readySeconds = 12
 
 export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
@@ -208,7 +213,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
  }
   private readonly achievements = new AchievementWatch(this, () => this.lab.ready && !this.lab.sim.paused, () => {
     const { lab } = this
-    if (!lab.ready || this.tour || this.track.active || this.presenting) return
+    if (!lab.ready || this.tour || this.track.active || this.presenting || this.unattended) return
     return {
       now: this.editable, loaded: this.loadedScene,
       live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
@@ -654,43 +659,146 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.canvas.focus({ preventScroll: true })
     if (!presenting) this.hint(tour.name, null)
   }
-  /** Let a tour wait for the one on screen to end. Only one waits. */
-  private playNext(tour: Tour, surprise = false) {
+  /** Let something wait for the tour on screen to end. Only one waits. */
+  private letWait(tour: Tour, begin: (exit: SlideOptions) => void, surprise = false) {
     const { calm, lab, tour: player } = this
     if (!player) return
     const first = cueSettings(tour.cues[0]!, lab.settings)
-    const begin = () => {
-      if (surprise) {
-        this.surprises = [tour.name, ...this.surprises.slice(0, 4)]
-        this.surprise()
-      } else this.achievements.progress.collect('tour', tour.name)
-      if (this.hiddenUI) return
-      if (!surprise && !this.presenting) this.showTourMacros(tour)
-      this.hint(tour.name, null)
+    player.follow = {
+      tour, surprise, begin: () => begin(player.exit),
+      get exit() { return joinTours(lab.settings, first, calm.matches, player.tour) },
     }
-    player.follow = { tour, surprise, begin, get exit() { return joinTours(lab.settings, first, calm.matches, player.tour) } }
     this.requestUpdate()
   }
-  /** The last few that played, newest first. */
-  private surprises: string[] = []
-  /** Let a random tour wait, and after it another, until one is chosen. */
-  private surprise() {
-    if (this.tour) this.playNext(surpriseTour([this.tour.tour.name, ...this.surprises]), true)
+  /** Let a tour that someone chose wait for the one on screen to end. */
+  private playNext(tour: Tour, surprise = false) {
+    this.random = undefined
+    this.letWait(tour, () => {
+      if (surprise) {
+        this.picks.saw({ tour })
+        this.surprise()
+      } else this.achievements.progress.collect('tour', tour.name)
+      if (!surprise && !this.presenting && !this.hiddenUI) this.showTourMacros(tour)
+      this.announce(tour)
+    }, surprise)
   }
+  private announce({ name }: Tour) {
+    if (!this.hiddenUI) this.hint(name, null)
+  }
+  /** Let a random tour come on, and after it another, until one is chosen. */
+  private surprise() {
+    const { picks, tour: player } = this
+    if (player && !player.cued) return this.playNext(surpriseTour([player.tour.name, ...picks.tours]), true)
+    this.lab.sim.paused = false
+    this.settle(() => {
+      this.resetTrack()
+      const stop = picks.tour()
+      picks.saw(stop)
+      this.flowInto(stop)
+      this.surprise()
+    })
+  }
+  private readonly picks = new RandomPicks()
+  /** Random mode, while it runs. */
+  private random: RandomMode | undefined
+  private randomChoices = loadRandomChoices()
+  /** Random mode holds a scene that nobody has changed. */
+  private get unattended() {
+    return !!this.random && !this.sceneOwner.edited
+  }
+  /** Another scene or, in random mode, whatever comes next. */
+  private readonly randomScene = () => {
+    const { lab, picks, random } = this
+    this.menu(null)
+    lab.sim.paused = false
+    this.settle(() => {
+      if (!random) {
+        this.resetTrack()
+        this.flowInto(picks.take(lab.index))
+      } else if (this.random !== random) return
+      else if (this.tour) this.leaveFor(this.tour.tour.cues.length)
+      else this.flowInto(random.advance())
+    })
+  }
+  private readonly startRandom = () => {
+    const { lab, picks } = this
+    this.menu(null)
+    lab.sim.paused = false
+    this.settle(() => {
+      this.resetTrack()
+      picks.sawScene(lab.index)
+      this.random = new RandomMode(picks, this.randomChoices)
+      this.flowInto(this.random.advance())
+    })
+  }
+  private readonly chooseRandom = ({ detail }: CustomEvent<RandomChoices>) => {
+    this.randomChoices = detail
+    saveRandomChoices(detail)
+    this.random?.choose(detail)
+    this.lineUpRandom()
+    this.requestUpdate()
+  }
+  /** Get the next random scene ready once someone reaches for the button. */
+  private readonly reachForRandom = () => {
+    const { lab, picks } = this
+    if (!lab.ready || this.random) return
+    picks.ready ??= picks.scene()
+    lab.prepareScene(cueSettings(picks.ready.tour.cues[0]!, lab.settings))
+  }
+  /** Go from the scene on screen into what was picked at random. */
+  private flowInto({ tour, scene }: RandomStop, exit?: SlideOptions) {
+    const { lab, upcoming } = this
+    const [cue] = tour.cues
+    if (scene === undefined) {
+      this.tour = new TourPlayer(tour)
+      this.enterTour()
+      this.announce(tour)
+    } else if (!lab.ready || lab.sim.paused) this.load(scene, 'browse', false)
+    else {
+      const settings = upcoming && upcoming.cue === cue ? upcoming.settings : this.tourSound(cue!)
+      this.destination = scene
+      this.manualOptions = exit ?? joinTours(lab.settings, settings, this.calm.matches)
+      this.arrival = { index: scene, settings, loaded: settings, shared: false, edited: false }
+      this.waitingForMorph = landscapes.request(settings)
+      lab.invalidate()
+    }
+    this.lineUpRandom()
+    this.requestUpdate()
+  }
+  /** Let the tour on screen lead to what random mode shows next. */
+  private lineUpRandom() {
+    const { random } = this
+    if (!random) return
+    this.letWait(random.next.tour, (exit) => {
+      const stop = random.advance()
+      if (stop.scene === undefined) {
+        this.announce(stop.tour)
+        return this.lineUpRandom()
+      }
+      this.tour = null
+      this.shown = undefined
+      this.ahead = 0
+      this.flowInto(stop, exit)
+    })
+  }
+  /** Call off what the line below the toolbar names. A tour on screen plays on. */
   private readonly cancelNext = () => {
-    if (!this.tour) return
-    this.tour.follow = undefined
+    const { random, tour } = this
+    if (!tour && !random) return
+    this.random = undefined
+    if (tour) tour.follow = undefined
     this.dropUpcoming()
-    this.focusTours()
+    if (random) focusWindow(this.renderRoot.querySelector<HTMLElement>('.random')!)
+    else this.focusTours()
   }
   /** Without a tip, which on a phone would cover the line that names the next tour. */
   private focusTours() {
     const button = this.renderRoot.querySelector<HTMLElement>('.tour-options')
     if (button) focusWindow(button)
   }
-  /** Forget the scene being prepared, if the tour now ends here. */
+  /** Forget the scene being prepared, if nothing leads there now. */
   private dropUpcoming() {
-    if (!this.tour?.next) {
+    if (!this.tour?.next && this.destination === null) {
       this.upcoming = undefined
       this.lab.stage.cancel()
     }
@@ -968,9 +1076,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
     this.requestUpdate()
   }
-  private resetTrack() {
-    // A tour, a morph or a mix that ends here is a step before what comes next.
-    const ends = !!this.edited.moving || !!this.lab.crossfader
+  /** End a tour, a morph or a mix where it is. An edit leaves random mode
+   * running. Whatever else someone chooses ends it. */
+  private resetTrack(chosen = true) {
+    // Each of them is a step before what comes next.
+    const ends = !!this.edited.moving || !!this.lab.crossfader || !!this.random
+    if (chosen) this.random = undefined
+    // What random mode has prepared does not depend on the scene being edited.
+    const kept = !this.track.active && this.random && this.upcoming?.cue === this.random.next.tour.cues[0] ? this.upcoming : undefined
     this.lab.audio.cancelTransition()
     const { lab: { crossfader: mix }, blended } = this
     // Stopping between two scenes keeps the blend, with what is shared in it.
@@ -1005,12 +1118,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.shown = undefined
     this.destination = null
     this.arrival = undefined
-    this.upcoming = undefined
+    this.upcoming = kept
     // Stopping between two scenes keeps the blend. It is a scene of its own.
     if (this.track.active) this.loadedScenes.set(this.inputScene, keepBlend(this.lab.settings))
     if (shared) this.inputScene.shared = true
     this.limitVolume()
-    if (this.track.active || this.lab.stage.preparing) {
+    if (this.track.active || (this.lab.stage.preparing && !kept)) {
       this.lab.stage.cancel()
       present(this.canvas)
     }
@@ -1023,7 +1136,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return {
       ready: lab.ready, index: lab.crossfader?.active.index ?? lab.index, settings: this.editable, owner: this.sceneOwner, mix: lab.crossfader,
       moving: this.scoredMix || this.renderRoot.querySelector<ScorePanel>('score-panel')?.busy ? 'score'
-        : this.tour ? 'tour' : this.track.active || destination !== null ? 'morph' : undefined,
+        : this.tour ? 'tour' : this.track.active || destination !== null || this.unattended ? 'morph' : undefined,
       heading: this.tour || destination === null ? undefined : destination,
       heldVolume: lab.audio.ceiling,
     }
@@ -1052,6 +1165,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.applyEdit(base, next, difference(base, next).after as Partial<Settings>)
       return
     }
+    this.random = this.upcoming = undefined
     const mix = lab.crossfader
     // As with any other scene, the limit comes from what is playing now.
     if (mix) Object.assign(mix.active, { shared, edited })
@@ -1104,7 +1218,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     if (
-      (!this.tour && this.destination === null) ||
+      (!this.tour && !this.random && this.destination === null) ||
       this.popup ||
       (!seeking && this.lab.sim.paused) ||
       this.away || this.dialogOpen
@@ -1116,8 +1230,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Keep the outgoing world running while a cold destination loads.
     if (this.waitingForMorph?.()) return
     this.waitingForMorph = undefined
-    const next = this.tour?.next
     const elapsed = Math.min(dt, 0.2)
+    const { random } = this
+    if (random && !this.tour && !manual) {
+      if (random.stay(elapsed)) this.flowInto(random.advance())
+      else if (random.remaining < readySeconds) this.prepareNext(random.next.tour.cues[0]!, random.remaining, elapsed)
+      return
+    }
+    const next = this.tour?.next
     const chain = this.lab.chain
     const attack = chain.mode && chain.mode !== 'Water' ? chain.accent : undefined
     if (this.tour && !this.tour.held && !this.tour.departing) {
@@ -1126,10 +1246,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const playing = this.tour?.tour
     const transitionTime = this.tour ? this.tour.tick(elapsed, attack) : elapsed
-    if (this.tour && playing !== this.tour.tour) {
+    if (playing && playing !== this.tour?.tour) {
+      if (!playing.loop) this.achievements.did('tour-end')
+      // The scene that random mode picked starts with the next frame.
+      if (!this.tour) return
       // The tour that waited takes over. Chosen late, it can still be loading:
       // the scene on screen runs on, and the way in starts when it is there.
-      if (!playing?.loop) this.achievements.did('tour-end')
       this.waitingForMorph = landscapes.request(this.tourSound(this.tour.current))
       if (this.waitingForMorph) {
         this.tour.enter(this.tour.exit)
@@ -1137,33 +1259,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
     }
     if (transitionTime === undefined) {
-      if (this.tour && next) {
-        const display = this.lab.settings
-        const plan = this.upcoming
-        if (
-          plan?.cue !== next ||
-          plan.settings.quality !== display.quality ||
-          plan.settings.hdr !== display.hdr ||
-          plan.settings.size !== display.size ||
-          plan.sound !== this.lab.audio.enabled ||
-          (this.lab.audio.enabled && plan.settings.audioLevel !== display.audioLevel)
-        )
-          this.upcoming = { cue: next, settings: this.tourSound(next), sound: this.lab.audio.enabled }
-        const remaining = this.tour.holdRemaining
-        this.lab.stage.prepare(
-          this.upcoming!.settings,
-          isBlend(this.tour.exit.mode),
-          remaining,
-          elapsed,
-          display,
-          this.tour.exit.waterReveal,
-        )
-      }
+      if (this.tour && next) this.prepareNext(next, this.tour.holdRemaining, elapsed, this.tour.exit)
       return
     }
     if (this.tour && !next) {
       this.achievements.did('tour-end')
-      this.resetTrack()
+      this.resetTrack(false)
       this.requestUpdate()
       return
     }
@@ -1249,6 +1350,24 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
     return frame
   }
+  /** Build the next scene beside the running one, in the seconds that remain. */
+  private prepareNext(cue: Cue, remaining: number, elapsed: number, exit?: SlideOptions) {
+    const { audio, settings: display, stage } = this.lab
+    const plan = this.upcoming
+    if (
+      plan?.cue !== cue ||
+      plan.settings.quality !== display.quality ||
+      plan.settings.hdr !== display.hdr ||
+      plan.settings.size !== display.size ||
+      plan.sound !== audio.enabled
+    )
+      this.upcoming = { cue, settings: this.tourSound(cue), sound: audio.enabled }
+    const { settings } = this.upcoming!
+    // The volume can move at any time. The scene stays the one being built.
+    if (audio.enabled) settings.audioLevel = display.audioLevel
+    const { mode, waterReveal } = exit ?? joinTours(display, settings, this.calm.matches)
+    stage.prepare(settings, isBlend(mode), remaining, elapsed, display, waterReveal)
+  }
   private canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
     this.lab.invalidate()
@@ -1301,8 +1420,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       manual: tour?.manual,
       held: arrived ? undefined : tour?.held,
       cued: tour?.cued,
-      next: follow && (follow.surprise || tourEntry(follow.tour)),
-      surprises: this.surprises,
+      // Random mode ends with the page.
+      next: this.random ? undefined : follow && (follow.surprise || tourEntry(follow.tour)),
+      surprises: this.picks.tours,
       presenting: this.presenting,
       options: this.options,
       loaded: arrived ? [this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
@@ -1341,7 +1461,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.tour = player
         this.presenting = !!state.presenting
         if (state.entering) this.enterTour(true)
-        this.surprises = state.surprises ?? []
+        this.picks.tours = state.surprises ?? []
         if (state.next === true) this.surprise()
         else if (state.next) this.playNext(readTourEntry(state.next))
       } catch (error) {
@@ -1406,7 +1526,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const adjacent = this.lab.suggestedScene
     this.lab.suggestedScene = () => {
       if (this.lab.crossfader || this.track.active) return
-      if (!this.tour) return adjacent()
+      if (!this.tour) {
+        const { random, picks } = this
+        const stop = random ? random.next : picks.ready
+        return stop ? cueSettings(stop.tour.cues[0]!, this.lab.settings) : adjacent()
+      }
       // Cache the opening during the final hold. Replaying a one-shot show
       // should stay as responsive as advancing through its middle.
       const cue = this.tour.next ?? this.tour.tour.cues[0]
@@ -2049,7 +2173,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.crossfader.edit(settings)
       this.syncMix(restart ? 'active' : undefined)
     } else {
-      this.resetTrack()
+      this.resetTrack(false)
       this.lab.settings = settings
       if (restart) this.lab.clear()
     }
@@ -2113,8 +2237,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     )
       this.lab.camera.frame(this.editable, base.diveEnabled)
   }
-  private load(index: number, kind: 'open' | 'browse' = 'open') {
-    this.resetTrack()
+  private load(index: number, kind: 'open' | 'browse' = 'open', chosen = true) {
+    this.resetTrack(chosen)
+    if (chosen) this.picks.ready = undefined
     this.edits.expect = kind
     this.newScene()
     this.lab.index = (index + presets.length) % presets.length
@@ -2216,15 +2341,28 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.hint('Fullscreen is unavailable in this browser.', 'Warning', error)
     }
   }
-  /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
-  private soundButton(label: string) {
+  /** Each place such a button appears opens the one panel. */
+  private opensPanel(name: 'volume-panel' | 'random-panel') {
     const button = createRef<HTMLButtonElement>()
-    const open = () => {
-      if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
-    }
+    return [ref(button), holdAction(() => {
+      if (button.value) this.renderRoot.querySelector<AnchoredPanel>(name)?.open(button.value)
+    })] as const
+  }
+  /** Tap for a random scene, hold for random mode. */
+  private randomButton(size: number) {
+    const { random } = this
+    const [button, hold] = this.opensPanel('random-panel')
+    return html`<button class="square random" aria-label=${random ? 'Next random one' : 'Random scene'} aria-keyshortcuts="0" ?data-on=${random}
+      data-tip=${random ? `Random mode is on. Click for ${random.next.tour.name}. Hold to change or stop.` : 'Random scene (0) · Hold for random mode'}
+      aria-description="Hold or press ↓ for random mode." aria-haspopup="dialog" aria-expanded="false"
+      ${button} ${hold} @pointerenter=${this.reachForRandom} @focus=${this.reachForRandom} @click=${this.randomScene}>${icon('die', size)}</button>`
+  }
+  /** Tap to mute, hold to set the level. */
+  private soundButton(label: string) {
+    const [button, hold] = this.opensPanel('volume-panel')
     return html`<button class="square volume" aria-label=${label} data-tip=${`${label} · Hold for volume`}
       aria-description="Hold or press ↓ to set the volume." aria-haspopup="dialog" aria-expanded="false"
-      ${ref(button)} ${holdAction(open)} @click=${this.sound}>${icon(this.lab.audio.enabled ? 'sound' : 'mute', 19)}</button>`
+      ${button} ${hold} @click=${this.sound}>${icon(this.lab.audio.enabled ? 'sound' : 'mute', 19)}</button>`
   }
   private sound = async () => {
     try {
@@ -2419,6 +2557,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       case 'j':
         if (!e.repeat) this.open('json')
         break
+      case '0':
+        if (!e.repeat && !this.presenting) this.randomScene()
+        break
       case ' ':
         if (target instanceof HTMLButtonElement && target !== this.clicked) return
         if (!e.repeat) this.pause()
@@ -2496,7 +2637,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const enabled = this.lab.audio.enabled
     const soundLabel = enabled ? 'Mute waterfall'
       : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio'
-    const tour = this.tour
+    const { random, tour } = this
     const showTours = this.popup === 'tours'
     return html`<header class=${this.presenting ? 'top presenting' : 'top'}
       @pointermove=${this.magnifying ? this.aimThroughToolbar : nothing}>
@@ -2549,6 +2690,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                   </button>
                   ${action('right', 'Next preset', () => this.stepScene(1), 17)}`
           }
+          ${this.presenting ? nothing : this.randomButton(17)}
           ${
             !tour
               ? html`<button
@@ -2586,7 +2728,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
           </div>
         </div>
       </div>
-      ${tour ? tourNext(tour.follow, this.cancelNext, this.presenting ? this.message : '') : nothing}
+      ${random ? comingNext(random.next.tour.name, 'Stop random mode', this.cancelNext)
+        : tour ? comingNext(tour.follow?.surprise ? 'Surprise' : tour.follow?.tour.name, 'Cancel next tour', this.cancelNext, this.presenting ? this.message : '')
+        : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
@@ -2902,6 +3046,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ></canvas>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
       <volume-panel .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
+      <random-panel .choices=${this.randomChoices} .running=${!!this.random}
+        @random-change=${this.chooseRandom} @random-start=${this.startRandom} @random-stop=${this.cancelNext}></random-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
@@ -2926,7 +3072,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       <release-notice
         .snapshot=${this.session}
         .busy=${() =>
-          !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
+          !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing || !!this.random ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
           this.recorder.busy || this.replay.busy || this.sharing.holding || this.broadcast.active || this.dialogOpen}
       ></release-notice>

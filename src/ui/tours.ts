@@ -32,7 +32,6 @@ import {
   saveTour,
   tours,
   type Cue,
-  type NextTour,
   type Tour,
   type TourPlayer,
 } from '../sim/tours'
@@ -89,12 +88,12 @@ export function tourLoop(loop: boolean, toggle: () => void) {
   </button>`
 }
 
-/** One line below the toolbar: the tour that waits, and a way to call it off.
+/** One line below the toolbar: what waits to come on, and a way to call it off.
  * The presenting view has no dock, so its hints show here too. */
-export function tourNext(next: NextTour | undefined, cancel: () => void, hint: string) {
+export function comingNext(name: string | undefined, label: string, cancel: () => void, hint = '') {
   return html`<div class="next-tour">
-    <span role="status">${hint || (next ? `Next: ${next.surprise ? 'Surprise' : next.tour.name}` : nothing)}</span>
-    ${next ? action('close', 'Cancel next tour', cancel, 13) : nothing}
+    <span role="status">${hint || (name ? `Next: ${name}` : nothing)}</span>
+    ${name ? action('close', label, cancel, 13) : nothing}
   </div>`
 }
 

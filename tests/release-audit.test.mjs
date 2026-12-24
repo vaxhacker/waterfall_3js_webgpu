@@ -1234,7 +1234,7 @@ for (const [way, restored] of Object.entries(returns)) {
     const { length } = made.shell.session()
     made.shell.playNext(longest)
     assert.ok(made.shell.session().length - length < 1e4 && JSON.stringify(longest).length > 3e6)
-    made.shell.surprises = m.tours.map(({ name }) => name).filter((name) => name !== 'Moonfall')
+    made.shell.picks.tours = m.tours.map(({ name }) => name).filter((name) => name !== 'Moonfall')
     made.shell.surprise()
     const { follow } = restored(made).shell.tour
     assert.deepEqual([follow.surprise, follow.tour.name], [true, 'Moonfall'], 'the only one left')
