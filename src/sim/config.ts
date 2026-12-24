@@ -34,12 +34,15 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
+import { readDeer } from './placed-deer'
 import { readRocks } from './placed-rocks'
 import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
 import { surgeKinds } from './surge-kinds'
 import { readPattern } from './surge-pattern'
 import { palmKinds, palmPlaces } from './palms'
+import { lichenKinds, mossKinds } from './moss'
+import { deerKinds } from './deer'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -124,6 +127,9 @@ const choices = {
   palmKind: palmKinds,
   palmOther: palmKinds,
   palmPlace: palmPlaces,
+  mossKind: mossKinds,
+  lichenKind: lichenKinds,
+  deerKind: deerKinds,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -301,8 +307,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks' || key === 'surgePattern') {
+    if (key === 'rocks' || key === 'deer' || key === 'surgePattern') {
       if (key === 'rocks') readRocks(value)
+      else if (key === 'deer') readDeer(value)
       else readPattern(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
@@ -507,6 +514,7 @@ export function sceneJSON(
       dye: sim.dye.snapshot(settings.dyeLead > 0),
       airMotion: sim.airMotion.snapshot(),
       floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
+      mossGrowth: sim.mossGrowth.snapshot(settings, sim.time),
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
@@ -662,6 +670,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const headworks = readWorksSnapshot(physics.headworks)
   if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
   const floodMemory = readFlood(physics.floodMemory)
+  const mossGrowth = physics.mossGrowth == null ? undefined : number(physics.mossGrowth, -100, 100)
   const dye = readDye(physics.dye)
   const forge = physics.forge == null ? undefined : record(physics.forge)
   const drive = forge && { phase: number(forge.phase, 0, 2 * Math.PI), age: number(forge.age, 0, 10) }
@@ -695,6 +704,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   sim.dye.restore(dye)
   sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
+  sim.mossGrowth.restore(mossGrowth)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)

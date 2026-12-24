@@ -262,7 +262,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
 // perturbation modulates both the projected radius and the surface slope.
 // Filter the silhouette where less than a strand fits inside each pixel.
 fn silverSection(across:f32,t:f32,phase:f32)->vec4f{
- let at=mix(phase,1.18*(min(1.,t)-g.cascadePhase.y),smoothstep(.82,1.,t));
+ let at=mix(phase,1.18*(min(1.,t)-g.metalClock.x),smoothstep(.82,1.,t));
  return silverAt(across,t,at);
 }
 fn silverAt(across:f32,t:f32,at:f32)->vec4f{

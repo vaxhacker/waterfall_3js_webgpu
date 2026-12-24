@@ -16,7 +16,7 @@ const stationary = new Set<string>()
 
 interface World {
   camera: CameraRig
-  sim: Pick<Simulation, 'signalTime' | 'time' | 'riverTravel'>
+  sim: Pick<Simulation, 'signalTime' | 'time' | 'riverTravel' | 'mossGrowth'>
   arriving: World | null
 }
 
@@ -29,6 +29,7 @@ function position(world: World, s: Settings, elapsed: number) {
   sim.signalTime = elapsed
   sim.time = elapsed * s.timeScale
   sim.riverTravel = sim.time * riverVelocity(s)
+  sim.mossGrowth.clear()
 }
 
 /** Used both by the isolated drag and by the real player on release.

@@ -55,6 +55,8 @@ import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
 import { palmChoices, palmDefaults, palmDials } from './palms'
+import { mossChoices, mossDefaults, mossDials } from './moss'
+import { deer, deerChoices } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -72,6 +74,7 @@ import { fallsLook, realFalls } from './real-falls'
 import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { veil } from './veil'
@@ -400,6 +403,9 @@ export const lockGroups = {
   Wildlife: [
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
+    ...keys(placedDeerDefaults),
+    ...keys(deer.defaults),
+    ...keys(deerChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -426,6 +432,7 @@ export const lockGroups = {
     ...keys(poppies.defaults),
     ...keys(poppyChoices),
     ...keys(palmDefaults),
+    ...keys(mossDefaults),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -672,7 +679,7 @@ export const shuffleDefaults: Shuffle = {
 
 // FNV-1a followed by Mulberry32. A text seed travels through the same path
 // for the inexpensive studio preview and the final scene.
-function seeded(seed: string | number) {
+export function seeded(seed: string | number) {
   let state = 2166136261
   const text = String(seed)
   for (let i = 0; i < text.length; ++i) state = Math.imul(state ^ text.charCodeAt(i), 16777619)
@@ -921,6 +928,9 @@ const fixed = new Set<keyof Settings>([
   ...keys(surgeShape.defaults),
   ...keys(repeatDefaults),
   ...keys(palmDials.defaults),
+  ...keys(mossDials.defaults),
+  ...keys(placedDeerDefaults),
+  ...keys(deer.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -1116,7 +1126,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
         !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) &&
-        !Object.hasOwn(palmChoices, key))
+        !Object.hasOwn(palmChoices, key) && !Object.hasOwn(mossChoices, key) && !Object.hasOwn(deerChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (

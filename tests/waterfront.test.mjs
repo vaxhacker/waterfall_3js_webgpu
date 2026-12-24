@@ -32,6 +32,7 @@ const {
   waterfrontControls,
   waterfrontTerrain,
   waterfrontUniforms,
+  skiffOffset,
   defaults,
   preset,
   presets,
@@ -117,7 +118,7 @@ test('the retro and ink shots keep only their intended waterfront objects', () =
 
 test('only grounded feet enter the wave raster, with moving parts tied to separate pivots', () => {
   for (const preview of [false, true]) {
-    const s = { ...defaults, jetty: 12, skiff: 1.6, signalTower: 1.8, tideWheel: 1.65 }
+    const s = { ...defaults, jetty: 12, skiff: 1.6, skiffLamp: 1, signalTower: 1.8, tideWheel: 1.65 }
     const groups = new Set()
     let triangles = 0,
       bed = Infinity,
@@ -135,13 +136,13 @@ test('only grounded feet enter the wave raster, with moving parts tied to separa
           bed = Math.min(bed, a[1], b[1], c[1])
           top = Math.max(top, a[1], b[1], c[1])
           assert.ok(finish < 1)
-        } else assert.ok(finish >= 10)
+        } else for (const f of [finish].flat()) assert.ok(f >= 10 && Math.abs(f - Math.round(f)) < 0.46)
       },
       preview,
     )
     assert.ok(bed < -s.depth && top < 3)
     assert.ok(triangles < 40000)
-    assert.deepEqual(groups, new Set([4, 5.125, 5.25, 5.28125, 5.9375]))
+    assert.deepEqual(groups, new Set([4, 5.125, 5.25, 5.28125, 5.90625, 5.9375]))
   }
 })
 
@@ -152,8 +153,14 @@ test('the skiff straddles the waterline and keeps clear of the jetty when it tur
   let min = Infinity,
     max = -Infinity,
     beam = 0
-  waterfront(free, (a, b, c, kind) => {
+  let floor = Infinity
+  waterfront(free, (a, b, c, kind, finish, na, nb, nc) => {
     assert.equal(kind, 5.9375)
+    for (const n of [na, nb, nc]) assert.ok(!n || Math.abs(Math.hypot(...n) - 1) < 1e-9)
+    // Painted planks take the light on the outside.
+    if (Array.isArray(finish) && Math.round(finish[0]) === 20 && finish[0] !== finish[2]) assert.ok(na[0] * a[0] > -1e-6)
+    // The bilge floor stays above the pool.
+    if (Array.isArray(finish) && finish[0] > 21.5 && finish[0] < 21.6) floor = Math.min(floor, a[1], b[1], c[1])
     for (const [x, y] of [a, b, c]) {
       min = Math.min(min, y)
       max = Math.max(max, y)
@@ -161,6 +168,7 @@ test('the skiff straddles the waterline and keeps clear of the jetty when it tur
     }
   })
   assert.ok(min < -0.2 && max > 0.45 && beam > 0.6)
+  assert.ok(floor > 0.08)
   const [x, z] = boat({ jetty: 8 })
   const [rx, rz] = boat({ jetty: 8, jettyYaw: 90 })
   assert.ok(x - free.jettyX - beam > 1)
@@ -236,27 +244,29 @@ test('the mills leave clear water for a full revolution of the paddles', () => {
   }
 })
 
-test('the skiff lantern sits on its deck and the mooring runs to the port cleat', () => {
+test('the skiff lantern hangs clear of the bow seat and the painter runs from the pile to the stem', () => {
   for (const skiffLamp of [0, 0.7, 1.2]) {
     const s = { ...defaults, skiff: 1.2, jetty: 5, skiffLamp }
-    let glass = 0
-    let nearest = Infinity
-    let highest = 0
-    let deck = false
+    const hung = { low: Infinity, high: -Infinity }
+    let stem = Infinity, pile = Infinity
+    const [u, v] = skiffOffset(s)
     waterfront(s, (a, b, c, kind, finish) => {
       for (const [x, y, z] of [a, b, c]) {
         if (kind === 5.28125) {
-          nearest = Math.min(nearest, Math.hypot(x + 0.28, y - 0.555, z + 1.34))
+          stem = Math.min(stem, Math.hypot(x, y - 0.69, z + 1.87))
+          pile = Math.min(pile, Math.hypot(s.skiff * x + u - 0.79, s.skiff * y - 1.06, s.skiff * z + v))
         }
-        if (kind !== 5.9375) continue
-        if (finish === 16) glass++
-        if (finish === 14 && y === 0.518) deck = true
-        highest = Math.max(highest, y)
+        if (kind !== 5.90625) continue
+        hung.low = Math.min(hung.low, y)
+        hung.high = Math.max(hung.high, y)
       }
     })
-    assert.ok(deck)
-    assert.ok(nearest < 0.02)
-    assert.equal(glass > 0, skiffLamp > 0)
-    assert.ok(highest <= Math.max(0.69, 0.518 + 0.568 * skiffLamp))
+    assert.ok(stem < 0.03 && pile < 0.03)
+    if (!skiffLamp) assert.equal(hung.low, Infinity)
+    else {
+      // 30 cm tall at 1x, over a seat at 0.3 m.
+      assert.ok(Math.abs(hung.high - hung.low - 0.3 * skiffLamp) < 0.01)
+      assert.ok(hung.low > 0.6 && hung.high < 1.2)
+    }
   }
 })

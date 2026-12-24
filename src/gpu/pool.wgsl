@@ -98,7 +98,7 @@ fn silverWakes(p:vec2f,pixel:f32,stream:f32,radius:f32)->vec2f{
   let at=q*vec2f(radius,g.impactAxis.z);
   if(drive<.0001||abs(at.y)>1.9||abs(at.x)>.5*width+1.45||pixel>.1||pitch<.065){return vec2f(0.);}
   let count=g.bowTrim.z;
-  let phase=1.18*(1.-g.cascadePhase.y);
+  let phase=1.18*(1.-g.metalClock.x);
   let k=24./sqrt(g.metalFoot.z);
   let omega=sqrt(g.physics.x*k+.001*g.fluid.z*k*k*k/13534.);
   let frequency=omega*g.fallPace.y*g.physics.z*g.waves.y;
@@ -242,7 +242,7 @@ fn waveVertex(id:u32)->Pool {
     let q=landing(coord+vec2f(0.,.12),g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
     let section=vec4f(g.bowTrim.zw,pull,g.metalFoot.z);
     let depth=g.impactAxis.z;
-    let foot=silverFoot(q,radius,depth,1./cells,1.18*(1.-g.cascadePhase.y),section);
+    let foot=silverFoot(q,radius,depth,1./cells,1.18*(1.-g.metalClock.x),section);
     let axes=mat2x2f(g.impactAxis.xy,vec2f(-g.impactAxis.y,g.impactAxis.x));
     let r=foot.z;
     let d2=dot(foot.xy,foot.xy)/(r*r);
