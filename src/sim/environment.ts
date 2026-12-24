@@ -99,19 +99,13 @@ export function weatherFrame(s: Settings, time: number, surface?: WeatherSurface
 export function airState(s: Settings, t: number, surface?: WeatherSurface) {
   return s.iceHours || s.iceGrowth || hasIceCone(s) || hasMixture(s) || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
 }
-/** The frame an ice reading shows: the ice itself, also where a column keeps
- * the water inside it liquid. */
-export function iceState(...now: Parameters<typeof airState>) {
-  const frame = airState(...now)
-  if (hasIceCone(now[0])) thawFrame(frame)
-  return frame
-}
+const iceClock = (s: Settings, t: number) => s.iceHours || s.iceGrowth ? 500 * iceThickness(s, t) : s.freeze
 // Only call on a private frame copy.
 export function applyAir(s: Settings, t: number, surface?: WeatherSurface) {
   applyForecast(s, t, surface)
   thawFrame(s)
-  if (s.iceHours || s.iceGrowth) s.freeze = 500 * iceThickness(s, t)
-  shelterWater(s)
+  s.freeze = iceClock(s, t)
+  shelterWater(s, (own) => iceClock(weatherFrame(own, t, surface), t))
   if (hasMixture(s)) Object.assign(s, mixtureProperties(s))
   return s
 }

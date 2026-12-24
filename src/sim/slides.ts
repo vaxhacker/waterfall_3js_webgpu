@@ -8,6 +8,7 @@ import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
 import { lettering } from './setting-options'
+import { turnIce } from './ice-cone'
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
@@ -119,6 +120,7 @@ const smooth = (x: number) => {
 export function morphTravel(t: number, lag: number, lane: 0 | 0.5 | 1) {
   return smooth((t - lane * lag) / (1 - lag))
 }
+const waterTravel = (t: number, stagger: boolean, lag: number) => stagger ? morphTravel(t, lag, 0) : smooth(t)
 
 /** Share the player's actual opacity curve with the timing editor. */
 export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase: number) {
@@ -143,6 +145,8 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
   interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  const way = waterTravel(t, stagger, lag)
+  turnIce(s, surface, surface === to ? from : to, surface === to ? 1 - way : way, water)
   // Every open window is drawn again for each new colour, which holds up the
   // waterfall. The windows change their look once, all together, halfway.
   const side = t < 0.5 ? from : to
@@ -166,6 +170,9 @@ export function pairedMorph(from: Settings, to: Settings) {
       const a = morphSurface(from)
       const b = morphSurface(to)
       interpolate(from, to, t, stagger, lag, a, changed, b)
+      const way = waterTravel(t, stagger, lag)
+      turnIce(a, from, to, way, water)
+      turnIce(b, to, from, 1 - way, water)
       return [carryFeedback(from, a), carryFeedback(to, b)] as const
     },
   }

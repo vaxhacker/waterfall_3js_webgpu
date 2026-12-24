@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
+import { iceBlocked } from '../sim/ice-cone'
 import { lensRecipes } from '../sim/illumination'
 import { reliefCredit } from '../sim/reliefs'
 import { withLiquid, type Settings } from '../sim/settings'
@@ -181,7 +182,8 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Bats', body: (p) => p.sliders('bats', 'batSize', 'batSpeed') },
       { title: 'Macaw flock', body: (p) => html`${p.control('birdDetail')}${p.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}` },
       { title: 'Lightning', body: (p) => html`<small>Bright flashes. Local Forecast sets the intensity.</small>${p.control('boltType')}${p.sliders('boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}` },
-      { title: 'Ice waterfall', body: (p) => p.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency', 'iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps') },
+      { title: 'Ice waterfall', body: (p) => p.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency')
+        .concat((['iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps'] as const).map((key) => p.slider(key, undefined, undefined, false, iceBlocked(p.settings)))) },
       { title: 'Steam & cooling', body: (p) => p.sliders('steam', ...steamKeys) },
       { title: 'Campfire & steam', body: (p) => html`<fire-controls .settings=${p.settings} .pins=${p.pins}></fire-controls>` },
     ],

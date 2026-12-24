@@ -9,6 +9,7 @@ struct IceFrame {
   skin:vec4f,  // thaw, stain, falling time, drip rate
   mesh:vec4f,  // sides and rings of an icicle, cells across the ground
   shell:vec4f, // way around the column, pillars, corners around and down
+  state:vec4f, // left after melting, how far the brow on the lip has come
   path:array<vec4f,26>, // two for each of 13 rows of the falls
   pillars:array<vec4f,38>, // place around, reach, half width, thickness
 }
@@ -74,8 +75,10 @@ fn dropPlace(id:u32,s:IcicleShape)->IciclePlace{
   return IciclePlace(s.root.xyz+vec3f(0.,y,0.)+r*n*vec3f(1.,long,1.),n,u,a,r);
 }
 fn iciclePlace(id:u32,at:IcicleShape)->IciclePlace{
-  if(at.more.y>0.){return dropPlace(id,at);}
   var s=at;
+  s.root.w*=ice.state.x;
+  s.hang.w*=ice.state.x;
+  if(at.more.y>0.){return dropPlace(id,s);}
   if(s.more.z==2.){
     let rim=holeRim(s.root.xz-ice.hole.xy);
     s.root=vec4f(rim.x,frozenGround(rim+normalize(rim-ice.hole.xy)*.05).y-.03,rim.y,s.root.w);
@@ -234,7 +237,11 @@ fn aroundPillar(s:f32,k:u32)->f32{
 fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   let count=u32(ice.shell.y);
   // Even where no pillar hangs yet, a brow of ice sits on the lip.
-  var reach=.05+.1*noise(vec2f(s*3.1,4.));
+  // It comes from both edges of the stream and closes over the middle last.
+  let turn=fract(s/ice.shell.x+.81);
+  let edge=abs(cos(PI*select(1.+(turn-.62)/.38,turn/.62,turn<.62)));
+  let brow=sat(2.*ice.state.y-1.+edge);
+  var reach=(.05+.1*noise(vec2f(s*3.1,4.)))*brow;
   for(var k=0u;k<count;k++){
     let d=abs(aroundPillar(s,k));
     if(d<1.){reach=meltMax(reach,ice.pillars[k].y*(1.-pow(d,1.7)),.12);}
@@ -245,7 +252,7 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   reach+=min(.95,.6*reach)*(1.25*point*point+.6*small*small-.42);
   // The first rows lie on the frozen stream behind the lip. "on" is measured
   // along the ice, below 0 upstream of the lip.
-  let bed=.2+2.6*g.lavaFire.w;
+  let bed=.2*brow+2.6*g.lavaFire.w;
   let w=sat((v-.2)/.8);
   let on=select(w*reach,(v/.2-1.)*bed,v<.2);
   let y=max(0.,on);
@@ -275,7 +282,7 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
     smoothstep(0.,.8,skirt)*(1.-smoothstep(.86,1.,skirt));
   // Curtains: every strand of water left a rib of its own.
   thick+=thick/(thick+.04)*(.085*(noise(vec2f(s*10.,y*.45))-.35)+.035*(noise(vec2f(s*25.,y*.8))-.35))*smoothstep(-.35,.4,on);
-  thick=max(.004,thick)*tail;
+  thick=max(.004,thick)*tail*brow;
 
   // Around the falls: broad in front, close to the rock behind.
   // No strand hangs quite straight, and no gap has a straight edge.
@@ -289,7 +296,7 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   let ends=mix(ice.path[2u*row],ice.path[2u*row+2u],at-f32(row));
   let middle=mix(ice.path[2u*row+1u].x,ice.path[2u*row+3u].x,at-f32(row));
   let x=.5*sign(c.x)*pow(abs(c.x),.75);
-  let deep=tail*select(.1+.1*smoothstep(0.,.2,h),.14+.3*smoothstep(.01,.2,h),c.y>0.);
+  let deep=tail*brow*select(.1+.1*smoothstep(0.,.2,h),.14+.3*smoothstep(.01,.2,h),c.y>0.);
   let wide=ends.z-ends.x;
   var p=vec3f(mix(ends.x,ends.z,x+.5),0.,mix(ends.y,ends.w,x+.5)+(middle-.5*(ends.y+ends.w))*(1.-4.*x*x));
   // What faces the viewer below the lip faces the sky above it.
@@ -300,7 +307,9 @@ fn shellAt(s:f32,v:f32,inner:bool)->Shell{
   p.y=p.y+BRINK_Y-y+roll*(.16*lump+.05*max(0.,-on));
   p.z+=min(0.,on);
   // Upstream it fills the bed from side to side, unevenly.
-  p.x+=c.x*wide*roll*(.12+.3*noise(vec2f(4.*sign(c.x),on*.9+1.7)));
+  // Ice that only just began hangs straight down from where it is.
+  let filled=mix(smoothstep(0.,1.2,reach),1.,sat(3.*g.lavaFire.w));
+  p.x+=c.x*wide*roll*brow*filled*(.12+.3*noise(vec2f(4.*sign(c.x),on*.9+1.7)));
   // At the foot spray freezes on from outside, and it swells into the cone.
   let foot=exp(-max(0.,p.y-ice.pool.z-.97*ice.cone.z)/.34)*step(.25,ice.cone.z);
   thick+=thick/(thick+.03)*foot*(.03+.2*iceKnobs(vec2f(s*2.2,p.y*2.1+3.))+.12*iceKnobs(vec2f(s*5.1,p.y*4.7)));
@@ -397,6 +406,11 @@ fn holeRim(d:vec2f)->vec2f{
   for(var i=0;i<3;i++){r=round*holeRagged(dir*r);}
   return ice.hole.xy+dir*r;
 }
+// Far out the cells of the mesh are wide: their size, and where that matters.
+fn groundCell(p:vec2f)->vec2f{
+  let out=length(p-ice.cone.xy-vec2f(0.,1.))/(.5*g.pool.x);
+  return vec2f(g.pool.x/ice.mesh.z*(.27+2.2*pow(out,.8)),smoothstep(.12,.3,out));
+}
 fn frozenGround(p:vec2f)->Frozen{
   let level=ice.pool.z;
   let snow=ice.hole.w;
@@ -453,8 +467,11 @@ fn frozenGround(p:vec2f)->Frozen{
   let shore=.5*g.pool.x-abs(p-vec2f(0.,g.pool.y));
   edge=min(edge,min(shore.x,shore.y)-.05);
   let total=.3+sheet+cone;
-  let away=1.-sat(edge/(.3+.3*total));
-  let rise=1.-pow(away,2.3);
+  // A steep bank would end in teeth where the cells are wide, so it rises
+  // softly over several of them.
+  let cell=groundCell(p);
+  let away=1.-sat(edge/max(.3+.3*total,5.*cell.x*cell.y));
+  let rise=mix(1.-pow(away,2.3),(1.-away)*(1.-away)*(1.+2.*away),cell.y);
   var y=mix(level-.3+total*rise,level-.34,pit);
   if(edge<=0.){y=level-.34;}
   // A skin of ice reaches out over the water, thinner and more ragged with every step.
@@ -500,7 +517,8 @@ fn groundAt(id:u32)->vec2f{
 }
 @vertex fn iceGroundVS(@builtin(vertex_index) id:u32)->IceGround{
   let at=groundAt(id);
-  let e=.03;
+  let cell=groundCell(at);
+  let e=max(.03,.7*cell.x*cell.y);
   let f=frozenGround(at);
   let ax=at+vec2f(e,0.);
   let az=at+vec2f(0.,e);

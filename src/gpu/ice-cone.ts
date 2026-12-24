@@ -1,4 +1,4 @@
-import { hasIceCone, iceAge } from '../sim/ice-cone'
+import { hasIceCone, iceNow } from '../sim/ice-cone'
 import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
@@ -50,7 +50,7 @@ export function packIcicles(icicles: readonly Icicle[]) {
  * peat. Stained water carries more. */
 const carried = (s: Settings) => .16 + .7 * ('stainTannin' in s ? Number(s.stainTannin) : 0)
 
-const frameFloats = 28 + 8 * pathRows + 4 * pillarCount
+const frameFloats = 32 + 8 * pathRows + 4 * pillarCount
 
 const levels = [
   { sides: 7, rings: 14, cells: 96, detail: .45, around: 104, down: 56 },
@@ -68,6 +68,8 @@ export class IceConeDraw {
   private count = 0
   private spread = false
   private column = false
+  private left = 1
+  private melt = 24
   private place = ''
   private path: WaterPath | undefined
   private table: number[] = []
@@ -81,27 +83,31 @@ export class IceConeDraw {
   }
   /** `level` is how far the pool stands above its normal height. */
   update(s: Settings, terrain: Terrain, level: number, quality: number, fall: number) {
-    if (!hasIceCone(s)) {
+    // In a morph this is the scene the ice grew in, not the blend.
+    const { ice, full, left } = iceNow(s)
+    this.left = left
+    if (!hasIceCone(s) || !hasIceCone(ice)) {
       this.count = 0
       this.spread = this.column = false
+      this.grown = ''
       return
     }
     // The ice keeps to the scene's own water, so it stands still while an LFO
     // moves the falls.
-    const own = authoredSettings(s)
-    const place = [own.lip, own.fallSpread, own.fallFlare, own.wind, jetReach(own), riverFlow(own), own.riverEnabled, own.region,
+    const own = authoredSettings(s), chill = Math.round(50 * full * (1 - ice.iceColumn)) / 50
+    const place = [chill, own.lip, own.fallSpread, own.fallFlare, own.wind, jetReach(own), riverFlow(own), own.riverEnabled, own.region,
       ...designerUniforms(own), Math.round(level * 50) / 50].join()
     if (place !== this.place || !this.path) {
       this.place = place
-      this.path = waterPath(own, level)
+      this.path = waterPath(own, level, 100 * chill)
       this.table = pathTable(this.path)
     }
-    const size = levels[quality] ?? levels[1], age = iceAge(s), path = this.path
+    const size = levels[quality] ?? levels[1], age = full * left, path = this.path
     if (this.meshes?.level !== quality) this.build(quality)
-    const ground = frozenGround(s, path, age)
-    this.spread = ground.height > .02 || ground.cover > .02
-    const { around, pillars } = columnShell(s, path, age)
-    this.column = pillars.length > 0
+    const ground = frozenGround(ice, path, age)
+    this.spread = ground.height > .001 || ground.cover > .001
+    const { around, pillars, brow } = columnShell(ice, path, age)
+    this.column = brow > 0
     const frame = new Float32Array(frameFloats)
     frame.set([
       ground.x, ground.z, ground.height, ground.radius,
@@ -111,6 +117,7 @@ export class IceConeDraw {
       Math.min(1, Math.max(0, s.airTemp / 6)), carried(s), fall, s.iceDrip,
       size.sides, size.rings, size.cells, 0,
       around, pillars.length, size.around, size.down,
+      left, brow, 0, 0,
       ...this.table, ...pillars.flatMap((p) => [p.at, p.reach, p.half, p.out]),
     ])
     this.device.queue.writeBuffer(this.frame, 0, frame)
@@ -119,14 +126,18 @@ export class IceConeDraw {
       this.face = face
       this.grown = ''
     }
-    const grown = [place, quality, Math.round(age * 2000), s.iceColumn, s.iceCone, s.iceConeWidth, s.iceSeeps, s.iceRidge, s.icicles,
-      s.iceGlaze, s.frost, !s.iceDrip].join()
+    // Melting ice only shrinks in the shader, and its shadow follows in steps.
+    const melt = Math.round(24 * left)
+    if (melt !== this.melt) this.revision++
+    this.melt = melt
+    const grown = [place, quality, Math.round(full * 2000), ice.iceColumn, ice.iceCone, ice.iceConeWidth, ice.iceSeeps, ice.iceRidge, ice.icicles,
+      ice.iceGlaze, ice.frost, !s.iceDrip].join()
     if (grown === this.grown) return
     this.grown = grown
     this.revision++
-    const icicles = columnIcicles(s, path, age, size.detail)
-    if (face) icicles.push(...seepIcicles(s, (x, d) => faceHeight(face, x, d), path, level, age, size.detail))
-    icicles.push(...holeIcicles(s, ground, age))
+    const icicles = columnIcicles(ice, path, full, size.detail)
+    if (face) icicles.push(...seepIcicles(ice, (x, d) => faceHeight(face, x, d), path, level, full, size.detail))
+    icicles.push(...holeIcicles(ice, frozenGround(ice, path, full), full))
     if (s.iceDrip) icicles.push(...drips(icicles, level))
     this.count = icicles.length
     if (!this.count) return
@@ -152,7 +163,7 @@ export class IceConeDraw {
       shell: upload('Ice column faces', shell), faces: shell.length }
   }
   get active() {
-    return this.count > 0 || this.spread || this.column
+    return this.left > 0 && (this.count > 0 || this.spread || this.column)
   }
   draw(pass: GPURenderPassEncoder, icicles: () => GPURenderPipeline, ground: () => GPURenderPipeline, column: () => GPURenderPipeline) {
     if (!this.active || !this.meshes) return
