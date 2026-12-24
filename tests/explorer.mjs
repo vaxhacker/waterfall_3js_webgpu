@@ -435,7 +435,7 @@ async function settingElementsAlone(page) {
   assert.deepEqual(await row.evaluate((el) => el.heard), [['pick-tag', 'opening'], ['reset-setting', 'flow']])
   // Boulders are placed in their own window. Here is only the way to it.
   await page.evaluate(() => drive(mount('setting-row', { field: 'rocks', path: 'Apps › Boulder' }, ['open-apps']), model.defaults))
-  const link = row.getByRole('button', { name: 'no boulders · Boulder ↗' })
+  const link = row.getByRole('button', { name: 'Boulders, open Boulder' })
   const [name, way, all] = await Promise.all([row.getByText('Boulders', { exact: true }), link, row].map((el) => el.boundingBox()))
   assert.ok(way.x >= name.x + name.width && way.y + way.height <= all.y + all.height + 1, 'the button is beside the name, inside the row')
   await link.click()
@@ -1711,7 +1711,7 @@ async function details(browser, code, errors) {
   // Boulders have no slider, only the way to their window.
   await x.evaluate((el) => el.reveal('rocks'))
   await x.locator('[role=treeitem][data-id$="#rocks"]').last().locator('> .row').click()
-  await about.getByRole('button', { name: 'no boulders · Boulder ↗' }).waitFor()
+  await about.getByRole('button', { name: 'Boulders, open Boulder' }).waitFor()
   assert.equal(await about.locator('flow-slider').count(), 0)
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))

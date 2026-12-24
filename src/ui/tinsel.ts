@@ -141,7 +141,7 @@ export class TinselStudio extends InstrumentPanel {
         <step-slider label=${slot < 0 ? 'Height of the first tree' : 'Height of this tree'} .value=${height} .steps=${heights} unit="m" .digits=${2} hint="Meters from the ground to the tip, without the topper."
           @choose=${({ detail }: CustomEvent<number>) => { if (slot < 0) this.height = detail; else this.write(planting?.change(slot, { height: detail })) }}></step-slider>
         <div class="count">
-          <button type="button" class="plain" data-setting="xmasTrees" aria-description=${advice.xmasTrees} data-tip=${advice.xmasTrees} ?disabled=${!planting || planting.full} @click=${() => this.add()}>Add a tree</button>
+          <button type="button" class="plain" data-setting="xmasTrees" aria-label="Add a tree" aria-description=${advice.xmasTrees} data-tip=${advice.xmasTrees} ?disabled=${!planting || planting.full} @click=${() => this.add()}>Add a tree</button>
           <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ? 'There is no ground for a tree here.' : `${count} of ${treeLimit}`}</output>
           ${this.pin('xmasTrees', 'Christmas trees')}
           <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>

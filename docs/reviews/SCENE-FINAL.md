@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 564** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 568** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -837,3 +837,10 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 562 · [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) · 1 tour — Pending
 - [ ] 563 · [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) · 1 tour — Pending
 - [ ] 564 · [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) · 1 tour — Pending
+
+### A Week in December
+
+- [ ] 565 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) · 1 tour — Pending
+- [ ] 566 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) · 1 tour — Pending
+- [ ] 567 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) · 1 tour — Pending
+- [ ] 568 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) · 1 tour — Pending

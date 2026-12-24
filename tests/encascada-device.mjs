@@ -263,7 +263,7 @@ async function checkScreens(page, book, key, heading) {
   const flows = book.getByRole('listbox', { name: /^Flow of falls/ })
   assert.equal(await book.locator('entry-card').getByText('Angel Falls').count(), 0, 'a fall without flow data is no longer selected')
   const place = book.getByRole('combobox', { name: 'Place' })
-  await place.selectOption({ label: 'Oceania' })
+  await place.selectOption({ label: 'Antarctica' })
   await book.getByText('No flow measurements available.', { exact: false }).waitFor()
   assert.equal(await flows.count(), 0)
   assert.equal(await top.count(), 0, 'the scale slider has no effect on an empty chart')
