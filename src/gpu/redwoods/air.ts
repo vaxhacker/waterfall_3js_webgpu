@@ -117,6 +117,8 @@ export class RedwoodAir {
     }
     pass.end()
   }
+  /** The fog in the camera's view, for passes that lay it on by themselves. */
+  get haze() { return this.grids[0]?.volume }
   /** Lay the fog over a finished picture. The pass must not hold its depth. */
   draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, depth: GPUTextureView, i = 0) {
     const { volume, looks } = this.grids[i]!

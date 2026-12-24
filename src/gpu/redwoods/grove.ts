@@ -15,10 +15,11 @@ import shoreShader from '../shore.wgsl'
 import mossShader from '../moss-skin.wgsl'
 import shapeShader from './shape.wgsl'
 import lightShader from './light.wgsl'
+import hazeShader from './haze.wgsl'
 
 const parts: Readonly<Record<string, RedwoodPart>> = { trunk, foot, crown, floor }
 /** Every file that draws a redwood, for one family of shaders. */
-export const redwoodShaders = [shoreShader, mossShader, shapeShader, lightShader, ...Object.values(parts).map((part) => part.shader)]
+export const redwoodShaders = [shoreShader, mossShader, shapeShader, lightShader, hazeShader, ...Object.values(parts).map((part) => part.shader)]
 /** Every pass, named "part pass". */
 export const redwoodPasses = new Map<string, RedwoodPass>(Object.entries(parts).flatMap(([name, part]) =>
   Object.entries(part.passes).map(([pass, spec]): [string, RedwoodPass] => [`${name} ${pass}`, spec])))
@@ -61,14 +62,24 @@ interface Drawn { buffer: GPUBuffer | undefined; batches: Batch[] }
 export interface Clearing { wood: readonly Redwood[]; soil: number }
 
 export interface GroveLayouts {
-  /** Everything a pass of a redwood reads, and the trunks alone. */
-  frame: GPUBindGroupLayout; shapes: GPUBindGroupLayout
+  /** Everything a pass of a redwood reads, the same with the fog in front of it, and the trunks alone. */
+  frame: GPUBindGroupLayout; haze: GPUBindGroupLayout; shapes: GPUBindGroupLayout
   bake: RedwoodBake
 }
+
+type PipelineOf = (key: string, spec: RedwoodPass) => GPURenderPipeline | undefined
+
+/** How often any grove has grown. Another kind of tree is a new grove, and its shadows are new too. */
+let growths = 0
 
 /** The redwoods of one scene. */
 export class RedwoodGrove {
   readonly group: GPUBindGroup
+  private readonly entries: GPUBindGroupEntry[]
+  private readonly hazeLayout: GPUBindGroupLayout
+  /** The group of the passes that blend, for the fog it was made with. */
+  private hazy?: { fog: GPUTexture; group: GPUBindGroup }
+  private clearAir?: GPUTexture
   /** The fog between the trunks. */
   air?: RedwoodAir
   /** Every trunk as the sun sees it, for shade and shafts beyond the scene's sun map. */
@@ -88,10 +99,10 @@ export class RedwoodGrove {
   private readonly sphere = new Sphere()
   private readonly middle = new Vector3()
   wood: readonly Redwood[] = []
-  /** Changes whenever the shadow of a still grove would. */
+  /** Changes whenever the shadow of a still grove would. No two groves share one. */
   revision = 0
 
-  constructor(private readonly device: GPUDevice, { frame, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
+  constructor(private readonly device: GPUDevice, { frame, haze, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
     this.materials = takeMaterials(device, bake, fine, sequoia)
     this.farMap = device.createTexture({ label: 'Redwoods from the sun', size: [farSize, farSize], format: DEPTH,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
@@ -99,12 +110,14 @@ export class RedwoodGrove {
     this.look = device.createBuffer({ label: 'Redwood grove', size: this.data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     const sampler = device.createSampler({ label: 'Redwood bark', addressModeU: 'repeat', addressModeV: 'repeat',
       magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: fine ? 8 : 4 })
-    this.group = device.createBindGroup({ label: 'Redwood grove', layout: frame, entries: [
+    this.hazeLayout = haze
+    this.entries = [
       { binding: 0, resource: { buffer: this.look } },
       { binding: 1, resource: sampler },
       ...this.materials.images.map((image, i) => ({ binding: 2 + i, resource: image.createView({ dimension: '2d-array' }) })),
       { binding: 5, resource: this.far },
-    ] })
+    ]
+    this.group = device.createBindGroup({ label: 'Redwood grove', layout: frame, entries: this.entries })
     this.shapes = device.createBindGroup({ label: 'Redwood trunks', layout: shapes, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
 
@@ -123,7 +136,7 @@ export class RedwoodGrove {
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
       const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain), soil: given?.soil ?? 0 }
       for (const [, part] of this.grown) part.grow(grove)
-      this.revision++
+      this.revision = ++growths
     }
     this.data.set([
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
@@ -215,12 +228,32 @@ export class RedwoodGrove {
   get blends() {
     return this.drawn.camera.batches.some(({ pass }) => redwoodPasses.get(pass)!.blend)
   }
-  /** Draw all that was chosen for a view, the solid passes or those that blend.
-   * `pipeline` gives the one for a pass, or nothing to leave it out. */
-  draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: (key: string, spec: RedwoodPass) => GPURenderPipeline | undefined, blend = false) {
+  /** Draw all that is solid in a view. `pipeline` gives the one for a pass, or nothing to leave it out. */
+  draw(pass: GPURenderPassEncoder, view: RedwoodView, pipeline: PipelineOf) {
+    this.lay(pass, view, this.group, pipeline, false)
+  }
+  /** Blend the rest over the finished picture of the camera, seen through its fog. */
+  blend(pass: GPURenderPassEncoder, pipeline: PipelineOf, fog = this.noFog()) {
+    if (this.hazy?.fog !== fog) this.hazy = { fog, group: this.device.createBindGroup({ label: 'Redwood grove in fog', layout: this.hazeLayout, entries: [
+      ...this.entries, { binding: 6, resource: fog.createView() },
+      { binding: 7, resource: this.device.createSampler({ label: 'Forest fog', magFilter: 'linear', minFilter: 'linear' }) },
+    ] }) }
+    this.lay(pass, 'camera', this.hazy.group, pipeline, true)
+  }
+  /** Air that takes no light and gives none. */
+  private noFog() {
+    if (!this.clearAir) {
+      this.clearAir = this.device.createTexture({ label: 'Clear air', dimension: '3d', format: 'rgba16float', size: [1, 1, 1],
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
+      // 1 as a 16-bit float.
+      this.device.queue.writeTexture({ texture: this.clearAir }, new Uint16Array([0, 0, 0, 0x3c00]), {}, [1, 1, 1])
+    }
+    return this.clearAir
+  }
+  private lay(pass: GPURenderPassEncoder, view: RedwoodView, group: GPUBindGroup, pipeline: PipelineOf, blend: boolean) {
     const { buffer, batches } = this.drawn[view]
     if (!buffer) return
-    pass.setBindGroup(1, this.group)
+    pass.setBindGroup(1, group)
     for (const { pass: key, mesh, rows, data, first } of batches) {
       const spec = redwoodPasses.get(key)!, look = !!spec.blend === blend && pipeline(key, spec)
       if (!look) continue
@@ -235,6 +268,7 @@ export class RedwoodGrove {
     this.look.destroy()
     this.farMap.destroy()
     this.air?.destroy()
+    this.clearAir?.destroy()
     for (const { buffer } of Object.values(this.drawn)) buffer?.destroy()
     for (const { buffer } of this.meshes.values()) buffer.destroy()
     this.materials.leave()

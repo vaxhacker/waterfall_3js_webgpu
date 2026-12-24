@@ -146,10 +146,11 @@ test('the other kind waits for its bark while the trees that stand go on', async
     return renderer.redwoods?.sequoia
   }
   assert.equal(kind({}), false)
-  const live = device.log.live
+  const live = device.log.live, shade = renderer.shadowKey
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), false, 'still the coast redwoods')
   await renderer.looks.pending
   assert.equal(kind({ redwoodKind: 'Giant sequoia' }), true)
+  assert.notEqual(renderer.shadowKey, shade, 'the sequoias cast shadows of their own')
   // The first frame drew the coast redwoods without waiting, so they wait once on the way back.
   kind({})
   await renderer.looks.pending

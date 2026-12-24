@@ -1,8 +1,6 @@
 // Fog that hangs between the redwoods, and the sun that comes through it.
 // Each view has a grid of its own, as the mist of the falls has. It is a
 // function of place, settings and scene time, so pause and Photo repeat it.
-const RED_AIR_NEAR=.5;
-const RED_AIR_FAR=130.;
 @group(1) @binding(0) var redAirOut:texture_storage_3d<rgba16float,write>;
 @group(1) @binding(1) var redBillows:texture_3d<f32>;
 @group(1) @binding(2) var redRepeat:sampler;

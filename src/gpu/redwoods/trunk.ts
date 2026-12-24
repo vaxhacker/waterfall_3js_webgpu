@@ -4,7 +4,7 @@ import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
 import { buried, trunkAt, type Redwood } from './sites'
 
 export const bark: RedwoodImage = {
-  label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 2,
+  label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 3,
   scratch: 'bakeBarkRough', draw: 'bakeBark', halve: 'bakePlain',
 }
 
@@ -17,7 +17,7 @@ const apart = [12, 10, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
 /** Loose strips and loose fibres: how far away they show, the size of one patch of them and how many it holds. */
-const loose = [{ reach: 14, wide: .6, count: 10 }, { reach: 2.6, wide: .3, count: 80 }] as const
+const loose = [{ reach: 14, wide: .6, count: 5 }, { reach: 2.6, wide: .3, count: 80 }] as const
 
 /** One patch: bearings and heights it runs between. */
 interface Patch { a0: number; a1: number; h0: number; h1: number; far: number; seen: boolean }
