@@ -67,7 +67,7 @@ export const bank03 = {
   },
   // Clock A spans one 3.83 s fall. Clock B strikes every nine sixteenths.
   'Obsidian Forge': {
-    keyX: -2.5, keyY: 3.4, keyZ: 2.8, keyAzimuth: -3, keyCone: 107, fillPower: 13, shadowFloor: 0.32,
+    keyX: -2.5, keyY: 3.4, keyZ: 2.8, keyAzimuth: -3, keyTilt: 35, keyCone: 107, fillPower: 13, fillX: 3, fillAzimuth: 60, fillCone: 90, shadowFloor: 0.32,
     contrast: 0.93, keyPower: 33, moonLight: 2.2, ash: 72, ashSize: 11, ashLight: 0.59, exposure: -0.65,
     bloom: 19,
     audioTekher: 39, audioTekherA: 14, audioTekherB: 9, audioTekherShift: 4, audioTekherGate: 100,
