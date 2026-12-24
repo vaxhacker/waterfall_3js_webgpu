@@ -1,4 +1,5 @@
 import { readRocks } from '../sim/placed-rocks'
+import { readWords } from '../sim/scripture-words'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
 import { isChoice, isField, isSwitch, settingLabel } from './catalog'
@@ -129,9 +130,15 @@ function rockCount(text: unknown) {
   return n === 1 ? '1 boulder' : `${n || 'no'} boulders`
 }
 
+function wordCount(text: unknown) {
+  const n = readWords(text).size
+  return n ? `${n} ${n === 1 ? 'reading' : 'readings'} changed` : 'as written'
+}
+
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'rocks') return rockCount(value)
+  if (key === 'scriptureWords') return wordCount(value)
   if (isChoice(key) || isSwitch(key)) return String(value)
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit

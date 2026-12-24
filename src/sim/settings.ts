@@ -54,6 +54,7 @@ import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
+import { scriptureWordsDefaults } from './scripture-words'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -202,6 +203,7 @@ export const motionDefaults = {
   ...rockSpray.defaults,
   ...realFalls.defaults,
   ...placedDefaults,
+  ...scriptureWordsDefaults,
   ...flightControls.defaults,
   ...dyeDefaults,
   ...waterLight.defaults,
@@ -1111,6 +1113,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     worksEnabled: boolean
     /** Placed rocks as one short text, see placed-rocks.ts. */
     rocks: string
+    /** Words of the readings set to repeat or rest, see scripture-words.ts. */
+    scriptureWords: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean

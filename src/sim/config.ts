@@ -35,6 +35,7 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
+import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
@@ -295,6 +296,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const value = o[key]
     if (key === 'rocks') {
       readRocks(value)
+      result[key] = value
+    } else if (key === 'scriptureWords') {
+      readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
