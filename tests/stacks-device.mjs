@@ -189,6 +189,13 @@ export async function checkStacks(page) {
     assert.equal(await kind('Billows').getAttribute('aria-checked'), 'true')
     await kind('Billows').press('ArrowLeft')
     assert.equal(await base('surgeKind'), 'Rockets')
+    const focused = () => page.evaluate(() => {
+      let el = document.activeElement
+      while (el?.shadowRoot?.activeElement && !el.kind) el = el.shadowRoot.activeElement
+      return el?.kind
+    })
+    await page.waitForTimeout(100)
+    assert.equal(await focused(), 'Rockets')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
     assert.equal(await base('surgeKind'), 'Rolls', 'the focus follows')
