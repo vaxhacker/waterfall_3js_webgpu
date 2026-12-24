@@ -198,7 +198,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { rings: 'bells', planet: 'drone', ice: 'pluck', snow: 'scatter' },
   ),
   'Boiling Mud Flats': cast(
-    ['boil', 'vents', 'mud', 'vapor', 'splinter', 'ripples', 'sun', 'grade'],
+    ['boil', 'vents', 'mud', 'vapor', 'shade', 'stone', 'sun', 'grade'],
     'syncopation', { boil: 'bubbles', vents: 'scatter', mud: 'reverse', vapor: 'distance' },
   ),
   'Hot Springs': cast(
