@@ -301,7 +301,7 @@ test('pause freezes kinematics, a single tick moves them, reset clears everythin
 test('integration is independent of display frame rate', () => {
   function run(rate) {
     const sim = new Simulation()
-    sim.float(new Vector3())
+    sim.float(new Vector3(), s)
     for (let i = 0; i < rate; i++) sim.advance(1 / rate, s)
     return [sim.time, ...sim.bodies[0].p.toArray()]
   }
@@ -311,7 +311,7 @@ test('integration is independent of display frame rate', () => {
 test('stones skip repeatedly and then sink, buoyant cork stays near the surface', () => {
   const sim = new Simulation()
   sim.skip(new Vector3(0, 0, 9), new Vector3(0, 0, -1), s)
-  sim.float(new Vector3())
+  sim.float(new Vector3(), s)
   for (let i = 0; i < 1200; i++) sim.tick(s)
   assert.ok(sim.skips >= 2)
   assert.equal(sim.bodies.length, 1)
