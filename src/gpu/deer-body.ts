@@ -17,7 +17,7 @@ export function barrelOf(animal: Animal) {
 /** Trunk, neck, legs and tail as they stand in the rig, down to where the horn
  * of the hooves begins. */
 export function bodyForms(animal: Animal): Tube[] {
-  const { at, ring, skull, build: { trunk, neck, bone, muscle, upper, lower } } = rigOf(animal), [across, deep, long] = upper
+  const { at, ring, skull, build: { trunk, neck, bone, muscle, mane, switch: tuft, upper, lower } } = rigOf(animal), [across, deep, long] = upper
   // Offsets from a joint are measured on the white-tail doe and grow with the leg or trunk they lie on.
   const by = (joint: Joint, x: number, y: number, z: number): Point3 => {
     const p = at[joint], k = /^(cannon|pastern|hoof|shank|fetlock|claw)/.test(joint) ? lower : upper
@@ -28,7 +28,7 @@ export function bodyForms(animal: Animal): Tube[] {
   const oval = ([x, y, z]: Point3, [wide, above, below]: Point3): Station => [x, y, z, wide, above, below]
 
   const [mx, my, mz] = ring.middle, neckEnd: Point3 = [at.head[0] + mx, at.head[1] + my, at.head[2] + mz]
-  const beyond: Point3 = [0, neckEnd[1] + skull / 6 * ring.axis[1], neckEnd[2] + skull / 6 * ring.axis[2]], under = .93
+  const beyond: Point3 = [0, neckEnd[1] + skull / 6 * ring.axis[1], neckEnd[2] + skull / 6 * ring.axis[2]], under = .7
   const barrel = barrelOf(animal)
   /** A point on the side of the barrel: 0 at the flank, 1 at the spine, -1 below. */
   const side = (z: number, turn: number, sunk: number): Point3 => {
@@ -40,14 +40,14 @@ export function bodyForms(animal: Animal): Tube[] {
     { joint: ['pelvis', 'pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest', 'chest'], lay: -1, soft: .05, breath: .5, fur: .014,
       stations: trunk.map(([z, y, wide, above, below]): Station => [0, y, z, wide, above, below]) },
     // At the ring the skin belongs to the skull, as the head's own does. Past it the neck slips under the head's skin.
-    { joint: ['chest', 'neck1', 'neck2', 'neck3', 'head', 'head'], lay: -1, blend: .08, soft: .05, stations: [
+    { joint: ['chest', 'neck1', 'neck2', 'neck3', 'head', 'head'], lay: -1, blend: .08, soft: .05, fur: mane, stations: [
       oval(mix(at.chest, at.neck1, .55), [1.02 * neck[0][0], 1.05 * neck[0][1], neck[0][2]]), oval(at.neck1, neck[0]), oval(at.neck2, neck[1]), oval(mix(at.neck2, neckEnd, .55), neck[2]),
       oval(neckEnd, [ring.wide, ring.nape, ring.throat]), oval(beyond, [under * ring.wide, under * ring.nape, under * ring.throat]),
     ] },
     // Hanging, the tail is flat and broad, widest below its middle.
-    { joint: ['tail1', 'tail1', 'tail2', 'tail2', 'tail2'], blend: .035, fur: .07, stations: [
+    { joint: ['tail1', 'tail1', 'tail2', 'tail2', 'tail2'], blend: .035, fur: .07 * tuft, stations: [
       flesh(by('tail1', 0, .005, .03), .032, .024, .022), flesh(mix(at.tail1, at.tail2, .5), .034, .015, .017),
-      flesh(at.tail2, .042, .013, .016), flesh(by('tail2', 0, -.085, -.012), .042, .012, .014), flesh(by('tail2', 0, -.165, -.016), .013, .007, .007),
+      flesh(at.tail2, .042, .013, .016), flesh(by('tail2', 0, -.085 * tuft, -.012), .042, .012, .014), flesh(by('tail2', 0, -.165 * tuft, -.016), .013, .007, .007),
     ] },
     // The ridge of the back stands out a little over withers and loin.
     { joint: ['pelvis', 'loin', 'loin', 'chest', 'chest'], relief: true, blend: .04, stations: [-.32, -.18, .0, .16, .29].map((z) => {
@@ -140,7 +140,8 @@ export function bodyForms(animal: Animal): Tube[] {
     { pair: true, joint: 'shankL', blend: .012, soft: .012, flow: down, fur: .008, stations: [hard(by('shankL', 0, .012, .004), .0178, .0165, .016), hard(by('shankL', 0, -.026, .001), .0145, .014, .013)] },
     ...foot('shankL', 'fetlockL', 'clawL', .1),
   ]
-  return [...trunkForms, ...rump, ...shoulder, ...legs, ...ribs]
+  // Skin melts from one muscle into the next over a length that grows with them.
+  return [...trunkForms, ...rump, ...shoulder, ...legs, ...ribs].map((tube) => ({ ...tube, blend: muscle * (tube.blend ?? .02), soft: muscle * (tube.soft ?? .015) }))
 }
 
 /** Which way is up the neck at the ring, in metres past it. */

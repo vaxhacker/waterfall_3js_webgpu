@@ -20,7 +20,7 @@ const chance = (...of: readonly number[]) => {
  * and tips, at the measures of the grown doe. Whoever eats or drinks lowers
  * the neck until the mouth is there. */
 const stances: Record<DeerStance, { neck?: number; nose: number; rise: number; pitch: number }> = {
-  Standing: { neck: 0, nose: -.42, rise: 0, pitch: 0 },
+  Standing: { neck: -.3, nose: -.42, rise: 0, pitch: 0 },
   Grazing: { nose: -1.2, rise: -.045, pitch: -.07 },
   Drinking: { nose: -.92, rise: -.075, pitch: -.12 },
   'Lying down': { neck: .02, nose: -.34, rise: -.46, pitch: .03 },
@@ -80,7 +80,8 @@ export function deerMotion(deer: Deer, s: Settings, time: number): DeerPose {
   const row = smooth(-.2, .5, wave(.9, 50)), bite = chews * busy * (1 - alert) * row * (.5 - .5 * cos(7.3 * time + 20 * seed))
   const ear = (side: number) => {
     const twitch = busy * flick(seed + .31 * side, time, 5.5, .28), roams = busy * .35 * wave(.7, 30 + 9 * side) * (1 - alert)
-    return [alert * .35 + roams + .7 * twitch, .28 * (1 - alert) * (eats ? 1 : .4) + .25 * twitch] as const
+    // Antlers stand right behind a male's ears and leave them little room.
+    return [alert * .35 + roams + .7 * twitch, (deer.animal.role === 'male' ? .4 : 1) * (.28 * (1 - alert) * (eats ? 1 : .4) + .25 * twitch)] as const
   }
   // The mouth goes to the grass, or to the face of the water, wherever the ground lies ahead of the hooves.
   const rise = tall * base.rise, reach = .78 * size * tall, pitch = body.pitch + base.pitch, eats = base.neck === undefined
@@ -91,7 +92,7 @@ export function deerMotion(deer: Deer, s: Settings, time: number): DeerPose {
     ...body, rise: body.rise + rise + .003 * breath, pitch,
     // Standing, the weight goes slowly from side to side.
     roll: body.roll + (1 - walks) * busy * .025 * wave(.31, 30) * wave(.13, 11),
-    neck: [neck * down + .16 * alert + nod + .03 * bite - (eats ? 0 : .06 * seed), .55 * left + wander + .2 * (seed - .5) * (1 - alert), 1 + (stretch - 1) * (eats ? down : 0)],
+    neck: [neck * down + .2 * alert + nod + .03 * bite - (eats ? 0 : .06 * seed), .55 * left + wander + .2 * (seed - .5) * (1 - alert), 1 + (stretch - 1) * (eats ? down : 0)],
     head: [base.nose * down - .22 * alert * down - .16 * alert - .4 * nod - .03 * bite, left + 1.6 * wander + .3 * (seed - .5) * (1 - alert), 0],
     jaw: .09 * bite, ears: [ear(0), ear(1)], gaze: [0, .25 * left], blink: busy * flick(seed + .77, time, 4.2, .22),
     tail: [.12 * alert, busy * (.05 * wave(1.1, 20) + .5 * flick(seed + .13, time, 6.5, .9) * sin(9 * time))], breath, folded: stance === 'Lying down',

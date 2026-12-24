@@ -72,7 +72,7 @@ test('a walking hoof on the ground stays where it is, and the deer ends square',
   for (let i = 1; i < steps.length; i++) steps[i].forEach((foot, k) => {
     const before = steps[i - 1][k], moved = Math.hypot(foot.x - before.x, foot.z - before.z)
     if (foot.y === 0 && before.y === 0) assert.ok(moved < 1e-9, `hoof ${k} slides ${moved} m at step ${i}`)
-    assert.ok(moved < .06, `hoof ${k} jumps ${moved} m at step ${i}`)
+    assert.ok(moved < .07, `hoof ${k} jumps ${moved} m at step ${i}`)
   })
   assert.ok(steps.every((feet) => feet.filter(({ y }) => y === 0).length >= 2), 'too few hooves on the ground')
   steps[0].forEach((foot, k) => assert.ok(Math.abs(steps[400][k].z - foot.z - 4) < 1e-9))

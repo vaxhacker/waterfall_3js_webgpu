@@ -109,8 +109,8 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   return gradeSample(vec4f(atmospheric(v.p,deerLit(spot,paint)),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
 
-// Hairs that stand on the skin of the body, bent by its joints. deerHairFS
-// lights them as it does those of the head.
+// Hairs that stand on the skin of the body, bent by its joints. deerFurFS
+// in deer-coat.wgsl lights them.
 struct DeerFurIn {
   @location(0) p:vec3f,
   @location(1) normal:vec4f, // bend in w

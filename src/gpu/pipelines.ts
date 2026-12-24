@@ -479,7 +479,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
     deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
     deerHair: () => descriptor(deerModule(), 'deerHairVS', 'deerHairFS', { vertices: hairLayout, strip: true, depth: 'write', extra: deerFrame }),
-    deerFur: () => descriptor(deerModule(), 'deerFurVS', 'deerHairFS', { vertices: furLayout, strip: true, depth: 'write', extra: deerFrame }),
+    deerFur: () => descriptor(deerModule(), 'deerFurVS', 'deerFurFS', { vertices: furLayout, strip: true, depth: 'write', extra: deerFrame }),
     deerGround: () => descriptor(deerModule(), 'deerGroundVS', 'deerGroundFS', { depth: 'read', transparent: true, extra: deerFrame }),
     deerShadow: () => deerSun('deerSun', deerLayout),
     deerHeadShadow: () => deerSun('deerHeadSun', skinLayout),
