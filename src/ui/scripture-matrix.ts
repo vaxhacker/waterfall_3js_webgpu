@@ -1,5 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
+import { emit } from './fields'
 import { columns, phrasePlate, skip, spokenWord, type PhrasePlate } from './scripture-code'
 import { filigree, press, register, ribbon } from './scripture-illumination'
 import styles from './styles/scripture-matrix.css'
@@ -41,6 +42,8 @@ export class ScriptureMatrix extends LitElement {
     this.requestUpdate()
   }
 
+  /** Light a word that is chosen somewhere else. */
+  light(word: number) { this.inspect(word) }
   // Inspect a printed word until the next spoken word or a change of focus.
   // Selection only moves the plate's light, never the audio clock.
   private inspect(word: number) {
@@ -48,22 +51,26 @@ export class ScriptureMatrix extends LitElement {
     this.selected = word
     this.requestUpdate()
   }
+  private pick(word: number) {
+    this.inspect(word)
+    emit(this, 'pick-word', word)
+  }
   private point(event: MouseEvent) {
     const target = (event.target as Element).closest<HTMLElement>('[data-index]')
-    if (target) this.inspect(Number(target.dataset.index))
+    if (target) this.pick(Number(target.dataset.index))
   }
   private key(event: KeyboardEvent) {
     const plate = phrasePlate(this.index)
     const word = this.selected >= 0 ? this.selected : this.word >= 0 ? this.word : plate.subject[0] ?? 0
     const last = plate.words.length - 1
     switch (event.key) {
-      case 'Home': this.inspect(0); break
-      case 'End': this.inspect(last); break
+      case 'Home': this.pick(0); break
+      case 'End': this.pick(last); break
       case 'ArrowDown':
-      case 'ArrowLeft': this.inspect(Math.max(0, word - 1)); break
+      case 'ArrowLeft': this.pick(Math.max(0, word - 1)); break
       case 'ArrowUp':
-      case 'ArrowRight': this.inspect(Math.min(last, word + 1)); break
-      case 'Escape': this.inspect(-1); break
+      case 'ArrowRight': this.pick(Math.min(last, word + 1)); break
+      case 'Escape': this.pick(-1); break
       default: return
     }
     event.preventDefault()

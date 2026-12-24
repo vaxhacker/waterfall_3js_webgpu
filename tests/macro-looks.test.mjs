@@ -214,7 +214,8 @@ test('names are spelled with their accents', () => {
   assert.deepEqual(write('Größe'), write('GRÖSSE'))
   for (const text of ['Łódź', 'Ősz', 'Żar', 'Ångström', '2× zoom', 'Naïve día', 'œuvre']) assert.ok(write(text), text)
   // Better the system's letters than a name with a mark missing.
-  assert.equal(write('Tiếng'), undefined)
+  assert.ok(write('Tiếng'))
+  assert.equal(write('Việt'), undefined)
 })
 
 const dressed = settings => {

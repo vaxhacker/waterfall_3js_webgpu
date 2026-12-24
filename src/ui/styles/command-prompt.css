@@ -1,6 +1,8 @@
 /* The owner sets the font and the --command colours. */
-:host { display: block; }
+:host { display: flex; flex-direction: column; }
 label { display: flex; gap: 1ch; }
+/* A finger covers what is under it. */
+@media (pointer: coarse) { match-list { order: -1; } }
 b { flex: none; color: var(--command-accent, currentcolor); }
 /* The ghost holds the same text, so it makes the field as tall as it needs. */
 .field { display: grid; flex: 1; min-width: 0; }

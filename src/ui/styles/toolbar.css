@@ -252,25 +252,6 @@ canvas.probing {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.next-tour .square {
-  position: relative;
-  pointer-events: auto;
-}
-/* As heavy as the words, on a bright sky too. */
-.next-tour .square svg {
-  stroke-width: 2.8;
-}
-/* For a finger, larger to the side and below. The toolbar is above. */
-@media (pointer: coarse) {
-  .next-tour .square {
-    width: 44px;
-  }
-  .next-tour .square::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 -10px;
-  }
-}
 /* Beside the readouts, or below them where a name would not fit. */
 @media (max-width: 810px), (max-height: 550px) {
   .next-tour {
@@ -289,12 +270,6 @@ canvas.probing {
   .next-tour {
     top: calc(100% + 42px);
     left: 0;
-  }
-}
-/* Where the way back from something opened would cover the line, it moves down. */
-@media (width > 810px) and (height > 550px), (width <= 375px) {
-  scene-sharing:has(~ .top .next-tour button) {
-    --next-tour: 44px;
   }
 }
 .mix-launch {

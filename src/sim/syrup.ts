@@ -200,6 +200,24 @@ export function syrupDraw(s: Settings, reach: number, t = 1) {
   return weight ? 1 + weight * ((1 + ((2 * 6.48 * t) / reach) ** 2) ** -0.25 - 1) : 1
 }
 
+/** How the cords swing at the pool: syrupBend() at the foot, for one moment. */
+export function syrupSwing(s: Settings, cycles: number) {
+  const share = syrupShare(s), turn = 2 * Math.PI
+  return {
+    pitch: 0.63 * s.syrupWidth,
+    wave: ((1 - cycles) * 8.21 - 0.72) % turn,
+    sway: share * s.syrupCreep,
+    coil: (turn * s.syrupCoils * cycles - 0.72) % turn,
+    radius: share * s.syrupFold * (0.064 + 0.19 * (1 - 1 / syrupDrag(s))),
+  }
+}
+export type SyrupSwing = ReturnType<typeof syrupSwing>
+/** Where the cord at u touches, away from the middle of its landing. */
+export function syrupFoot({ pitch, wave, sway, coil, radius }: SyrupSwing, u: number) {
+  const across = sway * Math.sin(wave + pitch * u), turn = coil + pitch * u
+  return { x: 0.21 * across + radius * Math.cos(turn), z: 0.12 * across + radius * Math.sin(turn) }
+}
+
 export function syrupUniforms(s: Settings) {
   return [
     1 / syrupDrag(s),

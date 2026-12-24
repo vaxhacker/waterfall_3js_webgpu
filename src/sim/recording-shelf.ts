@@ -23,7 +23,7 @@ export function recordingShelf(folder: string, archive: readonly { file: string 
     if (buffer) {
       resident.delete(index)
       resident.set(index, buffer)
-      return { ready: Promise.resolve(buffer), release() {} }
+      return { buffer, ready: Promise.resolve(buffer), release() {} }
     }
     let item = pending.get(index)
     if (!item) {
@@ -50,6 +50,7 @@ export function recordingShelf(folder: string, archive: readonly { file: string 
     const request = item
     request.count++
     return {
+      buffer: undefined,
       ready: request.ready,
       release() {
         if (--request.count === 0 && pending.get(index) === request) {

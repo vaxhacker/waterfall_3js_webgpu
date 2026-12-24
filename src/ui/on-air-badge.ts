@@ -5,7 +5,8 @@ import { foundation } from './foundation'
 import './on-air-lamp'
 import styles from './styles/on-air-badge.css'
 
-/** The way to stop a stream while the toolbar and its light are hidden. */
+/** The way to stop a stream while the toolbar and its light are hidden. It has
+ * the attribute `active` while there is one, so that names make room for it. */
 export class OnAirBadge extends LitElement {
   static override properties = { broadcast: { attribute: false } }
   static override styles = [...foundation, styles]
@@ -13,6 +14,9 @@ export class OnAirBadge extends LitElement {
   constructor() {
     super()
     new BroadcastWatch(this, () => this.broadcast)
+  }
+  protected override updated() {
+    this.toggleAttribute('active', !!this.broadcast?.active)
   }
   protected override render() {
     const { broadcast } = this

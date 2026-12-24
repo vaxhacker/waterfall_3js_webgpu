@@ -33,6 +33,7 @@ export class TransitTube {
   readonly cells = new Float64Array(stations)
   private initialized = false
   seedVolume = 0
+  shedVolume = 0
 
   get volume() {
     let volume = 0
@@ -43,7 +44,7 @@ export class TransitTube {
   clear() {
     this.profile = undefined
     this.cells.fill(0)
-    this.seedVolume = 0
+    this.seedVolume = this.shedVolume = 0
     this.initialized = false
   }
 
@@ -51,7 +52,20 @@ export class TransitTube {
     this.profile = profile
     this.cells.set(cells)
     this.initialized = true
-    this.seedVolume = 0
+    this.seedVolume = this.shedVolume = 0
+  }
+
+  /** Give a flight that now takes longer or less long the water it holds at
+   * the same discharge. What comes in counts as there from the start, what goes
+   * as drained. */
+  scale(share: number) {
+    if (!this.initialized) return
+    const before = this.volume
+    // The first cell is the entrance filter, which does not fall.
+    this.cells.forEach((water, j) => { if (j) this.cells[j] = water * share })
+    const more = this.volume - before
+    if (more > 0) this.seedVolume += more
+    else this.shedVolume -= more
   }
 
   advance(s: Settings, dt: number, flow: number, flight: number, q: Float32Array, tail: Float32Array) {

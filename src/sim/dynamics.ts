@@ -10,13 +10,14 @@ import { AirMotion } from './air-motion'
 import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
 import { fanField, fanSpeed } from './airjet'
 import { airLoad, dragTravel } from './decompression'
-import { jetReach, fallTime } from './nappe'
+import { airTime, jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
 import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { Surges } from './surges'
+import { pushWidth } from './surge-view'
 import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
@@ -577,9 +578,12 @@ export class Simulation {
 
   /** Send one heavy push of water over the lip now, on top of whatever is
    * falling. Across is -1 at the left end of the lip and 1 at the right, size
-   * .5 to 2. Only falls with Surges above zero show it. */
-  sendSurge(across: number, size: number) {
-    this.surges.send(across, size, this.transit.cycles)
+   * .5 to 2. Only falls with Surges above zero show it. With the settings, a
+   * second one at the same place comes a moment later. Those that a drag lays
+   * beside each other do not wait. */
+  sendSurge(across: number, size: number, s?: Settings) {
+    if (s) this.surges.send(across, size, this.transit.cycles, Surges.apart / airTime(s), 1.5 * pushWidth(s, size))
+    else this.surges.send(across, size, this.transit.cycles)
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {
@@ -784,6 +788,7 @@ export class Simulation {
     this.riverTravel += STEP * riverVelocity(s)
     const tube = this.works.active ? this.works.tube : undefined
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
+    this.surges.advance(s, this.transit.seconds)
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
     this.time += STEP
     if (s.roofWorkers > 0 && stationRoof(s)) {

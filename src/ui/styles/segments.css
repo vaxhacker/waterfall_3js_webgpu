@@ -1,0 +1,22 @@
+/* A few choices side by side, one of them chosen. */
+.segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 3px;
+  gap: 2px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  background: var(--desk-field-bg, #05090c66);
+}
+.segments button {
+  color: var(--desk-field-ink, inherit);
+  min-height: 34px;
+  font-size: var(--ui-label);
+  border-radius: calc(var(--ui-radius) - 3px);
+}
+.segments button[aria-pressed='true'] {
+  color: var(--ui-on-accent);
+  background: var(--aqua, #62eed8);
+  font-weight: 650;
+}

@@ -704,6 +704,7 @@ export const moonfall = [
       jettyX: -0.93,
       jettyZ: 3.6,
       skiff: 0.84,
+      skiffLamp: 0.7,
       waterfallShape: 'Curtain',
       fallBands: 3,
       fallGap: -24,

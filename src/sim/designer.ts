@@ -105,14 +105,20 @@ const profiles: Record<WaterfallShape, Profile> = {
   Latourell: { waist: 0.41, width: 0.64, gather: 1 },
 }
 
+/** Share of each band that stays open, 0 to .85. */
+function gapShare(s: typeof designerDefaults) {
+  const profile = profiles[s.waterfallShape]
+  if ((Math.round(s.fallBands) || profile.bands || 1) === 1) return 0
+  return Math.max(0, Math.min(0.85, (profile.gap ?? (s.fallBands > 1 ? 0.42 : 0)) + s.fallGap / 100))
+}
+/** Whether the falls come down as separate jets, and not as one sheet with thin slits. */
+export const fallsParted = (s: typeof designerDefaults) => s.fallStrength > 0 && gapShare(s) > .12
+
 // Ordered like fallShape, fallRibbons, fallPath and fallSite in Globals.
 export function designerUniforms(s: typeof designerDefaults) {
   const profile = profiles[s.waterfallShape]
   const bands = Math.round(s.fallBands) || profile.bands || 1
-  const gap =
-    bands === 1
-      ? 0
-      : Math.max(0, Math.min(0.85, (profile.gap ?? (s.fallBands > 1 ? 0.42 : 0)) + s.fallGap / 100))
+  const gap = gapShare(s)
   const width = (profile.width ?? 1) * s.fallFlare
   const waist = (profile.waist ?? 1) * s.fallWaist
   const turns = (profile.turns ?? 0) + s.fallTwist / 360
