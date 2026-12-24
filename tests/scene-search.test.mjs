@@ -422,6 +422,22 @@ test('Apps and scenes share exact hashtags, accent folding and multiword searche
   assert.deepEqual(findApps('slow motion #tool').ids, ['speed'])
 })
 
+test('Everyday words find the Apps that do the job', () => {
+  for (const [words, ids] of Object.entries({
+    music: 'drums infinity agate tekher synth steel didgeridoo bells rainmaker sankyoku chant choir drone brin carrier wf2080 panford',
+    drums: 'drums infinity agate tekher', beats: 'drums infinity tekher', singing: 'chant choir', relax: 'drone brin falls',
+    'time of day': 'orrery suno', stars: 'orrery skybox', night: 'moonbeamz orrery', lights: 'suno moonbeamz beamz',
+    wind: 'forecast', thunder: 'forecast', smoke: 'campfire dryft', volcano: 'caldera', trees: 'growroom', plants: 'growroom opium',
+    building: 'wrlds hall', throw: 'splash skip drop', waterfall: 'designer whitewater', width: 'designer',
+    brightness: 'color', contrast: 'color darkroom', 'black and white': 'darkroom', vintage: 'darkroom philter', 'depth of field': 'lens',
+    painting: 'textures', trippy: 'julia demo', animation: 'grip timeline', faster: 'speed',
+    automation: 'lfo sensor input', equalizer: 'mixer', lag: 'widget', 'dark mode': 'interface', preferences: 'interface',
+  })) {
+    const found = findApps(words).ids
+    for (const id of ids.split(' ')) assert.ok(found.includes(id), `${words} should find ${id}`)
+  }
+})
+
 test('Apps favorites keep catalog order, ignore invalid ids, and narrow every keyword search', () => {
   for (const raw of [null, '', 'broken', '{}', '[1,null,true,{},"unknown","constructor","__proto__"]'])
     assert.equal(savedApps(raw).size, 0)
