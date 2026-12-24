@@ -115,16 +115,24 @@ interface Limb {
   start: number
 }
 
-/** The pieces of one antler, in centimetres from the burr, on the left side. */
-function limbsOf({ beam, radius, palm, plane, tines }: Antler, age: number, seed: number, side: number): Limb[] {
-  const vary = (place: number, spread: number) => 1 + spread * (2 * chance(seed, side, place) - 1)
-  // A first pair is short spikes. Later ones keep the line of the beam and grow longer and thicker.
-  const grown = mix(0.2, 1, smooth(0.02, 0.95, age)), stout = mix(0.42, 1, smooth(0, 1, age))
-  const broad = smooth(0.42, 0.95, age), lean = 1.5 * grown * (chance(seed, side, 20) - 0.5)
-  const curve = curveOf(beam.map((p, i) => {
+const varied = (seed: number, side: number, place: number, spread: number) => 1 + spread * (2 * chance(seed, side, place) - 1)
+/** The line of the main beam, in centimetres from the burr. A first pair is
+ * short spikes. Later ones keep the line and grow longer. */
+function beamOf({ beam }: Antler, age: number, seed: number, side: number) {
+  const grown = mix(0.2, 1, smooth(0.02, 0.95, age)), lean = 1.5 * grown * (chance(seed, side, 20) - 0.5)
+  return curveOf(beam.map((p, i) => {
     const bend = lean * (i / (beam.length - 1)) ** 2
-    return vec(p).multiplyScalar(grown * vary(0, 0.05)).add(new Vector3(bend, 0, -bend))
+    return vec(p).multiplyScalar(grown * varied(seed, side, 0, 0.05)).add(new Vector3(bend, 0, -bend))
   }))
+}
+/** How much of a point has grown, and its own size. */
+const tineSize = ({ from }: Tine, i: number, age: number, seed: number, side: number) =>
+  smooth(from - 0.04, from + 0.3, age) * varied(seed, side, i + 1, 0.16)
+
+/** The pieces of one antler, in centimetres from the burr, on the left side. */
+function limbsOf(antler: Antler, age: number, seed: number, side: number): Limb[] {
+  const { radius, palm, plane, tines } = antler, stout = mix(0.42, 1, smooth(0, 1, age)), broad = smooth(0.42, 0.95, age)
+  const curve = beamOf(antler, age, seed, side)
   const length = curve.getLength(), thick = (t: number) => stout * read(radius, t)
   const width = (t: number) => (palm ? broad * read(palm, t) : 0)
   const foot = thick(0.06)
@@ -133,8 +141,8 @@ function limbsOf({ beam, radius, palm, plane, tines }: Antler, age: number, seed
       size: (t) => [mix(1.5, 0.95, t) * foot, mix(1.5, 0.95, t) * foot] },
     { part: 'beam', start: 0, plane: vec(plane), curve, size: (t) => [thick(t) + width(t), thick(t)] },
   ]
-  tines.forEach(({ at, to, bow, from, thick: part, flat = 0 }, i) => {
-    const size = smooth(from - 0.04, from + 0.3, age) * vary(i + 1, 0.16)
+  tines.forEach((tine, i) => {
+    const { at, to, bow, thick: part, flat = 0 } = tine, size = tineSize(tine, i, age, seed, side)
     // Now and then an animal lacks one of the late points on one side.
     if (size < 0.06 || (i > 2 && chance(seed, side, i + 40) < 0.12)) return
     const tip = vec(to).multiplyScalar(size), out = vec(bow).multiplyScalar(size), base = thick(at)
@@ -157,22 +165,36 @@ function limbsOf({ beam, radius, palm, plane, tines }: Antler, age: number, seed
   return limbs
 }
 
+/** From an antler's own centimetres to the animal, in metres and with a level head. */
+function carried(animal: Animal, { pitch, foot }: Antler, side: number) {
+  const { at: { head: atlas }, skull } = rigOf(animal), scale = skull / 0.3, low = cos(pitch), over = sin(pitch)
+  const turn = ({ x, y, z }: Vector3): Point3 => [side * x, y * low + z * over, z * low - y * over]
+  const place = (p: Vector3): Point3 => {
+    const [x, y, z] = turn(p)
+    return [side * foot[0] * scale + x / 100, atlas[1] + foot[1] * scale + y / 100, atlas[2] + foot[2] * scale + z / 100]
+  }
+  return { turn, place }
+}
+
+/** The top of the left (1) or right (-1) antler. It follows the point that
+ * stands highest on a full head, so it rises evenly from the first spikes on. */
+export function antlerTip(animal: Animal, age: number, seed: number, side: 1 | -1): Point3 {
+  const antler = antlersOf[animal.kind], { beam, tines } = antler, curve = beamOf(antler, age, seed, side), full = curveOf(beam.map(vec))
+  // A late point can be missing on one side, so only the first three count.
+  const tops = tines.slice(0, 3).map(({ at, to }) => full.getPointAt(at).y + to[1]), i = tops.indexOf(max(...tops)), tine = tines[i]!
+  if (tops[i]! < beam.at(-1)![1]) return carried(animal, antler, side).place(curve.getPointAt(1))
+  return carried(animal, antler, side).place(curve.getPointAt(tine.at).addScaledVector(vec(tine.to), tineSize(tine, i, age, seed, side)))
+}
+
 /** Antlers of an animal at an age from 0 (shed) to 1 (full head), in the
  * places of the rig, on joint `head`. `seed` makes them its own. */
 export function antlers(animal: Animal, age: number, seed: number, level: number, mesh: DeerMesh) {
   if (age <= 0) return
-  const shape = antlersOf[animal.kind], { pitch, foot } = shape
-  const { at: { head: atlas }, skull } = rigOf(animal), scale = skull / 0.3
+  const shape = antlersOf[animal.kind]
   const sides = [18, 12, 7, 5][level]!, step = [0.55, 1.1, 2.4, 5][level]!
-  const low = cos(pitch), over = sin(pitch)
 
   for (const side of [1, -1]) {
-    // From an antler's own centimetres to metres on the animal with a level head.
-    const turn = ({ x, y, z }: Vector3): Point3 => [side * x, y * low + z * over, z * low - y * over]
-    const place = (p: Vector3) => {
-      const [x, y, z] = turn(p)
-      return [side * foot[0] * scale + x / 100, atlas[1] + foot[1] * scale + y / 100, atlas[2] + foot[2] * scale + z / 100] as const
-    }
+    const { turn, place } = carried(animal, shape, side)
     for (const { part, curve, size, plane, start } of limbsOf(shape, age, seed, side)) {
       const long = curve.getLength(), rows = max(3, Math.round(long / step)), stalk = part === 'stalk', beam = part === 'beam'
       const stations = Array.from({ length: rows + 1 }, (_, i) => i / rows)

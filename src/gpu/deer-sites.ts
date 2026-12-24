@@ -8,6 +8,8 @@ import { rigOf, type Animal } from './deer-rig'
 
 /** One animal and the place it keeps to. */
 export interface Deer {
+  /** Its place in the list of the scene. */
+  slot: number
   animal: Animal
   stance: DeerStance
   /** 0 to 1, its own for size, shade, antlers and habits. */
@@ -113,13 +115,16 @@ export function herdOf(s: Settings, terrain: Terrain): Deer[] {
   }
   return herd
 }
-function settle(s: Settings, ground: Deer['ground'], { x, z, heading, role, stance }: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
-  const animal: Animal = { kind: s.deerKind, role }, seed = (.37 + .618034 * slot) % 1, size = s.deerSize * (.96 + .08 * seed)
+/** A place in the list gives a deer its own size, shade and habits. */
+export const seedOf = (slot: number) => (.37 + .618034 * slot) % 1
+/** Brings one deer to the nearest ground that carries it, clear of the others. */
+export function settle(s: Settings, ground: Deer['ground'], { x, z, heading, role, stance }: PlacedDeer, slot: number, others: readonly Deer[]): Deer | undefined {
+  const animal: Animal = { kind: s.deerKind, role }, seed = seedOf(slot), size = s.deerSize * (.96 + .08 * seed)
   const wish = { x, z, heading: heading * Math.PI / 180 }
   const found = nearestSpot(s, ground, animal, size, wish, stance, others)
   // With no water in reach a thirsty deer stands where it is and grazes.
   const spot = found ?? (stance === 'Drinking' ? nearestSpot(s, ground, animal, size, wish, 'Grazing', others) : undefined)
   if (!spot) return
   const route = stance === 'Walking' ? wayAround(s, ground, animal, size, spot, others) : []
-  return { animal, stance: found ? stance : 'Grazing', seed, size, ...spot, y: ground(spot.x, spot.z), ground, route }
+  return { slot, animal, stance: found ? stance : 'Grazing', seed, size, ...spot, y: ground(spot.x, spot.z), ground, route }
 }

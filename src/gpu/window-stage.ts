@@ -1,0 +1,123 @@
+import type { Camera } from 'three'
+import { Matrix4, Vector3 } from 'three'
+import type { Settings } from '../sim/settings'
+import { DEPTH, FLOAT } from './vertex-layouts'
+
+/** The frame the scene has just drawn, as a second camera needs it. */
+export interface WindowFrame {
+  s: Settings
+  /** Seconds the scene has run. */
+  time: number
+  /** The numbers every shader reads, and where those of a print and the
+   * two amounts of rising mist begin. */
+  globals: Float32Array
+  photo: number
+  mist: number
+  /** Cells along one side of the falling sheet. */
+  mesh: number
+  bind: (camera: GPUBuffer) => GPUBindGroup
+}
+
+type Images = Record<'color' | 'depth', GPUTexture>
+
+/** Two samples each way for every pixel of the window. There is no scene
+ * around these pictures, so a plain print is enough. */
+export const samplePrint = `
+fn printed(c:vec3f)->vec3f { return pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2)); }
+fn sampled(uv:vec2f,i:u32)->vec4f {
+  let step=.25*fwidth(uv);
+  return max(vec4f(0.),textureSampleLevel(picture,linear,uv+step*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.));
+}
+`
+export const fastest = 24
+/** Far above the scene, clear of its shadows and its air. */
+export const aloft = 60
+// Where the shaders keep each number that a second picture changes.
+const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, blendAt = 299
+
+/** Draws a few things of a scene for a window, with the passes of the scene
+ * and a camera of its own, always in the same light. It never reads a picture back. */
+export class WindowStage {
+  private readonly vp = new Matrix4()
+  private readonly inverse = new Matrix4()
+  private readonly eye = new Vector3()
+  private readonly values = new Float32Array(4096)
+  /** What the last picture was drawn from. */
+  private readonly shown = new Float32Array(4096)
+  private held?: Images & { device: GPUDevice; uniform: GPUBuffer }
+  private bound?: { from: WindowFrame['bind']; group: GPUBindGroup }
+
+  /** The things it draws, as a word for its labels. */
+  constructor(private readonly things: string) {}
+
+  /** Sets the camera and plain daylight from the left, so the things read the
+   * same in every scene. False when the last picture had the very same numbers. */
+  light(frame: WindowFrame, camera: Camera, width: number, height: number) {
+    const { values, vp } = this
+    camera.updateMatrixWorld()
+    vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    values.set(frame.globals)
+    values.set(vp.elements)
+    values.set(this.inverse.copy(vp).invert().elements, 16)
+    values.set(this.eye.setFromMatrixPosition(camera.matrixWorld).toArray(), eyeAt)
+    values.set([-.48, .62, .62], sunAt)
+    values[skyAt] = 0
+    values[dayAt] = .72
+    values[detailAt + 1] = frame.mesh
+    values[detailAt + 2] = 0
+    values[detailAt + 3] = 0
+    values[screenAt] = width
+    values[screenAt + 1] = height
+    // Where the light stands in the picture of the scene. Nothing here asks.
+    values.fill(0, screenAt + 2, screenAt + 4)
+    // One whole print, without the bars of a wide film, a scene blending in or its mist.
+    values.set([1, 1, 0, 0, 1, 1], frame.photo)
+    values.fill(0, frame.mist, frame.mist + 2)
+    values[barsAt] = 0
+    values[blendAt] = 0
+    return this.bound?.from !== frame.bind || !values.every((value, i) => value === this.shown[i])
+  }
+
+  /** Draws in the light that was set, and gives the picture back. */
+  draw(device: GPUDevice, frame: WindowFrame, width: number, height: number, clearValue: GPUColor, things: (pass: GPURenderPassEncoder) => void) {
+    const { color, depth, uniform } = this.images(device, width, height)
+    this.shown.set(this.values)
+    device.queue.writeBuffer(uniform, 0, this.values)
+    if (this.bound?.from !== frame.bind) this.bound = { from: frame.bind, group: frame.bind(uniform) }
+    const cmd = device.createCommandEncoder({ label: `A window with ${this.things}` })
+    const pass = cmd.beginRenderPass({
+      colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue }],
+      depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'discard' },
+    })
+    pass.setBindGroup(0, this.bound.group)
+    things(pass)
+    pass.end()
+    device.queue.submit([cmd.finish()])
+    return color
+  }
+
+  private images(device: GPUDevice, width: number, height: number) {
+    const { held } = this
+    if (held?.device === device && held.color.width === width && held.color.height === height) return held
+    this.release()
+    const image = (label: string, format: GPUTextureFormat) => device.createTexture({
+      label, format, size: [width, height],
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    })
+    this.held = {
+      device,
+      color: image(`Window with ${this.things}`, FLOAT),
+      depth: image(`Depth of the ${this.things}`, DEPTH),
+      uniform: device.createBuffer({ label: `Camera on the ${this.things}`, size: this.values.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+    }
+    return this.held
+  }
+  release() {
+    const { held } = this
+    held?.color.destroy()
+    held?.depth.destroy()
+    held?.uniform.destroy()
+    delete this.held
+    delete this.bound
+  }
+}

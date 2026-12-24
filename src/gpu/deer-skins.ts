@@ -34,8 +34,14 @@ export class DeerSkins {
     }
     return
   }
+  /** Settles when all of these are there. Nothing if they are already. */
   ready(jobs: readonly SkinJob[]) {
-    return Promise.all(jobs.map((job) => this.ask(job)))
+    const missing = jobs.filter((job) => !this.made.has(keyOf(job)))
+    return missing.length ? Promise.all(missing.map((job) => this.ask(job))) : undefined
+  }
+  /** Settles when nothing is being built any more. */
+  get building() {
+    return this.asked.size ? Promise.all([...this.asked.values()].map(({ promise }) => promise)) : undefined
   }
   /** One piece after the other, in the order they were asked for. */
   private ask(job: SkinJob) {
