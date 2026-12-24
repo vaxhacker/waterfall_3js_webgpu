@@ -19,7 +19,7 @@ export const lakeCliff = defineDials({
     'Let the waves cut caves and a notch into the foot of the cliff.'],
   cliffTrees: [60, 'Trees on the edge', 0, 100, 1, '%',
     'Grow birch, maple and spruce along the top. Some lean out over the lake.'],
-  cliffShallows: [5, 'Shallow water', 0, 14, 0.1, 'm',
+  cliffShallows: [4, 'Shallow water', 0, 14, 0.1, 'm',
     'Set how far the sandy shelf reaches out from the cliff before the lake turns deep and blue.'],
 })
 
