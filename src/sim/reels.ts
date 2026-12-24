@@ -2,6 +2,7 @@ import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
 import { cues as impressionCues, scenes as impressionScenes } from './impressions-tour'
 import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
+import { cues as cliffCues, scenes as cliffScenes } from './michigan-cliff'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
@@ -136,4 +137,5 @@ export const reels: Reel[] = [
   { name: 'The Night the Sun Went Missing', scenes: missingSunScenes, cues: missingSunCues },
   { name: 'Twelve Reels Home', scenes: reelHomeScenes, cues: reelHomeCues },
   { name: 'The Water Does Impressions', scenes: impressionScenes, cues: impressionCues },
+  { name: 'Grand Marais · The Cliff', scenes: cliffScenes, cues: cliffCues },
 ]

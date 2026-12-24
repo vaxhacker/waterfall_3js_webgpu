@@ -7,7 +7,7 @@ const SPRAY_PLUME=16.;
 // the same split ribbons, curved impact line and pulse as the roller.
 // Small bubbles are drawn in groups below their resolvable diameter.
 fn entrainedAir(id:u32,i:u32,a:vec4f,b:vec3f)->SprayParticle{
-  let feed=max(0.,arrivalFlow(1.)*flowPulse(g.cascadePhase.x-g.fallPace.z));
+  let feed=max(0.,arrivalFlow(1.)*flowPulse(-g.fallPace.z));
   let flow=sqrt(feed/10.5);
   let power=plungePower(flow)*sqrt(max(0.,g.hydraulic.y));
   let axis=g.impactAxis;
@@ -18,7 +18,7 @@ fn entrainedAir(id:u32,i:u32,a:vec4f,b:vec3f)->SprayParticle{
   let start=vec2f(-.53+.38*g.jetFlight.x,-3.14+reach)+axis.xy*x;
   let band=landing(start,g.jetFlight.x,flow,g.ice.x,g.impactSpan,axis);
   let lane=impactLane(band,radius,axis,g.fallRibbons,g.fallShape.x,g.fallNotches);
-  let tongue=plungeTongue(x,1.-g.cascadePhase.y);
+  let tongue=plungeTongue(x,fallFlight(1.));
   let thrown=plungeThrow(tongue,power);
   let drive=sat(power*1.74)*lane.y*openWater();
   let ripple=.28+.72*tongue.x;

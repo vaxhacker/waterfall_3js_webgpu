@@ -32,7 +32,7 @@ export interface SwagMark extends Mark { swag: number; t: number }
 const hangAt = (t: number) => 2 * t * (1 - t) + .5 * Math.sin(Math.PI * t) ** 2
 
 /** How far a swag sinks, in lengths of the swag. */
-const slack: Readonly<Record<XmasGarland, number>> = { Tinsel: .18, Beads: .21, Ribbon: .165, None: 0 }
+const slack: Readonly<Record<XmasGarland, number>> = { Tinsel: .2, Beads: .25, Ribbon: .165, None: 0 }
 /** Marks from one place of rest to the next. */
 const steps = 8
 
@@ -86,13 +86,13 @@ export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarlan
       const t = i / steps, hang = hangAt(t)
       angles.push(a.angle + t * (b.angle - a.angle))
       ys.push(a.y + t * (b.y - a.y) - sag * hang)
-      out.push(height ** .5 * (.004 + .01 * hang))
+      out.push(height ** .5 * (.008 + .012 * hang))
     }
   }
   soften(ys, 2)
   const rs = ys.map((y, i) => bed(y, angles[i]!) + out[i]!)
   // It is too stiff to follow every dip between the twigs.
-  soften(rs, 10)
+  soften(rs, 24)
   return ys.map((y, i) => {
     // Both ends are tucked into the tree.
     const angle = angles[i]!, r = rs[i]! * (i && i < ys.length - 1 ? 1 : .8), swag = Math.min(rests.length - 2, Math.floor(i / steps))
@@ -149,7 +149,7 @@ export function turned(v: Point3, axis: Point3, angle: number): Point3 {
     v[2] * c + (axis[0] * v[1] - axis[1] * v[0]) * s + axis[2] * along]
 }
 /** Lay a ribbon along a garland. It is gathered where it rests, billows in
- * between, and now and then turns over and shows its back for a while. */
+ * between, and now and then winds once around itself, which shows its back for a moment. */
 export function drape(line: readonly SwagMark[], full: number, seed: number): Mark[] {
   const roll = dice(seed)
   let over = 0, next = 0, lean = 0, leanTo = 0, billow = 0, swag = -1
@@ -160,8 +160,7 @@ export function drape(line: readonly SwagMark[], full: number, seed: number): Ma
       lean = leanTo
       leanTo = (roll() - .5) * 1.7
       billow = (roll() - .5) * .7
-      // It never shows its back for long.
-      if (over % 2 ? roll() < .75 : roll() < .22) next = over + 1
+      if (roll() < .3) next = over + (roll() < .5 ? -2 : 2)
     }
     const a = line[Math.max(0, i - 1)]!.at, b = line[Math.min(line.length - 1, i + 1)]!.at, size = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1
     const { t } = mark, hang = hangAt(t), ease = t * t * (3 - 2 * t)
@@ -198,7 +197,7 @@ export const garlands: XmasPart = {
           const line = garlandLine(tree, Math.round(s.xmasGarlands), kind), size = garlandSize(kind, tree.height)
           if (!line.length) return [tree, []]
           const shaped = kind === 'Ribbon' ? drape(line, size, tree.seed + .3) : line.map((mark) => ({ ...mark, wide: size * (kind === 'Tinsel' ? .72 + .34 * hangAt(mark.t) : 1) }))
-          const piece = kind === 'Beads' ? beadGroup * size : .011 + .021 * tree.height
+          const piece = kind === 'Beads' ? beadGroup * size : (.011 + .021 * tree.height) * (kind === 'Ribbon' ? .8 : 1)
           return [tree, cutLine(shaped, Math.min(1400, Math.round(lengthOf(shaped) / piece)))]
         }))
       },

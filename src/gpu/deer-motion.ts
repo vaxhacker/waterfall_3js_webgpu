@@ -92,7 +92,7 @@ export function deerMotion(deer: Deer, s: Settings, now: number): DeerPose {
   // The mouth goes to the grass, or to the face of the water, wherever the ground lies ahead of the hooves.
   const rise = tall * base.rise, reach = .78 * size * tall, pitch = body.pitch + base.pitch, eats = base.neck === undefined
   const grass = eats ? deer.ground(body.x + reach * sin(body.heading), body.z + reach * cos(body.heading)) : 0
-  const neck = base.neck ?? neckTo(rig, (max(grass + .02 * size, stance === 'Drinking' ? -.004 : -1) - body.y) / size, { rise: rise + body.rise, pitch, nose: base.nose, stretch })
+  const neck = base.neck ?? neckTo(rig, (max(grass + .02 * size, -.004) - body.y) / size, { rise: rise + body.rise, pitch, nose: base.nose, stretch })
   const wander = busy * (1 - alert) * .12 * wave(.23, 60)
   return {
     ...body, rise: body.rise + rise + .003 * breath, pitch,

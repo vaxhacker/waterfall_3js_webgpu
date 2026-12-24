@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 531** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 548** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -795,3 +795,26 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 529 · [Photographs of the Sunlit Side](https://thewaterfall.co/#p=18dwggy) · 1 tour — Pending
 - [ ] 530 · [The Soup Gets a Rating](https://thewaterfall.co/#p=1tixjsk) · 1 tour — Pending
 - [ ] 531 · [Blue Sky, Moon Still Up](https://thewaterfall.co/#p=6o84jk) · 1 tour — Pending
+
+### The Water Does Impressions
+
+- [ ] 532 · [The Moon Has a Leak](https://thewaterfall.co/#p=1q9l79d) · 1 tour — Pending
+- [ ] 533 · [The River Practices Its Loops](https://thewaterfall.co/#p=1la8nk9) · 1 tour — Pending
+- [ ] 534 · [The Leopard Is Asleep](https://thewaterfall.co/#p=ehsgub) · 1 tour — Pending
+- [ ] 535 · [Zebra, Very Close](https://thewaterfall.co/#p=1mhlbcb) · 1 tour — Pending
+- [ ] 536 · [The House Lights Go Down](https://thewaterfall.co/#p=1p1xsub) · 1 tour — Pending
+- [ ] 537 · [The Long Way Down](https://thewaterfall.co/#p=12lnsg3) · 1 tour — Pending
+- [ ] 538 · [Something Is Standing in the Cave](https://thewaterfall.co/#p=1d9bv4a) · 1 tour — Pending
+- [ ] 539 · [One Wing, Folded](https://thewaterfall.co/#p=itruus) · 1 tour — Pending
+- [ ] 540 · [The Pool Opens One Eye](https://thewaterfall.co/#p=p6rbeq) · 1 tour — Pending
+- [ ] 541 · [The Marble Won’t Set](https://thewaterfall.co/#p=2ruxrw) · 1 tour — Pending
+- [ ] 542 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) · 1 tour — Pending
+- [ ] 543 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) · 1 tour — Pending
+
+### Grand Marais · The Cliff
+
+- [ ] 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) · 1 tour — Pending
+- [ ] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) · 1 tour — Pending
+- [ ] 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) · 1 tour — Pending
+- [ ] 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) · 1 tour — Pending
+- [ ] 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) · 1 tour — Pending

@@ -55,7 +55,7 @@ export interface ChristmasTree {
 /** What tells the kinds apart. */
 interface Habit {
   /** Widest radius against the height, and how straight the sides are, 1 for a plain
-   * cone. That is where the foliage gets dense. The tips stand out by up to a third. */
+   * cone. That is where the foliage gets dense. The tips stand out by up to a quarter. */
   wide: number; belly: number
   /** The lowest boughs, see Bough, and how steeply the topmost ones rise. */
   rise: number; drop: number; lift: number; reach: number
@@ -92,7 +92,7 @@ export function growBoughs(kind: XmasKind, height: number, width: number, seed: 
     // The uppermost boughs are the youngest: they still reach for the light.
     const tier = Math.min(1, Math.max(0, (up - low) / (crown - low))), young = tier ** 2.2
     const slope = rise + (reach - rise) * young + .22 * (roll() - .5), pull = drop * (1 - .72 * young) * (.8 + .4 * roll()), turned = lift * (1 - .5 * young)
-    const uneven = share * (1 - .2 * tier ** 8) * (1 + .07 * Math.sin(azimuth - fuller) + .06 * Math.sin(2 * azimuth + wave + 7 * up))
+    const uneven = Math.min(1.24, share * (1 - .2 * tier ** 8) * (1 + .05 * Math.sin(azimuth - fuller) + .05 * Math.sin(2 * azimuth + wave + 7 * up)))
     // It is as long as the outline is wide where its tip ends up, and stays off the ground.
     let length = 0, weight = pull
     for (let i = 0; i < 5; i++) {
@@ -103,12 +103,12 @@ export function growBoughs(kind: XmasKind, height: number, width: number, seed: 
   }
   for (let year = 0; year <= years; year++) {
     const up = heightOf(year), many = Math.max(4, Math.round(ring * (1 - .38 * up))), turn = 2.39996 * year + .6 * roll()
-    for (let i = 0; i < many; i++) grow(up + .012 * (roll() - .5), turn + 2 * Math.PI * (i + .4 * (roll() - .5)) / many, 1.13 + .22 * roll())
+    for (let i = 0; i < many; i++) grow(up + .012 * (roll() - .5), turn + 2 * Math.PI * (i + .4 * (roll() - .5)) / many, 1.1 + .16 * roll())
     if (year === years) break
     const next = heightOf(year + 1), between = Math.round(2.6 * many)
     for (let i = 0; i < between; i++) {
       const part = (i * .618034 + .2 * roll()) % 1
-      grow(up + (next - up) * (.14 + .74 * part), turn + 2 * Math.PI * (i + .5 + .6 * (roll() - .5)) / between, .66 + .5 * roll())
+      grow(up + (next - up) * (.14 + .74 * part), turn + 2 * Math.PI * (i + .5 + .6 * (roll() - .5)) / between, .66 + .48 * roll())
     }
   }
   return boughs
@@ -141,7 +141,7 @@ export function twigPoint({ from, along, length, hang }: Twig, t: number): [numb
 /** Meters that a shoot grows in a year: from one fork of a twig to the next.
  * Large and wide trees grow longer ones, so that all have about as many. */
 export function yearOf({ height, radius }: ChristmasTree) {
-  return Math.max(.047 * height ** .6, .052 * Math.sqrt(height * radius))
+  return .044 * (height * Math.max(1.1, radius)) ** .6
 }
 
 function growTwigs(tree: ChristmasTree): Twig[] {
@@ -152,7 +152,7 @@ function growTwigs(tree: ChristmasTree): Twig[] {
       const at = d + .3 * year * (roll() - .5), t = at / length, from = boughPoint(bough, t), ahead = boughPoint(bough, t + .02), f = [ahead[0] - from[0], ahead[1] - from[1], ahead[2] - from[2]] as const
       const size = Math.hypot(...f), level = Math.hypot(f[0], f[2])
       // Near the trunk there is too little light for long ones.
-      const l = Math.max(.7 * year, side * (length - at) * Math.min(1, .5 + 1.7 * t) * (.74 + .46 * roll())), open = spread + .4 * (roll() - .5)
+      const l = Math.max(Math.min(.7 * year, .4 * length), side * (length - at) * Math.min(1, .5 + 1.7 * t) * (.74 + .46 * roll())), open = spread + .4 * (roll() - .5)
       const go = Math.cos(open) / size, out = hand * Math.sin(open) / level, up = tilt + .6 * (roll() - .5)
       const x = f[0] * go - f[2] * out, z = f[2] * go + f[0] * out, bend = hang * (.7 + .6 * roll()) * Math.min(1, l / (3 * year))
       // The lowest leave room for the presents.

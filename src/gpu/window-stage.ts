@@ -1,7 +1,7 @@
 import type { Camera } from 'three'
 import { Matrix4, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
-import { DEPTH, FLOAT } from './vertex-layouts'
+import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
 
 /** The frame the scene has just drawn, as a second camera needs it. */
 export interface WindowFrame {
@@ -52,9 +52,9 @@ export class WindowStage {
   private readonly vp = new Matrix4()
   private readonly inverse = new Matrix4()
   private readonly eye = new Vector3()
-  private readonly values = new Float32Array(4096)
+  private readonly values = new Float32Array(frameRoom)
   /** What the last picture was drawn from. */
-  private readonly shown = new Float32Array(4096)
+  private readonly shown = new Float32Array(frameRoom)
   private held?: Images & { device: GPUDevice; uniform: GPUBuffer }
   private bound?: { from: WindowFrame['bind']; group: GPUBindGroup }
   private shade: WindowShade | undefined

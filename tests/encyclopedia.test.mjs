@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -8,7 +9,7 @@ const { outputFiles } = await build({
       export * from './src/encyclopedia/entry'
       export * from './src/encyclopedia/index'
       export { contents, topics, places } from './src/encyclopedia/contents'
-      export { find, letterOf } from './src/encyclopedia/search'
+      export { find, fold, letterOf } from './src/encyclopedia/search'
       export { written, earth } from './src/encyclopedia/timeline'
       export { coasts } from './src/encyclopedia/land'
       export { workedFor, leapOf } from './src/encyclopedia/worked'
@@ -16,6 +17,7 @@ const { outputFiles } = await build({
       export { appDirectory } from './src/ui/app-directory'
       export { splitLinks, plainText } from './src/ui/reference/links'
       export { Trail } from './src/ui/reference/trail'
+      export { spread } from './src/ui/reference/time-lanes'
       export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
     `,
     resolveDir: process.cwd(),
@@ -29,8 +31,8 @@ const { outputFiles } = await build({
 const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
-  contents, topics, places, find, letterOf, written, earth, coasts, workedFor, leapOf,
-  controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
+  contents, topics, places, find, fold, letterOf, written, earth, coasts, workedFor, leapOf,
+  controls, presets, appDirectory, splitLinks, plainText, Trail, spread, project, mapWidth, mapHeight,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const sections = (entry) => [...entry.text, ...(entry.technical ?? [])]
@@ -205,12 +207,11 @@ test('search finds falls by any name, place or word', () => {
   // The rock and the kind of fall are facts of an article, too.
   assert.ok(find(entries, 'dolerite').some(({ id }) => id === 'high-force'))
   assert.ok(find(entries, 'granite').filter(isFall).length >= 5)
-  assert.deepEqual(find(entries, 'Naess').map(({ id }) => id), find(entries, 'Næss').map(({ id }) => id))
-  assert.ok(find(entries, 'Naess').length)
+  assert.equal(fold('Næss'), fold('Naess'))
   assert.ok(find(entries, 'canadian falls').some(({ id }) => id === 'shoshone'))
   assert.ok(find(entries, 'Iceland').filter(isFall).length >= 5)
   assert.ok(find(entries, 'basalt', { subject: 'falls' }).every(isFall))
-  assert.deepEqual(find(entries, '', { region: 'antarctica' }).map(({ id }) => id), ['blood-falls'])
+  assert.deepEqual(find(entries, '', { region: 'antarctica' }).map(({ id }) => id), ['blood-falls', 'nansen'])
   assert.ok(find(entries, '', { media: 'diagram' }).every(({ diagram }) => diagram))
   assert.ok(find(entries, '', { media: 'scene' }).every(({ scenes: list }) => list.length))
   assert.equal(find(entries, '').length, entries.length)
@@ -259,7 +260,7 @@ test('grouped Contents partitions all articles, preserving the author and region
   const ordered = groups.flatMap(group => group.articles)
   assert.equal(ordered.length, entries.length)
   assert.deepEqual(new Set(ordered), new Set(entries))
-  assert.deepEqual(groups.map(group => group.title), [subjects.water.title, subjects.rock.title, ...Object.values(regions)])
+  assert.deepEqual(groups.map(group => group.title), [...topics.filter(id => id !== 'falls').map(id => subjects[id].title), ...Object.values(regions)])
   assert.equal(ordered[0].id, 'falling')
   assert.deepEqual(contents('', '', '', 'alphabetical')[0].articles, entries)
   for (const scope of [...topics, ...places]) {
@@ -272,6 +273,27 @@ test('grouped Contents partitions all articles, preserving the author and region
   }
 })
 
+test('every article stands once in Contents and once under A–Z, and its own title and names find it', () => {
+  const once = (list, entry) => list.filter((other) => other.id === entry.id).length === 1
+  const [grouped, alphabet] = [contents().flatMap((group) => group.articles), contents('', '', '', 'alphabetical').flatMap((group) => group.articles)]
+  const told = new Map()
+  for (const entry of entries) {
+    assert.ok(once(grouped, entry), `${entry.id} in Contents`)
+    assert.ok(once(alphabet, entry), `${entry.id} under A–Z`)
+    const found = contents(entry.title).flatMap((group) => group.articles)
+    assert.equal(found[0].id, entry.id, `a search for “${entry.title}” begins with ${found[0].id}`)
+    assert.ok(once(found, entry), `${entry.id} in the search`)
+    for (const name of (entry.names ?? '').split(/[;,()]/).map((words) => words.trim()).filter(Boolean)) {
+      assert.ok(once(find(entries, name), entry), `“${name}” does not find ${entry.id}`)
+    }
+    // An article joined twice under two ids would still have the same text.
+    for (const words of entry.text.flatMap(({ text }) => text).filter(({ length }) => length > 80)) {
+      assert.ok(!told.has(words), `${entry.id} repeats a paragraph of ${told.get(words)}`)
+      told.set(words, entry.id)
+    }
+  }
+})
+
 test('search returns the best article first even when its place is far down the index', () => {
   for (const query of ['Mosi oa Tunya', 'bow', 'Vøringsfossen', 'Guyana', 'basalt']) {
     assert.deepEqual(contents(query).flatMap(group => group.articles), find(entries, query))
@@ -279,4 +301,41 @@ test('search returns the best article first even when its place is far down the 
   assert.equal(contents('mosi oa tunya')[0].articles[0].id, 'victoria')
   assert.deepEqual(contents('mosi oa tunya', 'europe'), [])
   assert.deepEqual(contents('xylophone'), [])
+})
+
+test('the guides give the numbers of articles that the book has', async () => {
+  const of = (...ids) => entries.filter(({ subject }) => ids.includes(subject)).length
+  const [all, real, work, lava] = [entries.length, falls.length, of('water', 'rock'), of('lava')]
+  const inScenes = falls.filter(({ scenes: list }) => list?.length && presets.slice(136, 140).concat(presets.slice(179, 195)).some(({ name }) => name === list[0])).length
+  for (const [file, ...words] of [
+    ['README.md', `${all} articles cover ${real} real falls`],
+    ['docs/FEATURES.md', `${real} real falls`, `${work} articles on how waterfalls form and work and ${lava} on magma and lava`],
+    ['docs/ENCASCADA.md', `${all} articles. ${real} are about waterfalls`, `${work} tell how falls work`, `${lava} are about magma and lava`],
+    ['docs/GUIDE.md', `${real - inScenes} more waterfalls`],
+  ]) {
+    const text = await readFile(file, 'utf8')
+    for (const part of words) assert.ok(text.includes(part), `${file} does not say “${part}”`)
+  }
+})
+
+test('the timeline opens up where dates crowd and nowhere else', () => {
+  const room = { card: 162, rows: 5 }
+  const quiet = [0, 0.2, 0.5, 0.9].map((at) => ({ at }))
+  assert.deepEqual(spread(quiet, 1000, room).places, [0, 200, 500, 900])
+  // Eight cards in one month, long after the first.
+  const crowded = [{ at: 0 }, { at: 0.5 }, ...Array.from({ length: 8 }, () => ({ at: 0.8 })), { at: 0.9 }]
+  const { places, lanes, placeOf, length } = spread(crowded, 1000, room)
+  assert.equal(places[1], 500, 'nothing moves before the crowd')
+  assert.ok(length < 1400, `${length} px`)
+  assert.ok(Math.max(...lanes) < room.rows)
+  for (let i = 0; i < places.length; i++) {
+    if (i) assert.ok(places[i] >= places[i - 1], 'in order')
+    for (let j = 0; j < i; j++) assert.ok(lanes[i] !== lanes[j] || places[i] - places[j] >= room.card - 0.01, 'no card covers another')
+  }
+  let before = -Infinity
+  for (let at = 0; at <= 1; at += 0.01) {
+    assert.ok(placeOf(at) >= before, 'the ruler never runs backward')
+    before = placeOf(at)
+  }
+  for (const list of [written, earth]) assert.equal(new Set(list.map(({ entry, at }) => `${entry}-${at}`)).size, list.length, 'a card twice')
 })

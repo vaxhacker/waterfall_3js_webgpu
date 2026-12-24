@@ -150,6 +150,9 @@ export class CoveragePipelines {
     this.needed?.add(job)
     return job
   }
+  has(original: GPURenderPipeline, shaped: boolean) {
+    return (shaped ? this.mattes : this.variants).has(original)
+  }
   private target(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants
     const known = cache.get(original)

@@ -39,14 +39,13 @@ export async function checkTourEntry(page, url) {
   await button('Hold tour').waitFor()
   const playing={...selected,held:false}
   assert.deepEqual(await state(),playing)
-  // Another tour can be looked at, and follow, while this one plays.
+  // Another tour can be looked at, and a random one can follow, while this one plays.
   await button('Choose a tour').click()
   await app.getByRole('option',{name:'After dark',exact:true}).click()
   assert.deepEqual(await state(),playing)
   await button('Close tours').click()
-  await app.getByRole('combobox',{name:'Follow action'}).selectOption('Another tour')
-  await app.getByRole('option',{name:'After dark',exact:true}).click()
-  await app.evaluate(shell => new Promise(done => { const look = () => shell.tour.follow?.tour.name === 'After dark' ? done() : setTimeout(look,50); look() }))
+  await app.getByRole('combobox',{name:'Follow action'}).selectOption('Random')
+  await app.evaluate(shell => new Promise(done => { const look = () => shell.tour.follow ? done() : setTimeout(look,50); look() }))
   assert.deepEqual(await state(),playing)
   await button('Stop tour').click()
   assert.deepEqual(await state(),quiet)

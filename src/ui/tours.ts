@@ -38,7 +38,6 @@ import {
   saveTour,
   tours,
   readFollow,
-  type AfterTour,
   type Cue,
   type Follow,
   type Tour,
@@ -133,11 +132,6 @@ export function keepFollow(tour: Tour) {
   } catch {
     // Private windows and full disks refuse.
   }
-}
-/** The tour that a follow action names, if it is still there. */
-export function tourAfter({ tour: name, saved }: AfterTour) {
-  const found = (saved ? savedTours() : tours).find(tour => tour.name === name)
-  return found && withKeptFollow(found)
 }
 /** Add shared tours to the saved ones. Returns how many were new. */
 export function keepTours(incoming: readonly Tour[]) {
@@ -476,9 +470,6 @@ export class TourEditor extends LitElement {
   }
   focusIntro() {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('tour-intro')?.focus({ preventScroll: true }))
-  }
-  focusFollow() {
-    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('follow-action')?.focus({ preventScroll: true }))
   }
   focusScene() {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>('.scene-name')?.focus({ preventScroll: true }))
