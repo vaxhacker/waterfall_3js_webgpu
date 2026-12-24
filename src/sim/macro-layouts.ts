@@ -2281,4 +2281,54 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['fog', 'riverrise', 'lowsun', 'autumn', 'stripes', 'longlight', 'wind', 'glow'],
     'duet', { fog: 'hall', riverrise: 'surge', longlight: 'bubbles', wind: 'birds' },
   ),
+
+  // Lost Property
+  'Open All Winter': cast(
+    ['poolLamps', 'snow', 'parasols', 'flow', 'longlight', 'horizon', 'mist', 'glow'],
+    'nocturne', { poolLamps: 'pans', flow: 'surge', horizon: 'sines' },
+  ),
+  'Boat Hire Closes at Six': cast(
+    ['lavaTorch', 'rockBoat', 'lavaSeams', 'closeflow', 'crust', 'grade', 'night', 'glow'],
+    'surge', { lavaTorch: 'fire', rockBoat: 'throb', closeflow: 'surge', night: 'drifters' },
+  ),
+  'None of Them Look Up': cast(
+    ['wings', 'birds', 'flow', 'rainpool', 'colour', 'stone', 'grade', 'glow'],
+    'syncopation', { wings: 'macaw', birds: 'rings', flow: 'surge', rainpool: 'bubbles' },
+  ),
+  'Do Not Shake the Lighthouse': cast(
+    ['shake', 'signal', 'skin', 'thickGlass', 'flow', 'stars', 'night', 'glow'],
+    'orbit', { shake: 'rings', signal: 'hall', thickGlass: 'chords', flow: 'ebb' },
+  ),
+  'The Other Side of the Lilies': cast(
+    ['sink', 'shoal', 'lilies', 'blossom', 'raft', 'sun', 'grade', 'glow'],
+    'breath', { sink: 'phrases', blossom: 'bubbles', raft: 'ebb', sun: 'hall' },
+  ),
+  'Down in Front': cast(
+    ['second', 'palm', 'sunlight2', 'rain', 'frond', 'flow', 'haze', 'glow'],
+    'duet', { second: 'chords', palm: 'sines', rain: 'bubbles', flow: 'surge' },
+  ),
+  'Nobody Told the Poppies': cast(
+    ['poppyBloom', 'snow', 'icesignal', 'poppyBreeze', 'ice', 'horizon', 'grade', 'glow'],
+    'nocturne', { poppyBloom: 'phrases', snow: 'hall', icesignal: 'bubbles' },
+  ),
+  'The Ceiling Needs Watering': cast(
+    ['poppyBreeze', 'poppySilk', 'closeflow', 'poppyBloom', 'dusk', 'fan', 'horizon', 'glow'],
+    'orbit', { poppyBreeze: 'chords', closeflow: 'reverse', horizon: 'hall' },
+  ),
+  'On the Rocks': cast(
+    ['thinice', 'flow', 'lavaTorch', 'lavaSeams', 'melt', 'crust', 'grade', 'glow'],
+    'syncopation', { thinice: 'bells', lavaTorch: 'fire', melt: 'surge', grade: 'rings' },
+  ),
+  'The Tree Was Left On': cast(
+    ['dimmer', 'rootStep', 'flies', 'fog', 'flow', 'colour', 'night', 'glow'],
+    'nocturne', { dimmer: 'sines', flies: 'crickets', fog: 'hall', flow: 'ebb' },
+  ),
+  'The Five-Second Rule': cast(
+    ['rinse', 'flavors', 'funsize', 'mist', 'longlight', 'holdup', 'grade', 'glow'],
+    'syncopation', { rinse: 'balance', flavors: 'rings', funsize: 'surge', mist: 'bubbles' },
+  ),
+  'Someone Is Keeping Count': cast(
+    ['tally', 'poppyBloom', 'flow', 'poppyBreeze', 'key', 'dusk', 'horizon', 'glow'],
+    'syncopation', { tally: 'strikes', poppyBreeze: 'crickets', flow: 'surge', dusk: 'drifters' },
+  ),
 }
