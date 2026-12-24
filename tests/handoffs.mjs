@@ -37,6 +37,13 @@ async function checkSpace(app, page) {
   assert.deepEqual(await press('Space'), { ...start, paused: !start.paused }, 'Space pauses after a click')
   assert.deepEqual(await press('Space'), start)
   await press('Tab')
+  await press('Shift+Tab')
+  const { paused, index } = await press('Space')
+  assert.equal(paused, start.paused, 'Space presses the clicked button once Tab has come back to it')
+  assert.notEqual(index, start.index)
+  await app.evaluate(el => el.stepScene(1))
+  await settle(app)
+  await press('Tab')
   assert.deepEqual(await press('Space'), { ...start, popup: 'presets' }, 'Space presses a button reached by Tab')
   await app.evaluate(el => {
     el.menu(null)

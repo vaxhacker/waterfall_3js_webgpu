@@ -130,6 +130,7 @@ async function checkRetry(browser, origin) {
   }
   // Draw the first frame, and keep the picture going for a number of seconds.
   const run = seconds => app.evaluate(({ lab }, seconds) => {
+    Object.defineProperty(lab, 'hasDevice', { value: true })
     lab.ready = true
     lab.onStats()
     window.later = seconds * 1000
@@ -163,6 +164,7 @@ async function checkRetry(browser, origin) {
     assert.deepEqual(await tryAgain(), kept)
     await run(60)
     assert.deepEqual(await tryAgain(), kept, 'A scene that ran for a minute comes back again')
+    assert.deepEqual(await tryAgain(), kept, 'A scene that never got its graphics is not at fault')
     await run(5)
     assert.deepEqual(await tryAgain(), start, 'A second failure right away opens the default scene')
 
@@ -178,6 +180,7 @@ async function checkRetry(browser, origin) {
     const updated = { ...start, flow: 6.3, macros: true, message: 'Updated · Scene restored', address: `${origin}index.html` }
     assert.deepEqual(await opened(), updated)
     assert.deepEqual(await tryAgain(), { ...updated, message: 'Scene restored' })
+    await run(5)
     assert.deepEqual(await tryAgain(), { ...start, address: `${origin}index.html` })
 
     // Without storage, the page reloads as it is.

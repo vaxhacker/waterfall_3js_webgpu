@@ -507,6 +507,11 @@ test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
   const third = reload()
   assert.equal(third.draft.name, 'Unsaved tour', 'its name was being typed')
   assert.equal(third.draft.cues.length, first.draft.cues.length)
+  // Edit on the tour that the editor starts with opens it. Undo brings the draft back.
+  third.open(m.tours[0])
+  assert.equal(third.draft.name, m.tours[0].name)
+  third.history(true)
+  assert.equal(third.draft.name, 'Unsaved tour')
 })
 
 test('updates never re-arm the retired gallery or first-visit player', () => {
@@ -2114,6 +2119,42 @@ test('a scene that keeps the last picture for a while says so until it is over',
     lab.animate(2040)
     assert.deepEqual(told, [true, false], ending)
   }
+})
+
+test('a pause and the volume reach the last scene while its picture waits for the next one', async () => {
+  const { lab, shell } = controller()
+  const heard = []
+  lab.audio.enabled = true
+  lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel])
+  lab.audio.holdFrame = () => heard.push('held')
+  shell.change({ detail: { flow: 3.21, audioLevel: 40 } })
+  lab.animate(20)
+  const [, flow, level] = heard.at(-1)
+  assert.deepEqual([flow, level], [3.21, 40])
+  let ready
+  lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
+  shell.load(4)
+  heard.length = 0
+  const frames = (...times) => { for (const now of times) lab.animate(now) }
+  // The volume and flow of the next scene do not reach the old one.
+  frames(40, 60)
+  assert.deepEqual(heard, [])
+  shell.change({ detail: { audioLevel: 12 } })
+  frames(80, 100)
+  assert.deepEqual(heard, [[false, flow, 12]])
+  lab.sim.paused = true
+  frames(120)
+  assert.equal(heard.at(-1), 'held')
+  heard.length = 0
+  lab.sim.paused = false
+  frames(140, 160)
+  assert.deepEqual(heard, [[false, flow, 12]])
+  ready()
+  await new Promise(setImmediate)
+  heard.length = 0
+  frames(180)
+  assert.deepEqual(heard, [[false, lab.settings.flow, 12]])
+  assert.notEqual(lab.settings.flow, flow)
 })
 
 test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {

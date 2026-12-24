@@ -184,7 +184,7 @@ export class Lab {
   }
   /** The loudest that something made by someone else may play. */
   get ownLevel() {
-    return this.audio.ceiling ?? (this.crossfader?.active.settings ?? this.settings).audioLevel
+    return this.audio.ceiling ?? this.audioLevel
   }
   /** With sound on, a shared scene's sliders show the listener's own volume. */
   holdVolume() {
@@ -850,7 +850,7 @@ export class Lab {
     this.exposure?.abort(new Error('The scene changed during the exposure.'))
     this.resetProbe()
     const renderer = this.renderer
-    this.waitingForScene = undefined
+    this.waitingForScene = this.tended = undefined
     if (!this.ready || !renderer) return
     const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
     // Drawing a new effect compiles it on the thread that presents the page,
@@ -1042,6 +1042,26 @@ export class Lab {
     const now = performance.now()
     if (this.rest.check(now, document.hidden) && this.ready && !this.disposed && !this.failed) this.advance(now)
   }
+  /** False when the browser never gave the page its graphics. */
+  get hasDevice() {
+    return !!this.device
+  }
+  private get audioLevel() {
+    return (this.crossfader?.active.settings ?? this.settings).audioLevel
+  }
+  private heard: { settings: Settings; play: (paused: boolean, settings: Settings) => void } | undefined
+  private tended: { paused: boolean; level: number } | undefined
+  /** The last scene plays on while its picture waits for the next one. A pause
+   * and the volume still have to reach it. */
+  private tendSound() {
+    const { heard, audioLevel: level, sim: { paused } } = this
+    const before = this.tended ?? { paused, level }
+    this.tended = { paused, level }
+    if (paused) this.audio.holdFrame()
+    if (!heard) return
+    if (level !== before.level) heard.settings = { ...heard.settings, audioLevel: level }
+    if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings)
+  }
   private advance(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
     if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
@@ -1062,9 +1082,10 @@ export class Lab {
       // Frames held back on purpose say nothing about the speed.
       this.before = this.report = now
       this.frames = 0
+      this.tendSound()
       return
     }
-    this.waitingForScene = undefined
+    this.waitingForScene = this.tended = undefined
     // A tour keeps the next cue staged throughout each hold. Count these
     // normal single-scene frames. Ignore cuts and blends on either side
     // of beforeRender(), where a transition can start or end.
@@ -1266,18 +1287,23 @@ export class Lab {
         if (this.poolMonitor?.deferred) this.renderer?.paintPool(this.poolMonitor, true)
         if (logging) this.stats.suspend()
       }
-      if (this.audio.enabled)
-        this.audio.update(
-          riverFlow(audible) * (1 - audible.freeze / 100),
-          this.camera.radius,
-          this.sim.paused,
-          audible,
-          this.sim.time,
-          this.chain.area,
-          this.crossfader,
-          this.sim.forge.sound(audible, this.sim.time),
-          diveAudio(audible, this.camera.dive),
+      this.heard = undefined
+      if (this.audio.enabled) {
+        const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
+        const play = (paused: boolean, settings: Settings) => audio.update(
+          riverFlow(settings) * (1 - settings.freeze / 100),
+          radius,
+          paused,
+          settings,
+          time,
+          area,
+          crossfader,
+          forge.sound(settings, time),
+          diveAudio(settings, dive),
         )
+        play(this.sim.paused, audible)
+        this.heard = { settings: audible, play }
+      }
       if (now - this.report >= 400) {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
           this.lastPrefetch = this.index

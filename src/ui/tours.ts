@@ -260,6 +260,8 @@ export class TourEditor extends LitElement {
       const kept = sessionStorage.getItem(draftKey)
       if (!kept) return
       this.draft = readTourEntry(JSON.parse(kept))
+      // It is not the tour the editor opened with, so Edit can open that one.
+      this.source = undefined
       this.activeCue = this.offset = 0
       this.message = 'Restored your unsaved tour.'
     } catch {
