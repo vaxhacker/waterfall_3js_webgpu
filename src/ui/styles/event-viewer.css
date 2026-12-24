@@ -194,7 +194,16 @@ pre {
   overflow-wrap: anywhere;
 }
 footer {
+  position: relative;
   flex: none;
+}
+size-grip {
+  --grip-shade: #808080;
+  --grip-light: #fff;
+  --grip-focus: #cfdcf5;
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
 }
 footer span {
   display: block;

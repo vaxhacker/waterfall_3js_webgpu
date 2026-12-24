@@ -7,6 +7,7 @@ import './link-button'
 import './row-table'
 import type { TableColumn } from './row-table'
 import './search-field'
+import './size-grip'
 import styles from './styles/event-viewer.css'
 
 interface Line extends Omit<LoggedEvent, 'id'> {
@@ -107,7 +108,7 @@ export class EventViewer extends LitElement {
           @select-row=${(e: CustomEvent<string>) => { this.selected = e.detail }}></row-table>`
         : html`<p role="status">${log.events.length ? 'No events match.' : 'Nothing has happened yet.'}</p>`}</div>
       ${selected && !preview ? this.details(selected) : nothing}
-      <footer><span>${shown.length === log.events.length ? `${shown.length} events` : `${shown.length} of ${log.events.length} events`}</span></footer>`
+      <footer><span>${shown.length === log.events.length ? `${shown.length} events` : `${shown.length} of ${log.events.length} events`}</span>${preview ? nothing : html`<size-grip></size-grip>`}</footer>`
   }
 }
 customElements.define('event-viewer', EventViewer)

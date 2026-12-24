@@ -1,5 +1,5 @@
 import { minHold } from './slides'
-import type { Cue, Tour } from './tours'
+import type { Cue, Tour, TourPlayer } from './tours'
 import { transitionDuration } from './transition'
 
 /** Nominal pass through the player. A presenter can wait and an attack can
@@ -26,6 +26,11 @@ export function atTime({ intervals }: TourTiming, seconds: number) {
   if (!item) throw Error('A tour needs at least one scene.')
   return item
 }
+
+/** Where the player stands inside its cue. On the way in, its progress
+ * belongs to the entrance and the first cue has not started. */
+export const liveOffset = (player: Pick<TourPlayer, 'entering' | 'progress'>, item: Interval) =>
+  player.entering ? 0 : limit(player.progress, 0, 1) * (item.end - item.start)
 
 export const limit = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 export const hundredths = (n: number) => Number(n.toFixed(2))

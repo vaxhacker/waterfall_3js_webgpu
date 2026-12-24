@@ -7,7 +7,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
 import { timecode, type SelectCue, type MoveCue } from './tour-sequence'
-import { limit, hundredths, splitJoin, tourTiming, type TourTiming } from '../sim/tour-timing'
+import { limit, hundredths, liveOffset, splitJoin, tourTiming, type TourTiming } from '../sim/tour-timing'
 import actions from './styles/tour-actions.css'
 import './cue-rhythm'
 import './shot-controls'
@@ -16,6 +16,7 @@ import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { skipUnused } from '../sim/config'
 import { emit } from './fields'
+import { KeepFocus } from './keep-focus'
 import { icon } from './icons'
 import { action } from './shared'
 import { presets, type Settings } from '../sim/settings'
@@ -164,6 +165,18 @@ function fadeCurve(shape: TransitionShape, split: number) {
 }
 
 type Revision = { tour: Tour, source: Tour | undefined, index: number, offset: number }
+type Step = { before: Revision, after: Revision }
+
+const reason = (error: unknown) => error instanceof Error ? error.message : String(error)
+
+/** Captured settings are never edited in place, so equal ones are the same object. */
+function alike(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const [left, right] = [Object.entries(a), Object.entries(b)]
+  return left.length === right.length && left.every(([key, value]) => alike(value, (b as Record<string, unknown>)[key]))
+}
+const isRange = (field: unknown): field is HTMLInputElement => field instanceof HTMLInputElement && field.type === 'range'
 
 /** The studio owns a single working copy. Keep revisions shallow, including
  * custom captured settings. Only explicit load and play cross the boundary. */
@@ -173,7 +186,7 @@ export class TourEditor extends LitElement {
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
     settings: { attribute: false }, player: { attribute: false }, touring: { attribute: false }, playing: { type: Boolean },
-    preview: { type: Boolean }, paused: { type: Boolean }, inspecting: { state: true },
+    preview: { type: Boolean }, paused: { type: Boolean }, cued: { type: Boolean }, inspecting: { state: true },
   }
   static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
@@ -191,6 +204,8 @@ export class TourEditor extends LitElement {
   declare playing?: boolean
   declare preview?: boolean
   declare paused?: boolean
+  /** Picked in Tours and not started yet. */
+  declare cued?: boolean
   declare private inspecting: boolean
   private timing!: TourTiming
   private source: Tour | undefined
@@ -198,9 +213,12 @@ export class TourEditor extends LitElement {
   private linkedDraft: Tour | undefined
   private fileRevision = 0
   private pendingImport = false
-  private readonly past: Revision[] = []
-  private readonly future: Revision[] = []
+  private readonly past: Step[] = []
+  private readonly future: Step[] = []
   private gesture?: Revision
+  private sliding = false
+  /** Paused while another scene was picked to edit. */
+  private picked = false
   private saved: Tour | undefined
 
   constructor() {
@@ -209,6 +227,9 @@ export class TourEditor extends LitElement {
     this.activeCue = this.offset = this.index = 0
     this.message = ''
     this.json = null
+    // Buttons here switch off at the ends of the tour and of Undo. The next
+    // key would otherwise go to the live scene. The desk does nothing with it.
+    new KeepFocus(this, () => this.renderRoot.querySelector<HTMLElement>('.desk')?.focus({ preventScroll: true }))
   }
   protected override shouldUpdate(changes: PropertyValues<this>) {
     // Capture reads the current scene on demand. A moving camera and scene
@@ -237,6 +258,16 @@ export class TourEditor extends LitElement {
         this.linkedDraft = active && (this.draft === this.source || this.draft === this.linkedDraft)
           && sameTour(this.draft, active) ? this.draft : undefined
       }
+    }
+    // Pausing on a shot is how to get at it. Edit what is on screen.
+    const player = this.linkedPlayer
+    const live = player && this.timing.intervals[player.position]
+    if (changes.has('paused')) {
+      if (this.paused && !this.inspecting && !this.picked && !this.gesture && live) {
+        this.activeCue = live.index
+        this.offset = liveOffset(player, live)
+      }
+      this.picked = false
     }
   }
   override connectedCallback() {
@@ -275,8 +306,7 @@ export class TourEditor extends LitElement {
 
   open(tour: Tour) {
     if (this.source && sameTour(this.source, tour)) return
-    this.replace(tour)
-    this.source = this.draft
+    this.replace(tour, true)
     this.linked = this.player?.tour
     this.linkedDraft = this.linked && sameTour(tour, this.linked) ? this.draft : undefined
     this.inspecting = false
@@ -290,18 +320,19 @@ export class TourEditor extends LitElement {
     this.select(r)
     this.write(r.tour)
   }
-  private remember(r: Revision) {
+  /** Call after the edit. Undo and Redo each return to the cue it was made on. */
+  private remember(before: Revision) {
     if (this.past.length >= 40) this.past.shift()
-    this.past.push(r)
+    this.past.push({ before, after: this.state() })
     this.future.length = 0
   }
   private history(back: boolean) {
     this.finish()
-    const next = (back ? this.past : this.future).pop()
-    if (!next) return
+    const step = (back ? this.past : this.future).pop()
+    if (!step) return
     const destination = back ? this.future : this.past
-    destination.push(this.state())
-    this.restore(next)
+    destination.push(step)
+    this.restore(back ? step.before : step.after)
   }
   private begin() { this.gesture ??= this.state() }
   private finish(cancel = false) {
@@ -310,9 +341,29 @@ export class TourEditor extends LitElement {
     delete this.gesture
     if (before.tour !== this.draft) {
       if (cancel) this.restore(before)
+      else if (alike(before.tour, this.draft)) this.write(before.tour)
       else this.remember(before)
-      this.requestUpdate()
     }
+    this.requestUpdate()
+  }
+  private press(e: PointerEvent) {
+    // What was typed before this is done. A swipe may not take it back.
+    this.release()
+    const field = e.composedPath()[0]
+    if (e.defaultPrevented || !isRange(field)) return
+    // Leaving the last control ends a gesture. Do that before this one begins.
+    field.focus({ preventScroll: true })
+    this.sliding = true
+    this.begin()
+  }
+  private release(cancel = false) {
+    this.sliding = false
+    this.finish(cancel)
+  }
+  private closeText() {
+    this.json = null
+    this.pendingImport = false
+    this.message = ''
   }
   private write(tour: Tour) {
     this.draft = tour
@@ -331,17 +382,21 @@ export class TourEditor extends LitElement {
     const tour = parseTour(JSON.stringify(this.draft))
     return shared ? { ...tour, shared } : tour
   }
-  private updateDraft(patch: Partial<Tour>) {
-    if (!this.gesture) this.remember(this.state())
+  private updateDraft(patch: Partial<Tour>, place?: SelectCue) {
+    const before = this.state()
     this.write({ ...this.draft, ...patch })
+    if (place) this.select(place)
+    if (!this.gesture) this.remember(before)
   }
-  private replace(tour: Tour) {
+  private replace(tour: Tour, opened = false) {
     this.finish()
-    if (this.draft) this.remember(this.state())
-    this.source = this.linked = undefined
+    const before = this.draft && this.state()
+    const draft = structuredClone(tour)
+    this.source = opened ? draft : undefined
     this.pendingImport = false
     this.select({ index: 0, offset: 0 })
-    this.write(structuredClone(tour))
+    this.write(draft)
+    if (before) this.remember(before)
   }
   private select({ index, offset }: SelectCue) {
     this.inspecting = true
@@ -352,7 +407,7 @@ export class TourEditor extends LitElement {
     return this.player?.tour === this.linked && this.draft === this.linkedDraft ? this.player : undefined
   }
   private get transport(): Transport | undefined {
-    if (!this.linkedPlayer) return undefined
+    if (!this.linkedPlayer || this.cued) return undefined
     if (this.playing && !this.paused) return 'pause'
     return this.inspecting ? undefined : 'resume'
   }
@@ -368,28 +423,31 @@ export class TourEditor extends LitElement {
   }
   private edit(patch: Partial<Cue>) {
     const cue = this.active
+    if (Object.entries(patch).every(([key, value]) => alike(value, cue[key as keyof Cue]))) return
     const next = { ...cue, ...patch }
     if (!next.shot) delete next.shot
     next.hold = Math.max(minHold(next), next.hold)
+    // A marker in the exit stays in the exit.
+    const place = next.hold !== cue.hold && this.offset && this.offset >= cue.hold
+      ? { index: this.activeCue, offset: this.offset + next.hold - cue.hold } : undefined
     const cues = [...this.draft.cues]
     cues[this.activeCue] = next
-    this.updateDraft({ cues })
-  }
-  private changeScene(name: string) {
-    const cue = this.active
-    if (cue.scene === name) return
-    const cues = [...this.draft.cues]
-    const { settings, ...rest } = cue
-    cues[this.activeCue] = { ...rest, scene: name }
-    this.updateDraft({ cues })
+    this.updateDraft({ cues }, place)
   }
   focusScene() {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLButtonElement>('.scene-name')?.focus({ preventScroll: true }))
   }
   chooseScene(index: number, name: string) {
-    if (!Number.isInteger(index) || !this.draft.cues[index] || sceneIndex(name) < 0) return
-    this.select({ index, offset: 0 })
-    this.changeScene(name)
+    const cue = this.draft.cues[index]
+    if (!cue || sceneIndex(name) < 0) return
+    const place = { index, offset: 0 }
+    if (cue.scene === name) this.select(place)
+    else {
+      const cues = [...this.draft.cues]
+      const { settings, ...rest } = cue
+      cues[index] = { ...rest, scene: name }
+      this.updateDraft({ cues }, place)
+    }
     this.focusScene()
   }
   private move(from: number, to?: number) {
@@ -397,8 +455,7 @@ export class TourEditor extends LitElement {
     if (!cues[from] || (to === undefined ? cues.length === 1 : !cues[to] || from === to)) return
     const [cue] = cues.splice(from, 1)
     if (to !== undefined && cue) cues.splice(to, 0, cue)
-    this.updateDraft({ cues })
-    this.select({ index: to ?? Math.min(cues.length - 1, from), offset: 0 })
+    this.updateDraft({ cues }, { index: to ?? Math.min(cues.length - 1, from), offset: 0 })
   }
   private currentScene() {
     const scene = presets[this.index]
@@ -409,8 +466,7 @@ export class TourEditor extends LitElement {
     const item = this.currentScene()
     item.keepVolume = !capture
     if (capture && this.settings) item.settings = structuredClone(this.settings)
-    this.updateDraft({ cues: [...this.draft.cues, item] })
-    this.select({ index: this.draft.cues.length - 1, offset: 0 })
+    this.updateDraft({ cues: [...this.draft.cues, item] }, { index: this.draft.cues.length, offset: 0 })
   }
   private readonly previewAt = (marker?: SelectCue) => {
     this.scrub?.(marker && { tour: this.draft, ...marker }, this.monitor.value)
@@ -419,17 +475,22 @@ export class TourEditor extends LitElement {
     try {
       const transport = this.transport
       if (mode === 'play-tour' && !marker && transport) {
+        this.picked = transport === 'pause' && this.inspecting
         this.inspecting = false
         emit(this, 'tour-playback', transport)
         return
       }
+      if (marker) {
+        const interval = this.timing.intervals[marker.index]
+        if (!interval || !Number.isFinite(marker.offset)) throw Error('Select a time in this tour.')
+        this.select({ index: interval.index, offset: limit(marker.offset, 0, interval.end - interval.start) })
+      }
       const tour = this.checked()
       if (mode !== 'save') {
-        if (marker) {
-          const interval = this.timing.intervals[marker.index]
-          if (!interval || !Number.isFinite(marker.offset)) throw Error('Select a time in this tour.')
-          this.select({ index: interval.index, offset: limit(marker.offset, 0, interval.end - interval.start) })
-        }
+        // Nothing is left to play at the very end, where a trim of the last scene leaves the marker.
+        const { next, start, end } = this.interval
+        if (mode === 'play-tour' && !marker && next === undefined && this.offset >= end - start)
+          this.select({ index: 0, offset: 0 })
         this.linked = tour
         this.linkedDraft = this.draft
         if (mode === 'present-tour') emit(this, mode, tour)
@@ -444,11 +505,16 @@ export class TourEditor extends LitElement {
       }
       localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), tour))
       delete this.draft.shared
-      this.saved = this.draft
+      // From here on, changes count from what was saved, also after Undo.
+      const { source } = this
+      this.source = this.saved = this.draft
+      if (source) for (const { before, after } of [...this.past, ...this.future])
+        for (const revision of [before, after]) if (revision.source === source) revision.source = this.draft
       emit(this, 'tour-saved', tour)
-      this.message = `Saved “${tour.name}” in this browser.`
+      this.message = this.pendingImport ? `Saved “${tour.name}” without the edited JSON. Import tour to use it.`
+        : `Saved “${tour.name}” in this browser.`
     } catch (error) {
-      this.message = error instanceof Error ? error.message : String(error)
+      this.message = reason(error)
     }
   }
   private async read(file: File) {
@@ -462,7 +528,7 @@ export class TourEditor extends LitElement {
       this.replace({ ...tour, shared: true })
       this.message = 'Opened “' + tour.name + '”. Save keeps it in this browser.'
     } catch (error) {
-      if (current()) this.message = 'Could not open tour. ' + String(error)
+      if (current()) this.message = 'Could not open tour. ' + reason(error)
     }
   }
   private transfer() {
@@ -470,6 +536,7 @@ export class TourEditor extends LitElement {
       <textarea aria-label="Tour JSON" rows="9" spellcheck="false" .value=${this.json}
         @input=${(e: Event) => {
           this.pendingImport = true
+          this.message = 'Import tour to use the edited JSON.'
           this.json = (e.currentTarget as HTMLTextAreaElement).value
         }}></textarea>
       <div class="transfer">
@@ -486,11 +553,10 @@ export class TourEditor extends LitElement {
         }}>Copy JSON</button>
         <button @click=${() => {
           try {
-            const tour = parseTour(this.json ?? '')
             // Text left as it was is still the same tour.
-            this.replace(this.draft.shared && !this.pendingImport ? { ...tour, shared: true } : tour)
-            this.json = null
-          } catch (e) { this.message = String(e) }
+            if (this.pendingImport) this.replace(parseTour(this.json ?? ''))
+            this.closeText()
+          } catch (e) { this.message = reason(e) }
         }}>Import tour</button>
       </div>
     </div>`
@@ -628,20 +694,24 @@ export class TourEditor extends LitElement {
       field.focus({ preventScroll: true })
     }
     if (e.key === 'Escape') {
-      if (this.gesture) this.finish(true)
-      else if (this.json !== null) this.json = null
+      if (this.gesture) {
+        this.finish(true)
+        // The slider is still held. What it does next is one more step.
+        if (this.sliding) this.begin()
+      } else if (this.json !== null) this.closeText()
       else return
       e.preventDefault()
       e.stopPropagation()
       return
     }
-    const target = e.composedPath()[0]
-    const text = target instanceof HTMLTextAreaElement ||
-      (target instanceof HTMLInputElement && target.type !== 'range')
-    if (!text && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
-      e.preventDefault()
-      this.history(!e.shiftKey)
-    }
+    const text = field instanceof HTMLTextAreaElement ||
+      (field instanceof HTMLInputElement && field.type !== 'range' && field.type !== 'checkbox')
+    if (e.metaKey || e.ctrlKey) {
+      if (!text && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        this.history(!e.shiftKey)
+      }
+    } else if (isRange(field) && /^(Arrow|Page|Home|End)/.test(e.key)) this.begin() // Until the key is up, a held arrow is one step.
     // Focused editor controls own arrows and shortcuts. A cursor operation
     // must never skip a live scene or start the simulator.
     e.stopPropagation()
@@ -649,13 +719,11 @@ export class TourEditor extends LitElement {
   protected override render() {
     const { draft } = this
     const count = draft.cues.length
-    return html`<div class="desk" @keydown=${this.key}
-      @pointerdown=${(e: PointerEvent) => {
-        const field = e.composedPath()[0]
-        if (!e.defaultPrevented && field instanceof HTMLInputElement && field.type === 'range') this.begin()
-      }}
-      @pointerup=${() => this.finish()} @pointercancel=${() => this.finish(true)}
-      @focusout=${() => this.finish()}>
+    return html`<div class="desk" tabindex="-1" @keydown=${this.key}
+      @keyup=${(e: KeyboardEvent) => { if (!this.sliding && isRange(e.composedPath()[0])) this.finish() }}
+      @pointerdown=${this.press}
+      @pointerup=${() => this.release()} @pointercancel=${() => this.release(true)}
+      @focusout=${() => this.release()}>
       <header>
         <input type="text" class="name" aria-label="Tour name" .value=${draft.name}
           @input=${(e: Event) => {
@@ -667,8 +735,8 @@ export class TourEditor extends LitElement {
           <button @click=${() => this.run('save')} data-tip="Save by name in this browser. Replaces a saved tour of the same name.">Save</button>
           <button aria-expanded=${this.json !== null}
             @click=${() => {
-              this.pendingImport = false
-              this.json = this.json === null ? this.text(draft) : null
+              if (this.json === null) this.json = this.text(draft)
+              else this.closeText()
             }}>JSON</button>
           <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
           <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
@@ -689,10 +757,13 @@ export class TourEditor extends LitElement {
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
           @edit-cue=${({detail}: CustomEvent<SelectCue>) => this.select(detail)}
-          @move-cue=${({detail}: CustomEvent<MoveCue>) => this.move(detail.from, detail.to)}
+          @move-cue=${({detail}: CustomEvent<MoveCue>) => {
+            this.select({index:detail.from, offset:0})
+            this.move(detail.from, detail.to)
+          }}
           @begin-trim=${({detail}: CustomEvent<number>) => {
-            this.begin()
             this.select({index:detail, offset:0})
+            this.begin()
           }}
           @trim-cue=${({detail}: CustomEvent<number>) => {
             this.edit({hold:detail})

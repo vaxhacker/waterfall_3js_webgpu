@@ -475,7 +475,7 @@ small {
   left: clamp(8px, 1vw, 18px);
 }
 :host(#events) section:has(#content:not([hidden])) {
-  height: min(520px, var(--window-height));
+  height: min(var(--own-height, 520px), var(--window-height));
 }
 :is(:host(#encascada), :host(#achievements), :host(#lisp)) section:has(#content:not([hidden])) {
   height: min(780px, var(--window-height));
