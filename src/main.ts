@@ -1,3 +1,8 @@
+/**
+ * The shell: <cascade-lab>, the one element on the page. It owns the Lab, puts
+ * every window and button on the screen, and passes on what people do with
+ * keys, menus and controls. What a window shows is in its own file.
+ */
 import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { waitPointer } from './ui/wait-pointer'
@@ -372,7 +377,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     get apps() { return shell.readOpenApps() },
     get view() { return shell.view },
     set view(view: View) { shell.view = view },
-    change: patch => shell.change(new CustomEvent('tune', { detail: patch })),
+    change: patch => shell.tune(patch),
     loadScene: index => shell.load(index),
     json: () => shell.lab.json(),
     openScene: json => shell.applyShared(json),
@@ -420,7 +425,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** Taking the camera by hand ends its automatic path, as a drag does. */
   private set view({ azimuth, elevation, distance, target }: View) {
     const { camera } = this.lab
-    if (this.editable.path !== 'Manual') this.change(new CustomEvent('tune', { detail: { path: 'Manual' } }))
+    if (this.editable.path !== 'Manual') this.tune({ path: 'Manual' })
     camera.auto = false
     camera.arrival = Math.max(camera.arrival, this.editable.settle)
     camera.yaw = azimuth * Math.PI / 180
@@ -586,7 +591,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const detail: Partial<Settings> = { ...point, dyeEnabled: true }
     if (!this.editable.dyeEnabled && this.colorPicking !== 'dye') detail.dyeFeed = 'Manual'
     if (this.probing) this.toggleProbe()
-    this.change(new CustomEvent('tune', { detail }))
+    this.tune(detail)
     const { lab } = this
     const live = modulate(this.editable, lab.sim.signalTime, lab.chain)
     const placed = lab.sim.dye.dispense({ ...live, ...point })
@@ -610,7 +615,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return
     }
     this.toggleProbe()
-    this.change(new CustomEvent('tune',{detail}))
+    this.tune(detail)
     this.hint(lens==='macro' ? 'Macro · 1∶8' : 'Focus · '+reading.focalPlane?.toFixed(2)+' m')
   }
   private beginColorPick = (event: CustomEvent<ColorPick>) => {
@@ -655,7 +660,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly track = new SlideTrack()
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
-    tune: (detail) => this.change(new CustomEvent('tune', { detail })),
+    tune: (patch) => this.tune(patch),
     owners: () => [this.sceneOwner, this.tour, this.track.active],
   })
   private tour: TourPlayer | null = null
@@ -1573,7 +1578,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
             const { hex, ramp } = box.transfer(r, 'stop')
             const detail = ramp ? pigmentRamp(ramp) : dyePatch(pigment, hex)
             this.toggleProbe()
-            this.change(new CustomEvent('tune', { detail }))
+            this.tune(detail)
             this.hint(ramp ? 'Dye pigments sampled' : `Pigment ${pigment} · ${hex}`)
             return
           }
@@ -1895,7 +1900,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!presets[index]) return
     this.load(index)
     if (elevation !== undefined) {
-      this.change(new CustomEvent('tune', { detail: { elevation } }))
+      this.tune({ elevation })
       // The book set the sun, not the person.
       this.sceneOwner.edited = false
     }
@@ -2171,7 +2176,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
-    this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))
+    this.tune(editMapping(this.editable, event.detail))
   }
   private mapLFO = (event: CustomEvent<{ key: Parameter; bit: number }>) => {
     const { key, bit } = event.detail
@@ -2206,8 +2211,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.invalidate()
     this.requestUpdate()
   }
-  private change = (e: CustomEvent<Partial<Settings>>) => {
-    const patch = unlinkRiver(this.editable, finitePatch(e.detail), this.lab.sim.works)
+  private change = (e: CustomEvent<Partial<Settings>>) => this.tune(e.detail)
+  /** Someone moved a control of the scene being edited. */
+  tune(wanted: Partial<Settings>) {
+    const patch = unlinkRiver(this.editable, finitePatch(wanted), this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
@@ -2524,7 +2531,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (e.key === '6') {
       if (!e.repeat) {
-        if (this.editable.ball !== 'Stick') this.change(new CustomEvent('tune', { detail: { ball: 'Stick' } }))
+        if (this.editable.ball !== 'Stick') this.tune({ ball: 'Stick' })
         this.tool('Drop')
       }
       return
@@ -2792,7 +2799,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
             ? html`<div class="hint wood">
                 <span>${live.nozzle} flowing</span
                 ><button
-                  @click=${() => this.change(new CustomEvent('tune', { detail: { pourLocked: false } }))}
+                  @click=${() => this.tune({ pourLocked: false })}
                 >
                   Stop pour
                 </button>
@@ -3041,14 +3048,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
           if (this.probing) return this.pointProbe(e)
           if (e.shiftKey && live.bubbleRadius > 0) {
             const rect = this.canvas.getBoundingClientRect()
-            this.change(
-              new CustomEvent('tune', {
-                detail: {
-                  bubbleX: (100 * (e.clientX - rect.left)) / rect.width,
-                  bubbleY: (100 * (e.clientY - rect.top)) / rect.height,
-                },
-              }),
-            )
+            this.tune({
+              bubbleX: (100 * (e.clientX - rect.left)) / rect.width,
+              bubbleY: (100 * (e.clientY - rect.top)) / rect.height,
+            })
             return
           }
           lab.down(e)
@@ -3355,7 +3358,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     aria-description=${lab.hdrMessage}
                     aria-pressed=${lab.hdrActive}
                     aria-label="Toggle HDR"
-                    @click=${() => this.change(new CustomEvent('tune', { detail: { hdr: !lab.hdrActive } }))}
+                    @click=${() => this.tune({ hdr: !lab.hdrActive })}
                   >
                     ${lab.hdrAvailable ? 'HDR' : 'SDR'}
                   </button>
