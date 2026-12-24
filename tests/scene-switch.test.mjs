@@ -381,3 +381,65 @@ test('phones take turns, so a cut there waits for no effect', async () => {
     maps.destroy()
   }
 })
+
+test('a morph that stops over a lake cliff keeps its rock until the worker has cut the new one', () => {
+  const dry = { ...m.preset(0), quality: 'Low', spray: 0, foliage: false }
+  const lake = { ...dry, region: 'Lake cliff', cliffTrees: 0, lip: .4, reach: 1.2 }, free = { ...dry, lip: 1.1 }
+  const { landscapes } = m, { read, request } = landscapes
+  for (const [from, to] of [[lake, free], [lake, { ...lake, lip: .8 }], [free, { ...dry, lip: .5 }]]) {
+    const cut = from === lake, scene = setup(from), { renderer, sim } = scene
+    let built = 0, busy = true
+    landscapes.read = (...given) => { built++; return read.apply(landscapes, given) }
+    landscapes.request = () => () => busy
+    const parts = { ready: true, renderer, rock: new m.SlideDrag(), onStats() {}, settings: from, waitingForScene: undefined, capture: undefined, following: undefined, dirty: false }
+    const running = () => Object.create(m.Lab.prototype, Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, { value, writable: true }])))
+    const draw = (lab) => { const shown = lab.settingsToDraw(); renderer.syncTerrain(shown, sim); return shown }
+    const blend = () => m.pairedMorph(from, to).at(.3, false, .36)[0]
+    try {
+      // Stop, and then an edit while the land is still on its way.
+      const lab = running()
+      lab.settings = blend()
+      draw(lab)
+      assert.equal(lab.settle(), lab.settings, 'the blend itself becomes the scene')
+      assert.notEqual(lab.settings.lip, from.lip)
+      const shown = draw(lab), before = lab.settings
+      assert.equal(shown === lab.settings, !cut)
+      assert.equal(shown.lip, lab.settings.lip, 'the water stays as it was')
+      lab.settings = { ...before, flow: 9 }
+      lab.follow(before)
+      draw(lab)
+      // A control that moves during the morph.
+      const moved = running(), base = blend()
+      moved.settings = base
+      draw(moved)
+      moved.settle()
+      moved.settings = { ...base, flow: 9 }
+      moved.follow(base)
+      draw(moved)
+      // The blend of a mix, captured on its own side.
+      const mix = new m.Crossfader({ index: 0, settings: from }, 0), mixed = running()
+      Object.assign(mix.slot('B'), { settings: to })
+      mix.seek(.3)
+      mixed.settings = mix.frame().settings
+      draw(mixed)
+      mix.capture('A')
+      const last = mixed.settings
+      mixed.settings = mix.frame().settings
+      assert.equal(mixed.settings.lip, last.lip)
+      assert.equal(renderer.matches(mixed.settings), !cut)
+      mixed.follow(last)
+      draw(mixed)
+      assert.equal(built, 0, 'no land is built in a frame')
+      busy = false
+      landscapes.request = () => undefined
+      assert.equal(draw(mixed), mixed.settings)
+      assert.equal(built, cut ? 1 : 0, 'then it comes in once')
+      assert.ok(renderer.matches(mixed.settings))
+    } finally {
+      Object.assign(landscapes, { read, request })
+      renderer.destroy()
+      scene.output.destroy()
+      scene.maps.destroy()
+    }
+  }
+})

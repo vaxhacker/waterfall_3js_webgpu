@@ -12,6 +12,8 @@
 | **Sea glass** | Uneven cells with smaller bubbles between the rims | Increase **Size sorting** and **Microbubbles**. Thin the walls with **Film thickness** |
 | **Fresh snow** | A closely packed blanket of small cells over a newly broken wave | Lengthen **Foam lifetime** and shorten **Drain time** to see holes in an older raft |
 
+A recipe says how water breaks up. The **Water color** of a scene belongs to its river, so every recipe leaves it as it is.
+
 ![Wide cells and a fine foam blanket seen from the same camera](media/film.webp)
 
 **Air entrainment** controls new bubbles. Set it to zero and follow the old foam as it drifts away. **Impact ripples** still wrinkle clear water. **Surface foam** blends between the simpler shading and the wet film. **Splash entrainment** applies specifically to impacts. Try pouring water, then skipping a flat stone beside it.

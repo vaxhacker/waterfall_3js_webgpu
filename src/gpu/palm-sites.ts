@@ -2,6 +2,7 @@ import { palmKinds, palmsUnmoved, type PalmKind } from '../sim/palms'
 import { authoredSettings, defaults, draftFrame, type Settings } from '../sim/settings'
 import { waterMark } from '../sim/shot'
 import type { Terrain } from '../sim/terrain'
+import { cliffGround, cliffPalms, lakeLand } from './lake-cliff'
 import { palmForms } from './palm-kinds'
 import { alongTrunk, fallsInView, openingView, type Spot } from './palm-view'
 import { plantSite } from './planting'
@@ -172,10 +173,16 @@ function trunkOf(i: number, toward: Spot, palmKind: PalmKind, palmLean: number):
 const open = (terrain: Terrain, { x, y, z }: Ground, trunk: Trunk, room: number) => trunk.every((at) =>
   around.every(([dx, dz]) => terrain.at(x + at.x + room * at.near * dx, z + at.z + room * at.near * dz) < y + at.up))
 
+/** Where the palms stood before they could be placed. */
+const plainPlaces = (roots: Float32Array) => Array.from({ length: 16 }, (_, i): Stand => {
+  const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
+  return { x, y, z, toward: [-side, 0] }
+})
 /** The ground of every palm, with a gap for one that finds none. What the palms
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
+  if (lakeLand(s)) return palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
   const falls = fallsPlan(s), view = openingView(s)
   const stand = (want: Wish, i: number): Stand | undefined => {
     // Judge a place by the trunks of every kind, or a palm would step aside while a slider moves.
@@ -202,10 +209,7 @@ export function findGround(s: Settings, terrain: Terrain, roots: Float32Array): 
   }
   /** Only a palm that would stand in the falls or grow into rock gives up the place it had. */
   const asBefore = () => {
-    const places = Array.from({ length: 16 }, (_, i): Stand => {
-      const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
-      return { x, y, z, toward: [-side, 0] }
-    })
+    const places = plainPlaces(roots)
     const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) &&
       open(terrain, { ...at, y: at.y + root }, trunkOf(i, at.toward, 'Coconut', .3), 0))
     taken.push(...places.filter((_, i) => kept[i]))
@@ -275,12 +279,14 @@ export function underPalms(s: Settings, terrain: Terrain, ground: readonly (Grou
   const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = [], homes = ground.filter((home) => home !== undefined)
   if (!count || !homes.length) return shrubs
   const taken: Ground[] = homes.map(({ x, y, z }) => ({ x, y, z }))
-  const random = dice(90217)
+  const random = dice(90217), top = lakeLand(s) ? cliffGround(s) : undefined
   for (let i = 0; i < 2 * shrubLimit && taken.length < homes.length + count; i++) {
     const home = homes[Math.floor(random() * homes.length)]!
     const angle = 2 * Math.PI * random(), far = .45 + 1.5 * random() ** 1.4
     const shrub = growShrub(home, random)
-    const site = plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
+    // On a lake cliff the ground goes on behind a palm, and may end in front of it.
+    const site = top ? top(home.x + .7 * far * Math.cos(angle), home.z - far * Math.abs(Math.sin(angle)))
+      : plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
     if (!site) continue
     taken.push(site)
     if (kept.includes(home)) shrubs.push({ ...shrub, x: site.x, y: site.y - .03, z: site.z })
