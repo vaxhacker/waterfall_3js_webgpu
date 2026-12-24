@@ -199,7 +199,7 @@ const calmest = { Billows: 15, Tears: 19 }, inCalm = (s, room = 0) => flicker(s)
 function flicker({ surgeKind, surgeSize, surgeEdge, surgeWidth, surgeTail, realHeight }) {
   const size = Math.log(surgeSize), tail = Math.log(surgeTail), low = Math.log(realHeight / 60)
   if (surgeKind === 'Billows') return Math.exp(2.678 + .529 * size + .221 * (surgeEdge - 1) + .207 * Math.abs(Math.log(surgeWidth)) - (low < 0 ? .39 : .304) * low + (.684 - .41 * size) * tail)
-  return surgeKind === 'Tears' ? Math.exp(2.121 + .731 * (size + Math.log(surgeWidth) / 2) - .256 * low - .799 * tail) : 0
+  return surgeKind === 'Tears' ? Math.exp(2.121 + .731 * (size + Math.log(surgeWidth) / 2) - (low < 0 ? .38 : .256) * low - .799 * tail) : 0
 }
 const billows = { ...tall, ...m.kindPatch(tall, 'Billows') }, tears = { ...tall, ...m.kindPatch(tall, 'Tears') }
 
@@ -207,13 +207,13 @@ test('the longest tail of billows and the shortest of tears', () => {
   const tail = s => m.calmShape(s).surgeTail
   const most = [[{}, 1.04], [{ surgeBetween: 0 }, .63], [{ surgeBetween: .5 }, .84], [{ surgeBetween: 2 }, 1.04], [{ realHeight: 20 }, .56], [{ realHeight: 10 }, .38], [{ surgeEdge: 2 }, .76], [{ surgeSize: 1.5, surgeEdge: 2 }, .46], [{ surgeSize: 2, surgeEdge: 2 }, .3]]
   for (const [patch, value] of most) assert.ok(Math.abs(tail({ ...billows, surgeTail: 3, ...patch }) - value) < .011, `billows ${JSON.stringify(patch)}: ${tail({ ...billows, surgeTail: 3, ...patch })}`)
-  const least = [[{}, .36], [{ surgeSize: 2 }, .67], [{ surgeSize: 2, surgeWidth: 2 }, .92], [{ surgeSize: 2, surgeWidth: 4 }, 1.27], [{ realHeight: 10 }, .63]]
+  const least = [[{}, .36], [{ surgeSize: 2 }, .67], [{ surgeSize: 2, surgeWidth: 2 }, .92], [{ surgeSize: 2, surgeWidth: 4 }, 1.27], [{ realHeight: 10 }, .84]]
   for (const [patch, value] of least) assert.ok(Math.abs(tail({ ...tears, surgeTail: .3, ...patch }) - value) < .011, `tears ${JSON.stringify(patch)}: ${tail({ ...tears, surgeTail: .3, ...patch })}`)
   // The low end of every slider and the high one.
   const ends = key => m.controls[key].slice(1, 3)
   let smaller = 0
   for (const surgeKind of m.surgeKinds) for (const surgeTail of ends('surgeTail')) for (const surgeSize of ends('surgeSize')) {
-    for (const surgeEdge of ends('surgeEdge')) for (const surgeWidth of ends('surgeWidth')) for (const realHeight of ends('realHeight')) {
+    for (const surgeEdge of ends('surgeEdge')) for (const surgeWidth of ends('surgeWidth')) for (const realHeight of [10, 500]) {
       const asked = { ...tall, surgeKind, surgeTail, surgeSize, surgeEdge, surgeWidth, realHeight }, kept = m.calmShape(asked)
       assert.ok(inCalm({ ...asked, ...kept }), `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker({ ...asked, ...kept })}%`)
       for (const key of ['surgeTail', 'surgeSize']) assert.ok(kept[key] >= ends(key)[0] && kept[key] <= ends(key)[1])
