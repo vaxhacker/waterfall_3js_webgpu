@@ -210,7 +210,7 @@ const appsButton = bench(async (fixture, page) => {
 })
 
 const names = bench(async (fixture, page) => {
-  await (await import('./legend-device.mjs')).checkNameRoom(fixture, page)
+  await (await import('./title-device.mjs')).checkTitleRoom(fixture, page)
 })
 
 const pullouts = bench(async (fixture, page) => {

@@ -33,7 +33,7 @@ const entries = {
   drop: ['object ball duck stick toss release', toolGlyphs.Drop],
   loupe: ['magnifying glass magnifier pixel pin zoom', toolGlyphs.loupe],
   speed: ['simulation speed slow motion time rate', toolGlyphs.step],
-  timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
+  timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation intro text title card', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
     'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
@@ -178,7 +178,6 @@ const entries = {
     'on air utility twitch stream streaming live go live broadcast obs channel viewers',
     'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
   ],
-  legend: ['legend scene names titles captions lower third stream overlay title card text credits tour name', 'M2 4h20v16H2zM5 13h9M5 16.5h6M17 8v4m-2-4h4'],
   textures: [
     'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic',
     'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
@@ -306,7 +305,7 @@ const columns = [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['Educational', ['encascada']],
-    ['System', ['history', 'onair', 'legend', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
+    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

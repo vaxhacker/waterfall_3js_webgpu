@@ -103,7 +103,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [History](HISTORY.md) | Every step of the session, with what it changed. Click one to go to it. |
 | Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → [Event Viewer](EVENTS.md) | What the app did and what went wrong, with search and copy. Nothing here changes the scene. |
-| Apps → [LEGEND](LEGEND.md) | The names of scenes and tours over the picture and the stream, in eight styles. Nothing here changes the scene. |
+| Apps → Tour Editor | Scenes, their order, holds and transitions. The [title](GUIDE.md#open-a-tour-with-a-title) that shows when the tour starts, in eight styles, and what follows when it ends. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |

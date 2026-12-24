@@ -1,5 +1,6 @@
 import type { Paper } from './brushes'
-import type { Box, Place, Ruler, TitleFrame, TitleWords } from './layout'
+import type { Place } from '../../sim/tour-intro'
+import type { Box, Ruler, TitleFrame } from './layout'
 import type { Pace } from './timeline'
 
 /** How and where a title is set. */
@@ -15,7 +16,7 @@ export interface TitleArt {
   /** What must stay in the picture: all letters, and any board they are on. */
   readonly box: Box
   readonly lines: readonly string[]
-  /** Height of the letters of the name, in pixels. */
+  /** Height of the letters, in pixels. */
   readonly size: number
   /** Paint it as it is some seconds after it started to appear. */
   paint(paper: Paper, seconds: number): void
@@ -29,5 +30,5 @@ export interface TitleStyle extends Pace {
   readonly home: Place
   /** Fade away as it is, or take the way it came. */
   readonly exit: 'fade' | 'back'
-  compose(words: TitleWords, setting: Setting, ruler: Ruler): TitleArt
+  compose(title: string, setting: Setting, ruler: Ruler): TitleArt
 }

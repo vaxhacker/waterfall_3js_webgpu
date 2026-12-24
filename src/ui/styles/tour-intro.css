@@ -1,0 +1,53 @@
+:host {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  font-size: var(--ui-label);
+}
+.text { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
+input, select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  margin: 0;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-field-bg, #102227);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--sunken, none);
+}
+input::placeholder { color: inherit; opacity: .6; }
+option { color: var(--desk-field-ink, #f3fbfc); background: var(--desk-field-bg, #102227); }
+button {
+  gap: 6px;
+  min-height: 34px;
+  padding-inline: 10px;
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-control, #ffffff12);
+  box-shadow: var(--desk-motion, none);
+}
+summary { color: var(--aqua); cursor: pointer; padding: 6px 0; }
+details[open] { flex-basis: 100%; }
+.looks { container: looks / inline-size; }
+.looks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 14px;
+  padding-top: 8px;
+}
+choice-list {
+  --choice-columns: 4;
+  --choice-gap: 14px;
+  /* The shared list takes the colors of the window around it. */
+  --ink: var(--desk-text, #f3fbfc);
+  --soft: var(--ui-muted);
+  --accent: var(--aqua);
+  --hover: var(--desk-text, #fff);
+  --face-sans: inherit;
+}
+.fields { display: grid; align-content: start; gap: 10px; }
+.fields label { display: grid; gap: 3px; }

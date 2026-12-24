@@ -1,29 +1,24 @@
 import { dice } from '../lettering/pen'
 import { follow, grow, patch, spring, step, type Paper } from './brushes'
-import { drawn, even, standIn, type DrawnLine } from './drawn'
-import { capitals, fitName, safeArea, stand, unitOf, type Box } from './layout'
+import { drawn, even, standIn } from './drawn'
+import { capitals, fitName, safeArea, stand, unitOf } from './layout'
 import type { TitleStyle } from './style'
 import { fontOf } from './type'
 
 /** A plank with the name cut into it by a router and filled with cream paint. */
 export const trailhead: TitleStyle = {
   name: 'Trailhead', note: 'A wooden sign with the name cut into it', home: 'Bottom right', enter: 1.15, leave: 0.5, exit: 'back',
-  compose({ scene, tour }, { frame, place, scale }, ruler) {
+  compose(title, { frame, place, scale }, ruler) {
     const u = unitOf(frame) * scale, area = safeArea(frame), leading = 1.46
     const wood = (text: string) => drawn(text, even, ruler)
-    const name = fitName(capitals(scene), text => wood(text).width + 1.5, { width: Math.min(area.width, 116 * u), height: area.height * 0.55, size: 6.4 * u, leading, lines: 4 })
-    const under = tour ? fitName(capitals(tour), text => wood(text).width + 3.6, { width: area.width * 0.92, height: area.height * 0.16, size: 2.9 * u, leading: 1.5, lines: 2 }) : undefined
+    const name = fitName(capitals(title), text => wood(text).width + 1.5, { width: Math.min(area.width, 116 * u), height: area.height * 0.55, size: 6.4 * u, leading, lines: 4 })
     const { size } = name, wide = Math.max(name.wide, 30 * u), tall = (name.rows.length - 1) * leading * size + 2.15 * size
-    const second = under ? { width: Math.max(under.wide, wide * 0.62), height: (under.rows.length - 1) * 1.5 * under.size + 2.3 * under.size } : undefined
-    const between = 0.55 * u, height = tall + (second ? between + second.height : 0)
-    const spot = place, foot = place.startsWith('Bottom') ? 4.5 * u : 0
-    const box = stand({ ...area, height: area.height - foot }, spot, Math.max(wide, second?.width ?? 0), height)
-    const main: Box = { x: box.x + (box.width - wide) / 2, y: box.y, width: wide, height: tall }
-    const lower: Box | undefined = second && { x: box.x + (box.width - second.width) / 2, y: box.y + tall + between, ...second }
+    const foot = place.startsWith('Bottom') ? 4.5 * u : 0, box = stand({ ...area, height: area.height - foot }, place, wide, tall)
 
-    const outline = (paper: Paper, { x, y, width, height }: Box, seed: string) => {
+    const { x, y, width, height } = box, lines = name.rows.map(({ text }) => wood(text))
+    const outline = (paper: Paper) => {
       // Sawn by hand: no edge is quite straight and the corners are worn.
-      const random = dice(seed), wear = 0.28 * u, round = 0.9 * u, steps = Math.max(4, Math.round(width / (7 * u)))
+      const random = dice(title), wear = 0.28 * u, round = 0.9 * u, steps = Math.max(4, Math.round(width / (7 * u)))
       const near = () => (random() - 0.5) * wear
       paper.beginPath()
       paper.moveTo(x + round, y)
@@ -37,18 +32,18 @@ export const trailhead: TitleStyle = {
       paper.quadraticCurveTo(x, y, x + round, y)
       paper.closePath()
     }
-    const plank = (paper: Paper, plate: Box, seed: string, lines: readonly DrawnLine[], em: number, gap: number) => {
-      const { x, y, width, height } = plate, random = dice(seed)
+    const plank = (paper: Paper) => {
+      const random = dice(title)
       paper.save()
       paper.shadowColor = 'rgb(8 4 0 / .75)'
       paper.shadowBlur = 2.6 * u
       paper.shadowOffsetY = 0.9 * u
       paper.fillStyle = '#4a2a14'
-      outline(paper, plate, seed)
+      outline(paper)
       paper.fill()
       paper.restore()
       paper.save()
-      outline(paper, plate, seed)
+      outline(paper)
       paper.clip()
       const light = paper.createLinearGradient(0, y, 0, y + height)
       for (const [at, color] of [[0, '#99632f'], [0.16, '#835023'], [0.8, '#6e411b'], [1, '#4f2c11']] as const) light.addColorStop(at, color)
@@ -94,21 +89,21 @@ export const trailhead: TitleStyle = {
       paper.stroke()
       paper.restore()
 
-      const block = (lines.length - 1) * gap * em + em, top = y + (height - block) / 2
-      const cut = (width: number, color: string, dx: number, dy: number) => lines.forEach((line, i) => {
-        const left = x + (plate.width - line.width * em) / 2 + dx * em, up = top + i * gap * em + dy * em
+      const block = (lines.length - 1) * leading * size + size, top = y + (height - block) / 2
+      const cut = (thick: number, color: string, dx: number, dy: number) => lines.forEach((line, i) => {
+        const left = x + (width - line.width * size) / 2 + dx * size, up = top + i * leading * size + dy * size
         paper.strokeStyle = paper.fillStyle = color
         paper.lineCap = paper.lineJoin = 'round'
-        paper.lineWidth = width * em
+        paper.lineWidth = thick * size
         if (!line.lines) {
-          paper.font = fontOf(standIn, em * 1.38)
-          paper.fillText(line.text, left, up + em)
+          paper.font = fontOf(standIn, size * 1.38)
+          paper.fillText(line.text, left, up + size)
           return
         }
         paper.save()
         paper.translate(left, up)
-        paper.scale(em / 100, em / 100)
-        paper.lineWidth = width * 100
+        paper.scale(size / 100, size / 100)
+        paper.lineWidth = thick * 100
         for (const stroke of line.lines.strokes) {
           paper.beginPath()
           follow(paper, stroke)
@@ -129,8 +124,7 @@ export const trailhead: TitleStyle = {
         paper.fill()
       }
     }
-    const shorter = lower ?? main, inset = lower && under ? 0.95 * under.size : 0.16 * main.width
-    const posts = [shorter.x + inset, shorter.x + shorter.width - inset]
+    const posts = [x + 0.16 * width, x + 0.84 * width]
     // It stands on posts, or hangs on chains from the top of the picture. Both
     // go on outside it, for the moment when the sign springs too far.
     const hung = place.startsWith('Top')
@@ -150,18 +144,10 @@ export const trailhead: TitleStyle = {
     const sign = patch(hung ? { ...all, y: over, height: all.y + all.height - over } : { ...all, height: deep - all.y }, paper => {
       for (const x of posts) {
         if (hung) {
-          chain(paper, x, main.y + 1.4 * u)
-          if (lower) {
-            paper.save()
-            paper.beginPath()
-            paper.rect(0, main.y + main.height - u, frame.width, between + 3 * u)
-            paper.clip()
-            chain(paper, x, lower.y + 1.2 * u)
-            paper.restore()
-          }
+          chain(paper, x, y + 1.4 * u)
           continue
         }
-        const w = 2.7 * u, y = main.y - 2 * u
+        const w = 2.7 * u, top = y - 2 * u
         const light = paper.createLinearGradient(x - w / 2, 0, x + w / 2, 0)
         for (const [at, color] of [[0, '#2f1a0b'], [0.3, '#6b4522'], [0.6, '#51311a'], [1, '#231207']] as const) light.addColorStop(at, color)
         paper.save()
@@ -169,24 +155,17 @@ export const trailhead: TitleStyle = {
         paper.shadowBlur = 1.8 * u
         paper.fillStyle = light
         paper.beginPath()
-        paper.moveTo(x - w / 2, y + 0.7 * u)
-        paper.lineTo(x, y)
-        paper.lineTo(x + w / 2, y + 0.7 * u)
+        paper.moveTo(x - w / 2, top + 0.7 * u)
+        paper.lineTo(x, top)
+        paper.lineTo(x + w / 2, top + 0.7 * u)
         paper.lineTo(x + w / 2, deep)
         paper.lineTo(x - w / 2, deep)
         paper.fill()
         paper.restore()
       }
-      plank(paper, main, scene, name.rows.map(({ text }) => wood(text)), size, leading)
-      if (lower && under) plank(paper, lower, `${tour}/2`, under.rows.map(({ text }) => wood(text)), under.size, 1.5)
-      for (const x of posts) {
-        // Only where the letters leave room.
-        if (size > 3.6 * u) {
-          bolt(paper, x, main.y + 1.35 * u)
-          bolt(paper, x, main.y + main.height - 1.35 * u)
-        }
-        if (lower) bolt(paper, x, lower.y + lower.height / 2)
-      }
+      plank(paper)
+      // Only where the letters leave room.
+      if (size > 3.6 * u) for (const x of posts) for (const at of [y + 1.35 * u, y + height - 1.35 * u]) bolt(paper, x, at)
     })
     return {
       box, lines: name.rows.map(({ text }) => text), size,

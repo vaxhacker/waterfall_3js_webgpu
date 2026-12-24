@@ -228,7 +228,7 @@ section {
 label { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
 .level { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 7px; }
 shot-controls, morph-controls { margin: 0; }
-follow-action { padding: 3px 3px 6px; }
+tour-intro, follow-action { padding: 3px 3px 6px; }
 .hold input { font: bold var(--timer-size, 16px) var(--code); width: 100%; color: var(--selection); padding-inline: var(--timer-pad, 6px); }
 .balance span { display: flex; justify-content: space-between; }
 .balance b { color: var(--selection); font: bold 12px var(--code); }
