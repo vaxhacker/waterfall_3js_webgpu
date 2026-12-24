@@ -185,7 +185,9 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   var lobe=points.x;
   if(k.front.x>0.){lobe=mix(lobe,surgeLobe(vec2f(p.x*b.points+97.*b.own.x,row)),k.front.x);}
   // Young water has not stretched yet, which would leave its fronts flat.
-  let depth=sqrt(.75/max(.2,p.age));
+  var depth=sqrt(.75/max(.2,p.age));
+  // Round heaps have shape enough. Deeper ones would end where the search does.
+  if(surgeKinds&&k.kind.x==BILLOWS){depth=min(1.,depth);}
   let hang=surgeBow(b.deep,k.front.x,side)*(.5+b.own.z)+k.front.y*lobe*(1.-.3*side)+k.front.z*teeth;
   let d=(b.tip-hang*depth)*b.unit-b.local+p.crumb; // up from the front
   let up=max(d,0.)/size/b.unit;
@@ -195,7 +197,7 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   let tail=1.-smoothstep(.1,k.tail.x-k.tail.y*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
   var cover=b.strong*inside*tail*smoothstep(1.,.45,side);
   // The long backs of billows end before the search for older ones does.
-  if(surgeKinds&&k.kind.x==BILLOWS){cover*=1.-smoothstep(.7,1.,up/(.5*k.need.z-.6));}
+  if(surgeKinds&&k.kind.x==BILLOWS){cover*=1.-smoothstep(.65,1.,up/(.5*k.need.z-.85));}
   if(surgeKinds){cover*=1.-p.dust;}
   // The knots stay near the front of a large surge too.
   let near=exp(-4.*up*max(1.,size));
@@ -205,7 +207,8 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   s.shade*=dark;
   s.light=mix(s.light*dark,light,cover);
   s.cover+=cover*(1.-s.cover);
-  if(surgeKinds&&k.kind.x==BILLOWS&&cover>.5){s.at=vec2f(p.x+7.*b.own.x,(b.tip*b.unit-b.local)*p.metres+9.*b.own.y);}
+  // The foam of the next one starts at a ragged line.
+  if(surgeKinds&&k.kind.x==BILLOWS&&cover>.5+.8*(p.streak.x-.5)+.7*p.relief){s.at=vec2f(p.x+7.*b.own.x,(b.tip*b.unit-b.local)*p.metres+9.*b.own.y);}
   return s;
 }
 // Lay the river's own surges of one size over the water, oldest first. Size is
