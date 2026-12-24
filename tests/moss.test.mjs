@@ -96,3 +96,25 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   assert.equal(device.log.live, before)
   renderer.destroy()
 })
+
+test('a second plant waits for its passes while the first stays', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const drawn = (patch) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, mossCover: 1, lichen: .5, mossHang: 0, mossStalks: 0, ...patch }, 0)
+    return [...new Set(device.log.draws.map(([vertex]) => vertex).filter((name) => /^(moss|lichen|strand)/.test(name)))].sort()
+  }
+  drawn({})
+  drawn({ mossKind: 'Cushion' })
+  await renderer.looks.pending
+  const moss = drawn({ mossKind: 'Cushion' })
+  assert.ok(moss.length && moss.every((name) => name.startsWith('moss')))
+  assert.deepEqual(drawn({ mossKind: 'Cushion', lichenKind: 'Map' }), moss)
+  assert.ok(renderer.looks.pending)
+  await renderer.looks.pending
+  assert.ok(drawn({ mossKind: 'Cushion', lichenKind: 'Map' }).includes('lichenBankVS'))
+  assert.deepEqual(drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'), false)
+  await renderer.looks.pending
+  assert.ok(drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'))
+  renderer.destroy()
+})

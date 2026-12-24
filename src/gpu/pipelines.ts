@@ -619,11 +619,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mossFrame,
     strandFrame,
     strandSteps,
-    /** What moss draws and computes before its first frame. */
-    warmMossWork() {
+    /** What moss draws and computes before its first frame, and before it stands up. */
+    warmMossWork(stands: boolean) {
       const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start)
       variants.queue(warmMossTiles(device, inTurn))
-      variants.queue(strandSteps().warm(inTurn))
+      if (stands) variants.queue(strandSteps().warm(inTurn))
     },
     get mossStrands() {
       return effect('mossStrands')

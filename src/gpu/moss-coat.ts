@@ -10,8 +10,9 @@ const mossLayers: Record<MossKind, readonly number[]> = {
 const lichenLayers: Record<LichenKind, readonly number[]> = {
   Stain: [], Map: [5], Rosettes: [6], Beards: [6, 8], 'Red cups': [6], Sunburst: [7], 'Wild mix': [5, 6, 7, 8],
 }
+export type CoatPlant = 'lichen' | 'moss'
 /** The new kinds in a scene, in the order they are drawn: moss lies over lichen. */
-export function coatPlants(s: Settings) {
+export function coatPlants(s: Settings): readonly CoatPlant[] {
   return [...(lichenGrows(s) ? ['lichen'] as const : []), ...(mossGrows(s) ? ['moss'] as const : [])]
 }
 /** Whether anything stands off the coat: moss that hangs, stalks, beards or cups. */
@@ -44,6 +45,8 @@ export function mossUniforms(s: Settings, time: number, quality: number, mirror 
  * and the sheet of close detail. It exists only while a scene grows a kind. */
 export class MossCoat {
   readonly groups: readonly GPUBindGroup[]
+  /** The plants whose passes are ready to draw. */
+  plants: readonly CoatPlant[] = []
   private readonly buffers: readonly GPUBuffer[]
   private readonly tiles: MossTiles
   private strands: MossStrands | undefined
@@ -57,7 +60,8 @@ export class MossCoat {
     ] }))
   }
   /** Ready the coat for this moment. `all` draws every missing tile at once. */
-  update(cmd: GPUCommandEncoder, s: Settings, time: number, all: boolean) {
+  update(cmd: GPUCommandEncoder, s: Settings, time: number, plants: readonly CoatPlant[], all: boolean) {
+    this.plants = plants
     this.buffers.forEach((buffer, i) => {
       this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, this.quality, i === 1)))
     })

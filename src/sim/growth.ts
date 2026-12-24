@@ -59,7 +59,7 @@ export const growth = defineDials({
   ],
   mossCover: [
     1,
-    'Moss carpet',
+    'Moss cover',
     0,
     2,
     0.01,
@@ -78,7 +78,7 @@ export const growth = defineDials({
   mossHue: [90, 'Moss hue', 0, 360, 1, '°', 'Change the moss from deep olive to a more exotic color.'],
   mossPile: [
     0.65,
-    'Moss pile',
+    'Moss fuzz',
     0,
     2,
     0.01,
@@ -87,7 +87,7 @@ export const growth = defineDials({
   ],
   lichen: [
     0,
-    'Lichen colonies',
+    'Lichen cover',
     0,
     1,
     0.01,

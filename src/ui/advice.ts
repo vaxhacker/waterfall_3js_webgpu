@@ -159,7 +159,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
   ...mossDials.advice,
   mossKind: 'Choose the moss that grows here.',
-  lichenKind: 'Choose the lichen that grows here. Raise Lichen colonies to see it.',
+  lichenKind: 'Choose the lichen that grows here. Raise Lichen cover to see it.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

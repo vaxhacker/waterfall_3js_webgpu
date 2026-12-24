@@ -634,7 +634,7 @@ export class Renderer {
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (mossGrows(s) || lichenGrows(s)) {
-      p.warmMossWork()
+      p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)
       for (const plant of coatPlants(s)) for (const support of ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : [])] as const)
         p.warm(`${plant}${support}`, shaped)
@@ -1432,13 +1432,16 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
-    const mossy = shows('moss', mossGrows(s) || lichenGrows(s), `${coatPlants(s).join()} ${hasTreeRoots(s)} ${strandsGrow(s)}`)
-    if (this.moss && (!mossy || this.moss.quality !== q)) {
+    // Each plant has passes of its own, so each waits for them alone.
+    const planted = coatPlants(s)
+    const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, planted.includes(plant), `${hasTreeRoots(s)}`))
+    const stands = shows('moss strands', strandsGrow(s)) && plants.length > 0
+    if (this.moss && (!plants.length || this.moss.quality !== q)) {
       this.moss.destroy()
       delete this.moss
     }
-    if (mossy) this.moss ??= new MossCoat(device, p.mossFrame, q)
-    this.moss?.update(cmd, s, sim.time, !!film || this.assets.finishTrees)
+    if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
+    this.moss?.update(cmd, s, sim.time, plants, !!film || this.assets.finishTrees)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2454,7 +2457,7 @@ export class Renderer {
         uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
       }, q, mirrorPass && !formsOnly)
     }
-    if (this.moss && strandsGrow(s) && !this.uploadQueue) {
+    if (this.moss && stands && !this.uploadQueue) {
       const roots = treeRoots?.mesh
       this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision}`, [
         { vertices: this.stone, triangles: this.counts[0]! / 3 },
@@ -2516,7 +2519,7 @@ export class Renderer {
       // Soft edges of moss blend over the stone and the sky behind it.
       if (this.moss) {
         pass.setBindGroup(1, this.moss.groups[i]!)
-        for (const plant of coatPlants(s)) {
+        for (const plant of this.moss.plants) {
           pass.setVertexBuffer(0, this.stone)
           pass.setPipeline(variant(p.coat(plant, 'Bank')))
           const first = this.drawGaps(pass, hidden)
