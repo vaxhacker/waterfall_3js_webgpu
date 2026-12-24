@@ -269,6 +269,13 @@ const builtins: Record<string, Work> = {
   assoc: ([key = null, list], spend) => listOf('assoc', list).find((entry) => truth(entry) && same(car('assoc', entry), key, spend)) ?? null,
   nth: ([n, list]) => listOf('nth', list)[number('nth', n)] ?? null,
 }
+/** The most values these can use. The others take any number. */
+const most: ReadonlyMap<string, number> = new Map([
+  ...['1+', '1-', 'abs', 'floor', 'round', 'not', 'null', 'atom', 'listp', 'consp', 'numberp', 'stringp', 'random', 'length',
+    'car', 'cdr', 'first', 'rest', 'last', 'reverse', ...paths.map((path) => `c${path}r`)].map((name) => [name, 1] as const),
+  ...['mod', 'eq', 'equal', 'cons', 'member', 'assoc', 'nth'].map((name) => [name, 2] as const),
+])
+const takes = (title: string, count: number, given: number) => Error(`${title} takes ${count || 'no'} value${count === 1 ? '' : 's'}, not ${given}.`)
 /** These run a function they are given, by name or as a (lambda). */
 const callers = ['funcall', 'apply', 'mapcar', 'reduce', 'remove-if', 'remove-if-not'] as const
 type Caller = typeof callers[number]
@@ -471,6 +478,8 @@ export class Lisp {
     if (made) return this.apply(made, args, `(${name})`)
     if (among(callers, name)) return this.pass(name, args)
     const work = Object.hasOwn(builtins, name) ? builtins[name] : this.world(name)
+    const count = most.get(name)
+    if (count !== undefined && args.length > count) throw takes(`(${name})`, count, args.length)
     if (work) {
       const value = work(args, this.spend)
       // Copying a long list is work too.
@@ -497,7 +506,7 @@ export class Lisp {
     if (isName(fn)) return this.call(fn.text, args)
     if (!isLambda(fn)) throw Error(`${show(fn)} is not a function.`)
     const { params, body, scope } = fn
-    if (args.length !== params.length) throw Error(`${title} takes ${params.length || 'no'} value${params.length === 1 ? '' : 's'}, not ${args.length}.`)
+    if (args.length !== params.length) throw takes(title, params.length, args.length)
     return this.body(body, { values: new Map(params.map((name, i) => [name, args[i] ?? null])), above: scope ?? this.locals })
   }
   private special(form: Form, rest: readonly Value[], scope: Scope): Value | Rest {
@@ -505,7 +514,9 @@ export class Lisp {
     switch (form) {
       case 'quote': return first
       case 'progn': return this.body(rest, scope)
-      case 'if': return new Rest(truth(this.value(first, scope)) ? second : more[0] ?? null, scope)
+      case 'if':
+        if (rest.length > 3) throw Error('(if) looks like (if (< n 2) "yes" "no").')
+        return new Rest(truth(this.value(first, scope)) ? second : more[0] ?? null, scope)
       case 'function': return isName(first) ? first : this.value(first, scope)
       case 'when': return truth(this.value(first, scope)) ? this.body(rest.slice(1), scope) : null
       case 'unless': return truth(this.value(first, scope)) ? null : this.body(rest.slice(1), scope)
@@ -561,9 +572,14 @@ export class Lisp {
         return null
       }
       case 'setq': {
-        if (!isName(first)) throw Error('(setq) looks like (setq n 5).')
-        const value = this.value(second, scope)
-        ;(this.find(first.text, scope) ?? this.locals).values.set(first.text, value)
+        // (setq a 1 b 2) sets both, one after the other.
+        let value: Value = null
+        for (let i = 0; i < (rest.length || 1); i += 2) {
+          const name = rest[i]
+          if (!isName(name)) throw Error('(setq) looks like (setq n 5).')
+          value = this.value(rest[i + 1] ?? null, scope)
+          ;(this.find(name.text, scope) ?? this.locals).values.set(name.text, value)
+        }
         return value
       }
       case 'defvar': {
