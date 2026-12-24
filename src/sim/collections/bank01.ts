@@ -185,7 +185,6 @@ export const bank01 = {
     audioDrops: 7, audioRoar: 45,
   },
   'Silver Nitrate': {
-    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.1,
     shadowFloor: 0.11, contrast: 1.13, skyPower: 0.47, fallBells: 1.27, airPockets: 1.6,
     fallChunks: 1.38, fallLace: 1.34, sprayGrain: 0.41,
     audioRoot: 82, audioTempo: 104, audioTekher: 58, audioTekherA: 8, audioTekherB: 5,
@@ -273,7 +272,6 @@ export const bank01 = {
     audioMixRingsTapeB: -1, audioSpray: 16, audioRoar: 71, audioMixRingsDry: 3.4, audioRing3Pitch: 5,
   },
   'Rainforest A.M.': {
-    realHeight: 35, realPace: 1, realSurges: 0.8, surgeSize: 0.9, surgeRate: 0.9,
     mistRise: 1.05, leafTransmission: 1.58, fallChunks: 1.28, fallShear: 1.13, shafts: 65,
     sprayLight: 1.34, sprayGrain: 0.74,
     audioSongWidth: 86, audioSongPitch: 1.4, audioSongGap: 5.3, audioSongPace: 1.09,
