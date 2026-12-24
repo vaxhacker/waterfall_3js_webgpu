@@ -614,9 +614,12 @@ export const livingScore: ReelScene[] = [
       sunlight: 1.4,
       shafts: 56,
       fallThickness: 0.154,
-      // Smaller dark patches than its relatives. They flickered on a phone.
-      breakup: 0.88,
-      fallRoll: 0.51,
+      // Smaller dark patches and weaker streaks than its relatives. They flickered.
+      breakup: 0.5,
+      fallRoll: 0.25,
+      fallChunks: 1.21,
+      fallGrain: 0.91,
+      fallBells: 0.97,
       fallFlare: 1.09,
       fallGap: -47,
       flow: 16.7,
