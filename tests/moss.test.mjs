@@ -530,6 +530,7 @@ test('what stands off the coat grows only where the coat does', { skip: !process
     const onStone = ({ count, off }, name) => assert.ok(count > 20 && off < .02, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
     const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
     onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
+    for (const [name, kind] of [['a carving', 6.05], ['a boat', 5.9375], ['its oars', 5.90625]]) assert.equal((await hangs(plain, patch(kind, 1, beside), { propGrowth: 1 })).count, 0, name)
     onStone(await hangs(plain, patch(tree, wood, beside, foot), { rooted: true }), 'a root')
     assert.equal((await hangs(plain, patch(3 * 64 + 1, wood, beside, foot), { rooted: true })).count, 0, 'the packed trunk of a palm')
   } finally {

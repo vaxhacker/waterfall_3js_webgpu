@@ -96,8 +96,7 @@ fn stonePiece(triangle:u32)->Piece{
     let code=u32(stoneData[first+7u]);
     n=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
   }else if(survey.sort==0u){
-    let whole=i32(kind+.5);
-    if(whole!=0&&whole!=4&&whole!=6){return Piece();}
+    if(!mossBears(kind)){return Piece();}
   }
   let sheet=cross(b-a,c-a);
   let area=.5*length(sheet);
