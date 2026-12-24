@@ -884,7 +884,7 @@ const lightTricks: Entry = {
     {
       title: 'The other one is real',
       text: [
-        'Five years later the climber and photographer Galen Rowell took a picture of [Horsetail Fall](horsetail-yosemite), across the same valley, glowing like lava. Ansel Adams had photographed it in 1940, on black and white film, in which it is simply a bright fall.',
+        'Five years later the climber and photographer Galen Rowell took a picture of [Horsetail Fall](horsetail-yosemite), across the same valley, glowing like lava. Ansel Adams had photographed the fall in 1940, but hardly anybody took notice before Rowell’s picture, in color, was printed.',
         'Three things have to be right. In the second half of February the sun sets in just the direction from which it can graze the east shoulder of El Capitan. The wall behind has to be in shadow already, because the glow is mostly contrast. And there has to be water, which comes from a tiny patch of snow above. In some years it all fits on one or two evenings.',
         'The sun passes through the same place again around 20 October. The light is right then too. As a rule the fall is dry.',
       ],

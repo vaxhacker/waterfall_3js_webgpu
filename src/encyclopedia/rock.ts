@@ -460,4 +460,99 @@ const knickpoint: Entry = {
   ],
 }
 
-export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint]
+const megafloods: Entry = {
+  id: 'megafloods',
+  title: 'Megafloods and the greatest falls',
+  subject: 'rock',
+  summary: 'The largest falls there ever were lasted for days, and one man was laughed at for saying so.',
+  text: [
+    {
+      title: 'A map in Seattle',
+      text: [
+        'In 1909 a high school teacher of science looked at a new map of eastern Washington and saw a waterfall on it. It was bigger than Niagara, and no river led to it. He asked the geologists at the university. They had no answer. The teacher, Harley Bretz, went off to become a geologist himself, and came back in 1922 under the name of J Harlen Bretz.',
+        'What he found covers 30,000 km². There are canyons that nothing flows through, holes drilled into basalt, bars of gravel tens of meters high, and hundreds of dry cliffs with a plunge pool at the foot. In 1923 he wrote that only one thing could have done it: a flood across the whole country, over in days.',
+      ],
+    },
+    {
+      title: 'Forty years of no',
+      text: [
+        'Geology had spent a century getting rid of sudden catastrophes. In 1927 Bretz was invited to Washington, D.C., to explain himself in front of the leading men of the field, none of whom had been there. They called the idea preposterous and incompetent. His weak point was a fair question: where did the water come from?',
+        'Joseph Pardee of the Geological Survey could have told them. He had known since 1910 of the shorelines of a huge ice age lake above Missoula in Montana. In the early 1940s he described ripple marks on its floor. They look like the ripples on a beach and are 10 to 15 m high. The lake had held 2,500 km³ behind a dam of ice, and the ice had failed.',
+        'The last doubters gave up in the 1970s, when satellites showed the channels in one picture. In 1979, two years before his death, Bretz was given the Penrose Medal of the Geological Society of America.',
+      ],
+    },
+    {
+      title: 'A waterfall that hardly showed',
+      text: [
+        'The greatest cliff on that map is [Dry Falls](dry-falls), 120 m high. At the height of a flood you would have seen no waterfall there. The water stood so deep on both sides that the drop was a dent in the surface. Only as it sank did a fall appear, twice as high as Niagara and five times as wide.',
+        'The work was done from below, by plucking. [Basalt](basalt-columns) comes ready cut, and fast water tips the columns out one by one. The falls walked 30 km upstream like that and stopped where the last flood left them. There were dozens of floods, perhaps more than a hundred. The [Palouse River](palouse) still uses one of the cliffs.',
+      ],
+    },
+    {
+      title: 'How big, then?',
+      text: [
+        'The largest flood is put at about 20 million m³ of water a second near the broken dam, and at 10 million or so where it squeezed through the Columbia Gorge. The first figure is 3,500 Niagaras, before the power stations took their share.',
+        'Such figures assume that the canyons were full to the brim, and that is where the argument has moved to. In 2016 Isaac Larsen and Michael Lamb worked out what it takes to pluck blocks in Moses Coulee and got floods five to ten times smaller, less than 76 m deep, many of them, one after the other. A canyon full of water needs a bigger flood each time it has become deeper. Bretz was right about the floods. He may have been a little generous with the water.',
+      ],
+    },
+    {
+      title: 'The fall into an empty sea',
+      text: [
+        'Six million years ago the Mediterranean was cut off from the Atlantic and largely dried up, leaving vast beds of salt. Then, 5.33 million years ago, the ocean broke in at Gibraltar. In 2009 Daniel García-Castellanos and colleagues argued that a trickle had cut its own channel deeper until it ran at 100 million m³/s, and that nine tenths of the sea came in within two years. The level would have risen by up to 10 m a day.',
+        'The water filled the western basin first and then spilled over a sill near Sicily. There, in 2018, Aaron Micallef’s group found a canyon in the sea floor and a mass of debris below it. If they are right the flood went down the Malta Escarpment in a fall 1,500 m high. That would be the greatest waterfall we have any trace of. In 2025 the same people described 300 ridges on land in Sicily, all combed in one direction.',
+        'Not everybody is convinced. One geochemist told Eos in 2020 that the field was drifting toward a sea that never dried up completely. García-Castellanos agreed that each piece of evidence could be read another way.',
+      ],
+    },
+    {
+      title: 'How Britain became an island',
+      text: [
+        'Until about 450,000 years ago a ridge of chalk ran from Dover to Calais. Behind it, where the North Sea is, an ice sheet had dammed a lake. Surveys for the Channel Tunnel in the 1960s and 1970s turned up something odd: seven deep pits in the rock of the sea floor, filled with gravel and sand. In 2017 Sanjeev Gupta and his colleagues concluded that they are plunge pools. The lake had come over the ridge in a row of waterfalls 7 km long, and drilled up to 90 m into the bedrock. A second flood, much later, finished the job.',
+      ],
+    },
+    {
+      title: 'It still happens',
+      text: [
+        'Volcanoes under glaciers do the same on a smaller scale. The canyon below [Dettifoss](dettifoss) in Iceland was cut mostly in three bouts, about 9,000, 5,000 and 2,000 years ago. [Shoshone Falls](shoshone) in Idaho was reshaped when a lake in Utah ran over, about 18,000 years ago.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[The Lost Spillway](scene:Grand Canyon · The Lost Spillway) is a fall of this family. No real one stood there. In [Flood Stage](scene:Flood Stage) and with [the flow](control:flow) at its limit you can see how a drop begins to drown. [Flood Memory](app:flood) keeps a flood going round after round, which is more or less what the ice did.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Two checks',
+      text: [
+        'A lake of 2,500 km³ that empties at a steady 20 million m³/s is gone in 35 hours. The peak did not last, so the two or three days in the books are sensible.',
+        'For the Mediterranean, 100 million m³/s is 8,640 km³ a day. To raise the water by 10 m a day the surface has to be 864,000 km² or less. A sea that had shrunk far below its present shores could have been that small, and as it filled and spread the rise had to slow down.',
+      ],
+    },
+    {
+      title: 'Brim or threshold',
+      text: [
+        'The older method takes the high-water marks on the rim and the canyon of today and asks what flow fills it. The newer one starts from the block. A column slides or topples when the drag of the water, τ = ρ × g × depth × slope, passes a limit set by its size and joints. If the canyon was cut by many floods, the highest marks belong to an early one that ran over ground which is no longer there.',
+      ],
+    },
+  ],
+  diagram: 'retreat',
+  scenes: ['Grand Canyon · The Lost Spillway', 'Flood Stage', 'Dettifoss'],
+  see: ['dry-falls', 'palouse', 'dettifoss', 'shoshone', 'retreat', 'plunge-pool'],
+  sources: [
+    { title: 'How did the Channeled Scablands form?', publisher: 'U.S. Fish and Wildlife Service', url: 'https://www.fws.gov/story/how-did-channeled-scablands-form' },
+    { title: 'The Missoula and Bonneville floods: a review (2020)', publisher: 'U.S. Geological Survey, Earth-Science Reviews', url: 'https://pubs.usgs.gov/publication/70217223' },
+    { title: 'Number and size of last-glacial Missoula floods in the Columbia River valley (2003)', publisher: 'Geological Society of America Bulletin, USGS record', url: 'https://pubs.usgs.gov/publication/70026024' },
+    { title: 'Ice Age Floods in Washington', publisher: 'HistoryLink.org', url: 'https://historylink.org/File/8449' },
+    { title: 'Small floods can carve big canyons', publisher: 'EARTH Magazine, American Geosciences Institute', url: 'https://www.earthmagazine.org/article/small-floods-can-carve-big-canyons/' },
+    { title: 'Catastrophic flood of the Mediterranean after the Messinian salinity crisis (2009)', publisher: 'Nature', url: 'https://doi.org/10.1038/nature08555' },
+    { title: 'A Megaflood-Powered Mile-High Waterfall Refilled the Mediterranean (2018)', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/article/a-megaflood-powered-mile-high-waterfall-refilled-the-mediterranean-video/' },
+    { title: 'New evidence suggests megaflood refilled the Mediterranean Sea (2025)', publisher: 'University of Southampton', url: 'https://www.southampton.ac.uk/news/2025/01/new-evidence-suggests-megaflood-refilled-the-mediterranean-sea-five-million-years-ago.page' },
+    { title: 'Sediments may support the Mediterranean megaflood hypothesis', publisher: 'Eos, American Geophysical Union', url: 'https://eos.org/articles/sediments-may-support-the-mediterranean-megaflood-hypothesis' },
+    { title: 'Two-stage opening of the Dover Strait and the origin of island Britain (2017)', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/ncomms15101' },
+    { title: 'Erosion during extreme flood events dominates Holocene canyon evolution in northeast Iceland (2015)', publisher: 'PNAS', url: 'https://doi.org/10.1073/pnas.1415443112' },
+  ],
+}
+
+export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint, megafloods]
