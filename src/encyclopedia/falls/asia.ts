@@ -99,7 +99,7 @@ const jog: Fall = {
     {
       title: 'Raja, Roarer, Rocket and Rani',
       text: [
-        'The Sharavathi runs about 130 km from its spring in the Western Ghats to the Arabian Sea. Two thirds of the way down it reaches the edge of the hills and splits. Raja, the king, goes down almost the whole 253 m in one smooth leap. Roarer starts lower, drops into a basin and comes out of it shouting. Rocket hits a ledge and shoots out in a long curve that throws sparks of spray. Rani, the queen, spreads down the rock like cloth. British visitors called her La Dame Blanche, the white lady.',
+        'The Sharavathi runs about 130 km from its spring in the Western Ghats to the Arabian Sea. On the way it reaches the edge of the hills and splits. Raja, the king, goes down almost the whole 253 m in one smooth leap. Roarer starts lower, drops into a basin and comes out of it shouting. Rocket hits a ledge and shoots out in a long curve that throws sparks of spray. Rani, the queen, spreads down the rock like cloth. British visitors called her La Dame Blanche, the white lady.',
         'Around 1,400 steps are cut into the opposite side. They go down to the foot, and in the wet months into the cloud.',
       ],
     },
@@ -107,13 +107,13 @@ const jog: Fall = {
       title: 'What a monsoon could do',
       text: [
         'Before the dams the river had two faces. James Burgess, who had been there in 1880, described both in the Indian Antiquary in 1913. In the dry season four separate streams, and in the rains one edge from side to side with 2.4 m of water going over it, and nothing to see but cloud. In August 1844 a Captain Newbold put the flow at 43,000 cubic feet a second. That is 1,200 m³/s, about half of [Niagara](niagara).',
-        'The bungalow by the falls kept a visitors’ book. A civil servant named Gordon Forbes left a poem in it that calls the river “unnamed yet ancient”. It had a name, of course. He had only not asked.',
+        'The bungalow by the falls kept a visitors’ book. A civil servant named Gordon Forbes left a poem in it that calls the river “unnamed yet ancient”. It had a name, of course. He had not asked.',
       ],
     },
     {
       title: 'Turned down',
       text: [
-        'The Linganamakki dam, 11 km upstream, was finished in 1964. Since then the river belongs to the [turbines](hydropower) for most of the year. The first big station had started in 1948, and the new one was some eight times as strong, at 1,035 MW. The lake behind the dam took all or part of 175 villages. About 12,000 people had to go.',
+        'The Linganamakki dam, a few kilometers upstream, was finished in 1964. Since then the river belongs to the [turbines](hydropower) for most of the year. The first big station had started in 1948, and the new one was some eight times as strong, at 1,035 MW. The lake behind the dam took all or part of 175 villages. About 12,000 people had to go.',
         'Four thin lines on dark rock are now the common view. From June to September the rain fills the streams below the dam as well as the lake, and when the lake is full the gates open. Then there is Jog again.',
       ],
     },
@@ -127,7 +127,7 @@ const jog: Fall = {
     {
       title: 'Old rock, old names',
       text: [
-        'The rocks of the region are Archaean, more than 2.5 billion years old, about as old as rock under a waterfall gets. For a long time the falls were called Gersoppa, after a village downstream. Its Jain rulers were set up in 1409, and several of them were queens. The last one died in 1608. Jog is said to be a Kannada word for a fall.',
+        'The rocks of the region are Archaean, more than 2.5 billion years old. For a long time the falls were called Gersoppa, after a village downstream. Its Jain rulers were set up in 1409, and several of them were queens. The last one died in 1608. Jog is said to be a Kannada word for a fall.',
       ],
     },
     {
@@ -580,7 +580,7 @@ const khone: Fall = {
     {
       title: 'A river in pieces',
       text: [
-        'Nobody has ever seen the Khone Falls. They are nearly 11 km wide, and from the bank you see one arm of them. The Mekong comes to a fault, spreads among islands into seven large channels and hundreds of small ones, and goes down 15 to 21 m by all of them at once. Khone Phapheng in the east and Li Phi in the west run all year. Many of the others are dry rock until the rains come.',
+        'Nobody standing at the Khone Falls has ever seen the whole of them. They are nearly 11 km wide, and from the bank you see one arm. The Mekong comes to a fault, spreads among islands into seven large channels and hundreds of small ones, and goes down 15 to 21 m by all of them at once. Khone Phapheng in the east and Li Phi in the west run all year. Many of the others are dry rock until the rains come.',
         'Guinness gives a flood of 42,500 m³/s. That is fifteen times what the treaty sends over [Niagara](niagara) on a summer day.',
       ],
     },
@@ -710,7 +710,7 @@ const nuorilang: Fall = {
       title: '8 August 2017, 21:19',
       text: [
         'The quake had a magnitude of 7.0, and the center was about 5 km from the park. It set off 1,883 landslides. At Nuorilang a piece of the wall some 20 m long broke off and fell. Along the rim a crack opened, 17 m by one count and 19 by another, half a meter wide. The river found it at once. What had been the widest waterfall of its kind in China was a trickle. Down the valley Sparkling Lake lost its dam and ran out.',
-        'It was the first time a strong earthquake had hit a natural World Heritage site in China, and nobody had a rule for whether people should mend nature. The park settled on a sentence: nature mostly, people a little.',
+        'The valley is on the World Heritage List for its nature, and nobody had a rule for whether people should mend nature. The park settled on a sentence: nature mostly, people a little.',
       ],
     },
     {
@@ -850,7 +850,7 @@ const shomyo: Fall = {
     {
       title: 'A fall that prays',
       text: [
-        'People climbed Tateyama to train as monks and, some say to this day, to come down reborn. In the roar of the water they heard a prayer to Amida Buddha, said over and over. That is where the name comes from. The tourism agency hears a choir of monks at their sutras. What it is made of, a deep even roar with no beat in it, you can read in [Sound](sound).',
+        'Buddhist ascetics trained on Tateyama, and people climbed it, some say to this day, to come down reborn. In the roar of the water they heard a prayer to Amida Buddha, said over and over. That is where the name comes from. The tourism agency hears a choir of monks at their sutras. What it is made of, a deep even roar with no beat in it, you can read in [Sound](sound).',
         'It has been a protected natural monument since 1973.',
       ],
     },
@@ -918,7 +918,7 @@ const athirappilly: Fall = {
       title: 'Four hornbills',
       text: [
         'This low forest along the river is the only place where all four hornbills of southern India live side by side: the great hornbill, the Malabar pied, the Malabar grey and the Indian grey. The great one flies with a rush that visitors take for a jet. They nest in hollows high up in old trees, and there are not many trees like that.',
-        'Kadar used to hunt them. One of them, Senthil Kumar, says so himself: for the meat, and the eggs went into medicine. Now 72 young Kadar guard the nests for the forest department, 57 nests at first and 114 by 2019. The floods of 2018 and 2019 took seven.',
+        'Kadar used to hunt them. One who now works to protect the birds says so himself: for the meat, and the eggs went into medicine. Now 72 young Kadar guard the nests for the forest department, 57 nests at first and 114 by 2019. The floods of 2018 and 2019 took seven.',
       ],
     },
     {
