@@ -38,7 +38,7 @@ const shader = `${samplePrint}
   for(var i=0u;i<4u;i++){
     let c=sampled(p.uv,i);
     let light=printed(c.rgb);
-    sum+=vec4f(light,max(min(c.a/34.,1.),max(light.r,max(light.g,light.b))));
+    sum+=vec4f(light,max(min(c.a/119.,1.),max(light.r,max(light.g,light.b))));
   }
   return sum*.25;
 }

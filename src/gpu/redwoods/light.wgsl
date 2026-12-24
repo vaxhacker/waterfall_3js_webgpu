@@ -89,7 +89,7 @@ fn redAired(color:vec3f,p:vec3f,face:vec3f,view:vec3f,at:vec4f)->ZonePixel{
   // a part gets in under the crowns, as if the tree stood nearer.
   let photo=g.style.x==3.||g.style.x==4.;
   let aired=mix(g.eye.xyz,p,select(1.,1.-.72*g.redwoods.x,photo));
-  return gradeSample(vec4f(atmospheric(aired,gradeTarget(lit,g.plantGrade)),34.),Z_PLANTS,p.y,gradeRain(p.y),0.,at.xy);
+  return gradeSample(vec4f(atmospheric(aired,gradeTarget(lit,g.plantGrade)),121.),Z_PLANTS,p.y,gradeRain(p.y),0.,at.xy);
 }
 fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
