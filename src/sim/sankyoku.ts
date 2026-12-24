@@ -1,4 +1,5 @@
 import type { AudioDesign } from './audio-design'
+import { hold } from './audio-nodes'
 import { players, partKey, type Player } from './sankyoku-design'
 import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
 import { flutePhrase } from './sankyoku-phrase'
@@ -75,7 +76,7 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
   function damp(hit: Strike, now: number) {
     if (hit.end <= now) return
     if (now > hit.at) {
-      hit.gate.gain.cancelAndHoldAtTime(now)
+      hold(hit.gate.gain, now)
       hit.gate.gain.setTargetAtTime(0, now, 0.0026)
     }
     hit.end = now

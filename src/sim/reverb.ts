@@ -147,6 +147,9 @@ function spaces(
   function disconnect(voice: Voice) {
     source.disconnect(voice.convolver)
     voice.convolver.disconnect()
+    // Chrome keeps the transformed room, many megabytes, until some later
+    // garbage collection. This frees it now.
+    voice.convolver.buffer = null
     if (voice.tail) {
       source.disconnect(voice.tail.node)
       voice.tail.close()

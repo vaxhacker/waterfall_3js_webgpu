@@ -440,3 +440,15 @@ test('birds, crickets and distant calls never overlap on a reused envelope after
   }
   assert.ok(curves > 5000, `${curves} curves`)
 })
+
+test('a closed scene empties its shapers, and an envelope stops in browsers without cancelAndHoldAtTime', () => {
+  const nodes = m.audioNodes({ createWaveShaper: () => ({ curve: null }) })
+  const shapers = [0.04, 0].map(middle => nodes.shaper(new Float32Array([0, middle, 1])))
+  assert.ok(shapers.every(({ curve }) => curve.length === 3))
+  nodes.stop()
+  assert.ok(shapers.every(({ curve }) => curve === null))
+  const calls = [], note = name => (...args) => calls.push([name, ...args])
+  const param = { value: 0.3, cancelScheduledValues: note('cancel'), setValueAtTime: note('set') }
+  m.hold(param, 2)
+  assert.deepEqual(calls, [['cancel', 2], ['set', 0.3, 2]])
+})

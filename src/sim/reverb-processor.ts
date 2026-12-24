@@ -168,22 +168,23 @@ declare function registerProcessor(
 function register(make: typeof roomKernel, plan: typeof fourier, split: typeof separate, name: string, slice: number) {
   const transform = plan(2 * slice)
   class Room extends AudioWorkletProcessor {
-    private readonly dsp: ReturnType<typeof make>
+    private dsp: ReturnType<typeof make> | undefined
     private silence = new Float32Array(128)
-    private active = true
     constructor({ processorOptions }: { processorOptions: { slices: number } }) {
       super()
       this.dsp = make(processorOptions.slices, slice, transform, split)
       this.port.onmessage = ({ data }: MessageEvent<Float32Array | 'close'>) => {
-        if (data === 'close') this.active = false
+        // Let go of the room at once. A closed processor can wait a long time
+        // for the garbage collector.
+        if (data === 'close') this.dsp = undefined
         else {
-          this.dsp.load(data)
+          this.dsp?.load(data)
           this.port.postMessage('loaded')
         }
       }
     }
     process(input: Float32Array[][], output: [[Float32Array, Float32Array]]) {
-      if (!this.active) return false
+      if (!this.dsp) return false
       const [outL, outR] = output[0]
       if (this.silence.length !== outL.length) this.silence = new Float32Array(outL.length)
       const l = input[0]?.[0] ?? this.silence

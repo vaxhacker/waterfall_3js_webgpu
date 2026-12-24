@@ -1,6 +1,7 @@
 import { recordingShelf } from './recording-shelf'
 import { scripture, scriptureCuts, scripturePool, type ScriptureDesign } from './scripture-design'
-import { hold, scriptureDelay } from './scripture-delay'
+import { hold } from './audio-nodes'
+import { scriptureDelay } from './scripture-delay'
 import type { VoiceBuilder, VoiceNodes, VoiceReading } from './voice'
 
 export interface ScriptureFrame extends VoiceReading {

@@ -1,4 +1,4 @@
-import { atAudioTime } from './audio-nodes'
+import { atAudioTime, hold } from './audio-nodes'
 import type { ScriptureDesign } from './scripture-design'
 import type { VoiceNodes } from './voice'
 
@@ -69,15 +69,6 @@ function echoes(nodes: VoiceNodes, input: GainNode, output: GainNode) {
     envelope.disconnect()
   }
   return { mix, disconnect, gain: envelope.gain }
-}
-
-export function hold(param: AudioParam, now: number) {
-  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now)
-  else {
-    const value = param.value
-    param.cancelScheduledValues(now)
-    param.setValueAtTime(value, now)
-  }
 }
 
 // No echo nodes remain connected throughout a long pause. A seek fades
