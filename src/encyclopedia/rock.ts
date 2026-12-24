@@ -124,22 +124,37 @@ const columns: Entry = {
       ],
     },
     {
+      title: 'Giants, chisels, salt water',
+      text: [
+        'The Giant’s Causeway in Ireland has about 40,000 columns. People there say that Fionn mac Cumhaill laid it to walk over to Scotland and settle a quarrel. The first letter about it reached the Royal Society in London in 1693, from somebody who had not been there himself. A year later the physician Thomas Molyneux insisted that it was no work of people at all, and blamed the name for the confusion.',
+        'What nature had made it from was the next question. For most of the 18th century learned opinion held that basalt was laid down in water, like chalk or salt. Then Nicolas Desmarest began in 1763 to map the hills of the Auvergne in France, where nobody had ever recorded an eruption. He found columns everywhere and followed the flows back to old craters. In 1771 he put his map before the Academy in Paris. Basalt is lava, and so there had been volcanoes in the middle of quiet France.',
+      ],
+    },
+    {
+      title: 'How hot is a crack?',
+      text: [
+        'Nobody has watched columns form, since it goes on under meters of glowing crust. In 2018 a group in Liverpool heated rods of basalt from Eyjafjallajökull in Iceland, locked both ends so that they could not shrink, and let them cool. The lava sets at 980 °C. The rods snapped between 890 and 840. So the rock was already solid when it broke, and once it had, water could run through it a great deal more easily.',
+      ],
+    },
+    {
       title: 'Slow cooling, thick columns',
       text: [
         'Quick cracks make thin columns and slow cracks thick ones. Lucas Goehring, L. Mahadevan and Stephen Morris measured columns in Washington, British Columbia and on the island of Staffa, and they grew their own in the laboratory. A thick cake of wet cornstarch splits into columns as it dries. The same rule fits the lava and the starch.',
+        'You can do this at home. Stir equal weights of cornstarch and water together, pour the mixture a few centimeters deep into a glass dish and leave it under a hot lamp for up to a week. Break the cake and look at the lower part. The columns are a few millimeters wide.',
         'Deep in a flow, water does much of the cooling. It seeps down the cracks, boils and carries the heat away.',
       ],
     },
     {
       title: 'Columns and waterfalls',
       text: [
-        '[Svartifoss](svartifoss) falls in front of a dark curtain of columns, and [Latourell](latourell) drops past a wall of them. The cracks are also the weak places in the rock. At [Dry Falls](dry-falls) the Ice Age floods pulled out block after block along them.',
+        '[Svartifoss](svartifoss) falls in front of a dark curtain of columns, and [Latourell](latourell) drops past a wall of them. The cracks are also the weak places in the rock. At [Dry Falls](dry-falls) the [Ice Age floods](megafloods) pulled out block after block along them.',
+        'Such a fall can move upstream without being undercut. The river only has to push the front row of columns over, and behind it stands the next row, as straight as the first. Two geologists tried this in a flume with stacked bricks. That is their explanation for canyons in the basalt of the Northwest that end in a sheer, curved wall. It is a different way to travel from the one at [Niagara](retreat).',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'Many scenes in the simulator stand on basalt columns. [Latourell Falls](scene:Latourell Falls) is the nearest to a real place. In [Hailstone](scene:Hailstone) the columns stand like black pillars in a storm.',
+        'Many scenes in the simulator stand on basalt columns. [Latourell Falls](scene:Latourell Falls) is the nearest to a real place. In [Hailstone](scene:Hailstone) the columns stand like black pillars in a storm. The diagram under this article grows a net of its own and tells you how fast its cracks would have had to go.',
       ],
     },
   ],
@@ -153,6 +168,13 @@ const columns: Entry = {
       ],
     },
     {
+      title: 'Tipping one over',
+      text: [
+        'Take a column 1 m wide and 5 m high at the edge of a fall. It weighs 2,800 × 9.81 × 5 = 137,000 N, and to tip it over its front foot something has to supply 137,000 × 0.5 = 69,000 N m. Now let water stand in the crack behind it. Water y meters deep pushes with a turning moment of 9,810 × y³ / 6. At 3.5 m the two are equal.',
+        'So a crack two thirds full is enough, if the column stands free and the pool in front does not hold it up. Real columns are wedged among their neighbors, and that is what keeps the cliff there.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'The speed is taken as steady. Near the top and bottom of a real flow the cracks start fast and slow down, so the columns there grow wider away from the surface that cooled. The diagram draws a tidy net of six-sided cells. Real nets are less regular.',
@@ -161,9 +183,14 @@ const columns: Entry = {
   ],
   diagram: 'columns',
   scenes: ['Latourell Falls', 'Hailstone', 'First Snow'],
-  see: ['svartifoss', 'latourell', 'multnomah', 'dry-falls', 'palouse', 'retreat'],
+  see: ['svartifoss', 'latourell', 'megafloods', 'dry-falls', 'palouse', 'retreat'],
   sources: [
     { title: 'Nonequilibrium scale selection mechanism for columnar jointing', publisher: 'Proceedings of the National Academy of Sciences', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2615021/' },
+    { title: 'An experimental investigation of the scaling of columnar joints (2006)', publisher: 'arXiv', url: 'https://arxiv.org/abs/cond-mat/0606221' },
+    { title: 'Disclosing the temperature of columnar jointing in lavas (2018)', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/s41467-018-03842-4' },
+    { title: 'Standing on the boulders of giants', publisher: 'The Royal Society', url: 'https://royalsociety.org/blog/2021/02/standing-on-the-boulders-of-giants' },
+    { title: 'Nicolas Desmarest, scientist of the day', publisher: 'Linda Hall Library', url: 'https://www.lindahall.org/about/news/scientist-of-the-day/nicolas-desmarest' },
+    { title: 'M. P. Lamb and W. E. Dietrich, The persistence of waterfalls in fractured rock (2009)', publisher: 'GSA Bulletin, copy at Caltech', url: 'https://lamb.caltech.edu/documents/19602/Lamb_Dietrich_GSA_2009.pdf' },
     { title: 'Svartifoss (Skaftafell)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/destination-svartifoss' },
     { title: 'Svartifoss Waterfall (guide)', publisher: 'Perlan museum, Reykjavík', url: 'https://perlan.is/articles/svartifoss-waterfall-iceland-guide' },
     { title: 'Oregon Geology, vol. 46, no. 9 (field trip guide)', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/og/OGv46n09.pdf' },
@@ -180,24 +207,52 @@ const hangingValley: Entry = {
     {
       title: 'Two glaciers, two depths',
       text: [
-        'Glaciers join one another as rivers do. A thick glacier in the main valley cuts deeper than a thin one coming in from the side. When the ice melts, the floor of the side valley is left high on the wall of the main one. Its stream has to jump.',
+        'Glaciers join one another as rivers do. Their surfaces meet at one level, and their floors do not. A thick glacier in the main valley cuts deeper than a thin one coming in from the side. When the ice melts, the floor of the side valley is left high on the wall of the main one. Its stream has to jump.',
+        'In 1802 John Playfair of Edinburgh pointed out how well the branches of a river fit together. None of them joins the main valley too high or too low. That would be “infinitely improbable”, he wrote, unless every stream had cut its own valley. It was a fine argument, and the mountains were full of places where it failed. For the next 30 or 40 years the people who did not believe in rivers held those hanging valleys against it.',
       ],
     },
     {
-      title: 'Where to see one',
+      title: 'The professor and the shepherd',
       text: [
-        '[Bridalveil Fall](bridalveil) is a clear case of a side valley left hanging, though a survey of 1930 found that its creek and not a glacier had cut it. [Yosemite Falls](yosemite) comes from another hanging valley on the far side of the same one. [Takakkaw](takakkaw) runs off the end of a U-shaped valley fed by the Daly Glacier.',
-        '[Rjukanfossen](rjukanfossen) goes over a step that glaciers cut across the valley itself. [Sutherland Falls](sutherland) spills from a bowl that ice scooped out high on a mountain wall.',
+        'In the 1860s Josiah Whitney, the state geologist of California, asked himself how a valley like Yosemite could have such upright walls and so little rubble. His answer was that the bottom had dropped out. It “sank down to an unknown depth”, he wrote, when the support under it was withdrawn.',
+        'John Muir had come to the mountains as a shepherd. He found scratches in the granite, and said that ice had filled the valley nearly to the brim. Whitney called it a theory based on entire ignorance and said that one more absurd had never been advanced. Muir went and looked for the evidence, and found the remains of moraines under the trees.',
+        'He was right about the ice. But in those years geologists were still fighting over whether a glacier could cut much rock at all. W. J. McGee explained in 1883 how ice makes a hanging valley, and hardly anybody took notice. The idea became common property only when William Morris Davis and Grove Karl Gilbert took it up around 1900.',
+      ],
+    },
+    {
+      title: 'Both of them were partly wrong',
+      text: [
+        'François Matthes mapped Yosemite for the Geological Survey and published in 1930 what he had found. The side valleys hang at three different heights. Only the lowest set, with the last gulch of [Bridalveil Creek](bridalveil), was left behind by the glaciers. The other two are older. The range had been lifted twice, each time the Merced had cut down fast, and the small streams could not keep up. The valley of [Yosemite Creek](yosemite) belongs to the highest set. So by his account that stream was already coming down a steep step before there was any ice.',
+        'How old all that is stayed an open question. In 2022 a group from Berkeley worked out from helium in the granite when it had come near the surface. Most of the depth is younger than ten million years, and probably younger than five. Rivers began it and glaciers, from about two and a half million years ago, finished it. The rock floor lies as much as 600 m below the meadows, under sediment. If you could dig it out, every fall in the valley would be that much higher.',
+      ],
+    },
+    {
+      title: 'Elsewhere with ice',
+      text: [
+        '[Takakkaw](takakkaw) runs off the end of a U-shaped valley fed by the Daly Glacier. [Rjukanfossen](rjukanfossen) goes over a step that glaciers cut across the valley itself. [Sutherland Falls](sutherland) spills from a bowl that ice scooped out high on a mountain wall. In Norway the sea has come into the main valleys, and a side valley can hang above a fjord. Some of the fjords hang too. The Ulvikfjord hangs above the Osafjord, and the Osafjord above the Hardangerfjord, with both steps under water.',
       ],
     },
     {
       title: 'Hung without ice',
       text: [
-        'Other things can cut a stream off short. Ice Age floods steepened the walls of the Columbia Gorge, and side streams like the one at [Multnomah](multnomah) have fallen off the edge since. The sea did it at [Skógafoss](skogafoss) and [Seljalandsfoss](seljalandsfoss). Both drop from old sea cliffs that now stand kilometers inland.',
+        'Other things can cut a stream off short. Ice Age [floods](megafloods) steepened the walls of the Columbia Gorge, and side streams like the one at [Multnomah](multnomah) have fallen off the edge since. The sea did it at [Skógafoss](skogafoss) and [Seljalandsfoss](seljalandsfoss). Both drop from old sea cliffs that now stand kilometers inland.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Yosemite Falls](scene:Yosemite Falls) and [Sutherland Falls](scene:Sutherland Falls) both start from a hanging valley. You see the edge and never the valley behind it, which is also how it is when you stand on the floor and look up.',
       ],
     },
   ],
   technical: [
+    {
+      title: 'Why the small one hangs',
+      text: [
+        'Take two glaciers that flow at the same speed, and let the side one bring a tenth of the ice. Then its cross-section is a tenth of the other. If both have the same shape, its depth is √0.1 = 0.32 of the main one. Where the main ice is 600 m deep the side ice is 190, and with their surfaces level the two floors are 410 m apart.',
+        'Real glaciers do not all flow at the same speed, and the rock is not everywhere equally hard. The sum shows only that a step of hundreds of meters needs nothing special.',
+      ],
+    },
     {
       title: 'How high is the step?',
       formula: 'free-fall',
@@ -209,11 +264,17 @@ const hangingValley: Entry = {
   scenes: ['Yosemite Falls', 'Sutherland Falls'],
   see: ['bridalveil', 'yosemite', 'takakkaw', 'sutherland', 'rjukanfossen', 'knickpoint'],
   sources: [
+    { title: 'Geologic History of the Yosemite Valley (Professional Paper 160, F. E. Matthes, 1930), abstract', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/publication/pp160' },
+    { title: 'J. Playfair, Illustrations of the Huttonian Theory (1802), excerpt', publisher: 'Today in Science History', url: 'https://todayinsci.com/P/Playfair_John/PlayfairJohn-IllustrationsOfTheHuttonianTheory.htm' },
+    { title: 'Valley erosion: how rivers and glaciers were argued over', publisher: 'SHiPS Resource Center', url: 'https://www.shipseducation.net/glaciers/ValleyErosion.htm' },
+    { title: 'The scientist and the shepherd', publisher: 'H. W. Brands, A User’s Guide to History', url: 'https://hwbrands.substack.com/p/the-scientist-and-the-shepherd' },
+    { title: 'Josiah D. Whitney, scientist of the day', publisher: 'Linda Hall Library', url: 'https://www.lindahall.org/about/news/scientist-of-the-day/josiah-d-whitney/' },
+    { title: 'How old is Yosemite Valley? (2022)', publisher: 'University of California, Berkeley', url: 'https://news.berkeley.edu/2022/10/20/how-old-is-yosemite-valley/' },
+    { title: 'Early discoverers XXXVI: W. J. McGee on glacial erosion laws', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://resolve.cambridge.org/core/product/603BF053C039AAB2AE4203B9146412CE/core-reader' },
     { title: 'U-shaped valleys, fjords and hanging valleys', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/ushapedvalleysfjordshangingvalleys.htm' },
-    { title: 'Geologic History of the Yosemite Valley (Professional Paper 160, F. E. Matthes, 1930)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/pp/0160/report.pdf' },
-    { title: 'Geology, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
     { title: 'Takakkaw Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/takakkaw-falls' },
     { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
+    { title: 'The Hardangerfjord: geology and landscape', publisher: 'Fjords.com', url: 'https://www.fjords.com/en/western-norwegian-fjords/fjord-guide/hardangerfjord/hardangerfjord-geology' },
     { title: 'Sutherland Falls, Southland, New Zealand', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Sutherland-Falls-27' },
     { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
     { title: 'Stjórnunar- og verndaráætlun Skógafoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/Stj%c3%b3rnunar-%20og%20verndar%c3%a1%c3%a6tlun-Sk%c3%b3gafoss.pdf' },
