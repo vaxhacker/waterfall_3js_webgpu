@@ -4,14 +4,13 @@ import type { ChristmasTree, Point3 } from './shape'
 /** Waves in the height of the track on its way around: so many that it follows
  * the ground, and so few that no train derails. */
 const waves = 5
-/** A round track: its radius, and its height as a mean and waves, for train.wgsl. */
+/** A round track: its radius, the width of a car, which all other measures of the
+ * train go by, and its height as a mean and waves, for train.wgsl. */
 export interface Track { radius: number; wide: number; bends: readonly number[] }
-/** Width of a car in meters. All other measures of the train go by it. */
-const carWidth = (height: number) => .45 * giftUnit(height)
 /** The train has run this many widths of a car when its clock starts again. All
  * tracks are so long that every train is back where it began by then. */
 export const lap = 5040
-const lengths = Array.from({ length: 100 }, (_, i) => 20 + i).filter((length) => lap % length === 0)
+const lengths = Array.from({ length: 100 }, (_, i) => 40 + i).filter((length) => lap % length === 0)
 export function trackHeight({ bends }: Track, azimuth: number) {
   let y = bends[0]!
   for (let k = 1; k <= waves; k++) y += bends[2 * k - 1]! * Math.cos(k * azimuth) + bends[2 * k]! * Math.sin(k * azimuth)
@@ -23,13 +22,13 @@ export const underTrack = (floor: Field, { radius, wide }: Pick<Track, 'radius' 
 
 const around = 96, bed = .13
 /** The gentlest way around the tree. It never dips into the ground, and stands
- * on trestles where that falls away. */
+ * on trestles where that falls away. A narrow circle has a smaller train. */
 export function layTrack(tree: ChristmasTree, floor: Field): Track {
-  const wide = carWidth(tree.height), best = 1.02 * tree.radius
+  const best = 1.05 * tree.radius
   let track: Track | undefined, least = Infinity
-  for (const length of lengths) {
-    const radius = length * wide / (2 * Math.PI)
-    if (radius < .62 * best || radius > Math.min(1.3 * best, floor.reach - wide)) continue
+  for (let share = .38; share < 1.25; share += .06) {
+    const radius = share * best, round = 2 * Math.PI * radius, full = round / (.45 * giftUnit(tree.height))
+    const wide = round / lengths.reduce((a, b) => Math.abs(b - full) < Math.abs(a - full) ? b : a)
     const steep = .14 * 2 * Math.PI * radius / around, under = Array.from({ length: around }, (_, k) => underTrack(floor, { radius, wide }, 2 * Math.PI * k / around) + bed * wide)
     // A slope that an engine can climb, over everything in the way.
     const way = under.slice()
@@ -42,7 +41,7 @@ export function layTrack(tree: ChristmasTree, floor: Field): Track {
     const over = under.map((y, k) => trackHeight({ radius, wide, bends }, 2 * Math.PI * k / around) - y), raise = -Math.min(...over)
     bends[0]! += raise
     const air = over.reduce((sum, y) => sum + y + raise, 0) / around, high = Math.max(...over) + raise
-    const worth = air + .3 * high + .3 * Math.abs(radius - best)
+    const worth = air + .6 * high + .3 * Math.abs(radius - best)
     if (worth < least) { track = { radius, wide, bends }; least = worth }
   }
   return track!
