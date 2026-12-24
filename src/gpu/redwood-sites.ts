@@ -1,0 +1,149 @@
+import type { Settings } from '../sim/settings'
+import type { Terrain } from '../sim/terrain'
+import { hillHeights } from './foothills'
+
+export type Wood = 'tree' | 'stump' | 'log' | 'leader'
+/** One trunk, stump or log as it stands. */
+export interface Redwood {
+  wood: Wood
+  /** Where the axis leaves the ground. */
+  x: number; y: number; z: number
+  /** Direction of the axis. */
+  axis: readonly [number, number, number]
+  /** Radius above the root flare, and the length of wood that is there. */
+  radius: number; length: number
+  /** Height the taper is drawn for. A broken top is shorter than this. */
+  height: number
+  seed: number
+  /** Folds around the foot. */
+  folds: number
+  /** Bearing and size of the burnt hollow. No hollow at 0. */
+  scar: number; hollow: number
+  /** Sideways bend of the axis in metres. */
+  bend: number
+  /** Ground around the foot, eight ways, measured from y. */
+  ground: readonly number[]
+}
+
+interface Spot { x: number; z: number; girth: number; tall: number }
+/** Giants around the falls, the most important first. Between them stays open:
+ * the falls, the pool and every place the scenes look from. */
+const framing: readonly Spot[] = [
+  { x: 7.6, z: .6, girth: 1, tall: 1 },
+  { x: -8.6, z: 2.4, girth: .94, tall: .95 },
+  { x: 3.4, z: -10.6, girth: .96, tall: 1.04 },
+  { x: -6.2, z: -9.8, girth: .84, tall: .92 },
+  { x: 12.4, z: -6.2, girth: 1.06, tall: 1.06 },
+  { x: -13.4, z: -4.6, girth: .9, tall: .97 },
+  { x: -1.9, z: -16.5, girth: .92, tall: 1.02 },
+  { x: 10.6, z: 9.4, girth: .82, tall: .9 },
+  { x: -12.2, z: 9.8, girth: .96, tall: 1 },
+  { x: 8.4, z: -17.5, girth: .8, tall: .9 },
+  { x: -10.8, z: -18.5, girth: .88, tall: .98 },
+  { x: 16.8, z: 2.6, girth: .92, tall: .94 },
+]
+const golden = Math.PI * (3 - Math.sqrt(5))
+
+function dice(seed: number) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(1664525, state) + 1013904223) >>> 0
+    const word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737) >>> 0
+    return ((word >>> 22) ^ word) / 4294967296
+  }
+}
+
+const most = 24
+/** Trunks that fill the wood behind and between the giants. */
+const fillers = 26
+
+/** The order in which trunks come up at one place. No setting but the place
+ * and the grove decides it, so a slider never moves a tree that stands. */
+function spots(s: Settings) {
+  const random = dice(9176 + 7919 * s.redwoodSeed)
+  const mirrored = s.redwoodSeed % 2 ? -1 : 1, loose = s.redwoodSeed ? 2.4 : 0
+  const jitter = (spot: Spot): Spot => ({
+    x: mirrored * spot.x + loose * (random() - .5) - (mirrored < 0 ? 1.2 : 0),
+    z: spot.z + loose * (random() - .5),
+    girth: spot.girth * (1 + .08 * loose * (random() - .5)), tall: spot.tall,
+  })
+  const list: Spot[] = []
+  if (s.redwoodPlace === 'Framing the falls') list.push(...framing.map(jitter))
+  if (s.redwoodPlace === 'Along the banks') for (let i = 0; i < 14; i++) {
+    const side = i % 2 ? -1 : 1, row = Math.floor(i / 2)
+    list.push(jitter({ x: -.6 + side * (7.4 + 1.5 * ((row * .618) % 1)), z: [1.2, 7.4, -9.4, 13.2, -15.4, 19.4, -21][row]! + (side < 0 ? 1.7 : 0),
+      girth: .8 + .28 * ((row * .754 + .2 * side + 1) % 1), tall: .9 + .15 * ((row * .43) % 1) }))
+  }
+  // The rest of the wood, wider apart the farther out it stands.
+  const start = s.redwoodPlace === 'Far in the fog' ? 15 : 17
+  for (let i = 0; list.length < most + fillers; i++) {
+    const far = start + 1.05 * i ** .78 + 3 * random(), turn = golden * i + .5 * random()
+    const spot = { x: -.7 + Math.sin(turn) * far, z: -Math.cos(turn) * far, girth: .62 + .42 * random(), tall: .82 + .24 * random() }
+    // The open water in front of the falls and the way the light comes in.
+    if (spot.z > 4 && Math.abs(spot.x) < 6) continue
+    if (list.some((one) => Math.hypot(one.x - spot.x, one.z - spot.z) < 3.4 * (one.girth + spot.girth))) continue
+    list.push(spot)
+  }
+  return list
+}
+
+/** The height of the land at any place, near the pool or out on the hills. */
+export function landHeight(s: Settings, terrain: Terrain) {
+  const hill = hillHeights(s)
+  return (x: number, z: number) => {
+    const near = terrain.at(x, z)
+    return near > -2.3 ? near : hill(x, z)
+  }
+}
+
+const compass = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)] as const)
+
+/** The wood of a scene, giants first. Trees come up in a fixed order. */
+export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
+  const count = Math.round(s.redwoods)
+  if (!count) return []
+  const land = landHeight(s, terrain)
+  const wood: Redwood[] = []
+  const stand = (spot: Spot, order: number, young: boolean): Redwood | undefined => {
+    const random = dice(5381 + 6007 * order + 104729 * s.redwoodSeed)
+    // Step away from the falls until the foot is on dry land. The size used
+    // here is fixed, so girth and height leave every tree where it is.
+    const away = Math.hypot(spot.x + .7, spot.z + 2) || 1
+    let { x, z } = spot
+    for (let i = 0; i < 14 && land(x, z) < .05; i++) {
+      x += .45 * (spot.x + .7) / away
+      z += .45 * Math.max(-.4, (spot.z + 2) / away)
+    }
+    if (land(x, z) < -.3) return
+    const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * (young ? .16 + .5 * random() ** 1.7 : 1))
+    const height = s.redwoodHeight * spot.tall * (young ? .5 + .4 * random() : 1)
+    const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
+    const y = land(x, z)
+    // A trunk rises straight from ground that is not. Its foot follows the slope.
+    const level = Math.min(y, ring.reduce((sum, h) => sum + Math.max(h, y - 1.6), 0) / 8)
+    const tilt = s.redwoodLean * (young ? .10 : .055) * (.4 + random()), way = 2 * Math.PI * random()
+    // Lean toward the open sky over the water.
+    const over = .035 * s.redwoodLean, dx = Math.sin(way) * tilt - over * Math.sign(x + .7), dz = Math.cos(way) * tilt
+    const norm = Math.hypot(dx, 1, dz)
+    const burnt = !young && (order < 2 ? true : random() < .4)
+    // The hollow of the first giants opens toward the pool, where it is seen.
+    const scar = Math.atan2(6 - z, -.7 - x) + (order < 2 ? .25 : 2.4 * (random() - .5))
+    const broken = !young && order > 1 && random() < .28
+    return {
+      wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
+      length: height * (broken ? .62 + .2 * random() : .985), seed: random(),
+      folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
+      scar, hollow: burnt ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
+      bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
+      ground: ring.map((h) => Math.max(-1.7, Math.min(1.7, h - level))),
+    }
+  }
+  const young = most + Math.round(fillers * Math.min(1, .15 + count / most))
+  for (const [i, spot] of spots(s).entries()) {
+    if (i >= young) break
+    if (i >= count && i < most) continue
+    const tree = stand(spot, i, i >= most)
+    if (tree) wood.push(tree)
+  }
+  return wood
+}

@@ -18,7 +18,7 @@ export const redwoods = defineDials({
   redwoods: [0, 'Redwoods', 0, 24, 1, '',
     'Grow giant redwoods around the falls. Trees come up in a fixed order, so raising this never moves the ones already there.'],
   redwoodSeed: [0, 'Grove', 0, 15, 1, '',
-    'Choose another grove. The trees keep their places and change their shape.'],
+    'Choose another grove, with other places and shapes for its trees.'],
   redwoodGirth: [4.6, 'Trunk girth', 1.5, 9, .1, 'm',
     'Set how far through the largest trunks are, above the flare of the foot.'],
   redwoodHeight: [84, 'Redwood height', 25, 115, 1, 'm',

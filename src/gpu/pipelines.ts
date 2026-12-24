@@ -14,6 +14,9 @@ import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
+import redwoodShader from './redwood.wgsl'
+import { redwoodBake } from './redwood-materials'
+import { partLayout } from './redwood-grove'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -189,6 +192,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  // One grove of redwoods: its trees, its bark and its leaves.
+  const redwoodFrame = layoutFor(device, [
+    { binding: 0, visibility: F | V, buffer: {} },
+    texture(1, false, F | V),
+    { ...atlas, binding: 2 },
+    { binding: 3, visibility: F | V, sampler: {} },
+  ])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
@@ -252,6 +262,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
     return poppies
   }
+  let redwoods: ShaderSource | undefined
+  function redwoodModule() {
+    redwoods ??= shader('Redwoods', airjetShader, scene, redwoodShader)
+    return redwoods
+  }
+  let bark: ReturnType<typeof redwoodBake> | undefined
+  const redwoodBark = () => (bark ??= redwoodBake(device))
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
@@ -281,6 +298,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
+      parts?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -295,7 +313,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.parts ? [partLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -447,6 +465,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
+    redwoods: () => descriptor(redwoodModule(), 'redwoodVS', 'redwoodFS', { parts: true, depth: 'write', extra: redwoodFrame }),
+    redwoodShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Redwood sun shadow',
+      layout: layout(sunFrame, redwoodFrame),
+      vertex: { module: redwoodModule().module('redwoodSun'), entryPoint: 'redwoodSun', buffers: [partLayout] },
+    }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -589,6 +614,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get poppyShadow() {
       return effect('poppyShadow')
+    },
+    redwoodFrame,
+    get redwoods() {
+      return effect('redwoods')
+    },
+    get redwoodShadow() {
+      return effect('redwoodShadow')
+    },
+    get redwoodBark() {
+      return redwoodBark()
+    },
+    /** Everything the first frame with redwoods will ask for. */
+    warmRedwoods(shadows: boolean, shaped?: boolean) {
+      const job = redwoodBark().warm((start) => variants.inTurn(start))
+      if (job) variants.queue(job)
+      if (shadows) warm('redwoodShadow', effects.redwoodShadow)
+      warm('redwoods', effects.redwoods, shaped)
     },
     get scanShadow() {
       return effect('scanShadow')

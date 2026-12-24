@@ -93,6 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
+import { RedwoodGrove } from './redwood-grove'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -355,6 +356,7 @@ export class Renderer {
   private treeRoots?: TreeRootDraw
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
+  private redwoods?: RedwoodGrove
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -384,7 +386,7 @@ export class Renderer {
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
   private treeSun?: GPUBindGroup
-  private poppySun?: GPUBindGroup
+  private plainSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
@@ -628,6 +630,7 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
+    if (s.redwoods > 0) p.warmRedwoods(!edit && s.shadows, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -960,6 +963,7 @@ export class Renderer {
     this.mist?.destroy()
     this.treeRoots?.destroy()
     this.poppies?.destroy()
+    this.redwoods?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1420,6 +1424,15 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
+    const wooded = shows('redwoods', s.redwoods > 0 && s.space === 'Gorge', `${s.shadows}`)
+    const fineBark = q > 0 && !this.miniature
+    if (this.redwoods && (this.redwoods.fine !== fineBark || (!s.redwoods && !s.routes.redwoods))) {
+      this.redwoods.destroy()
+      delete this.redwoods
+    }
+    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodFrame, p.redwoodBark, fineBark)
+    const redwoods = wooded ? this.redwoods : undefined
+    redwoods?.plant(s, this.land, this.area)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2045,6 +2058,7 @@ export class Renderer {
         branches?.revision,
         treeRoots?.revision,
         poppies?.revision,
+        redwoods && [redwoods.revision, s.redwoodFlare, s.redwoodBark].join(),
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2164,10 +2178,16 @@ export class Renderer {
         treeRoots.draw(pass, () => p.treeShadow)
       }
       if (poppies) {
-        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        this.plainSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setPipeline(p.poppyShadow)
-        pass.setBindGroup(0, this.poppySun)
+        pass.setBindGroup(0, this.plainSun)
         poppies.draw(pass, 'all', false, 1)
+      }
+      if (redwoods) {
+        this.plainSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setPipeline(p.redwoodShadow)
+        pass.setBindGroup(0, this.plainSun)
+        redwoods.draw(pass, 'all', (n) => this.assets.grid(n))
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2395,6 +2415,10 @@ export class Renderer {
           pass.setPipeline(p.poppies)
           poppies.draw(pass, 'all', false, 0)
         }
+        if (redwoods) {
+          pass.setPipeline(p.redwoods)
+          redwoods.draw(pass, 'all', (n) => this.assets.grid(n))
+        }
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
@@ -2482,6 +2506,13 @@ export class Renderer {
         poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
+      if (redwoods) {
+        const finest = this.miniature ? 1 : i ? 2 : [2, 4, 4][q]!
+        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, finest)
+        pass.setPipeline(variant(p.redwoods))
+        redwoods.draw(pass, i ? 'mirror' : 'camera', (n) => this.assets.grid(n))
       }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
