@@ -15,7 +15,7 @@ const retreat: Entry = {
     {
       title: 'A foot or a yard',
       text: [
-        'Louis Hennepin saw Niagara in 1678, and the plate in his book shows a third, small fall that shot out sideways past a jutting rock. In a letter printed in 1751 Pehr Kalm marked the same spot. The rock was gone. In 73 years the edge had changed, and there were two pictures to prove it.',
+        'Louis Hennepin saw Niagara in 1678, and the plate in his book shows a third, small fall that shot out sideways past a jutting rock. In a letter printed in 1751 Pehr Kalm marked the same spot. The rock was gone. In 72 years the edge had changed, and there were two pictures to prove it.',
         'How fast it went was a matter of guessing. Robert Bakewell worked out about a yard a year. The geologist Charles Lyell, who came in 1841, thought a foot “a much more probable conjecture” and arrived at 35,000 years for the gorge.',
         'The yard was nearer. A map was begun in 1841, with stone markers set so that later surveyors could start from the same points. G. K. Gilbert compared it with a map of 1905 and found 1.5 m a year, give or take 0.3. Over the whole gorge, 11 km in 12,000 years comes to 92 cm a year. That is Bakewell’s yard.',
       ],
@@ -126,8 +126,8 @@ const columns: Entry = {
     {
       title: 'Lava, and not mud',
       text: [
-        'The Giant’s Causeway in Ireland has about 40,000 columns. For most of the 18th century learned opinion held that basalt was laid down in water, like chalk or salt.',
-        'Nicolas Desmarest began in 1763 to map the hills of the Auvergne in France, where nobody had ever recorded an eruption. He found columns everywhere and followed the flows back to old craters. In 1771 he put his map before the Academy in Paris. Basalt is lava.',
+        'The Giant’s Causeway in Ireland has about 40,000 columns. In the middle of the 18th century the common view was that basalt had been laid down in water, like chalk or salt.',
+        'Nicolas Desmarest began in 1763 to map the hills of the Auvergne in France, where nobody had ever recorded an eruption. He found basalt everywhere and followed the flows back to old craters. In 1771 he put his map before the Academy in Paris. Basalt is lava.',
       ],
     },
     {
@@ -222,7 +222,7 @@ const hangingValley: Entry = {
       title: 'How much was the river',
       text: [
         'François Matthes mapped Yosemite for the Geological Survey and published in 1930 what he had found. The side valleys hang at three different heights. Only the lowest set, with the last gulch of [Bridalveil Creek](bridalveil), was left behind by the glaciers. The other two are older. The range had been lifted twice, each time the Merced had cut down fast, and the small streams could not keep up. The valley of [Yosemite Creek](yosemite) belongs to the highest set. So by his account that stream was already coming down a steep step before there was any ice. The park still tells it the short way, with glaciers for all of them.',
-        'How old all that is stayed an open question. In 2022 a group from Berkeley worked out from helium in the granite when it had come near the surface. Most of the depth is younger than ten million years, and probably younger than five. Rivers began it and glaciers, from about two and a half million years ago, finished it. The rock floor lies as much as 600 m below the meadows, under sediment. If you could dig it out, every fall in the valley would be that much higher.',
+        'How old all that is stayed an open question. In 2022 a group from Berkeley worked out from helium in the granite when it had come near the surface. Most of the depth is younger than ten million years, and probably younger than five. Rivers began it and glaciers, from about two and a half million years ago, finished it. The rock floor lies as much as 600 m below the meadows, under sediment. If you could dig it out, every fall in the valley would have farther to go.',
       ],
     },
     {
@@ -358,7 +358,7 @@ const travertine: Entry = {
     {
       title: 'Drowning a waterfall',
       text: [
-        'Lately the barrier at the end of the Kozjak has been growing by 5.6 mm a year. To drown 40 m at that rate takes 40,000 / 5.6 = 7,100 years, which is about the age of the barriers. In 400 years it makes only 2.2 m. If the growth was steady, the fall in the lake got shorter through all of its life, and what disappeared 400 years ago was the last of it.',
+        'By the park’s figure the barrier at the end of the Kozjak grows by 5.6 mm a year. To drown 40 m at that rate takes 40,000 / 5.6 = 7,100 years, which is about the age of the barriers. In 400 years it makes only 2.2 m. If the growth was steady, the fall in the lake got shorter through all of its life, and what disappeared 400 years ago was the last of it.',
       ],
     },
     {
@@ -452,7 +452,7 @@ const freezing: Entry = {
     {
       title: 'What snaps a pillar',
       text: [
-        'A pillar 15 m high that hangs from its top pulls on the ice there with about 45 kPa. Ice can take around 1,000. Weight is not what breaks it. If the ends are held, a chill of 10 °C could put it under some 5,000 kPa. That figure supposes the cold goes through it at once, which it never does. It is still clear which of the two does the breaking.',
+        'A cone of ice 15 m long that hangs from its broad end pulls on the ice there with about 45 kPa. Ice can take around 1,000. Weight is not what breaks it. If the ends are held, a chill of 10 °C could put it under some 5,000 kPa. That figure supposes the cold goes through it at once, which it never does. It is still clear which of the two does the breaking.',
       ],
     },
   ],
@@ -492,7 +492,7 @@ const behind: Entry = {
       title: 'What it is like',
       text: [
         'In July 1827 Captain Basil Hall took a barometer behind the Horseshoe at [Niagara](niagara). Some people said that the falling water left too little air in there, others that it pressed in too much.',
-        'He found a green light and a wind that blew first one way and then the other and threw the water about in spirals, up to the roof 30 m overhead. The mercury stood within a millimeter of where it stood outside. The trouble, he wrote, was “too much water; not too much air”.',
+        'He found a green light and a wind that blew first one way and then the other and threw the water about in spirals, up to the roof 30 m overhead. The mercury stood within a millimeter or two of where it stood outside. The trouble, he wrote, was “too much water; not too much air”.',
         'John Tyndall went in under the same fall from the other side in 1872. The noise at the foot was like whips cracking without end, he said, with a deep roar under it. Straight up he could see the green edge of the river bending over.',
       ],
     },
@@ -653,7 +653,7 @@ const megafloods: Entry = {
       title: 'A waterfall without a river',
       text: [
         'Eastern Washington has a waterfall on the map that is bigger than Niagara, and no river leads to it. Around it lie 30,000 km² of the same sort: canyons that nothing flows through, holes drilled into basalt, bars of gravel tens of meters high, and hundreds of dry cliffs with a plunge pool at the foot.',
-        'In 1923 the geologist J Harlen Bretz wrote that only one thing could have done it: a flood across the whole country, over in days.',
+        'In 1923 the geologist J Harlen Bretz wrote that only one thing could have done it: a huge, rapid flood across the whole region.',
       ],
     },
     {
@@ -680,7 +680,7 @@ const megafloods: Entry = {
     {
       title: 'The fall into an empty sea',
       text: [
-        'Six million years ago the Mediterranean was cut off from the Atlantic and largely dried up, leaving vast beds of salt. Then, 5.33 million years ago, the ocean broke in at Gibraltar. In 2009 Daniel García-Castellanos and colleagues argued that a trickle had cut its own channel deeper until it ran at 100 million m³/s, and that nine tenths of the sea came in within two years. The level would have risen by up to 10 m a day.',
+        'Six million years ago the Mediterranean was cut off from the Atlantic and largely dried up, leaving vast beds of salt. Then, 5.33 million years ago, the ocean broke in at Gibraltar. In 2009 Daniel García-Castellanos and colleagues argued that a trickle had cut its own channel deeper until it ran at 100 million m³/s, and that nine tenths of the sea came in within two years. At its fastest the level would have risen by more than 10 m a day.',
         'The water filled the western basin first and then spilled over a sill near Sicily. There, in 2018, Aaron Micallef’s group found a canyon in the sea floor and a mass of debris below it. If they are right the flood went down the Malta Escarpment in a fall 1,500 m high. That would be the greatest waterfall we have any trace of. In 2025 the same people described 300 ridges on land in Sicily, all combed in one direction.',
         'Not everybody is convinced. One geochemist told Eos in 2020 that the field was drifting toward a sea that never dried up completely. García-Castellanos agreed that each piece of evidence could be read another way.',
       ],
@@ -688,7 +688,7 @@ const megafloods: Entry = {
     {
       title: 'How Britain became an island',
       text: [
-        'Until about 450,000 years ago a ridge of chalk ran from Dover to Calais. Behind it, where the North Sea is, an ice sheet had dammed a lake. Surveys for the Channel Tunnel in the 1960s and 1970s turned up something odd: seven deep pits in the rock of the sea floor, filled with gravel and sand. In 2017 Sanjeev Gupta and his colleagues concluded that they are plunge pools. The lake had come over the ridge in a row of waterfalls 7 km long, and drilled up to 90 m into the bedrock. A second flood, much later, finished the job.',
+        'Until about 450,000 years ago a ridge of chalk ran from Dover to Calais. Behind it, where the North Sea is, an ice sheet had dammed a lake. Surveys for the Channel Tunnel in the 1960s and 1970s turned up something odd: seven deep pits in the rock of the sea floor, filled with sediment. In 2017 Sanjeev Gupta and his colleagues concluded that they are plunge pools. The lake had come over the ridge in a row of waterfalls 7 km long, and drilled up to 140 m into the bedrock. A second flood, much later, finished the job.',
       ],
     },
     {
@@ -761,7 +761,7 @@ const outOfSight: Entry = {
       title: 'The Devil’s Kettle',
       text: [
         'On the Brule River in Minnesota a rock splits the stream. One half goes over a normal fall of 15 m. The other half drops into a pothole and is not seen again. For decades visitors threw sticks into the hole and watched for them downstream, in vain. People talked of a secret tunnel to Lake Superior.',
-        'In the fall of 2016 two hydrologists measured the river above the fall and again a few hundred meters below. They got 123 cubic feet a second and 121, which is the same number within the error of the instrument. The water comes back up in the bed of the river. The sticks are probably held down and ground up in the pothole. What the devil had was half a river for a very short time.',
+        'In the fall of 2016 two hydrologists measured the river above the fall and again 100 or 200 m below. They got 123 cubic feet a second and 121, which is the same number within the error of the instrument. The water comes back up in the bed of the river. The sticks are probably held down and ground up in the pothole. What the devil had was half a river for a very short time.',
       ],
     },
     {
@@ -776,7 +776,7 @@ const outOfSight: Entry = {
       title: 'Down there',
       text: [
         'The largest fall on Earth is in the sea between Greenland and Iceland, cold water under warm, and has [its own article](denmark-strait).',
-        'Another kind was mapped with sonar year after year only lately. Currents heavy with mud and sand run down the floor of Bute Inlet in British Columbia. They carve channels with cliffs in them, 5 to 30 m high, and the cliffs move upstream like any fall: 100 to 450 m in a year. [Niagara](niagara) in its best centuries made one or two. The bed is loose sand, and that makes the difference.',
+        'Another kind was mapped with sonar year after year only lately. Currents heavy with mud and sand run down the floor of Bute Inlet in British Columbia. They carve channels with steps in them, 5 to 30 m high, and the steps move upstream like any fall: 100 to 450 m in a year. [Niagara](niagara) in its best centuries made one or two. The bed is loose sand, and that makes the difference.',
       ],
     },
     {
@@ -791,7 +791,7 @@ const outOfSight: Entry = {
       title: 'Ten seconds',
       formula: 'drop-speed',
       text: [
-        'A stone would fall the 98 m of Gaping Gill in 4.5 s in empty space and arrive at 44 m/s. Drops of 5 mm need about 11 s and arrive at 9 m/s. The first man down, Édouard-Alfred Martel in 1895, took 23 minutes on a rope.',
+        'A stone would fall the 98 m of Gaping Gill in 4.5 s in empty space and arrive at 44 m/s. Drops of 5 mm need about 11 s and arrive at 9 m/s. The first man down, Édouard-Alfred Martel in 1895, took 23 minutes on a rope ladder.',
       ],
     },
     {
