@@ -910,7 +910,7 @@ const magma: Entry = {
       title: 'Melting without heat',
       text: [
         'The commonest way to melt rock is to take the weight off. Where two plates of the ocean floor move apart, hot rock wells up from below. It hardly cools on the way, the pressure drops, and at some depth it starts to melt. The same happens under Hawaiʻi and Iceland, where something keeps pushing hot rock upward.',
-        'The second way is water. Where the ocean floor slides under a continent it takes water down with it. The water gets into the hot rock above and lowers its melting point. The Cascades in Oregon stand above such a place, and so does Masaya in Nicaragua with its [lava lake](lava-lakes).',
+        'The second way is water. Where the ocean floor slides under a continent it takes water down with it. The water gets into the hot rock above and lowers its melting point. The Cascades in Oregon stand above such a place.',
         'Actual heating comes third. When hot magma from below arrives in the crust, it melts some of the rock around it, because that rock gives in at lower temperatures.',
       ],
     },
@@ -932,7 +932,7 @@ const magma: Entry = {
       title: 'Hawaiʻi and the argument',
       text: [
         'Kīlauea receives about 0.1 km³ of magma a year. The islands get older toward the northwest. The people who settled them had noticed that long before J. Tuzo Wilson proposed in 1963 that the ocean floor is moving over a fixed hot spot. In the oral histories the volcano deity [Pelehonuamea](pelehonuamea) travels the same way, from the old islands to the young one.',
-        'Most geologists put a plume under the hot spot, a column of hot rock from deep in the mantle. Some have never believed in it. Pictures made with earthquake waves speak for a deep source, and the argument goes on.',
+        'Most geologists put a plume under the hot spot, a column of hot rock from deep in the mantle. Others say that it fails to explain much of what is measured. Pictures made with earthquake waves speak for a deep source, and the argument goes on.',
       ],
     },
     {
@@ -966,7 +966,8 @@ const magma: Entry = {
     { title: 'Carbon dioxide in petrogenesis III: role of volatiles in the ascent of alkaline magma', publisher: 'Contributions to Mineralogy and Petrology (copy at the University of California, Santa Barbara)', url: 'https://magma.geol.ucsb.edu/papers/Spera-16.pdf' },
     { title: 'Magma supply, storage, and transport at shield-stage Hawaiian volcanoes (Professional Paper 1801, chapter 5)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap5_Poland.pdf' },
     { title: 'Hotspots: mantle thermal plumes', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/gip/dynamic/hotspots.html' },
-    { title: 'Masaya volcano, the mouth of hell', publisher: 'Volcano Café', url: 'https://www.volcanocafe.org/masaya-volcano-the-mouth-of-hell/' },
+    { title: 'Subduction of the Juan de Fuca plate beneath the North American plate', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/subduction-juan-de-fuca-plate-beneath-north-american-pla' },
+    { title: 'The lava that doesn’t erupt anymore', publisher: 'Discover Magazine', url: 'https://www.discovermagazine.com/the-lava-that-doesnt-erupt-anymore-6679' },
     { title: 'What is the difference between “magma” and “lava”?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/what-difference-between-magma-and-lava' },
   ],
 }
