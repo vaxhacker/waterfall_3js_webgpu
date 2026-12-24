@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { Triangle, Vector3 } from 'three'
+import { globalsLength, globalSpan, m, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
@@ -418,5 +419,122 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
   } finally {
     device.destroy()
     Object.assign(globalThis, saved)
+  }
+})
+
+test('what stands off the coat grows only where the coat does', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const ctx = setup(), entries = {}
+  for (const name of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline']) {
+    const make = ctx.device[name]
+    ctx.device[name] = (spec) => {
+      const { module, entryPoint } = spec.vertex ?? spec.compute
+      entries[entryPoint] = module.code
+      return make(spec)
+    }
+  }
+  const moss = { mossKind: 'Curtain', mossCover: 1, mossHang: .5, mossHabitat: 0 }
+  /** What the shaders read of a scene, seen from so near that every strand shows. */
+  const globalsOf = async (patch = {}, change = () => {}) => {
+    let frame
+    for (let i = 0; i < 3; i++) {
+      ctx.device.log.uniforms.length = 0
+      ctx.renderer.render(ctx.output, ctx.rig, ctx.sim, { ...ctx.s, ...moss, ...patch }, 0)
+      frame = ctx.device.log.uniforms.findLast((data) => data.length === globalsLength)
+      await ctx.renderer.looks.pending
+    }
+    globalSpan(frame, 'screen')[1] = 4e4
+    change(frame)
+    return frame
+  }
+  const plain = await globalsOf({ mangroves: 1 })
+  const { gpu, globals } = nativeGpu([])
+  const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
+  Object.assign(globalThis, globals)
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals, errors = []
+    device.addEventListener('uncapturederror', ({ error }) => errors.push(error.message))
+    const make = device.createBuffer.bind(device), buffers = {}
+    device.createBuffer = (d) => (buffers[d.label] = make(/^Moss (strands|draws)/.test(d.label ?? '') ? { ...d, usage: d.usage | B.COPY_SRC } : d))
+    const filled = (data, usage) => {
+      const buffer = make({ size: data.byteLength, usage: usage | B.COPY_DST })
+      device.queue.writeBuffer(buffer, 0, data)
+      return buffer
+    }
+    const read = async (from) => {
+      const to = make({ size: from.size, usage: B.MAP_READ | B.COPY_DST }), cmd = device.createCommandEncoder()
+      cmd.copyBufferToBuffer(from, 0, to, 0, from.size)
+      device.queue.submit([cmd.finish()])
+      await to.mapAsync(GPUMapMode.READ)
+      return to.getMappedRange()
+    }
+    const plan = strandPlan(device, { module: (entry) => device.createShaderModule({ code: entries[entry] }) })
+    const drawing = device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: 1, buffer: {} }, { binding: 1, visibility: 2, texture: { viewDimension: '2d-array' } },
+      { binding: 2, visibility: 1, buffer: { type: 'read-only-storage' } },
+    ] })
+    const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+    device.queue.writeTexture({ texture: grain }, Uint8Array.from({ length: 512 * 512 * 4 }, (_, i) => Math.imul(i ^ (i >> 7), 2654435761) >>> 24), { bytesPerRow: 2048 }, [512, 512])
+    const tiles = device.createTexture({ size: [1, 1, 2], format: 'rgba8unorm', usage: T.TEXTURE_BINDING }).createView({ dimension: '2d-array' })
+    const sceneOf = (data) => device.createBindGroup({ layout: plan.frame, entries: [
+      { binding: 0, resource: { buffer: filled(data, B.UNIFORM) } }, { binding: 1, resource: grain.createView() },
+      { binding: 2, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear' }) },
+      { binding: 13, resource: { buffer: make({ size: 1 << 16, usage: B.STORAGE }) } },
+    ] })
+    /** An overhang of 3 by 3 metres, as triangles of the banks or of tree roots. */
+    const patch = (kind, code, at, foot = [0, -1, 0]) => {
+      const steps = 24, corner = (i, j) => [at[0] + 3 * i / steps, at[1] + .4 * j / steps, at[2] + 3 * j / steps, ...foot, kind, code]
+      return new Float32Array(Array.from({ length: steps * steps }, (_, c) => {
+        const i = c % steps, j = Math.floor(c / steps)
+        return [corner(i, j), corner(i + 1, j), corner(i, j + 1), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)]
+      }).flat(2))
+    }
+    /** Where the scene draws that stone. */
+    const stood = async (entry, place, scene, stone) => {
+      const layout = device.createBindGroupLayout({ entries: [{ binding: 2, visibility: 4, buffer: { type: 'read-only-storage' } }, { binding: 3, visibility: 4, buffer: { type: 'storage' } }] })
+      const module = device.createShaderModule({ code: `${entries[entry]}
+        @group(1) @binding(2) var<storage,read> stoneHere:array<f32>;
+        @group(1) @binding(3) var<storage,read_write> stoneDrawn:array<vec4f>;
+        @compute @workgroup_size(64) fn standStone(@builtin(global_invocation_id) id:vec3u){
+          let i=8u*id.x;
+          if(i>=arrayLength(&stoneHere)){return;}
+          var speed=0.;
+          stoneDrawn[id.x]=vec4f(${place}(Geometry(vec3f(stoneHere[i],stoneHere[i+1u],stoneHere[i+2u]),vec3f(stoneHere[i+3u],stoneHere[i+4u],stoneHere[i+5u]),vec2f(stoneHere[i+6u],stoneHere[i+7u])),&speed),1.);
+        }` })
+      const pipeline = device.createComputePipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [plan.frame, layout] }), compute: { module, entryPoint: 'standStone' } })
+      const drawn = make({ size: stone.size / 2, usage: B.STORAGE | B.COPY_SRC }), cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, scene)
+      pass.setBindGroup(1, device.createBindGroup({ layout, entries: [{ binding: 2, resource: { buffer: stone } }, { binding: 3, resource: { buffer: drawn } }] }))
+      pass.dispatchWorkgroups(Math.ceil(stone.size / 32 / 64))
+      pass.end()
+      device.queue.submit([cmd.finish()])
+      const corners = new Float32Array(await read(drawn)), corner = (i) => new Vector3().fromArray(corners, 4 * i)
+      return Array.from({ length: corners.length / 12 }, (_, i) => new Triangle(corner(3 * i), corner(3 * i + 1), corner(3 * i + 2)))
+    }
+    /** How many strands hang from a stone, and how far the worst is from it. */
+    const hangs = async (data, vertices, { rooted = false, propGrowth = 0 } = {}) => {
+      const scene = sceneOf(data), stone = filled(vertices, B.STORAGE)
+      const strands = new MossStrands(device, plan, drawing, [filled(new Float32Array(mossUniforms({ ...ctx.s, ...moss, propGrowth }, 1, 2)), B.UNIFORM)], tiles)
+      const cmd = device.createCommandEncoder()
+      strands.survey(cmd, 'here', () => [{ vertices: stone, triangles: vertices.length / 24, rooted }], scene)
+      strands.pick(cmd, 0, scene)
+      device.queue.submit([cmd.finish()])
+      const draws = new Uint32Array(await read(buffers['Moss draws'])), items = new Float32Array(await read(buffers['Moss strands']))
+      const roots = strandStarts.flatMap((start, list) => Array.from({ length: draws[4 * list + 1] }, (_, i) => new Vector3().fromArray(items, 12 * (start + i))))
+      strands.destroy()
+      const drawn = roots.length ? await stood(rooted ? 'mossRootVS' : 'mossBankVS', rooted ? 'treePoint' : 'displace', scene, stone) : [], near = new Vector3()
+      assert.deepEqual(errors, [])
+      return { count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
+    }
+    const onStone = ({ count, off }, name) => assert.ok(count > 20 && off < .02, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
+    const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
+    onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
+    onStone(await hangs(plain, patch(tree, wood, beside, foot), { rooted: true }), 'a root')
+    assert.equal((await hangs(plain, patch(3 * 64 + 1, wood, beside, foot), { rooted: true })).count, 0, 'the packed trunk of a palm')
+  } finally {
+    for (const [key, value] of Object.entries(saved)) value === undefined ? delete globalThis[key] : Object.assign(globalThis, { [key]: value })
+    device.destroy()
+    ctx.renderer.destroy()
   }
 })
