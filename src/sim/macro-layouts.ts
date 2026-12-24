@@ -2253,6 +2253,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
   ),
   'Munising Falls': cast(
     ['sunhour', 'thinveil', 'riverrise', 'overhang', 'polish', 'wind', 'mist', 'glow'],
-    'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'birds', mist: 'hall' },
+    'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'weave', mist: 'hall' },
   ),
 }
