@@ -125,6 +125,15 @@ const fallsWithout: Record<FallsLook, Record<string, number>> = {
 }
 /** What stands in the main falls: nothing, rock of the scene, or rocks someone placed. */
 export type Rock = 'clear' | 'struck' | 'parted'
+/** The falls come in two parts: the sheet that writes depth, then the strands in front. */
+type Part = 'Curtain' | 'Glisten'
+function fallsPass(part: Part, rock: Rock, look: FallsLook) {
+  if (rock !== 'clear') return `${rock}${look}${part}` as const
+  if (look) return `${clearFalls[look]}${part}` as const
+  return part === 'Glisten' ? 'glisten' : 'curtain'
+}
+/** The passes that are compiled once without a stain and once with it. */
+type StainedPass = ReturnType<typeof fallsPass> | 'pool'
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -285,6 +294,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       drawing?: boolean
       flooding?: boolean
       falls?: FallsLook
+      /** Leaves the stain out. */
+      clean?: boolean
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
@@ -311,6 +322,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           ...(opts.drawing ? { drawing: 1 } : {}),
           ...(opts.flooding ? { flooding: 1 } : {}),
           ...(opts.falls === undefined ? {} : fallsWithout[opts.falls]),
+          ...(opts.clean ? { stainedWater: 0 } : {}),
         },
         targets: [
           {
@@ -340,7 +352,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     }
   }
   const sheet = (source: ShaderSource, depth: 'write' | 'read', look: FallsLook = '') =>
-    descriptor(source, 'fallsVS', 'fallsFS', { falls: look, depth, transparent: true, extra: curtainInputs })
+    descriptor(source, 'fallsVS', 'fallsFS', { falls: look, clean: true, depth, transparent: true, extra: curtainInputs })
   const veiledSpray = (rock: Rock) =>
     descriptor(mistModule(rock), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(rock).spray })
   const variants = new CoveragePipelines(device)
@@ -543,7 +555,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
-    pool: descriptor(surface, 'poolVS', 'poolFS', { extra: water }),
+    pool: descriptor(surface, 'poolVS', 'poolFS', { clean: true, extra: water }),
     curtain: sheet(drops, 'write'),
     rocks: descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
@@ -554,6 +566,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     filterSky: descriptor(env, 'quad', 'filterSky'),
     bloom: descriptor(grade, 'quad', 'bloomFS', { extra: bright }),
   }
+  const stainedSpec = (pass: StainedPass) => (): GPURenderPipelineDescriptor => {
+    const { fragment, ...spec } = pass === 'curtain' || pass === 'pool' ? core[pass] : effects[pass]()
+    return { ...spec, label: `${spec.label} stained`, ...(fragment ? { fragment: { ...fragment, constants: { ...fragment.constants, stainedWater: 1 } } } : {}) }
+  }
+  const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   const library = {
     format,
     masked: variants.masked,
@@ -742,11 +759,22 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get mistRockSplash() {
       return effect('mistRockSplash')
     },
-    /** The falls in two parts: the sheet that writes depth, then the strands in front. */
-    falls(part: 'Curtain' | 'Glisten', rock: Rock, look: FallsLook) {
-      if (rock !== 'clear') return effect(`${rock}${look}${part}`)
-      if (look) return effect(`${clearFalls[look]}${part}`)
-      return part === 'Glisten' ? effect('glisten') : built.curtain
+    falls(part: Part, rock: Rock, look: FallsLook, stain = false) {
+      const pass = fallsPass(part, rock, look)
+      if (stain) return stained(pass)
+      return pass === 'curtain' ? built.curtain : effect(pass)
+    },
+    get stainedPool() {
+      return stained('pool')
+    },
+    /** The pool of stained water, and its falls in each of these looks. */
+    warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, shaped?: boolean) {
+      const passes = new Set<StainedPass>(['pool'])
+      for (const look of looks) for (const kind of ['clear', rock] as const) {
+        passes.add(fallsPass('Curtain', kind, look))
+        if (glisten) passes.add(fallsPass('Glisten', kind, look))
+      }
+      for (const pass of passes) warm(`stained ${pass}`, stainedSpec(pass), shaped)
     },
     mist,
     /** Everything the first frame with mist will ask for. */

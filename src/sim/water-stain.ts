@@ -33,6 +33,8 @@ function clay(at: number): Rgb {
   return map((i) => first[i] + mix * (second[i] - first[i]))
 }
 
+export const stainActive = (s: Settings) => (s.stainTannin > 0 || s.stainSilt > 0) && shareOf(s, 'Water') > 0
+
 /** The stain per metre of the poured liquid: light taken out of each band and
  * light turned back. Another liquid in the mix dilutes it. */
 export function stainOf(s: Settings) {

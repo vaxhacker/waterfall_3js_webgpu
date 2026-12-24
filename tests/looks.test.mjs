@@ -20,9 +20,9 @@ async function running(base) {
   }
   let sheets = [], s = scene.s, shadows = 0
   const { falls } = renderer.p
-  renderer.p.falls = (part, rock, look) => {
-    sheets.push(`${look.toLowerCase() || 'plain'} ${rock}`)
-    return falls(part, rock, look)
+  renderer.p.falls = (part, rock, look, stain) => {
+    sheets.push(`${stain ? 'stained ' : ''}${look.toLowerCase() || 'plain'} ${rock}`)
+    return falls(part, rock, look, stain)
   }
   const during = (work) => {
     inside = true
@@ -150,6 +150,43 @@ test('another kind of surge waits for its passes once, and then every kind is th
   assert.equal((scene.renderer.growing ? await scene.ready() : scene.frame()).water, 'surge clear')
   assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
   scene.end()
+})
+
+test('a stain waits for its passes, with every sheet and on struck rock', async () => {
+  const scene = await running()
+  scene.frame()
+  assert.equal(scene.frame({ stainTannin: .5 }).water, 'plain clear')
+  assert.equal((await scene.ready()).water, 'stained plain clear')
+  assert.equal(scene.frame({ stainTannin: 0, stainSilt: .3 }).water, 'stained plain clear', 'silt needs no other passes')
+  assert.equal(scene.renderer.growing, false)
+  assert.equal(scene.frame({ realLight: 1, rockSpray: 1 }).water, 'stained plain clear')
+  assert.equal((await scene.ready()).water, 'stained real struck')
+  scene.frame({ stainSilt: 0 })
+  assert.equal((scene.renderer.growing ? await scene.ready() : scene.frame()).water, 'real struck')
+  // Another sheet while the water is clean: the stain has to wait for that one.
+  scene.frame({ realHeight: 60, realSurges: 1 })
+  assert.equal((await scene.ready()).water, 'surge struck')
+  assert.equal(scene.frame({ stainTannin: .5 }).water, 'surge struck')
+  assert.equal((await scene.ready()).water, 'stained surge struck')
+  assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+  scene.end()
+})
+
+test('clean water carries nothing of the stain, and a stained scene compiles its water once', async () => {
+  for (const [patch, stained, water] of [
+    [{}, 0, 'plain clear'],
+    [{ realLight: 1, rockSpray: 1 }, 0, 'real struck'],
+    [{ realLight: 1, rockSpray: 1, stainTannin: .5 }, 1, 'stained real struck'],
+    [{ stainTannin: .5, liquid: 'Honey' }, 0, 'plain clear'],
+  ]) {
+    const scene = await running(patch)
+    assert.equal(scene.frame().water, water)
+    const passes = scene.built.filter(({ vertex, fragment }) => fragment?.entryPoint === 'poolFS' || vertex?.entryPoint === 'fallsVS')
+    assert.ok(passes.length > 0 || !stained, JSON.stringify(patch))
+    for (const { label, fragment } of passes) assert.equal(fragment.constants.stainedWater, stained, `${JSON.stringify(patch)} ${label}`)
+    assert.deepEqual(scene.late, [])
+    scene.end()
+  }
 })
 
 test('another scene opens with its own look', async () => {

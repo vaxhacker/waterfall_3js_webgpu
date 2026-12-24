@@ -4,7 +4,10 @@
 // hides what lies behind it and lightens deep water. The settings are in
 // sim/water-stain.ts. Every use asks stained() first: without it nothing changes.
 
-fn stained()->bool{return g.stainForm.x>0.;}
+// The falls and the pool of clean water are compiled with this off, so that they
+// do not pay for a stain.
+override stainedWater:bool=true;
+fn stained()->bool{return stainedWater&&g.stainForm.x>0.;}
 // What replaces a color of clean water comes in with the first tenth of a
 // slider, g.stainForm.z, so that a scene can fade from one to the other.
 // Light left of a view straight through this many metres of it. Clay blurs the
