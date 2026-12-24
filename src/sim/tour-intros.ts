@@ -83,6 +83,7 @@ export const intros: Readonly<Record<string, Intro>> = {
   'Last Call at the Pier': title('Last Call at the Pier', 'motel', { place: 'Top' }),
   'The Night the Sun Went Missing': title('The Night the Sun Went Missing', 'kingdom', { place: 'Bottom' }),
   'The Water Does Impressions': title('The Water Does Impressions', 'trail', { place: 'Bottom left' }),
+  'Grand Marais · The Cliff': title('Grand Marais', 'tape', { place: 'Bottom left' }),
   'Twelve Reels Home': title('Twelve Reels Home', 'film', { place: 'Bottom' }),
   'Environments': title('Environments', 'tape', { hold: 15 }),
   'Dub at Low Water': title('Dub at Low Water', 'tape', { hold: 15 }),

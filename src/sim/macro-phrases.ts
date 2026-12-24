@@ -436,4 +436,12 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   cup: [36, ['Left hand', 'slide the middle of the whirl to the left'], ['Right hand', 'slide the middle of the whirl to the right']],
   roast: [35, ['Light roast', 'let more light into the cup'], ['Dark roast', 'let the cup go dark around the cream']],
   plug: [37, ['Level cup', 'fill the hole in the middle'], ['Down the drain', 'pull the middle down and let it swallow']],
+
+  riverrise: [38, ['Low river', 'let the river run low'], ['High river', 'send the whole river over the edge']],
+  stripes: [36, ['Bare stone', 'let the stains fade out of the cliff'], ['Painted rock', 'run more iron and black down the cliff']],
+  lowsun: [35, ['Sun going down', 'let the sun sink to the lake'], ['An hour earlier', 'lift the sun back off the water']],
+  lantern: [36, ['Low lamp', 'turn the lamp down and leave more of the ice to the moon'], ['Bright lamp', 'turn the lamp up until the whole fall glows']],
+  lampdye: [37, ['Red lamp', 'turn the light in the ice to red'], ['Blue lamp', 'turn the light in the ice through green to blue']],
+  coldsnap: [36, ['January thaw', 'let the ice break up around the water'], ['Deep winter', 'freeze the fall until it closes']],
+  cedar: [36, ['Clear water', 'rinse the brown out of the water'], ['Cedar tea', 'steep the water until it turns amber']],
 }

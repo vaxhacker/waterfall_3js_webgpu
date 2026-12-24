@@ -460,6 +460,16 @@ export const gestures = {
   flavor: ['Change the flavor', ['zonePoolShift', 100, 0.96], ['zonePoolSaturation', 30, 1.18]],
   plug: ['Pull the plug', ['whirlDepth', 1.6, 1.08], ['foamCurl', 0.62, 1.18]],
   roast: ['Change the roast', ['zonePoolBrightness', -0.9, 0.96], ['sunlight', -0.5, 1.18]],
+
+  // The falls near Grand Marais. None of these moves the lip or the reach,
+  // because the cliff is built for both.
+  riverrise: ['Raise the river', ['flow', 6.6, 0.92], ['fallFlare', 0.42, 1.08], ['jetAir', 23, 1.18]],
+  stripes: ['Stripe the cliff', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08], ['surfaceContrast', 0.22, 1.18]],
+  lowsun: ['Move the sun', ['elevation', 9, 0.95], ['sunHalo', 0.5, 1.08], ['skySaturation', -0.5, 1.02], ['skyPower', 0.18, 1.14]],
+  lantern: ['Turn up the lamp', ['rimPower', 34, 0.96], ['keyPower', 8, 1.04], ['fillPower', 1.4, 1.08]],
+  lampdye: ['Color the lamp', ['rimHue', 175, 0.78], ['keyHue', 175, 0.9], ['fillHue', 175, 1.06], ['rimColor', -0.2, 1.2]],
+  coldsnap: ['Cold snap', ['freeze', 36, 0.95], ['icicles', 0.9, 1.08], ['iceConeWidth', 0.22, 1.18]],
+  cedar: ['Cedar water', ['stainTannin', 0.42, 0.94], ['stainStreaks', 0.44, 1.08], ['zoneSheetSaturation', 18, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
