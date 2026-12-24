@@ -173,8 +173,8 @@ async function achievements(browser) {
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
 }
 
-async function legend(browser) {
-  await (await import('./legend-device.mjs')).checkLegend(browser)
+async function titles(browser) {
+  await (await import('./title-device.mjs')).checkTitles(browser)
 }
 
 const jumps = await import('./setting-jumps.mjs')
@@ -1960,7 +1960,7 @@ await runParts({
   // These listen to sound as it plays or measure time.
   alone: { sound, ...(measuring && { performanceStudies }) },
   sideBySide: {
-    boulder, explorer, achievements, legend, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
+    boulder, explorer, achievements, titles, instruments, sky, city, moon, river, dryft, glass, darkroom, designer, halls, panel, voices, tapes, color, weather, foam, macros,
     ...jumpCases, settings, equations, settingJumps,
   },
 })
