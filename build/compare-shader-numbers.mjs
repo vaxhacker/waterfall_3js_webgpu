@@ -2,15 +2,17 @@
  * Says whether the shaders get the same numbers as in another checkout, byte
  * for byte and field by field, for every scene in every state that packs them
  * differently. The states are listed below.
- *   node build/compare-shader-numbers.mjs ../other-checkout [PART/PARTS]
+ *   node build/compare-shader-numbers.mjs ../other-checkout [PART/PARTS | SETTING,…]
+ * With names of settings it plays the scenes of the library that use one of them.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const [, , other, slice = '0/1'] = process.argv
 if (!other) throw Error('Pass the path of the checkout to compare with')
-const [part, parts] = slice.split('/').map(Number)
+const [part, parts] = slice.includes('/') ? slice.split('/').map(Number) : []
+const wanted = parts ? [] : slice.split(',')
 
 const canvasFormat = 'bgra8unorm'
 
@@ -38,13 +40,15 @@ Math.random = () => {
   return dice / 2147483647
 }
 
-/** What the harness of the tests leaves out. */
-const extraModules = `
-  export { PoppyMonitor } from './src/gpu/poppy-monitor'
-  export { PalmMonitor } from './src/gpu/palm-monitor'
-  export { randomScene } from './src/sim/config'
-  export { shuffleDefaults } from './src/sim/random'
-`
+/** What the harness of the tests leaves out. Old checkouts lack some of it. */
+const extraModules = {
+  PoppyMonitor: 'src/gpu/poppy-monitor',
+  PalmMonitor: 'src/gpu/palm-monitor',
+  MossMonitor: 'src/gpu/moss-monitor',
+  RedwoodMonitor: 'src/gpu/redwood-monitor',
+  randomScene: 'src/sim/config',
+  shuffleDefaults: 'src/sim/random',
+}
 
 /** Reads the struct, which is a table in new checkouts and WGSL in old ones. */
 function fieldsOf({ globalsCode }) {
@@ -65,8 +69,12 @@ async function open(dir) {
   process.chdir(dir)
   const harness = await import(pathToFileURL(resolve(dir, 'tests/gpu-commands.mjs')))
   const { build } = await import(pathToFileURL(resolve(dir, 'node_modules/esbuild/lib/main.js')))
+  const contents = Object.entries(extraModules)
+    .filter(([, file]) => existsSync(`${file}.ts`))
+    .map(([name, file]) => `export { ${name} } from './${file}'`)
+    .join('\n')
   const { outputFiles } = await build({
-    stdin: { resolveDir: dir, contents: extraModules },
+    stdin: { resolveDir: dir, contents },
     bundle: true,
     write: false,
     platform: 'node',
@@ -94,10 +102,12 @@ function perform({ m, extra, setup, length, room }, scene) {
   const sent = []
   const { queue, createCommandEncoder } = device
   const { writeBuffer } = queue
-  queue.writeBuffer = (buffer, start, data, from = 0, count = data.length - from) => {
-    if (buffer.size === room) sent.push(data.slice(from, from + Math.min(count, length)))
+  queue.writeBuffer = (buffer, start, data, ...part) => {
+    const [from = 0, count = data.length - from] = part
+    if (buffer.size === room && buffer.usage & GPUBufferUsage.UNIFORM)
+      sent.push(data.slice(from, from + Math.min(count, length)))
     // A window sends the whole buffer, which the harness does not expect.
-    if (4 * count !== room) writeBuffer(buffer, start, data, from, count)
+    if (4 * count !== room) writeBuffer(buffer, start, data, ...part)
   }
   // Nor does it know the viewport of a window.
   device.createCommandEncoder = (spec) => {
@@ -174,9 +184,14 @@ function perform({ m, extra, setup, length, room }, scene) {
 
 /** Everything that reaches the shaders by another way, in the order played. */
 const states = {
-  running({ m, s, stage, step }) {
+  async running({ m, s, stage, renderer, step }) {
     for (let i = 0; i < 40; i++) m.advanceLive(stage.sim, 0.05, s)
     for (let i = 0; i < 3; i++) step()
+    // Trees and animals arrive one by one over the next frames.
+    for (let i = 0; i < 90 && renderer.growing; i++) {
+      await settle()
+      step()
+    }
   },
   paused({ stage, step }) {
     stage.sim.paused = true
@@ -228,17 +243,24 @@ const states = {
         throw Error('A window stopped')
       },
     }
-    const poppies = new extra.PoppyMonitor(canvas, { ...shot, poppies: 'example' })
-    const palms = new extra.PalmMonitor(canvas, { ...shot, palms: 'example' })
+    const { PoppyMonitor, PalmMonitor, MossMonitor, RedwoodMonitor } = extra
+    const poppies = new PoppyMonitor(canvas, { ...shot, poppies: 'example' })
+    const palms = new PalmMonitor(canvas, { ...shot, palms: 'example' })
+    const moss = MossMonitor && new MossMonitor(canvas, { ...shot, moss: { across: 0, up: 0 } })
+    const tall = { across: 280, down: 904, density: 1, metres: 118, left: 0.3, room: Infinity }
+    const trunk = { ...shot, redwood: 'foot', size: () => tall, shown() {} }
+    const redwood = RedwoodMonitor && new RedwoodMonitor(canvas, trunk)
+    const windows = [poppies, palms, moss, redwood].filter(Boolean)
     for (let i = 0; i < 5; i++) {
       step()
-      poppies.last = palms.last = -Infinity
+      for (const window of windows) window.last = -Infinity
       renderer.paintPoppies(poppies, true)
       renderer.paintPalms(palms, true)
+      if (moss) renderer.paintMoss(moss, true)
+      if (redwood) renderer.paintRedwood(redwood, true)
       await settle()
     }
-    poppies.close()
-    palms.close()
+    for (const window of windows) window.close()
   },
   'in a thumbnail'({ m, s, stage, renderer, small }) {
     const tile = renderer.preview(canvasFormat, s)
@@ -289,11 +311,28 @@ function wildScenes({ m, extra: { randomScene, shuffleDefaults } }) {
   })
 }
 
+/** Things that hardly a scene of the library has, in some that lack them. */
+function dressedScenes({ m }) {
+  const dressings = [
+    { redwoods: 12, redwoodFog: 0.6, haze: 1 },
+    { redwoods: 9, redwoodKind: 'Giant sequoia', redwoodLog: 'In the pool', shafts: 60 },
+    { stainTannin: 0.7, stainSilt: 0.4, stainStreaks: 0.5, mossKind: 'Cushion', lichenKind: 'Map' },
+    { region: 'Bamboo grove', foliage: 80, foliageFilter: 1 },
+  ]
+  return dressings.map((dressing, i) => {
+    const known = Object.entries(dressing).filter(([key]) => key in m.defaults)
+    return [`dressed ${i}`, { ...m.preset(40 * i + 3), ...Object.fromEntries(known) }]
+  })
+}
+
 const home = process.cwd()
 const there = await open(resolve(home, other))
 const here = await open(home)
 const library = there.m.presets.map(({ name }, i) => [name, there.m.preset(i)])
-const scenes = [...library, ...wildScenes(there)].filter((_, i) => i % parts === part)
+const uses = ([, scene]) => wanted.some((key) => scene[key] !== there.m.defaults[key])
+const all = [...library, ...wildScenes(there), ...dressedScenes(there)]
+const scenes = all.filter(parts ? (_, i) => i % parts === part : uses)
+if (!scenes.length) throw Error(`No scene uses ${slice}`)
 const shared = [...here.fields.keys()].filter((name) => there.fields.has(name))
 
 const values = new Map(shared.map((name) => [name, new Set()]))

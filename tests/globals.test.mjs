@@ -43,6 +43,8 @@ const busy = {
   hempForm: 'Regular hemp',
   hemp: 40,
   celSteps: 4,
+  stainTannin: 0.5,
+  stainSilt: 0.4,
 }
 
 /** For the blocks that take a whole list: the fields, each with a setting, or a
@@ -433,6 +435,7 @@ const settingsOf = {
     dose: 'mixDoseC',
   },
   surges: { surgeForm: 'surgeSize', surgeKind: 'surgeBetween' },
+  stain: { stain: 'stainClay', stainForm: 'stainStreaks' },
 }
 
 /** A scene that sends its numbers through some writers, over a trace of what
