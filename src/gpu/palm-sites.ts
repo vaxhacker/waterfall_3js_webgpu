@@ -226,9 +226,10 @@ function usualShapes(s: Settings) {
     default: return [{ ...usual, palmLean: .3 }, { ...usual, palmLean: 0, palmHeight: 1.25 }]
   }
 }
-/** Leave out every palm that would hide more than a fifth of the falls as the
- * scene opens, together with the ones before it. In a tight place it may hide
- * only a sliver. Palms on the ground they always had stay. */
+/** Leave out every palm that would stand amid the falls as the scene opens, or
+ * hide more than a fifth of them together with the ones before it. One that found
+ * no place clear of them may hide only a sliver. Palms on the ground they always
+ * had stay. */
 export function clearFalls(s: Settings, stands: Stands): Stands {
   if (palmsUnmoved(s)) return stands
   const shapes = usualShapes(s), falls = Object.assign(draftFrame(defaults), fallsWidth(s), fallsSight(s), { wind: 0 })
@@ -236,10 +237,10 @@ export function clearFalls(s: Settings, stands: Stands): Stands {
   return stands.map((stand, i) => {
     if (!stand) return undefined
     const own = hidden.map(({ view, shape }) => view.hides(growPalm(shape, i, stand), shape))
-    if (own.every((points) => !points.length)) return stand
-    const next = hidden.map((before, k) => ({ ...before, points: new Set([...before.points, ...own[k]!]) }))
-    if (next.some(({ view, points }) => points.size > .2 * view.points) ||
-      stand.tight && own.some((points, k) => points.length > .05 * hidden[k]!.view.points)) return undefined
+    if (own.every(({ points }) => !points.length)) return stand
+    const next = hidden.map((before, k) => ({ ...before, points: new Set([...before.points, ...own[k]!.points]) }))
+    if (own.every(({ amid }) => amid) || next.some(({ view, points }) => points.size > .2 * view.points) ||
+      stand.tight && own.some(({ points }, k) => points.length > .05 * hidden[k]!.view.points)) return undefined
     hidden = next
     return stand
   })
@@ -268,20 +269,21 @@ export function growPalm(s: PalmShape, i: number, { x, y, z, toward }: Stand): P
 }
 
 export const shrubLimit = 90
-/** Big leaves around the feet of the palms. Raising the setting only adds plants. */
-export function underPalms(s: Settings, terrain: Terrain, palms: readonly Palm[]): Shrub[] {
-  const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = []
-  if (!count || !palms.length) return shrubs
-  const taken: Ground[] = palms.map(({ x, y, z }) => ({ x, y, z }))
+/** Big leaves around the feet of the palms. Raising the setting only adds plants.
+ * A palm that is left out of the `ground` takes its own along, and no others. */
+export function underPalms(s: Settings, terrain: Terrain, ground: readonly (Ground | undefined)[], kept = ground): Shrub[] {
+  const count = Math.round(shrubLimit * s.palmUnder / 100), shrubs: Shrub[] = [], homes = ground.filter((home) => home !== undefined)
+  if (!count || !homes.length) return shrubs
+  const taken: Ground[] = homes.map(({ x, y, z }) => ({ x, y, z }))
   const random = dice(90217)
-  for (let i = 0; i < 2 * shrubLimit && shrubs.length < count; i++) {
-    const home = palms[Math.floor(random() * palms.length)]!
+  for (let i = 0; i < 2 * shrubLimit && taken.length < homes.length + count; i++) {
+    const home = homes[Math.floor(random() * homes.length)]!
     const angle = 2 * Math.PI * random(), far = .45 + 1.5 * random() ** 1.4
     const shrub = growShrub(home, random)
     const site = plantSite(terrain, home.x + far * Math.cos(angle), home.z + far * Math.sin(angle), 'shrub', s, 9, taken)
     if (!site) continue
     taken.push(site)
-    shrubs.push({ ...shrub, x: site.x, y: site.y - .03, z: site.z })
+    if (kept.includes(home)) shrubs.push({ ...shrub, x: site.x, y: site.y - .03, z: site.z })
   }
   return shrubs
 }

@@ -62,19 +62,35 @@ function fallsPoints(s: Settings) {
     })
   })
 }
-/** The falls as a scene opens, in a wide picture and in an upright one, each
- * with a function that tells which points of the water a palm hides. Fronds let
+/** What of a palm hides the view, as balls around places of the scene. Fronds let
  * light through toward their tips, so a crown counts as two thirds of its width. */
+function outline(palm: Palm, { palmHeight: size, palmSkirt }: Pick<Settings, 'palmHeight' | 'palmSkirt'>, bend: (place: Point) => Point) {
+  const { frond, girth, skirt, skirtLength } = palmForms[palm.kind], reach = .62 * frond * size, [x, y, z] = alongTrunk(palm, 1)
+  const ball = (place: Point, radius: number) => ({ place: bend(place), radius }), top = y + .1 * reach, crown = ball([x, top, z], .85 * reach)
+  // Bent space can pull a crown apart, so the balls around its middle grow with their distance.
+  const around = steps(8, 0, 1.75 * Math.PI).map((turn) => {
+    const place = bend([x + .5 * reach * Math.cos(turn), top, z + .5 * reach * Math.sin(turn)])
+    return { place, radius: Math.hypot(...place.map((value, axis) => value - crown.place[axis]!)) }
+  })
+  // A few old fronds let the falls through. More hang as a curtain that widens downward.
+  const curtain = palmSkirt * skirt > 5 ? steps(12, 0, skirtLength * size) : []
+  return { crown: crown.place, balls: [crown, ...around, ...trunkSteps.map((t) => ball(alongTrunk(palm, t), .13 * girth)),
+    ...curtain.map((down) => ball(alongTrunk(palm, Math.max(.05, 1 - down / palm.height)), .2 + .3 * down))] }
+}
+const nothing = { points: [] as readonly number[], amid: false }
+/** The falls as a scene opens, in a wide picture and in an upright one. Each tells
+ * which points of the water a palm hides, and whether its crown is amid them. */
 export function fallsInView(s: Settings, water: Settings) {
-  const rig = new CameraRig(), { camera } = rig, falls = fallsPoints(water), lens = palmLens(s), zoom = 1 / Math.tan((lens * Math.PI) / 360)
+  const rig = new CameraRig(), { camera } = rig, lens = palmLens(s), zoom = 1 / Math.tan((lens * Math.PI) / 360)
+  const bend = (place: Point) => bendSpace(water, place), falls = fallsPoints(water).map(bend)
   rig.frame(s)
   return [wide, upright].map((aspect) => {
     rig.update(aspect, lens, 0)
     camera.updateMatrixWorld()
     const view = { matrixWorld: camera.matrixWorld.clone(), projectionMatrix: camera.projectionMatrix.clone() }, eye = camera.position.clone()
     /** Where a place is seen, in half heights of the picture, and how wide a radius there looks. */
-    const seen = (place: Point, radius = 0) => {
-      const [x, y, z] = bendSpace(water, place), at = inPicture(view, x, y, z), far = Math.hypot(x - eye.x, y - eye.y, z - eye.z)
+    const seen = ([x, y, z]: Point, radius = 0) => {
+      const at = inPicture(view, x, y, z), far = Math.hypot(x - eye.x, y - eye.y, z - eye.z)
       return at && { x: (2 * at.x - 1) * aspect, y: 1 - 2 * at.y, far, radius: zoom * radius / far }
     }
     const points = falls.flatMap((place) => {
@@ -85,20 +101,20 @@ export function fallsInView(s: Settings, water: Settings) {
     const left = Math.min(...xs), right = Math.max(...xs), low = Math.min(...ys), high = Math.max(...ys)
     return {
       points: points.length,
-      hides(palm: Palm, { palmHeight: size, palmSkirt }: Pick<Settings, 'palmHeight' | 'palmSkirt'>) {
-        const { frond, girth, skirt, skirtLength } = palmForms[palm.kind], reach = .62 * frond * size, [x, y, z] = alongTrunk(palm, 1)
-        // A few old fronds let the falls through. More hang as a curtain that widens downward.
-        const curtain = palmSkirt * skirt > 5 ? steps(12, 0, skirtLength * size) : []
-        const parts = [{ place: [x, y + .1 * reach, z] as const, radius: reach, flat: .75 },
-          ...trunkSteps.map((t) => ({ place: alongTrunk(palm, t), radius: .13 * girth, flat: 1 })),
-          ...curtain.map((down) => ({ place: alongTrunk(palm, Math.max(.05, 1 - down / palm.height)), radius: .2 + .3 * down, flat: 1 }))]
-        // Most palms are nowhere near the falls.
-        const near = parts.flatMap(({ place, radius, flat }) => {
+      hides(palm: Palm, shape: Pick<Settings, 'palmHeight' | 'palmSkirt'>) {
+        const { crown, balls } = outline(palm, shape, bend)
+        const near = balls.flatMap(({ place, radius }) => {
           const at = seen(place, radius), r = at?.radius ?? 0
-          return at && at.x + r > left && at.x - r < right && at.y + r > low && at.y - r < high ? { ...at, flat } : []
+          return at && at.x + r > left && at.x - r < right && at.y + r > low && at.y - r < high ? at : []
         })
-        return near.length ? points.flatMap((at, i) => near.some((part) => part.far < at.far &&
-          (at.x - part.x) ** 2 + ((at.y - part.y) / part.flat) ** 2 < part.radius ** 2) ? i : []) : []
+        // Most palms are nowhere near the falls.
+        if (!near.length) return nothing
+        const middle = seen(crown), across = points.flatMap(({ x, y, far }) => middle && far > middle.far && Math.abs(y - middle.y) < .1 ? x : [])
+        const from = Math.min(...across), to = Math.max(...across)
+        return {
+          points: points.flatMap((at, i) => near.some((ball) => ball.far < at.far && (at.x - ball.x) ** 2 + (at.y - ball.y) ** 2 < ball.radius ** 2) ? i : []),
+          amid: !!middle && Math.abs(middle.x - (from + to) / 2) < (to - from) / 4,
+        }
       },
     }
   })

@@ -115,7 +115,7 @@ export class PalmGrove {
     this.palms = growPalms(s, this.stands)
     if (!this.grown || this.under !== s.palmUnder) {
       this.under = s.palmUnder
-      this.shrubs = underPalms(s, terrain, this.palms)
+      this.shrubs = underPalms(s, terrain, this.ground, this.stands)
     }
     this.grown = grown
     this.grow(s)
