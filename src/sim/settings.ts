@@ -3559,6 +3559,7 @@ const sources: Preset[] = [
       fov: 55,
       intro: 0.23,
       zoomRise: 0,
+      elevation: 50,
       moon: 0,
       moonX: -35,
       moonY: 22,
