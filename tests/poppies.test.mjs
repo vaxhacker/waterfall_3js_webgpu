@@ -53,8 +53,8 @@ test('saved scenes keep their bytes, and older ones open without poppies', () =>
 test('the folder holds every poppy setting once, and search finds them', () => {
   const shown = [...poppyBank.fields, ...poppyBank.groups.flatMap((group) => group.fields)]
   assert.deepEqual([...shown].sort(), [...keys].sort())
-  const placed = settingLocations['World › Poppies']?.split(' ')
-  assert.deepEqual([...(placed ?? [])].sort(), [...keys].sort())
+  const placed = Object.entries(settingLocations).filter(([path]) => path.startsWith('World › Poppies')).flatMap(([, list]) => list.split(' '))
+  assert.deepEqual(placed.sort(), [...keys].sort())
   assert.equal(searchSettings('poppy')[0], 'poppies')
   assert.equal(searchSettings('opium')[0], 'poppies')
   assert.ok(searchSettings('seed pod').includes('poppyWax'))

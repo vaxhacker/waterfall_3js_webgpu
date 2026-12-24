@@ -10,19 +10,22 @@ const { outputFiles } = await build({
       export { opiumIdle, opiumKeys } from './src/ui/opium-settings'
       export { poppies, poppyChoices, poppyKinds } from './src/sim/poppies'
       export { defaults } from './src/sim/settings'
-      export { settingLocations } from './src/ui/setting-locations'
+      export { otherLocations, settingLocations } from './src/ui/setting-locations'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { opiumIdle, opiumKeys, poppies, poppyChoices, poppyKinds, defaults, settingLocations } =
+const { opiumIdle, opiumKeys, poppies, poppyChoices, poppyKinds, defaults, otherLocations, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 test('OPIUM holds every poppy setting once', () => {
   const all = [...Object.keys(poppies.controls), ...Object.keys(poppyChoices)].sort()
   assert.deepEqual([...opiumKeys].sort(), all)
-  assert.deepEqual(settingLocations['Apps › OPIUM'].split(' ').sort(), all)
+  // World has them too, and comes first.
+  const world = Object.entries(settingLocations).filter(([path]) => path.startsWith('World › Poppies')).flatMap(([, keys]) => keys.split(' '))
+  assert.deepEqual(world.sort(), all)
+  assert.deepEqual(Object.keys(otherLocations).filter((key) => otherLocations[key].includes('Apps › OPIUM')).sort(), all)
 })
 
 test('a slider rests, and says why, only while it would change nothing', () => {
