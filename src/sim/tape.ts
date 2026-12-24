@@ -1,5 +1,5 @@
 import type { audioNodes } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import { busGain } from './mixer'
 import type { AreaResponse } from './environmental-acoustics'
 import { returnStage, type ReturnFrame, type SpaceLibrary } from './return-stage'
@@ -77,7 +77,7 @@ export function tapeRack(
     silence(onIdle?: () => void) {
       if ('startRendering' in nodes.ctx || idle !== undefined) return
       // Let the studio's output ramp finish before releasing busy worklets.
-      idle = atAudioTime(nodes.ctx, nodes.ctx.currentTime + 0.18, () => {
+      idle = afterFade(nodes.ctx, 0.18, () => {
         master?.stop()
         a.insert.silence()
         b.insert.silence()

@@ -196,14 +196,18 @@ li[aria-selected='true'] > .row > .action {
     outline: 1px solid Highlight;
   }
 }
-/* A short screen has no room for rows that stay. */
-@media (max-height: 550px) {
-  li[data-stays],
-  li[data-stays] > .row {
+/* A short screen has room for one row that stays, the open one. It closes from
+   anywhere in its controls, which brings the others back. */
+@media (max-height: 700px) {
+  li:is([data-stays='above'], [data-stays='below']) {
     position: static;
-    scroll-margin-top: 0;
   }
-  li[data-stays='open'] > :not(.row),
+  li[data-stays='open'] > .row {
+    top: 0;
+  }
+  li[data-stays='open'] > :not(.row) {
+    animation-timeline: view(block var(--kept) 0px);
+  }
   ul[role='tree'] > li:not([data-stays]) {
     clip-path: none;
     animation: none;

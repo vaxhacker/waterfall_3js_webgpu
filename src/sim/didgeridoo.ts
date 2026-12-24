@@ -154,9 +154,10 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
     if (!active) return
     active = false
     set(output.gain, 0, 0.009)
+    const at = ctx.currentTime + nodes.lead
     for (const source of [tongue, finger]) {
-      source.offset.cancelScheduledValues(ctx.currentTime)
-      source.offset.setTargetAtTime(0, ctx.currentTime, 0.004)
+      source.offset.cancelScheduledValues(at)
+      source.offset.setTargetAtTime(0, at, 0.004)
     }
   }
   return {
@@ -219,7 +220,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
       closed = true
       silence()
       pitch.addEventListener('ended', () => scope.disconnect(), { once: true })
-      for (const source of sources) source.stop(ctx.currentTime + 0.11)
+      for (const source of sources) source.stop(ctx.currentTime + nodes.lead + 0.11)
     },
   }
 }

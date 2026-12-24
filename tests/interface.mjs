@@ -73,7 +73,7 @@ const { outputFiles } = await build({
    import './src/ui/scene-macros'
    import './src/ui/probe'
    import probeLayout from './src/ui/styles/layout.css'
-   window.probeLayout = probeLayout.cssText
+   window.probeLayout = probeLayout.at(-1).cssText
    import './src/ui/math'
    import './src/ui/tour-library'
    import './src/ui/route-list'
@@ -161,6 +161,7 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
 
 async function sound(browser) {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
+  await (await import('./recorder-render.mjs')).checkRecorder(browser)
   await (await import('./audio-modules-device.mjs')).checkAudioModules(browser)
 }
 

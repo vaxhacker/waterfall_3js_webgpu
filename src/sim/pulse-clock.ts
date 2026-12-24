@@ -35,9 +35,10 @@ export class PulseClock {
         this.index += skipped
       }
       const point = this.remember(this.index, this.next, this.seconds, this.swing)
-      if (point.swung >= clock) play(point)
+      // Move on first. A player that fails must not get the same step again.
       this.next += this.seconds
       this.index++
+      if (point.swung >= clock) play(point)
     }
   }
 

@@ -1584,6 +1584,8 @@ async function onPhones(browser, code, errors) {
     // This scene comes first, with its controls. A folder opens with all of its own.
     assert.equal(await item('~scene').getAttribute('aria-expanded'), 'true')
     await x.locator('[slot="~scene"] scene-recipe flow-slider').first().waitFor()
+    // Without room for the other rows, close this one to reach them.
+    if (height <= 700) await tap('~scene')
     await tap('World')
     await tap('World › Growth & vines')
     assert.ok(await x.locator('[slot="World › Growth & vines"] flow-slider').count() > 3)
@@ -1659,7 +1661,7 @@ async function onPhones(browser, code, errors) {
 // One narrow column beside the falls. Every row opens its controls, and the
 // main ones stay in reach.
 async function oneColumn(browser, code, errors) {
-  const page = await open(browser, code, errors, { viewport: { width: 280, height: 620 } })
+  const page = await open(browser, code, errors, { viewport: { width: 280, height: 760 } })
   await page.evaluate(async () => {
     localStorage.clear()
     window.x = explore(model.preset(0))
@@ -1720,6 +1722,17 @@ async function oneColumn(browser, code, errors) {
   await scroll(1500)
   await inReach('in the middle of a long list')
   for (const id of ['~changed', '~tags']) await shows(id, 'with this scene open')
+  // A short screen needs the room for controls. Only the open row stays.
+  const stays = () => Promise.all(['~scene', 'World'].map((id) => row(id).evaluate((el) => {
+    const area = el.getRootNode().host.closest('.scroll').getBoundingClientRect(), box = el.getBoundingClientRect()
+    return box.top >= area.top - 1 && box.bottom <= area.bottom + 1
+  })))
+  await scroll(1500)
+  assert.deepEqual(await stays(), [true, true])
+  await page.setViewportSize({ width: 280, height: 700 })
+  await scroll(1500)
+  assert.deepEqual(await stays(), [true, false])
+  await page.setViewportSize({ width: 280, height: 760 })
 
   // A main row takes the place of the open one. What was open in it stays so.
   await click('World')
@@ -1812,7 +1825,12 @@ async function oneColumn(browser, code, errors) {
   assert.equal(await item('World').getAttribute('aria-selected'), 'true')
   await page.evaluate(() => x.addEventListener('resize-explorer', ({ detail }) => { x.narrow = detail }))
   await button.click()
-  await x.getByRole('button', { name: 'Make Explorer wide' }).waitFor()
+  const widen = x.getByRole('button', { name: 'Make Explorer wide' })
+  await widen.waitFor({ state: 'hidden' })
+  await page.setViewportSize({ width: 1023, height: 760 })
+  assert.equal(await widen.isVisible(), false, 'the wide window has one column here, too')
+  await page.setViewportSize({ width: 1024, height: 760 })
+  assert.equal(await widen.isVisible(), true)
   await page.close()
 }
 

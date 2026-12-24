@@ -103,6 +103,7 @@ const { outputFiles } = await build({
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
       export { VideoMonitor } from './src/gpu/video-monitor'
+      export { eventLog } from './src/sim/event-log'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -131,7 +132,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, TourEditor, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, TourEditor, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1624,6 +1625,32 @@ const loud = (name, from) => {
   return tour
 }
 const loudScene = m.sceneJSON({ ...m.preset(8), audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8)
+test('a fault in the sound leaves the picture running and is reported once until the sound is back', () => {
+  const { lab } = controller()
+  const { audio } = lab
+  let now = 20, calls = 0, broken = true
+  const run = (frames) => {
+    for (const end = now + 20 * frames; now < end; now += 20) lab.animate(now)
+  }
+  const faults = () => eventLog.events.reduce((sum, { source, count }) => sum + (source === 'Sound' && count), 0)
+  audio.enabled = true
+  audio.update = () => {
+    calls++
+    if (broken) throw Error('no sound today')
+  }
+  eventLog.clear()
+  // The controller fails the test when the frame loop reports an error.
+  const { time } = lab.sim
+  run(50)
+  assert.ok(lab.sim.time > time + 0.5, `${lab.sim.time - time} s of water`)
+  assert.deepEqual([calls, faults()], [50, 1])
+  broken = false
+  run(5)
+  broken = true
+  run(5)
+  assert.equal(faults(), 2)
+})
+
 function listening({ muted = false, scene = true } = {}) {
   const made = watching()
   const { shell, lab } = made

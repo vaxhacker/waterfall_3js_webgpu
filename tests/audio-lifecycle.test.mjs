@@ -16,16 +16,23 @@ const bundle = await build({
   },
   bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',
 })
-// The event log is an EventTarget, which a bare context does not have.
-const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, Object.assign(scope, { EventTarget }))
+// The event log needs these two, which a bare context does not have.
+const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, Object.assign(scope, { Event, EventTarget }))
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Independently advance device time, display events and the coarse wall timer.
 // Headless Chrome cannot produce an iOS interruption or a frozen output driver.
 function fixture() {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
-  const counts = { refill: 0, suspend: 0, resume: 0, retired: 0 }
-  const timers = new Set(), markers = new Set()
+  const counts = { analysers: 0, refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
+  const timers = new Set(), markers = new Set(), soon = new Set()
+  // The end of the graph. Analysers that hang from it read its last value,
+  // after silence or, where it is stuck, after the same value all along.
+  const output = {
+    value: 0, stuck: false, probes: new Set(),
+    connect(node) { this.probes.add(node) },
+    disconnect(node) { assert.ok(this.probes.delete(node), 'Chrome refuses a second disconnect') },
+  }
   const signal = (target, type) => target.dispatchEvent(new Event(type))
   const state = next => {
     ctx.state = next
@@ -40,11 +47,26 @@ function fixture() {
     timers.add(callback)
     return callback
   }
+  events.setTimeout = (callback, ms) => {
+    assert.equal(ms, 100)
+    soon.add(callback)
+    return callback
+  }
   const poll = () => { for (const callback of timers) callback() }
+  const wait = () => {
+    for (const callback of soon) {
+      soon.delete(callback)
+      callback()
+    }
+  }
   Object.assign(ctx, {
     state: 'running', currentTime: 17, destination: {},
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
+    createAnalyser() {
+      counts.analysers++
+      return { fftSize: 0, getFloatTimeDomainData: (data) => data.fill(output.stuck ? output.value : 0).fill(output.value, -1) }
+    },
     createConstantSource() {
       return {
         offset: { value: 1 },
@@ -60,11 +82,14 @@ function fixture() {
   })
   const { watchPlayback } = load({
     window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
+    clearTimeout: id => soon.delete(id),
   })
-  const stop = watchPlayback({
-    ctx, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
+  const start = () => watchPlayback({
+    ctx, output, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
+    settleBlend: () => counts.settled++,
   })
-  return { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc }
+  const stop = start()
+  return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
 
 test('a pull-only graph retires silent markers on the audio clock, including cancelled stops', () => {
@@ -105,6 +130,54 @@ test('a pull-only graph retires silent markers on the audio clock, including can
   stop()
 })
 
+test('new decks replace a sound that is no longer a number, once it has been seen twice', () => {
+  const { start, ctx, counts, output, soon, hide, poll: check, wait, stop, state } = fixture()
+  const poll = () => {
+    ctx.currentTime += 2
+    check()
+  }
+  poll()
+  assert.equal(soon.size, 0)
+  // The last two are what Firefox's wave shapers make of it.
+  for (const [i, value] of [NaN, Infinity, 0.2345, -0.2345].entries()) {
+    output.value = value
+    output.stuck = i > 1
+    poll()
+    assert.equal(counts.retired, i, 'one reading proves nothing')
+    wait()
+    assert.equal(counts.retired, i + 1)
+    output.value = 0
+    poll()
+    wait()
+    assert.equal(counts.retired, i + 1)
+  }
+  // A sound that rests near zero, and one that only ends on such a value.
+  for (const [value, stuck] of [[0.005, true], [0.2345, false]]) {
+    Object.assign(output, { value, stuck })
+    poll()
+    assert.equal(soon.size, 0)
+  }
+  // It comes and goes, or the page is hidden and could not open new decks.
+  output.value = NaN
+  poll()
+  output.value = 0.5
+  wait()
+  output.value = NaN
+  hide(true)
+  poll()
+  assert.equal(soon.size, 0)
+  hide(false)
+  poll()
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [4, 1, 1])
+  stop()
+  stop()
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [4, 0, 0], 'a muted sound reads nothing')
+  start()()
+  assert.equal(counts.analysers, 1, 'Chrome would keep each new one for good')
+  state('closed')
+  assert.equal(counts.retired, 4)
+})
+
 test('a blocked resume waits for a real lifecycle change and leaves frozen or closed pages alone', async () => {
   const { ctx, counts, timers, markers, state, signal, hide, poll, stop, events, doc } = fixture()
   const allowed = ctx.resume
@@ -140,6 +213,26 @@ test('a blocked resume waits for a real lifecycle change and leaves frozen or cl
   assert.equal(counts.retired, 1)
   assert.equal(counts.resume, 3)
   assert.equal(timers.size + markers.size, 0)
+})
+
+test('sound comes back on focus after a call whose end iOS does not announce', async () => {
+  const { ctx, counts, state, signal, stop, events } = fixture()
+  const allowed = ctx.resume
+  // WebKit keeps this promise open until the sound runs again.
+  ctx.resume = () => { counts.resume++; return new Promise(() => {}) }
+  state('interrupted')
+  signal(events, 'focus')
+  await settle()
+  assert.equal(counts.resume, 1, 'one request while the call lasts')
+  ctx.resume = allowed
+  state('suspended')
+  await settle()
+  assert.equal(counts.resume, 1, 'another app may still be playing')
+  signal(events, 'focus')
+  await settle()
+  assert.equal(counts.resume, 2)
+  assert.equal(ctx.state, 'running')
+  stop()
 })
 
 test('a healthy clock never restarts over 24 hours, a frozen one gets one recovery per stall', async () => {
@@ -193,6 +286,8 @@ test('hidden refill keeps one pending marker and tears down on interruption or d
     assert.equal(marker.connected, false)
   }
   assert.equal(counts.refill, 36002)
+  // A stopped blend is looked at each time, and never while someone watches.
+  assert.equal(counts.settled, 36001)
   state('interrupted')
   assert.equal(markers.size + counts.resume, 0)
   hide(false)

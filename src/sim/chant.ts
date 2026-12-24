@@ -293,7 +293,7 @@ export function createChant(
   function stop() {
     queue.length = 0
     set(master.gain, 0, 0.013)
-    for (const source of running) source.stop(ctx.currentTime + 0.13)
+    for (const source of running) source.stop(ctx.currentTime + nodes.lead + 0.13)
   }
   return { update, schedule, read, reset, stop }
 }

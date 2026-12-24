@@ -5,6 +5,7 @@ import { programBar } from './program-bar.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
 import { checkExplorerMix, checkMixThemes } from './explorer-mix.mjs'
+import { checkExplorerMorph } from './explorer-morph.mjs'
 import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
@@ -44,6 +45,7 @@ export async function checkStudioWindows(page) {
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
   await checkDockedExplorer(page)
   await checkExplorerWindow(page)
+  await checkExplorerMorph(page)
   await checkExplorerMix(page)
   await checkMixThemes(page)
   await checkAchievementsWindow(page)

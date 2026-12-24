@@ -3,7 +3,7 @@ import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
 import { blkholeInsert } from './blkhole'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
-import { atAudioTime, delayBank } from './audio-timing'
+import { afterFade, delayBank } from './audio-timing'
 import { glueInsert, type KeyReader } from './bus-glue'
 import { masterConverter } from './converter'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
@@ -69,7 +69,7 @@ export function insertPath(
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
-  const { gain, set } = nodes
+  const { gain, set, initialize } = nodes
   const keys = deviceKeys(id)
   const aux = isReturn(id)
   const output = gain(0)
@@ -173,13 +173,13 @@ export function insertPath(
     if (direct) {
       const value = +(parallel && processing())
       // Preserve the original short fade on a parallel Glue-only return.
-      if (first || (ctx.currentTime === 0 && tapeOn)) direct.gain.value = value
+      if (first || (ctx.currentTime === 0 && tapeOn)) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
     }
     if (bypass) {
       const value = +(!tapeOn || !ctx.audioWorklet || !!deck?.unavailable ||
         (!parallel && deck?.state === 'loading'))
-      if (first || ctx.currentTime === 0) bypass.gain.value = value
+      if (first || ctx.currentTime === 0) initialize(bypass.gain, value)
       else set(bypass.gain, value, 0.012)
     }
   }
@@ -238,7 +238,7 @@ export function insertPath(
     if (release) {
       cancelRelease?.()
       if (ctx.currentTime === 0) releaseIdle()
-      else cancelRelease = atAudioTime(ctx, ctx.currentTime + 0.22, releaseIdle)
+      else cancelRelease = afterFade(ctx, 0.22, releaseIdle)
     }
     route()
     first = false
