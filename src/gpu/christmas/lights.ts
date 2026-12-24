@@ -76,8 +76,9 @@ export function lampsOf(tree: ChristmasTree, s: Settings): Lamp[] {
  * a tree. `beat` is the clock of the light show. */
 export function treeLampUniforms(s: Settings, trees: readonly ChristmasTree[], beat: number) {
   const mean = meanColor(s, beat), power = .6 * s.xmasGlow * Math.sqrt(s.xmasLights / 380)
-  return trees.flatMap(({ x, y, z, height, radius }) => power > 0
-    ? [x, y + .1 * height, z, height * .72, ...mean.map((c) => c * power * height), .7 * radius] : [0, 0, 0, 0, 0, 0, 0, 0])
+  // Dark trees are in it too: no grass grows up through what lies under them.
+  return trees.flatMap(({ x, y, z, height, radius }) =>
+    [x, y + .1 * height, z, height * .72, ...mean.map((c) => c * power * height), .7 * radius])
 }
 
 export const lights: XmasPart = {

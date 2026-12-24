@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { m } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      export * from './src/sim/christmas'
+      export * from './src/sim/placed-trees'
+      export { validateSettings } from './src/sim/config'
+      export { landOf } from './src/gpu/deer-sites'
+      export { placeTree } from './src/gpu/christmas/monitor'
+      export { habits } from './src/gpu/christmas/shape'
+      export { Planting } from './src/ui/planting'
+      export { inside, openingShots } from './src/ui/opening-view'
+      export * from './src/ui/tinsel-settings'
+      export { treesInView } from './src/ui/trees-in-view'
+      export { otherLocations } from './src/ui/setting-locations'
+    `,
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
+  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+})
+const h = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const scene = (name) => {
+  const s = m.preset(m.presets.findIndex((p) => p.name === name))
+  return { s, terrain: m.landscapes.read(s).terrain }
+}
+const { s: base, terrain } = scene('Golden Hour')
+const planting = (xmasTrees) => new h.Planting({ ...base, xmasTrees }, terrain)
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const one = (tree = {}) => h.writeTrees([{ x: -3.9, z: 1.2, height: 2.4, turn: 0, ...tree }])
+
+test('TINSEL holds every setting of the Christmas trees once', () => {
+  const all = ['xmasTrees', ...Object.keys(h.xmas.controls), ...Object.keys(h.xmasChoices)].sort()
+  assert.deepEqual([...h.tinselKeys].sort(), all)
+  assert.deepEqual(Object.keys(h.otherLocations).filter((key) => h.otherLocations[key].includes('Apps › TINSEL')).sort(), all)
+})
+
+test('every look sets everything, and no two are alike', () => {
+  const looks = Object.entries(h.tinselLooks), choices = Object.keys(h.xmasChoices)
+  assert.deepEqual(looks.map(([name]) => name), ['Town square', 'Grandmother’s parlor', 'Nordic farmhouse', 'Candy shop', 'Silver forest', 'Midnight mass'])
+  for (const [name, look] of looks) {
+    assert.deepEqual(Object.keys(look).sort(), [...h.tinselKeys].sort(), name)
+    const there = h.validateSettings({ ...base, ...look })
+    for (const key of h.tinselKeys) assert.equal(there[key], look[key], `${name}: ${key} is a value the setting can have`)
+    for (const [other, its] of looks) if (other !== name)
+      assert.ok(choices.filter((key) => look[key] !== its[key]).length >= 3, `${name} and ${other} make the same choices`)
+  }
+})
+
+test('every look stands in the opening picture, on a phone held upright and on a computer', () => {
+  // An upright phone opens these on the falls and the pool, with no ground for a tree in sight.
+  const wide = ['Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']
+  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Four Stacks', ...wide]) {
+    const { s, terrain } = scene(at)
+    for (const [name, look] of Object.entries(h.tinselLooks)) {
+      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain) }), { all } = new h.Planting(there, terrain)
+      assert.equal(all.length, h.readTrees(look.xmasTrees).filter(Boolean).length, `${name}: a tree is missing in ${at}`)
+      const [phone, desk] = h.openingShots(there, terrain).map((shot) => all.filter(({ x, y, z, height }) => h.inside(shot, [x, y + .1 * height, z]) && h.inside(shot, [x, y + height, z])).length)
+      assert.ok(desk, `${name}: no whole tree on a computer in ${at}`)
+      if (!wide.includes(at)) assert.ok(phone, `${name}: no whole tree on a phone in ${at}`)
+    }
+  }
+})
+
+test('trees are added beside each other until the scene is full', () => {
+  let text = '', chosen = -1
+  for (let i = 0; i < h.treeLimit; i++) {
+    const added = planting(text).add(i % 2 ? 2 : 3, chosen, i ? undefined : { x: -3.9, z: 1.2 })
+    assert.equal(added.slot, i)
+    ;({ slot: chosen, trees: text } = added)
+    assert.equal(planting(text).count, i + 1, `tree ${i + 1} has a place`)
+  }
+  assert.equal(planting(text).full, true)
+  assert.equal(planting(text).add(2, chosen), undefined)
+  // The place of one that left goes to the next, and the others stay.
+  const without = planting(planting(text).remove(4)), again = without.add(2, 0)
+  assert.equal(without.at(4), undefined)
+  assert.equal(again.slot, 4)
+  assert.equal(without.chosen(4), 0, 'the first one takes over the ring')
+  assert.deepEqual(h.readTrees(again.trees).filter((_, i) => i !== 4), h.readTrees(text).filter((_, i) => i !== 4))
+})
+
+test('a tree goes where the hand puts it, turns on the spot and grows', () => {
+  const start = planting(one()), held = start.hold(0)
+  assert.equal(held.before, one())
+  assert.ok(apart(planting(held.to(4.4, 3.2)).at(0), { x: 4.4, z: 3.2 }) < .8)
+  // Every step counts from the start, so a full turn comes back to where it was.
+  let turned
+  for (let angle = 0; angle <= 360; angle += 15) turned = held.face(held.heading + angle)
+  assert.equal(turned, held.face(held.heading))
+  assert.equal(planting(held.face(90)).heading(0), 90)
+  const far = held.to(900, 900)
+  assert.ok(far === undefined || h.readTrees(far)[0])
+  const tall = start.change(0, { height: 9 })
+  assert.equal(h.readTrees(tall)[0].height, 9)
+  assert.ok(apart(planting(tall).at(0), start.at(0)) < 1.5, 'it grows where it stands')
+  // No tree stands under the falls.
+  const falls = { x: -.7, z: -2 }, there = planting(held.to(falls.x, falls.z))
+  assert.ok(apart(there.at(0), falls) > 1)
+  assert.equal(there.missed(0, falls), falls)
+})
+
+test('the picture keeps the middle of every topper between the two halves of the word', () => {
+  const frame = { topper: .11, foot: .84 }
+  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasTopper of h.xmasToppers) for (const xmasTopperSize of [.5, 1, 2]) for (const shape of [.6, .95]) {
+    const { tip, foot } = h.placeTree({ xmasKind, xmasWidth, xmasTopper, xmasTopperSize }, frame, shape), tall = foot - tip, what = `${xmasKind} ${xmasWidth} ${xmasTopper} ${xmasTopperSize} in ${shape}`
+    assert.ok(tall > .3 && foot <= frame.foot + 1e-9, what)
+    assert.ok(2 * h.habits[xmasKind].wide * xmasWidth * tall <= shape + 1e-9, `${what}: too wide`)
+    assert.ok(tip >= frame.topper - .05 && tip - frame.topper < .16, `${what}: the tip is at ${tip}`)
+  }
+})
+
+test('a slider that does nothing says why', () => {
+  const still = { ...base, xmasLights: 0, xmasBaubles: 0, xmasGarland: 'None', xmasTopper: 'None', routes: {} }
+  for (const key of ['xmasGlow', 'xmasBulb', 'xmasTempo']) assert.match(h.tinselIdle(key, still), /Raise Lights/)
+  for (const key of ['xmasBaubleSize', 'xmasShine']) assert.match(h.tinselIdle(key, still), /Raise Baubles/)
+  assert.match(h.tinselIdle('xmasGarlands', still), /Choose a garland/)
+  for (const key of ['xmasTopperGlow', 'xmasTopperSize']) assert.match(h.tinselIdle(key, still), /Choose a topper/)
+  assert.equal(h.tinselIdle('xmasGlow', { ...still, routes: { xmasLights: 1 } }), undefined)
+  assert.match(h.tinselIdle('xmasTempo', { ...still, xmasLights: 100, xmasLightShow: 'Steady' }), /Steady/)
+  for (const key of h.tinselKeys) assert.equal(h.tinselIdle(key, { ...base, ...h.xmas.defaults, ...h.xmasChoices, routes: {} }), undefined, key)
+})

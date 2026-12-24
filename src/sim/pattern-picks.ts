@@ -20,6 +20,7 @@ export const patternPicks: ReadonlySet<Parameter> = new Set<Parameter>([
   'orbCount', 'orbSatellites', 'orbRibbons', 'orbHalfTurns', 'orbDripSites', 'shardCount', 'soapCount', 'veilFolds',
   'chainLinks', 'burstJets', 'toasters', 'toastSlices', 'roofWorkers', 'checkerTiles',
   'resortLanes', 'resortLamps', 'crtCount', 'crtColumns', 'crtLines',
+  'xmasLights', 'xmasBaubles', 'xmasFigures', 'xmasGarlands', 'xmasGifts',
   'vrTowers', 'vrFloors', 'vrShips', 'vrSkyBands', 'vrQuant', 'neonTeeth', 'neonRows', 'neonCuts',
   // Patterns of light and in the picture
   'tunnelDepth', 'tunnelSides', 'ribbonBands', 'whirlArms', 'codeRows', 'codeLayers', 'saverPetals',
