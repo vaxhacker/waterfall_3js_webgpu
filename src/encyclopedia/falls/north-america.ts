@@ -1492,7 +1492,7 @@ const saintAnthony: Fall = {
     {
       title: 'How long was left?',
       text: [
-        'The sheet of limestone had less than 1,000 ft to go, or 305 m. At 1.24 m a year, which is 13.7 km in 11,000 years, that is 245 years. At the 3.5 ft a year that the county’s own atlas gives, it is 285. After that the lip would have stood in loose sand and gravel, and the falls would have ended as a rapid. The tunnel nearly saved them the wait.',
+        'The sheet of limestone had less than 1,000 ft to go, or 305 m. At 1.24 m a year, which is 13.7 km in 11,000 years, that is 245 years. At the 3.5 ft a year that the county’s own atlas gives, it is 285. After that there was only soft rock, and the falls would have ended. The tunnel nearly saved them the wait.',
       ],
     },
     {
@@ -1519,8 +1519,10 @@ const saintAnthony: Fall = {
     { title: 'Using St. Anthony Falls to date the end of the ice age', publisher: 'Science Education Resource Center, Carleton College', url: 'https://serc.carleton.edu/vignettes/collection/25473.html' },
     { title: 'The cutoff wall: St. Anthony Falls’ hidden hazard', publisher: 'Minnesota House of Representatives', url: 'https://www.house.mn.gov/comm/docs/t39uQU4udkCi8ijCnlhxZw.pdf' },
     { title: 'Timeline of the riverfront', publisher: 'Minnesota Historical Society', url: 'https://www.mnhs.org/millcity/learn/history/timeline' },
+    { title: 'Minneapolis is ruined! The tunnel disaster of 1869', publisher: 'Historyapolis Project', url: 'https://historyapolis.com/2016/02/22/minneapolis-is-ruined-the-tunnel-disaster-of-1869/index.html' },
     { title: 'The fragile geology of St. Anthony Falls', publisher: 'Minnesota Reformer, on Patch', url: 'https://patch.com/minnesota/minneapolis/fragile-geology-st-anthony-falls-imperiled' },
     { title: 'Federal land in Minneapolis expected to transfer to Dakota-led organization (2025)', publisher: 'MPR News', url: 'https://www.mprnews.org/story/2025/04/15/federal-land-in-minneapolis-expected-to-transfer-to-dakotaled-organization-next-year' },
+    { title: 'Annual mean flow, gauge 05288500, Mississippi River near Anoka', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=05288500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
   ],
 }
 
@@ -1591,14 +1593,14 @@ const kettleFalls: Fall = {
   id: 'kettle-falls',
   title: 'Kettle Falls',
   subject: 'falls',
-  summary: 'A great salmon fishery of the upper Columbia, under a reservoir since 1940.',
+  summary: 'A great salmon fishery of the upper Columbia, under a reservoir since 1941.',
   place: 'Washington, United States',
   region: 'north-america',
   at: [48.639, -118.109],
   river: 'Columbia River',
   height: 15,
   flow: 2800,
-  notes: { height: 'Nearly 50 ft in all, in several steps, before 1940.', flow: 'The yearly mean of 87 years at the gauge on the Canadian border, upstream.' },
+  notes: { height: 'Nearly 50 ft in all, in several steps, before the dam.', flow: 'The yearly mean of 87 years at the gauge on the Canadian border, upstream.' },
   kind: 'Drowned cascades',
   rock: 'Quartzite',
   names: 'Shonitkwu, “noisy waters”. La Chaudière',
@@ -1621,7 +1623,7 @@ const kettleFalls: Fall = {
     {
       title: 'The Ceremony of Tears',
       text: [
-        'The fish were going long before the dam. Canneries near the mouth of the river, 55 of them by 1886, took more than the run could stand. In 1929 the catch at the falls was 1,333 for the season. Then Grand Coulee closed the river 160 km downstream, without a ladder. In June 1940 the tribes called people together at Kettle Falls for three days to say goodbye. Six chiefs spoke, through a loudspeaker. A senator told them that the electricity would be a great benefit. Within a year the falls were 27 m under Lake Roosevelt.',
+        'The fish were going long before the dam. Canneries near the mouth of the river, 55 of them by 1886, took more than the run could stand. In 1929 the catch at the falls was 1,333 for the season. Then Grand Coulee Dam closed the river downstream. No fish ladder in the world was high enough for it. In June 1940 the tribes called people together at Kettle Falls for three days to say goodbye. Six chiefs spoke, through a loudspeaker. A senator who had long backed the dam spoke of tanks, airplanes and Hitler. The falls went under on 5 July 1941, by one account, and lie some 27 m deep in Lake Roosevelt. Until 1946 salmon still turned up at the foot of the dam.',
         'In August 2019 the Colville Tribes let salmon go above Grand Coulee, the first there in about eighty years. In 2020 they released 100 in the Sanpoil River and found 36 nests that fall. When the reservoir is drawn down very far in spring, the tallest rocks of Kettle Falls come up for a few days.',
       ],
     },
@@ -1637,7 +1639,7 @@ const kettleFalls: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Flood Stage](scene:Flood Stage) has the weight of a big river in June. In the [river](app:river) app you can bring the level up over the rocks. [Celilo Falls](celilo), downstream, went the same way 17 years later.',
+        '[Flood Stage](scene:Flood Stage) has the weight of a big river in June. In the [river](app:river) app you can bring the level up over the rocks. [Celilo Falls](celilo), downstream, went the same way in 1957.',
       ],
     },
   ],
@@ -1650,6 +1652,7 @@ const kettleFalls: Fall = {
     { title: 'Salmon spawn in the upper Columbia after an 80-year hiatus (2020)', publisher: 'Cascade PBS', url: 'https://www.cascadepbs.org/environment/2020/12/salmon-spawn-upper-columbia-after-80-year-hiatus/' },
     { title: 'Tribes release salmon above Grand Coulee Dam (2019)', publisher: 'Spokane Public Radio', url: 'https://www.spokanepublicradio.org/regional-news/2019-08-15/tribes-release-salmon-above-grand-coulee-dam' },
     { title: 'Evaluation of fish migration in the Sultan canyon, with leaping speeds (2006)', publisher: 'Snohomish County Public Utility District', url: 'https://www.snopud.com/wp-content/uploads/2021/08/EvalMigration_070106.pdf' },
+    { title: 'Annual mean flow, gauge 12399500, Columbia River at the international boundary', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=12399500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
   ],
 }
 
@@ -1686,8 +1689,8 @@ const willamette: Fall = {
     {
       title: 'Fourteen miles of wire',
       text: [
-        'Locks opened on the west bank in 1873, so that boats could get by. In 1889 a company sent direct current from a powerhouse at the falls to the streetlights of Portland, 14 miles or 23 km away. It was the first long line in the country. A year later the company did it again with alternating current.',
-        'The paper mills came in the same years, one on each side in the end, and between them they shut the public out.',
+        'Locks opened on the west bank in 1873, so that boats could get by. In 1889 a company sent direct current from a powerhouse at the falls to Portland, 14 miles or 23 km away. It was the first long line in the country. A year later the company did it again with alternating current.',
+        'The east bank had had a paper mill since 1866. The west bank got its own in that same 1889, and between them they shut the public out.',
       ],
     },
     {
@@ -1722,6 +1725,8 @@ const willamette: Fall = {
     { title: 'Oregon City Falls A-C generator, 1889', publisher: 'Oregon Historical Society', url: 'https://www.oregonhistoryproject.org/articles/historical-records/oregon-city-falls-a-c-generator-1889/' },
     { title: 'Tribe’s historical claims to managing the Willamette Falls fishery (2018)', publisher: 'Smoke Signals, Confederated Tribes of Grand Ronde', url: 'https://www.smokesignals.org/articles/2018/12/13/beckham-report-bolsters-tribes-historical-claims-to-managing-willamette-falls-fishery/' },
     { title: 'Basalt', publisher: 'Oregon Cultural Heritage Commission', url: 'https://ochcom.org/wp-content/uploads/2026/01/Basalt-Rubin.pdf' },
+    { title: 'Annual mean flow, gauge 14191000, Willamette River at Salem', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=14191000&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
+    { title: 'Annual mean flow, gauge 14211720, Willamette River at Portland', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=14211720&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
   ],
 }
 
@@ -1752,14 +1757,14 @@ const passaic: Fall = {
     {
       title: 'A river with the wrong valley',
       text: [
-        'The rock is lava that came up when Africa and America began to part, some 200 million years ago. Later the layers were bent, and the hard edges stand up as the Watchung ridges. In the ice age a lake filled the country behind them. When the ice let go, about 13,000 years ago, the water ran out over the ridge at this spot and found a crack more than 20 m deep in the basalt.',
+        'The rock is lava that came up when Africa and America began to part, some 200 million years ago. The softer rock around it has worn away, and it stands up as the Watchung ridges. In the ice age a lake filled the country behind them. When the ice let go, about 13,000 years ago, the water ran out over the ridge at this spot and found a crack more than 20 m deep in the basalt.',
         'It still falls into the side of that crack, turns hard and runs out at the end. A footbridge crosses the crack in front of the falls. Now and then a block falls off. Apart from that the falls have hardly changed since they began. Compare [Niagara](niagara), which has gone 11 km in the same time.',
       ],
     },
     {
       title: '“Some things can be done as well as others”',
       text: [
-        'On 30 September 1827 a covered bridge was being pulled across the chasm, and the whole town had come to look. A roller fell into the water and the bridge hung halfway. Sam Patch, a cotton spinner who had worked in mills since the age of seven, stepped out of the crowd at the edge, jumped some 20 m, and swam back with the rope. The bridge led to a pleasure garden that its owner had made of the woods by the falls, which had been everybody’s, and one historian thinks that this was the point. Others think that Patch had simply seen a crowd.',
+        'On 30 September 1827 a covered bridge was being pulled across the chasm, and a crowd had come to look. A roller fell into the water and the bridge hung halfway. Sam Patch, a cotton spinner who had worked in mills since the age of seven, had dodged the constables. Patch jumped, some 20 m, and swam back with the rope. The bridge led to a pleasure garden that its owner had made of the woods by the falls, which had been everybody’s, and one historian thinks that this was the point. What Patch used to say is the line above.',
         'He did it here at least twice more, moved on to Niagara in October 1829, and died on 13 November of that year at the falls of the Genesee in Rochester. He has been called the first American to make a living that way.',
       ],
     },
@@ -1797,7 +1802,7 @@ const passaic: Fall = {
     { title: 'Sam Patch (Rochester History, 1991)', publisher: 'Rochester Public Library', url: 'https://www.libraryweb.org/~rochhist/v53_1991/v53i3.pdf' },
     { title: 'The wonderful leaps of Sam Patch', publisher: 'American Heritage', url: 'https://www.americanheritage.com/wonderful-leaps-sam-patch?issue=51980' },
     { title: 'Paterson’s Great Falls', publisher: 'Untapped New York', url: 'https://www.untappedcities.com/patersons-great-falls/' },
-    { title: 'Gauge 01389500, Passaic River at Little Falls', publisher: 'United States Geological Survey', url: 'https://waterdata.usgs.gov/monitoring-location/USGS-01389500/' },
+    { title: 'Annual mean flow, gauge 01389500, Passaic River at Little Falls', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=01389500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
   ],
 }
 
@@ -1820,13 +1825,13 @@ const greatFallsMissouri: Fall = {
       title: 'The right river',
       text: [
         'In June 1805 the Missouri split in two, and Meriwether Lewis and William Clark had to choose. All their men thought it was the north fork. But the Hidatsa had told them in the winter that the true Missouri had a great waterfall in it. On 13 June Lewis, walking ahead across the plain, heard falling water and then saw spray “like a collumn of smoke”. He had the right river, and sat down to describe what he called “the grandest sight I ever beheld”. Then he found that words would not do, and wished that he were a painter.',
-        'The next morning he went to see how long the rapids lasted. He found a second fall of 19 ft, then a third of nearly 50, straight as a ruler from bank to bank, then a small one, then a fifth of 26 with an eagle’s nest on an island below it. He had met five falls in about 16 km. The eagle got one of them, Black Eagle Falls, named after it.',
+        'The next morning he went to see how long the rapids lasted. He found a second fall of 19 ft, then a third of nearly 50, with an edge “as regular and streight as if formed by art”, then a small one, then a fifth of 26 with an eagle’s nest on an island below it. He had met five falls in about 16 km. The last is called Black Eagle Falls, after the bird.',
       ],
     },
     {
       title: 'Half a mile',
       text: [
-        'The Hidatsa were also understood to have said that the way around was half a mile. It was 18, through ravines and over prickly pear, with everything they owned, in moccasins with double soles. It took about a month. The Blackfeet, the Shoshone and others came to the falls often, but in those weeks there was nobody to ask or to hire. At the upper camp there were grizzlies, which were animals of the plains then and ate the buffalo that the river washed up.',
+        'The Hidatsa were also understood to have said that the way around was half a mile. It was 18, through ravines and over prickly pear, with the canoes on homemade carts and double soles on the moccasins. It took about a month. The Blackfeet, the Shoshone and others came to the falls often, but in those weeks there was nobody to ask or to hire. At the upper camp there were grizzlies, which were animals of the plains then and ate the buffalo that the river washed up.',
       ],
     },
     {
@@ -1868,6 +1873,7 @@ const greatFallsMissouri: Fall = {
     { title: 'Montana’s greatest wonder: the Missouri River', publisher: 'University of Montana', url: 'https://www.umt.edu/this-is-montana/columns/stories/mgw-missouri-3of5.php' },
     { title: 'Great Falls, Montana', publisher: 'Encyclopedia of the Great Plains, University of Nebraska', url: 'https://plainshumanities.unl.edu/encyclopedia/doc/egp.ct.026.html' },
     { title: 'Black Eagle', publisher: 'NorthWestern Energy', url: 'https://northwesternenergy.com/black-eagle' },
+    { title: 'Annual mean flow, gauge 06090300, Missouri River near Great Falls', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=06090300&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
   ],
 }
 
@@ -1890,20 +1896,20 @@ const burney: Fall = {
       title: 'The second waterfall',
       text: [
         'In August you can walk up the bed of Burney Creek with dry feet. A little over a kilometer above the falls the first water comes up between the stones, and by the time it reaches the edge it is a river. Two white falls go over the lip. Between and beside them, halfway down the cliff, many small ones come straight out of the rock.',
-        'A sheet of [basalt](basalt-columns) forms the lip, 3 to 37 m thick, and full of cracks from its cooling and from earthquakes since. Rain and snowmelt sink into it as into a sponge. Below it lies older lava whose cracks have silted up with clay. The water cannot go down any farther, so it goes sideways, until the cliff cuts it off.',
+        'A sheet of [basalt](basalt-columns) forms the lip. It is 200,000 years old, 3 to 37 m thick, and full of cracks from its cooling and from earthquakes since. Rain and snowmelt sink into it as into a sponge. Below it lies older lava whose cracks have silted up with clay. The water cannot go down any farther, so it goes sideways, until the cliff cuts it off.',
       ],
     },
     {
       title: 'Always cold',
       text: [
         'Water that has spent a long time underground forgets the season. It comes out at 6 to 9 °C, in July as in January. On a hot day the gorge is a cool room with a wind in it. In winter, when the air is far below freezing, the springs keep running and small icicles grow over the cliff around them.',
-        'The black swift needs exactly this. It nests on the wall among the moss, behind and between the falls, in a nest made of moss, and goes in and out through the water. Rainbow trout and otters use the pool, which is about 7 m deep. Douglas firs, which want more water than the lava plain has to give, grow large at the bottom.',
+        'The black swift comes for the wall. It builds its nest there of moss and lichen, and darts in and out of the falls with insects for its young. Rainbow trout and otters use the pool, which is about 7 m deep. Douglas firs, which want more water than the lava plain has to give, grow large at the bottom.',
       ],
     },
     {
       title: 'Soft white rock',
       text: [
-        'The falls are walking upstream like most falls. The layers below the basalt are weaker, the water digs them out and the lip breaks off in blocks. It has left a gorge 2 km long. One of the soft layers is a chalky white. It is diatomite, the shells of algae, billions of them, from a lake that was here more than a million years ago.',
+        'The falls are walking upstream like most falls. The layers below the basalt are weaker, the water digs them out and the lip breaks off in blocks. It has left a gorge 2 km long. One of the soft layers is a chalky white. It is diatomite, the shells of tiny algae from a very large lake that once filled the region.',
       ],
     },
     {
@@ -1965,13 +1971,13 @@ const hierveElAgua: Fall = {
       title: 'Canals that turned to stone',
       text: [
         'Under the crust there are walls. People settled here between 300 and 100 BC, by the latest study, and later led the springs down the slope in narrow canals to rows of small terraces. The lime settled in the canals too, and the whole work turned to stone.',
-        'In 1967 the archaeologist James Neely explained it as one of the oldest irrigated fields in Mexico. In 1987 three others looked at the chemistry of the water and said that these had been salt pans. Another replied in the same journal. In 2016 Fabio Flores Granados of the national university, who had dug there too, believed neither. The terraces are a meter or two wide, no farm tool was ever found on them, the soil is too salty for corn, and there were offerings by the springs. In this reading the people of the place had built a sacred mountain of water.',
+        'In 1967 the archaeologist James Neely explained it as one of the oldest irrigated fields in Mexico. In 1987 three others looked at the chemistry of the water and said that these had been salt pans. Another replied in the same journal. In 2016 Fabio Flores Granados of the national university, who had dug there too, believed neither. The terraces are a meter or two wide, no farm tool was ever found on them, the soil is salty, and there are signs of offerings by the springs. In this reading the people of the place had built a sacred mountain of water.',
       ],
     },
     {
       title: 'Whose water?',
       text: [
-        'The springs belong to people who argue. San Isidro Roaguía, the village beside them, built pools and huts and lives on the visitors. San Lorenzo Albarradas, the town it belongs to, says that the land and the income are its own. The site was closed for that in 2005, and again in March 2021, when the town announced that it was for good. In October of that year the village opened it, for 200 people a day. Ask before you drive.',
+        'Two communities claim these springs. San Isidro Roaguía, the village beside them, built pools and huts and lives on the visitors. San Lorenzo Albarradas, the town it belongs to, says that the land and the income are its own. The site was closed for that in 2005, and again in March 2021, when the town announced that it was for good. In October of that year the village opened it, for 200 people a day. Ask before you drive.',
       ],
     },
   ],
