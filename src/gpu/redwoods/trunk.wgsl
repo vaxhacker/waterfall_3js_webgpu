@@ -157,6 +157,27 @@ fn redCords(t:RedTree,around:f32,h:f32,soft:f32)->f32{
   let two=abs(noise(p.yx*3.7+vec2f(-.17,.29)*h+seed*93.+40.)-.5)/1.5+.035*smoothstep(.45,.75,noise(p+.11*h+seed*51.));
   return 1.-exp(-min(one,two)/soft);
 }
+// The same in x, and in yz how it rises for each metre around and up: only the
+// fold that is nearest counts. step_ is how far to look, wind how the bearing
+// turns for each metre up, r the radius here.
+fn redCordRise(t:RedTree,around:f32,h:f32,soft:f32,step_:vec2f,wind:f32,r:f32)->vec3f{
+  let R=t.foot.w;
+  let seed=t.own.x;
+  let p=vec2f(cos(around),sin(around))*R;
+  let one=noise(p*2.3+vec2f(.21,.13)*h+seed*171.)-.5;
+  let two=noise(p.yx*3.7+vec2f(-.17,.29)*h+seed*93.+40.)-.5;
+  let near=vec2f(abs(one)/.95,abs(two)/1.5+.035*smoothstep(.45,.75,noise(p+.11*h+seed*51.)));
+  let a=around+step_.x/r;
+  let b=around+wind*step_.y;
+  let q=vec2f(cos(a),sin(a))*R;
+  let o=vec2f(cos(b),sin(b))*R;
+  let up=h+step_.y;
+  var rise:vec2f;
+  if(near.x<near.y){rise=(vec2f(noise(q*2.3+vec2f(.21,.13)*h+seed*171.),noise(o*2.3+vec2f(.21,.13)*up+seed*171.))-.5-one)*sign(one)/.95;}
+  else{rise=(vec2f(noise(q.yx*3.7+vec2f(-.17,.29)*h+seed*93.+40.),noise(o.yx*3.7+vec2f(-.17,.29)*up+seed*93.+40.))-.5-two)*sign(two)/1.5;}
+  let deep=exp(-min(near.x,near.y)/soft);
+  return vec3f(1.-deep,deep/soft*rise/step_);
+}
 fn redWinding(w:RedWrap)->f32{return 2.*PI*w.uv.x/w.tiles;}
 // Metres of a cord above its folds, and how much of it corners this far apart can carry.
 const RED_CORD=.55;
@@ -277,8 +298,8 @@ fn redFurrowSun(w:RedWrap,layer:i32,bark:RedBark,toward:vec3f,relief:f32,around:
   let run=vec2f(lean.x*w.tiles*around+lean.y*w.along.x,lean.y*w.along.y);
   let top=max(.05,1.02-height);
   var open=1.;
-  for(var i=1;i<=7;i++){
-    let rise=top*f32(i*i)/49.;
+  for(var i=1;i<=5;i++){
+    let rise=top*f32(i*i)/25.;
     let there=textureSampleLevel(redBark,redSampler,w.uv+run*rise,layer,lod+.8).x;
     // No edge of the shade is sharper than a pixel.
     open=min(open,1.-saturate((there-height-rise)*(4.+.30/(rise+16.*pixel))));
@@ -364,7 +385,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let texels=f32(textureDimensions(redBark).x);
   // From afar the ridges no longer decide where one wrap ends and the next begins,
   // and then most places need only one of them.
-  let close=select(1.-smoothstep(.012,.030,slim),0.,plain);
+  let close=select(1.-smoothstep(.008,.018,slim),0.,plain);
   var share=vec2f(1.);
   if(close<=0.){
     let second=redSecond(t,a,h,q.shape.r/bare,0.);
@@ -395,7 +416,8 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
     // The mean height around, or of the pixel if that is more.
     let hand=textureSampleLevel(redBark,redSampler,w.uv,k,max(log2(texels/24.),lod[k]+1.2)).x;
     var finger=mix(c.x,hand,.35);
-    if(!plain){finger=textureSampleLevel(redBark,redSampler,w.uv,k,max(log2(texels/192.),lod[k]+.6)).x;}
+    let far=smoothstep(.007,.012,slim);
+    if(!plain&&far<1.){finger=mix(textureSampleLevel(redBark,redSampler,w.uv,k,max(log2(texels/192.),lod[k]+.6)).x,finger,far);}
     // The slopes are baked for a tile that lies flat. Here it is bent and stretched.
     let rise=(c.yz-.5)*RED_SLOPE*RED_TILE*relief/RED_DEPTH;
     read[k]=RedBark(c.x,c.x-hand,c.x-finger,c.w,vec2f(rise.x*w.tiles*around,rise.x*w.along.x+rise.y*w.along.y));
@@ -432,10 +454,14 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let winding=redWinding(wraps[0]);
   let soft=.07+.8*slim;
   let wind=2.*PI*wraps[0].along.x/wraps[0].tiles;
-  let cord=redCords(t,winding,h,soft);
-  let step_=vec2f(max(.02,slim),max(.08,pixel));
   let deep=relief*redCorded(t)*.07/soft;
-  if(!plain){slope+=deep*vec2f(redCords(t,winding+step_.x/q.shape.r,h,soft)-cord,redCords(t,winding+wind*step_.y,h+step_.y,soft)-cord)/step_;}
+  var cord=0.;
+  if(plain){cord=redCords(t,winding,h,soft);}
+  else{
+    let rise=redCordRise(t,winding,h,soft,vec2f(max(.02,slim),max(.08,pixel)),wind,q.shape.r);
+    cord=rise.x;
+    slope+=deep*rise.yz;
+  }
   // The straps beside a fold reach into it, so that its edge is torn.
   let fold=mix(1.,saturate(cord+.75*(height-.60)),min(1.,deep/.05));
 
@@ -519,7 +545,9 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let amount=red.bark.z*mix(.12,.75,low)*mix(1.,.45,sequoia);
   var moss=0.;
   var thin=0.;
-  if(amount*damp*laid>.02){
+  // The best place it could find here, against what patchHold asks for.
+  let best=.46+.95*(.12+.55*saturate(.08+.72*damp*mix(.5,1.,low)-1.2*clamp(hollow,-.25,.12)+.95)+.35*shaded+.25*smoothstep(-.35,.75,q.n.y));
+  if(amount*damp*laid>.02&&best>mix(1.55,-.12,sqrt(saturate(amount)))){
     // It holds on to the straps, so it runs up and down with them.
     let tufts=.6*noise(vec2f(winding*t.foot.w*11.,h*1.6)+t.own.x*40.)+.4*noise(vec2f(winding*t.foot.w*34.,h*6.)+t.own.x*80.);
     // It thins out into single tufts, and lodges in cracks and on ledges.
@@ -568,7 +596,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
 
   let toward=vec3f(dot(g.sun.xyz,q.around),dot(g.sun.xyz,q.up),dot(g.sun.xyz,q.n));
   // Where a trunk throws its shade there is no sun to hold out of the furrows.
-  var dim=select(smoothstep(.018,.040,slim),1.,plain);
+  var dim=select(smoothstep(.011,.026,slim),1.,plain);
   if(toward.z>.02&&dim<1.&&redFarShade(q.p+q.n*.4)<=0.){dim=1.;}
   let furrow=mix(mix(1.,redFurrowSun(main,k,read[k],toward,relief,around,lod[k],slim,dim),laid),1.,.6*moss);
   // Even the bottom of a furrow has a little light from the walls beside it.
@@ -635,17 +663,19 @@ struct RedLooseOut {
   // Thinner than a pixel, fewer are left and those are drawn a pixel wide.
   let pixel=patch_.size.z*distance(redAxis(t,m,h)+out*t.foot.w*redTaper(t,h),eye);
   if(real<pixel*(.25+.75*c5)){return gone;}
-  let s=redSurface(t,a,h);
   let grain=redGrain(t,a,h);
   let winding=redWinding(grain.wraps[0]);
-  if(s.shape.burnt>.05||grain.burl>.05||redScar(t,winding,h).x>-.02){return gone;}
+  if(grain.burl>.05||redScar(t,winding,h).x>-.02){return gone;}
   // Fibres hang at the edges of the furrows, strips and slabs on the ridges.
-  let bark=redBarkHeight(t,grain,a,h,s.shape.r,.004);
-  let by=a+.018/s.shape.r;
-  let edge=abs(bark-redBarkHeight(t,redGrain(t,by,h),by,h,s.shape.r,.004));
+  let shape=redShape(t,a,h);
+  if(shape.burnt>.05){return gone;}
+  let bark=redBarkHeight(t,grain,a,h,shape.r,.004);
+  let by=a+.018/shape.r;
+  let edge=abs(bark-redBarkHeight(t,redGrain(t,by,h),by,h,shape.r,.004));
   let smooth_=edge<.05+.05*c5+.04*slab;
   let low=bark<mix(.52,.56,slab);
   if(select(low||(edge>.16),smooth_,fibre>.5)){return gone;}
+  let s=redSurface(t,a,h);
   // Where moss lies thick it covers them.
   let above=redUp(t,a,h);
   let moss=red.bark.z*exp(-max(0.,above)/(1.5*t.foot.w))*redDamp(s.p,s.n,above,1.1*t.foot.w);
