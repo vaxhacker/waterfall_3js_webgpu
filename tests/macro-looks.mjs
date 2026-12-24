@@ -329,10 +329,11 @@ async function everyTheme(page, rack) {
       return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
     }
     // The solid colours behind a node: a fill, the stops of a gradient or the
-    // pixels of a picture. Clear glass has none, and shows the scene.
+    // pixels of a picture. A window's paper may let a trace of the scene through.
+    // Clear glass has none of these, and the page behind it stands for the scene.
     const grounds = (node) => {
       const box = node.getBoundingClientRect()
-      for (let at = node; at; at = at.assignedSlot ?? at.parentElement ?? at.getRootNode().host) {
+      for (let at = node; at && at !== document.body; at = at.assignedSlot ?? at.parentElement ?? at.getRootNode().host) {
         const { backgroundImage, backgroundColor } = getComputedStyle(at)
         const picture = at.localName === 'panel-surface' && at.shadowRoot.querySelector('canvas')
         if (picture) {
@@ -342,7 +343,7 @@ async function everyTheme(page, rack) {
           for (let i = 0; i < data.length; i += 4) shades.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2])
           return [...shades].map((shade) => [shade >> 16, shade >> 8 & 255, shade & 255])
         }
-        const solid = [...backgroundImage.match(/(?:rgba?|hsla?|color)\([^()]*\)/g) ?? [], backgroundColor].map(pixel).filter((colour) => colour[3] === 255)
+        const solid = [...backgroundImage.match(/(?:rgba?|hsla?|color)\([^()]*\)/g) ?? [], backgroundColor].map(pixel).filter((colour) => colour[3] > 229)
         if (solid.length) return solid.map((colour) => colour.slice(0, 3))
       }
       return []
