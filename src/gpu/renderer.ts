@@ -1442,7 +1442,7 @@ export class Renderer {
     }
     const spheres = this.spheres
     let uniformLength = 0
-    let photoOffset = 0
+    let photoOffset = 0, mistOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
@@ -1980,6 +1980,9 @@ export class Renderer {
       photoOffset = values.length - 12
       const phases = phaseUniforms(s)
       const real = realFallsUniforms(s)
+      // Shed mist and rising plume, the third and fourth of these. Counted from
+      // the front, because more numbers are appended behind them.
+      mistOffset = values.length + phases.length + 2
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
@@ -2333,7 +2336,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView, world: (pass, vp) => {
       const projected = this.field.project(s, vp, false)
       this.field.draw(pass, scanned, s.foliage, projected)
       if (this.stones?.any) {
