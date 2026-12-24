@@ -56,7 +56,7 @@ struct DeerStrand {
   @location(1) normal:vec3f,
   @location(2) flow:vec3f,
   @location(3) paint:vec3f,
-  @location(4) along:vec3f, // from root to tip, open sky, 1 on a thin ear
+  @location(4) along:vec2f, // from root to tip, open sky and 2 more on a thin ear
 }
 
 fn deerSpin(v:vec3f,axis:vec3f,angle:f32)->vec3f{
@@ -333,16 +333,17 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let at=warp(p+blade*edge*width);
   // Dark roots and light tips would glitter once a hair is only a few pixels long.
   let crisp=1.-.8*smoothstep(.0003,.0009,grain);
-  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec3f(t,f32(v.kind.z)/255.,select(0.,1.,v.kind.x==1u)));
+  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec2f(t,f32(v.kind.z)/255.+select(0.,2.,v.kind.x==1u)));
 }
 @fragment fn deerHairFS(v:DeerStrand)->ZonePixel{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let n=normalize(v.normal);
   let t=normalize(v.flow);
   let paint=v.paint;
-  let open=v.along.y;
+  let ear=step(1.5,v.along.y);
+  let open=v.along.y-2.*ear;
   // Light from behind runs through the tips and draws a bright edge.
   let rim=pow(1.-sat(dot(n,view)),3.)*v.along.x;
-  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*v.along.z)+deerGloss(t,n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.6,1.1,v.along.x)*open;
+  let color=deerLight(v.p,n,view,paint,.6,open,.35,paint*.35*rim+vec3f(.17,.085,.055)*ear)+deerGloss(t,n,view,paint)*shadow(v.p+g.sun.xyz*.03)*mix(.6,1.1,v.along.x)*open;
   return gradeSample(vec4f(atmospheric(v.p,color),41.),Z_PROPS,v.p.y,0.,0.,v.pos.xy);
 }
