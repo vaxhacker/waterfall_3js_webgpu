@@ -16,11 +16,11 @@ fn deerAntler(s:DeerSpot)->DeerPaint{
   let q2=q*vec2f(2.3,2.1)+5.;
   let furrow=noise(q)+.5*noise(q2);
   let slope=(noise(q+vec2f(.05,0.))+.5*noise(q2+vec2f(.115,0.))-furrow)/.05;
-  let pearl=deerPebble(vec2f(around,along)*3.4+vec2f(furrow*.6,0.));
+  let pearl=deerPebble(vec3f(around*3.4+furrow*.6,along*3.4,.5));
   let rough=(1.-smoothstep(10.,34.,along))*bone;
   let n=normalize(s.n+near*(across*(slope*.34*bone-pearl.x*.55*rough)-grain*pearl.y*.55*rough));
   // Sap and bark stain the hollows. Rubbing leaves the high parts and the tips pale.
-  let high=clamp(furrow*.75-.1+.35*rough*(1.-pearl.z),0.,1.);
+  let high=clamp(furrow*.75-.1+.35*rough*(1.-pearl.w),0.,1.);
   var color=mix(vec3f(.085,.050,.028),vec3f(.30,.205,.125),mix(.45,high,near));
   color=mix(color,vec3f(.66,.56,.42),tip*tip);
   let rim=velvet*pow(1.-sat(dot(s.n,s.view)),2.);
