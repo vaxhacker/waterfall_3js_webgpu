@@ -79,9 +79,11 @@ export function createVoiceRack(
       lastTime = sceneTime
       paused = false
       for (const voice of everyone) {
+        const before = voice.taken
         voice.update(s, sceneTime, scene)
-        if (voice.taken) live.add(voice)
-        else live.delete(voice)
+        if (voice.taken === before) continue
+        if (before) live.delete(voice)
+        else live.add(voice)
       }
     },
     pulse(s: AudioDesign, step: number, when: number, duration: number) {

@@ -46,14 +46,16 @@ export function seating(ctx: BaseAudioContext) {
     }
 
     function comeOrGo(guest: Guest, s: SoundScene) {
+      const heard = isHeard(s, guest)
+      if (!heard && !part) return // most seats, in most frames
       const now = ctx.currentTime
-      if (isHeard(s, guest)) {
+      if (heard) {
         heardAt = now
         quietSince = Infinity
         part ??= guard.build(id, () => guest.build(s))
         return
       }
-      if (!part || !guest.leaves) return
+      if (!guest.leaves) return
       // A busy frame can itself take half a second. Count from the frame in
       // which the part gets its first fade.
       quietSince = Math.min(quietSince, now)
@@ -70,10 +72,10 @@ export function seating(ctx: BaseAudioContext) {
         })
       },
       pulse(s: AudioDesign, step: number, when: number, duration: number) {
-        guard.run(id, () => part?.pulse?.(s, step, when, duration))
+        if (part) guard.run(id, () => part?.pulse?.(s, step, when, duration))
       },
       schedule(s: AudioDesign, now: number, horizon: number) {
-        guard.run(id, () => part?.schedule?.(s, now, horizon))
+        if (part) guard.run(id, () => part?.schedule?.(s, now, horizon))
       },
       play(note: number, velocity: number) {
         guard.run(id, () => part?.play?.(note, velocity))
