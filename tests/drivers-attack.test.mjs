@@ -175,3 +175,49 @@ test('an edited rock is built first, and then the next one again if that lost it
     assert.deepEqual(asked.filter((mist) => order.includes(mist)), order, 'and neither is built twice')
   }
 })
+
+// Found in 428ef782: it stays at 52 when the tour ends and at 38 when it is stopped. On main the first step of
+// the glide ends the tour, and the glide goes on to 90.
+test('a glide that starts during a tour reaches its end, also if the tour ends before it', { todo: 'it stops with the tour' }, () => {
+  for (const stop of [false, true]) {
+    const app = launch(m, { tour: trial(m, { hold: stop ? 100 : 1, loop: false, scenes: [0, 1] }) })
+    app.run(0.3)
+    app.shell.glides.start(new Map([['mist', { to: 90, seconds: 12 }]]))
+    app.run(4)
+    if (stop) app.shell.stopTour()
+    app.run(9)
+    assert.equal(app.tour, null)
+    assert.equal(app.base.mist, 90, stop ? 'after Stop' : 'after the last scene')
+  }
+})
+
+// Found in 428ef782: these three come out at 30, where the slider was one picture before it was let go.
+test('the next scene of a blend has the value that a slider was let go at', { todo: 'it has the one before the last move' }, () => {
+  for (const key of ['accentHue', 'patternSeed', 'macro2']) {
+    const app = launch(m, { tour: trial(m) })
+    app.run(5)
+    assert.ok(app.track.active)
+    const hand = app.grab(key).move(30)
+    app.run(0.1)
+    hand.move(90).release()
+    app.run(4)
+    assert.deepEqual([app.tour.position, app.track.active], [1, false])
+    assert.equal(app.base[key], 90, key)
+  }
+})
+
+// Found in 428ef782. What the tour moved between two moves of one drag is in neither step, so Redo and a reload
+// bring back another picture than the one that was left.
+test('the last step is the scene on screen after a drag, a pause and Stop in a blend', { todo: 'the step misses what the blend moved during the drag' }, () => {
+  const app = launch(m, { tour: trial(m, { hold: 1 }) })
+  app.run(1.5)
+  const hand = app.grab('bloom').move(0.5)
+  app.run(2)
+  app.shell.pause()
+  hand.move(0.6).release()
+  app.update()
+  app.shell.stopTour()
+  app.update()
+  const { base, history } = app, state = history.state(history.line.at, base)
+  assert.deepEqual([state.bloom, state.mist, state.flow], [0.6, base.mist, base.flow])
+})

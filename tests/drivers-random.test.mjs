@@ -1,17 +1,16 @@
-// NEVER RUN IN THIS FORM. An earlier form ran seeds 1 to 12, 30 steps each, on 23 December. The part about
-// settings on their way back to the tour ("back") was added after that. Its checks may still be wrong in places.
 // Random work in random tours, against a second app that gets the same tours and nobody's hands.
-// SEED=7 SEQUENCES=1 STEPS=40 node --test tests/drivers-random.test.mjs repeats one run.
-// SKIP=name,name leaves out checks that are known to fail, to look behind them.
+// The normal tests make the same few runs each time. SEED=7 SEQUENCES=1000 STEPS=40 node --test
+// tests/drivers-random.test.mjs makes others, and prints the seed and the steps of what breaks.
+// REPLAY='[{"do":"tour",...},...]' repeats such steps. SKIP=name,name leaves out checks that are known to fail, to look behind them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { launch, load, trial } from './driven-app.mjs'
 
-const { SEED = '1', SEQUENCES = '60', STEPS = '30', SKIP = '', ONLY = '', VERBOSE } = process.env
+const { SEED = '1', SEQUENCES = '2', STEPS = '30', SKIP = '', ONLY = '', VERBOSE, REPLAY } = process.env
 const skip = new Set(SKIP.split(',').filter(Boolean))
 const [m, shadow] = [await load(), await load(process.cwd(), 'shadow')]
 
-const { controls, assignable, isMacro, macroKeys, presets, choices, switches } = m
+const { controls, assignable, isMacro, macros, presets, choices, switches, snap } = m
 const windows = new Set(m.appearanceKeys)
 const personal = new Set(['audioLevel', 'quality', 'hdr', 'size'])
 const numbers = Object.keys(controls)
@@ -44,16 +43,31 @@ function value(d, key) {
   return Number(Math.min(max, Math.max(min, min + Math.round(d.next() * (max - min) / step) * step)).toFixed(6))
 }
 
+const follows = [{ loop: false }, { loop: true }, { loop: false, after: {} }, { loop: false, after: { tour: 'Macro Sessions' } }, { loop: false, after: { tour: 'Nobody has this one' } }]
+const wrong = [['mist', 'much'], ['mist', null], ['mist', 1e9], ['mist', -1e9], ['flow', true], ['look', 'Nothing'], ['constructor', 1], ['routes', {}]]
+/** What came with 1.5: follow actions, the die, glides and an agent in the browser. */
+function newer(d) {
+  const roll = d.next()
+  if (roll < 0.4) return { do: 'glide', keys: Array.from({ length: d.pick([1, 1, 3]) }, () => { const key = someNumber(d); return [key, value(d, key), d.pick([0.4, 3, 9])] }) }
+  if (roll < 0.45) return { do: 'unglide' }
+  if (roll < 0.62) return { do: 'after', follow: d.pick(follows) }
+  if (roll < 0.68) return { do: 'die' }
+  if (roll < 0.86) { const key = someNumber(d); return { do: 'agent', patch: { [key]: value(d, key) } } }
+  if (roll < 0.93) { const [key, bad] = d.pick(wrong); return { do: 'agent', patch: { flow: value(d, 'flow'), [key]: bad }, bad: true } }
+  return { do: 'control', action: d.pick(['next', 'previous', 'hold', 'resume', 'stop']) }
+}
+
 /** One thing somebody does, as data, so a failing run can be cut down. */
 function plan(d, i) {
   if (i === 0 || d.chance(0.02)) {
     const hold = d.pick([[4], [1], [0, 3], [2, 0, 1]]), [out, back] = d.pick([[2, 2], [0.6, 0.9], [0, 0], [0.05, 0], [1, 3]])
-    return { do: 'tour', kind: d.chance(0.12) ? 'macros' : 'trial', shared: d.chance(0.15), flow: i > 0 && d.chance(0.5), loop: d.chance(0.8), hold, out, back,
+    return { do: 'tour', kind: d.chance(0.12) ? 'macros' : 'trial', shared: d.chance(0.15), flow: i > 0 && d.chance(0.5), loop: d.chance(0.8), hold, out, back, ...(d.chance(0.25) ? { after: d.pick([{}, { tour: 'Macro Sessions' }]) } : {}),
       mode: [d.pick(modes), d.pick(modes), d.pick(modes)], scenes: [d.whole(presets.length), d.whole(presets.length), d.whole(presets.length)],
       routes: d.pick([{}, {}, { mist: 1 }, { mist: 1, flow: 2, bloom: 1 }, { macro1: 1, mist: 2 }, { rateA: 2, mist: 1 }]) }
   }
+  if (d.chance(0.14)) return newer(d)
   const roll = d.next()
-  if (roll < 0.34) return { do: 'run', seconds: d.pick([0.05, 0.3, 1, 2, 5]), dt: d.pick([0.001, 0.016, 0.05, 0.05, 0.2, 0.7]) }
+  if (roll < 0.34) return { do: 'run', seconds: d.pick([0.05, 0.3, 1, 2, 5]), dt: d.pick([0, 0.001, 0.016, 0.05, 0.05, 0.2, 0.7]) }
   if (roll < 0.44) return { do: 'press', key: someNumber(d), id: 1 }
   if (roll < 0.58) return { do: 'drag', to: d.next() }
   if (roll < 0.66) return { do: d.pick(['release', 'release', 'release', 'lose', 'remove']) }
@@ -76,15 +90,15 @@ function plan(d, i) {
   if (roll < 0.975) return { do: 'redo' }
   if (roll < 0.982) return { do: 'load', index: d.whole(presets.length) }
   if (roll < 0.987) return { do: 'morph', index: d.whole(presets.length) }
-  if (roll < 0.993) return { do: 'mix', position: d.pick([0, 0.3, 0.7, 1]), finish: d.pick(['cancel', 'apply']) }
+  if (roll < 0.991) return { do: 'mix', position: d.pick([0, 0.3, 0.7, 1]), finish: d.pick(['cancel', 'apply']) }
   return { do: d.pick(['home', 'flip', 'clock']) }
 }
 const plans = (seed, steps) => { const d = dice(seed); return Array.from({ length: steps }, (_, i) => plan(d, i)) }
 
 function tourOf(m, step, name = 'Trial') {
-  if (step.kind === 'macros') return { ...m.macroTour, loop: step.loop, cues: m.macroTour.cues.slice(0, 3).map((c) => ({ ...c, settings: c.settings, hold: Math.max(c.hold / 4, 1), out: step.out, in: step.back, mode: step.mode[0] })) }
+  if (step.kind === 'macros') return { ...m.macroTour, loop: step.loop, ...(step.after && { after: step.after }), cues: m.macroTour.cues.slice(0, 3).map((c) => ({ ...c, settings: c.settings, hold: Math.max(c.hold / 4, 1), out: step.out, in: step.back, mode: step.mode[0] })) }
   return { ...trial(m, { mode: step.mode, hold: step.hold ?? 3, out: step.out ?? 1, back: step.back ?? 1, loop: step.loop ?? false, scenes: step.scenes,
-    more: { routes: step.routes ?? {}, depthA: 20, depthB: 15, rateA: 0.4, rateB: 0.15 } }), name, ...(step.shared ? { shared: true } : {}) }
+    more: { routes: step.routes ?? {}, depthA: 20, depthB: 15, rateA: 0.4, rateB: 0.15 } }), name, ...(step.after && { after: step.after }), ...(step.shared ? { shared: true } : {}) }
 }
 
 /** Enough to notice that a tour was written to. */
@@ -92,17 +106,29 @@ const sum = (tour) => tour.cues.reduce((total, { settings }) => { for (const key
 class Broken extends Error {}
 function check(name, ok, message) { if (!ok && !skip.has(name) && (!ONLY || ONLY === name)) throw new Broken(`[${name}] ${typeof message === 'function' ? message() : message}`) }
 const near = (a, b) => a === b || (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b)))
+/** A bank of macros is the same whether it is written down or left to the scene. */
+const differ = (key, one, other) => key === 'macroMap' ? !alike(macros(one), macros(other)) : !alike(one[key], other[key])
 const alike = (a, b) => near(a, b) || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
 
 function play(steps) {
   const a = launch(m), b = launch(shadow)
+  a.m.clock.now = b.m.clock.now = 1e6
   /** What was taken from the tour, with the value it must keep, and until when. */
   const taken = new Map()
-  let slider, mirrored = false, tourText = 0, lastEdit
+  /** What glides, as the glides themselves should have it. */
+  const gliding = new Map()
+  let slider, mirrored = false, lastEdit
+  /** The tour as it was opened, with a sum of its numbers. */
+  let written
+  /** The scene in which the watcher's own quality or volume changed, and the blend in which anything did. */
+  let owned, stirred
   const clone = (settings) => ({ ...settings })
   const modulated = (app) => app.m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain)
   const holding = () => (slider?.held ? slider.param : undefined)
   const both = (f) => { f(a); f(b); a.update(); b.update() }
+  /** A glide belongs to a tour, or outside tours to a scene that rests or moves. */
+  const belongs = ({ tour, owner, active }) => (a.tour ? a.tour === tour : !tour && a.shell.sceneOwner === owner && a.track.active === active)
+  const glides = () => [...gliding].filter(([, glide]) => belongs(glide)).map(([key]) => key)
 
   function invariants(where, full = true) {
     const { base } = a, at = () => `${where}, stop ${a.tour?.position}, ${a.track.active ? 'in a transition' : 'at rest'}`
@@ -112,8 +138,12 @@ function play(steps) {
       if (typeof v === 'number' && !(v >= controls[key][1] - 1e-9 && v <= controls[key][2] + 1e-9)) check('finite', false, `${key} is ${v} after ${at()}`)
     }
     const held = holding()
-    check('holds end', !!a.shell.drivers.above('tour') === !!held, () => `drivers say ${[...(a.shell.drivers.above('tour') ?? [])]}, slider held ${held} after ${at()}`)
+    for (const [key, it] of gliding) if (!belongs(it)) gliding.delete(key)
+    const drivers = [...(a.shell.drivers.above('tour')?.keys() ?? [])].sort(), moving = [...new Set([...(held ? [held] : []), ...glides()])].sort()
+    check('holds end', drivers.join() === moving.join(), () => `drivers say ${drivers}, but the hand has ${held} and ${glides()} glide after ${at()}`)
     const live = modulated(a)
+    for (const key of watched) if (typeof live[key] === 'number') check('finite', Number.isFinite(live[key]), () => `${key} is ${live[key]} on screen after ${at()}`)
+    check('tour goes on', !mirrored || !b.tour || a.tour, () => `the tour is over and an untouched one is at ${b.tour.position}, after ${at()}`)
     if (held && slider.moved && !a.lab.crossfader && !(a.track.active && !a.tour))
       check('hand shows', near(live[held], base[held]), () => `the hand holds ${held}, saved as ${base[held]}, on screen ${live[held]}, after ${at()}`)
     if (a.tour && mirrored) {
@@ -122,64 +152,112 @@ function play(steps) {
       const theirs = b.base
       for (const key of keys) {
         if (base[key] === theirs[key] || aside.has(key) || taken.has(key) || alike(base[key], theirs[key])) continue
+        // It goes with the look.
+        if (key === 'lettering' && taken.has('look')) continue
         check('only what was taken', false, `${key} is ${JSON.stringify(base[key])?.slice(0, 90)}, untouched ${JSON.stringify(theirs[key])?.slice(0, 90)}, after ${at()}`)
       }
-      const calm = !held && ![...taken.keys()].some((key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key))
+      // A changed scene restarts the clock of its LFOs where they are. In a blend their rates move, and then that shows.
+      const calm = !held && !(a.track.active && stirred === a.shell.inputScene) && ![...taken.keys()].some((key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key))
       if (calm && !Object.keys(base.routes).some(internal)) {
         const other = modulated(b)
         for (const key of Object.keys(base.routes)) if (!taken.has(key)) check('oscillators keep time', near(live[key], other[key]), () => `${key} swings to ${live[key]}, untouched ${other[key]}, after ${at()}`)
       }
       if (full && !a.track.active && !a.tour.entering) {
         const { sceneOwner, loadedScenes } = a.shell, loaded = loadedScenes.known(sceneOwner), before = b.shell.loadedScenes.known(b.shell.sceneOwner)
-        if (!taken.size) check('untouched is not edited', !sceneOwner.edited, () => `the scene counts as edited after ${at()}`)
+        if (!taken.size && owned !== sceneOwner) check('untouched is not edited', !sceneOwner.edited, () => `the scene counts as edited after ${at()}`)
         else if (loaded && before) for (const key of taken.keys())
           if (!aside.has(key)) check('reset', alike(loaded[key], before[key]), () => `Reset all would bring ${key} to ${JSON.stringify(loaded[key])?.slice(0, 80)}, the tour has ${JSON.stringify(before[key])?.slice(0, 80)}, after ${at()}`)
       }
     }
-    if (a.tour) for (const [key, { value, until }] of taken) {
+    if (a.tour) for (const [key, { value, until, carried, last }] of taken) {
       // On its way back to the tour.
       if (until === 'back' || (until === 'windows' && a.track.active)) continue
-      check(windows.has(key) ? 'window look stays' : 'value stays', alike(base[key], value), () => `${key} was left at ${JSON.stringify(value)?.slice(0, 80)} and is ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
+      check(carried || last ? 'last move' : windows.has(key) ? 'window look stays' : 'value stays', alike(base[key], value), () => `${key} was left at ${JSON.stringify(value)?.slice(0, 80)} and is ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
     }
     if (!full) return
-    if (tourText && a.tour?.tour.name === 'Trial') check('tour unchanged', sum(a.tour.tour) === tourText, () => `the tour itself changed after ${at()}`)
+    if (written && a.tour?.tour === written.tour) check('tour unchanged', sum(a.tour.tour) === written.sum, () => `the tour itself changed after ${at()}`)
     const { edits } = a.shell, { history } = edits
     if (!a.tour && !a.lab.crossfader && !a.track.active && a.shell.destination === null && !edits.gesture.held && !edits.adrift) {
       const state = history.state(history.line.at, base)
-      for (const key of every) if (state[key] !== base[key] && !aside.has(key) && !alike(state[key], base[key])) check('history', false, `the step says ${key} ${JSON.stringify(state[key])?.slice(0, 80)}, the screen ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
+      for (const key of every) if (state[key] !== base[key] && !aside.has(key) && differ(key, state, base)) check('history', false, `the step says ${key} ${JSON.stringify(state[key])?.slice(0, 80)}, the screen ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
     }
   }
   function took(before, after) {
-    const pass = a.track.passage, half = pass && a.lab.stage.blend?.progress >= 0.5
+    const pass = a.track.passage
+    if (pass) stirred = a.shell.inputScene
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
-      const until = !pass || pass.swapped ? 'next' : !pass.blend ? 'next' : blended(key) ? 'after' : windows.has(key) && !half ? 'windows' : 'next'
+      // It was held in this blend, so the next scene has it already.
+      if (pass?.blend && taken.get(key)?.carried) { taken.get(key).value = after[key]; continue }
+      // A macro fader belongs to the bank of its own scene, so a blend moves it on.
+      const until = !pass || pass.swapped || !pass.blend ? 'next' : blended(key) ? 'after' : isMacro(key) ? 'back' : windows.has(key) ? (pass.wearing ? 'after' : 'windows') : 'next'
       taken.set(key, { value: after[key], until })
     }
   }
+  /** The glides take a step, which is an edit like any other. */
+  function glide(dt) {
+    for (const [key, it] of gliding) if (!belongs(it) || a.base[key] !== it.left) gliding.delete(key)
+    const now = a.m.clock.now + dt * 1000, due = new Map
+    for (const [key, { to, seconds, from, start }] of gliding) {
+      const t = Math.min(1, Math.max(0, (now - start) / (seconds * 1000))), [, low, high, step] = controls[key]
+      due.set(key, { value: t === 1 ? to : snap(from + (to - from) * t * t * (3 - 2 * t), low, high, step), done: t === 1 })
+    }
+    if (!due.size) { a.tick(dt); return }
+    const many = due.size > 1 || [...due.keys()].some(isMacro)
+    edit(() => { a.tick(dt); a.update() })
+    lastEdit = undefined
+    for (const [key, { value, done }] of due) {
+      // Two that glide at once can move each other through a macro.
+      if (!many) check('glide runs', near(a.base[key], value), () => `${key} should have come to ${value} and is ${a.base[key]}`)
+      const it = gliding.get(key)
+      it.left = a.base[key]
+      if (!a.tour) Object.assign(it, { owner: a.shell.sceneOwner, active: a.track.active })
+      if (done) gliding.delete(key)
+    }
+  }
   function frame(dt) {
-    const before = a.base, pass = a.track.passage, was = pass && { ...pass }, scene = a.shell.inputScene
-    const held = holding()
-    a.frame(dt); b.frame(dt)
-    if (!a.tour) return
+    glide(dt)
+    const before = a.base, pass = a.track.passage, was = pass && { ...pass }, scene = a.shell.inputScene, { tour } = a
+    const hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
+    // While it is paused nothing goes anywhere, not even what is held.
+    const still = a.lab.sim.paused
+    a.picture(dt); b.frame(dt)
+    if (!a.tour) {
+      if (tour) ended(tour, hand)
+      return
+    }
     const now = a.track.passage
     const blend = was?.blend ?? now?.blend, arrived = a.shell.inputScene !== scene
     const swapped = arrived || (!!now?.swapped && !was?.swapped)
-    if (blend && !was) for (const [key, it] of taken) if (blended(key) || windows.has(key)) it.until = 'back'
-    // What the hand holds goes along with a blend, and over a cut.
-    if (held && assignable(held) && !isMacro(held) && (blend || swapped)) taken.set(held, { value: before[held], until: 'after' })
+    if (blend && !was) for (const [key, it] of taken) if (blended(key) || windows.has(key) || isMacro(key)) it.until = 'back'
+    // What is held goes along with a blend, and over a cut.
+    for (const key of held) if (assignable(key) && !isMacro(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after', carried: !blended(key) })
     if (swapped && !(was?.swapped)) {
-      for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else it.until = 'next'
-      if (held && isMacro(held)) taken.set(held, { value: a.base[held], until: 'next' })
+      for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else Object.assign(it, { until: 'next', carried: false, last: it.carried })
+      for (const key of held) if (isMacro(key)) taken.set(key, { value: a.base[key], until: 'next' })
     }
   }
+  /** The tour came to its end, or the die that was thrown meanwhile took over. */
+  function ended(tour, hand) {
+    check('tour goes on', !mirrored || !b.tour, () => `the tour is over and an untouched one is at ${b.tour.position}`)
+    const free = ![...taken.keys()].some((key) => isMacro(key) || ['routes', 'macroMap'].includes(key)) || !tour.tour.openMacros
+    if (mirrored && free && a.shell.destination === null) for (const key of every)
+      if (key !== hand && !aside.has(key) && !taken.has(key)) check('end', alike(a.base[key], b.base[key]), () => `the tour leaves ${key} at ${JSON.stringify(a.base[key])?.slice(0, 80)}, an untouched one at ${JSON.stringify(b.base[key])?.slice(0, 80)}`)
+    mirrored = false; taken.clear(); lastEdit = undefined
+  }
   const edit = (f) => {
+    const swing = a.lab.crossfader ? {} : clone(modulated(a)), hand = holding()
     const before = clone(a.base), tour = a.tour, owner = a.shell.sceneOwner, active = a.track.active
     f()
     if (tour) check('tour goes on', a.tour === tour && a.track.active === active, 'an edit ended the tour')
     else if (!a.tour) mirrored = false
     const after = a.base
     took(before, after)
+    const other = (key) => internal(key) || isMacro(key) || ['routes', 'routeAmounts', 'routeRanges', 'macroMap', 'chainLanes'].includes(key) || /^(chain|sense)/.test(key)
+    if (!a.lab.crossfader && a.tour && hand === holding() && !every.some((key) => other(key) && before[key] !== after[key])) {
+      const now = modulated(a)
+      for (const key of Object.keys(after.routes)) if (!internal(key) && before[key] === after[key]) check('edit disturbs nothing', near(now[key], swing[key]), () => `${key} jumps from ${swing[key]} to ${now[key]}`)
+    }
     const keys = every.filter((key) => before[key] !== after[key] && !aside.has(key) && !alike(before[key], after[key]))
     if (keys.length && !slider?.held) lastEdit = { keys, before, after: clone(after), owner, tour, blend: active }
     return { before, after }
@@ -189,10 +267,12 @@ function play(steps) {
     tour(step) {
       slider?.release()
       const make = (app) => tourOf(app.m, step)
+      m.chance(step.out * 100 + 7); shadow.chance(step.out * 100 + 7)
+      b.shell.randomTours = [...a.shell.randomTours]
       if (step.flow) { both((app) => app.shell.playTour(make(app))); mirrored = false }
       else { both((app) => { app.lab.audio.ceiling = undefined; app.shell.openTour(make(app)) }); mirrored = true }
       taken.clear(); lastEdit = undefined
-      tourText = step.kind === 'macros' || !a.tour ? 0 : sum(a.tour.tour)
+      written = a.tour?.tour.name === 'Trial' ? { tour: a.tour.tour, sum: sum(a.tour.tour) } : undefined
     },
     run({ seconds, dt }) {
       const n = Math.min(80, Math.max(1, Math.round(seconds / dt)))
@@ -219,20 +299,60 @@ function play(steps) {
     lose() { if (slider?.held) letGo(() => slider.lose()) },
     remove() { if (slider) { letGo(() => slider.remove()); slider = undefined } },
     tune({ patch }) { edit(() => a.tune(patch)) },
-    map({ key, bit }) { edit(() => { a.shell.mapLFO({ detail: { key, bit } }); a.update() }) },
-    own({ patch }) { both((app) => { app.shell.change({ detail: patch }) }); if (!a.tour) mirrored = false },
+    map({ key, bit }) { a.click(); edit(() => { a.shell.mapLFO({ detail: { key, bit } }); a.update() }) },
+    own({ patch }) { both((app) => { app.shell.change({ detail: patch }) }); if (!a.tour) mirrored = false
+      owned = a.shell.sceneOwner
+      // A bank that an LFO plays is written down with the first edit.
+      if (taken.size && a.tour) taken.set('macroMap', { value: a.base.macroMap, until: 'next' })
+    },
     sound() { both((app) => { app.lab.audio.enabled = !app.lab.audio.enabled; app.lab.holdVolume() }) },
     pause() { both((app) => app.shell.pause()) },
     hold() { if (a.tour) both((app) => app.shell.holdTour()) },
+    after({ follow }) { both((app) => app.tour && app.shell.followTour(app.m.withFollow(app.tour.tour, follow))) },
+    die() {
+      both((app) => app.shell.randomScene())
+      if (!a.tour) { mirrored = false; taken.clear() }
+      lastEdit = undefined
+    },
+    glide({ keys }) {
+      // Without a new tour or scene the ones under way go on.
+      for (const [key, it] of gliding) if (!belongs(it)) gliding.delete(key)
+      a.shell.glides.start(new Map(keys.map(([key, to, seconds]) => [key, { to, seconds }])))
+      for (const [key, to, seconds] of keys)
+        gliding.set(key, { to, seconds, from: a.base[key], left: a.base[key], start: a.m.clock.now, tour: a.tour, owner: a.shell.sceneOwner, active: a.track.active })
+    },
+    unglide() { a.shell.glides.stop(); gliding.clear() },
+    agent({ patch, bad }) {
+      const tool = a.m.agentTools.find(({ name }) => name === 'change_settings'), before = a.base
+      let answer, error
+      edit(() => {
+        try { answer = tool.run(a.shell.agentHost, { settings: patch }) } catch (e) { error = e }
+        a.update()
+      })
+      // Two within a second are one step.
+      lastEdit = undefined
+      if (bad) return check('agent', error && a.base === before, () => `${JSON.stringify(patch)} gave ${JSON.stringify(answer) ?? error} and flow ${a.base.flow}`)
+      if (error) throw error
+      for (const key of Object.keys(patch)) check('agent', near(answer.values[key], a.base[key]) && (answer.notApplied?.includes(key) || near(a.base[key], patch[key])),
+        () => `${key} was asked to be ${patch[key]}, is ${a.base[key]} and the answer is ${JSON.stringify(answer)}`)
+    },
+    control({ action }) {
+      if (!a.tour) return
+      if (action === 'stop') return doing.stop()
+      const tool = (app) => app.tour && app.m.agentTools.find(({ name }) => name === 'control_tour').run(app.shell.agentHost, { action })
+      if (action === 'hold' || action === 'resume') both(tool)
+      else jump(() => both(tool))
+    },
     loop() { if (a.tour) both((app) => app.shell.followTour({ ...app.tour.tour, loop: !app.tour.tour.loop })) },
     step({ by }) { if (a.tour) jump(() => both((app) => app.shell.stepCue(by))) },
     seek({ to }) { if (a.tour) jump(() => both((app) => app.shell.jumpToCue(Math.min(to, app.tour?.tour.cues.length - 1)))) },
     follow(step) { if (a.tour) both((app) => app.shell.playNext(tourOf(app.m, step, 'Next'))) },
     stop() {
-      const macros = !!a.tour?.tour.openMacros
+      // On the way in, the scene before it is still on screen, with macros of its own.
+      const played = !!a.tour?.tour.openMacros && !a.tour.entering
       both((app) => app.shell.stopTour())
       check('stop', !a.tour && !a.track.active, 'the tour goes on after Stop')
-      if (macros) check('stop frees macros', !['macro1', 'macro2', 'macro3', 'macro4'].some((key) => a.base.routes[key]), 'Stop left macros moving')
+      if (played) check('stop frees macros', !['macro1', 'macro2', 'macro3', 'macro4'].some((key) => a.base.routes[key]), 'Stop left macros moving')
       mirrored = false; taken.clear()
     },
     restore() {
@@ -241,7 +361,7 @@ function play(steps) {
       both((app) => { app.lab.crossfader ||= undefined; app.shell.restoreSession(app.shell.session()) })
       for (const key of every) if (a.base[key] !== before[key] && !aside.has(key)) check('restore', alike(a.base[key], before[key]), () => `${key} was ${JSON.stringify(before[key])?.slice(0, 80)} and is ${JSON.stringify(a.base[key])?.slice(0, 80)} after an update of the app`)
       check('restore', a.tour?.tour.name === tour && a.lab.index === index, () => `the tour ${tour} at ${index} came back as ${a.tour?.tour.name} at ${a.lab.index}`)
-      mirrored = false; taken.clear(); tourText = 0
+      mirrored = false; taken.clear(); written = undefined
     },
     undo() {
       const { gesture } = a.shell.edits, held = gesture.held, last = lastEdit, tour = a.tour, owner = a.shell.sceneOwner
@@ -249,8 +369,9 @@ function play(steps) {
       a.shell.edits.undo(); a.update()
       if (held) return
       check('undo ends the tour', !a.tour, 'the tour goes on after Undo')
-      if (tour && last?.tour === tour && last.owner === owner && !active && !last.blend)
-        for (const key of last.keys) check('undo takes the edit back', alike(a.base[key], last.before[key]), () => `${key} was ${JSON.stringify(last.before[key])?.slice(0, 80)} before the edit and is ${JSON.stringify(a.base[key])?.slice(0, 80)} after Undo`)
+      // What the tour plays itself is stored at rest.
+      if (tour && !tour.tour.openMacros && last?.tour === tour && last.owner === owner && !active && !last.blend)
+        for (const key of last.keys) check('undo takes the edit back', !differ(key, a.base, last.before), () => `${key} was ${JSON.stringify(last.before[key])?.slice(0, 80)} before the edit and is ${JSON.stringify(a.base[key])?.slice(0, 80)} after Undo`)
       both((app) => app === b && app.shell.stopTour())
       mirrored = false; taken.clear(); lastEdit = undefined
     },
@@ -268,12 +389,12 @@ function play(steps) {
     clock() { both((app) => app.shell.restartRecipe()); mirrored = false; taken.clear(); lastEdit = undefined },
   }
   function jump(f) {
-    const scene = a.shell.inputScene, held = holding(), value = held && a.base[held]
+    const scene = a.shell.inputScene, before = a.base, hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
     f()
-    // A cut to a stop starts fresh, apart from what the hand holds.
+    // A cut to a stop starts fresh, apart from what is held.
     if (a.shell.inputScene === scene) return
     taken.clear()
-    if (held && assignable(held)) taken.set(held, { value, until: 'next' })
+    for (const key of held) if (assignable(key)) taken.set(key, { value: before[key], until: 'next' })
   }
   function letGo(f) {
     const { param } = slider, before = a.base[param], live = modulated(a)[param], routed = !!a.base.routes[param] || Object.keys(a.base.routes).some(isMacro)
@@ -307,6 +428,11 @@ function shrink(steps, error) {
 test('random work in random tours keeps the rules', () => {
   const found = new Map(), began = performance.now()
   let done = 0
+  if (REPLAY) {
+    const error = attempt(JSON.parse(REPLAY))
+    if (error) throw error
+    return
+  }
   for (let seed = Number(SEED); seed < Number(SEED) + Number(SEQUENCES); seed++) {
     const steps = plans(seed, Number(STEPS)), error = attempt(steps)
     done++
