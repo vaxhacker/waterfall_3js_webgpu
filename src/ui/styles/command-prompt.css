@@ -52,5 +52,9 @@ textarea {
     textarea:focus + .ghost i .under { color: inherit; }
   }
 }
-/* High contrast has no accent, only what is there and what is not. */
-@media (forced-colors: active) { .after, .closers { color: GrayText; } }
+/* High contrast has no accent, only what is there and what is not. It also puts
+ * a plate behind any text, and the one of the ghost would cover the field. */
+@media (forced-colors: active) {
+  .ghost { forced-color-adjust: none; }
+  .after, .closers { color: GrayText; }
+}

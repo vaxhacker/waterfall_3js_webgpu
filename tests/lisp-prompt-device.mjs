@@ -15,12 +15,13 @@ export async function checkLispPrompt(page) {
   const lisp = page.locator('#prompt-check lisp-listener')
   const input = lisp.getByLabel('Lisp', { exact: true })
   const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))))
-  /** The text after the line, and the letters in the color of the pair. */
+  /** The text after the line, and the letters in the color of the pair. The
+   * one under a block caret has that color around it. */
   const look = async () => {
     await settle()
     return input.evaluate((el) => {
       const ghost = el.nextElementSibling, accent = getComputedStyle(el).caretColor
-      const lit = [...ghost.querySelectorAll('.pair')].filter((part) => getComputedStyle(part).color === accent)
+      const lit = [...ghost.querySelectorAll('.pair')].filter((part) => el.matches(':focus') && (getComputedStyle(part).color === accent || part.matches('.under')))
       return { after: ghost.querySelector('.after').textContent.replace('\u200b', ''), pair: lit.map((part) => part.textContent).join('') }
     })
   }
