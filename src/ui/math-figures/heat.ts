@@ -98,6 +98,7 @@ const planckFigure: MathFigure = {
     const kelvin = wienPeak(Math.max(800, wienPeak(base.warmth) + moved))
     return { warmth: Math.min(3200, Math.max(1100, Math.round(kelvin / 50) * 50)) }
   },
+  undo: ({ base }) => ({ warmth: base.warmth }),
 }
 const spark: MathFigure = {
   id: 'spark', name: 'The life of a spark', height: 180,

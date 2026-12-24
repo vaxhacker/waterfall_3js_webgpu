@@ -38,6 +38,7 @@ const pool: MathFigure = {
     const phase = base.phase - turn
     return { phase: Number((phase - 2 * Math.PI * Math.round(phase / (2 * Math.PI))).toFixed(2)) }
   },
+  undo: ({ base }) => ({ phase: base.phase }),
 }
 
 const section: MathFigure = {
