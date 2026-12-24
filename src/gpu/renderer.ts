@@ -79,14 +79,11 @@ import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
 import { bareBranches, BranchDraw } from './branch-draw'
-import { whirlUniforms } from '../sim/whirlpool'
-import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
+import { shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
-import { sandUniforms } from '../sim/sand'
 import { streaksKept } from '../sim/calm-streaks'
-import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
-import { veilUniforms } from '../sim/veil'
-import { foundryUniforms, skyService } from '../sim/foundry'
+import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, primaryOnly } from '../sim/whitewater'
+import { skyService } from '../sim/foundry'
 import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
@@ -117,14 +114,9 @@ import { MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
-import { growthUniforms } from '../sim/growth'
-import { sceneryUniforms } from '../sim/scenery'
 import {shapeUniforms} from '../sim/drop-profile'
-import { fireUniforms } from '../sim/fire'
-import { stationUniforms } from '../sim/station'
 import { forgeUniforms } from '../sim/forge'
-import { waterfrontUniforms } from '../sim/waterfront'
-import { illuminationUniforms, lunarGain } from '../sim/illumination'
+import { lunarGain } from '../sim/illumination'
 import { moonlightUniforms } from '../sim/moonlight'
 
 // A grid has (n + 1)^2 vertices. The 256-cell wave grid already
@@ -1579,22 +1571,6 @@ export class Renderer {
     {
       // What globals-writers.ts does not write yet.
       const values = [
-        ...sceneryUniforms(s, !!fans),
-        ...sim.riverWakes.data,
-        ...whirlUniforms(s),
-        ...sandUniforms(s),
-        ...mixtureUniforms(s),
-        ...transit,
-        ...sprayUniforms(s, shape),
-        ...veilUniforms(s,orbit),
-        ...growthUniforms(s, sim.time),
-        ...(branches?.frame ?? bareBranches),
-        ...illuminationUniforms(s),
-        ...fireUniforms(s),
-        ...waterfrontUniforms(s),
-        ...forgeData,
-        ...stationUniforms(s, sim.roofAge + exposureStep, sim.roofShift),
-        ...foundryUniforms(s, sim.drumFires.heat),
         ...sim.drumFires.uniforms(),
         ...effluentUniforms(s),
         ...liminalUniforms(s),
@@ -1692,7 +1668,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.ranges)
+      u.set(values, at.steamJets)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)

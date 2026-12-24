@@ -14,17 +14,24 @@ import { lipDraft } from '../sim/channel'
 import { colorUniforms } from '../sim/color'
 import { fallTime } from '../sim/dynamics'
 import { focalLength, focusDistance, riverSurface, riverVelocity } from '../sim/environment'
+import { fireUniforms } from '../sim/fire'
+import { foundryUniforms } from '../sim/foundry'
+import { growthUniforms } from '../sim/growth'
 import { backwater } from '../sim/headworks'
 import { PIT } from '../sim/hearth'
+import { illuminationUniforms } from '../sim/illumination'
 import { lensExposure } from '../sim/lens'
 import { lifeUniforms } from '../sim/life'
 import { orbitalIrradiance } from '../sim/lighting'
+import { mixtureUniforms } from '../sim/liquid-mix'
 import { moteUniforms } from '../sim/motes'
 import { jetReach } from '../sim/nappe'
 import { nightUniforms } from '../sim/night-effects'
 import { oilUniforms } from '../sim/oil'
 import { rippleUniforms } from '../sim/ripples'
+import { sandUniforms } from '../sim/sand'
 import { saverUniforms } from '../sim/saver'
+import { sceneryUniforms } from '../sim/scenery'
 import {
   beds,
   boltTypes,
@@ -44,11 +51,16 @@ import {
 } from '../sim/settings'
 import { skyUniforms } from '../sim/sky'
 import type { SlideFrame } from '../sim/slides'
+import { stationUniforms } from '../sim/station'
 import { textureUniforms } from '../sim/textures'
 import { filmCoefficients } from '../sim/thermal'
 import { transitionUniforms } from '../sim/transition'
 import { keysOf } from '../sim/typed'
+import { veilUniforms } from '../sim/veil'
+import { waterfrontUniforms } from '../sim/waterfront'
 import { surfaceWater } from '../sim/weather-input'
+import { whirlUniforms } from '../sim/whirlpool'
+import { sprayUniforms } from '../sim/whitewater'
 import type { Writers } from './globals-packing'
 
 const rad = Math.PI / 180
@@ -297,4 +309,20 @@ export const writers: Partial<Writers> = {
   },
   passage: ({ mix, effect }, to) =>
     to.all.copy(transitionUniforms(mix?.shape ?? effect?.shape, effect?.mode)),
+  scenery: ({ s, scannedHemp }, to) => to.all.copy(sceneryUniforms(s, scannedHemp)),
+  riverWakes: ({ sim }, to) => to.all.copy(sim.riverWakes.data),
+  whirlpool: ({ s }, to) => to.all.copy(whirlUniforms(s)),
+  sand: ({ s }, to) => to.all.copy(sandUniforms(s)),
+  mixture: ({ s }, to) => to.all.copy(mixtureUniforms(s)),
+  transit: ({ transit }, to) => to.all.copy(transit),
+  strands: ({ s, shape }, to) => to.all.copy(sprayUniforms(s, shape)),
+  skyVeils: ({ s, orbit }, to) => to.all.copy(veilUniforms(s, orbit)),
+  growth: ({ s, sim }, to) => to.all.copy(growthUniforms(s, sim.time)),
+  branches: ({ shoots }, to) => to.all.copy(shoots),
+  lampLight: ({ s }, to) => to.all.copy(illuminationUniforms(s)),
+  fireBody: ({ s }, to) => to.all.copy(fireUniforms(s)),
+  waterfront: ({ s }, to) => to.all.copy(waterfrontUniforms(s)),
+  forge: ({ forge }, to) => to.all.copy(forge),
+  station: ({ s, sim, dt }, to) => to.all.copy(stationUniforms(s, sim.roofAge + dt, sim.roofShift)),
+  city: ({ s, sim }, to) => to.all.copy(foundryUniforms(s, sim.drumFires.heat)),
 }
