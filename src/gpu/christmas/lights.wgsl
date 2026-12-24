@@ -182,18 +182,19 @@ struct XmasHaloOut { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @locat
   let view=xmasView(q);
   let side=normalize(cross(view,vec3f(0.,1.,.01)));
   // The heart is the lamp itself, once it is too small to be drawn as a thing.
-  let heart=max(1.5*size,1.05*pixel);
+  let heart=max(1.5*size,.95*pixel);
   let wide=max(.045+4.*size,5.5*pixel);
   let small=smoothstep(1.6,.8,size/pixel);
-  let shown=pow(min(1.,size/(.45*pixel)),.75);
+  let shown=pow(min(1.,size/(.5*pixel)),1.4);
   let p=q+view*(2.*size+.01)+(side*c.x+cross(side,view)*c.y)*wide;
   // What the haze leaves of it.
   let clear=max(vec3f(0.),atmospheric(q,vec3f(1.))-atmospheric(q,vec3f(0.)));
   let light=xmasLampColor(what.w)*clear*shown;
   // Halos that would run into each other are fainter, so that each lamp stays a point.
   let room=.5*xmasOwn(XMAS_LIGHTS,7u).w*xmas.trees[id].place.w/wide;
-  let soft=mix(.3,.17,fat)*min(1.,room*room)*xmasLampPart();
-  return XmasHaloOut(select(clip(p),vec4f(0.),xmasSunk(q)),c,light,vec3f(wide/heart,mix(mix(.8,.12,fat),5.5,small),soft));
+  let part=xmasLampPart();
+  let soft=mix(.3,.17,fat)*min(1.,room*room)*part;
+  return XmasHaloOut(select(clip(p),vec4f(0.),xmasSunk(q)),c,light,vec3f(wide/heart,mix(mix(.8,.12,fat),5.5,small)*sqrt(part),soft));
 }
 @fragment fn xmasHaloFS(v:XmasHaloOut)->ZonePixel{
   let r=length(v.uv);
