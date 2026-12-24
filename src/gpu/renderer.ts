@@ -88,7 +88,7 @@ import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { RockSlide } from './rock-slide'
-import { slides, slideShape } from '../sim/rock-slide'
+import { slideDrops, slides, slideShape } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
@@ -699,8 +699,9 @@ export class Renderer {
         p.warm('slideSheet', shaped)
         p.warm('slideOver', shaped)
       }
-      if (falling && s.spray) p.warm('slideSpray', shaped)
-      if (falling && s.spray && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+      const splashes = falling && slideDrops(s, 2) > 0
+      if (splashes) p.warm('slideSpray', shaped)
+      if (splashes && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const look = photographic(s) ? fallsLook(s) : ''
@@ -2376,7 +2377,7 @@ export class Renderer {
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
-    const slideSpray = !!slide && flowing && s.spray > 0 && s.freeze < 100
+    const slideSpray = slide && flowing ? slideDrops(s, q) : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
       const veiled = !!mistPlan && !mirror && !window
       if (parted && sprayCount) {
@@ -2389,7 +2390,7 @@ export class Renderer {
       if (slideSpray) {
         if (veiled) this.mist!.veil(pass, mistPlan)
         pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
-        pass.draw(6, Math.round([900, 2800, 6500][q]! * (mirror ? .4 : 1)))
+        pass.draw(6, Math.round(slideSpray * (mirror ? .4 : 1)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       if (veiled) this.mist!.veil(pass, mistPlan)

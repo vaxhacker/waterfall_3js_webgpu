@@ -299,3 +299,12 @@ test('the stone under the slide still finds the lines of the bank shader it wets
   assert.equal(lines.length, 4)
   for (const line of lines) assert.ok(scene.includes(line), line)
 })
+
+test('only the water in the mix splashes white where it lands', () => {
+  const s = { ...defaults, slideRun: 3, spray: 100, freeze: 0, liquid: 'Water', liquidB: 'Honey', liquidMix: 0 }
+  assert.equal(m.slideDrops(s, 2), 6500)
+  for (const liquid of ['Magma', 'Honey', 'Mud', 'Liquid metal']) assert.equal(m.slideDrops({ ...s, liquid }, 2), 0, liquid)
+  const mixed = m.slideDrops({ ...s, liquidMix: 50 }, 2)
+  assert.ok(mixed > 2000 && mixed < 4500, `${mixed}`)
+  assert.equal(m.slideDrops({ ...s, spray: 0 }, 2) + m.slideDrops({ ...s, freeze: 100 }, 2), 0)
+})
