@@ -14,7 +14,7 @@ struct Surge {
   at:vec2f, // metres along the lip and up from the tip of the topmost surge
 }
 // Places in the list of kinds. Tongues, the first, need no name.
-const ROCKETS=1.; const BILLOWS=2.; const BEATS=3.; const ROLLS=4.; const TEARS=5.; const SMOKE=6.; const BEADS=7.;
+const ROCKETS=1.; const BILLOWS=2.; const ROLLS=3.; const TEARS=4.; const SMOKE=5.; const BEADS=6.;
 // The numbers of a kind, see surge-kinds.ts and the end of Globals.
 struct SurgeLook {
   kind:vec4f, small:vec4f, large:vec4f, front:vec4f, tail:vec4f, life:vec4f, need:vec4f,
@@ -106,11 +106,15 @@ fn surgeHeaps(p:vec2f)->f32{
   }
   return light;
 }
-// Drifting cloud, 0 to 1, soft and without an edge.
+// Drifting dust, 0 to 1: a broad, thin veil made of fine threads that curl.
 fn surgeCloud(x:f32,release:f32)->f32{
   let slow=realGrain(vec2f(1.3*x+5.,5.*release+3.)).xy-.5;
-  let p=vec2f(x+.5*slow.x,release+.05*slow.y);
-  return .5*realGrain(p*vec2f(2.6,11.)).x+.32*realGrain(p*vec2f(6.1,27.)+7.).y+.18*realGrain(p*vec2f(14.,64.)+3.).z;
+  let curl=realGrain(vec2f(4.1*x+11.,14.*release+2.)).xy-.5;
+  let p=vec2f(x+.7*slow.x+.17*curl.x,release+.07*slow.y+.022*curl.y);
+  let veil=realGrain(p*vec2f(1.9,8.)).x;
+  let thread=1.-abs(2.*realGrain(p*vec2f(9.,22.)+7.).y-1.);
+  let fine=1.-abs(2.*realGrain(p*vec2f(23.,50.)+3.).z-1.);
+  return veil*(.5+.45*thread+.3*fine);
 }
 
 // What all surges at one point share.
@@ -258,31 +262,6 @@ fn surgePushed(x:f32,fall:f32)->f32{
   }
   return most;
 }
-// Level stripes across a thin sheet. No more than three a second may pass one
-// spot, or they flicker, so a faster pace only adds faint ones between them.
-fn surgeStripes(k:SurgeLook,track:f32,along:f32,release:f32,push:f32)->vec2f{
-  let edge=k.need.w;
-  let bow=realGrain(vec2f(k.small.y*track+11.,2.*release+5.)).x-.5;
-  let step=realGrain(vec2f(5.*track+3.,9.*release+8.)).xy-.5;
-  let at=(along+edge*(.05*bow+.016*step.x))/k.small.x-g.surgeBeat.y;
-  let first=floor(at)-g.surgeBeat.x;
-  let pace=g.surgeForm.y;
-  let trail=k.tail.x*g.surgeForm.x;
-  var white=0.;
-  for(var i=0;i<4;i++){
-    let n=first+f32(i)+1.;
-    let up=f32(i)+1.-fract(at);
-    let turn=n-4.*floor(.25*n);
-    var strong=1.;
-    if(turn==1.||turn==3.){strong=.3*sat(.5*pace-.5);}
-    if(turn==2.){strong=sat(2.*pace-1.);}
-    let own=hash(n-512.*floor(n/512.));
-    white=max(white,strong*(.75+.25*own)*smoothstep(0.,.16,up)*exp(-up/trail));
-  }
-  // The trough below a stripe is thin and dark.
-  let below=fract(at);
-  return vec2f(max(white,.8*push),.85-.45*exp(-3.*below));
-}
 // Small, hard glints on clear water, taller than wide, 0 to 1.
 fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
   let spark=surgeTear(vec2f(x*lanes+7.,release*rows+2.));
@@ -296,10 +275,12 @@ fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
 fn surgeNet(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec3f{
   let lanes=k.small.y/g.surgeForm.x;
   let bend=realGrain(vec2f(1.9*track+2.,4.*release+6.)).xy-.5;
-  let x=track+.14*bend.x*age;
+  let curl=realGrain(vec2f(lanes*track+1.,26.*release+4.)).xy-.5;
+  let x=track+.14*bend.x*age+.5*curl.x/lanes;
   let rows=1./(k.small.x*k.tail.x);
-  let hole=realGrain(vec2f(x*lanes+5.,rows*release+3.)).x;
-  let split=realGrain(vec2f(2.3*x*lanes+9.,2.*rows*release+7.)).y;
+  let bent=release+.45*curl.y/rows;
+  let hole=realGrain(vec2f(x*lanes+5.,rows*bent+3.)).x;
+  let split=realGrain(vec2f(2.3*x*lanes+9.,2.*rows*bent+7.)).y;
   let wear=surgeTear(vec2f(6.1*x*lanes+2.,7.*rows*release+1.)).x;
   // Some strings never let go. They join what hangs to the foot.
   let string=realGrain(vec2f(1.7*x*lanes+4.,.125*rows*release+11.)).z;
@@ -355,15 +336,7 @@ fn surgeSheet(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->Su
   let streak=realGrain(vec2f(24.*track+3.,5.*release+7.));
   let body=surgeBetween(k,amount,age)*(1.-.9*dust);
   var s=Surge(0.,.7,1.,body,vec2f(0.));
-  if(k.kind.x==BEATS){
-    let stripe=surgeStripes(k,track,along,release,push);
-    // Each stripe is a row of small glints on a thin, dark film.
-    let film=.22*smoothstep(.2,.8,streak.x);
-    let glints=min(1.,1.6*surgeGlints(track,release,38.,110.));
-    s.cover=max(film,stripe.x*(.42+.58*glints));
-    s.light=.42+stripe.x*(.28+.5*glints)+.2*(streak.y-.5);
-    s.shade=stripe.y;
-  }else if(k.kind.x==TEARS){
+  if(k.kind.x==TEARS){
     let net=surgeNet(k,track,release,age,pixel);
     // Glass above, white strings below.
     let white=smoothstep(.35,1.05,age+.5*(streak.x-.5));
@@ -393,7 +366,7 @@ fn surgeHeavy(kind:f32,track:f32,lasting:f32)->f32{
 // What has come apart hangs in the air as thin, drifting cloud.
 fn surgeDrift(s:Surge,x:f32,release:f32,dust:f32)->Surge{
   let cloud=surgeCloud(x,release);
-  let veil=.75*dust*smoothstep(.36,.72,cloud);
+  let veil=.75*dust*smoothstep(.22,.66,cloud);
   return Surge(s.cover+veil*(1.-s.cover),mix(max(0.,s.light),.72+.3*cloud,veil/max(.001,s.cover+veil*(1.-s.cover))),s.shade,s.body,s.at);
 }
 // The kinds made of many pushes, each in a lane of its own.
@@ -454,6 +427,6 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
 fn surgeWater(track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->Surge{
   let look=surgeLook();
   let kind=look.kind.x;
-  if(surgeKinds&&(kind==BEATS||kind==TEARS||kind==BEADS)){return surgeSheet(look,track,flight,age,pixel,amount);}
+  if(surgeKinds&&(kind==TEARS||kind==BEADS)){return surgeSheet(look,track,flight,age,pixel,amount);}
   return surgePushes(look,track,flight,age,pixel,amount);
 }

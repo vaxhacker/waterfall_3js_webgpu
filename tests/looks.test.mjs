@@ -123,7 +123,7 @@ test('another kind of surge waits for its passes once, and then every kind is th
   assert.equal(scene.frame().water, 'surge clear')
   assert.equal(scene.frame({ surgeKind: 'Rolls' }).water, 'surge clear', 'tongues until the passes are there')
   assert.equal((await scene.ready()).water, 'kinds clear')
-  for (const surgeKind of ['Beats', 'Tears', 'Billows']) assert.equal(scene.frame({ surgeKind }).water, 'kinds clear', surgeKind)
+  for (const surgeKind of ['Rolls', 'Tears', 'Billows']) assert.equal(scene.frame({ surgeKind }).water, 'kinds clear', surgeKind)
   assert.equal(scene.frame({ surgeSway: 1, surgeWidth: 3 }).water, 'kinds clear')
   assert.equal(scene.renderer.growing, false, 'sliders and other kinds compile nothing')
   scene.frame({ surgeKind: 'Tongues', surgeSway: 0, surgeWidth: 1 })
