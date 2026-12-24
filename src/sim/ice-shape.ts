@@ -4,7 +4,8 @@
 import { designSurface } from './designer-flow'
 import { riverFlow } from './discharge'
 import { iceAge, poolCover } from './ice-cone'
-import { rockNoise } from './rock-profile'
+import { rockNoise, rockOut, type RockProfile } from './rock-profile'
+import { slideFront, slides } from './rock-slide'
 import type { Settings } from './settings'
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
@@ -167,16 +168,20 @@ export function seepIcicles(s: Settings, wall: RockFace | readonly RockEdge[], p
   if (!(s.iceSeeps > 0) || !(age > 0)) return []
   const icicles: Icicle[] = []
   const middle = path(0, .5).x, clear = Math.abs(path(.5, .7).x - path(-.5, .7).x) * .5 + .55
+  const slide = slides(s) ? slideFront(s) : undefined
   for (const { i, x, y, z, free, wet } of typeof wall === 'function' ? rockEdges(wall, level) : wall) {
     const luck = (salt: number) => chance(9000 + i, salt)
     if (Math.abs(x - middle) < clear) continue
+    // The rock of a slide hides what is behind it, and stops what grows down on it.
+    const air = slide && Math.abs(x - slide.x) < slide.half ? .15 + airAbove(slide, x, y - .15, z) : y - level
+    if (air < .2) continue
     // Where a bed only just became wet, its icicles are still short.
     // The first half of the control lets every icicle grow, so none is there at once.
     const seeping = begin((wet - .62 + .34 * s.iceSeeps) * 1.5) * smooth(0, .5, s.iceSeeps)
     if (!(seeping > 0) || luck(1) > .82) continue
     const birth = .1 + .35 * luck(2) + .25 * (1 - wet), q = clamp((age - birth) / (.98 - birth))
     if (!(q > 0)) continue
-    const thick = luck(3) < .28, below = y - level
+    const thick = luck(3) < .28, below = Math.min(air, y - level)
     if (!thick && luck(15) > detail) continue
     const length = Math.min(below, (thick ? .75 + .9 * wet : .2 + .8 * luck(4) * wet) * Math.min(1.9, free + .75)) * (.15 + .85 * q) * begin(q) * seeping
     icicles.push({
@@ -187,6 +192,13 @@ export function seepIcicles(s: Settings, wall: RockFace | readonly RockEdge[], p
     })
   }
   return icicles
+}
+
+/** Metres from a place down to the rock of a slide, 0 inside it. */
+function airAbove(slide: RockProfile, x: number, y: number, z: number) {
+  let down = 0
+  while (down < y && rockOut(slide, x, y - down) < z - .04) down += .1
+  return down
 }
 
 /** An edge of the rock that water drips from. `free` is the air below it in

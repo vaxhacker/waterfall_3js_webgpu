@@ -97,14 +97,14 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   var scatter=vec3f(.009,.044,.058)+(.17*g.droplet.w+.094)*pigment;
   if(stainedPool()){
     // Light also crosses the water on its way down to the eye.
-    trans*=stainClear(path);
+    trans*=mix(vec3f(1.),stainClear(path),g.stainForm.w);
     // Water throws far more light forward than back, so brown water glows red
     // towards the surface where water seen from above is black.
     let over=.5*max(0.,level-g.eye.y);
     // Clay blurs the view long before it stops the light: here only light counts.
     let fade=sqrt(g.stain.rgb*(g.stain.rgb+2.*g.stain.w));
     let glow=stainDeep()*max(.8*exp(-over*fade),vec3f(.12))+.2*exp(-(over+.3)*(fade+g.stain.w))*(.25+sat(direction.y+.3));
-    scatter=mix(scatter,glow,g.stainForm.z);
+    scatter=mix(scatter,glow,stainPool());
   }
   let light=(.54+.46*floor)*(.53+.64*sat(direction.y+.42))*(.38+g.droplet.w);
   var shafts=vec3f(0.);
@@ -124,7 +124,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
     }
     shafts=weight*(.002+.016*pow(head,10.))*g.river.y*sat(4.*g.sun.y)*
       lightColor()*vec3f(.19,.77,.99)*floor;
-    if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),g.stainForm.z);}
+    if(stainedPool()){shafts=mix(shafts,stainDeep()*shafts.g*stainClear(.5*max(0.,level-g.eye.y)),stainPool());}
   }
   let color=c*trans+(1.-trans)*(scatter*light+shafts);
   return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);

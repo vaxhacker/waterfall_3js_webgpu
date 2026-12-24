@@ -290,7 +290,7 @@ struct Globals {
   surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
-  stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water
+  stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
