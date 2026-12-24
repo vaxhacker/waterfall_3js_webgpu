@@ -238,6 +238,13 @@ const plungePool: Entry = {
       ],
     },
     {
+      title: 'Air that goes under',
+      text: [
+        'Water needs some speed before it takes any air down with it. In a tank a glass-smooth sheet pulled its first bubbles under at about 3.5 m/s, and a rough one at 0.8, a speed that water has after falling 3 cm. After a longer drop the surface is all folds, and the pool swallows the air that lies in them. Near Grenoble jets up to 21 cm thick were let fall as much as 9 m. At most such a jet takes down about three times its own volume of air. The bubbles measured 3 to 4 mm on average.',
+        'A higher fall does not always send its bubbles deeper. Of two thin laboratory jets that struck with the same push, the one with the longer drop carried in more air, and all that air lifted the cloud back up. We found no such measurements from under a great fall.',
+      ],
+    },
+    {
       title: 'A waterfall over plastic foam',
       text: [
         'Rock is too slow for a laboratory. So at Caltech a small waterfall with gravel in it was let fall onto a block of hard foam, and the pump was stopped now and then to measure the hole. It went down about ten times as fast as it went sideways. Then it was so deep that the jet could no longer lift the gravel out. A layer of stones settled on the floor and shielded it.',
@@ -282,6 +289,14 @@ const plungePool: Entry = {
       ],
     },
     {
+      title: 'What the tanks showed',
+      text: [
+        'The sheet that gave 3.5 and 0.8 m/s was 12 mm thick and 27 cm wide. The authors warn that the first bubble has no sharp limit. By v² / 2g the two speeds belong to falls of 62 and 3 cm.',
+        'The three volumes of air are for a jet with a deeply folded surface that is still in one piece. For one with air already inside it the limit is about two. Jets that had broken up were left out, and most natural falls would be among those. Just under the surface as much as 69 percent of the mixture was air.',
+        'The jets with the same push were 3 to 10 mm thick, and their clouds of bubbles at most 45 cm deep. Bubbles larger than 1 mm rise at about 22 cm/s, so they escape where the water going down has slowed to that.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'Real falls arrive broken and full of air, and they slow sooner than a clean jet. The speeds here are upper limits. The laboratory jets were followed to about 100 thicknesses, and these sums go deeper. The diagram begins with a pool 14 m deep under the Horseshoe. That is an assumption and not a sounding.',
@@ -299,6 +314,9 @@ const plungePool: Entry = {
     { title: 'Kariba Dam rehabilitation project', publisher: 'European Union, delegation to Zambia', url: 'https://eeas.europa.eu/delegations/zambia/kariba-dam-rehabilitation-project-kdrp_en' },
     { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
     { title: 'Impinging jets, REC-ERC-80-8', publisher: 'United States Bureau of Reclamation', url: 'https://www.usbr.gov/tsc/techreferences/rec/REC-ERC-80-08.pdf' },
+    { title: 'P. D. Cummings and H. Chanson, An experimental study of individual air bubble entrainment at a planar plunging jet (1999)', publisher: 'Chemical Engineering Research and Design, copy at the University of Queensland', url: 'https://staff.civil.uq.edu.au/h.chanson/reprints/ichem99.pdf' },
+    { title: 'Air entrainment by turbulent plunging jets: effect of jet roughness revisited (2024)', publisher: 'Université Grenoble Alpes, on arXiv', url: 'https://arxiv.org/pdf/2411.05426' },
+    { title: 'Liquid inertia versus bubble cloud buoyancy in circular plunging jet experiments (2023)', publisher: 'Journal of Fluid Mechanics, on arXiv', url: 'https://arxiv.org/pdf/2311.17572' },
     { title: 'Stone sizing criteria, Technical Supplement 14C', publisher: 'United States Department of Agriculture', url: 'https://directives.nrcs.usda.gov/sites/default/files2/1712931137/7360.pdf' },
     { title: 'Stability analysis of waterfall cliff face at Niagara Falls', publisher: 'University of Tsukuba', url: 'https://tsukuba.repo.nii.ac.jp/record/21252/files/EG_116-1.pdf' },
     { title: 'Rate of recession of Niagara Falls, Bulletin 306', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
