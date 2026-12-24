@@ -1,0 +1,83 @@
+import type { Settings } from '../sim/settings'
+import { bedrock, hash, strata, type Triangle } from './bedrock'
+import { bankScale } from './planting'
+
+export interface Boulder { x: number, y: number, rx: number, ry: number, tilt: number }
+
+/** A span of bedded rock with the outline of the boulders it replaces, so
+ * every terrain seed keeps its own opening. */
+export function seaArch(s: Settings, span: Boulder[], tri: Triangle, preview: boolean, compact: boolean) {
+  // Both feet stand in the bank.
+  for (const side of [-1, 1]) span.push({ x: -.78 + 7 * side, y: 1, rx: 2, ry: 2, tilt: 0 })
+  // Distance to the joined outline on a grid across the span.
+  const pitch = .3, x0 = -12, y0 = -1.5, nx = 76, ny = 50
+  const fill = (at: (x: number, y: number) => number) =>
+    Float32Array.from({ length: nx * ny }, (_, k) => at(x0 + k % nx * pitch, y0 + Math.floor(k / nx) * pitch))
+  const read = (cells: Float32Array) => (x: number, y: number) => {
+    const u = Math.max(0, Math.min(nx - 1.01, (x - x0) / pitch)), v = Math.max(0, Math.min(ny - 1.01, (y - y0) / pitch))
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = i + nx * j
+    return (cells[k]! * (1 - a) + cells[k + 1]! * a) * (1 - b) + (cells[k + nx]! * (1 - a) + cells[k + nx + 1]! * a) * b
+  }
+  const heap = read(fill((x, y) => {
+    let d = Infinity
+    for (const r of span) {
+      const u = x - r.x, v = y - r.y, a = (u - r.tilt * v) / r.rx, b = (v + r.tilt * u) / r.ry
+      const e = (Math.sqrt(Math.sqrt(a * a * a * a + b * b * b * b)) - 1) * Math.min(r.rx, r.ry)
+      d = Math.min(d, e)
+    }
+    return d
+  }))
+  // The boulders line a curve, with a solid core along it. Outside it and
+  // inside it, rock reaches as far as the last boulder in that direction, so
+  // the outline has no holes.
+  const reach = fill((x, y) => {
+    const u = (x + .78) / 6.8, v = Math.max(0, y - 1.35) / 8, q = Math.hypot(u, v), way = (q < 1 ? -.25 : .25) / (Math.hypot(u / 6.8, v / 8) || 1)
+    let d = Math.abs(q - 1) * 7.3 - 1.4
+    for (let n = 0; n < 14; n++) d = Math.min(d, heap(x + n * way * u / 6.8, y + n * way * v / 8))
+    return d
+  })
+  // Metres to the nearest change of sign. The boulders' own measure grows
+  // several times too slowly beside a flat one.
+  const metres = (from: Float32Array) => {
+    const line: number[] = []
+    from.forEach((d, k) => {
+      const i = k % nx, j = Math.floor(k / nx), e = i + 1 < nx ? from[k + 1]! : d, f = j + 1 < ny ? from[k + nx]! : d
+      if (d < 0 !== e < 0) line.push(i + d / (d - e), j)
+      if (d < 0 !== f < 0) line.push(i, j + d / (d - f))
+    })
+    return from.map((d, k) => {
+      let near = Infinity
+      for (let n = 0; n < line.length; n += 2) near = Math.min(near, (line[n]! - k % nx) ** 2 + (line[n + 1]! - Math.floor(k / nx)) ** 2)
+      return Math.sign(d) * pitch * Math.sqrt(near)
+    })
+  }
+  // Keep only air, and then only rock, that a disc of radius .8 fits into. A
+  // narrow notch would close to a speck of sky, and a thin tip looks like a blade.
+  const disc = .8, air = metres(metres(reach).map((d) => d - disc))
+  const outline = read(metres(air.map((d) => d + 2 * disc)).map((d) => d - disc))
+  // The banks are stretched once more with everything else on them.
+  const spread = (z: number) => bankScale(s.opening, s.bankStart, z)
+  // Hard beds stand out over soft ones, so each throws a shadow on the next.
+  const seed = Math.round(s.terrainSeed) * 7919 + 5, shelf = strata(seed)
+  const body = (X: number, y: number, z: number) => {
+    const x = X / spread(z), u = (x + .78) / 6.8, v = Math.max(0, y - 1.35) / 8, q = Math.sqrt(u * u + v * v)
+    const level = y - .132 * X - .06 * z, bed = Math.floor(level / .8), jut = hash(bed, 31, seed)
+    // Towards the pool each bed breaks off further from the opening, in steps
+    // of its own, so the thickness of the roof shows as a broken stair. The
+    // feet stay whole.
+    const stair = Math.max(0, Math.ceil((z + .5 + 1.2 * jut) / 1.2)) * (.55 + .35 * hash(bed, 32, seed))
+    const flat = outline(x, y) + .05 + (q < 1 ? stair * Math.min(1, 5 - 5 * q, Math.max(0, y - 2) / 2.5) : 0)
+    // The face stands as far forward as the boulders did, or stones of the bank
+    // would poke through. At the outer edge a shelf would stick out as a blade.
+    const proud = q < 1 ? 1 : Math.max(0, Math.min(1, -flat / 2))
+    // Towards the ground the hollows between the shelves fill up, for a leg that
+    // is undercut above the bank seems to hang.
+    const out = shelf.out(level), full = out + Math.max(0, .45 - out) * Math.max(0, Math.min(1, 3 - y / 1.2))
+    const front = z - 1 - (.45 + full) * proud, back = -2.35 - z
+    const deep = Math.max(front, back)
+    const p = Math.max(0, flat + .5), r = Math.max(0, deep + .5)
+    return Math.sqrt(p * p + r * r) - .5 + Math.min(0, Math.max(flat, deep) + .5)
+  }
+  const wide = spread(2.6)
+  bedrock(tri, body, [-11 * wide, -.5, -3], [9.4 * wide, 12.6, 2.8], compact ? .24 : .22, preview ? 2 : 1, seed, 1.5, .1, 0, .75, .25, ([x, y, z]) => [x / spread(z), y, z])
+}
