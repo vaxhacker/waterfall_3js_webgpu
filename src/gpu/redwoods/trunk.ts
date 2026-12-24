@@ -8,10 +8,12 @@ export const bark: RedwoodImage = {
   scratch: 'bakeBarkRough', draw: 'bakeBark', halve: 'bakePlain',
 }
 
-/** Cells along one side of a patch of bark, without its skirt. */
-const cells = 20
+/** Cells along one side of a patch of bark, without its skirt, for small and for ordinary patches. */
+const small = 8, cells = 20
+/** Bark runs upright, so cells are taller than wide, the more so from afar. The same as redTall in trunk.wgsl. */
+const tallness = (far: number) => Math.min(10, Math.max(2, .25 * far))
 /** Pixels between two corners for previews, Low, High and Ultra. */
-const apart = [12, 10, 5, 4] as const
+const apart = [12, 10, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
 /** Loose strips and loose fibres: how far away they show, the size of one patch of them and how many it holds. */
@@ -41,7 +43,7 @@ export const trunk: RedwoodPart = {
     return {
       grow(grove) { wood = grove.wood },
       aim({ view, eye, pixels, level, sees }: Sight, draw) {
-        const parts: { far: number; row: number[] }[] = []
+        const parts: { far: number; cells: number; row: number[] }[] = []
         const fixed = view === 'sun' || view === 'around' ? still[view] : 0
         const each = fixed ? 0 : apart[level]! / pixels
         for (const [i, tree] of wood.entries()) {
@@ -67,8 +69,7 @@ export const trunk: RedwoodPart = {
           const visit = (a0: number, a1: number, h0: number, h1: number, depth: number) => {
             const patch = look(a0, a1, h0, h1)
             if (!patch.seen) return
-            // Bark runs upright, so a cell may be twice as tall as it is wide.
-            const wide = (a1 - a0) * (trunkAt(tree, h0).radius + (h0 < radius ? .35 * radius : 0)), tall = (h1 - h0) / 2
+            const wide = (a1 - a0) * (trunkAt(tree, h0).radius + (h0 < radius ? .35 * radius : 0)), tall = (h1 - h0) / (fixed ? 4 : tallness(patch.far))
             const cell = Math.max(fixed, each * patch.far)
             if (Math.max(wide, tall) > cells * cell && depth < 16) {
               if (wide > tall) {
@@ -80,14 +81,15 @@ export const trunk: RedwoodPart = {
                 visit(a0, a1, h0, h, depth + 1)
                 visit(a0, a1, h, h1, depth + 1)
               }
-            } else parts.push({ far: patch.far, row: [i, h0, h1, fixed, a0, a1, cells, each] })
+            } else {
+              const n = Math.max(wide, tall) > small * cell ? cells : small
+              parts.push({ far: patch.far, cells: n, row: [i, h0, h1, fixed, a0, a1, n, each] })
+            }
           }
-          // Never fewer than twelve corners around, and whole turns stay closed.
           for (let quarter = 0; quarter < 4; quarter++) visit(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried, length, 0)
         }
         parts.sort((a, b) => a.far - b.far)
-        const mesh = { grid: [cells + 2, cells + 2] as const }
-        for (const { row } of parts) draw('bark', mesh, row)
+        for (const { cells, row } of parts) draw('bark', { grid: [cells + 2, cells + 2] }, row)
         if (view !== 'camera' || level < 2) return
         // Strips and fibres that have come loose, on what is near.
         for (const [fibre, { reach, tall, count }] of loose.entries()) for (const { row, far } of parts) {
