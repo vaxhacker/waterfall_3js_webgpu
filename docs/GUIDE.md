@@ -348,7 +348,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Scene | What to watch |
 | --- | --- |
 | Hidden Sanctuary | Look for light catching the spray between the two banks. Drag to move around the foreground leaves. |
-| Black Mass | Blood pours behind an obsidian altar as bats cross the firelight. Change the sigil and colony under **World → Altar & bats**. Change the liquid independently under **Fluid**. |
+| Black Mass | Blood pours behind an obsidian altar as bats cross the firelight. Change the sigil in **Apps → ALT4R** and the colony under **World → Bats**. Change the liquid independently under **Fluid**. |
 | The River Stops | Follow the shrinking channels between the ice columns. Try warming the air. |
 | Before the Plunge | Look down the river feeding the falls. Double the feed velocity and check the discharge in Live math. |
 | Four Stacks | An original four-chimney power station inspired by Battersea at dusk. Try the ink version in **Shift Change**. |
@@ -543,7 +543,7 @@ Try [Afterglow with automatic stone skips](https://thewaterfall.co/#scene=1.eJxF
 
 **P** or the eyedropper beside Live math toggles a small **Probe**. Move over the image for the output color, a position estimate and a local reading. A compute invocation reads the depth and a wave cell. The pool reports vertical velocity and foam. A tilde marks inferred surfaces. Transparent overlays, a distorted lens, screen filters and a morph can move color away from its underlying depth. HDR hex values are clamped to display range.
 
-Click to pin the sample and open its color editor. GPU tags identify plants, macaws, bats, marine life and thrown objects. Use the hex value, adjust HSL or build a harmony. **Render → Color studio** grades water, stone, plants, sky and fire separately, with further controls for shadows, midtones and highlights.
+Click to pin the sample and open its color editor. GPU tags identify plants, macaws, bats, marine life and thrown objects. Use the hex value, adjust HSL or build a harmony. **K0LORS** grades water, stone, plants, sky and fire separately, with further controls for shadows, midtones and highlights.
 
 ![Ember Grotto with four color treatments](../renders/Color.webp)
 
@@ -561,7 +561,7 @@ Use **ALT4R** to place the stone tablet, change its form and vary the engraving.
 
 [![Nine views moving from fast water through syrup, honey, molasses and mercury to bows in spray](../renders/Inside-the-drop.webp)](https://thewaterfall.co/#t=16c248b)
 
-Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **Space** to inspect the bubbles. For your own shot, press **P** and pin a solid surface or a sheet of water. Select **Macro here** to aim at that point at 1∶8. Under **Render → Lens & bokeh → Macro lens**, increase magnification gradually. At 1∶1 a 24 mm sensor sees about 24 mm vertically at focus. Orbit gently before approaching a concave face.
+Start with [A Pocket of Air](https://thewaterfall.co/#p=1ooz897). Pause with **Space** to inspect the bubbles. For your own shot, press **P** and pin a solid surface or a sheet of water. Select **Macro here** to aim at that point at 1∶8. In **Apps → LENS**, choose a **Macro lens** preset and increase magnification gradually. At 1∶1 a 24 mm sensor sees about 24 mm vertically at focus. Orbit gently before approaching a concave face.
 
 - **Camera rail** moves the camera. **Fine focus** moves the plane of best focus in millimetres. **Focus travel** sweeps across the subject. Raise **Sharp depth** to keep a thicker slice clear using the depth filter.
 - At magnification *m*, effective aperture is approximately *N* × (1 + *m*). **Extension compensation** can restore the resulting loss of light. The displayed working distance uses a thin lens with a near limit. Set magnification to zero to leave macro mode.
@@ -603,7 +603,7 @@ Up to 32 primary lenses and 64 satellites follow reproducible paths in simulatio
 
 ## Compose the image
 
-In **Render → Texture mode**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **Interface glass → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
+In **Apps → Textures**, try **PlayStation** for pixelated textures, vertex snapping and dithered 15-bit color. Set the virtual raster height independently of the output resolution. **Elden Ring** brings weathered gold, low fog and a cool shadow grade to the existing landscape. Both are original style studies. Each has four scenes in **Game worlds**. Under **UI Settings → Text mode**, headings can match the texture, use standard lettering, or take either style independently.
 
 The rows below compare the same view under **Retro, Medieval, Film**, then **Photorealistic, Ultra photorealistic, PlayStation**, then **Elden Ring, Voxel, Comic ink**, and finally **N64, Guild classic, Pulse**. Geometry, camera and plant roots remain fixed.
 
@@ -637,7 +637,7 @@ For industrial beds, try brushed or weathering steel, diamond plate, corrugated 
 
 For a block landscape, choose **Voxel**, then **World → Surface → Sand**. **Dune Builder** pairs these with pyramids and palms.
 
-Open **Render → Lens & bokeh** to change the sensor width, field of view, f-number, focus distance and aperture effect. Shape out-of-focus highlights with blade count, iris rotation, roundness and stretch. Try a slow focus sweep with foreground leaves. Under **Render → Demoscene**, choose Tunnel, Kaleidoscope, Copper bars or Liquid glass. For stronger image damage, try the **Glitch lab** category.
+Open **Apps → LENS** to change the sensor width, field of view, f-number, focus distance and aperture effect. Shape out-of-focus highlights with blade count, iris rotation, roundness and stretch. Try a slow focus sweep with foreground leaves. In **Apps → SCENE.EXE**, choose Tunnel, Kaleidoscope, Copper bars or Liquid glass. For stronger image damage, try **Apps → Glitch & Bash**.
 
 Use [Apps](VIDEO.md) to stack photographic and video effects. Use **Render** for the lens, HDR and window appearance. Color and display effects stay out of the physics solver.
 
@@ -649,7 +649,7 @@ Use [Apps](VIDEO.md) to stack photographic and video effects. Use **Render** for
 
 [![Eight desktop experiments with colour cycles and tesseracts](../renders/Idle-time.webp)](https://thewaterfall.co/#t=zngjj4)
 
-Try **[Apps → Screensavers](VIDEO.md#screensavers)** to combine tesseracts, thin-film bubbles, interference, flying toasters and star trails. **Render → Interface glass → Classic desktop effects** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
+Try **[Apps → Screensavers](VIDEO.md#screensavers)** to combine tesseracts, thin-film bubbles, interference, flying toasters and star trails. **Apps → UI Settings** adjusts the window treatment. The 44 themes include Amiga, Atari ST, GEOS, Mac and Windows families. Use them on any preset.
 
 | Windows 3.11 | Amiga Workbench | Mac OS X Aqua |
 | --- | --- | --- |
@@ -661,7 +661,7 @@ For a classic PC desktop, set **Window theme** to Windows 3.11. For a different 
 
 [![Green curls above a blue curtain](../renders/Glass-vein.webp)](https://thewaterfall.co/#t=pmtuxe)
 
-For a subtle fractal, leave the demoscene effect off. Open **Render → Julia set**. Adjust the trap width, magnification and light. [Julia After Rain](https://thewaterfall.co/#t=pmtuxe) demonstrates how folding and changing the iteration rule produce distinct patterns.
+For a subtle fractal, leave the demoscene effect off. Open **Apps → JUL1A FRACTER**. Adjust the trap width, magnification and light. [Julia After Rain](https://thewaterfall.co/#t=pmtuxe) demonstrates how folding and changing the iteration rule produce distinct patterns.
 
 ## Try this first
 
@@ -725,7 +725,7 @@ In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, 
 
 [![Eight different skies, from Mercury through Neptune](../renders/Planets.webp)](https://thewaterfall.co/#t=prot2o)
 
-The [Grand Tour](https://thewaterfall.co/#t=prot2o) runs through eight planets. Combine **World → Planetarium**, **Planets & moons** and **Celestial light**. Change the atmospheric layers, planet size and lighting separately. [Binary Light](https://thewaterfall.co/#t=41qnlk) demonstrates more than one sun.
+The [Grand Tour](https://thewaterfall.co/#t=prot2o) runs through eight planets. Combine **Apps → Orrery** with **SunO)))**. Change the atmospheric layers, planet size and lighting separately. [Binary Light](https://thewaterfall.co/#t=41qnlk) demonstrates more than one sun.
 
 [![Terraced shrines, water courts, empty architecture and mechanical walls](../renders/New-worlds.webp)](https://thewaterfall.co/#t=129cgih)
 
@@ -757,7 +757,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Palm trees / Alien flora | Shape palms or add luminous mushrooms, tendrils and drifting spores. |
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
-| World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
+| Apps → Beamz | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight in **SunO)))** and **Moonbeamz**. |
 | Apps → [HEADWORKS](HEADWORKS.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
@@ -777,7 +777,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Motion → Plant movement | Set the bearing, wind response and flutter of the plants. Change crosswind and gust period in **Apps → Local Forecast**. |
 | Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. Turn on [Hard floor](HARD-FLOOR.md) to pour onto a solid surface, deepen the low spots or close the drains and let the water rise. |
 | Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
-| World → Planets & moons | Raise a body's angular radius from zero and adjust its position, surface, phase and orbit. |
+| Apps → Orrery | Raise a body's angular radius from zero and adjust its position, surface, phase and orbit. |
 | World → Lightning | Choose Forked, Chain, Sheet, Florida or Crawler. Tune afterglow, position and branching. **Apps → Local Forecast → Lightning** sets the intensity of the flashes. |
 
 ## Print a frozen frame

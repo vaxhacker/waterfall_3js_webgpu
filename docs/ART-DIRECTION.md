@@ -44,5 +44,5 @@ The search term `luaan tie` is a tentative match for Luan Tie. Gallery Nucleus c
 
 ## Controls they share
 
-- **Render → Comic ink** draws pen lines and paper texture. **Render → Monochrome & ink** adds stippling, scratchboard, color plates and diagrams to any look. **Print black point**, **Paper white point** and the red, green and blue sensitivities set the print.
+- **Comic ink** in **Apps → Textures** draws pen lines and paper texture. **Render → Monochrome & ink** adds stippling, scratchboard, color plates and diagrams to any look. **Print black point**, **Paper white point** and the red, green and blue sensitivities set the print.
 - **World → Spillway mask**, **Growth & vines** and **Machine garden** change the silhouettes independently.

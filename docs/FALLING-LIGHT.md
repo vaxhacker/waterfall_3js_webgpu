@@ -6,9 +6,9 @@
 
 ## Put light behind the water
 
-1. Load **The Two Operators** and pause with **Space**. Open **Explorer → Fluid → Whitewater → Backlit water**.
+1. Load **The Two Operators** and pause with **Space**. Open **Apps → Beamz → Air & water**.
 2. Drag **Waterfall backlight** to zero. The rock face still receives light. Increase it again to see which part of the curtain transmits the lamps’ colors.
-3. Under **World → Key light** move the lamp horizontally, then along its depth axis. Repeat with **Rim light**. Keep the two colors distinct while placing the lamps.
+3. Under **Apps → Beamz → Key** move the lamp horizontally, then along its depth axis. Repeat with **Rim**. Keep the two colors distinct while placing the lamps.
 4. Increase **Forward light bias** and orbit. The angle between each world-space lamp and the camera controls which glints brighten. **Light diffusion in water** broadens that response.
 5. Resume playback. Move **Light through strands** between zero and two to watch moving folds break the light into shafts.
 

@@ -15,7 +15,7 @@
 | Exposed film | A millimetre of water is roughly 1 kg per square metre. Increasing this depth gives the surface more heat to lose. |
 | Vapour escape | Controls how much of the upper-bound evaporation flux escapes. At zero only pressure-driven drag changes remain. |
 | Gravity under **Fluid → Hydrodynamics** | Flight time of the falling water and the arcs of thrown objects. |
-| Sun halo under **World → Celestial light** | Scattering around the primary sun in the sky and reflections. Direct illumination stays independent. |
+| Sun halo in **Apps → SunO)))** | Scattering around the primary sun in the sky and reflections. Direct illumination stays independent. |
 | **Apps → Orrery** | Orbital motion, the directions of the lights, eclipses and tides. These can run over a terrestrial waterfall too. |
 
 The three cooling controls appear when the mix contains unfrozen Water and the pressure is low enough for at least one allowed temperature to evaporate. The readout gives the pressure threshold for the current temperature. Methane and oil use the same air load and retain their own appearance. The model leaves their thermodynamics alone.
