@@ -232,7 +232,7 @@ test('tall falls take their time only when asked to', () => {
 test('heavy white water never falls so fast that it flickers', () => {
   const asked = (s) => fallTime(s) * (s.realHeight / LIP) ** (.5 * s.realPace)
   // Every scene of the library, every fall with a name and every kind as it comes keep their time.
-  m.presets.forEach((p, i) => assert.equal(airTime(m.preset(i)), asked(m.preset(i)), p.name))
+  m.presets.forEach((p, i) => { assert.equal(airTime(m.preset(i)), asked(m.preset(i)), p.name) })
   const scene = { ...m.preset(0), ...realFallsBank.base }
   for (const [name, mix] of Object.entries(surgeMixes)) assert.equal(airTime({ ...scene, ...mix }), asked({ ...scene, ...mix }), name)
   const tall = { ...scene, ...realFallsBank.recipes['Tall and heavy'] }
