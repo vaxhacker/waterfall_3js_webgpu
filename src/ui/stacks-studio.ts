@@ -16,7 +16,7 @@ import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
 import { leastFallTime, type SurgeKey, surgeKeys } from './surge-drawings'
-import { calmPatch, fallPatch, fullLip, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
+import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 
@@ -49,6 +49,8 @@ export class StacksStudio extends SettingsPanel {
   private original: Partial<Settings> = {}
   /** Set while the falls keep a slower pace than the one pulled here. */
   private held?: HeldPace | undefined
+  /** The same for a tail and a size that would flicker. */
+  private heldShape?: HeldShape | undefined
   /** The pushes as they were laid, and as a shorter round moved them. */
   private laid = { placed: '', moved: '' }
   /** What Repeat brings back after it was off. */
@@ -62,13 +64,16 @@ export class StacksStudio extends SettingsPanel {
     this.addEventListener('tune', event => this.edit(event as CustomEvent<Partial<Settings>>))
   }
   /** Every edit of this window passes here on its way out. One that would make
-   * the surges flicker goes on with the fastest calm pace, in the same step. */
+   * the surges flicker goes on with the nearest calm pace, tail and size, in the
+   * same step. */
   private edit(event: CustomEvent<Partial<Settings>>) {
     const { detail: patch } = event, { settings: s } = this
     if (patch !== this.passed) {
       const calm = calmPatch(s, patch, this.asked())
       if ('surgeRate' in calm.patch) this.held = calm.held
-      if (calm.patch !== patch) return this.instead(event, calm.patch)
+      const shape = shapePatch(s, calm.patch, this.heldShape)
+      this.heldShape = shape.held
+      if (shape.patch !== patch) return this.instead(event, shape.patch)
       if (s.surgePattern && patch.surgeRound !== undefined && patch.surgePattern === undefined) {
         const placed = this.laid.moved === s.surgePattern ? this.laid.placed : s.surgePattern, next = roundPatch(placed, patch.surgeRound)
         this.laid = { placed, moved: next.surgePattern }
@@ -140,7 +145,7 @@ export class StacksStudio extends SettingsPanel {
   }
   private readonly startOver = () => {
     const back = this.original
-    this.held = undefined
+    this.held = this.heldShape = undefined
     // Back exactly as it was, whatever pace that is.
     this.passed = back
     if (Object.keys(back).length) this.tune(back)

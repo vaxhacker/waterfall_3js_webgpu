@@ -219,6 +219,19 @@ export async function checkStacks(page) {
     await role('slider', 'Sway').press('Shift+ArrowRight')
     assert.equal(await base('surgeSway'), .1)
 
+    // Billows keep a calm tail. It follows the size, in the same step.
+    await patch({ surgeKind: 'Billows', surgeSize: 1, surgeTail: 1 })
+    await edits()
+    await role('slider', 'Surge tail').press('End')
+    const calmTail = await base('surgeTail')
+    assert.ok(calmTail < 3, `a calm tail: ${calmTail}`)
+    await role('slider', 'Surge size').press('End')
+    assert.ok(await base('surgeTail') < calmTail)
+    assert.equal((await edits()).length, 2, 'one step each')
+    await role('slider', 'Surge size').press('Home')
+    assert.ok(await base('surgeTail') > calmTail, 'and it comes back')
+    await patch({ surgeKind: 'Tongues', surgeSize: 1, surgeTail: 1 })
+
     // Fall time reads and takes seconds.
     const time = role('slider', 'True fall time')
     assert.match(await time.getAttribute('aria-valuetext'), /^3\.\d s$/)
