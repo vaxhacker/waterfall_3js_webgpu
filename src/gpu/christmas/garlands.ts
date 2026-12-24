@@ -149,7 +149,7 @@ export function turned(v: Point3, axis: Point3, angle: number): Point3 {
     v[2] * c + (axis[0] * v[1] - axis[1] * v[0]) * s + axis[2] * along]
 }
 /** Lay a ribbon along a garland. It is gathered where it rests, billows in
- * between, and now and then turns over and shows its back for a while. */
+ * between, and now and then winds once around itself, which shows its back for a moment. */
 export function drape(line: readonly SwagMark[], full: number, seed: number): Mark[] {
   const roll = dice(seed)
   let over = 0, next = 0, lean = 0, leanTo = 0, billow = 0, swag = -1
@@ -160,8 +160,7 @@ export function drape(line: readonly SwagMark[], full: number, seed: number): Ma
       lean = leanTo
       leanTo = (roll() - .5) * 1.7
       billow = (roll() - .5) * .7
-      // It never shows its back for long.
-      if (over % 2 ? roll() < .75 : roll() < .22) next = over + 1
+      if (roll() < .3) next = over + (roll() < .5 ? -2 : 2)
     }
     const a = line[Math.max(0, i - 1)]!.at, b = line[Math.min(line.length - 1, i + 1)]!.at, size = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1
     const { t } = mark, hang = hangAt(t), ease = t * t * (3 - 2 * t)
@@ -198,7 +197,7 @@ export const garlands: XmasPart = {
           const line = garlandLine(tree, Math.round(s.xmasGarlands), kind), size = garlandSize(kind, tree.height)
           if (!line.length) return [tree, []]
           const shaped = kind === 'Ribbon' ? drape(line, size, tree.seed + .3) : line.map((mark) => ({ ...mark, wide: size * (kind === 'Tinsel' ? .72 + .34 * hangAt(mark.t) : 1) }))
-          const piece = kind === 'Beads' ? beadGroup * size : .011 + .021 * tree.height
+          const piece = kind === 'Beads' ? beadGroup * size : (.011 + .021 * tree.height) * (kind === 'Ribbon' ? .8 : 1)
           return [tree, cutLine(shaped, Math.min(1400, Math.round(lengthOf(shaped) / piece)))]
         }))
       },
