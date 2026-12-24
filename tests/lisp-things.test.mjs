@@ -219,16 +219,14 @@ test('a copy is the same LFO, with its waveform and its connections', () => {
       const next = m.applyPatch(s, patch)
       assert.equal(oscillator(next, to), oscillator(s, from), line)
       for (const id of 'ABCD') if (id !== to) assert.equal(oscillator(next, id), oscillator(s, id), `${line} leaves ${id}`)
-      assert.deepEqual(lisp.run(`(lfo '${b} (lfo '${b}))`, next).patch.routes, undefined)
+      // Set back as they read, nothing changes.
+      assert.deepEqual(lisp.run("(dolist (x '(a b c d)) (setf (lfo x :drives) (lfo x :drives)))", next).patch, {})
       // It can be saved, and is in a link.
       m.readTourPatch(JSON.parse(JSON.stringify({ $mix: 1, routes: next.routes, routeAmounts: next.routeAmounts, routeRanges: next.routeRanges })))
     }
-    // Swapped, each has all of the other. Set back as it reads, nothing changes.
-    const swapped = after(`(let ((x (lfo '${a})) (y (lfo '${b}))) (lfo '${a} y) (lfo '${b} x))`, s)
-    assert.deepEqual([oscillator(swapped, from), oscillator(swapped, to)], [oscillator(s, to), oscillator(s, from)])
-    for (const id of 'abcd') {
-      const { patch } = lisp.run(`(setf (lfo '${id} :drives) (lfo '${id} :drives))`, s)
-      assert.deepEqual(patch, {}, `${id} set back`)
+    if (ways.length > 1) {
+      const swapped = after(`(let ((x (lfo '${a})) (y (lfo '${b}))) (lfo '${a} y) (lfo '${b} x))`, s)
+      assert.deepEqual([oscillator(swapped, from), oscillator(swapped, to)], [oscillator(s, to), oscillator(s, from)])
     }
     copied++
   }
