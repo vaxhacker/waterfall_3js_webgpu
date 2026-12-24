@@ -43,7 +43,6 @@ const all = 'All scenes'
 // current scene. The tallest layout has room for about 24.
 const above = 12
 const below = 30
-const holdsSpace = CSS.supports('(contain-intrinsic-block-size: round(up, 1cqi, 1px)) and (content-visibility: hidden)')
 interface BrowserPlace {
   group: string
   query: string
@@ -200,7 +199,8 @@ export class PresetBrowser extends LitElement {
   protected override willUpdate() {
     if (this.built.size) return
     // Without a way to keep the space, late cards would push the others down.
-    if (holdsSpace) this.built = this.aroundCurrent()
+    if (CSS.supports('(contain-intrinsic-block-size: round(up, 1cqi, 1px)) and (content-visibility: hidden)'))
+      this.built = this.aroundCurrent()
     else this.buildAll()
   }
   private aroundCurrent() {
