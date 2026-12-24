@@ -602,6 +602,32 @@ test('tongues as they come have a shader of their own with these numbers built i
   assert.equal(fallsLook({ ...s, realSurges: 0, surgeKind: 'Rolls' }), '', 'no surges, no cost')
 })
 
+test('another kind of surge comes in while an LFO, a macro or weather moves the scene', async () => {
+  for (const patch of [{ surgeKind: 'Rockets' }, { surgeWidth: 1.5 }]) {
+    const scene = setup({ realHeight: 60, realSurges: 1, routes: { mist: 1 } }), { output, rig, sim, renderer } = scene
+    let { s } = scene
+    const look = [], { falls } = renderer.p
+    renderer.p.falls = (part, rock, sheet, stain) => { look.push(sheet); return falls(part, rock, sheet, stain) }
+    renderer.warm(s, false)
+    await renderer.p.settled()
+    const frame = () => {
+      const live = m.renderSettings(s, sim)
+      assert.notEqual(live, s, 'drawn through a view of the scene')
+      renderer.render(output, rig, sim, live, 0)
+      return look.at(-1)
+    }
+    frame()
+    assert.equal(frame(), 'Surge')
+    s = { ...s, ...patch }
+    assert.equal(frame(), 'Surge', 'the tongues stay while the other shader is compiled')
+    for (let i = 0; i < 20 && renderer.growing; i++) {
+      await renderer.looks.pending
+      frame()
+    }
+    assert.equal(look.at(-1), 'Kinds')
+  }
+})
+
 test('the shader knows every kind by its place in the list', async () => {
   const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
   surgeKinds.forEach((kind, i) => {
