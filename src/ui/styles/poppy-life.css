@@ -1,0 +1,97 @@
+/* The line and the band use the travel of the slider thumb that lies over
+   the strip, so both keep half a thumb free at either end. */
+:host {
+  display: block;
+  container-type: inline-size;
+  --inset: var(--life-inset, 12px);
+  --room: calc(100% - 2 * var(--inset));
+}
+.strip {
+  position: relative;
+  height: var(--life-height, 112px);
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(#243229, #17201d);
+}
+::slotted(*) { position: absolute; inset: 0; }
+.veil {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--inset) + var(--room) * var(--from) / 100);
+  background: #120c1580;
+  pointer-events: none;
+}
+.veil[data-side] {
+  inset: 0 0 0 auto;
+  width: calc(var(--inset) + var(--room) * (100 - var(--to)) / 100);
+}
+i {
+  position: absolute;
+  inset: 0 auto 0 calc(var(--inset) + var(--room) * var(--at) / 100);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--life-line, #ff8a73);
+  box-shadow: 0 0 0 1px #0006;
+  pointer-events: none;
+}
+i::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  bottom: 0;
+  width: 16px;
+  height: 10px;
+  border-radius: 8px 8px 0 0;
+  background: inherit;
+}
+/* The keyboard is on the slider: a bolder line and a larger knob. */
+:host([data-focus]) i { width: 4px; margin-left: -2px; }
+:host([data-focus]) i::before { left: -10px; width: 24px; height: 15px; border-radius: 12px 12px 0 0; }
+/* Above the slider, which takes every other press on the strip. */
+.end {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  height: 100%;
+  width: 22px;
+  left: calc(var(--inset) + var(--room) * var(--from) / 100 - 22px);
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.end[data-side="1"] { left: calc(var(--inset) + var(--room) * var(--to) / 100); }
+.end::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 15px);
+  right: 2px;
+  width: 4px;
+  height: 30px;
+  border-radius: 3px;
+  background: #f6ebf2;
+  box-shadow: 0 0 0 1px #0008;
+}
+.end[data-side="1"]::after { right: auto; left: 2px; }
+.end:hover::after { background: #fff; }
+.names {
+  position: relative;
+  height: 18px;
+  font: 12px/18px system-ui, sans-serif;
+  color: #b7a6b6;
+}
+.names span {
+  position: absolute;
+  left: calc(var(--inset) + var(--room) * (var(--from) + var(--to)) / 200);
+  translate: -50%;
+  white-space: nowrap;
+}
+.names [data-now] { color: #fff3f1; font-weight: 600; }
+/* A narrow strip has no room for the two short ages. Each takes the place of
+   the green pod while it is the present one. */
+@container (width < 440px) {
+  .names :is(:nth-child(3), :nth-child(5)):not([data-now]),
+  .names:has(:is(:nth-child(3), :nth-child(5))[data-now]) :nth-child(4) { display: none; }
+  .names :last-child { left: auto; right: 0; translate: none; }
+}
+@media (forced-colors: active) {
+  i, .end::after { background: Highlight; forced-color-adjust: none; }
+}

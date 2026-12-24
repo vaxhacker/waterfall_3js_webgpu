@@ -103,11 +103,11 @@ No WebGPU validation errors were reported.
 - The first triangles cover the pool bed and ridge. A cheap depth fill lets
   the depth test reject hidden wet rock fragments before the material work.
   This reuses the existing vertex pipeline, less-equal test and attachments.
-  The shaded draw retains its original order and vertex IDs. Reflections
-  on Low and miniatures keep their single bank draw. High and Ultra fill
-  depth completely, in the main view and the reflection.
-- Low skips the fill below 65,536 internal pixels or above 18 solid vertices
-  per pixel. Above six per pixel and with at least 35° vertical field of
+  The shaded draw retains its original order and vertex IDs. Miniatures
+  keep their single bank draw. High and Ultra fill depth completely, in
+  the main view and the reflection.
+- On Low each view skips the fill below 65,536 of its own pixels or above
+  18 solid vertices per pixel. Above six per pixel and with at least 35° vertical field of
   view, the depth draw favors foreground blocks. The camera direction and
   existing block bounds determine which groups are near. The half-metre
   overlap around the origin keeps the middle ledges. Nonlinear projections

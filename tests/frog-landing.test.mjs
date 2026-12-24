@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, globalSpan } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 // Optional native WebGPU check. Measure the production shader at one
 // millimetre intervals along a radius, including both signed landing sites.
 if (process.env.CASCADE_DAWN)
   test('frog landing raises a finite, balanced wave in the shared pool and float sampler', async (t) => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     try {
       device.pushErrorScope('validation')

@@ -93,6 +93,25 @@ test('the outlet excludes entire rush groups, with roots at their usual depth', 
   }
 })
 
+test('grass is slim, keeps a direction for its on-screen width and never collapses', () => {
+  for (const name of ['Wind Through Reeds', 'Foxglove Reach']) {
+    const { vertices: v, solidCount } = prepare({ ...preset(presets.findIndex((p) => p.name === name)), opening: 1 })
+    let checked = 0
+    for (let i = solidCount * 8; i < v.length; i += 24) {
+      const kind = Math.floor(v[i + 6])
+      if (kind !== 8 && kind !== 9) continue
+      const [a, b, c] = [0, 8, 16].map((k) => v.subarray(i + k, i + k + 8))
+      assert.ok(Math.hypot(a[3], a[5]) > 1e-3, 'a level part gives the shader its heading')
+      const u = [0, 1, 2].map((k) => b[k] - a[k]), w = [0, 1, 2].map((k) => c[k] - a[k])
+      const area = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2
+      const long = Math.max(Math.hypot(...u), Math.hypot(...w))
+      assert.ok(area > 0 && area / long < 0.011, `${name}: ${area / long}`)
+      checked++
+    }
+    assert.ok(checked > 10000, `${name}: ${checked}`)
+  }
+})
+
 test('bamboo leaf joints share their stalk height and buried growth origin', () => {
   const scene = preset(presets.findIndex((p) => p.name === 'Bamboo Downpour'))
   for (const preview of [true, false]) {

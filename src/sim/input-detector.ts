@@ -165,7 +165,10 @@ export class InputCheck {
   get stage() { return this.follower.envelope.stage }
   get reduction() { return this.graph?.reduction ?? 0 }
   calibrated(s: ChainSettings) {
-    return this.boost ? { ...s, chainGain: Math.min(48, s.chainGain + this.boost) } : s
+    // Read through to the scene. A spread copies only what this frame changed.
+    return this.boost
+      ? Object.create(s, { chainGain: { value: Math.min(48, s.chainGain + this.boost), enumerable: true } }) as ChainSettings
+      : s
   }
   sample(s: ChainSettings, now: number) {
     const dt = this.time ? Math.max(0, Math.min(0.5, now - this.time)) : 0.016

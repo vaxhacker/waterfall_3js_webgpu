@@ -1,11 +1,11 @@
 // Compare two trusted local source trees on the same WebGPU device. No
 // browser, network, persistent readbacks or production telemetry required.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { frameStudy, medianTimes } from './render-pass-study.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const photo = process.env.PHOTO === '1'
 const timed = process.env.TIMESTAMPS === '1'
@@ -41,9 +41,8 @@ async function source(directory) {
   return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 }
 const builds = [await source(base), await source(process.env.CANDIDATE ?? '.')]
-const { create, globals } = createRequire(import.meta.url)(resolve(CASCADE_DAWN))
+const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
 Object.assign(globalThis, globals)
-const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
 const adapter = await gpu.requestAdapter()
 const device = await adapter.requestDevice({ requiredFeatures: timed ? ['timestamp-query'] : [] })
 // Hold native binding owners through the last frame readback.

@@ -1,9 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { createRequire } from 'node:module'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 test('the ten display formats survive a scene file and share one variable strength', () => {
   assert.deepEqual(m.filters, [
@@ -94,9 +93,8 @@ test('PHiLTER bypass and zero strength skip the final display pass', () => {
 // the same pixels at two times, two block sizes and three mix amounts.
 if (process.env.CASCADE_DAWN)
   test('GPU video formats preserve bypass, palettes, temporal fields and continuous mixes', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: M } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const filters = await readFile('src/gpu/video-filters.wgsl', 'utf8')

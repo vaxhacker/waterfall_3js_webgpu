@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { launcher as appLauncher } from './app-launcher.mjs'
 
 /** Explorer in the app: its launcher, keys, A/B side and the windows its
  * buttons lead to. tests/explorer.mjs covers what is inside. */
@@ -85,13 +86,27 @@ export async function checkExplorerWindow(page) {
       path.some((el) => [el.param, el.field, el.dataset?.setting, el.closest('[data-setting]')?.dataset.setting].includes(field))
   }, field)
   await page.locator('setting-spotlight').waitFor()
-  assert.ok(await page.evaluate(() => {
+  const beside = (id) => page.evaluate((id) => {
     const root = document.querySelector('cascade-lab').shadowRoot
-    const [a, b] = ['#explorer', '#droplets'].map((id) => root.querySelector(id).getBoundingClientRect())
+    const [a, b] = ['explorer', id].map((id) => root.getElementById(id).getBoundingClientRect())
     const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
     return across <= 0 || Math.abs(b.right - innerWidth + 8) < 2 || Math.abs(b.left - 8) < 2
-  }), 'the opened window stands beside Explorer, or as far from it as the screen allows')
+  }, id)
+  assert.ok(await beside('droplets'), 'the opened window stands beside Explorer, or as far from it as the screen allows')
   await droplets.getByRole('button', { name: /^Close / }).click()
+
+  // The Apps menu puts every app there, too. Only a jump to a setting has a ring.
+  await page.locator('setting-spotlight').waitFor({ state: 'detached' })
+  for (const id of ['color', 'mixer', 'input', 'timeline']) {
+    await x.getByLabel('Search settings').focus()
+    await appLauncher(app).choose(id)
+    const opened = app.locator(`studio-window#${id}[front]`)
+    await opened.waitFor()
+    assert.ok(await beside(id), `${id} stands beside Explorer`)
+    assert.equal(await page.locator('setting-spotlight').count(), 0, `${id} has no ring`)
+    await opened.getByRole('button', { name: /^Close / }).first().click()
+    await opened.waitFor({ state: 'detached' })
+  }
 
   // Follow an actual result into the picker. A preview must leave all
   // tuning and routing alone. Adding the insert activates the existing row.

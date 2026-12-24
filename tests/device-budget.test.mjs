@@ -8,9 +8,12 @@ const { outputFiles } = await build({
     contents: `
     export * from './src/sim/device-budget'
     export * from './src/sim/auto-fit'
-    export {resolution, sizes, preset, presets} from './src/sim/settings'
+    export {resolution, sizes, preset, presets, copySettings} from './src/sim/settings'
+    export {renderSettings} from './src/sim/modulation'
+    export {Simulation} from './src/sim/dynamics'
     export {ResolutionGovernor} from './src/sim/performance'
     export {Crossfader} from './src/sim/crossfader'
+    export {FramePacer} from './src/sim/frame-pacing'
   `,
   },
   bundle: true,
@@ -43,8 +46,12 @@ const {
   resolution,
   preset,
   presets,
+  copySettings,
+  renderSettings,
+  Simulation,
   ResolutionGovernor,
   Crossfader,
+  FramePacer,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('device ceiling constrains every preset and both A/B endpoints without editing or sharing the original scene', () => {
@@ -115,6 +122,38 @@ test('frame ceilings track uneven refresh, never accumulate sleep debt and stop 
   for (let i = 0; i < 30; i++) assert.equal(g.sample(24), 1)
   for (let i = 0; i < 30; i++) g.sample(13)
   assert.equal(g.scale, 0.6)
+})
+
+test('the resolution settles when full size is just too slow, and a new scene starts afresh', () => {
+  const g = new ResolutionGovernor()
+  g.configure(60, 0)
+  // Each sample is 400 ms. This scene holds 60 at 90% and 50 at full size.
+  const heavy = () => g.sample(g.scale > 0.95 ? 50 : 60)
+  const light = () => g.sample(60)
+  const play = (samples, sample) => {
+    let changes = 0
+    for (let i = 0; i < samples; i++) {
+      const { scale } = g
+      if (sample() !== scale) changes++
+    }
+    return changes
+  }
+  play(600, heavy)
+  const changes = play(150, heavy)
+  assert.ok(changes <= 4, `${changes} size changes a minute`)
+  // The same scene gets lighter. Once a raise holds, the next one comes as soon as ever.
+  play(128, light)
+  assert.equal(g.scale, 1)
+  play(10, light)
+  for (let i = 0; i < 4; i++) g.sample(30)
+  assert.equal(g.scale, 0.8)
+  play(16, light)
+  assert.equal(g.scale, 1)
+  // Neither does another scene pay for this one.
+  play(600, heavy)
+  g.enter(1)
+  play(8, light)
+  assert.equal(g.scale, 1)
 })
 
 test('light startup only tightens limits, invalid device data and storage denial fall back safely', () => {
@@ -231,6 +270,32 @@ test('slow starts get a cheaper mesh promptly and a pair of compiles never demot
   assert.equal(boundary.fit.level, 3, 'an exact 24 Hz trace does not drift across the 80% boundary')
 })
 
+test('Auto fit rescues a sudden overload on a GPU that was idle until then', () => {
+  // The pacer discards a measurement of 180 ms or more, so its GPU time stays low here.
+  for (const heavy of [60, 200, 800]) {
+    const pacer = new FramePacer()
+    const fit = new AutoFit(false, 6)
+    const queue = []
+    let free = 0
+    let drawn = 0
+    for (let now = 0; now < 22_000; now += 1000 / 60) {
+      while (queue[0]?.at <= now) {
+        const { id, at, ms } = queue.shift()
+        pacer.complete(id, at)
+        if (id % 12 === 0) pacer.measure(ms)
+      }
+      if (!pacer.allow(now)) continue
+      fit.sample(now, pacer.gpuMs, 1, pacer.idle(fit.limits.target))
+      const ms = now > 10_000 ? heavy : 4
+      free = Math.max(free, now) + ms
+      queue.push({ id: pacer.submit(now), at: free, ms })
+      if (now < 10_000) drawn++
+    }
+    assert.ok(drawn > 590)
+    assert.ok(fit.level <= 2, `${heavy} ms a frame stays at level ${fit.level}`)
+  }
+})
+
 test('Auto fit ignores compiler hitches, previews, recording, pauses and interrupted scene entries', () => {
   const { fit, draw, stop, delay, events } = exerciseFit()
   for (let i = 0; i < 125; i++) {
@@ -343,6 +408,24 @@ test('half reflections are off until chosen, and limits, Auto fit and scenes nev
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
+  }
+})
+
+test('a limited device stores only its own changes on a modulated, frozen, mixed or gated frame', () => {
+  const budget = new DeviceBudget(), sim = new Simulation(), base = preset(0)
+  budget.limits = deviceProfiles.Laptop
+  for (const patch of [
+    { routes: { flow: 1 }, routeAmounts: { flow: { 1: 20 } } },
+    { iceHours: 3 },
+    { liquidMix: 40, liquidB: 'Methane' },
+    { worksEnabled: true },
+  ]) {
+    const frame = renderSettings({ ...base, ...patch }, sim), out = budget.render(frame)
+    assert.ok(Object.keys(out).length < 200, Object.keys(patch)[0] + ' copied the whole scene')
+    const { quality, hdr, trace, ao, shadows } = budget.limits
+    assert.deepEqual(copySettings(out), { ...copySettings(frame), quality, hdr: frame.hdr && hdr,
+      trace: frame.trace && trace, ao: frame.ao && ao, shadows: frame.shadows && shadows })
+    assert.equal(budget.render(frame), out)
   }
 })
 

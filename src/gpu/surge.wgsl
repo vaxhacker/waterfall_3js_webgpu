@@ -83,7 +83,8 @@ fn surgeOver(under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   let dark=1.-.6*b.strong*(1.-side*side)*(1.-inside)*exp(min(d,0.)/size/(.24*b.unit));
   let tail=1.-smoothstep(.1,1.15-.4*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
   let cover=b.strong*inside*tail*smoothstep(1.,.45,side);
-  let near=exp(-4.*up);
+  // The knots stay near the front of a large surge too.
+  let near=exp(-4.*up*max(1.,size));
   let light=.44+.52*exp(-2.4*up)
     +(.1+.2*near)*p.relief+(.08+.52*near)*p.knots+.2*near*(points.y-.5)+(1.-near)*(.6*(p.streak.z-.5)+b.heft);
   s.shade*=dark;

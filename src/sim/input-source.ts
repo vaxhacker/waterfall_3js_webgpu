@@ -1,4 +1,5 @@
 import { brand } from '../brand'
+import { logger } from './event-log'
 import { tabAudio, tabFailure } from './sidechain-capture'
 import { stereoAnalysers } from './audio-nodes'
 
@@ -83,7 +84,9 @@ export class InputSource {
 
   constructor(readonly mode: Request, private readonly ended: () => void, private readonly refresh: () => void) {}
 
+  /** What to tell the listener. The log gets the cause. */
   failure(error: unknown) {
+    logger('Sound').warn(this.mode === 'Mic' ? 'The microphone did not connect' : this.mode === 'Tab' ? 'The tab sound did not connect' : 'A sound could not be opened', error)
     if (error instanceof InputError) return error.message
     if (this.mode === 'Mic') return micFailure(error)
     if (this.mode === 'Tab') return tabFailure(error)
