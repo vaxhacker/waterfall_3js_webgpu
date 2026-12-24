@@ -437,7 +437,8 @@ fn redDuff(p:vec3f,face:vec3f,cover:f32,open:f32,lush:f32,sun:f32,at:vec4f)->Zon
   let broad=redSoft(q*.55+7.);
   let mid=redSoft(q*2.1);
   let sequoia=redSequoia();
-  var paint=litter.rgb*mix(vec3f(1.05,1.0,.96),vec3f(1.75,1.60,1.48),broad)*mix(vec3f(1.),vec3f(1.30,1.20,1.05),sequoia);
+  // Under the giant sequoias it is dry, and dry needles are pale.
+  var paint=litter.rgb*mix(vec3f(1.38,1.36,1.38),vec3f(2.15,2.10,2.10),broad)*mix(vec3f(1.),vec3f(1.62,1.66,1.70),sequoia*(1.-.6*redRain()));
   // Moss creeps in from the stones around.
   let rim=1.-smoothstep(.50,.78,cover+.30*(mid-.5));
   let moss=red.bark.z*(1.-.8*sequoia)*smoothstep(.42,.70,.55*mid+.45*rim+.25*(broad-.5))*(1.-.65*smoothstep(.45,.75,litter.a));
