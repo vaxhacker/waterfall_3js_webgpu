@@ -191,7 +191,7 @@ export function equations(
   const falls = section('Waterfall')
   // τ shapes the falls as drawn. Water that suggests a greater height takes t.
   const slow = tallTime(s) > 1
-  falls('Signed transport', 'v = d H / t', (s.fallDirection * LIP) / fallTime(s), 'm/s')
+  falls('Signed transport', slow ? 'v = d H / t' : 'v = d H / τ', (s.fallDirection * LIP) / airTime(s), 'm/s')
   falls('Flow smoothing', 'α = 1 − exp(−Δt/τ)', s.fallSmoothing ? -Math.expm1(-STEP / s.fallSmoothing) : 1)
   falls('Triangles per sheet', 'N = 2 M²', 2 * sheetGrid(s) ** 2)
   falls('Reference lip', 'H', LIP, 'm')

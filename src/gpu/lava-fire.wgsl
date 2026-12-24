@@ -105,7 +105,7 @@ fn fallsVent(i:u32,time:f32)->Vent{
   let slot=select(1u+i%4u,0u,i%3u<2u||g.plunging.z>0.);
   let x=.9*(r.x-.5);
   // A flame hangs back while the melt slides away under it.
-  let t=fract(r.y+HANG*g.fallPace.y);
+  let t=fract(r.y+HANG*g.cascadePhase.y);
   var vent=Vent(vec3f(0.),0.,0.,r.z,vec2f(0.));
   let body=sheetPoint(slot,x,t,0.);
   let ends=smoothstep(.03,.16,t)*(1.-smoothstep(.93,1.,t));

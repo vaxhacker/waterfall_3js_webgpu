@@ -29,7 +29,7 @@ fn corner(id:u32)->vec2f {
 // positive even on a short reach. Opposing independent currents stay free.
 fn riverTravel(d:f32,flight:f32)->f32 {
   let reach=(1.48+.75*sqrt(g.fluid.x/10.5))*g.cascade.z;
-  let upstream=g.inlet.z*g.physics.z;
+  let upstream=g.inlet.z*g.fallPace.z;
   let jet=reach*g.cascadePhase.z;
   let water=openWater();
   let k=water*clamp((upstream-jet)*jet/(jet*jet+.04),0.,2.);

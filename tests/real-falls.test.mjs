@@ -130,13 +130,14 @@ const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tic
 const wgsl = async (file) => (await readFile(`src/gpu/${file}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '')
 const builtin = {
   select: (no, yes, when) => (when ? yes : no), mix: (a, b, u) => a + (b - a) * u, fract: (x) => x - Math.floor(x),
-  length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs,
+  length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, openWater: () => 1,
 }
+builtin.clamp = (x, a, b) => Math.min(b, Math.max(a, x))
 builtin.smoothstep = (a, b, x) => { const u = builtin.sat((x - a) / (b - a)); return u * u * (3 - 2 * u) }
 const evaluate = (code, names) => new Function(...Object.keys(builtin), ...names, code).bind(null, ...Object.values(builtin))
 /** A whole function of numbers, called with the globals first. */
 const shaderFunction = (text, name) => {
-  const [, args, body] = text.match(new RegExp(`fn ${name}\\(([^)]*)\\)->f32\\{([^}]*)\\}`))
+  const [, args, body] = text.match(new RegExp(`fn ${name}\\(([^)]*)\\)->f32\\s*\\{([^}]*)\\}`))
   return evaluate(body.replace(/\blet\b/g, 'const'), ['g', ...args.split(',').map((arg) => arg.split(':')[0].trim())])
 }
 /** What one line of a longer function gives its name, with the names it reads passed in. */
@@ -246,6 +247,26 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
   } finally { plain.end(); slow.end() }
 })
 
+test('the river ripples and the flames of lava keep pace with slower falls', async () => {
+  const [falls, lava] = await Promise.all(['falls', 'lava-fire'].map(wgsl))
+  const travel = shaderFunction(falls, 'riverTravel'), flame = shaderLine(lava, 'fallsVent', 't')
+  const [plain, slow] = [stage({ fallDirection: 1, realHeight: 4 * LIP }), stage({ fallDirection: 1, ...slowly })]
+  try {
+    for (const { sim, s } of [plain, slow]) run(sim, 77, s)
+    // A river twice as fast as the jet. How many times faster does a ripple run down than the sheet it lies on?
+    const slide = ({ g }) => {
+      const { fallPace, physics, fluid, cascade, cascadePhase, upstream } = g(), jet = (1.48 + .75 * Math.sqrt(fluid.x / 10.5)) * cascade.z
+      const fast = { fallPace, physics, fluid, cascade, cascadePhase, upstream, inlet: { z: 2 * jet / physics.z } }
+      return fast.inlet.z * fallPace.z / (travel(fast, 0, 0) - travel(fast, 0, 1))
+    }
+    near(slide(plain), 1, .02)
+    // Squeezing the ripples stops at three times, so that they never crowd into lines.
+    near(slide(slow), 4 / 3, .02)
+    const { cascadePhase } = slow.g(), at = (y) => flame({ cascadePhase: { y } }, { r: { y: 0 }, HANG: .3 })
+    near((at(cascadePhase.y + .5) - at(cascadePhase.y) + 1) % 1, .15)
+  } finally { plain.end(); slow.end() }
+})
+
 test('moving the height or the time never jumps, and water never climbs back', async () => {
   const [common, falls] = await Promise.all(['common', 'falls'].map(wgsl))
   const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = shaderFunction(common, 'foldClock')
@@ -338,7 +359,8 @@ test('slower water falls along the same curve, and the panels keep its numbers',
     const extra = more.filter((row) => !rows.some((r) => r.label === row.label))
     assert.deepEqual(extra.map((row) => row.label), ['True fall time'])
     near(extra[0].value, airTime(slow), 1e-9)
-    for (const label of ['Signed transport', 'Flight time', 'Vertical speed at impact', 'Peak return velocity', 'Spray apex above pool']) {
+    near(more.find((row) => row.label === 'Signed transport').value, s.fallDirection * LIP / airTime(slow), 1e-9)
+    for (const label of ['Flight time', 'Vertical speed at impact', 'Peak return velocity', 'Spray apex above pool']) {
       const value = (list) => list.find((row) => row.label === label).value
       assert.equal(value(more), value(rows), label)
     }
