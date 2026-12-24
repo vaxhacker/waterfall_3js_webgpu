@@ -1246,7 +1246,7 @@ export class Lab {
     this.tended = { paused, level }
     if (paused) this.audio.holdFrame()
     if (!heard) return
-    if (level !== before.level) heard.settings = { ...heard.settings, audioLevel: level }
+    if (level !== before.level) heard.settings = Object.assign(copySettings(heard.settings), { audioLevel: level })
     if (!paused && (before.paused || level !== before.level)) heard.play(false, heard.settings)
   }
   private advance(now: number) {
