@@ -326,7 +326,7 @@ fn stainFront(pale:vec3f,sheet:vec3f,solid:f32,cover:f32,light:f32,shade:f32)->v
 // at: metres in the plane of the pool. off: metres past the landing. foam: what
 // the pool has there. Return its cover with the rafts.
 fn stainRafts(at:vec2f,off:f32,foam:f32,pixel:f32)->f32{
-  let amount=stainPool()*sat(1.2*g.raft.z)*sat(2.*g.fx.y);
+  let amount=stainPool()*sat(4.*g.raft.z)*sat(2.*g.fx.y);
   if(amount<=0.||off<=0.){return foam;}
   let way=vec2f(-g.impactAxis.y,g.impactAxis.x);
   // Slow eddies hold their place in the pool and bend the rafts that pass.
