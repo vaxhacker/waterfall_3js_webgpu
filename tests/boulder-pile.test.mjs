@@ -318,8 +318,10 @@ both('a quick hand lands where it lets go, and a slip is a tap', (kit) => {
   const dice = roller(31)
   for (let n = 0; n < 24; n++) {
     const text = pileOf(kit, dice, .7) || '2BA', touch = n % 2 > 0, t = open(kit, text, { touch, screen: touch ? 'phone' : 'desktop' }), { bench } = t, was = bench.standing[dice() * bench.count | 0].place, to = (was + 1 + (dice() * 7 | 0)) % 8
-    const { piece, at } = t.lift(was)
-    t.glide(at, t.over(to), .05)
+    const { piece, at } = t.lift(was), end = t.over(to)
+    // Any shorter and it is a tap.
+    if (Math.hypot(end.x - at.x, end.y - at.y) < 21) continue
+    t.glide(at, end, .05)
     bench.up()
     assert.equal(bench.place(piece), to, 'thrown there in three frames')
     assert.equal(t.sent.at(-1), bench.text)

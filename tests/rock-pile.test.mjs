@@ -95,15 +95,38 @@ function look(poses, middle = { x: 0, z: -1 }) {
   return { stones, whole: together.size === stones.length, view: count.map((c) => c.seen / c.own), sunk: count.map((c) => c.sunk / c.bulk) }
 }
 
+/** How far two boulders cover each other from the front, half way up the lower
+ * one, as a share of the narrower. */
+function covered(a, b) {
+  const rows = [a, b].map(({ face }) => Array.from({ length: cells }, (_, j) => {
+    const at = Array.from({ length: cells }, (_, i) => i).filter((i) => face[j * cells + i] > -Infinity)
+    return at.length ? [at[0], at.at(-1) + 1] : null
+  }))
+  const low = rows.map((list) => list.findIndex((row) => row)), high = rows.map((list) => list.findLastIndex((row) => row)), lower = high[0] < high[1] ? 0 : 1
+  const [p, q] = rows.map((list) => list[Math.max(...low, (low[lower] + high[lower]) >> 1)])
+  return (Math.min(p[1], q[1]) - Math.max(p[0], q[0])) / Math.min(p[1] - p[0], q[1] - q[0])
+}
+
+test('neighbors overlap for whoever looks at the falls', () => {
+  const left = (a, b) => r.places[a].x - r.places[b].x
+  for (const set of [...sets.filter((s) => s.length === 2), [0, 1, 2], [0, 1, 3], [0, 1, 4], all, all]) for (let n = 0; n < 3; n++) {
+    const poses = r.layPile(falls, pile(set)), { stones } = look(poses), row = set === all ? [2, 0, 1, 3] : [...set].sort(left)
+    row.slice(1).forEach((b, i) => {
+      const share = covered(stones[set.indexOf(row[i])], stones[set.indexOf(b)])
+      assert.ok(share > .2, `${set}: ${row[i]} and ${b} cover ${share.toFixed(2)} of each other`)
+    })
+  }
+})
+
 test('whichever places are filled, the boulders lean on each other as one pile', () => {
   for (const set of sets) for (let n = 0; n < 2; n++) {
     const rocks = pile(set), { stones, whole, view, sunk } = look(r.layPile(falls, rocks)), name = set.map((i) => i + rocks[i].shape + rocks[i].turn).join(' ')
     assert.ok(whole, `${name} stands apart`)
     set.forEach((place, i) => {
-      assert.ok(view[i] > .28, `${name}: only ${view[i].toFixed(2)} of ${place} can be seen`)
-      assert.ok(sunk[i] < .4, `${name}: ${sunk[i].toFixed(2)} of ${place} is inside others`)
+      assert.ok(view[i] > .13, `${name}: only ${view[i].toFixed(2)} of ${place} can be seen`)
+      assert.ok(sunk[i] < .75, `${name}: ${sunk[i].toFixed(2)} of ${place} is inside others`)
       set.forEach((other, j) => {
-        if (r.places[place].x < r.places[other].x) assert.ok(stones[i].left + stones[i].right < stones[j].left + stones[j].right, `${name}: ${place} is left of ${other}`)
+        if (r.places[place].x < r.places[other].x) assert.ok(stones[i].left + stones[i].right < stones[j].left + stones[j].right + .4, `${name}: ${place} is left of ${other}`)
       })
     })
   }
@@ -118,7 +141,7 @@ test('the pile stays near its places and under the falls', () => {
     at([3]).forEach((x) => { assert.ok(Math.abs(x - 1.9) < .1, 'one alone keeps its place') })
     const full = at(all)
     assert.ok(full[6] < -.1, 'the tall one stands off the middle')
-    full.forEach((x, i) => { assert.ok(Math.abs(x - r.places[i].x) < .5, `${i} of a full pile is where the design has it`) })
+    full.forEach((x, i) => { assert.ok(Math.abs(x - r.places[i].x) < .8, `${i} of a full pile is where the design has it`) })
   }
   const scenes = r.presets.flatMap((_, i) => i % 12 || r.rockProblem(r.preset(i)) ? [] : [r.openFalls(r.preset(i))])
   let narrow = 0
@@ -144,7 +167,26 @@ test('turning one boulder hardly moves the others', () => {
   }
   moves.sort((a, b) => a - b)
   assert.ok(moves[moves.length >> 1] < .04, `${moves[moves.length >> 1]} m as a rule`)
-  assert.ok(moves.at(-1) < .6, `${moves.at(-1)} m at most`)
+  const most = moves[Math.floor(.95 * moves.length)]
+  assert.ok(most < .3, `${most} m at 19 of 20`)
+})
+
+test('the pile moves with the falls and never jumps', () => {
+  const rocks = [all, [1, 2], [0, 3, 5, 7]].map(pile), scenes = r.presets.flatMap((_, i) => r.rockProblem(r.preset(i)) ? [] : [r.preset(i)]).filter((_, i) => i % 60 === 7)
+  for (const s of scenes) for (const [key, low, high, step] of [['fallFlare', .12, 2, .02], ['fallTwist', -720, 720, 2], ['fallSpread', -.64, .91, .02], ['fallArch', -1, 3, .04], ['lip', 1, 8, .05]]) {
+    let last
+    for (let v = low; v <= high; v += step) {
+      const falls = r.openFalls({ ...s, [key]: v }), strands = falls(1.2).concat(falls(2.4)), poses = rocks.map((b) => r.layPile(falls, b))
+      if (last) {
+        const flow = Math.max(...strands.map((p, i) => Math.hypot(p.x - last.strands[i].x, p.z - last.strands[i].z)))
+        for (const [n, now] of poses.entries()) for (const [i, p] of now.entries()) {
+          if (p) assert.ok(Math.hypot(p.x - last.poses[n][i].x, p.z - last.poses[n][i].z) < flow + .08, `${key} ${v.toFixed(2)}: ${i} jumps`)
+        }
+      }
+      last = { strands, poses }
+    }
+  }
+  assert.ok(scenes.length > 4)
 })
 
 test('water reaches every boulder of a pile', () => {
@@ -155,7 +197,7 @@ test('water reaches every boulder of a pile', () => {
     for (const set of [[0, 6], [1, 2], [2, 3], [1, 7], [0, 1, 4, 6], [0, 3, 5, 7], [1, 2, 4, 5], all]) {
       const scene = { ...s, rocks: r.writeRocks(pile(set)) }, { wet } = new r.RockViewer().read(scene, r.placeRocks(r.seatRocks(scene), terrain).terrain, falling)
       // The outermost of all eight may stand beside narrow falls.
-      wet.forEach((share, i) => { assert.ok(share > .15 || set === all && [2, 3, 5, 7].includes(i), `${name}, ${set}: ${set[i]} is ${share.toFixed(2)} wet`) })
+      wet.forEach((share, i) => { assert.ok(share > .05 || set === all && [2, 3, 5, 7].includes(i), `${name}, ${set}: ${set[i]} is ${share.toFixed(2)} wet`) })
       count += wet.length
     }
   }

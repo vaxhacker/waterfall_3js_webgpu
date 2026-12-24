@@ -37,7 +37,7 @@ const fill: Record<BoulderShape, readonly [number, number, number]> = {
 
 /** A boulder cut to its place, in falls 5.4 m wide: how it stands with its
  * middle at the falls, and what the pile knows of it. */
-interface Cut extends Pick<Stone, 'half' | 'deep' | 'top'> { reach: number[]; shape: RockShape; yaw: number; size: number; form: RockPose['form']; x: number; y: number; z: number }
+interface Cut extends Pick<Stone, 'half' | 'deep' | 'top' | 'reach' | 'sides'> { shape: RockShape; yaw: number; size: number; form: RockPose['form']; x: number; y: number; z: number }
 const known = new Map<string, Cut>()
 function cutFor(index: number, { shape, turn }: Boulder) {
   const key = `${index} ${shape} ${turn}`, had = known.get(key)
@@ -61,50 +61,78 @@ function cutFor(index: number, { shape, turn }: Boulder) {
   const long = Math.max(.6, place.wide * .82 * deep), thick = 2 * long / (size * (Z[1] - Z[0]))
   const x = -size * (X[0] + X[1]) / 2, y = top - size * tall * Y[1], z = -size * thick * (Z[0] + Z[1]) / 2
   const plan = points[1]!.flatMap((v, i) => y + size * tall * v < 0 ? [] : [x + size * points[0]![i]!, z + size * thick * points[2]![i]!])
-  const made: Cut = { shape: mesh, yaw, size, form: [1, round(tall), round(thick)], x, y, z, half, deep: long, top, reach: reachOf(plan) }
+  const sides = (high: number) => {
+    let left = Infinity, right = -Infinity
+    points[1]!.forEach((v, i) => {
+      if (y + size * tall * v < high) return
+      left = Math.min(left, x + size * points[0]![i]!)
+      right = Math.max(right, x + size * points[0]![i]!)
+    })
+    return [left, right] as const
+  }
+  const made: Cut = { shape: mesh, yaw, size, form: [1, round(tall), round(thick)], x, y, z, half, deep: long, top, sides, reach: reachOf(plan) }
   known.set(key, made)
   return made
 }
-const round = (v: number) => Number(v.toFixed(3))
+// Without the + 0, some would be -0.
+const round = (v: number) => Number(v.toFixed(3)) + 0
 
 export type Falls = (y: number) => { x: number; z: number }[]
-/** The falls the places are fitted to: middle and width at chest height. */
+/** How far falls lean back for every meter up. */
+const upright = .16
+const mean = (list: readonly number[]) => list.reduce((sum, v) => sum + v, 0) / list.length
+const within = (v: number, most: number) => Math.min(most, Math.max(-most, v))
+/** How far out the water comes down at a height, on the whole. */
+const depth = (falls: Falls, y: number) => mean(falls(y).map(p => p.z))
+/** The falls the places are fitted to, at chest height: their middle and
+ * width, and how much farther out they come down to the right (`turn`) and
+ * higher up (`lean`), for every meter. All of it changes smoothly with them. */
 export function footing(falls: Falls) {
-  const across = falls(1.2).map(p => p.x), left = Math.min(...across), right = Math.max(...across), width = right - left
+  const strands = falls(1.2), across = strands.map(p => p.x), left = Math.min(...across), right = Math.max(...across), width = right - left
+  const center = mean(across), out = mean(strands.map(p => p.z)), offs = strands.map(p => [p.x - center, p.z - out] as const)
+  // Falls seen edge-on swing past the eye fast, so a steep turn counts for less.
+  const turn = mean(offs.map(([x, z]) => x * z)) / (.01 + mean(offs.map(([x, z]) => x * x + .5 * z * z)))
   // The banks don't stand farther apart in the widest falls.
   const size = Math.min(1.08, Math.max(.62, width / 5.4))
-  // Narrow falls bring the places closer together than they shrink them.
-  return { middle: (left + right) / 2, width, size, spread: Math.min(1.12, Math.max(.5, width / 5.4)) }
+  return { middle: (left + right) / 2, width, center, turn: within(turn, .3), lean: within((depth(falls, 2.4) - out) / 1.2, .4), size }
 }
 
-/** How far out the falls come down at x. Strands lie in two layers: this is
- * between the two nearest. */
-function waterAt(strands: ReturnType<Falls>, x: number) {
-  let [near, next] = [strands[0]!, strands[1]!]
-  if (Math.abs(next.x - x) < Math.abs(near.x - x)) [near, next] = [next, near]
-  for (let i = 2; i < strands.length; i++) {
-    const p = strands[i]!, far = Math.abs(p.x - x)
-    if (far < Math.abs(near.x - x)) [near, next] = [p, near]
-    else if (far < Math.abs(next.x - x)) next = p
-  }
-  return (near.z + next.z) / 2
-}
-
-/** Where every boulder of a pile stands, one entry for each place. Its place
- * says how big a boulder is and which part it has in the pile. The others
- * decide where it comes to rest. */
-export function layPile(falls: Falls, pile: Boulders): (RockPose | null)[] {
-  const { middle, width, size: k, spread } = footing(falls), stones = pile.map((rock, i): Stone & { cut: Cut } | null => {
-    if (!rock) return null
-    const { wide, top, x, out } = places[i]!, cut = cutFor(i, rock), strands = falls(Math.max(.2, .6 * k * cut.top))
-    return {
-      cut, x: spread * x, z: 0, half: k * cut.half, deep: k * cut.deep, top: k * cut.top, weight: wide * top, out: k * out,
-      reach: cut.reach.map(r => k * r), water: at => waterAt(strands, middle + at),
-    }
+/** `high` is where the water comes down on the pile, on the whole. */
+interface Arranged { stones: readonly (Stone & { cut: Cut } | null)[]; high: number }
+const laid = new Map<string, Arranged>()
+/** Every pile is laid once, in falls 5.4 m wide, and stands the same way in
+ * all others. So none of its boulders jumps when the falls change. */
+function lay(pile: Boulders): Arranged {
+  const key = pile.map(b => b ? b.shape + b.turn : '').join(), had = laid.get(key)
+  if (had) return had
+  const cuts = pile.map((rock, i) => rock && cutFor(i, rock)), high = .6 * mean(cuts.flatMap(cut => cut ? cut.top : []))
+  const stones = cuts.map((cut, i) => {
+    if (!cut) return null
+    const { wide, top, x, out } = places[i]!
+    // The water leans back a little, so a tall one stands farther back.
+    return { ...cut, cut, x, z: 0, weight: wide * top, out: out + upright * (high - .6 * cut.top), low: i < 4 }
   })
-  wedge(stones.filter(s => s !== null), width / 2)
-  return stones.map((s, i) => s && {
-    shape: s.cut.shape, material: pile[i]!.material, yaw: s.cut.yaw, size: round(k * s.cut.size), form: s.cut.form,
-    x: round(middle + s.x + k * s.cut.x), y: round(k * s.cut.y), z: round(s.z + k * s.cut.z),
+  wedge(stones.filter(s => s !== null))
+  const made = { stones, high }
+  if (laid.size > 255) laid.clear()
+  laid.set(key, made)
+  return made
+}
+/** Where every boulder of a pile stands, one entry for each place. */
+export function layPile(falls: Falls, pile: Boulders): (RockPose | null)[] {
+  const { stones, high } = lay(pile), { middle, width, center, turn, lean, size: k } = footing(falls), out = depth(falls, Math.max(.2, k * high))
+  const reach = (side: number, squeeze: number) => stones.reduce((far, s) => s ? Math.max(far, side * squeeze * s.x + s.half) : far, -Infinity)
+  // Narrow falls squeeze a wide pile, and it stands as far under them as it can.
+  const close = Math.max(.72, Math.min(1, (width / k - .6) / (reach(1, 1) + reach(-1, 1)))), right = k * reach(1, close), left = -k * reach(-1, close)
+  const off = (left + right) / 2, foot = middle - off + within(off, Math.max(0, (width - right + left) / 2))
+  // Tall ones follow falls that come farther out higher up. The other way, they would part from the low ones.
+  const more = Math.max(0, lean + upright)
+  return stones.map((s, i) => {
+    if (!s) return null
+    const { cut } = s, x = foot + k * close * s.x, z = out + turn * (x - center) + k * (s.z + more * (.6 * s.top - high))
+    return {
+      shape: cut.shape, material: pile[i]!.material, yaw: cut.yaw, size: round(k * cut.size), form: cut.form,
+      x: round(x + k * cut.x), y: round(k * cut.y), z: round(z + k * cut.z),
+    }
   })
 }
