@@ -60,7 +60,9 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   function broken() {
     if (!visible() || ctx.state !== 'running') return false
     probe.getFloatTimeDomainData(recent)
-    return !recent.every(Number.isFinite)
+    // Firefox's wave shapers turn such a value into a constant.
+    const first = recent[0] ?? 0
+    return !recent.every(Number.isFinite) || Math.abs(first) > 0.01 && recent.every(value => value === first)
   }
   function renew() {
     if (!broken()) return

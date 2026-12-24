@@ -26,9 +26,10 @@ function fixture() {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
   const counts = { analysers: 0, refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
   const timers = new Set(), markers = new Set(), soon = new Set()
-  // The end of the graph. Analysers that hang from it read its last value.
+  // The end of the graph. Analysers that hang from it read its last value,
+  // after silence or, where it is stuck, after the same value all along.
   const output = {
-    value: 0, probes: new Set(),
+    value: 0, stuck: false, probes: new Set(),
     connect(node) { this.probes.add(node) },
     disconnect(node) { assert.ok(this.probes.delete(node), 'Chrome refuses a second disconnect') },
   }
@@ -64,7 +65,7 @@ function fixture() {
     async resume() { counts.resume++; state('running') },
     createAnalyser() {
       counts.analysers++
-      return { fftSize: 0, getFloatTimeDomainData: (data) => data.fill(0).fill(output.value, -1) }
+      return { fftSize: 0, getFloatTimeDomainData: (data) => data.fill(output.stuck ? output.value : 0).fill(output.value, -1) }
     },
     createConstantSource() {
       return {
@@ -137,8 +138,10 @@ test('new decks replace a sound that is no longer a number, once it has been see
   }
   poll()
   assert.equal(soon.size, 0)
-  for (const [i, value] of [NaN, Infinity].entries()) {
+  // The last two are what Firefox's wave shapers make of it.
+  for (const [i, value] of [NaN, Infinity, 0.2345, -0.2345].entries()) {
     output.value = value
+    output.stuck = i > 1
     poll()
     assert.equal(counts.retired, i, 'one reading proves nothing')
     wait()
@@ -147,6 +150,12 @@ test('new decks replace a sound that is no longer a number, once it has been see
     poll()
     wait()
     assert.equal(counts.retired, i + 1)
+  }
+  // A sound that rests near zero, and one that only ends on such a value.
+  for (const [value, stuck] of [[0.005, true], [0.2345, false]]) {
+    Object.assign(output, { value, stuck })
+    poll()
+    assert.equal(soon.size, 0)
   }
   // It comes and goes, or the page is hidden and could not open new decks.
   output.value = NaN
@@ -159,14 +168,14 @@ test('new decks replace a sound that is no longer a number, once it has been see
   assert.equal(soon.size, 0)
   hide(false)
   poll()
-  assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 1, 1])
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [4, 1, 1])
   stop()
   stop()
-  assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 0, 0], 'a muted sound reads nothing')
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [4, 0, 0], 'a muted sound reads nothing')
   start()()
   assert.equal(counts.analysers, 1, 'Chrome would keep each new one for good')
   state('closed')
-  assert.equal(counts.retired, 2)
+  assert.equal(counts.retired, 4)
 })
 
 test('a blocked resume waits for a real lifecycle change and leaves frozen or closed pages alone', async () => {
