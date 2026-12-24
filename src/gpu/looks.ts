@@ -1,6 +1,6 @@
 /** Looks whose passes take a second or more to compile. */
 export type Look =
-  | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window'
+  | 'wet rock' | 'lava fire' | 'struck rock' | 'plain falls' | 'real falls' | 'surging falls' | 'kinds of surges' | 'mist' | 'leaf edges' | 'poppies' | 'poppy window'
 
 /** These also wait when another scene opens. */
 const patient: ReadonlySet<Look> = new Set<Look>(['wet rock', 'lava fire', 'poppy window'])

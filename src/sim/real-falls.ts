@@ -1,6 +1,7 @@
 import { defineDials } from './dials'
 import { LIP } from './nappe'
 import type { Settings } from './settings'
+import { surgesArePlain } from './surge-kinds'
 
 /** Every amount starts at zero, so a scene keeps its present look until one is raised. */
 export const realFalls = defineDials({
@@ -39,10 +40,10 @@ export const realFalls = defineDials({
 })
 
 /** The falls shader a scene needs. Each leaves out the settings it does not carry, so that they cost nothing. */
-export type FallsLook = '' | 'Real' | 'Surge'
+export type FallsLook = '' | 'Real' | 'Surge' | 'Kinds'
 
 export function fallsLook(s: Settings): FallsLook {
-  if (s.realSurges > 0 && s.realHeight > LIP) return 'Surge'
+  if (s.realSurges > 0 && s.realHeight > LIP) return surgesArePlain(s) ? 'Surge' : 'Kinds'
   return s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
     ? 'Real' : ''
 }

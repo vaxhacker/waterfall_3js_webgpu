@@ -1,0 +1,113 @@
+import { defineDials } from './dials'
+import { LIP } from './nappe'
+import type { Settings } from './settings'
+
+/** What a heavy push of water looks like on its way down. The first is the
+ * look of Skógafoss, and the one a scene has unless it says otherwise. The
+ * place in the list is the number the shader knows a kind by. */
+export const surgeKinds = ['Tongues', 'Rockets', 'Billows', 'Beats', 'Rolls', 'Tears', 'Smoke', 'Beads'] as const
+export type SurgeKind = (typeof surgeKinds)[number]
+export const surgeChoices = { surgeKind: 'Tongues' as SurgeKind }
+
+/** They bend whatever kind is chosen. At their defaults it comes as it is. */
+export const surgeShape = defineDials({
+  surgeWidth: [1, 'Surge width', .3, 4, .01, '×',
+    'Make surges narrower or wider without making them longer. Narrow gives thin spears. Wide lets the whole lip come down as one curtain. Needs Surges.'],
+  surgeEdge: [1, 'Surge edge', 0, 2, .01, '×',
+    'Set the lower edge of each surge. At zero it is smooth and level. Higher values tear it into long points. Needs Surges.'],
+  surgeTail: [1, 'Surge tail', .3, 3, .01, '×',
+    'Set how far the water trails above each surge. Needs Surges.'],
+  surgeBetween: [1, 'Water between', 0, 1, .01, '×',
+    'Thin the water between the surges. At zero only the surges are left, with bare rock behind them. Needs Surges.'],
+  surgeBreak: [0, 'Break-up', 0, 1, .01, '×',
+    'Let surges come apart on the way down. At one they turn to drifting dust before they land. Needs Surges.'],
+  surgeSway: [0, 'Sway', 0, 1, .01, '×',
+    'Bend the whole stream from side to side as it falls. Clearest on narrow falls. Needs Surges.'],
+})
+export const surgeAdvice = {
+  surgeKind: 'Choose what the surges look like. Tongues are torn and pointed, as at Skógafoss. Needs Surges.',
+  ...surgeShape.advice,
+}
+
+/** Two sizes of push: flights between them, lanes per metre of lip, points
+ * per metre of edge and how far the sides hang back, in spacings. */
+type Size = readonly [spacing: number, lanes: number, points: number, deep: number]
+interface Look {
+  small: Size
+  large: Size
+  /** Least heavy water that makes a small and a large one. Lower gives more. */
+  least: readonly [number, number]
+  /** 0 for a V, 1 for a round front, then the size of its points and its teeth. */
+  front: readonly [round: number, points: number, teeth: number]
+  /** Spacings a trail lasts in the middle, and how much shorter it is at the sides. */
+  tail: readonly [number, number]
+  /** Softness of a front, in flights. */
+  soft?: number
+  /** Age at which the first ones gather and at which the last are gone, then
+   * the ages between which all of it fades in. In flights. */
+  life: readonly [first: number, last: number, from: number, to: number]
+  /** Share of the water between them that stays. */
+  between: number
+  /** 0 falls freely, 1 slides down at a steady speed. */
+  slide?: number
+  /** How far it comes apart by itself. */
+  dust?: number
+  /** Time a push takes from lip to pool. Without one it falls with the water.
+   * A front may pass one spot no more than three times a second, or it flickers. */
+  seconds?: number
+}
+const tongues: Look = {
+  small: [.06, 2.6, 23, .65], large: [.14, .95, 15, .85], least: [.1, 0], front: [0, .5, .2], tail: [1.15, .4],
+  life: [.31, 9, .22, .62], between: 1,
+}
+export const surgeLooks: Record<SurgeKind, Look> = {
+  Tongues: tongues,
+  Rockets: {
+    small: [.125, 3.6, 34, .9], large: [.25, 1.9, 26, 1], least: [-.2, -.26], front: [0, .22, .16], tail: [2.4, 2.1],
+    life: [.12, 1, .1, .35], between: .25, seconds: 3.6,
+  },
+  Billows: {
+    small: [.08, 1.9, 6, .5], large: [.16, .95, 4, .55], least: [-.45, -.5], front: [1, .55, .16], tail: [3, .2],
+    life: [-.2, 9, .04, .22], between: 1, seconds: 3.6,
+  },
+  Beats: {
+    ...tongues, small: [.08, .4, 3, .2], tail: [.5, 0], life: [.12, 9, .08, .3], between: .2, slide: .6, seconds: 4.4,
+  },
+  Rolls: {
+    small: [.11, .8, 5, .5], large: [.24, .42, 4, .5], least: [-.2, -.3], front: [1, .1, .05], tail: [1.7, .1],
+    life: [.12, 9, .06, .25], between: .3, slide: 1, seconds: 4,
+  },
+  Tears: { ...tongues, small: [.125, 5.5, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .6, seconds: 3.6 },
+  Smoke: {
+    soft: .035, small: [.12, 2.2, 7, .9], large: [.24, 1.1, 5, 1], least: [-.05, -.15], front: [.3, .4, .15], tail: [2.6, 1.6],
+    life: [.1, 1.05, .08, .35], between: .3, slide: .35, dust: .62, seconds: 4.6,
+  },
+  Beads: { ...tongues, small: [.035, 8, 3, .4], large: [.07, 1.3, 3, .4], tail: [1, 0], life: [.05, 9, .02, .14], between: .12, seconds: 3.6 },
+}
+
+const dials = Object.keys(surgeShape.defaults) as (keyof typeof surgeShape.defaults)[]
+/** Whether a scene has the surges it had before there were kinds. */
+export const surgesArePlain = (s: Settings) => s.surgeKind === surgeChoices.surgeKind && dials.every((key) => s[key] === surgeShape.defaults[key])
+/** The same scene with those surges. Its falls show them while the shader for another kind is compiled. */
+export const plainSurges = (s: Settings): Settings => surgesArePlain(s) ? s : { ...s, ...surgeChoices, ...surgeShape.defaults }
+/** The chosen kind with the sliders applied, as surge.wgsl reads it. */
+export function surgeLook(s: Settings) {
+  const kind = surgeLooks[s.surgeKind]
+  const { surgeWidth: width, surgeEdge: edge, surgeTail: tail } = s
+  const { dust = 0 } = kind
+  const size = ([spacing, lanes, points, deep]: Size) => [spacing, lanes / width, points, deep * edge]
+  return [
+    surgeKinds.indexOf(s.surgeKind), kind.between * s.surgeBetween, dust + (1 - dust) * s.surgeBreak,
+    s.realHeight > LIP ? s.surgeSway * Math.min(1, 4 * s.realSurges) : 0,
+    ...size(kind.small),
+    ...size(kind.large),
+    kind.front[0], kind.front[1] * edge, kind.front[2] * edge, kind.slide ?? 0,
+    kind.tail[0] * tail, kind.tail[1] * tail, kind.soft ?? 0, 0,
+    ...kind.life,
+    ...kind.least, reach(kind, s), edge,
+  ]
+}
+/** How many spacings below a point a push can start and still reach it. */
+function reach({ large, tail }: Look, { surgeEdge: edge, surgeTail: trail }: Settings) {
+  return Math.min(8, Math.max(4, Math.round(2 * (tail[0] * trail + 1.2 * large[3] * edge))))
+}

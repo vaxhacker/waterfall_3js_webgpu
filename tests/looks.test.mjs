@@ -118,6 +118,20 @@ test('a slider that goes back to 0 before its passes are compiled holds up no fr
   scene.end()
 })
 
+test('another kind of surge waits for its passes once, and then every kind is there', async () => {
+  const scene = await running({ realHeight: 60, realSurges: 1 })
+  assert.equal(scene.frame().water, 'surge clear')
+  assert.equal(scene.frame({ surgeKind: 'Rolls' }).water, 'surge clear', 'tongues until the passes are there')
+  assert.equal((await scene.ready()).water, 'kinds clear')
+  for (const surgeKind of ['Beats', 'Tears', 'Billows']) assert.equal(scene.frame({ surgeKind }).water, 'kinds clear', surgeKind)
+  assert.equal(scene.frame({ surgeSway: 1, surgeWidth: 3 }).water, 'kinds clear')
+  assert.equal(scene.renderer.growing, false, 'sliders and other kinds compile nothing')
+  scene.frame({ surgeKind: 'Tongues', surgeSway: 0, surgeWidth: 1 })
+  assert.equal((scene.renderer.growing ? await scene.ready() : scene.frame()).water, 'surge clear')
+  assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+  scene.end()
+})
+
 test('another scene opens with its own look', async () => {
   const scene = await running(), all = Object.assign({}, ...steps.map(([, patch]) => patch))
   scene.frame()

@@ -249,6 +249,15 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radius:f32,budge
   return RockThrow(vec3f(0.),vec3f(0.),vec2f(0.),radius,0.,0.,0.,0.,0.,1.);
 }
 
+// The whole stream bends from side to side as it falls, in metres. Each bend
+// travels down with the surges. Whole turns in 512 flights keep it from
+// jumping when their clock starts again. It lands close to where it always did.
+fn streamSway(fall:f32,flight:f32)->f32{
+  let turn=2.*PI*(flight-g.surgeForm.z)/512.;
+  let bend=sin(410.*turn+1.3*sin(97.*turn))+.35*sin(953.*turn);
+  return .75*g.surgeKind.w*bend*fall*smoothstep(0.,.5,fall)*(1.-.45*smoothstep(.75,1.,fall));
+}
+
 struct SheetPoint {
   p:vec3f,
   clock:f32,
@@ -494,6 +503,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     }
   }
   if(slot==0u){p=rockDrape(p,x,fall,layer);}
+  if(surgeKinds&&g.surgeKind.w>0.){p.x+=streamSway(fall,fall+history);}
   return SheetPoint(p,clock,source,deflection,tongue.x);
 }
 
@@ -1070,15 +1080,19 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
             let pale=mix(.9*milk,1.05*whiteFoam,airy);
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
+            if(surgeKinds){alpha*=surge.body;}
             alpha=max(alpha,cover);
           }else{
             // Thin outer skins would lay a haze over the fronts.
-            alpha*=1.-.4*(1.-bank)*surgeShare(surging,t);
+            alpha*=1.-.4*(1.-bank)*surgeShare(surgeLook(),surging,t);
+            if(surgeKinds){alpha*=surgeBetween(surgeLook(),surging,t);}
           }
         }
         // The main sheet writes depth. A clear part would hide the skins
         // behind it.
-        if(airy>0.&&inSheet&&alpha<.3*whiteSolid){discard;}
+        var least=.3;
+        if(surgeKinds&&surging>0.&&g.surgeKind.y<1.){least=.04;}
+        if(airy>0.&&inSheet&&alpha<least*whiteSolid){discard;}
       }
     }
     if(materialID==0. && g.airOptics.x>0.){

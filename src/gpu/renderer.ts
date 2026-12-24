@@ -43,7 +43,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { pipelinePlan, startPlan } from './pipelines'
+import { clearFalls, pipelinePlan, startPlan } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -130,6 +130,7 @@ import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
+import { plainSurges } from '../sim/surge-kinds'
 import { MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
@@ -341,7 +342,7 @@ class RenderAssets {
   }
 }
 
-const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls' } as const satisfies Record<FallsLook, Look>
+const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls', Kinds: 'kinds of surges' } as const satisfies Record<FallsLook, Look>
 export class Renderer {
   private readonly p: ReturnType<typeof makePipelines>
   private readonly lamp = new OrthographicCamera(-15, 15, 15, -15, 0.1, 90)
@@ -663,7 +664,7 @@ export class Renderer {
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const sheets = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet])
-    if (falling) for (const sheet of sheets) if (sheet) p.warm(sheet === 'Real' ? 'realCurtain' : 'surgeCurtain', shaped)
+    if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
     if (rock !== 'clear') {
       for (const sheet of sheets) p.warm(`${rock}${sheet}Curtain`, shaped)
       if (rock === 'parted') {
@@ -676,7 +677,7 @@ export class Renderer {
     }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) for (const sheet of sheets) {
-        p.warm(sheet === '' ? 'glisten' : sheet === 'Real' ? 'realGlisten' : 'surgeGlisten', shaped)
+        p.warm(sheet === '' ? 'glisten' : `${clearFalls[sheet]}Glisten`, shaped)
         if (rock !== 'clear') p.warm(`${rock}${sheet}Glisten`, shaped)
       }
       if (misty) p.warmMist(rock, shaped)
@@ -1325,7 +1326,7 @@ export class Renderer {
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
     if (shows(waters[wanted], true, rock)) this.sheet = wanted
     const look = this.sheet
-    for (const other of ['', 'Real', 'Surge'] as const) if (other !== look) shows(waters[other], false)
+    for (const other of ['', 'Real', 'Surge', 'Kinds'] as const) if (other !== look) shows(waters[other], false)
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1983,7 +1984,7 @@ export class Renderer {
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
-      real.push(...sim.surges.uniforms(s, transit[1]!))
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)

@@ -36,6 +36,7 @@ import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
 import { poppyKinds } from './poppies'
+import { surgeKinds } from './surge-kinds'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -132,6 +133,7 @@ const choices = {
   sky: skies,
   space: spaces,
   weather: weatherTypes,
+  surgeKind: surgeKinds,
 }
 type Choice = keyof typeof choices
 

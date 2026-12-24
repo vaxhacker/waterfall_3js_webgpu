@@ -68,6 +68,7 @@ import { nappe } from './nappe'
 import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { realFalls } from './real-falls'
+import { surgeChoices, surgeShape } from './surge-kinds'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { veil } from './veil'
@@ -179,6 +180,8 @@ export const lockGroups = {
     ...keys(nappe.defaults),
     ...keys(rockSpray.defaults),
     ...keys(realFalls.defaults),
+    ...keys(surgeChoices),
+    ...keys(surgeShape.defaults),
     ...keys(placedDefaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
@@ -1093,7 +1096,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key))
+        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (
