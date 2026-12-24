@@ -321,7 +321,7 @@ test('an LFO that is changed in a blend stays in its scene as a whole', () => {
 
 test('an LFO’s rate that is held in a blend stands still until the next scene, also when it is not moved', () => {
   for (const mode of ['Soft morph', 'Cascade morph']) for (const early of [false, true]) {
-    const app = launch(m, { tour: trial(m, { mode, hold: 2, out: 2, back: 2, own: { rateA: [1, 5] } }) })
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, out: 2, back: 2, own: { rateA: [1, 5], routes: [{ mist: 1 }, { flow: 1 }] } }) })
     let hand = early && app.grab('rateA')
     while (!app.track.active) app.frame()
     app.run(2)
@@ -335,6 +335,49 @@ test('an LFO’s rate that is held in a blend stands still until the next scene,
     app.run(0.1)
     assert.deepEqual([app.base.rateA, hand.held], [5, false], mode)
   }
+})
+
+// Probed, in a repair that was not out yet: the slider let go at the first move, and a key that was held down wrote what the LFO made of the value.
+test('an LFO’s rate stays in the hand in a mix, where another LFO moves it', () => {
+  const app = launch(m)
+  app.tune({ rateA: 2, rateB: 0.7, depthB: 20, routes: { mist: 1, rateA: 2 } })
+  app.run(0.3)
+  app.shell.openMix(3)
+  app.run(0.5)
+  const hand = app.slider('rateA')
+  // In a mix, Explorer shows the side that is edited as its LFOs have it.
+  app.sliders.length = 0
+  const show = () => hand.it.show(m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain))
+  const move = (value) => { hand.it.hand.move(value); app.shell.change({ detail: { rateA: value } }); show(); app.frame(); show() }
+  show()
+  hand.press()
+  for (const value of [3.05, 3.1, 3.15]) {
+    move(value)
+    assert.deepEqual([hand.held, hand.shows], [true, value], 'dragged')
+  }
+  hand.release()
+  show()
+  const start = hand.shows
+  for (let i = 1; i <= 10; i++) {
+    hand.it.hand.key({ key: 'ArrowRight' }, hand.shows)
+    move(Number((hand.shows + 0.01).toFixed(2)))
+    near(app.base.rateA, Number((start + i * 0.01).toFixed(2)), `repeat ${i} of a key`)
+  }
+  hand.it.hand.end()
+})
+
+test('an LFO’s rate stays in the hand in a morph without a tour', () => {
+  const app = launch(m)
+  app.tune({ rateA: 1, routes: { mist: 1 } })
+  app.shell.morphTo(m.presets.findIndex((_, i) => i && Math.abs(m.preset(i).rateA - 1) > 0.3))
+  app.run(1)
+  const hand = app.grab('rateA'), { shows } = hand
+  app.run(0.2)
+  assert.deepEqual([app.track.active, hand.held, hand.shows], [true, true, shows])
+  hand.move(6)
+  app.frame()
+  assert.deepEqual([hand.held, hand.shows], [true, 6])
+  hand.release()
 })
 
 // Vines come in with the second scene, so the way there needs a landscape that neither of the two has.

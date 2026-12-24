@@ -68,6 +68,9 @@ const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials)
 const lasting = new Set<string>([...keys.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
+/** Whether a value that moves by itself can only mean that another scene came.
+ * A mix, a morph and other LFOs also move the dials of an LFO. */
+export const onlyMovesWithScene = (key: string) => !lasting.has(key) && !oscillators.has(key)
 /** A scene that is changed in a blend. A lake cliff is cut for its falls, and a
  * blend moves the water and not the rock, whoever moves it. */
 export const editUnderway = (s: Settings, patch: Partial<Settings>): Settings =>
