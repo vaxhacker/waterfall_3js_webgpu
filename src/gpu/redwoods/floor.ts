@@ -30,15 +30,16 @@ export function fallenGiant(s: Settings, land: Land): Giant | undefined {
   const pool = s.redwoodLog === 'In the pool', radius = pool ? .27 * s.redwoodGirth * .5 + .56 : .36 * s.redwoodGirth * .5 + .35
   // It fell between two giants. The thicker they are, the shorter is what came to lie between them.
   const root = 8.9 - .45 * Math.max(0, s.redwoodGirth - 4.6)
-  const from = pool ? [root, 0, 6.88 - .105 * (root - 1.2)] : [6.4, land(6.4, -5.2) + radius * .8, -5.2]
-  const to = pool ? [1.2, .30 * radius, 6.88] : [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]
+  type Place = [x: number, y: number, z: number]
+  const from: Place = pool ? [root, 0, 6.88 - .105 * (root - 1.2)] : [6.4, land(6.4, -5.2) + radius * .8, -5.2]
+  const to: Place = pool ? [1.2, .30 * radius, 6.88] : [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]
   // The broken end lies in the water, and the rest as high as the stones under it.
-  if (pool) for (let i = 1; i <= 24; i++) {
-    const t = i / 24, ground = land(to[0]! + (from[0]! - to[0]!) * t, to[2]! + (from[2]! - to[2]!) * t)
-    if (t > .2) from[1] = Math.min(5.5, Math.max(from[1]!, to[1]! + (ground + .50 * radius - to[1]!) / t))
+  if (pool) for (let t = .25; t <= 1; t += .05) {
+    const ground = land(to[0] + (from[0] - to[0]) * t, to[2] + (from[2] - to[2]) * t)
+    from[1] = Math.min(5.5, Math.max(from[1], to[1] + (ground + .50 * radius - to[1]) / t))
   }
-  const span = [to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!] as const, long = Math.hypot(...span)
-  return { x: from[0]!, y: from[1]!, z: from[2]!, along: [span[0] / long, span[1] / long, span[2] / long], radius, share: .80, long, seed: .37 }
+  const span: Place = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], long = Math.hypot(...span)
+  return { x: from[0], y: from[1], z: from[2], along: [span[0] / long, span[1] / long, span[2] / long], radius, share: .80, long, seed: .37 }
 }
 /** Its surface without knots, bark and moss, as redLogRadius in floor.wgsl. Bearing 0 is the upper side. */
 export function giantAt({ x, y, z, along: [ax, ay, az], radius, share, long, seed }: Giant, a: number, h: number, sunk = 0) {
