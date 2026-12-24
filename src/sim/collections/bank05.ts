@@ -595,7 +595,6 @@ export const bank05 = {
   },
   'Fault Line': {
     zoneStoneSaturation: -27,
-    zoneStoneBrightness: -0.34,
     zonePoolBrightness: -0.54,
     ashLight: 0.99,
     skyPower: 0.48,
