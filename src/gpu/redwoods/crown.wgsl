@@ -289,7 +289,7 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
   let sequoia=redSequoia()>0.;
   var root=b.at;
   var dir=b.dir;
-  var size=vec2f(.79,1.26)*b.long;
+  var size=vec2f(.67,1.26)*b.long;
   var sag=.34*(1.-.7*l.crown);
   var layer=5.;
   var brown=step(.965,dice.z)*.8;
