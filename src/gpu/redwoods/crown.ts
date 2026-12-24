@@ -147,18 +147,22 @@ export const crown: RedwoodPart = {
           // Soft edges close the pinholes of a crown against the sky. Dead and young
           // wood has too few leaves to need them far away.
           const edge = soft ? Math.min(1, (pixels / far - (kind === living ? 14 : 24)) / 6) : 0
-          const near = !sun && !around && level > 0 && fine > 30, middle = !sun && !around && level > 0 && fine > 13
+          const close = !sun && !around && level > 0, near = close && fine > 30, middle = close && fine > 13
+          // Boughs turn into single sprays little by little, so that none of them pop up.
+          const single = close ? Math.min(1, Math.max(0, (fine - 28) / 5)) : 0
           if (kind !== shoot) {
             const [columns, rows] = near ? [8, 16] : fine > 12 ? [4, 8] : [3, 5]
             draw('limb', { quads: together * columns! * rows! }, [...part, columns!, rows!, 0, 0, long, base, kind + beside, 1])
           } else if (fine < 7) continue
-          const leaves = (cards: number, mesh: number, branches: number, size: number) => {
-            const quads = { quads: together * (near && !round ? 2 : 1) * cards * mesh }, row = [...part, near ? 2 : middle ? 1 : 0, cards, branches, edge, long, base, kind + beside, size]
+          const leaves = (detail: number, cards: number, mesh: number, branches: number, size: number, share = 1) => {
+            // The smaller part of a mixture goes without soft edges.
+            const rim = edge * Math.min(1, Math.max(0, (share - .35) / .3))
+            const quads = { quads: together * (detail > 1 && !round ? 2 : 1) * cards * mesh }, row = [...part, detail, cards, branches, rim, long, base, kind + beside, size * Math.sqrt(share)]
             leafy.push(['spray', quads, row])
-            if (edge > 0) leafy.push(['sprayEdge', quads, row])
+            if (rim > 0) leafy.push(['sprayEdge', quads, row])
           }
           if (kind === dead) {
-            if (fine > 16) leaves(1, 2, 2, 1)
+            if (fine > 16) leaves(near ? 2 : middle ? 1 : 0, 1, 2, 2, 1)
             continue
           }
           if (density <= 0) continue
@@ -168,8 +172,10 @@ export const crown: RedwoodPart = {
           const most = (kind === shoot ? 4 : round ? 10 : 9) * lean * Math.min(1.5, density), share = Math.min(1, Math.max(.45, (fine / 13) ** .8))
           const branches = Math.max(1, most * share), size = Math.min(1.45, (share * lean) ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
-          leaves(round ? near ? level > 1 ? 22 : 13 : 5 : near ? level > 1 ? 13 : 9 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size)
-          if (sun || around || !(near || middle && pixels / far > 22 || round && fine > 9)) continue
+          // Both together cover as much as one of them alone.
+          if (single < 1) leaves(middle ? 1 : 0, round ? 5 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size, 1 - single)
+          if (single > 0) leaves(2, round ? level > 1 ? 22 : 13 : level > 1 ? 13 : 9, mesh, branches, size, single)
+          if (sun || around || !(near || middle && pixels / far > 24 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind + beside, 1])
         }
         for (const each of leafy) draw(...each)
