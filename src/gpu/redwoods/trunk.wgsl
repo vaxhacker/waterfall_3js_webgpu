@@ -577,9 +577,9 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   paint=mix(paint,vec3f(.46,.27,.13),.85*hair);
   // Snow lies on ledges a hand wide, not on every fibre, and the wind packs some
   // of it into the furrows of one side.
-  let ledge=normalize(mix(q.n,n,.40-.27*sequoia));
+  let ledge=normalize(mix(q.n,n,.40-.20*sequoia));
   let blown=red.place.z*smoothstep(.15,.85,dot(q.n,vec3f(-.80,0.,.60)))*smoothstep(.50,.72,streak+.35*(blotch-.5))*smoothstep(.12,-.08,hollow)*(1.-smoothstep(.0,.35,-ledge.y));
-  paint=mix(paint,vec3f(.76,.85,.92),max(redSnow(ledge,saturate(height-.10*sequoia)),.75*blown));
+  paint=mix(paint,vec3f(.76,.85,.92),max(redSnow(ledge,saturate(height-.18*sequoia)),.75*blown));
   let shore=redShore(q.p,blotch);
   paint*=mix(1.,.48,shore);
 

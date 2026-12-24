@@ -86,7 +86,7 @@ fn bakeFelt(at:vec2f,thin:f32)->vec2f{
   let torn=.40*(bakeNoise(uv,vec2i(26,11),salt+64u)-.5)+.34*(bakeNoise(p,vec2i(84,30),salt+65u)-.5)+.26*(bakeNoise(p,vec2i(250,64),salt+63u)-.5);
   let edge=.050*torn;
   // Most furrows are two or three fingers wide, some have closed.
-  let gapA=mix(-.014,.036,smoothstep(.15,.90,bakeNoise(uv,vec2i(6,2),salt+66u)));
+  let gapA=mix(-.006,.036,smoothstep(.15,.90,bakeNoise(uv,vec2i(6,1),salt+66u)));
   let gapB=mix(-.028,.032,smoothstep(.15,.95,bakeNoise(uv,vec2i(5,3),salt+67u)));
   let offA=a.x+edge-gapA+.14*(1.-a.y);
   let offB=b.x+edge-gapB+.14*(1.-b.y);
