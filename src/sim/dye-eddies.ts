@@ -9,8 +9,13 @@ import type { Settings } from './settings'
 export const dyeEddyLimit = 240
 /** Numbers for each eddy: xz, radius, turn, then stretch, axis and two spare. */
 export const dyeEddyStride = 8
-const share = 0.5
+const share = 0.44
 const folds = 0.5
+// The splash itself is crowded with tiny marks that melt within this many metres.
+const crumbs = 2
+const melt = 1.5
+// They have their own places, so that they never push a far eddy out.
+const crumbLimit = 72
 
 /** A fixed random number for one section. Its source phase never changes. */
 function chance(mark: number, n: number) {
@@ -43,21 +48,26 @@ export function dyeEddies(
     return Math.hypot(x - a.x - t * lx, z - a.z - t * lz)
   }
   const eddies: Eddy[] = []
-  const add = (x: number, z: number, mark: number, edge: number, distance: number) => {
+  let loose = 0, others = 0
+  const add = (x: number, z: number, mark: number, edge: number, distance: number, tiny = false) => {
     // Many small marks and a few large ones. Count falls as radius squared.
-    const born = 0.075 / (1 - 0.76 * chance(mark, edge + 17))
+    const size = chance(mark, edge + 17)
+    const born = tiny ? 0.045 + 0.04 * size : 0.075 / (1 - 0.76 * size)
     // Folds belong between the colors. The free outer edges curl.
-    const fold = edge % 3 > 0 && chance(mark, edge + 53) < folds
-    const radius = born * (0.7 + 0.5 * Math.sqrt(Math.min(1, distance / 1.6)))
+    const fold = edge % 4 % 3 > 0 && chance(mark, edge + 53) < folds
+    // Let go of the farthest ones by closing them, never by turning them back.
+    const room = Math.min(1, tiny ? (crumbLimit - loose++) / 24 : (dyeEddyLimit - crumbLimit - others++) / 40)
+    const left = tiny ? Math.min(1, (melt - distance) / 0.6) : 1
+    const radius = born * (0.75 + 0.4 * Math.sqrt(Math.min(1, distance / 1.6))) * Math.max(0, room * Math.sqrt(Math.max(0, left)))
+    if (radius < 0.008) return
     // Small ones wind up within a hand of the splash, large ones on the way.
-    const half = Math.max(0.05, 9 * born * born)
-    const wound = distance / (distance + half)
-    // Let go of the farthest ones a little at a time.
-    const last = Math.min(1, (dyeEddyLimit - eddies.length) / 24)
+    const wound = distance / (distance + Math.max(0.1, 14 * born * born))
     // Opposite edges roll in opposite directions. Between them, either way.
-    const spin = edge === 0 ? -1 : edge === 3 ? 1 : chance(mark, edge + 31) < 0.5 ? -1 : 1
-    const reach = fold ? 2.4 + 1.6 * chance(mark, edge + 43) : 5.6 + 3.4 * chance(mark, edge + 43)
-    const turn = spin * reach * wound * last * amount
+    const side = edge % 4
+    const spin = side === 0 ? -1 : side === 3 ? 1 : chance(mark, edge + 31) < 0.5 ? -1 : 1
+    const large = Math.min(1, born / 0.2)
+    const reach = fold ? 2.6 + 1.6 * chance(mark, edge + 43) : 3.6 + 4.4 * large + 1.2 * chance(mark, edge + 43)
+    const turn = spin * reach * wound * amount
     if (Math.abs(turn) < 0.01) return
     eddies.push({
       x, z, radius, turn, born,
@@ -65,7 +75,7 @@ export function dyeEddies(
       axis: Math.PI / 2 + 1.9 * (chance(mark, edge + 71) - 0.5),
     })
   }
-  for (let n = flow.rows.length - 1; n >= 0 && eddies.length < dyeEddyLimit; n--) {
+  for (let n = flow.rows.length - 1; n >= 0 && others < dyeEddyLimit - crumbLimit; n--) {
     const row = flow.rows[n]!
     const [p, q, r] = row.points
     if (p.stage !== 1 || q.stage !== 1 || r.stage !== 1) continue
@@ -77,12 +87,15 @@ export function dyeEddies(
       const length = Math.max(0.05, Math.hypot(to.x - from.x, to.z - from.z))
       return { x: to.x + reach * (to.x - from.x) / length, z: to.z + reach * (to.z - from.z) / length }
     }
-    for (let edge = 0; edge < 4 && eddies.length < dyeEddyLimit; edge++) {
+    const border = (edge: number) => edge === 0 ? beyond(q, p) : edge === 3 ? beyond(q, r)
+      : edge === 1 ? { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 } : { x: (q.x + r.x) / 2, z: (q.z + r.z) / 2 }
+    // Number the crumbs from 4 on, so that each has its own chances.
+    const marks = distance < melt ? 4 * (1 + crumbs) : 4
+    for (let edge = 0; edge < marks; edge++) {
       if (chance(row.mark, edge) > share) continue
-      const at = edge === 0 ? beyond(q, p) : edge === 3 ? beyond(q, r)
-        : edge === 1 ? { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 } : { x: (q.x + r.x) / 2, z: (q.z + r.z) / 2 }
-      const off = 0.1 * (chance(row.mark, edge + 83) - 0.5)
-      add(at.x + off, at.z + off, row.mark, edge, distance)
+      const at = border(edge % 4), wide = edge < 4 ? 0.1 : 0.22
+      add(at.x + wide * (chance(row.mark, edge + 83) - 0.5), at.z + wide * (chance(row.mark, edge + 97) - 0.5),
+        row.mark, edge, distance, edge > 3)
     }
   }
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity

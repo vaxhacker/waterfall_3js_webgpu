@@ -129,7 +129,7 @@ fn dyeLayer(base:vec3f,zone:u32,p:vec3f,wet:f32,speed:f32,pixel:vec2f,track:vec2
   if(cover>.0001&&g.dye.x>0.){
     var ratio = sample.rgb/mass;
     if(crisp>0.){
-      let sharp = pow(ratio,vec3f(1.+4.*crisp));
+      let sharp = pow(ratio,vec3f(1.+6.*crisp));
       ratio = sharp/dot(sharp,vec3f(1.));
     }
     let colors = mat3x3f(g.dyeA.rgb,g.dyeB.rgb,g.dyeC.rgb);
