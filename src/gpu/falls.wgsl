@@ -623,7 +623,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   }
   var reflection=min(vec3f(2.47),sky(reflect(-v,n)));
   // The far hills would lie on dark water as thin yellow lines.
-  if(stained()){reflection=mix(reflection,min(vec3f(2.),environment(reflect(-v,n),.42)),g.stainForm.z);}
+  if(stained()){reflection=mix(reflection,min(vec3f(2.),stainMirror(reflect(-v,n),.42)),g.stainForm.z);}
   let water=mix(body,reflection,min(.4,.062+fres*.64))+
     min(vec3f(.91),ggx(n,v,.27,.021)*s*lightColor());
   let shore=smoothstep(.22,.48,abs(r.coords.x));

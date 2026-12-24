@@ -3,7 +3,7 @@ import type { Settings } from '../sim/settings'
 import { floodLimit } from '../sim/flood-memory'
 import type { populate, Scans } from './field'
 
-type Placements = ReturnType<typeof populate>
+export type Placements = ReturnType<typeof populate>
 
 // Shared local bounds for the ten indexed meshes, keyed by first index.
 export function scanBoxes(scans: Scans) {

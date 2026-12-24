@@ -106,7 +106,7 @@ test('each pipeline reads less than half of the largest shader family', () => {
 })
 
 test('only a lake cliff compiles the code of its stone and its open water', () => {
-  const { made } = everyModule(), lake = /fn (?:lakeCliffStone|lakeTree|cliffSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/
+  const { made } = everyModule(), lake = /fn (?:lakeCliffStone|lakeTree|cliffSnow|driftTop|iceSnow|seepStripes|snowFill|lakeLeafGap|lakeWaves|lakeBody|lakeMirror)\(/
   const found = { plain: 0, lake: 0 }
   for (const { label, fragment } of made) if (['rockFS', 'poolFS'].includes(fragment?.entryPoint)) {
     const own = / at a lake$/.test(label)

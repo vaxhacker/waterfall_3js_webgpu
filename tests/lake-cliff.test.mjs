@@ -9,6 +9,7 @@ const { outputFiles } = await build({
       export { bedKey, fieldKey } from './src/gpu/field'
       export { landSettings, overhangs, lakeCliffMesh } from './src/gpu/lake-cliff'
       export { riverSection } from './src/sim/river-line'
+      export { riverPoint } from './src/sim/channel'
       export { besideFalls, sideSprings } from './src/sim/side-springs'
       export { rootedPatches } from './src/gpu/planting'
       export { poppyRoots } from './src/gpu/poppy-bed'
@@ -21,6 +22,7 @@ const { outputFiles } = await build({
       export { cliffForm, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
       export { slideFront } from './src/sim/rock-slide'
+      export { SlideDrag } from './src/sim/slide-drag'
       export { regions } from './src/sim/setting-options'
       export { lakeCliffBank } from './src/ui/lake-cliff'
       export { settingLocations } from './src/ui/setting-locations'
@@ -39,6 +41,10 @@ const { outputFiles } = await build({
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const lake = { ...m.preset(0), region: 'Lake cliff', foliage: false, riverEnabled: false }
 const cliffs = m.lakeCliffBank.recipes.map(({ name, patch }) => [name, { ...lake, ...patch }])
+// Falls whose crest is wider than their lip, the ends of a horseshoe also stand out.
+const horseshoe = { ...lake, waterfallShape: 'Horseshoe', fallStrength: 100, lip: 1.7, riverEnabled: true, riverWidth: 8, riverLength: 20 }
+const crests = [['a horseshoe', horseshoe], ['a horseshoe without a river', { ...horseshoe, riverEnabled: false, cliffShore: 100, cliffBelly: -80 }],
+  ['Victoria', { ...horseshoe, waterfallShape: 'Victoria', cliffShore: 0, cliffBelly: 0 }]]
 
 test('the formation comes last, so older links keep their number', () => {
   assert.equal(m.regions.at(-1), 'Lake cliff')
@@ -56,7 +62,7 @@ test('its settings touch no other landscape', () => {
 })
 
 test('every edge of the cliff meets another, down to the bed of the lake', () => {
-  for (const [name, s] of cliffs) {
+  for (const [name, s] of [...cliffs, ...crests]) {
     const { vertices, solidCount } = m.prepare(s), edges = new Map()
     const point = (i) => [0, 1, 2].map((k) => Math.round(vertices[i + k] * 2048)).join()
     let count = 0
@@ -81,7 +87,7 @@ test('every edge of the cliff meets another, down to the bed of the lake', () =>
 })
 
 test('the ground inside the cliff is solid, and stays behind the stone in view', () => {
-  for (const [name, s] of cliffs) {
+  for (const [name, s] of [...cliffs, ...crests]) {
     const { terrain } = m.prepare(s), form = m.cliffForm(s)
     for (let along = -9; along <= 9; along += 0.4) {
       const { x, z, nx, nz } = form.spot(along)
@@ -99,7 +105,7 @@ test('the ground inside the cliff is solid, and stays behind the stone in view',
 })
 
 test('the ground the water feels never shows through the stone', () => {
-  for (const [name, s] of cliffs) {
+  for (const [name, s] of [...cliffs, ...crests]) {
     const form = m.cliffForm(s), core = []
     let sand = false
     m.lakeCliffMesh(s, (a, b, c, material, shade) => {
@@ -190,6 +196,56 @@ test('a river has ground on both sides, wherever it winds', () => {
   }
 })
 
+test('the shore follows the wide crest of a horseshoe and of Victoria', () => {
+  for (const [name, own] of crests) for (const cliffShore of [-100, -30, 0, 100]) for (const fallStrength of [50, 100]) for (const lip of [0.6, 1.7]) {
+    const s = { ...own, cliffShore, fallStrength, lip }, form = m.cliffForm(s), river = { ...s, riverEnabled: true }
+    const at = `${name}, shore ${cliffShore}, strength ${fallStrength}, lip ${lip}`
+    /** How far a place lies in front of the stone just below its rounded edge. */
+    const before = ({ x, z }) => {
+      let best = Infinity, out = 0
+      for (let along = -14; along <= 14; along += 0.05) {
+        const spot = form.spot(along), d = form.out(along, 6.2), dx = x - spot.x - spot.nx * d, dz = z - spot.z - spot.nz * d, far = Math.hypot(dx, dz)
+        if (far < best) [best, out] = [far, dx * spot.nx + dz * spot.nz]
+      }
+      return out
+    }
+    for (let u = -0.5; u <= 0.5; u += 0.05) {
+      const p = m.riverPoint(river, 0, u)
+      assert.ok(Math.abs(before(p)) < 0.45, `${at}: the water leaves the rock ${before(p).toFixed(2)} m in front of it`)
+      assert.ok(form.top(p.x, p.z) < 6.5, `${at}: the cap stands in the water`)
+    }
+    if (s.riverEnabled) for (let d = 0.8; d < 6; d += 0.4) for (const side of [-1, 1]) {
+      const edge = m.riverPoint(s, d, side / 2), inside = m.riverPoint(s, d, 0.42 * side)
+      assert.ok(form.top(inside.x, inside.z) < inside.y - 0.3, `${at}: the bed is free at ${d}`)
+      // The bank lies on the ground, and the ground ends in front of it.
+      assert.ok(form.top(edge.x + 1.8 * side, edge.z) > edge.y + 0.2, `${at}: a gap beside the river at ${d}`)
+      assert.ok(before({ x: edge.x + 1.8 * side, z: edge.z }) < 0, `${at}: the bank hangs in the air at ${d}`)
+    }
+  }
+  // The width of the crest moves with the music, the land does not.
+  const live = m.pairedMorph(horseshoe, { ...horseshoe, fallStrength: 40, reach: 1.4 }).at(0.4)[0]
+  assert.notEqual(live.fallStrength, horseshoe.fallStrength)
+  assert.equal(m.fieldKey(live), m.fieldKey(horseshoe))
+  assert.equal(m.landSettings(live).fallStrength, 100)
+  assert.notEqual(m.fieldKey({ ...horseshoe, fallStrength: 60 }), m.fieldKey(horseshoe))
+  assert.equal(m.fieldKey({ ...lake, fallStrength: 60 }), m.fieldKey(lake), 'a straight crest leaves the rock alone')
+})
+
+test('no part of the wall turns inside out under a wide crest', () => {
+  for (const waterfallShape of ['Horseshoe', 'Victoria']) for (const fallStrength of [50, 100]) for (const lip of [0.6, 1.05, 1.7]) {
+    for (const shape of [{}, { cliffBelly: -80, cliffShore: 45 }, { cliffBelly: 100 }, { cliffShore: -100 }]) {
+      const s = { ...lake, riverEnabled: true, waterfallShape, fallStrength, lip, ...shape }, form = m.cliffForm(s)
+      const at = (along, y) => { const p = form.spot(along), d = form.out(along, y); return [p.x + p.nx * d, p.z + p.nz * d] }
+      let folded = 0
+      for (let y = 0.15; y < 6.2; y += 0.3) for (let along = -14; along < 14; along += 0.1) {
+        const p = at(along, y), q = at(along + 0.1, y), { nx, nz } = form.spot(along + 0.05), step = (q[0] - p[0]) * nz - (q[1] - p[1]) * nx
+        if (step < -0.01) folded -= step * 0.3
+      }
+      assert.ok(folded < 0.05, `${waterfallShape} ${fallStrength}, lip ${lip}, ${JSON.stringify(shape)}: ${folded.toFixed(2)} m² of the wall inside out`)
+    }
+  }
+})
+
 test('nothing stands in front of a wall that recedes', () => {
   for (const shape of [{ cliffBelly: -90, cliffShore: 62 }, { cliffBelly: -100, cliffCaves: 100 }, { cliffBelly: 0, cliffCaves: 100 }]) {
     const s = { ...lake, ...shape, terrainSeed: 836, cliffLedges: 70 }, form = m.cliffForm(s), walls = []
@@ -228,7 +284,7 @@ test('nothing stands in front of a wall that recedes', () => {
 test('nobody looks through the meadow from above', () => {
   const bowls = [-100, 0, 100].map((cliffShore) => ({ cliffShore, terrainSeed: 3, cliffBelly: -100, cliffCaves: 100 }))
   const wide = [-100, 100].map((cliffShore) => ({ cliffShore, terrainSeed: 33, slideRun: 5, slideSteps: 7, slideGather: -1, lip: 1.7 }))
-  for (const shape of [...[-100, -62, -40, 0, 100].flatMap((cliffShore) => [0, 3].map((terrainSeed) => ({ cliffShore, terrainSeed }))), ...bowls, ...wide]) {
+  for (const shape of [...crests.map(([, s]) => s), ...[-100, -62, -40, 0, 100].flatMap((cliffShore) => [0, 3].map((terrainSeed) => ({ cliffShore, terrainSeed }))), ...bowls, ...wide]) {
     const s = { ...lake, ...shape }, form = m.cliffForm(s), covered = new Set()
     m.lakeCliffMesh(s, (a, b, c, material) => {
       if (!m.overhangs([material].flat()[0]) || Math.min(a[1], b[1], c[1]) < 5.8) return
@@ -253,6 +309,8 @@ test('nobody looks through the meadow from above', () => {
         near ||= Math.hypot(b.x - x, b.z - z) < 1.6
       }
       const sideways = Math.min(x - land[0].x, land.at(-3).x - x)
+      // A river and its banks lie over the steep sides of its bed.
+      if (s.riverEnabled && form.bankEdge(x, z) < 2) continue
       if (inside && !near && sideways > 6 && !covered.has(x + '/' + z)) holes.push(`${x}, ${z}`)
     }
     assert.deepEqual(holes.slice(0, 5), [], `${JSON.stringify(shape)}: ${holes.length} holes`)
@@ -305,6 +363,18 @@ test('the rock of a slide stands in front of the cliff, and meets it on both sid
   }
 })
 
+test('a drag beside a slide draws a land that was built, never a mix of two', () => {
+  for (const region of ['Lake cliff', m.regions[0]]) for (const change of [{ lip: 1.3 }, { slideRun: 3.6 }]) {
+    const s = { ...lake, region, slideRun: 3, slideSteps: 3 }, drag = new m.SlideDrag(), next = { ...s, ...change }
+    drag.edit(s)
+    assert.equal(drag.next(s, 1), s)
+    drag.edit(next)
+    const shown = drag.next(next, 1.1)
+    if (region === 'Lake cliff') assert.ok([s, next].some((own) => m.fieldKey(own) === m.fieldKey(shown)))
+    else assert.notEqual(shown, next, 'on the banks the rock follows a hand a few times a second')
+  }
+})
+
 test('the shore turns only where the rock of a slide ends, however wide it is', () => {
   // Stairs in thin beds, as at Mosquito Falls.
   const stairs = { slideRun: 5, slideSteps: 7, slideLedge: 1, slideRound: .05, slideBeds: 1, lip: 1.7, terrainSeed: 33, cliffBelly: -10, cliffCap: 0 }
@@ -333,7 +403,7 @@ test('no spring comes out of the bare wall, and elsewhere they run as before', (
 })
 
 test('trees, mushrooms and poppies stand on top, beside the falls', () => {
-  for (const [name, s] of [...cliffs, ['a river', { ...lake, riverEnabled: true, meander: 1 }]]) {
+  for (const [name, s] of [...cliffs, ...crests, ['a river', { ...lake, riverEnabled: true, meander: 1 }]]) {
     const form = m.cliffForm(m.landSettings(s)), { terrain } = m.prepare(s)
     const stands = (x, y, z, what) => {
       assert.ok(Math.abs(y - form.top(x, z)) < 0.25, `${name}: ${what} at ${x}, ${y}, ${z}`)

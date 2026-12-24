@@ -515,6 +515,7 @@ const foam = bench(async (page) => {
 
 async function boulder(browser) {
   await (await import('./boulder-device.mjs')).checkBoulder(browser)
+  await (await import('./hush-device.mjs')).checkHush(browser)
 }
 
 const dryft = bench(async (page, browser) => {

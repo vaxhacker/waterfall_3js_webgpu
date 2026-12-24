@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { hasLakeCliff } from './lake-cliff'
 import { shareOf } from './liquid-mix'
 import { liquids, type Liquid } from './liquids'
 import type { Settings } from './settings'
@@ -57,7 +58,15 @@ export function liquidTint(s: Settings, liquid: Liquid): Rgb {
   return water ? map((i) => clean[i] + share / water * (Math.exp(-.12 * absorb[i] / water) - clean[i])) : clean
 }
 
+/** How much of the stain the water at the foot keeps. An open lake keeps its
+ * own color. A cliff that closes into a cove holds the color of its stream. */
+function stainKept(s: Settings) {
+  if (!hasLakeCliff(s)) return 1
+  const t = Math.min(1, Math.max(0, (s.cliffShore - 20) / 40))
+  return t * t * (3 - 2 * t)
+}
+
 export function stainUniforms(s: Settings) {
   const { water, absorb, scatter, share } = stainOf(s)
-  return [...absorb, scatter, water, s.stainStreaks, share, 0]
+  return [...absorb, scatter, water, s.stainStreaks, share, water && stainKept(s)]
 }

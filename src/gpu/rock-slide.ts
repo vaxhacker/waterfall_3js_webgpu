@@ -109,6 +109,7 @@ export class RockSlide {
     for (let i = 0, k = 0; i < coords.length; i += 3, k += 8) coords.set(vertices.subarray(k, k + 3), i)
     terrain.addIndexed(coords, indices, 0, 0, indices.length)
     terrain.face = undefined
+    terrain.behind = land.face
     return terrain
   }
   update(flow: number, seconds: number) {

@@ -112,6 +112,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'opium': return s.poppies ? 'Poppies' : ''
     case 'frondz': return s.palms ? 'Palms' : ''
     case 'pelt': return [mossGrows(s) && 'Moss', lichenGrows(s) && 'Lichen'].filter(Boolean).join(' + ')
+    case 'hush': return s.deer ? 'Deer' : ''
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
       return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''

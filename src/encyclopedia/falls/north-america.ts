@@ -60,7 +60,7 @@ const niagara: Fall = {
     {
       title: 'On the set',
       text: [
-        'The scene [Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls) is an interpretation. It keeps the curved brink and the green water that whitens as it falls. The drop is the simulator’s own 6.5 m, about an eighth of the real one.',
+        'The scene [Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls) is an interpretation. It keeps the curved brink and the green water that whitens as it falls. The rock is 6.5 m high, about an eighth of the real drop. The water takes as long to land as it would from the real height.',
       ],
     },
   ],
@@ -1000,7 +1000,7 @@ const shoshone: Fall = {
     {
       title: 'On the set',
       text: [
-        '[Shoshone Falls](scene:Shoshone Falls) is an interpretation. Broken fans of water come down over dark rock at sunset, with the clouds reflected between them. The drop is 6.5 m, a tenth of the real one.',
+        '[Shoshone Falls](scene:Shoshone Falls) is an interpretation. Broken fans of water come down over dark rock at sunset, with the clouds reflected between them. The rock is 6.5 m high. The water takes as long to land as it would from 65 m, the usual figure for the real drop.',
       ],
     },
   ],
