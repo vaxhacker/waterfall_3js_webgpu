@@ -25,7 +25,7 @@ export const traceSeconds = 0.12
 /** Bass player: soft near-sine notes that ring into each other over a faint
  * hum. The long echo joins behind the strip, and `echo` lets notes into it. */
 export const createPanFord: VoiceBuilder = (nodes, destination) => {
-  const { ctx, gain, filter, set, initialize, track } = nodes
+  const { ctx, lead, gain, filter, set, initialize, track } = nodes
   const sources: ConstantSourceNode[] = []
   function line(value: number) {
     const source = track(ctx.createConstantSource())
@@ -85,7 +85,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (closed) return
       if (s.audioPanFord <= 0) return silence()
       // With nothing left to fade, open at once: a ramp would soften the first note.
-      const opening = !current && ctx.currentTime - silentSince > 0.15
+      const opening = !current && ctx.currentTime - silentSince > 0.15 + lead
       current = s
       adjust(tuning.offset, 1200 * Math.log2(fordPitch(s) / reference), 0.03)
       adjust(ground.offset, 1200 * Math.log2(fordRoot(s.audioRoot) / reference), 0.05)

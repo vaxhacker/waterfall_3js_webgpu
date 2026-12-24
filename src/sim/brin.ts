@@ -134,7 +134,7 @@ export function brinEnsemble(): VoiceBuilder {
   }
 
   return (nodes, destination, clock) => {
-    const { ctx, set } = nodes
+    const { ctx, lead, set } = nodes
     const entry = new BarEntry(undefined, clock, .018)
     let section: Section | undefined
     let closed = false
@@ -158,7 +158,7 @@ export function brinEnsemble(): VoiceBuilder {
       sections.delete(section)
       entry.attach(undefined, ctx.currentTime)
       const { level } = section
-      const end = ctx.currentTime + 0.055
+      const end = ctx.currentTime + lead + 0.055
       set(level.gain, 0, 0.005)
       if (cancel) level.disconnect()
       else atAudioTime(ctx, end, () => level.disconnect())

@@ -1,4 +1,5 @@
 import { audioModule, sceneFailure } from './audio-module'
+import { glideLead } from './audio-nodes'
 import { delayBank } from './audio-timing'
 import { watchMeter } from './worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
@@ -13,6 +14,7 @@ const install = audioModule(processorSource)
  * optional insert adds a synchronized stereo correction on that same bus. */
 export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader, detector?: AudioNode) {
   const ctx = source.context
+  const lead = glideLead(ctx)
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
   let frame: GlueDesign | undefined
@@ -55,7 +57,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
       if (!initial && value === last[key]) continue
       const param = params.get(key)!
       if (initial || key === 'audioGlueSource') param.setValueAtTime(value, now)
-      else param.setTargetAtTime(value, now, 0.008)
+      else param.setTargetAtTime(value, now + lead, 0.008)
       last[key] = value
     }
     const external = s.audioGlueSource !== 0

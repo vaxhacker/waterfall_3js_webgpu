@@ -1,6 +1,6 @@
 import { audioModule, sceneFailure } from './audio-module'
 import { audioNodes } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import { holeFields, type HoleFrame } from './blkhole-design'
 import { holeProcessor, holeSource } from './blkhole-processor'
 
@@ -78,7 +78,7 @@ export function blkholeInsert(destination: AudioNode) {
     sync()
     if (!ready || retire) return
     if (ctx.currentTime === 0) release()
-    else retire = atAudioTime(ctx, ctx.currentTime + .22, release)
+    else retire = afterFade(ctx, 0.22, release)
   }
   function update(frame: HoleFrame, enabled: boolean, strength: number) {
     level = strength

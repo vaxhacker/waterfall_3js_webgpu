@@ -6,11 +6,13 @@ import type { PulseClock } from './pulse-clock'
 export class BarEntry {
   private level = 0
   private due = 0
+  private sent = 0
 
   constructor(
     private gain: AudioParam | undefined,
     private readonly clock?: PulseClock,
     private readonly fade = .035,
+    private readonly lead = 0,
   ) {}
 
   get idle() { return this.level === 0 }
@@ -33,7 +35,8 @@ export class BarEntry {
     if (pending && this.due !== Infinity) this.gain?.cancelScheduledValues(now)
     if (!arm) {
       this.due = 0
-      this.gain?.setTargetAtTime(level, now, this.fade)
+      this.sent = now + this.lead
+      this.gain?.setTargetAtTime(level, this.sent, this.fade)
     } else if (pending && this.due !== Infinity) {
       // A fader move during lookahead changes the target, never the date.
       this.gain?.setTargetAtTime(level, this.due, this.fade)
@@ -48,7 +51,8 @@ export class BarEntry {
   downbeat(time: number) {
     if (this.due !== Infinity) return
     this.due = time
-    this.gain?.setTargetAtTime(this.level, time, this.fade)
+    // Never before a fall that still waits, or that fall would come last.
+    this.gain?.setTargetAtTime(this.level, Math.max(time, this.sent), this.fade)
     return time
   }
 

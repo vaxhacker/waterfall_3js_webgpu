@@ -1,5 +1,5 @@
 import type { audioNodes } from './audio-nodes'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import type { AreaResponse } from './environmental-acoustics'
 import { reverbDelay, rooms, type ReverbSettings } from './reverb-design'
 import { roomImpulse } from './reverb-impulses'
@@ -197,7 +197,7 @@ function spaces(
     const old = current
     if (old) {
       set(old.level.gain, 0)
-      retiring.set(old, atAudioTime(ctx, ctx.currentTime + 0.23, () => disconnect(old)))
+      retiring.set(old, afterFade(ctx, 0.23, () => disconnect(old)))
     }
     current = { room, convolver, level, tail }
     return tail?.loaded

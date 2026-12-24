@@ -9,7 +9,7 @@ import { createVoiceRack, voiceBuilders } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
-import { atAudioTime, audioNodes, noiseBuffer } from './audio-nodes'
+import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
@@ -125,7 +125,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
       if (!level) {
         if (live) {
           live.bank.tune(s, live.nodes.set)
-          cancel ??= atAudioTime(ctx, ctx.currentTime + 0.5, release)
+          cancel ??= afterFade(ctx, 0.5, release)
         }
         return
       }
@@ -302,7 +302,7 @@ export function createStudio(
   // Slowly overlapping voices breathe at incommensurate rates. Two adjacent
   // fundamentals beat against one another as the detune control opens.
   const pad = gain(0)
-  const padEntry = new BarEntry(pad.gain, timeline)
+  const padEntry = new BarEntry(pad.gain, timeline, .035, nodes.lead)
   pad.connect(inputs.Drone)
   const padBank = oscillatorBank(ctx, ({ oscillator, gain, pan }) => {
     const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {

@@ -1,5 +1,6 @@
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { nextScene } from './audio-module'
+import { afterFade, glideLead } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -108,14 +109,6 @@ function masterRoute(order: readonly RackEffect[], crossed = false) {
   return { order, crossed, deck, shared }
 }
 
-/** Firefox works out a glide from the time it was asked for, which has passed
- * when the audio thread hears of it, and jumps. Ask a tenth of a second ahead
- * there. It is the one browser without cancelAndHoldAtTime. */
-function faderLead(ctx: BaseAudioContext) {
-  const exact = 'startRendering' in ctx || typeof AudioParam === 'undefined' || 'cancelAndHoldAtTime' in AudioParam.prototype
-  return exact ? 0 : 0.1
-}
-
 /** Send the crossfader from its last target to a new one. */
 export function moveFader(position: AudioParam, now: number, last: number, target: number, duration: number) {
   // A blend sends a new target with every drawn frame. Glide toward each one
@@ -165,7 +158,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   }
   const ports = [side(true), side(false)] as const
   position.start()
-  const lead = faderLead(ctx)
+  const lead = glideLead(ctx)
   let last = 0
   function move(target: number, duration: number) {
     if (target === last) return
@@ -559,7 +552,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.dive.update()
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
-      this.idle = atAudioTime(this.ctx, this.ctx.currentTime + 0.18, () => {
+      this.idle = afterFade(this.ctx, 0.18, () => {
         this.fade.master.silence()
         this.fade.limiter.retire()
         this.idle = undefined

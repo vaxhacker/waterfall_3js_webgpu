@@ -47,7 +47,7 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
       if (retire === undefined) {
         nodes.set(gate.gain, 0, 0.009)
         nodes.set(level.gain, 0, 0.009)
-        retire = ctx.currentTime + 0.14
+        retire = ctx.currentTime + nodes.lead + 0.14
       }
       return ctx.currentTime >= retire
     },

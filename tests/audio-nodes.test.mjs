@@ -3,10 +3,13 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/sim/audio-nodes.ts'],
+  stdin: {
+    contents: "export * from './src/sim/audio-nodes'; export { BarEntry } from './src/sim/bar-entry'",
+    resolveDir: process.cwd(),
+  },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022',
 })
-const { audioNodes } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { audioNodes, afterFade, BarEntry } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('a silent layer leaves the graph only after its fade, and returns at once', () => {
   const ctx = { currentTime: 0 }, cords = new Set(), sink = {}
@@ -35,4 +38,67 @@ test('a slow sweep updates once per block, and only where asked', () => {
   const node = { frequency: { automationRate: 'a-rate' }, detune: { automationRate: 'a-rate' } }
   assert.equal(audioNodes({}).slowly(node, 'detune'), node)
   assert.deepEqual([node.frequency.automationRate, node.detune.automationRate], ['a-rate', 'k-rate'])
+})
+
+/** Keeps what a browser would be sent, in the order it would play. */
+function wire() {
+  const events = []
+  return {
+    events, value: 0,
+    get rests() { return events.at(-1)?.value },
+    cancelScheduledValues(from) { events.splice(0, Infinity, ...events.filter(e => e.at < from)) },
+    setTargetAtTime(value, at) {
+      const after = events.findIndex(e => e.at > at)
+      events.splice(after < 0 ? events.length : after, 0, { value, at })
+    },
+  }
+}
+function browser(t, names) {
+  globalThis.AudioParam = class {}
+  for (const name of names) globalThis.AudioParam.prototype[name] = () => {}
+  t.after(() => { delete globalThis.AudioParam })
+}
+
+test('Firefox hears of each move a tenth of a second ahead, and the others at once', t => {
+  for (const [names, lead] of [[['cancelAndHoldAtTime'], 0], [[], .1]]) {
+    browser(t, names)
+    const ctx = { currentTime: 5 }, nodes = audioNodes(ctx), known = wire(), fresh = wire()
+    nodes.initialize(known, 1)
+    nodes.set(known, .5)
+    nodes.set(fresh, .5)
+    assert.deepEqual(known.events, [{ value: .5, at: 5 + lead }])
+    assert.deepEqual(fresh.events, [{ value: .5, at: 5 }], 'a new part opens at once and keeps its first note')
+    ctx.currentTime = 6
+    nodes.set(fresh, 0)
+    nodes.set(known, 0)
+    assert.equal(fresh.events[1].at, 6 + lead)
+    assert.equal(known.events[1].at, 6 + lead, 'two sides of a crossfade start together')
+    ctx.currentTime = 6.02
+    nodes.set(known, 1)
+    assert.equal(known.rests, 1, 'the last move has the last word')
+  }
+  // A render is exact in every browser.
+  const nodes = audioNodes({ currentTime: 2, startRendering() {} }), param = wire()
+  nodes.initialize(param, 0)
+  nodes.set(param, 1)
+  assert.equal(param.events[0].at, 2)
+})
+
+test('a part is taken away after its fade, with the lead', t => {
+  browser(t, [])
+  const source = { offset: {}, connect() {}, disconnect() {}, start() {}, stop(at) { this.end = at } }
+  const ctx = { currentTime: 3, destination: {}, createConstantSource: () => source, createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }
+  afterFade(ctx, .2, () => {})
+  assert.ok(Math.abs(source.end - 3.3) < .01, `${source.end}`)
+})
+
+test('Strata comes back on the bar even when its fall still waits', () => {
+  const fader = wire(), entry = new BarEntry(fader, undefined, .035, .1)
+  entry.update(1, 0, 1)
+  entry.update(0, 0, 2)
+  entry.update(1, 1, 2.02)
+  entry.downbeat(2.05)
+  assert.equal(fader.rests, 1)
+  entry.pause(2.04)
+  assert.equal(fader.rests, 0)
 })
