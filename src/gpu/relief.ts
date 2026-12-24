@@ -1,10 +1,13 @@
 import source from './relief.wgsl'
+import type { CoverageMaps } from './coverage'
 import { FLOAT } from './vertex-layouts'
 
 const LEVELS = 6
 
 /** Each amount is 1 at the top of its slider. Bloom scales the reach. */
 export interface ReliefAmounts { contact: number; local: number; reach: number }
+/** Where each material shows, and Bloom's eight numbers for them from `coverageUniforms`. */
+export interface GlowZones { maps: CoverageMaps; levels: Float32Array<ArrayBuffer> }
 
 /** Contact shade, local contrast and far glow on the finished scene, before the print.
  * A scene that leaves all three at zero never creates any of this. */
@@ -12,6 +15,7 @@ export class Relief {
   private readonly module: GPUShaderModule
   private readonly sampler: GPUSampler
   private readonly strength: GPUBuffer
+  private readonly levels: GPUBuffer
   private readonly pipelines = new Map<string, GPURenderPipeline>()
   private held?: ReturnType<Relief['build']> | undefined
 
@@ -20,6 +24,9 @@ export class Relief {
     this.sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
     this.strength = device.createBuffer({
       label: 'Relief amounts', size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    })
+    this.levels = device.createBuffer({
+      label: 'Glow levels', size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     })
   }
   private pipeline(entryPoint: string, format: GPUTextureFormat = FLOAT) {
@@ -35,7 +42,7 @@ export class Relief {
     }
     return pipeline
   }
-  private build(color: GPUTexture, depth: GPUTexture, creases: boolean, chain: boolean) {
+  private build(color: GPUTexture, depth: GPUTexture, creases: boolean, chain: boolean, maps?: CoverageMaps) {
     const { device } = this
     const image = (label: string, divisor: number) => device.createTexture({
       label,
@@ -58,10 +65,23 @@ export class Relief {
     const sampler: [number, GPUBindingResource] = [1, this.sampler]
     const lens: [number, GPUBindingResource] = [0, { buffer: this.frame }]
     const steps = [
-      ...!chain ? [] : [...down.map((target, i) => ({
-        target, pipeline: gather, level: i, frame: group(gather, 0, [sampler]),
-        inputs: group(gather, 1, [[0, (down[i - 1] ?? color).createView()]]),
-      })),
+      ...!chain ? [] : [...down.map((target, i) => {
+        if (!i && maps) {
+          const zoned = this.pipeline('gatherZonesFS')
+          return {
+            target, pipeline: zoned, level: 0, frame: group(zoned, 0, [sampler, [3, { buffer: this.levels }]]),
+            inputs: group(zoned, 1, [
+              [0, color.createView()], [5, maps.dry.createView()], [6, maps.wet.createView()],
+              // Without a matte the last level is zero, and this is never seen.
+              [7, (maps.matte ?? maps.dry).createView()],
+            ]),
+          }
+        }
+        return {
+          target, pipeline: gather, level: i, frame: group(gather, 0, [sampler]),
+          inputs: group(gather, 1, [[0, (down[i - 1] ?? color).createView()]]),
+        }
+      }),
       ...up.map((_, k) => {
         const i = up.length - 1 - k
         return {
@@ -75,7 +95,7 @@ export class Relief {
       }],
     ]
     return {
-      color, depth, creases, chain, steps, images: [...down, ...up, contact], finish,
+      color, depth, creases, chain, maps, steps, images: [...down, ...up, contact], finish,
       frame: group(finish, 0, [lens, sampler, [2, { buffer: this.strength }]]),
       inputs: group(finish, 1, [
         [0, color.createView()], [2, depth.createView()], [3, up[0]!.createView()], [4, contact.createView()],
@@ -83,18 +103,19 @@ export class Relief {
     }
   }
   /** Draw the scene in `color` with more depth into `target`. */
-  draw(cmd: GPUCommandEncoder, color: GPUTexture, depth: GPUTexture, target: GPUTexture, amounts: ReliefAmounts) {
+  draw(cmd: GPUCommandEncoder, color: GPUTexture, depth: GPUTexture, target: GPUTexture, amounts: ReliefAmounts, zones?: GlowZones) {
     const { contact, local, reach } = amounts
     // Keep an image once it is made. A slider that swings through zero
     // must not allocate it again on every pass.
     const creases = contact > 0 || !!this.held?.creases
     const chain = local > 0 || reach > 0 || !!this.held?.chain
-    if (this.held?.color !== color || this.held.depth !== depth || this.held.creases !== creases || this.held.chain !== chain) {
+    if (this.held?.color !== color || this.held.depth !== depth || this.held.creases !== creases || this.held.chain !== chain || this.held.maps !== zones?.maps) {
       this.release()
-      this.held = this.build(color, depth, creases, chain)
+      this.held = this.build(color, depth, creases, chain, zones?.maps)
     }
     const held = this.held
     this.device.queue.writeBuffer(this.strength, 0, new Float32Array([contact, local, reach, 0]))
+    if (zones) this.device.queue.writeBuffer(this.levels, 0, zones.levels)
     const pass = (view: GPUTexture, pipeline: GPURenderPipeline, frame: GPUBindGroup, inputs: GPUBindGroup, level = 0) => {
       const p = cmd.beginRenderPass({
         label: pipeline.label,
@@ -116,5 +137,6 @@ export class Relief {
   destroy() {
     this.release()
     this.strength.destroy()
+    this.levels.destroy()
   }
 }

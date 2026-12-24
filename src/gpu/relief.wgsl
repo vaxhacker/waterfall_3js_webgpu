@@ -6,6 +6,9 @@ struct Lens { vp:mat4x4f, inv:mat4x4f, light:mat4x4f, eye:vec4f }
 @group(0) @binding(1) var blend:sampler;
 @group(0) @binding(2) var<uniform> amount:vec4f; // contact, local, reach
 
+// The level of Bloom on each of seven materials, then how far they follow the matte.
+@group(0) @binding(3) var<uniform> levels:array<vec4f,2>;
+
 @group(1) @binding(0) var source:texture_2d<f32>;
 @group(1) @binding(1) var finer:texture_2d<f32>;
 @group(1) @binding(2) var distances:texture_depth_2d;
@@ -34,6 +37,26 @@ fn lit(uv:vec2f)->vec4f{
   }
   let d=2.*px;
   return .5*read(q.uv)+.125*(read(q.uv-d)+read(q.uv+d)+read(q.uv+vec2f(d.x,-d.y))+read(q.uv+vec2f(-d.x,d.y)));
+}
+
+// The first step of the glow when Bloom has a level for each material.
+@group(1) @binding(5) var dry:texture_2d<f32>;
+@group(1) @binding(6) var wet:texture_2d<f32>;
+@group(1) @binding(7) var matte:texture_2d<f32>;
+fn sent(uv:vec2f)->vec4f{
+  let d=textureSampleLevel(dry,blend,uv,0.).rgb;
+  let w=textureSampleLevel(wet,blend,uv,0.).rgb;
+  // As in post.wgsl: what no material covers belongs to props.
+  let total=dot(d+w,vec3f(1.));
+  let part=1./max(1.,total);
+  let level=dot(levels[0],vec4f(d,w.x)*part)+dot(levels[1].xyz,vec3f(w.yz*part,max(0.,1.-total)));
+  let follow=mix(1.,textureSampleLevel(matte,blend,uv,0.).r,levels[1].w);
+  let light=lit(uv);
+  return vec4f(light.rgb*sat(level)*follow,light.a);
+}
+@fragment fn gatherZonesFS(q:Pixel)->@location(0) vec4f{
+  let px=.5/vec2f(textureDimensions(source));
+  return .25*(sent(q.uv-px)+sent(q.uv+px)+sent(q.uv+vec2f(px.x,-px.y))+sent(q.uv+vec2f(-px.x,px.y)));
 }
 @fragment fn spreadFS(q:Pixel)->@location(0) vec4f{
   let d=1./vec2f(textureDimensions(source));

@@ -2722,7 +2722,9 @@ export class Renderer {
     }
     if (!maskPreview && (relief.contact || relief.local || relief.reach)) {
       this.relief ??= new Relief(device, this.uniforms[0]!)
-      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief)
+      // The first eight levels belong to Bloom, and so does the first bit.
+      const zones = relief.reach && masks && sends[0]! & 1 ? { maps: masks, levels: sends.slice(4, 12) } : undefined
+      this.relief.draw(cmd, rt.color, rt.depth, rt.opaque, relief, zones)
       cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     }
     // Refraction samples the second world's linear radiance directly.
