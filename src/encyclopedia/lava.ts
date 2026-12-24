@@ -96,22 +96,22 @@ const lavaFalls: Entry = {
     {
       title: 'The night of 5 August 1969',
       text: [
-        'On the flank of Kīlauea there was a crater called ʻAlae. By the start of August 1969 new lava had nearly filled it. Early on the 4th its floor cracked, and in half an hour the lava ran away underground and left a hole about 100 m deep. The next evening at nine a high fountain at Maunaulu, 600 m off, began to fill it again.',
+        'On the flank of Kīlauea there was a crater called ʻAlae. By the start of August 1969 new lava had nearly filled it. Early on the 4th its floor cracked, and in half an hour much of the lava ran away underground and left a hole about 100 m deep. The next evening at nine a high fountain at Maunaulu, 600 m off, began to fill it again.',
         'Two geologists of the Hawaiian Volcano Observatory ran for the south rim to get there before the flows. They saw rivers of lava go down the walls in a fall more than 100 m high and 300 m wide. That is taller and broader than the American Falls at [Niagara](niagara). The hot air came up so hard that they could barely stand. At a quarter to six in the morning the fountain stopped, and so did the falls.',
       ],
     },
     {
       title: 'A fall that fills its own pool',
       text: [
-        'In 1972 lava from the same vent went twice as far down. It poured again and again into the deep pit of Makaopuhi Crater, 200 m below. By August the pit was nearly full. That is the usual end. A river digs a [plunge pool](plunge-pool) under its fall. Lava buries the drop, the pool and at last itself.',
-        'The sea takes longer to fill. On the last day of 2016 a shelf of new land broke off the coast of Kīlauea and laid open a tube in the cliff. For nearly three months a jet of lava 1 to 2 m thick shot out of the hole and dropped about 20 m into the water. People called it the fire hose. It ended by growing a crust, and the crust became a ramp from the hole to the shore.',
+        'In 1972 it was lava from ʻAlae that went over an edge, and it fell twice as far. It poured again and again into the deep pit of Makaopuhi Crater, 200 m below. By August the pit was nearly full. That is the usual end. A river digs a [plunge pool](plunge-pool) under its fall. Lava buries the drop, the pool and at last itself.',
+        'The sea takes longer to fill. On the last day of 2016 a shelf of new land broke off the coast of Kīlauea and laid open a tube in the cliff. For nearly three months a jet of lava 1 to 2 m wide shot out of the hole and dropped about 20 m into the water. People called it the fire hose. It ended by growing a crust, and the crust became a ramp from the hole to the shore.',
       ],
     },
     {
       title: 'Falls under a roof',
       text: [
         'Many lava falls are [out of sight](falls-out-of-sight), too. Lava runs in tubes under its own crust, and where the roof has dropped in, one can look down on them. In some old, empty tubes the falls make up between a third and half of the whole descent.',
-        'Cavers read the marks in those tubes and concluded that the falls had cut their way back 10 m or more, as [water does](retreat). Then the observatory watched six live ones. Every week for almost a year somebody lowered a hammerhead on a steel cable into one of them to take a sample, and every week the fall was in the same place. What grew was the pool. Slow lava sits in it, melts the floor and makes the fall taller from below.',
+        'Cavers read the marks in those tubes and concluded that the falls had cut their way back 10 m or more, as [water does](retreat). Then the observatory watched at least half a dozen live ones, some of them nearly every week for almost a year. Somebody lowered a hammerhead on a steel cable to take a sample, and the falls stayed where they were. What grew, at two of them, was the pool. Slow lava sits in it, melts the floor and makes the fall taller from below.',
       ],
     },
     {
@@ -125,13 +125,13 @@ const lavaFalls: Entry = {
       title: 'What stays on the wall',
       text: [
         'A waterfall that stops leaves a wet cliff. A lava fall leaves itself. Inside one tube the crust of a dead fall stood free as a row of pillars 3 m tall, like the folds of a curtain with the wall gone from behind it.',
-        'The largest are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. So are [others on Mars](other-worlds), where a flow broke through the rim of a crater in four places. The rapid called Lava Falls has nothing to do with them. It runs over boulders that floods washed out of a side canyon.',
+        'Much larger ones are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. So are [others on Mars](other-worlds), where a flow broke through the rim of a crater in four places. The rapid called Lava Falls has nothing to do with them. It runs over the debris that came down a side canyon.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        'The simulator’s fall is 6.4 m high in every scene, so its lava is in the air for just over a second. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In one second dense lava would lose only about 100 degrees, and only from its skin.',
+        'The simulator’s fall is 6.4 m high in every scene. In [Caldera](scene:Caldera) the lava takes 1.7 seconds for it, half as long again as a free fall, because the simulator lets a stiff liquid come down more slowly. In [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat) it goes over two shelves. The [cooling front](control:magmaFront) decides how far it gets before plates of crust form, and [plate size](control:magmaPlate) how large they are. In that time dense lava would lose only about 115 degrees, and only from its skin.',
         'The flames are an extra. [Lava fire](control:magmaFire) burns gas in the seams and on the fall, and [flame height](control:magmaFlame) and [sparks](control:magmaSparks) go with it. Real lava glows without burning, and flames on it are rare.',
       ],
     },
@@ -155,7 +155,7 @@ const lavaFalls: Entry = {
       formula: 'glow',
       text: [
         'At 1,150 °C, which is 1,423 K, a surface with ε = 0.95 sends out 221 kW from each square meter. A sheet loses that from both faces. In 4.5 seconds this comes to 2.0 MJ for each square meter of sheet. Ten centimeters of lava at 2,600 kg/m³ and 1,200 J/(kg·K) hold 312 kJ for each degree. The answer is 6.4 degrees.',
-        'The fall itself warms it by gH/c = 0.8 degrees. The figure of 6.4 is a little too large, because the skin cools first and then sends out less. Stepped through a hundred thousand moments with a conductivity of 1.5 W/(m·K), the skin goes from 1,150 to 990 °C in those 4.5 seconds and to 1,050 in the 1.1 seconds of the simulator’s fall. A millimeter further in it is still above 1,060. Lava that is mostly bubbles holds and conducts less heat, and its skin ends at about 830.',
+        'The fall itself warms it by gH/c = 0.8 degrees. The figure of 6.4 is a little too large, because the skin cools first and then sends out less. Stepped through a hundred thousand moments with a conductivity of 1.5 W/(m·K), the skin goes from 1,150 to 990 °C in those 4.5 seconds and to 1,035 in the 1.7 seconds of the simulator’s fall. A millimeter further in it is still above 1,060. Lava that is mostly bubbles holds and conducts less heat, and its skin ends at about 830.',
       ],
     },
   ],
