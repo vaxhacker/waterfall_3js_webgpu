@@ -244,6 +244,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function slideRock() {
     slick ??= shader('Rock under the falls', ...landscape.map((part) => part
       .replace('var wet=max(damp,cap.x*.81);', 'cap=vec2f(0.);let soaked=slideDamp(v.local.x,p,blotch,fine);var wet=max(damp,.9*soaked);')
+      .replace('arm.r*(1.-wet*0.48)', 'arm.r*(1.-wet*0.48)*(1.-.45*soaked)')
       .replace('if(kind>=0){film=max(cap.x,', 'if(kind>=0){film=max(.8*soaked,')), slideStoneShader)
     return slick
   }

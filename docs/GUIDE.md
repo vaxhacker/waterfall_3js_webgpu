@@ -103,6 +103,8 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
 
+Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
+
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 
 ## Play on a phone or tablet

@@ -2289,6 +2289,7 @@ export class Renderer {
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
+    const slideSpray = !!slide && flowing && s.spray > 0 && s.freeze < 100
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
       const veiled = !!mistPlan && !mirror && !window
       if (parted && sprayCount) {
@@ -2298,7 +2299,7 @@ export class Renderer {
         // Several small bursts need fewer drops each than one big one.
         pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
       }
-      if (slide && flowing && s.spray > 0 && s.freeze < 100) {
+      if (slideSpray) {
         if (veiled) this.mist!.veil(pass, mistPlan)
         pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
         pass.draw(6, Math.round([900, 2800, 6500][q]! * (mirror ? .4 : 1)))
@@ -2648,7 +2649,7 @@ export class Renderer {
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
-    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || jets || air || clouds.length) {
+    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || slideSpray || drips || jets || air || clouds.length) {
       const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
         const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
         pass.setBindGroup(0, globals[0]!)

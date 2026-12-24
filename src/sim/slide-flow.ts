@@ -144,6 +144,28 @@ function run(l: Lane, on: Stretch, dt: number, rough: number) {
   l.foam += (torn - l.foam) * (1 - Math.exp(-dt * (torn > l.foam ? 3.2 : 1.5)))
 }
 
+/** Neighbouring lanes hold on to each other. Without this, one that leaves the
+ * stone a row before the next one folds the sheet between them. */
+function knit(out: Float32Array, rows: number) {
+  const row = new Float32Array(slideLanes), last = slideLanes - 1
+  for (let r = 0; r < rows; r++) for (const [part, times] of [[0, 2], [2, 7], [3, 2], [6, 2], [7, 2]] as const) {
+    const at = laneAt + 8 * r * slideLanes + part
+    for (let n = 0; n < times; n++) {
+      for (let i = 0; i < slideLanes; i++) row[i] = out[at + 8 * i]!
+      for (let i = 1; i < last; i++) out[at + 8 * i] = (row[i - 1]! + 2 * row[i]! + row[i + 1]!) / 4
+    }
+  }
+  // Air comes into the water, and leaves it, over a hand's breadth.
+  for (let i = 0; i < slideLanes; i++) for (const part of [6, 7]) for (let n = 0; n < 3; n++) {
+    let above = out[laneAt + 8 * i + part]!
+    for (let r = 1; r < rows - 1; r++) {
+      const at = laneAt + 8 * (r * slideLanes + i) + part, here = out[at]!
+      out[at] = (above + 2 * here + out[at + 8 * slideLanes]!) / 4
+      above = here
+    }
+  }
+}
+
 /** March every lane from the lip to the pool, row by row. Returns how often
  * one of them landed. */
 function march(bed: Bed, flow: number, out: Float32Array) {
@@ -172,7 +194,7 @@ function march(bed: Bed, flow: number, out: Float32Array) {
     const t = (Math.sqrt(fall * fall + 2 * G * drop) - fall) / G, throw_ = l.v * on.out / on.length
     return on.next + (throw_ - .5 * cling(throw_, 0) * t) * t - at(z, r + 2, l.x)
   }
-  const deep = new Float32Array(slideLanes), rough = p.beds / .24 + .18
+  const deep = new Float32Array(slideLanes), after = new Float32Array(slideLanes), before = new Float32Array(slideLanes), rough = p.beds / .24 + .18
   let landed = 0
   out.fill(0, fallsAt)
   for (let r = 0; r < rows; r++) {
@@ -208,7 +230,14 @@ function march(bed: Bed, flow: number, out: Float32Array) {
       if (!l.air) l.w = mix(l.w, Math.max(-2.5, Math.min(2.5, (x - l.x) / Math.max(1e-3, dt))), .5)
       l.x = x
     })
-    lanes.forEach((l, i) => { if (i) l.x = Math.max(l.x, lanes[i - 1]!.x + .12 * wide) })
+    // Water has a width. Lanes that crowd push each other to both sides alike.
+    for (let i = 0, from = -Infinity, to = Infinity; i < slideLanes; i++) {
+      from = Math.max(lanes[i]!.x, from + .3 * wide)
+      to = Math.min(lanes[last - i]!.x, to - .3 * wide)
+      after[i] = from
+      before[last - i] = to
+    }
+    lanes.forEach((l, i) => { l.x = (after[i]! + before[i]!) / 2 })
   }
   return landed
 }
@@ -236,23 +265,26 @@ export class SlideFlow {
     const { data } = this, bed = this.bed!, { rows } = bed
     const landed = march(bed, Math.max(.05, flow), data)
     this.rows = rows
+    knit(data, rows)
     // Every lane ends at its own time. The strip of discharge is as long as the
     // mean one, so times are shares of the lane's own.
     let time = 0, much = 0, end = rows - 1
     while (end > 1 && data[laneAt + 8 * (end * slideLanes + (slideLanes >> 1)) + 1]! < 0) end--
-    let left = Infinity, right = -Infinity, z = 0
-    for (let i = 0; i < slideLanes; i++) {
+    let x = 0, z = 0
+    const share = Array.from({ length: slideLanes }, (_, i) => {
       const k = laneAt + 8 * (end * slideLanes + i), t = data[k + 3]!, q = data[k + 4]! * data[k + 5]!
-      const x = data[k]!, zz = rockOut(bed.p, x, data[k + 1]!) + data[k + 2]!
       time += t * q
       much += q
-      z += zz * q
-      left = Math.min(left, x)
-      right = Math.max(right, x)
+      x += data[k]! * q
+      z += (rockOut(bed.p, data[k]!, data[k + 1]!) + data[k + 2]!) * q
       for (let r = 0; r < rows; r++) data[laneAt + 8 * (r * slideLanes + i) + 3]! /= t
-    }
+      return { x: data[k]!, q }
+    })
+    // A stray thread at one side makes the foot no wider.
+    const inner = share.filter(({ q }) => q > .35 * much / slideLanes)
+    const half = (inner.at(-1)!.x - inner[0]!.x) / 2
     this.seconds = time / much
-    Object.assign(this.foot, { x: (left + right) / 2, z: z / much, half: (right - left) / 2 })
+    Object.assign(this.foot, { x: x / much, z: z / much, half })
     data[8] = flow
     data[9] = landed
     data.set([rows, slideLanes, this.seconds, end, this.foot.x, this.foot.z, this.foot.half, bed.p.steps.length], 0)
