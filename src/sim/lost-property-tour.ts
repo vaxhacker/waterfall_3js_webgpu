@@ -143,8 +143,8 @@ export const scenes: ReelScene[] = [
   ),
   lost(
     'The Other Side of the Lilies',
-    'Under water · Lily pads against the sun',
-    'From above they are a pond with flowers on it. From here they are the only shade there is.',
+    'Under water · Lily pads, flowers and striped fish against the sun',
+    'From above they are a pond with flowers on it. From here they are the only shade there is, and the fish know it.',
     'Falls',
     {
       audioTempo: 60,
@@ -161,7 +161,7 @@ export const scenes: ReelScene[] = [
       audioBrinLight: 34,
     },
     stay(60, 5),
-    ['lily pads', 'under water', 'from below', 'sun beams', 'green', 'bowed strings'],
+    ['lily pads', 'fish', 'under water', 'from below', 'sun beams', 'bowed strings'],
   ),
   lost(
     'Down in Front',

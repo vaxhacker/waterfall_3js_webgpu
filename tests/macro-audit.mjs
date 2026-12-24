@@ -68,7 +68,7 @@ function checkSubjects(s, keys) {
   requires('magmaFracture', s.liquid === 'Magma')
   requires('diveHeight', s.diveEnabled)
   requires('lilyDiameter', s.lilyPads)
-  requires('diveBubbles', s.diveEnabled)
+  requires('lilySize', s.lilyBlooms)
   requires('pondSpread', s.lilyPads)
   requires('poppyStage', s.poppies)
   requires('poppySway', s.poppies)
