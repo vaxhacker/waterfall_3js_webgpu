@@ -76,15 +76,17 @@ function repeating(beat: Beat, now: number, carried: Carried) {
   })
   return list
 }
-/** The next one to leave, in reverse as if the water fell again. */
-function nextOne(beat: Beat, now: number, carried: Carried) {
+/** The next ones to leave, in reverse as if the water fell again. More than one
+ * when they leave at the same moment. */
+function nextOnes(beat: Beat, now: number, carried: Carried) {
   const { pushes } = beat, { pushes: before } = carried, waiting = before.filter(({ flown }) => flown <= 0)
   for (const { turn, after, until } of clocks(beat, now, carried)) pushes.forEach(({ moment }, i) => {
     let round = Math.ceil(Math.max(turn, after) - moment / 100)
     while (round + moment / 100 <= after || round + moment / 100 < until && !leaves(beat, before, turn, i, round)) round++
     if (round + moment / 100 < until) waiting.push(pushAt(beat, turn, i, round))
   })
-  return oldest(waiting)
+  const { flown } = oldest(waiting)
+  return waiting.filter((push) => push.flown > flown - 1e-6)
 }
 
 /** Heavy pushes of water sent over the lip by hand. Each remembers when it left
@@ -163,10 +165,10 @@ export class Surges {
     if (before.round === beat.round && before.own === beat.own && before.speed === beat.speed) return { ...before.text === beat.text ? carried : nothing, turn }
     const all = repeating(before, turn, carried)
     if (passed < 0) {
-      // In reverse the last one that went over the lip stays the next. The clock
-      // keeps to it, and has only those that come after it.
-      const next = nextOne(before, turn, carried), since = leftAt(beat, next)
-      return { turn: turnOf(beat, next), since, pushes: [...new Set([...all, next])].filter((push) => push.flown > 0 || leftAt(beat, push) <= since) }
+      // In reverse the last ones that went over the lip stay the next. The clock
+      // keeps to them, and has only those that come after them.
+      const next = nextOnes(before, turn, carried), since = leftAt(beat, next[0]!)
+      return { turn: turnOf(beat, next[0]!), since, pushes: [...new Set([...all, ...next])].filter((push) => push.flown > 0 || leftAt(beat, push) <= since) }
     }
     // When the water falls again, it comes down first.
     return { turn, since: Math.max(turn, ...all.filter(({ flown }) => flown <= 0).map((push) => leftAt(beat, push))), pushes: all }
@@ -217,16 +219,21 @@ export class Surges {
       .filter(([, flown]) => flown > 0 && flown <= last)
     if (!beat.pushes.length) return list
     const size = Math.max(.5, Math.min(2, surgeSize))
-    for (const { across, flown, seed } of repeating(beat, turn, carried)) if (flown > 0 && flown <= last) list.push([across, flown, size, seed])
+    const falling = repeating(beat, turn, carried).filter(({ flown }) => flown > 0 && flown <= last)
+    for (const { across, flown, seed } of falling) list.push([across, flown, size, seed])
     list.sort((a, b) => b[1] - a[1]).splice(0, list.length - Surges.most)
-    this.fadeOldest(list, -nextOne(beat, turn, carried).flown)
+    this.fadeOldest(list, nextOnes(beat, turn, carried), Math.min(...falling.map(({ flown }) => flown)))
     return list
   }
-  /** The next push of the pattern takes the place of the oldest. On tall falls
-   * that one may still be in sight, so it dwindles before it goes. */
-  private fadeOldest(list: Flying[], next: number) {
-    const [oldest] = list
-    if (!oldest || list.length < Surges.most) return
-    if (oldest[1] + next < last) oldest[2] *= Math.max(.01, Math.min(1, next / Math.min(.35, list.at(-1)![1] + next)))
+  /** The next pushes of the pattern take the places of the oldest, one each. On
+   * tall falls those may still be in sight, so they dwindle before they go. Each
+   * begins when the last of the pattern left, or a later one sent by hand put it
+   * in line. */
+  private fadeOldest(list: Flying[], next: readonly Repeating[], left: number) {
+    const wait = -next[0]!.flown, gone = Math.max(0, list.length + next.length - Surges.most)
+    for (const [i, push] of list.slice(0, gone).entries()) {
+      const since = Math.min(left, list.at(i - gone)![1])
+      if (push[1] + wait < last) push[2] *= Math.max(.01, Math.min(1, wait / Math.min(.35, since + wait)))
+    }
   }
 }

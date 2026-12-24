@@ -834,6 +834,58 @@ test('in reverse the oldest push changes its size bit by bit, whatever swings', 
   }
 })
 
+test('when several pushes leave together, all those they replace dwindle first', () => {
+  const together = writePattern([0, 50].flatMap((moment) => [-80, -27, 27, 80].map((across) => ({ across, moment }))))
+  const uneven = '-80:0 -80:30 -27:30 27:30 80:30 -40:50 40:50', { abs } = Math
+  for (const [surgeKind, realHeight] of [['Tongues', 400], ['Rolls', 60]]) for (const surgePattern of [together, uneven]) for (const fallDirection of [1, -1]) for (const taps of [0, 1]) {
+    const sim = new m.Simulation(), s = { ...water, surgeKind, realHeight, realPace: 1, surgePattern, surgeRound: 3, surgeSize: 1, timeScale: 1, fallDirection: 1 }
+    for (let i = 0; i < 600; i++) sim.advance(1 / 60, s)
+    const now = { ...s, fallDirection }, text = `${surgeKind} at ${realHeight} m, ${surgePattern}, direction ${fallDirection}, ${taps ? 'with' : 'without'} taps`
+    let before = [], dwindled = 0
+    for (let i = 0; i < 60 * 12; i++) {
+      const tap = taps && i % 100 === 40
+      if (tap) sim.sendSurge(.1, 1, now)
+      const from = sim.transit.seconds
+      sim.advance(1 / 60, now)
+      const step = (sim.transit.seconds - from) / surgeSeconds(now), next = pushesOf(sim.surges.uniforms(now, sim.transit.cycles, sim.transit.seconds))
+      const same = ([across, flown], [place, later]) => place === across && abs(later - flown - step) < 1e-6
+      const inSight = ([, flown]) => flown > abs(step) + 1e-6 && flown < 2.5 - abs(step) - 1e-6
+      // One sent by hand comes at once, and the oldest makes room for it.
+      let room = tap ? 1 : 0
+      if (i) for (const [some, others, way] of [[before, next, 1], [next, before, -1]]) for (const push of some) if (inSight(push)) {
+        const size = others.find((other) => way > 0 ? same(push, other) : same(other, push))?.[2] ?? 0
+        if (!size && way > 0 && room-- > 0) continue
+        assert.ok(abs(size - push[2]) < .1, `${text}: one goes ${way > 0 ? 'from' : 'to'} ${push[2].toFixed(2)} ${way > 0 ? 'to' : 'from'} ${size.toFixed(2)} at ${(i / 60).toFixed(2)} s, ${push[1].toFixed(2)} flights down`)
+      }
+      if (next.filter(([, , size]) => size < .9).length > 1) dwindled++
+      before = next
+    }
+    if (surgePattern === together) assert.ok(dwindled > 20, `${text}: ${dwindled}`)
+  }
+})
+
+test('pushes that reverse has lifted over the lip together come down together', () => {
+  const surgePattern = writePattern([0, 50].flatMap((moment) => [-80, -27, 27, 80].map((across) => ({ across, moment }))))
+  const s = { ...water, surgeKind: 'Rolls', realHeight: 60, realPace: 1, surgePattern, surgeRound: 6, timeScale: 1, fallDirection: 1 }, back = { ...s, fallDirection: -1 }
+  for (const change of [{}, { timeScale: 1.5 }, { realHeight: 80 }, { surgeRound: 7 }, { fallDirection: 1.5 }]) {
+    const surges = new Surges(), run = (s, from, seconds) => {
+      let clock = from
+      for (let i = 0; i < 60 * seconds; i++) {
+        clock += s.fallDirection * s.timeScale / 60
+        surges.advance(s, clock)
+      }
+      return clock
+    }
+    // Four have left at 606 s. Reverse lifts them, and a change comes while they wait over the lip.
+    let clock = run(back, run(s, 600, 7), 1.5)
+    const later = { ...s, ...change }
+    clock = run({ ...later, fallDirection: -later.fallDirection }, clock, .2)
+    clock = run(later, clock, 2)
+    const young = pushesOf(surges.uniforms(later, 0, clock)).filter(([, flown]) => flown < .7).map(([across]) => across).sort((a, b) => a - b)
+    assert.deepEqual(young, [-.8, -.27, .27, .8], JSON.stringify(change))
+  }
+})
+
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
   const surges = new Surges()
   const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))
