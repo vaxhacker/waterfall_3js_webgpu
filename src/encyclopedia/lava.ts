@@ -432,7 +432,7 @@ const cooling: Entry = {
     {
       title: 'Reading the color',
       text: [
-        'Yellow lava has 1,000 to 1,200 °C, orange 800 to 1,000 and red 600 to 800. Somewhere near 500 the glow goes out, and the rock looks black, which does not mean that it is cold. The scale is rough. Early observers relied on it, and modern ones use it only to decide where not to stand.',
+        'Yellow lava has 1,000 to 1,200 °C, orange 800 to 1,000 and red 600 to 800. Somewhere near 500 the glow goes out, and the rock looks black, which does not mean that it is cold. The scale is rough, but a practiced eye can work with it.',
         'The surface moves down the scale at great speed. When fresh lava first meets the air, its skin loses hundreds of degrees in a second.',
       ],
     },
@@ -440,7 +440,7 @@ const cooling: Entry = {
       title: 'The skin that saves the rest',
       text: [
         'A hot surface sends out heat with the fourth power of its temperature. At 1,150 °C a square meter gives off as much as a hundred electric kettles. At 500 °C it gives off a twelfth of that. So the skin ruins its own business by doing it well. It turns dark, and from then on the heat must come through solid rock, which conducts it badly.',
-        'On Heimaey the engineers found that a slab only 10 m thick stays hot for years. Nothing speeds it up much but cracks with water in them.',
+        'The men who worked on Heimaey reckoned that a slab only 10 m thick stays hot for years. Nothing speeds it up much but cracks with water in them.',
       ],
     },
     {
@@ -466,7 +466,7 @@ const cooling: Entry = {
     {
       title: 'On the set',
       text: [
-        '[Lava heat](control:magmaHeat) moves the color up and down the same scale, and the [cooling front](control:magmaFront) sets how far the lava gets before it darkens. The [heat pulse](control:magmaPulse) sends brighter batches down the fall, as in [Fault Line](scene:Fault Line). Everything happens faster than in nature and stops there. No scene waits 35 years.',
+        '[Lava heat](control:magmaHeat) moves the color up and down the same scale, and the [cooling front](control:magmaFront) sets how far the lava gets before it darkens. The [heat pulse](control:magmaPulse) sends brighter batches down the fall, as in [The Mountain Clears Its Throat](scene:The Mountain Clears Its Throat). Everything happens faster than in nature and stops there. No scene waits 35 years.',
       ],
     },
   ],
@@ -487,7 +487,7 @@ const cooling: Entry = {
       ],
     },
   ],
-  scenes: ['Fault Line', 'The Bell Foundry', 'Caldera'],
+  scenes: ['The Mountain Clears Its Throat', 'The Bell Foundry', 'Caldera'],
   see: ['basalt-columns', 'pahoehoe-and-aa', 'turning-lava', 'lava-lakes'],
   sources: [
     { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-a-hawaiian-volcano' },
