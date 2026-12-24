@@ -96,6 +96,12 @@ export const views = {
       await read(some, marks.map((mark) => [mark, app.locator(`${id}-studio`).locator(mark).first(), 3]))
       await close(id)
     }])),
+  async Volume({ app, read }) {
+    const panel = app.locator('volume-panel')
+    await panel.evaluate((el) => el.open(el.getRootNode().querySelector('.utilities .volume')))
+    await read(some, [['middle of the scale', panel.locator('.marks span').nth(2)]])
+    await panel.evaluate((el) => el.close())
+  },
 }
 
 /** tests/desktop-ink.mjs reads the toolbar and UI Settings the same way. */
