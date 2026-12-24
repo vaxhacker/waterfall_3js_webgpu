@@ -9,9 +9,10 @@ async function checkGlides(page) {
     let tour
     const values = []
     const glides = new window.model.SettingGlides({ addController() {} }, {
-      settings: () => settings, owners: () => [scene, tour], hold: () => {},
-      // Like the app: an edit ends a tour.
-      tune: (patch) => { settings = { ...settings, ...patch }; tour = undefined; values.push(settings.flow) },
+      settings: () => settings, hold: () => {},
+      // Like the app: a tour plays on when a setting changes.
+      owners: () => tour ? [tour] : [scene],
+      tune: (patch) => { settings = { ...settings, ...patch }; values.push(settings.flow) },
     })
     const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     const go = (to, seconds) => { values.length = 0; glides.start(new Map([['flow', { to, seconds }]])) }
@@ -32,6 +33,8 @@ async function checkGlides(page) {
     const byHand = await ends(() => { settings = { ...settings, flow: 1 } })
     const reload = await ends(() => { scene = {} })
     const byTour = await ends(() => { tour = {} })
+    const nextScene = !(await ends(() => { scene = {} }))
+    const afterTour = !(await ends(() => { tour = undefined; glides.stay() }))
     const stops = await ends(() => glides.stop())
     const others = !(await ends(() => glides.stop(['mist'])))
     glides.stop()
@@ -39,8 +42,8 @@ async function checkGlides(page) {
     tour = {}
     go(9, .2)
     await wait(500)
-    const outOfTour = settings.flow === 9
-    return { arrives, byHand, reload, byTour, stops, others, outOfTour }
+    const inTour = settings.flow === 9 && !!tour
+    return { arrives, byHand, reload, byTour, nextScene, afterTour, stops, others, inTour }
   })
   for (const [feature, ok] of Object.entries(result)) assert.ok(ok, `Gradual moves · ${feature}`)
 }

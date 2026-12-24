@@ -130,6 +130,14 @@ function play(steps) {
   const both = (f) => { f(a); f(b); a.update(); b.update() }
   /** A glide belongs to a tour, or outside tours to a scene that rests or moves. */
   const belongs = ({ tour, owner, active }) => (a.tour ? a.tour === tour : !tour && a.shell.sceneOwner === owner && a.track.active === active)
+  /** One goes on when its tour ends in the scene that is on screen. */
+  let stage
+  const outlast = () => {
+    const { tour, shell: { sceneOwner: owner } } = a
+    if (stage?.tour && !tour && owner === stage.owner)
+      for (const it of gliding.values()) if (it.tour === stage.tour) Object.assign(it, { tour, owner, active: false })
+    stage = { tour, owner }
+  }
   const glides = () => [...gliding].filter(([, glide]) => belongs(glide)).map(([key]) => key)
 
   function invariants(where, full = true) {
@@ -140,6 +148,7 @@ function play(steps) {
       if (typeof v === 'number' && !(v >= controls[key][1] - 1e-9 && v <= controls[key][2] + 1e-9)) check('finite', false, `${key} is ${v} after ${at()}`)
     }
     const held = holding()
+    outlast()
     for (const [key, it] of gliding) if (!belongs(it)) gliding.delete(key)
     const drivers = [...(a.shell.drivers.above('tour')?.keys() ?? [])].sort(), moving = [...new Set([...(held ? [held] : []), ...glides()])].sort()
     check('holds end', drivers.join() === moving.join(), () => `drivers say ${drivers}, but the hand has ${held} and ${glides()} glide after ${at()}`)

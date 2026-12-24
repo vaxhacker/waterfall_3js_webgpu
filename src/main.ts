@@ -1137,6 +1137,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.mixPicker = this.mixSide = undefined
       this.mixCollapsed = false
     }
+    // A move that someone started is stronger than the tour, and outlasts it.
+    const moves = !!this.tour && this.glides.lasting
     if (this.tour) {
       if (this.macrosPlay) {
         this.lab.settings = this.settled(this.lab.settings)
@@ -1164,6 +1166,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       present(this.canvas)
     }
     this.track.reset()
+    if (moves) this.glides.stay()
     if (ends) this.edits.look()
   }
   /** Whether the tour moves the macros of the scene on screen. */
@@ -2253,7 +2256,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private setEdited(settings: Settings, restart = false) {
     this.noteEdit(this.editable, settings)
-    if (restart && !this.lab.crossfader) this.inputScene = { ...this.inputScene }
+    if (restart && !this.lab.crossfader) {
+      this.glides.stop()
+      this.inputScene = { ...this.inputScene }
+    }
     // Camera commands and speed presets copy the controls without retuning
     // them. The completed feedback samples still belong to this scene.
     if (!restart && settings.lfoClock === this.editable.lfoClock) carryFeedback(this.editable, settings)

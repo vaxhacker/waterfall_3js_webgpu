@@ -176,9 +176,9 @@ test('an edited rock is built first, and then the next one again if that lost it
   }
 })
 
-// Found in 428ef782: it stays at 52 when the tour ends and at 38 when it is stopped. On main the first step of
-// the glide ends the tour, and the glide goes on to 90.
-test('a glide that starts during a tour reaches its end, also if the tour ends before it', { todo: 'it stops with the tour' }, () => {
+// It stayed at 52 when the tour ended and at 38 when it was stopped. On main the first step of the glide ends
+// the tour, and the glide goes on to 90.
+test('a glide that starts during a tour reaches its end, also if the tour ends before it', () => {
   for (const stop of [false, true]) {
     const app = launch(m, { tour: trial(m, { hold: stop ? 100 : 1, loop: false, scenes: [0, 1] }) })
     app.run(0.3)

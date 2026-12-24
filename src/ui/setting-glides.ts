@@ -57,6 +57,14 @@ export class SettingGlides implements ReactiveController {
     cancelAnimationFrame(this.frame)
     this.frame = undefined
   }
+  /** Whether they still belong to what is on screen. */
+  get lasting() {
+    return this.moves.size > 0 && !this.moved()
+  }
+  /** Go on in what is on screen now. */
+  stay() {
+    this.owners = this.place.owners()
+  }
   private holding(key: Parameter, move: Move): Hold {
     const lasts = () => this.moves.get(key) === move && !this.moved()
     return { moved: true, get value() { return lasts() ? move.left : undefined } }
@@ -85,7 +93,7 @@ export class SettingGlides implements ReactiveController {
     if (Object.keys(patch).length) {
       this.place.tune(patch)
       // The edit itself can end a morph, which is no reason to stop.
-      this.owners = this.place.owners()
+      this.stay()
       const after = this.place.settings()
       for (const [key, move] of this.moves) move.left = after[key]
     }
