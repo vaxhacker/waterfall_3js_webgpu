@@ -128,6 +128,7 @@ h3::after {
 }
 main { min-width: 0; display: grid; gap: 12px; }
 main flow-select { margin-inline: 4px; }
+.shade { display: grid; gap: 3px; min-width: 0; margin-inline: 4px; }
 .dial, .rail { min-width: 0; }
 .pair {
   display: grid;
