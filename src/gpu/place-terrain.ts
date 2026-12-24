@@ -46,7 +46,10 @@ export function placeTerrain(s: Settings, tri: Triangle, preview: boolean) {
     const slit = Math.min(1, Math.max(0, Math.abs(dx) - 0.69))
     const r = sin(i * 52.8)
     const crest = 6.1 + 0.18 * r + slit * (1.16 + 0.98 * cos(i * 0.93))
-    column(cx + dx, -3 + 0.23 * sin(dx * 3.7), crest, 0.21, i * 11.4)
+    // Columns under the lip stand behind the water that leaves it at -3.26.
+    // Further forward they come through the sheet as a slab of bare rock.
+    const z = -3 + 0.23 * sin(dx * 3.7)
+    column(cx + dx, bridge && slit < 0.1 ? Math.min(z, -3.34) : z, crest, 0.21, i * 11.4)
     if (!bridge) {
       const ledge = 0.44 + 0.23 * r + slit * (2.53 + 1.59 * cos(dx * 2.17))
       column(cx + dx, -2.58 + 0.13 * r, ledge, 0.22, i * 3.47)
