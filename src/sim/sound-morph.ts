@@ -196,6 +196,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private passage: Passage | undefined
   private readonly meters: ReturnType<typeof meterBank>
   private quiet = true
+  private updated = 0
   private route = masterRoute(masterEffects)
   private idle: (() => void) | undefined
   private eqSolo: EQSolo | undefined
@@ -418,6 +419,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       this.idle = undefined
     }
     this.quiet = false
+    this.updated = this.ctx.currentTime
     const order = effectOrder(design, 'Master')
     // Tape and EQ go back when the bass and its last echo are over. A scene
     // that a cut replaces no longer counts.
@@ -505,10 +507,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       before?.breakEntry(s),
     )
   }
-  /** A blend for a computer that loses sound when two scenes play at once. The
-   * first plays until the picture is half way, then the second, with a short
-   * fade between them. A blend that has already begun keeps the louder one. */
-  private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
+  /** Leave one scene of a brief blend playing. True once it is the second. */
+  private takeOver(p: Passage) {
     // A fade through black can let go of the first scene before the middle.
     const late = p.complete || p.entered || p.progress > 0.5
     if (p.opened || late !== p.late) {
@@ -518,6 +518,23 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       p.opened = false
       p.late = late
     }
+    return late
+  }
+  /** Call this again and again while the page is hidden. Its picture stops, and
+   * both scenes of a blend would play until someone looks. Keep the louder one,
+   * and let the blend go on as a brief one after that. A page that streams still
+   * draws. An A/B mix is meant to stand still. */
+  settleBlend() {
+    const p = this.passage
+    if (this.quiet || p?.kind !== 'tour' || !p.opened || this.ctx.currentTime - this.updated < 0.5) return
+    p.brief = true
+    this.takeOver(p)
+  }
+  /** A blend for a computer that loses sound when two scenes play at once. The
+   * first plays until the picture is half way, then the second, with a short
+   * fade between them. A blend that has already begun keeps the louder one. */
+  private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
+    const late = this.takeOver(p)
     const active = this.open(this.active), base = late ? p.to : p.from
     const stage = this.sample?.(base, late !== p.entered)
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined

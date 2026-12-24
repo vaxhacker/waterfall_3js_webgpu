@@ -1594,7 +1594,9 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         if (!offline) {
           const { checkGrainRender } = await import('./grain-render.mjs')
           await renderPlayback(page, source)
-          await (await import('./brief-blend-render.mjs')).checkBriefBlend(page, source)
+          const blends = await import('./brief-blend-render.mjs')
+          await blends.checkBriefBlend(page, source)
+          await blends.checkHiddenBlend(page, source)
           await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)

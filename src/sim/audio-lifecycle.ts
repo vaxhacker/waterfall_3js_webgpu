@@ -8,7 +8,7 @@ const log = logger('Sound')
 
 /** Only an already enabled, playing output owns this listener. Never call
  * FallsAudio.resume here. It can create a graph and change the mute switch. */
-export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'output' | 'schedule' | 'retire'>) {
+export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'output' | 'schedule' | 'settleBlend' | 'retire'>) {
   const { ctx } = studio
   const listeners = new AbortController()
   const { signal } = listeners
@@ -105,7 +105,9 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
     // Hidden pages can have their 40 ms timers clamped to a second.
     // A single silent marker on the audio clock refills both decks inside
     // the 220 ms horizon. It cannot tick while audio itself is suspended.
-    if (document.hidden) cancelRefill = atAudioTime(ctx, ctx.currentTime + 0.1, sync)
+    if (!document.hidden) return
+    studio.settleBlend()
+    cancelRefill = atAudioTime(ctx, ctx.currentTime + 0.1, sync)
   }
   function leave() {
     away = true

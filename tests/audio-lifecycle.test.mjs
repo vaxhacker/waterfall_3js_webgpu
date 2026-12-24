@@ -24,7 +24,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 // Headless Chrome cannot produce an iOS interruption or a frozen output driver.
 function fixture() {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
-  const counts = { refill: 0, suspend: 0, resume: 0, retired: 0 }
+  const counts = { refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
   const timers = new Set(), markers = new Set(), soon = new Set()
   // The end of the graph. Analysers that hang from it read its last value.
   const output = {
@@ -82,6 +82,7 @@ function fixture() {
   })
   const stop = watchPlayback({
     ctx, output, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
+    settleBlend: () => counts.settled++,
   })
   return { ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
@@ -249,6 +250,8 @@ test('hidden refill keeps one pending marker and tears down on interruption or d
     assert.equal(marker.connected, false)
   }
   assert.equal(counts.refill, 36002)
+  // A stopped blend is looked at each time, and never while someone watches.
+  assert.equal(counts.settled, 36001)
   state('interrupted')
   assert.equal(markers.size + counts.resume, 0)
   hide(false)

@@ -9,7 +9,7 @@ const stubs = {
   'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
   'sound-morph': `export class SoundMixer {
     constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
-    schedule() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
+    schedule() {} settleBlend() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
   }`,
 }
 const { outputFiles } = await build({
