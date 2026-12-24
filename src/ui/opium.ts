@@ -1,13 +1,12 @@
 import { html, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { controls, type Parameter, type Settings } from '../sim/settings'
+import type { Parameter, Settings } from '../sim/settings'
 import type { PoppyKind } from '../sim/poppies'
 import { advice } from './advice'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
 import { opiumMark } from './opium-mark'
 import { field, opiumIdle, opiumKeys, petals, pods, stems } from './opium-settings'
-import { displayValue } from './parameter-help'
 import { poppySamples } from './poppy-samples'
 import './face-picker'
 import './opium-picture'
@@ -31,12 +30,7 @@ export class OpiumStudio extends InstrumentPanel {
   }
 
   private level(key: Parameter) {
-    const [name, , , step] = controls[key], idle = opiumIdle(key, this.settings)
-    const value = this.live?.[key] ?? this.settings[key]
-    const moving = !idle && value !== this.settings[key]
-    const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
-    return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moving
-      ? html`<output aria-live="off" aria-label=${`Live ${name}`}>→ ${reading}</output>` : undefined, false, idle)}</div>`
+    return this.liveLevel(key, { live: this.live, idle: opiumIdle(key, this.settings) })
   }
   private group(name: string, keys: readonly Parameter[]) {
     return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${keys.map(key => this.level(key))}</section>`

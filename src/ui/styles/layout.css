@@ -4,7 +4,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
 /* Leave the search results accessible beside the mixer. On tablets and
    phones the console slides horizontally and folds to a single title bar. */
 @media (min-width: 1024px) {
-  #explorer[narrow]:not([floating]) ~ #mixer {
+  #explorer[narrow]:not([floating]) ~ :is(#mixer, .instrument[tool]) {
     --desk-reserve: calc(300px + var(--edge));
   }
 }

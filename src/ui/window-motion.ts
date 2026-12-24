@@ -129,6 +129,7 @@ export class WindowMotion implements ReactiveController {
     if (!host) return
     this.grab = undefined
     this.held = undefined
+    host.removeAttribute('beside')
     host.style.removeProperty('left')
     host.style.removeProperty('top')
     if (host.hasAttribute('floating')) {
@@ -149,9 +150,13 @@ export class WindowMotion implements ReactiveController {
    * other window nearest that edge is covered only if both cannot fit. */
   beside(other: DOMRect) {
     const host = this.panel
-    if (!host) return
-    const { left, top, right, bottom, width } = host.getBoundingClientRect(), gap = 8
-    if (!width || left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top) return
+    const clear = ({ left, top, right, bottom, width }: DOMRect) =>
+      !width || left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top
+    if (!host || clear(host.getBoundingClientRect())) return
+    // A window that is wider where it stands alone gives that width back.
+    host.setAttribute('beside', '')
+    const box = host.getBoundingClientRect(), { top, width } = box, gap = 8
+    if (clear(box)) return
     const after = innerWidth - other.right >= other.left
     this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
   }

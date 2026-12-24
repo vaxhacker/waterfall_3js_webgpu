@@ -224,12 +224,16 @@ const pullouts = bench(async (fixture, page) => {
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
 })
 
+const toolFit = bench(async (fixture, page) => {
+  await (await import('./tool-fit.mjs')).checkToolFit(fixture, page)
+})
+
 const sharing = await (await import('./sharing-window.mjs')).sharingChecks()
 await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
     ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow }),
-    launch, ...sharing.others, header, pullouts, previews,
+    launch, ...sharing.others, header, pullouts, toolFit, previews,
   },
 })

@@ -5,6 +5,7 @@ import { insertDefaults } from './insert-design'
 import { lakeCliff } from './lake-cliff'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
+import { palmDefaults } from './palms'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
@@ -45,6 +46,7 @@ export const laterDefaults = {
   ...repeatDefaults,
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
+  ...palmDefaults,
   ...rockSlide.defaults,
   ...lakeCliff.defaults,
   ...waterStain.defaults,

@@ -34,6 +34,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
+import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -1061,6 +1062,7 @@ export const controls = {
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...surgeShape.controls,
   ...surgeRepeat.controls,
+  ...palmDials.controls,
   ...rockSlide.controls,
   ...lakeCliff.controls,
   ...waterStain.controls,
@@ -1122,6 +1124,9 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     poppyKind: PoppyKind
     poppyOther: PoppyKind
     surgeKind: SurgeKind
+    palmKind: PalmKind
+    palmOther: PalmKind
+    palmPlace: PalmPlace
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1284,6 +1289,8 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
+  // Links and saved work count on the order of settings. New ones go last.
+  ...palmDefaults,
   ...iceCone.defaults,
 }
 

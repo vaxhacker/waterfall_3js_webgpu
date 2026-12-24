@@ -230,7 +230,7 @@ test('only a scene with roots compiles or draws them', async () => {
 })
 
 test('the settings sit beside the palms', () => {
-  assert.match(settingLocations['World › Palm trees'], /palmRoots/)
+  assert.match(settingLocations['World › Palm trees › Trunk'], /palmRoots/)
   assert.deepEqual(settingLocations['World › Mangroves & roots'].split(' ').sort(), keys.filter((k) => k !== 'palmRoots').sort())
 })
 

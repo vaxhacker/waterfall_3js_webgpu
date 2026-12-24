@@ -304,11 +304,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       }
     }
   }
-  // Remove entire weathered facing stones together in every pass. The
-  // continuous backing course remains in place behind each lost block.
-  if(v.kind.x==6.4375 && hash(v.kind.y*1137.21)<.32*g.masonry.y*g.masonry.y){
-    return vec3f(0.,-80.,0.);
-  }
+  if(v.kind.x==6.4375){p.y-=courseLoss(v.kind.y);}
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<171.){p=machineMotion(p,v.kind.y,false);}
   if(v.kind.x==5.125 && v.kind.y>=92. && v.kind.y<=95.){
     let id=i32(v.kind.y);
@@ -380,6 +376,8 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     normal=vec3f(normal.x*cos(turn)+normal.z*sin(turn),0.,normal.z*cos(turn)-normal.x*sin(turn));
   }
   var local=v.p;
+  // Keep the courses of a worn pyramid level.
+  if(id==6.4375){local.y-=courseLoss(shade);shade=coursePlace(shade);}
   if(id==RELIEF){
     let code=u32(v.kind.y);
     local=vec3f(vec2f(f32(code&1023u),f32((code>>10u)&1023u))/1023.,f32((code>>20u)&1u));
@@ -812,7 +810,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let blade=kind==21||kind==22;
   let bark=kind==20||kind==23;
   var n=normalize(v.normal);
-  let uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
+  var uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
+  if(kind==6&&!terrace&&g.style.w==11.){uv=pyramidSheet(p,n);}
   var fine=.5;
   var blotch=.5;
   var skin=vec3f(0.);
@@ -1038,8 +1037,15 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color=grass*(.65+floor(4.*chips)*.21);
     rough=.81;
   }
-  if(!terrace && kind==6 && (g.style.w==6.||g.style.w==11.)){
-    let desert=g.style.w==11.;
+  var sunned=1.;
+  if(!terrace && kind==6 && g.style.w==11.){
+    let stone=pyramidStone(v.local,v.kind.x-6.,v.kind.y,n,normalize(v.normal),view,length(sheet)*g.sampling.x*g.sampling.x,fine,blotch,wet);
+    color=stone.color;
+    n=stone.normal;
+    rough=stone.rough;
+    metallic=stone.gold;
+    sunned=stone.sun;
+  }else if(!terrace && kind==6 && g.style.w==6.){
     let code=fract(v.kind.x);
     let face=normalize(v.normal);
     let erosion=g.masonry.y;
@@ -1052,7 +1058,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let worn=units+erosion*vec2f(.045,.084)*(fine-.5);
     let bond=worn+vec2f(.5*floor(worn.y),0.);
     // Only the footings of the ruins are coursed. The rest are single stones.
-    let coursed=desert||abs(code-.125)<.01;
+    let coursed=abs(code-.125)<.01;
     let index=select(.5,hash(dot(floor(bond),vec2f(17.1,31.7))),coursed);
     let edge=abs(fract(bond)-.5);
     let joint=select(0.,smoothstep(.448-.047*erosion,.5,max(edge.x,edge.y)),coursed);
@@ -1064,18 +1070,15 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let groove=select(0.,smoothstep(.29,.42,abs(fract(side*4./block)-.5)),inlay);
     let gold=g.masonry.z*select(groove*.88,1.,abs(code-.25)<.01);
     let faceLight=sat(dot(face,normalize(vec3f(-.84,.47,.48))));
-    let sand=mix(vec3f(.52,.298,.142),vec3f(.84,.64,.351),faceLight);
     let marble=mix(vec3f(.287,.245,.197),vec3f(.51,.432,.31),grain);
-    let base=select(marble,sand,desert);
-    let tint=select(1.,.47,g.scene.x==3.&&!desert);
-    let joints=select(.74,.38,code>.1&&desert);
-    color=base*tint*(.74+.37*index+.18*grain)*(.71+.29*faceLight);
-    color*=1.-relief*(joint*.52*joints+.37*erosion*pits+.36*groove);
-    if(!desert&&face.y>.7&&g.scene.x==0.){
+    let tint=select(1.,.47,g.scene.x==3.);
+    color=marble*tint*(.74+.37*index+.18*grain)*(.71+.29*faceLight);
+    color*=1.-relief*(joint*.3848+.37*erosion*pits+.36*groove);
+    if(face.y>.7&&g.scene.x==0.){
       // Moss settles on the ledges of the ruins.
       let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
       color=mix(color,(leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021))*(.5+fine),.8*moss);
-    }else if(!desert){
+    }else{
       // Rain draws dark streaks down their walls.
       color*=1.-.4*smoothstep(.5,.8,noise(vec2f(side*11.,p.y*.7+2.*blotch)));
     }
@@ -1084,7 +1087,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color=mix(color,vec3f(.92,.52,.087),gold);
     rough=mix(.73-.35*wet,.19,gold);
     metallic=gold;
-    n=normalize(mix(face,n,select(.13,.04,desert)+.17*erosion*pits));
+    n=normalize(mix(face,n,.13+.17*erosion*pits));
   }
   var terraceGlow=vec3f(0.);
   if(relief){
@@ -1241,7 +1244,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
   if(kind==22){livingGlow=g.ivy.w*color*smoothstep(.13,.46,v.local.x)*.73;}
-  let l=shadow(p+select(normalize(v.normal),n,blade||ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w);
+  let l=shadow(p+select(normalize(v.normal),n,blade||ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w)*sunned;
   let light=select(sat(dot(n,g.sun.xyz)),0.22+0.68*abs(dot(n,g.sun.xyz)),plant&&!bark);
   let ambient=g.ambient.x*skyTint()*(0.19+0.17*n.y)+vec3f(0.015,0.043,0.047);
   // Integrate normal variance over the screen footprint. Bound the added
@@ -1261,7 +1264,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let spec=ggx(n,view,rough,mix(0.04,0.66,metallic));
     if(!fixture && !relief){
       let tone=max(.08,.94+1.5*(blotch-.5)+.7*(fine-.5));
-      color*=select(v.kind.y,1.,cliff)*select(mix(tone,1.,.73*dressing),1.,ribbon);
+      // On the courses of a pyramid the finish is a place, not a tint.
+      color*=select(v.kind.y,1.,cliff||abs(v.kind.x-6.4375)<.01)*select(mix(tone,1.,.73*dressing),1.,ribbon);
     }
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
@@ -1296,13 +1300,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let dew=pow(sat(dot(n,normalize(view+g.sun.xyz))),48.)*l*wet;
       lit+=lightColor()*(dew*select(.15,.042,ribbon)+pow(rim,2.)*select(.012,.003,ribbon));
     }
-  }
-  // At a distance the bevel returns become subpixel. Integrate their
-  // highlight into the broad limestone face instead of sparkling points.
-  if(!terrace&&g.style.w==11.&&kind==6&&metallic==0.){
-    let soft=color*(skyTint()*.25+lightColor()*.062);
-    let cover=smoothstep(.011,.089,footprint);
-    lit=mix(lit,soft,cover*.8);
   }
   if(g.style.w==12.){
     lit+=stationEmission+sluiceLight(p,n,view,color,rough,false);

@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.6.0",
+    "title": "Palms, star ratings and a title for every tour",
+    "changes": [
+      "FRONDZ grows palms by the falls. Start from one of six looks, or shape the trunks, crowns, leaves and wind yourself.",
+      "Explorer takes the place of the Simulation panel, with every setting in it.",
+      "Every tour opens with a title of its own. Write it in the Tour Editor, choose one of eight styles and press Show now to see it over the scene. LEGEND is no longer an app.",
+      "Rate scenes with one to five stars in the library, and copy all your ratings as JSON.",
+      "Eighteen new scenes in two new tours: The Night the Sun Went Missing, and Twelve Reels Home for the flight to the Moon.",
+      "The Apps menu has ten folders that open in place, a steady preview and a look for every interface style.",
+      "Orbit, Pour, Splash, Skip, Drop, Loupe and Speed show everything without scrolling on a computer.",
+      "Boulder's rocks lie together as one pile, and you get the rock you point at.",
+      "Scenes where the falls strike rock open much sooner on a first visit.",
+      "The pyramids and obelisks are rebuilt, with worn courses of stone, smooth casing and sunk signs.",
+      "Falling water, lava and sparks flicker less, most of all on upright phones.",
+      "Mouse pointers match the interface style you choose.",
+      "On a phone, windows follow a finger on their name. OPIUM shows its poppies in scenes with automation.",
+      "Eleven sound faults are gone. Instant Replay keeps its sound while the page is busy, and videos sound better."
+    ]
+  },
+  {
     "version": "1.5.1",
     "title": "AI agents in the browser can work the falls",
     "changes": [

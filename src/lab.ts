@@ -16,6 +16,7 @@ import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
+import { PalmMonitor } from './gpu/palm-monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -411,12 +412,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const scene = view && ('cut' in view || 'poppies' in view) ? view : undefined
-    const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : new PoppyMonitor(canvas, scene)
+    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view) ? view : undefined
+    const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : 'palms' in scene ? new PalmMonitor(canvas, scene)
+      : new PoppyMonitor(canvas, scene)
       : view && 'view' in view ? new LoupeMonitor(canvas, view) : new VideoMonitor(canvas)
     let visible = false
     let attached = true
@@ -1337,6 +1339,7 @@ export class Lab {
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
+          else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
