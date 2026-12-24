@@ -92,40 +92,53 @@ function curve(pairs: readonly (readonly [number, number])[], x: number) {
 /** The skin as a function of row and point: a cubic B-spline whose control
  * points are moved until it runs through the measured ones. */
 function skinOf({ net, relief, mouth }: HeadForm) {
-  const rows = net.length, last = net[0]!.length - 1
+  const rows = net.length, columns = net[0]!.length, last = columns - 1, lips = columns / 2
   const target = net.map((row) => row.map(vec))
   let nodes = target.map((row) => row.map((p) => p.clone()))
-  const flipped = (p: Vector3) => new Vector3(-p.x, p.y, p.z)
-  // The right half is the mirror image, across the face and across the first row.
-  function node(i: number, j: number): Vector3 {
-    if (j < 0) return flipped(node(i, -j))
-    if (j > last) return flipped(node(i, 2 * last - j))
-    if (i < 0) return flipped(node(-i, j))
-    if (i >= rows) return node(rows - 1, j).clone().multiplyScalar(2).sub(node(2 * rows - 2 - i, j))
-    return nodes[i]![j]!
+  // Two more rows and columns all around. The right half is the mirror image,
+  // across the face and across the first row.
+  const wide = columns + 4, flat = new Float64Array(3 * wide * (rows + 4))
+  function node(i: number, j: number): [number, number, number] {
+    if (i < 0 || j < 0 || j > last) {
+      const [x, y, z] = node(abs(i), j < 0 ? -j : j > last ? 2 * last - j : j)
+      return [i < 0 !== (j < 0 || j > last) ? -x : x, y, z]
+    }
+    if (i < rows) return nodes[i]![j]!.toArray()
+    const end = node(rows - 1, j), back = node(2 * rows - 2 - i, j)
+    return [2 * end[0] - back[0], 2 * end[1] - back[1], 2 * end[2] - back[2]]
+  }
+  const pad = () => {
+    for (let i = -2; i < rows + 2; i++) for (let j = -2; j < columns + 2; j++) flat.set(node(i, j), 3 * ((i + 2) * wide + j + 2))
   }
   const weights = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (3 * (t + t * t - t ** 3) + 1) / 6, t ** 3 / 6]
   function base(u: number, v: number) {
-    const i = Math.floor(u), j = Math.floor(v)
+    const i = clamp(Math.floor(u), -1, rows - 1), j = clamp(Math.floor(v), -1, last)
     const a = weights(u - i), b = weights(v - j)
-    const p = new Vector3()
-    for (let k = 0; k < 4; k++) for (let l = 0; l < 4; l++) p.addScaledVector(node(i + k - 1, j + l - 1), a[k]! * b[l]!)
-    return p
+    let x = 0, y = 0, z = 0
+    for (let k = 0; k < 4; k++) for (let l = 0; l < 4; l++) {
+      const w = a[k]! * b[l]!, at = 3 * ((i + k + 1) * wide + j + l + 1)
+      x += w * flat[at]!; y += w * flat[at + 1]!; z += w * flat[at + 2]!
+    }
+    return new Vector3(x, y, z)
   }
-  for (let pass = 0; pass < 4; pass++)
+  pad()
+  for (let pass = 0; pass < 4; pass++) {
     nodes = nodes.map((row, i) => row.map((q, j) => q.clone().add(target[i]![j]!).sub(base(i, j))))
-
-  const lips = net[0]!.length / 2
+    pad()
+  }
   return (u: number, v: number) => {
     const p = base(u, v), e = 0.02
-    const along = base(u + e, v).sub(base(u - e, v))
-    const n = base(u, v + e).sub(base(u, v - e)).cross(along).normalize()
     let height = 0
-    for (const [x, y, z, rx, ry, rz, h] of relief)
-      height += h * exp(-(((abs(p.x) - x) / rx) ** 2) - ((p.y - y) / ry) ** 2 - ((p.z - z) / rz) ** 2)
+    for (const [x, y, z, rx, ry, rz, h] of relief) {
+      const far = ((abs(p.x) - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 + ((p.z - z) / rz) ** 2
+      if (far < 9) height += h * exp(-far)
+    }
     // Both lips roll in towards the line between them.
     height -= (1 - smooth(mouth - 0.4, mouth + 0.5, u)) * 2.6 * exp(-(((v - lips) / 0.17) ** 2))
-    p.addScaledVector(n, height)
+    if (abs(height) > 0.001) {
+      const along = base(u + e, v).sub(base(u - e, v))
+      p.addScaledVector(base(u, v + e).sub(base(u, v - e)).cross(along).normalize(), height)
+    }
     if (v === 0 || v === last || u === 0) p.x = 0
     return p
   }
@@ -153,7 +166,7 @@ function pelt(form: HeadForm, season: 0 | 1) {
   const { band, lipSpot } = form.coat
   const { eye, nose, ear } = form
   const socket = vec(eye.at).addScaledVector(vec(eye.axis).normalize(), eye.radius * 0.9)
-  const front = nose.at[2], earAt = vec(ear.at)
+  const front = nose.at[2], earAt = vec(ear.at), tear = { from: vec(form.tear[0]), to: vec(form.tear[1]) }
   return (p: Vector3, n: Vector3): Color => {
     const x = abs(p.x), back = front - p.z
     // The bridge is darker than the cheek, the forehead darker still.
@@ -166,14 +179,21 @@ function pelt(form: HeadForm, season: 0 | 1) {
     color = blend(color, c.throat, under * smooth(70, 130, back))
     const chin = smooth(25.5, 30, -p.y) * (1 - smooth(45, 80, back))
     color = blend(color, c.chin, chin)
-    const ring = exp(-(((back - 33 - 0.35 * max(0, p.y + 6)) / 12) ** 2)) * smooth(-2, 9, x - 0.4 * max(0, p.y))
-    color = blend(color, c.chin, band * clamp(1.15 * ring))
+    // Outwards from the bare nose: a dark ring, a white band, then the cheek. Over the bridge there is no white.
+    const beside = smooth(3, 12, x - 0.4 * max(0, p.y)), past = back - 16 - 0.3 * max(0, p.y + 6)
+    color = blend(color, c.noseRing, (1 - smooth(6, 12, past)) * (1 - chin))
+    color = blend(color, c.chin, band * beside * smooth(6, 11, past) * (1 - smooth(16, 26, past)))
     const spot = exp(-(((back - 41) / 9) ** 2) - ((p.y + 34) / 5) ** 2) * smooth(8, 16, x)
     color = blend(color, [0.13, 0.1, 0.085], lipSpot * clamp(1.25 * spot))
     // A pale ring around the eye, widest above and behind it.
     const d = new Vector3(x, p.y, p.z).sub(socket)
     const r = hypot(d.z * 0.8, d.y * 1.05, d.x * 0.5)
-    color = blend(color, c.eyeRing, 0.85 * exp(-(((r - 17) / 5) ** 2)))
+    const bright = 0.62 + 0.38 * smooth(4, 12, abs(d.y))
+    color = blend(color, c.eyeRing, bright * exp(-(((r - 18) / 5.5) ** 2)))
+    color = blend(color, c.noseRing, 0.85 * smooth(14, 11, r))
+    // The gland in front of the eye and the dark line that leaves it.
+    const slit = clamp((p.z - tear.from.z) / (tear.to.z - tear.from.z)), line = tear.from.clone().lerp(tear.to, slit)
+    color = blend(color, c.noseRing, 0.8 * (1 - 0.6 * slit) * exp(-(line.sub(d.add(socket)).lengthSq() / 8)))
     // Pale fur at the foot of the ear.
     const foot = new Vector3(x, p.y, p.z).distanceTo(earAt)
     return blend(color, c.earInside, 0.6 * exp(-((foot / 15) ** 2)) * smooth(0, 8, p.z - earAt.z))
@@ -299,6 +319,26 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
     return spot
   }
 
+  /** Moves a row and point until the skin there lies at `place`, seen along
+   * `out` from `center`. Returns them with the height of the skin. */
+  function settle(place: Vector3, center: Vector3, out: Vector3, right: Vector3, up: Vector3, u: number, v: number) {
+    const seen = (a: number, b: number) => {
+      const d = skin(a, b).sub(center)
+      return [d.dot(right), d.dot(up), d.dot(out)] as const
+    }
+    const x = place.dot(right), y = place.dot(up), e = 0.04
+    let [px, py, height] = seen(u, v)
+    for (let step = 0; step < 4 && hypot(x - px, y - py) > 0.02; step++) {
+      const [ux, uy] = seen(u + e, v), [vx, vy] = seen(u, v + e)
+      const a = (ux - px) / e, b = (vx - px) / e, c = (uy - py) / e, d = (vy - py) / e, det = a * d - b * c
+      if (abs(det) < 1e-3) break
+      u += clamp((d * (x - px) - b * (y - py)) / det, -0.4, 0.4)
+      v += clamp((a * (y - py) - c * (x - px)) / det, -0.4, 0.4)
+      ;[px, py, height] = seen(u, v)
+    }
+    return { u, v, height }
+  }
+
   function eye() {
     const { at, axis, tilt, radius, width, upper, lower } = form.eye
     const center = vec(at), out = vec(axis).normalize()
@@ -307,7 +347,6 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
     const up = out.clone().cross(fore)
     if (up.y < 0) up.negate()
     const loop = rim(eyeBlock)
-    const [cu, cv] = under(eyeBlock, center, out)
     // An almond with a long front corner, laid on a ball.
     const almond = loop.map(({ u, v }) => {
       const d = skin(u, v).sub(center)
@@ -315,44 +354,45 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
       const front = max(0, cos(a)) ** 8
       return { a, x: width * cos(a) * (1 + 0.16 * front), y: (y > 0 ? upper : lower) * Math.sign(sin(a)) * abs(sin(a)) ** 1.25 - 1.8 * front }
     })
-    const ball = (k: number, size: number, r: number) => {
-      const { x, y } = almond[k]!
-      const turn = (hypot(x, y) * size) / radius, lean = sin(turn) / hypot(x, y)
-      return center.clone().addScaledVector(out, r * cos(turn)).addScaledVector(fore, r * x * lean).addScaledVector(up, r * y * lean)
+    // `past` is how far beyond the rim of the lids, in millimetres.
+    const ball = (k: number, past: number, r: number) => {
+      const { x, y } = almond[k]!, l = hypot(x, y), turn = (l + past) / radius
+      return center.clone().addScaledVector(out, r * cos(turn)).addScaledVector(fore, (r * sin(turn) * x) / l).addScaledVector(up, (r * sin(turn) * y) / l)
     }
-    const folds = [[1.34, 2], [1.2, 2.1], [1.1, 1.9], [1.04, 1.5], [1, 0.9], [0.985, 0.3], [0.985, -0.4]] as const
-    const wide = cells(14), count = wide + folds.length
-    // Where a point of the skin lies, seen along the line out of the eye.
     const flat = (p: Vector3) => p.clone().sub(center).addScaledVector(out, -p.clone().sub(center).dot(out))
+    // From the skin around the lids over their rim to the ball: how far out, how high, how much of the skin's own height.
+    const folds = [[5, 2, 1], [3.5, 2.1, 0.85], [2.2, 1.9, 0.5], [1.15, 1.5, 0.15], [0.4, 0.95, 0], [-0.1, 0.3, 0], [-0.1, -0.4, 0]] as const
+    const wide = cells(14), count = wide + folds.length
+    const crest = radius + folds[0][1]
     const edge = loop.map(({ u, v }) => flat(skin(u, v)))
-    const lash = loop.map((_, k) => flat(ball(k, folds[0][0], radius + folds[0][1])))
+    const lash = loop.map((_, k) => flat(ball(k, folds[0][0], crest)))
+    // Rings leave the block as a rectangle and are ovals before they reach the lids.
+    const oval = lash.map((p) => p.clone().multiplyScalar(1.5))
+    const way = (k: number, s: number) => s < 0.45
+      ? edge[k]!.clone().lerp(oval[k]!, 0.5 * smooth(0, 0.45, s) + (0.5 * s) / 0.45)
+      : oval[k]!.clone().lerp(lash[k]!, (s - 0.45) / 0.55)
+    const spots = loop.map(({ u, v }) => ({ u, v, height: 0 }))
+    const lid = sites.length
     rings(loop.map(({ id }) => id), count, (t, k) => {
-      const r = Math.round(t * count), top = almond[k]!.y > 0
+      const r = Math.round(t * count), top = almond[k]!.y > 0, bend = abs(sin(almond[k]!.a))
       const joint = top ? part.upperLid : part.lowerLid
       // How far this lid travels, as a part of a quarter turn.
-      const travel = (0.9 * upper + 0.55 * lower) / radius / (PI / 2) * abs(sin(almond[k]!.a)) * (top ? 0.86 : 0.2)
-      const { u, v } = loop[k]!
-      if (r > wide) {
-        const i = r - wide - 1, [size, raise] = folds[i]!
-        const naked = smooth(1.5, 3, i)
-        return {
-          p: ball(k, size, radius + raise), part: joint, share: travel * mix(0.75, 1, smooth(0, 3, i)),
-          stuff: naked > 0.5 ? stuff.rim : stuff.fur, cover: 1 - naked, sky: top ? 0.8 : 0.9,
-          flow: skullSite(u, v).flow, uv: [3 * i, 40 * almond[k]!.a],
-        }
-      }
+      const travel = ((0.9 * upper + 0.55 * lower) / radius / (PI / 2)) * bend * (top ? 0.86 : 0.2)
+      const i = r - wide - 1, [past, raise, own] = folds[max(0, i)]!
+      const s = min(1, r / (wide + 1)), place = i < 0 ? way(k, s) : flat(ball(k, past, radius + raise))
+      const spot = own > 0 ? (spots[k] = settle(place, center, out, fore, up, spots[k]!.u, spots[k]!.v)) : spots[k]!
       // The lids swell out of brow and cheek: the higher of skin and ball, without an edge between them.
-      const s = r / (wide + 1), place = edge[k]!.clone().lerp(lash[k]!, s), shrink = place.length() / edge[k]!.length()
-      const here = skullSite(mix(cu, u, shrink), mix(cv, v, shrink))
-      const ground = here.p.clone().sub(center).dot(out)
-      const dome = sqrt(max(0, (radius + folds[0][1]) ** 2 - place.lengthSq()))
-      const soft = 2.2, over = (dome - ground) / soft
-      const lifted = ground + soft * (over > 30 ? over : Math.log1p(exp(over)))
-      const height = mix(mix(ground, lifted, smooth(0, 0.35, s)), dome, smooth(0.72, 1, s))
+      const dome = sqrt(max(0, (radius + raise) ** 2 - place.lengthSq())), soft = 1.6, over = (dome - spot.height) / soft
+      const swell = spot.height + soft * (over > 30 ? over : Math.log1p(exp(over)))
+      const height = i < 0 ? mix(spot.height, swell, smooth(0, 0.4, s)) : mix(dome, swell, own)
       // The fold where the upper lid slides under the brow.
-      const fold = (top ? 1.5 : 0.5) * abs(sin(almond[k]!.a)) * exp(-(((s - 0.84) / 0.09) ** 2))
+      const fold = i < 0 ? (top ? 1.2 : 0.4) * bend * exp(-(((s - 0.88) / 0.08) ** 2)) : 0
+      const here = skullSite(spot.u, spot.v), naked = i < 0 ? 0 : smooth(1.5, 3, i)
       here.p.copy(center).add(place).addScaledVector(out, height - fold)
-      return { ...here, part: joint, share: 0.75 * travel * smooth(0.6, 1, s), sky: 1 - 0.2 * smooth(0.3, 1, s) - 0.25 * fold, cover: 1 }
+      return {
+        ...here, part: joint, share: travel * (i < 0 ? 0.6 * smooth(0.6, 1, s) : mix(0.6, 1, smooth(0, 3, i))),
+        stuff: naked > 0.5 ? stuff.rim : stuff.fur, cover: 1 - naked, sky: 1 - 0.22 * smooth(0.3, 1, s) - 0.25 * fold,
+      }
     })
     // The eye itself: white of the eye and the clear dome before the iris.
     const spokes = cells(44), hoops = cells(18)
@@ -374,6 +414,9 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
       })
       previous = ring
     }
+    // The lashes grow from the outer edge of the rim.
+    const root = lid + (wide + 3) * loop.length
+    return loop.map((_, n) => root + n)
   }
 
   function ear() {
@@ -415,7 +458,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
     function sheet(inner: boolean) {
       const table: number[][] = []
       for (let i = 0; i <= rowsUp; i++) {
-        const s = 1 - (1 - i / rowsUp) ** 1.25
+        const s = inner && i === 0 ? -0.16 : 1 - (1 - i / rowsUp) ** 1.25
         table.push(columns.map((lane, k) => {
           if (!inner && i === 0) return foot[k % foot.length]!
           const a = k === 0 ? -1 : lane, edge = max(smooth(0.75, 1, abs(a)) * smooth(0.12, 0.3, s), smooth(0.9, 1, s))
@@ -426,7 +469,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
             : ahead.addScaledVector(across, 0.25 * a).normalize()
           return vertex({
             p, flow, part: part.ear, share: share(s), stuff: stuff.ear, uv: [s, a], cover: inner ? 0.999 : 1,
-            sky: inner ? mix(0.12, 0.95, smooth(0.02, 0.6, s) * (0.6 + 0.4 * abs(a))) : 1,
+            sky: inner ? mix(0.12, 0.95, smooth(0.02, 0.6, s) * (0.6 + 0.4 * abs(a))) * smooth(-0.16, 0.05, s) : 1,
           })
         }))
       }
@@ -434,6 +477,10 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
         const [a, b, c, d] = [table[i]![k]!, table[i]![k + 1]!, table[i + 1]![k]!, table[i + 1]![k + 1]!]
         if (inner) quad(b, a, d, c)
         else quad(a, b, c, d)
+      }
+      if (inner) {
+        const floor = vertex({ p: shell(-0.2, 0, 0).lerp(shell(-0.2, 1, 0), 0.5), part: part.ear, stuff: stuff.dark, cover: 0, sky: 0 })
+        for (let k = 0; k < columns.length - 1; k++) faces.push(floor, table[0]![k + 1]!, table[0]![k]!)
       }
       return table
     }
@@ -472,8 +519,9 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
       const d = skin(u, v).sub(center)
       return d.addScaledVector(out, -d.dot(out))
     })
+    const spots = loop.map(({ u, v }) => ({ u, v, height: 0 }))
     rings(loop.map(({ id }) => id), count, (t, k) => {
-      const r = Math.round(t * count), { u, v } = loop[k]!, { x, y } = comma[k]!
+      const r = Math.round(t * count), { x, y } = comma[k]!
       const pull = side.clone().multiplyScalar(x).addScaledVector(up, 1.6 * y).normalize()
       const wing = smooth(-4, 5, x)
       if (r > wide) {
@@ -483,18 +531,60 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
         return { p, flow: pull, part: part.nostril, share: 1 - 0.1 * i, stuff: stuff.leather, cover: 0, sky: [0.85, 0.6, 0.34, 0.14, 0.05, 0.02, 0.02][i]! }
       }
       // From the skin to a raised, rounded wing around the opening.
-      const s = r / (wide + 1), place = spread[k]!.clone().lerp(flat(k, 1).sub(center), s), shrink = place.length() / spread[k]!.length()
-      const here = skullSite(mix(cu, u, shrink), mix(cv, v, shrink))
-      const ground = here.p.clone().sub(center).dot(out)
+      const s = r / (wide + 1), place = spread[k]!.clone().lerp(flat(k, 1).sub(center), s)
+      const spot = (spots[k] = settle(place, center, out, side, up, spots[k]!.u, spots[k]!.v)), here = skullSite(spot.u, spot.v)
       const rise = (0.7 + 1.3 * wing) * exp(-(((s - 0.8) / 0.24) ** 2))
-      here.p.copy(center).add(place).addScaledVector(out, mix(ground, 0.8 * wing + 0.3, smooth(0.45, 1, s)) + rise)
+      here.p.copy(center).add(place).addScaledVector(out, mix(spot.height, 0.8 * wing + 0.3, smooth(0.45, 1, s)) + rise)
       return { ...here, flow: here.cover > 0.5 ? here.flow : pull, part: part.nostril, share: smooth(0.2, 1, s) }
     })
   }
-  eye()
+
+  const black = [[0.05, 0.04, 0.036], [0.05, 0.04, 0.036]] as const, roll = chances(907)
+  const bristles: Strand[] = []
+  /** Long upper lashes that reach out and curve up, short lower ones. */
+  function lashes(rim: readonly number[]) {
+    const { at, axis } = form.eye, center = vec(at), out = vec(axis).normalize()
+    rim.forEach((id, k) => {
+      const { p, part: joint, share } = sites[id]!, next = sites[rim[(k + 1) % rim.length]!]!.p
+      const top = joint === part.upperLid, away = p.clone().sub(center)
+      const beside = away.addScaledVector(out, -away.dot(out)).normalize(), along = next.clone().sub(p).normalize()
+      // Longest over the middle and the back of the eye.
+      const reach = clamp(abs(beside.y) * 1.25 - 0.18) * (beside.z > 0 ? 1 - 0.45 * beside.z : 1)
+      for (let i = 0; i < (top ? 3 : 1); i++) {
+        const lean = 0.5 * (roll() - 0.5) - 0.25 * beside.z
+        bristles.push({
+          p: p.clone().lerp(next, roll()).addScaledVector(out, 0.15 * i), n: beside.clone().addScaledVector(out, 0.2).normalize(),
+          flow: out.clone().addScaledVector(beside, top ? 0.25 : 0.7).addScaledVector(along, lean).normalize(),
+          curl: 0.3 * (roll() - 0.5), lift: top ? 0.75 : 0.2, joint, share, sky: 0.9, chance: roll(),
+          length: max(1.5, (top ? 11 : 4.5) * reach * (0.8 + 0.35 * roll())), width: top ? 0.24 : 0.16, dyes: black,
+        })
+      }
+    })
+  }
+  /** Whiskers in loose rows on the lips and the chin, a few long ones around the eye. */
+  function whiskers() {
+    const patches = [
+      { u: [1.7, 4.2], v: [3.5, 4.75], rows: 4, each: 6, length: 34, fall: 0.35 },
+      { u: [1.2, 3.8], v: [5.5, 7.6], rows: 3, each: 5, length: 30, fall: 0.9 },
+      { u: [6.6, 7.5], v: [1.2, 2], rows: 2, each: 2, length: 38, fall: -0.7 },
+      { u: [7.2, 9.2], v: [4.5, 5.1], rows: 2, each: 3, length: 42, fall: 0.6 },
+    ] as const
+    for (const { u: [u0, u1], v: [v0, v1], rows, each, length, fall } of patches)
+      for (let i = 0; i < rows; i++) for (let k = 0; k < each; k++) {
+        const u = mix(u0, u1, (k + 0.25 + 0.5 * roll()) / each), v = mix(v0, v1, (i + 0.25 + 0.5 * roll()) / rows), e = 0.03
+        const here = skullSite(u, v), n = skin(u, v + e).sub(skin(u, v - e)).cross(skin(u + e, v).sub(skin(u - e, v))).normalize()
+        bristles.push({
+          p: here.p, n, flow: here.flow.clone().addScaledVector(n, 1.3).add(new Vector3(0, -fall, 0.2)).normalize(),
+          curl: 0.5 * (roll() - 0.5), lift: -0.15, joint: here.part, share: here.share, sky: 1, chance: roll(),
+          length: length * (0.6 + 0.6 * roll()), width: 0.2, dyes: black,
+        })
+      }
+  }
+  lashes(eye())
   ear()
   nostril()
-  return finish(form, sites, faces, hairs)
+  whiskers()
+  return finish(form, sites, faces, hairs, bristles)
 }
 
 /** A chance that stays the same for the same number. */
@@ -509,7 +599,7 @@ function chances(seed: number) {
 }
 
 /** Mirror the half, shade it, color it and sow the hairs. */
-function finish(form: HeadForm, sites: readonly Required<Site>[], half: readonly number[], hairs: number): DeerHead {
+function finish(form: HeadForm, sites: readonly Required<Site>[], half: readonly number[], hairs: number, bristles: readonly Strand[]): DeerHead {
   const count = sites.length
   // Vertices in one place share a normal, but the two lips do not.
   const corners = new Map<number, number>(), weld = new Int32Array(count)
@@ -554,7 +644,7 @@ function finish(form: HeadForm, sites: readonly Required<Site>[], half: readonly
     indices[half.length + i + 1] = half[i + 2]! + count
     indices[half.length + i + 2] = half[i + 1]! + count
   }
-  return { vertices, indices, hairs: sow(form, sites, normal, dyes, half, hairs) }
+  return { vertices, indices, hairs: sow(form, sites, normal, dyes, half, hairs, bristles) }
 }
 
 function paint(form: HeadForm, site: Required<Site>, n: Vector3, coat: (p: Vector3, n: Vector3) => Color, season: 0 | 1): Color {
@@ -583,9 +673,41 @@ function hairAt(form: HeadForm, { p, stuff: kind, cover, uv, part: joint }: Requ
   return { length, width: mix(0.2, 0.3, smooth(2, 9, length)), lift: 0.24, dense: smooth(0.35, 0.9, cover) }
 }
 
-function sow(form: HeadForm, sites: readonly Required<Site>[], normal: readonly Vector3[], dyes: readonly Color[][], faces: readonly number[], count: number) {
-  const buffer = new ArrayBuffer(count * 32)
-  if (!count) return buffer
+interface Strand {
+  p: Vector3
+  n: Vector3
+  flow: Vector3
+  curl: number
+  lift: number
+  joint: number
+  share: number
+  sky: number
+  chance: number
+  /** Millimetres. */
+  length: number
+  width: number
+  dyes: readonly (readonly number[])[]
+}
+
+/** Writes strands into a buffer in the order of `hairLayout`. */
+function weaver(count: number) {
+  const buffer = new ArrayBuffer(count * 32), view = new DataView(buffer)
+  const s8 = (x: number) => Math.round(clamp(x, -1, 1) * 127), u8 = (x: number) => Math.round(clamp(x) * 255)
+  function put(place: number, { p, n, flow, curl, lift, joint, share, sky, chance, length, width, dyes: [summer, winter] }: Strand, side: number) {
+    let at = place * 32
+    for (const x of [side * p.x, p.y, p.z]) { view.setFloat32(at, x / 1000, true); at += 4 }
+    for (const x of [side * n.x, n.y, n.z, curl, side * flow.x, flow.y, flow.z, lift]) view.setInt8(at++, s8(x))
+    for (const x of [joint, u8(share), u8(sky), u8(chance)]) view.setUint8(at++, x)
+    for (const x of [...summer!, sqrt(length / 100), ...winter!, width]) view.setUint8(at++, u8(x))
+  }
+  return { buffer, put }
+}
+
+/** Hairs over all the fur of both halves, after the `bristles`, which are lashes and whiskers of one half. */
+function sow(form: HeadForm, sites: readonly Required<Site>[], normal: readonly Vector3[], dyes: readonly Color[][], faces: readonly number[], count: number, bristles: readonly Strand[]) {
+  if (!count) return new ArrayBuffer(0)
+  const first = 2 * bristles.length, { buffer, put } = weaver(first + count)
+  bristles.forEach((bristle, i) => { put(2 * i, bristle, 1); put(2 * i + 1, bristle, -1) })
   const kinds = sites.map((site, i) => (site.cover > 0.3 && (site.stuff === stuff.fur || site.stuff === stuff.ear) ? hairAt(form, site, normal[i]!) : undefined))
   // Short hair needs more of them to cover the same skin.
   const sum = new Float64Array(faces.length / 3)
@@ -599,8 +721,7 @@ function sow(form: HeadForm, sites: readonly Required<Site>[], normal: readonly 
     total += area * dense
     sum[i] = total
   }
-  const view = new DataView(buffer), roll = chances(4117)
-  const s8 = (x: number) => Math.round(clamp(x, -1, 1) * 127), u8 = (x: number) => Math.round(clamp(x) * 255)
+  const roll = chances(4117)
   // A stride with no common factor visits every place once, in no visible order.
   let stride = Math.round(count * 0.618)
   const divides = (a: number, b: number): number => (b ? divides(b, a % b) : a)
@@ -627,12 +748,11 @@ function sow(form: HeadForm, sites: readonly Required<Site>[], normal: readonly 
     // Each hair leaves the common direction a little.
     flow.addScaledVector(n, -flow.dot(n)).normalize().addScaledVector(e1.copy(n).cross(flow), 0.42 * (roll() - 0.5)).normalize()
     const tone = 0.86 + 0.28 * roll()
-    let at = ((i * stride) % count) * 32
-    for (const x of [side * p.x, p.y, p.z]) { view.setFloat32(at, x / 1000, true); at += 4 }
-    for (const x of [side * n.x, n.y, n.z, roll() - 0.5, side * flow.x, flow.y, flow.z, lift * (0.7 + 0.6 * roll())]) view.setInt8(at++, s8(x))
-    const joint = sites[mixers[0][0]]!.part
-    for (const x of [joint, u8(share), u8(sky), Math.floor(256 * roll())]) view.setUint8(at++, x)
-    for (const x of [dye[0]! * tone, dye[1]! * tone, dye[2]! * tone, sqrt(length / 100), dye[3]! * tone, dye[4]! * tone, dye[5]! * tone, width]) view.setUint8(at++, u8(x))
+    const shaded = dye.map((x) => x * tone)
+    put(first + ((i * stride) % count), {
+      p, n, flow, curl: roll() - 0.5, lift: lift * (0.7 + 0.6 * roll()), joint: sites[mixers[0][0]]!.part, share, sky, chance: roll(),
+      length, width, dyes: [shaded.slice(0, 3), shaded.slice(3)],
+    }, side)
   }
   return buffer
 }
