@@ -117,6 +117,7 @@ export const bank06 = {
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.95, audioPanMotion: 27, audioHumanize: 0,
   },
   'The Bell Foundry': {
+    fallDirection: 0.7,
     crust: 0.98, magmaHeat: 0.7, bloom: 23, exposure: -0.7, fallFlare: 1.42, ashSize: 8,
     audioBeat: 46, audioBreakHats: 37, audioEcho: 43, audioBells: 25, audioPad: 24, audioFlame: 23,
     audioTekher: 36, audioTekherA: 16, audioTekherB: 8, audioTekherShift: 4, audioTekherGate: 100,
