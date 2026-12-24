@@ -113,7 +113,7 @@ test('a second plant waits for its passes while the first stays', async () => {
   assert.ok(renderer.looks.pending)
   await renderer.looks.pending
   assert.ok(drawn({ mossKind: 'Cushion', lichenKind: 'Map' }).includes('lichenBankVS'))
-  assert.deepEqual(drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'), false)
+  assert.ok(!drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'))
   await renderer.looks.pending
   assert.ok(drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'))
   renderer.destroy()
