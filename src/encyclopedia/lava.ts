@@ -573,6 +573,7 @@ const lakes: Entry = {
     { title: 'Halemaʻumaʻu lava lake of old', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-halemaumau-lava-lake-old' },
     { title: 'The overflows of Halemaʻumaʻu crater', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-overflows-halemaumau-crater' },
     { title: 'Masaya volcano, the mouth of hell', publisher: 'Volcano Café', url: 'https://www.volcanocafe.org/masaya-volcano-the-mouth-of-hell/' },
+    { title: 'Hubert Howe Bancroft: History of Central America, volume 2', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/58669/pg58669-images.html' },
   ],
 }
 
@@ -807,6 +808,7 @@ const underIce: Entry = {
     { title: 'A tuya in Togiak Valley, southwest Alaska', publisher: 'Journal of Research of the United States Geological Survey', url: 'https://www.usgs.gov/publications/a-tuya-togiak-valley-southwest-alaska' },
     { title: 'Tuya Mountains Park', publisher: 'BC Parks', url: 'https://bcparks.ca/tuya-mountains-park/' },
     { title: 'Herðubreið', publisher: 'SummitPost', url: 'https://www.summitpost.org/her-ubrei/152981' },
+    { title: 'Guide to Herðubreið', publisher: 'Perlan, Reykjavík', url: 'https://perlan.is/articles/herdubreid-iceland' },
     { title: 'Propagation style controls lava–snow interactions', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/ncomms6666' },
   ],
 }
