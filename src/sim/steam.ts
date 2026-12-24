@@ -3,6 +3,7 @@
  * the steam that rises from it. The stick beside it is in hearth.ts.
  */
 import type { Ray, Vector3 } from 'three'
+import { capped } from './checks'
 import type { Settings } from './settings'
 import type { Simulation } from './dynamics'
 import { PIT, type Hearth } from './hearth'
@@ -109,11 +110,12 @@ export class Quench implements SavedPart<typeof initial> {
   }
 
   copy(from: Quench) {
-    this.restore(from.snapshot())
+    const { wet, out, steam, age } = from
+    Object.assign(this, { wet, out, steam, age })
   }
 
   snapshot() {
-    return { wet: this.wet, out: this.out, steam: this.steam, age: this.age }
+    return { wet: this.wet, out: this.out, steam: this.steam, age: capped(this.age) }
   }
 
   read(value: unknown) {

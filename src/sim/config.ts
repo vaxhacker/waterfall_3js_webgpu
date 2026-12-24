@@ -352,11 +352,9 @@ function changes(settings: Settings, keys: (keyof Settings)[], original: Readonl
   return { $mix: 1, ...returnPower(values, settings), ...values }
 }
 
-const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
 function saveValue(this: object, key: string, value: unknown) {
-  if (clocks.has(key) && typeof value === 'number') return capped(value)
   if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
   const clock = value as Settings['lfoClock']
   return { ...clock, time: capped(clock.time), cycles: clock.cycles.map(wound), triggers: clock.triggers.map(capped) }
@@ -369,6 +367,7 @@ export function sceneJSON(
   index: number,
   crossfader?: CrossfaderState,
 ) {
+  const dive = camera.dive.snapshot()
   return JSON.stringify({
     version: 1,
     crossfader,
@@ -380,9 +379,9 @@ export function sceneJSON(
       pitch: camera.pitch,
       radius: camera.radius,
       auto: camera.auto,
-      clock: camera.clock,
-      arrival: camera.arrival,
-      dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
+      clock: capped(camera.clock),
+      arrival: capped(camera.arrival),
+      dive: settings.diveEnabled ? { ...dive, age: capped(dive.age) } : undefined,
     },
     physics: sim.snapshot(settings),
   }, saveValue)

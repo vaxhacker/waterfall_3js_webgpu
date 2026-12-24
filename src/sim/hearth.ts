@@ -4,7 +4,7 @@
  */
 import { Vector3 } from 'three'
 import type { Body } from './bodies'
-import { flag, number, record, xyz } from './checks'
+import { capped, flag, number, record, xyz } from './checks'
 import type { Settings } from './settings'
 import type { SavedPart } from './state-part'
 
@@ -62,14 +62,14 @@ export class Hearth implements SavedPart<SavedStick> {
       state: this.state,
       tip: this.tip.toArray(),
       velocity: this.velocity.toArray(),
-      age: this.wood.age || undefined,
+      age: capped(this.wood.age) || undefined,
       overBrink: this.wood.overBrink,
       remaining: this.remaining,
       destination: this.destination,
       steamAt: this.steamAt.toArray(),
       heat: this.heat,
       steam: this.steam,
-      steamAge: this.steamAge,
+      steamAge: capped(this.steamAge),
       wet: this.wet,
     }
   }

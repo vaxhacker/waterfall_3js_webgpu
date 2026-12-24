@@ -4,7 +4,7 @@
  */
 import type { Vector3 } from 'three'
 import { checker, type CheckerDrive } from './checker'
-import { count, flag, number, record, xyz } from './checks'
+import { capped, count, flag, number, record, xyz } from './checks'
 import { duckDensity } from './duck'
 import type { Settings } from './settings'
 import { skipControls } from './skipping'
@@ -58,7 +58,12 @@ export const copyBody = (b: Body): Body => ({
 })
 
 /** What a file holds of it. */
-export const savedBody = (b: Body) => ({ ...b, p: b.p.toArray(), v: b.v.toArray() })
+export const savedBody = (b: Body) => ({
+  ...b,
+  p: b.p.toArray(),
+  v: b.v.toArray(),
+  age: capped(b.age),
+})
 
 /** Check everything in the water of a file. */
 export function readBodies(value: unknown, s: Settings) {

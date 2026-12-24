@@ -3,6 +3,7 @@
  * that comes off when water hits it.
  */
 import { Vector3, type Ray } from 'three'
+import { capped } from './checks'
 import { barrelPositions } from './foundry'
 import type { Settings } from './settings'
 import type { SavedPart } from './state-part'
@@ -74,13 +75,16 @@ export class DrumFires implements SavedPart<SavedDrums> {
     this.mouths = []
   }
   copy(from: DrumFires) {
-    this.restore(from.snapshot())
+    this.restore({ heat: Array.from(from.heat), vapor: from.rising() })
   }
   snapshot() {
     return {
       heat: Array.from(this.heat),
-      vapor: this.clouds.filter((c) => c.density > 0).map((c) => ({ ...c })),
+      vapor: this.rising().map((cloud) => ({ ...cloud, age: capped(cloud.age) })),
     }
+  }
+  private rising() {
+    return this.clouds.filter((cloud) => cloud.density > 0)
   }
   read(value: unknown) {
     return readDrums(value)
