@@ -92,7 +92,7 @@ interface Foot { ground: Field; skirt: Skirt | undefined; floor: Field; tiles: n
 const dry = .04
 function footOf(tree: ChristmasTree): Foot {
   const air = dry - tree.y, ground = groundOf(tree), skirt = laySkirt(tree, ground, air), floor = floorOf(ground, skirt)
-  return { ground, skirt, floor, tiles: groundTiles(tree, floor, air), gifts: layGifts(tree, floor, air) }
+  return { ground, skirt, floor, tiles: groundTiles(tree, floor, air), gifts: layGifts(tree, { floor, air, stand: standReach(tree) * (skirt ? .6 : 1) }) }
 }
 
 /** The stand: what, and its measures. */
@@ -120,7 +120,7 @@ export const gifts: XmasPart = {
     bow: { vertex: 'xmasBowVS', fragment: 'xmasBowFS', rows: 6 },
     skirt: { vertex: 'xmasSkirtVS', fragment: 'xmasSkirtFS', rows: 10 },
     stand: { vertex: 'xmasStandVS', fragment: 'xmasStandFS', rows: 2 },
-    cap: { vertex: 'xmasCapVS', fragment: 'xmasCapFS', rows: 6 },
+    cap: { vertex: 'xmasGiftCapVS', fragment: 'xmasGiftCapFS', rows: 6 },
     ground: { vertex: 'xmasGroundVS', fragment: 'xmasGroundFS', rows: 10, blend: 'over' },
     shade: { vertex: 'xmasShadeVS', fragment: 'xmasShadeFS', rows: 4, blend: 'over' },
   },

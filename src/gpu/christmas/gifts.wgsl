@@ -21,8 +21,8 @@ fn xmasGiftPaint(which:f32)->vec3f{
   return xmasOwn(XMAS_GIFTS,1u+u32(which)).rgb;
 }
 /** 1 inside of a shape that is `d` away. What gets finer than a pixel turns into its mean. */
-fn xmasInk(d:f32,px:f32)->f32{return sat(.5-d/px);}
-fn xmasFar(px:f32,size:f32)->f32{return smoothstep(.45,1.1,px/size);}
+fn xmasGiftInk(d:f32,px:f32)->f32{return sat(.5-d/px);}
+fn xmasGiftFar(px:f32,size:f32)->f32{return smoothstep(.45,1.1,px/size);}
 
 struct XmasGiftIn { @location(0) at:vec4f, @location(1) up:vec4f, @location(2) side:vec4f, @location(3) size:vec4f, @location(4) paint:vec4f, @location(5) more:vec4f, @builtin(vertex_index) index:u32 }
 struct XmasGiftOut {
@@ -30,7 +30,7 @@ struct XmasGiftOut {
   @location(4) @interpolate(flat) up:vec4f, @location(5) @interpolate(flat) side:vec4f, @location(6) @interpolate(flat) size:vec4f,
   @location(7) @interpolate(flat) paint:vec4f, @location(8) @interpolate(flat) more:vec4f,
 }
-fn xmasPower(x:f32,e:f32)->f32{return sign(x)*pow(abs(x)+1e-6,e);}
+fn xmasGiftPower(x:f32,e:f32)->f32{return sign(x)*pow(abs(x)+1e-6,e);}
 /** A box with round edges, a drum or a soft parcel, from the middle of its
  * underside over its walls to the middle of its top: place and normal. */
 fn xmasGiftFace(index:u32,size:vec3f,shape:f32,columns:u32,edge:f32)->array<vec3f,2>{
@@ -50,10 +50,10 @@ fn xmasGiftFace(index:u32,size:vec3f,shape:f32,columns:u32,edge:f32)->array<vec3
     // Like a cushion, pulled in where the ribbon goes around.
     let c=6.283185*f32(i)/f32(columns);
     let t=(f32(j)/f32(2u*arc+1u)-.5)*3.14159;
-    let flat=vec2f(xmasPower(cos(c),.42),xmasPower(sin(c),.42))*pow(max(cos(t),0.),.5);
+    let flat=vec2f(xmasGiftPower(cos(c),.42),xmasGiftPower(sin(c),.42))*pow(max(cos(t),0.),.5);
     let tie=exp(-pow(flat.x*4.5,2.))+exp(-pow(flat.y*4.5,2.));
-    let y=.5+.5*xmasPower(sin(t),.85)*(1.-.17*sat(tie));
-    let m=vec3f(xmasPower(cos(c),1.4)*size.y/size.x*.5,1.3*xmasPower(sin(t),1.15),xmasPower(sin(c),1.4)*size.y/size.z*.5);
+    let y=.5+.5*xmasGiftPower(sin(t),.85)*(1.-.17*sat(tie));
+    let m=vec3f(xmasGiftPower(cos(c),1.4)*size.y/size.x*.5,1.3*xmasGiftPower(sin(t),1.15),xmasGiftPower(sin(c),1.4)*size.y/size.z*.5);
     return array<vec3f,2>(vec3f(flat.x*size.x,y*size.y,flat.y*size.z),normalize(m+vec3f(0.,1e-3,0.)));
   }
   let round=select(edge,size.x,shape>.5&&shape<1.5);
@@ -75,7 +75,7 @@ fn xmasGiftEdge(size:vec3f)->f32{return clamp(.035*min(size.y,2.*min(size.x,size
   return xmasSunPlace(v.at.xyz+mat3x3f(v.side.xyz,v.up.xyz,cross(v.side.xyz,v.up.xyz))*q[0],u32(v.at.w));
 }
 
-fn xmasStarShape(q:vec2f,r:f32)->f32{
+fn xmasGiftStar(q:vec2f,r:f32)->f32{
   let a=abs(fract(atan2(q.x,q.y)/1.2566371+.5)-.5)*1.2566371;
   let p=length(q)*vec2f(cos(a),sin(a));
   // From a point of the star to the next hollow.
@@ -84,7 +84,7 @@ fn xmasStarShape(q:vec2f,r:f32)->f32{
   let way=normalize(dent-tip);
   return dot(p-tip,vec2f(-way.y,way.x))*-1.;
 }
-fn xmasTreeShape(q:vec2f,r:f32)->f32{
+fn xmasGiftTree(q:vec2f,r:f32)->f32{
   // Three skirts, one above the other, and a short trunk.
   let y=q.y/r;
   let tier=clamp(floor((y+.75)/.55),0.,2.);
@@ -94,20 +94,20 @@ fn xmasTreeShape(q:vec2f,r:f32)->f32{
   return min(body,max(abs(q.x)/r-.11,abs(y+.85)-.13))*r;
 }
 /** How much of the second color (x) and of the third (y) a printed paper shows. */
-fn xmasPrint(uv:vec2f,kind:f32,px:f32,scale:f32)->vec2f{
+fn xmasGiftPrint(uv:vec2f,kind:f32,px:f32,scale:f32)->vec2f{
   if(kind<.5||kind>5.5){return vec2f(0.);}
   if(kind<1.5){ // stripes, a broad one and a fine one
     let d=abs(fract(uv.x/(.052*scale))-.5)*.052*scale;
-    let broad=mix(xmasInk(d-.0085*scale,px),.33,xmasFar(px,.02*scale));
-    let fine=mix(xmasInk(abs(d-.0145*scale)-.0014*scale,px),.11,xmasFar(px,.006*scale));
+    let broad=mix(xmasGiftInk(d-.0085*scale,px),.33,xmasGiftFar(px,.02*scale));
+    let fine=mix(xmasGiftInk(abs(d-.0145*scale)-.0014*scale,px),.11,xmasGiftFar(px,.006*scale));
     return vec2f(broad,fine);
   }
   if(kind>4.5){ // plaid
     let cell=.075*scale;
     let d=abs(fract(uv/cell)-.5)*cell;
-    let band=vec2f(xmasInk(d.x-.013*scale,px),xmasInk(d.y-.013*scale,px));
-    let thin=vec2f(xmasInk(abs(d.x-.026*scale)-.0012*scale,px),xmasInk(abs(d.y-.026*scale)-.0012*scale,px));
-    return vec2f(mix((band.x+band.y)*.5,.35,xmasFar(px,.03*scale)),mix(max(thin.x,thin.y),.1,xmasFar(px,.005*scale)));
+    let band=vec2f(xmasGiftInk(d.x-.013*scale,px),xmasGiftInk(d.y-.013*scale,px));
+    let thin=vec2f(xmasGiftInk(abs(d.x-.026*scale)-.0012*scale,px),xmasGiftInk(abs(d.y-.026*scale)-.0012*scale,px));
+    return vec2f(mix((band.x+band.y)*.5,.35,xmasGiftFar(px,.03*scale)),mix(max(thin.x,thin.y),.1,xmasGiftFar(px,.005*scale)));
   }
   let cell=select(select(.062,.05,kind<3.5),.036,kind<2.5)*scale;
   let g0=uv/cell;
@@ -115,29 +115,29 @@ fn xmasPrint(uv:vec2f,kind:f32,px:f32,scale:f32)->vec2f{
   let g1=vec2f(g0.x+.5*fract(row*.5)*2.,g0.y);
   let own=floor(g1);
   let q=(fract(g1)-.5)*cell;
-  if(kind<2.5){return vec2f(mix(xmasInk(length(q)-.27*cell,px),.23,xmasFar(px,.5*cell)),0.);}
+  if(kind<2.5){return vec2f(mix(xmasGiftInk(length(q)-.27*cell,px),.23,xmasGiftFar(px,.5*cell)),0.);}
   if(kind<3.5){
     let turn=6.28*hash(own.x*7.3+own.y*31.7);
     let size=cell*(.3+.14*hash(own.x*3.1+own.y*17.));
     let s=vec2f(q.x*cos(turn)-q.y*sin(turn),q.x*sin(turn)+q.y*cos(turn));
-    return vec2f(mix(xmasInk(xmasStarShape(s,size),px),.15,xmasFar(px,.6*cell)),0.);
+    return vec2f(mix(xmasGiftInk(xmasGiftStar(s,size),px),.15,xmasGiftFar(px,.6*cell)),0.);
   }
   let other=step(.72,hash(own.x*5.7+own.y*13.3));
-  let tree=mix(xmasInk(xmasTreeShape(q-vec2f(0.,-.02*cell),.36*cell),px),.2,xmasFar(px,.6*cell));
-  return select(vec2f(tree,0.),vec2f(0.,mix(xmasInk(xmasStarShape(q,.3*cell),px),.15,xmasFar(px,.6*cell))),other>.5);
+  let tree=mix(xmasGiftInk(xmasGiftTree(q-vec2f(0.,-.02*cell),.36*cell),px),.2,xmasGiftFar(px,.6*cell));
+  return select(vec2f(tree,0.),vec2f(0.,mix(xmasGiftInk(xmasGiftStar(q,.3*cell),px),.15,xmasGiftFar(px,.6*cell))),other>.5);
 }
 /** Slope of small creases in paper, along both of its directions. */
-fn xmasCrease(uv:vec2f)->vec2f{
+fn xmasGiftCrease(uv:vec2f)->vec2f{
   let h=noise(uv);
   return vec2f(noise(uv+vec2f(.4,0.))-h,noise(uv+vec2f(0.,.4))-h);
 }
 /** Snow that has settled on something of the heap, more of it out from under the tree. */
-fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
+fn xmasGiftSnow(local:vec3f,up:f32,id:u32)->f32{
   let snow=xmas.more.x;
   if(snow<=0.){return 0.;}
   let out=smoothstep(.35,1.05,length(local.xz)/xmas.trees[id].form.x);
   let grain=.5*noise(local.xz*9.+7.)+.3*noise(local.xz*31.)+.2*noise(local.xz*90.);
-  return smoothstep(.0,.26,smoothstep(.45,.95,up)*snow*(.62+.5*out)+grain*.7-.72)*smoothstep(.3,.7,up);
+  return smoothstep(.0,.17,smoothstep(.45,.95,up)*snow*(.62+.5*out)+grain*.7-.76)*smoothstep(.3,.7,up);
 }
 @fragment fn xmasGiftFS(v:XmasGiftOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -190,7 +190,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
   }else{uv=q.xz*1.1;}
   let foil=v.paint.w;
   let kraft=v.paint.x>3.5&&v.paint.x<4.5;
-  let printed=xmasPrint(uv+v.size.w*.37,v.side.w,px,scale)*(1.-lid);
+  let printed=xmasGiftPrint(uv+v.size.w*.37,v.side.w,px,scale)*(1.-lid);
   var paint=mix(mix(xmasGiftPaint(v.paint.x),xmasGiftPaint(v.paint.y),printed.x),xmasGiftPaint(v.paint.z),printed.y);
   if(lid>.5){paint=xmasGiftPaint(v.paint.y);}
   let near=1.-smoothstep(.0015,.006,px);
@@ -198,7 +198,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
   // Paper is never quite flat. It is creased most along the edges and folds.
   let edge=min(min(size.x-abs(q.x),size.z-abs(q.z)),min(q.y,size.y-q.y));
   let soft=step(1.5,shape);
-  let creases=xmasCrease(uv*42.+31.*v.size.w)*(.32+.5*exp(-max(edge,0.)/.02)+2.4*soft)+xmasCrease(uv*11.+13.*v.size.w)*(.5+1.6*soft);
+  let creases=xmasGiftCrease(uv*42.+31.*v.size.w)*(.32+.5*exp(-max(edge,0.)/.02)+2.4*soft)+xmasGiftCrease(uv*11.+13.*v.size.w)*(.5+1.6*soft);
   let crumple=creases*mix(.55,1.05,foil)*mix(.45,1.,near)*(1.-lid);
   n=normalize(n+lean*select(1.,.6,foil>.5)+vec3f(crumple.x,0.,crumple.y)*wall.y+vec3f(crumple.x,crumple.y,0.)*wall.z+vec3f(0.,crumple.y,crumple.x)*wall.x);
   var m=xmasPlain(paint,n);
@@ -215,7 +215,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
     if(wall.x<.75){d=abs(q.x-off*size.x)-half;}
     if(band<1.5||band>2.5){if(wall.z<.75){d=min(d,abs(q.z-.6*off*size.z)-half);}}
     if(twine){d=min(d,min(select(1.,abs(q.x-off*size.x-.007)-half,wall.x<.75),select(1.,abs(q.z-.6*off*size.z-.007)-half,wall.z<.75)));}
-    let on=xmasInk(d,max(px,.0006))*select(1.,min(1.,half/px*1.6),twine);
+    let on=xmasGiftInk(d,max(px,.0006))*select(1.,min(1.,half/px*1.6),twine);
     dent=max(dent*(1.-on),.5*(1.-on)*exp(-max(d,0.)/max(.0035,.8*px))*min(1.,.006/px));
     let rib=cos(d*2600.)*.1*(1.-smoothstep(.0003,.0009,px));
     let color=select(xmasGiftPaint(v.paint.z),vec3f(.62,.46,.27),twine);
@@ -230,7 +230,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
   // Less light gets in near the ground, on sides that look at the trunk, and deep under the boughs.
   let out=length(v.local.xz)/xmas.trees[id].form.x;
   m.open=mix(.5,1.,smoothstep(0.,.45,q.y/max(.1,size.y)))*mix(.55,1.,smoothstep(.2,1.,out))*(.8+.2*dot(m.n.xz,normalize(v.local.xz+1e-4)));
-  let snow=xmasDusting(v.local,m.n.y,id);
+  let snow=xmasGiftSnow(v.local,m.n.y,id);
   m.paint=mix(m.paint,XMAS_SNOW,snow);
   m.rough=mix(m.rough,.8,snow);
   m.metal*=1.-snow;
@@ -239,7 +239,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
 }
 
 // Snow that has settled as a cushion on a present.
-@vertex fn xmasCapVS(v:XmasGiftIn)->XmasGiftOut{
+@vertex fn xmasGiftCapVS(v:XmasGiftIn)->XmasGiftOut{
   let id=u32(v.at.w);
   let deep=v.size.y*smoothstep(.22,1.,xmas.more.x);
   let size=vec3f(v.size.x,max(deep,.001),v.size.z);
@@ -251,18 +251,18 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
   let p=xmasLie(local,id);
   return XmasGiftOut(select(xmasLain(p),vec4f(0.,0.,-1.,1.),deep<.002),p,local,q[0],q[1],v.up,v.side,vec4f(size,v.size.w),v.paint,vec4f(v.more.yzw,v.at.w));
 }
-fn xmasSnowMatter(local:vec3f,n:vec3f,px:f32)->XmasMatter{
-  let soft=xmasCrease(local.xz*19.)*.9+xmasCrease(local.xz*90.)*.35*(1.-smoothstep(.002,.008,px));
+fn xmasGroundSnow(local:vec3f,n:vec3f,px:f32)->XmasMatter{
+  let soft=xmasGiftCrease(local.xz*19.)*.9+xmasGiftCrease(local.xz*90.)*.35*(1.-smoothstep(.002,.008,px));
   var m=xmasPlain(XMAS_SNOW,normalize(n+vec3f(soft.x,0.,soft.y)));
   m.rough=.75;
   m.coat=.12;
   m.thin=.25;
   return m;
 }
-@fragment fn xmasCapFS(v:XmasGiftOut)->ZonePixel{
+@fragment fn xmasGiftCapFS(v:XmasGiftOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
   let n=mat3x3f(v.side.xyz,v.up.xyz,cross(v.side.xyz,v.up.xyz))*normalize(v.n);
-  var m=xmasSnowMatter(v.local,n,xmasPixelSize(v.p));
+  var m=xmasGroundSnow(v.local,n,xmasPixelSize(v.p));
   m.open=.75+.25*sat(n.y);
   return xmasPixel(m,v.p,v.local,u32(v.more.w),41.,v.pos);
 }
@@ -357,7 +357,7 @@ fn xmasRibbonLine(t:f32,kind:f32,form:vec4f,more:vec4f)->vec4f{
     // Deep in the bow it is dark.
     m.open=mix(.4,1.,smoothstep(.02,.4,min(v.uv.x,select(1.,1.-v.uv.x,kind<.5))));
   }
-  let snow=xmasDusting(v.local,n.y,v.id)*.8;
+  let snow=xmasGiftSnow(v.local,n.y,v.id)*.8;
   m.paint=mix(m.paint,XMAS_SNOW,snow);
   m.coat*=1.-snow;
   m.metal*=1.-snow;
@@ -370,33 +370,38 @@ struct XmasSkirtIn {
   @location(8) place:vec4f, @location(9) loose:vec4f, @builtin(vertex_index) index:u32,
 }
 struct XmasSkirtOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) uv:vec4f, @location(4) @interpolate(flat) id:u32 }
-fn xmasSmooth(t:f32)->vec4f{
+fn xmasSkirtBlend(t:f32)->vec4f{
   let s=t*t;
   let c=s*t;
   return .5*vec4f(-c+2.*s-t,3.*c-5.*s+2.,-3.*c+4.*s+t,c-s);
 }
 const XMAS_SKIRT=vec2f(48.,10.);
-fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec3f{
-  let w=xmasSmooth(t.x);
+/** A point of the cloth, and how high it is in its folds, from -1 to 1. */
+fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec4f{
+  let w=xmasSkirtBlend(t.x);
   let q=mat4x2f(
     mat4x2f(v.a.xy,v.a.zw,v.b.xy,v.b.zw)*w,mat4x2f(v.c.xy,v.c.zw,v.d.xy,v.d.zw)*w,
-    mat4x2f(v.e.xy,v.e.zw,v.f.xy,v.f.zw)*w,mat4x2f(v.h.xy,v.h.zw,v.i.xy,v.i.zw)*w)*xmasSmooth(t.y);
+    mat4x2f(v.e.xy,v.e.zw,v.f.xy,v.f.zw)*w,mat4x2f(v.h.xy,v.h.zw,v.i.xy,v.i.zw)*w)*xmasSkirtBlend(t.y);
   let a=(v.place.x+t.x)/XMAS_SKIRT.x*6.283185;
   let s=(v.place.y+t.y)/XMAS_SKIRT.y;
   let own=xmas.trees[u32(v.place.z)].form.z*40.;
   let free=mix(mix(v.loose.x,v.loose.y,t.x),mix(v.loose.z,v.loose.w,t.x),t.y);
-  let fold=sin(a*13.+1.7*sin(a*4.+own)+own)*.65+.35*sin(a*22.+2.*sin(a*3.-own));
-  let tall=.026*v.place.w*pow(s,1.7)*free;
+  // Broad folds that open toward the edge, and small gathers around the trunk.
+  let broad=sin(a*11.+1.7*sin(a*4.+own)+own)*.62+.38*sin(a*19.+2.2*sin(a*3.-own)+3.*s);
+  let small=sin(a*31.+1.4*sin(a*5.+own));
+  let fold=mix(small,broad,smoothstep(.12,.45,s))*mix(.35,1.,free);
+  let tall=v.place.w*(.036*pow(s,1.4)*free+.008*smoothstep(0.,.08,s)*(1.-smoothstep(.2,.55,s)));
   let r=q.x+tall*.45*fold;
-  return vec3f(r*cos(a),q.y+tall*(.85+fold),r*sin(a));
+  return vec4f(r*cos(a),q.y+tall*(.8+fold),r*sin(a),fold*smoothstep(0.,.1,s));
 }
 @vertex fn xmasSkirtVS(v:XmasSkirtIn)->XmasSkirtOut{
   let id=u32(v.place.z);
   let t=vec2f(f32(v.index%5u),f32(v.index/5u))/4.;
-  let local=xmasSkirtPoint(v,t);
-  let n=normalize(cross(xmasSkirtPoint(v,t+vec2f(0.,.08))-local,local-xmasSkirtPoint(v,t+vec2f(.08,0.))));
+  let here=xmasSkirtPoint(v,t);
+  let local=here.xyz;
+  let n=normalize(cross(xmasSkirtPoint(v,t+vec2f(0.,.08)).xyz-local,local-xmasSkirtPoint(v,t+vec2f(.08,0.)).xyz));
   let p=xmasLie(local,id);
-  return XmasSkirtOut(xmasLain(p),p,local,n,vec4f((v.place.xy+t)/XMAS_SKIRT,v.place.w,0.),id);
+  return XmasSkirtOut(xmasLain(p),p,local,n,vec4f((v.place.xy+t)/XMAS_SKIRT,v.place.w,here.w),id);
 }
 @fragment fn xmasSkirtFS(v:XmasSkirtOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -408,32 +413,38 @@ fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec3f{
   let s=v.uv.y;
   let r=length(v.local.xz);
   let long=s*v.uv.z;
-  let fuzz=xmasCrease(v.local.xz*150.)*(1.-smoothstep(.0015,.006,px));
-  var paint=xmasGiftPaint(own.x);
+  let near=1.-smoothstep(.0015,.006,px);
+  let fuzz=xmasGiftCrease(v.local.xz*150.)*near+xmasGiftCrease(v.local.xz*27.)*.8+xmasGiftCrease(v.local.xz*9.+3.)*1.1;
+  // Velvet is dark where one looks into it, and lighter where the nap was brushed.
+  let nap=.6*noise(v.local.xz*7.+17.)+.4*noise(v.local.xz*23.);
+  let dye=xmasGiftPaint(own.x);
+  var paint=mix(vec3f(dot(dye,vec3f(.3,.59,.11))),dye,.84)*(.36+.44*nap);
   // A row of small trees and stars sewn on, between two seams.
   let many=max(12.,round(6.283*v.uv.z*.8/.17));
   let cell=6.283*.8*v.uv.z/many;
   let at=vec2f((fract(v.uv.x*many)-.5)*cell,.8*v.uv.z-long);
   let star=fract(floor(v.uv.x*many)*.5)>.25;
-  let sewn=select(xmasTreeShape(at,.36*cell),xmasStarShape(at,.33*cell),star);
-  let patch0=mix(xmasInk(sewn,px),.25*step(abs(at.y),.3*cell),xmasFar(px,.2*cell));
+  let sewn=select(xmasGiftTree(at,.36*cell),xmasGiftStar(at,.33*cell),star);
+  let patch0=mix(xmasGiftInk(sewn,px),.25*step(abs(at.y),.3*cell),xmasGiftFar(px,.2*cell));
   let seam=min(abs(long-.8*v.uv.z-.55*cell),abs(long-.8*v.uv.z+.55*cell));
-  let stitch=xmasInk(seam-.0022,px)*smoothstep(.2,.35,abs(fract(v.uv.x*many*6.)-.5))*min(1.,.0044/px);
+  let stitch=xmasGiftInk(seam-.0022,px)*smoothstep(.2,.35,abs(fract(v.uv.x*many*6.)-.5))*min(1.,.0044/px);
   let motif=max(patch0,stitch);
   paint=mix(paint,xmasGiftPaint(own.z),motif);
   let raised=(1.-motif)*exp(-abs(sewn)/max(.004,px))*.3;
   // A plush edge
   let trim=smoothstep(-.6*px,.6*px,long-.925*v.uv.z);
   let tuft=.75+.5*noise(v.local.xz*70.);
-  paint=mix(paint*(1.-raised)*(.92+.16*noise(v.local.xz*240.)),xmasGiftPaint(own.y)*tuft,trim);
+  paint=mix(paint*(1.-raised)*(1.-.22*near+.44*near*noise(v.local.xz*260.)),xmasGiftPaint(own.y)*tuft,trim);
   paint*=1.-.45*exp(-abs(long-.925*v.uv.z)/max(.006,px))*(1.-trim);
   var m=xmasPlain(paint,normalize(n+vec3f(fuzz.x,0.,fuzz.y)*mix(.7,2.2,trim)));
   m.rough=.95;
   m.coat=0.;
   // Felt and velvet shine softly where one looks along them.
-  m.paint*=1.+.9*pow(1.-sat(dot(n,view)),3.);
+  m.paint*=1.+1.5*pow(1.-sat(dot(n,view)),2.5);
+  // Little light gets down between the folds, and under the hem.
+  m.paint*=mix(.38,1.,smoothstep(-1.05,.35,v.uv.w));
   m.open=mix(.45,1.,smoothstep(.15,1.,r/xmas.trees[v.id].form.x));
-  m.paint=mix(m.paint,XMAS_SNOW,xmasDusting(v.local,n.y,v.id));
+  m.paint=mix(m.paint,XMAS_SNOW,xmasGiftSnow(v.local,n.y,v.id));
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
 
@@ -443,7 +454,7 @@ struct XmasStandOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locat
   let id=u32(what.x);
   let a=6.283185*f32(index%9u)/8.;
   let t=f32(index/9u)/8.;
-  let edge=vec2f(xmasPower(cos(a),.4),xmasPower(sin(a),.4));
+  let edge=vec2f(xmasGiftPower(cos(a),.4),xmasGiftPower(sin(a),.4));
   let round=vec2f(cos(a),sin(a));
   let out=vec3f(cos(what.z),0.,sin(what.z));
   let across=vec3f(-out.z,0.,out.x);
@@ -501,7 +512,7 @@ struct XmasGroundOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @loca
   return XmasGroundOut(clip(warp(xmasNudge(p,.065))),p,local,normalize(vec3f(-slope.x,1.,-slope.y)),fract(here)/.9,id);
 }
 /** Fallen needles in cells of a hand's breadth: how much of one covers this place, and its shade. */
-fn xmasFallen(p:vec2f,px:f32)->vec2f{
+fn xmasGroundNeedles(p:vec2f,px:f32)->vec2f{
   let cell=.03;
   let own=floor(p/cell);
   let r=hash(own.x*12.7+own.y*37.3+3.);
@@ -510,7 +521,7 @@ fn xmasFallen(p:vec2f,px:f32)->vec2f{
   let along=vec2f(cos(turn),sin(turn));
   let d=max(abs(dot(q,vec2f(-along.y,along.x)))-.0007,abs(dot(q,along))-.0095);
   let wide=max(px,.0004);
-  return vec2f(xmasInk(d,wide)*min(1.,.0014/px*1.4)*step(.3,r),r);
+  return vec2f(xmasGiftInk(d,wide)*min(1.,.0014/px*1.4)*step(.3,r),r);
 }
 @fragment fn xmasGroundFS(v:XmasGroundOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -526,8 +537,8 @@ fn xmasFallen(p:vec2f,px:f32)->vec2f{
   var tone=0.;
   let thick=cover*(1.-snow)*smoothstep(1.35,.5,r);
   if(px<.006){
-    let one=xmasFallen(v.local.xz,px);
-    let two=xmasFallen(v.local.zx*1.13+5.3,px);
+    let one=xmasGroundNeedles(v.local.xz,px);
+    let two=xmasGroundNeedles(v.local.zx*1.13+5.3,px);
     needles=max(one.x,two.x)*step(1.-thick,.15+.8*noise(v.local.xz*9.));
     tone=select(two.y,one.y,one.x>two.x);
   }
@@ -536,7 +547,7 @@ fn xmasFallen(p:vec2f,px:f32)->vec2f{
   let laid=snow+(1.-snow)*needles;
   let a=1.-(1.-laid)*(1.-dark);
   if(a<.004){discard;}
-  var m=xmasSnowMatter(v.local,v.n,px);
+  var m=xmasGroundSnow(v.local,v.n,px);
   m.paint*=mix(.72,1.,smoothstep(0.,.22,deep));
   m.paint=mix(m.paint,mix(vec3f(.035,.07,.02),vec3f(.2,.1,.035),tone),needles*(1.-snow)/max(laid,.001));
   m.open=mix(.6,1.,smoothstep(.2,1.,r));

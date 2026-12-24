@@ -66,10 +66,10 @@ interface Habit {
   spread: number; side: number; tilt: number; hang: number
 }
 export const habits: Readonly<Record<XmasKind, Habit>> = {
-  'Nordmann fir': { wide: .3, belly: .8, rise: .42, drop: .78, lift: .16, reach: 1.35, whorls: 9.4, ring: 7, spread: .92, side: .62, tilt: -.2, hang: .02 },
-  'Norway spruce': { wide: .285, belly: .92, rise: .34, drop: .84, lift: .28, reach: 1.3, whorls: 10.6, ring: 7, spread: .86, side: .52, tilt: -.3, hang: .45 },
-  'Blue spruce': { wide: .29, belly: .86, rise: .6, drop: .62, lift: .08, reach: 1.5, whorls: 10, ring: 7, spread: .8, side: .54, tilt: .06, hang: -.16 },
-  'Slender fir': { wide: .19, belly: .84, rise: .3, drop: 1.05, lift: .3, reach: 1.2, whorls: 13, ring: 6, spread: .8, side: .56, tilt: -.25, hang: .14 },
+  'Nordmann fir': { wide: .3, belly: .7, rise: .42, drop: .78, lift: .16, reach: 1.35, whorls: 9.4, ring: 7, spread: .92, side: .62, tilt: -.2, hang: .02 },
+  'Norway spruce': { wide: .285, belly: .8, rise: .34, drop: .84, lift: .28, reach: 1.3, whorls: 10.6, ring: 7, spread: .86, side: .52, tilt: -.3, hang: .45 },
+  'Blue spruce': { wide: .29, belly: .75, rise: .6, drop: .62, lift: .08, reach: 1.5, whorls: 10, ring: 7, spread: .8, side: .54, tilt: .06, hang: -.16 },
+  'Slender fir': { wide: .19, belly: .74, rise: .3, drop: 1.05, lift: .3, reach: 1.2, whorls: 13, ring: 6, spread: .8, side: .56, tilt: -.25, hang: .14 },
 }
 
 /** Radius of the outline at a height from 0 at the foot to 1 at the tip, against its widest. */
@@ -79,7 +79,7 @@ export function outline(kind: XmasKind, h: number) {
 }
 
 /** The topmost whorl. From there the leader goes on alone to the tip. */
-const crown = .9
+const crown = .925
 /** The boughs of a tree, from the ground up. Whorls of strong ones stand a year's
  * growth apart, and weaker ones fill the trunk between them. */
 export function growBoughs(kind: XmasKind, height: number, width: number, seed: number, skirt: number): Bough[] {
@@ -92,7 +92,7 @@ export function growBoughs(kind: XmasKind, height: number, width: number, seed: 
     // The uppermost boughs are the youngest: they still reach for the light.
     const tier = Math.min(1, Math.max(0, (up - low) / (crown - low))), young = tier ** 2.2
     const slope = rise + (reach - rise) * young + .22 * (roll() - .5), pull = drop * (1 - .72 * young) * (.8 + .4 * roll()), turned = lift * (1 - .5 * young)
-    const uneven = share * (1 - .3 * tier ** 6) * (1 + .07 * Math.sin(azimuth - fuller) + .06 * Math.sin(2 * azimuth + wave + 7 * up))
+    const uneven = share * (1 - .2 * tier ** 8) * (1 + .07 * Math.sin(azimuth - fuller) + .06 * Math.sin(2 * azimuth + wave + 7 * up))
     // It is as long as the outline is wide where its tip ends up, and stays off the ground.
     let length = 0, weight = pull
     for (let i = 0; i < 5; i++) {
@@ -105,10 +105,10 @@ export function growBoughs(kind: XmasKind, height: number, width: number, seed: 
     const up = heightOf(year), many = Math.max(4, Math.round(ring * (1 - .38 * up))), turn = 2.39996 * year + .6 * roll()
     for (let i = 0; i < many; i++) grow(up + .012 * (roll() - .5), turn + 2 * Math.PI * (i + .4 * (roll() - .5)) / many, 1.13 + .22 * roll())
     if (year === years) break
-    const next = heightOf(year + 1), between = Math.round(1.7 * many)
+    const next = heightOf(year + 1), between = Math.round(2.6 * many)
     for (let i = 0; i < between; i++) {
       const part = (i * .618034 + .2 * roll()) % 1
-      grow(up + (next - up) * (.14 + .74 * part), turn + 2 * Math.PI * (i + .5 + .6 * (roll() - .5)) / between, .76 + .4 * roll())
+      grow(up + (next - up) * (.14 + .74 * part), turn + 2 * Math.PI * (i + .5 + .6 * (roll() - .5)) / between, .66 + .5 * roll())
     }
   }
   return boughs
@@ -131,7 +131,7 @@ export interface Twig {
   /** Meters, and how far its end hangs, in lengths. */
   length: number
   hang: number
-  /** 0 to 1, its own. Open trees keep only the low ones, down to a half. */
+  /** 0 to 1, its own. Open trees keep only the low ones, down to a third. */
   dice: number
 }
 /** A point on a twig, from 0 at the bough to 1 at the tip. */
@@ -250,7 +250,7 @@ const placesOf = once((tree) => {
     const roll = dice(bough.seed * .7 + .1)
     add(bough, boughPoint(bough, 1 - .4 * year / bough.length), roll())
   }
-  for (const twig of twigsOf(tree)) if (twig.dice < .5 && twig.length > year) {
+  for (const twig of twigsOf(tree)) if (twig.dice < .3 && twig.length > year) {
     const own = (twig.dice * 37.7) % 1
     add(twig.bough, twigPoint(twig, 1 - (.3 + .5 * own) * year / twig.length), own)
   }
