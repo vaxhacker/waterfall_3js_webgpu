@@ -38,6 +38,7 @@ import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
 import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
 import { deer, deerChoices, type DeerKind } from './deer'
+import { redwoodChoices, redwoods, type RedwoodKind, type RedwoodLog, type RedwoodPlace } from './redwoods'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -1070,6 +1071,7 @@ export const controls = {
   ...lakeCliff.controls,
   ...waterStain.controls,
   ...iceCone.controls,
+  ...redwoods.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1133,6 +1135,9 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     mossKind: MossKind
     lichenKind: LichenKind
     deerKind: DeerKind
+    redwoodKind: RedwoodKind
+    redwoodPlace: RedwoodPlace
+    redwoodLog: RedwoodLog
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1307,6 +1312,8 @@ export const defaults: Settings = {
   ...lakeCliff.defaults,
   ...waterStain.defaults,
   ...iceCone.defaults,
+  ...redwoods.defaults,
+  ...redwoodChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

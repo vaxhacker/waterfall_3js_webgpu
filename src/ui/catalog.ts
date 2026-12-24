@@ -21,6 +21,7 @@ import { surgeKinds, surgeShape } from '../sim/surge-kinds'
 import { palmDefaults, palmKinds, palmPlaces } from '../sim/palms'
 import { lichenKinds, mossDefaults, mossKinds } from '../sim/moss'
 import { deer, deerChoices, deerKinds } from '../sim/deer'
+import { redwoodChoices, redwoodKinds, redwoodLogs, redwoodPlaces, redwoods } from '../sim/redwoods'
 import {
   themes,
   planetTypes,
@@ -105,6 +106,9 @@ export const choices = {
   mossKind: ['Kind of moss', mossKinds],
   lichenKind: ['Kind of lichen', lichenKinds],
   deerKind: ['Kind of deer', deerKinds],
+  redwoodKind: ['Kind of redwood', redwoodKinds],
+  redwoodPlace: ['Where they stand', redwoodPlaces],
+  redwoodLog: ['Fallen log', redwoodLogs],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -338,6 +342,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
     key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
   ])),
+  ...Object.fromEntries([...Object.keys(redwoodChoices), ...Object.keys(redwoods.controls)].map(key => [
+    key, 'giant redwood sequoia trees forest grove trunk bark',
+  ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
@@ -476,6 +483,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   mossKind: ['moss', 'cushion moss', 'peat moss'],
   lichenKind: ['lichen', 'beard lichen', 'old man\'s beard'],
   deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
+  redwoods: ['redwood', 'sequoia', 'giant redwood', 'giant sequoia', 'big trees'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

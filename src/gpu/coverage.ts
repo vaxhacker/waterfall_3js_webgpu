@@ -68,6 +68,20 @@ export class CoveragePipelines {
     this.queued.add(done)
     this.needed?.add(done)
   }
+  /** Begin many compilations, each when the browser has read the shader of the one before. It reads
+   * them on the thread that also shows the frames, so all at once would hold up the picture. */
+  spread(starts: readonly (() => Promise<unknown> | undefined)[]) {
+    const job = (async () => {
+      const begun: (Promise<unknown> | undefined)[] = []
+      for (const start of starts) {
+        begun.push(start())
+        await this.device.queue.onSubmittedWorkDone()
+      }
+      await Promise.allSettled(begun)
+    })()
+    this.queue(job)
+    return job
+  }
   /** Give the hints of one scene. Resolves when all it needs has compiled,
    * including what another scene's hints began. A pipeline that failed is
    * built when it is drawn. Phones compile one at a time and would first
@@ -103,6 +117,8 @@ export class CoveragePipelines {
       this.spare = undefined
     }
   }
+  /** Whether hints are for a scene that nobody has asked for yet. */
+  get ahead() { return this.spare !== undefined }
   /** Start a missing effect. Looking ahead starts each only once, and one at a time. */
   begin<T>(key: string, start: () => Promise<T> | undefined) {
     if (this.spare !== undefined && (!this.spare || this.begun.has(key))) return

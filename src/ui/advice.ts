@@ -38,6 +38,7 @@ import { palmDials } from '../sim/palms'
 import { mossDials } from '../sim/moss'
 import { deer } from '../sim/deer'
 import { placedDeerAdvice } from '../sim/placed-deer'
+import { redwoods } from '../sim/redwoods'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -179,6 +180,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...deer.advice,
   ...placedDeerAdvice,
   deerKind: 'Choose white-tailed deer, red deer with their heavy stags, or spotted fallow deer.',
+  ...redwoods.advice,
+  redwoodKind: 'Choose coast redwoods, tall and slender in the fog, or giant sequoias, broad cinnamon columns with rounded crowns.',
+  redwoodPlace: 'Choose where the trees stand: around the picture, in rows down both banks, or fading into the fog behind the falls.',
+  redwoodLog: 'Lay a fallen giant in the pool, or across the gorge above the falls.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

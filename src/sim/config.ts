@@ -43,6 +43,7 @@ import { readPattern } from './surge-pattern'
 import { palmKinds, palmPlaces } from './palms'
 import { lichenKinds, mossKinds } from './moss'
 import { deerKinds } from './deer'
+import { redwoodKinds, redwoodLogs, redwoodPlaces } from './redwoods'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -130,6 +131,9 @@ const choices = {
   mossKind: mossKinds,
   lichenKind: lichenKinds,
   deerKind: deerKinds,
+  redwoodKind: redwoodKinds,
+  redwoodPlace: redwoodPlaces,
+  redwoodLog: redwoodLogs,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
