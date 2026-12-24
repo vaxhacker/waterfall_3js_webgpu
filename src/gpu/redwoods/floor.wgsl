@@ -834,7 +834,7 @@ struct RedYoungCut { @builtin(position) pos:vec4f, @location(0) uv:vec3f }
 // Far away a branch is a haze of needles. It keeps its cover when less is asked of each spot.
 fn redNeedles(uv:vec2f)->f32{
   let texels=max(length(dpdx(uv)),length(dpdy(uv)))*f32(textureDimensions(redFloor).y);
-  return mix(.42,.17,saturate(.42*log2(max(1.,texels))));
+  return mix(.42,.25,saturate(.36*log2(max(1.,texels))));
 }
 @fragment fn redYoungGap(v:RedYoungCut){
   let leaf=textureSample(redFloor,redSampler,v.uv.xy,1);
