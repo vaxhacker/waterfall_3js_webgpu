@@ -259,7 +259,7 @@ test('grouped Contents partitions all articles, preserving the author and region
   const ordered = groups.flatMap(group => group.articles)
   assert.equal(ordered.length, entries.length)
   assert.deepEqual(new Set(ordered), new Set(entries))
-  assert.deepEqual(groups.map(group => group.title), [subjects.water.title, subjects.rock.title, ...Object.values(regions)])
+  assert.deepEqual(groups.map(group => group.title), [...topics.filter(id => id !== 'falls').map(id => subjects[id].title), ...Object.values(regions)])
   assert.equal(ordered[0].id, 'falling')
   assert.deepEqual(contents('', '', '', 'alphabetical')[0].articles, entries)
   for (const scope of [...topics, ...places]) {
