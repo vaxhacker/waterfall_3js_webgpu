@@ -264,7 +264,11 @@ test('clean water carries nothing of the stain, and a stained scene compiles its
     assert.equal(scene.frame().water, water)
     const passes = scene.built.filter(({ vertex, fragment }) => fragment?.entryPoint === 'poolFS' || vertex?.entryPoint === 'fallsVS')
     assert.ok(passes.length > 0 || !stained, JSON.stringify(patch))
-    for (const { label, fragment } of passes) assert.equal(fragment.constants.stainedWater, stained, `${JSON.stringify(patch)} ${label}`)
+    for (const { label, vertex, fragment } of passes) {
+      assert.equal(fragment.constants.stainedWater ?? 0, stained, `${JSON.stringify(patch)} ${label}`)
+      assert.equal(/if\(stained\w*\(\)\)\{/.test(fragment.module.code), !!stained, label)
+      assert.equal(vertex.module, fragment.module)
+    }
     assert.deepEqual(scene.late, [])
     scene.end()
   }

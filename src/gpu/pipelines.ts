@@ -25,7 +25,7 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
-import { ShaderSource } from './shader-source'
+import { ShaderSource, stainedModule } from './shader-source'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
@@ -345,7 +345,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     } = {},
   ): GPURenderPipelineDescriptor {
     const frame = source === grade ? postFrame : fs === 'captureSky' || fs === 'filterSky' ? skyFrame : globals
-    const module = source.module(vs, fs)
+    const module = opts.clean ? source.clean(vs, fs) : source.module(vs, fs)
     return {
       label: fs,
       layout: layout(frame, opts.extra),
@@ -361,7 +361,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           ...(opts.drawing ? { drawing: 1 } : {}),
           ...(opts.flooding ? { flooding: 1 } : {}),
           ...(opts.falls === undefined ? {} : fallsWithout[opts.falls]),
-          ...(opts.clean ? { stainedWater: 0 } : {}),
         },
         targets: [
           {
@@ -646,7 +645,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   const stainedSpec = (pass: StainedPass) => (): GPURenderPipelineDescriptor => {
     const { fragment, ...spec } = pass === 'curtain' || pass === 'pool' ? core[pass] : effects[pass]()
-    return { ...spec, label: `${spec.label} stained`, ...(fragment ? { fragment: { ...fragment, constants: { ...fragment.constants, stainedWater: 1 } } } : {}) }
+    const module = stainedModule(spec.vertex.module)
+    return { ...spec, label: `${spec.label} stained`, vertex: { ...spec.vertex, module },
+      ...(fragment ? { fragment: { ...fragment, module, constants: { ...fragment.constants, stainedWater: 1 } } } : {}) }
   }
   const stained = (pass: StainedPass) => optional(`stained ${pass}`, stainedSpec(pass))
   const library = {
