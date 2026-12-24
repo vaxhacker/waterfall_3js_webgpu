@@ -389,8 +389,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     // Swapping A/B labels reverses the dial, but leaves the actual voices
     // and their room tails untouched.
     const flipped = (mix.side === 'A') === mix.reverse
-    const from = mix.slot(flipped ? 'B' : 'A').settings
-    const to = mix.slot(flipped ? 'A' : 'B').settings
+    const from = mix.shown(flipped ? 'B' : 'A').settings
+    const to = mix.shown(flipped ? 'A' : 'B').settings
     const progress = flipped ? 1 - mix.position : mix.position
     const p = this.passage
     if (p?.kind === 'ab') {

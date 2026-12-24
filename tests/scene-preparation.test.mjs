@@ -242,13 +242,18 @@ test('rapid selection coalesces in-flight landscape jobs, then releases waits af
     cache.prefetch(rain)
     const same = cache.request({ ...rain, hemp: 40 })
     const stale = cache.request(preset(0))
+    const deck = cache.requestBeside(preset(2), rain)
     const latest = cache.request(preset(1))
     assert.ok(same() && latest())
     assert.equal(stale(), false)
+    assert.ok(deck() && latest(), 'a deck of the Mixer waits for its turn')
     assert.equal(messages.length, 1)
     running.onmessageerror()
     await new Promise(setImmediate)
     assert.ok(!latest() && !same())
+    deck()
+    await new Promise(setImmediate)
+    assert.ok(!deck())
   } finally {
     cache.dispose()
     if (worker === undefined) delete globalThis.Worker

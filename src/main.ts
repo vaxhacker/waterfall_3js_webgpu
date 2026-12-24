@@ -998,11 +998,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.edits.mixCancelled()
     } else {
       this.edits.paused = action === 'cancel'
-      const { active } = mix, hurried = action === 'apply' && mix.hurry()
+      const { active } = mix, { before } = active, hurried = action === 'apply' && mix.hurry()
       if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
       this.resetTrack()
       // The deck that goes on has not been on screen yet, so it opens like any other scene.
-      if (hurried && mix.active !== active) lab.clear()
+      if (hurried && (before || mix.active !== active)) lab.clear()
       if (action === 'cancel') {
         this.loadedScenes.carry(mix.slot('A'), original)
         this.inputScene = original
@@ -1044,13 +1044,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const side = this.mixPicker
     // A deck on screen plays on until the next land and its stone are there.
     // One out of sight changes at once, and the stage waits before it shows it.
-    const waiting = mix.shows(side)
-      ? landscapes.requestBeside(preset(index, mix.active.settings), mix.slot(opposite(side)).settings)
-      : undefined
-    mix.choose(side, index, waiting)
-    if (waiting) refreshMix()
-    else this.showDeck(mix, side)
+    mix.choose(side, index, mix.shows(side))
+    this.askFor(mix)
+    if (!mix.slot(side).waiting) {
+      mix.slot(side).before = undefined
+      this.showDeck(mix, side)
+    } else {
+      refreshMix()
+      this.requestUpdate()
+    }
     this.menu(null)
+  }
+  /** What the chosen scenes still lack, asked again after every edit of them. */
+  private askFor(mix: Crossfader) {
+    for (const side of ['A', 'B'] as const) {
+      const slot = mix.slot(side)
+      if (slot.before) slot.waiting = landscapes.requestBeside(slot.settings, mix.shown(opposite(side)).settings)
+    }
   }
   private showDeck(mix: Crossfader, side: Side) {
     this.limitVolume()
@@ -1146,9 +1156,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // Stopping between two scenes keeps the blend, with what is shared in it.
     const shared = (mix ? blended : this.track.active) && this.fromOthers
     if (mix) {
-      // The side being edited goes on alone.
+      // The side being edited goes on alone, with the scene that plays there.
       const scene: SceneOwner = {}
-      this.loadedScenes.carry(this.sceneOwner, scene)
+      this.loadedScenes.carry(mix.shown(mix.side), scene)
       if (blended) scene.edited = true
       this.inputScene = scene
       this.lab.stage.cancel()
@@ -1224,7 +1234,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     const mix = lab.crossfader
     // As with any other scene, the limit comes from what is playing now.
-    if (mix) Object.assign(mix.active, { shared, edited, token: undefined, next: undefined })
+    if (mix) Object.assign(mix.active, { shared, edited, token: undefined, before: undefined })
     else this.inputScene = { shared, edited }
     this.limitVolume()
     if (mix) {
@@ -1261,7 +1271,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.syncMix()
         return
       }
-      for (const side of mix.arrive()) this.showDeck(mix, side)
+      for (const side of mix.arrive()) {
+        this.askFor(mix)
+        this.showDeck(mix, side)
+      }
       if (
         mix.moving &&
         !this.lab.stage.waitingForPartner &&
@@ -2250,6 +2263,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const before = this.lab.settings
     if (this.lab.crossfader) {
       this.lab.crossfader.edit(settings)
+      this.askFor(this.lab.crossfader)
       this.syncMix(restart ? 'active' : undefined)
       if (!restart) this.lab.follow(before)
     } else {
@@ -2301,6 +2315,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain))
+    // The picture still has the scene before. This one is framed when it comes.
+    if (this.lab.crossfader?.active.before) return
     // The worker builds the new landscape and the page stays awake. The picture
     // holds for a new bank or place, and otherwise follows the hand.
     if (!this.lab.crossfader) {
@@ -3215,7 +3231,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         .preview=${lab.ready ? lab.preview : undefined}
                         @dismiss=${() => this.menu(null)}
                         .index=${this.tourPicker?.scene ??
-                          (lab.crossfader && this.mixPicker ? lab.crossfader.chosen(this.mixPicker) : this.index)}
+                          (lab.crossfader && this.mixPicker ? lab.crossfader.slot(this.mixPicker).index : this.index)}
                         .endpoint=${this.tourPicker ? this.tourPicker.cue + 1 : this.mixPicker}
                         @choose=${(e: CustomEvent<number>) => this.choosePreset(e.detail)}
                         @mix-with=${(e: CustomEvent<number>) => this.openMix(e.detail)}

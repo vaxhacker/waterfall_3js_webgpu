@@ -167,7 +167,7 @@ export class Lab {
   }, (source) => this.chain.keyLevel(source), (id) => this.chain.scene?.trigger(id))
   readonly chain = new Sidechain(
     () => (this.audio.enabled ? this.audio.keyTap : undefined),
-    () => this.crossfader?.active.settings ?? this.settings,
+    () => this.crossfader?.shown(this.crossfader.side).settings ?? this.settings,
     () => this.stage.arrivingSettings,
     this.audio.readTick,
   )
@@ -223,7 +223,10 @@ export class Lab {
       return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
     this.settings = apply(this.settings)
-    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)
+    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) {
+      slot.settings = apply(slot.settings)
+      if (slot.before) slot.before.settings = apply(slot.before.settings)
+    }
   }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
@@ -923,7 +926,7 @@ export class Lab {
     if (!mix.shows(far)) return
     let asked = false, waiting: (() => boolean) | undefined
     return () => {
-      if (!asked) waiting = landscapes.requestBeside(mix.slot(far).settings, mix.active.settings)
+      if (!asked) waiting = landscapes.requestBeside(mix.shown(far).settings, mix.active.settings)
       asked = true
       return !!waiting?.()
     }

@@ -168,7 +168,7 @@ test('a scene chosen in the Mixer comes once its stone is compiled, and its deck
     const { index: before } = mix.slot(side), { time } = lab.sim
     made.choose(side, index)
     made.frames()
-    assert.deepEqual([mix.slot(side).index, mix.chosen(side)], [before, index], name)
+    assert.deepEqual([mix.shown(side).index, mix.slot(side).index], [before, index], name)
     assert.ok(lab.sim.time > time, name)
     await made.finish()
     made.frames()
@@ -192,7 +192,7 @@ test('the newest choice counts, and the fader keeps the place it was moved to me
   assert.deepEqual([mix.slot('B').index, mix.position], [cliff, .8])
   // One that is ready comes at once, and what was on its way stays away.
   made.choose('B', slide)
-  assert.deepEqual([mix.slot('B').index, mix.chosen('B')], [cliff, slide])
+  assert.deepEqual([mix.shown('B').index, mix.slot('B').index], [cliff, slide])
   made.choose('B', snow)
   assert.equal(mix.slot('B').index, snow)
   await made.finish()
@@ -365,6 +365,40 @@ test('an edit made while the picture waits for a scene waits with it', async () 
     made.frames()
     assert.equal(lab.stage.renderer.own.join(), 'lake,objects')
     assert.deepEqual(made.held(), [])
+    made.end()
+  }
+})
+
+test('a mix that ends during the wait goes on with the scene that plays, and with its marks', async () => {
+  const made = await mixing(0), { shell, lab, mix } = made
+  mix.slot('A').shared = true
+  made.choose('A', station)
+  made.frames(1)
+  shell.resetTrack()
+  assert.deepEqual([lab.index, lab.settings.region, shell.sceneOwner.shared], [plain, preset(plain).region, true])
+  made.end()
+})
+
+test('what is turned while a chosen scene is on its way belongs to that scene', async () => {
+  for (const [side, position] of [['A', 0], ['A', .5], ['B', 1]]) {
+    const made = await mixing(position), { shell, lab, mix } = made, name = `${side} at ${position}`
+    made.choose(side, cliff)
+    made.frames(1)
+    assert.equal(shell.editable.region, 'Lake cliff', name)
+    const { radius } = lab.camera
+    shell.change({ detail: { fogOpacity: .77, frameRadius: 31 } })
+    shell.change({ detail: { altar: true } })
+    assert.equal(lab.camera.radius, radius, 'the camera stays with the picture')
+    made.frames(1)
+    assert.notEqual(lab.settings.region, 'Lake cliff')
+    assert.notEqual(lab.settings.fogOpacity, .77)
+    await made.finish()
+    made.frames()
+    const { index, settings, edited } = mix.slot(side)
+    assert.deepEqual([index, settings.fogOpacity, settings.altar, edited, mix.position], [cliff, .77, true, true, position], name)
+    assert.deepEqual([lab.settings.region, lab.stage.renderer.own.join()], ['Lake cliff', 'lake,objects'], name)
+    assert.equal(lab.camera.radius, 31, name)
+    assert.deepEqual(made.held(), [], name)
     made.end()
   }
 })
