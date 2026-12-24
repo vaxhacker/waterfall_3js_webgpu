@@ -516,6 +516,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Reconstruct the local tangent plane before discarding occluded
   // fragments. Reject depth jumps so silhouettes cannot grow a halo.
   let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
+  // Seen from low down a pixel is long and narrow. The lace keeps detail that
+  // still shows across it.
+  let narrow=max(.4*pixel,sqrt(length(dpdx(p))*length(dpdy(p)))*g.sampling.x);
   let dx=dpdx(ground);
   let dy=dpdy(ground);
   let hard=g.checkTone.y>0.;
@@ -887,6 +890,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       white=mix(white,billow*(1.+.19*pocket.y),lift);
       foam=max(foam,sat(opacity*lace));
     }
+    var fine=RaftDetail(1.,.94,0.,0.,0.);
     if(wetFoam>0.&&g.fx.y>0.&&max(foam,deepBubbles)>.001){
       let froth=foamDetail(p,view,n,micro,v.foamVelocity,pixel,1.-moisture,l,coverage,v.roller.x,breaking);
       let near=sat(wetFoam*water);
@@ -900,6 +904,23 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       let rimLight=(skyTint()*.77+.14*lightColor()*l)*froth.rim;
       white=mix(white,shell+rimLight+specular,near);
       foam*=mix(1.,froth.cover,near);
+      fine=froth;
+    }
+    if(wetFoam>0.&&g.fx.y>0.&&!stainedPool()){
+      let supplied=max(max(air*supply,v.foam.x),.16*gathered)*min(1.6,1.18*g.fx.y);
+      let lace=foamLace(p.xz,v.foamVelocity,supplied,narrow);
+      let near=smoothstep(0.,.6,wetFoam)*sat(g.fx.y*6.);
+      // Bubbles too fine to rise turn the water around fresh foam pale.
+      let pale=mix(skyTint(),tint,.5)*(.3+.42*l);
+      color=mix(color,pale,near*lace.milk*sat(1.6*g.bubbleBody.x)*(.5+.4*turbulence)*(1.-.6*fresnel));
+      // The heaps under the jets keep their own lumps and hide the water.
+      let boil=sat(1.5*v.roller.x);
+      let grit=mix(cells,.5+1.3*(churn.x-.5)+.9*(churn.y-.5)+.35*churn.z,boil);
+      let bubbles=mix(1.,.45+.6*fine.scattering,1.-.6*lace.thick);
+      let sparkle=(skyTint()*.77+.14*lightColor()*l)*fine.rim+lightColor()*min(1.3,1.8*fine.gleam);
+      white=mix(white,laceLight(lace,n,l,sat(grit))*bubbles+sparkle,near);
+      let film=lace.cover*mix(mix(1.,fine.cover,.55),1.,lace.thick);
+      foam=mix(foam,max(film,sat(1.6*boil)*foam),near);
     }
   }
   foam=sat((foam+spirals*(.51+.71*turbulence))*(1.-.86*throat));
