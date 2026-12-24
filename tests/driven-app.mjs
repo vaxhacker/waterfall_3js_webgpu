@@ -21,10 +21,12 @@ const entry = `
   export { framingKeys } from './src/sim/framing'
   export { controls, defaults, preset, presets } from './src/sim/settings'
   export { choices, switches } from './src/ui/catalog'
-  export { tours, tourDuration, plainTour } from './src/sim/tours'
+  export { tours, tourDuration, plainTour, withFollow } from './src/sim/tours'
   export { difference } from './src/sim/edit-history'
   export { applyPatch } from './src/sim/recipe'
   export { isBlend } from './src/sim/slides'
+  export { snap } from './src/ui/press-drag'
+  export { agentTools } from './src/webmcp/tools'
 `
 const page = `
   const $clock = { now: 1e6 }, $frames = new Map
@@ -36,6 +38,12 @@ const page = `
   let $frame = 0
   const requestAnimationFrame = f => ($frames.set(++$frame, f), $frame)
   const cancelAnimationFrame = id => $frames.delete(id)
+  let $seed = 1
+  const $random = () => { $seed = ($seed * 48271) % 2147483647; return $seed / 2147483647 }
+  const $stored = new Map
+  const localStorage = { getItem: key => $stored.get(key) ?? null, setItem: (key, text) => void $stored.set(key, String(text)), removeItem: key => void $stored.delete(key) }
+  const $chance = seed => { $seed = seed }
+  const $fresh = seed => { $stored.clear(); $frames.clear(); $chance(seed) }
   const $draw = () => { const due = [...$frames.values()]; $frames.clear(); for (const f of due) f($clock.now) }
   const matchMedia = () => ({ matches: false })
   const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
@@ -43,7 +51,7 @@ const page = `
   const customElements = { define() {} }
   const location = { protocol: 'file:', hash: '' }
   class HTMLElement {} class HTMLButtonElement {} class HTMLSelectElement {} class HTMLInputElement {} class HTMLTextAreaElement {}
-  export { $clock as clock, window as page, $draw as drawFrame }
+  export { $clock as clock, window as page, $draw as drawFrame, $fresh as fresh, $chance as chance }
 `
 const loaded = new Map()
 /** One copy of the app per name, since landscapes and clocks are shared inside it. */
@@ -54,6 +62,8 @@ export async function load(root = process.cwd(), name = '') {
     stdin: { resolveDir: root, contents: entry }, absWorkingDir: root,
     bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', logLevel: 'silent',
     loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+    // Chance is the same in every run and in every copy.
+    define: { 'Math.random': '$random' },
     banner: { js: `/* ${name} */${page}` },
   })
   // From a file, so an error names a line and does not print the whole app.
@@ -67,7 +77,8 @@ export async function load(root = process.cwd(), name = '') {
 
 export const pointer = (type, more = {}) => Object.assign(new Event(type), { pointerId: 1, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse', clientX: 0, clientY: 0, ...more })
 
-export function launch(m, { tour, slow = 0, mouse = true } = {}) {
+export function launch(m, { tour, slow = 0, mouse = true, chance = 1 } = {}) {
+  m.fresh(chance)
   // Landscapes take this many seconds to build. None by default.
   const built = new Map()
   let stopwatch = 0
@@ -109,11 +120,18 @@ export function launch(m, { tour, slow = 0, mouse = true } = {}) {
     get tour() { return shell.tour },
     get track() { return shell.track },
     get coming() { return lab.stage.blend?.target },
-    /** One picture: the tour first, then the water and its clock, then the windows. */
-    frame(dt = 0.05) {
+    /** What the page does before a picture. Glides take their steps here. */
+    tick(dt) {
       stopwatch += dt
       m.clock.now += dt * 1000
       m.drawFrame()
+    },
+    frame(dt = 0.05) {
+      app.tick(dt)
+      app.picture(dt)
+    },
+    /** One picture: the tour first, then the water and its clock, then the windows. */
+    picture(dt) {
       if (lab.waitingForScene?.()) return
       // Older versions have no `replan`.
       if (lab.waitingForScene) lab.stage.replan?.()
@@ -137,8 +155,9 @@ export function launch(m, { tour, slow = 0, mouse = true } = {}) {
       shell.edits.hostUpdated()
     },
     run(seconds, dt = 0.05) { for (let i = 0; i < Math.round(seconds / dt); i++) app.frame(dt) },
+    click() { m.page.dispatchEvent(pointer('pointerdown')); m.page.dispatchEvent(pointer('pointerup', { buttons: 0 })) },
     tune(patch, input = 'mouse') {
-      if (mouse && input === 'mouse') { m.page.dispatchEvent(pointer('pointerdown')); m.page.dispatchEvent(pointer('pointerup', { buttons: 0 })) }
+      if (mouse && input === 'mouse') app.click()
       shell.change({ detail: patch })
       app.update()
     },

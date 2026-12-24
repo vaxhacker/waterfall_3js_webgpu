@@ -1,10 +1,11 @@
-// NEVER RUN YET. Written on 23 December while the processor was kept free for 1.5.
 // Every setting is taken once, spread over every transition and every moment of it.
+// ROUNDS=45 node --test tests/drivers-sweep.test.mjs takes each one at each moment of each transition.
 // The tour must play on, keep what it was given, and have all of its own values again two stops later.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { launch, load, trial } from './driven-app.mjs'
 
+const { ROUNDS = '1', FROM = '0' } = process.env
 const m = await load()
 const { controls, choices, switches, defaults } = m
 const windows = new Set(m.appearanceKeys)
@@ -20,13 +21,13 @@ function other(key, now) {
 }
 const modes = ['Match', 'Cut', 'Fade', 'Bitshift', 'Ring mod', 'Iris', 'Wipe', 'Soft morph', 'Cascade morph']
 // Seconds into a tour whose stops last 1 s with 2 s on either side of the middle.
-const moments = { 'the hold': 0.5, 'the first frame': 1.05, 'just before the middle': 2.95, 'just after the middle': 3.05, 'the last frame': 4.95 }
+const moments = { 'the hold': 0.5, 'the first frame': 1.05, 'just before the middle': 2.9, 'just after the middle': 3.05, 'the last frame': 4.95 }
 
 test('every setting can be taken at any moment of any transition', () => {
   const runs = modes.flatMap((mode) => Object.entries(moments).map(([name, seconds]) => ({ mode, name, seconds })))
   const size = Math.ceil(keys.length / runs.length), wrong = []
-  runs.forEach(({ mode, name, seconds }, i) => {
-    const mine = keys.slice(i * size, (i + 1) * size)
+  for (let round = Number(FROM); round < Number(FROM) + Number(ROUNDS); round++) runs.forEach(({ mode, name, seconds }, i) => {
+    const part = (i + round) % runs.length, mine = keys.slice(part * size, (part + 1) * size)
     const app = launch(m, { tour: trial(m, { mode, hold: 1, out: mode === 'Cut' ? 0 : 2, back: mode === 'Cut' ? 0 : 2 }) })
     app.run(mode === 'Cut' ? Math.min(seconds, 0.5) : seconds)
     const patch = Object.fromEntries(mine.map((key) => [key, other(key, app.base[key])])), { tour, track: { active } } = app

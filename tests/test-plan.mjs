@@ -30,9 +30,9 @@ const long = {
 // These compare processor time with a limit, so nothing may run beside them.
 const timed = ['gist-sharing.test.mjs']
 
-// This one pretends to be a page while it runs. A file that loads beside it
-// would take that for a real one.
-const apart = ['event-log.test.mjs']
+// These pretend to be a page while they run. A file that loads beside one would
+// take that for a real one.
+const apart = ['event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs']
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
 
