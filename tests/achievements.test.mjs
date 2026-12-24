@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/achievements/catalog'
       export { AchievementProgress, progressKey, target } from './src/achievements/progress'
+      export { eventLog } from './src/sim/event-log'
       export { find, row, sorted, tallies } from './src/achievements/search'
       export { lineFor, lines, moodOf } from './src/achievements/foreman'
       export { atRest, idling, showing, speaking, syllables } from './src/ui/foreman-acting'
@@ -189,6 +190,19 @@ test('starting over forgets everything', () => {
 })
 
 const search = (progress, query, category) => m.find(achievements.map((one) => m.row(one, progress)), query, category)
+
+test('the event log names each one as it is unlocked, once, and in the tab that did it', () => {
+  const told = () => m.eventLog.events.filter(({ source }) => source === 'Achievements').map(({ message, detail }) => [message, detail])
+  const { title, task, lore } = item('first-splash')
+  m.eventLog.clear()
+  const a = open(), b = open(a.storage)
+  a.progress.did('splash')
+  a.progress.did('splash')
+  b.progress.receive(progressKey)
+  assert.deepEqual(told(), [[`Unlocked ${title}`, `${task}\n${lore}`]])
+  a.progress.startOver()
+  assert.deepEqual(told().at(-1), ['Started achievements over', ''])
+})
 
 test('search reads titles, tasks and tags, and lore only once it is unlocked', () => {
   const { progress } = open()
