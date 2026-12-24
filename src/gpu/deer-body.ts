@@ -40,7 +40,7 @@ export function bodyForms(animal: Animal): Tube[] {
     { joint: ['pelvis', 'pelvis', 'pelvis', 'loin', 'loin', 'chest', 'chest', 'chest', 'chest'], lay: -1, soft: .05, breath: .5, fur: .014,
       stations: trunk.map(([z, y, wide, above, below]): Station => [0, y, z, wide, above, below]) },
     // At the ring the skin belongs to the skull, as the head's own does. Past it the neck slips under the head's skin.
-    { joint: ['chest', 'neck1', 'neck2', 'neck3', 'head', 'head'], lay: -1, blend: .08, soft: .05, fur: mane, stations: [
+    { joint: ['chest', 'neck1', 'neck2', 'neck3', 'head', 'head'], lay: -1, blend: .08, soft: .05, fur: mane, swept: true, stations: [
       oval(mix(at.chest, at.neck1, .55), [1.02 * neck[0][0], 1.05 * neck[0][1], neck[0][2]]), oval(at.neck1, neck[0]), oval(at.neck2, neck[1]), oval(mix(at.neck2, neckEnd, .55), neck[2]),
       oval(neckEnd, [ring.wide, ring.nape, ring.throat]), oval(beyond, [under * ring.wide, under * ring.nape, under * ring.throat]),
     ] },

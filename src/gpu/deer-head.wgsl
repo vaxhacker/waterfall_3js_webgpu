@@ -15,8 +15,8 @@ struct DeerPose {
   jaw:vec4f, // hinge of the jaw
 }
 // Alone in a studio there is one head and no neck. In a herd, deer.wgsl
-// replaces these three by name: the pose, the choice of the deer, and the fur
-// that the face shares with the neck.
+// replaces by name the pose and the functions whose arguments begin with _:
+// the choice of the deer, and all that the face shares with the neck.
 @group(1) @binding(0) var<uniform> deer:DeerPose;
 fn deerChoose(_id:u32){}
 /** Color and length of the fur at a point of the head, in metres from the atlas. */
@@ -54,6 +54,8 @@ struct DeerPoint {
 }
 /** Where the head meets the neck, its lit color turns into the neck's. */
 fn deerCollar(_v:DeerPoint,_view:vec3f,_pixel:f32,color:vec3f)->vec3f{return color;}
+/** The way the skin under a hair faces the light. */
+fn deerFacing(_id:u32,_p:vec3f,n:vec3f)->vec3f{return n;}
 struct DeerStrand {
   @builtin(position) pos:vec4f,
   @location(0) p:vec3f,
@@ -272,6 +274,8 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   if(v.kind.y==3u&&deerNick(v.local)){discard;}
   let pixel=length(fwidth(v.local))*1000.*g.sampling.x; // millimetres
   let grain=fwidth(v.uv);
+  // The same in metres, measured as on the body.
+  let texel=max(length(dpdx(v.local)),length(dpdy(v.local)))*g.sampling.x;
   deerSunny(v.p);
   let open=v.sky.x;
   let fur=smoothstep(.25,.75,v.sky.y);
@@ -308,7 +312,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
     rough=mix(rough,.4,wet);
     color=deerLight(v.p,n,view,paint*mix(1.,.82,fur),rough,open,.35*fur,thin)+deerGloss(normalize(v.flow),n,view,paint)*mix(.3,.45,wet)*fur*open;
     if(wet>0.){color+=deerShine(n,view,rough,.04,open)*.05*wet;}
-    if(v.kind.y==0u){color=deerCollar(v,view,pixel,color);}
+    if(v.kind.y==0u){color=deerCollar(v,view,texel,color);}
     if(fur<1.){
       // Bare skin: the pebbled, wet nose, the lips and the rims of the lids.
       let nose=select(0.,1.,v.kind.y==1u);
@@ -359,7 +363,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let clear=select(0.,round(8.*smoothstep(.02,.08,height)),v.kind.x==1u);
   // Dark roots and light tips would glitter once a hair is only a few pixels long.
   let crisp=1.-.8*smoothstep(.0003,.0009,grain);
-  return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec2f(t,f32(v.kind.z)/255.+2.*clear));
+  return DeerStrand(clip(at),at,deerFacing(index>>3u,v.p,deerTurn(joint.n)),tangent,look.rgb*mix(1.,mix(.62,1.16,t),crisp),vec2f(t,f32(v.kind.z)/255.+2.*clear));
 }
 @fragment fn deerHairFS(v:DeerStrand)->ZonePixel{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);

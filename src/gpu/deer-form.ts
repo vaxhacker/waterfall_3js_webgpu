@@ -33,13 +33,17 @@ export interface Tube {
   soft?: number
   /** How far the skin rises with a breath, 0 to 1. */
   breath?: number
+  /** For a thick tube that bends and tapers: the ovals are swept along it, each
+   * point belongs to one piece. Otherwise the round end of each piece stands out
+   * over the thinner next one, and the pieces overlap on the inside of a bend. */
+  swept?: boolean
 }
 
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const spline = (a: number, b: number, c: number, d: number, t: number) =>
   b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
 
-const stride = 24
+const stride = 31
 interface Limb { tube: Tube; first: number; last: number; joints: readonly number[]; blend: number; soft: number }
 
 /** The distance to a body made of tubes, and what the skin there belongs to. */
@@ -62,7 +66,12 @@ export class Form {
           return k < 3 ? v : Math.max(.0005, v)
         })
       }
-      const steps = n * (n > 1 ? smooth : 1)
+      const steps = n * (n > 1 ? smooth * (tube.swept ? 2 : 1) : 1)
+      // The plane that two pieces share stands across the tube where they meet.
+      const across = (i: number) => {
+        const a = at(Math.max(0, i - 1) * n / steps), b = at(Math.min(steps, i + 1) * n / steps), d = [0, 1, 2].map((k) => b[k]! - a[k]!), l = Math.hypot(...d) || 1e-6
+        return d.map((v) => v / l)
+      }
       for (let i = 0; i < steps; i++) {
         const a = at(i * n / steps), b = at((i + 1) * n / steps)
         const d = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], length = Math.hypot(...d) || 1e-6
@@ -72,7 +81,8 @@ export class Form {
         const side = x.map((v) => v / l) as unknown as Point3
         const up = [t[1] * side[2] - t[2] * side[1], t[2] * side[0] - t[0] * side[2], t[0] * side[1] - t[1] * side[0]]
         rows.push(a[0]!, a[1]!, a[2]!, d[0]!, d[1]!, d[2]!, ...side, ...up, ...t,
-          a[3]!, a[4]!, a[5]!, b[3]!, b[4]!, b[5]!, i * n / steps, (i + 1) * n / steps, 1 / (length * length))
+          a[3]!, a[4]!, a[5]!, b[3]!, b[4]!, b[5]!, i * n / steps, (i + 1) * n / steps, 1 / (length * length),
+          tube.swept ? 1 + (i === 0 ? 1 : 0) + (i === steps - 1 ? 2 : 0) : 0, ...across(i), ...across(i + 1))
         owner.push(this.limbs.length)
       }
       this.limbs.push({
@@ -100,14 +110,26 @@ export class Form {
     return list
   }
   private along = 0
-  private piece(i: number, x: number, y: number, z: number) {
+  private elsewhere = false
+  private piece(i: number, x: number, y: number, z: number, settled = false) {
     const d = this.data, k = i * stride
     const px = x - d[k]!, py = y - d[k + 1]!, pz = z - d[k + 2]!
-    const t = clamp((px * d[k + 3]! + py * d[k + 4]! + pz * d[k + 5]!) * d[k + 23]!)
+    let t = (px * d[k + 3]! + py * d[k + 4]! + pz * d[k + 5]!) * d[k + 23]!, between = false
+    this.elsewhere = false
+    const swept = d[k + 24]!
+    if (swept) {
+      const past = px * d[k + 25]! + py * d[k + 26]! + pz * d[k + 27]!
+      const left = (d[k + 3]! - px) * d[k + 28]! + (d[k + 4]! - py) * d[k + 29]! + (d[k + 5]! - pz) * d[k + 30]!
+      between = past >= 0 && left >= 0
+      if (between) t = past / (past + left || 1)
+      else this.elsewhere = past < 0 ? !((swept - 1) & 1) : !((swept - 1) & 2)
+      if (settled && this.elsewhere) return 9
+    }
+    t = clamp(t)
     const qx = px - t * d[k + 3]!, qy = py - t * d[k + 4]!, qz = pz - t * d[k + 5]!
     const a = qx * d[k + 6]! + qy * d[k + 7]! + qz * d[k + 8]!
     const b = qx * d[k + 9]! + qy * d[k + 10]! + qz * d[k + 11]!
-    const c = qx * d[k + 12]! + qy * d[k + 13]! + qz * d[k + 14]!
+    const c = between ? 0 : qx * d[k + 12]! + qy * d[k + 13]! + qz * d[k + 14]!
     const wide = d[k + 15]! + t * (d[k + 18]! - d[k + 15]!)
     const o = b > 0 ? 16 : 17, high = d[k + o]! + t * (d[k + o + 3]! - d[k + o]!)
     const cap = Math.min(wide, .5 * (d[k + 16]! + d[k + 17]! + t * (d[k + 19]! + d[k + 20]! - d[k + 16]! - d[k + 17]!)))
@@ -118,13 +140,29 @@ export class Form {
     const e = u / wide, f = v / high, h = w / cap
     return k0 * (k0 - 1) / Math.sqrt(e * e + f * f + h * h)
   }
+  /** The tube that the piece at `j` belongs to: the distance to its skin, the
+   * piece that is nearest and how far along, and where the next tube begins. */
+  private readonly tube = { d: 9, u: 0, piece: 0, next: 0 }
+  private nearest(list: readonly number[], j: number, x: number, y: number, z: number) {
+    const { owner, tube } = this, id = owner[list[j]!]!
+    let settled = false
+    tube.d = 9; tube.u = 0; tube.piece = list[j]!
+    for (; j < list.length && owner[list[j]!] === id; j++) {
+      const d = this.piece(list[j]!, x, y, z, settled), own = !this.elsewhere
+      // A piece that the point belongs to goes before all others, however near they are.
+      if (own === settled ? d >= tube.d : settled) continue
+      settled = own
+      tube.d = d; tube.u = this.along; tube.piece = list[j]!
+    }
+    tube.next = j
+    return tube
+  }
   /** Distance to the skin, negative inside. */
   distance(x: number, y: number, z: number, list: readonly number[]) {
     let whole = 9
     for (let j = 0; j < list.length;) {
-      const id = this.owner[list[j]!]!, limb = this.limbs[id]!
-      let d = 9
-      for (; j < list.length && this.owner[list[j]!] === id; j++) d = Math.min(d, this.piece(list[j]!, x, y, z))
+      const limb = this.limbs[this.owner[list[j]!]!]!, { d, next } = this.nearest(list, j, x, y, z)
+      j = next
       const k = limb.blend, gap = limb.tube.carve ? whole + d : whole - d
       const h = Math.max(0, k - Math.abs(gap)) / k, melt = h * h * k * .25
       whole = limb.tube.carve ? Math.max(whole, -d) + melt : Math.min(whole, d) - melt
@@ -136,13 +174,9 @@ export class Form {
   owners(x: number, y: number, z: number, list: readonly number[]) {
     const { data } = this, found: { d: number; u: number; limb: Limb; piece: number }[] = []
     for (let j = 0; j < list.length;) {
-      const id = this.owner[list[j]!]!, limb = this.limbs[id]!
-      const best = { d: 9, u: 0, limb, piece: 0 }
-      for (; j < list.length && this.owner[list[j]!] === id; j++) {
-        const d = this.piece(list[j]!, x, y, z)
-        if (d < best.d) { best.d = d; best.u = this.along; best.piece = list[j]! }
-      }
-      if (!limb.tube.carve && !limb.tube.relief) found.push(best)
+      const limb = this.limbs[this.owner[list[j]!]!]!, { d, u, piece, next } = this.nearest(list, j, x, y, z)
+      j = next
+      if (!limb.tube.carve && !limb.tube.relief) found.push({ d, u, limb, piece })
     }
     const nearest = Math.min(...found.map(({ d }) => d))
     const share = new Float32Array(joints.length), lay = [0, 0, 0]

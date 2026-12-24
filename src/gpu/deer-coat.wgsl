@@ -70,7 +70,9 @@ fn deerGrain(p:vec3f,n:vec3f,lay:vec3f,size:vec2f)->f32{
     let d=vec2f(sin(a),cos(a));
     let along=dot(p.yz,d)/size.x;
     let shift=vec2f(37.*way,11.*sign(p.x));
-    let own=mix(noise(vec2f(along,p.x/size.y)+shift),noise(vec2f(along,dot(p.yz,vec2f(d.y,-d.x))/size.y)+shift),flat);
+    // Each strand begins a little later than the one beside it, or they would end in rows.
+    let beside=vec2f(p.x,dot(p.yz,vec2f(d.y,-d.x)))/size.y;
+    let own=mix(noise(vec2f(along+.618*beside.x,beside.x)+shift),noise(vec2f(along+.618*beside.y,beside.y)+shift),flat);
     sum+=(own-.5)*(1.-abs(turn-low-k));
   }
   return sum;

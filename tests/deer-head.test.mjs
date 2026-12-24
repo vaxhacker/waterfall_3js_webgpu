@@ -98,6 +98,17 @@ test('hairs grow on the skin and stay as fine as hair', () => {
   assert.ok(near > 0.9 * strands)
 })
 
+test('no flap hangs where a head meets its neck', () => {
+  for (const animal of animals) {
+    const { ring } = m.rigOf(animal), long = Math.hypot(...ring.axis), axis = ring.axis.map((v) => v / long), up = [0, axis[2], -axis[1]]
+    for (const row of m.headForm(animal).net.slice(-6, -1)) for (const point of row) {
+      const q = minus(point.map((x) => x / 1000), ring.middle), ahead = 1000 * dot(q, axis), high = dot(q, up)
+      const out = Math.hypot(q[0], high) * 1000, over = out * (1 - 1 / Math.hypot(q[0] / ring.wide, high / (high > 0 ? ring.nape : ring.throat)))
+      if (ahead < 6) assert.ok(over < 3.5, `${nameOf(animal)}: ${over.toFixed(1)} mm over the neck, ${ahead.toFixed(1)} mm before its ring`)
+    }
+  }
+})
+
 test('the hair of a head turns into the hair of its neck', () => {
   for (const animal of animals) {
     const { ring } = m.rigOf(animal), long = Math.hypot(...ring.axis), axis = ring.axis.map((v) => v / long), { view, count, at } = read(m.deerHead(m.headForm(animal), 1), 48)

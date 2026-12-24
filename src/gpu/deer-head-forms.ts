@@ -288,7 +288,9 @@ function joinNeck(net: HeadForm['net'], { ring, skull, at }: Rig, neck: Form): P
     const flat = p.clone().sub(middle).addScaledVector(axis, -far), high = flat.dot(up)
     const skin = oval(max(0, far), Math.atan2(flat.x / ring.wide, high / (high > 0 ? ring.nape : ring.throat)), 2)
     const inside = flat.length() < skin.clone().sub(middle).addScaledVector(axis, -max(0, far)).length()
-    return inside ? p.lerp(skin, min(1, max(0, (60 * size - far) / (36 * size)))) : p
+    // A fawn's cheeks stand out over its thin neck: they come down to it gently, or a flap would hang at the ring.
+    const near = min(1, max(0, inside ? (60 * size - far) / (36 * size) : (34 * size - far) / (26 * size)))
+    return p.lerp(skin, inside ? near : near * near * (3 - 2 * near))
   }))
   const before = rows.at(-1)!, end = before.map((_, k) => under(oval(-6 * size, (k * Math.PI) / last, 0)))
   const between = before.map((p, k) => oval(min(14 * size, 0.5 * max(0, ahead(p))), (k * Math.PI) / last, 1))

@@ -34,12 +34,13 @@ fn deerFace(id:u32,p:vec3f)->f32{
   return smoothstep(0.,.07*look.atlas.w,dot(p,look.ring.xyz)-look.ring.w);
 }
 /** The fur of the head turns into the fur of the neck over the last
- * centimetres before the ring, so that no line shows between them. */
+ * centimetres before the ring, so that no line shows between them. Wet hair
+ * sinks into the skin there, or it would come out of the hollow as a band. */
 fn deerNeck(id:u32,p:vec3f,n:vec3f,paint:vec3f,long:f32)->vec4f{
   let look=herd.looks[id];
   let face=deerFace(id,p);
   let coat=deerFur(id,look.atlas.xyz+p,n,mix(DEER_NECK,long,face));
-  return vec4f(mix(coat.rgb,deerDye(id,paint),face),coat.w);
+  return vec4f(mix(coat.rgb,deerDye(id,paint),face),coat.w*mix(max(0.,1.-1.25*deerWet(id)),1.,face*face));
 }
 
 struct DeerIn {
@@ -111,6 +112,11 @@ fn deerStraight(id:u32,normal:vec3f,away:f32)->vec3f{
   let nape=dot(around,normalize(axes*vec3f(0.,ring.z,-ring.y)));
   return normalize(mix(normalize(around+(.045-.105*nape)*axis),normalize(normal),away));
 }
+/** Hair of both skins lies straight back from the head at the ring, so that the
+ * grain runs on. The lay is that of the modelled animal, and `away` as above. */
+fn deerCombed(id:u32,lay:vec3f,away:f32)->vec3f{return normalize(mix(-normalize(herd.looks[id].ring.xyz),normalize(lay),away));}
+/** The hairs of the head are lit like the skin they stand on. */
+fn deerFacing(id:u32,p:vec3f,n:vec3f)->vec3f{return deerStraight(id,n,deerFace(id,p));}
 /** Toward the ring the head wears the coat of the neck itself, with its grain,
  * gloss and water. */
 fn deerCollar(v:DeerPoint,view:vec3f,pixel:f32,color:vec3f)->vec3f{
@@ -119,8 +125,9 @@ fn deerCollar(v:DeerPoint,view:vec3f,pixel:f32,color:vec3f)->vec3f{
   if(face>=1.){return color;}
   let back=transpose(deerAxes());
   let n=deerStraight(id,v.normal,face);
-  let lay=normalize(v.flow-n*dot(v.flow,n));
-  let spot=DeerSpot(v.p,n,view,herd.looks[id].atlas.xyz+v.local,normalize(back*n),normalize(back*lay),vec4f(lay,0.),vec4f(mix(1.,v.sky.x,face),0.,0.,-1.),DEER_FUR,id,.00075*pixel);
+  let combed=deerAxes()*deerCombed(id,back*v.flow,face);
+  let lay=normalize(combed-n*dot(combed,n));
+  let spot=DeerSpot(v.p,n,view,herd.looks[id].atlas.xyz+v.local,normalize(back*n),normalize(back*lay),vec4f(lay,0.),vec4f(mix(1.,v.sky.x,face),0.,0.,-1.),DEER_FUR,id,pixel);
   return mix(deerLit(spot,deerCoat(spot)),color,face);
 }
 fn deerHoof(s:DeerSpot)->DeerPaint{
@@ -133,11 +140,18 @@ fn deerHoof(s:DeerSpot)->DeerPaint{
   let look=herd.looks[v.info.x];
   let past=dot(v.rest-look.atlas.xyz,look.ring.xyz)-look.ring.w;
   var n=normalize(v.normal);
+  var lay=v.lay.xyz;
+  var restLay=normalize(v.restLay);
   if(v.info.y==DEER_FUR&&past>-.03*look.atlas.w){
     deerChoose(v.info.x);
-    n=deerStraight(v.info.x,n,smoothstep(0.,-.03*look.atlas.w,past));
+    let away=smoothstep(0.,-.03*look.atlas.w,past);
+    n=deerStraight(v.info.x,n,away);
+    restLay=deerCombed(v.info.x,restLay,away);
+    // Hair lies on the skin as it is lit, or its gloss would change at the ring.
+    let combed=deerAxes()*restLay;
+    lay=mix(normalize(combed-n*dot(combed,n)),lay,away);
   }
-  let spot=DeerSpot(v.p,n,view,v.rest,normalize(v.restNormal),normalize(v.restLay),v.lay,v.skin,v.info.y,v.info.x,pixel);
+  let spot=DeerSpot(v.p,n,view,v.rest,normalize(v.restNormal),restLay,vec4f(lay,v.lay.w),v.skin,v.info.y,v.info.x,pixel);
   var paint:DeerPaint;
   deerSunny(v.p);
   if(spot.kind==DEER_HORN){paint=deerHoof(spot);}
