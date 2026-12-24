@@ -106,13 +106,13 @@ export const {
     'Float a rowing boat alongside the jetty. Without a jetty the boat holds its position in open water. Zero removes it.',
   ],
   skiffLamp: [
-    0.7,
+    0,
     'Bow lantern',
     0,
     1.2,
     0.01,
     '×',
-    'Scale the lantern bolted to the skiff’s forward deck. Zero removes it and leaves the jetty lights on.',
+    'Put a lantern on the skiff’s forward deck and set its size. Zero leaves it off. The jetty keeps its own lights.',
   ],
   jettyX: [
     -0.62,

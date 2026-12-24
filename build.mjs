@@ -188,6 +188,7 @@ if (balanceTest) {
       ...Object.keys(audio),
       ...archive.map(item => item.path),
       ...Object.keys(museum),
+      ...(await readdir('public/gallery')).sort().map((file) => 'gallery/' + file),
       ...outputs,
     ]),
   )

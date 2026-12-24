@@ -79,9 +79,7 @@ export const createSpirit: VoiceBuilder = (nodes, destination) => {
     })
   }
   function curve(source: AudioNode, fn: (x: number) => number) {
-    const node = ctx.createWaveShaper()
-    node.curve = Float32Array.from({ length: 1601 }, (_, i) => fn(i / 800 - 1))
-    return source.connect(node)
+    return source.connect(nodes.shaper(Float32Array.from({ length: 1601 }, (_, i) => fn(i / 800 - 1))))
   }
 
   // The needle supplies a bipolar voltage. Share it across all eight

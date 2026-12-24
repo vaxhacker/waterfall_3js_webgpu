@@ -16,7 +16,8 @@ const bundle = await build({
   },
   bundle: true, write: false, format: 'iife', globalName: 'playback', target: 'es2022',
 })
-const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, scope)
+// The event log is an EventTarget, which a bare context does not have.
+const load = scope => runInNewContext(`${bundle.outputFiles[0].text}\nplayback`, Object.assign(scope, { EventTarget }))
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
 // Independently advance device time, display events and the coarse wall timer.

@@ -24,6 +24,8 @@ export interface Space {
     | 'well'
     | 'cloud'
   seconds?: number
+  /** Length of the original recording, when the file holds only its start. */
+  recorded?: number
   damping?: number
   taps?: readonly number[]
 }
@@ -50,7 +52,10 @@ export const rooms: Space[] = [
   },
   recorded('Wheldrake Wood', 'audio/forest.wav', 'Outdoor reflections measured in a stand of grand firs.'),
   recorded('Central Hall, York', 'audio/hall.wav', 'Centre stalls in the University of York auditorium.'),
-  recorded('R1 Reactor Hall', 'audio/reactor.wav', 'A large industrial hall with a very long, dark tail.'),
+  // Seven of 20.28 seconds. The rest lay about 60 dB under the music, and
+  // two such halls in one blend took more time than there was to play them.
+  { ...recorded('R1 Reactor Hall', 'audio/reactor.wav', 'A large industrial hall with a very long, dark tail.'),
+    recorded: 20.28 },
   recorded('First Baptist, Nashville', 'audio/church.wav', 'The view from the balcony, heard in stereo.'),
   synth(
     'Outdoors',

@@ -524,7 +524,7 @@ export const blackIndex = [
   page(
     'Water for Bones',
     'I · The mineral spring',
-    'A turquoise spring spills through a split jaw. The water casts a cool light on the teeth and cracked bone.',
+    'A turquoise spring spills from under a skull. The water casts a cool light on the teeth and cracked bone.',
     'Tape dub',
     {
       ...maskRecipes['Old bone'],

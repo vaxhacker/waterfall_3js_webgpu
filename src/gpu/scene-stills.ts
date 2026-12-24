@@ -1,5 +1,6 @@
 import { preset, type Settings } from '../sim/settings'
 import { advanceLive, liveSettings } from '../sim/modulation'
+import { stillTime } from '../sim/still-time'
 import { STEP, type Simulation } from '../sim/dynamics'
 import { Stage } from './stage'
 import type { Miniatures } from './landscape-worker'
@@ -88,7 +89,7 @@ export class SceneStills {
       const { camera, sim } = stage
       sim.clear()
       const base: Settings = { ...preset(index), quality: 'Low', hdr: false }
-      sim.time = sim.signalTime = base.lightning ? 0.032 : 3.17
+      sim.time = sim.signalTime = stillTime(base)
       const state = liveSettings(base, sim)
       const settings = this.budget?.render(state) ?? state
       parent.prefetch(settings)
