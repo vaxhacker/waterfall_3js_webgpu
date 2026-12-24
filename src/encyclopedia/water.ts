@@ -701,6 +701,27 @@ const whiteWater: Entry = {
       ],
     },
     {
+      title: 'Not as white as it looks',
+      text: [
+        'Fresh snow in Antarctica sends back nearly all the light that falls on it. Thick, fresh foam at sea sends back about half, and a thin patch less than a fifth. Foam looks so white because the water beside it is so dark. The figures come from Long Island Sound. We found none from a waterfall.',
+        'Mist does worse. A small drop turns most of the light only a little and lets it go on its way. So a cloud of spray can hide the cliff behind it and still look gray, and a thin veil of it lights up when you look toward the sun.',
+        'Bubbles driven deep send their light back through the water, and it comes out tinted. In the Sound they looked green.',
+      ],
+    },
+    {
+      title: 'Foam that stays',
+      text: [
+        'In a tank of filtered water most bubbles 4 mm across burst about 2 seconds after they came up, and the longest lasted some 10. Rafts of foam that turn in an eddy below a fall have help. Rotting leaves and wood give off compounds that work like soap, and with them the bubbles last. The foam gathers in lines where slow water meets fast, and turns brownish with age. It need not mean that somebody has spilled something.',
+      ],
+    },
+    {
+      title: 'Wet rock is dark',
+      text: [
+        'The same water that turns white in the air darkens whatever it lands on. For wet sand there are two explanations. Water between the grains makes each grain less of a mirror, so the light gets in deeper before it finds a way out. And some of the light on its way out is turned back at the skin of the water and has to try again. Each time a little more is lost. When it was measured, neither was enough alone.',
+        'Black volcanic sand from Hawaii lost a third of the little light it gave back. A black sand with smooth, shiny grains hardly changed. Those were trays of sand. We found no such measurements from a cliff.',
+      ],
+    },
+    {
       title: 'A dinner plate in the sea',
       text: [
         'In December 1870 the physicist John Tyndall had a white dinner plate weighted with lead and thrown overboard on a line. As it sank it turned green, and greener the deeper it got, even in water that looked like ink.',
@@ -745,6 +766,19 @@ const whiteWater: Entry = {
       ],
     },
     {
+      title: 'Hidden, but gray',
+      text: [
+        'Count the times that light would be turned aside on its way straight through a cloud and call the number τ. The part that comes straight through is e^−τ. A cloud of small drops that swallows nothing, over dark ground, sends back about τ / (13 + τ).',
+        'With τ = 3 only 5 percent gets straight through, and what lies behind is as good as gone. Yet the cloud sends back only 3 / 16 = 19 percent. To return half the light it needs τ = 13. The 13 is for the drops of a cloud in the sky and will be a little different for spray.',
+      ],
+    },
+    {
+      title: 'Foam in figures',
+      text: [
+        'In Long Island Sound the thickest foam returned about 50 percent of visible light, whitecaps 40 on average and thin foam 18. Older studies range from 40 to 75. The Antarctic snow returned 96 to 99.',
+      ],
+    },
+    {
       title: 'The board’s five feet',
       text: [
         'Depth times speed is the flow over each meter of the edge: 1.52 m × 4.57 m/s = 7.0 m²/s. Today’s summer flow, spread evenly over the Horseshoe, is 3.8. So the green can only live in the middle of the bend, where the river is deeper than its average, and that is where you see it.',
@@ -759,6 +793,12 @@ const whiteWater: Entry = {
     { title: 'The Niagara telecolorimeter (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
     { title: 'Self-aeration on chute and stepped spillways', publisher: 'University of Queensland', url: 'https://staff.civil.uq.edu.au/h.chanson/self_aer.html' },
     { title: 'The colour of a waterfall', publisher: 'Scottish Wildlife Trust', url: 'https://scottishwildlifetrust.org.uk/2019/06/the-colour-of-a-waterfall/' },
+    { title: 'H. M. Dierssen, Hyperspectral measurements, parameterizations, and atmospheric correction of whitecaps and foam (2019)', publisher: 'Frontiers in Earth Science', url: 'https://www.frontiersin.org/articles/10.3389/feart.2019.00014/full' },
+    { title: 'S. G. Warren, Optical properties of ice and snow (2019)', publisher: 'Philosophical Transactions of the Royal Society A, copy at the University of Utah', url: 'https://www.math.utah.edu/~golden/resources/anthony_jajeh/Warren_Optical_Props_ice_and_snow_Phil_trans_2018.pdf' },
+    { title: 'Radiative transfer revisited: two-stream models (lecture notes AT622)', publisher: 'Colorado State University', url: 'https://reef.atmos.colostate.edu/~odell/AT622/stephens_notes/AT622_section15.pdf' },
+    { title: 'Effects of salinity on surface lifetime of large individual bubbles (2017)', publisher: 'Journal of Marine Science and Engineering, copy at the University of Delaware', url: 'https://publicutility.ceoe.udel.edu/envfluids/assets/pdf/2017jmse.pdf' },
+    { title: 'Foam and foam lines', publisher: 'Environment Protection Authority Tasmania', url: 'https://epa.tas.gov.au/environment/water/water-topics/foam-and-foam-lines' },
+    { title: 'H. Zhang and K. J. Voss, Bidirectional reflectance study on dry, wet, and submerged particulate layers (2006)', publisher: 'Applied Optics, copy at the University of Miami', url: 'https://web3.physics.miami.edu/~voss/ken/RefPapers/056_ZV_AO_2006.pdf' },
     { title: 'Water color', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/water-color' },
     { title: 'Canyon Village and the Grand Canyon', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/planyourvisit/canyonplan.htm' },
     { title: 'Havasupai Falls', publisher: 'Arizona Geological Survey', url: 'https://azgs.arizona.edu/havasupai-falls' },
