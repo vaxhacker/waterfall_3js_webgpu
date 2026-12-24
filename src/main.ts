@@ -421,7 +421,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }))(this)
   private agentTools: AbortController | undefined
   private get view(): View {
-    const { yaw, pitch, radius, target } = this.lab.camera
+    const { target } = this.lab.camera, { yaw, pitch, radius } = this.lab.camera.whereabouts(this.lab.live)
     const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
     const metres = (value: number) => Number(value.toFixed(3))
     return {

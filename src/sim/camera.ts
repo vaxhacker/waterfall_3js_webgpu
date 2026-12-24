@@ -289,6 +289,31 @@ export class CameraRig {
     this.target.z = clamp(this.target.z + Math.sin(this.yaw) * dx * k, -10, 10)
   }
 
+  /** What the automatic path adds by now: a turn in radians, a share of the
+   * distance and a rise in degrees. */
+  private along(s?: Settings) {
+    const path = this.auto ? 'Manual' : s?.path
+    const t = this.clock
+    const deg = Math.PI / 180
+    return {
+      turn: (path === 'Orbit' ? t : path === 'Drift' ? (s?.panArc ?? 9) * deg * Math.sin(t) : 0) +
+        (path === 'Upstream' && s?.riverEnabled && !this.reducedMotion ? 0.075 * Math.sin(t) : 0),
+      push: path === 'Dolly' ? 1 - (s?.push ?? 0.24) * (1 - Math.cos(t)) : 1,
+      rise: path === 'Crane' ? (s?.crane ?? 26) * 0.5 * (1 - Math.cos(t))
+        : path === 'Drift' ? (s?.tiltArc ?? 2.4) * Math.sin(0.6 * t) : 0,
+    }
+  }
+  /** Where the path has taken the view. A camera set to this by hand stays in
+   * place, so the opening glide and the sway are left out. */
+  whereabouts(s: Settings) {
+    const { turn, push, rise } = this.along(s)
+    return {
+      yaw: (this.yaw + turn) % (2 * Math.PI),
+      pitch: clamp(this.pitch + Math.PI / 180 * rise, -0.55, 1.54),
+      radius: Math.max(0.45, this.radius * push),
+    }
+  }
+
   update(aspect: number, fov: number, offset: number, s?: Settings, terrain?: Terrain, sim?: Simulation) {
     const { camera, target, radius: r, yaw, pitch } = this
     this.basin = s?.basin ?? 24
@@ -297,8 +322,7 @@ export class CameraRig {
     camera.aspect = aspect
     camera.fov = s && (s.lensMm || s.macroRatio || activeProfile(s) !== 'Original') ? angleOfView(s) : fov
     this.viewDistance = s?.macroRatio ? railDistance(s, focalLength(s), r, r / this.framedDistance) : r
-    const path = this.auto ? 'Manual' : s?.path
-    const t = this.clock
+    const { turn, push, rise } = this.along(s)
     const deg = Math.PI / 180
     const u = Math.min(1, this.arrival / (s?.settle ?? 1))
     const entry = s && !this.reducedMotion && !this.auto ? s.intro * (1 - u) ** 2 * (1 + 2 * u) : 0
@@ -306,12 +330,11 @@ export class CameraRig {
     const sway = s && !this.reducedMotion && !this.auto ? s.breath : 0
     const heading =
       yaw +
-      (path === 'Orbit' ? t : path === 'Drift' ? (s?.panArc ?? 9) * deg * Math.sin(t) : 0) +
-      (path === 'Upstream' && s?.riverEnabled && !this.reducedMotion ? 0.075 * Math.sin(t) : 0) +
+      turn +
       deg * (entry * 3.6 * Math.cos(4 * u) + sway * 1.12 * Math.sin(angle))
     const distance =
       this.viewDistance *
-      (path === 'Dolly' ? 1 - (s?.push ?? 0.24) * (1 - Math.cos(t)) : 1) *
+      push *
       (1 + 0.053 * entry + 0.006 * sway * Math.sin(angle * 0.61))
     const wide = clamp((distance - 14.5) / 17, 0, 1)
     const lift = wide * wide * (3 - 2 * wide) * (s?.zoomRise ?? 38)
@@ -321,11 +344,7 @@ export class CameraRig {
         (lift +
           entry * 1.7 +
           sway * 0.54 * Math.sin(angle * 0.74) +
-          (path === 'Crane'
-            ? (s?.crane ?? 26) * 0.5 * (1 - Math.cos(t))
-            : path === 'Drift'
-              ? (s?.tiltArc ?? 2.4) * Math.sin(0.6 * t)
-              : 0))
+          rise)
     const requested = clamp(tilt, -0.55, 1.54)
     const pitchSafe =
       terrain && s?.bankGuard && !s.macroRatio

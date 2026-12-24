@@ -2873,6 +2873,31 @@ test('a hidden window gets a new scene all at once, when it is seen again', () =
   assert.ok(shown.every((value, i) => value !== first[i]))
 })
 
+test('an agent reads the camera where its path has taken it, and takes over from there', () => {
+  const { shell, lab } = controller()
+  const { camera } = lab, { agentHost } = shell
+  const onScreen = () => {
+    const s = { ...lab.live, zoomRise: 0, bankGuard: 0 }
+    camera.update(16 / 9, s.fov, 0, s)
+    return camera.camera.position.toArray()
+  }
+  const near = (a, b, what) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) < 0.01), `${what}: ${a} and ${b}`)
+  for (const path of ['Manual', 'Drift', 'Dolly', 'Crane', 'Orbit']) {
+    lab.settings = { ...m.preset(4), path, breath: 0, intro: 0, drift: 0.3, macroRatio: 0, diveEnabled: false }
+    camera.frame(lab.settings)
+    for (let i = 0; i < 250; i++) camera.advance(0.1, lab.settings, new Set())
+    const before = onScreen(), seen = agentHost.view
+    const [x, y, z] = before.map((n, i) => n - seen.target[i])
+    assert.ok(Math.abs(seen.distance - Math.hypot(x, y, z)) < 0.01, `${path} is ${seen.distance} m away`)
+    assert.ok(Math.abs(seen.azimuth) <= 360)
+    // Whatever is left out stays as it is.
+    agentHost.view = seen
+    assert.equal(lab.settings.path, 'Manual')
+    near(onScreen(), before, path)
+    assert.deepEqual(agentHost.view, seen, path)
+  }
+})
+
 test('a scene loaded and changed in one line still knows its own values', () => {
   const { shell } = controller()
   const { flow, elevation } = m.preset(4)
