@@ -4,7 +4,7 @@ import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
-import { applyPatch, isolatedAudioEdit } from './sim/recipe'
+import { applyPatch, finitePatch, isolatedAudioEdit } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
@@ -206,6 +206,14 @@ const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
   entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
+
+/** What the scene hands to every open window. */
+interface WindowView {
+  live: Settings
+  base: Settings
+  frame: () => Settings
+  scene: string | number
+}
 
 export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
@@ -447,6 +455,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private inputOpen = false
   private explorerOpen = false
   private inputScene: SceneOwner = {}
+  /** What the open windows were given last, while they are out of sight. */
+  private held: WindowView | undefined
   /** The mix that a performance score set aside. */
   private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
@@ -2221,7 +2231,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private change = (e: CustomEvent<Partial<Settings>>) => {
-    const patch = unlinkRiver(this.editable, e.detail, this.lab.sim.works)
+    const patch = unlinkRiver(this.editable, finitePatch(e.detail), this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
@@ -2986,6 +2996,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return sampled
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
+    const now: WindowView = { live, base: this.editable, frame: editFrame,
+      scene: lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index }
+    // A window that nobody can see keeps what it had. A morph brings new
+    // settings with every picture, and each would draw every hidden window.
+    const seen = away ? this.held ??= now : now
+    if (!away) this.held = undefined
     updateWindowStyle(this.style, live, this.renderRoot)
     this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
@@ -3209,8 +3225,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleColor}
                       ?hidden=${away || !!this.colorPicking}>
                     <kolors-mark slot="wordmark"></kolors-mark>
-                    <color-console .base=${this.editable} .sceneKey=${lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index}
-                      .settings=${lab.crossfader ? editFrame() : live}
+                    <color-console .base=${seen.base} .sceneKey=${seen.scene}
+                      .settings=${lab.crossfader ? seen.frame() : seen.live}
                       .reader=${lab.readColorScope} .inkReader=${lab.readInk} .inspectGrade=${lab.previewGrade}
                       .concealed=${away || !!this.colorPicking || (this.probing && small())} .sample=${this.lastColor} .ramp=${this.lastRamp}
                       @pick-color=${this.beginColorPick}
@@ -3225,7 +3241,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @dismiss=${this.toggleInput} ?hidden=${away}>
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
-                      .settings=${lab.crossfader ? editFrame() : live}
+                      .settings=${lab.crossfader ? seen.frame() : seen.live}
                       @play-tour=${this.startTour}
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
                       @open-section=${this.sectionFromInstrument} @open-macros=${this.openMacros}
@@ -3239,7 +3255,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMixer}
                       ?hidden=${away}>
                     <sound-mixer
-                      .base=${this.editable} .scene=${lab.crossfader?lab.crossfader.side+':'+lab.crossfader.active.index:lab.index}
+                      .base=${seen.base} .scene=${seen.scene}
                       @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}
                       @rhythm-clock=${(e: CustomEvent<(read: () => number) => void>) =>
                         e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)}
@@ -3249,7 +3265,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @wake-voice=${this.wakeVoice}
                       .reader=${lab.audio.enabled && !away ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
-                      .settings=${lab.crossfader ? editFrame() : live}
+                      .settings=${lab.crossfader ? seen.frame() : seen.live}
                       @toggle-audio=${this.sound} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </sound-mixer>
                   </studio-window>` : nothing
@@ -3262,8 +3278,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       ?hidden=${away}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name} .wearing=${this.track.wearing}
                       .tourName=${this.tour?.tour.openMacros ? this.tour.tour.name : undefined}
-                      .base=${this.editable}
-                      .settings=${separate ? editFrame() : live}
+                      .base=${seen.base}
+                      .settings=${separate ? seen.frame() : seen.live}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
                   </studio-window>` : nothing
                 }
@@ -3315,7 +3331,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && id === 'icicle' ? airState(editFrame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
+                      .settings=${separate && id === 'icicle' && !away ? airState(seen.frame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? seen.frame() : seen.live} .base=${seen.base} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>

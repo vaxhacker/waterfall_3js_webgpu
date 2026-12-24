@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { TekherPad } from './src/ui/tekher-pad'
       import './src/ui/didgeridoo'
       export { defaults } from './src/sim/settings'
+      export { finitePatch } from './src/sim/recipe'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -34,7 +35,7 @@ after(() => {
     else delete globalThis[name]
   }
 })
-const { CityStudio, BrinStudio, CarrierStudio, TekherPad, defaults } = await import(
+const { CityStudio, BrinStudio, CarrierStudio, TekherPad, defaults, finitePatch } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const Didgeridoo = customElements.get('wind-drone')
@@ -109,4 +110,21 @@ test('the arrow keys of the Didgeridoo and BAD MATH move one setting', () => {
   tekher.keys(press('ArrowUp'))
   tekher.keys(press('ArrowRight'))
   assert.deepEqual(sent, [{ audioTekherDecay: 201 }, { audioTekherFM: 41 }])
+})
+
+test('a pad that lost its size in the middle of a drag moves nothing', () => {
+  const { el, edits } = pad(CityStudio, { audioCityTraffic: 12, audioCityDistance: 20 }, {})
+  const gone = { ...target, clientWidth: 0, clientHeight: 0 }
+  const at = (type, x, currentTarget) => el.streetDrag({ type, clientX: x, clientY: 90, pointerId: 1, isPrimary: true, button: 0, currentTarget, preventDefault() {}, stopPropagation() {} })
+  at('pointerdown', 100, target)
+  at('pointermove', 100, gone)
+  at('pointermove', 140, gone)
+  at('pointerup', 140, gone)
+  assert.deepEqual(edits, [])
+})
+
+test('numbers that are none never reach the scene', () => {
+  const good = { flow: 1, theme: 'Orbit' }
+  assert.equal(finitePatch(good), good)
+  assert.deepEqual(finitePatch({ flow: NaN, width: Infinity, theme: 'Orbit' }), { theme: 'Orbit' })
 })

@@ -83,6 +83,7 @@ export class CityStudio extends InstrumentPanel {
     const d = this.drag
     if (d?.id !== e.pointerId) return
     if (e.type === 'pointermove') {
+      if (!target.clientWidth || !target.clientHeight) return
       const step = e.shiftKey ? 0.25 : 1
       const traffic = Math.round(d.traffic + (e.clientX - d.x) * step * 44 / target.clientWidth)
       const distance = Math.round(d.distance + (d.y - e.clientY) * step * 97 / target.clientHeight)
