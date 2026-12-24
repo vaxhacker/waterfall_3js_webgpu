@@ -317,18 +317,18 @@ test('the ring of waves around the foot goes on from where it is, whatever the a
 test('a syrup cord and the dye that comes down it coil together while Turns moves', () => {
   assert.match(shaders['common.wgsl'], /let coil=clockAngle\(clockScaled\(fallFlight\(0\.\),g\.coiling\.y,COILS\),-2\.\*PI,seed\)\+31\.\*\(1\.-t\);/)
   for (const age of [30, 7 * day]) {
-    const { renderer, device, output, maps, rig, sim, s } = setup({ ...scene('Ribbon Candy, Still Warm'), quality: 'Low' })
+    const views = [0, 1, 2].map(() => setup({ ...scene('Ribbon Candy, Still Warm'), quality: 'Low' })), { rig, sim, s } = views[0]
     try {
       const { coils: n } = constants('MESH', 'clockScaled')
       // The same sum as in syrupBend(), at the foot.
-      const cord = (from, now) => {
+      const cord = (from, now, { renderer, device, output } = views[0]) => {
         renderer.render(output, rig, from, now, 0)
         const data = device.log.uniforms.findLast((u) => u.length === globalsLength), one = (name, i) => readGlobal(data, name)[i]
         return -2 * Math.PI * (-one('cascadePhase', 1) * one('coiling', 1) + one('layerShifts', 2 * n)) - .72
       }
       const dye = (from, now) => m.dyeCurrent(now, from.transit, from.time).landing()[7]
-      const together = (from, now, when) => {
-        const apart = turned(dye(from, now), cord(from, now))
+      const together = (from, now, when, view) => {
+        const apart = turned(dye(from, now), cord(from, now, view))
         assert.ok(Math.abs(apart) < 2e-3, `${apart} rad apart ${when}, after ${age} s`)
       }
       sim.time = age
@@ -348,11 +348,12 @@ test('a syrup cord and the dye that comes down it coil together while Turns move
       assert.ok(Math.abs(turned(still, dye(sim, wide))) < 1e-6)
       const text = m.sceneJSON(s, rig, sim, 0), opened = new m.Simulation(), photo = sim.forkForPhoto()
       const { settings } = m.restoreScene(text, new m.CameraRig(), opened)
-      for (const each of [opened, photo]) {
+      // Each in a picture of its own, which has not seen Turns move.
+      for (const [each, view] of [[opened, views[1]], [photo, views[2]]]) {
         assert.ok(Math.abs(turned(dye(sim, s), dye(each, settings))) < 1e-6, 'a copy has the same coils')
-        together(each, settings, 'in a copy')
+        together(each, settings, 'in a copy', view)
         for (let k = 0; k < 5; k++) each.tick(settings)
-        together(each, settings, 'in a copy that went on')
+        together(each, settings, 'in a copy that went on', view)
       }
       for (const coils of [[1], 'long', [3, 1], [0, null]]) {
         const data = JSON.parse(text)
@@ -360,7 +361,7 @@ test('a syrup cord and the dye that comes down it coil together while Turns move
         assert.throws(() => m.restoreScene(JSON.stringify(data), new m.CameraRig(), new m.Simulation()))
       }
     } finally {
-      renderer.destroy(); maps.destroy(); output.destroy()
+      for (const { renderer, output, maps } of views) { renderer.destroy(); maps.destroy(); output.destroy() }
     }
   }
 })

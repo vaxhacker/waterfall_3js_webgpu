@@ -96,7 +96,7 @@ export const clocksHanded = (texts) => {
     for (const { own, named, name, parts } of calls) parts.forEach((part, i) => {
       const parameter = lists.get(name)[i]
       if (!parameter || handed[name]?.has(parameter) || !(part === 'g.eye.w' || named.includes(part) || handed[own]?.has(part))) return
-      ;(handed[name] ??= new Set()).add(parameter)
+      handed[name] = new Set([...handed[name] ?? [], parameter])
       more = true
     })
   }

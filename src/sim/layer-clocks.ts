@@ -150,7 +150,8 @@ export class LayerClocks {
         if (before && rate !== last) off -= (rate - last) * before.clocks[clock]
       }
       rates[name] = now
-      return apart[name] = off
+      apart[name] = off
+      return off
     }
     const shifts = Object.entries(shader).flatMap(([name, { rates: own, by, within, up }]) => {
       let whole = 0
