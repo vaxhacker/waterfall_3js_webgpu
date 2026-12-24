@@ -198,14 +198,14 @@ const calmest = { Billows: 15, Tears: 19 }, inCalm = (s, room = 0) => flicker(s)
 /** Percent that flickers, by what was measured. */
 function flicker({ surgeKind, surgeSize, surgeEdge, surgeWidth, surgeTail, realHeight }) {
   const size = Math.log(surgeSize), tail = Math.log(surgeTail), low = Math.log(realHeight / 60)
-  if (surgeKind === 'Billows') return Math.exp(2.678 + .529 * size + .221 * (surgeEdge - 1) + .207 * Math.abs(Math.log(surgeWidth)) - .304 * low + (.684 - .41 * size) * tail)
+  if (surgeKind === 'Billows') return Math.exp(2.678 + .529 * size + .221 * (surgeEdge - 1) + .207 * Math.abs(Math.log(surgeWidth)) - (low < 0 ? .39 : .304) * low + (.684 - .41 * size) * tail)
   return surgeKind === 'Tears' ? Math.exp(2.121 + .731 * (size + Math.log(surgeWidth) / 2) - .256 * low - .799 * tail) : 0
 }
 const billows = { ...tall, ...m.kindPatch(tall, 'Billows') }, tears = { ...tall, ...m.kindPatch(tall, 'Tears') }
 
 test('the longest tail of billows and the shortest of tears', () => {
   const tail = s => m.calmShape(s).surgeTail
-  const most = [[{}, 1.04], [{ realHeight: 20 }, .64], [{ realHeight: 10 }, .47], [{ surgeEdge: 2 }, .76], [{ surgeSize: 1.5, surgeEdge: 2 }, .46], [{ surgeSize: 2, surgeEdge: 2 }, .30]]
+  const most = [[{}, 1.04], [{ surgeBetween: 0 }, .63], [{ surgeBetween: .5 }, .84], [{ surgeBetween: 2 }, 1.04], [{ realHeight: 20 }, .56], [{ realHeight: 10 }, .38], [{ surgeEdge: 2 }, .76], [{ surgeSize: 1.5, surgeEdge: 2 }, .46], [{ surgeSize: 2, surgeEdge: 2 }, .3]]
   for (const [patch, value] of most) assert.ok(Math.abs(tail({ ...billows, surgeTail: 3, ...patch }) - value) < .011, `billows ${JSON.stringify(patch)}: ${tail({ ...billows, surgeTail: 3, ...patch })}`)
   const least = [[{}, .36], [{ surgeSize: 2 }, .67], [{ surgeSize: 2, surgeWidth: 2 }, .92], [{ surgeSize: 2, surgeWidth: 4 }, 1.27], [{ realHeight: 10 }, .63]]
   for (const [patch, value] of least) assert.ok(Math.abs(tail({ ...tears, surgeTail: .3, ...patch }) - value) < .011, `tears ${JSON.stringify(patch)}: ${tail({ ...tears, surgeTail: .3, ...patch })}`)
@@ -236,7 +236,7 @@ test('an edit brings a calm tail with it, and what was asked for comes back', ()
     return now
   }
   const long = edits(billows, { surgeTail: 3 })
-  for (const patch of [{ surgeSize: 2 }, { surgeEdge: 2 }, { surgeWidth: 4 }, { realHeight: 10 }]) {
+  for (const patch of [{ surgeSize: 2 }, { surgeEdge: 2 }, { surgeWidth: 4 }, { surgeBetween: 0 }, { realHeight: 10 }]) {
     const [[key, value]] = Object.entries(patch), after = edits(billows, { surgeTail: 3 }, patch)
     assert.ok(after.surgeTail < long.surgeTail && after[key] === value, `a shorter tail with ${key}`)
     assert.equal(edits(billows, { surgeTail: 3 }, patch, { [key]: billows[key] }).surgeTail, long.surgeTail, `it comes back after ${key}`)
@@ -304,6 +304,10 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
   const slow = { surgeRate: .25 }
   assert.equal(m.calmPatch(low, slow).patch, slow)
+  // Falls lower than ten metres flicker with or without surges.
+  assert.equal(m.calmPatch(tall, { realHeight: 6.4 }).patch.realHeight, 10)
+  assert.equal(m.calmPatch(tall, { realHeight: 6.4, realSurges: 0 }).patch.realHeight, 10)
+  assert.equal(m.surgeStop({ ...tall, ...m.calmPatch(tall, { realHeight: 6.4 }).patch }), undefined, 'ten metres are enough for surges')
   // Pulled up in a scene without surges, they bring the time of a real fall along.
   const wide = { ...tall, realSurges: 0, realPace: 0, ...m.realFallsBank.recipes['Wide and heavy'] }
   assert.deepEqual(m.calmPatch(wide, { realSurges: .5 }).patch, { realSurges: .5, realPace: 1 })

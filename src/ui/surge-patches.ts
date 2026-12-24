@@ -5,7 +5,7 @@ import type { NamedFall } from './falls-names'
 import { respace } from './push-pattern'
 import { realFallsBank, surgeMixes, tallAndHeavy } from './real-falls'
 import { leastFallTime } from './surge-drawings'
-import { surgeStop } from './surge-start'
+import { smallest, surgeStop } from './surge-start'
 
 type Patch = Partial<Settings>
 /** Size, pace and the six that bend a kind, as each kind comes. */
@@ -44,13 +44,14 @@ const paced = ['surgeRate', 'surgeKind', 'realHeight', 'realPace', 'realSurges']
 /** A pace that was asked for, and the slower one that the falls keep. */
 export interface HeldPace { asked: number, kept: number }
 
-/** The same edit, with a pace that does not flicker. Asked is the pace pulled
+/** The same edit, with a height and a pace that do not flicker. Asked is the pace pulled
  * before. It comes back as soon as the water has time for it. */
 export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { patch: Patch, held?: HeldPace | undefined } {
   if (!paced.some(key => key in patch)) return { patch }
   // The first surges of a scene need the time of a real fall, as with "Start the surges".
   const first = s.realSurges <= 0 && patch.realSurges && (patch.realPace ?? s.realPace) < leastFallTime
-  const edit = first ? { ...patch, realPace: tallAndHeavy.realPace } : patch
+  const low = patch.realHeight !== undefined && patch.realHeight < smallest
+  const edit = first || low ? { ...patch, ...first && { realPace: tallAndHeavy.realPace }, ...low && { realHeight: smallest } } : patch
   const wish = edit.surgeRate ?? asked, after = { ...s, ...edit }
   const kept = Math.min(wish, Math.floor(100 * calmPace(after) + 1e-6) / 100)
   return { patch: kept === after.surgeRate ? edit : { ...edit, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
@@ -65,12 +66,14 @@ const [, shortest, longest] = controls.surgeTail
 /** The nearest tail that does not flicker. Long tails of billows lie over each
  * other, and tears with a short one come and go all at once. Where no tail of
  * billows is short enough, their size stops too. Fitted to 55 and 26 measured
- * scenes on the phone shape. The other kinds are calm with every tail. */
+ * scenes on the phone shape. Pushes among billows flicker sooner where the
+ * falls between them are bare, so there the tail is shorter. The other kinds
+ * are calm with every tail. */
 export function calmShape(s: Settings): Shape {
   const { surgeSize, surgeTail } = s, size = log(surgeSize), low = log(s.realHeight / 60)
   if (s.surgeKind === 'Billows') {
-    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - .304 * low
-    const most = exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
+    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - (low < 0 ? .39 : .304) * low
+    const most = (.6 + .4 * min(1, s.surgeBetween)) * exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
     if (most >= shortest) return { surgeTail: min(surgeTail, floor(100 * most) / 100), surgeSize }
     const largest = exp((calm.Billows - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
     return { surgeTail: shortest, surgeSize: min(surgeSize, floor(100 * largest) / 100) }
@@ -82,7 +85,7 @@ export function calmShape(s: Settings): Shape {
   return { surgeTail, surgeSize }
 }
 /** What sets how long a tail may be. */
-const shaped = ['surgeKind', 'surgeTail', 'surgeSize', 'surgeEdge', 'surgeWidth', 'realHeight'] as const satisfies (keyof Settings)[]
+const shaped = ['surgeKind', 'surgeTail', 'surgeSize', 'surgeEdge', 'surgeWidth', 'surgeBetween', 'realHeight'] as const satisfies (keyof Settings)[]
 /** The tail and the size that were asked for, and those that the falls keep. */
 export interface HeldShape { asked: Shape, kept: Shape }
 
