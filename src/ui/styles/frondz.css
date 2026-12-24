@@ -111,7 +111,6 @@ flow-slider { font-size: 12.5px; }
 flow-slider::part(track) { margin-top: -3px; }
 .pick + .level, .level + .pick { margin-top: 2px; }
 [data-idle] { opacity: .5; }
-output { color: var(--aqua); font: 11px/1.2 var(--desk-font); white-space: nowrap; }
 .pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-bottom: 6px; }
 .pick face-picker { grid-column: 1 / -1; margin-top: 2px; }
 face-picker::part(trigger) { min-height: 30px; border: 0; font-family: var(--desk-font); }

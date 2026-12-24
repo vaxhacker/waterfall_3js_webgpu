@@ -7,7 +7,7 @@ export const palmGroups = {
   Grove: { palmSide: 'Side', palmDistance: 'Distance', palmSpread: 'Spread', palmSeed: 'Arrangement' },
   Mix: { palmShare: 'Second share', palmUnder: 'Undergrowth' },
   Trunk: {
-    palmHeight: 'Trunk height', palmGirth: 'Trunk width', palmTaper: 'Trunk taper', palmCurve: 'Trunk curve', palmLean: 'Lean toward pool',
+    palmHeight: 'Trunk height', palmGirth: 'Trunk width', palmTaper: 'Trunk taper', palmCurve: 'Trunk curve', palmLean: 'Lean to pool',
     palmBark: 'Bark ridges', palmRoots: 'Roots',
   },
   Crown: {
