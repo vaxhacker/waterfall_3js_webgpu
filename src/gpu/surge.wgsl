@@ -102,14 +102,17 @@ fn surgeLump(p:vec2f,loose:f32)->vec3f{
 // place in metres. It comes from above and from the side of the sun, so the
 // belly of each lump is dark. About -.8 to .8.
 fn surgeHeaps(p:vec2f)->f32{
-  let sun=vec2f(.35*sign(g.sun.x),.8);
-  var at=vec2f(4.6,3.)*p+.9*(realGrain(2.3*p+9.).xy-.5);
+  // The lumps stand in rows, so their grid is turned, or the rows would run level
+  // like brickwork.
+  let turn=mat2x2f(.8,-.6,.6,.8);
+  let sun=turn*vec2f(.35*sign(g.sun.x),.8);
+  var at=turn*(vec2f(4.6,3.)*p)+.9*(realGrain(2.3*p+9.).xy-.5);
   var light=0.;
   var part=.75;
   for(var j=0;j<3;j++){
     let lump=surgeLump(at,0.);
     light+=part*(dot(lump.xy,sun)+.35*sqrt(sat(lump.z))-.2);
-    at=2.2*at+.5*lump.xy+17.;
+    at=2.*at+.5*lump.xy+17.;
     part*=.55;
   }
   return light;
