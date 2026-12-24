@@ -589,8 +589,8 @@ const fountains: Entry = {
     {
       title: 'A shaken bottle',
       text: [
-        'Deep down, water, carbon dioxide and sulfur are dissolved in the melt. On the way up the pressure drops and they come out as bubbles, as they do when a bottle of soda is opened. The bubbles grow, the foam takes up more and more room, and it can only go upward. When about three quarters of it is gas it tears into clots, and out of the ground comes a fountain.',
-        'It comes down to speed. If the magma rises slowly the bubbles escape ahead of it and the lava just runs out. If it rises fast they have to travel together. The same volcano does both, sometimes in the same week.',
+        'Deep down, water, carbon dioxide and sulfur are dissolved in the melt. On the way up the pressure drops and they come out as bubbles, as they do when a bottle of soda is opened. The bubbles grow, the foam takes up more and more room, and it can only go upward. By the usual rule it tears into clots when about three quarters of it is gas, and out of the ground comes a fountain.',
+        'It comes down to speed. If the magma rises slowly the bubbles escape ahead of it and the lava just runs out. If it rises fast they have to travel together. The same volcano does both.',
       ],
     },
     {
