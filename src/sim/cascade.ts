@@ -39,7 +39,15 @@ export function envelope(time: number, s: Settings) {
   return (1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))) * sputterValve(time, s)
 }
 
-export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[]; mist?: number[] }
+/** Falls that suggest a greater height can take the time that goes with it. The
+ * sheet keeps its curve, so only the clock of the falling water runs slower:
+ * this many times. The lip here is 6.4 m high, as in nappe.ts. */
+export const tallTime = (s: Settings) => (s.realHeight / 6.4) ** (.5 * s.realPace)
+
+/** Pace is there only for water that falls, or has fallen, slower than drawn:
+ * the lead of the splash in seconds and flights, stretch and last slowness. */
+export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[]; mist?: number[]
+  pace?: number[] }
 /** Mist outlives the water that made it, by up to twelve seconds. It keeps
  * that feed in half-second steps, so a tap turned off leaves a clean end. */
 export const mistStations = 24
@@ -62,30 +70,51 @@ export class CascadeTransit {
   private ticks = 0
   private initialized = false
   seconds = 0
+  /** Flights of the falling water. */
   cycles = 0
+  /** How far the splash, which keeps its speed, is ahead of the falling water. */
+  private leadSeconds = 0
+  private leadCycles = 0
+  /** Flights as drawn that the pulses in the air are spread over. It follows
+   * the slowness by less than the clock moves, so that no pulse climbs back. */
+  stretch = 1
+  private tall = 1
   clear() {
     this.initialized = false
     this.ticks = 0
-    this.seconds = this.cycles = 0
+    this.seconds = this.cycles = this.leadSeconds = this.leadCycles = 0
+    this.stretch = this.tall = 1
     this.profile.fill(0)
     this.runoff.fill(0)
     this.mist.fill(0)
     this.misty = false
   }
   advance(s: Settings, dt: number, flow: number, flight: number, elapsed = 0, tube?: TransitTube) {
+    const tall = tallTime(s), slow = flight * tall
     if (!this.initialized) {
       // Older scene links include simulation age but no separate transit clock.
       this.seconds = elapsed * s.fallDirection
-      this.cycles = this.seconds / flight
+      this.cycles = this.seconds / slow
+      this.leadSeconds = this.seconds * (1 - 1 / tall)
+      this.leadCycles = this.leadSeconds / flight
+      this.stretch = this.tall = tall
       this.profile.fill(flow)
       this.runoff.fill(flow)
       this.initialized = true
     }
     const speed = s.fallDirection
     this.seconds += dt * speed
-    this.cycles += (dt * speed) / flight
-    if (!tube) this.transport(s, dt, flow, flight)
-    const arrival = tube ? tube.advance(s, dt, flow, flight, this.profile, this.runoff)
+    this.cycles += (dt * speed) / slow
+    const lead = dt * speed * (1 - 1 / tall)
+    this.leadSeconds += lead
+    this.leadCycles += lead / flight
+    const ease = .5 * Math.abs(dt * speed) / flight, behind = tall - this.stretch
+    this.stretch = Math.abs(behind) <= ease ? tall : this.stretch + Math.sign(behind) * ease
+    // The same discharge fills a slower fall with more water.
+    if (tube && tall !== this.tall) tube.scale(tall / this.tall)
+    this.tall = tall
+    if (!tube) this.transport(s, dt, flow, slow)
+    const arrival = tube ? tube.advance(s, dt, flow, slow, this.profile, this.runoff)
       : flow + (this.profile[15]! - flow) * s.fallDelay
     this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = arrival
     // Without the new mist, or with the water rising, the past is not kept. It
@@ -156,7 +185,9 @@ export class CascadeTransit {
     return this.initialized
       ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
           ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}),
-          ...(this.misty ? { mist: Array.from(this.mist) } : {}) }
+          ...(this.misty ? { mist: Array.from(this.mist) } : {}),
+          ...(this.leadSeconds || this.leadCycles || this.stretch !== 1 || this.tall !== 1
+            ? { pace: [this.leadSeconds, this.leadCycles, this.stretch, this.tall] } : {}) }
       : null
   }
   restore(value: TransitSnapshot | null) {
@@ -170,20 +201,24 @@ export class CascadeTransit {
       else this.mist.fill(this.profile[15]!)
       this.seconds = value.seconds
       this.cycles = value.cycles
+      if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace as [number, number, number, number]
       this.initialized = true
     }
   }
-  uniforms(s: Settings, time: number, flow: number, flight: number, fraction = 0) {
-    const shift = fraction * s.fallDirection
+  /** The seconds and the flights of the falling water, a fraction of a tick on. */
+  private clocks(s: Settings, time: number, flight: number, fraction: number) {
+    const shift = fraction * s.fallDirection, slow = flight * tallTime(s)
     const seconds = (this.initialized ? this.seconds : time * s.fallDirection) + shift
+    return [seconds, this.initialized ? this.cycles + shift / slow : seconds / slow] as const
+  }
+  uniforms(s: Settings, time: number, flow: number, flight: number, fraction = 0) {
     if (!this.initialized) {
       this.profile.fill(flow)
       this.runoff.fill(flow)
       this.mist.fill(flow)
     }
     return [
-      seconds,
-      this.initialized ? this.cycles + shift / flight : seconds / flight,
+      ...this.clocks(s, time, flight, fraction),
       s.fallDirection,
       s.fallSpread,
       transportWeight(s),
@@ -192,5 +227,15 @@ export class CascadeTransit {
       s.syrupRise,
       ...this.profile,
     ]
+  }
+  /** What sets the falling water apart from the splash, which keeps the time
+   * of the falls as drawn: the water's own seconds, the splash's flights, the
+   * seconds in the air and the drawn ones for each of them. */
+  paceUniforms(s: Settings, time: number, flight: number, fraction = 0) {
+    const [seconds, cycles] = this.clocks(s, time, flight, fraction)
+    const share = 1 - 1 / tallTime(s)
+    const lead = (fraction + (this.initialized ? 0 : time)) * s.fallDirection * share
+    const stretch = this.initialized ? this.stretch : tallTime(s)
+    return [seconds - this.leadSeconds - lead, cycles + this.leadCycles + lead / flight, flight * stretch, 1 / stretch]
   }
 }

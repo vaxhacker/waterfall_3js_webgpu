@@ -608,6 +608,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const mist = transit?.mist
   if (mist !== undefined && (!Array.isArray(mist) || mist.length !== mistStations))
     throw Error('Invalid mist history')
+  const pace = transit?.pace
+  if (pace !== undefined && (!Array.isArray(pace) || pace.length !== 4)) throw Error('Invalid pace of the falls')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
@@ -615,6 +617,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
         ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
+        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], 1, 9), number(pace[3], 1, 9)] } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)

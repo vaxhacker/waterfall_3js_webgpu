@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readdir, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { folder, list, readScenes } from '../build/picture-source.mjs'
 import { build } from 'esbuild'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -10,6 +13,8 @@ const { outputFiles } = await build({
       export * from './src/ui/scene-pictures'
       export * from './src/ui/preview-pacer'
       export * from './src/gpu/scene-stills'
+      export { pictureKey, shippedPicture } from './src/sim/shipped-pictures'
+      export { presets } from './src/sim/settings'
     `,
   },
   loader: { '.bin': 'empty' },
@@ -28,7 +33,7 @@ const { outputFiles } = await build({
   `,
   },
 })
-const { PictureCache, ScenePictures, SceneStills, PreviewPacer, tab } = await import(
+const { PictureCache, ScenePictures, SceneStills, PreviewPacer, tab, pictureKey, shippedPicture, presets } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const image = new Blob([Uint8Array.of(41, 4, 92)], { type: 'image/webp' })
@@ -143,6 +148,136 @@ test('offline mode avoids persistent storage and cache failures cannot block a p
     assert.match(await request(q, 42).arrival, /^blob:/)
   } finally {
     q.dispose()
+  }
+})
+
+test('a picture that came with the app needs no drawing, and a missing one does', async (t) => {
+  const { fetch } = globalThis
+  t.after(() => {
+    globalThis.fetch = fetch
+    tab.protocol = 'https:'
+  })
+  const asked = []
+  globalThis.fetch = async (url) => {
+    asked.push(String(url))
+    if (String(url).endsWith('gone.webp')) return new Response('', { status: 404 })
+    // Some hosts answer a missing file with their front page.
+    if (String(url).endsWith('page.webp')) return new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+    if (String(url).endsWith('offline.webp')) throw new TypeError('Failed to fetch')
+    return new Response(Uint8Array.of(1, 2), { headers: { 'Content-Type': 'image/webp' } })
+  }
+  const names = ['', 'here', 'gone', 'page', 'offline']
+  const cache = new PictureCache('shipped', async (index) => names[index] ? `gallery/${names[index]}.webp` : undefined)
+  assert.equal((await cache.load(1)).size, 2)
+  assert.deepEqual(asked, ['https://cascade.test/player/gallery/here.webp'])
+  for (const index of [0, 2, 3, 4]) assert.equal(await cache.load(index), undefined, names[index])
+  await cache.save(4, image)
+  assert.equal((await cache.load(4)).size, 3, 'one drawn earlier serves without a connection')
+  asked.length = 0
+  tab.protocol = 'file:'
+  assert.equal(await cache.load(1), undefined)
+  assert.deepEqual(asked, [])
+})
+
+test('a card that scrolls out of view stops its download', async (t) => {
+  const { fetch } = globalThis
+  t.after(() => { globalThis.fetch = fetch })
+  const open = []
+  globalThis.fetch = (url, { signal } = {}) => new Promise((resolve, reject) => {
+    open.push(String(url))
+    signal.addEventListener('abort', () => {
+      open.splice(open.indexOf(String(url)), 1)
+      reject(signal.reason)
+    })
+  })
+  const queue = new ScenePictures(new PictureCache('scroll', async (index) => `gallery/${index}.webp`))
+  let draws = 0
+  queue.start(async () => { draws++; return image }, () => true)
+  try {
+    const passed = Array.from({ length: 40 }, (_, index) => request(queue, index))
+    await turn()
+    assert.equal(open.length, 40)
+    for (const { stop } of passed) stop()
+    const seen = request(queue, 50)
+    await turn()
+    await turn()
+    assert.deepEqual(open, ['https://cascade.test/player/gallery/50.webp'])
+    assert.equal(draws, 0, 'and nothing is drawn for them')
+    seen.stop()
+  } finally {
+    queue.dispose()
+  }
+})
+
+test('a stalled download gives way to a drawing', async (t) => {
+  const { fetch } = globalThis
+  t.after(() => { globalThis.fetch = fetch })
+  globalThis.fetch = () => new Promise(() => {})
+  for (const [name, shipped] of [['stalled picture', async () => 'gallery/a.webp'], ['stalled list', () => new Promise(() => {})]]) {
+    const queue = new ScenePictures(new PictureCache(name, shipped, 30))
+    let draws = 0
+    queue.start(async () => { draws++; return image }, () => true)
+    const { arrival, stop } = request(queue, 1)
+    try {
+      await arrival
+      assert.equal(draws, 1, name)
+    } finally {
+      stop()
+      queue.dispose()
+    }
+  }
+})
+
+test('every scene and tour has a picture that shows it as it is now', async () => {
+  const pictures = JSON.parse(await readFile(list, 'utf8'))
+  const { scenes, tours } = await readScenes()
+  const redo = 'Run `npm run pictures` and commit what it changes.'
+  assert.deepEqual(scenes.filter(({ key }) => !pictures[key]).map(({ name }) => name), [], `New or edited scenes have no picture. ${redo}`)
+  const names = new Set(scenes.map(({ name }) => name))
+  assert.deepEqual(tours.filter(({ cues }) => !names.has(cues[0]?.scene)).map(({ name }) => name), [], 'These tours start with a scene that does not exist')
+  assert.deepEqual(scenes.filter(({ key, look }) => pictures[key].split(' ')[1] !== look).map(({ name }) => name), [], `These scenes look different since their pictures were made. ${redo}`)
+  assert.equal(Object.keys(pictures).length, scenes.length, `The list names scenes that are gone. ${redo}`)
+  const files = await readdir(folder)
+  assert.deepEqual(files.sort(), [...new Set(Object.values(pictures))].map((entry) => entry.split(' ')[0] + '.webp').sort(), redo)
+  let size = 0
+  for (const file of files) {
+    const image = await readFile(`${folder}/${file}`)
+    assert.equal(createHash('sha256').update(image).digest('hex').slice(0, 12) + '.webp', file, 'This picture is damaged. Delete it and run `npm run pictures`.')
+    size += image.length
+  }
+  assert.ok(size < 8e6, `The pictures take ${(size / 1e6).toFixed(1)} MB`)
+})
+
+test('an edited scene gets a new name, so its old picture never shows', async () => {
+  assert.equal(new Set(presets.map((_, index) => pictureKey(index))).size, presets.length)
+  assert.match(await shippedPicture(3), /^gallery\/\w{12}\.webp$/)
+  assert.equal(await shippedPicture(presets.length), undefined)
+  const { options } = presets[3]
+  const before = pictureKey(3)
+  const { flow } = options
+  options.flow = 12.75
+  try {
+    assert.notEqual(pictureKey(3), before)
+    assert.equal(await shippedPicture(3), undefined)
+    // Chrome and Node differ in the last digit of some colours.
+    const edited = pictureKey(3)
+    options.flow = 12.750000000000002
+    assert.equal(pictureKey(3), edited)
+  } finally {
+    if (flow === undefined) delete options.flow
+    else options.flow = flow
+  }
+  assert.equal(pictureKey(3), before)
+  // chainLinks counts arcs of lightning, unlike the sound settings that begin with chain.
+  const storm = presets.findIndex(({ options }) => options.chainLinks)
+  const key = pictureKey(storm)
+  const stormy = presets[storm].options
+  const links = stormy.chainLinks
+  try {
+    stormy.chainLinks = links - 1
+    assert.notEqual(pictureKey(storm), key)
+  } finally {
+    stormy.chainLinks = links
   }
 })
 

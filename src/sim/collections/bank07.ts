@@ -159,6 +159,7 @@ export const bank07 = {
     audioMixGrainsPan: 13,
   },
   'The Mirror Gives Way': {
+    fallDirection: 0.4,
     demoMix: 0.37,
     shadowFloor: 0.12,
     zoneStoneBrightness: 0.33,
