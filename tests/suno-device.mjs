@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { repainted } from './repainted.mjs'
+import { explorerRows } from './explorer-rows.mjs'
 
 export async function checkSuno(page) {
   const size = page.viewportSize()
@@ -211,14 +212,10 @@ export async function checkSuno(page) {
     await view.evaluate(el => el.remove())
     await page.setViewportSize(size)
   }
-  const inspector = page.locator('flow-inspector')
-  const search = inspector.getByLabel('Search settings', {exact:true})
+  const explorer = explorerRows(page), { search } = explorer
   await search.fill('SunO)))')
-  const more = inspector.getByRole('button', { name: 'Show more settings' })
-  while (await more.count()) await more.click()
-  const hits = await inspector.locator('control-path').evaluateAll(nodes => nodes.map(n => n.field))
-  assert.deepEqual(hits.sort(), await page.evaluate(() => [...window.model.instruments.suno.keys].sort()))
-  await inspector.getByRole('button', { name: 'Apps › SunO))) · Sun shadows', exact:true }).waitFor()
+  assert.deepEqual((await explorer.found()).sort(), await page.evaluate(() => [...window.model.instruments.suno.keys].sort()))
+  await explorer.button('Apps › SunO))) · Sun shadows').waitFor()
   await search.press('Escape')
   console.log('SunO))) isolated presets, placement, manual and orbit readings, pins, mapping, search and layout passed')
 }

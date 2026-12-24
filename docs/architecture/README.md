@@ -28,7 +28,7 @@ When adding a shader parameter, keep the renderer’s packed values in the same 
 
 ![A slider edit and a timed tour can each update Lab.settings. Scene saves use these base values. LFOs and the detector shape Lab.live for playback.](settings.svg)
 
-Move **Flow rate** in [Quick](../../src/ui/inspector.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then [`retune`](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
+Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then [`retune`](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
 - **Tours** run through `advanceSlides` before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.
@@ -42,13 +42,13 @@ For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` thr
 
 The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool from opening a [tool face](../../src/ui/tool-face.ts). Apps and the bottom bar address the same window. [Campfire](../../src/ui/campfire.ts) edits existing scene parameters. Its drawing uses [the simulation’s heat, draft and spark calculations](../../src/ui/campfire-scene.ts). Both fire editors send douse and relight to the same [quench state](../../src/sim/steam.ts).
 
-[Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows and Simulation. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
+[Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
 
 ## Sound and sidechain
 
 ![The stereo mix feeds speakers, optional recording and the Mix detector. External inputs feed analysis only. Water events reach the same follower directly. Its value drives modulation.](audio.svg)
 
-The [Mixer](../../src/ui/mixer.ts) and the inspector reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the six-band master. The [mixer definitions](../../src/sim/mixer.ts) determine strip order, routing and reset values.
+The [Mixer](../../src/ui/mixer.ts) and Explorer reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the six-band master. The [mixer definitions](../../src/sim/mixer.ts) determine strip order, routing and reset values.
 
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording stays connected to one stereo output.
 

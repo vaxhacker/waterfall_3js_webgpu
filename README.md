@@ -91,7 +91,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change **Ribbons**. The drawings show how the sheet separates. Drag **Lip**, **Waist** or **Landing** in the wireframe and watch the waterfall change. Drag the empty grid to orbit the drawing without moving your scene camera.
 
-Shape the receiving pool in **Simulation → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
+Shape the receiving pool in **Explorer → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
 Look up a waterfall in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 83 articles cover 65 real falls and how waterfalls form and work. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
 
@@ -228,7 +228,7 @@ Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Vict
 [![The A/B fader below two live falls with the editing panel on the right](renders/Crossfader.webp)](https://thewaterfall.co/#t=5bwk7j)
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
-- **Search for a setting** in Simulation or press **Y** for [Explorer](docs/PARAMETERS.md#explorer). Results show the path. Pin favorites or click a numeric readout to type an exact value.
+- **Search for a setting** in [Explorer](docs/PARAMETERS.md#explorer), or press **N** to open it. Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Apps → Input** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://thewaterfall.co/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.

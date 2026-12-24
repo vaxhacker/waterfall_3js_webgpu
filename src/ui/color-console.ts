@@ -116,7 +116,7 @@ export function colorLocation(key: string) {
 }
 
 /** A single nonmodal editor owns the selected band, stop and material.
- * Every lasting edit goes through the same settings path as the inspector. */
+ * Every lasting edit goes through the same settings path as Explorer. */
 export class ColorConsole extends SettingsPanel {
   static override styles = [...super.styles, shared, styles]
   static override properties = {

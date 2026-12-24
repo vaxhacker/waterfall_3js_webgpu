@@ -316,29 +316,23 @@ export async function checkPost(page) {
     await sheet('seahorse', 390)
     assert.ok(await scope.getByRole('radio', { name: 'Shape' }).isDisabled())
     assert.ok(await scope.getByRole('radio', { name: 'Pan' }).isChecked())
-    const inspector = await page.evaluate(async () => {
-      const panel = document.createElement('flow-inspector')
-      panel.settings = { ...window.model.defaults, demo: 'Tunnel', julia: .71, detailGain: .7 }
-      panel.tab = 'Render'
-      panel.time = 1
+    const folders = await page.evaluate(async () => {
+      const { defaults, explore, readFolder } = window.model
+      const explorer = explore({ ...defaults, demo: 'Tunnel', julia: .71, detailGain: .7 })
       const opened = []
-      panel.addEventListener('open-instrument', e => opened.push(e.detail))
-      document.body.append(panel)
+      explorer.addEventListener('open-instrument', e => opened.push(e.detail))
+      document.body.append(explorer)
       try {
-        await panel.updateComplete
-        for (const button of panel.shadowRoot.querySelectorAll('button.replay')) {
+        for (const root of await readFolder(explorer, 'Render')) for (const button of root.querySelectorAll('button.replay')) {
           if (/Open SCENE.EXE|Open JUL1A FRACTER/.test(button.textContent ?? '')) button.click()
         }
-        panel.tab = 'Quick'
-        await panel.updateComplete
-        const quick = panel.shadowRoot.querySelector('scene-recipe')
-        await quick.updateComplete
-        const fields = [...quick.shadowRoot.querySelectorAll('flow-slider,flow-select')].map(el => el.field || el.param)
+        const [quick] = await readFolder(explorer, '~scene')
+        const fields = [...quick.querySelectorAll('flow-slider,flow-select')].map(el => el.field || el.param)
         return { opened, fields }
-      } finally { panel.remove() }
+      } finally { explorer.remove() }
     })
-    assert.deepEqual(inspector.opened, ['demo', 'julia'])
-    for (const field of ['demo', 'julia', 'detailGain']) assert.ok(inspector.fields.includes(field), field)
+    assert.deepEqual(folders.opened, ['demo', 'julia'])
+    for (const field of ['demo', 'julia', 'detailGain']) assert.ok(folders.fields.includes(field), field)
     assert.deepEqual(metrics.filter(m => m.spill > 1 || m.over.length), [])
   } finally {
     await host.evaluate(el => el.remove())

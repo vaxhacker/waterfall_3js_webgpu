@@ -1,7 +1,7 @@
 /* A layer for each window. Overlapping windows otherwise share one, so
    every step of a drag paints the contents again and bringing a window
    forward draws them all. A transform would trap fixed menus inside. */
-:host(:is(studio-window, flow-inspector)) {
+:host(studio-window) {
   will-change: left, top;
 }
 .handle {

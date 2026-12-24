@@ -13,9 +13,9 @@ import controlStack from './styles/control-stack.css'
 import styles from './styles/scene-recipe.css'
 
 const order = ['Fluid', 'World', 'Motion', 'Render', 'Color', 'Macros', 'Mixer', 'Sound', 'Apps']
-const section = (field: EditableKey) => pathFor(field).split(' › ')[0] ?? 'Simulation'
+const section = (field: EditableKey) => pathFor(field).split(' › ')[0] ?? ''
 
-/** Quick mirrors authored values. Render ahead of scroll, so a complex
+/** The settings that make a scene, with its authored values. Render ahead of scroll, so a complex
  * preset doesn't construct hundreds of sliders during a scene change. */
 export class SceneRecipe extends SettingsPanel {
   static override styles = [...super.styles, controlStack, styles]

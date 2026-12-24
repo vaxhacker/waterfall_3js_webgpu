@@ -243,7 +243,7 @@ export async function checkBeam(page, browser, bundle) {
   const errors = []
   phone.on('pageerror', e => errors.push(e.message))
   try {
-    await phone.setContent('<flow-inspector></flow-inspector>')
+    await phone.setContent('')
     await phone.addScriptTag({ content: bundle })
     const { view, app, stage, preset, scan } = await mount(phone, 374)
     await preset.selectOption('Blue hour')

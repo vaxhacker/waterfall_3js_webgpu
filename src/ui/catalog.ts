@@ -551,6 +551,6 @@ export function writePins(pins: readonly Field[]) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(pins))
   } catch {
-    // The current inspector still works when storage is unavailable.
+    // Explorer still works when storage is unavailable.
   }
 }

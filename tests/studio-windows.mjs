@@ -1,4 +1,5 @@
 import { launcher } from './app-launcher.mjs'
+import { explorerRows } from './explorer-rows.mjs'
 import { addEffect } from './rack-ui.mjs'
 import { programBar } from './program-bar.mjs'
 import assert from 'node:assert/strict'
@@ -12,7 +13,7 @@ import { checkLispScene } from './lisp-device.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
-  const panel = page.locator('flow-inspector')
+  const panel = page.locator('studio-window#explorer')
   const button = (name) => page.getByRole('button', { name, exact: true })
   const trigger = button('Macros')
   const rack = page.locator('studio-window#macros')
@@ -41,7 +42,7 @@ export async function checkStudioWindows(page) {
       broken.push([width, ...layout])
   }
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
-  await checkSimulationWindow(page)
+  await checkDockedExplorer(page)
   await checkExplorerWindow(page)
   await checkExplorerMix(page)
   await checkMixThemes(page)
@@ -106,7 +107,9 @@ export async function checkStudioWindows(page) {
   assert.equal(await fader.inputValue(), '50')
   await trigger.click()
   await region.waitFor({ state: 'detached' })
-  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'explorer'])
+  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['explorer'])
+  await page.keyboard.press('n')
+  await panel.waitFor()
   await launcher(app).choose('mixer')
   const desk = page.locator('studio-window#mixer')
   const consoleRow = desk.locator('.console:has(> .channels)')
@@ -130,8 +133,8 @@ export async function checkStudioWindows(page) {
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
   assert.equal(await desk.getByRole('combobox',{name:/^(Device|Channel)$/}).count(),0)
   const besideSearch = async () => {
-    const [mixer, inspector] = await Promise.all([desk.boundingBox(), panel.boundingBox()])
-    return mixer.x + mixer.width <= inspector.x
+    const [mixer, explorer] = await Promise.all([desk.boundingBox(), panel.boundingBox()])
+    return mixer.x + mixer.width <= explorer.x
   }
   assert.ok(await besideSearch(), 'leave the settings search visible')
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -232,7 +235,7 @@ export async function checkStudioWindows(page) {
   await bell.press('ArrowUp')
   assert.equal(await current('audioMixBellsMid'), 0.1)
   // Following the Bells result expanded the floating mixer over the
-  // inspector. Fold it again before clicking the next result.
+  // window. Fold it again before clicking the next result.
   await use('Fold Channel mixer').click()
   await search.fill('tempo')
   await panel
@@ -285,7 +288,7 @@ export async function checkStudioWindows(page) {
   console.log(
     'Floating mixer, 27 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
-  await button('Close Simulation').click()
+  await button('Close Explorer').click()
   await page.keyboard.press('k')
   await region.waitFor()
   await page.keyboard.press('h')
@@ -299,76 +302,90 @@ export async function checkStudioWindows(page) {
   )
 }
 
-export async function checkSimulationWindow(page) {
-  const lab=page.locator('cascade-lab')
-  const verifyFraming=async () => {
-    await page.waitForFunction(()=>!document.querySelector('cascade-lab').lab.dirty)
-    const state=await lab.evaluate(async ({lab})=>{
+/** Explorer where it opens by itself: one narrow column at the right. It
+ * leaves the scene alone, and comes back as it was left. */
+export async function checkDockedExplorer(page) {
+  const lab = page.locator('cascade-lab')
+  const framing = async () => {
+    await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.dirty)
+    const state = await lab.evaluate(async ({ lab }) => {
       await lab.device.queue.onSubmittedWorkDone()
-      return [lab.sim.time,lab.camera.radius,...lab.camera.vp.elements,...lab.camera.inverse.elements]
+      return [lab.sim.time, lab.camera.radius, ...lab.camera.vp.elements, ...lab.camera.inverse.elements]
     })
-    const pixels=await imageSample(lab)
-    assert.ok(pixels.some(v=>v>0.1),'A black frame could conceal a camera jump')
-    return {state,pixels}
+    const pixels = await imageSample(lab)
+    assert.ok(pixels.some((v) => v > 0.1), 'A black frame could conceal a camera jump')
+    return { state, pixels }
   }
-  const unchanged=async expected=>{
-    const {state,pixels}=await verifyFraming()
-    assert.deepEqual(state,expected.state,'Window visibility moved the scene or picking projection')
-    assert.equal(pixels.length,expected.pixels.length)
-    const changed=pixels.reduce((n,v,i)=>n+(v!==expected.pixels[i]),0)
-    assert.equal(changed,0,'Opening or closing Simulation changed WebGPU pixels')
+  const unchanged = async (expected) => {
+    const { state, pixels } = await framing()
+    assert.deepEqual(state, expected.state, 'Window visibility moved the scene or picking projection')
+    assert.equal(pixels.length, expected.pixels.length)
+    const changed = pixels.reduce((n, v, i) => n + (v !== expected.pixels[i]), 0)
+    assert.equal(changed, 0, 'Opening or closing Explorer changed WebGPU pixels')
   }
-  const panel=page.locator('flow-inspector')
-  const toggle=page.getByRole('button',{name:'Simulation',exact:true})
-  const handle=panel.getByRole('group',{name:'Move Simulation'})
-  const search=panel.getByRole('searchbox')
-  assert.equal(await toggle.getAttribute('aria-expanded'),'true')
-  assert.equal(await panel.getByRole('button',{name:'Reset preset'}).count(),0)
-  const initial=await panel.boundingBox()
+  const panel = page.locator('studio-window#explorer')
+  const explorer = explorerRows(page)
+  const { el, search } = explorer
+  const toggle = lab.locator('.utilities studio-launch[kind=explorer] button')
+  const handle = panel.getByRole('group', { name: 'Move Explorer' })
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true', 'it is open from the start')
+  assert.equal(await toggle.getAttribute('aria-label'), 'Explorer')
+  assert.equal(await el.locator('[data-id="~scene"]').getAttribute('aria-expanded'), 'true')
+  const initial = await panel.boundingBox()
   await search.fill('water')
-  const article=panel.locator('article')
-  const scrolled=await article.evaluate(a=>a.scrollTop=Math.min(180,a.scrollHeight-a.clientHeight))
-  assert.ok(scrolled>0)
+  const area = el.locator('.panes .settings, .panes .scroll').filter({ visible: true }).first()
+  const scrolled = await area.evaluate((a) => (a.scrollTop = Math.min(180, a.scrollHeight - a.clientHeight)))
+  assert.ok(scrolled > 0)
   await handle.press('Shift+ArrowLeft')
-  const moved=await panel.boundingBox()
-  assert.equal(moved.x,initial.x-48)
+  const moved = await panel.boundingBox()
+  assert.equal(moved.x, initial.x - 48)
   // Initial texture streaming can still replace the atlas after first paint.
   // Wait for the full terrain and a subsequent draw before freezing a reference.
-  await page.waitForFunction(()=> {
-    const lab=document.querySelector('cascade-lab').lab
+  await page.waitForFunction(() => {
+    const { lab } = document.querySelector('cascade-lab')
     return lab.renderer?.bindings && !lab.dirty && lab.ready
   })
-  let before=await verifyFraming()
-  let stable=false
-  for(let attempt=0;attempt<8&&!stable;attempt++){
-    await lab.evaluate(el=>el.lab.invalidate())
-    const next=await verifyFraming()
-    stable=next.pixels.every((v,i)=>v===before.pixels[i])
-    before=next
+  let before = await framing()
+  let stable = false
+  for (let attempt = 0; attempt < 8 && !stable; attempt++) {
+    await lab.evaluate((el) => el.lab.invalidate())
+    const next = await framing()
+    stable = next.pixels.every((v, i) => v === before.pixels[i])
+    before = next
   }
-  assert.equal(stable,true,'A paused image should settle after texture streaming')
+  assert.equal(stable, true, 'A paused image should settle after texture streaming')
+  // The button and both letters do the same.
   await toggle.click()
-  await panel.waitFor({state:'hidden'})
+  await panel.waitFor({ state: 'hidden' })
   await unchanged(before)
-  assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
   await page.keyboard.press('n')
   await panel.waitFor()
   await unchanged(before)
-  assert.equal(await search.inputValue(),'water')
-  assert.equal(await article.evaluate(a=>a.scrollTop),scrolled)
-  assert.equal((await panel.boundingBox()).x,moved.x)
-  await handle.press('Home')
-  assert.equal((await panel.boundingBox()).x,initial.x)
+  assert.equal(await search.inputValue(), 'water')
+  assert.equal(await area.evaluate((a) => a.scrollTop), scrolled)
+  assert.equal((await panel.boundingBox()).x, moved.x)
+  await toggle.focus()
+  await page.keyboard.press('y')
+  await panel.waitFor({ state: 'hidden' })
+  await page.keyboard.press('y')
+  await panel.waitFor()
+  // With nothing else open, Escape leaves it beside the falls.
   await search.fill('')
-  await panel.getByRole('button',{name:'World',exact:true}).click()
-  const at=await handle.boundingBox()
-  await page.mouse.move(at.x+30,at.y+10)
+  await toggle.focus()
+  await page.keyboard.press('Escape')
+  assert.equal(await panel.isVisible(), true)
+  await handle.press('Home')
+  assert.equal((await panel.boundingBox()).x, initial.x)
+  await explorer.open('World')
+  const at = await handle.boundingBox()
+  await page.mouse.move(at.x + 30, at.y + 10)
   await page.mouse.down()
-  await page.mouse.move(210,245,{steps:4})
+  await page.mouse.move(210, 245, { steps: 4 })
   await page.mouse.up()
-  assert.ok((await panel.boundingBox()).x<240)
-  await page.setViewportSize({width:390,height:800})
-  await page.waitForFunction(()=>document.querySelector('cascade-lab').shadowRoot.querySelector('flow-inspector').getBoundingClientRect().right <= innerWidth)
+  assert.ok((await panel.boundingBox()).x < 240)
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').shadowRoot.querySelector('#explorer').getBoundingClientRect().right <= innerWidth)
   await handle.dblclick()
   assert.equal(await search.isVisible(), false)
   assert.ok((await panel.boundingBox()).height < 90)
@@ -377,8 +394,10 @@ export async function checkSimulationWindow(page) {
   await handle.press('Home')
   await toggle.click()
   await toggle.click()
-  assert.equal(await panel.evaluate(p=>p.tab),'World')
-  await page.setViewportSize({width:1440,height:900})
-  await panel.getByRole('button',{name:'Quick',exact:true}).click()
-  console.log('Simulation title drag, docking, viewport clamp, N, search, section and scroll retention passed')
+  assert.equal(await explorer.row('World').getAttribute('aria-expanded'), 'true')
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await explorer.open('~scene')
+  await toggle.click()
+  await panel.waitFor({ state: 'hidden' })
+  console.log('Explorer opens by itself, drags, docks, clamps to the viewport and keeps its search, folder and scroll')
 }

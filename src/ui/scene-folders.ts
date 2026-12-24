@@ -51,39 +51,49 @@ import './splash'
 import './wet-patterns'
 import controlStack from './styles/control-stack.css'
 
-export type SimulationPlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render' | 'Mix'
+export type ScenePlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render' | 'Mix'
 
 /** One titled folder, or controls that sit between the folders of a place.
  * A name tells untitled pieces apart when only one of them is wanted. */
 export interface FolderPiece {
   readonly title?: string
   readonly name?: string
-  readonly body: (panel: SimulationPanel) => unknown
+  readonly body: (view: SceneFolder) => unknown
 }
 
-/** What every view of the Simulation folders needs, and the folders. A panel
- * decides how folders open and close. It never decides what is in them. */
-export abstract class SimulationPanel extends SettingsPanel {
+/** The contents of one folder of the scene, for a view that opens folders its
+ * own way. Leave `folder` empty for the controls between a place's folders. */
+export class SceneFolder extends SettingsPanel {
   static override properties: PropertyDeclarations = {
+    place: {},
+    folder: {},
     base: { attribute: false },
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
     ready: { type: Boolean },
   }
+  static override styles = [...super.styles, controlStack]
+  declare place: ScenePlace
+  declare folder: string
   /** Authored values, for editors that must not follow automation. */
   declare base?: Settings
   declare floodMonitor?: FloodMonitor
-  /** The open A/B mix. Only Explorer has a folder for it. */
+  /** The open A/B mix. */
   declare mix?: Crossfader | undefined
   /** The scene is on screen, so a mix can start. */
   declare ready?: boolean
   declare paused: boolean
 
+  constructor() {
+    super()
+    this.folder = ''
+  }
+
   private bank(spec: ParameterBankSpec, content: unknown = nothing) {
     return html`<parameter-bank .bank=${spec} .settings=${this.settings} .pins=${this.pins}>${content}</parameter-bank>`
   }
-  protected audioInput() {
+  private audioInput() {
     return html`<button
       class="replay"
       aria-description="Use sound or water to move sliders. Choose a tab, microphone, audio file, mix or water source."
@@ -91,7 +101,7 @@ export abstract class SimulationPanel extends SettingsPanel {
     >Open audio input &amp; sidechain</button>`
   }
 
-  static readonly folders: Readonly<Record<SimulationPlace, readonly FolderPiece[]>> = {
+  static readonly folders: Readonly<Record<ScenePlace, readonly FolderPiece[]>> = {
     Fluid: [
       { body: (p) => p.control('liquid') },
       { body: (p) => p.settings.liquid === 'Kool-Aid' ? p.sliders('sugar') : nothing },
@@ -226,35 +236,22 @@ export abstract class SimulationPanel extends SettingsPanel {
     // The controls of an A/B mix are not scene settings.
     Mix: [{ body: (p) => html`<mix-controls .mix=${p.mix} .ready=${p.ready}></mix-controls>` }],
   }
-}
 
-/** The contents of one folder on their own, for a view that opens folders its
- * own way. Leave `folder` empty for the controls between a place's folders. */
-export class SimulationFolder extends SimulationPanel {
-  static override properties: PropertyDeclarations = { place: {}, folder: {} }
-  static override styles = [...super.styles, controlStack]
-  declare place: SimulationPlace
-  declare folder: string
-
-  constructor() {
-    super()
-    this.folder = ''
-  }
   protected override render() {
-    return SimulationPanel.folders[this.place]
+    return SceneFolder.folders[this.place]
       .filter((piece) => (piece.title ?? piece.name ?? '') === this.folder)
       .map((piece) => piece.body(this))
   }
 }
-customElements.define('simulation-folder', SimulationFolder)
+customElements.define('scene-folder', SceneFolder)
 
-export type PlacedPiece = Readonly<{ place: SimulationPlace; folder: string }>
-/** What there is to open, by place and in the panel's order. Untitled pieces
+export type PlacedPiece = Readonly<{ place: ScenePlace; folder: string }>
+/** What there is to open, by place and in the order they show. Untitled pieces
  * of a place share one empty folder name. Sound lends its two halves to the
  * windows they lead to, and A/B has the controls of the open mix. */
-export const simulationPieces: ReadonlyMap<string, readonly PlacedPiece[]> = new Map<string, readonly PlacedPiece[]>([
+export const folderPieces: ReadonlyMap<string, readonly PlacedPiece[]> = new Map<string, readonly PlacedPiece[]>([
   ...(['Fluid', 'World', 'Motion', 'Render'] as const).map((place): [string, PlacedPiece[]] =>
-    [place, [...new Set(SimulationPanel.folders[place].map(({ title }) => title ?? ''))].map((folder) => ({ place, folder }))]),
+    [place, [...new Set(SceneFolder.folders[place].map(({ title }) => title ?? ''))].map((folder) => ({ place, folder }))]),
   ['Input', [{ place: 'Sound', folder: 'input' }]],
   ['Mixer', [{ place: 'Sound', folder: 'mixer' }]],
   ['A/B', [{ place: 'Mix', folder: '' }]],
