@@ -83,7 +83,7 @@ export function launch(m, { tour, slow = 0, mouse = true } = {}) {
     return {
       terrain, growing: false, budget: undefined,
       matches: (s) => fieldKey(s) === key,
-      sync(s) { if (has(s)) key = fieldKey(s) },
+      sync(s) { if (has(s) || landscapes.has(s)) key = fieldKey(s) },
       partner: (s) => card(s, terrain),
       clear() {}, prefetch() {}, warm() {}, stageUpload() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
     }
@@ -115,10 +115,12 @@ export function launch(m, { tour, slow = 0, mouse = true } = {}) {
       m.clock.now += dt * 1000
       m.drawFrame()
       if (lab.waitingForScene?.()) return
+      // Older versions have no `replan`.
+      if (lab.waitingForScene) lab.stage.replan?.()
       lab.waitingForScene = undefined
       shell.advanceTour(dt)
       lab.stage.warmHidden?.()
-      lab.stage.renderer?.sync?.(lab.settings)
+      lab.stage.renderer?.sync?.(lab.settingsToDraw())
       if (!lab.sim.paused) {
         lab.sim.signalTime += Math.min(0.1, dt)
         const { blend, incoming } = lab.stage

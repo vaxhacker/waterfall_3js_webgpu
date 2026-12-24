@@ -1,6 +1,5 @@
-// NEVER RUN YET. Written on 23 December while the processor was kept free for 1.5.
-// Each test shows a fault of `who-drives` at cbcfd7c2 and is expected to fail until it is mended.
-// It is in no suite for that reason. Tests marked "probed" repeat steps that were run by hand.
+// Each test shows a fault that the rule about who drives a setting once had.
+// "Probed" says what happened then.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { launch, load, trial } from './driven-app.mjs'
@@ -143,14 +142,36 @@ test('a second finger on the same setting does not free it when it lifts', () =>
   first.release()
 })
 
-test('the next rock is asked for again as a chosen one, which is the only kind a phone builds', () => {
-  const app = launch(m, { tour: trial(m) })
-  const { landscapes } = m, asked = []
-  // An edit of the rock on screen took the place of the next scene in the queue.
-  landscapes.has = () => false
-  landscapes.prefetch = (settings, selected = false) => { asked.push([settings.mist, selected]) }
-  app.run(0.5)
-  const next = asked.filter(([mist]) => mist === 80)
-  assert.ok(next.length > 1, 'it is asked for again')
-  assert.ok(next.every(([, selected]) => selected), 'each time as the scene that was chosen')
+test('an edited rock is built first, and then the next one again if that lost its place', async (t) => {
+  const { landscapes } = m, { worker } = landscapes
+  const mesh = {
+    vertices: new Float32Array(12), field: { values: new Float32Array(0) },
+    architecture: { bounds: new Float32Array(0) }, terrain: { heights: new Float32Array(0) },
+  }
+  globalThis.Worker = class {}
+  t.after(() => { delete globalThis.Worker; delete worker.build })
+  // A phone builds only chosen scenes, and drops what it built when another one waits.
+  for (const [compact, order] of [[true, [80, 20, 80]], [false, [80, 20]]]) {
+    const app = launch(m, { tour: trial(m) }), asked = []
+    // The real queue, with a worker that is done when the test says so.
+    for (const key of ['has', 'prefetch', 'request']) delete landscapes[key]
+    landscapes.compact = compact
+    landscapes.cache.clear()
+    let done
+    worker.build = (settings) => { asked.push(settings.mist); return new Promise((resolve) => { done = resolve }) }
+    const built = async () => {
+      done(mesh)
+      await new Promise(setImmediate)
+      app.frame()
+    }
+    app.frame()
+    app.tune({ rockHeight: app.base.rockHeight + 0.3 })
+    app.frame()
+    assert.deepEqual(asked, [80])
+    for (let i = 0; i < order.length; i++) await built()
+    assert.deepEqual(asked, order, compact ? 'on a phone' : 'on a desktop')
+    assert.ok(landscapes.has(app.lab.stage.planned), 'it is ready ahead of its morph')
+    app.run(1)
+    assert.deepEqual(asked.filter((mist) => order.includes(mist)), order, 'and neither is built twice')
+  }
 })
