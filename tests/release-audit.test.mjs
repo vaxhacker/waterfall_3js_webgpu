@@ -214,6 +214,13 @@ test('quick effects of other scenes are prepared first, slow ones once frames ke
   assert.deepEqual(asked, [false, false, true])
 })
 
+test('a scene whose land has shaders of its own is prepared with the slow ones', () => {
+  const { slow, quick } = m.scenesToPrepare(3), own = (i) => m.landParts(m.preset(i)).join()
+  assert.deepEqual([...slow, ...quick].sort((a, b) => a - b), [...m.presets.keys()])
+  assert.deepEqual(quick.filter(own).map((i) => m.presets[i].name), [])
+  assert.deepEqual([...new Set(slow.map(own))].sort(), ['', 'lake', 'objects'])
+})
+
 test('a browser that draws nothing while an effect compiles prepares no more of them', async () => {
   const { lab, asked, finish, pass } = preparing()
   lab.lookAhead()

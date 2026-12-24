@@ -220,6 +220,14 @@ fn clearOfFalls(p:vec3f)->f32{
   }
   return smoothstep(.05,.35,away);
 }
+// Plants make room for a Christmas tree and what lies under it.
+fn clearOfTrees(p:vec3f)->f32{
+  var room=1.;
+  for(var i=0u;i<7u&&g.treeLamps[2u*i].w>0.;i++){
+    room=min(room,smoothstep(1.15,1.4,distance(p.xz,g.treeLamps[2u*i].xz)/g.treeLamps[2u*i+1u].w));
+  }
+  return room;
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
@@ -270,7 +278,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     if(kind==8.||kind==9.){
       let h=max(.0,length(v.n)-1.);
       // Sink a tuft and its plumes under falling water. Its corners must stay together.
-      p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.)));
+      p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.))*clearOfTrees(p));
     }
   }
   if(kind>=7. || kind==3. || kind==1.){
@@ -1502,7 +1510,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
     if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
     let base=vec3f(i.x.w,i.y.w,i.z.w);
-    p=base+(p-base)*clearOfFalls(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
+    p=base+(p-base)*clearOfFalls(base)*clearOfTrees(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
     let weight=smoothstep(.052,.85,length(p-base));
     let sample=windSample(p,weight,i.data.w);
     let amount=select(1.,g.flex.z,i.data.x==7.);

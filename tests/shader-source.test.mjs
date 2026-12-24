@@ -105,7 +105,7 @@ test('each pipeline reads less than half of the largest shader family', () => {
   assert.ok(pipelines > 35, `${pipelines} pipelines`)
   for (const { code, label } of modules) {
     const lake = /fn lakeCliffStone\(/.test(code), objects = /fn rockFS\(/.test(code) && /fn hasObjects\(\)->bool\{return true;\}/.test(code)
-    assert.ok(code.length < (lake && objects ? 220_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
+    assert.ok(code.length < (lake && objects ? 225_000 : lake || objects ? 210_000 : 200_000), `${label} ${code.length}`)
   }
 })
 

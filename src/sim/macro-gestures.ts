@@ -513,6 +513,37 @@ export const gestures = {
   rootbeer: ['Draw a root beer', ['stainTannin', 0.5, 0.94], ['realAir', -0.34, 1.08], ['zoneSheetSaturation', 38, 1.18]],
   stairs: ['Fill the stairs', ['flow', 8, 0.92], ['shoreFoam', 0.9, 1.08], ['foam', 15, 1.18]],
   tea: ['Steep the pool', ['stainTannin', 0.3, 0.94], ['zonePoolSaturation', 28, 1.08], ['zonePoolBrightness', -0.6, 1.18]],
+
+  // Lost Property
+  poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
+  parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],
+  lavaTorch: ['Turn up the fire', ['magmaFlame', 0.72, 0.92], ['magmaFire', 26, 1.18], ['magmaSparks', 28, 1.08]],
+  rockBoat: ['Rock the boat', ['swell', 0.62, 0.94], ['ripple', 46, 1.08]],
+  lavaSeams: ['Open seams', ['magmaFracture', 34, 0.96], ['magmaPlate', -30, 1.18], ['magmaFront', 27, 1.08], ['magmaHeat', 0.26, 1.31]],
+  shake: ['Shake the globe', ['rain', 40, 0.94], ['slant', 13, 1.18], ['fallSpeed', 0.9, 1.08], ['flakes', 0.55, 1.31], ['wind', 1.6, 1.44]],
+  thickGlass: ['Thicker glass', ['orbRefraction', 2.6, 0.96], ['orbIOR', 0.028, 1.08], ['orbAbsorb', 0.4, 1.18]],
+  sink: ['Sink', ['diveHeight', -0.7, 0.96], ['absorption', 0.36, 1.08], ['clearWater', -0.6, 1.18]],
+  lilies: ['Let the light in', ['lilyDiameter', -26, 0.96], ['lilyCurl', 0.7, 1.08], ['lilyAge', 0.36, 1.18]],
+  blossom: ['Close the flowers', ['lilySize', -26, 0.96], ['lilyOpen', -0.6, 1.08], ['lilyBlush', -0.5, 1.18]],
+  raft: ['Drifting pads', ['pondSpread', 0.52, 0.96], ['pondZ', 0.9, 1.08], ['pondX', 0.65, 1.18]],
+  poppyBloom: ['Bud, flower, pod', ['poppyStage', 24, 0.96], ['poppyAges', 24, 1.18], ['poppyCrumple', -0.24, 1.08]],
+  poppyBreeze: ['Nodding stems', ['poppySway', 0.9, 0.96], ['poppyHeight', 0.2, 1.18], ['poppyNod', 0.32, 1.08]],
+  poppySilk: ['Light the petals', ['poppyGlow', 1.4, 0.92], ['poppySatin', 0.66, 1.18], ['poppyFringe', -0.42, 1.08]],
+  thinice: ['Thin the ice', ['iceRidge', -0.9, 0.96], ['icicles', -1.5, 1.08], ['iceVeins', -0.42, 1.18], ['iceScatter', -0.3, 1.31]],
+  dimmer: ['Dimmer', ['keyPower', 5.2, 1.18], ['keyHue', 24, 0.96], ['lampMist', 0.2, 1.08]],
+  rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootHeight', -0.44, 1.08], ['rootDensity', -0.9, 1.18], ['rootShade', -0.62, 1.31]],
+  rinse: ['Rinse the sweets', ['rockSpray', 0.23, 0.94], ['spray', 44, 1.08], ['impactSurge', 0.62, 1.18], ['toeLift', 0.7, 1.31]],
+  flavors: ['Flavor the water', ['zoneSheetShift', 120, 0.96], ['zoneSheetSaturation', 60, 1.08]],
+  funsize: ['Pick a size', ['fov', -15, 0.96], ['fallFlare', 0.12, 1.08], ['fallWaist', 0.08, 1.18]],
+  holdup: ['Hold them up to the light', ['sunlight', 0.45, 0.94], ['elevation', -20, 1.08], ['ambient', 0.36, 1.18]],
+  tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
+
+  // Christmas trees. Each keeps every tree where it stands.
+  treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
+  bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
+  trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
+  boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
+  timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

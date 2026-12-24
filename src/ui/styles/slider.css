@@ -72,7 +72,7 @@ input::-moz-range-thumb {
   box-shadow: var(--thumb-shadow, none);
 }
 input:where(:hover)::-webkit-slider-thumb {
-  background-color: white;
+  background-color: var(--thumb-lit, white);
   transform: scale(1.14);
 }
 input::-webkit-slider-thumb {
