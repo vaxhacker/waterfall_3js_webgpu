@@ -48,10 +48,12 @@ export class WindowController {
   isOpen(id: WindowId) {
     return isInstrument(id) ? this.apps.has(id) : this.studios.has(id)
   }
+
   /** The open ones that are in the Apps menu. */
   get listed() {
     return new Set<AppId>([...this.apps, ...inMenu.filter((id) => this.studios.has(id))])
   }
+
   /** The window that Escape closes. */
   get closable() {
     if (!this.apps.size && !this.studios.size) return undefined
@@ -77,6 +79,7 @@ export class WindowController {
     shell.requestUpdate()
     return this.unfold(id)
   }
+
   /** Open a window of the shell, or bring it to the front. */
   show(id: StudioId) {
     const { shell } = this
@@ -88,6 +91,7 @@ export class WindowController {
     } else this.toggle(id)
     return this.unfold(id)
   }
+
   /** Open or close a window of the shell, or close an app. */
   toggle(id: WindowId, focus = true) {
     const { shell } = this
@@ -102,11 +106,13 @@ export class WindowController {
     shell.requestUpdate()
     if (focus) void shell.updateComplete.then(() => this.passFocus(id, opening))
   }
+
   /** Open or close one that nobody asked for. The keyboard stays where it is. */
   set(id: StudioId, open: boolean) {
     if (open) this.studios.add(id)
     else this.close(id)
   }
+
   /** On a small screen Explorer covers the falls. It makes way for what
    * happens there. */
   uncover() {
@@ -120,10 +126,12 @@ export class WindowController {
     else this.studios.delete(id)
     if (this.front === id) this.front = this.next
   }
+
   /** The one that comes forward when the front one closes. */
   private get next(): WindowId {
     return [...this.apps].at(-1) ?? studioIds.find((id) => this.studios.has(id)) ?? 'macros'
   }
+
   /** A new window ends a pick. On a phone it covers the aim as well. */
   private clearProbe() {
     const { probe } = this.shell
@@ -133,12 +141,14 @@ export class WindowController {
   private panel(id: WindowId) {
     return this.shell.renderRoot.querySelector<StudioWindow>(`#${id}`)
   }
+
   private async unfold(id: WindowId) {
     await this.shell.updateComplete
     const panel = this.panel(id)
     await panel?.expand()
     return panel
   }
+
   /** The keyboard goes to the window in front. Without one it goes to the
    * button that this window came from. */
   private passFocus(id: WindowId, opening: boolean) {

@@ -52,6 +52,7 @@ export class MixController {
   get fader() {
     return this.shell.renderRoot.querySelector<SceneCrossfader>('scene-crossfader')
   }
+
   /** It shows something of both its scenes. */
   get blended() {
     const mix = this.shell.lab.crossfader
@@ -81,61 +82,26 @@ export class MixController {
       .then(() => this.fader?.updateComplete)
       .then(() => this.fader?.focusSlider())
   }
+
   /** Show the controls of the mix that is on. */
   async unfold() {
     if (this.folded) this.open()
     await this.shell.updateComplete
     return this.fader
   }
+
+  /** Put the controls away, go on with one scene, or go back to the one from before. */
   finish(action: MixAction) {
-    const { shell, original: snapshot } = this
-    const { edits, lab, owners } = shell
-    const mix = lab.crossfader
+    const { shell } = this
+    const mix = shell.lab.crossfader
     if (!mix) return
-    const original = owners.single
-    if (action === 'keep') {
-      mix.stop()
-      if (mix.position > 0 && mix.position < 1) shell.achievements.did('mix')
-      this.folded = true
-      refreshMix()
-      shell.hint(keptHint)
-    } else if (action === 'cancel' && snapshot) {
-      // The cancel snapshot can predate a release. Validate it before
-      // removing either deck, just as we would for an imported scene.
-      edits.paused = true
-      try {
-        const limit = original.shared ? lab.ownLevel : undefined
-        lab.applyScene(snapshot, () => shell.tours.reset(), limit)
-        owners.single = original
-        // The original may differ from both decks after a swap or a
-        // replacement. Only use its preset once the snapshot has validated.
-        owners.loaded.usePresetIfMissing(original, lab.index, lab.settings)
-      } catch (error) {
-        const message = 'The original scene could not be restored. Your mix is still open.'
-        shell.hint(message, 'Warning', error)
-        return
-      } finally {
-        edits.paused = false
-      }
-      edits.mixCancelled()
-    } else {
-      edits.paused = action === 'cancel'
-      shell.tours.reset()
-      if (action === 'cancel') {
-        owners.loaded.carry(mix.slot('A'), original)
-        owners.single = original
-        owners.limitVolume()
-        lab.index = mix.slot('A').index
-        lab.settings = mix.slot('A').settings
-        lab.clear()
-        edits.paused = false
-        edits.mixCancelled()
-      }
-      lab.invalidate()
-    }
+    if (action === 'keep') this.putAway(mix)
+    else if (action === 'apply') this.apply()
+    else if (!this.cancel(mix)) return
     shell.requestUpdate()
     shell.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
   }
+
   /** The side being edited goes on alone. */
   end() {
     const { lab, owners } = this.shell
@@ -170,7 +136,9 @@ export class MixController {
     if (this.shown !== mix.side || replace) shell.requestUpdate()
     this.shown = mix.side
   }
+
   readonly changed = (e: CustomEvent<'active' | undefined>) => this.sync(e.detail)
+
   /** Before every picture. */
   advance(mix: Crossfader, dt: number) {
     const { lab } = this.shell
@@ -200,6 +168,7 @@ export class MixController {
       shell.renderRoot.querySelector('preset-browser')?.shadowRoot?.querySelector('input')?.focus(),
     )
   }
+
   /** Put this scene on the side that waits for one. False if none does. */
   choose(index: number) {
     const { lab, owners } = this.shell
@@ -210,6 +179,7 @@ export class MixController {
     this.sync(this.picking === mix.side ? 'active' : 'other')
     return true
   }
+
   /** The library closes. Give the keyboard back to whoever asked for a scene.
    * False if nobody gets it. */
   stopChoosing(returnFocus = true) {
@@ -232,6 +202,7 @@ export class MixController {
     lab.stage.cancel()
     lab.crossfader = undefined
   }
+
   /** The score restores both sides as new ones. They keep their edits, so they
    * also need the values those edits started from. */
   resume() {
@@ -241,7 +212,71 @@ export class MixController {
         owners.loaded.carry(this.setAside.slot(side), lab.crossfader.slot(side))
     this.setAside = undefined
   }
+
   get suspended() {
     return !!this.setAside
+  }
+
+  // The three ways to finish
+  private putAway(mix: Crossfader) {
+    const { achievements } = this.shell
+    mix.stop()
+    if (mix.position > 0 && mix.position < 1) achievements.did('mix')
+    this.folded = true
+    refreshMix()
+    this.shell.hint(keptHint)
+  }
+
+  private apply() {
+    const { lab, tours } = this.shell
+    tours.reset()
+    lab.invalidate()
+  }
+
+  /** False if the scene from before cannot be shown. The mix is still on then. */
+  private cancel(mix: Crossfader) {
+    const { original: snapshot, shell } = this
+    const { edits } = shell
+    edits.paused = true
+    const back = snapshot ? this.restore(snapshot) : this.backToA(mix)
+    edits.paused = false
+    if (back) edits.mixCancelled()
+    return back
+  }
+
+  private restore(snapshot: string) {
+    const { lab, owners, tours } = this.shell
+    const original = owners.single
+    try {
+      // The cancel snapshot can predate a release. Validate it before
+      // removing either deck, just as we would for an imported scene.
+      const limit = original.shared ? lab.ownLevel : undefined
+      lab.applyScene(snapshot, () => tours.reset(), limit)
+      owners.single = original
+      // The original may differ from both decks after a swap or a
+      // replacement. Only use its preset once the snapshot has validated.
+      owners.loaded.usePresetIfMissing(original, lab.index, lab.settings)
+      return true
+    } catch (error) {
+      const message = 'The original scene could not be restored. Your mix is still open.'
+      this.shell.hint(message, 'Warning', error)
+      return false
+    }
+  }
+
+  /** Without a snapshot, side A is the scene from before. */
+  private backToA(mix: Crossfader) {
+    const { lab, owners, tours } = this.shell
+    const original = owners.single
+    const before = mix.slot('A')
+    tours.reset()
+    owners.loaded.carry(before, original)
+    owners.single = original
+    owners.limitVolume()
+    lab.index = before.index
+    lab.settings = before.settings
+    lab.clear()
+    lab.invalidate()
+    return true
   }
 }

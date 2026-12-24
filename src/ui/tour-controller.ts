@@ -78,8 +78,10 @@ export class TourController {
   // On the way to the next stop
   private ahead = 0 // presses of Next still to honor once the transition lands
   private requested = false // the landscape they lead to
-  private shown: { position: number; elapsed: number } | undefined // on screen while the player already stands on a skipped stop
-  private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined // prepared during the hold
+  /** The stop on screen, while the player already stands on one that is passed over. */
+  private shown: { position: number; elapsed: number } | undefined
+  /** The next stop, prepared during the hold. `sound` says whether sound was on. */
+  private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private readonly shotPath = new ShotPath()
 
   // A morph
@@ -121,6 +123,7 @@ export class TourController {
       this.enter()
     })
   }
+
   readonly startFromLibrary = (e: CustomEvent<Tour>) => {
     const { player, shell } = this
     if (!player || !sameTour(player.tour, e.detail)) return this.play(e.detail)
@@ -135,6 +138,7 @@ export class TourController {
     shell.updateLayout()
     shell.canvas.focus({ preventScroll: true })
   }
+
   /** The windows of settings hold the tour as it was written, not as the list has it. */
   readonly start = ({ detail }: CustomEvent<Tour>) =>
     this.play(withKeptFollow(tours.find(({ name }) => name === detail.name) ?? detail))
@@ -144,6 +148,7 @@ export class TourController {
     this.shell.lab.sim.paused = false
     this.settle(() => this.open(tour, presenting, true))
   }
+
   /** A tour from a link opens at its first scene. The others flow in. */
   open(tour: Tour, presenting = false, flowing = false) {
     const { shell } = this
@@ -164,6 +169,7 @@ export class TourController {
     shell.canvas.focus({ preventScroll: true })
     if (!presenting) shell.hint(tour.name, null)
   }
+
   /** Let a transition on screen land first, so that nothing snaps. */
   private settle(then: () => void) {
     const { lab } = this.shell
@@ -171,6 +177,7 @@ export class TourController {
     this.landing = then
     this.track.hurry()
   }
+
   /** Flow into the tour from the scene on screen, which runs on until the
    * first one is built. A tour picked while paused cuts, as Next does. */
   private enter(restored = false) {
@@ -192,6 +199,7 @@ export class TourController {
     }
     shell.updateLayout()
   }
+
   private showMacros(tour: Tour) {
     const { shell } = this
     this.macrosWait = false
@@ -200,6 +208,7 @@ export class TourController {
     shell.windows.front = 'macros'
     shell.hiddenUI = false
   }
+
   /** The time runs again. */
   resumed() {
     if (this.macrosWait && this.player) this.showMacros(this.player.tour)
@@ -222,6 +231,7 @@ export class TourController {
     this.shell.lab.sim.paused = !!detail.paused
     this.shell.updateLayout()
   }
+
   readonly draftPlayback = ({ detail }: CustomEvent<'pause' | 'resume'>) => {
     const { player, shell } = this
     if (!player) return
@@ -230,6 +240,7 @@ export class TourController {
     shell.lab.invalidate()
     shell.requestUpdate()
   }
+
   saved(tour: Tour) {
     this.shell.achievements.toured(tour)
     this.lookAgain()
@@ -255,6 +266,7 @@ export class TourController {
     }
     shell.requestUpdate()
   }
+
   /** Get the tour ready that follows at random. */
   private lookAhead(player: TourPlayer) {
     const { tour } = player
@@ -264,6 +276,7 @@ export class TourController {
     // Random goes on from there, with the same morph.
     this.playNext({ ...randomTour([tour.name, ...this.recent]), loop: false, after })
   }
+
   /** Someone changed the follow action of a tour. */
   follow(tour: Tour) {
     const { player } = this
@@ -273,6 +286,7 @@ export class TourController {
     if (!live || !player.atRandom) keepFollow(tour)
     this.lookAgain()
   }
+
   /** What follows can be another tour now, or the same one with changes. */
   private lookAgain() {
     if (this.player) this.player.follow = this.player.followed = undefined
@@ -307,6 +321,7 @@ export class TourController {
     }
     shell.requestUpdate()
   }
+
   readonly step = (direction: -1 | 1) => {
     const { player, shell } = this
     if (!player) return
@@ -334,6 +349,7 @@ export class TourController {
     player.depart()
     this.jumpTo(0)
   }
+
   /** Whatever was still to come is off. */
   private forgetWay() {
     this.upcoming = undefined
@@ -342,10 +358,12 @@ export class TourController {
     this.ahead = 0
     this.shown = undefined
   }
+
   private skip(by: 1 | -1) {
     this.ahead += by
     this.requested = false
   }
+
   /** Travel from the scene on screen to a later cue, passing over any between. */
   private leaveFor(position: number) {
     const { player } = this
@@ -372,10 +390,12 @@ export class TourController {
     // The world on screen keeps running while its successor is built.
     this.loading = landscapes.request(this.cueSound(player.next!))
   }
+
   readonly hold = () => {
     this.player?.toggleHold()
     this.shell.requestUpdate()
   }
+
   readonly stop = () => {
     const { shell } = this
     this.reset()
@@ -383,13 +403,16 @@ export class TourController {
     shell.updateLayout()
     shell.canvas.focus({ preventScroll: true })
   }
+
   readonly exitPresentation = () => {
     this.presenting = false
     this.shell.updateLayout()
   }
+
   private cueSound(cue: Cue) {
     return this.keepVolume(cueSettings(cue, this.shell.lab.settings))
   }
+
   /** Respect the listener's master fader when scene mixes change. */
   private keepVolume(settings: Settings) {
     const { lab } = this.shell
@@ -413,6 +436,7 @@ export class TourController {
     landscapes.request(preset(target, lab.settings))
     shell.requestUpdate()
   }
+
   /** Whoever presses the die is waiting, so this is a short morph. */
   readonly randomScene = () =>
     this.settle(() => {
@@ -425,14 +449,17 @@ export class TourController {
         { ...joinTours(lab.settings, settings, calm.matches), out: 0.6, in: 0.9 },
       )
     })
+
   morphTo(index: number, options?: SlideOptions) {
     this.startMorph(index, preset(index, this.shell.lab.settings), options)
   }
+
   morphInto(arrival: Required<Arrival>, options?: SlideOptions) {
     this.startMorph(arrival.index, arrival.settings, options)
     this.arrival = arrival
     this.shell.owners.limitVolume()
   }
+
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     const { shell } = this
     this.reset()
@@ -444,6 +471,7 @@ export class TourController {
     shell.lab.invalidate()
     shell.requestUpdate()
   }
+
   /** The scene that may come next, so that its landscape is ready. */
   suggest(neighbor: () => Settings | undefined) {
     const { lab } = this.shell
@@ -549,6 +577,7 @@ export class TourController {
     shell.requestUpdate()
     return frame
   }
+
   /** Let a tour run on. Returns the time to spend on a transition, if one is due. */
   private passTime(player: TourPlayer, elapsed: number) {
     const { achievements, lab } = this.shell
@@ -569,11 +598,13 @@ export class TourController {
     if (this.loading) player.enter(player.exit)
     return time
   }
+
   private advanceShot({ shot, hold }: Cue, start: number, end: number) {
     const { lab } = this.shell
     if (shot && hold > 0)
       this.shotPath.advance(lab.camera, lab.settings, shot, start / hold, end / hold)
   }
+
   /** Get the next stop ready while this one holds. */
   private prepare(player: TourPlayer, next: Cue, elapsed: number) {
     const { audio, settings, stage } = this.shell.lab
@@ -591,6 +622,7 @@ export class TourController {
     const left = player.holdRemaining
     stage.prepare(plan.settings, isBlend(mode), left, elapsed, settings, waterReveal)
   }
+
   /** How the transition looks. A morph takes what was chosen for it. */
   private get transition(): SlideOptions {
     if (this.destination === null)
@@ -601,6 +633,7 @@ export class TourController {
     if (options.out + options.in === 0) options.in = options.out = 0.75
     return options
   }
+
   /** Put a picture of the transition on screen, and go on from there if it was the last. */
   private show(frame: SlideFrame) {
     const { canvas, lab } = this.shell
@@ -622,6 +655,7 @@ export class TourController {
     } else if (onward !== undefined && onward !== frame.index)
       this.morphTo(onward, this.morphOptions)
   }
+
   /** Next was pressed again while this transition ran. */
   private hurryOn(frame: SlideFrame) {
     const passed = this.player?.later(1 + this.ahead)
@@ -633,6 +667,7 @@ export class TourController {
     this.requested = true
     landscapes.request(this.cueSound(passed))
   }
+
   /** The transition is over. Returns the scene to morph to next, if one was asked for. */
   private arrive() {
     const { player, shell } = this
@@ -666,6 +701,7 @@ export class TourController {
   get arrived() {
     return !!this.player?.next && this.track.arriving
   }
+
   snapshot() {
     const { arrived, player } = this
     return {
@@ -683,6 +719,7 @@ export class TourController {
       options: this.options,
     }
   }
+
   /** Go on with a tour where it was. Throws if its scene is not the one on screen. */
   restore(tour: Tour, state: Partial<ReturnType<TourController['snapshot']>> & { next?: unknown }) {
     const player = new TourPlayer(tour, !!state.manual)

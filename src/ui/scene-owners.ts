@@ -24,14 +24,17 @@ export class SceneOwners {
   get current(): SceneOwner {
     return this.lab.crossfader?.active ?? this.single
   }
+
   get onScreen(): SceneOwner[] {
     const mix = this.lab.crossfader
     return mix ? [mix.slot('A'), mix.slot('B')] : [this.single]
   }
+
   /** What Reset all compares with, for the scene and both sides of a mix. */
   get all(): SceneOwner[] {
     return this.lab.crossfader ? [this.single, ...this.onScreen] : [this.single]
   }
+
   /** Whether anything someone else made is on screen or on its way there. */
   get fromOthers() {
     return this.incoming() || this.onScreen.some(({ shared }) => shared)
@@ -42,6 +45,7 @@ export class SceneOwners {
     this.single = { shared }
     this.limitVolume()
   }
+
   /** Call it when a tour starts or ends and when another scene takes the screen. */
   limitVolume() {
     const { lab } = this

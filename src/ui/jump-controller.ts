@@ -69,6 +69,7 @@ export class JumpController implements ReactiveController {
   constructor(private readonly shell: JumpShell) {
     shell.addController(this)
   }
+
   hostConnected() {
     const { shell } = this
     // A route editor in any window should name the connected input's lanes.
@@ -88,6 +89,7 @@ export class JumpController implements ReactiveController {
       if (view && field) await this.revealInApp(view, field, current)
     })
   }
+
   /** Open a window of the shell. Like an app, it opens beside an Explorer in front. */
   toWindow(id: StudioId, then?: (panel: StudioWindow | null) => void) {
     // An open window can still be behind the scene library or Help.
@@ -107,10 +109,12 @@ export class JumpController implements ReactiveController {
     this.goTo('color', field, (panel, field) =>
       panel?.querySelector<ColorConsole>('color-console')?.reveal(field),
     )
+
   readonly toMixer = ({ detail: field }: CustomEvent<Field | null>) =>
     this.goTo('mixer', field, (panel, field) =>
       panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(field),
     )
+
   readonly toMacros = ({ detail: field }: CustomEvent<Field | null>) =>
     this.goTo('macros', field, async (panel, field) => {
       const rack = panel?.querySelector<LitElement>('scene-macros')
@@ -119,6 +123,7 @@ export class JumpController implements ReactiveController {
       if (found || !unassignedMacro(this.shell.editable, field)) return found
       return `This scene does not use ${settingLabel(field)}.`
     })
+
   readonly toInput = ({ detail: destination }: CustomEvent<InputDestination>) => {
     if (typeof destination === 'string') {
       if (instrumentFor(destination, this.shell.editable) === 'sensor')
@@ -134,6 +139,7 @@ export class JumpController implements ReactiveController {
       if (typeof destination === 'string' && current()) this.landed(destination, found)
     })
   }
+
   /** Blending is a choice about the scene. Without a mix, show its button. */
   readonly toMix = ({ detail: field }: CustomEvent<Field>) =>
     this.run('scene-crossfader', async (current) => {
@@ -142,6 +148,7 @@ export class JumpController implements ReactiveController {
       const found = await fader?.reveal(field)
       if (current()) this.landed(field, found)
     })
+
   private readonly explain = ({ detail: message }: CustomEvent<string>) => this.guide(message)
 
   private run(place: string, go: (current: Current) => Promise<void>) {
@@ -165,6 +172,7 @@ export class JumpController implements ReactiveController {
       this.clearExplorer(shell.renderRoot.querySelector<StudioWindow>(`studio-window#${place}`))
     })
   }
+
   /** Open a window of the shell and go to a setting in it, if one is named. */
   private goTo(id: StudioId, field: Field | null, reveal: Reveal) {
     return this.run(id, async (current) => {
@@ -175,12 +183,14 @@ export class JumpController implements ReactiveController {
       if (current()) this.landed(field, found)
     })
   }
+
   private goToOwner(field: Field): Promise<void> | undefined {
     const { editable } = this.shell
     const app = takenOver(field, editable) ?? appFor(field, editable)
     if (app) return this.toApp(app, field)
     return heldInExplorer(field, editable) ? this.goToExplorer(field) : undefined
   }
+
   private goToExplorer(field: Field): Promise<void> | undefined {
     const { editable } = this.shell
     // While an app holds the choice that gives this one back, that app is the way in.
@@ -198,12 +208,14 @@ export class JumpController implements ReactiveController {
     const { editable, lab } = this.shell
     return sensorRoute(editable.chainLanes[target] ?? 0, lab.chain.mode === 'Water')
   }
+
   private async toSensorTarget(target: Extract<InputDestination, object>['target']) {
     await this.toApp('sensor')
     const view = this.shell.renderRoot.querySelector<LitElement>('#sensor instrument-view')
     await view?.updateComplete
     await view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')?.openTarget(target)
   }
+
   private async revealInApp(view: LitElement, field: Field, current: Current) {
     await view.updateComplete
     if (!current()) return
@@ -230,6 +242,7 @@ export class JumpController implements ReactiveController {
     else if (hint) this.guide(hint)
     else this.landed(field, found)
   }
+
   private offerMix() {
     const button = this.shell.renderRoot.querySelector<HTMLElement>('.mix-launch')
     const bar = button?.closest<HTMLElement>('.top')
@@ -240,6 +253,7 @@ export class JumpController implements ReactiveController {
     }
     this.guide('Start an A/B mix to set this.')
   }
+
   private clearExplorer(panel: StudioWindow | null) {
     const { shell } = this
     if (!this.fromExplorer || !shell.windows.isOpen('explorer') || smallScreen()) return
@@ -253,10 +267,12 @@ export class JumpController implements ReactiveController {
     if (!found) this.missed(field)
     else if (typeof found === 'string') this.guide(found)
   }
+
   /** So does one that ends at an open window without its control. */
   private missed(field: Field) {
     this.guide(`${settingLabel(field)} has no control on show in this window right now.`)
   }
+
   private guide(message: string) {
     this.guidance = message
     this.shell.hint(message)

@@ -68,6 +68,7 @@ export class ProbeController implements ReactiveController {
   constructor(private readonly shell: ProbeShell) {
     shell.addController(this)
   }
+
   hostConnected() {
     const { lab } = this.shell
     lab.onReading = this.receive
@@ -78,6 +79,7 @@ export class ProbeController implements ReactiveController {
   get box() {
     return this.shell.renderRoot.querySelector<SceneProbe>('scene-probe')
   }
+
   /** A point is held in the scene on screen. */
   get holding() {
     return this.pinned && this.pinnedScene === this.shell.lab.index
@@ -116,9 +118,11 @@ export class ProbeController implements ReactiveController {
       else this.aim()
     })
   }
+
   end() {
     if (this.on) this.toggle()
   }
+
   /** Let go of the point, and aim again. */
   readonly unpin = () => {
     this.pinned = false
@@ -128,16 +132,19 @@ export class ProbeController implements ReactiveController {
     this.aim()
     this.shell.requestUpdate()
   }
+
   /** Close step by step, as Escape does. */
   back() {
     if (this.pinned) this.unpin()
     else this.toggle()
   }
+
   /** The arrow keys aim while the picture has the keyboard. */
   readonly aim = () => this.shell.canvas.focus({ preventScroll: true })
   readonly point = (e: PointerEvent) => {
     if (this.on && !this.pinning) this.box?.pointer(e)
   }
+
   /** Read this point next, and stay there if it is meant to be kept. */
   readonly inspect = (e: CustomEvent<ProbeRequest | undefined>) => {
     if (this.pinned) {
@@ -147,10 +154,12 @@ export class ProbeController implements ReactiveController {
     this.shell.lab.probe = e.detail ?? undefined
     this.pinning = !!e.detail?.commit
   }
+
   /** The scene can change under a pin. */
   follow() {
     if (this.pinned && !this.holding) this.unpin()
   }
+
   /** Remember a sample until K0LORS asks for it. */
   readonly keep = ({ detail }: CustomEvent<{ hex: string; ramp?: string[] }>) => {
     this.lastColor = detail.hex
@@ -167,21 +176,25 @@ export class ProbeController implements ReactiveController {
     this.prompt = prompt
     this.shell.requestUpdate()
   }
+
   readonly askColor = ({ detail: target, currentTarget }: CustomEvent<ColorPick>) =>
     this.ask({ kind: 'color', target }, (currentTarget as ColorConsole).pickHint)
   readonly askLens = ({ detail: aim }: CustomEvent<'focus' | 'macro'>) => {
     const prompt = aim === 'focus' ? 'Focus · Pick a surface' : 'Macro · Pick a surface for 1∶8'
     this.ask({ kind: 'lens', aim }, prompt)
   }
+
   askDye() {
     this.ask({ kind: 'dye' }, 'Dye · tap the upper river or aim with arrows and press Enter')
   }
+
   askPigment(pigment: Pigment) {
     this.ask(
       { kind: 'pigment', pigment },
       `Dye · tap for pigment ${pigment} or drag to sample A, B and C`,
     )
   }
+
   /** This point will not do. Say what would, and aim again. */
   private askAgain(prompt: string) {
     this.prompt = prompt
@@ -206,6 +219,7 @@ export class ProbeController implements ReactiveController {
     // Straight to the box. The shell need not draw for every pixel.
     if (box) box.reading = reading
   }
+
   /** The scene or the size of the picture changed under the aim. */
   private readonly lose = (reason: Parameters<Lab['onProbeReset']>[0]) => {
     if (!this.on) return
@@ -215,6 +229,7 @@ export class ProbeController implements ReactiveController {
     this.reading = undefined
     this.shell.requestUpdate()
   }
+
   private deliver(purpose: Purpose, reading: Reading, box: SceneProbe) {
     switch (purpose.kind) {
       case 'color':
@@ -241,6 +256,7 @@ export class ProbeController implements ReactiveController {
     await editor?.updateComplete
     editor?.focusPick()
   }
+
   private colorSample(target: ColorPick, reading: Reading, box: SceneProbe): ProbeTransfer {
     const sample = box.transfer(reading, target)
     if (target !== 'zone') return sample
@@ -248,6 +264,7 @@ export class ProbeController implements ReactiveController {
     const zone = renderRoot.querySelector<ColorConsole>('color-console')?.sampleZone
     return zone ? { ...sample, zone } : sample
   }
+
   private fillPigment(pigment: Pigment, reading: Reading, box: SceneProbe) {
     const { hex, ramp } = box.transfer(reading, 'stop')
     const patch = ramp ? pigmentRamp(ramp) : dyePatch(pigment, hex)
@@ -255,6 +272,7 @@ export class ProbeController implements ReactiveController {
     this.shell.tune(patch)
     this.shell.hint(ramp ? 'Dye pigments sampled' : `Pigment ${pigment} · ${hex}`)
   }
+
   private placeDye(point: Reading['dye']) {
     if (!point) return this.askAgain('Pick the upper river · Escape cancels')
     const { shell } = this
@@ -267,6 +285,7 @@ export class ProbeController implements ReactiveController {
     else shell.hint(sim.paused ? 'Dye placed · Space resumes' : 'Source placed · Dye released')
     shell.lab.invalidate()
   }
+
   private aimLens(aim: 'focus' | 'macro', reading: Reading) {
     const { focalPlane, closeup } = reading
     const focus = () =>
