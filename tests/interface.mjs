@@ -1408,13 +1408,24 @@ const equations = bench(async (page) => {
     return { canvas, x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
   const touch = await page.context().newCDPSession(page)
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  /** A finger that moves up step by step, until the browser scrolls with it. */
+  const swipe = async (x, y) => {
+    const finger = (type, up) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - up }] })
+    await finger('touchStart', 0)
+    for (let up = 5; up <= 90; up += 5) {
+      await finger('touchMove', up)
+      await page.waitForTimeout(16)
+    }
+    await finger('touchEnd', 90)
+  }
   for (const topic of ['Waves', 'Combustion']) {
     const { canvas, x, y } = await middle(topic, 0)
     await page.mouse.click(x, y)
     await touch.send('Input.synthesizeTapGesture', { x, y, gestureSourceType: 'touch' })
     assert.deepEqual(await tuned(), [], topic + ': a press or a tap changes nothing')
-    await touch.send('Input.synthesizeScrollGesture', { x, y, yDistance: -90, gestureSourceType: 'touch' })
-    assert.ok(await math.getByRole('tabpanel').evaluate((pane) => pane.scrollTop) > 0, topic + ' scrolls under a finger')
+    await swipe(x, y)
+    await page.waitForFunction(() => document.querySelector('live-math').shadowRoot.querySelector('[role=tabpanel]').scrollTop > 40)
     assert.deepEqual(await tuned(), [], topic + ': a swipe that scrolls changes nothing')
     await math.getByRole('tabpanel').evaluate((pane) => { pane.scrollTop = 0 })
     const start = await math.evaluate((panel) => ({ phase: panel.base.phase, warmth: panel.base.warmth }))
@@ -1428,6 +1439,7 @@ const equations = bench(async (page) => {
     await page.mouse.up()
     assert.deepEqual(await tuned(), [])
   }
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
   const map = await middle('Space', 1)
   await page.mouse.click(map.x, map.y)
   assert.deepEqual((await tuned()).map((patch) => Object.keys(patch)), [['juliaX', 'juliaY']], 'A press on the map chooses a point')
