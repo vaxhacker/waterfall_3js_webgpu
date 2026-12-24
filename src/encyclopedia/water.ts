@@ -783,4 +783,89 @@ const surges: Entry = {
   ],
 }
 
-export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges]
+const warming: Entry = {
+  id: 'warming-climate',
+  title: 'Falls in a warming climate',
+  subject: 'water',
+  summary: 'Same cliffs, other timetables: what has been measured, and what is only expected.',
+  text: [
+    {
+      title: 'A fall is a messenger',
+      text: [
+        'A waterfall makes no water. It shows what the country above it has to spare that day. When the weather changes over decades, the cliff stays where it is and the calendar moves. That is easy to say and hard to prove for any single fall, because good years and bad years lie so far apart. Most falls have no gauge at all.',
+      ],
+    },
+    {
+      title: 'Snow that comes as rain',
+      text: [
+        '[Yosemite Falls](yosemite) lives almost entirely on melting snow. It peaks in late spring, when as much as 26 m³ of water a second goes over, and most years it is dry by late summer. The park’s hydrologists expect this calendar to slide. Where it is warmer, more of the winter falls as rain and runs off at once, and what snow there is melts sooner.',
+        'If that goes on, a visitor may one day find the great show in winter and a bare wall at midsummer. The total over the year need not change much. What goes is the store.',
+      ],
+    },
+    {
+      title: 'Ice: more first, then less',
+      text: [
+        'A river under a glacier does something that surprises people. As the ice melts faster the river rises, for decades. Then there is less ice to melt, and it sinks. The turning point is called peak water. Matthias Huss and Regine Hock worked it out for 56 large river basins in 2018. In almost half of them the top has already been passed, above all where the glaciers are small.',
+        'The falls of [Trümmelbach](trummelbach) are inside a mountain and carry the melt of the Jungfrau’s glaciers. For them too a hot summer means more water, until there is not enough ice left to give it.',
+        'Retreating ice also makes waterfalls. It leaves polished steps and hollows, and the melt runs over them. In the Swiss Alps nearly 1,200 new lakes have appeared since 1850 where there used to be glacier. Nobody seems to have counted the falls.',
+      ],
+    },
+    {
+      title: 'The year Victoria Falls was a cliff',
+      text: [
+        'In November 2019 photographs of a dry black wall went round the world with the headline that climate change had switched off [Victoria Falls](victoria). It is more interesting than that. The falls shrink to a shadow every October and November, just before the rains. But that year was very low, below the old record of 1995 according to one researcher who follows it.',
+        'Kaitano Dube had looked at forty years of weather there. The yearly rainfall had not changed in any way that statistics could confirm. The rains had started to come later, though, and October days had become nearly 4 degrees hotter. The dry season was longer and thirstier. A flow specialist asked at the time said that one bad year proves nothing, and that if they kept coming you could begin to say so. In 2024, after another El Niño, the flow of April was the lowest for that month on the chart.',
+      ],
+    },
+    {
+      title: 'And too much',
+      text: [
+        'Warm air holds more water, and gives it back in larger portions. [Iguazú](iguazu) normally carries 1.5 million liters a second. On one day in October 2023 it was 24 million, and in October 2026 nearly 12 million, with the walkways under water both times. The record is still from 2014, 46 million.',
+        'Whether a given flood was made worse by the warming takes a separate study each time. Scientists blamed an unusually strong El Niño for the rains of 2026.',
+      ],
+    },
+    {
+      title: 'Thin ice',
+      text: [
+        'Ice climbers keep better records of [frozen falls](freezing) than anyone else, because their lives depend on it. In New Hampshire twenty winters of weekly condition reports were compared with the temperature. The season for one classic route lasted 97 days on average. If emissions stay very high, the models leave 30 of them by the end of the century. If they come down, 64.',
+      ],
+    },
+    {
+      title: 'What is not known',
+      text: [
+        'We found no survey of how the world’s waterfalls as a group have changed. There is good work on snow, glaciers and rivers, and careful work at a few famous falls. The [creatures](spray-toad) and [mosses](moss-and-lichen) beside them are studied even less, and they feel a dry month sooner than a river does.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'Try a year in two minutes. Open [Yosemite Falls](scene:Yosemite Falls) and bring [flow rate](control:flow) down from full to nothing, then turn [air temperature](control:airTemp) and [ice growth](control:iceGrowth) on it. [The Melt Line](scene:The Melt Line) and [First Snow](scene:First Snow) stand on the border that is moving.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Counting cold days',
+      text: [
+        'The New Hampshire study fitted a straight line between the number of days that stay below 0 °C and the length of the ice season, and fed it with 29 climate models. From 97 days the season falls to 70 by the middle of the century on the high path and to 76 on the middle one. The authors warn that length is not quality. Thickness follows the freezing degree-days, and that sum shrinks faster.',
+      ],
+    },
+  ],
+  diagram: 'year',
+  scenes: ['Yosemite Falls', 'The Melt Line', 'First Snow'],
+  see: ['seasons', 'freezing', 'victoria', 'yosemite', 'trummelbach', 'dams-and-returns'],
+  sources: [
+    { title: 'Climate Change: Snowpack and Waterfalls', publisher: 'Yosemite National Park, U.S. National Park Service', url: 'https://www.nps.gov/yose/learn/nature/ccsnowpack.htm' },
+    { title: 'Declining glaciers may affect water availability this century (2018)', publisher: 'University of Alaska Fairbanks', url: 'https://uaf.edu/news/archives/news-archives-2010-2021/declining-glaciers-may-affect-water-availability-this-century.php' },
+    { title: 'Global-scale hydrological response to future glacier mass loss (2018)', publisher: 'Nature Climate Change', url: 'https://doi.org/10.1038/s41558-017-0049-x' },
+    { title: 'Nearly 1,200 new glacial lakes discovered (2021)', publisher: 'Eawag', url: 'https://www.eawag.ch/en/news-agenda/news-portal/news-detail/1200-new-glacial-lakes-discovered/' },
+    { title: 'Drought at Victoria Falls: a climate story with a twist (2019)', publisher: 'Weather Underground', url: 'https://www.wunderground.com/cat6/Drought-Victoria-Falls-Climate-Story-Twist' },
+    { title: 'El Niño’s Implications for the Victoria Falls Resort (2024)', publisher: 'Sustainability, MDPI', url: 'https://www.mdpi.com/2071-1050/16/12/5087' },
+    { title: 'Victoria Falls dries drastically after worst drought in a century (2019)', publisher: 'World Economic Forum', url: 'https://www.weforum.org/stories/2019/12/victoria-falls-dries-drastically-after-worst-drought-in-a-century/' },
+    { title: 'Storms swell Iguazú waterfalls to near-decade-high flow (2023)', publisher: 'Buenos Aires Times', url: 'https://www.batimes.com.ar/news/argentina/storms-swell-iguazu-waterfalls-to-near-decade-high-flow.phtml' },
+    { title: 'Greetings from the Brazil-Argentina border (2026)', publisher: 'NPR Illinois', url: 'https://www.nprillinois.org/2026-10-22/greetings-from-the-brazil-argentina-border-where-waterfalls-are-flowing-at-near-record-rates' },
+    { title: 'Implications of warming winters for ice climbing guides (2023)', publisher: 'Frontiers in Human Dynamics, NSF copy', url: 'https://par.nsf.gov/servlets/purl/10436490' },
+  ],
+}
+
+export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming]
