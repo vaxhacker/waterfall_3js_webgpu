@@ -1,5 +1,5 @@
 import { altarDials } from '../sim/altar'
-import { ingredientDials, lava, lavaFire } from '../sim/lava'
+import { ingredientDials, lava } from '../sim/lava'
 import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
@@ -30,9 +30,6 @@ import { drawing } from '../sim/drawing'
 import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
-import { treeRoots } from '../sim/tree-roots'
-import { poppies } from '../sim/poppies'
-import { palmDials } from '../sim/palms'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -48,11 +45,7 @@ import { waterLight } from '../sim/water-light'
 import { dyeAdvice } from '../sim/dye'
 import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
-import { realFalls } from '../sim/real-falls'
-import { surgeAdvice } from '../sim/surge-kinds'
-import { repeatAdvice } from '../sim/surge-pattern'
-import { rockSpray } from '../sim/rock-spray'
-import { placedAdvice } from '../sim/placed-rocks'
+import { groupAdvice } from '../sim/setting-groups'
 import { scriptureWordsAdvice } from '../sim/scripture-words'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
@@ -133,7 +126,6 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   altarMark: 'Choose the upright engraving on the front of the stone.',
   altarStone: 'Finish the altar alone. Basalt uses the original scene stone.',
   ...lava.advice,
-  ...lavaFire.advice,
   ...ingredientDials.advice,
   ...beadShape.advice,
   ...terminal.advice,
@@ -156,14 +148,6 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...neon.advice,
   ...syrup.advice,
   ...evergreen.advice,
-  ...treeRoots.advice,
-  ...poppies.advice,
-  poppyKind: 'Choose the poppy that grows on the banks.',
-  poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
-  ...palmDials.advice,
-  palmKind: 'Choose the palm that grows here. Every other palm setting works on every kind.',
-  palmOther: 'Choose the palm mixed in by Second share. At 0% none of it grows.',
-  palmPlace: 'Choose where the palms stand: along both banks, in groves, leaning out over the water, on either side of the picture, at the foot of the falls, or up on the cliff.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,
@@ -178,11 +162,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...sceneMasters.advice,
   ...whitewater.advice,
   ...nappe.advice,
-  ...rockSpray.advice,
-  ...realFalls.advice,
-  ...surgeAdvice,
-  ...repeatAdvice,
-  ...placedAdvice,
+  ...groupAdvice,
   ...scriptureWordsAdvice,
   ...flightControls.advice,
   ...dyeAdvice,

@@ -33,8 +33,7 @@ import { neon } from './neon'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
-import { poppies, poppyChoices, type PoppyKind } from './poppies'
-import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
+import { poppies, poppyChoices } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -53,10 +52,11 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
-import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
-import { repeatDefaults, surgeRepeat } from './surge-pattern'
+import { groupControls, groupDefaults } from './setting-groups'
+import { surgeChoices, surgeShape } from './surge-kinds'
+import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
-import { placedDefaults } from './placed-rocks'
+import { rockSettings } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -205,7 +205,7 @@ export const motionDefaults = {
   ...nappe.defaults,
   ...rockSpray.defaults,
   ...realFalls.defaults,
-  ...placedDefaults,
+  ...rockSettings.defaults,
   ...scriptureWordsDefaults,
   ...flightControls.defaults,
   ...dyeDefaults,
@@ -1053,16 +1053,14 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
-  ...surgeShape.controls,
-  ...surgeRepeat.controls,
-  ...palmDials.controls,
+  ...groupControls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
 // A missing entry keeps the original combined detector. Lane assignments
 // survive a source change without binding the file to a particular device.
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
-export type Settings = Record<Parameter, number> & GradeSettings &
+export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
     effectChains: EffectChains
@@ -1110,21 +1108,11 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     horizonStyle: (typeof horizonStyles)[number]
     plantLayout: (typeof plantLayouts)[number]
     hempForm: (typeof hempForms)[number]
-    poppyKind: PoppyKind
-    poppyOther: PoppyKind
-    surgeKind: SurgeKind
-    palmKind: PalmKind
-    palmOther: PalmKind
-    palmPlace: PalmPlace
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
-    /** Placed rocks as one short text, see placed-rocks.ts. */
-    rocks: string
-    /** Repeating pushes as one short text, see surge-pattern.ts. */
-    surgePattern: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
     worksDivider: boolean
@@ -1275,11 +1263,12 @@ export const defaults: Settings = {
   ao: true,
   shadows: true,
   foliage: true,
+  // Links and saved work count on the order of settings. The older groups are
+  // named above and here to keep their places. New ones follow by themselves.
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
-  // Links and saved work count on the order of settings. New ones go last.
-  ...palmDefaults,
+  ...groupDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

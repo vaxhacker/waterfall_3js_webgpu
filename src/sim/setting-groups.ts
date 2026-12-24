@@ -1,0 +1,51 @@
+import { lavaFireSettings } from './lava'
+import { palmSettings } from './palms'
+import { rockSettings } from './placed-rocks'
+import { poppySettings } from './poppies'
+import { realFallsSettings } from './real-falls'
+import { rockSpraySettings } from './rock-spray'
+import type { Lock } from './setting-group'
+import { surgeSettings } from './surge-kinds'
+import { repeatSettings } from './surge-pattern'
+import { treeRootSettings } from './tree-roots'
+
+/** Groups of settings that came after scenes were being shared. Add a new one
+ * at the end: links and saved work count on the order of settings. */
+export const settingGroups = [
+  rockSpraySettings,
+  realFallsSettings,
+  lavaFireSettings,
+  treeRootSettings,
+  poppySettings,
+  surgeSettings,
+  repeatSettings,
+  rockSettings,
+  palmSettings,
+] as const
+
+type Groups = typeof settingGroups
+type All<Part extends keyof Groups[number], List extends readonly unknown[] = Groups> =
+  List extends readonly [infer First extends Groups[number], ...infer Rest] ? First[Part] & All<Part, Rest> : unknown
+const all = <Part extends 'defaults' | 'controls' | 'advice' | 'choices'>(part: Part) =>
+  Object.assign({}, ...settingGroups.map((group) => group[part])) as All<Part>
+
+export const groupDefaults = all('defaults')
+export const groupControls = all('controls')
+export const groupAdvice = all('advice')
+export const groupChoices = all('choices')
+
+type Key = keyof typeof groupDefaults
+type Choice = keyof typeof groupChoices
+const names = (o: object) => Object.keys(o) as Key[]
+
+/** The values each choice can take. */
+export const groupOptions = Object.fromEntries(Object.entries(groupChoices).map(([key, [, options]]) => [key, options])) as
+  { [K in Choice]: (typeof groupChoices)[K][1] }
+/** How to read the settings that are a text. */
+export const groupReaders = new Map(settingGroups.flatMap((group) => Object.entries(group.readers)))
+export const lockedBy = (lock: Lock) => settingGroups.flatMap((group) => group.lock === lock ? names(group.defaults) : [])
+/** What shuffling leaves as the scene has it, so that old seeds keep their scenes. */
+export const unshuffled: ReadonlySet<string> = new Set(settingGroups.flatMap((group) => group.rolls ? [] : names(group.defaults)))
+export const groupGround = settingGroups.flatMap((group) => group.ground ?? []) as (keyof typeof groupControls)[]
+export const groupWords = Object.fromEntries(settingGroups.flatMap(({ words, defaults }) =>
+  words ? names(defaults).map((key) => [key, words]) : [])) as Partial<Record<Key, string>>

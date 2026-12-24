@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import { airTime, clockSpeed, LIP } from './nappe'
 import type { Settings } from './settings'
 
@@ -7,7 +8,6 @@ import type { Settings } from './settings'
  * place in the list is the number the shader knows a kind by. */
 export const surgeKinds = ['Tongues', 'Rockets', 'Billows', 'Rolls', 'Tears', 'Smoke', 'Beads'] as const
 export type SurgeKind = (typeof surgeKinds)[number]
-export const surgeChoices = { surgeKind: 'Tongues' as SurgeKind }
 
 /** They bend whatever kind is chosen. At their defaults it comes as it is. */
 export const surgeShape = defineDials({
@@ -24,10 +24,15 @@ export const surgeShape = defineDials({
   surgeSway: [0, 'Sway', 0, 1, .01, '×',
     'Bend the whole stream from side to side as it falls. Clearest on narrow falls. Needs Surges.'],
 })
-export const surgeAdvice = {
-  surgeKind: 'Choose what the surges look like. Tongues are torn and pointed, as at Skógafoss. Needs Surges.',
-  ...surgeShape.advice,
-}
+export const surgeSettings = settingGroup({
+  lock: 'Falls & river',
+  dials: surgeShape,
+  choices: {
+    surgeKind: ['Tongues', 'Kind of surge', surgeKinds, 'Choose what the surges look like. Tongues are torn and pointed, as at Skógafoss. Needs Surges.'],
+  },
+  words: 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
+})
+export const surgeChoices = surgeSettings.starts
 
 /** Two sizes of push: flights between them, lanes per metre of lip, points
  * per metre of edge and how far the sides hang back, in spacings. */

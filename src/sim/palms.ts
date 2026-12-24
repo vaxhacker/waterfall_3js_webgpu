@@ -1,17 +1,11 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
 export const palmKinds = ['Coconut', 'Royal', 'Fan', 'Date', 'Clump', 'Jungle'] as const
 export type PalmKind = (typeof palmKinds)[number]
 export const palmPlaces = ['Along the banks', 'In groves', 'Over the water', 'Framing the falls', 'Far shore', 'On the cliff'] as const
 export type PalmPlace = (typeof palmPlaces)[number]
-
-/** At a second share of zero only the first kind grows. */
-export const palmChoices = {
-  palmKind: 'Coconut' as PalmKind,
-  palmOther: 'Fan' as PalmKind,
-  palmPlace: 'Along the banks' as PalmPlace,
-}
 
 /** Everything here starts neutral, so a scene keeps the palms it has until one is moved. */
 export const palmDials = defineDials({
@@ -40,7 +34,21 @@ export const palmDials = defineDials({
 })
 /** Moving a palm is moving ground: automation would make the trees jump. */
 export const palmTerrain = ['palmSide', 'palmDistance', 'palmSpread', 'palmSeed'] as const
-export const palmDefaults = { ...palmDials.defaults, ...palmChoices }
+export const palmSettings = settingGroup({
+  lock: 'Plants',
+  dials: palmDials,
+  choices: {
+    palmKind: ['Coconut', 'Kind of palm', palmKinds, 'Choose the palm that grows here. Every other palm setting works on every kind.'],
+    palmOther: ['Fan', 'Second palm', palmKinds, 'Choose the palm mixed in by Second share. At 0% none of it grows.'],
+    palmPlace: ['Along the banks', 'Where palms stand', palmPlaces,
+      'Choose where the palms stand: along both banks, in groves, leaning out over the water, on either side of the picture, at the foot of the falls, or up on the cliff.'],
+  },
+  ground: palmTerrain,
+  words: 'palm trees fronds coconut royal date jungle beach island tropical plants',
+})
+export const palmDefaults = palmSettings.defaults
+/** At a second share of zero only the first kind grows. */
+export const palmChoices = palmSettings.starts
 
 const newDials = Object.keys(palmDials.controls) as (keyof typeof palmDials.controls)[]
 /** Whether the palms still stand where they stood before they could be placed. */

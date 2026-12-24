@@ -34,12 +34,8 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
-import { readRocks } from './placed-rocks'
+import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
-import { poppyKinds } from './poppies'
-import { surgeKinds } from './surge-kinds'
-import { readPattern } from './surge-pattern'
-import { palmKinds, palmPlaces } from './palms'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -119,11 +115,7 @@ const choices = {
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
   hempForm: hempForms,
-  poppyKind: poppyKinds,
-  poppyOther: poppyKinds,
-  palmKind: palmKinds,
-  palmOther: palmKinds,
-  palmPlace: palmPlaces,
+  ...groupOptions,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -139,7 +131,6 @@ const choices = {
   sky: skies,
   space: spaces,
   weather: weatherTypes,
-  surgeKind: surgeKinds,
 }
 type Choice = keyof typeof choices
 
@@ -301,9 +292,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks' || key === 'surgePattern') {
-      if (key === 'rocks') readRocks(value)
-      else readPattern(value)
+    const read = groupReaders.get(key)
+    if (read) {
+      read(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)

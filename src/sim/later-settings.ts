@@ -1,18 +1,10 @@
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
-import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
-import { palmDefaults } from './palms'
-import { placedDefaults } from './placed-rocks'
-import { poppies, poppyChoices } from './poppies'
-import { realFalls } from './real-falls'
-import { rockSpray } from './rock-spray'
-import { surgeChoices, surgeShape } from './surge-kinds'
-import { repeatDefaults } from './surge-pattern'
 import { scriptureRhythm } from './scripture-design'
 import { scriptureWordsDefaults } from './scripture-words'
-import { treeRoots } from './tree-roots'
+import { groupDefaults } from './setting-groups'
 import { wf2080 } from './wf2080-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
@@ -27,20 +19,10 @@ function strip<const Id extends string>(id: Id) {
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
 export const laterDefaults = {
-  ...rockSpray.defaults,
-  ...lavaFire.defaults,
-  ...treeRoots.defaults,
-  ...realFalls.defaults,
-  ...poppies.defaults,
-  ...poppyChoices,
-  ...placedDefaults,
+  ...groupDefaults,
   ...wf2080.defaults,
   ...dyeEddyDefaults,
   ...strip('Wf2080'),
-  ...surgeChoices,
-  ...surgeShape.defaults,
-  ...repeatDefaults,
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
-  ...palmDefaults,
 }
