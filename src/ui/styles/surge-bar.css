@@ -1,6 +1,6 @@
 :host { display: block; min-width: 0; }
 p { display: flex; align-items: baseline; justify-content: space-between; margin: 0 0 6px; font: inherit; white-space: nowrap; }
-drawn-slider { height: var(--bar, 18px); --reach: -10px 0; }
+drawn-slider { height: var(--bar, 18px); --reach: -10px 0 -8px; }
 svg { display: block; width: 100%; height: 100%; overflow: visible; color: var(--stack-ink); fill: currentColor; }
 /* The keyboard is on it. */
 [keyed] svg { color: #fff; }

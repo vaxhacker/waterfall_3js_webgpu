@@ -159,6 +159,19 @@ export async function checkStacks(page) {
     assert.ok(await base('surgeRate') > 1.2)
     assert.ok(await strokes() > 12)
 
+    // Pulled past what the water has time for, the falls keep a calm pace. The rest of the strokes stay faint.
+    const pace = role('slider', 'Surge pace'), faint = () => view.locator('surge-bar').nth(1).locator('.faint').count()
+    assert.equal(await faint(), 0)
+    await edits()
+    await pace.press('End')
+    assert.equal((await edits()).length, 1, 'in one step')
+    const calm = await base('surgeRate')
+    assert.ok(calm > 1.2 && calm < 2.5, `a calm pace: ${calm}`)
+    assert.ok(await faint() > 3)
+    assert.equal(await pace.getAttribute('aria-valuetext'), calm.toFixed(2))
+    await patch({ realHeight: 60, surgeRate: 1 })
+    assert.equal(await faint(), 0, 'changed elsewhere it is what it is')
+
     // A kind comes as its picture shows it. The arrows go round the list.
     await edits()
     const kind = name => role('radio', name)
@@ -172,8 +185,9 @@ export async function checkStacks(page) {
     assert.equal(await base('surgeKind'), 'Rockets')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
-    assert.equal(await base('surgeKind'), 'Beats', 'the focus follows')
-    await kind('Tongues').press('ArrowUp')
+    assert.equal(await base('surgeKind'), 'Rolls', 'the focus follows')
+    await kind('Tongues').click()
+    await page.keyboard.press('ArrowUp')
     const kinds = await view.locator('kind-list > *, kind-picture').evaluateAll(all => all.map(el => el.kind))
     assert.equal(await base('surgeKind'), kinds.at(-1))
     const list = await box(view.locator('kind-list')), last = await box(kind(kinds.at(-1)))
@@ -200,6 +214,19 @@ export async function checkStacks(page) {
     assert.equal(await cover.isVisible(), false)
     await role('slider', 'Sway').press('Shift+ArrowRight')
     assert.equal(await base('surgeSway'), .1)
+
+    // Fall time reads and takes seconds.
+    const time = role('slider', 'True fall time')
+    assert.match(await time.getAttribute('aria-valuetext'), /^3\.\d s$/)
+    await time.press('Home')
+    assert.equal(await base('realPace'), 0)
+    assert.ok(await base('surgeRate') < .6, 'fast water brings slow surges')
+    await time.press('End')
+    assert.deepEqual([await base('realPace'), await base('surgeRate')], [1, 1], 'and the pace comes back with the time')
+    await role('button', 'Edit value · True fall time').click()
+    await role('textbox', 'Exact value · True fall time').fill('2.5')
+    await page.keyboard.press('Enter')
+    assert.equal(await time.getAttribute('aria-valuetext'), '2.5 s')
 
     // Surprise me is one step, and Start over brings back the scene as it was.
     await edits()

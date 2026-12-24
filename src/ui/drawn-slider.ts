@@ -10,7 +10,7 @@ import styles from './styles/drawn-slider.css'
 
 /** Makes a drawing the slider for one setting. Tap a place to go there, or
  * drag from anywhere without a jump. The arrow keys move it by a hundredth
- * of its travel, and Enter types a number.
+ * of its travel, Home and End take it to its ends, and Enter types a number.
  *
  * The drawing goes into the slot. An exact value that belongs to the drawing
  * goes into the slot called value: a tap on it starts the typing, and a drag
@@ -68,6 +68,11 @@ export class DrawnSlider extends LitElement {
     // A hundredth can be less than the smallest step.
     this.set(next === value ? scale.round(value + Math.sign(way) * scale.step) : next)
   }
+  private readonly end = (event: KeyboardEvent) => {
+    if (event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    this.set(event.key === 'Home' ? this.scale.min : this.scale.max)
+  }
   /** Marks itself while the keyboard is on it, for the owner to show. */
   private readonly focused = (event: FocusEvent) => {
     const at = event.composedPath()[0]
@@ -79,7 +84,7 @@ export class DrawnSlider extends LitElement {
   protected override render() {
     return html`<drag-target data-setting=${this.param} .label=${this.label} .value=${this.value} .min=${this.scale.min} .max=${this.scale.max}
       .text=${this.text} .hint=${advice[this.param]} @press=${this.press} @pull-start=${this.start} @pull=${this.pull} @step=${this.step}
-      @focusin=${this.focused} @focusout=${this.focused}><slot></slot></drag-target>
+      @keydown=${this.end} @focusin=${this.focused} @focusout=${this.focused}><slot></slot></drag-target>
       <slot name="value"></slot>`
   }
 }
