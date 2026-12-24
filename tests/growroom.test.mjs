@@ -128,6 +128,28 @@ test('a slow drawing yields every frame, ends whole and draws a change made mean
     for (let i = 0; queue.length && i < 40; i++) assert.ok(frame() <= 11)
     assert.deepEqual(steps, [9, 9])
 
+    // A slow scene has few frames, so each takes a bigger share. The first
+    // frame of a drawing still keeps to the small one.
+    let left = 400
+    const slow = new g.Brushwork(function* () {
+      for (; left; left--) {
+        time += 1
+        yield
+      }
+    })
+    slow.request()
+    time += 100
+    assert.ok(frame() <= 8)
+    const after = wait => {
+      time += wait
+      return frame()
+    }
+    const drawn = [after(45), after(300)]
+    assert.ok(drawn[0] > 16 && drawn[0] <= 22 && drawn[1] > 35 && drawn[1] <= 41, drawn.join())
+    const settling = Array.from({ length: 6 }, () => after(9))
+    assert.ok(settling.at(-1) <= 8, settling.join())
+    slow.stop()
+
     brush.request()
     frame()
     const stopped = brush.settled
