@@ -123,7 +123,7 @@ export class HushStudio extends InstrumentPanel {
           @choose=${(e: CustomEvent<DeerStance>) => this.become({ stance: e.detail })}></picture-choice>
       </section>
       <div class="count">
-        <button type="button" class="plain" data-setting="deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || herding.full} @click=${() => this.add()}>Add a deer</button>
+        <button type="button" class="plain" data-setting="deer" aria-label="Add a deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || herding.full} @click=${() => this.add()}>Add a deer</button>
         <output class=${refused ? 'refused' : nothing} aria-live="polite">${refused ? 'There is no ground for a deer here.' : `${count} of ${deerLimit}`}</output>
         <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
       </div>
