@@ -93,8 +93,7 @@ function start(changes = {}) {
     addController() {},
     addEventListener: (type, listener) => (shell.listeners[type] = listener),
     showControls: () => did.push('controls'),
-    unfoldMix: async () =>
-      open.get('mix') ?? { reveal: async (field) => !!did.push(`mix: ${field}`) },
+    mix: { unfold: async () => ({ reveal: async (field) => !!did.push(`mix: ${field}`) }) },
     hint: (message) => did.push(`“${message}”`),
     dismissHint: (message) => message && did.push(`no more “${message}”`),
   }

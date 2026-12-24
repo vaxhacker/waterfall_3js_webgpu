@@ -206,11 +206,11 @@ export async function checkJumpCases(browser, some) {
           app.canvas = document.createElement('canvas')
           app.lab.invalidate = app.lab.stage.scrub = () => {}
           app.lab.ready = true
-          app.openMix()
+          app.mix.open()
           if (mix !== 'none') app.lab.crossfader.coverage = mix
           app.requestUpdate()
           await app.updateComplete
-          if (kept) app.finishMix('keep')
+          if (kept) app.mix.finish('keep')
         }
         await app.updateComplete
         jump.scene = explorer.base

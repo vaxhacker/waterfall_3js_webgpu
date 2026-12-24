@@ -231,7 +231,7 @@ export async function checkTitleRoom(fixture, page) {
   // No device here, so the mixer is opened as if there were one.
   await look('A/B mixer', el => {
     el.lab.ready = true
-    el.openMix(1)
+    el.mix.open(1)
     el.lab.ready = false
   })
   assert.ok(await shows('scene-crossfader'))

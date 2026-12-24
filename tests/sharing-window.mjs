@@ -26,9 +26,9 @@ export async function sharingFixture() {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
           mix(position) {
             this.lab.ready = true
-            this.openMix(9)
+            this.mix.open(9)
             this.lab.crossfader.seek(position)
-            this.syncMix()
+            this.mix.sync()
             this.lab.ready = false
           }
         }
@@ -474,12 +474,12 @@ async function checkWayBack(browser, script) {
     'open blend': el => el.mix(0.4),
     'applied blend': el => {
       el.mix(0.4)
-      el.finishMix('apply')
+      el.mix.finish('apply')
     },
     'blend stored on one side': el => {
       el.mix(0.4)
       el.lab.crossfader.capture('B')
-      el.syncMix()
+      el.mix.sync()
     },
   }
   for (const [name, act] of [...Object.entries(work), ...Object.entries(made)]) {
@@ -960,7 +960,7 @@ const steps = (names) => {
       // The side nobody has looked at yet keeps the sender's settings too.
       await app.evaluate(el => {
         el.lab.crossfader.seek(1)
-        el.syncMix()
+        el.mix.sync()
       })
       assert.equal(await original(), 7)
     },

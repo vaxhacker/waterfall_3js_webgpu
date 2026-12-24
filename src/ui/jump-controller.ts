@@ -10,13 +10,13 @@ import { unassignedMacro } from '../sim/macros'
 import type { Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import type { ColorConsole } from './color-console'
-import type { SceneCrossfader } from './crossfader'
 import { focusWindow } from './events'
 import type { Field } from './fields'
 import { type InstrumentId, instrumentEntry, instrumentFor } from './instrument-catalog'
 import { JumpLine } from './jump-line'
 import type { LfoRack } from './lfo'
 import { lift } from './lift'
+import type { MixController } from './mix-controller'
 import type { SoundMixer } from './mixer'
 import type { MoonbeamzStudio } from './moonbeamz'
 import { type Landing, revealSetting } from './reveal'
@@ -36,13 +36,12 @@ import type { StudioId, WindowController } from './window-controller'
 export interface JumpShell extends ReactiveControllerHost {
   readonly renderRoot: HTMLElement | DocumentFragment
   readonly windows: WindowController
+  readonly mix: Pick<MixController, 'unfold'>
   readonly lab: Lab
   /** The scene being edited. */
   readonly editable: Settings
   /** Close the menu and show the controls. */
   showControls(): void
-  /** Show the A/B mix that is on, with all of its controls. */
-  unfoldMix(): Promise<SceneCrossfader | null>
   hint(message: string): void
   /** Take this line off the picture, unless another one has replaced it. */
   dismissHint(message: string): void
@@ -139,7 +138,7 @@ export class JumpController implements ReactiveController {
   readonly toMix = ({ detail: field }: CustomEvent<Field>) =>
     this.run('scene-crossfader', async (current) => {
       if (!this.shell.lab.crossfader) return this.offerMix()
-      const fader = await this.shell.unfoldMix()
+      const fader = await this.shell.mix.unfold()
       const found = await fader?.reveal(field)
       if (current()) this.landed(field, found)
     })

@@ -526,7 +526,7 @@ test('Confluence requires a blend when keeping a mix', () => {
   shell.achievements.did = deed => earned.push(deed)
   for (const position of [0, 1, 0.5]) {
     lab.crossfader.seek(position)
-    shell.finishMix('keep')
+    shell.mix.finish('keep')
     assert.deepEqual(earned, position === 0.5 ? ['mix'] : [])
   }
 })
@@ -536,22 +536,22 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   lab.settings = { ...m.preset(0), flow: 6.789 }
   lab.sim.paused = true
   lab.camera.yaw = 0.525
-  shell.originalScene = lab.json()
+  shell.mix.original = lab.json()
   lab.crossfader = new m.Crossfader({ index: 0, settings: lab.settings })
   lab.crossfader.choose('A', 2)
   lab.crossfader.seek(0.75)
   const frame = lab.crossfader.frame()
   lab.settings = frame.settings
   lab.index = frame.index
-  shell.finishMix('keep')
+  shell.mix.finish('keep')
   const template = shell.render()
   const snapshot = template.values[template.strings.findIndex((s) => s.endsWith('.snapshot='))]()
-  assert.ok(JSON.parse(snapshot).originalScene === shell.originalScene)
+  assert.ok(JSON.parse(snapshot).originalScene === shell.mix.original)
   const copy = controller()
   copy.shell.restoreSession(snapshot)
-  assert.equal(copy.shell.mixCollapsed, true)
+  assert.equal(copy.shell.mix.folded, true)
   assert.equal(copy.lab.crossfader.position, 0.75)
-  copy.shell.finishMix('cancel')
+  copy.shell.mix.finish('cancel')
   assert.equal(copy.lab.index, 0)
   assert.equal(copy.lab.settings.flow, 6.789)
   assert.equal(copy.lab.camera.yaw, 0.525)
@@ -1858,10 +1858,10 @@ test('a shared scene opened while muted leaves none of its volume behind', async
     'a morph': (made) => { made.shell.morphTo(12); drive(made) },
     'a remix': ({ shell }) => shell.shuffle({ detail: { seed: 'a', remix: true, wild: false, strength: 0.5, shape: 1, tilt: 0, locks: [], recipe: 'Any scene', motion: 'Scene', includeAudio: false } }),
     'the other side of a mix': ({ shell, lab }) => {
-      shell.openMix(12)
+      shell.mix.open(12)
       lab.crossfader.seek(1)
-      shell.syncMix()
-      shell.finishMix('apply')
+      shell.mix.sync()
+      shell.mix.finish('apply')
     },
   }
   for (const [name, leave] of Object.entries(ways)) {
@@ -1876,26 +1876,26 @@ test('an A/B mix with a shared scene in it has the limit of what is kept', async
   const other = 12
   for (const muted of [false, true]) for (const [name, act, expected] of [
     ['open', () => {}, limited],
-    ['the shared side', ({ shell }) => shell.finishMix('apply'), limited],
-    ['the built-in side', ({ shell, to }) => { to(1); shell.finishMix('apply') }, free],
-    ['something of both', ({ shell, to }) => { to(0.8); shell.finishMix('apply') }, limited],
+    ['the shared side', ({ shell }) => shell.mix.finish('apply'), limited],
+    ['the built-in side', ({ shell, to }) => { to(1); shell.mix.finish('apply') }, free],
+    ['something of both', ({ shell, to }) => { to(0.8); shell.mix.finish('apply') }, limited],
     ['a capture of both', ({ lab, shell, to }) => {
       to(0.8)
       lab.crossfader.capture('B')
-      shell.syncMix('active')
-      shell.finishMix('apply')
+      shell.mix.sync('active')
+      shell.mix.finish('apply')
     }, limited],
-    ['the shared side replaced', ({ shell }) => { shell.mixPicker = 'A'; shell.choosePreset(3) }, free],
+    ['the shared side replaced', ({ shell }) => { shell.mix.picking = 'A'; shell.choosePreset(3) }, free],
     ['the shared side replaced, then Cancel', ({ shell }) => {
-      shell.mixPicker = 'A'
+      shell.mix.picking = 'A'
       shell.choosePreset(3)
-      shell.finishMix('cancel')
+      shell.mix.finish('cancel')
     }, limited],
   ]) {
     const made = listening({ muted })
     const { shell, lab } = made
-    shell.openMix(other)
-    act({ shell, lab, to: (position) => { lab.crossfader.seek(position); shell.syncMix() } })
+    shell.mix.open(other)
+    act({ shell, lab, to: (position) => { lab.crossfader.seek(position); shell.mix.sync() } })
     assert.deepEqual(await made.heard(), expected, `${name}, ${muted ? 'muted' : 'with sound'}`)
   }
 })
@@ -2059,9 +2059,9 @@ test('an update and Back keep whose scene and tour it is', async () => {
     assert.deepEqual(tour.heard(), limited, way)
     assert.deepEqual((await reopen(listening())).heard(), limited, way)
     const mixing = listening()
-    mixing.shell.openMix(12)
+    mixing.shell.mix.open(12)
     const mix = await reopen(mixing)
-    mix.shell.mixPicker = 'A'
+    mix.shell.mix.picking = 'A'
     mix.shell.choosePreset(3)
     assert.deepEqual(mix.heard(), free, way)
   }
@@ -2124,17 +2124,17 @@ test('a scene that takes over at once ends the echo of the last one, and an edit
   // An A/B mix loses the echo of the side that is replaced. The side left
   // behind loses its deck.
   lab.stage.scrub = () => {}
-  shell.openMix(5)
-  shell.mixPicker = 'B'
+  shell.mix.open(5)
+  shell.mix.picking = 'B'
   assert.deepEqual(after(() => shell.choosePreset(6)), ['to'])
-  shell.mixPicker = 'A'
+  shell.mix.picking = 'A'
   assert.deepEqual(after(() => shell.choosePreset(7)), ['from'])
-  assert.deepEqual(after(() => { lab.crossfader.seek(0.8); shell.syncMix() }), [])
+  assert.deepEqual(after(() => { lab.crossfader.seek(0.8); shell.mix.sync() }), [])
   assert.deepEqual(after(() => shell.change({ detail: { audioPanFordSpace: 90 } })), [])
-  shell.mixPicker = 'A'
+  shell.mix.picking = 'A'
   assert.deepEqual(after(() => shell.choosePreset(8)), ['from'])
-  assert.deepEqual(after(() => shell.finishMix('apply')), [])
-  assert.deepEqual(after(() => { shell.openMix(5); shell.finishMix('cancel') }), ['all'])
+  assert.deepEqual(after(() => shell.mix.finish('apply')), [])
+  assert.deepEqual(after(() => { shell.mix.open(5); shell.mix.finish('cancel') }), ['all'])
 
   for (const patch of [{ audioPanFordSpace: 40 }, { audioPanFord: 0 }, { flow: 3 }, { path: 'Drift' }])
     assert.deepEqual(after(() => shell.change({ detail: patch })), [], JSON.stringify(patch))

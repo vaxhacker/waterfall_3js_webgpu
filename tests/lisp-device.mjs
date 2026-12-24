@@ -270,8 +270,12 @@ export async function checkLispScene(page) {
     return lisp.locator('command-log .entry').last().locator('.line').last().textContent()
   }
   await say('(setq brief 5)')
-  for (const act of ['openMix', 'finishMix cancel', 'openMix', 'finishMix apply', 'restartRecipe']) {
-    await app.evaluate(async (el, [name, detail]) => { el[name](detail); await el.updateComplete }, act.split(' '))
+  for (const act of ['open', 'finish cancel', 'open', 'finish apply', 'restartRecipe']) {
+    await app.evaluate(async (el, [name, detail]) => {
+      const owner = name in el.mix ? el.mix : el
+      owner[name](detail)
+      await el.updateComplete
+    }, act.split(' '))
     assert.match(await say('(list brief)'), /\(5\)/, act)
   }
   await app.evaluate(async (el) => { el.load(el.lab.index + 1); await el.updateComplete })

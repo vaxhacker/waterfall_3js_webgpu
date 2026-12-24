@@ -93,7 +93,7 @@ export async function checkHistory(page, picture = async () => {}) {
   await page.keyboard.press('Control+z')
 
   // Both sides of a mix undo on their own.
-  await app.evaluate((el) => el.openMix(el.lab.index + 5))
+  await app.evaluate((el) => el.mix.open(el.lab.index + 5))
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader)
   await settle()
   const pair = await app.evaluate((el) => ['A', 'B'].map((side) => el.lab.crossfader.slot(side).index))
@@ -119,7 +119,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.notEqual(await value('flow'), 3)
   await page.keyboard.press('Control+z')
   assert.equal((await now()).at, opened.at, 'undo never closes the mix')
-  await app.evaluate((el) => el.finishMix('cancel'))
+  await app.evaluate((el) => el.mix.finish('cancel'))
   step = await now()
   assert.deepEqual([step.scene, step.at, await value('mist')], [start.scene, branch.at, 71], 'Cancel returns to the step before the mix')
 
@@ -258,10 +258,10 @@ export async function checkHistory(page, picture = async () => {}) {
   // An applied mix is a step from the side that was being edited.
   const scene = () => app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
   const alone = await scene()
-  await app.evaluate((el) => el.openMix(el.lab.index + 5))
+  await app.evaluate((el) => el.mix.open(el.lab.index + 5))
   await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader)
   await settle()
-  await app.evaluate((el) => { el.lab.crossfader.seek(0.3); el.finishMix('apply') })
+  await app.evaluate((el) => { el.lab.crossfader.seek(0.3); el.mix.finish('apply') })
   await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.crossfader)
   await settle()
   while ((await now()).at) await page.keyboard.press('Control+z')
@@ -491,12 +491,12 @@ export async function checkHistoryStart(browser, url) {
       edits.gesture.serial++
       el.change({ detail: { audioLevel: 10 } }); mark('quieter')
       edits.undo(); mark('undone')
-      el.openMix(4)
+      el.mix.open(4)
       await el.updateComplete
       edits.look()
       lab.crossfader.seek(0.6)
-      el.syncMix()
-      el.finishMix('apply'); mark('mixed')
+      el.mix.sync()
+      el.mix.finish('apply'); mark('mixed')
       const id = edits.history.line.at
       own(6); mark('own')
       edits.go(id); mark('back to the mix')

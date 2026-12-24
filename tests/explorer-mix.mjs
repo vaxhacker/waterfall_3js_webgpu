@@ -11,7 +11,7 @@ const focused = (page) => page.evaluate(() => {
 async function staysInUse(page, { app, x, mine, button, mix }) {
   const start = (position, more = {}) => app.evaluate((el, [position, more]) => {
     Object.assign(el.lab.crossfader, more).seek(position)
-    el.syncMix()
+    el.mix.sync()
   }, [position, more])
   const side = (name) => x.evaluate((el, name) => new Promise((done, fail) => {
     const late = setTimeout(() => fail(Error(`never edits ${name}`)), 8000)
@@ -148,7 +148,7 @@ async function drawsWhatMoves(page, { app, x, mine, theirs, mix }) {
     mix.seconds = 1
     mix.sweep = { pattern: 'Ping-pong', from: 0, to: 400, delay: 0 }
     mix.play()
-    el.syncMix()
+    el.mix.sync()
   })
   await page.waitForTimeout(300)
   for (const owner of [controls, panel]) {
@@ -175,7 +175,7 @@ async function drawsWhatMoves(page, { app, x, mine, theirs, mix }) {
       mix.stop()
       mix.seek(0.37)
       mix.seconds = 9
-      el.syncMix()
+      el.mix.sync()
     })
     await page.waitForTimeout(100)
     await show()
@@ -186,7 +186,7 @@ async function drawsWhatMoves(page, { app, x, mine, theirs, mix }) {
       const mix = el.lab.crossfader
       mix.seconds = 1
       mix.play()
-      el.syncMix()
+      el.mix.sync()
     })
   }
   const frame = page.locator('studio-window#explorer')
@@ -198,14 +198,14 @@ async function drawsWhatMoves(page, { app, x, mine, theirs, mix }) {
   await page.setViewportSize({ width: 1440, height: 1250 })
   // Hiding the interface takes it off the page.
   const hide = (hidden) => app.evaluate(async (el, hidden) => { if (el.hiddenUI !== hidden) el.hide(); await el.updateComplete }, hidden)
-  await app.evaluate((el) => { el.lab.crossfader.stop(); el.syncMix() })
+  await app.evaluate((el) => { el.lab.crossfader.stop(); el.mix.sync() })
   await hide(true)
-  await app.evaluate((el) => { el.lab.crossfader.seek(0.21); el.syncMix() })
+  await app.evaluate((el) => { el.lab.crossfader.seek(0.21); el.mix.sync() })
   await hide(false)
   await mine('Scene crossfader').waitFor()
   await caughtUp('a hidden interface catches up')
   assert.equal(Number(await mine('Scene crossfader').inputValue()), 21)
-  await app.evaluate((el) => { el.lab.crossfader.loop = false; el.syncMix() })
+  await app.evaluate((el) => { el.lab.crossfader.loop = false; el.mix.sync() })
   assert.equal(await mix('loop'), false)
 }
 
@@ -213,7 +213,7 @@ async function drawsWhatMoves(page, { app, x, mine, theirs, mix }) {
  * A/B panel, as they did when all of them were in it. */
 export async function checkMixThemes(page) {
   const app = page.locator('cascade-lab')
-  await app.evaluate((el) => { if (!el.lab.crossfader || el.mixCollapsed) el.openMix() })
+  await app.evaluate((el) => { if (!el.lab.crossfader || el.mix.folded) el.mix.open() })
   const panel = page.locator('scene-crossfader')
   await panel.waitFor()
   if (!await panel.locator('aside').count()) await panel.locator('.options').click()
@@ -245,7 +245,7 @@ export async function checkMixThemes(page) {
   await app.evaluate(async (el, { theme }) => {
     el.change(new CustomEvent('tune', { detail: { theme } }))
     el.windows.toggle('interface')
-    el.finishMix('cancel')
+    el.mix.finish('cancel')
     await el.updateComplete
   }, themes)
 }
@@ -443,7 +443,7 @@ export async function checkExplorerMix(page) {
   await panel.waitFor({ state: 'detached' })
   await mine('Scene crossfader').press('Home')
   assert.equal(await mix('position'), 0)
-  await app.evaluate((el) => el.openMix())
+  await app.evaluate((el) => el.mix.open())
   await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
   await x.getByText('No A/B mix is open.').waitFor()
   await app.evaluate((el, opened) => { if (!opened) el.windows.toggle('explorer') }, opened)
