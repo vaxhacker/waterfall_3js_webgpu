@@ -50,28 +50,31 @@ fn cushionTile(uv:vec2f)->vec2f{
   }}
   return vec2f(.12+.88*best.x,best.y);
 }
-// One flat frond: a stem with side branches that lean forward.
+// One flat frond: a stem with side branches that lean forward, each as long
+// as it likes. The gaps between them are open, so that a frond still shows
+// from afar.
 fn frond(d:vec2f,len:f32,bend:f32,r:vec4f)->vec2f{
   let s=d.x/len;
   if(s<-.02||s>1.){return vec2f(0.);}
   let y=d.y-bend*s*s*len;
   let side=abs(y);
-  let wide=.33*len*pow(sin(3.1416*pow(sat1(s*.93+.05),.62)),.8);
-  if(side>wide){return vec2f(0.);}
-  let along=(d.x-.62*side)/len;
-  let count=13.;
-  let f=abs(fract(along*count+select(0.,.5,y<0.))-.5)*2.;
-  let e=side/wide;
-  let barb=rounded(min(1.,f/(.92-.5*e)));
-  let bead=.5+.5*sin(side/len*150.+r.w*9.);
-  let stem=rounded(min(1.,side/(.022*len)));
-  let h=max(barb*(.62-.3*e*e)*(.82+.18*bead),.74*stem);
-  return vec2f(h*(1.-.25*s),sat1(.05+.45*s+.35*e*barb+.25*barb+.25*(r.z-.5))*step(.02,h));
+  let left=y<0.;
+  let wide=.27*len*pow(max(0.,sin(3.1416*pow(sat1(s*.95+.03),.55))),.9);
+  let wave=(d.x-.8*side)/len*9.+select(0.,.5,left)+r.w;
+  let own=dice(vec2i(i32(floor(wave)),i32(r.x*997.)+select(0,499,left)),vec2i(1499),41.).x;
+  let reach=wide*(.62+.42*own);
+  if(side>max(reach,.034*len)){return vec2f(0.);}
+  let e=side/max(reach,1e-4);
+  let barb=rounded(min(1.,abs(fract(wave)-.5)*2./(.66-.4*min(1.,e*e))))*step(e,1.);
+  let leaf=.5+.5*sin(side/len*110.+r.w*9.);
+  let stem=rounded(min(1.,side/(.034*len)));
+  let h=max(barb*(.8-.34*e*e)*(.86+.14*leaf),.9*stem)*(1.-.3*s*s);
+  return vec2f(h,sat1(.12+.42*s+.42*min(1.,e)*barb+.12*barb+.3*(r.z-.5))*step(.02,h));
 }
 fn featherTile(uv:vec2f)->vec2f{
   var best=vec2f(0.);
   for(var layer=0;layer<4;layer++){
-    let m=7+layer;
+    let m=8+layer;
     let n=vec2i(m);
     let q=uv*f32(m)+.37*f32(layer);
     let home=vec2i(floor(q));
@@ -79,16 +82,16 @@ fn featherTile(uv:vec2f)->vec2f{
       let cell=home+vec2i(i,j);
       let r=dice(cell,n,11.+f32(layer)*5.);
       // Fronds creep the same way, with some straying.
-      let a=.45+2.4*(r.x-.5)+.7*sin(TAU*uv.y);
+      let a=.45+2.*(r.x-.5)+.7*sin(TAU*uv.y);
       let t=vec2f(cos(a),sin(a));
       let d=q-vec2f(cell)-r.yz;
       let one=frond(vec2f(dot(d,t),dot(d,vec2f(-t.y,t.x))),1.3+.6*r.w,.5*(r.y-.5),r);
-      let level=.13*f32(layer)+.16*r.w;
-      let h=one.x*.48+level*step(.02,one.x);
-      if(h>best.x){best=vec2f(h,one.y*(.45+.8*level));}
+      let level=.17*f32(layer)+.2*r.w;
+      let h=one.x*.4+level*step(.02,one.x);
+      if(h>best.x){best=vec2f(h,one.y*(.3+1.15*level));}
     }}
   }
-  let under=.12+.14*soft(uv,60,5.);
+  let under=.09+.12*soft(uv,60,5.);
   return select(vec2f(sat1(best.x),best.y),vec2f(under,.04),under>best.x);
 }
 // Round heads: a tight bud inside a ring of short hanging branches, each
