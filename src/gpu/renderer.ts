@@ -1,3 +1,7 @@
+/**
+ * Draws one scene. It owns the buffers and images of that scene, shares the
+ * passes and meshes of its device, and never changes a setting.
+ */
 import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
@@ -92,8 +96,7 @@ import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
-import { TreeRootDraw, treeRootProp } from './tree-root-draw'
-import { hasTreeRoots } from '../sim/tree-roots'
+import { SceneObjects, sceneObjects } from './scene-objects'
 import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
@@ -358,7 +361,8 @@ export class Renderer {
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   private fireMap?: FireMap
-  private treeRoots?: TreeRootDraw
+  /** What stands in the scene with buffers of its own. */
+  private readonly objects: SceneObjects
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
   grove?: PalmGrove
@@ -390,7 +394,6 @@ export class Renderer {
   private readonly shared: GPUBindingResource[]
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
-  private treeSun?: GPUBindGroup
   private poppySun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
@@ -515,6 +518,34 @@ export class Renderer {
       }),
     )
     this.shared = [this.noise.createView(), linear, this.view(this.shadow), compare, { buffer: this.bodies }]
+    this.objects = new SceneObjects(
+      {
+        device,
+        p: this.p,
+        upload: (data) =>
+          assets.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX),
+      },
+      {
+        // The ground of the scene
+        s: settings,
+        area: this.area,
+        land: this.land,
+        terrain: this.terrain,
+        palms: this.roots,
+        // How fine and how soon
+        detail: 0,
+        miniature,
+        finish: false,
+        // One look at it, filled in for each pass
+        p: this.p,
+        from: 'camera',
+        vp: new Matrix4(),
+        eye: new Vector3(),
+        perMeter: 1,
+        variant: ordinary,
+      },
+      this.uniforms[0]!,
+    )
   }
   preview(format: GPUTextureFormat, s: Settings, prepared?: LandscapeData) {
     return new Renderer(this.device, format, this.maps, s, this.assets, true, false, prepared)
@@ -617,7 +648,6 @@ export class Renderer {
     const prepare = (item: SceneProp) => p.warmProp(item, shaped)
     if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
-    if (hasTreeRoots(s)) prepare(treeRootProp)
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     if (shaped !== undefined) {
       for (const pipeline of [p.rocks, p.scanned, p.sky, p.pool]) p.warmCoverage(pipeline, shaped)
@@ -640,10 +670,11 @@ export class Renderer {
       p.warm('shadow')
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
-      if (hasTreeRoots(s)) p.warm('treeShadow')
+      for (const kind of sceneObjects) if (kind.grows(s)) p.warmObjectSun(kind.passes)
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
     }
+    for (const kind of sceneObjects) if (kind.grows(s)) p.warmObject(kind.passes, shaped)
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
@@ -950,9 +981,9 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
-  /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
+  /** An object or a look that is being compiled still has to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.looks.pending)
+    return !!(this.objects.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -993,7 +1024,7 @@ export class Renderer {
     this.rockSpray?.destroy()
     this.fireMap?.destroy()
     this.mist?.destroy()
-    this.treeRoots?.destroy()
+    this.objects.destroy()
     this.poppies?.destroy()
     this.grove?.destroy()
     this.sunMap?.destroy()
@@ -1443,11 +1474,14 @@ export class Renderer {
     const mirrorGrid = Math.min(meshSize, this.miniature ? 32 : [44, 88, 152][q]!)
     const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
     const birdLevel = this.birdLevel(s, !!film)
-    if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
-      this.assets.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
-    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
-      !!film || this.assets.finishTrees)
-    const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
+    const { objects } = this, { frame } = objects
+    frame.s = s
+    frame.area = this.area
+    frame.land = this.land
+    frame.terrain = this.terrain
+    frame.detail = q
+    frame.finish = !!film || this.assets.finishTrees
+    objects.plant(shows)
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
     else if (this.poppies && !s.routes.poppies) {
@@ -2094,7 +2128,7 @@ export class Renderer {
         s.vineWind,
         s.vineFruit,
         branches?.revision,
-        treeRoots?.revision,
+        objects.revision,
         poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
         branches && s.gravity,
@@ -2210,11 +2244,7 @@ export class Renderer {
         pass.setBindGroup(0, this.fanSun)
       }
       this.bankVertices(pass, count, density, start)
-      if (treeRoots) {
-        this.treeSun ??= this.group(p.treeShadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
-        pass.setBindGroup(0, this.treeSun)
-        treeRoots.draw(pass, () => p.treeShadow)
-      }
+      objects.drawSun(pass)
       if (poppies) {
         this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setPipeline(p.poppyShadow)
@@ -2409,7 +2439,9 @@ export class Renderer {
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         if (this.stones?.any) this.stones.draw(pass, stone())
-        treeRoots?.draw(pass, () => p.prop(treeRootProp))
+        frame.from = 'capture'
+        frame.variant = ordinary
+        objects.draw(pass)
         if (poppies) {
           pass.setPipeline(p.poppies)
           poppies.draw(pass, 'all', false, 0)
@@ -2498,7 +2530,12 @@ export class Renderer {
         this.stones.draw(pass, variant(stone()))
         if (parted) this.stones.draw(pass, variant(p.rockWater))
       }
-      treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+      frame.from = i ? 'mirror' : 'camera'
+      frame.vp = vp
+      frame.eye = camera.camera.position
+      frame.perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+      frame.variant = variant
+      objects.draw(pass)
       const perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
       if (grove) {
         grove.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature || !q ? 0 : i ? 1 : 2)

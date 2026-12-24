@@ -1,0 +1,117 @@
+/**
+ * The list of things that stand in a scene with buffers of their own, and what
+ * the renderer does with all of them: grow, draw, shade and let go. Each one is
+ * described in a file of its own, in the shape of scene-object.ts.
+ */
+import type { Settings } from '../sim/settings'
+import type { Look } from './looks'
+import type { ObjectParts, ObjectView, SceneObject, Standing } from './scene-object'
+import { treeRootObject } from './tree-root-object'
+
+/** In the order in which the sun and the captures draw them. */
+export const sceneObjects: readonly SceneObject[] = [treeRootObject]
+
+/** Whether a shadow moves by itself, so that the sun has to keep up with it. */
+export function objectsMove(s: Settings) {
+  for (const kind of sceneObjects) if (kind.moves?.(s)) return true
+  return false
+}
+
+/** One kind of object, in the scene of one renderer. */
+class Slot {
+  /** What it owns, from the first frame that shows it. */
+  owned: Standing | undefined = undefined
+  /** The same, if this frame draws it. */
+  drawn: Standing | undefined = undefined
+  /** Which shadow of it the sun has seen. Nothing if it throws none. */
+  shade: number | undefined = undefined
+  sunInputs: GPUBindGroup | undefined = undefined
+  constructor(readonly kind: SceneObject) {}
+}
+
+/** The objects of one renderer. */
+export class SceneObjects {
+  private readonly slots = sceneObjects.map((kind) => new Slot(kind))
+  /** Changes whenever the shadow of any object would. */
+  revision = 0
+
+  /** `frame` is what the objects are told. The renderer fills it in again for
+   * every frame and every pass, so that none of them makes a new one. `numbers`
+   * are those that every shader reads. */
+  constructor(
+    private readonly parts: ObjectParts,
+    readonly frame: ObjectView,
+    private readonly numbers: GPUBuffer,
+  ) {}
+
+  /** Make, grow and let go, until all stand as these settings ask. `shows`
+   * says whether the passes of a look are there. */
+  plant(shows: (look: Look, on: boolean, kind: string) => boolean) {
+    const { frame, parts } = this
+    const { s } = frame
+    for (const slot of this.slots) {
+      const { kind } = slot
+      const asked = kind.grows(s)
+      const ready = kind.look ? shows(kind.look, asked, `${s.shadows}`) : asked
+      if (ready) {
+        slot.owned ??= kind.create(parts)
+        slot.drawn = kind.plant(slot.owned, frame) ? slot.owned : undefined
+      } else {
+        slot.drawn = undefined
+        if (!asked && slot.owned && !kind.keeps?.(s)) {
+          slot.owned.destroy()
+          slot.owned = undefined
+        }
+      }
+      const shade = !slot.drawn || kind.casts?.(s) === false ? undefined : slot.drawn.revision
+      if (shade !== slot.shade) {
+        slot.shade = shade
+        this.revision++
+      }
+    }
+  }
+
+  /** Something needs more frames to catch up with the settings. */
+  get growing() {
+    for (const { owned } of this.slots) if (owned?.growing) return true
+    return false
+  }
+
+  /** The prop that an object stands in for in this frame. */
+  get replaced() {
+    for (const { drawn, kind } of this.slots) if (drawn && kind.replaces) return kind.replaces
+    return undefined
+  }
+
+  /** For the camera that `frame` describes. */
+  draw(pass: GPURenderPassEncoder) {
+    const { frame } = this
+    for (const { drawn, kind } of this.slots) {
+      if (!drawn) continue
+      pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
+      kind.draw(drawn, pass, frame)
+    }
+  }
+
+  drawSun(pass: GPURenderPassEncoder) {
+    for (const slot of this.slots) {
+      const { drawn, kind, shade } = slot
+      if (!drawn || shade === undefined) continue
+      slot.sunInputs ??= this.sunInputs(kind)
+      pass.setPipeline(this.parts.p.objectSun(kind.passes))
+      pass.setBindGroup(0, slot.sunInputs)
+      kind.drawSun(drawn, pass)
+    }
+  }
+  private sunInputs({ passes }: SceneObject) {
+    const { device, p } = this.parts
+    return device.createBindGroup({
+      layout: p.objectSun(passes).getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.numbers } }],
+    })
+  }
+
+  destroy() {
+    for (const { owned } of this.slots) owned?.destroy()
+  }
+}

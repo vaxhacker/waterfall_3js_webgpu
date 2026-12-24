@@ -1,3 +1,7 @@
+/**
+ * Every render pass of the app: which shaders it joins, what it reads and what
+ * it writes. Each is compiled once for a device, ahead of time if somebody asks.
+ */
 import { altarShader } from './altar-shader'
 import localRay from './local-ray.wgsl'
 import suspendedShader from './suspended.wgsl'
@@ -25,6 +29,7 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
+import type { ObjectPasses } from './scene-object'
 import { ShaderSource } from './shader-source'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
@@ -133,6 +138,8 @@ const rockFiles = {
   parted: [rockSprayShader, 'const ROCK_STANDS=true;\n'],
 } satisfies Record<Rock, string[]>
 
+/** Every pass of a device, compiled when it is first asked for. */
+export type Pipelines = ReturnType<ReturnType<typeof pipelinePlan>['now']>
 export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const F = GPUShaderStage.FRAGMENT,
     V = GPUShaderStage.VERTEX
@@ -296,6 +303,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
+      buffers?: GPUVertexBufferLayout[]
       grove?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
@@ -311,7 +319,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.grove ? [groveLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.buffers ?? (opts.grove ? [groveLayout] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : []),
       },
       fragment: {
         module,
@@ -436,6 +444,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         transparent: !!item.transparent,
       },
     )
+  // A thing that stands in the scene, for a camera and for the sun. Its two
+  // entry points name the passes, so that drawing makes no text.
+  const objectDescriptor = ({ vertex, fragment, buffers }: ObjectPasses) =>
+    descriptor(env, vertex, fragment, { buffers, depth: 'write' })
+  const objectSunDescriptor = ({ label, sun, buffers }: ObjectPasses): GPURenderPipelineDescriptor => ({
+    ...shadowDescriptor(false),
+    label: `${label} sun shadow`,
+    vertex: { module: env.module(sun), entryPoint: sun, buffers },
+  })
   const drawing = (output: GPUTextureFormat) =>
     descriptor(grade, 'quad', 'finish', { extra: finish, output, drawing: true })
   const rayGridSpec: GPUComputePipelineDescriptor = {
@@ -453,11 +470,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       label: 'Hemp sun shadow',
       vertex: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'hempSun', buffers: [geo] },
       fragment: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'fanCutout', targets: [] },
-    }),
-    treeShadow: (): GPURenderPipelineDescriptor => ({
-      ...shadowDescriptor(false),
-      label: 'Tree root sun shadow',
-      vertex: { module: env.module('treeSun'), entryPoint: 'treeSun', buffers: [geo] },
     }),
     poppies: () => descriptor(poppyModule(), 'poppyVS', 'poppyFS', { stems: true, depth: 'write', extra: poppyFrame }),
     poppyShadow: (): GPURenderPipelineDescriptor => ({
@@ -590,6 +602,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
+    warmObject: (own: ObjectPasses, shaped?: boolean) => warm(own.vertex, () => objectDescriptor(own), shaped),
+    warmObjectSun: (own: ObjectPasses) => warm(own.sun, () => objectSunDescriptor(own)),
+    object: (own: ObjectPasses) => cache.get(own.vertex) ?? optional(own.vertex, () => objectDescriptor(own)),
+    objectSun: (own: ObjectPasses) => cache.get(own.sun) ?? optional(own.sun, () => objectSunDescriptor(own)),
     rays,
     sphereInputs,
     get probePool(){return effect('probePool')},
@@ -616,9 +632,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get hempShadow() {
       return effect('hempShadow')
-    },
-    get treeShadow() {
-      return effect('treeShadow')
     },
     poppyFrame,
     sunFrame,

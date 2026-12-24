@@ -1,0 +1,101 @@
+/**
+ * The shape of a thing that stands in a scene with buffers of its own, such as
+ * poppy-object.ts. The list of them and the work they share are in
+ * scene-objects.ts. A thing that only needs a mesh is a prop, see props.ts.
+ */
+import type { Matrix4, Vector3 } from 'three'
+import type { Settings } from '../sim/settings'
+import type { Terrain } from '../sim/terrain'
+import type { Variant } from './coverage'
+import type { Look } from './looks'
+import type { Pipelines } from './pipelines'
+
+/** Shaders that draw the same buffers for a camera and for the sun. */
+export interface ObjectPasses {
+  /** What the browser calls it in an error. */
+  label: string
+  /** Its shader files, behind the ones that every shader has. An object with
+   * files binds its own numbers as group 1. Without them its shaders are part
+   * of the landscape, and it has no group of its own. */
+  files?: readonly string[]
+  vertex: string
+  fragment: string
+  /** The vertex shader for the map of the sun. */
+  sun: string
+  buffers: GPUVertexBufferLayout[]
+}
+
+/** What an object can use to make its buffers. */
+export interface ObjectParts {
+  device: GPUDevice
+  p: Pipelines
+  upload: (data: Float32Array | Uint32Array) => GPUBuffer
+}
+
+/** What a frame grows its objects on. */
+export interface Ground {
+  s: Settings
+  /** The name of the landscape. Another name is other ground. */
+  area: string
+  /** The land by itself, and with the rocks on it that someone placed. */
+  land: Terrain
+  terrain: Terrain
+  /** Where the palms of a scene always stood, four numbers for each. */
+  palms: Float32Array
+  /** 0 for Low, 1 for High, 2 for Ultra */
+  detail: number
+  /** A small picture, such as a preview. */
+  miniature: boolean
+  /** A photo shows the finished thing, however long it takes. */
+  finish: boolean
+}
+
+/** One look at the objects. A capture is the scene around a drop or a sheet
+ * of water, seen from the middle of it. */
+export interface ObjectView extends Ground {
+  p: Pipelines
+  from: 'camera' | 'mirror' | 'capture'
+  vp: Matrix4
+  eye: Vector3
+  /** Pixels that a meter covers at a distance of one meter. */
+  perMeter: number
+  /** The kind of pass to use, for a picture with masks. */
+  variant: Variant
+}
+
+/** What an object owns while it stands in a scene. */
+export interface Standing {
+  /** Changes whenever its shadow would. */
+  readonly revision: number
+  /** More frames are needed to show the current settings. */
+  readonly growing?: boolean
+  destroy(): void
+}
+
+/** Everything the renderer has to know about one thing that stands in a scene.
+ * Add it to scene-objects.ts. Making it, letting it go, compiling, shadows,
+ * reflections and masks all follow. The methods get what `create` made. */
+export interface SceneObject<T extends Standing = Standing> {
+  id: string
+  passes: ObjectPasses
+  /** For passes that take long to compile. A live scene keeps its old picture until then. */
+  look?: Look
+  /** The prop that it stands in for. */
+  replaces?: string
+
+  /** Whether these settings ask for it. */
+  grows(s: Settings): boolean
+  /** Whether it waits in memory while they don't, since an LFO will bring it back. */
+  keeps?(s: Settings): boolean
+  /** Whether it throws any shade. It does unless this says no. */
+  casts?(s: Settings): boolean
+  /** Whether its shadow moves by itself. */
+  moves?(s: Settings): boolean
+
+  create(parts: ObjectParts): T
+  /** Bring it up to date. False if there is nothing to draw. */
+  plant(object: T, ground: Ground): boolean
+  /** The pass is set, and with it group 0. */
+  draw(object: T, pass: GPURenderPassEncoder, view: ObjectView): void
+  drawSun(object: T, pass: GPURenderPassEncoder): void
+}
