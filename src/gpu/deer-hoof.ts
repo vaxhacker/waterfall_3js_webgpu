@@ -1,4 +1,4 @@
-import { DeerMesh, loft, mirrorJoint, skins } from './deer-form'
+import { type DeerMesh, loft, mirrorJoint, skins } from './deer-form'
 import { jointIndex, rigOf, type Animal, type Joint, type Point3 } from './deer-rig'
 
 /** Rows of one claw from the crown to the ground: how far down, how far it has

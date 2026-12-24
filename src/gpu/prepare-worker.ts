@@ -12,7 +12,7 @@ self.onmessage = ({
   if ('scans' in data) return useScans(data.scans)
   if ('deer' in data) {
     const skin = makeSkin(data.deer)
-    self.postMessage({ key: data.key, skin }, { transfer: [skin.vertices, skin.indices.buffer, ...(skin.hairs ? [skin.hairs] : [])] })
+    self.postMessage({ key: data.key, skin }, { transfer: [skin.vertices, skin.indices.buffer as ArrayBuffer, ...(skin.hairs ? [skin.hairs] : [])] })
     return
   }
   const { vertices, solidCount, withoutHemp, hemp, architecture, terrain, field } = prepare(

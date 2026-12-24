@@ -18,13 +18,13 @@ export const deerLevels = levels.length
 
 /** The skin of an animal up to the neck ring and a little under the head's. */
 function body(animal: Animal, level: number): Mesh {
-  const { at, build: { bone, upper: [wide, deep, long] } } = rigOf(animal), form = new Form(bodyForms(animal))
+  const { at, skull, build: { upper: [wide, deep, long] } } = rigOf(animal), form = new Form(bodyForms(animal))
   const { trunk, leg: [across, along] } = levels[level]!
   const past = pastRing(animal), overlap = .3 * trunk, knee = at.forearmL[1] - .07 * deep, tail = -.72 * long
   const mesh = new DeerMesh()
   drawSkin(form, {
-    min: [0, knee - .08, tail], max: [.34 * wide, at.head[1] + .1 * bone, at.head[2] + .2 * bone], cell: [trunk, trunk, trunk],
-    keep: (x, y, z) => Math.min(y - knee + overlap, .012 * bone - past(x, y, z)),
+    min: [0, knee - .08, tail], max: [.34 * wide, at.head[1] + .3 * skull, at.head[2] + .7 * skull], cell: [trunk, trunk, trunk],
+    keep: (x, y, z) => Math.min(y - knee + overlap, .04 * skull - past(x, y, z)),
   }, mesh)
   drawSkin(form, {
     min: [.02 * wide, -.01, tail], max: [.2 * wide, knee + .05, .5 * long], cell: [across, along, across], keep: (_x, y) => knee + overlap - y,

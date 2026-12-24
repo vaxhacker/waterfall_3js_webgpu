@@ -7,7 +7,7 @@ const down: Point3 = [0, -1, -.12], back: Point3 = [0, -.12, -1]
 /** Trunk, neck, legs and tail as they stand in the rig, down to where the horn
  * of the hooves begins. */
 export function bodyForms(animal: Animal): Tube[] {
-  const { at, ring, build: { trunk, neck, bone, muscle, upper, lower } } = rigOf(animal), [across, deep, long] = upper
+  const { at, ring, skull, build: { trunk, neck, bone, muscle, upper, lower } } = rigOf(animal), [across, deep, long] = upper
   // Offsets from a joint are measured on the white-tail doe and grow with the leg or trunk they lie on.
   const by = (joint: Joint, x: number, y: number, z: number): Point3 => {
     const p = at[joint], k = /^(cannon|pastern|hoof|shank|fetlock|claw)/.test(joint) ? lower : upper
@@ -18,7 +18,7 @@ export function bodyForms(animal: Animal): Tube[] {
   const oval = ([x, y, z]: Point3, [wide, above, below]: Point3): Station => [x, y, z, wide, above, below]
 
   const [mx, my, mz] = ring.middle, neckEnd: Point3 = [at.head[0] + mx, at.head[1] + my, at.head[2] + mz]
-  const beyond: Point3 = [0, neckEnd[1] + .05 * bone * ring.axis[1], neckEnd[2] + .05 * bone * ring.axis[2]], under = .93
+  const beyond: Point3 = [0, neckEnd[1] + skull / 6 * ring.axis[1], neckEnd[2] + skull / 6 * ring.axis[2]], under = .93
   /** A point on the side of the barrel: 0 at the flank, 1 at the spine, -1 below. */
   const side = (z: number, turn: number, sunk: number): Point3 => {
     const j = Math.min(trunk.length - 2, Math.max(0, trunk.findIndex(([at]) => at > z) - 1))
