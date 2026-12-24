@@ -180,7 +180,6 @@ export const scenes = [
       shrubs: 100,
       autumn: 5,
       mossCover: 1.2,
-      mossHabitat: 0.4,
       zoneStoneSaturation: -20,
       zoneStoneBrightness: -1.05,
       zonePlantsBrightness: -0.4,
