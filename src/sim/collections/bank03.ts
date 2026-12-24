@@ -59,7 +59,7 @@ export const bank03 = {
   // Geothermal
   'Caldera': {
     spray: 13, ashSize: 15, ashLight: 0.55, skyPower: 0.46, crust: 0.98, bloom: 23, framePitch: 13,
-    frameX: -0.76, mist: 39, magmaHeat: 0.72, moonLight: 1.2, wetness: 56, contrast: 1.08,
+    frameX: -0.76, mist: 39, magmaHeat: 0.72, magmaPlate: 75, moonLight: 1.2, wetness: 56, contrast: 1.08,
     audioTempo: 70, audioDidgeridoo: 32, audioDidgeridooBreath: 54, audioDidgeridooVowel: 19,
     audioDidgeridooLips: 27, audioDidgeridooVoice: 37, audioDidgeridooBore: 74,
     audioDidgeridooAccents: 12, audioDidgeridooPulses: 2, audioDidgeridooCircle: 95, audioCycle: 6.9,
