@@ -74,14 +74,22 @@ export class CoveragePipelines {
    * finish every scene passed by, so nothing waits for them. */
   gather(hints: () => void) {
     if (this.turn) return void hints()
+    const outer = this.needed
     const needed = new Set<Promise<unknown>>()
     this.needed = needed
     try {
       hints()
     } finally {
-      this.needed = undefined
+      this.needed = outer
     }
+    if (outer) for (const job of needed) outer.add(job)
     return needed.size ? Promise.allSettled(needed) : undefined
+  }
+  /** Give the hints of a look that a live scene waits for, and wait for just
+   * those. What is being prepared for another scene has no part in it. */
+  async ready(hints: () => void) {
+    const jobs = this.gather(hints)
+    await (this.turn ? this.settled() : jobs)
   }
   /** Start one effect of a scene that nobody has asked for yet. Resolves when
    * it has compiled. Gives nothing once the scene has all it needs. One that
@@ -95,13 +103,19 @@ export class CoveragePipelines {
       this.spare = undefined
     }
   }
-  /** Whether a missing effect may start to compile now. */
-  mayStart(key: string) {
-    if (this.spare === undefined) return true
-    if (!this.spare || this.begun.has(key)) return false
-    this.begun.add(key)
-    this.spare--
-    return true
+  /** Start a missing effect. Looking ahead starts each only once, and one at a time. */
+  begin<T>(key: string, start: () => Promise<T> | undefined) {
+    if (this.spare !== undefined && (!this.spare || this.begun.has(key))) return
+    const job = start()
+    if (job && this.spare) {
+      this.begun.add(key)
+      this.spare--
+    }
+    return job
+  }
+  /** A scene that waits for its effects waits for this one too. */
+  need(job: Promise<unknown>) {
+    this.needed?.add(job)
   }
   /** Wait for every hint, and for those queued meanwhile. A pipeline that
    * failed is built when it is drawn. */

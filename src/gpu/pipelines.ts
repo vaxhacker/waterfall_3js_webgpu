@@ -386,19 +386,21 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     }
     let pending = compiling.get(key)
     if (!pending) {
-      if (!variants.mayStart(key)) return
-      const spec = make()
-      pending = variants.compile(spec).then(
-        (result) => {
-          compiling.delete(key)
-          if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
-          return cache.get(key)
-        },
-        () => {
-          compiling.delete(key)
-          return undefined
-        },
-      )
+      pending = variants.begin(key, () => {
+        const spec = make()
+        return variants.compile(spec).then(
+          (result) => {
+            compiling.delete(key)
+            if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
+            return cache.get(key)
+          },
+          () => {
+            compiling.delete(key)
+            return undefined
+          },
+        )
+      })
+      if (!pending) return
       compiling.set(key, pending)
     }
     variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
@@ -563,8 +565,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     settled: () => variants.settled(),
     gather: (hints: () => void) => variants.gather(hints),
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
-    mayStart: (key: string) => variants.mayStart(key),
-    inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
+    ready: (hints: () => void) => variants.ready(hints),
+    /** Compile passes that keep their own pipelines. */
+    warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
+      const job = variants.begin(key, () => start((step) => variants.inTurn(step)))
+      if (job) variants.need(job)
+    },
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
@@ -578,12 +584,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return rayGrid
     },
     warmRayGrid() {
-      if (rayGrid || !device.createComputePipelineAsync || (!preparingRays && !variants.mayStart('rayGrid'))) return
-      preparingRays ??= variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
+      if (rayGrid || !device.createComputePipelineAsync) return
+      preparingRays ??= variants.begin('rayGrid', () => variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
         () => { preparingRays = undefined },
-      )
-      variants.queue(preparingRays)
+      ))
+      if (preparingRays) variants.queue(preparingRays)
     },
     get rayLight() {
       return effect('rayLight')
@@ -617,17 +623,19 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** Every pass that draws wet rock, compiled without holding up a frame. */
     async warmFlood(built: boolean, stones: boolean, shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
-      for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
-        ...(stones ? ['floodPlacedStone'] as const : [])] as const)
-        warm(key, effects[key], shaped)
-      await variants.settled()
+      await variants.ready(() => {
+        for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+          ...(stones ? ['floodPlacedStone'] as const : [])] as const)
+          warm(key, effects[key], shaped)
+      })
     },
     /** Every pass of burning lava, in the same way. */
     async warmFire(shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
-      for (const key of ['lavaMap', 'lavaBoxes'] as const) warm(key, effects[key])
-      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) warm(key, effects[key], shaped)
-      await variants.settled()
+      await variants.ready(() => {
+        for (const key of ['lavaMap', 'lavaBoxes'] as const) warm(key, effects[key])
+        for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) warm(key, effects[key], shaped)
+      })
     },
     warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
     drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
@@ -753,7 +761,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mist,
     /** Everything the first frame with mist will ask for. */
     warmMist(rock: Rock, shaped?: boolean) {
-      const job = variants.mayStart('mist:' + rock) && mist(rock).warm((start) => variants.inTurn(start))
+      const job = variants.begin('mist:' + rock, () => mist(rock).warm((start) => variants.inTurn(start)))
       if (job) variants.queue(job)
       warm('mistLayer', effects.mistLayer, shaped)
       const spray = rock === 'clear' ? 'mistSpray' : `${rock}MistSpray` as const

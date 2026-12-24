@@ -554,10 +554,11 @@ export class Renderer {
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
-    this.hint(s, false)
-    // A mask on screen or a mix can ask for more than the settings do.
-    if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
-    return this.p.settled()
+    return this.p.ready(() => {
+      this.hint(s, false)
+      // A mask on screen or a mix can ask for more than the settings do.
+      if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
+    })
   }
   private get hasArchitecture() {
     return this.architecture.start < this.architecture.end
@@ -640,7 +641,7 @@ export class Renderer {
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
-      if (p.mayStart('reflection')) LocalReflection.warm(this.device, p.inTurn)
+      p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
@@ -915,10 +916,7 @@ export class Renderer {
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { latest, p } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
-    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => {
-      p.warm('poppies')
-      return p.settled()
-    })
+    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warm('poppies')))
     if (screen.deferred) return
     screen.paint(this.device, { ...latest, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }

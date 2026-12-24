@@ -138,6 +138,9 @@ test('work beside the scene can only raise the resolution', () => {
   assert.equal(g.calm, 8)
   g.enter(2)
   assert.equal(g.calm, 0)
+  // A slow processor leaves the GPU idle. The picture stays, but the scene is not calm.
+  for (let i = 0; i < 6; i++) assert.equal(g.sample(30, false, true, true), 1)
+  assert.equal(g.calm, 0)
 })
 
 test('the resolution settles when full size is just too slow, and a new scene starts afresh', () => {
