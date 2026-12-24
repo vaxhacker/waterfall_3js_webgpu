@@ -4,6 +4,10 @@
 
 ## 1.8.0 · Nearly every tool for AI agents
 
+- A tour goes on while you change a setting. What you hold stays yours until the tour's next step takes it over, and Undo takes your change back.
+- Explorer keeps a yellow box on the setting you picked. A jump still pulses.
+- The Mixer brings in a scene without stopping the picture.
+- HUSH and TINSEL keep all their controls in their own windows. Nothing lies over the picture any more.
 - An AI agent in Chrome can now use nearly every tool of WaterfallSim, from slow changes and tours to macros, boulders and music.
 - A slow change is one step in History, however long it takes.
 - Encascada has 142 articles, with six more waterfalls and more on how water falls.
@@ -14,6 +18,8 @@
 - Lava on a rock slope burns only where it runs, and no moss hangs in the air over the pool.
 - PAN•FORD's knobs go back to their default with two taps again. Orrery turns smoothly past day 365.
 - More than fifty small faults are gone from the apps, tours, Explorer, WaterfallLISP and Encascada.
+- History opens wider.
+- A link opened in a browser that has only just started no longer stops at "WebGPU is unavailable".
 
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
