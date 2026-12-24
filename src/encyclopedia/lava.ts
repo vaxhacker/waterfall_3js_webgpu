@@ -656,6 +656,239 @@ const fountains: Entry = {
   ],
 }
 
+const intoWater: Entry = {
+  id: 'lava-into-water',
+  title: 'Lava into water',
+  subject: 'lava',
+  summary: 'Quiet pillows in the deep, explosions in the surf, and new land that is best not stood on.',
+  text: [
+    {
+      title: 'Pillows',
+      text: [
+        'Most of the lava on Earth comes out under the sea, where nobody is looking. It lies there in rounded lumps the size and shape of pillows, packed on top of each other. James Moore, who studied them, thought that pillow lava is probably the commonest volcanic rock there is.',
+        'For a long time nobody had seen one form. Then lava from Mauna Ulu reached the sea, and between 1969 and 1971 Moore and his colleagues dived beside it. (One Geological Survey booklet has the first sighting in 1970, another paper in 1971.) Tongues of lava ran down the slope inside black glass, roaring. A crack would open, bright orange, and a bud would swell out of it, grow a skin and stop. There was hardly any steam. A little way from the tongue the water was only 2.5 degrees warmer than the rest of the sea.',
+      ],
+    },
+    {
+      title: 'Where it goes wrong',
+      text: [
+        'At the shore it is a different matter. When waves break over an open stream of lava, part of the water flashes to steam and throws up jets of black glass and spatter. If water gets into a tube it blows bubbles, and they burst into thin sheets of glass called limu o Pele. The worst is a collapse, when the sea falls on red-hot rock all at once and flings blocks inland.',
+        'It need not happen. In 1950 whole rivers of lava from Mauna Loa went into the ocean with a modest cloud and no bangs. Those of 1840, 1868 and 1919 exploded and built hills of cinders on the beach.',
+        'On 16 July 2018 a boat full of people was watching the lava from Kīlauea arrive when something went off under water. Lumps of lava the size of basketballs came through the roof, and 23 people were hurt. The observatory was fairly certain that lava had heated seawater, and could not say more than that.',
+      ],
+    },
+    {
+      title: 'Land on loan',
+      text: [
+        'Lava that shatters in the surf makes a steep pile of sand and rubble, and more lava flows out over the top of it. The result is a delta. It looks like solid ground and has nothing solid under it. Kīlauea made dozens of them after 1983 and added some 180 hectares to the island.',
+        'Sooner or later the front slides away. On the last day of 2016 about 9 hectares of the delta at Kamokuna went into the sea piece by piece in an afternoon and an evening, and took part of the cliff and of the viewing area with it. Afterwards the lava came out of the cut tube as a [fall 21 m high](lava-falls). On an earlier delta, in April 1993, one person went into the sea with the ground they stood on.',
+      ],
+    },
+    {
+      title: 'Laze',
+      text: [
+        'The white cloud where lava enters the sea is no ordinary steam. Boiling seawater leaves hydrochloric acid in it, along with fine splinters of glass. At the observatory they call it laze. It scalds, and in the lungs it can kill.',
+      ],
+    },
+    {
+      title: 'An island',
+      text: [
+        'In November 1963 the crew of an Icelandic fishing boat saw black jets coming up out of the sea. NASA has it on the 14th, the Hawaiian observatory on the 13th. A volcano had grown up from the bottom, 130 m down, and was about to break the surface.',
+        'As long as seawater could reach the vent, Surtsey exploded. When the ring of ash had closed and kept the water out, lava began to flow, and its hard cover is what has kept the island there. It had 2.7 km² when the eruption ended in 1967. The waves have been taking it back since. NASA gives it another hundred years.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'In the lava scenes the pool is lava too, so nothing explodes. [Steam](control:steam) can be added to any fall, and over hot rock it looks at home. For an idea of the quantities see the sums below, and then turn it down again.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How much steam',
+      text: [
+        'A kilogram of lava that cools from 1,140 to 20 °C gives off 1,200 × 1,120 = 1.3 million joules. To heat a kilogram of water by 75 degrees and boil it takes 2.6 million. So a kilogram of lava can boil half a kilogram of water, if none of the heat goes elsewhere.',
+        'A kilogram of steam at 100 °C takes up 1.7 m³. One cubic meter of lava could make 2,300 m³ of steam. That is the explosion. It only happens if the two are mixed fast and finely. Usually a crust and a film of steam keep them apart, and the heat trickles out.',
+      ],
+    },
+    {
+      title: 'Why the deep sea is quiet',
+      text: [
+        'Every 10 m of water add about one atmosphere. At 500 m the pressure is 51 times that at the surface, and steam can swell only to about a fiftieth of the volume. What would be 1,700 liters at the beach is some 33 down there. Hence the pillows.',
+      ],
+    },
+  ],
+  scenes: ['The Mountain Clears Its Throat', 'Kiln Run'],
+  see: ['lava-falls', 'lava-under-ice', 'turning-lava', 'near-lava'],
+  sources: [
+    { title: 'Mechanism of formation of pillow lava', publisher: 'American Scientist (James G. Moore)', url: 'https://pubs.usgs.gov/publication/70207937' },
+    { title: 'Flow of lava into the sea, 1969–1971, Kilauea Volcano, Hawaii', publisher: 'Geological Society of America Bulletin', url: 'https://pubs.usgs.gov/publication/70207922' },
+    { title: 'Eruptions of Hawaiian volcanoes: pillow lava', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/gip/hawaii/page39.html' },
+    { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
+    { title: 'The mixture of lava and seawater creates an explosive hazard', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-mixture-lava-and-seawater-creates-explosive-hazard' },
+    { title: 'Preliminary analysis of hazards at the Kamokuna ocean entry', publisher: 'Hawaiian Volcano Observatory', url: 'https://volcanoes.usgs.gov/vsc/file_mngr/file-188/Kamokuna%20Ocean%20Entry_March%2029_2017_final.pdf' },
+    { title: 'Ocean lava explosion injures 23 passengers on tour boat', publisher: 'Hawaiʻi Department of Land and Natural Resources', url: 'https://dlnr.hawaii.gov/docare/news/nr18-140d/' },
+    { title: 'The infant island of Surtsey, Iceland', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/the-infant-island-of-surtsey-iceland-4499/' },
+    { title: 'Surtsey and the birth of new islands', publisher: 'EarthSky', url: 'https://earthsky.org/earth/surtsey-and-the-birth-of-new-islands/' },
+  ],
+}
+
+const underIce: Entry = {
+  id: 'lava-under-ice',
+  title: 'Lava under ice',
+  subject: 'lava',
+  summary: 'Volcanoes that melt their way up through a glacier, and the floods that come out at the other end.',
+  text: [
+    {
+      title: 'Gjálp, 1996',
+      text: [
+        'On 30 September 1996 a crack opened below Vatnajökull, the largest glacier in Iceland, under 500 to 750 m of ice. For 13 days the eruption melted ice, and geologists could measure what they had until then only guessed at. In the end 3 km³ was gone. The surface sank in over the fissure and tore open in crevasses, and the rest of the glacier stayed as it was.',
+        'The water had only 15 to 20 degrees. It ran under the ice into Grímsvötn, a lake that lies in the crater of another volcano with a lid of ice 250 m thick on it, and there it collected for five weeks.',
+      ],
+    },
+    {
+      title: 'The day the bridge went',
+      text: [
+        'On the evening of 4 November the lake lifted the ice that held it. The water needed ten and a half hours for the 50 km beneath the glacier. At eight the next morning all was quiet on the plain. Within two hours the river had grown almost a hundredfold. Before midnight some 45,000 m³ were going by every second, hundreds of times what goes over [Dettifoss](dettifoss).',
+        'The flood brought icebergs. One bridge disappeared, and of the long one over the Skeiðará an American caption says that it was carried away, while the bulletin from Iceland says that it was badly damaged and still standing. At least 10 km of road were gone. The lake had fallen by 175 m.',
+        'Icelanders call such a flood a jökulhlaup, a glacier burst, and geologists everywhere have borrowed the word. Grímsvötn sends one every one to ten years.',
+      ],
+    },
+    {
+      title: 'Katla, 1918',
+      text: [
+        'Katla lies under another ice cap farther south. On 12 October 1918 it broke through, and the flood that came down across the plain has been put at more than 300,000 m³ a second, with 25,000 tonnes of ice in every second of it. That is a reconstruction from the marks it left. If it is right, it was six or seven times the flood of 1996.',
+      ],
+    },
+    {
+      title: 'Table mountains',
+      text: [
+        'An eruption under thick ice stands in a lake of its own making. The lava turns to pillows and then, as the mountain grows into shallower water, to glassy rubble. The ice around it keeps the sides steep. If the top gets clear of the water, ordinary lava flows spread over it and make a flat lid. When the ice age ends, a mountain is left in the open that looks like a table with a cloth on it.',
+        'Such a mountain is called a tuya, after Tuya Butte in British Columbia. Herðubreið in Iceland, 1,682 m high, is known as the queen of that country’s mountains. One in the Togiak Valley in Alaska has a top of about 15 km², and where its pillows end one can still read how high the lake in the ice stood.',
+      ],
+    },
+    {
+      title: 'Lava on snow',
+      text: [
+        'On top of snow, lava is oddly harmless. At Tolbachik in Kamchatka in 2013 ʻaʻā rolled over the snow like a caterpillar track, laid down its own rubble in front and hardly made any steam. Pāhoehoe did worse. It burrowed into the snow, and the meltwater ran down into the cracks and burst it.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator has [ice](freezing) and it has lava, and never both in one scene. [Under the Ice Shelf](scene:Under the Ice Shelf) shows what a river looks like that has been let out from below a glacier. At its height the flood of 1996 was some two thousand times what the [flow control](control:flow) offers.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Ice for lava',
+      text: [
+        'Melting a kilogram of ice takes 334,000 joules. A kilogram of lava that cools from 1,150 to 0 °C gives off about 1.4 million. That would do for 4 kg of ice. If the meltwater leaves with 17 degrees, it comes to 3.3. Haukur Tómasson, who worked on Katla, reckoned with 3.5.',
+        'At Gjálp 3 km³ of ice, or 2.75 billion tonnes, had to be melted. By that rule it took 790 million tonnes of magma, about 0.3 km³. Spread over 13 days the ice took up 820 gigawatts. Lava that forms a crust could never have passed on so much. The magma must have been shattered to glass as it came out.',
+      ],
+    },
+    {
+      title: 'How the lake gets out',
+      text: [
+        'What holds the lake is the weight of the ice around it. Ice is lighter than water, so when the lake stands about nine tenths as high as that ice is thick, it can lift it. In Grímsvötn this usually takes a rise of 80 to 110 m. Then the water gets out along the bed. In 1996 it had 8 degrees, enough to melt itself a tunnel 6 km long, whose roof later fell in.',
+      ],
+    },
+  ],
+  scenes: ['Under the Ice Shelf', 'Dettifoss'],
+  see: ['dettifoss', 'lava-into-water', 'freezing', 'lava-dams'],
+  sources: [
+    { title: 'Ice–volcano interaction of the 1996 Gjálp subglacial eruption, Vatnajökull, Iceland', publisher: 'Nature (abstract at RePEc)', url: 'https://ideas.repec.org/a/nat/nature/v389y1997i6654d10.1038_40122.html' },
+    { title: 'Glacier–volcano interactions deduced by SAR interferometry', publisher: 'Journal of Glaciology', url: 'https://www.cambridge.org/core/journals/journal-of-glaciology/article/glaciervolcano-interactions-deduced-by-sar-interferometry/847378B0EB5F48B6EF3A1C950BB2CD92' },
+    { title: 'Jökulhlaup on Skeiðarársandur from the Grímsvötn caldera', publisher: 'Nordic Volcanological Institute (copy at Michigan Tech)', url: 'https://www.geo.mtu.edu/volcanoes/iceland/vatnajokull/nvi/update9.html' },
+    { title: 'Vatnajökull jökulhlaup', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/vatnajokull-jokulhlaup' },
+    { title: 'The jökulhlaup from Katla in 1918', publisher: 'Annals of Glaciology', url: 'https://www.cambridge.org/core/journals/annals-of-glaciology/article/jokulhlaup-from-katla-in-1918/6209392C96BF5A987B1E2E697B044C3E' },
+    { title: 'A tuya in Togiak Valley, southwest Alaska', publisher: 'Journal of Research of the United States Geological Survey', url: 'https://www.usgs.gov/publications/a-tuya-togiak-valley-southwest-alaska' },
+    { title: 'Tuya Mountains Park', publisher: 'BC Parks', url: 'https://bcparks.ca/tuya-mountains-park/' },
+    { title: 'Herðubreið', publisher: 'SummitPost', url: 'https://www.summitpost.org/her-ubrei/152981' },
+    { title: 'Propagation style controls lava–snow interactions', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/ncomms6666' },
+  ],
+}
+
+const dams: Entry = {
+  id: 'lava-dams',
+  title: 'Lava dams and upside-down valleys',
+  subject: 'lava',
+  summary: 'What rivers do when lava fills their bed: lakes, new waterfalls, and hills that used to be valleys.',
+  text: [
+    {
+      title: 'Powell’s guess',
+      text: [
+        'On 25 August 1869 John Wesley Powell drifted through the lower Grand Canyon in his boat and saw what was left of a great body of lava. “What a conflict of water and fire there must have been here!” he wrote. “Just imagine a river of molten rock running down a river of melted snow.”',
+        'He had it right. Volcanoes on the north rim sent lava over the edge again and again between about 850,000 and 100,000 years ago, and it closed the canyon. In 1994 Kenneth Hamblin counted 13 dams, the highest some 600 m. A newer study by Ryan Crow and colleagues finds 17 and revises most of the order.',
+      ],
+    },
+    {
+      title: 'Lakes, for a while',
+      text: [
+        'A small dam from a single flow was a matter of days. Then the Colorado backed up behind it. Hamblin worked out that the highest dam could have made a lake reaching into Utah, that it would have filled in a few decades, and that the river then went over the end of the lava in falls that may have been hundreds of meters high. Such a [fall eats its way back](retreat) until there is no dam left.',
+        'Crow’s group doubts the great lakes. Where the lava met the river it broke into rubble, and rubble leaks and gives way. The upstream ends failed fast. The long tongues farther down the canyon held better, and the river took them apart in anything from tens of years to thousands.',
+      ],
+    },
+    {
+      title: 'What the lava did to the Tseax',
+      text: [
+        'Around 1700 a volcano broke out in the country of the Nisg̱a’a in what is now British Columbia. In their language it is Wil Ksi Baxhl Mihl. The lava came down a side valley, dammed the Tseax River and spread over the floor of the Nass Valley, where it pushed the big river over to the other side. It buried three villages, Laxksiluux, Laxksiwihlgest and Ts’oohlts’ap. As many as 2,000 people died, which makes it the deadliest eruption in Canada.',
+        'The Nisg̱a’a have kept the account in their Adaawaḵ, their oral histories. Volcanologists have since worked through the parts that were written down, and found the order of events in them. People saw the flames coming “in huge swift currents”. Fumes ran ahead, “and those who smelled them were smothered”. The river came back only after a few years, at the place where it had been blocked. There are other accounts, and the scientists write that these are only for the Nisg̱a’a to tell. The lake behind the dam is still there. It is called Sii T’ax, or Lava Lake.',
+      ],
+    },
+    {
+      title: 'Falls made by lava',
+      text: [
+        'In central Oregon a flow from Lava Butte ran into the Deschutes River about 7,000 years ago. It blocked the bed in some places and shoved the river west in others, and the Deschutes now goes round the edge of it over Benham, Dillon and Lava Island Falls.',
+        'Across the mountains the McKenzie rises in Clear Lake, which lies behind a lava dam, and drops over two tongues of the same group of flows as Sahalie and Koosah Falls. Part of the river goes through the rock and not over it. One spring below the falls comes out at 4.7 °C and is called Ice Cap.',
+      ],
+    },
+    {
+      title: 'Valleys turned upside down',
+      text: [
+        'Lava looks for the lowest ground, so it fills valleys. Basalt is tougher than most of what lies beside it. Give the rain a million years, and the old hills are gone and the lava stands up as a long, winding ridge, with the bed of the river still under it. Black Mesa in Arizona is 18 km long, less than 1.3 km wide, and has the slope of the stream it buried.',
+        'There are many such ridges, on Mars too. The best known is Table Mountain on the Stanislaus River in California, and it is in dispute. A study of 2022 went through its cross-sections and found that the lava did flow down a channel, but one cut into loose older deposits. The famous drawing of 1865, copied ever since, does not show the ground as it is.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'Several of the simulator’s falls run over old lava, [Latourell Falls](scene:Latourell Falls) and [Under the Overhang](scene:Under the Overhang) among them. The rock stays put. A simulated river never cuts through its dam, however long it runs.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Checking a story with a sum',
+      text: [
+        'The first and fastest part of the Tseax lava came to 0.20 km³. The authors estimate that it poured out at 800 to 1,000 m³ a second. That takes between 56 and 69 hours, two to three days, in good agreement with their figure of one to three days for the time in which the villages were overrun.',
+      ],
+    },
+    {
+      title: 'A stream bed under a mountain',
+      text: [
+        'The slope of Black Mesa is 0.0136, or 13.6 m in every kilometer. Over 18 km it falls 240 m. That was the gradient of a brisk mountain stream, and it can be measured today along the top of a hill.',
+      ],
+    },
+  ],
+  scenes: ['Latourell Falls', 'Under the Overhang', 'Fault Line'],
+  see: ['retreat', 'lava-falls', 'basalt-columns', 'knickpoint', 'dry-falls', 'flood-basalts'],
+  sources: [
+    { title: 'Demise of the dams: the construction, destruction and legacy of late Cenozoic volcanism in the western Grand Canyon', publisher: 'University of California, Davis', url: 'https://cwseducation.ucdavis.edu/sites/g/files/dgvnsk9956/files/classes/files/Chapter%207%3A%20Demise%20of%20the%20Dams%3A%20the%20Construction%2C%20Destruction%2C%20and%20Legacy%20of%20Late%20Cenozoic%20Volcanism%20in%20the%20Western%20Grand%20Canyon.pdf' },
+    { title: 'A new model for Quaternary lava dams in Grand Canyon', publisher: 'Geosphere', url: 'https://doi.org/10.1130/GES01128.1' },
+    { title: 'K–Ar ages of Pleistocene lava dams in the Grand Canyon in Arizona', publisher: 'Proceedings of the National Academy of Sciences', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC21407/' },
+    { title: 'Chronology and eruption dynamics of the historic ∼1700 CE eruption of Tseax volcano', publisher: 'Frontiers in Earth Science', url: 'https://www.frontiersin.org/journals/earth-science/articles/10.3389/feart.2022.910451/full' },
+    { title: 'Oral history and geology date Canada’s deadliest volcanic eruption', publisher: 'Canadian Science Publishing', url: 'https://blog.cdnsciencepub.com/oral-history-and-geology-date-canadas-deadliest-volcanic-eruption/' },
+    { title: 'Volcanology, geomorphology and hydrogeology of the Cascade Range, Oregon', publisher: 'Geological Society of America (copy at the Forest Service)', url: 'https://research.fs.usda.gov/download/treesearch/39903.pdf' },
+    { title: 'Lava Butte lava flow (Open-File Report O-11-04)', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/ofr/O-11-04.pdf' },
+    { title: 'Inverted topography on the northern edge of the Springerville volcanic field', publisher: 'Arizona Geological Survey', url: 'https://azgs.arizona.edu/inverted-topography-northern-edge-springerville-volcanic-field-arizona' },
+    { title: 'Resistant lava and erosion', publisher: 'Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/images/pia23230-resistant-lava-and-erosion' },
+    { title: 'Evaluating the role of topographic inversion in the formation of the Stanislaus Table Mountains', publisher: 'Geological Society of America Bulletin (abstract at San José State University)', url: 'https://scholarworks.sjsu.edu/faculty_rsca/3778' },
+  ],
+}
+
 export const lava: readonly Entry[] = [
-  viscosity, pahoehoe, rivers, lavaFalls, lakes, fountains, cooling, turning,
+  viscosity, pahoehoe, rivers, lavaFalls, lakes, fountains, intoWater, underIce, dams, cooling, turning,
 ]
