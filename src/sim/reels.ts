@@ -1,5 +1,6 @@
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
+import { cues as christmasCues, scenes as christmasScenes } from './christmas-tour'
 import { cues as impressionCues, scenes as impressionScenes } from './impressions-tour'
 import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
 import { cues as longWayCues, scenes as longWayScenes } from './michigan-tour'
@@ -138,4 +139,5 @@ export const reels: Reel[] = [
   { name: 'Twelve Reels Home', scenes: reelHomeScenes, cues: reelHomeCues },
   { name: 'The Water Does Impressions', scenes: impressionScenes, cues: impressionCues },
   { name: 'The Long Way to Grand Marais', scenes: longWayScenes, cues: longWayCues },
+  { name: 'A Week in December', scenes: christmasScenes, cues: christmasCues },
 ]

@@ -487,4 +487,10 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   rootbeer: [37, ['Cream soda', 'shake the falls until they come down pale'], ['Root beer', 'stain the falls dark and let the bubbles out']],
   stairs: [38, ['Dry ledges', 'let the stone show between the threads'], ['Every step wet', 'send the river over the whole stair']],
   tea: [36, ['Weak tea', 'let the light down to the stones'], ['Black tea', 'steep the pool until it is nearly black']],
+
+  treelights: [38, ['Lights down', 'turn the lights down until the tree nearly sleeps'], ['Lights up', 'turn the lights up until the water has them too']],
+  bulbs: [37, ['One short string', 'take most of the lights off again'], ['Every last string', 'wind on every string in the box']],
+  trimming: [37, ['Bare boughs', 'leave most of the ornaments in the box'], ['Full house', 'hang up everything there is']],
+  boughsnow: [37, ['Shaken off', 'shake the snow off the boughs'], ['Bent boughs', 'load the boughs until they bend']],
+  timetable: [37, ['Slow train', 'let the train crawl past fewer presents'], ['Express', 'send the train around faster and pile up the presents']],
 }

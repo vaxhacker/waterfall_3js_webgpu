@@ -10,6 +10,7 @@
 - Four new kinds of falls: water sliding down rock steps, a striped sandstone cliff in open water, amber water, and a fall frozen into a cone of ice.
 - Nine falls along Lake Superior as scenes: Bridalveil, Miners, Munising in summer and in winter, Spray, Tahquamenon, Sable, Mosquito and Chapel. The tour The Long Way to Grand Marais takes you past all nine in one year.
 - Twelve new scenes and their tour, The Water Does Impressions: a candle, a leopard, a zebra, a theater curtain and eight more.
+- Four Christmas scenes and their tour, A Week in December: moonlight, fresh snow with a toy train, a frozen fall and northern lights.
 - Encascada has 136 articles: a new chapter on magma and lava, and 92 waterfalls from seven continents and the sea floor.
 - Stacked surges run in 44 more scenes.
 - The rowboat, the jetty and their lamps are rebuilt.

@@ -513,6 +513,13 @@ export const gestures = {
   rootbeer: ['Draw a root beer', ['stainTannin', 0.5, 0.94], ['realAir', -0.34, 1.08], ['zoneSheetSaturation', 38, 1.18]],
   stairs: ['Fill the stairs', ['flow', 8, 0.92], ['shoreFoam', 0.9, 1.08], ['foam', 15, 1.18]],
   tea: ['Steep the pool', ['stainTannin', 0.3, 0.94], ['zonePoolSaturation', 28, 1.08], ['zonePoolBrightness', -0.6, 1.18]],
+
+  // Christmas trees. Each keeps every tree where it stands.
+  treelights: ['Turn up the tree', ['xmasGlow', 1.05, 0.95], ['xmasTopperGlow', 0.95, 1.08]],
+  bulbs: ['String more lights', ['xmasLights', 340, 0.95], ['xmasBulb', 0.55, 1.08]],
+  trimming: ['Trim the tree', ['xmasBaubles', 84, 0.95], ['xmasFigures', 26, 1.08], ['xmasBaubleSize', 0.34, 1.18]],
+  boughsnow: ['Snow on the boughs', ['xmasSnow', 0.55, 0.95], ['xmasFull', -0.24, 1.08]],
+  timetable: ['Change the timetable', ['xmasTrain', 0.36, 0.95], ['xmasGifts', 11, 1.08], ['xmasShine', 0.28, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

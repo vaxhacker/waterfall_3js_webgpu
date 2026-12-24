@@ -14,7 +14,7 @@
 | [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 42 | 42 |
 | [08 · Showpieces and suspension](#group-08) | 39 | 39 |
-| [09 · Nocturnes and story worlds](#group-09) | 52 | 52 |
+| [09 · Nocturnes and story worlds](#group-09) | 56 | 56 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
 | [12 · Print, paint and living scores](#group-12) | 49 | 49 |
@@ -639,6 +639,13 @@
 - [x] 517 · [Down Is Only a Habit](https://thewaterfall.co/#p=2awpta) — Hanging columns · The Earth below. Checked from rendered stills and a measured mix, not by ear.
 - [x] 518 · [The Sun, According to Jellyfish](https://thewaterfall.co/#p=gyiktt) — Tide pool · The sun afloat in it. Checked from rendered stills and a measured mix, not by ear.
 - [x] 519 · [Flowers for the Blue One](https://thewaterfall.co/#p=1dpa12x) — Poppy bank · A ringed planet overhead. Checked from rendered stills and a measured mix, not by ear.
+
+### A Week in December
+
+- [x] 553 · [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) — Open highlands · One tree in moonlight. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 554 · [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) — Mud flats · Colored bulbs and a toy train. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 555 · [Candles for the Ice](https://thewaterfall.co/#p=ch182u) — Sea arch · Candle lights on ice. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
+- [x] 556 · [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) — Basalt needles · Five blue spruces under the aurora. Checked from rendered stills, wide and on a phone. The sound was not listened to or measured.
 
 <a id="group-10"></a>
 

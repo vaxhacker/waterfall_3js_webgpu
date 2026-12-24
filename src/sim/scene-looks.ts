@@ -196,4 +196,10 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
 
   // Grand Marais · the cliff
   'Munising Falls · Winter': 'Ice',
+
+  // A Week in December
+  'The Lights Stay On Tonight': 'Champagne',
+  'The Train Is on Time': 'Crimson',
+  'Candles for the Ice': 'Ice',
+  'Nobody Lives Out Here': 'Ice',
 }

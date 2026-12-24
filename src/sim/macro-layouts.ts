@@ -2281,4 +2281,22 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['fog', 'riverrise', 'lowsun', 'autumn', 'stripes', 'longlight', 'wind', 'glow'],
     'duet', { fog: 'hall', riverrise: 'surge', longlight: 'bubbles', wind: 'birds' },
   ),
+
+  // A Week in December
+  'The Lights Stay On Tonight': cast(
+    ['treelights', 'bulbs', 'flow', 'trimming', 'longlight', 'boughsnow', 'night', 'glow'],
+    'nocturne', { treelights: 'bells', bulbs: 'hall', flow: 'surge', longlight: 'bubbles' },
+  ),
+  'The Train Is on Time': cast(
+    ['timetable', 'treelights', 'trimming', 'boughsnow', 'bulbs', 'flow', 'sun', 'glow'],
+    'duet', { timetable: 'bells', trimming: 'bubbles', flow: 'surge', bulbs: 'hall' },
+  ),
+  'Candles for the Ice': cast(
+    ['treelights', 'ice', 'boughsnow', 'bulbs', 'trimming', 'mist', 'night', 'glow'],
+    'nocturne', { treelights: 'drone', ice: 'bells', trimming: 'scatter', mist: 'hall' },
+  ),
+  'Nobody Lives Out Here': cast(
+    ['night', 'treelights', 'boughsnow', 'ice', 'trimming', 'flow', 'bulbs', 'cobalt'],
+    'orbit', { night: 'drone', treelights: 'bells', ice: 'pluck', flow: 'scatter' },
+  ),
 }
