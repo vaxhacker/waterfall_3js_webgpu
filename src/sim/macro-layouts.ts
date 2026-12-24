@@ -2161,4 +2161,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['behindFalls', 'leanIn', 'closeflow', 'veil', 'mist', 'fan', 'night', 'glow'],
     'surge', { behindFalls: 'choir', closeflow: 'surge', mist: 'hall', leanIn: 'balance' },
   ),
+  'Someone Is Keeping Count': cast(
+    ['tally', 'poppyBloom', 'flow', 'poppyBreeze', 'key', 'dusk', 'horizon', 'glow'],
+    'syncopation', { tally: 'strikes', poppyBreeze: 'crickets', flow: 'surge', dusk: 'drifters' },
+  ),
 }

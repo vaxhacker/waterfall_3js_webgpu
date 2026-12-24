@@ -449,6 +449,7 @@ export const gestures = {
   rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootReach', -1.4, 1.08], ['rootDensity', -0.9, 1.18]],
   behindFalls: ['Lamp behind the falls', ['keyHue', 78, 0.96], ['sheetBeam', 1.3, 1.08], ['keyPower', 44, 1.18]],
   leanIn: ['Lean on the stone', ['rockSpray', 0.9, 0.94], ['impactSurge', 0.62, 1.08], ['toeLift', 0.7, 1.18]],
+  tally: ['One more line', ['poppyCuts', 2, 0.96], ['poppyWax', 0.46, 1.08], ['poppyBeads', 0.5, 1.18], ['poppyCutShare', 38, 1.31]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

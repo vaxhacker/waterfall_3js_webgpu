@@ -297,6 +297,30 @@ export const scenes: ReelScene[] = [
     stay(60, 5),
     ['boulder', 'black stone', 'backlight', 'spray', 'moonlight', 'choir'],
   ),
+  lost(
+    'Someone Is Keeping Count',
+    'Open highlands · Marked poppy pods by lamplight',
+    'Four lines on every pod. Four ticks, then a rest. Whatever they are waiting for, it is not today.',
+    'Falls',
+    {
+      audioTempo: 60,
+      tempo: 60,
+      audioSwing: 0,
+      audioEuclid: 76,
+      audioRing1Voice: 3,
+      audioRing1Steps: 5,
+      audioRing1Pulses: 4,
+      audioRing1Level: 92,
+      audioRing2Level: 0,
+      audioRing3Level: 0,
+      audioCrickets: 40,
+      audioWf2080: 74,
+      audioWf2080Sound: 0,
+      audioWf2080Bright: -12,
+    },
+    stay(60, 5),
+    ['poppies', 'seed pods', 'dusk', 'lamplight', 'close-up', 'ticking', 'crickets'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

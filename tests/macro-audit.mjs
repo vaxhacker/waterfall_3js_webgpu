@@ -75,6 +75,7 @@ function checkSubjects(s, keys) {
   requires('poppyGlow', s.poppies)
   requires('rootSpread', s.mangroves)
   requires('rockSpray', s.rocks)
+  requires('poppyCuts', s.poppies)
   for (const lamp of ['key', 'fill', 'rim']) requires(`${lamp}Hue`, s[`${lamp}Power`])
 }
 

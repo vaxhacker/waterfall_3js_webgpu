@@ -558,4 +558,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'On the Rocks': ['Another round', 1, 2, 3, -4, 5, 6, -7, 8],
   'The Tree Was Left On': ['Last one out', 1, 3, 2, -4, 5, 6, -7, 8],
   'The Falls Lost a Tooth': ['Wider than a door', 1, 2, 4, -3, 5, 6, -7, 8],
+  'Someone Is Keeping Count': ['Day five', 1, 2, 4, -3, 5, 6, -7, 8],
 }

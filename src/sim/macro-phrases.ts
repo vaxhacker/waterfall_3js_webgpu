@@ -428,4 +428,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   rootStep: [34, ['Feet together', 'pull a thick bundle of roots in under the trunk'], ['Long stride', 'stand the tree wide on a few thin legs']],
   behindFalls: [36, ['Green lamp', 'turn the lamp down and let it go green'], ['Blue lamp', 'turn it up and push it through in blue']],
   leanIn: [37, ['After you', 'let the water slide politely round the stone'], ['Move over', 'throw the whole fall at it']],
+  tally: [36, ['Early days', 'leave two lines on each dull pod'], ['A long wait', 'cut six lines into each one and polish the pods']],
 }
