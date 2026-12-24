@@ -71,6 +71,7 @@ import { whitewater } from './whitewater'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
+import { rockSlide } from './rock-slide'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -182,6 +183,7 @@ export const lockGroups = {
     ...keys(rockSpray.defaults),
     ...keys(realFalls.defaults),
     ...keys(placedDefaults),
+    ...keys(rockSlide.defaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -922,6 +924,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
   ...keys(placedDefaults),
+  ...keys(rockSlide.defaults),
   ...keys(lavaFire.defaults),
   ...keys(lakeCliff.defaults),
   ...keys(pond.defaults),

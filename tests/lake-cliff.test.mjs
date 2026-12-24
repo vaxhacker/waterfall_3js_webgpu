@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { OVERHANG, lakeFloor } from './src/gpu/lake-cliff'
       export { cliffForm, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
+      export { slideFront } from './src/sim/rock-slide'
       export { regions } from './src/sim/setting-options'
       export { lakeCliffBank } from './src/ui/lake-cliff'
       export { settingLocations } from './src/ui/setting-locations'
@@ -123,4 +124,15 @@ test('older scenes write the same link, and a lake cliff comes back from one', a
   const { settings } = m.restoreScene(opened, new m.CameraRig(), new m.Simulation())
   assert.equal(settings.region, 'Lake cliff')
   for (const key of keys) assert.equal(settings[key], s[key], key)
+})
+
+test('the rock of a slide stands in front of the cliff, and meets it on both sides', () => {
+  for (const [name, s] of cliffs) for (const slideRun of [0.5, 2, 5]) {
+    const scene = { ...s, slideRun }, form = m.cliffForm(scene), rock = m.slideFront(scene)
+    const ahead = (along, y) => m.rockOut(rock, along - 0.72, y) + 3.26 - form.out(along, y)
+    for (let y = 0.1; y < 5.6; y += 0.3) {
+      for (let along = -1.95 * s.lip; along <= 1.95 * s.lip; along += 0.2) assert.ok(ahead(along, y) > 0.05, `${name}, ${slideRun} m: cliff in the water at ${along.toFixed(1)}, ${y.toFixed(1)}`)
+      for (const side of [-1, 1]) assert.ok(ahead(side * (rock.half + rock.fade), y) < 0, `${name}, ${slideRun} m: a gap at ${side}, ${y.toFixed(1)}`)
+    }
+  }
 })

@@ -1,0 +1,197 @@
+// Water running down the rock of rock-profile.wgsl, drawn from the lanes that
+// slide-flow.ts solves. Smooth stone shows through a clear skin. The water is
+// white where it trips, falls or lands. A scene without a slide never compiles this.
+const SLIDE_LANES=49u;
+const SLIDE_ROWS=168u;
+const LAVA=5.;
+const SLIDE_FINE=3u; // columns drawn for each lane
+const SLIDE_COLUMNS=(SLIDE_LANES-1u)*SLIDE_FINE+1u;
+const SLIDE_LANDINGS=25u+2u*SLIDE_LANES*SLIDE_ROWS;
+fn rockPart(i:u32)->vec4f {return floorField[4u+i];}
+// A: x, height, distance off the stone, share of the time to the pool.
+// B: speed, thickness, air in the water, 1 in flight.
+fn slideLane(row:u32,lane:u32,part:u32)->vec4f {return floorField[25u+2u*(row*SLIDE_LANES+lane)+part];}
+struct SlideSpot {p:vec3f,t:f32,b:vec4f}
+fn slideSpot(row:u32,u:f32)->SlideSpot {
+  let i=min(u32(u),SLIDE_LANES-2u);
+  let f=u-f32(i);
+  let a=mix(slideLane(row,i,0u),slideLane(row,i+1u,0u),f);
+  let b=mix(slideLane(row,i,1u),slideLane(row,i+1u,1u),f);
+  return SlideSpot(vec3f(a.x,a.y,rockOut(a.x,a.y)+a.z),a.w,b);
+}
+// What comes down now, as a share of the flow the lanes were solved for.
+fn slideFeed(t:f32,ago:f32)->f32 {
+  return max(0.,arrivalFlow(t)*flowPulse(g.cascadePhase.x-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
+}
+
+struct SlideWater {
+  @builtin(position) pos:vec4f,
+  @location(0) world:vec3f,
+  @location(1) normal:vec3f,
+  @location(2) lane:vec3f, // lane, seconds since the lip, share of the way
+  @location(3) state:vec4f,
+}
+@vertex fn slideVS(@builtin(vertex_index) id:u32)->SlideWater {
+  let row=id/SLIDE_COLUMNS;
+  let u=f32(id%SLIDE_COLUMNS)/f32(SLIDE_FINE);
+  let s=slideSpot(row,u);
+  let n=rockFacing(s.p.x,s.p.y,.03);
+  let p=s.p+n*(.012+.5*min(.06,s.b.y));
+  return SlideWater(clip(warp(p)),p,n,vec3f(u,s.t*g.fallPace.z,s.t),s.b);
+}
+// How much water a strand holds against its neighbours, as a power of two.
+// Channels stay where the stone made them. What runs in them moves.
+fn slideStrands(a:f32,since:f32,w:f32,pixel:f32)->f32 {
+  let sway=a+.05*(noise(vec2f(a*2.9,w*.8))-.5);
+  let channel=.55*noise(vec2f(sway*5.3+5.,since*1.1))+.45*noise(vec2f(sway*14.,since*1.9+7.));
+  let rope=noise(vec2f(sway*10.+3.,w*4.1));
+  let strand=mix(noise(vec2f(sway*31.,w*9.7)),.5,smoothstep(.014,.05,pixel));
+  return 4.6*(channel-.5)+2.3*(rope-.5)+2.6*(strand-.5);
+}
+@fragment fn slideFS(v:SlideWater)->ZonePixel {
+  let p=v.world;
+  let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
+  let flight=v.state.w;
+  let much=slideFeed(v.lane.z,0.);
+  if(much<.004){discard;}
+  let u=v.lane.x;
+  let a=u*.075; // metres across at the lip, so a strand keeps its name
+  // Moves with the water: everything on one line left the lip together.
+  let w=v.lane.y-g.cascadePhase.x;
+  let ice=g.ice.x;
+  var strands=slideStrands(a,v.lane.y,w,pixel);
+  // Ice keeps the shape of the last water that ran here.
+  if(ice>0.){strands=mix(strands,slideStrands(a,v.lane.y,v.lane.y,pixel),smoothstep(0.,.3,ice));}
+  let x=p.x+.02*(noise(vec2f(p.x*9.,w*3.))-.5);
+  let thread=mix(noise(vec2f(x*83.+7.,w*17.)),.5,smoothstep(.004,.016,pixel));
+  let drops=mix(noise(vec2f(x*177.,w*31.)),.5,smoothstep(.0019,.007,pixel));
+  let fine=1.9*(thread-.5)+1.7*(drops-.5);
+  // Standing patches: the stone below trips the same water again and again.
+  let trip=noise(vec2f(p.x*2.7+9.,p.y*3.9-p.z*2.));
+  let grain=noise(vec2f(p.x*13.,p.y*17.+p.z*9.-1.3*w));
+  let edge=min(u,48.-u);
+  let fringe=smoothstep(-1.,5.,edge+7.*(noise(vec2f(a*3.+p.y*.7,1.4*v.lane.y+.3*w))-.5));
+
+  let deep=v.state.y/.030*pow(much,.75)*fringe;
+  let amount=deep*exp2(strands+fine*(.35+.65*flight));
+  // Little water keeps to threads. Much covers the stone.
+  let cover=smoothstep(.05,.30,amount);
+  let air=sat(v.state.z*(.45+1.1*trip)+.25*flight);
+  let white=1.-exp(-1.9*amount*air);
+
+  let view=normalize(g.eye.xyz-p);
+  let face=normalize(v.normal);
+  // Strands are round: one side of each takes the sun.
+  let step_=.011+.5*pixel;
+  let bump=slideStrands(a+step_,v.lane.y,w,pixel)-slideStrands(a-step_,v.lane.y,w,pixel);
+  let round_=clamp(bump*.24,-1.,1.);
+  let n=normalize(face+vec3f(-round_*.7+.5*(thread-.5),.55*(grain-.5)+.25*(drops-.5),.2*(thread-.5)));
+  let light=shadow(p+face*.03);
+  // The clear skin: what it mirrors, a little tint, and glints of the sun.
+  let ray=reflect(-view,n);
+  let fresnel=schlick(.025,sat(dot(n,view)));
+  let mirror=environment(ray,.10)*sat(ray.y+.6);
+  let glint=lightColor()*ggx(n,view,.12,.025)*light*.6;
+  let veil=.05+.16*sat(deep*.5);
+  let tone=g.tint.rgb*skyTint()*(.09+.14*light);
+  let skin=mirror*fresnel+glint+tone*veil;
+  let clear=cover*(1.-white);
+  let shade=.42+.40*sat(.5+.5*strands*.4+.35*(thread-.5))+.20*sat(.5-round_*sign(g.sun.x))*light+.10*sat(n.y);
+  let milk=breaking(light)*shade;
+  var alpha=sat(white+clear*sat(fresnel+veil));
+  var body_=milk*white+skin*clear;
+  let other=1.-ingredientShare(0.);
+  if(other>0.){
+    // Any other liquid hides the stone and has the color of the falls.
+    let tint=pouredTint();
+    let lava=ingredientShare(LAVA);
+    let shine=mix(vec3f(schlick(.05,sat(dot(n,view)))),tint,ingredientShare(2.));
+    var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(n,g.sun.xyz)))*(.7+.5*shade)+environment(ray,.14)*shine;
+    if(lava>0.){thick=mix(thick,magma(vec2f(a*2.6,.55*v.lane.y-.55*g.cascadePhase.x)),lava);}
+    body_=mix(body_,thick*cover,other);
+    alpha=mix(alpha,cover,other);
+  }
+  if(ice>0.){
+    // A glaze that grows out from the strands and covers the wet stone.
+    let grown=smoothstep(0.,.25,amount-.30*(1.-ice))*smoothstep(.02,.55,ice);
+    let frost=sat(.35+.35*grain+.3*trip+.2*strands);
+    let glaze=skyTint()*mix(vec3f(.42,.62,.70),vec3f(.93,.98,1.),frost)*(.62+.3*sat(n.y))
+      +lightColor()*light*(.10+.12*sat(dot(n,g.sun.xyz)))+mirror*fresnel*1.5+glint;
+    body_=mix(body_,glaze*.94,grown);
+    alpha=mix(alpha,.94,grown);
+  }
+  if(alpha<.006){discard;}
+  let color=body_/alpha;
+  let above=smoothstep(-.10,.0,p.y-poolStage()+.05*(grain-.5));
+  return zonePixel(vec4f(atmospheric(p,color),alpha*above),Z_SHEET);
+}
+
+// Spray where a lane lands on a ledge, and at the foot in the pool. Every drop
+// is a function of time, so a scene stays the same.
+@vertex fn slideSprayVS(@builtin(vertex_index) corner:u32,@builtin(instance_index) id:u32)->Splash {
+  let none=Splash(vec4f(0.,0.,-1.,1.),vec3f(0.),vec2f(0.),0.,0.,0.,0.);
+  let k=f32(id%8192u)*1.37+f32(id/8192u)*.61;
+  let kind=select(select(TORN,MIST,id%9u==0u),BEAD,id%9u>4u);
+  let period=select(select(.50,.42,kind==BEAD),1.1,kind==MIST)*(.7+.6*hash(k+3.1));
+  let clock=g.eye.w/period+hash(k+8.7);
+  let round=floor(clock);
+  let t=clock-round;
+  let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
+  let count=u32(floorField[2].y);
+  let foot=id%3u==0u||count==0u;
+  let hit=floorField[SLIDE_LANDINGS+min(count-1u,u32(r.w*f32(count)))];
+  // The foot has a landing of its own: every lane, where it meets the pool.
+  let row=select(u32(hit.x),u32(floorField[0].w),foot);
+  let u=clamp(select(hit.y,48.*r.w,foot)+r.x-.5,0.,47.99);
+  let s=slideSpot(row,u);
+  let into=select(hit.z,.8+.45*s.b.x,foot);
+  let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16);
+  if(much<=.02||hash(k+round*1.7+29.)>sat(1.6*much)){return none;}
+  let force=min(1.5,sqrt(into/3.))*(.75+.25*min(2.,sqrt(much)));
+  let out=rockFacing(s.p.x,max(s.p.y,.05),.05);
+  var p=s.p+out*.03;
+  if(foot){p.y=poolStage()+.02;}
+  let lift=vec3f(.12*out.x,.7,.5*out.z);
+  var velocity=force*(lift*(.35+2.3*r.z*r.z)+vec3f(1.1*(r.y-.5),.25*r.y,.5*(r.x-.3)));
+  let mist=kind==MIST;
+  let age=t*period;
+  let drag=select(select(1.7,.9,kind==BEAD),2.6,mist);
+  let gone=(1.-exp(-drag*age))/drag;
+  let gravity=select(9.81,1.2,mist);
+  p+=velocity*gone+vec3f(g.physics.y*.12*age,-.5*gravity*age*age,0.);
+  let now=velocity*exp(-drag*age)-vec3f(0.,gravity*age,0.);
+  if(!mist&&p.y<poolStage()-.04){return none;}
+  let quad=vec2f(f32(corner==1u||corner==2u||corner==4u),f32(corner==2u||corner==4u||corner==5u))*2.-1.;
+  let center=clip(warp(p));
+  if(center.w<.05){return none;}
+  let aspect=g.screen.x/g.screen.y;
+  let scale=length((g.vp*vec4f(0.,1.,0.,0.)).xy*vec2f(aspect,1.))/center.w;
+  // Drawn out along the flight by a sixtieth of a second and a little more.
+  let ahead=clip(warp(p+now*.018));
+  var along=(ahead.xy/ahead.w-center.xy/center.w)*vec2f(aspect,1.);
+  let trail=length(along);
+  along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);
+  var half_=vec2f(0.);
+  var alpha=sqrt(sat(much))*g.fx.z;
+  if(mist){
+    half_=vec2f((.08+.30*sqrt(t))*(.5+.6*r.w)*min(1.4,force));
+    alpha*=.30*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
+  }else if(kind==TORN){
+    let wide=(.022+.055*r.w)*(.6+.9*t)*force;
+    half_=vec2f(wide,wide*(1.1+1.2*r.x));
+    alpha*=.8*smoothstep(0.,.07,t)*(1.-smoothstep(.3,.95,t));
+  }else{
+    half_=vec2f(.0022+.0055*r.w*r.w*r.w);
+    alpha*=.95*smoothstep(0.,.03,t)*(1.-smoothstep(.75,1.,t));
+  }
+  half_*=scale;
+  // Never thinner than a pixel, only fainter.
+  let thin=1.1/g.screen.y;
+  alpha*=min(1.,half_.x/thin);
+  half_=max(half_,vec2f(thin))+vec2f(0.,.5*trail);
+  let offset=along*quad.y*half_.y+vec2f(-along.y,along.x)*quad.x*half_.x;
+  // Drops thrown through the sheet show in front of it instead of ending at its edge.
+  let nearer=clip(warp(p+normalize(g.eye.xyz-p)*.12));
+  let pos=vec4f(center.xy+offset/vec2f(aspect,1.)*center.w,nearer.z/max(.05,nearer.w)*center.w,center.w);
+  return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t);
+}

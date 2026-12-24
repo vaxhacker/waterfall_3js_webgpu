@@ -22,6 +22,7 @@ export const designerBanks = {
   Pulse: ['pulse', 'attack', 'hold', 'decay', 'fallSmoothing', 'fallDelay'],
   Nozzle: ['laminar', 'laminarReach', 'laminarRipple', 'sputter', 'sputterHz', 'sputterDuty', 'sputterDrift'],
   Spray: ['jetSpray', 'jetRelease', 'jetSpeed', 'jetAim', 'jetLift', 'jetCone', 'jetAspect', 'jetRim'],
+  Rock: ['slideRun', 'slideSteps', 'slideLedge', 'slideRound', 'slideBulge', 'slideCut', 'slideGather', 'slideBeds'],
 } as const satisfies Record<string, readonly Parameter[]>
 
 export type DesignerBank = keyof typeof designerBanks
@@ -314,5 +315,14 @@ export const waterfallPrograms = {
     fallDelay: 1,
     fallSpread: 0.58,
     fallFocus: 54,
+  }),
+  // Water over the sandstone of Lake Superior's south shore.
+  'Sable steps': design({ slideRun: 3.2, slideSteps: 3, slideLedge: .6, slideRound: .55, slideGather: .55, lip: .95 }),
+  'Bridalveil fan': design({
+    slideRun: 4.2, slideSteps: 1, slideRound: .3, slideBulge: .6, slideCut: .5, slideGather: -.6, lip: .2, flow: 4.6,
+  }),
+  'Chapel slide': design({ slideRun: 5, slideSteps: 2, slideLedge: .15, slideRound: .4, slideGather: -.3, slideBeds: .35, lip: .5 }),
+  'Mosquito steps': design({
+    slideRun: 2, slideSteps: 5, slideLedge: .8, slideRound: .12, slideGather: -.1, slideBeds: .4, lip: 1.5, flow: 7.2,
   }),
 } satisfies Record<string, Design>

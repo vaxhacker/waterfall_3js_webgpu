@@ -1,4 +1,6 @@
 import { defineDials } from './dials'
+import { slides } from './rock-slide'
+import { slideLanding } from './slide-flow'
 import type { Settings } from './settings'
 import { shareOf } from './liquid-mix'
 import { designerUniforms } from './designer'
@@ -735,6 +737,7 @@ export const foamRecipes = recipesFor(foamKeys, [
 // Reduced form of sculptFall at the pool. For a twisted jet, rotate
 // the impact axes and compress the span with the same bounded z travel.
 export function landingShape(s: Settings, shape = designerUniforms(s)) {
+  if (slides(s)) return slideLanding(s)
   const mix = shape[0]
   const turn = shape[6] * Math.PI * 2
   const dx = 1 + mix * (Math.cos(turn) - 1)
@@ -756,7 +759,7 @@ export function landingShape(s: Settings, shape = designerUniforms(s)) {
   ] as const
 }
 export function primaryOnly(s: Settings, shape = designerUniforms(s)) {
-  return shape[0] * shape[11] >= 0.87 || !s.sideJets
+  return shape[0] * shape[11] >= 0.87 || !s.sideJets || slides(s)
 }
 export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
   return [
@@ -767,7 +770,7 @@ export function sprayUniforms(s: Settings, shape = designerUniforms(s)) {
     s.airPath,
     s.airPockets,
     s.frothSize,
-    s.sideJets,
+    slides(s) ? 0 : s.sideJets,
     s.plumeHeight,
     s.plumeSpread,
     Number(primaryOnly(s, shape)),

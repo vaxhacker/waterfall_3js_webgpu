@@ -1,5 +1,6 @@
 import { defineDials } from './dials'
 import { rockNoise, rockOut, type RockProfile } from './rock-profile'
+import { slideFront, slides } from './rock-slide'
 import type { Settings } from './settings'
 
 /** The sandstone shore of the Lake cliff formation. No other formation reads
@@ -60,8 +61,8 @@ export function lakeCliffProfile(s: Settings): RockProfile {
     notch: 0, beds: 0.03 + 0.085 * wear, bed: bedHeight, lumps: 0.1 + 0.05 * slope, wander: 0.06, bow: 0,
     seed: rockSeed(s),
     steps: [
-      { y: 6.44, nose: 0.14, depth: 2.4, curve: 5, middle: 0, half: 400, cut: 0.2 + 0.5 * Math.min(1, s.cliffCap) },
-      { y: shelfTop, nose: 0.12, depth: 0.16 + 0.12 * wear, curve: 3, middle: 0, half: 400, cut: 0.95 * slope },
+      { y: 6.44, nose: 0.14, depth: 2.4, curve: 5, middle: 0, half: 400, cut: 0.2 + 0.5 * Math.min(1, s.cliffCap), flare: 1 },
+      { y: shelfTop, nose: 0.12, depth: 0.16 + 0.12 * wear, curve: 3, middle: 0, half: 400, cut: 0.95 * slope, flare: 1 },
     ],
   }
 }
@@ -72,6 +73,9 @@ type Spot = { x: number, z: number, nx: number, nz: number }
  * falls, positive to the right as seen from the lake. */
 export function cliffForm(s: Settings) {
   const front = lakeCliffProfile(s), { seed } = front
+  // The rock of a slide has a mesh of its own. The cliff stays just behind it.
+  const slide = slides(s) ? slideFront(s) : undefined
+  const beside = slide ? slide.half - 0.6 : 1.95 * s.lip + 0.5
   const noise = (x: number, id: number, y = 0) => rockNoise(x, y + 100 * id, seed)
   const chance = (i: number, id: number) => rockNoise(i, 100 * id, seed)
   const shore = s.cliffShore / 100, slope = Math.max(0, s.cliffBelly / 100), sea = s.cliffCaves / 100
@@ -126,7 +130,7 @@ export function cliffForm(s: Settings) {
   /** 1 inside the bed of the stream, 0 where the cap stands beside it. */
   const notch = (along: number) => 1 - smooth(1.95 * s.lip + 0.1, 1.95 * s.lip + 0.55, Math.abs(along))
   /** 0 where the falls run down the face: there it is the shared profile and nothing else. */
-  const free = (along: number) => smooth(1.95 * s.lip + 0.5, 1.95 * s.lip + 3.3, Math.abs(along))
+  const free = (along: number) => smooth(beside, beside + 2.8, Math.abs(along))
   /** The ground on top, as a height over the map, so that every way across it agrees. */
   function top(x: number, z: number) {
     const back = Math.max(0, brinkZ - z), r = Math.abs(x - outletX)
@@ -166,7 +170,12 @@ export function cliffForm(s: Settings) {
       // The nose of a headland stands out farthest, beside the falls.
       d += open * down ** 1.4 * 2 * slope * Math.max(0, -shore) * Math.exp(-(((along + 4.6) / 3.2) ** 2))
     }
-    if (open < 1 && y < 6.2) {
+    if (slide) {
+      if (open < 1 && y < capFoot + 0.7) d = mix(rockOut(slide, outletX + along, y) - brinkZ - 0.07, d, open)
+      // An undercut bowl keeps a pier where the sides of that rock end.
+      const pier = 1 - smooth(slide.half + slide.fade, slide.half + slide.fade + 2.5, Math.abs(along))
+      d += pier * Math.max(0, 0.2 - slide.back - d)
+    } else if (open < 1 && y < 6.2) {
       // Falling water needs air in front of the rock. Its splash hollows
       // the slope out behind it, as at Miners Falls.
       const room = 1.42 * s.reach * Math.sqrt(1 - Math.max(0, y) / brinkY) - 0.42

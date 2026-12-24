@@ -19,6 +19,7 @@ import { relicTerrain } from '../sim/relics'
 import { forgePit } from '../sim/forge'
 import { waterfrontTerrain } from '../sim/waterfront'
 import { hasLakeCliff, lakeCliffTerrain } from '../sim/lake-cliff'
+import { slideShape } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -58,7 +59,7 @@ export const fieldKey = (s: Settings) =>
     s.depth,
     s.opening,
     s.bankStart,
-    ...(hasLakeCliff(s) ? [s.lip, s.reach, s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key])] : []),
+    ...(hasLakeCliff(s) ? [s.lip, s.reach, s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
   ].join('/')
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
