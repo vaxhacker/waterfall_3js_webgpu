@@ -8,7 +8,7 @@ async function checkGlides(page) {
     let tour
     const values = []
     const glides = new window.model.SettingGlides({ addController() {} }, {
-      settings: () => settings, owners: () => [scene, tour],
+      settings: () => settings, owners: () => [scene, tour], hold: () => {},
       // Like the app: an edit ends a tour.
       tune: (patch) => { settings = { ...settings, ...patch }; tour = undefined; values.push(settings.flow) },
     })

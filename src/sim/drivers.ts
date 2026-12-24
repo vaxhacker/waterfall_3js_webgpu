@@ -8,7 +8,7 @@ import type { Parameter, Settings } from './settings'
 export const drivers = [
   /** Someone has hold of the control. */
   'hand',
-  /** A move that someone started: a macro now, a glide later. */
+  /** A move that someone started: a macro or a glide. */
   'move',
   /** A scene change or a morph. Outside a tour an edit still ends it. */
   'scene',

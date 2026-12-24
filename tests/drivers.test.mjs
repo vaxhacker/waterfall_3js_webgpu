@@ -443,6 +443,37 @@ test('a macro tour that ends or is stopped leaves a held slider where it is', ()
   }
 })
 
+test('a glide that starts during a tour reaches its end, and a later scene takes the setting back', () => {
+  for (const mode of ['Soft morph', 'Fade', 'Cut']) {
+    const app = start(stops(mode)), { glides, tour } = app.shell
+    app.run(2)
+    const from = performance.now()
+    glides.start(new Map([['mist', { to: 60, seconds: 8 }]]))
+    for (let t = 0.05, last = 20; t < 8.1; t += 0.05) {
+      glides.step(from + t * 1000)
+      const { mist } = app.base
+      assert.ok(mist >= last, `${mode}: ${last} to ${mist}`)
+      last = mist
+      app.run(0.05)
+      assert.equal(app.base.mist, last, `${mode}: the tour leaves it alone`)
+    }
+    assert.equal(app.base.mist, 60)
+    assert.equal(app.shell.tour, tour)
+    const { position } = tour
+    assert.ok(position > 0)
+    for (let i = 0; i < 200 && tour.position === position; i++) app.run(0.05)
+    assert.notEqual(tour.position, position)
+    assert.equal(app.base.mist, [20, 80, 40][tour.position], `${mode}: the scene after it`)
+  }
+  // One from before a tour does not go along into it.
+  const app = start(), { glides } = app.shell
+  glides.start(new Map([['mist', { to: 90, seconds: 10 }]]))
+  glides.step(performance.now() + 5000)
+  assert.notEqual(app.base.mist, 20)
+  app.shell.openTour(stops('Cut'))
+  assert.equal(app.base.mist, 20)
+})
+
 test('the rock of the next scene is asked for again when an edited one is built, also on a phone', () => {
   const app = start(stops('Soft morph')), { lab } = app, asked = []
   app.run(0.5)

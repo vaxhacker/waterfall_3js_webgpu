@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { Hold, SettingHold } from '../sim/drivers'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { snap } from './press-drag'
 
@@ -19,6 +20,8 @@ interface Place {
   tune(patch: Partial<Settings>): void
   /** The scene, tour and so on that a move belongs to. Another one ends it. */
   owners(): readonly unknown[]
+  /** Told of each setting that a move takes, for as long as the move lasts. */
+  hold(held: SettingHold): void
 }
 
 /** Moves settings to new values over time, all together once per picture. A
@@ -39,7 +42,11 @@ export class SettingGlides implements ReactiveController {
     this.owners = this.place.owners()
     const settings = this.place.settings()
     const start = performance.now()
-    for (const [key, glide] of glides) this.moves.set(key, { ...glide, from: settings[key], left: settings[key], start })
+    for (const [key, glide] of glides) {
+      const move = { ...glide, from: settings[key], left: settings[key], start }
+      this.moves.set(key, move)
+      this.place.hold({ key, hold: this.holding(key, move) })
+    }
     if (this.moves.size) this.frame ??= requestAnimationFrame(this.step)
   }
   /** Leave these where they are now, or everything. */
@@ -49,6 +56,10 @@ export class SettingGlides implements ReactiveController {
     if (this.moves.size || this.frame === undefined) return
     cancelAnimationFrame(this.frame)
     this.frame = undefined
+  }
+  private holding(key: Parameter, move: Move): Hold {
+    const lasts = () => this.moves.get(key) === move && !this.moved()
+    return { moved: true, get value() { return lasts() ? move.left : undefined } }
   }
   private moved() {
     const now = this.place.owners()

@@ -556,7 +556,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly glides = new SettingGlides(this, {
     settings: () => this.editable,
     tune: (detail) => this.change(new CustomEvent('tune', { detail })),
-    owners: () => [this.sceneOwner, this.tour, this.track.active],
+    // A tour that goes on to its next scene leaves a move alone, like the hand.
+    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
+    hold: (held) => this.drivers.take('move', held, this.editable, this.editable),
   })
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
