@@ -15,6 +15,8 @@ export interface TreeNode {
   readonly count?: number | undefined
   /** The node has a body, supplied by the owner in the slot named `id`. */
   readonly filled?: boolean | undefined
+  /** Its body goes below its children, not above them. */
+  readonly trailing?: boolean | undefined
   readonly children?: readonly TreeNode[] | undefined
 }
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -33,6 +35,15 @@ export function openBodies<T extends TreeNode>(nodes: readonly T[], expanded: Re
   return nodes.flatMap((node) => expanded.has(node.id)
     ? [...(node.filled ? [node] : []), ...openBodies((node.children ?? []) as readonly T[], expanded)]
     : [])
+}
+
+/** How many of the top rows that `stays` names are above and below the content
+ * of the open one. The scrolled area needs that much padding for scrolling. */
+export function keptRows(nodes: readonly TreeNode[], expanded: ReadonlySet<string>, stays: ReadonlySet<string>) {
+  const at = nodes.findIndex(({ id }) => expanded.has(id))
+  if (at < 0) return { above: 0, below: 0 }
+  const kept = (some: readonly TreeNode[]) => some.filter(({ id }) => stays.has(id)).length
+  return { above: kept(nodes.slice(0, at)) + 1, below: kept(nodes.slice(at + 1)) }
 }
 
 /** A row and how far below the top of the scrolled area it is. */
@@ -57,6 +68,11 @@ interface Row {
  * Enter chooses the row, for an owner that shows its content elsewhere. Only
  * the arrow, a double click or the arrow keys open it. Set `selected` then.
  *
+ * The top rows in `stays` never scroll out of reach. While one of them is open,
+ * its own row and the ones before it stop at the top of the scrolled area, and
+ * the ones after it at the bottom. That suits an owner that has one of its top
+ * rows open at a time.
+ *
  * @fires toggle-node {id, open}
  * @fires choose-node id
  * @fires act-node id
@@ -68,6 +84,7 @@ export class TreeView extends LitElement {
     label: {},
     picks: { type: Boolean, reflect: true },
     selected: {},
+    stays: { attribute: false },
     symbol: { attribute: false },
     detail: { attribute: false },
     action: { attribute: false },
@@ -80,6 +97,8 @@ export class TreeView extends LitElement {
   declare label: string
   declare picks: boolean
   declare selected: string
+  /** The ids of top rows that stay in sight. */
+  declare stays: ReadonlySet<string>
   /** Draws an icon for a row. */
   declare symbol?: (node: TreeNode) => unknown
   /** Draws what belongs at the end of a row. It is read after the name. For
@@ -93,11 +112,13 @@ export class TreeView extends LitElement {
   private typed = ''
   private typedAt = 0
   private focused = false
+  /** The mouse chose the row that has focus, not the keyboard. */
+  private pointed = false
 
   constructor() {
     super()
     this.nodes = []
-    this.expanded = new Set()
+    this.expanded = this.stays = new Set()
     this.label = this.selected = this.active = ''
     this.picks = false
   }
@@ -125,7 +146,8 @@ export class TreeView extends LitElement {
     this.growing.reach(at)
     await this.updateComplete
     const item = this.item(id)
-    item?.querySelector('.row')?.scrollIntoView({ block })
+    // A row that stays is always in view. Its item is what scrolls.
+    ;(block === 'start' ? item : item?.querySelector('.row'))?.scrollIntoView({ block })
     return item ?? undefined
   }
   /** Move keyboard focus to a row in an open branch. */
@@ -140,24 +162,29 @@ export class TreeView extends LitElement {
 
   /** The first row at least half in sight, to come back to after the rows have changed. */
   anchor(area: Element): TreeAnchor | undefined {
-    const { top } = area.getBoundingClientRect()
-    for (const row of this.renderRoot.querySelectorAll('.row')) {
+    const top = this.edge(area)
+    for (const row of this.renderRoot.querySelectorAll(':not([data-stays]) > .row')) {
       const box = row.getBoundingClientRect()
       const id = row.closest<HTMLElement>('[role=treeitem]')?.dataset.id
       if (id !== undefined && box.top + box.height / 2 > top) return { id, top: box.top - top }
     }
     return
   }
-  /** Scroll a row back to where it was. */
+  /** Where the content starts, below the rows that stay. */
+  private edge(area: Element) {
+    return area.getBoundingClientRect().top + (parseFloat(getComputedStyle(area).scrollPaddingTop) || 0)
+  }
+  /** Scroll a row back to where it was, if it is there. */
   async restore(area: Element, { id, top }: TreeAnchor) {
     const at = this.rows().findIndex(({ node }) => node.id === id)
-    if (at < 0) return
+    if (at < 0) return false
     this.growing.reach(at)
     await this.updateComplete
     // Bodies above the row draw themselves after it.
     await new Promise(requestAnimationFrame)
     const row = this.item(id)?.querySelector('.row')
-    if (row) area.scrollTop += row.getBoundingClientRect().top - area.getBoundingClientRect().top - top
+    if (row) area.scrollTop += row.getBoundingClientRect().top - this.edge(area) - top
+    return !!row
   }
 
   private toggle(node: TreeNode) {
@@ -171,6 +198,7 @@ export class TreeView extends LitElement {
   }
   private press(event: Event, node: TreeNode) {
     if ((event.target as Element).closest('.action')) return
+    this.pointed = true
     if ((event.target as Element).closest('.twist') && this.opens(node)) this.toggle(node)
     else this.activate(node)
   }
@@ -180,6 +208,10 @@ export class TreeView extends LitElement {
     // unless a row has focus.
     const item = e.target as HTMLElement
     if (item.getAttribute('role') !== 'treeitem' || e.altKey || e.ctrlKey || e.metaKey) return
+    const letter = e.key.length === 1 && /[\p{L}\p{N}]/u.test(e.key)
+    // After a click on a folder, letters are still shortcuts of the app.
+    if (letter && this.pointed && !this.picks) return
+    if (!letter) this.pointed = false
     const rows = this.rows()
     const at = rows.findIndex(({ node }) => node.id === item.dataset.id)
     const row = rows[at]
@@ -203,7 +235,7 @@ export class TreeView extends LitElement {
           emit(this, 'toggle-node', { id: other.node.id, open: true })
     } else if (e.key === 'Enter' && e.shiftKey && this.action) emit(this, 'act-node', node.id)
     else if (e.key === 'Enter' || (e.key === ' ' && !this.typing(e))) this.activate(node)
-    else if (e.key.length === 1 && (/[\p{L}\p{N}]/u.test(e.key) || e.key === ' ')) go(this.typeahead(e, rows.map((r) => r.node), at))
+    else if (letter || e.key === ' ') go(this.typeahead(e, rows.map((r) => r.node), at))
     else return
     e.preventDefault()
     e.stopPropagation()
@@ -237,16 +269,29 @@ export class TreeView extends LitElement {
     // Its row closed or went away. The keyboard must not fall to the page.
     if (this.focused && !this.shadowRoot?.activeElement) this.focus({ preventScroll: true })
   }
+  /** Which edge a top row stops at, and how many stop there before it. */
+  private place(node: TreeNode, open: boolean) {
+    const { nodes, stays, expanded } = this
+    if (!stays.size || !(open || stays.has(node.id))) return
+    const at = nodes.indexOf(node)
+    const first = nodes.findIndex(({ id }) => expanded.has(id))
+    if (first < 0 || (open && first !== at)) return
+    const above = at <= first
+    const nearer = (above ? nodes.slice(0, at) : nodes.slice(at + 1)).filter(({ id }) => stays.has(id)).length
+    return { edge: open ? 'open' : above ? 'above' : 'below', nearer }
+  }
   private branch(nodes: readonly TreeNode[], level: number, path: string, built: ReadonlySet<TreeNode>): unknown {
     return repeat(nodes.filter((node) => built.has(node)), ({ id }) => id, (node, i) => {
-      const { id, label, note, count, filled, children } = node
+      const { id, label, note, count, filled, trailing, children } = node
       const folder = this.opens(node)
       const open = folder && this.expanded.has(id)
       // A place in the tree, so it stays unique if a label is there twice.
       const key = `${path}-${i}`
       const detail = this.detail?.(node, open)
       const action = this.action?.(node)
-      return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
+      const kept = level === 1 ? this.place(node, open) : undefined
+      const body = open && filled && !this.picks ? html`<div class="body" @focusin=${() => (this.active = id)}><slot name=${id}></slot></div>` : nothing
+      return html`<li role="treeitem" data-id=${id} data-stays=${kept?.edge ?? nothing} style=${kept ? `--nearer:${kept.nearer}` : nothing} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
           tabindex=${id === this.active ? 0 : -1}>
@@ -258,8 +303,9 @@ export class TreeView extends LitElement {
           ${detail ? html`<span class="detail" id=${`${key}-more`}>${detail}</span>` : nothing}
           ${count !== undefined ? html`<small class="count" aria-hidden="true">${count}</small>` : nothing}
         </div>
-        ${open && filled && !this.picks ? html`<div class="body" @focusin=${() => (this.active = id)}><slot name=${id}></slot></div>` : nothing}
+        ${trailing ? nothing : body}
         ${open && children?.length ? html`<ul role="group">${this.branch(children, level + 1, key, built)}</ul>` : nothing}
+        ${trailing ? body : nothing}
       </li>`
     })
   }
@@ -270,5 +316,11 @@ export class TreeView extends LitElement {
       ${this.branch(this.nodes, 1, 'n', built)}
     </ul>${this.growing.tail()}`
   }
+}
+// The share of a row or its content that has scrolled behind the rows that stay.
+// Only a registered property can move with the scroll.
+for (const name of ['--behind-above', '--behind-below']) {
+  try { CSS.registerProperty({ name, syntax: '<percentage>', inherits: false, initialValue: '0%' }) }
+  catch { /* It is registered, or this is not a browser. */ }
 }
 customElements.define('tree-view', TreeView)

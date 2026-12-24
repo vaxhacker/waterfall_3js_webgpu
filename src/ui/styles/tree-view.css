@@ -3,6 +3,10 @@
   min-width: 0;
   --row: 28px;
   --step: 15px;
+  /* The height of a row that stays in sight. The owner sets it with the
+     padding of the scrolled area. */
+  --kept: 28px;
+  --inset: 21px;
 }
 ul {
   position: relative;
@@ -20,7 +24,7 @@ ul[role='group'] {
 ul[role='group']::before {
   content: '';
   position: absolute;
-  inset: 0 auto 4px 10px;
+  inset: 0 auto 4px calc(var(--step) - 5px);
   border-inline-start: 1px solid color-mix(in srgb, currentColor 24%, transparent);
   pointer-events: none;
 }
@@ -50,6 +54,47 @@ li[aria-selected='true'] > .row {
 }
 li[aria-level='1'] > .row {
   font-weight: 600;
+}
+/* Rows that stop at an edge of the scrolled area. */
+li:is([data-stays='above'], [data-stays='below']),
+li[data-stays='open'] > .row {
+  position: sticky;
+  z-index: 1;
+}
+li[data-stays='above'],
+li[data-stays='open'] > .row {
+  top: calc(var(--nearer) * var(--kept));
+}
+li[data-stays='below'] {
+  bottom: calc(var(--nearer) * var(--kept));
+}
+li[data-stays] > .row {
+  height: var(--kept);
+  min-height: 0;
+  box-sizing: border-box;
+}
+/* These rows are as clear as the window, so what scrolls ends at their edges
+   and not behind them. The timelines start and end at the scroll padding. */
+li[data-stays='open'] > :not(.row),
+ul[role='tree'] > li:not([data-stays]) {
+  clip-path: inset(var(--behind-above, 0%) -20px var(--behind-below, 0%));
+  animation: behind-above linear both, behind-below linear both;
+  animation-timeline: view();
+  animation-range: exit-crossing, entry-crossing;
+}
+@keyframes behind-above {
+  to { --behind-above: 100%; }
+}
+@keyframes behind-below {
+  from { --behind-below: 100%; }
+}
+@supports not (animation-timeline: view()) {
+  li[data-stays='open'] > :not(.row),
+  ul[role='tree'] > li:not([data-stays]) { animation: none; }
+  li[data-stays] > .row { background: var(--desk-paper, hsl(var(--tint, 186 37%) 12%)); }
+}
+li[data-stays='open'] {
+  scroll-margin-top: calc(-1 * var(--kept));
 }
 .twist {
   display: grid;
@@ -124,7 +169,7 @@ li[aria-selected='true'] > .row > .action {
 .body {
   position: relative;
   min-width: 0;
-  padding: 2px 6px 12px 21px;
+  padding: 2px 6px 12px var(--inset);
 }
 @media (pointer: coarse) {
   :host {
@@ -137,7 +182,7 @@ li[aria-selected='true'] > .row > .action {
     width: 44px;
   }
   ul[role='group']::before {
-    inset-inline-start: 14px;
+    inset-inline-start: calc(var(--step) - 1px);
   }
 }
 @media (forced-colors: active) {
@@ -146,5 +191,13 @@ li[aria-selected='true'] > .row > .action {
   }
   li[aria-selected='true'] > .row {
     outline: 1px solid Highlight;
+  }
+}
+/* A short screen has no room for rows that stay. */
+@media (max-height: 550px) {
+  li[data-stays],
+  li[data-stays] > .row {
+    position: static;
+    scroll-margin-top: 0;
   }
 }

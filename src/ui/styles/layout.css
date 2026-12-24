@@ -7,6 +7,9 @@ studio-window#mixer:has(> sound-mixer[short]) {
   flow-inspector:not([floating]) ~ #mixer {
     --desk-reserve: calc(292px + var(--edge));
   }
+  #explorer[narrow]:not([floating]) ~ #mixer {
+    --desk-reserve: calc(300px + var(--edge));
+  }
 }
 /* Lift the readouts clear of the centered tool dock when there is no
    longer room for both on one row. Compact layouts use the top row. */
@@ -46,6 +49,9 @@ studio-window#mixer:has(> sound-mixer[short]) {
 @media (min-width: 811px) and (max-width: 978px) and (min-height: 551px) {
   .corner {
     bottom: calc(var(--edge) + 86px);
+  }
+  #explorer[narrow] {
+    --explorer-height: calc(100dvh - 250px);
   }
   flow-inspector {
     max-height: calc(100dvh - 236px);
@@ -305,6 +311,12 @@ studio-window#mixer:has(> sound-mixer[short]) {
     display: none;
   }
 }
+/* The tools and Pause stay in reach below Explorer on a phone. */
+@media (max-width: 810px) and (min-height: 551px) {
+  #explorer {
+    --explorer-height: calc(100dvh - 155px);
+  }
+}
 /* The open A/B strip grows with the loop range, delay and type size. */
 :host {
   --mix-space: calc(var(--mix-height, 151px) + var(--edge) + 10px);
@@ -312,6 +324,9 @@ studio-window#mixer:has(> sound-mixer[short]) {
 @media (min-width: 811px) and (min-height: 551px) {
   flow-inspector:has(~ scene-crossfader) {
     max-height: calc(100dvh - var(--mix-space) - 113px);
+  }
+  #explorer:has(~ scene-crossfader) {
+    --explorer-height: calc(100dvh - var(--mix-space) - 113px);
   }
   @media (max-width: 1439px) {
     .info:has(~ scene-crossfader) {
@@ -328,9 +343,15 @@ studio-window#mixer:has(> sound-mixer[short]) {
     flow-inspector:has(~ scene-crossfader) {
       max-height: calc(100dvh - var(--mix-space) - 160px);
     }
+    #explorer[narrow]:has(~ scene-crossfader) {
+      --explorer-height: calc(100dvh - var(--mix-space) - 174px);
+    }
   }
 }
 @media (max-width: 810px), (max-height: 550px) {
+  #explorer:has(~ scene-crossfader) {
+    --explorer-height: max(44px, calc(100dvh - var(--mix-space) - 66px));
+  }
   flow-inspector:has(~ scene-crossfader) {
     max-height: max(44px, calc(100dvh - var(--mix-space) - 66px));
   }

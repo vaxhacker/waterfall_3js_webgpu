@@ -46,6 +46,7 @@ import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
 import type { SettingsExplorer } from './ui/settings-explorer'
+import { readPlace, writePlace } from './ui/explorer-place'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
@@ -360,7 +361,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private macrosOpen = false
   private mixerOpen = false
   private inputOpen = false
-  private explorerOpen = false
+  private explorerOpen = !small() && readPlace().closed === false
+  /** Explorer is one column at the right, not the wide window. */
+  private explorerNarrow = readPlace().narrow
   private inputScene: SceneOwner = {}
   /** The mix that a performance score set aside. */
   private scoredMix: Crossfader | undefined
@@ -1867,6 +1870,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } else {
       open = !this[`${id}Open`]
       this[`${id}Open`] = open
+      if (id === 'explorer') writePlace({ closed: !open })
     }
     if (open) {
       this.panelFront = false
@@ -1899,6 +1903,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
   private toggleExplorer = () => this.toggleStudio('explorer')
+  private resizeExplorer = ({ detail: narrow }: CustomEvent<boolean>) => {
+    this.explorerNarrow = narrow
+    writePlace({ narrow })
+    this.requestUpdate()
+  }
   private async openInput(destination: InputDestination) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
@@ -2985,11 +2994,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
             @pick-next=${({ currentTarget }: Event) => { const editor = currentTarget as TourEditor; this.pickNext(editor.draft, editor) }}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
-      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
+      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer" ?narrow=${this.explorerNarrow}
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader} .ready=${lab.ready}
+          <settings-explorer .narrow=${this.explorerNarrow} @resize-explorer=${this.resizeExplorer} .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader} .ready=${lab.ready}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
