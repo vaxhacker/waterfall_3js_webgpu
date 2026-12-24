@@ -4,26 +4,26 @@ import { surgeChoices, surgeShape } from '../sim/surge-kinds'
 import type { ParameterBankSpec } from './parameter-bank'
 
 /** The look with surges, which Stacks turns on as well. */
-export const tallAndHeavy = { realHeight: 60, realLight: 1, realCoarsen: 1, realGaps: .55, realClumps: .8, realPlume: .6, realVeil: .7, realSurges: 1 }
+export const tallAndHeavy = { realHeight: 60, realLight: 1, realCoarsen: 1, realGaps: .55, realClumps: .8, realPlume: .6, realVeil: .7, realSurges: 1, realPace: 1 }
 
 /** Real falls and a dam, each with the surges that photos of it show. Heights
  * are the true ones of the leap in metres. Lay one over `base` below. */
 export const surgeMixes: Readonly<Record<string, Partial<Settings>>> = {
-  'Skógafoss': { surgeKind: 'Tongues', realHeight: 60, realSurges: 1, surgeSize: 1.1,
+  'Skógafoss': { surgeKind: 'Tongues', realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.1,
     realLight: 1, realCoarsen: 1, realGaps: .55, realClumps: .8, realPlume: .6, realVeil: .7 },
-  'Upper Yosemite Fall': { surgeKind: 'Rockets', realHeight: 436, realSurges: 1, surgeRate: .7, surgeTail: 1.4, surgeBreak: .3,
+  'Upper Yosemite Fall': { surgeKind: 'Rockets', realHeight: 436, realPace: 1, realSurges: 1, surgeRate: .7, surgeTail: 1.4, surgeBreak: .3,
     realLight: 1, realAir: 1, realCoarsen: 1, realGaps: .3, realClumps: 1, realPlume: .45, realVeil: .35 },
-  'Bridalveil Fall': { surgeKind: 'Rockets', realHeight: 189, realSurges: .8, surgeSize: .8, surgeWidth: .8, surgeBreak: .35, surgeSway: .6,
+  'Bridalveil Fall': { surgeKind: 'Rockets', realHeight: 189, realPace: 1, realSurges: .8, surgeSize: .8, surgeWidth: .8, surgeBreak: .35, surgeSway: .6,
     realLight: 1, realAir: 1, realCoarsen: .8, realGaps: .4, realClumps: .8, realPlume: .4, realVeil: .3 },
-  'Staubbach Fall': { surgeKind: 'Smoke', realHeight: 297, realSurges: 1, surgeSize: 1.3, surgeSway: .45,
+  'Staubbach Fall': { surgeKind: 'Smoke', realHeight: 297, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeSway: .45,
     realLight: .8, realAir: 1, realCoarsen: .6, realGaps: .3, realClumps: .6, realPlume: .4, realVeil: .35 },
-  'Victoria Falls': { surgeKind: 'Billows', realHeight: 108, realSurges: 1, surgeSize: 1.2,
+  'Victoria Falls': { surgeKind: 'Billows', realHeight: 108, realPace: 1, realSurges: 1, surgeSize: 1.2,
     realLight: 1, realAir: .6, realCoarsen: .4, realGaps: .4, realClumps: .8, realPlume: .6, realVeil: .5 },
-  'Horseshoe Falls': { surgeKind: 'Tears', realHeight: 54, realSurges: .9, surgeWidth: 1.3,
+  'Horseshoe Falls': { surgeKind: 'Tears', realHeight: 54, realPace: 1, realSurges: .9, surgeWidth: 1.3,
     realLight: .5, realAir: .4, realCoarsen: .3, realGaps: .3, realClumps: .4, realPlume: .5, realVeil: .35 },
-  'Iguazú, side curtain': { surgeKind: 'Beads', realHeight: 72, realSurges: 1, surgeSize: .9,
+  'Iguazú, side curtain': { surgeKind: 'Beads', realHeight: 72, realPace: 1, realSurges: 1, surgeSize: .9,
     realLight: .8, realCoarsen: .5, realGaps: .8, realClumps: .6, realPlume: .5, realVeil: .5 },
-  'Thruscross Dam': { surgeKind: 'Rolls', realHeight: 37, realSurges: 1, surgeSize: .7, surgeWidth: 1.2,
+  'Thruscross Dam': { surgeKind: 'Rolls', realHeight: 37, realPace: 1, realSurges: 1, surgeSize: .7, surgeWidth: 1.2,
     realLight: .8, realAir: .8, realCoarsen: .6, realGaps: .2, realClumps: .5, realPlume: .5, realVeil: .4 },
 }
 
@@ -39,7 +39,7 @@ export const realFallsBank: ParameterBankSpec = {
     ...surgeMixes,
   },
   base: { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults },
-  fields: ['realHeight', 'realLight', 'realFootLine'],
+  fields: ['realHeight', 'realPace', 'realLight', 'realFootLine'],
   groups: [
     { title: 'Falling water', open: true, fields: ['realAir', 'realShade', 'realCoarsen', 'realGaps', 'realClumps', 'realClumpSize'] },
     { title: 'Surges', open: true, fields: ['realSurges', 'surgeKind', 'surgeSize', 'surgeRate', 'surgeWidth', 'surgeEdge', 'surgeTail', 'surgeBetween', 'surgeBreak', 'surgeSway'] },

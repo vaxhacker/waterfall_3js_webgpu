@@ -1,4 +1,4 @@
-import { atAudioTime } from './audio-nodes'
+import { atAudioTime, fadeOut, hold } from './audio-nodes'
 import type { ScriptureDesign } from './scripture-design'
 import type { VoiceNodes } from './voice'
 
@@ -71,15 +71,6 @@ function echoes(nodes: VoiceNodes, input: GainNode, output: GainNode) {
   return { mix, disconnect, gain: envelope.gain }
 }
 
-export function hold(param: AudioParam, now: number) {
-  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now)
-  else {
-    const value = param.value
-    param.cancelScheduledValues(now)
-    param.setValueAtTime(value, now)
-  }
-}
-
 // No echo nodes remain connected throughout a long pause. A seek fades
 // the previous pair out on the audio clock and starts with clean memory.
 export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
@@ -118,9 +109,7 @@ export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
     pair = undefined
     if (immediate) return old.disconnect()
     const now = ctx.currentTime
-    hold(old.gain, now)
-    old.gain.linearRampToValueAtTime(0, now + .015)
-    const cancel = atAudioTime(ctx, now + .02, finish)
+    const cancel = atAudioTime(ctx, fadeOut(old.gain, now), finish)
     function finish() {
       cancel()
       fading.delete(finish)
@@ -162,7 +151,12 @@ export function scriptureDelay(nodes: VoiceNodes, output: GainNode) {
     function schedule(run: Phrase, limit: number) {
       const t = run.until
       const next = Math.min(now + .012, limit)
-      ramp(bloomAt(shape, next - t), next)
+      if (next > now) {
+        // Not a ramp: after a late hold it would start from the wrong value.
+        const first = bloomAt(shape, next - t)
+        gain.setTargetAtTime(first, now, (next - now) / 6)
+        gain.setValueAtTime(first, next)
+      }
       if (t > next && t <= limit) ramp(shape.floor, t)
       if (t + shape.attack > next && t + shape.attack <= limit) ramp(1, t + shape.attack)
       if (t + shape.hold > next && t + shape.hold <= limit) ramp(1, t + shape.hold)

@@ -1,5 +1,5 @@
 import { transportWeight } from './transit-tube'
-import { envelope, type CascadeTransit } from './cascade'
+import { envelope, tallTime, type CascadeTransit } from './cascade'
 import { sheetWind, airLoad, dragTravel } from './decompression'
 import { designerUniforms, dividerUniforms } from './designer'
 import { riverFlow } from './discharge'
@@ -7,7 +7,7 @@ import { fallTime, jetReach, jetSection, LIP } from './nappe'
 import { clearCore, sprayDirection } from './nozzle'
 import type { Settings } from './settings'
 
-export type DesignTransit = Pick<CascadeTransit, 'seconds' | 'cycles' | 'profile'>
+export type DesignTransit = Pick<CascadeTransit, 'seconds' | 'cycles' | 'profile'> & Partial<Pick<CascadeTransit, 'stretch'>>
 const tau = 2 * Math.PI
 export const fract = (n: number) => n - Math.floor(n)
 const mix = (a: number, b: number, u: number) => a + (b - a) * u
@@ -62,7 +62,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
   ] = design
   const [irregular, notch, fray, trickle] = dividerUniforms(s)
   const discharge = riverFlow(s)
-  const flight = fallTime(s)
+  const flight = fallTime(s) * (transit?.stretch ?? tallTime(s))
   const seconds = transit?.seconds ?? time * s.fallDirection
   const cycles = transit?.cycles ?? seconds / flight
   const ice = s.freeze / 100

@@ -1,4 +1,4 @@
-import { fallTime } from './nappe'
+import { airTime } from './nappe'
 import type { Settings } from './settings'
 import { surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
@@ -31,7 +31,7 @@ export class Surges {
   uniforms(s: Settings, cycles: number, seconds: number) {
     const { data } = this
     const { small, large } = surgeLooks[s.surgeKind]
-    const own = surgeSeconds(s), water = fallTime(s)
+    const own = surgeSeconds(s), water = airTime(s)
     const clock = own > water ? seconds / own : cycles
     // Flights of the water in flights of the kind.
     const pace = water / own

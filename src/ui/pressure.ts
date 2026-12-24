@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { airLoad, filmPhase, flightPresets, saturation, waterFilm } from '../sim/decompression'
-import { fallTime } from '../sim/nappe'
+import { airTime, fallTime } from '../sim/nappe'
 import { SettingsPanel } from './fields'
 import './preset-picker'
 import layout from './styles/control-stack.css'
@@ -12,10 +12,9 @@ export class FlightPressure extends SettingsPanel {
 
   protected override render() {
     const s = this.settings
-    const seconds = fallTime(s)
     const wet = waterFilm(s) > 0
     const coolable = s.gasPressure < saturation(50)
-    const skin = filmPhase(s, seconds)
+    const skin = filmPhase(s, fallTime(s))
     const drag = airLoad(s) * 100
     const percent = (n: number) => (100 * n).toFixed(1) + '%'
     const result = !wet
@@ -31,7 +30,7 @@ export class FlightPressure extends SettingsPanel {
       <preset-picker subject="Flight pressure" instant .recipes=${flightPresets}
         .settings=${s} hint="Change only the falling film and air pressure. Gravity, sky and pool stay as set."></preset-picker>
       ${this.slider('gasPressure')}
-      <small>${drag < 0.1 ? '<0.1' : drag.toFixed(1)}% air drag · ${seconds.toFixed(2)} s from lip to pool<br>
+      <small>${drag < 0.1 ? '<0.1' : drag.toFixed(1)}% air drag · ${airTime(s).toFixed(2)} s from lip to pool<br>
         ${result}</small>
       ${wet && coolable ? this.sliders('jetTemp', 'skinDepth', 'escapeRate') : nothing}
     `

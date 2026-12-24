@@ -204,7 +204,8 @@ export async function checkReturnRender(page) {
   assert.ok(Math.abs(glue.peak[0] / normal.peak[0] - 10 ** (-6 / 20)) < 0.001, detail)
   assert.ok(Math.abs(eq.tail[0] - 0.12 * 10 ** (-6 / 20)) < 0.0002 && eq.antiphase < 1e-6, detail)
   assert.ok(switched.jump < 0.008 && switched.tail[0] < 0.00001 && switched.antiphase < 0.0001, detail)
-  assert.equal(limited.onset, 0)
+  // The limiter looks 1.5 ms ahead.
+  assert.equal(limited.onset, 72)
   assert.ok(Math.abs(limited.peak - 10 ** (-18 / 20)) < 1e-6 && limited.stereoError < 1e-7, detail)
   assert.ok(Math.abs(released.end - 0.07) < 1e-7 && released.maxJump < 0.0005, detail)
   assert.ok(passage.peak <= 10 ** (-26 / 20) + 1e-6 &&

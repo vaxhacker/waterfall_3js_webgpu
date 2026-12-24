@@ -16,8 +16,9 @@ const photographic: readonly Settings['look'][] = ['Photorealistic', 'Ultra phot
  * the "Tall and heavy" preset. A scene that has a real look keeps it. */
 function missing(s: Settings): Partial<Settings> {
   if (!fallsLook(s)) return tallAndHeavy
-  const { realHeight, realSurges } = tallAndHeavy
-  return { ...s.realHeight < small && { realHeight }, ...s.realSurges <= 0 && { realSurges } }
+  const { realHeight, realSurges, realPace } = tallAndHeavy
+  // Surges need the time of a real fall. They flicker when they rush past.
+  return { ...s.realHeight < small && { realHeight }, ...s.realSurges <= 0 && { realSurges, realPace } }
 }
 
 /** Reads the authored settings, and the water as it runs right now. What an LFO

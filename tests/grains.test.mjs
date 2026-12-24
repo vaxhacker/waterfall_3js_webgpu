@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
-      'note-output',
+      'note-output', 'audio-nodes', 'wildlife', 'soundscape',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -368,4 +368,87 @@ test('asymmetric windows trim to the selected history and the tuned filter passe
   const energy = (hz) => rms(render(rate, 1.5, [{ hz }], (i) => Math.sin(i * 2 * Math.PI * 660 / rate)).left)
   near(energy(660), energy(0), 0.002)
   assert.ok(energy(660) > 20 * energy(330))
+})
+
+test('a reversed grain that ends on the first sample of the ring never reads past its end', () => {
+  const water = new Float32Array(128).fill(0.5), l = new Float32Array(128), r = new Float32Array(128)
+  for (const rate of [44100, 48000, 96000]) for (const semitones of [-19, -17, -7, -5, 3, 7]) {
+    const speed = 2 ** (semitones / 12)
+    for (let head = 384; head <= 5184; head += 160) {
+      const kernel = m.grainKernel(rate), length = 1 + Math.floor((head - 1) / speed)
+      kernel.schedule({ frame: head, length, speed: -speed, position: 0, pan: 0, level: 1,
+        rise: 0.5, hold: 0, hz: 0, q: 18, key: 0 })
+      for (let frame = 0; frame < head + length + 128; frame += 128) {
+        l.fill(0)
+        r.fill(0)
+        kernel.process(frame, water, water, l, r, false, 4000)
+        assert.ok(l.every(Number.isFinite) && r.every(Number.isFinite), `${rate} Hz, ${semitones}, ${head}`)
+      }
+    }
+  }
+})
+
+test('a note envelope rests 100 ms after its end before another note may use it', () => {
+  const ctx = { currentTime: 0 }
+  let built = 0
+  const reserve = m.noteReserve(ctx, () => ++built)
+  assert.equal(reserve(true, 1).path, 1)
+  ctx.currentTime = 1.09
+  assert.equal(reserve(true, 2).path, 2)
+  ctx.currentTime = 1.11
+  assert.equal(reserve(true, 2).path, 1)
+})
+
+test('birds, crickets and distant calls never overlap on a reused envelope after a slow pass', () => {
+  // As in the browser: a curve in the past starts now, and two that overlap throw.
+  const ctx = { currentTime: 0, sampleRate: 48000 }
+  let curves = 0
+  const param = () => {
+    let until = -1
+    return {
+      value: 0, setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {}, cancelAndHoldAtTime() {},
+      linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+      setValueCurveAtTime(_, time, length) {
+        const start = Math.max(time, ctx.currentTime)
+        assert.ok(start >= until, `a curve at ${start} overlaps one that ends at ${until}`)
+        until = start + length
+        curves++
+      },
+    }
+  }
+  const node = () => new Proxy({
+    connect: target => target, disconnect() {}, start() {}, stop() {}, addEventListener() {},
+  }, { get: (target, key) => target[key] ??= param() })
+  const context = new Proxy(ctx, {
+    get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined),
+  })
+  const nodes = m.audioNodes(context)
+  const inputs = { Birds: node(), Crickets: node(), Choir: node(), Drums: node() }
+  const wildlife = m.wildlifeVoices(nodes, inputs), calls = m.createSoundscape(nodes, inputs, node())
+  const scene = {
+    ...m.preset(0), audioBirdsong: 100, audioCrickets: 100, audioCricketCount: 18, audioSongGap: 0.5,
+    audioCalls: 100, audioCallGap: 0.5, audioChoir: 0,
+  }
+  wildlife.update(scene)
+  for (let pass = 0; pass < 6000; pass++) {
+    const now = ctx.currentTime + 0.008
+    // The pass has read its clock. Something else holds it up for a while.
+    if (pass % 3) ctx.currentTime += 0.05 * (pass % 7)
+    wildlife.schedule(scene, now, now + 0.22)
+    calls.schedule(scene, now, now + 0.22)
+    ctx.currentTime += 0.04
+  }
+  assert.ok(curves > 5000, `${curves} curves`)
+})
+
+test('a closed scene empties its shapers, and an envelope stops in browsers without cancelAndHoldAtTime', () => {
+  const nodes = m.audioNodes({ createWaveShaper: () => ({ curve: null }) })
+  const shapers = [0.04, 0].map(middle => nodes.shaper(new Float32Array([0, middle, 1])))
+  assert.ok(shapers.every(({ curve }) => curve.length === 3))
+  nodes.stop()
+  assert.ok(shapers.every(({ curve }) => curve === null))
+  const calls = [], note = name => (...args) => calls.push([name, ...args])
+  const param = { value: 0.3, cancelScheduledValues: note('cancel'), setValueAtTime: note('set') }
+  m.hold(param, 2)
+  assert.deepEqual(calls, [['cancel', 2], ['set', 0.3, 2]])
 })
