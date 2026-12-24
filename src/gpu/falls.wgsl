@@ -1089,14 +1089,14 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
           }else{
             // Thin outer skins would lay a haze over the fronts.
             alpha*=1.-.4*(1.-bank)*surgeShare(surgeLook(),surging,t);
-            if(surgeKinds){alpha*=surgeBetween(surgeLook(),surging,t);}
+            if(surgeKinds){alpha*=surgeSkins(track,t+r.ledge.x,t,surging);}
           }
         }
         // The main sheet writes depth. A clear part would hide the skins
-        // behind it.
-        var least=.3;
-        if(surgeKinds&&surging>0.&&g.surgeKind.y<1.){least=.04;}
-        if(airy>0.&&inSheet&&alpha<least*whiteSolid){discard;}
+        // behind it. Water that thins out between surges or turns to dust fades
+        // instead. Cutting it would draw a line, as mist shows behind each cut.
+        let fades=surgeKinds&&surging>0.&&(g.surgeKind.y<1.||g.surgeKind.z>0.);
+        if(airy>0.&&inSheet&&!fades&&alpha<.3*whiteSolid){discard;}
       }
     }
     if(materialID==0. && g.airOptics.x>0.){

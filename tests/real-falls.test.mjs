@@ -511,6 +511,16 @@ test('every slider reaches the shader for every kind', () => {
     assert.notDeepEqual(surgeLook({ ...s, surgeKind: kind, [key]: min }), surgeLook({ ...s, surgeKind: kind, [key]: max }), `${kind} ${key}`)
 })
 
+test('water between runs from none, over what the kind has, to the whole curtain', () => {
+  const s = { ...m.preset(0), realHeight: 60, realSurges: 1 }
+  const between = (kind, surgeBetween) => surgeLook({ ...s, surgeKind: kind, surgeBetween })[1]
+  for (const kind of surgeKinds) {
+    assert.equal(between(kind, 0), 0, kind)
+    assert.equal(between(kind, 1), surgeLooks[kind].between, kind)
+    assert.equal(between(kind, 2), 1, kind)
+  }
+})
+
 test('the stream sways only while there are surges', () => {
   const s = { ...m.preset(0), realHeight: 60, realSurges: 1, surgeSway: 1 }
   assert.equal(surgeLook(s)[3], 1)

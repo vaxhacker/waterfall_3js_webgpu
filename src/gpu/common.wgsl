@@ -284,7 +284,7 @@ struct Globals {
   surgeSmall:vec4f, // small surges: flights between them, lanes and points per metre, depth in spacings
   surgeLarge:vec4f, // the same for large ones
   surgeFront:vec4f, // roundness, size of the points and of their teeth, steady speed
-  surgeTail:vec4f, // spacings the trail lasts, how much less at the sides, softness of a front
+  surgeTail:vec4f, // spacings the trail lasts, how much less at the sides, softness of a front, and how narrow drifting dust is
   surgeLife:vec4f, // age of the first and the last, age at which all of it fades in, from and to
   surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
 }
