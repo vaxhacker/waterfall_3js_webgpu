@@ -281,6 +281,7 @@ canvas { width:100%; min-width:0; height:30px }
 .gate { display:block; margin-top:3px; color:#ffebbf }
 .bank { --ring:var(--gold); padding-top:8px }
 .delay { --ring:var(--rose) }
+.rhythm { --ring:var(--jade) }
 h4 { gap:12px; font-size:18px; color:var(--ring); margin-bottom:4px }
 h4::after {
   order:1;
@@ -296,11 +297,29 @@ h4::after {
   align-items:start;
   row-gap:10px;
 }
+.steps {
+  display:grid;
+  grid-template-columns:minmax(0,5fr) repeat(3,minmax(0,1fr));
+  align-items:start;
+}
+.lists {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px var(--gap);
+  padding-right:var(--gap);
+}
 flow-slider { min-width:0 }
 flow-slider::part(label) { color:#ffefcd; font-size:12px }
 [data-dry] .delay flow-slider:not(:first-child)::part(knob),
 [data-cued] .voice flow-slider:nth-child(7)::part(knob),
-[data-single] .voice flow-slider:nth-child(n+4):nth-child(-n+6)::part(knob) { opacity:.52 }
+[data-single] .voice flow-slider:nth-child(n+4):nth-child(-n+6)::part(knob),
+[data-barred] .voice flow-slider:nth-child(5)::part(knob),
+[data-left] .delay flow-slider:nth-child(3)::part(knob),
+[data-right] .delay flow-slider:nth-child(4)::part(knob),
+[data-free] .rhythm flow-slider::part(knob),
+[data-single] .rhythm flow-slider:last-child::part(knob) { opacity:.52 }
+[data-free] .lists .device-choice:not(:first-child) select,
+[data-dry] .lists .device-choice:nth-child(n+4) select { opacity:.52 }
 .voice flow-slider:last-child::part(knob)::after {
   content:'';
   position:absolute;
@@ -330,6 +349,11 @@ flow-slider:first-child::part(wheel)::before { background:linear-gradient(135deg
 flow-slider:first-child::part(wheel)::after { background:linear-gradient(#2b1b07,#221009) center 4% / 9% 42% no-repeat }
 @container (width < 730px) {
   .knobs { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .steps { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:10px }
+  .lists { grid-column:1 / -1; padding:0 }
+}
+@container (width < 448px) {
+  .lists { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
 }
 @container (width < 410px) or (730px <= width < 860px) {
   .knobs .pin { width:20px; justify-self:end }

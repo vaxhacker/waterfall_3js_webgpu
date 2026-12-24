@@ -17,7 +17,7 @@ export const sceneTags: Readonly<Record<string, readonly string[]>> = {
   'White Ribbon': ['thick glue', 'porcelain', 'threads'],
   'Infinite Fold': ['twisted space', 'rhythmic pulses', 'curved pool'],
   'Saddle of Stars': ['harmonics', 'starfield', 'warped pool'],
-  'Amber Thread': ['golden syrup', 'viscous', 'sandstone'],
+  'Amber Thread': ['golden syrup', 'viscous', 'mossy basalt'],
   'Lunar Tide': ['low gravity', 'icy cliffs', 'crosswind'],
   'Mercury Loop': ['quicksilver', 'mirrored seam', 'twist'],
   'Event Horizon': ['spacetime', 'cosmic', 'electric blue'],

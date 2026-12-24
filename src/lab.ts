@@ -488,6 +488,10 @@ export class Lab {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareRocks(this.budget.render(this.live))
   }
+  prepareSurges(patch: Partial<Settings>) {
+    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    this.renderer?.prepareSurges(this.budget.render(this.live), patch)
+  }
   prepareFire() {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     void this.renderer?.prepareFire(this.budget.render(this.live))
@@ -1026,6 +1030,10 @@ export class Lab {
   // unrelated catalog entry evict the next cue from the worker queue.
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
+  /** The picture still shows the scene before. `onWait` tells it only once the wait is long. */
+  get switching() {
+    return !!this.waitingForScene
+  }
   private lastPrefetch = -1
   private waitedFrom = 0
   private waitShown = false

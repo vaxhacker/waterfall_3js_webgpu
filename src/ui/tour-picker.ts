@@ -8,6 +8,7 @@ import { inSpareMoments } from './spare-moments'
 import { emit } from './fields'
 import { icon } from './icons'
 import { foundation } from './foundation'
+import { withKeptFollow } from './tours'
 import './thumbnail'
 import tourPicker from './styles/tour-picker.css'
 import previewStyles from './styles/tour-preview.css'
@@ -61,7 +62,7 @@ export class TourPreview extends LitElement {
     if (changes.has('renderer') || changes.has('tour')) this.refresh()
   }
   protected override render() {
-    const { cues, name } = this.tour
+    const { cues, name, after } = this.tour
     const frames = cues.flatMap(({ scene }, i) =>
       i < 2 || i >= cues.length - 2 ? [{ scene, i }] : [],
     )
@@ -80,7 +81,7 @@ export class TourPreview extends LitElement {
         )}
       </div>
       <footer>
-        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${this.tour.loop ? ' · Loops' : ''}</span>
+        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${this.tour.loop ? ' · Loops' : after ? ` · Then ${after.tour ?? 'random'}` : ''}</span>
         <span class="timing" aria-hidden="true">
           ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
         </span>
@@ -118,7 +119,7 @@ export class TourPicker extends LitElement {
     return searchTours([...this.saved, ...tours], this.query)
   }
   private show(tour: Tour) {
-    this.hovered = tour === this.source ? undefined : tour
+    this.hovered = tour === this.source ? undefined : withKeptFollow(tour)
   }
   private clear = () => {
     this.hovered = undefined

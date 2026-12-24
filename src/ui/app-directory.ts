@@ -73,6 +73,10 @@ const entries = {
     'flood memory pool rise high water tide mark wet rock stain moss drying drawdown soak surge shore waterline',
     'M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2',
   ],
+  stacks: [
+    'stacks surges surge pushes heavy falls stacked lip brink tap send waves pulses tall height crash weight pace skogafoss gullfoss yosemite bridalveil staubbach victoria niagara iguazu thruscross tongues rockets billows rolls tears smoke beads',
+    'M4 3h16M4 3q1 6 3.5 6T10 3M10 3q0 11 3.5 11T17 3M7 9q0 12 3 12t3.2-7',
+  ],
   ripplez: [
     'ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash',
     'M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0',
@@ -174,6 +178,7 @@ const entries = {
     'on air utility twitch stream streaming live go live broadcast obs channel viewers',
     'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
   ],
+  legend: ['legend scene names titles captions lower third stream overlay title card text credits tour name', 'M2 4h20v16H2zM5 13h9M5 16.5h6M17 8v4m-2-4h4'],
   textures: [
     'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic',
     'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
@@ -250,7 +255,7 @@ const entries = {
     'M4 6a10 10 0 0 0 14 14L4 6Zm7 7 5-5m-1-1a1 1 0 1 1 2 2 1 1 0 1 1-2-2M15 4a5 5 0 0 1 5 5m-6-8a9 9 0 0 1 9 9M8 19l-2 3h10',
   ],
   scripture: [
-    'bible scripture readings spoken word voice verse psalms poetry ecclesiastes genesis amos 9 13 sweet wine librivox stereo delay echoes',
+    'bible scripture readings spoken word voice verse psalms poetry ecclesiastes genesis amos 9 13 sweet wine librivox stereo delay echoes rhythm cadence beat bars landing word repeat stutter',
     'M12 8Q8 4 2 6V19Q7 17 12 21Q17 17 22 19V6Q16 4 12 8V21M5 10l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1M12 2v2',
   ],
   field: [
@@ -282,9 +287,8 @@ const entries = {
 /** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'stacks', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Tools', toolAppIds],
-    ['Timekeeping', ['orbita']],
   ],
   [
     ['Scene', ['boulder', 'growroom', 'opium', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
@@ -296,12 +300,13 @@ const columns = [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
     ['Editors', ['timeline']],
+    ['Timekeeping', ['orbita']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['Educational', ['encascada']],
-    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
+    ['System', ['history', 'onair', 'legend', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

@@ -1,0 +1,4 @@
+:host { position: relative; display: block; }
+scene-glass { position: absolute; inset: 0; }
+.free { position: absolute; inset: 0 var(--free-side, 0) var(--free-foot, 0) 0; }
+lip-launcher { inset: 0; }
