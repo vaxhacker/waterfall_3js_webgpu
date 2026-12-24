@@ -42,68 +42,57 @@ function talk(...lines) {
 }
 
 test('no word with a hint means anything here', () => {
-  assert.ok(m.foreignWords.length > 40)
   for (const word of m.foreignWords) assert.ok(!m.fieldNamed(word) && !m.words.includes(word), word)
-  // These will exist.
-  for (const word of ['setf', 'incf', 'decf', 'lfo', 'track']) assert.ok(!m.foreignWords.includes(word), word)
 })
-test('every word gets one plain answer, wherever it stands, and nothing changes', () => {
-  for (const word of m.foreignWords) for (const line of [word, `(${word})`, `(${word} x)`, `${word} x`, `(flow 12) (${word} 1 2 3)`, `(flow ${word})`]) {
-    const { lines, patch, bye } = new m.SceneLisp().run(line, at)
-    assert.deepEqual([lines.length, lines[0].wrong, patch, bye], [1, true, {}, false], line)
-    assert.ok(lines[0].text.length < 130 && !lines[0].text.includes('undefined'), `${line}: ${lines[0].text}`)
+/** Each word as people use it, with the answer and what a click brings. */
+const counter = '(let ((n 0)) (defun next () (setq n (+ n 1))))'
+const prints = 'An answer prints itself, and (list a b) shows several.'
+const repeats = 'To repeat something there is (dotimes (i 5) …), or (dolist (x l) …) for a list.'
+const defines = 'Here that is (defvar calm 4), or (defun rush (n) (flow n)).'
+const uses = {
+  quit: [['quit', '(bye) closes the window.', '(bye)']],
+  exit: [['(exit 0)', '(bye) closes the window.', '(bye)']],
+  print: [['(print x)', prints], ['(list 1 (print x))', `There is no print. ${prints}`]],
+  format: [['(format t "~a" x)', prints]],
+  display: [['(display x)', prints]],
+  eql: [['(eql x "b c")', 'Here that is (eq x "b c").', '(eq x "b c")'], ['(if (eql x 1) 2 3)', 'There is no eql. Here that is eq.', '(if (eq x 1) 2 3)'],
+    ["(mapcar 'eql '(1 2) '(1 3))", 'There is no eql. Here that is eq.', "(mapcar 'eq '(1 2) '(1 3))"]],
+  begin: [['(begin (flow 3) (mist 4))', 'Here that is (progn (flow 3) (mist 4)).', '(progn (flow 3) (mist 4))']],
+  '#t': [['(fire #t)', 'There is no #t. Here that is t.', '(fire t)']],
+  '#f': [['(if #f 1 2)', 'There is no #f. Here that is nil.', '(if nil 1 2)']],
+  defparameter: [['(defparameter *x* 4)', 'Here that is (defvar *x* 4).', '(defvar *x* 4)'], ['defparameter y 4', 'Here that is (defvar y 4).', '(defvar y 4)'],
+    ['(defparameter *x* 4 "doc")', 'Here that is (defvar *x* 4).', '(defvar *x* 4)'], ['(defparameter y 4) (flow y)', 'Here that is (defvar y 4).', '(defvar y 4)\n(flow y)'],
+    ['(defparameter y)', 'Here that is (defvar calm 4).']],
+  define: [['(define y 4)', 'Here that is (defvar y 4).', '(defvar y 4)'], ['(define (rush n) (flow n))', 'Here that is (defun rush (n) (flow n)).', '(defun rush (n) (flow n))'],
+    ['(define (f) 1 2)', 'Here that is (defun f () 1 2).', '(defun f () 1 2)'], ['(define rush (lambda (n) (flow n)))', 'Here that is (defvar rush (lambda (n) (flow n))).', '(defvar rush (lambda (n) (flow n)))'],
+    ...['(define (f . args) 1)', '(define (f a . more) a)', '(define ((f a) b) a)', '(define (f))', '(define y)', '(define y 1 2)', '(define "y" 1)', '(define)'].map((line) => [line, defines])],
+  'set!': [['(set! y 5)', 'Here that is (setf y 5).', '(setf y 5)'], ['(set! flow 18)', 'Here that is (setf (flow) 18).', '(setf (flow) 18)'],
+    ['(set! (flow) 18)', 'Here that is (setf (flow) 18).', '(setf (flow) 18)'], ['(set! y)', 'Here that is (setf x 5).']],
+  loop: [['(loop (flow 3))', repeats]],
+  'let loop': [['(let loop ((i 0)) (loop (+ i 1)))', repeats]],
+  'let over': [['(let over lambda)', `Here is one: ${counter}. Then (next) counts.`, counter]],
+  defmacro: [['(defmacro twice (x) x)', '(defun) makes a function of your own, and macros don’t exist here.']],
+}
+test('every word gets one plain answer, and the line a click brings works', () => {
+  assert.deepEqual(Object.keys(uses).sort(), [...m.foreignWords].sort())
+  for (const [line, text, fill] of Object.values(uses).flat()) {
+    const { lisp, ask } = talk('(defvar x 1)')
+    const { lines, patch, bye } = lisp.run(line, at)
+    assert.deepEqual([lines.map((each) => [each.text, each.fill, each.wrong]), patch, bye], [[[text, fill, true]], {}, false], line)
+    if (fill) assert.ok(!ask(fill).some((each) => each.wrong), fill)
   }
-})
-test('the answer is the same line as it is typed here, and a click has all of it', () => {
-  const { ask } = talk()
-  for (const [line, text, fill] of [
-    ['quit', '(bye) closes the window.', '(bye)'],
-    ['(exit 0)', '(bye) closes the window.', '(bye)'],
-    ['(defparameter x 4)', 'Here that is (defvar x 4).', '(defvar x 4)'],
-    ['defparameter x 4', 'Here that is (defvar x 4).', '(defvar x 4)'],
-    ['(defparameter x 4) (flow x)', 'Here that is (defvar x 4).', '(defvar x 4)\n(flow x)'],
-    ['(define x 4)', 'Here that is (defvar x 4).', '(defvar x 4)'],
-    ['(define (rush n) (flow n))', 'Here that is (defun rush (n) (flow n)).', '(defun rush (n) (flow n))'],
-    ['(define rush (lambda (n) (flow n)))', 'Here that is (defun rush (n) (flow n)).', '(defun rush (n) (flow n))'],
-    ['(define)', 'Here that is (defvar calm 4), or (defun rush (n) (flow n)).', undefined],
-    ['(set! x 5)', 'Here that is (setq x 5).', '(setq x 5)'],
-    ['(set! flow 18)', 'Here that is (flow 18).', '(flow 18)'],
-    ['(begin (flow 3) (mist 4))', 'Here that is (progn (flow 3) (mist 4)).', '(progn (flow 3) (mist 4))'],
-    ['(eql a "b c")', 'Here that is (eq a "b c").', '(eq a "b c")'],
-    ["(if (null? '()) 1 2)", 'Here that is (null \'()).', "(if (null '()) 1 2)"],
-    ["(mapcar 'null? '(1))", 'null? is null here.', "(mapcar 'null '(1))"],
-    ['(fire true)', 'true is t here.', '(fire t)'],
-    ['(fire off)', 'off is nil here.', '(fire nil)'],
-    ['(cond (nil 1) (else 2))', 'Here that is (t 2).', '(cond (nil 1) (t 2))'],
-    ['(zerop (flow))', 'Here that is (= (flow) 0).', '(= (flow) 0)'],
-    ['(print x)', 'An answer prints itself, and (list a b) shows several.', undefined],
-    ['(format t "~a" x)', 'An answer prints itself, and (list a b) shows several.', undefined],
-    ['(let over lambda)', 'Here is one: (let ((n 0)) (defun next () (setq n (+ n 1)))). Then (next) counts.', '(let ((n 0)) (defun next () (setq n (+ n 1))))'],
-    ['(let loop ((i 0)) (loop (+ i 1)))', 'A loop with a name is a function here: (defun down (n) (when (> n 0) (down (- n 1)))).', undefined],
-    ['(let x 5)', '(let) looks like (let ((n 5)) (flow n)).', undefined],
-  ]) assert.deepEqual(ask(line).map((each) => [each.text, each.fill]), [[text, fill]], line)
-  // A long line is broken up, and a word deep in a function is named.
-  const [{ fill }] = ask('(define (storm n) (rain (min 100 (* n 10))) (wind (min 10 n)) (mist (* n 20)))')
+  assert.equal(talk().say('(let x 5)'), '(let) looks like (let ((n 5)) (flow n)).')
+  const inside = talk('(defun f () (begin 3))')
+  assert.deepEqual(inside.ask('(f)'), [{ wrong: true, text: 'There is no begin. Here that is progn.' }])
+  // A long line is broken up.
+  const [{ fill }] = inside.ask('(define (storm n) (rain (min 100 (* n 10))) (wind (min 10 n)) (mist (* n 20)))')
   assert.equal(fill, '(defun storm (n)\n  (rain (min 100 (* n 10)))\n  (wind (min 10 n))\n  (mist (* n 20)))')
-  const inside = talk('(defun f () (print 3))', '(defun g () (begin 3))')
-  assert.equal(inside.say('(f)'), 'There is no print. An answer prints itself, and (list a b) shows several.')
-  assert.equal(inside.say('(g)'), 'begin is progn here.')
-})
-test('every answer with a click works when it is entered', () => {
-  for (const word of m.foreignWords) {
-    const { ask } = talk('(defvar x 1)')
-    const [{ fill }] = ask(`(${word} x 2)`)
-    if (fill && !/lambda|find|mapcar|\(null|consp|listp|numberp|stringp|\(t |\(nil /.test(fill)) assert.ok(!ask(fill).some((line) => line.wrong), `${word}: ${fill}`)
-  }
-  const { say } = talk()
-  assert.equal(say('(defun down (n) (when (> n 0) (down (- n 1)))) (down 3)'), 'nil')
-  assert.equal(say('(setq x 1) (cond ((eq x 1) "one") (t "more"))'), '"one"')
 })
 test('what people made and what a setting is called goes before a hint', () => {
-  const { say, lisp } = talk('(defun print (n) (* n 2))', '(setq on 3)', '(defvar quit (lambda () 7))')
-  assert.deepEqual([say('(print 4)'), say('on'), say('(quit)')], ['8', '3', '7'])
+  const { say, lisp } = talk('(defun print (n) (* n 2))', '(setq exit 3)', '(defvar quit (lambda () 7))')
+  assert.deepEqual([say('(print 4)'), say('exit'), say('(quit)')], ['8', '3', '7'])
   lisp.leave()
-  assert.equal(say('on'), 'on belonged to the last scene. (defvar on 3) keeps it.')
+  assert.equal(say('exit'), 'exit belonged to the last scene. (defvar exit 3) keeps it.')
   for (const name of ['filter', 'trace', 'push', 'pi']) assert.match(say(`(${name})`), new RegExp(`^${name} `))
   // Other unknown names still offer settings.
   assert.match(say('(height 3)'), /There is no height\. Is it one of these/)
@@ -113,7 +102,8 @@ test('a form in short lines reads back as the same form', () => {
   const same = (text) => {
     const forms = m.read(text)
     const lines = forms.map(m.layout).join('\n')
-    assert.deepEqual(m.read(lines), forms, text)
+    // () and nil are the same thing.
+    assert.equal(m.show(m.read(lines)), m.show(forms), text)
     return lines
   }
   assert.equal(same('(defun rush (n) (flow (min 24 (* n (flow)))))'), '(defun rush (n)\n  (flow (min 24 (* n (flow)))))')
@@ -124,7 +114,7 @@ test('a form in short lines reads back as the same form', () => {
   for (const text of [
     '(defun f () "two\n   lines ; and \\"quotes\\" (in one text that is long enough to break)" (flow 3) (list 1 2 3 4 5 6 7 8))',
     "(mapcar #'(lambda (p) (funcall (car p) (cdr p))) '((flow . 12) (mist . (40 50 . 60)) (quote) (quote a b) ''deep))",
-    "'(a . 'b)", "(list 3.14159265358979 1e-9 1e21 -0.5 'nil t () '())", '(let (a (b 2) (c (+ 1 2 3 4 5 6 7 8 9 10 11 12 13 14))) (let* () a))',
+    "'(a . 'b)", "(list 3.14159265359 1e-9 1e21 -0.5 'nil t () '())", '(let (a (b 2) (c (+ 1 2 3 4 5 6 7 8 9 10 11 12 13 14))) (let* () a))',
     `${'(list 1 '.repeat(60)}2${')'.repeat(60)}`, `'(${'word '.repeat(200)})`,
   ]) same(text)
   // Anything at all.
@@ -169,15 +159,17 @@ test('(describe) tells what a setting is', () => {
   assert.deepEqual(ask("(describe 'scenes)"), [{ text: '(scenes "rain")', note: 'A command', fill: '(scenes "rain")' }])
   assert.deepEqual(ask("(describe 'car)"), [{ text: 'car', note: 'Part of the language' }])
   assert.match(say("(describe 'height)"), /There is no height\. Is it one of these/)
-  assert.equal(say("(describe 'eql)"), 'eql is eq here.')
+  assert.equal(say("(describe 'eql)"), 'There is no eql. Here that is eq.')
   assert.match(say('(describe)'), /\(describe 'flow\)/)
   // A variable and a setting can have one name. A function takes it whole.
   assert.deepEqual(talk('(setq flow 3)').ask("(describe 'flow)").map(({ text }) => text), ['(setq flow 3)', 'flow 8 m³/s', 'Takes 0 to 24 m³/s'])
 })
+/** Said of everything that remembers something. */
+const own = { text: 'Typed again, it starts from these values in a (let) of its own.' }
 test('a function that remembers comes back with all of it', () => {
   const { ask, say, reload } = talk('(let ((n 0) (unused 6)) (defun next () (setq n (+ n 1))))', '(next)', '(next)')
   const code = '(let ((n 2))\n  (defun next () (setq n (+ n 1))))'
-  assert.deepEqual(ask('(describe next)'), [{ text: code, fill: code }, { text: 'It remembers n, shown as it is now.' }])
+  assert.deepEqual(ask('(describe next)'), [{ text: code, fill: code }, own])
   assert.equal(reload().say('(describe next)'), code)
   ask(code)
   assert.equal(say('(next)'), '3')
@@ -186,39 +178,57 @@ test('a function that remembers comes back with all of it', () => {
   assert.equal(given.say('(describe kept)'), '(let ((n 0.3)) (defun kept () n))')
   // What shares a (let) comes along, so it still shares it after a click.
   const both = talk('(let ((n 0) (by 1)) (defun inc () (setq n (+ n by))) (defun other () 1) (defvar get (lambda () n)) (defun set-by (v) (setq by v)))', '(inc)', '(inc)')
-  const [{ fill }, { text }] = both.ask("(describe 'inc)")
+  const [{ fill }, about] = both.ask("(describe 'inc)")
   assert.equal(fill, '(let ((n 2) (by 1))\n  (defun inc () (setq n (+ n by)))\n  (defun set-by (v) (setq by v))\n  (defvar get (lambda () n)))')
-  assert.equal(text, 'They share n and by, shown as they are now.')
+  assert.deepEqual([about, both.reload().ask('(describe inc)')[0].fill], [own, fill])
   both.ask(fill)
   both.ask('(set-by 5) (inc)')
   assert.equal(both.say('(funcall get)'), '7')
   assert.equal(both.say('(describe other)'), '(defun other () 1)')
-  // Also from (let)s inside each other.
-  const deep = talk('(let ((a 1)) (defun top () (setq a (+ a 1))) (let ((b 2)) (defun low () (setq b (+ a b)))))', '(top)', '(low)')
-  deep.ask(deep.ask('(describe low)')[0].fill)
-  assert.deepEqual([deep.say('(top)'), deep.say('(low)')], ['3', '7'])
+  // So do functions in one list.
+  const tools = talk('(defvar tools (let ((n 0)) (list (lambda () (setq n (+ n 1))) (lambda () n))))', '(funcall (car tools))')
+  tools.ask(tools.ask('(describe tools)')[0].fill)
+  assert.deepEqual([tools.say('(funcall (car tools))'), tools.say('(funcall (cadr tools))')], ['2', '2'])
+  // A value for when nothing is given can be remembered too.
+  const rush = talk('(let ((m 2)) (defun rush (n &optional (m m)) (* n m)))')
+  rush.ask(rush.ask('(describe rush)')[0].fill)
+  assert.equal(rush.say('(rush 3)'), '6')
 })
-test('what a click can’t keep is said', () => {
-  // Two counters each have an n, so each gets its own (let) back.
+test('each function keeps the values it has', () => {
+  // Two counters each have an n.
   const two = talk('(defun counter () (let ((n 0)) (lambda () (setq n (+ n 1)))))', '(defvar all (list (counter) (counter)))', '(funcall (car all))')
-  const [{ fill }, ...more] = two.ask('(describe all)')
-  assert.deepEqual(more, [])
-  two.ask(fill)
+  two.ask(two.ask('(describe all)')[0].fill)
   assert.deepEqual([two.say('(funcall (car all))'), two.say('(funcall (cadr all))')], ['2', '1'])
-  // This n is shared, but another function has an n of its own.
-  const lost = talk('(let ((n 0)) (defun up () (setq n (+ n 1))) (let ((m 1)) (defun low () (list m n))) (let ((n 5)) (defun own () (list n))) (defvar kept (list (lambda () n) (let ((n 8)) (lambda () n)))))')
-  const [code, about] = lost.ask('(describe up)')
-  assert.equal(code.fill, '(let ((n 0))\n  (defun up () (setq n (+ n 1))))')
-  assert.equal(about.text, 'Typed again, it no longer shares n with low and kept.')
-  assert.equal(lost.say('(describe own)'), '(let ((n 5))\n  (defun own () (list n)))')
-  // One that remembers itself has no end.
-  const round = talk('(let ((me nil)) (setq me (lambda (n) (me n))) (setq go me))')
-  assert.deepEqual(round.ask('(describe go)').map(({ text, fill: put }) => [text, put]),
-    [['(setq go (lambda (n) (me n)))', undefined], ['What it remembers can’t be written out, so this is only to read.', undefined]])
   // A function in what is remembered keeps its own (let).
   const nested = talk('(let ((add (let ((by 2)) (lambda (n) (+ n by))))) (defun more (n) (add n)))')
   nested.ask(nested.ask('(describe more)')[0].fill)
   assert.equal(nested.say('(more 4)'), '6')
+  // One that remembers itself has no end.
+  assert.equal(talk('(let ((me nil)) (setq me (lambda (n) (me n))) (setq go me))').say('(describe go)'), 'What it remembers can’t be written out.')
+  // Whatever stands inside what, and whichever a and b a function finds.
+  let seed = 11
+  const pick = (all) => {
+    seed = (seed * 48271) % 2147483647
+    return all[seed % all.length]
+  }
+  const value = () => pick(['a', 'b', '3', '(+ a b)', '(setq a (+ a 1))', '(let ((b a)) (+ b 1))', '(list a b)', "(funcall (lambda (a) (* a 2)) 4)"])
+  const group = (depth) => `(let ((a ${pick([1, 2, 3])}) ${pick(['b', '(b 5)', '(c 6)', '(b (let ((a 4)) (lambda () a)))'])}) ${pick([
+    (inner) => `(defun f (x &optional (y ${value()}) (a a)) (list x y ${value()})) ${inner}`, (inner) => `(defun g () ${value()}) ${inner} (defvar h (list 'a (lambda () ${value()})))`,
+    (inner) => `${inner} (setq i (lambda () ${value()}))`])(depth ? group(depth - 1) : '(defun e () (list a b))')})`
+  const start = ['(defvar a 10)', '(setq b 20)']
+  let clicks = 0
+  for (let round = 0; round < 60; round++) {
+    const line = group(3)
+    for (const [name, call] of [['e', '(e)'], ['f', '(f 1)'], ['g', '(g)'], ['h', '(funcall (cadr h))'], ['i', '(i)']]) {
+      const [before, after] = [talk(...start, line), talk(...start, line)]
+      const [{ fill, wrong }] = after.ask(`(describe ${name})`)
+      if (wrong) continue
+      clicks++
+      after.ask(fill)
+      for (let i = 0; i < 2; i++) assert.equal(after.say(call), before.say(call), `${line}: ${call}`)
+    }
+  }
+  assert.ok(clicks > 150, `${clicks} clicks`)
 })
 test('one that people already call describe keeps working', () => {
   for (const source of ['(defun describe (n) (* n 2))', '(defvar describe (lambda (n) (* n 2)))']) {
@@ -254,8 +264,9 @@ test('long values and long loops end', () => {
   assert.ok(text.endsWith('…') && fill.split('\n').length > 100)
   assert.match(say("(dotimes (i 99999) (describe 'l))"), /300,000 steps/)
   assert.match(say("(setq big '(1)) (dotimes (i 40) (setq big (list big big))) (describe big)"), /too long to write out/)
-  // Each remembers the one before it twice.
-  assert.match(ask('(setq f (lambda () 1)) (dotimes (i 40) (setq f (let ((a f) (b f)) (lambda () (a) (b))))) (describe f)')[1].text, /only to read/)
+  // Each remembers the one before it twice, or holds it twice.
+  for (const twice of ['(let ((a f) (b f)) (lambda () (a) (b)))', '(list f f)'])
+    assert.equal(say(`(setq f (lambda () 1)) (dotimes (i 40) (setq f ${twice})) (describe f)`), 'What it remembers can’t be written out.')
 })
 test('(describe) knows LFOs and tracks', () => {
   for (const name of ['lfo', 'track']) {

@@ -234,7 +234,7 @@ function same(a: Value, b: Value, spend: Spend): boolean {
   return isList(a) && isList(b) && a.length === b.length && a.every((item, i) => same(item, b[i] ?? null, spend))
 }
 /** The variables a function uses from around it, by scope, from the inside out. */
-function remembered({ params, defaults, body, scope }: Lambda, end?: Scope): (readonly [Values, readonly string[]])[] {
+export function remembered({ params, defaults, body, scope }: Lambda, end?: Scope): (readonly [Values, readonly string[]])[] {
   const used = new Set<string>()
   const look = (form: Value, own: readonly string[]) => {
     if (isName(form)) { if (!own.includes(form.text)) used.add(form.text) }
