@@ -183,10 +183,13 @@ export class ScriptureBars extends LitElement {
       ? html`<button class="reset" data-tip="Set every word of this reading back to Play" @click=${this.clear}>Reset words</button>` : nothing
     if (word < 0) return html`<p>Choose a word to repeat it, rest it or land it on the bar.</p>${reset}`
     const state = marks.states[word] ?? 0
+    // Landing word can put it there by itself. Then there is nothing to undo here.
+    const fixed = landing === word && !(marks.land === word && Math.round(this.settings.audioScriptureLand) === picked)
     return html`<strong>${bare(scriptureLine(index).words[word]!)}</strong>
       <span class="states" role="group" aria-label="This word">${wordStates.map((name, i) =>
         html`<button aria-pressed=${state === i} data-tip=${stateHints[i]!} @click=${() => this.set(i)}>${name}</button>`)}</span>
-      <button aria-pressed=${landing === word} data-tip="Put this word on the first beat of a bar"
+      <button aria-pressed=${landing === word} ?disabled=${fixed}
+        data-tip=${fixed ? 'Landing word already puts it on the first beat of a bar' : 'Put this word on the first beat of a bar'}
         @click=${() => this.land(landing !== word)}>Land on the bar</button>${reset}`
   }
 
