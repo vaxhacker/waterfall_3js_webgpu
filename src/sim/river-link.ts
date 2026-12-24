@@ -3,7 +3,8 @@ import { bindWorks, type Headworks } from './headworks'
 import { worksRunning } from './headworks-design'
 import { riverSupply } from './inflow'
 import { isMacro } from './macro-dials'
-import { controls, copySettings, type Parameter, type Settings } from './settings'
+import { copySettings } from './frames'
+import { controls, type Parameter, type Settings } from './settings'
 
 const within = (key: 'flow' | 'riverVelocity', value: number) =>
   Math.min(controls[key][2], Math.max(controls[key][1], value))

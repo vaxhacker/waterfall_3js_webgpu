@@ -7,7 +7,7 @@ import {
   type TransitionShape,
   type TransitionKey,
 } from '../sim/transition'
-import { emit } from './fields'
+import { emit } from './events'
 import { rangeField } from './range-field'
 import { foundation } from './foundation'
 import controls from './styles/morph.css'

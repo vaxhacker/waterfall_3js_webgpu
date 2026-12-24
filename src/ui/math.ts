@@ -9,7 +9,7 @@ import { formulaLine } from './formula-line'
 import './live-plot'
 import { mathFigures, type MathFrame } from './math-figures'
 import { ReadingHistory } from './reading-trace'
-import { emit } from './fields'
+import { emit } from './events'
 import { icon } from './icons'
 
 const tabs = ['Overview', ...topics] as const

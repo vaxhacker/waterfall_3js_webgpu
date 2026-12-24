@@ -1,5 +1,6 @@
 import { PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
-import { draftFrame, type Settings } from '../sim/settings'
+import { draftFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
 import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'

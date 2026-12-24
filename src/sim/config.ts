@@ -42,44 +42,8 @@ import { assignable, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
-import {
-  shapes,
-  channels,
-  themes,
-  planetTypes,
-  moonTypes,
-  boltTypes,
-  stocks,
-  dropObjects,
-  filters,
-  distortions,
-  motionDefaults,
-  beds,
-  controls,
-  defaults,
-  detail,
-  draftFrame,
-  liquids,
-  shelters,
-  horizons,
-  looks,
-  demos,
-  plumageLevels,
-  lettering,
-  models,
-  paths,
-  presets,
-  preset,
-  presetView,
-  regions,
-  settingNames,
-  sizes,
-  skies,
-  spaces,
-  weatherTypes,
-  type Parameter,
-  type Settings,
-} from './settings'
+import { draftFrame } from './frames'
+import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
 
 const choices = {
   lensProfile: lensProfiles,

@@ -3,7 +3,8 @@ import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
 import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
 import { airTime, fallTime, LIP } from './nappe'
-import { draftFrame, type Settings } from './settings'
+import { draftFrame } from './frames'
+import type { Settings } from './settings'
 import type { Terrain } from './terrain'
 
 // Ordered sections through three material lines. Keep x in bank fractions,

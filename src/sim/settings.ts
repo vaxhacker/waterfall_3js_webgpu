@@ -5,7 +5,7 @@ import { performances } from './collections'
 import { suspension } from './suspended'
 import { mercuryLoop, sanctuaryOpening } from './studio-materials'
 import { flyby, habitat, hearth, soundBeds } from './scene-sounds'
-import { carryForecast, cycleDefaults, schedule } from './forecast-cycle'
+import { cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
@@ -80,7 +80,7 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
-import { carryWorks } from './headworks'
+import { draftFrame, knownNames } from './frames'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -138,6 +138,7 @@ import {
   type weatherTypes,
 } from './setting-options'
 export * from './setting-options'
+export { authoredSettings, copySettings, draftFrame, isFrame, keepBlend, materializeFrame } from './frames'
 const lfoControls = Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
 ) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
@@ -1275,52 +1276,7 @@ export const defaults: Settings = {
  * as long as copying their values. */
 export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
 
-// The simulation and renderer read a few hundred out of thousands of
-// settings. On the hot path, store only the changes to an immutable scene.
-// A frame stays internal. Flatten it before spreading or sending to a worker.
-const frames = new WeakSet<Settings>()
-export const isFrame = (s: Settings) => frames.has(s)
-export function draftFrame(source: Settings): Settings {
-  if (Object.isFrozen(source)) return copySettings(source)
-  const frame = Object.create(source) as Settings
-  frames.add(frame)
-  carryForecast(source, frame)
-  carryWorks(source, frame)
-  return frame
-}
-
-// The scene a frame or a copy was made from, before an LFO, a morph or a
-// device limit changed any of its values. Boulders and shore life read it to
-// stay put while the water moves. A frame finds its scene by its prototype,
-// so only a full copy has to remember one.
-const authored = new WeakMap<Settings, Settings>()
-export function authoredSettings(s: Settings): Settings {
-  for (;;) {
-    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
-    if (!from || from.lip === undefined) return s
-    s = from
-  }
-}
-/** A blend that is kept is a scene of its own from now on. */
-export function keepBlend(s: Settings) {
-  authored.delete(s)
-  return s
-}
-
-export function copySettings(source: Settings) {
-  const result: Record<string, unknown> = {}
-  let base = source
-  while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
-  carryForecast(source, result as Settings)
-  carryWorks(source, result as Settings)
-  authored.set(result as Settings, authoredSettings(source))
-  return result as Settings
-}
-
-export function materializeFrame(frame: Settings) {
-  return frames.has(frame) ? copySettings(frame) : frame
-}
+knownNames(defaults, settingNames)
 
 export interface Preset {
   name: string

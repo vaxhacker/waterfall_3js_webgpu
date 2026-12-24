@@ -3,7 +3,8 @@ import { focusPlane, macroAmount } from './close-focus'
 import { focalLength } from './lens'
 import { riverFlow, riverVelocity } from './discharge'
 import { hasMixture, mixtureProperties } from './liquid-mix'
-import { copySettings, draftFrame, type Settings } from './settings'
+import { copySettings, draftFrame } from './frames'
+import type { Settings } from './settings'
 
 export { riverFlow, riverVelocity }
 

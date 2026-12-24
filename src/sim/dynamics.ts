@@ -34,7 +34,8 @@ import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
 import { POOL, type Terrain } from './terrain'
 export { POOL } from './terrain'
-import { defaults, draftFrame, type Settings } from './settings'
+import { draftFrame } from './frames'
+import type { Settings } from './settings'
 import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
 import { Quench } from './steam'
@@ -682,7 +683,7 @@ export class Simulation {
     this.bodies.at(-1)!.stone=stoneAtRelease(s)
   }
 
-  float(p: Vector3, s: Settings = defaults, direction = new Vector3()) {
+  float(p: Vector3, s: Settings, direction = new Vector3()) {
     if (s.ball === 'Stick') return this.hearth.release(s, p)
     if (this.bodies.length >= MAX_BODIES) return
     const lens=this.spheres.top(s,this.time,this.riverTravel,p.x,p.z)

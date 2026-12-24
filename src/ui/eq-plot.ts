@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/equalizer'
 import type { MeterId, SpectrumReader } from '../sim/mixer'
-import { emit } from './fields'
+import { emit } from './events'
 import { shareSpectrum, SignalTraces } from './signal-traces'
 import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'

@@ -8,20 +8,8 @@ import type { Simulation } from './dynamics'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { firstSceneLane, scoreSource } from './scene-signals'
-import {
-  channels,
-  controls,
-  copySettings,
-  draftFrame,
-  initialClock,
-  lfoDials,
-  type ChainLane,
-  type Channel,
-  type LfoClock,
-  type Parameter,
-  type RouteRange,
-  type Settings,
-} from './settings'
+import { copySettings, draftFrame } from './frames'
+import { channels, controls, initialClock, lfoDials, type ChainLane, type Channel, type LfoClock, type Parameter, type RouteRange, type Settings } from './settings'
 export { channels, type Channel }
 
 export { assignable } from './destinations'

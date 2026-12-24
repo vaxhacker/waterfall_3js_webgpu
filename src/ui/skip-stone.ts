@@ -7,7 +7,7 @@ import {
   type StoneColor,
   type StoneShape,
 } from '../sim/stone'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import stoneStyles from './styles/skip-stone.css'
 
