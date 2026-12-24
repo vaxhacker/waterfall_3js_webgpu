@@ -1,0 +1,56 @@
+/* Seen against the dusk that the window lays behind it. The sun and the moon
+   lie under every palm, so a crown can reach over its neighbor's sun. */
+:host { display: block; min-width: 0; }
+div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+button {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--soft, #9fb4ad);
+  background: none;
+  font: 500 12.5px/1 var(--desk-font, system-ui), sans-serif;
+  cursor: pointer;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: var(--sky, 162px);
+  overflow: visible;
+  fill: var(--deep, #0b1a1c);
+  pointer-events: none;
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) { svg { transition: transform .16s; } }
+button:is(:hover, :focus-visible) svg { transform: scale(1.06); }
+span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: var(--names, 26px);
+  background: var(--deep, #0b1a1c);
+}
+button:hover span { color: #fff; }
+button:focus-visible span { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+[aria-checked=true] span { color: #fff; font-weight: 650; }
+[data-second] span { color: #d8e4ee; }
+[aria-checked=true]::before, [data-second]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: var(--names, 26px);
+  width: 185%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #ffe2ad 39.5%, #ffd79ad9 40.5%, #ffb35c00);
+  translate: -50% 18%;
+  pointer-events: none;
+}
+[data-second]::before { width: 31%; background: #dfe9eacc; translate: -50% -167%; }
+@media (forced-colors: active) {
+  svg { fill: CanvasText; }
+  [aria-checked=true] span { color: Highlight; }
+  [aria-checked=true]::before, [data-second]::before { display: none; }
+}

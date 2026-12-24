@@ -30,11 +30,11 @@ export async function crossfaderTest(page) {
   const slider = fader.getByRole('slider', { name: 'Scene crossfader' })
   const library = page.locator('preset-browser')
   const search = library.getByRole('searchbox', { name: 'Search presets' })
-  const inspector=page.locator('flow-inspector')
+  const explorer=page.locator('settings-explorer')
   const editFlow=async key=>{
-    const settings=inspector.getByLabel('Search settings',{exact:true})
+    const settings=explorer.getByLabel('Search settings',{exact:true})
     await settings.fill('Flow rate')
-    await inspector.getByRole('slider',{name:'Flow rate',exact:true}).press(key)
+    await explorer.getByRole('slider',{name:'Flow rate',exact:true}).press(key)
     await settings.fill('')
   }
   const state = () =>
@@ -346,7 +346,7 @@ export async function crossfaderTest(page) {
     const timing = await pass.boundingBox()
     assert.ok(timing && timing.width >= 65, 'Avoid a tiny timing slider at ' + width)
     const box = await fader.boundingBox()
-    for (const selector of ['.corner', '.readouts', 'flow-inspector']) {
+    for (const selector of ['.corner', '.readouts', 'studio-window#explorer']) {
       const neighbor = await page.locator(selector).boundingBox()
       if (!neighbor) continue
       assert.ok(

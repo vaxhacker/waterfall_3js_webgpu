@@ -57,6 +57,10 @@ const { outputFiles } = await build({
 })
 const source = outputFiles[0].text
 const model = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
+// Apart from the sound, whose bundle is loaded many times into one page: the
+// settings bring Three.js along, and it warns when it is there twice.
+const settings = await build({ entryPoints: ['src/sim/settings.ts'], bundle: true, target: 'es2022', write: false, format: 'esm' })
+const { defaults: sceneDefaults } = await import('data:text/javascript;base64,' + Buffer.from(settings.outputFiles[0].text).toString('base64'))
 playbackTests(model)
 wildlifeTests(model)
 equalizerTests(model)
@@ -479,6 +483,23 @@ test('the shortened reactor hall keeps the level and stretch of the whole record
   // Both files hold the same energy, so undo the shorter length exactly.
   for (const [size, before, now] of [[50, 10.14, 3.5], [100, 20.28, 7], [200, 20.28, 12]])
     assert.ok(Math.abs(shortenedLevel(hall.recorded, size, now) - Math.sqrt(before / now)) < 1e-12)
+})
+
+test('listening to one channel lasts through a blend of two scenes with the same sound', () => {
+  const heard = []
+  const desk = Object.create(model.SoundMixer.prototype)
+  Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
+  const same = { ...sceneDefaults }
+  const mix = (b) => ({ side: 'A', reverse: false, position: 0.4, slot: (side) => ({ settings: side === 'A' ? same : b }) })
+  const stop = desk.monitor('Birds')
+  for (let i = 0; i < 3; i++) desk.scrub(mix({ ...same, hue: same.hue + 20 }))
+  desk.transition(same, { mode: 'Soft morph', target: { ...same }, progress: 0.5, complete: false })
+  assert.deepEqual(heard, ['Birds'])
+  stop()
+  assert.deepEqual(heard, ['Birds', undefined])
+  desk.monitor('Birds')
+  desk.scrub(mix({ ...same, audioRoar: same.audioRoar + 10 }))
+  assert.deepEqual(heard.slice(2), ['Birds', undefined], 'another sound ends it')
 })
 
 test('a blend glides its crossfader and only a cut restarts it', () => {
@@ -1597,7 +1618,9 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
         if (!offline) {
           const { checkGrainRender } = await import('./grain-render.mjs')
           await renderPlayback(page, source)
-          await (await import('./brief-blend-render.mjs')).checkBriefBlend(page, source)
+          const blends = await import('./brief-blend-render.mjs')
+          await blends.checkBriefBlend(page, source)
+          await blends.checkHiddenBlend(page, source)
           await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)

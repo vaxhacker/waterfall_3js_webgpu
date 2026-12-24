@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { palmGrove } from './palms'
 import type { Settings } from './settings'
 
 export const treeRoots = defineDials({
@@ -59,4 +60,6 @@ export const treeRoots = defineDials({
 })
 
 export const hasMangroves = (s: Settings) => s.mangroves >= 0.5 && !s.hardFloor
-export const hasTreeRoots = (s: Settings) => hasMangroves(s) || (s.palmRoots > 0 && s.palms >= 0.5)
+/** Palms that get roots of their own. The grove draws its own feet. */
+export const rootedPalms = (s: Settings) => s.palmRoots > 0 && !palmGrove(s) ? Math.min(16, Math.round(s.palms)) : 0
+export const hasTreeRoots = (s: Settings) => hasMangroves(s) || rootedPalms(s) > 0

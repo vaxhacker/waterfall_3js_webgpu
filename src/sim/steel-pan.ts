@@ -110,14 +110,15 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
   let rhythmic = false
   let phrase = -1, hits = -1, reach = -1, centre = 0
 
+  /** The first moment from then on when a stroke that rings can start to fade. */
+  const fadeFrom = (time: number) => Math.max(time, ctx.currentTime + nodes.lead)
   function damp(hit: Strike, now: number) {
-    if (hit.end <= now) return
-    hit.end = now
-    if (hit.at >= now) hit.source.stop(now)
-    else {
-      hit.gate.gain.setTargetAtTime(0, now, 0.003)
-      hit.source.stop(now + 0.024)
-    }
+    // A stroke still to come never sounds.
+    const waits = hit.at >= now, start = waits ? now : fadeFrom(now)
+    if (hit.end <= start) return
+    hit.end = start
+    if (!waits) hit.gate.gain.setTargetAtTime(0, start, 0.003)
+    hit.source.stop(waits ? start : start + 0.024)
   }
   function silence() {
     for (const hit of ringing) damp(hit, ctx.currentTime)
@@ -132,7 +133,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
     if (ringing.size >= 10) {
       let count = 0, oldest: Strike | undefined
       for (const hit of ringing) {
-        if (hit.end <= at) continue
+        if (hit.end <= fadeFrom(at)) continue
         count++
         if (!oldest || hit.at < oldest.at) oldest = hit
       }

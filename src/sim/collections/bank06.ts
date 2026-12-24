@@ -11,6 +11,7 @@ export const bank06 = {
   },
   // Two crust pulses per surge of lava. Clock B lands in the gaps between impacts.
   'Kiln Run': {
+    fallDirection: 0.4, magmaPlate: 90, magmaFront: 80,
     ash: 135, ashSize: 9, ashLight: 0.72, skyPower: 0.63, tintSkyHue: 19, tintSkyAmount: 36,
     crust: 0.94, bloom: 18, mist: 18, frameX: -0.82, framePitch: 7.3,
     audioTekher: 47, audioTekherA: 8, audioTekherB: 4, audioTekherShift: 2, audioTekherFills: 18,
@@ -116,6 +117,7 @@ export const bank06 = {
     audioRing2Pulses: 0, audioRing3Pulses: 0, audioRhythmDecay: 1.95, audioPanMotion: 27, audioHumanize: 0,
   },
   'The Bell Foundry': {
+    fallDirection: 0.7,
     crust: 0.98, magmaHeat: 0.7, bloom: 23, exposure: -0.7, fallFlare: 1.42, ashSize: 8,
     audioBeat: 46, audioBreakHats: 37, audioEcho: 43, audioBells: 25, audioPad: 24, audioFlame: 23,
     audioTekher: 36, audioTekherA: 16, audioTekherB: 8, audioTekherShift: 4, audioTekherGate: 100,

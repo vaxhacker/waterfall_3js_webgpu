@@ -25,7 +25,7 @@ button,
 select {
   color: inherit;
   font: inherit;
-  cursor: var(--busy, pointer);
+  cursor: pointer;
   background: transparent;
   border: 0;
 }

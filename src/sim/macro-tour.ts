@@ -254,6 +254,9 @@ export const insideTheDrop: ReelScene[] = [
     tags: [...arc, 'forest', 'caustics'],
     options: {
       ...sanctuary,
+      // Smaller dark patches than its neighbors. They flickered on a phone.
+      breakup: 0.88,
+      fallRoll: 0.51,
       elevation: 51,
       sun: 164,
       bowGain: 1.8,

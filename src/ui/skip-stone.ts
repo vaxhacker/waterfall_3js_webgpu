@@ -85,22 +85,25 @@ export class SkipStonePicker extends LitElement {
           `,
         )}
       </div>
-      <small>${stoneProfiles[this.shape].hint}</small>
-      <div class="heading">Rock color <span>${this.color}</span><slot name="color"></slot></div>
-      <div class="colors" role="group" data-setting="skipColor" aria-label="Rock color">
-        ${stoneColors.map(
-          (color) => html`
-            <button
-              type="button"
-              aria-label=${color}
-              aria-pressed=${color === this.color}
-              data-tip=${color === 'Natural' ? 'Use the original river stone texture.' : `Tint the next stone ${color.toLowerCase()}.`}
-              @click=${() => emit(this, 'tune', { skipColor: color })}
-            >
-              <i style="--mineral:${colorHex(color)}"></i>
-            </button>
-          `,
-        )}
+      <small part="hint">${stoneProfiles[this.shape].hint}</small>
+      <div class="tint">
+        <div class="heading">Rock color <span>${this.color}</span><slot name="color"></slot></div>
+        <div class="colors" part="colors" role="group" data-setting="skipColor" aria-label="Rock color">
+          ${stoneColors.map(
+            (color) => html`
+              <button
+                type="button"
+                part="color"
+                aria-label=${color}
+                aria-pressed=${color === this.color}
+                data-tip=${color === 'Natural' ? 'Use the original river stone texture.' : `Tint the next stone ${color.toLowerCase()}.`}
+                @click=${() => emit(this, 'tune', { skipColor: color })}
+              >
+                <i style="--mineral:${colorHex(color)}"></i>
+              </button>
+            `,
+          )}
+        </div>
       </div>
     `
   }

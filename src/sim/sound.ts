@@ -9,7 +9,7 @@ import { outputFailed, startOutput } from './audio-output'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
 import { prepareRooms } from './reverb-tail'
 import { watchPlayback } from './audio-lifecycle'
-import { atAudioTime } from './audio-timing'
+import { afterFade } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
 import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
@@ -161,7 +161,7 @@ export class FallsAudio {
     // Let the mute ramp finish even if the device clock stalls. Keep
     // capture attached. A quick unmute cancels this retirement.
     const studio = this.studio
-    if (studio && studio.ctx.state !== 'closed') this.cancelRetire = atAudioTime(studio.ctx, studio.ctx.currentTime + 0.2, () => {
+    if (studio && studio.ctx.state !== 'closed') this.cancelRetire = afterFade(studio.ctx, 0.2, () => {
       this.cancelRetire = undefined
       studio.retire()
     })

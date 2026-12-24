@@ -84,7 +84,7 @@ export class SceneProbe extends LitElement {
   }
   protected override shouldUpdate(changed: Map<PropertyKey, unknown>) {
     // The main UI can publish live settings at 30 Hz. Hover only needs
-    // the sampled pixels and choices, never the mixer and inspector.
+    // the sampled pixels and choices, never the Mixer and Explorer.
     return this.pinned || ['pinned', 'reading', 'area', 'source', 'sampling', 'dosing', 'focusing', 'compact', 'destination'].some(k => changed.has(k))
   }
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {

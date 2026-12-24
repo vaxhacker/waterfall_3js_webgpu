@@ -2,7 +2,7 @@ import { planetariumRecipes as world } from './planetarium'
 import { cascade, dissolve, shoot } from './shoot'
 
 // The overlooks and rivers are imagined. Each planet starts from the same
-// recipe as its button in the inspector. Angles, color and time are staged.
+// recipe as its button in Explorer. Angles, color and time are staged.
 const orbit = shoot(
   {
     region: 'Lunar surface',

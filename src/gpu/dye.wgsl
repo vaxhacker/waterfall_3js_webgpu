@@ -146,9 +146,12 @@ fn dyeStain(track:vec2f,pool:bool,span:f32)->vec4f {
 // moment in source phase. Both survive folding and mixing. The vein print
 // follows contours of that field and softens below a pixel.
 fn dyeLayer(base:vec3f,zone:u32,p:vec3f,wet:f32,speed:f32,pixel:vec2f,track:vec2f,span:f32,pool:bool)->vec3f {
-  if(g.dyeC.w==0.){
-    return gradeLayer(atmospheric(p,base),zone,p.y,wet,speed,pixel);
-  }
+  let coat=dyeCoat(base,track,span,pool);
+  return gradeCoverage(atmospheric(p,coat.rgb),zone,p.y,wet,speed,pixel,coat.a);
+}
+// The dyed water, and how much of it a color grade reaches.
+fn dyeCoat(base:vec3f,track:vec2f,span:f32,pool:bool)->vec4f {
+  if(g.dyeC.w==0.){return vec4f(base,1.);}
   var place = vec3f(track,span);
   if(pool){place = dyeCurl(track,span);}
   let fine = place.z;
@@ -191,6 +194,5 @@ fn dyeLayer(base:vec3f,zone:u32,p:vec3f,wet:f32,speed:f32,pixel:vec2f,track:vec2
     let fibre = select(vec2f(track.x*g.dyeScale.y,track.y),track,pool);
     body *= 1.+.12*paper*(noise(fibre*166.)-.5)*(1.-smoothstep(.002,.012,span));
   }
-  let mask = mix(1.,select(cover,1.-cover,g.dye.z<0.),abs(g.dye.z));
-  return gradeCoverage(atmospheric(p,body),zone,p.y,wet,speed,pixel,mask);
+  return vec4f(body,mix(1.,select(cover,1.-cover,g.dye.z<0.),abs(g.dye.z)));
 }

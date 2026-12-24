@@ -59,10 +59,10 @@ export function plantSite(
   attempts = 1,
   avoid?: Pick<Site, 'x' | 'z'>[],
   bounds = s && poolSite(s),
+  highest = siteLimit[species],
 ) {
   const footprint = Math.max(terrain.spacing, radius[species])
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
-  const limit = siteLimit[species]
   const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 :
     species === 'poppy' ? 0.055 : 0.31
   let best: Site | undefined
@@ -73,7 +73,7 @@ export function plantSite(
     const px = x + u[0] * step,
       pz = z + u[1] * step
     const y = terrain.at(px, pz)
-    if (y < 0.054 || y > limit) continue
+    if (y < 0.054 || y > highest) continue
     const foot = terrain.samplePosition(px, pz)
     if (bounds && foot.z > bounds.start - footprint && foot.z < bounds.end + footprint &&
         Math.abs(foot.x - poolAxis) < bounds.width + footprint) {

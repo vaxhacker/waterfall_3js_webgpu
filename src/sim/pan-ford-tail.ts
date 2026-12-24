@@ -1,4 +1,4 @@
-import { atAudioTime } from './audio-nodes'
+import { afterFade } from './audio-nodes'
 import { audioModule } from './audio-module'
 import { tailProcessor, tailSource, type TailShape } from './pan-ford-kernel'
 import { longestReturn, returnSeconds, type PanFordDesign } from './pan-ford-design'
@@ -106,7 +106,7 @@ function createRoom({ ctx, gain, initialize, set }: VoiceNodes, from: AudioNode,
     },
     fade() {
       set(wet.gain, 0, 0.05)
-      cancel = atAudioTime(ctx, ctx.currentTime + 0.4, close)
+      cancel = afterFade(ctx, 0.4, close)
     },
     close,
   }
