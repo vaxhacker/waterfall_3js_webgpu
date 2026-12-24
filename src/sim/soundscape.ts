@@ -1,3 +1,7 @@
+/**
+ * Choir, birds, macaws and the hollow wood, on the strips they belong to. And the
+ * trails behind the whole mix.
+ */
 import { noteOutputs, playableAt } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'

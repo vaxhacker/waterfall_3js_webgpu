@@ -1,3 +1,7 @@
+/**
+ * The effects of one track in the order of its rack, built and wired as one route
+ * through the browser's audio.
+ */
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'

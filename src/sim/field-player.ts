@@ -1,3 +1,7 @@
+/**
+ * The recorded water on the Recording strip. It loads a take when it is chosen and
+ * fades from one to the next.
+ */
 import { afterFade } from './audio-timing'
 import { fieldRegion, type FieldDesign } from './field-design'
 import { createFieldMonitor, type FieldClip, type FieldReading } from './field-monitor'

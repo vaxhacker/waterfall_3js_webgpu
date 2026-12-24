@@ -1,3 +1,6 @@
+/**
+ * Rings: three rings of percussion, each with a rhythm of its own.
+ */
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { noteReserve } from './note-output'

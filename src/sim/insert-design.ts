@@ -1,3 +1,7 @@
+/**
+ * The settings of the effects on every track: which there are, what they start at
+ * and what they are called.
+ */
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from './equalizer'
 import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { defineDials } from './dials'

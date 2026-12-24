@@ -1,3 +1,7 @@
+/**
+ * Lets a signal of the scene strike a voice: one note as it rises, not a stream
+ * while it stays up.
+ */
 import { busAudible } from './mixer'
 import { isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'

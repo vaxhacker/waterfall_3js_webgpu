@@ -1,3 +1,7 @@
+/**
+ * What the rack of a track holds, and the change to the scene when one is added,
+ * removed or moved.
+ */
 import { availableEffects, effectDials, effectOrder, rackEffects, type RackEffect } from './effect-chains'
 import { deviceKeys, eqFields, type TrackId } from './insert-design'
 import { defaults, type Settings } from './settings'

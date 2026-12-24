@@ -1,3 +1,6 @@
+/**
+ * What a deck of sound asks of the instruments that play on it.
+ */
 import type { HammerBlow } from './forge-bell'
 import type { PulseClock } from './pulse-clock'
 import type { audioNodes } from './audio-nodes'

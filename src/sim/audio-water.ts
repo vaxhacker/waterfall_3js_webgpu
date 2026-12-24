@@ -1,3 +1,7 @@
+/**
+ * The water of the falls: a deep roar, and spray in short bursts, both cut from one
+ * noise.
+ */
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import type { SceneSound } from './voice'
