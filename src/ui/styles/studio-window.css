@@ -211,10 +211,10 @@ small {
   :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
 }
 :host(#pelt) {
-  --window-width: 1000px;
+  --window-width: 1016px;
   --window-height: min(964px, 100dvh - 16px);
   top: clamp(8px, (100dvh - 964px) / 2, 60px);
-  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1020px);
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1036px);
 }
 :host(#pelt) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#pelt) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }

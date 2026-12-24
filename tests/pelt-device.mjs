@@ -67,12 +67,12 @@ export async function checkPelt(page) {
 
     // One point sets both amounts: moss to the left, lichen to the right, bare stone at the foot.
     const pad = await panel.locator('balance-pad').boundingBox()
-    await page.mouse.click(pad.x + pad.width * .5, pad.y + pad.height * .5)
-    assert.deepEqual(await asked(), [{ mossCover: 1, lichen: .5 }])
     await page.mouse.click(pad.x + pad.width * .3, pad.y + pad.height * .5)
     assert.deepEqual(await asked(), [{ mossCover: 1.4, lichen: .3 }])
+    await page.mouse.click(pad.x + pad.width * .5, pad.y + pad.height * .5)
+    assert.deepEqual(await asked(), [{ mossCover: 1, lichen: .5 }])
     await slider('Lichen cover').press('ArrowRight')
-    assert.deepEqual(await asked(), [{ lichen: .31 }])
+    assert.deepEqual(await asked(), [{ lichen: .51 }])
 
     // The stone turns under the hand and asks nothing of the scene.
     const glass = panel.locator('moss-glass'), box = await glass.boundingBox(), view = slider('Turn the stone')
