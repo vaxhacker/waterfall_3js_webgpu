@@ -37,6 +37,7 @@ export class SettingsFolders extends SettingsPanel {
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
+    ready: { type: Boolean },
     selected: {},
     stray: { state: true },
   }
@@ -49,6 +50,8 @@ export class SettingsFolders extends SettingsPanel {
   declare floodMonitor?: FloodMonitor | undefined
   declare mix?: Crossfader | undefined
   declare paused: boolean
+  /** The scene is on screen, so a mix can start. */
+  declare ready: boolean
   /** The setting in use. */
   declare selected?: Field | undefined
   /** A setting someone asked for that its folder leaves out for now. */
@@ -60,7 +63,7 @@ export class SettingsFolders extends SettingsPanel {
     super()
     this.tags = new Map()
     this.changes = new Map()
-    this.paused = false
+    this.paused = this.ready = false
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('folder')) return
@@ -106,7 +109,7 @@ export class SettingsFolders extends SettingsPanel {
       ${repeat(this.growing.visible(this.sections), ({ id }) => id, (section) => html`<section>
         ${section.id === folder.id ? nothing : this.heading(section)}
         <setting-folder .folder=${section} .settings=${settings} .base=${base} .pins=${pins} .tags=${tags}
-          .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused} .selected=${this.selected}></setting-folder>
+          .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused} .selected=${this.selected}></setting-folder>
       </section>`)}
       ${this.growing.tail()}`
   }

@@ -32,6 +32,7 @@ export const apps = {
   suno: 'suno-studio',
   moonbeamz: 'moonbeamz-studio',
   growroom: 'growroom-studio',
+  opium: 'opium-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',
   birds: 'aviary-studio',

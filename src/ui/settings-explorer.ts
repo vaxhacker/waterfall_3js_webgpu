@@ -101,6 +101,7 @@ export class SettingsExplorer extends SettingsPanel {
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
+    ready: { type: Boolean },
     query: { state: true },
     current: { state: true },
     open: { state: true },
@@ -122,6 +123,8 @@ export class SettingsExplorer extends SettingsPanel {
   /** The open A/B mix. */
   declare mix?: Crossfader | undefined
   declare paused: boolean
+  /** The scene is on screen, so a mix can start. */
+  declare ready: boolean
   declare private query: string
   /** The id of the chosen row. */
   declare private current: string
@@ -192,7 +195,7 @@ export class SettingsExplorer extends SettingsPanel {
     this.width = 0
     this.query = ''
     this.picked = new Set()
-    this.paused = this.scoped = false
+    this.paused = this.ready = this.scoped = false
     // Let controls handle arrows first. No arrow in this window, including
     // the tag editor outside the tree, should change the scene.
     this.addEventListener('keydown', (event) => {
@@ -635,7 +638,7 @@ export class SettingsExplorer extends SettingsPanel {
   private foundMix() {
     const at = this.scoped ? this.trail.at(-1)?.id : undefined
     if (!this.asksForMix || (at && at !== mixFolder)) return
-    if (at) return html`<simulation-folder place="Mix" .settings=${this.settings} .mix=${this.mix}></simulation-folder>`
+    if (at) return html`<simulation-folder place="Mix" .settings=${this.settings} .mix=${this.mix} .ready=${this.ready}></simulation-folder>`
     return html`<button class="replay" aria-description="Go to the A/B folder." @click=${this.showMix}>A/B mix controls</button>`
   }
   private heading(list: readonly Field[]) {
@@ -674,14 +677,14 @@ export class SettingsExplorer extends SettingsPanel {
     const place = this.trail.at(-1)
     if (!place?.folder || place.id === branches.scene) return html`<scene-recipe .scene=${this.scene} .settings=${base} .pins=${pins}></scene-recipe>`
     return html`<settings-folders .folder=${place.folder} .settings=${this.settings} .base=${base} .pins=${pins} .tags=${this.tagged.tags.entries}
-      .changes=${this.changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused} .selected=${this.chosen}
+      .changes=${this.changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused} .selected=${this.chosen}
       @choose-folder=${this.visit}></settings-folders>`
   }
   /** What the open row of a single column holds. */
   private body({ id, field, whole }: ExplorerNode) {
     const { settings, base, pins, changes } = this
     if (whole) return html`<div slot=${id}><setting-folder .folder=${whole} .settings=${settings} .base=${base} .pins=${pins}
-      .tags=${this.tagged.tags.entries} .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused} .selected=${this.chosen}></setting-folder></div>`
+      .tags=${this.tagged.tags.entries} .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused} .selected=${this.chosen}></setting-folder></div>`
     if (!field) return nothing
     const inactive = inactiveSetting(base, field)
     return html`<div slot=${id}>

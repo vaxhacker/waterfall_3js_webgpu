@@ -433,6 +433,9 @@ small {
 :host(#wrlds) header h2 { font: italic 700 18px/1.2 "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; letter-spacing: .2px; }
 :host(#wrlds) header small { font: 13px/1.2 "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; color: #d9d6e4; }
 :host(#wrlds.instrument) #content { padding: 0; border-top: 0; overflow: hidden; }
+/* Too short for the whole viewer, so it scrolls. The bar keeps its place, or
+   the viewer could flip between its wide and narrow layouts. */
+@media (height < 640px) { :host(#wrlds.instrument) #content { overflow-y: scroll; } }
 /* The rack runs right up to the frame. On a phone the falls stay above it. */
 :host(#wf2080) {
   --window-width: 640px;

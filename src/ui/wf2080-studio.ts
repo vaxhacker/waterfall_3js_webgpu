@@ -142,7 +142,7 @@ export class Wf2080Studio extends InstrumentPanel {
       if (performance.now() - this.startedAt > 600) {
         // The stored volume, not the one an LFO has it at.
         keepVolume('audioWf2080', (this.base ?? s).audioWf2080)
-        this.tune({ audioWf2080: 0 })
+        this.tune({ audioWf2080: 0, audioMixWf2080Solo: 0 })
       }
       return
     }

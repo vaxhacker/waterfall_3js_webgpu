@@ -12,7 +12,7 @@ import { VisibleMeter } from './visible-meter'
 import { handleMesh } from './world-backdrop'
 import { worldRenderer } from './world-gl'
 import { areaOf, cameraAt, handles, nearestValue, onPicture, poseFor, type Handle, type Pose } from './world-space'
-import { absent, addition, type ModelId, modelKeys, worldChanged, worldText } from './wrlds-settings'
+import { absent, addition, drawnAmount, type ModelId, modelKeys, worldChanged, worldText } from './wrlds-settings'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 const glideTime = 420
@@ -73,7 +73,7 @@ export class WorldView extends LivePicture {
   private get moving() {
     const s = this.live
     return !!this.running && !!s && !still.matches && (
-      (s.vrMill > 0 && s.vrSails !== 0) || (s.vrShips > 0 && s.vrSpeed !== 0) || ((s.vrTemple > 0 || s.vrShapes > 0) && s.vrSpin !== 0))
+      (s.vrMill > 0 && s.vrSails !== 0) || (drawnAmount('ships', s) > 0 && s.vrSpeed !== 0) || ((s.vrTemple > 0 || s.vrShapes > 0) && s.vrSpin !== 0))
   }
   private get box() {
     const [width = 490, height = 288] = this.size.split(' ').map(Number)

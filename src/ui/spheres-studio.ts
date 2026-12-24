@@ -77,13 +77,17 @@ export class SpheresStudio extends SettingsPanel {
     if (face) this.fit.observe(face)
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
-    // The picture reads the moving values itself. Only the strip prints one.
+    // The picture reads the moving values itself. Only the strip prints one,
+    // and the first sphere to arrive takes the empty sleeve's message away.
     const picture = this.renderRoot instanceof ShadowRoot ? this.renderRoot.querySelector<RecordSleeve>('record-sleeve') : undefined
     if (picture && this.live) picture.live = this.live
     const was = changed.get('live')
-    if (this.hasUpdated && changed.size === 1 && was && this.live && was[this.chosen] === this.live[this.chosen]) return false
+    if (this.hasUpdated && changed.size === 1 && was && this.live && was[this.chosen] === this.live[this.chosen] &&
+        this.empty(was) === this.empty(this.live)) return false
     return super.shouldUpdate(changed)
   }
+  /** Neither set nor modulated into the scene. */
+  private empty(live = this.live) { return this.settings.orbCount < .5 && (live?.orbCount ?? 0) < .5 }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     const [width = 640, height = 756] = this.size.split(' ').map(Number)
@@ -191,7 +195,7 @@ export class SpheresStudio extends SettingsPanel {
 
   protected override render() {
     const { settings: s, layout, preview, page } = this, { title, fields } = spherePages[page]!, [across, up] = placeKeys(s)
-    const empty = s.orbCount < .5 && (this.live?.orbCount ?? 0) < .5, moored = s.orbAnchor >= 1
+    const empty = this.empty(), moored = s.orbAnchor >= 1
     return html`<article aria-label="Spheres" ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty}
       style=${`--spine:${layout.spine}px;--side:${layout.side}px;--cell:${layout.cell}px`}
       @focusin=${this.take} @pointerup=${this.take} @tune=${this.take}>

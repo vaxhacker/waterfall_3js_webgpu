@@ -14,6 +14,7 @@ import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
+import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -90,6 +91,7 @@ import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
+import { PoppyBed } from './poppy-bed'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -185,9 +187,9 @@ const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.q
 
 function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
-  const plants = s.foliage && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
+  const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
   const moving = s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
-  if (!plants && !moving) return 0
+  if (!plants && !moving && !(s.poppies && s.poppyNod)) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
 
@@ -347,6 +349,8 @@ export class Renderer {
   private rockSpray?: RockSpray
   private fireMap?: FireMap
   private treeRoots?: TreeRootDraw
+  /** The poppies on the banks, while a scene grows any. */
+  poppies?: PoppyBed
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -376,8 +380,12 @@ export class Renderer {
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
   private treeSun?: GPUBindGroup
+  private poppySun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
+  private readonly windowBank = new BankView(false)
+  /** What a window needs to look at this frame from another place. */
+  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -628,7 +636,9 @@ export class Renderer {
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
       if (hasTreeRoots(s)) p.warm('treeShadow')
+      if (s.poppies > 0) p.warm('poppyShadow')
     }
+    if (s.poppies > 0) p.warm('poppies', shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -755,6 +765,17 @@ export class Renderer {
       { binding: 1, resource: this.shared[0]! },
       { binding: 2, resource: this.shared[1]! },
     ]
+    const bindPost = (buffer: GPUBuffer) => this.device.createBindGroup({
+      layout: p.postFrame,
+      entries: [
+        { binding: 0, resource: { buffer } },
+        ...camera.slice(1),
+        { binding: 3, resource: this.shared[2]! },
+        { binding: 4, resource: this.shared[3]! },
+        { binding: 9, resource: this.view(rt.radiance) },
+        { binding: 10, resource: world ? this.view(world) : galaxy },
+      ],
+    })
     const skyKey: string = reuseSky ? this.bindings!.skyKey : ''
     const skyInputs: GPUBindGroup[] = reuseSky ? this.bindings!.skyInputs :
       levels.map((_, i) =>
@@ -786,16 +807,8 @@ export class Renderer {
       skyInputs,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.
-      post: this.device.createBindGroup({
-        layout: p.postFrame,
-        entries: [
-          ...camera,
-          { binding: 3, resource: this.shared[2]! },
-          { binding: 4, resource: this.shared[3]! },
-          { binding: 9, resource: this.view(rt.radiance) },
-          { binding: 10, resource: world ? this.view(world) : galaxy },
-        ],
-      }),
+      post: bindPost(this.uniforms[0]!),
+      bindPost,
       atlas,
       galaxy,
       destination,
@@ -896,6 +909,12 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
+  /** The poppies once more, for a window, after the frame has been submitted. */
+  paintPoppies(screen: PoppyMonitor, force: boolean) {
+    const { latest, terrain, poppies: bed, p } = this
+    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
+  }
   /** Mangroves, palm roots, wet rock or lava's fire are still catching up with their settings. */
   get growing() {
     return !!(this.treeRoots?.growing || this.wetting || this.kindling)
@@ -940,6 +959,7 @@ export class Renderer {
     this.fireMap?.destroy()
     this.mist?.destroy()
     this.treeRoots?.destroy()
+    this.poppies?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1378,6 +1398,15 @@ export class Renderer {
     this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
+    // Automation can cross zero often, so a mapped bed waits for its return.
+    if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
+    else if (this.poppies && !s.routes.poppies) {
+      this.poppies.destroy()
+      delete this.poppies
+    }
+    // Rocks someone places leave the poppies where they grow.
+    this.poppies?.plant(s, this.land, this.area)
+    const poppies = this.poppies?.stems.length ? this.poppies : undefined
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photographic(s)
@@ -1998,6 +2027,7 @@ export class Renderer {
         s.vineFruit,
         branches?.revision,
         treeRoots?.revision,
+        poppies?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2033,7 +2063,7 @@ export class Renderer {
         s.bearing,
         // windSample only displaces foliage. A crosswind animating the
         // fire and spray can't change the depth of the bare landscape.
-        s.foliage ? s.wind : 0,
+        s.foliage || poppies ? s.wind : 0,
         s.sway,
         s.gust,
         s.gustPeriod,
@@ -2114,6 +2144,12 @@ export class Renderer {
         pass.setBindGroup(0, this.treeSun)
         treeRoots.draw(pass, () => p.treeShadow)
       }
+      if (poppies) {
+        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setPipeline(p.poppyShadow)
+        pass.setBindGroup(0, this.poppySun)
+        poppies.draw(pass, 'all', false, 1)
+      }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
       if (!fixed) this.stones?.draw(pass, p.scanShadow)
@@ -2180,8 +2216,8 @@ export class Renderer {
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
-    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
-      const veiled = !!mistPlan && !mirror
+    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
+      const veiled = !!mistPlan && !mirror && !window
       if (parted && sprayCount) {
         if (veiled) this.mist!.veil(pass, mistPlan)
         pass.setPipeline(variant(veiled ? p.mistRockSplash : p.rockSplash))
@@ -2246,6 +2282,77 @@ export class Renderer {
         pass.draw(6, 8 * 32, 0, 384)
       }
     }
+    const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
+      pass.setPipeline(variant(p.falls('Curtain', rock, reshaped)))
+      pass.setBindGroup(1, behind)
+      pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
+      // Write the river and the main jets to the depth buffer once.
+      // Fine translucent strands test this surface, but must never
+      // carve dark vertical slits through the foam or hide mist.
+      const countPerLayer = single ? 1 : 5
+      const layered = shareOf(s, 'Water') > 0 && photographic(s)
+      // Reuse the central ribbon of the second layer for the back of
+      // the water volume. Draw it with depth writes so either bank can
+      // see a continuous silhouette without another draw or grid.
+      const closed = layered && s.jetBulk > 0
+      // The shader clips the two foam skins of pure metal and syrup.
+      // Do not submit their indices, especially on macro-size meshes.
+      const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
+      const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
+      pass.drawIndexed(m * m * 6, opaque)
+      if (layered) {
+        pass.setPipeline(variant(p.falls('Glisten', rock, reshaped)))
+        pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
+      }
+      if (parted) {
+        pass.setPipeline(variant(p.rockSheet))
+        pass.draw(15 * 10 * 6, this.stones!.any)
+      }
+      if (s.freeze > 0) {
+        pass.setPipeline(variant(p.ice))
+        pass.draw(12 * 18 * 6, single ? 108 : 184)
+      }
+    }
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
+      const projected = this.field.project(s, vp, false)
+      this.field.draw(pass, scanned, s.foliage, projected)
+      if (this.stones?.any) {
+        this.stones.draw(pass, stone())
+        if (parted) this.stones.draw(pass, p.rockWater)
+      }
+      treeRoots?.draw(pass, () => p.prop(treeRootProp))
+      // Stone costs the most. Shade only what the plants and nearer stones leave open.
+      const hidden = this.windowBank.project(this.architecture.bounds, s, vp)
+      pass.setVertexBuffer(0, this.stone)
+      this.drawBanks(pass, this.counts[0]!, density, true, ordinary, hidden)
+      this.drawBanks(pass, count, density, false, ordinary, hidden)
+      pass.setPipeline(p.sky)
+      pass.draw(3)
+      if (flowing || s.freeze > 0 || s.riverEnabled) drawFalls(pass, ordinary, meshSize, bindings.curtain)
+      if (leafEdges) this.field.draw(pass, p.leafEdges, true, projected, 'leaves')
+      pass.setPipeline(p.probePool)
+      pass.setBindGroup(1, waterGroup)
+      pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
+      pass.drawIndexed(grid.n * grid.n * 6)
+      drawSpray(pass, ordinary, false, true)
+    }, print: (cmd, uniform, { color: picture, depth, glow, print }) => {
+      const blank = bindings.galaxy
+      const draw = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
+        const pass = cmd.beginRenderPass({ colorAttachments: [color(target)] })
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, bindings.bindPost(uniform))
+        pass.setBindGroup(1, inputs)
+        pass.draw(3)
+        pass.end()
+      }
+      draw(glow, p.bloom, device.createBindGroup({ layout: p.bright, entries: [
+        { binding: 0, resource: this.view(picture) }, { binding: 1, resource: this.view(depth) },
+        ...[5, 6, 7].map((binding) => ({ binding, resource: blank })),
+      ] }))
+      const [light, far, halo] = [picture, depth, glow].map((image) => this.view(image)) as [GPUTextureView, GPUTextureView, GPUTextureView]
+      draw(print, drawingLooks.some((mode) => mode === s.look) ? p.drawingOutput(print.format) : p.output,
+        this.group(p.finish, [light, far, halo, blank, halo, blank, blank, blank]))
+    } }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
@@ -2265,6 +2372,10 @@ export class Renderer {
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         if (this.stones?.any) this.stones.draw(pass, stone())
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
+        if (poppies) {
+          pass.setPipeline(p.poppies)
+          poppies.draw(pass, 'all', false, 0)
+        }
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
@@ -2344,6 +2455,13 @@ export class Renderer {
         if (parted) this.stones.draw(pass, variant(p.rockWater))
       }
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+      if (poppies) {
+        const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
+        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels * [.6, 1, 1.4][q]!, finest)
+        pass.setPipeline(variant(p.poppies))
+        poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
@@ -2375,35 +2493,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(p.falls('Curtain', rock, reshaped)))
-        pass.setBindGroup(1, i ? bindings.curtain : curtain)
-        pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
-        // Write the river and the main jets to the depth buffer once.
-        // Fine translucent strands test this surface, but must never
-        // carve dark vertical slits through the foam or hide mist.
-        const countPerLayer = single ? 1 : 5
-        const layered = shareOf(s, 'Water') > 0 && photographic(s)
-        // Reuse the central ribbon of the second layer for the back of
-        // the water volume. Draw it with depth writes so either bank can
-        // see a continuous silhouette without another draw or grid.
-        const closed = layered && s.jetBulk > 0
-        // The shader clips the two foam skins of pure metal and syrup.
-        // Do not submit their indices, especially on macro-size meshes.
-        const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
-        const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
-        pass.drawIndexed(m * m * 6, opaque)
-        if (layered) {
-          pass.setPipeline(variant(p.falls('Glisten', rock, reshaped)))
-          pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
-        }
-        if (parted) {
-          pass.setPipeline(variant(p.rockSheet))
-          pass.draw(15 * 10 * 6, this.stones!.any)
-        }
-        if (s.freeze > 0) {
-          pass.setPipeline(variant(p.ice))
-          pass.draw(12 * 18 * 6, single ? 108 : 184)
-        }
+        drawFalls(pass, variant, m, i ? bindings.curtain : curtain)
         if (i) drawSpray(pass, variant, true)
       }
       // Composite fractional coverage over the actual cascade and sky.
