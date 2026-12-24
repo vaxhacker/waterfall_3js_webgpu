@@ -104,6 +104,6 @@ test('every string has strong colors, and the light on the ground is theirs', ()
     assert.ok(row.slice(4, 7).every((value) => value > 0), name)
   }
   const dark = { ...base, xmasLights: 0 }
-  assert.ok(treeLampUniforms(dark, [treeOf(dark)], 0).every((value) => value === 0))
+  assert.deepEqual(treeLampUniforms(dark, [treeOf(dark)], 0).slice(4, 7), [0, 0, 0], 'a dark tree gives no light')
   assert.equal(lampsOf(treeOf(dark), dark).length, 0)
 })

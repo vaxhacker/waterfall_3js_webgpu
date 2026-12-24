@@ -24,6 +24,7 @@ button {
 button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 12%, transparent); }
 face-picker { flex: 1; --option-mark: none; }
 face-picker::part(trigger) {
+  justify-content: var(--pill-align, space-between);
   min-height: var(--pill-height, 34px);
   padding: 0 6px;
   border: 0;
@@ -31,6 +32,6 @@ face-picker::part(trigger) {
   color: var(--pill-ink, #2a1f17);
   background: none;
   box-shadow: none;
-  font: 600 var(--pill-size, 13px)/1.2 var(--desk-font, system-ui);
+  font: var(--pill-font, 600 var(--pill-size, 13px)/1.2 var(--desk-font, system-ui));
 }
 @media (forced-colors: active) { :host { outline: 1px solid ButtonBorder; } }

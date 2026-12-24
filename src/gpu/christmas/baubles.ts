@@ -1,37 +1,212 @@
 import type { XmasTheme } from '../../sim/christmas'
-import type { XmasPart } from './parts'
-import { hooks, type ChristmasTree, type Hook } from './shape'
+import type { Settings } from '../../sim/settings'
+import type { Mesh, XmasPart } from './parts'
+import { dice, hooks, type ChristmasTree, type Hook, type Point3 } from './shape'
 import shader from './baubles.wgsl'
 
 export type Color = readonly [number, number, number]
 /** The colors of a theme in linear light: the first is the most common. Garlands,
  * ribbons and wrapping paper take theirs from here too. */
 export const themeColors: Readonly<Record<XmasTheme, readonly [Color, Color, Color, Color]>> = {
-  'Red and gold': [[.55, .012, .015], [.83, .5, .13], [.3, .008, .02], [.9, .82, .66]],
-  'Silver and blue': [[.72, .76, .82], [.02, .09, .42], [.2, .45, .75], [.93, .95, .97]],
-  Nordic: [[.6, .02, .02], [.92, .9, .86], [.62, .42, .2], [.25, .28, .26]],
-  Jewels: [[.02, .3, .13], [.28, .02, .35], [.02, .12, .5], [.85, .48, .1]],
-  Candy: [[.95, .22, .42], [.3, .8, .75], [.95, .92, .9], [.98, .62, .2]],
-  Woodland: [[.45, .16, .05], [.2, .25, .09], [.8, .62, .38], [.35, .04, .03]],
+  'Red and gold': [[.72, .008, .014], [1, .69, .3], [.3, .003, .02], [.97, .86, .68]],
+  'Silver and blue': [[.84, .88, .94], [.03, .13, .74], [.3, .62, .95], [.95, .97, 1]],
+  Nordic: [[.7, .012, .012], [.95, .92, .86], [.86, .56, .25], [.34, .52, .36]],
+  Jewels: [[.012, .48, .17], [.46, .03, .6], [.02, .16, .85], [1, .56, .14]],
+  Candy: [[1, .26, .48], [.36, .95, .78], [.97, .94, .91], [1, .6, .27]],
+  Woodland: [[.82, .32, .09], [.42, .5, .13], [.9, .76, .54], [.52, .035, .025]],
+}
+
+/** In the order of the XMAS_ numbers in baubles.wgsl, with the length from the loop
+ * down and the width to either side, in sizes. */
+const figures = {
+  cane: [2.05, .55], bell: [1.6, .88], star: [1.85, 1], rods: [2.05, 1], icicle: [2.4, .22], cone: [2.05, .6],
+  heart: [1.95, .96], cookie: [2, .9], acorn: [1.72, .68], mushroom: [1.72, .86], sweet: [1, 1.08],
+} as const satisfies Record<string, readonly [length: number, wide: number]>
+type FigureName = keyof typeof figures
+const figureNames = Object.keys(figures) as FigureName[]
+/** What a figure is made of: the numbers that xmasFigureFS knows. */
+const metal = 0, lacquer = 1, wood = 2, felt = 3
+/** `tips`: points of a star, or 1 for a snowflake of rods. */
+interface Figure { name: FigureName; paint: Color; accent: Color; made: number; tips?: number }
+
+const gold: Color = [1, .7, .32], silver: Color = [.82, .86, .92], white: Color = [.88, .87, .84], twine: Color = [.4, .27, .13], dough: Color = [.5, .21, .065]
+/** The small ornaments of a theme, and the metal of its caps and hooks. */
+const dressed: Readonly<Record<XmasTheme, { cap: Color; figures: readonly Figure[] }>> = {
+  'Red and gold': { cap: gold, figures: [
+    { name: 'cane', paint: white, accent: [.62, .008, .012], made: lacquer },
+    { name: 'star', paint: gold, accent: gold, made: metal, tips: 5 },
+    { name: 'bell', paint: gold, accent: [.6, .01, .012], made: metal },
+    { name: 'cookie', paint: dough, accent: white, made: felt },
+    { name: 'icicle', paint: [1, .95, .86], accent: gold, made: lacquer },
+  ] },
+  'Silver and blue': { cap: silver, figures: [
+    { name: 'icicle', paint: [.9, .97, 1], accent: silver, made: lacquer },
+    { name: 'rods', paint: [.8, .88, 1], accent: silver, made: lacquer, tips: 1 },
+    { name: 'star', paint: silver, accent: silver, made: metal, tips: 8 },
+    { name: 'bell', paint: silver, accent: [.03, .1, .5], made: metal },
+  ] },
+  Nordic: { cap: twine, figures: [
+    { name: 'rods', paint: [.86, .5, .16], accent: [.55, .01, .01], made: wood },
+    { name: 'heart', paint: [.55, .012, .012], accent: white, made: felt },
+    { name: 'star', paint: [.66, .36, .13], accent: twine, made: wood, tips: 5 },
+    { name: 'rods', paint: [.92, .62, .28], accent: [.55, .01, .01], made: wood },
+    { name: 'heart', paint: [.64, .35, .13], accent: [.8, .74, .62], made: wood },
+    { name: 'cone', paint: [.26, .13, .06], accent: [.72, .66, .56], made: wood },
+  ] },
+  Jewels: { cap: gold, figures: [
+    { name: 'star', paint: gold, accent: gold, made: metal, tips: 8 },
+    { name: 'icicle', paint: [1, .93, .82], accent: gold, made: lacquer },
+    { name: 'bell', paint: gold, accent: [.3, .02, .42], made: metal },
+    { name: 'cone', paint: gold, accent: [1, .85, .5], made: metal },
+    { name: 'mushroom', paint: [.6, .006, .02], accent: [.9, .82, .66], made: lacquer },
+  ] },
+  Candy: { cap: silver, figures: [
+    { name: 'cane', paint: white, accent: [.7, .01, .03], made: lacquer },
+    { name: 'sweet', paint: [.95, .2, .4], accent: white, made: lacquer },
+    { name: 'cookie', paint: dough, accent: white, made: felt },
+    { name: 'cane', paint: white, accent: [.05, .5, .4], made: lacquer },
+    { name: 'sweet', paint: [.14, .68, .58], accent: white, made: lacquer },
+    { name: 'heart', paint: [.95, .16, .36], accent: white, made: lacquer },
+  ] },
+  Woodland: { cap: twine, figures: [
+    { name: 'cone', paint: [.25, .12, .05], accent: [.66, .55, .4], made: wood },
+    { name: 'acorn', paint: [.5, .24, .07], accent: [.2, .1, .04], made: lacquer },
+    { name: 'mushroom', paint: [.6, .012, .012], accent: [.85, .78, .64], made: lacquer },
+    { name: 'cone', paint: [.3, .15, .06], accent: [.8, .74, .64], made: wood },
+    { name: 'rods', paint: [.76, .44, .16], accent: twine, made: wood },
+    { name: 'acorn', paint: [.42, .17, .05], accent: [.24, .13, .06], made: lacquer },
+  ] },
+}
+/** Glass bodies in the order of xmasGlassSkin: from the middle to the cap, and down to the end, in sizes. */
+const bodies = [[1, 1], [1.33, 1.1], [.84, 1.64], [1, 1]] as const
+
+/** One thing that hangs on a tree. */
+export interface Ornament {
+  figure?: Figure
+  /** Place in `bodies` or in `figures`. */
+  kind: number
+  /** The hook on the twig, in tree space. */
+  at: Point3
+  /** Radius of a glass body, or half the length of a figure, in meters. */
+  size: number
+  /** Meters straight below the hook: the cap or the loop, and the lowest point. */
+  neck: number
+  low: number
+  /** Meters to either side. */
+  wide: number
+  paint: Color
+  accent: Color
+  finish: number
+  pattern: number
+  /** Bearing of its front. */
+  face: number
+  /** Sky and lamps that reach it. */
+  open: number
+  seed: number
+}
+
+const tinted = (color: Color, roll: () => number): Color => {
+  const light = .86 + .26 * roll(), warm = 1 + .1 * (roll() - .5)
+  return [Math.min(1, color[0] * light * warm), Math.min(1, color[1] * light), Math.min(1, color[2] * light / warm)]
+}
+/** What a hook carries before its kind is known: large and deep ones below, small ones above and at the tips. */
+function room({ at, bough, room, out, dice: own }: Hook, tree: ChristmasTree) {
+  const depth = 1 - Math.min(1, Math.hypot(at[0], at[2]) / Math.max(.05, bough.length)), roll = dice(own)
+  return { roll, at, room, open: Math.max(.3, 1 - 1.3 * depth), face: Math.atan2(out[2], out[0]) + 1.1 * (roll() - .5), size: (.026 + .0095 * tree.height) * (1.22 - .62 * bough.tier) * (.82 + .36 * roll()) * (1 + .5 * depth) }
+}
+
+function glass(hook: Hook, i: number, tree: ChristmasTree, s: Settings): Ornament {
+  const { roll, at, room: free, open, face, size: grown } = room(hook, tree), colors = themeColors[s.xmasTheme], color = [0, 1, 0, 2, 1, 3][i % 6]!
+  const statement = i % 7 === 3 && hook.bough.tier < .6, form = roll(), kind = statement ? (form < .6 ? 3 : 2) : form < .78 ? 0 : form < .92 ? 1 : 2
+  const [top, bottom] = bodies[kind]!, size = Math.min(grown * (statement ? 1.2 : 1), .46 * free) * s.xmasBaubleSize * (kind === 1 ? .82 : kind === 2 ? .86 : 1)
+  // Mirror glass, satin and glitter by the shine that is asked for.
+  const dull = (i * .618034 + .31) % 1 >= s.xmasShine, glitter = roll() < .4, neck = .014 + .32 * size
+  return {
+    kind, at, size, neck, low: neck + (top + bottom) * size, wide: size * (kind === 1 ? .97 : 1), open, face, seed: hook.dice,
+    paint: tinted(colors[color]!, roll), accent: colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * roll() : .12 * roll() * (1 - s.xmasShine),
+    pattern: kind === 3 ? 0 : statement || roll() < .42 ? 1 + Math.floor(5 * roll()) : 0,
+  }
+}
+function figure(hook: Hook, i: number, tree: ChristmasTree, s: Settings): Ornament {
+  const { roll, at, room: free, open, face, size: grown } = room(hook, tree), all = dressed[s.xmasTheme].figures, one = all[i % all.length]!, [length, wide] = figures[one.name]
+  // A cane hangs by its crook, all others by a hook of their own.
+  const size = Math.min(grown * 1.12, .56 * free) * (one.name === 'sweet' ? .8 : 1), neck = one.name === 'cane' ? 0 : .014 + .3 * size
+  return {
+    figure: one, kind: figureNames.indexOf(one.name), at, size, neck, low: neck + length * size, wide: wide * size, open, face, seed: hook.dice,
+    paint: tinted(one.paint, roll), accent: one.accent, finish: one.made, pattern: one.tips ?? 0,
+  }
+}
+
+/** Hang everything on a tree. Nothing touches the trunk, the ground or its neighbor
+ * while there is room: a hook without it is left for later, for a smaller piece. */
+export function dress(tree: ChristmasTree, s: Settings): Ornament[] {
+  const hung: Ornament[] = []
+  const fits = ({ at: [x, y, z], low, wide, neck }: Ornament) => y - low > tree.ground(x, z) + .02 &&
+    Math.hypot(x, z) - wide > tree.trunk * (1 - .9 * (y - low) / tree.height) + .01 && y - neck < tree.height
+  const free = (one: Ornament) => hung.every((other) => {
+    const y = (one.at[1] - .5 * (one.neck + one.low)) - (other.at[1] - .5 * (other.neck + other.low)), wide = one.wide + other.wide
+    return Math.hypot(one.at[0] - other.at[0], one.at[2] - other.at[2]) > wide || Math.abs(y) > .5 * (one.low - one.neck + other.low - other.neck)
+  })
+  for (const [make, seed, setting] of [[glass, .11, s.xmasBaubles], [figure, .37, s.xmasFigures]] as const) {
+    const most = Math.round(setting), later: Ornament[] = []
+    let count = 0
+    if (!most) continue
+    for (const hook of hooks(tree, seed, Math.ceil(1.5 * most) + 12)) {
+      if (count === most) break
+      const one = make(hook, count, tree, s)
+      if (!fits(one)) continue
+      if (!free(one)) { later.push(one); continue }
+      hung.push(one)
+      count++
+    }
+    for (const one of later.slice(0, most - count)) hung.push({ ...one, size: .7 * one.size, neck: .7 * one.neck, low: .7 * one.low, wide: .7 * one.wide })
+  }
+  return hung
+}
+
+/** Meshes by how many pixels a size covers. */
+const round = (pixels: number) => pixels < 7 ? 10 : pixels < 18 ? 16 : pixels < 60 ? 28 : pixels < 160 ? 48 : 72
+function figureMesh({ figure: one }: Ornament, pixels: number): { mesh: Mesh; columns: number; part: number } {
+  const { name, tips = 0 } = one!, near = pixels > 40, grid = (columns: number, rows: number, part = tips) => ({ mesh: { grid: [columns, rows] as const }, columns, part })
+  if (name === 'cane') return grid(near ? 12 : 6, 26)
+  if (name === 'star') return grid(2 * tips, 2)
+  if (name === 'rods') return grid(4, 4 * (tips ? pixels > 14 ? 27 : 15 : pixels > 14 ? 12 : 8) - 1)
+  if (name === 'icicle') return grid(near ? 18 : 8, 22)
+  if (name === 'cone') { const scales = pixels > 90 ? 90 : pixels > 14 ? 60 : 34; return { mesh: { quads: 2 * scales }, columns: 0, part: scales } }
+  if (name === 'heart' || name === 'cookie') return grid(near ? 56 : 28, 7)
+  return grid(near ? 28 : 12, { bell: 18, acorn: 14, mushroom: 14, sweet: 11 }[name])
 }
 
 export const baubles: XmasPart = {
   shader,
-  passes: { glass: { vertex: 'xmasGlassVS', fragment: 'xmasGlassFS', sun: 'xmasGlassSun', rows: 3 } },
+  passes: {
+    glass: { vertex: 'xmasGlassVS', fragment: 'xmasGlassFS', sun: 'xmasGlassSun', rows: 5 },
+    figure: { vertex: 'xmasFigureVS', fragment: 'xmasFigureFS', sun: 'xmasFigureSun', rows: 5 },
+    clear: { vertex: 'xmasFigureVS', fragment: 'xmasClearFS', rows: 5, blend: 'over' },
+    hook: { vertex: 'xmasHookVS', fragment: 'xmasHookFS', sun: 'xmasHookSun', rows: 5 },
+  },
   grows: ['xmasBaubles', 'xmasBaubleSize', 'xmasFigures', 'xmasShine', 'xmasTheme'],
+  // Lamps in reflections: the share of their places that are taken, and the light of all.
+  look: ({ xmasLights }) => [Math.min(.9, .6 * Math.sqrt(xmasLights / 380)), Math.min(1, Math.sqrt(xmasLights / 380)), 0, 0],
   create() {
-    let grown = new Map<ChristmasTree, { hook: Hook; size: number; color: Color; rough: number }[]>()
+    let grown = new Map<ChristmasTree, { hung: Ornament[]; cap: Color }>()
     return {
-      grow(trees, s) {
-        grown = new Map(trees.map((tree) => [tree, hooks(tree, .11, Math.round(s.xmasBaubles)).map((hook, i) => ({
-          hook, size: (.022 + .008 * tree.height) * s.xmasBaubleSize * (.7 + .5 * hook.dice) * (1.15 - .5 * hook.bough.tier),
-          color: themeColors[s.xmasTheme][[0, 1, 0, 2, 1, 3][i % 6]!]!, rough: (i * .618) % 1 < s.xmasShine ? .05 : .42,
-        }))]))
-      },
+      grow(trees, s) { grown = new Map(trees.map((tree) => [tree, { hung: dress(tree, s), cap: dressed[s.xmasTheme].cap }])) },
       aim(tree, at, { view, pixels }, draw) {
-        for (const { hook, size, color, rough } of grown.get(tree) ?? []) {
-          const fine = view === 'sun' || pixels * size < 9 ? 10 : pixels * size < 40 ? 20 : 40
-          draw('glass', { grid: [fine, fine / 2] }, [hook.at[0], hook.at[1] - 1.35 * size, hook.at[2], size, ...color, at, rough, hook.dice, fine, 0])
+        const { hung, cap } = grown.get(tree)!, twig = .012 * tree.height ** .5
+        for (const one of hung) {
+          const seen = view === 'sun' ? Math.min(20, pixels * one.size) : pixels * one.size, place = [...one.at, one.size] as const
+          if (one.figure) {
+            const { mesh, columns, part } = figureMesh(one, seen)
+            draw(one.figure.name === 'icicle' ? 'clear' : 'figure', mesh, [...place, ...one.paint, at, ...one.accent, one.finish, one.kind, one.seed, one.face, one.neck, columns, one.open, part, 0])
+          } else {
+            const fine = round(seen)
+            draw('glass', { grid: [fine, fine / 2] }, [...place, ...one.paint, at, ...one.accent, one.finish, one.kind, one.seed, one.face, one.neck + bodies[one.kind]![0] * one.size, fine, one.open, one.pattern, 0])
+          }
+          // Far away the wire is finer than a pixel, and then the cap too.
+          if (seen < 6 || !one.neck || (one.figure && seen < 12)) continue
+          const columns = seen > 40 ? 12 : 6
+          draw('hook', { grid: [columns, seen < 12 ? 4 : 27] }, [...place, ...cap, at, 0, 0, 0, 0, +!one.figure, one.seed, one.face, one.neck, columns, one.open, 0, twig])
         }
       },
     }

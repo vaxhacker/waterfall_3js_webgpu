@@ -657,7 +657,7 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   var sum=vec3f(0.);
   for(var i=0u;i<7u;i++){
     let foot=g.treeLamps[2u*i];
-    if(foot.w<=0.){continue;}
+    if(foot.w<=0.){break;}
     let lamp=g.treeLamps[2u*i+1u];
     let d=warp(vec3f(foot.x,clamp(p.y+.8*lamp.w,foot.y,foot.y+foot.w),foot.z))-p;
     let far=length(d);
@@ -673,7 +673,7 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   return sum;
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
-  if(g.treeLamps[0].w+g.treeLamps[2].w+g.treeLamps[4].w+g.treeLamps[6].w+g.treeLamps[8].w+g.treeLamps[10].w+g.treeLamps[12].w<=0.){return hearthLight(p,n,view,albedo,rough);}
+  if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return hearthLight(p,n,view,albedo,rough);}
   return hearthLight(p,n,view,albedo,rough)+treeLight(p,n,view,albedo,rough);
 }
 fn hearthLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
