@@ -142,7 +142,7 @@ const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
 /** The shaders' own formulas as functions here, so that the tests read the numbers the GPU gets. */
-const wgsl = async (file) => (await readFile(`src/gpu/${file}.wgsl`, 'utf8')).replace(/\/\/[^\n]*/g, '')
+const wgsl = async (file) => (await readFile(file, 'utf8')).replace(/\/\/[^\n]*/g, '')
 const builtin = {
   select: (no, yes, when) => (when ? yes : no), mix: (a, b, u) => a + (b - a) * u, fract: (x) => x - Math.floor(x),
   length: (v) => Math.hypot(...v), vec2f: (...v) => v, sat: (x) => Math.min(1, Math.max(0, x)), sqrt: Math.sqrt, min: Math.min, max: Math.max, abs: Math.abs, openWater: () => 1,
@@ -176,7 +176,7 @@ const stage = (patch) => {
   return { sim, s, data, g: () => vectors(data()), end: () => { renderer.destroy(); maps.destroy(); output.destroy() } }
 }
 const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`)
-const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
+const globalsText = (await wgsl('src/gpu/common.wgsl')).split('struct Globals {')[1].split('}')[0]
 const slowly = { realHeight: 4 * LIP, realPace: 1 }
 
 test('tall falls take their time only when asked to', () => {
@@ -225,7 +225,13 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
 })
 
 test('slower water is as thick, lands as hard and keeps its folds, and the splash keeps its time', async () => {
-  const [common, plunge, nappe, falls, rock] = await Promise.all(['common', 'plunge', 'nappe', 'falls', 'rock-spray'].map(wgsl))
+  const [common, plunge, nappe, falls, rock] = await Promise.all([
+    'src/gpu/common.wgsl',
+    'src/gpu/plunge.wgsl',
+    'src/gpu/nappe.wgsl',
+    'src/gpu/falls.wgsl',
+    'src/gpu/rock-spray.wgsl',
+  ].map(wgsl))
   const power = shaderFunction(plunge, 'plungePower'), fold = shaderFunction(common, 'foldClock')
   const speed = shaderLine(nappe, nappe.match(/fn (\w+)\([^)]*\)[^{]*\{[^}]*let speed=length/)[1], 'speed')
   const incoming = shaderLine(falls, 'waterSpray', 'incoming')
@@ -263,7 +269,10 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
 })
 
 test('the river ripples and the flames of lava keep pace with slower falls', async () => {
-  const [falls, lava] = await Promise.all(['falls', 'lava-fire'].map(wgsl))
+  const [falls, lava] = await Promise.all([
+    'src/gpu/falls.wgsl',
+    'src/gpu/lava-fire.wgsl',
+  ].map(wgsl))
   const travel = shaderFunction(falls, 'riverTravel'), flame = shaderLine(lava, 'fallsVent', 't')
   const [plain, slow] = [stage({ fallDirection: 1, realHeight: 4 * LIP }), stage({ fallDirection: 1, ...slowly })]
   try {
@@ -283,7 +292,10 @@ test('the river ripples and the flames of lava keep pace with slower falls', asy
 })
 
 test('moving the height or the time never jumps, and water never climbs back', async () => {
-  const [common, falls] = await Promise.all(['common', 'falls'].map(wgsl))
+  const [common, falls] = await Promise.all([
+    'src/gpu/common.wgsl',
+    'src/gpu/falls.wgsl',
+  ].map(wgsl))
   const clock = shaderLine(falls, 'sheetPoint', 'clock'), fold = shaderFunction(common, 'foldClock')
   const { sim, s, g, end } = stage({ realHeight: 500 })
   const places = [0, .5, 1]

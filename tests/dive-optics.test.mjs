@@ -77,7 +77,7 @@ test('Air reuses the sprite pass only underwater with nonzero density, even when
 })
 
 async function pureShader(file, name) {
-  const text = await readFile(new URL('../src/gpu/' + file, import.meta.url), 'utf8')
+  const text = await readFile(file, 'utf8')
   const start = text.indexOf('fn ' + name + '(')
   const end = text.indexOf('\n}', start)
   assert.ok(start >= 0 && end > start)
@@ -96,8 +96,8 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
   try {
     device.pushErrorScope('validation')
     const code = `
-      ${await pureShader('dive-surface.wgsl', 'internalInterface')}
-      ${await pureShader('dive-optics.wgsl', 'waterPath')}
+      ${await pureShader('src/gpu/dive-surface.wgsl', 'internalInterface')}
+      ${await pureShader('src/gpu/dive-optics.wgsl', 'waterPath')}
       @group(0) @binding(0) var<storage, read_write> out:array<vec4f>;
       @compute @workgroup_size(64)
       fn test(@builtin(global_invocation_id) id:vec3u){
@@ -169,7 +169,7 @@ if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool onl
       var<private> g:Frame;
       fn poolStage()->f32{return 1.4;}
       fn isleWater(p:vec2f)->f32{return 1.6;}
-      ${await pureShader('scene.wgsl', 'poolBehind')}
+      ${await pureShader('src/gpu/scene.wgsl', 'poolBehind')}
       @group(0) @binding(0) var<storage, read_write> out:array<vec4f>;
       @compute @workgroup_size(1)
       fn test(@builtin(global_invocation_id) id:vec3u){
