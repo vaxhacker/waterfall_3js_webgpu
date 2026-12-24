@@ -137,8 +137,7 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
     o.side=face;
     o.uv=vec3f(side,end,2.);
     o.open=mix(v.light.y,v.light.z,end)*.6;
-    // Too thin for a pixel, only some of it is left among the needles.
-    o.there=(hand==0.||sides.y>.05)&&fract(57.*v.light.x+.37*f32(quad))<3.*o.young;
+    o.there=hand==0.||sides.y>.05;
     return o;
   }
   let k=f32(quad-wood);
