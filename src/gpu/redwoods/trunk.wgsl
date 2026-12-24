@@ -59,9 +59,9 @@ fn redWraps(t:RedTree,bearing:f32,height:f32)->array<RedWrap,2>{
   for(var i=0u;i<3u;i++){
     let b=redBurl(t,bearing,height,i);
     if(b.near<.01){continue;}
-    let c=cos(1.9*b.near);
-    let s=sin(1.9*b.near)*select(-1.,1.,i==1u);
-    let to=vec2f(c*b.off.x-s*b.off.y,s*b.off.x+c*b.off.y)*(1.-.30*b.near);
+    let c=cos(.7*b.near);
+    let s=sin(.7*b.near)*select(-1.,1.,i==1u);
+    let to=vec2f(c*b.off.x-s*b.off.y,s*b.off.x+c*b.off.y)*(1.-.15*b.near);
     a+=(to.x-b.off.x)/t.foot.w;
     h+=to.y-b.off.y;
   }
@@ -216,15 +216,15 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let blotch=redPatch(t,a,h,.9);
   let broad=redPatch(t,a,h,.23);
   let sequoia=redSequoia();
-  let gray=mix(vec3f(.330,.278,.236),vec3f(.390,.270,.190),sequoia);
-  let brown=mix(vec3f(.255,.168,.115),vec3f(.385,.205,.115),sequoia);
-  let cinnamon=mix(vec3f(.400,.178,.080),vec3f(.440,.180,.075),sequoia);
+  let gray=mix(vec3f(.255,.213,.180),vec3f(.290,.180,.118),sequoia);
+  let brown=mix(vec3f(.200,.125,.082),vec3f(.300,.145,.072),sequoia);
+  let cinnamon=mix(vec3f(.345,.140,.058),vec3f(.370,.140,.050),sequoia);
   let fresh=saturate(one*read[0].fresh+two*read[1].fresh+1.1*(red.bark.y-.6)+.34*(blotch-.5)+.42*(broad-.5)+.10*(grain-.5)+.16*sequoia);
   var paint=mix(mix(gray,brown,smoothstep(.12,.50,fresh)),cinnamon,smoothstep(.45,.95,fresh));
   // Between the fibres it is dark, and so are the torn edges of the straps.
   paint*=mix(1.,.34+1.32*grain,.35+.65*seen)*(1.-.42*saturate(1.3*abs(slope.x)-.15));
   // Old furrows hold dust, soot and shade.
-  paint*=mix(vec3f(.30,.22,.19),vec3f(1.),smoothstep(-.30,.02,hollow*strong));
+  paint*=mix(vec3f(.24,.17,.14),vec3f(1.),smoothstep(-.22,.05,hollow*strong));
 
   // Moss keeps to the side of the falls and climbs from the ground. Lichen has
   // the dry ridges.
@@ -232,13 +232,13 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let low=exp(-max(0.,q.above)/(1.5*t.foot.w));
   let damp=redDamp(q.p,q.n,q.above,1.1*t.foot.w);
   let shaded=saturate(.55-.6*dot(q.n,g.sun.xyz));
-  let amount=red.bark.z*mix(.55,1.15,low)*mix(1.,.45,sequoia);
+  let amount=red.bark.z*mix(.12,.75,low)*mix(1.,.45,sequoia);
   var moss=0.;
   var thin=0.;
   if(amount*damp>.02){
-    let skin=mossSkin(FEATHER,q.p,q.n,saturate(.15+.75*damp*mix(.5,1.,low)-.35*hollow),shaded,min(1.,amount),1.,redSeed(t),pixel);
-    moss=skin.cover;
-    paint=mix(paint,skin.color,moss);
+    let skin=mossSkin(FEATHER,q.p,q.n,saturate(.15+.75*damp*mix(.5,1.,low)-.35*hollow),shaded,min(1.,amount),.5,redSeed(t),pixel);
+    moss=.92*smoothstep(.15,.75,skin.cover);
+    paint=mix(paint,max(skin.color,vec3f(.024,.036,.009)),moss);
     n=normalize(mix(n,skin.normal,.8*moss));
     thin=.3*moss;
   }
@@ -260,7 +260,7 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let toward=vec3f(dot(g.sun.xyz,q.around),dot(g.sun.xyz,q.up),dot(g.sun.xyz,q.n));
   let furrow=mix(redFurrowSun(main,read[k].height,toward,relief,around,dx[k],dy[k]),1.,.6*moss);
   let open=mix(1.,mix(.06,1.,smoothstep(-.34,.10,hollow))*mix(.35,1.,smoothstep(.0,.55,height)),strong);
-  return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(open,.5*hair),max(furrow,.5*hair),thin);
+  return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(mix(open,.75,.8*moss),.5*hair),max(furrow,.5*hair),thin);
 }
 @fragment fn redTrunkFS(v:RedWood)->ZonePixel{
   let t=red.trees[v.tree];
@@ -306,17 +306,21 @@ struct RedLooseOut {
   let smooth_=edge<.05+.05*c5;
   let rough=(bark<.60)||(edge>.14);
   if(select(rough,smooth_,fibre>.5)){return gone;}
-  let real=mix(mix(.007,.020,c3*c3),mix(.0006,.0013,c3),fibre);
+  // Where moss lies thick it covers them.
+  let above=redUp(t,a,h);
+  let moss=red.bark.z*exp(-max(0.,above)/(1.5*t.foot.w))*redDamp(s.p,s.n,above,1.1*t.foot.w);
+  if(moss>.10+.22*c4){return gone;}
+  let real=mix(mix(.009,.032,c3*c3),mix(.0006,.0013,c3),fibre);
   // Thinner than a pixel, fewer are left and those are drawn a pixel wide.
   if(real<pixel*(.25+.75*c5)){return gone;}
-  let wide=max(real,pixel);
-  let long=mix(mix(.05,.17,c4),mix(.02,.085,c4*c4),fibre);
+  let wide=max(real,1.5*pixel);
+  let long=mix(mix(.08,.27,c4),mix(.02,.085,c4*c4),fibre);
   let u=(f32(step_)+f32(corner==2u||corner==3u))/3.;
   let x=select(-.5,.5,corner==1u||corner==2u);
   let up=select(-1.,1.,c5*7.%1.>.42);
   let slant=(hash(dice+91.)-.5)*mix(.35,1.9,fibre);
   let dir=normalize(s.up*up+s.around*slant);
-  let lift=long*mix(mix(.05,.42,c2*c2),mix(.15,.9,c1),fibre);
+  let lift=long*mix(mix(.02,.22,c2*c2),mix(.15,.9,c1),fibre);
   let curl=long*(hash(dice+53.)-.5)*mix(.15,1.4,fibre);
   let m=redFrame(t);
   let out=m[0]*cos(a)+m[2]*sin(a);
@@ -332,16 +336,17 @@ struct RedLooseOut {
   let p=warp(middle+across*x*wide*taper);
   var n=normalize(cross(across,along));
   if(dot(n,toward)<0.){n=-n;}
-  let fresh=saturate(.45+.6*(hash(dice+77.)-.3)+1.1*(red.bark.y-.6)-.25*(1.-fibre));
-  let moss=red.bark.z*redDamp(s.p,s.n,redUp(t,a,h),1.1*t.foot.w);
-  return RedLooseOut(clip(p),p,normalize(mix(n,s.n,.35)),vec3f(x*wide+dice,u*long,u),vec4f(fresh,.75+.5*c4,moss,fibre));
+  // A strip has the colour of the bark it hangs on, a fibre is fresh wood.
+  let here=textureSampleLevel(redBark,redSampler,redWraps(t,a,h)[0].uv,0,3.).w;
+  let fresh=saturate(mix(here,.75,fibre)+.2*(hash(dice+77.)-.5)+1.1*(red.bark.y-.6));
+  return RedLooseOut(clip(p),p,normalize(mix(n,s.n,.35)),vec3f(x*wide+dice,u*long,u),vec4f(fresh,.70+.4*c4,moss,fibre));
 }
 @fragment fn redLooseFS(v:RedLooseOut)->ZonePixel{
   let fine=textureSample(redBark,redSampler,v.uv.xy/RED_FIBER,1);
   // The end of a strip frays into its fibres.
   if(v.look.w<.5&&fine.x<.75*smoothstep(.55,1.,v.uv.z)-.02){discard;}
   let sequoia=redSequoia();
-  var paint=mix(mix(vec3f(.245,.205,.172),vec3f(.300,.215,.155),sequoia),mix(vec3f(.360,.150,.058),vec3f(.420,.170,.065),sequoia),v.look.x);
+  var paint=mix(mix(vec3f(.255,.213,.180),vec3f(.290,.180,.118),sequoia),mix(vec3f(.345,.140,.058),vec3f(.370,.140,.050),sequoia),v.look.x);
   paint*=v.look.y*mix(.62+.7*fine.x,1.,v.look.w);
   paint=mix(paint,vec3f(.075,.105,.022),smoothstep(.62,.95,v.look.z)*(1.-.4*v.look.w));
   let n=normalize(v.n);

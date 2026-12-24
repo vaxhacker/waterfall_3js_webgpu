@@ -47,9 +47,9 @@ fn bakeStrapBark(at:vec2f)->vec2f{
   // Metres from the middle of the furrow. Its edges follow the torn straps.
   let torn=.55*(bakeNoise(uv,vec2i(56,26),64u)-.5)+.45*(bakeNoise(uv,vec2i(150,34),65u)-.5);
   let far=bakeRidge(broad)*.5*BAKE_TILE.x/count+mix(.022,.016,SEQUOIA)*torn;
-  let sure=smoothstep(.02,.24,broad.y); // where two ridges join there is no furrow
-  let gape=bakeNoise(uv,vec2i(9,4),66u);
-  let gap=mix(-.008,mix(.024,.034,SEQUOIA),smoothstep(.10,.85,gape));
+  let sure=smoothstep(.01,.14,broad.y); // where two ridges join there is no furrow
+  let gape=bakeNoise(uv,vec2i(9,3),66u);
+  let gap=mix(mix(.003,.006,SEQUOIA),mix(.026,.044,SEQUOIA),smoothstep(.05,.80,gape));
   let steep=mix(.026,.075,SEQUOIA)*(.6+.9*bakeNoise(uv,vec2i(14,12),67u));
   let wall=mix(1.,smoothstep(gap,gap+steep,far),sure);
   let deep=mix(.42,1.,smoothstep(.15,.75,bakeNoise(uv,vec2i(6,4),68u)));
@@ -74,7 +74,7 @@ fn bakeStrapBark(at:vec2f)->vec2f{
   // What stands out longest is gray. Where a strap came away, the wood is fresh.
   let bare=1.-smoothstep(.22,.62,straps);
   let patches=bakeNoise(uv,vec2i(7,2),72u);
-  var fresh=.12+.62*bare+.42*(1.-wall)+.40*(big.own-.5)+.22*(mid.own-.5)+.42*(patches-.5)+.30*check+.46*(fibre-.5);
+  var fresh=.12+.62*bare+.42*(1.-wall)+.40*(big.own-.5)+.22*(mid.own-.5)+.42*(patches-.5)+.30*check+.24*(fibre-.5);
   return vec2f(h,fresh);
 }
 
