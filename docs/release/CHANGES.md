@@ -12,6 +12,8 @@
 - LEGEND shows the names of scenes and tours over the picture and in your stream, in eight styles. ON AIR keeps reconnecting until you press Stop.
 - Colors fold and curl into small eddies where they land in the pool, in Ribbon Candy, Still Warm. Chroma Flow has a tab for them.
 - WaterfallLISP opens and closes apps, reads the events, goes back through the history and finishes names with Tab. Resize its window by the corner.
+- OPIUM shows example poppies up close, whatever scene is running.
+- Event Viewer has every category in its list. Achievements shows all you have unlocked.
 - Six scenes look better: Alien Spring, Caldera, Hotline 2400, Saddle of Stars, Amber Thread and Obsidian Forge.
 - Pressing Next while a tour link loads no longer makes later scenes stutter.
 

@@ -13,12 +13,12 @@ const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
 before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } }))
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
-/** A scene with poppies and the close view of the OPIUM window beside it. */
+/** A scene and the example poppies of the OPIUM window beside it. */
 async function window(base) {
-  const scene = setup({ ...base, poppies: 60 }), { device, output, rig, sim, renderer } = scene, writes = []
+  const scene = setup({ poppies: 60, ...base }), { device, output, rig, sim, renderer } = scene, writes = []
   const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [904, 280], format: 'bgra8unorm' }) }
   const monitor = new PoppyMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    poppies: 'close', size: () => ({ across: 904, down: 280, density: 1, inset: 0 }), failed: () => assert.fail('the close view stopped'),
+    poppies: 'example', size: () => ({ across: 904, down: 280, density: 1, inset: 0 }), failed: () => assert.fail('the example stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
   device.queue.writeBuffer = (buffer, ...rest) => {
@@ -30,7 +30,7 @@ async function window(base) {
     return { ...encoder, beginRenderPass: (pass) => ({ setViewport() {}, ...beginRenderPass(pass) }) }
   }
   let s = scene.s
-  return { ...scene, writes, tune(patch) { s = { ...s, ...patch } }, async pictures(frames, force = false) {
+  return { ...scene, monitor, writes, tune(patch) { s = { ...s, ...patch } }, async pictures(frames, force = false) {
     writes.length = 0
     for (let i = 0; i < frames; i++) {
       renderer.render(output, rig, sim, s, 0)
@@ -39,7 +39,7 @@ async function window(base) {
       renderer.paintPoppies(monitor, force)
       await renderer.looks.pending
     }
-    return writes.length / 2
+    return writes.length
   }, end() {
     monitor.close()
     renderer.destroy()
@@ -48,7 +48,7 @@ async function window(base) {
   } }
 }
 
-test('the close view rests while only the camera of the scene moves', async () => {
+test('the example rests while only the camera of the scene moves', async () => {
   const w = await window()
   assert.ok(await w.pictures(9) > 0)
   assert.equal(await w.pictures(9), 0)
@@ -63,22 +63,19 @@ test('the close view rests while only the camera of the scene moves', async () =
   w.end()
 })
 
-test('the near cut of the close view never goes through a poppy', async () => {
-  const names = ['Golden Hour', 'Hidden Sanctuary', 'A Bow by Moonlight']
-  for (const name of names) for (const poppyStage of [6, 14, 50, 80, 98]) {
-    const w = await window({ ...m.preset(m.presets.findIndex((scene) => scene.name === name)), poppyStage })
+test('every flower of the example is in the picture, at any age and size, planted or not', async () => {
+  for (const poppySize of [.5, 1, 2]) for (const poppyStage of [6, 14, 50, 80, 98]) {
+    const w = await window({ poppies: 0, poppySize, poppyStage })
     while (!await w.pictures(1)) continue
-    const [[first, whole], [second, behind]] = w.writes
-    assert.deepEqual([first, second], ['Camera on the poppies', 'Camera behind the poppies'])
-    // Clip depth is k times the distance less the near plane.
-    const near = (v) => v[15] - v[14] / (v[2] * v[3] + v[6] * v[7] + v[10] * v[11])
-    assert.ok(Math.abs(near(whole) - .07) < .001, `poppies begin at ${near(whole)} m`)
-    // Every plant that is left stands with its head past the cut of the leaves.
-    const { data, runs, stems } = w.renderer.poppies, cut = near(behind)
-    const kept = Array.from({ length: runs.camera.reduce((sum, { count }) => sum + count, 0) }, (_, i) => data.subarray(i * 16, i * 16 + 16))
-    const depth = ([x, y, z, height, leanX, leanZ]) => whole[3] * (x + leanX * height) + whole[7] * (y + height) + whole[11] * (z + leanZ * height) + whole[15]
-    assert.ok(kept.length > 5 && kept.length <= stems.length)
-    assert.ok(Math.min(...kept.map(depth)) > cut)
+    const { stems } = w.monitor.bed, vp = w.writes[0][1], ends = []
+    assert.equal(stems.length, 5)
+    for (const { x, y, z, height, lean: [dx, dz] } of stems) {
+      const at = [x + dx * height, y + height, z + dz * height, 1]
+      const [cx, cy, , cw] = [0, 1, 2, 3].map((row) => at.reduce((sum, value, i) => sum + value * vp[row + i * 4], 0))
+      assert.ok(cw > 0 && Math.abs(cx / cw) < .95 && Math.abs(cy / cw) < 1, `a head at ${[cx / cw, cy / cw]}`)
+      ends.push(cx / cw)
+    }
+    assert.ok(Math.max(...ends) - Math.min(...ends) > .9, 'they fill the width')
     w.end()
   }
 })

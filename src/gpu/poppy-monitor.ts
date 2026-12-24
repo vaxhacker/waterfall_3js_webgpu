@@ -126,6 +126,8 @@ export class PoppyMonitor {
       values[detailAt + 3] = 0
       values[screenAt] = width
       values[screenAt + 1] = height
+      // Where the light stands in the picture of the scene. The poppies do not ask.
+      values.fill(0, screenAt + 2, screenAt + 4)
       // One whole print, without the bars of a wide film, a scene blending in or its mist.
       values.set([1, 1, 0, 0, 1, 1], frame.photo)
       values.fill(0, frame.mist, frame.mist + 2)
@@ -165,7 +167,8 @@ export class PoppyMonitor {
       const roots = examples.map(({ lean, turn, ...one }) => ({ ...one, lean: [lean, 0] as const, yaw: Math.PI / 2 - turn, height: .5, wax: .5 }))
       bed.stand(poppyStems({ ...s, poppies: 100, poppySide: 0 }, [roots]).map((stem, i) => {
         const { x, y, z } = examples[i]!
-        return { ...stem, x: x * wide - stem.lean[0] * stem.height, z, y: aloft + y * s.poppyHeight - stem.height + hang(stem) }
+        // A nodding bud is seen with the bend above it.
+        return { ...stem, x: x * wide - stem.lean[0] * stem.height, z, y: aloft + y * s.poppyHeight - stem.height + hang(stem) / 2 }
       }))
       bed.dress(s)
     }
