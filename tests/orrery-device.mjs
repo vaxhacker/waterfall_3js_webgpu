@@ -700,6 +700,19 @@ async function checkClock(page) {
   await step('new', -1)
   assert.ok(Math.abs(await o.day()) < .01)
   await page.keyboard.press('Escape')
+  // Each press goes on to the event after it, however the clock runs.
+  await o.preset('Twin arcs')
+  await o.click('.events button')
+  for (const orreryRate of [.0005, 0, -.0005]) for (const way of [1, -1]) {
+    await o.set({ orreryRate })
+    const days = []
+    for (let i = 0; i < 4; i++) {
+      await step('new', way)
+      days.push(await o.day())
+    }
+    assert.ok(days.every((day, i) => !i || way * (day - days[i - 1]) > 20), `${orreryRate} ${way}: ${days}`)
+  }
+  await page.keyboard.press('Escape')
   // The tide is the one that lifts the pool.
   await o.preset('Spring tide')
   await o.set({ orreryTide: .5, hardFloor: false })
