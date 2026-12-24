@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m, setup } from './gpu-commands.mjs'
+import { m, readGlobal, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -22,6 +22,7 @@ const { outputFiles } = await build({
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
       export { groundUnder, herdOf } from './src/gpu/deer-sites'
+      export { treeTrunks } from './src/gpu/tree-trunks'
       export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
       export { settingLocations } from './src/ui/setting-locations'
@@ -166,7 +167,8 @@ test('whoever eats or drinks brings the mouth to the grass or the water', () => 
     const deer = { ...flat(stance), animal: { kind, role }, ground: (x, z) => slope * z }, rig = r.rigOf(deer.animal)
     const pose = r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), { spot, spin } = r.solvePose(rig, pose, new Float32Array(r.poseFloats))
     const mouth = spot.head.clone().set(0, -.16 * rig.skull, .86 * rig.skull).applyQuaternion(spin.head).add(spot.head)
-    const over = mouth.y - (stance === 'Drinking' ? Math.max(0, slope * mouth.z) : slope * mouth.z)
+    // Whatever lies below 0 in a scene is under water, and nobody eats there.
+    const over = mouth.y - Math.max(0, slope * mouth.z)
     assert.ok(over > -.03 && over < .07, `${kind}, ${role}, ${stance}: the mouth is ${over.toFixed(3)} m over the ground`)
   }
 })
@@ -346,4 +348,57 @@ test('no deer stands in a column, a wall of ice or the fire', () => {
     near += +(Math.hypot(deer.x - x, deer.z - z) < 1)
   }
   assert.ok(near > 90, `${near} places are still where somebody put them`)
+})
+
+test('a deer wades up to its belly, and stays out of ice, heat and whatever is no water', () => {
+  const s = { ...m.preset(m.presets.findIndex((p) => p.name === 'Golden Hour')) }, { terrain } = m.landscapes.read(s), ground = r.groundUnder(terrain), shore = []
+  for (let x = -5; x <= 5; x += .2) for (let z = 0; z <= 9; z += .4) if (ground(x, z) < -.15 && ground(x, z) > -.38) shore.push([x, z])
+  const depths = (patch) => shore.map(([x, z]) => {
+    const [deer] = r.herdOf({ ...s, ...patch, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 90 }]) }, terrain), tall = deer.size * r.rigOf(deer.animal).at.bladeL[1]
+    return { stays: Math.hypot(deer.x - x, deer.z - z) < .01, deep: -Math.min(...r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0).feet.map(({ y }) => y)) / tall }
+  })
+  const wading = depths({})
+  assert.ok(wading.some(({ stays, deep }) => stays && deep > .3), 'nobody stands in the water')
+  assert.ok(wading.every(({ deep }) => deep <= .461), 'the belly is in the water')
+  for (const patch of [{ liquid: 'Magma' }, { liquid: 'Liquid metal' }, { liquid: 'Toxic waste' }, { liquidMix: 40 }, { freeze: 60 }, { temperature: 90 }]) {
+    const deepest = Math.max(...depths(patch).map(({ deep }) => deep))
+    assert.ok(deepest < 0, `${JSON.stringify(patch)}: a hoof is ${deepest.toFixed(2)} deep`)
+  }
+})
+
+test('no deer stands in a tree', () => {
+  const s = { ...m.preset(at), palms: 9, pines: 12, mangroves: 8, foliage: true }, { terrain } = m.landscapes.read(s), trunks = r.treeTrunks(s, terrain)
+  assert.ok(trunks.length > 20, `${trunks.length} trunks`)
+  assert.equal(r.treeTrunks({ ...m.preset(at), foliage: false }, terrain).length, 0)
+  for (const { x, z } of trunks) for (const heading of [0, 90]) {
+    const [deer] = r.herdOf({ ...s, deer: r.writeDeer([{ role: 'male', stance: 'Standing', x, z, heading }]) }, terrain), tall = deer.size * r.rigOf(deer.animal).at.bladeL[1]
+    for (const fore of [-.42, 0, .42]) {
+      const px = deer.x + fore * tall * Math.sin(deer.heading), pz = deer.z + fore * tall * Math.cos(deer.heading)
+      for (const trunk of trunks) assert.ok(Math.hypot(px - trunk.x, pz - trunk.z) > trunk.near + .25 * tall, `a buck stands in the tree at ${trunk.x.toFixed(1)}, ${trunk.z.toFixed(1)}`)
+    }
+  }
+})
+
+test('the pool knows the legs of whoever wades, and nothing of the others', async () => {
+  const golden = m.presets.findIndex((p) => p.name === 'Golden Hour'), stand = async (herd) => {
+    const { s, renderer, device, output, rig, sim, maps } = setup({ ...m.preset(golden), deer: r.writeDeer(herd) })
+    // Their skins and passes come first.
+    for (let i = 0; i < 40; i++) { renderer.render(output, rig, sim, s, 0); await renderer.looks.pending; await new Promise(setImmediate) }
+    const deer = renderer.deer?.deer ?? [], waders = readGlobal(device.log.uniforms.findLast((data) => data.length > 1000), 'waders')
+    renderer.destroy(); output.destroy(); maps.destroy()
+    return { deer, waders }
+  }
+  const { terrain } = m.landscapes.read(m.preset(golden)), ground = r.groundUnder(terrain)
+  let wet
+  for (let x = -5; x < -1; x += .1) for (let z = 1; z < 7; z += .4) {
+    const wish = { ...doe, x, z }, [deer] = ground(x, z) < -.2 ? r.herdOf({ ...m.preset(golden), deer: r.writeDeer([wish]) }, terrain) : []
+    if (deer && ground(deer.x, deer.z) < -.2) wet ??= wish
+  }
+  assert.ok(wet)
+  assert.ok((await stand([])).waders.every((v) => v === 0))
+  assert.ok((await stand([{ ...doe, x: -5.9, z: .8 }])).waders.every((v) => v === 0), 'a deer on the bank makes rings')
+  const { deer: [, wader], waders: [fx, fz, hx, hz, ...rest] } = await stand([{ ...doe, x: 4.4, z: 4 }, wet])
+  assert.ok(Math.abs((fx + hx) / 2 - wader.x) < .1 && Math.abs((fz + hz) / 2 - wader.z) < .1, 'the rings are elsewhere')
+  assert.ok(Math.hypot(fx - hx, fz - hz) > .5, 'fore and hind legs share one ring')
+  assert.ok(rest.every((v) => v === 0), 'only one of them wades')
 })

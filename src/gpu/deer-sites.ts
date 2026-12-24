@@ -165,13 +165,16 @@ function nearestSpot(land: Land, body: Body, spot: Spot, stance: DeerStance, oth
 /** Walks a way once from end to end: there is room all along, and no hoof
  * finds a hole or a ledge, so the trunk stays nearly level and never jolts. */
 function isEasy(land: Land, body: Body, way: Path, others: readonly Deer[]) {
-  const deer: Deer = { ...body, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground: land.ground, route: [] }, tall = girth(body.animal, body.size) * .865
+  const deer: Deer = { ...body, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground: land.ground, route: [] }, tall = girth(body.animal, body.size) * .865, square = squareOf(body)
   for (let gone = 0; gone <= way.length; gone += room * tall) if (!hasRoom(land, tall, way.at(gone), others)) return false
   let before: number | undefined
   for (let gone = 0; gone <= way.length; gone += .06 * tall) {
     const { x, y, z, heading, pitch, roll, feet } = walk(deer, way, gone), sin = Math.sin(heading), cos = Math.cos(heading)
-    // No leg has to reach far below the others.
-    if (feet.some((foot) => !foot.fold && y + ((foot.x - x) * sin + (foot.z - z) * cos) * pitch + ((foot.x - x) * cos - (foot.z - z) * sin) * roll - foot.y > .07 * tall)) return false
+    // No leg has to reach far below the others, nor much farther from its shoulder or hip than the 1.05 of level ground.
+    if (feet.some((foot, i) => {
+      const fore = (foot.x - x) * sin + (foot.z - z) * cos, side = (foot.x - x) * cos - (foot.z - z) * sin, joint = square[i]![1], down = y + side * roll - foot.y
+      return !foot.fold && (down + fore * pitch > .07 * tall || Math.hypot(tall + down + joint * pitch, fore - joint) > (i < 2 ? 1.08 : 1.13) * tall)
+    })) return false
     if (Math.abs(pitch) > .38 || Math.abs(roll) > .22 || (before !== undefined && Math.abs(y - before) > .036 * tall)) return false
     before = y
   }

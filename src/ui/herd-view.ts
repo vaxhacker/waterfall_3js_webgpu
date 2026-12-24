@@ -1,4 +1,4 @@
-import { herdOf, landOf, seedOf, standsAt, strollFrom, type Deer, type Land } from '../gpu/deer-sites'
+import { herdOf, landOf, seedOf, settle, standsAt, strollFrom, type Deer, type Land } from '../gpu/deer-sites'
 import { rigOf } from '../gpu/deer-rig'
 import { bendSpace, type Point } from '../sim/bent-space'
 import { CameraRig } from '../sim/camera'
@@ -146,7 +146,7 @@ export function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, 
     const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z), [dx, dy, dz] = [(x - eye.x) / far, (y - eye.y) / far, (z - eye.z) / far]
     for (let gone = .5; gone < 30; gone += .25) {
       const px = x + dx * gone, py = y + dy * gone, pz = z + dz * gone, floor = ground(px, pz)
-      if (py < 5 && pz < splash.front + .5 && pz > splash.front - 1.5 && px > splash.left - .3 && px < splash.right + .3) return against(falls)
+      if (py < 5 && pz < splash.front && pz > splash.front - 1.5 && px > splash.left + .2 + .06 * py && px < splash.right - .2 - .06 * py) return against(falls)
       // Rock comes in every shade, and a brown one hides a deer in any light.
       if (py < Math.max(0, floor)) return floor < 0 ? against(water) : snow ? against(snow) : Math.min(.45, against(.15 + (lit([px - .4 * dx, py - .4 * dy, pz - .4 * dz]) ? .18 * sun : 0)))
       if (py > 9) return against(sky)
@@ -165,9 +165,21 @@ const highest = 2.6
 const places = Array.from({ length: 74 * 61 }, (_, i) => ({ x: -11 + .3 * (i % 74), z: -4 + .3 * Math.floor(i / 74) }))
 /** How large the first deer of a look should be in the picture, and what is large enough. */
 const goal = 1 / 8, plenty = 1 / 4
-const grows = (height: number) => height < goal ? (height / goal) ** 1.5 : 1 + .35 * Math.min(1, (height - goal) / (plenty - goal)) - 2 * Math.max(0, height - .42)
+const grows = (height: number) => height < goal ? (height / goal) ** 2.5 : 1 + .35 * Math.min(1, (height - goal) / (plenty - goal)) - 2 * Math.max(0, height - .42)
 /** What a place for the first deer gains at most because the other screen shows it too. */
 const both = .15
+
+/** A place as a scene keeps it, which rounds it a little, and the deer that
+ * stands exactly there. Nothing where a narrow spot does not bear that. */
+function hold(s: Settings, land: Land, wish: PlacedDeer, slot: number) {
+  let [placed] = readDeer(writeDeer([wish]))
+  for (let step = 0; placed && step < 4; step++) {
+    const deer = standsAt(s, land, placed, slot)
+    if (!deer) return
+    if (Math.hypot(deer.x - placed.x, deer.z - placed.z) < 1e-6) return { placed, deer }
+    placed = readDeer(writeDeer([{ ...placed, x: deer.x, z: deer.z }]))[0]
+  }
+}
 
 /** What a picture asks of a place, for one scene. */
 class Lookout {
@@ -195,7 +207,7 @@ class Lookout {
   worth(deer: Standing) {
     const { shot, s, land, cover, lit } = this, most = this.most(deer), framed = most && shownOf(deer, (point) => inside(shot, point))
     const share = framed && shownOf(deer, (point) => inside(shot, point) && open(shot, point, land))
-    return share && most * (share / framed) ** 2 * (.1 + .9 * Math.min(1, contrastOf(shot, deer, s, land, lit) / .7) ** 1.5) * (.25 + .75 * clearIn(shot, deer, cover))
+    return share && most * (share / framed) ** 2 * (.1 + .9 * Math.min(1, contrastOf(shot, deer, s, land, lit) / .7) ** 1.5) * (.1 + .9 * clearIn(shot, deer, cover) ** 2)
   }
   /** The best place for a deer in this picture. `also` adds what else speaks for one, up to `both`. */
   find(placed: PlacedDeer, slot: number, others: readonly Standing[] = [], also: (deer: Standing) => number = () => 0) {
@@ -213,9 +225,9 @@ class Lookout {
     for (const { deer, most } of wishes) {
       if (most + both <= count) break
       if (others.some((other) => Math.hypot(other.x - deer.x, other.z - deer.z) < 1.2 * tall) || this.worth(deer) + both <= count) continue
-      const wish = { ...placed, x: deer.x, z: deer.z, heading: deer.heading * 180 / Math.PI }, there = standsAt(s, land, wish, slot), worth = there ? this.worth(there) + both * Math.min(1, also(there)) : 0
+      const wish = { ...placed, x: deer.x, z: deer.z, heading: deer.heading * 180 / Math.PI }, there = hold(s, land, wish, slot), worth = there ? this.worth(there.deer) + both * Math.min(1, also(there.deer)) : 0
       if (!there || worth <= count) continue
-      best = { placed: { ...wish, x: there.x, z: there.z }, deer: there }
+      best = there
       count = worth
     }
     return best
@@ -240,7 +252,7 @@ function letWalk(s: Settings, land: Land, terrain: Terrain, shot: Shot) {
 }
 
 /** Places for whoever comes along: the one asked for, and then all around it. */
-const around = [0, .7, 1.4, 2.2, 3].flatMap((far) => Array.from({ length: far ? 10 : 1 }, (_, i) => [far * Math.sin(i * Math.PI / 5), far * Math.cos(i * Math.PI / 5)] as const))
+const around = [0, .7, 1.4, 2.2, 3, 4, 5.2].flatMap((far) => Array.from({ length: far ? 10 : 1 }, (_, i) => [far * Math.sin(i * Math.PI / 5), far * Math.cos(i * Math.PI / 5)] as const))
 
 /** The herd of a look, brought to where the opening picture of the scene shows
  * it on this screen. The first deer gets the best place there is, and takes
@@ -255,9 +267,9 @@ export function herdInView(s: Settings, terrain: Terrain, screen: Screen = scree
   const turn = main.placed.heading - first.heading, sin = Math.sin(turn * Math.PI / 180), cos = Math.cos(turn * Math.PI / 180)
   const placed = [...herd], standing: Deer[] = [main.deer]
   placed[lead] = main.placed
-  const put = (slot: number, wish: PlacedDeer, deer: Deer) => {
-    placed[slot] = { ...wish, x: deer.x, z: deer.z }
-    standing.push(deer)
+  const put = (slot: number, own: { placed: PlacedDeer, deer: Deer }) => {
+    placed[slot] = own.placed
+    standing.push(own.deer)
   }
   const free = (deer: Deer) => !here.touches(deer, main.deer) && standing.every((other) => Math.hypot(other.x - deer.x, other.z - deer.z) > .8 * (deer.size + other.size))
   let seen = there.worth(main.deer) > .4
@@ -266,18 +278,25 @@ export function herdInView(s: Settings, terrain: Terrain, screen: Screen = scree
     if (!near && !seen && deer.role !== 'fawn' && (deer.stance === 'Standing' || deer.stance === 'Grazing')) {
       const other = there.find(deer, slot, standing)
       if (other && free(other.deer)) {
-        put(slot, other.placed, other.deer)
+        put(slot, other)
         seen = true
         continue
       }
     }
     const beside = near ? { ...deer, x: main.deer.x + dx * cos + dz * sin, z: main.deer.z + dz * cos - dx * sin, heading: deer.heading + turn } : deer
-    for (const [x, z] of around) {
-      const wish = { ...beside, x: beside.x + x, z: beside.z + z }, own = land.ground(wish.x, wish.z) < highest ? standsAt(s, land, wish, slot) : undefined
-      if (!own || !free(own)) continue
-      put(slot, wish, own)
-      break
+    const place = (stance: PlacedDeer['stance']) => {
+      for (const [x, z] of around) {
+        const wish = { ...beside, stance, x: beside.x + x, z: beside.z + z }, own = land.ground(wish.x, wish.z) < highest ? hold(s, land, wish, slot) : undefined
+        if (!own || !free(own.deer)) continue
+        if (stance === deer.stance) return own
+        // It keeps its thirst, and drinks as soon as there is water in reach.
+        const placed = { ...own.placed, stance: deer.stance }, there = settle(s, land, placed, slot, standing)
+        if (there && free(there)) return { placed, deer: there }
+      }
+      return undefined
     }
+    const own = place(deer.stance) ?? (deer.stance === 'Drinking' ? place('Grazing') : undefined)
+    if (own) put(slot, own)
   }
   return letWalk({ ...s, deer: writeDeer(placed) }, land, terrain, here.shot)
 }
