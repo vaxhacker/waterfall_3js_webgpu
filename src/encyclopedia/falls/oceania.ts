@@ -302,7 +302,7 @@ const huka: Fall = {
       title: 'Glue',
       text: [
         'There was a larger lake here between 200,000 and 70,000 years ago. Its floor of sand and gravel would be no match for a river like this. But hot water came up through it, as it still does all around Taupō, and left silica in the pores. In places that set the sand like concrete. The river cuts down through the soft beds and gets stuck on the hard ribs. One rib makes the walls of the slot, and another the lip of the falls.',
-        'Then came the Oruanui eruption, 27,000 years ago, one of the most violent of the last 70,000 years. Geologists think that it blocked the outlet of the lake. When the plug gave way, 20,000 to 40,000 m³/s may have come down this valley, more than a hundred Waikatos at once.',
+        'Then came the Oruanui eruption, about 25,500 years ago, one of the most violent of the last 70,000 years. Geologists think that it blocked the outlet of the lake. When the plug gave way, 20,000 to 40,000 m³/s may have come down this valley, more than a hundred Waikatos at once.',
       ],
     },
     {
@@ -334,6 +334,7 @@ const huka: Fall = {
   see: ['white-water', 'discharge', 'niagara', 'rhine', 'spray-bow', 'murchison'],
   sources: [
     { title: 'Class 5: geology for kayakers. Huka Falls (2016)', publisher: 'Geological Digressions', url: 'https://geological-digressions.com/?p=693' },
+    { title: 'Taupō supervolcano and caldera', publisher: 'Te Papa Tongarewa', url: 'https://www.tepapa.govt.nz/discover-collections/read-watch-play/science-and-nature/taupo-supervolcano-and-caldera' },
     { title: 'Huka Falls Lookout Walk', publisher: 'Department of Conservation, New Zealand', url: 'https://doc.govt.nz/parks-and-recreation/places-to-go/central-north-island/places/taupo-area/things-to-do/huka-falls-lookout-walk' },
     { title: 'The Taupō Control Gates', publisher: 'Mercury', url: 'https://www.mercury.co.nz/about-us/renewable-energy/hydro-generation/taupo-control-gates' },
     { title: 'A visit to the Huka Falls (Colonist, 21 October 1873)', publisher: 'National Library of New Zealand, via DigitalNZ', url: 'https://digitalnz.org/records/5323533' },
