@@ -121,7 +121,6 @@ const { outputFiles } = await build({
       'sim/ballast',
       'sim/beam-meter',
       'sim/moonlight',
-      'sim/framed-falls',
       'sim/scene-crop',
       'ui/moon-optics',
       'ui/moon-guides',

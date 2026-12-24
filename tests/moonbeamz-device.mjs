@@ -113,6 +113,7 @@ export async function checkMoonbeamz(page) {
     view.feeds = 0
     view.watchVideo = (canvas, scene) => {
       view.feeds++
+      view.shot = scene.moonfall
       const draw = () => {
         const { across, down } = scene.cut()
         if (!across) return
@@ -154,9 +155,10 @@ export async function checkMoonbeamz(page) {
   }, name)
   const differs = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0)
   try {
-    await app.locator('scene-glass').waitFor()
+    await app.locator('moonfall-glass').waitFor()
     assert.deepEqual(await drain(), [], 'opening the app wrote to the scene')
-    assert.equal(await view.evaluate(el => el.feeds), 1, 'the picture is the running scene')
+    assert.equal(await view.evaluate(el => el.feeds), 1, 'one picture')
+    assert.equal(await view.evaluate(el => el.shot), 'example', 'an example waterfall, never the running scene')
     const { owned, titles } = await page.evaluate(() => {
       const { instruments, controls } = window.model
       return { owned: instruments.moonbeamz.keys, titles: Object.fromEntries(instruments.moonbeamz.keys.map(k => [k, controls[k][0]])) }
@@ -178,7 +180,8 @@ export async function checkMoonbeamz(page) {
     for (const [patch, reason] of [[{ moonPhase: 0, moonY: -8 }, 'Below horizon'], [{ moonY: 22, moon: 0 }, 'No moon'], [{ moon: 5, moonLight: 0 }, 'Moonlight off']]) {
       await apply(patch)
       assert.equal(await notice(), reason + ' · lunar effects idle')
-      assert.equal(await app.locator('.moon').isVisible(), reason === 'Moonlight off')
+      assert.equal(await app.locator('.moon').isVisible(), true)
+      assert.equal(await app.locator('.moon[data-off]').count(), reason === 'Moonlight off' ? 0 : 1, reason)
     }
     await apply(night)
     await settled()

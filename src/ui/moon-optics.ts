@@ -1,4 +1,5 @@
-import { effectKey, effectState, moonColor, airborne, type MoonbeamKey, type MoonEffect, type MoonState } from '../sim/moonlight'
+import { moonBlocked, moonColor, type MoonbeamKey, type MoonState } from '../sim/moonlight'
+import type { SceneCrop } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
 import { sequence, type Tint } from './lunar-disc'
 
@@ -45,6 +46,7 @@ export function moonName({ phase, sun, eclipse, radius, altitude }: MoonState) {
 }
 
 export interface Look {
+  /** The color of moonlight against that of an ordinary gray moon. */
   tint: Tint
   /** Light the moon gives to the air and the ground, 0 to 1. */
   light: number
@@ -55,21 +57,37 @@ export interface Look {
   glint: number
   bow: number
 }
-/** How strongly each effect shows: its setting times the light of the
- * shared Orrery moon, and nothing at all when it cannot appear. */
+/** Moonlight as the stills of the example have it. */
+const plain = moonColor({ moonType: 'Cratered', moonWarmth: 0 })
+/** How strongly each effect shows on the example: its setting times the light
+ * of the shared Orrery moon. The example has spray and a pool of its own, so
+ * a trim shows here also when the scene has nothing for it to light. */
 export function lookFor(s: Settings, state: MoonState): Look {
-  const light = 1 - Math.exp(-1.7 * state.gain), body = moonColor(s)
-  const shows = (id: MoonEffect) => effectState(s, state, id).reason ? 0 : s[effectKey[id]]
+  const light = moonBlocked(s, state) ? 0 : 1 - Math.exp(-1.7 * state.gain), body = moonColor(s), beams = light * s.moonShafts / 100
   return {
-    tint: [.35 + .65 * body[0], .35 + .65 * body[1], .35 + .65 * body[2]],
+    tint: [body[0] / plain[0], body[1] / plain[1], body[2] / plain[2]],
     light,
-    beams: light * shows('beams') / 100,
-    mist: shows('mist') * (1 - Math.exp(-2.4 * airborne(s))),
-    corona: light * shows('glow'),
-    ring: light * shows('ring'),
-    glint: shows('glint'),
-    bow: light * shows('bow') * Math.min(1, s.bowGain),
+    beams,
+    // These three are lit by the color of the moonlight, which has its strength.
+    // The cloud catches the beams, so it is dark without them.
+    mist: light ? s.moonShafts / 100 * s.moonBeamMist : 0,
+    corona: light * s.moonCorona,
+    ring: light * s.moonRing,
+    glint: light ? s.moonGlint : 0,
+    bow: light ? s.bowMoon : 0,
   }
+}
+
+/** Where the example waterfall stands in its stills: the middle of the water,
+ * its lip and its foot, each from zero to one, and the shape of a still. */
+export const exampleFalls = { x: .5, lip: .279, foot: .693, aspect: 16 / 9 } as const
+/** The part of a still that puts the lip and the foot where the plan has them. A
+ * window wider than a still spreads it by a tenth at most. Past that the
+ * shader mirrors the rocks at the sides. */
+export function exampleCrop({ scene, height: tall }: GlassPlan, shape: number): SceneCrop {
+  const { x, lip, foot, aspect } = exampleFalls, box = tall - scene.top
+  const height = (foot - lip) * box / (scene.foot - scene.lip), across = height * shape / aspect
+  return { x, y: lip + height * (.5 - (scene.lip - scene.top) / box), width: Math.max(Math.min(1, across), across / 1.1), height }
 }
 
 type C = CanvasRenderingContext2D

@@ -1,6 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
-import type { CameraRig } from '../sim/camera'
 import { effectState, type MoonbeamKey, type MoonEffect, type MoonState, type MoonView } from '../sim/moonlight'
 import { controls, type Settings } from '../sim/settings'
 import { advice } from './advice'
@@ -23,7 +22,7 @@ const effects: Record<Optic, MoonEffect> = { light: 'light', beams: 'beams', mis
 /** A sideways pull changes a second setting of the same light. */
 const across: Partial<Record<Optic, readonly [MoonbeamKey, number]>> = { light: ['moonCorona', .79], beams: ['moonBeamWidth', 1.07] }
 
-/** The sight glass: the live falls under the enlarged moon, with a grip on
+/** The sight glass: an example waterfall under the enlarged moon, with a grip on
  * every light in it. Pull a grip to change the light, press it for the rest
  * of its settings, press its figure to type. The slot holds what the
  * instrument prints on the glass.
@@ -35,7 +34,7 @@ const across: Partial<Record<Optic, readonly [MoonbeamKey, number]>> = { light: 
 export class MoonGlass extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, live: { attribute: false }, state: { attribute: false }, view: { attribute: false }, rig: { attribute: false },
+    settings: { attribute: false }, live: { attribute: false }, state: { attribute: false }, view: { attribute: false },
     watchVideo: { attribute: false }, wide: { type: Boolean, reflect: true }, active: {}, param: {}, open: { type: Boolean }, quiet: { type: Boolean }, summary: {},
     plan: { state: true }, near: { state: true }, held: { state: true }, pulled: { state: true },
   }
@@ -43,7 +42,6 @@ export class MoonGlass extends LitElement {
   declare live: Settings
   declare state: MoonState
   declare view?: MoonView | undefined
-  declare rig?: CameraRig | undefined
   declare watchVideo?: VideoFeed | undefined
   declare wide: boolean
   /** The optic in hand and the one of its settings on show. */
@@ -206,7 +204,7 @@ export class MoonGlass extends LitElement {
   protected override render() {
     const { plan } = this, { beams, grips, halo, names } = glassLayout(plan, this.settings), { x, y, radius } = plan.moon
     return html`<div class="glass" @pointermove=${this.hover} @pointerleave=${this.leave}>
-      <moon-projection .settings=${this.live} .state=${this.state} .plan=${plan} .rig=${this.rig} .watchVideo=${this.watchVideo} .label=${this.summary}></moon-projection>
+      <moon-projection .settings=${this.live} .state=${this.state} .plan=${plan} .watchVideo=${this.watchVideo} .label=${this.summary}></moon-projection>
       <canvas class="guide" aria-hidden="true"></canvas>
       <div class="bare" @pointerdown=${this.take} @pointerup=${this.bare.end} @pointercancel=${this.bare.cancel}></div>
       <drag-target quiet class="disc" .label=${'Moonlight'} style=${`${this.place([x - radius, y - radius])};width:${radius * 2 / plan.width * 100}%`}
