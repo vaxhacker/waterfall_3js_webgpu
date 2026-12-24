@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit'
+import type { VideoFeed } from '../gpu/video-monitor'
 import { controls } from '../sim/settings'
 import { emit } from './events'
 import { LivePicture, showPicture, type Sheet } from './live-picture'
@@ -6,6 +7,7 @@ import { clamp } from './plate-brush'
 import { PressDrag, snap } from './press-drag'
 import { footRadius, paintFalls, paintFerns, paintRedwood, personPath, type Ground, type RedwoodLook } from './redwood-drawing'
 import { requiredElements } from './required-element'
+import './redwood-glass'
 import styles from './styles/tree-scale.css'
 
 /** Metres from the ground to the upper edge. tree-scale.css uses the same number. */
@@ -23,6 +25,7 @@ export class TreeScale extends LivePicture {
   static override styles = styles
   static override properties = {
     look: { attribute: false }, height: { type: Number }, ferns: { type: Number }, inView: { type: Number },
+    watchVideo: { attribute: false }, real: { state: true },
   }
   /** The tree as it is set. */
   declare look: RedwoodLook
@@ -31,7 +34,14 @@ export class TreeScale extends LivePicture {
   declare ferns: number
   /** Metres of the trunk that the picture on the left shows. */
   declare inView?: number | undefined
+  declare watchVideo?: VideoFeed | undefined
+  /** The scene draws the tree itself. Until then, and without trees, there is a drawing. */
+  declare private real: boolean
   private readonly pull = new PressDrag()
+  constructor() {
+    super()
+    this.real = false
+  }
   private readonly painted = new WeakMap<HTMLCanvasElement, string>()
   private drawn = 0
 
@@ -39,8 +49,8 @@ export class TreeScale extends LivePicture {
 
   protected override *paint({ density }: Sheet) {
     const { look, ferns, find } = this, axis = find('.axis').offsetLeft
-    const tree = find<HTMLCanvasElement>('.tree')
-    yield* this.cover(tree, density, Object.values(look).join(), ({ c, y, scale }) =>
+    const tree = find<HTMLCanvasElement>('canvas.tree')
+    if (!this.real) yield* this.cover(tree, density, Object.values(look).join(), ({ c, y, scale }) =>
       this.redwood({ c, x: axis - tree.offsetLeft, y, scale }, look, (this.clientWidth - axis) / scale))
     if (this.drawn !== look.height) {
       this.drawn = look.height
@@ -73,7 +83,7 @@ export class TreeScale extends LivePicture {
     this.painted.set(canvas, all)
   }
   private stretch() {
-    if (this.drawn) this.find('.tree').style.setProperty('--stretch', String(this.height / this.drawn))
+    if (this.drawn) this.find('canvas.tree').style.setProperty('--stretch', String(this.height / this.drawn))
   }
   protected override updated() {
     super.updated()
@@ -96,7 +106,9 @@ export class TreeScale extends LivePicture {
       ${seen ? html`<svg class="seen" viewBox=${`0 0 100 ${scaleTop}`} preserveAspectRatio="none">
         <path d=${`M0 0 52 ${scaleTop - seen}H100V${scaleTop}H0Z`}/><path class="edge" d=${`M0 0 52 ${scaleTop - seen}H100`}/></svg>` : nothing}
       <i class="axis"></i>
-      <canvas class="falls"></canvas><canvas class="tree"></canvas><canvas class="ferns"></canvas>
+      <canvas class="falls"></canvas><canvas class="tree" ?hidden=${this.real}></canvas>
+      <redwood-glass class="tree" ?hidden=${!this.real} .metres=${scaleTop} .watchVideo=${this.watchVideo}
+        @tree-shown=${(event: CustomEvent<boolean>) => { this.real = event.detail }}></redwood-glass><canvas class="ferns"></canvas>
       <svg class="person" viewBox="0 0 100 180"><path d=${personPath}/></svg>
       <div class="rule">${marks.map(mark => html`<span style=${`--at:${mark}`}>${mark}</span>`)}</div>
       <small class="person">1.8 m</small><small class="falls">6 m</small>

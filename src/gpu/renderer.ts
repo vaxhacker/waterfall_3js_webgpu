@@ -15,6 +15,7 @@ import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
 import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
+import type { RedwoodPortrait } from './redwood-portrait'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -919,6 +920,13 @@ export class Renderer {
     })
     if (screen.deferred) return
     screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
+  }
+  /** The first redwood once more, whole, for a window. */
+  paintRedwood(screen: RedwoodPortrait, force: boolean) {
+    const { latest, redwoods, p, device } = this
+    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    screen.paint(device, { ...latest, trees: redwoods, globals: this.frameData, pipeline: p.redwood,
+      clear: () => new RedwoodGrove(device, p.redwoodFrame, p.redwoodBark, !!redwoods?.fine, !!redwoods?.sequoia) }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {

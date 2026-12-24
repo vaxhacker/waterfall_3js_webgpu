@@ -108,7 +108,7 @@ export class OldGrowthStudio extends InstrumentPanel {
         .look=${{
           kind: s.redwoodKind, height: s.redwoodHeight, girth: s.redwoodGirth, limbs: s.redwoodLimbs / 100, crown: s.redwoodCrown,
           lean: s.redwoodLean, flare: s.redwoodFlare, hollow: s.redwoodHollow, bark: s.redwoodBark, color: s.redwoodColor, moss: s.redwoodMoss,
-        }} .height=${height} .ferns=${s.redwoodFerns} .inView=${grown ? this.visible : undefined}></tree-scale>
+        }} .watchVideo=${this.watchVideo} .height=${height} .ferns=${s.redwoodFerns} .inView=${grown ? this.visible : undefined}></tree-scale>
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}
         .note=${matching || !this.chosen ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="height">

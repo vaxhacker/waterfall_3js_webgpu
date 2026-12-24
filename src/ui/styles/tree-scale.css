@@ -32,14 +32,15 @@
   vector-effect: non-scaling-stroke;
 }
 
-canvas { position: absolute; bottom: 0; display: block; }
-canvas.tree {
+canvas, redwood-glass { position: absolute; bottom: 0; display: block; }
+.tree[hidden] { visibility: hidden; }
+redwood-glass { background: none; }
+.tree {
   left: -20px;
   width: calc(100% + 72px);
   height: 100%;
-  transform: scaleY(var(--stretch, 1));
-  transform-origin: 0 100%;
 }
+canvas.tree { transform: scaleY(var(--stretch, 1)); transform-origin: 0 100%; }
 canvas.falls {
   left: calc(var(--axis) + (var(--falls) - 9) * var(--m));
   width: calc(18 * var(--m));
@@ -101,7 +102,7 @@ small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 
 /* Beside one column of sliders there is room for the tree alone. */
 @container (width < 180px) {
   .land { --axis: 54px; --rule: 67px; }
-  canvas.tree { left: 0; width: calc(100% + 36px); }
+  .tree { left: 0; width: calc(100% + 36px); }
   canvas.ferns { left: 0; width: calc(100% - 18px); }
   .falls, small.person { display: none; }
   .rule span { left: auto; right: 0; padding: 0 9px 0 0; }
@@ -109,7 +110,7 @@ small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 
 }
 @container (width < 120px) {
   .land { --axis: 36px; --rule: 46px; }
-  canvas.tree { width: calc(100% + 24px); }
+  .tree { width: calc(100% + 24px); }
 }
 @media (forced-colors: active) {
   .land { color: CanvasText; }
