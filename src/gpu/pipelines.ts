@@ -139,7 +139,7 @@ function fallsPass(part: Part, rock: Rock, look: FallsLook) {
   return part === 'Glisten' ? 'glisten' : 'curtain'
 }
 /** The passes that are compiled once without a stain and once with it. */
-type StainedPass = ReturnType<typeof fallsPass> | 'pool'
+type StainedPass = ReturnType<typeof fallsPass> | 'pool' | 'slideSheet'
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -598,7 +598,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     slideStone: () => descriptor(slideRock(), 'slideStoneVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
     floodSlideStone: () =>
       descriptor(slideRock(), 'slideStoneVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
-    slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { depth: 'read', transparent: true }),
+    slideSheet: () => descriptor(slideWater(), 'slideVS', 'slideFS', { clean: true, depth: 'read', transparent: true }),
     slideSpray: () => descriptor(slideWater(), 'slideSprayVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     mistSlideSpray: () =>
       descriptor(slideWater(), 'slideSprayVS', 'mistRockSplashFS', { depth: 'read', transparent: true, extra: mist('clear').spray }),
@@ -845,8 +845,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get floodSlideStone() {
       return effect('floodSlideStone')
     },
-    get slideSheet() {
-      return effect('slideSheet')
+    slideSheet(stain: boolean) {
+      return stain ? stained('slideSheet') : effect('slideSheet')
     },
     get slideSpray() {
       return effect('slideSpray')
@@ -865,9 +865,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get stainedPool() {
       return stained('pool')
     },
-    /** The pool of stained water, and its falls in each of these looks. */
-    warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, shaped?: boolean) {
-      const passes = new Set<StainedPass>(['pool'])
+    /** The pool of stained water, and its falls in each of these looks or on the rock of a slide. */
+    warmStained(looks: Iterable<FallsLook>, rock: Rock, glisten: boolean, slide: boolean, shaped?: boolean) {
+      const passes = new Set<StainedPass>(slide ? ['pool', 'slideSheet'] : ['pool'])
       for (const look of looks) for (const kind of ['clear', rock] as const) {
         passes.add(fallsPass('Curtain', kind, look))
         if (glisten) passes.add(fallsPass('Glisten', kind, look))

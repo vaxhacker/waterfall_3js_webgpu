@@ -696,7 +696,7 @@ export class Renderer {
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
-    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), shaped)
+    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), falling && slides(s), shaped)
     // A scene that opens with a stain has no use for the passes without one.
     const sheets = staged && stain ? new Set<FallsLook>() : looks
     if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
@@ -2393,7 +2393,7 @@ export class Renderer {
       }
     }
     const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
-      if (slide) return slide.drawWater(pass, variant(p.slideSheet))
+      if (slide) return slide.drawWater(pass, variant(p.slideSheet(stain)))
       pass.setPipeline(variant(p.falls('Curtain', rock, look, stain)))
       pass.setBindGroup(1, behind)
       pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
