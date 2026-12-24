@@ -7,6 +7,7 @@
 - An AI agent in Chrome can now use nearly every tool of WaterfallSim, from slow changes and tours to macros, boulders and music.
 - A slow change is one step in History, however long it takes.
 - Encascada has 142 articles, with six more waterfalls and more on how water falls.
+- Moonbeamz shows a waterfall of its own under the moon, whatever scene is on. Without a moon in the sky its disc is gray.
 
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
