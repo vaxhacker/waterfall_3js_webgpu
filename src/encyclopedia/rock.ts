@@ -555,4 +555,164 @@ const megafloods: Entry = {
   ],
 }
 
-export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint, megafloods]
+const outOfSight: Entry = {
+  id: 'falls-out-of-sight',
+  title: 'Falls out of sight',
+  subject: 'rock',
+  summary: 'In caves, through ice sheets and on the sea floor, where nobody stands at the rail.',
+  text: [
+    {
+      title: 'By telephone into the cascade',
+      text: [
+        'On 1 August 1895 Édouard-Alfred Martel sat on a wooden bar at the edge of a hole in a Yorkshire moor with a telephone, some candles and a flask of rum. A stream called Fell Beck drops into the hole, which is named Gaping Gill. He had come from France to be the first at the bottom. His wife was at the other end of the line, because nobody else there knew how to work a telephone.',
+        'A trench had led most of the beck away. What was left came down on his head, and twice the men above stopped the rope while he hung in the middle of it. At 70 m the walls vanished. He hung from the ceiling of a hall and saw daylight on a floor of sand and pebbles, 25 m further down.',
+        'It is about 98 m from the moor to that floor, and the beck falls it in one jump. It is often called the highest unbroken waterfall in Britain. Hardly anyone would guess it from above.',
+      ],
+    },
+    {
+      title: 'Why caves have so many',
+      text: [
+        'Limestone dissolves. Rain that seeps along a crack widens it into a shaft, and a stream on the surface sooner or later finds the shaft. Inside the mountain the water drops wherever a vertical crack takes over from a level bed, so a deep cave is a staircase. Nothing has to be hard or soft for that, which is what a fall in the open [usually needs](retreat).',
+        'The falls of [Trümmelbach](trummelbach) are on the way from one kind to the other: ten of them in a slot so narrow that they are nearly a cave. In Tennessee Leo Lambert found a 44 m fall in 1928 while he was digging a lift shaft to another cave. He named it after his wife Ruby and sold tickets. A higher one, 77 m, is shown at the Grotte aux Fées in Switzerland.',
+      ],
+    },
+    {
+      title: 'The Devil’s Kettle',
+      text: [
+        'On the Brule River in Minnesota a rock splits the stream. One half goes over a normal fall of 15 m. The other half drops into a pothole and is not seen again. For decades visitors threw sticks into the hole and watched for them downstream, in vain. People talked of a secret tunnel to Lake Superior.',
+        'In the fall of 2016 two hydrologists measured the river above the fall and again a few hundred meters below. They got 123 cubic feet a second and 121, which is the same number within the error of the instrument. The water comes back up in the bed of the river. The sticks are probably held down and ground up in the pothole. What the devil had was half a river for a very short time.',
+      ],
+    },
+    {
+      title: 'Through a kilometer of ice',
+      text: [
+        'On Greenland’s ice sheet summer meltwater collects in blue lakes. Where it finds a crack it pours down a shaft in the ice, which is called a moulin, French for mill. On 29 July 2006 instruments left at the edge of one such lake, 5.6 km² in size, saw it go. The bed split and the whole lake drained through 980 m of ice in about an hour and a half. The mean flow was 8,700 m³/s, more than three times what goes over [Niagara](niagara) on a summer day.',
+        'Nobody was there. When the researchers came back they found the basin dry and a block of ice 750 m wide pushed up out of its floor. Their instruments had recorded how the ice sheet, a kilometer thick, was lifted by more than a meter as the water ran in below.',
+        'In Antarctica a river of meltwater runs across the Nansen Ice Shelf and falls into the sea over an edge of ice 130 m wide. It can get rid of a year’s melt in a week. It leaves nothing on the rock, since there is none.',
+      ],
+    },
+    {
+      title: 'Down there',
+      text: [
+        'The largest fall on Earth is in the sea between Greenland and Iceland, cold water under warm, and has [its own article](denmark-strait).',
+        'Another kind was mapped with sonar year after year only lately. Currents heavy with mud and sand run down the floor of Bute Inlet in British Columbia. They carve channels with cliffs in them, 5 to 30 m high, and the cliffs move upstream like any fall: 100 to 450 m in a year. [Niagara](niagara) in its best centuries made one or two. The bed is loose sand, and that makes the difference.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Under the Ice Shelf](scene:Under the Ice Shelf) and [The Black Lead](scene:Antarctica · The Black Lead) are about the light of such places. For a shaft, start from [Under the Overhang](scene:Under the Overhang), set [the sun](control:elevation) to nearly overhead and turn the plants off. The water in a cave has no color that you did not bring with you.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Ten seconds',
+      formula: 'drop-speed',
+      text: [
+        'A stone would fall the 98 m of Gaping Gill in 4.5 s in empty space and arrive at 44 m/s. Drops of 5 mm need about 11 s and arrive at 9 m/s. Martel took 23 minutes, stops included.',
+      ],
+    },
+    {
+      title: 'How water gets through a cold ice sheet',
+      text: [
+        'A crack full of air closes under the weight of the ice around it. Water is denser than ice, 1,000 kg/m³ against 917. So a crack that is kept full of water is pushed open harder the deeper it gets, and it goes on until it meets the bed or the water runs out. That takes a lake. After that the flow melts itself a round shaft.',
+      ],
+    },
+  ],
+  diagram: 'retreat',
+  scenes: ['Under the Ice Shelf', 'Antarctica · The Black Lead', 'Under the Overhang'],
+  see: ['trummelbach', 'denmark-strait', 'blood-falls', 'behind-the-fall', 'freezing'],
+  sources: [
+    { title: 'Édouard-Alfred Martel on the first descent of Gaping Ghyll (translation, 2014)', publisher: 'Craven Pothole Club Record, Yorkshire Ramblers’ Club copy', url: 'https://www.yrc.org.uk/wp-content/uploads/2020/05/CPC-Record-2014-116-20-27-EA-Martel-translation.pdf' },
+    { title: 'Gaping Gill', publisher: 'The Geological Society of London', url: 'https://geolsoc.org.uk/GeositesGapingGill' },
+    { title: 'Biggest underground waterfalls', publisher: 'Showcaves of the World', url: 'https://www.showcaves.com/english/explain/Statistics/Waterfalls.html' },
+    { title: 'Ruby Falls and its glass elevator', publisher: 'My Modern Met', url: 'https://mymodernmet.com/ruby-falls-elevator/' },
+    { title: 'The Devil’s Kettle mystery (2017)', publisher: 'Minnesota Department of Natural Resources', url: 'https://dnr.state.mn.us/mcvmagazine/issues/2017/mar-apr/devils-kettle-mystery.html' },
+    { title: 'Fracture propagation to the base of the Greenland Ice Sheet during supraglacial lake drainage (2008)', publisher: 'Science, University of Oregon copy', url: 'https://darkwing.uoregon.edu/~rempel/das_fracture_science2008.pdf' },
+    { title: 'Antarctic ice shelf potentially stabilized by export of meltwater in surface river (2017)', publisher: 'Nature', url: 'https://www.nature.com/articles/nature22048' },
+    { title: 'Water is streaming across Antarctica (2017)', publisher: 'Columbia University', url: 'https://blogs.ei.columbia.edu/2017/04/19/water-is-streaming-across-antarctica/' },
+    { title: 'Rapidly-migrating and internally-generated knickpoints can control submarine channel evolution (2020)', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/s41467-020-16861-x' },
+  ],
+}
+
+const otherWorlds: Entry = {
+  id: 'other-worlds',
+  title: 'Falls on other worlds',
+  subject: 'rock',
+  summary: 'Dry ones on Mars, likely ones on Titan, and a cliff with a fall of twelve minutes.',
+  text: [
+    {
+      title: 'What a waterfall needs',
+      text: [
+        'Something liquid, a slope, and air enough that the liquid neither boils nor freezes on the way. Earth has all three. Mars had them once. Titan, a moon of Saturn, has them today, only the liquid is methane at −179 °C. That makes three places that we know of. Nobody has ever seen a waterfall in motion anywhere but here.',
+      ],
+    },
+    {
+      title: 'The dry falls of Mars',
+      text: [
+        'When Mariner 9 sent pictures of Mars in the early 1970s, geologists saw a landscape that some of them knew from the state of Washington: long grooves, streamlined islands, channels that begin at full width. Bretz’s [scablands](megafloods) had just become respectable, in good time.',
+        'The largest of those channels is Kasei Valles, 2,400 km long. In its southern arm are two dry cataracts, 400 to 500 m high, with a lip that can be followed for more than 100 km. [Dry Falls](dry-falls), the great one in Washington, is 120 m high and 5 km long. The Martian pair walked upstream for 150 to 250 km while the floods lasted. The rock is basalt there too, and it was plucked block by block.',
+        'Water did not do all of it. Lava has run through the same valley, and which of the two cut what is still argued over.',
+      ],
+    },
+    {
+      title: 'The Niagara of Mars is made of lava',
+      text: [
+        'West of the great Tharsis volcanoes a flow of lava came up against the wall of a crater 30 km across. It rose until it found four low places in the rim and poured down inside over the terraces, in steps. Then it froze. A camera in orbit photographed it in 2017, and its team called it the Niagara Falls of Mars. It was never wet.',
+      ],
+    },
+    {
+      title: 'Titan: methane in slow motion',
+      text: [
+        'It rains on Titan, rivers run, and there are seas. In 2013 the Cassini probe pointed its radar straight down at a river called Vid Flumina and found canyons 240 to 570 m deep, with walls steeper than 40 degrees and a floor as smooth as a mirror. That was liquid. Some of the side valleys lie tens of meters higher than the main one. On Earth a [valley left hanging](hanging-valley) like that ends in a waterfall.',
+        'Whether one is running there nobody knows. No picture shows it. If there is one, we know roughly what it does. Gravity on Titan is a seventh of ours and the air is thicker. The largest raindrops, over 9 mm across, come down at 1.6 m/s, the pace of a person walking. The spray of a fall 100 m high would be on its way for a whole minute.',
+      ],
+    },
+    {
+      title: 'The highest cliff',
+      text: [
+        'Miranda, a small moon of Uranus, has a cliff named Verona Rupes. From the few pictures there are, its height is put at 20 km, ten times the depth of the Grand Canyon. The moon pulls so weakly that a fall from the top would take twelve minutes and end at 200 km/h. As far as anyone can tell nothing has ever poured over it.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator has a control for [gravity](control:gravity), and it is worth ten minutes. Set it to 3.7 for Mars and 1.35 for Titan and leave everything else alone. Several scenes begin off Earth: [First Rain](scene:Valles Marineris · First Rain), [Rust Tide](scene:Mars · Rust Tide), [Methane Sea](scene:Nix • Methane Sea) and [Saffron Moon](scene:Saffron Moon), which has Titan’s gravity and its rain. All of them are invented.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The same 100 m three times',
+      formula: 'free-fall',
+      text: [
+        'Without air, water that drops 100 m arrives after √(2h/g) seconds at √(2gh). On Earth that is 4.5 s and 44 m/s. On Mars, with g = 3.7 m/s², it is 7.3 s and 27 m/s. On Titan, with g = 1.35, it is 12 s and 16 m/s.',
+        'With air the drops never get that far. On Titan they reach their 1.6 m/s within a second or two and take 63 s. The Mars of today has almost no air to hold them back, and too little to keep water liquid for long.',
+      ],
+    },
+    {
+      title: 'What does not change',
+      text: [
+        'The depth at which a river is critical at the brink, (q² / g) to the power of a third, grows as gravity falls. The same river per meter of width is 1.4 times deeper on Mars and 1.9 times deeper on Titan, and slower to match. The Froude number at the brink stays 1.',
+      ],
+    },
+  ],
+  diagram: 'falling',
+  scenes: ['Valles Marineris · First Rain', 'Mars · Rust Tide', 'Nix • Methane Sea', 'Saffron Moon'],
+  see: ['megafloods', 'dry-falls', 'falling', 'hanging-valley', 'denmark-strait'],
+  sources: [
+    { title: 'The Cataracts of Kasei', publisher: 'Arizona State University, Mars Odyssey THEMIS', url: 'https://themis.asu.edu/node/5672' },
+    { title: 'The Niagara Falls of Mars (2017)', publisher: 'NASA', url: 'https://www.nasa.gov/image-article/niagara-falls-of-mars/' },
+    { title: 'Kasei Valles', publisher: 'NASA Photojournal', url: 'https://science.nasa.gov/photojournal/pj-kasei-valles-13' },
+    { title: 'Cassini finds flooded canyons on Titan (2016)', publisher: 'NASA Astrobiology', url: 'https://astrobiology.nasa.gov/news/cassini-finds-flooded-canyons-on-titan/' },
+    { title: 'Titan: facts', publisher: 'NASA Science', url: 'https://science.nasa.gov/saturn/moons/titan/facts/' },
+    { title: 'The life, death and afterlife of a raindrop on Titan (1993)', publisher: 'Planetary and Space Science', url: 'https://doi.org/10.1016/0032-0633(93)90048-7' },
+    { title: 'Raindrops on Titan (1995)', publisher: 'Advances in Space Research, University of Kent', url: 'https://kar.kent.ac.uk/19865/' },
+    { title: 'The physics of falling raindrops in diverse planetary atmospheres (2021)', publisher: 'Journal of Geophysical Research: Planets, arXiv', url: 'https://arxiv.org/pdf/2102.09570' },
+    { title: 'Verona Rupes: tallest known cliff in the solar system', publisher: 'NASA, Astronomy Picture of the Day', url: 'https://apod.nasa.gov/apod/ap201129.html' },
+    { title: 'Mars Fact Sheet', publisher: 'NASA Space Science Data Coordinated Archive', url: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/marsfact.html' },
+  ],
+}
+
+export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint, megafloods, outOfSight, otherWorlds]
