@@ -83,15 +83,16 @@ fn surgeKnots(x:f32,release:f32,wear:f32,size:vec2f,pixel:f32,seed:f32)->f32{
 }
 
 // The highest of the round lumps around a point: its place within it, and how
-// high it stands there.
-fn surgeLump(p:vec2f)->vec3f{
+// high it stands there. Loose ones are larger and stray further, which can cut
+// one off at the side of the cells looked at.
+fn surgeLump(p:vec2f,loose:f32)->vec3f{
   let first=floor(p-.5);
   var top=vec3f(0.,0.,-1.);
   for(var j=0;j<4;j++){
     let cell=first+vec2f(f32(j&1),f32(j>>1u));
     let own=textureLoad(grain,vec2i(cell)&vec2i(511),0);
-    let size=.6+.6*own.z*own.z;
-    let q=(p-cell-.5-.7*(own.xy-.5))/size;
+    let size=mix(.55,.6,loose)+mix(.3,.6,loose)*own.z*own.z;
+    let q=(p-cell-.5-mix(.5,.7,loose)*(own.xy-.5))/size;
     let high=size*(1.-dot(q,q));
     if(high>top.z){top=vec3f(q,high);}
   }
@@ -106,7 +107,7 @@ fn surgeHeaps(p:vec2f)->f32{
   var light=0.;
   var part=.75;
   for(var j=0;j<3;j++){
-    let lump=surgeLump(at);
+    let lump=surgeLump(at,0.);
     light+=part*(dot(lump.xy,sun)+.35*sqrt(sat(lump.z))-.2);
     at=2.2*at+.5*lump.xy+17.;
     part*=.55;
@@ -299,7 +300,7 @@ fn surgeNet(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec3f{
   let bend=realGrain(vec2f(1.9*track+2.,4.*release+6.)).xy-.5;
   let p=vec2f((track+.14*bend.x*age)*lanes,rows*release);
   let curl=realGrain(vec2f(.6*p.x+1.,.5*p.y+4.)).xy-.5;
-  let oval=surgeLump(p+vec2f(.8,.6)*curl).z;
+  let oval=surgeLump(p+vec2f(.8,.6)*curl,1.).z;
   // Some strings never let go. They join what hangs to the foot.
   let string=realGrain(vec2f(1.3*p.x+4.,.125*p.y+11.)).z;
   let push=realGrain(vec2f(k.large.y/g.surgeForm.x*track+31.,release/k.large.x+17.)).z;
