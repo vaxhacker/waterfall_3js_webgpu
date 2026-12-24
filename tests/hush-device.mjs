@@ -240,6 +240,15 @@ async function phone(browser) {
   await drag([map.x + 195, map.y + 200], [map.x + 195, map.y + 60])
   assert.ok(await scrolled() > top + 40)
   assert.equal((await herd()).length, 5)
+  // A finger on the name moves the window up, clear of the bank below, and down again.
+  const shell = page.locator('#hush'), height = async () => (await shell.boundingBox()).y
+  const title = async () => { const { x, y, height } = await shell.locator('.handle').boundingBox(); return [x + 60, y + height / 2] }
+  const docked = await height(), name = await title()
+  await drag(name, [name[0], name[1] - 150])
+  near(await height(), docked - 150, 1, 'the window follows the finger')
+  const raised = await title()
+  await drag(raised, [raised[0], raised[1] + 90])
+  near(await height(), docked - 60, 1, 'and comes down again')
   assert.deepEqual(t.errors, [])
   await t.context.close()
 }
