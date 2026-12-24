@@ -39,17 +39,18 @@ export function pathWindow(path: string) {
 /** The app a setting belongs to, as its window names itself. */
 export const appPath = (path: string) => path.replace(/^Color\b/, 'Apps › K0LORS')
 
+/** A linked river shares these with the falls, which always use them. */
+export const sharedWater: readonly Field[] = ['turbulence', 'chop', 'foam']
+
 // Linking the river swaps four upstream controls. A search must never
 // change the scene to make a control available.
-export function inspectorPath(key: Field, linked: boolean) {
+export function inspectorPath(key: Field, linked: boolean, river = true) {
   const home = pathFor(key)
   if (home !== 'Fluid › Upstream river' && home !== 'Apps › Upstream River') return home
   if (linked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
     return `${home} › Turn off Link to waterfall`
-  if (!linked) {
-    if (key === 'riverSpeed') return `${home} › Turn on Link to waterfall`
-    if (key === 'turbulence' || key === 'chop' || key === 'foam') return otherLocations[key]?.[0] ?? home
-  }
+  if (!linked && key === 'riverSpeed') return `${home} › Turn on Link to waterfall`
+  if (!(linked && river) && sharedWater.includes(key)) return otherLocations[key]?.[0] ?? home
   return home
 }
 

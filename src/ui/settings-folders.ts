@@ -13,7 +13,7 @@ import type { SettingFolderView } from './setting-folder'
 import type { SettingRow, SettingChange } from './setting-row'
 import './setting-folder'
 import './setting-row'
-import { inspectorPath } from './paths'
+import { inspectorPath, sharedWater } from './paths'
 import styles from './styles/settings-folders.css'
 
 /** The folder itself and those inside it, each with controls of its own.
@@ -93,8 +93,9 @@ export class SettingsFolders extends SettingsPanel {
 
   private lost(field: Field) {
     const { base, settings, pins } = this
-    return html`<div class="stray"><small>This scene does not use it right now.</small>
-      <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked)} .settings=${settings} .pins=${pins}
+    // The falls use some of them without the river. Their row says where.
+    return html`<div class="stray">${sharedWater.includes(field) ? nothing : html`<small>This scene does not use it right now.</small>`}
+      <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked, base.riverEnabled)} .settings=${settings} .pins=${pins}
         .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)} .selected=${field === this.selected}></setting-row></div>`
   }
   private heading(section: Folder) {
