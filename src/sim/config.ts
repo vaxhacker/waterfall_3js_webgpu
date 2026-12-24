@@ -39,6 +39,7 @@ import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
 import { surgeKinds } from './surge-kinds'
 import { readPattern } from './surge-pattern'
+import { palmKinds, palmPlaces } from './palms'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -120,6 +121,9 @@ const choices = {
   hempForm: hempForms,
   poppyKind: poppyKinds,
   poppyOther: poppyKinds,
+  palmKind: palmKinds,
+  palmOther: palmKinds,
+  palmPlace: palmPlaces,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,

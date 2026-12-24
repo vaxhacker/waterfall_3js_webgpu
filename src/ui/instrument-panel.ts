@@ -1,7 +1,8 @@
-import type { PropertyDeclarations } from 'lit'
-import type { Parameter, Settings } from '../sim/settings'
+import { html, type PropertyDeclarations } from 'lit'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { VoiceReading } from '../sim/voice'
 import { SettingsPanel, emit } from './fields'
+import { displayValue } from './parameter-help'
 import './preset-picker'
 
 const left: Partial<Record<Parameter, number>> = {}
@@ -29,6 +30,16 @@ export abstract class InstrumentPanel extends SettingsPanel {
   protected followVolume(key: Parameter, volume: number) {
     if (volume && !this.volume) delete left[key]
     this.volume = volume
+  }
+  /** One slider, with the value it has right now beside the one it was given,
+   * or `inPlace` of it where a row has no room for both. `idle` says why the
+   * slider would change nothing. */
+  protected liveLevel(key: Parameter, { name = controls[key][0], live, idle, inPlace = false }:
+    { name?: string, live?: Settings | undefined, idle?: string | undefined, inPlace?: boolean } = {}) {
+    const step = controls[key][3], set = this.settings[key], value = live?.[key] ?? set, moved = !idle && value !== set
+    const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
+    return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moved && !inPlace
+      ? html`<output aria-live="off" aria-label=${`Live ${name}`}>→ ${reading}</output>` : undefined, false, idle, undefined, moved && inPlace ? value : undefined)}</div>`
   }
   protected get own() { return this.base ?? this.settings }
   /** Change only what differs from the scene's own values. A pad holds two

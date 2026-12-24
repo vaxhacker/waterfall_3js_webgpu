@@ -14,7 +14,9 @@ import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
-import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
+import type { PalmMonitor } from './palm-monitor'
+import type { PoppyMonitor } from './poppy-monitor'
+import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -93,6 +95,8 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
+import { palmGrove, palmsMove } from '../sim/palms'
+import { PalmGrove } from './palm-grove'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -192,7 +196,7 @@ const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.q
 function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
   const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
-  const moving = s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
+  const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
   if (!plants && !moving && !(s.poppies && s.poppyNod)) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
@@ -358,6 +362,7 @@ export class Renderer {
   private treeRoots?: TreeRootDraw
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
+  grove?: PalmGrove
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -391,7 +396,7 @@ export class Renderer {
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind'> | undefined
+  private latest: Omit<WindowFrame, 'globals'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -638,8 +643,10 @@ export class Renderer {
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
+      if (palmGrove(s)) p.warm('groveShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
+    if (palmGrove(s)) p.warm('grove', shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -801,6 +808,7 @@ export class Renderer {
       {
         globals: GPUBindGroup[]
         bindView:(uniform:GPUBuffer)=>GPUBindGroup
+        bindShaded:WindowFrame['bind']
         water: GPUBindGroup
         rayInput: GPUBindGroup | undefined
       }
@@ -855,9 +863,9 @@ export class Renderer {
       forGrid: (buffer: GPUBuffer) => {
         let groups = waves.get(buffer)
         if (!groups) {
-          const bindView=(uniform:GPUBuffer)=>this.group(p.globals, [
+          const bindShaded=(uniform:GPUBuffer,shade?:GPUTextureView)=>this.group(p.globals, [
                 { buffer: uniform },
-                ...this.shared,
+                ...this.shared.map((own,i)=>i===2?shade??own:own),
                 { buffer },
                 atlas,
                 galaxy,
@@ -867,8 +875,11 @@ export class Renderer {
                 dye,
                 { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed },
               ])
+          // Callers map lists of cameras with this one, so it takes nothing but the camera.
+          const bindView=(uniform:GPUBuffer)=>bindShaded(uniform)
           groups = {
             bindView,
+            bindShaded,
             globals:this.uniforms.map(bindView),
             water: this.group(p.water, [
               { buffer },
@@ -914,13 +925,31 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
-  /** The poppies once more, for a window, after the frame has been submitted. */
+  /** The frame that was just submitted, for a window with a camera of its own. */
+  private get windowFrame(): WindowFrame | undefined {
+    const { latest } = this
+    return latest && this.images && this.bindings?.rt === this.images ? { ...latest, globals: this.frameData } : undefined
+  }
+  /** A few palms of their own, for a window. */
+  paintPalms(screen: PalmMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('palm window', true, '', false, () => p.ready(() => {
+      p.warm('grove')
+      p.warm('groveShadow')
+    }))
+    if (!screen.deferred) screen.paint(this.device, {
+      ...frame, layout: p.poppyFrame, pipeline: p.grove, shadowPipeline: p.groveShadow,
+      bindSun: (camera) => this.group(p.sunFrame, [{ buffer: camera }, this.shared[0]!, this.shared[1]!]),
+    }, force)
+  }
+  /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
-    const { latest, p } = this
-    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    const { windowFrame: frame, p } = this
+    if (!frame) return
     screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warm('poppies')))
     if (screen.deferred) return
-    screen.paint(this.device, { ...latest, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
+    screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {
@@ -967,6 +996,7 @@ export class Renderer {
     this.mist?.destroy()
     this.treeRoots?.destroy()
     this.poppies?.destroy()
+    this.grove?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1395,7 +1425,7 @@ export class Renderer {
     )
       this.bindings = this.makeBindings(rt, atlas, destination, galaxy, world)
     const bindings = this.bindings
-    const { globals, bindView, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
+    const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
@@ -1430,6 +1460,16 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
+    // The plain palms stay up until the passes of the grove are compiled.
+    const newPalms = shows('palms', palmGrove(s), `${s.shadows}`)
+    if (newPalms) this.grove ??= new PalmGrove(device, p.poppyFrame)
+    else if (this.grove && !palmGrove(s) && !s.routes.palms) {
+      this.grove.destroy()
+      delete this.grove
+    }
+    if (newPalms) this.grove?.plant(s, this.land, this.area, this.roots)
+    const grove = newPalms ? this.grove : undefined
+    const plainPalms = grove && 'palms'
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2060,6 +2100,7 @@ export class Renderer {
         branches?.revision,
         treeRoots?.revision,
         poppies?.revision,
+        s.palmShade > 0 ? grove?.revision : undefined,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2183,6 +2224,12 @@ export class Renderer {
         pass.setPipeline(p.poppyShadow)
         pass.setBindGroup(0, this.poppySun)
         poppies.draw(pass, 'all', false, 1)
+      }
+      if (grove && s.palmShade > 0) {
+        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setPipeline(p.groveShadow)
+        pass.setBindGroup(0, this.poppySun)
+        grove.draw(pass, 'all')
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2347,7 +2394,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
@@ -2371,9 +2418,13 @@ export class Renderer {
           pass.setPipeline(p.poppies)
           poppies.draw(pass, 'all', false, 0)
         }
+        if (grove) {
+          pass.setPipeline(p.grove)
+          grove.draw(pass, 'all')
+        }
         pass.setPipeline(p.sky)
         pass.draw(3)
-        this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
+        this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
@@ -2452,10 +2503,15 @@ export class Renderer {
         if (parted) this.stones.draw(pass, variant(p.rockWater))
       }
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+      const perMeter = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+      if (grove) {
+        grove.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature || !q ? 0 : i ? 1 : 2)
+        pass.setPipeline(variant(p.grove))
+        grove.draw(pass, i ? 'mirror' : 'camera')
+      }
       if (poppies) {
         const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
-        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
-        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels * [.6, 1, 1.4][q]!, finest)
+        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
       }
@@ -2463,7 +2519,7 @@ export class Renderer {
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
-      this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
+      this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim, plainPalms)
       if (s.shardCount > 0) {
         pass.setPipeline(variant(p.shards))
         pass.draw(72, Math.round(s.shardCount))

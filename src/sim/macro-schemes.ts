@@ -87,7 +87,7 @@ const collections: Readonly<Record<string, Place>> = {
   Geothermal: 'works', 'Machine Garden': 'works', 'Second Shift': 'works', 'One Heat': 'works',
   'The Water Clocks In': 'works', 'Future Sound of Manchester': 'works',
   'Field studies': 'survey', 'Committees of Manitoba': 'survey',
-  Space: 'sky', 'The Grand Tour': 'sky', 'Binary Light': 'sky', 'Prisms of Winter': 'sky',
+  Space: 'sky', 'The Grand Tour': 'sky', 'Binary Light': 'sky', 'Prisms of Winter': 'sky', 'Twelve Reels Home': 'sky',
   Electronica: 'club', 'Dual LFO': 'club', 'Neon Runoff': 'club', 'Neon Current': 'club',
   'Divine Moment of Truth': 'club', 'Into K-Space': 'club',
   Liquids: 'studio', Showpieces: 'studio', Headliners: 'studio', Encore: 'studio', 'Sugar House': 'studio',

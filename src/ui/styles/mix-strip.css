@@ -223,6 +223,9 @@ strong, .gates { grid-area: switches; }
 :host([horizontal]) .feeds { align-self:center; }
 :host([horizontal]) .gates { grid-template-columns: 1fr; gap: 7px; }
 :host([horizontal]) strip-tone { margin:0; }
+@media (height < 960px) {
+  :host([horizontal]) { padding-block: 3px; }
+}
 @container studio-chain (width < 686px) {
   :host([horizontal]) {
     grid-template:

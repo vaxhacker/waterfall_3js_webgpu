@@ -180,6 +180,9 @@ export const gestures = {
   fabric: ['Draw the sky', ['veilSag', 12, 1.08], ['veilHeight', 9], ['veilBillow', 0.61, 0.96], ['veilSpeed', 0.38, 0.92]],
   silk: ['Silk light', ['veilDensity', 0.54], ['veilHue', 48, 0.96], ['veilGlow', 0.56, 1.18], ['veilFringe', 0.74, 1.31]],
   shards: ['Open crown', ['shardTilt', 29, 1.08], ['shardSpread', 1.25, 0.92], ['shardLength', 0.81], ['shardSpeed', 7.2, 1.18]],
+  crescent: ['Crescent', ['lunarPhase', 46, 0.96], ['lunarAsh', 0.42, 1.08]],
+  beam: ['Return light', ['shardPower', 1.28, 1.31], ['shardGlow', 0.55, 1.18], ['shardSpill', 0.45, 1.46]],
+  coldside: ['Cold side', ['fillPower', 8.8, 1.18], ['fillRadius', -0.65, 1.08]],
   shardlight: ['Cold rods', ['shardPower', 1.28, 1.31], ['shardHue', 52, 0.96], ['shardGlow', 0.55, 1.18], ['shardSpill', 0.45, 1.46]],
   second: ['Second sun', ['sunBAzimuth', 5.2], ['sunBAlt', 3.7, 1.08], ['sunBSize', 2.7, 1.31]],
   third: ['Third sun', ['sunCAzimuth', -5.2], ['sunCAlt', 3.3, 1.08], ['sunCSize', 1.9, 1.31]],
@@ -428,6 +431,12 @@ export const gestures = {
   neonSunset: ['Solar dial', ['neonRadius', 7.2, 1.2], ['neonCuts', 6], ['neonSunHue', 32], ['elevation', 4.6, 0.91]],
   ghostline: ['Echo head', ['bashTrail', 0.4, 0.97], ['split', 14], ['bashJitter', 0.05, 1.21], ['glitch', 0.23]],
   coldmirror: ['Sky in water', ['sheetLocal', 0.32, 0.92], ['sheetBlur', -0.12], ['sheetLuster', 0.74], ['sheetRipple', 0.32, 1.16]],
+
+  lampcolour: ['Lamp colour', ['keyHue', 14, 0.96], ['orbHue', 14], ['keyColor', -0.22, 1.18]],
+  lampsize: ['Lamp size', ['orbRadius', 0.38], ['orbZ', 0.51, 1.18], ['orbLight', 0.49, 1.31]],
+  lampglass: ['Molten glass', ['orbIOR', 0.24, 0.96], ['orbRefraction', 0.47, 1.08], ['orbRipple', 0.09, 1.31]],
+  poppysize: ['Poppy size', ['poppySize', 0.94, 0.96], ['poppyHeight', 0.52, 1.08]],
+  poppylife: ['Bud to pod', ['poppyStage', 27, 0.96], ['poppyGlow', 0.84, 1.08], ['poppyAges', 19, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

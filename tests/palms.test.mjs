@@ -5,7 +5,8 @@ import { nativeGpu } from './native-gpu.mjs'
 
 const palms = m.sceneProps.find((p) => p.id === 'palms')
 const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
-const keys = Object.keys(m.defaults).filter((k) => /^palm[A-Z]/.test(k) && typeof m.defaults[k] === 'number' && k !== 'palmRoots')
+const keys = Object.keys(m.defaults).filter((k) => /^palm[A-Z]/.test(k) && typeof m.defaults[k] === 'number' &&
+  !/Roots|Share|Under|Skirt|Fruit|Shade|Snow|Wind/.test(k))
 
 test('a palm keeps its shape over the whole range of its settings', {
   skip: !process.env.CASCADE_DAWN, timeout: 120000,

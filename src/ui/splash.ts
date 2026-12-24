@@ -16,8 +16,8 @@ class SplashControls extends ToolControls {
         .settings=${this.settings}
       ></preset-picker>
       ${this.toolDials('burstPower', 'burstLift', 'burstReach')}
-      <button class="replay" @click=${() => emit(this, 'test-splash', null)}>Test burst</button>
-      ${this.primarySliders('burstDrops', 'burstRing', 'burstArc')}
+      ${this.bank(html`<button class="replay" @click=${() => emit(this, 'test-splash', null)}>Test burst</button>`,
+        this.sliders('burstDrops', 'burstRing', 'burstArc'))}
       ${this.sliders('burstYaw', 'burstSpin', 'burstJets', 'burstNoise', 'burstWake', 'burstRadius', 'burstToss', 'spray', 'splashSize', 'crown')}
       <button class="replay" @click=${() => this.tune({ ...splashDefaults })}>Reset pattern</button>
     </tool-face>`

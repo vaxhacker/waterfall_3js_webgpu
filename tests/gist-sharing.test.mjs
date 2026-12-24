@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export * from './src/sim/shared-document'
       export * from './src/sim/flashes'
       export * from './src/sim/gist'
+      export { plainText } from './src/sim/plain-text'
       export * from './src/sim/incoming'
       export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
       export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
@@ -532,9 +533,13 @@ test('long tours compare quickly, also when one stop differs', () => {
     scene: names[i % 2], hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, ...many, flow: 1 + i / 1000, ...(i === 1999 && change) } })) })
   const [a, b, last] = [{}, {}, { flow: 9 }].map(change => m.readDocument(text(change)).tours[0])
   for (const [other, same] of [[b, true], [last, false], [{ ...b, openMacros: true }, false], [{ ...b, loop: false }, false]]) {
-    const start = process.cpuUsage()
-    assert.equal(m.sameTour(a, other), same)
-    const time = spent(start)
+    // Other programs on the machine can only add time, so the best of three counts.
+    let time = Infinity
+    for (let tries = 0; tries < 3 && time >= 1000; tries++) {
+      const start = process.cpuUsage()
+      assert.equal(m.sameTour(a, other), same)
+      time = Math.min(time, spent(start))
+    }
     assert.ok(time < 1000, `took ${time} ms`)
   }
 })

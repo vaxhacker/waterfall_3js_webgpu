@@ -8,7 +8,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Stream to Twitch](TWITCH.md) from **Apps → ON AIR**, without OBS. Send the scene alone or the whole tab, with the simulator’s sound.
 
-- [x] [LEGEND](LEGEND.md). The names of scenes and tours over the picture, on your screen and in the stream, in eight title styles.
+- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). Every built-in tour opens with its own title, on your screen and in the stream. Your tours can have one in eight styles.
 
 - [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
 
