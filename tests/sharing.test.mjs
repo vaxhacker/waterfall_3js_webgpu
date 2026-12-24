@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { cue, saveTour, tourShelf } from './src/sim/tours'
       export { assignable } from './src/sim/destinations'
       export { laterDefaults } from './src/sim/later-settings'
+      export { default as formerSettings } from './src/sim/removed-scenes.json'
       export { Crossfader } from './src/sim/crossfader'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -35,7 +36,7 @@ const { outputFiles } = await build({
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults,
+  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
@@ -213,6 +214,22 @@ test('links and saved tours with a scene that was taken out open the one before 
     name: 'Local test', loop: false, cues: [{ scene: old, hold: 6, mode: 'Cut', in: 0, out: 0 }],
   }))
   assert.equal(saved.cues[0].scene, instead)
+})
+
+test('an edited copy of a scene that was taken out looks as it did', async () => {
+  const old = 'The Bronze Meridian', patch = { $mix: 1, flow: 7.25 }
+  const was = validateSettings({ ...defaults, ...formerSettings[old], flow: 7.25 })
+  const { camera } = JSON.parse(sceneJSON(preset(0), new CameraRig(), new Simulation(), 0))
+  const side = { preset: old, patch }
+  const mix = { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+  const linked = JSON.parse(await readShare(wire('scene', [old, patch, camera, 0, 0, 0, true, mix])))
+  assert.deepEqual(validateSettings(linked.settings), was)
+  assert.deepEqual(Crossfader.restore(linked.crossfader).slot('B').settings, was)
+  const stop = { scene: old, hold: 6, mode: 'Cut', in: 0, out: 0, patch }
+  const tour = await readTour(wire('tour', { name: 'Local test', loop: false, cues: [stop] }))
+  assert.deepEqual(tour.cues[0].settings, was)
+  const { tours: [stored] } = readDocument(JSON.stringify({ name: 'Local test', loop: false, format: 2, shots: [stop] }))
+  assert.deepEqual(stored.cues[0].settings, was)
 })
 
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {

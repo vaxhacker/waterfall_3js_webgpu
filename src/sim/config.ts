@@ -39,6 +39,7 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { earlierScenes } from './earlier-scenes'
+import formerSettings from './removed-scenes.json'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
@@ -109,7 +110,8 @@ export const renamedScenes = new Map([
   ['Somebody Left the Maze On', 'Somebody Left the Lights On'],
   ['100% Electronica', '300% Electronica'],
 ])
-/** Scenes that were taken out, and what opens in their place. */
+/** Scenes that were taken out, and what opens in their place. Their settings
+ * stay in removed-scenes.json, only for the edited copies that people made. */
 const removedScenes = new Map([
   ['The Bronze Meridian', 'The Fourteenth Mark'],
 ])
@@ -202,9 +204,19 @@ function eachScene<T>(make: (index: number) => T) {
   }
 }
 
+const formers: Readonly<Record<string, object>> = formerSettings
+/** An edited copy holds only what differs from its scene. If that scene was
+ * taken out, this is what else it had, unlike the scene that opens instead. */
+export function formerScene(title: string | undefined): Partial<Settings> {
+  if (!title || !removedScenes.has(title)) return {}
+  const index = presetIndex(title), now = { ...presetView(index), ...leftOut(index) }
+  const then = { ...defaults, ...formers[title], hardFloor: false, ...laterDefaults }
+  return Object.fromEntries(Object.entries(then).filter(([key, value]) => !same(value, now[key as keyof Settings])))
+}
+
 // Files, share links and both sides of A/B use the same migration and
 // validation. This path must reject unknown keys before merging a patch.
-export function restorePatch(index: number, patch: unknown, invalid: () => Error) {
+export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
   const base = preset(index)
   const values = activeFields(migrateRoom(record(patch)))
@@ -216,7 +228,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...leftOut(index), ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...leftOut(index), ...formerScene(title), ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
