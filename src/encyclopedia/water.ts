@@ -626,6 +626,7 @@ const sound: Entry = {
       text: [
         'In the 1840s there were dams in Ohio, Connecticut and Massachusetts that annoyed the neighbors. When the water came over at a certain height, in one unbroken sheet, windows and doors shook in houses up to 2.5 miles away. A gentle breeze made it worse and a strong wind stopped it. Elias Loomis collected six cases in 1843 and estimated the beats. A long dam shook slowly and a short one fast, about as an organ pipe of that length would, lying on its side.',
         'A few obstacles on the crest, which broke the curtain up, were enough to spoil it.',
+        'Engineers in Liège have built such a weir at full size, 3.5 m wide with a drop of 3 m. At low flows the sheet comes down with bands across it and hums between 30 and 50 beats a second. It has been compared to a helicopter and to an amplified bass. They laid a thick mat of synthetic horsehair where the water landed, and the hum stayed the same. So it is the sheet that beats the air, and not the landing. Air shut in behind the sheet makes it louder and steadier but is not needed. What starts it was still being studied in 2018.',
       ],
     },
     {
@@ -677,6 +678,7 @@ const sound: Entry = {
   sources: [
     { title: 'The sound produced by a dripping tap is driven by resonant oscillations of an entrapped air bubble', publisher: 'Scientific Reports', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6014985/' },
     { title: 'A. J. Bedard, Waterfall low-frequency vibrations and infrasound: implications for avian migration and hazard detection', publisher: 'NOAA Institutional Repository', url: 'https://repository.library.noaa.gov/view/noaa/44367/noaa_44367_DS1.pdf' },
+    { title: 'Nappe oscillations on free-overfall structures: experimental analysis (2018)', publisher: 'Journal of Hydraulic Engineering, copy at the University of Liège', url: 'https://orbi.uliege.be/bitstream/2268/238862/1/Lodomez%20et%20al.%202018-%20Nappe%20oscillations%20on%20free%20overfall%20structures%20an%20experimental%20study.pdf' },
     { title: 'Seismic energy from waterfalls in Yellowstone National Park (2014)', publisher: 'American Geophysical Union', url: 'https://agu.confex.com/agu/fm14/webprogram/Paper25596.html' },
     { title: 'Acoustics as a tool for detecting and inferring streamflow', publisher: 'Boise State University and Sandia National Laboratories', url: 'https://www.osti.gov/servlets/purl/1643402' },
     { title: 'The disappearance of Ecuador’s tallest waterfall', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/the-disappearance-of-ecuadors-tallest-waterfall-146502/' },
