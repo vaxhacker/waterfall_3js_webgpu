@@ -507,7 +507,7 @@ export const bank07 = {
     audioField: 9,
   },
   'Bass Fissure': {
-    fallDirection: 0.6,
+    fallDirection: 0.4,
     magmaPlate: 70,
     shadowFloor: 0.13,
     zoneStoneBrightness: 0.42,
