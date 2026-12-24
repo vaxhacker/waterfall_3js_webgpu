@@ -2257,4 +2257,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['rootbeer', 'riverrise', 'softplume', 'autumn', 'drift', 'sun', 'horizon', 'film'],
     'breath', { rootbeer: 'hall', riverrise: 'surge', softplume: 'bubbles', autumn: 'crickets' },
   ),
+  'Mosquito Falls': cast(
+    ['stairs', 'tea', 'mossy', 'haze', 'longlight', 'sun', 'autumn', 'glow'],
+    'duet', { stairs: 'surge', tea: 'hall', longlight: 'bubbles', autumn: 'birds' },
+  ),
 }

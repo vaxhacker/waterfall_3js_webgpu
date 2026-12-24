@@ -588,4 +588,5 @@ export const scores: Readonly<Record<string, Score>> = {
 
   // Grand Marais · the woods
   'Tahquamenon Falls': ['Root beer, no ice', 1, 2, -5, 4, 3, 6, -7, 8],
+  'Mosquito Falls': ['Two stairs at a time', 1, 2, -5, 3, 4, 6, -7, 8],
 }
