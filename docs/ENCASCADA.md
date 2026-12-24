@@ -76,6 +76,8 @@ The mark is an **E** made of three rock ledges with one river stepping down them
 
 The words live apart from the parts that show them.
 
+Put new facts about real waterfalls and lava here. A guide or a report says what the simulator does and names the article for the rest.
+
 1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form and for lava, beside it in `water.ts`, `rock.ts` or `lava.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
 2. Another article has to lead to the new one, in its text or under **See also**. Keep a title that begins with “Falls” for a real fall, or a search for *Horseshoe Falls* will find the wrong page first.
 3. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
