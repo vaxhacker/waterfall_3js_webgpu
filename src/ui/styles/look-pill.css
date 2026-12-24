@@ -22,7 +22,7 @@ button {
   cursor: pointer;
 }
 button:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 12%, transparent); }
-face-picker { flex: 1; }
+face-picker { flex: 1; --option-mark: none; }
 face-picker::part(trigger) {
   min-height: var(--pill-height, 34px);
   padding: 0 6px;

@@ -20,12 +20,12 @@ export function headFrame(animal: Animal, seed: number): HeadFrame {
     return { x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }
   }) : []
   return {
-    low: y - .84 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.07 * tip.y)),
+    low: y - .84 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.1 * tip.y)),
     wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull,
   }
 }
 /** Looks a deer in the face from a little above, and goes along when it lowers
- * or lifts its neck. A little of that movement still shows. */
+ * or lifts its neck. A little of the way down still shows. */
 export class FaceCamera {
   private readonly camera = new PerspectiveCamera(15)
   private readonly rest = new Vector3()
@@ -36,7 +36,7 @@ export class FaceCamera {
 
   /** `shape` is width over height. */
   readonly aim = (shape: number) => {
-    const { camera, sunk, frame: { low, high, wide, z } } = this, middle = aloft + (low + high) / 2 - .85 * sunk
+    const { camera, sunk, frame: { low, high, wide, z } } = this, middle = aloft + (low + high) / 2 - (sunk > 0 ? .85 : 1) * sunk
     this.tall = Math.max(high - low, wide / shape)
     const back = this.tall / 2 / Math.tan(camera.fov * Math.PI / 360)
     camera.aspect = shape
