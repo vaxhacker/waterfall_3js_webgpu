@@ -1,5 +1,7 @@
 import type { ReelCue, ReelScene } from './reels'
+import type { Settings } from './settings'
 import { dissolve, shoot } from './shoot'
+import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
 
 // Each of these has turned up where it does not belong: a hotel pool in the
@@ -336,4 +338,18 @@ export const scenes: ReelScene[] = [
   ),
 ]
 
-export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
+/** Three scenes start away from their picture, and the camera takes the whole hold to arrive in it. */
+const arrive = (patch: Partial<Settings>, move: Partial<ShotMove>): Partial<ReelCue> => ({
+  patch,
+  shot: { target: 'View', strength: 0, across: 0, push: 0, yaw: 0, tilt: 0, ease: 100, start: 0, finish: 100, ...move },
+})
+const moves: Record<string, Partial<ReelCue>> = {
+  // From inside the boat, back until all of it is in the picture.
+  'Boat Hire Closes at Six': arrive({ frameRadius: 4.4 }, { push: -59 }),
+  // From above the globe down to the waterline.
+  'Do Not Shake the Lighthouse': arrive({ framePitch: 20, frameRadius: 11 }, { push: 11, tilt: -31.5 }),
+  // Around the tree until the fall steps out from behind it.
+  'The Tree Was Left On': arrive({ frameYaw: 10.9 }, { yaw: -14 }),
+}
+
+export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit, ...moves[name] }))
