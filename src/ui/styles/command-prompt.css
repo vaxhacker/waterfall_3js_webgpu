@@ -11,6 +11,7 @@ textarea, .ghost {
   grid-area: 1 / 1;
   box-sizing: border-box;
   min-width: 0;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   border: 0;
@@ -28,7 +29,6 @@ textarea, .ghost {
 textarea {
   display: block;
   width: 100%;
-  overflow: hidden;
   resize: none;
   color: inherit;
   caret-color: var(--command-accent, currentcolor);
@@ -36,12 +36,21 @@ textarea {
   outline: 0;
 }
 .ghost { pointer-events: none; }
-.after { color: var(--command-soft, currentcolor); }
 .ghost i { visibility: hidden; font-style: normal; }
+.after { color: var(--command-soft, currentcolor); }
+/* Fainter than the rest, because these come by themselves. */
+.closers { color: color-mix(in srgb, currentcolor 65%, transparent); }
 /* A field can't color one letter. With the caret beside a parenthesis its text
- * gives way to the copy, which can. High contrast mode has no such colors. */
+ * gives way to the copy, which can. */
 @media (forced-colors: none) {
   textarea.paired:focus { color: transparent; }
   textarea.paired:focus + .ghost i { visibility: visible; }
-  textarea.paired:focus + .ghost .pair { color: var(--command-accent, currentcolor); }
+  textarea:focus + .ghost .pair { color: var(--command-accent, currentcolor); }
+  /* A block caret stands on the next letter, and has the color of the pair. */
+  @supports (caret-shape: block) {
+    textarea:focus + .ghost .under { color: var(--command-on-accent, currentcolor); }
+    textarea:focus + .ghost i .under { color: inherit; }
+  }
 }
+/* High contrast has no accent, only what is there and what is not. */
+@media (forced-colors: active) { .after, .closers { color: GrayText; } }

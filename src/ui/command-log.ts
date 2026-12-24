@@ -14,7 +14,7 @@ export interface Line {
 /** What was typed, and the answer to it. */
 export interface Entry {
   readonly input?: string
-  /** What was read as if it stood at the end of that too. */
+  /** What that still needed at its end, and was read with. */
   readonly closers?: string
   readonly lines: readonly Line[]
 }
@@ -43,7 +43,7 @@ export class CommandLog extends LitElement {
   }
   protected override render() {
     return html`<div role="log" aria-label="Answers">${this.entries.map(({ input, closers, lines }) => html`<div class="entry">
-      ${input ? html`<div class="input"><b>${this.prompt}</b> ${input}${closers ? html`<span class="added">${closers}</span>` : nothing}</div>` : nothing}${lines.map((line) => this.line(line))}</div>`)}</div>`
+      ${input ? html`<div class="input"><b>${this.prompt}</b> ${input}${closers ? html`<span class="closers">${closers}</span>` : nothing}</div>` : nothing}${lines.map((line) => this.line(line))}</div>`)}</div>`
   }
 }
 customElements.define('command-log', CommandLog)

@@ -29,7 +29,7 @@ export async function checkLispPrompt(page) {
     // First the rest of the word, then what the line needs, then the hint.
     for (const [line, after] of [
       ['(defun storm () (rain 90', '))'], ['(flow 18)', ''], ['flow 18', ''], ['(visc', 'osity )'], ['(sky "Suns', 'et")'], ['(find "a (b', '")'],
-      ['(rain 90 ; not (this', ''], ['(rain 90 ; not (this\n', ')'], ['(rain 90))', ''],
+      ['(defun storm () ; not (this', ''], ['(defun storm () ; not (this\n', ')'], ['(rain 90))', ''],
     ]) {
       await input.fill(line)
       assert.equal((await look()).after, after, line)
@@ -94,7 +94,7 @@ export async function checkLispPrompt(page) {
     await input.press('Enter')
     const line = lisp.locator('command-log .input').last()
     assert.equal(await line.textContent(), 'WaterfallLISP> (+ 1 (* 2 3))')
-    assert.equal(await line.locator('.added').textContent(), '))')
+    assert.equal(await line.locator('.closers').textContent(), '))')
     await input.press('ArrowUp')
     assert.equal(await input.inputValue(), '(+ 1 (* 2 3')
     assert.equal((await look()).after, '))')

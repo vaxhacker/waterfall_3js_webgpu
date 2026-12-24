@@ -27,10 +27,12 @@ function match(text: string): Parens {
     }
   }
   if (extra.length || (!open.length && ending !== '"')) return { closers: '', partners, extra }
-  const closers = ending + ')'.repeat(open.length)
-  const end = text.length + closers.length - 1
-  open.forEach((start, depth) => partners.set(start, end - depth).set(end - depth, start))
-  return { closers, partners, extra }
+  let at = text.length + ending.length
+  for (const start of open.toReversed()) {
+    partners.set(start, at).set(at, start)
+    at++
+  }
+  return { closers: ending + ')'.repeat(open.length), partners, extra }
 }
 let last = { text: '', parens: match('') }
 /** Moving the caret asks about the same text again and again. */

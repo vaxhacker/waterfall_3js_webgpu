@@ -25,8 +25,11 @@ b { color: var(--command-accent, currentcolor); }
 button { cursor: pointer; }
 button:hover { background: var(--command-hover, #0003); }
 button:focus-visible { background: color-mix(in srgb, var(--command-accent, currentcolor) 26%, transparent); }
+/* As faint as they were at the prompt. */
+.closers { color: color-mix(in srgb, var(--command-soft, currentcolor) 65%, transparent); }
 @media (forced-colors: active) {
   button:focus-visible { outline: 2px solid Highlight; }
+  .closers { color: GrayText; }
 }
-.note, .added { color: var(--command-soft, currentcolor); }
+.note { color: var(--command-soft, currentcolor); }
 .wrong { color: var(--command-wrong, currentcolor); }

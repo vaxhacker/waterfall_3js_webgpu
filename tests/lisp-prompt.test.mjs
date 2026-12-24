@@ -26,7 +26,10 @@ test('the closers a line still needs', () => {
 test('a line and its closers read the same as the line', () => {
   const pieces = ['(', '(', '(', ')', ')', '"', "'", "#'", ';', '\n', ' ', '\\"', '\\\\', 'flow', '18', '\t']
   let seed = 7
-  const next = (below) => (seed = seed * 48271 % 2147483647) % below
+  const next = (below) => {
+    seed = seed * 48271 % 2147483647
+    return seed % below
+  }
   let mended = 0
   for (let i = 0; i < 20_000; i++) {
     const text = Array.from({ length: 1 + next(14) }, () => pieces[next(pieces.length)]).join('')

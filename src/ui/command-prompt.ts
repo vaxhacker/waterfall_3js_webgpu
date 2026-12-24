@@ -14,13 +14,17 @@ interface Menu {
 const touch = () => matchMedia('(pointer: coarse)').matches
 /** A row for fingers holds this many matches. */
 const few = 8
-/** The text, with the letters at these places in a color of their own. */
-function colored(text: string, places: readonly number[]) {
+/** The text, with a class for the letters at some places. They count from where
+ * the text starts. */
+function colored(text: string, classes: ReadonlyMap<number, string>, start = 0) {
+  const places = [...classes.keys()].filter((at) => at >= start && at < start + text.length).sort((a, b) => a - b)
   let from = 0
-  const parts = places.filter((at) => at >= 0 && at < text.length).sort((a, b) => a - b).map((at) => {
+  const parts = places.map((place) => {
+    const at = place - start
     const before = text.slice(from, at)
-    from = at + 1
-    return html`${before}<span class="pair">${text[at]}</span>`
+    const [letter = ''] = text.slice(at)
+    from = at + letter.length
+    return html`${before}<span class=${classes.get(place)}>${letter}</span>`
   })
   return [...parts, text.slice(from)]
 }
@@ -128,9 +132,18 @@ export class CommandPrompt extends LitElement {
     const { value, selectionEnd } = event.currentTarget as HTMLTextAreaElement
     this.change(value, selectionEnd)
   }
-  private readonly follow = (event: Event) => {
-    const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
-    this.caret = selectionStart === selectionEnd ? selectionEnd : -1
+  private readonly follow = () => {
+    const { input } = this
+    if (input) this.caret = input.selectionStart === input.selectionEnd ? input.selectionEnd : -1
+  }
+  // Inside a component, Chrome tells only the document that the caret moved.
+  override connectedCallback() {
+    super.connectedCallback()
+    document.addEventListener('selectionchange', this.follow)
+  }
+  override disconnectedCallback() {
+    document.removeEventListener('selectionchange', this.follow)
+    super.disconnectedCallback()
   }
   private enter() {
     const text = this.value
@@ -174,14 +187,17 @@ export class CommandPrompt extends LitElement {
     const needed = this.closers(whole)
     // What needs a line of its own waits until there is one.
     const closers = needed.startsWith('\n') ? '' : needed
-    const pair = this.pair(whole, caret)
+    const classes = new Map(this.pair(whole, caret).map((at) => [at, at === caret ? 'pair under' : 'pair']))
+    const paired = classes.size > 0
+    // The caret stands on what comes next.
+    if (caret === value.length && !classes.has(caret)) classes.set(caret, 'under')
     // The copy breaks its lines where the field does only if the text ends by
     // itself. That takes the <wbr>, and something after a last empty line.
     return html`<label><b>${this.prompt}</b><span class="field">
-      <textarea rows="1" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
+      <textarea rows="1" class=${paired ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
         @input=${this.type} @keydown=${this.key} @selectionchange=${this.follow}></textarea>
-      <span class="ghost" aria-hidden="true"><i>${colored(value, pair)}</i><wbr><span class="after">${rest}${colored(closers, pair.map((at) => at - whole.length))}${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
+      <span class="ghost" aria-hidden="true"><i>${colored(value, classes)}</i><wbr><span class="after">${colored(rest, classes, value.length)}<span class="closers">${colored(closers, classes, whole.length)}</span>${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
     </span></label>
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
       @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>`
