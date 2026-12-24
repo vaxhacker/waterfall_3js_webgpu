@@ -327,12 +327,26 @@ export class Lisp {
   forget(name: string) {
     return [this.functions, this.globals.values, this.locals.values].map((names) => names.delete(name)).includes(true)
   }
-  /** Everything a line can change, for putting it back. */
+  /** Everything a line can change, for putting it back. A function can wait in
+   * a list, or in what another function remembers. */
   get state(): readonly Map<string, unknown>[] {
-    const all = new Set<Map<string, Value>>([this.globals.values, this.locals.values, this.gone])
-    for (const made of [...this.functions.values(), ...this.globals.values.values(), ...this.locals.values.values()])
-      if (isLambda(made)) for (let at = made.scope; at; at = at.above) all.add(at.values)
-    return [this.functions, ...all]
+    const all = new Set<Map<string, Value>>(), seen = new Set<Value>()
+    const left: Value[] = [...this.functions.values()]
+    const look = (values: Map<string, Value>) => {
+      if (all.has(values)) return
+      all.add(values)
+      for (const value of values.values()) left.push(value)
+    }
+    look(this.globals.values)
+    look(this.locals.values)
+    for (let value = left.pop(); value !== undefined; value = left.pop()) {
+      if (!value || typeof value !== 'object' || seen.has(value)) continue
+      seen.add(value)
+      if (isLambda(value)) for (let at = value.scope; at; at = at.above) look(at.values)
+      else if (isList(value)) for (const item of value) left.push(item)
+      else if (value instanceof Pair) left.push(value.car, value.cdr)
+    }
+    return [this.functions, this.gone, ...all]
   }
   /** Text that makes every function and global again, by name. The names say
    * setq because that made globals once. */

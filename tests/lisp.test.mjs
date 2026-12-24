@@ -232,6 +232,22 @@ test('a function remembers the (let) around it, also after a reload', () => {
   assert.match(run('(let ((me nil)) (setq me (lambda (n) (me n))) (defun around () (me 1)))'), /can’t be saved/)
   assert.ok(!lisp.sources.has('defun around'))
 })
+test('a line that fails puts back what functions in a list or in another function remember', () => {
+  const lisp = new m.SceneLisp()
+  const run = (line) => first(lisp.run(line, m.defaults))
+  run('(defvar tools (let ((n 0)) (list (lambda () (setq n (1+ n))) (lambda () n))))')
+  run('(defvar both (cons 1 (let ((n 5)) (lambda () (setq n (1+ n))))))')
+  assert.match(run('(progn (funcall (car tools)) (funcall (cdr both)) (flow 99))'), /flow takes/)
+  assert.deepEqual([run('(funcall (cadr tools))'), run('(funcall (cdr both))')], ['0', '6'])
+  // One that has grown too long to save must not stop the lines after it.
+  run("(let ((grow (let ((l '(1))) (lambda () (setq l (list l l)))))) (defun g () (funcall grow) 1))")
+  assert.match(run('(dotimes (i 20) (g))'), /too long to write out/)
+  assert.ok(lisp.sources.has('defun g'))
+  assert.equal(run('(g)'), '1')
+  // However deep the lists go, the next line is heard.
+  run('(setq deep nil) (dotimes (i 60000) (setq deep (list deep)))')
+  assert.equal(run('(+ 1 2)'), '3')
+})
 test('functions from one (let) share it, also after a reload', () => {
   const run = (line, on) => first(on.run(line, m.defaults))
   let lisp = new m.SceneLisp()
