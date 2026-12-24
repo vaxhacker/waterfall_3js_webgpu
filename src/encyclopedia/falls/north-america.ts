@@ -164,7 +164,6 @@ const multnomah: Fall = {
   sources: [
     { title: 'Multnomah Falls (historical record)', publisher: 'Oregon History Project (Oregon Historical Society)', url: 'https://www.oregonhistoryproject.org/articles/historical-records/multnomah-falls/' },
     { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
-    { title: 'Multnomah Falls Area', publisher: 'U.S. Forest Service', url: 'https://www.fs.usda.gov/r06/columbiarivergorge/recreation/multnomah-falls-area' },
     { title: 'Multnomah Falls', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/multnomah-falls/' },
     { title: 'Multnomah Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Multnomah-Falls-4051' },
     { title: 'National Register nomination: Multnomah Falls Lodge and Footpath', publisher: 'National Park Service (National Register of Historic Places)', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NRHP/81000512_text' },
