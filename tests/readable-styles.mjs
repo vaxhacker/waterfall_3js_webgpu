@@ -80,6 +80,22 @@ export const views = {
     await read(some, [['app in the preview', menu.locator('[data-peek] .about')]])
     await page.keyboard.press('Escape')
   },
+  async Card({ app, read }) {
+    const sharing = app.locator('scene-sharing')
+    await sharing.evaluate((el) => el.share())
+    await sharing.getByRole('radio', { name: /greeting card/ }).check()
+    const intro = sharing.locator('share-panel tour-intro'), show = intro.getByRole('button', { name: 'Show now' })
+    await intro.locator('input').first().fill('Hello there')
+    await read(some, [['Show now under the mouse', show]], show)
+    await sharing.evaluate((el) => el.dialog.close())
+  },
+  // The marks beside the settings of three dark faces.
+  ...Object.fromEntries([['OPIUM', 'opium', 'button.pin', '.map'], ['FRONDZ', 'frondz', 'button.pin', '.map'], ['Flood', 'flood', 'button.pin']]
+    .map(([name, id, ...marks]) => [name, async ({ app, read, open, close }) => {
+      await open(id)
+      await read(some, marks.map((mark) => [mark, app.locator(`${id}-studio`).locator(mark).first(), 3]))
+      await close(id)
+    }])),
 }
 
 /** tests/desktop-ink.mjs reads the toolbar and UI Settings the same way. */
