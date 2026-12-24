@@ -93,7 +93,12 @@ test('water slows on ledges, lands below them, and takes longer than through the
   }
   assert.ok(speeds((up) => up > .9) < .75 * speeds((up) => up < .3))
   assert.ok(flow.data[9] > slideLanes / 2, 'landings')
-  assert.ok(m.tallTime(s) > 1.5 && m.tallTime(s) < 6)
+  assert.ok(m.tallTime(s) > 1.5 && m.tallTime(s) < 4)
+  // The clock starts where the water turns over the lip, not back on its bed.
+  let lip = 1
+  while (lane(flow, lip, 24)[3] < 0) lip++
+  const [x, y, , time] = lane(flow, lip, 24)
+  assert.ok(lip > 5 && time < .02 && y > p.top - .6 && m.rockOut(p, x, y) > p.z - .5, `row ${lip}, ${y} m up`)
   assert.ok(m.slideBlow(s) > .15 && m.slideBlow(s) < .85, `strikes the pool with ${m.slideBlow(s)} of a free fall`)
   assert.equal(m.slideBlow({ ...s, slideRun: 0 }), 1)
   const slow = new m.SlideFlow(p)
@@ -137,6 +142,8 @@ test('the shader reads the table where the processor writes it', async () => {
   const source = await readFile('src/gpu/slide-water.wgsl', 'utf8')
   assert.match(source, new RegExp(`const SLIDE_LANES=${slideLanes}u;`))
   assert.match(source, new RegExp(`const SLIDE_ROWS=${m.maxRows}u;`))
+  const stone = await readFile('src/gpu/rock-slide.ts', 'utf8'), [, fine, more] = source.match(/const SLIDE_FINE=(\d+)u;[^]*const SLIDE_MORE=(\d+)u;/)
+  assert.ok(stone.includes(`const columns = ${fine} * (slideLanes - 1) + 1 + 2 * ${more}\n`), 'both count the same columns')
   assert.equal(4 + rockVectors, 25)
   assert.equal(m.slideFloats, 4 * (25 + 2 * slideLanes * m.maxRows + 4 * slideLanes))
 })

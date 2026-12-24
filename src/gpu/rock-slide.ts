@@ -1,23 +1,33 @@
-import { rockOut, rockRows, type RockProfile } from '../sim/rock-profile'
-import { maxRows, slideFloats, slideLanes, SlideFlow } from '../sim/slide-flow'
+import { rockOut, type RockProfile } from '../sim/rock-profile'
+import { maxRows, slideFloats, slideLanes, slideRows, SlideFlow } from '../sim/slide-flow'
 import { slideFront } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
-const fine = 3, columns = (slideLanes - 1) * fine + 1
+/** Columns of the sheet, as in slide-water.wgsl: three a lane, and more in each
+ * of the two gaps, where the sheet lies over the stone that parts it. */
+const columns = 3 * (slideLanes - 1) + 1 + 2 * 13
+
+/** Places across the rock, closer together at the stone that stands out of it. */
+function slideColumns(p: RockProfile, cell: number) {
+  const reach = p.half + p.fade, end = p.x + reach, places = [p.x - reach], stone = p.x + (p.boss?.across ?? 0), size = p.boss?.size ?? 0
+  for (let x = places[0]!; x < end - .3 * cell;) {
+    const near = size && Math.abs(x + .5 * cell - stone) < 1.35 * size
+    places.push(x = Math.min(end, x + (near ? Math.min(cell, .025) : cell)))
+  }
+  places[places.length - 1] = end
+  return places
+}
 
 /** Triangles over the front of the rock. Its rows follow the ledges. */
 export function slideMesh(p: RockProfile) {
-  // The water needs rows that follow the ledges closely. Across, the stone is smoother.
-  const reach = p.half + p.fade, across = Math.round(2 * reach / .08), wide = across + 1
-  let cell = .06, rows = rockRows(p, cell)
-  while (rows.count * across > 30000) {
-    cell *= 1.1
-    rows = rockRows(p, cell)
-  }
+  const { rows } = slideRows(p)
+  let cell = .08, places = slideColumns(p, cell)
+  while (rows.count * places.length > 30000) places = slideColumns(p, cell *= 1.1)
+  const wide = places.length, across = wide - 1
   const vertices = new Float32Array(rows.count * wide * 8), indices = new Uint32Array((rows.count - 1) * across * 6)
   for (let r = 0, k = 0; r < rows.count; r++) for (let c = 0; c < wide; c++, k += 8) {
-    const x = p.x + (2 * c / across - 1) * reach, y = rows.height(r, x)
+    const x = places[c]!, y = rows.height(r, x)
     vertices[k] = x
     vertices[k + 1] = y
     vertices[k + 2] = rockOut(p, x, y)
