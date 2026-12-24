@@ -76,6 +76,11 @@ export function cliffForm(s: Settings) {
   // The rock of a slide has a mesh of its own. The cliff stays just behind it.
   const slide = slides(s) ? slideFront(s) : undefined
   const beside = slide ? slide.half - 0.6 : 1.95 * s.lip + 0.5
+  // The same front without its ends. The cliff leaves it little by little, so
+  // the slide runs down a nose of the cliff and not down a pillar.
+  const nose = slide && { ...slide, half: 400, bow: 0 }
+  const slideFace = (along: number, y: number) => rockOut(nose!, outletX + along, y) - brinkZ - 0.07 +
+    slide!.bow * (1 - Math.min(1, Math.abs(along) / slide!.half) ** 2)
   const noise = (x: number, id: number, y = 0) => rockNoise(x, y + 100 * id, seed)
   const chance = (i: number, id: number) => rockNoise(i, 100 * id, seed)
   const shore = s.cliffShore / 100, slope = Math.max(0, s.cliffBelly / 100), sea = s.cliffCaves / 100
@@ -166,7 +171,7 @@ export function cliffForm(s: Settings) {
       }
       const over = s.cliffCap * (0.5 + 0.8 * noise(along * 0.33, 8))
       const cap = over + mix(block(bed), block(bed + 1), step) - 0.25 * smooth(6.9, 7.7, y) ** 2
-      d = mix(d, cap, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear))
+      d = mix(d, slide ? Math.max(cap, slideFace(along, y) + 0.2 + 0.5 * cap) : cap, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear))
     }
     if (open > 0 && y < 2.1 && slope > 0) {
       // Hard beds stand out again near the water, in broken ledges.
@@ -182,10 +187,8 @@ export function cliffForm(s: Settings) {
       d += open * down ** 1.4 * 2 * slope * Math.max(0, -shore) * Math.exp(-(((along + 4.6) / 3.2) ** 2))
     }
     if (slide) {
-      if (open < 1 && y < capFoot + 0.7) d = mix(rockOut(slide, outletX + along, y) - brinkZ - 0.07, d, open)
-      // An undercut bowl keeps a pier where the sides of that rock end.
-      const pier = 1 - smooth(slide.half + slide.fade, slide.half + slide.fade + 2.5, Math.abs(along))
-      d += pier * Math.max(0, 0.2 - slide.back - d)
+      const away = smooth(beside, beside + 6.5, Math.abs(along))
+      if (away < 1) d = mix(slideFace(along, y), d, mix(away, 1, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear)))
     } else if (open < 1 && y < 6.2) {
       // Falling water needs air in front of the rock. Its splash hollows
       // the slope out behind it, as at Miners Falls.
