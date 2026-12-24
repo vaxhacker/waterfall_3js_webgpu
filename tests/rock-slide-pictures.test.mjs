@@ -102,7 +102,20 @@ test('the dials that rest on a slide change nothing there', when, async () => {
     for (const key of resting) for (const end of controls[key].slice(1, 3))
       // Wave still moves a loose drop or two.
       assert.ok(differs(await w.draw({ [key]: end, ...(key.startsWith('laminarR') ? { laminar: 100 } : {}) }), still, 0).length < 10, `${key} ${end}`)
-    // These two move the foam at the foot and the throw at the lip.
-    for (const patch of [{ fallStrength: 2 }, { reach: 2 }]) assert.ok(differs(await w.draw(patch), still).length > 100, JSON.stringify(patch))
+    // This one moves the foam at the foot, and the jets still follow a free fall.
+    assert.ok(differs(await w.draw({ fallStrength: 2 }), still).length > 100)
+    assert.ok(!slideIdles('fallBend', { ...m.defaults, slideRun: 3, jetSpray: 40 }))
+  } finally { w.end() }
+})
+
+test('mist rises where a slide meets the pool, and dry rock beside it stays clear', when, async () => {
+  const w = await studio('Through the Ferns', { ...steps, slideRun: .8, mistOpacity: 1 })
+  try {
+    for (let i = 0; i < 4; i++) await w.draw()
+    const mist = differs(await w.draw(), await w.draw({ mistOpacity: 0 }), 6), { x, half } = w.renderer.slide.flow.foot
+    const p = w.camera.camera.position.clone(), seen = (at) => (p.set(...at).project(w.camera.camera).x + 1) / 2 * width
+    const z = w.renderer.slide.flow.foot.z, left = seen([x - half - .8, .3, z]), right = seen([x + half + .8, .3, z])
+    const beside = mist.filter((i) => i % width < left || i % width > right)
+    assert.ok(mist.length > 100 && beside.length < .05 * mist.length, `${beside.length} of ${mist.length} pixels of mist lie beside the water`)
   } finally { w.end() }
 })
