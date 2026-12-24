@@ -1,7 +1,7 @@
 import { readTourPatch } from '../sim/config'
 import type { EditHistory } from '../sim/edit-history'
 import { sources, type LoggedEvent } from '../sim/event-log'
-import { isList, isName, Lisp, placeAt, read, show, steps, UnknownName, words, type Spend, type Value } from '../sim/lisp'
+import { isList, isName, Lisp, Name, placeAt, read, show, steps, UnknownName, words, type Spend, type Value } from '../sim/lisp'
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
@@ -12,7 +12,10 @@ import { completion, nothingNext, type Candidate, type Completion } from './comp
 import type { EditedScene } from './edit-history-controller'
 import { clockTime, findEvents } from './event-words'
 import type { Field } from './fields'
+import { describeMade, yours } from './lisp-describe'
+import { hint } from './lisp-hints'
 import { displayValue } from './parameter-help'
+import { pathFor } from './paths'
 import { known } from './setting-finder'
 import type { Glide } from './setting-glides'
 import { sheetRows } from './sheet-rows'
@@ -57,11 +60,11 @@ const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
 const reading = (key: Field, value: unknown) =>
   `${lispName(key)} ${displayValue(key, typeof value === 'number' ? Number(value.toPrecision(6)) : value)}`
 /** What a setting accepts, for the hint at the prompt and for a refusal. */
-export function accepts(key: Field) {
+export function accepts(key: Field, options = 4) {
   if (isNumber(key)) return `${controls[key][1]} to ${displayValue(key, controls[key][2])}`
   if (isChoice(key)) {
     const all = choices[key][1].map((name) => `"${name}"`)
-    return all.slice(0, 4).join(', ') + (all.length > 4 ? ` and ${all.length - 4} more` : '')
+    return all.slice(0, options).join(', ') + (all.length > options ? ` and ${all.length - options} more` : '')
   }
   return 't or nil'
 }
@@ -70,6 +73,7 @@ const commands: Record<string, string> = {
   scene: '(scene "lamp street")',
   scenes: '(scenes "rain")',
   find: '(find "fog")',
+  describe: "(describe 'flow)",
   forget: "(forget 'storm)",
   open: '(open "event viewer")',
   close: '(close "event viewer")',
@@ -89,7 +93,7 @@ const help: readonly Line[] = [
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
   { fill: '(scene (car (scenes "rain")))', text: '(scene (car (scenes "rain")))', note: 'Load the first one found' },
   { fill: '(open "Event Viewer")', text: '(open "Event Viewer")', note: 'Open an app. Also (close), (events), (history), (undo) and (redo)' },
-  { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: 'Make your own, then run (storm)' },
+  { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: `Make your own, then run (storm) or see it with (describe 'storm)` },
 ]
 const most = 12
 
@@ -142,6 +146,8 @@ export class SceneLisp {
   /** Counts changes, to tell whether a form made one. */
   private changes = 0
   private leaving = false
+  /** The line as it was read, for a hint about a word in it. */
+  private program: readonly Value[] = []
   private app: AppView = {}
   private readonly lisp = new Lisp((name) => {
     if (Object.hasOwn(commands, name)) return (args, spend) => this.command(name, args, spend)
@@ -176,9 +182,10 @@ export class SceneLisp {
     try {
       let result: string | undefined
       let { changes } = this
-      this.lisp.run(this.bare(read(text)), (form, value) => {
+      this.program = this.bare(read(text)).map((form) => this.named(form))
+      this.lisp.run(this.program, (form, value) => {
         const [head] = isList(form) ? form : []
-        const told = isName(head) && Object.hasOwn(commands, head.text) && !this.lisp.functions.has(head.text)
+        const told = isName(head) && Object.hasOwn(commands, head.text) && !this.lisp.runs(head.text)
         if (told) this.lines.push(...this.listing)
         result = told || changes !== this.changes ? undefined : this.answer(form, value)
         this.listing = []
@@ -218,6 +225,11 @@ export class SceneLisp {
     if (!isName(head) || (!rest.length && this.lisp.holds(head.text))) return program
     return this.lisp.has(head.text) || rest.length ? [program] : program
   }
+  /** (describe storm) means (describe 'storm), because it is about the name. */
+  private named(form: Value): Value {
+    const [head, what, ...more] = isList(form) ? form : []
+    return isName(head) && head.text === 'describe' && isName(what) && !more.length && !this.lisp.runs('describe') ? [head, [new Name('quote'), what]] : form
+  }
   private answer(form: Value | undefined, value: Value) {
     const [head, ...args] = form && isList(form) ? form : []
     const key = isName(head) && !args.length && !this.lisp.functions.has(head.text) ? fieldNamed(head.text) : undefined
@@ -226,7 +238,9 @@ export class SceneLisp {
   }
   private complaint(error: unknown): Line[] {
     if (error instanceof Choice) return [...error.lines]
-    if (error instanceof UnknownName) {
+    const elsewhere = error instanceof UnknownName && hint(error, this.program, (name) => !!fieldNamed(name))
+    if (elsewhere) return [elsewhere]
+    if (error instanceof UnknownName && error.use === 'function') {
       const near = searchSettings(error.text.replaceAll('-', ' '), this.base).filter(usable).slice(0, 5)
       return [{ wrong: true, text: near.length ? `${error.message} Is it one of these?` : `${error.message} Try (find "${error.text}") or (help).` }, ...near.map((key) => this.about(key))]
     }
@@ -293,11 +307,13 @@ export class SceneLisp {
     }
     switch (name) {
       case 'help': {
-        const { functions, globalNames, localNames } = this.lisp
-        const everywhere = [...[...functions.keys()].map((item) => `(${item})`), ...globalNames]
-        this.listing.push(...help)
-        if (everywhere.length) this.listing.push({ text: `Yours in every scene: ${everywhere.join(' ')}` })
-        if (localNames.length) this.listing.push({ text: `Only in this scene: ${localNames.join(' ')}` })
+        this.listing.push(...help, ...yours(this.lisp))
+        return null
+      }
+      case 'describe': {
+        const lines = this.describe(words().toLowerCase())
+        for (const { text, fill } of lines) spend((fill ?? text).length)
+        this.lines.push(...lines)
         return null
       }
       case 'bye':
@@ -325,6 +341,21 @@ export class SceneLisp {
         return null
       }
     }
+  }
+  /** Everything a name stands for. What people made is first. */
+  private describe(name: string): Line[] {
+    const made = describeMade(this.lisp, name)
+    if (this.lisp.functions.has(name)) return made
+    const key = fieldNamed(name)
+    if (key) {
+      const now = this.now(key)
+      const value = typeof now === 'number' || typeof now === 'string' ? now : now === true || null
+      return [...made, { text: reading(key, now), note: settingLabel(key), fill: `(${lispName(key)} ${show(value)})` }, { text: `Takes ${accepts(key, most)}`, note: pathFor(key, this.work) }]
+    }
+    if (Object.hasOwn(commands, name)) return [...made, { text: commands[name] ?? name, note: 'A command', fill: commands[name] ?? name }]
+    if (words.includes(name)) return [...made, { text: name, note: 'Part of the language' }]
+    if (made.length) return made
+    throw this.lisp.missing(name, new UnknownName(name))
   }
   private list(found: readonly (() => Line)[], kind: string) {
     this.listing.push(...found.slice(0, most).map((line) => line()))
@@ -426,8 +457,9 @@ export class SceneLisp {
     const { before: [head, ...args], text, marked, nested, typed, to } = place
     const space = /^[\s)]/.test(line.slice(to)) ? '' : ' '
     const close = text === 'closed' ? '' : '"'
-    if (!text && (!head || marked)) {
-      const names = head === 'forget' ? this.own() : [...this.own(nested), ...this.names(settings)]
+    const described = head === 'describe' && !args.length
+    if (!text && (!head || marked || described)) {
+      const names = head === 'forget' ? this.own() : [...this.own(nested && !described), ...this.names(settings)]
       return completion(place, names, '', space)
     }
     const key = fieldNamed(head ?? '')

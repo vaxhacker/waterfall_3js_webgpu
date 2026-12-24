@@ -77,7 +77,7 @@ test('a call at the end of a function goes on for as long as it likes', () => {
   assert.throws(() => value('(defun sum (n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 5000)'), /too many times/)
 })
 test('every setting has a name of its own', () => {
-  const commands = ['scene', 'scenes', 'find', 'forget', 'open', 'close', 'events', 'history', 'undo', 'redo', 'help', 'bye']
+  const commands = ['scene', 'scenes', 'find', 'describe', 'forget', 'open', 'close', 'events', 'history', 'undo', 'redo', 'help', 'bye']
   assert.ok(!commands.some((name) => m.words.includes(name)))
   const keys = Object.keys(m.defaults).filter((key) => m.known(key) && !m.isText(key))
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
@@ -192,7 +192,7 @@ test('globals stay, and locals go with their scene', () => {
   run('(defun calmer () (setq calm (1+ calm)))')
   assert.equal(run('(calmer)'), '5')
   assert.equal(run('(list calm x)'), '(5 2)')
-  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text }) => text), ['Yours in every scene: (rush) (calmer) calm', 'Only in this scene: x names'])
+  assert.deepEqual(lisp.run('(help)', m.defaults).lines.slice(-2).map(({ text, picks }) => [text, ...picks.map((pick) => pick.text)].join(' ')), ['Yours in every scene: (rush) (calmer) calm', 'Only in this scene or tour: x names'])
   lisp.leave()
   assert.equal(run('calm'), '5')
   assert.deepEqual(lisp.run('(rush 3)', m.defaults).patch, { flow: 15 })

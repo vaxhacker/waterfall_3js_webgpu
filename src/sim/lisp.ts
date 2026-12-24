@@ -32,9 +32,11 @@ interface Scope {
 
 export const isList = (value: Value): value is readonly Value[] => Array.isArray(value)
 export const isName = (value: Value | undefined): value is Name => value instanceof Name
-const isLambda = (value: Value | undefined): value is Lambda => !!value && typeof value === 'object' && 'params' in value
+export const isLambda = (value: Value | undefined): value is Lambda => !!value && typeof value === 'object' && 'params' in value
+/** A function as people type it, after (defun name or (lambda. */
+export const asTyped = ({ params, body }: Lambda): readonly [readonly Value[], ...Value[]] => [params.map((name) => new Name(name)), ...body]
 /** A list can hold itself many times over, so each is looked into once. */
-function holdsLambda(value: Value, seen = new Set<Value>()): boolean {
+export function holdsLambda(value: Value, seen = new Set<Value>()): boolean {
   if (isLambda(value)) return true
   if (seen.has(value) || !(isList(value) || value instanceof Pair)) return false
   seen.add(value)
@@ -412,6 +414,22 @@ export class Lisp {
   holds(name: string) {
     return !!this.find(name, this.locals)
   }
+  /** Whether a call by that name runs something people made. */
+  runs(name: string) {
+    return this.functions.has(name) || isLambda(this.find(name, this.locals)?.values.get(name))
+  }
+  /** What a name stands for at the prompt, and whether it does in every scene. */
+  kept(name: string) {
+    const home = this.find(name, this.locals)
+    const value = home?.values.get(name)
+    return value === undefined ? undefined : { value, everywhere: home === this.globals }
+  }
+  /** The (let)s a function was made in, from the inside out. */
+  around({ scope }: Lambda): readonly ReadonlyMap<string, Value>[] {
+    const all: ReadonlyMap<string, Value>[] = []
+    for (let at = scope; at && at !== this.locals; at = at.above) all.push(at.values)
+    return all
+  }
   private define(name: string, params: Value | undefined, body: readonly Value[], scope: Scope) {
     if (words.includes(name) || (!this.restoring && !this.functions.has(name) && this.world(name))) throw Error(`${name} already means something. Pick another name.`)
     const made = this.lambda(params, body, scope)
@@ -419,7 +437,8 @@ export class Lisp {
     this.source(name, made)
     this.functions.set(name, made)
   }
-  private missing(name: string, otherwise: Error) {
+  /** Why a name means nothing here. It may have gone with its scene. */
+  missing(name: string, otherwise: Error) {
     const last = this.gone.get(name)
     if (last === undefined) return otherwise
     let text = '…'
@@ -460,7 +479,7 @@ export class Lisp {
       if (form.text.startsWith(':')) return form
       const home = this.find(form.text, scope)
       if (home) return home.values.get(form.text) ?? null
-      throw this.missing(form.text, Error(this.has(form.text) ? `${form.text} goes in parentheses: (${form.text})` : `${form.text} has no value.`))
+      throw this.missing(form.text, this.has(form.text) ? Error(`${form.text} goes in parentheses: (${form.text})`) : new UnknownName(form.text, 'value'))
     }
     if (!isList(form) || !form.length) return form
     const [head = null, ...rest] = form
@@ -540,6 +559,7 @@ export class Lisp {
         if (!rest.length) throw Error('(lambda) looks like (lambda (n) (* n 2)).')
         return this.lambda(first, rest.slice(1), scope)
       case 'let': case 'let*': {
+        if (isName(first)) throw new UnknownName(first.text, 'let')
         // In let* each value can use the ones before it.
         const inner: Scope = { values: new Map(), above: scope }
         const values = listOf(form, first).map((pair): [string, Value] => {
@@ -597,8 +617,15 @@ export class Lisp {
   }
 }
 
+const unknown = {
+  function: (name: string) => `There is no ${name}.`,
+  value: (name: string) => `${name} has no value.`,
+  let: () => '(let) looks like (let ((n 5)) (flow n)).',
+}
+/** A name that stands for nothing here, and where it stood: called, read, or
+ * where (let) has its values. */
 export class UnknownName extends Error {
-  constructor(readonly text: string) {
-    super(`There is no ${text}.`)
+  constructor(readonly text: string, readonly use: keyof typeof unknown = 'function') {
+    super(unknown[use](text))
   }
 }

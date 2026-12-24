@@ -8,6 +8,8 @@ export interface Line {
   readonly note?: string
   readonly fill?: string
   readonly wrong?: boolean
+  /** Words after the text, each with a click of its own. */
+  readonly picks?: readonly { readonly text: string; readonly fill: string }[]
 }
 /** What was typed, and the answer to it. */
 export interface Entry {
@@ -30,10 +32,12 @@ export class CommandLog extends LitElement {
     this.entries = []
     this.prompt = '>'
   }
-  private line({ text, note, fill, wrong }: Line) {
-    const body = html`<span>${text}</span>${note ? html`<span class="note">${note}</span>` : nothing}`
-    return fill ? html`<button type="button" class="line" @click=${() => emit(this, 'pick-line', fill)}>${body}</button>`
-      : html`<div class=${wrong ? 'line wrong' : 'line'}>${body}</div>`
+  private line({ text, note, fill, wrong, picks }: Line) {
+    const button = (kind: string, put: string, content: unknown) => html`<button type="button" class=${kind} @click=${() => emit(this, 'pick-line', put)}>${content}</button>`
+    const body = html`<span>${text}</span>${note ? html`<span class="note">${note}</span>` : nothing}${
+      picks ? html`<span class="picks">${picks.map((pick) => button('pick', pick.fill, pick.text))}</span>` : nothing}`
+    const kind = wrong ? 'line wrong' : 'line'
+    return fill ? button(kind, fill, body) : html`<div class=${kind}>${body}</div>`
   }
   protected override render() {
     return html`<div role="log" aria-label="Answers">${this.entries.map(({ input, lines }) => html`<div class="entry">
