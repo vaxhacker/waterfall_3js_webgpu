@@ -74,7 +74,7 @@ test('every look shows a whole deer in the opening picture, on a phone held upri
   }
 })
 
-test('the doe of the fallow herd walks in most scenes, in the picture and with every hoof in reach of the ground', () => {
+test('the doe of the fallow herd walks in most scenes, with every hoof in reach of the ground', () => {
   const names = ['Hidden Sanctuary', 'Golden Hour', 'The Drowned Arcade', 'Ember Grotto', 'First Snow', 'Jade Monsoon', 'Red Maple Pass', 'Silver Meadow', 'Hailstone', 'Caldera', 'Paper Canyon', 'Lunar Falls'], still = [], out = new Float32Array(h.poseFloats)
   for (const at of names) {
     const { s, terrain } = scene(at), there = { ...s, ...h.hushLooks['Fallow herd'] }, doe = new h.Herding({ ...there, deer: h.herdInView(there, terrain) }, terrain).herd.find(({ stance }) => stance === 'Walking')
