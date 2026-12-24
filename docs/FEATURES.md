@@ -8,7 +8,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Stream to Twitch](TWITCH.md) from **Apps → ON AIR**, without OBS. Send the scene alone or the whole tab, with the simulator’s sound.
 
-- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). Every built-in tour opens with its own title, on your screen and in the stream. Your tours can have one in eight styles.
+- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). A title shows on your screen and in the stream. Your tours can have one in eight styles.
 
 - [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
 
@@ -21,7 +21,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
-- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
+- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 92 real falls by map, size or date, and read 25 articles on how waterfalls form and work and 19 on magma and lava. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 
@@ -69,7 +69,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
 
-- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, files, packs and GitHub Gists, with a preview before opening and a way back.
+- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, greeting cards, files, packs and GitHub Gists, with a preview before opening and a way back.
 - [x] Eight editable scene macros per preset, sixteen assignments per macro, LFO and sidechain routing, a local store and shareable mappings. [Illustrated example](GUIDE.md#scene-macros)
 - [x] Reusable floating Lit panel, keyboard controls, live route labels and a Help button to copy the version.
 - [x] Smooth A/B scrubbing. Coalesce hand input per displayed frame, preserve fractional light and lens values, and share the glide setting with the scene.
@@ -102,7 +102,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **[Three original tours](GUIDE.md#three-original-tours)** add 24 scenes. [Committees of Manitoba](../renders/Manitoba.webp) uses weathered film and detuned drones. [The Orchard Above the Storm](../renders/Orchard.webp) uses painted ink. [Hotline Broward County](../renders/Broward.webp) moves from neon sunset to sunrise. All have original sound patches.
 - [x] **[World falls](GUIDE.md#world-falls)** now covers 20 actual locations at simulator scale. [Impossible atlas](../renders/Impossible-atlas.webp) brings eight fictional falls to real places under What if? The Redwall canyon brings the landscape count to 14.
 - [x] **[Live tiles](../renders/Live-tiles.webp)** rotate through eligible visible cards on one renderer. An active hover preview takes priority. All eight transition styles share a 32-parameter editor. Hold Morph to for quick settings.
-- [x] **[Explorer](../renders/Explorer.webp)** stands beside the falls, open on the settings that make the scene. Search, pins, tags, on-demand folders, theme-aware tooltips and a single per-slider mapping button keep advanced controls available. Lit components use [shared, scoped styles](../src/ui/styles/README.md).
+- [x] **[Explorer](../renders/Explorer.webp)** opens on the settings that make the scene. Search, pins, tags, on-demand folders, theme-aware tooltips and a single per-slider mapping button keep advanced controls available. Lit components use [shared, scoped styles](../src/ui/styles/README.md).
 - [x] **[Instant replay](../src/ui/replay.ts)** offers an opt-in six-second VP8 buffer, scrub, restart, slow playback and [WebM with supported simulator audio](reviews/REPLAY-19.md). **[Video export](../src/ui/recorder.ts)** offers duration, frame rate, bitrate and optional simulation audio. Encoding support varies by browser.
 - [x] **[Quality lock](../src/sim/performance.ts)** targets 24 through 144 FPS with Auto resolution and adaptive incoming morph targets. Performance shows frame time, 1% low, tempo and available GPU timestamps. Three-scene 1080p and 4K courses produce a [Waterfall Sim score](../src/sim/benchmark.ts) and downloadable results.
 - [x] **[Water contact](../renders/Contact.webp)** adds pressure-dependent foam, close-range bubbles, wave-driven wet edges and bank reflections. [Oil](../renders/Oil.webp) uses a moving film, refracted path and three spectral bands across the pool, falling sheet and droplets. There are 12 liquids.

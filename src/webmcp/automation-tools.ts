@@ -3,6 +3,7 @@ import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
 import { channels, controls, lfoDials, shapes, type Channel, type Parameter, type Settings } from '../sim/settings'
 import { automationOf, bitOf, chainBit, laneOf, movedBy, musicSources, waterSources } from './automation'
+import { slideHolds, slideIdles, slideLeads, slideRests } from '../sim/rock-slide'
 import type { AgentHost, AgentTool } from './host'
 import { number, object, oneOf } from './input'
 
@@ -71,6 +72,7 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   })
   if (((host.settings.routes[key] ?? 0) & bit) === 0) throw Error('The page did not take this change.')
   const notes = [
+    ...(slideIdles(key, host.settings) ? [slideLeads] : slideHolds(key, host.settings) ? [slideRests] : []),
     ...(strength ? [] : [`${id ? `depth${id}` : lane && lane > 3 ? 'sceneDepth' : 'chainDepth'} is 0, so nothing moves until you raise it.`]),
     ...(lane !== undefined && lane <= 3 && !host.input ? ['No music is connected. The person has to choose a microphone, tab or file in the Input app. You can open it with set_app.'] : []),
     ...(id && next[`envelope${id}`] ? [`This LFO has an envelope, so the wave can stay short of from and to. Set envelope${id} to false for the full way.`] : []),

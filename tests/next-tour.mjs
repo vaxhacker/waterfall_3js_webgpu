@@ -36,30 +36,16 @@ export async function checkNextTour(browser, script) {
       shell.shadowRoot.append(sheet)
     })
 
-    // Four choices, and nothing more until one of them leads to another tour.
+    // Three choices, and nothing more until Random leads to another tour.
     await app.evaluate((shell) => shell.setTour('tour'))
     await button('Choose a tour').click()
-    assert.deepEqual(await inTours.locator('.segments button').allInnerTexts(), ['Stop', 'Loop', 'Another tour', 'Random'])
+    assert.deepEqual(await inTours.locator('.segments button').allInnerTexts(), ['Stop', 'Loop', 'Random'])
     assert.deepEqual([await pressed(), await settings.count()], ['Loop', 0])
     await choice('Stop').click()
     assert.deepEqual(await follows(), { loop: false, after: undefined })
     await choice('Random').click()
     assert.deepEqual([await follows(), await settings.count()], [{ loop: false, after: {} }, 1])
     assert.equal(await app.locator('tour-preview footer span').first().innerText().then((words) => words.split(' · ')[1]), 'Then random')
-
-    // Another tour asks which one. Cancel changes nothing.
-    await choice('Another tour').press('Enter')
-    const first = await app.evaluate((shell) => shell.tour.tour.name)
-    await app.getByRole('heading', { name: `Which tour follows “${first}”?` }).waitFor()
-    assert.equal(await inTours.count() + await button('Play tour').count(), 0)
-    assert.ok(await focused(button('Cancel')))
-    await button('Cancel').press('Enter')
-    assert.ok(await focused(choice('Random')))
-    await choice('Another tour').click()
-    await option('Moonfall').click()
-    assert.deepEqual(await follows(), { loop: false, after: { tour: 'Moonfall' } })
-    assert.ok(await focused(choice('Another tour')))
-    assert.equal(await option(first).getAttribute('aria-selected'), 'true', 'still the tour that was selected')
 
     // The morph is the usual one until someone opens the settings and moves something.
     assert.ok(!await inTours.locator('morph-controls').isVisible())
@@ -85,7 +71,7 @@ export async function checkNextTour(browser, script) {
     await inTours.getByRole('slider', { name: 'Out', exact: true }).fill('3')
     await inTours.getByRole('slider', { name: 'Warp', exact: true }).fill('9')
     const { after } = await follows()
-    assert.deepEqual([after.tour, after.morph.mode, after.morph.out, after.morph.warp], ['Moonfall', 'Cascade morph', 3, 9])
+    assert.deepEqual([after.morph.mode, after.morph.out, after.morph.warp], ['Cascade morph', 3, 9])
 
     // Everything is inside the window and readable.
     for (const [width, height] of [[320, 640], [390, 844], [600, 900], [844, 390], [1280, 800]]) {
@@ -94,7 +80,7 @@ export async function checkNextTour(browser, script) {
         const { left, right } = node.getBoundingClientRect()
         return [...node.renderRoot.querySelectorAll('button, summary, transition-fields, morph-controls')].filter((part) => {
           const box = part.getBoundingClientRect()
-          return box.left < left - 1 || box.right > right + 1 || part.scrollWidth > part.clientWidth + 1 && !part.matches('.tour')
+          return box.left < left - 1 || box.right > right + 1 || part.scrollWidth > part.clientWidth + 1
         }).map((part) => part.textContent.trim() || part.localName)
       })
       assert.deepEqual(over, [], `${width} × ${height}`)
@@ -103,50 +89,44 @@ export async function checkNextTour(browser, script) {
     for (const theme of ['Lagoon', 'DOS ASCII', 'Windows 95', 'Windows 11', 'Amiga Workbench', 'NeXTSTEP']) {
       await app.evaluate((shell, theme) => shell.setTheme(theme), theme)
       await inTours.scrollIntoViewIfNeeded()
-      const targets = [...['Stop', 'Another tour', 'Next tour: Moonfall'].map((name) => [name, choice(name)]), ['Morph settings', settings]]
+      const targets = [...['Stop', 'Random'].map((name) => [name, choice(name)]), ['Morph settings', settings]]
       for (const [name, count, ratio] of await contrast(page, targets))
         if (count < 10 || ratio < 4.5) faint.push(`${theme}: ${name} ${ratio}`)
     }
     assert.deepEqual(faint, [])
     await button('Close tours').click()
 
-    // The toolbar opens the same list, and closes it again.
+    // The toolbar has the same choices.
     const bar = app.locator('.tour-actions').getByRole('combobox', { name: 'Follow action' })
-    assert.equal(await bar.inputValue(), 'Another tour')
+    assert.deepEqual(await bar.locator('option').allTextContents(), ['Stop', 'Loop', 'Random'])
+    assert.equal(await bar.inputValue(), 'Random')
     await bar.selectOption('Loop')
     assert.deepEqual(await follows(), { loop: true, after: undefined })
-    await bar.selectOption('Another tour')
-    assert.equal(await bar.inputValue(), 'Loop', 'until a tour is picked')
-    await option('After dark').click()
-    assert.equal(await app.locator('tour-library').count(), 0)
-    assert.deepEqual([await follows(), await bar.inputValue()], [{ loop: false, after: { tour: 'After dark' } }, 'Another tour'])
-    assert.ok(await focused(button('Choose a tour')))
+    await bar.selectOption('Random')
+    assert.deepEqual([await follows(), await bar.inputValue()], [{ loop: false, after: {} }, 'Random'])
     // A built-in tour keeps it on this device, also where someone only looks at it.
     await app.evaluate((shell) => shell.setTour('idle'))
     await button('Choose a tour').click()
-    assert.equal(await pressed(), 'Another tour')
+    assert.equal(await pressed(), 'Random')
+    // Version 1.5 could name the tour that follows. Such a tour stops now.
     await page.evaluate(() => {
       const kept = JSON.parse(localStorage.getItem('cascade.tour-follow.v1'))
-      localStorage.setItem('cascade.tour-follow.v1', JSON.stringify({ ...kept, Moonfall: { loop: false, after: {} } }))
+      localStorage.setItem('cascade.tour-follow.v1', JSON.stringify({ ...kept, Moonfall: { loop: false, after: { tour: 'After dark' } }, 'After dark': { loop: false, after: {} } }))
     })
-    await option('Moonfall').focus()
+    await option('After dark').focus()
     await app.locator('tour-preview footer').getByText('Then random').waitFor()
+    await option('Moonfall').focus()
+    await app.locator('tour-preview footer').getByText('Then random').waitFor({ state: 'detached' })
 
     // The Tour Editor has the same control for its draft.
     await button('Edit tour').click()
     const editor = app.locator('tour-editor'), draft = editor.locator('follow-action')
     await draft.waitFor()
-    assert.equal(await pressed(draft), 'Another tour')
-    await choice('Next tour: After dark', draft).click()
-    await button('Cancel').click()
-    assert.equal(await app.locator('tour-library').count(), 0, 'back to the editor')
-    assert.ok(await focused(choice('Another tour', draft)))
-    await choice('Next tour: After dark', draft).click()
-    await option('Moonfall').click()
-    assert.deepEqual(await editor.evaluate(({ draft }) => draft.after), { tour: 'Moonfall' })
-    assert.ok(await focused(choice('Another tour', draft)))
+    assert.equal(await pressed(draft), 'Random')
+    await choice('Stop', draft).click()
+    assert.deepEqual(await editor.evaluate(({ draft }) => [draft.loop, draft.after]), [false, undefined])
     await editor.getByRole('button', { name: 'Undo tour edit', exact: true }).click()
-    assert.equal(await choice('Next tour: After dark', draft).count(), 1)
+    assert.equal(await pressed(draft), 'Random')
 
     // A tour of macros leaves them still when it stops, also halfway through
     // the fade into its first scene. Reduced motion fades into every tour.
@@ -168,7 +148,7 @@ export async function checkNextTour(browser, script) {
     })
     assert.deepEqual(routed, [['macro1', 'macro2'], []])
     assert.deepEqual(errors, [])
-    console.log('Follow action: four choices, picking a tour, morph settings, five sizes, ink in six looks, toolbar and editor passed')
+    console.log('Follow action: three choices, morph settings, five sizes, ink in six looks, toolbar and editor passed')
   } finally {
     await page.close()
   }

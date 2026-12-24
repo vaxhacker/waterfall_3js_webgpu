@@ -1,0 +1,21 @@
+.hand {
+  border-radius: inherit;
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.hand:active { cursor: grabbing; }
+/* A shade at the rim lets the picture sink into the stone around it. The
+   keyboard lifts that shade, without a line around the picture. */
+.hand::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 46px #000a;
+}
+.hand:focus-visible::after { background: #ffffff1f; }
+@media (forced-colors: active) {
+  .hand:focus-visible { outline: 2px solid Highlight; outline-offset: -4px; }
+}

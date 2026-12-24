@@ -40,8 +40,11 @@ export const searchScenes = (query: string) => query.trim() ? sceneCatalog().fil
 
 export const editable = (key: string): key is keyof Settings =>
   Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
-/** Settings that hold more than one value, and the tool that writes them. */
-const writers: Record<keyof typeof textSettings, string> = { rocks: 'place_boulders', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse' }
+/** Settings that hold more than one value, and the tool that writes them. The
+ * person places deer and trees on the map of their app. */
+const writers: Record<keyof typeof textSettings, string> = {
+  rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
+}
 /** Settings that are a choice, so they can’t be blended. */
 export const choiceKeys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) =>
   editable(key) && !Object.hasOwn(writers, key) && ['string', 'boolean'].includes(typeof defaults[key]))

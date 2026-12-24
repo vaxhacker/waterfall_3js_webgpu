@@ -5,18 +5,20 @@ import { electronica } from './electronica'
 import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
+import { deerDay } from './deer-day'
 import { dubTour } from './dub-tour'
 import { reels, type ReelCue } from './reels'
 import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
+import { bringACoat } from './coat-tour'
+import { stationWalk } from './station-walk'
 import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 import { readIntro, type Intro } from './tour-intro'
-import { intros } from './tour-intros'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -28,10 +30,11 @@ export interface Cue extends SlideOptions {
 export interface Tour {
   name: string
   loop: boolean
-  /** The tour that follows. `loop` is off then, so a version that does not
-   * know this opens the tour and rests at its end. */
+  /** A random tour follows, and another after that. `loop` is off then, so a
+   * version that does not know this opens the tour and rests at its end. */
   after?: AfterTour | undefined
-  /** Its title. Versions that do not know this open the tour without one. */
+  /** Its title, if someone wrote one. The built-in tours have none, by the
+   * owner's wish. Versions that do not know this open the tour without one. */
   intro?: Intro | undefined
   cues: Cue[]
   openMacros?: boolean
@@ -39,20 +42,16 @@ export interface Tour {
   shared?: boolean
 }
 export interface AfterTour {
-  /** Its name. Without one, a random tour follows, and another after that. */
-  tour?: string
-  /** One of the saved tours, and not a built-in one with the same name. */
-  saved?: boolean
   /** The change into it, if someone set one. */
   morph?: Morph
 }
 export type Morph = Omit<SlideOptions, 'hold' | 'accentWindow'>
 /** What happens when a tour ends. */
 export type Follow = Pick<Tour, 'loop' | 'after'>
-export const followActions = ['Stop', 'Loop', 'Another tour', 'Random'] as const
+export const followActions = ['Stop', 'Loop', 'Random'] as const
 export type FollowAction = (typeof followActions)[number]
 export const followAction = ({ loop, after }: Follow): FollowAction =>
-  after ? (after.tour === undefined ? 'Random' : 'Another tour') : loop ? 'Loop' : 'Stop'
+  after ? 'Random' : loop ? 'Loop' : 'Stop'
 export const withFollow = ({ after: old, ...tour }: Tour, { loop, after }: Follow): Tour => ({ ...tour, loop, ...(after && { after }) })
 export const withIntro = ({ intro: old, cues, ...tour }: Tour, intro: Intro | undefined): Tour => ({ ...tour, ...(intro && { intro }), cues })
 /** A tour as it is saved or sent. */
@@ -709,13 +708,16 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       ...exit,
     })),
   })),
+  deerDay,
+  bringACoat,
+  stationWalk,
   environments,
   dubTour,
 ]
 // Master level is the listener's choice across the entire factory library.
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
-  ...withIntro(tour, intros[tour.name]),
+  ...tour,
   cues: tour.cues.map((source) => {
     // Taking a cue apart would read its settings.
     source.keepVolume = true
@@ -734,18 +736,17 @@ const validTransition = (c: Morph) =>
   [c.out, c.in].every((seconds) => Number.isFinite(seconds) && seconds >= 0 && seconds <= 10)
 export const readTransition = (c: Morph): Morph => ({ mode: c.mode, out: c.out, in: c.in, ...readShape(c) })
 function readAfter(data: unknown): AfterTour {
-  const { tour, saved, morph } = Object(data) as AfterTour
-  if (!data || typeof data !== 'object' || (tour !== undefined && (typeof tour !== 'string' || !tour.trim())) ||
-      (morph !== undefined && (!morph || !validTransition(morph))))
+  const { morph } = Object(data) as AfterTour
+  if (!data || typeof data !== 'object' || (morph !== undefined && (!morph || !validTransition(morph))))
     throw Error('Check the follow action of the tour.')
-  return {
-    ...(tour === undefined ? {} : { tour: tour.trim(), ...(saved === true ? { saved } : {}) }),
-    ...(morph ? { morph: readTransition(morph) } : {}),
-  }
+  return morph ? { morph: readTransition(morph) } : {}
 }
-/** Any stored or received follow action. */
+/** Any stored or received follow action. Version 1.5 could name the tour that
+ * follows. Such a tour stops at its end. */
 export function readFollow({ loop, after }: { loop?: unknown; after?: unknown }): Follow {
-  return after === undefined ? { loop: loop === true } : { loop: false, after: readAfter(after) }
+  if (after === undefined) return { loop: loop === true }
+  const read = readAfter(after)
+  return { loop: false, ...(!Object.hasOwn(after as object, 'tour') && { after: read }) }
 }
 
 function validateTour(data: unknown, compact = false): Tour {
@@ -789,7 +790,7 @@ function validateTour(data: unknown, compact = false): Tour {
       ...readShape(c),
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
-    return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch), false) : stop
+    return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch, sceneIndex(c.scene)), false) : stop
   })
   const intro = 'intro' in data ? readIntro(data.intro) : undefined
   return { name: data.name.trim(), ...readFollow(data), ...(intro && { intro }), cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
@@ -888,8 +889,7 @@ export function saveFollow(source: string | null, tour: Tour) {
 }
 
 /** Add tours from someone else. Unlike saveTour, a name already on the shelf
- * is never replaced: the newcomer gets a number, and an exact copy is skipped.
- * A tour that leads to one with a new number leads to it there too. */
+ * is never replaced: the newcomer gets a number, and an exact copy is skipped. */
 export function addTours(source: string | null, incoming: readonly Tour[]) {
   const entries = shelfEntries(source)
   const taken = new Set(entries.map(entry =>
@@ -898,9 +898,7 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   // slow, so do it once each, and only when its name is on both sides.
   const numbers = new Map<string, number>()
   const contents = (tour: Tour) => {
-    const { after, ...entry } = tourEntry(readTourEntry(tourEntry(tour)))
-    // The tour it leads to can have another number here.
-    const text = JSON.stringify({ ...entry, name: '', after: after?.saved ? { ...after, tour: base(after.tour!) } : after })
+    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
     const number = numbers.get(text) ?? numbers.size
     numbers.set(text, number)
     return number
@@ -912,7 +910,6 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   for (const own of tourShelf(source).tours)
     if (names.has(own.name) || names.has(base(own.name))) learn(own.name, contents(own))
   const added: Tour[] = []
-  const renamed = new Map<string, string>()
   for (const tour of incoming) {
     const number = contents(tour)
     let { name } = tour
@@ -921,16 +918,10 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
       name = `${tour.name} (${n})`
       copy = known.get(name)?.has(number)
     }
-    if (!renamed.has(tour.name)) renamed.set(tour.name, name)
     if (copy) continue
     taken.add(name)
     learn(name, number)
     added.push(name === tour.name ? tour : { ...tour, name })
-  }
-  for (const [i, tour] of added.entries()) {
-    const { after } = tour
-    const name = after?.saved && renamed.get(after.tour!)
-    if (name && name !== after.tour) added[i] = { ...tour, after: { ...after, tour: name } }
   }
   return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
@@ -963,8 +954,6 @@ export function cueSettings(c: Cue, display: Settings): Settings {
 export interface NextTour {
   readonly tour: Tour
   readonly exit: SlideOptions
-  /** Picked at random. */
-  readonly random?: boolean
   /** Called when it takes over. */
   readonly begin?: () => void
 }
@@ -1121,9 +1110,9 @@ export class TourPlayer {
     const { onward } = this
     if (onward) {
       // The way out belongs to the tour that ends. Read it before the change.
-      const { tour, exit, begin, random } = onward
+      const { tour, exit, begin } = onward
       this.tour = tour
-      this.atRandom = !!random
+      this.atRandom = true
       this.follow = undefined
       this.enter(exit, rest)
       begin?.()

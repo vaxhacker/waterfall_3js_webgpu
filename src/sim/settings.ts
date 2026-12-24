@@ -1,4 +1,5 @@
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
+import { authored, authoredSettings } from './authored-settings'
 import {emptyChains, type EffectChains} from './effect-chains'
 import { once } from './once'
 import { performances } from './collections'
@@ -35,6 +36,9 @@ import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
+import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
+import { deer, deerChoices, type DeerKind } from './deer'
+import { redwoodChoices, redwoods, type RedwoodKind, type RedwoodLog, type RedwoodPlace } from './redwoods'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -56,8 +60,13 @@ import { realFalls } from './real-falls'
 import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
 import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
+import { placedDeerDefaults } from './placed-deer'
+import { placedTreesDefaults } from './placed-trees'
+import { xmas, xmasChoices, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from './christmas'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
+import { rockSlide } from './rock-slide'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -66,6 +75,8 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
+import { lakeCliff } from './lake-cliff'
+import { landParts } from './land-parts'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
@@ -81,6 +92,7 @@ import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
 import { carryWorks } from './headworks'
+import { carryIce, iceCone, settleIce } from './ice-cone'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1056,6 +1068,14 @@ export const controls = {
   ...surgeShape.controls,
   ...surgeRepeat.controls,
   ...palmDials.controls,
+  ...mossDials.controls,
+  ...deer.controls,
+  ...rockSlide.controls,
+  ...lakeCliff.controls,
+  ...waterStain.controls,
+  ...iceCone.controls,
+  ...redwoods.controls,
+  ...xmas.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1116,6 +1136,18 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     palmKind: PalmKind
     palmOther: PalmKind
     palmPlace: PalmPlace
+    mossKind: MossKind
+    lichenKind: LichenKind
+    deerKind: DeerKind
+    redwoodKind: RedwoodKind
+    redwoodPlace: RedwoodPlace
+    redwoodLog: RedwoodLog
+    xmasKind: XmasKind
+    xmasLightColor: XmasLightColor
+    xmasLightShow: XmasLightShow
+    xmasTheme: XmasTheme
+    xmasTopper: XmasTopper
+    xmasGarland: XmasGarland
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1127,6 +1159,10 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     surgePattern: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
+    /** Placed deer as one short text, see placed-deer.ts. */
+    deer: string
+    /** Placed Christmas trees as one short text, see placed-trees.ts. */
+    xmasTrees: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1280,6 +1316,19 @@ export const defaults: Settings = {
   ...repeatDefaults,
   // Links and saved work count on the order of settings. New ones go last.
   ...palmDefaults,
+  ...mossDefaults,
+  ...placedDeerDefaults,
+  ...deer.defaults,
+  ...deerChoices,
+  ...rockSlide.defaults,
+  ...lakeCliff.defaults,
+  ...waterStain.defaults,
+  ...iceCone.defaults,
+  ...redwoods.defaults,
+  ...redwoodChoices,
+  ...placedTreesDefaults,
+  ...xmas.defaults,
+  ...xmasChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -1297,24 +1346,15 @@ export function draftFrame(source: Settings): Settings {
   frames.add(frame)
   carryForecast(source, frame)
   carryWorks(source, frame)
+  carryIce(source, frame)
   return frame
 }
 
-// The scene a frame or a copy was made from, before an LFO, a morph or a
-// device limit changed any of its values. Boulders and shore life read it to
-// stay put while the water moves. A frame finds its scene by its prototype,
-// so only a full copy has to remember one.
-const authored = new WeakMap<Settings, Settings>()
-export function authoredSettings(s: Settings): Settings {
-  for (;;) {
-    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
-    if (!from || from.lip === undefined) return s
-    s = from
-  }
-}
+export { authoredSettings }
 /** A blend that is kept is a scene of its own from now on. */
 export function keepBlend(s: Settings) {
   authored.delete(s)
+  settleIce(s)
   return s
 }
 
@@ -1325,6 +1365,7 @@ export function copySettings(source: Settings) {
   for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
+  carryIce(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }
@@ -2982,7 +3023,7 @@ const sources: Preset[] = [
       opening: 2.3,
       rockWidth: 0.83,
       rockTilt: -0.15,
-      bankStart: 0.4,
+      bankStart: 2.1,
       foreground: 0,
       skyPower: 0.23,
       skyBlur: 0.97,
@@ -3042,6 +3083,7 @@ const sources: Preset[] = [
       fallScale: 0.71,
       fallThickness: 0.116,
       fallSmoothing: 0.17,
+      fallDirection: 0.82,
       airPath: 1.14,
       airPockets: 1.4,
     },
@@ -3087,12 +3129,13 @@ const sources: Preset[] = [
       fallFlare: 1.24,
       sky: 'Sunset',
       backdrop: 'Sunset clouds',
+      elevation: 35,
       exposure: -0.4,
       vibrance: 91,
       theme: 'Amber',
       foliage: false,
       opening: 2.5,
-      fallTwist: -44,
+      fallTwist: 200,
       pattern: 'Helix',
       folds: 2,
       amplitude: 0.97,
@@ -3219,6 +3262,8 @@ const sources: Preset[] = [
       foliage: false,
       rockHeight: 0.63,
       theme: 'Orchid',
+      // At full speed the beads flickered on wide pictures too.
+      fallDirection: 0.8,
       fillPower: 12,
       fillHue: 23,
       fillColor: 0.97,
@@ -3246,6 +3291,8 @@ const sources: Preset[] = [
       focus: 14.3,
       lensMm: 24,
       bed: 'Jade',
+      // Behind the arch the sun left the folds and the rings in flat shade.
+      sun: -115,
       opening: 2.43,
       skyPower: 0.73,
       whirlSpeed: 1.47,
@@ -3321,7 +3368,8 @@ const sources: Preset[] = [
       audioRoom: 12,
       audioPredelay: 12,
       audioOrbit: 61,
-      rate: -0.32,
+      // Rings of a Ripple tunnel close in on the fall at a positive speed.
+      rate: 0.32,
       pattern: 'Ripple tunnel',
       space: 'Saddle',
       warp: 1,
@@ -3389,6 +3437,9 @@ const sources: Preset[] = [
       roll: -9,
       theme: 'Orchid',
       fallGather: 100,
+      fallBands: 7,
+      fallGap: 25,
+      fallIrregularity: 70,
       rimPower: 26,
       rimHue: 22,
       rimColor: 0.95,
@@ -3940,6 +3991,10 @@ const sources: Preset[] = [
       boltRate: 3.1,
       lightning: 77,
       chainLinks: 6,
+      // Centre the chain on the columns, so it leaps from one side to the other.
+      boltX: -0.3,
+      boltSpread: 0.6,
+      branches: 2,
       sky: 'Moonlight',
       weather: 'Rain',
       rain: 36,
@@ -4099,13 +4154,14 @@ export function preset(index: number, current: Settings = defaults): Settings {
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
 /** Every scene, from this one on, by how long its effects compile. Falls that
- * strike rock or follow a real one take seconds. */
+ * strike rock or follow a real one take seconds, and so does stone with more
+ * in it than most land has. */
 export function scenesToPrepare(from: number) {
   const slow: number[] = [], quick: number[] = []
   for (let i = 0; i < presets.length; i++) {
     const scene = (from + i) % presets.length
-    const { options } = presets[scene]!
-    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0)
+    const { options } = presets[scene]!, { region = defaults.region, altar = defaults.altar } = options
+    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts({ region, altar }).length > 0
     ;(heavy ? slow : quick).push(scene)
   }
   return { slow, quick }

@@ -6,21 +6,21 @@ const close = async (app, id) => {
   await app.evaluate((el, id) => el.closeApp(new CustomEvent('app', { detail: id })), id)
   await app.locator('studio-window#' + id).waitFor({ state: 'detached' })
 }
-const explorer = (app, shown, narrow) => app.evaluate(async (el, [shown, narrow]) => {
-  Object.assign(el, { explorerOpen: shown, explorerNarrow: narrow, ...(shown && { foreground: 'explorer' }) })
+const explorer = (app, shown) => app.evaluate(async (el, shown) => {
+  Object.assign(el, { explorerOpen: shown, ...(shown && { foreground: 'explorer' }) })
   el.requestUpdate()
   await el.updateComplete
-}, [shown, narrow])
+}, shown)
 
 /** Every control of a tool is in sight as soon as its window opens, down to
  * the last one, and nothing scrolls. Skip may keep a group closed, but shows
- * its name. The window leaves the toolbar, the dock, the buttons in the
- * corner and a narrow Explorer free. */
+ * its name. The window leaves the toolbar, the dock and the buttons in the
+ * corner free. */
 export async function checkToolFit(app, page) {
   const start = page.viewportSize(), wrong = []
-  const before = await app.evaluate((el) => [el.explorerOpen, el.explorerNarrow])
+  const before = await app.evaluate((el) => el.explorerOpen)
   try {
-    await explorer(app, true, true)
+    await explorer(app, false)
     for (const [width, height] of [[1440, 900], [1366, 768], [1280, 800], [1280, 720]]) {
       await page.setViewportSize({ width, height })
       for (const id of tools) {
@@ -42,7 +42,7 @@ export async function checkToolFit(app, page) {
     await besideExplorer(app, page)
     await groupsOfSkip(app, page)
   } finally {
-    await explorer(app, ...before)
+    await explorer(app, before)
     await page.setViewportSize(start)
   }
   console.log('Tool windows · every control in sight on four screens, room for Explorer, and the groups of Skip')
@@ -67,7 +67,7 @@ function outOfSight(shell) {
   }
   walk(shell.querySelector('instrument-view').shadowRoot)
   const frame = shell.getBoundingClientRect()
-  const over = ['.top', '.dock', '.info', '#explorer'].filter((name) => {
+  const over = ['.top', '.dock', '.info'].filter((name) => {
     const bar = shell.getRootNode().querySelector(name).getBoundingClientRect()
     if (!bar.width) lost.push(name + ' has no place on the screen')
     return frame.left < bar.right && frame.right > bar.left && frame.top < bar.bottom && frame.bottom > bar.top
@@ -75,13 +75,13 @@ function outOfSight(shell) {
   return { controls, lost, over }
 }
 
-/** A jump from the wide Explorer covers no more of it than a tool of the
+/** A jump from Explorer covers no more of it than a tool of the
  * ordinary 656 pixels has to. */
 async function besideExplorer(app, page) {
   for (const [width, height, most] of [[1440, 900, 50], [1366, 768, 124], [1280, 800, 0], [1920, 1080, 0]]) {
     await page.setViewportSize({ width, height })
     for (const [id, field] of [['skip', 'skipBands'], ['splash', 'crown'], ['pour', 'pourZ']]) {
-      await explorer(app, true, false)
+      await explorer(app, true)
       await app.evaluate((el, [id, field]) => el.openInstrument(id, field), [id, field])
       const shell = app.locator('studio-window#' + id)
       await shell.locator('tool-face section').waitFor()
@@ -94,7 +94,7 @@ async function besideExplorer(app, page) {
       await close(app, id)
     }
   }
-  await explorer(app, true, true)
+  await explorer(app, false)
 }
 
 /** Skip opens its groups where they all fit side by side with half of the

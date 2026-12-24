@@ -58,19 +58,16 @@ export const tourTools: readonly AgentTool[] = [
   {
     name: 'follow_tour',
     title: 'Choose what follows the tour',
-    description: 'Choose what happens when the tour that is playing ends: Stop rests at the last scene, Loop starts it again, Another tour goes on with the one in tour, and Random keeps going with random tours. It counts for this time only.',
+    description: 'Choose what happens when the tour that is playing ends: Stop rests at the last scene, Loop starts it again, and Random keeps going with random tours. It counts for this time only.',
     inputSchema: object({
       at_the_end: { type: 'string', enum: followActions },
-      tour: { type: 'string', description: 'For Another tour, a name from find_tours.' },
     }, ['at_the_end']),
     annotations: { untrustedContentHint: true },
     run(host, args) {
       const action = oneOf(args, 'at_the_end', followActions)
       if (!host.playing) throw Error('No tour is playing.')
-      if ((action === 'Another tour') !== (args.tour !== undefined)) throw Error('Another tour, and no other choice, takes tour.')
-      const next = args.tour === undefined ? undefined : named(tours, text(args, 'tour'), 'tour', (words) => searchTours(tours, words))
-      host.followTour(action === 'Random' ? { loop: false, after: {} } : next ? { loop: false, after: { tour: next.name } } : { loop: action === 'Loop' })
-      return { atTheEnd: followAction(host.playing), ...(next ? { tour: next.name } : {}) }
+      host.followTour(action === 'Random' ? { loop: false, after: {} } : { loop: action === 'Loop' })
+      return { atTheEnd: followAction(host.playing) }
     },
   },
   {

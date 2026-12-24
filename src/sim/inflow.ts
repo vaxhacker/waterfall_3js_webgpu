@@ -7,3 +7,7 @@ export function riverSupply(s: Settings) {
   if (!s.riverEnabled || !s.riverLinked) return s.flow
   return Math.min(24, (s.flow * s.riverWidth * s.riverDepth * s.riverSpeed) / (4.2 * 0.75 * syrupDrag(s)))
 }
+
+/** The flow setting with which a linked river brings this supply. */
+export const flowFor = (s: Settings, supply: number) =>
+  (supply * 4.2 * 0.75 * syrupDrag(s)) / (s.riverWidth * s.riverDepth * s.riverSpeed)

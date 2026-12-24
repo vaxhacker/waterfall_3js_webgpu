@@ -110,7 +110,8 @@ fn backlitCurtain(p:vec3f,view:vec3f,air:f32,depth:f32,clump:f32,strands:f32,pix
   let span=clamp(depth*fold,.016,.76);
   let tau=g.lampWater.y*(.93+6.28*air)*span;
   let scattered=(1.-exp(-tau))*exp(-.53*tau);
-  let tint=exp(-span*g.tint.w*max(vec3f(.018),1.08-pigment));
+  var tint=exp(-span*g.tint.w*max(vec3f(.018),1.08-pigment));
+  if(stained()){tint*=stainClear(span);}
   var sum=vec3f(0.);
   for(var j=0u;j<3u;j++){
     let src=g.lamps[j*3u];

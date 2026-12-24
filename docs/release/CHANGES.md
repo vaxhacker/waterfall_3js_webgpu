@@ -2,14 +2,37 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
-## 1.6.0 · Palms, star ratings and a title for every tour
+## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
+
+- Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.
+- TINSEL puts up to seven Christmas trees on the banks. Choose the tree, its lights, baubles, garland and topper, and lay presents and a toy train under it.
+- OLD GROWTH grows giant redwoods and sequoias around the falls. Drag the top of the tree to set the height, or choose one of eight looks with fog, low sun or snow.
+- HUSH brings deer to the water. Pick a herd, a buck or a doe with a fawn, and set where they stand, how they look and how watchful they are.
+- PELT grows moss and lichen on the stone, from thin carpets to hanging strands.
+- Four new kinds of falls: water sliding down rock steps, a striped sandstone cliff in open water, amber water, and a fall frozen into a cone of ice.
+- Nine falls along Lake Superior as scenes: Bridalveil, Miners, Munising in summer and in winter, Spray, Tahquamenon, Sable, Mosquito and Chapel. The tour The Long Way to Grand Marais takes you past all nine in one year.
+- Twelve new scenes and their tour, The Water Does Impressions: a candle, a leopard, a zebra, a theater curtain and eight more.
+- Twelve more scenes and their tour, Lost Property: things that have turned up in the wrong place.
+- Three more tours: Once Around the Power Station, The Deer Were Here First, and Bring a Coat, from running lava to a fall frozen into a cone.
+- Four Christmas scenes and their tour, A Week in December: moonlight, fresh snow with a toy train, a frozen fall and northern lights.
+- Encascada has 136 articles: a new chapter on magma and lava, and 92 waterfalls from seven continents and the sea floor.
+- Stacked surges run in 44 more scenes.
+- The rowboat, the jetty and their lamps are rebuilt.
+- A new power station in 20 scenes, and new bamboo with joints, branches and hanging leaves in 23.
+- Boulder shows every control without scrolling on a computer.
+- Twenty-nine scenes look better, among them Cherry Rush, Boiling Mud Flats, Hemp Garden, River Glass, Fault Line, The Sunken Forum, The Singing Spine, Weld Light, The Mercurial Well and Kiln Run.
+- Changing the liquid, or starting the falls from a flow of 0, no longer freezes the picture.
+- The Mixer no longer freezes when a scene with large stone loads on the other side.
+- Another kind of surge no longer stops the picture in a scene that moves by itself, and tall falls on a rock slope open again after saving.
+- Liquid metal flickers less, so does strong white water in low or fast falls, and palms leave the falls in view.
+
+## 1.6.1 · Palms, star ratings and a trip to the Moon
 
 - FRONDZ grows palms by the falls. Start from one of nine looks, or shape the trunks, crowns, leaves and wind yourself.
-- Explorer takes the place of the Simulation panel, with every setting in it.
-- Every tour opens with a title of its own. Write it in the Tour Editor, choose one of eight styles and press Show now to see it over the scene. LEGEND is no longer an app.
+- The Simulation panel is gone. Explorer is the window you know, and it has every setting.
+- LEGEND is gone. No scene or tour puts its name over the picture by itself. If you want a title on a tour of your own, write it in the Tour Editor.
 - Rate scenes with one to five stars in the library, and copy all your ratings as JSON.
 - Eighteen new scenes in two new tours: The Night the Sun Went Missing, and Twelve Reels Home for the flight to the Moon.
-- The Apps menu has ten folders that open in place, a steady preview and a look for every interface style.
 - Orbit, Pour, Splash, Skip, Drop, Loupe and Speed show everything without scrolling on a computer.
 - Boulder's rocks lie together as one pile, and you get the rock you point at.
 - Scenes where the falls strike rock open much sooner on a first visit.

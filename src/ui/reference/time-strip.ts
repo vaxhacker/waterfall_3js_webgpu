@@ -4,6 +4,7 @@ import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/time-strip.css'
 import { rollKey, rollTo } from './roll-list'
+import { lengthForMarks, spread } from './time-lanes'
 
 export interface Moment {
   id: string
@@ -19,24 +20,8 @@ export interface DateMark {
 }
 const card = 156
 const row = 45
-const most = 5
+const rows = 5
 const pad = 18
-
-/** Give each card the first row with room for it, or nothing if five rows are
- * too few at this length. */
-export function lanes(moments: readonly Moment[], length: number) {
-  const ends: number[] = []
-  const rows: number[] = []
-  for (const { at } of moments) {
-    const x = at * length
-    let lane = ends.findIndex((end) => end < x)
-    if (lane < 0) lane = ends.push(0) - 1
-    if (lane >= most) return
-    ends[lane] = x + card + 6
-    rows.push(lane)
-  }
-  return rows
-}
 
 /** Dated cards over a ruler. A thin line drops from each to its date. */
 export class TimeStrip extends LitElement {
@@ -70,16 +55,9 @@ export class TimeStrip extends LitElement {
   }
   protected override render() {
     const { moments, marks, chosen } = this
-    // Stretch the strip until every card finds a row.
-    let length = Math.max(280, this.width - card - 2 * pad)
-    let rows = lanes(moments, length)
-    while (!rows && length < 20000) {
-      length *= 1.12
-      rows = lanes(moments, length)
-    }
-    const x = (at: number) => pad + at * length
-    const deep = most * row
-    const total = length + card + 2 * pad
+    const { places, lanes, placeOf, length } = spread(moments, Math.max(this.width - card - 2 * pad, lengthForMarks(marks)), { card: card + 6, rows })
+    const deep = rows * row
+    const total = Math.ceil(length + card + 2 * pad)
     const at = moments.findIndex(({ id }) => id === chosen)
     return html`<div
       class="strip" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label=${this.label} aria-activedescendant=${at < 0 ? '' : `moment-${at}`}
@@ -87,14 +65,14 @@ export class TimeStrip extends LitElement {
       @keydown=${(e: KeyboardEvent) => rollKey(this, e, moments.map(({ id }) => id), chosen)}
     ><div class="roll" role="presentation" style=${`width:${total}px;height:${deep + 40}px`}>
       <svg viewBox=${`0 0 ${total} ${deep + 40}`} aria-hidden="true">
-        ${moments.map(({ at: when, id }, i) => svg`<path class=${id === chosen ? 'chosen' : ''} d=${`M${x(when) + 0.5} ${(most - rows![i]!) * row - 8}V${deep + 8}`} />`)}
+        ${moments.map(({ id }, i) => svg`<path class=${id === chosen ? 'chosen' : ''} d=${`M${pad + places[i]! + 0.5} ${(rows - lanes[i]!) * row - 8}V${deep + 8}`} />`)}
         <rect class="ruler" x="0" y=${deep + 8} width=${total} height="32" />
-        ${marks.map(({ at: when, label }) => svg`<path class="tick" d=${`M${x(when) + 0.5} ${deep + 9}v7`} /><text x=${x(when)} y=${deep + 29}>${label}</text>`)}
-        ${moments.map(({ at: when, id }) => svg`<path class=${id === chosen ? 'spot chosen' : 'spot'} d=${`M${x(when) - 3.5} ${deep + 4}h7l-3.5 6z`} />`)}
+        ${marks.map(({ at: when, label }) => svg`<path class="tick" d=${`M${pad + placeOf(when) + 0.5} ${deep + 9}v7`} /><text x=${pad + placeOf(when)} y=${deep + 29}>${label}</text>`)}
+        ${moments.map(({ id }, i) => svg`<path class=${id === chosen ? 'spot chosen' : 'spot'} d=${`M${pad + places[i]! - 3.5} ${deep + 4}h7l-3.5 6z`} />`)}
       </svg>
-      ${moments.map(({ id, at: when, when: date, title }, i) => html`<div
+      ${moments.map(({ id, when: date, title }, i) => html`<div
         id=${`moment-${i}`} role="option" aria-selected=${id === chosen} data-tip=${title}
-        style=${`left:${x(when)}px;top:${(most - 1 - rows![i]!) * row + 4}px;width:${card}px`}
+        style=${`left:${pad + places[i]!}px;top:${(rows - 1 - lanes[i]!) * row + 4}px;width:${card}px`}
         @click=${() => id !== chosen && emit(this, 'choose', id)} @dblclick=${() => emit(this, 'open', id)}
       ><b>${date}</b> <span>${title}</span></div>`)}
     </div></div>`
