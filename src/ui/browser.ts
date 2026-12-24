@@ -1,4 +1,5 @@
 import { favoriteButton, favoritesOnly, keywordButton, loadStars, toggleStar } from './library-controls'
+import { inSpareMoments } from './spare-moments'
 import './link-button'
 import './tag-filters'
 import discovery from './styles/discovery.css'
@@ -38,6 +39,11 @@ import { emit } from './fields'
 import { icon } from './icons'
 
 const all = 'All scenes'
+// Cards to build before the library first shows, above and below the
+// current scene. The tallest layout has room for about 24.
+const above = 12
+const below = 30
+const holdsSpace = CSS.supports('(contain-intrinsic-block-size: round(up, 1cqi, 1px)) and (content-visibility: hidden)')
 interface BrowserPlace {
   group: string
   query: string
@@ -110,6 +116,7 @@ export class PresetBrowser extends LitElement {
     stars: { state: true },
     starred: { state: true },
     seed: { state: true },
+    built: { state: true },
   }
   declare index: number
   declare endpoint?: Side | number
@@ -122,6 +129,10 @@ export class PresetBrowser extends LitElement {
   declare stars: FilterPicks
   declare starred: boolean
   declare seed: number
+  /** Collections of the full list that have their cards. The others keep
+   * their space, and get them once the library is on screen. */
+  declare private built: ReadonlySet<string>
+  private building = false
   private places: BrowserPlace[] = []
   private results?: ReturnType<typeof sceneFacets>
   private previousTags?: FilterPicks
@@ -153,6 +164,7 @@ export class PresetBrowser extends LitElement {
     this.stars = loadStars(storageKey, savedSceneNames)
     this.starred = false
     this.seed = -1
+    this.built = new Set()
   }
   static override styles = [...foundation, library, cards, previewStyles, libraryLayout, discovery]
   private seenNote = ''
@@ -173,6 +185,7 @@ export class PresetBrowser extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.wide.addEventListener('change', this.release)
+    if (this.hasUpdated) this.buildRest()
   }
   override disconnectedCallback() {
     this.releaseNote?.()
@@ -184,7 +197,45 @@ export class PresetBrowser extends LitElement {
     this.release()
     super.disconnectedCallback()
   }
+  protected override willUpdate() {
+    if (this.built.size) return
+    // Without a way to keep the space, late cards would push the others down.
+    if (holdsSpace) this.built = this.aroundCurrent()
+    else this.buildAll()
+  }
+  private aroundCurrent() {
+    const groups = sceneGroups()
+    const home = Math.max(0, groups.findIndex(({ items }) => items.some(({ index }) => index === this.index)))
+    const names = new Set([groups[home]!.name])
+    for (const [step, enough] of [[-1, above], [1, below]] as const) {
+      let cards = 0
+      for (let i = home + step; groups[i] && cards < enough; i += step) {
+        names.add(groups[i]!.name)
+        cards += groups[i]!.items.length
+      }
+    }
+    return names
+  }
+  /** Add the other cards between frames, one collection at a time. */
+  private buildRest() {
+    if (this.building) return
+    this.building = true
+    inSpareMoments(() => {
+      const next = this.isConnected && sceneGroups().find(({ name }) => !this.built.has(name))
+      if (next) {
+        this.built = new Set([...this.built, next.name])
+        // Build now, so the time it takes counts against this moment.
+        this.performUpdate()
+      }
+      this.building = !!next
+      return this.building
+    })
+  }
+  private buildAll() {
+    if (this.built.size < sceneGroups().length) this.built = new Set(sceneGroups().map(({ name }) => name))
+  }
   protected override firstUpdated() {
+    this.buildRest()
     const list = this.renderRoot.querySelector('article')!
     const card = list.querySelector<HTMLElement>('.card[aria-pressed="true"]')
     if (!card) return
@@ -205,7 +256,7 @@ export class PresetBrowser extends LitElement {
         this.tiles.start()
       }
     } else if (
-      ['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters'].some((key) => changes.has(key))
+      ['query', 'group', 'seed', 'starred', 'tags', 'stars', 'filters', 'built'].some((key) => changes.has(key))
     )
       this.tiles?.start()
     if (
@@ -216,6 +267,18 @@ export class PresetBrowser extends LitElement {
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     )
       this.cue(this.inspected < 0 ? this.index : this.inspected, true)
+  }
+  /** Someone went further than the cards reach. Build what is in view first. */
+  private scrolled = () => {
+    const list = this.renderRoot.querySelector('article')!
+    const { top, bottom } = list.getBoundingClientRect()
+    const names = [...list.querySelectorAll<HTMLElement>('.grid[data-later]')]
+      .filter((grid) => {
+        const box = grid.getBoundingClientRect()
+        return box.bottom > top - 200 && box.top < bottom + 200
+      })
+      .map((grid) => grid.dataset.later!)
+    if (names.length) this.built = new Set([...this.built, ...names])
   }
   private release = () => {
     clearTimeout(this.pending)
@@ -287,6 +350,7 @@ export class PresetBrowser extends LitElement {
     this.tags = place.tags
     this.starred = place.starred
     this.filters = place.filters
+    this.buildAll()
     this.filter(place.group, place.query)
     await this.updateComplete
     const list = this.renderRoot.querySelector('article')!
@@ -426,16 +490,16 @@ export class PresetBrowser extends LitElement {
       <div class="actions">${this.actions(scene)}</div>
     </div>`
   }
-  private collections(sections: ReturnType<typeof sceneGroups>) {
-    return sections.map(
-      ({ name, items }) =>
-        html`<div class="collection">
+  private collections(sections: ReturnType<typeof sceneGroups>, built?: ReadonlySet<string>) {
+    return sections.map(({ name, items }) => {
+      const ready = !built || built.has(name)
+      return html`<div class="collection">
           <h3>${name}<small>${String(items.length).padStart(2, '0')}</small></h3>
-          <div class="grid" style="--count:${items.length}">
-            ${items.map((item) => this.card(item))}
+          <div class="grid" data-later=${ready ? nothing : name} style="--count:${items.length}">
+            ${guard([items, ready, this.index, this.endpoint, this.stars, this.seed], () => ready ? items.map((item) => this.card(item)) : nothing)}
           </div>
-        </div>`,
-    )
+        </div>`
+    })
   }
   private grid(sections: ReturnType<typeof sceneGroups>) {
     // Keep one unfiltered template while the other handles every search.
@@ -443,7 +507,7 @@ export class PresetBrowser extends LitElement {
     return cache(
       this.query || this.group !== all || this.tags.size || this.starred || this.seed >= 0
         ? html`${guard([this.index, this.query, this.group, this.endpoint, this.tags, this.starred, this.stars, this.seed], () => this.collections(sections))}`
-        : html`${guard([this.index, this.endpoint, this.stars], () => this.collections(sections))}`,
+        : html`${guard([this.index, this.endpoint, this.stars, this.built], () => this.collections(sections, this.built))}`,
     )
   }
   private candidates() {
@@ -608,6 +672,7 @@ export class PresetBrowser extends LitElement {
           @keydown=${this.showTiming}
         >
           <article
+            @scroll=${this.scrolled}
             @pointerenter=${this.inspectCard}
             @pointerleave=${this.inspectCard}
             @focus=${this.inspectCard}

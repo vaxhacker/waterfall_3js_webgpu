@@ -26,6 +26,7 @@ Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [s
 - [ ] Assemble the final builds. Run TypeScript, lint, production build, core suite, native WebGPU, browser audio, window, editor, input and export checks.
 - [ ] Run independent final reviews of visuals, sound and playability. Retest fixes against the assembled build.
 - [x] Publish [preview 13 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/43a2888) and [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/37f5bd0). Verify the public version, entry page, JavaScript and terrain worker.
+- [ ] Draw the library pictures again with `npm run pictures -- --all`, then build. This takes about three minutes and needs a graphics card.
 - [ ] Repeat deployment and asset checks for the final release.
 - [ ] Collect hands-on phone and laptop results and independent listening feedback on target devices.
 

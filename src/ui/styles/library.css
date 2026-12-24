@@ -276,4 +276,8 @@ h3 small {
     contain-intrinsic-block-size: calc(var(--rows) * var(--row) - var(--gap));
     content-visibility: auto;
   }
+  /* Its cards are still to come. Keep their space, in view or not. */
+  .grid[data-later] {
+    content-visibility: hidden;
+  }
 }

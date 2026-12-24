@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readdir, readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { setImmediate as turn } from 'node:timers/promises'
 
@@ -10,6 +11,8 @@ const { outputFiles } = await build({
       export * from './src/ui/scene-pictures'
       export * from './src/ui/preview-pacer'
       export * from './src/gpu/scene-stills'
+      export { pictureKey, shippedPicture } from './src/sim/shipped-pictures'
+      export { presets } from './src/sim/settings'
     `,
   },
   loader: { '.bin': 'empty' },
@@ -28,7 +31,7 @@ const { outputFiles } = await build({
   `,
   },
 })
-const { PictureCache, ScenePictures, SceneStills, PreviewPacer, tab } = await import(
+const { PictureCache, ScenePictures, SceneStills, PreviewPacer, tab, pictureKey, shippedPicture, presets } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const image = new Blob([Uint8Array.of(41, 4, 92)], { type: 'image/webp' })
@@ -144,6 +147,58 @@ test('offline mode avoids persistent storage and cache failures cannot block a p
   } finally {
     q.dispose()
   }
+})
+
+test('a picture that came with the app needs no drawing, and a missing one does', async (t) => {
+  const { fetch } = globalThis
+  t.after(() => {
+    globalThis.fetch = fetch
+    tab.protocol = 'https:'
+  })
+  const asked = []
+  globalThis.fetch = async (url) => {
+    asked.push(String(url))
+    if (String(url).endsWith('gone.webp')) return new Response('', { status: 404 })
+    // Some hosts answer a missing file with their front page.
+    if (String(url).endsWith('page.webp')) return new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+    if (String(url).endsWith('offline.webp')) throw new TypeError('Failed to fetch')
+    return new Response(Uint8Array.of(1, 2), { headers: { 'Content-Type': 'image/webp' } })
+  }
+  const names = ['', 'here', 'gone', 'page', 'offline']
+  const cache = new PictureCache('shipped', (index) => names[index] ? `gallery/${names[index]}.webp` : undefined)
+  assert.equal((await cache.load(1)).size, 2)
+  assert.deepEqual(asked, ['https://cascade.test/player/gallery/here.webp'])
+  for (const index of [0, 2, 3, 4]) assert.equal(await cache.load(index), undefined, names[index])
+  await cache.save(4, image)
+  assert.equal((await cache.load(4)).size, 3, 'one drawn earlier serves without a connection')
+  asked.length = 0
+  tab.protocol = 'file:'
+  assert.equal(await cache.load(1), undefined)
+  assert.deepEqual(asked, [])
+})
+
+test('every shipped picture belongs to a scene as it is now', async () => {
+  const list = JSON.parse(await readFile('src/sim/shipped-pictures.json', 'utf8'))
+  const files = (await readdir('public/gallery')).sort()
+  assert.deepEqual(files, [...new Set(Object.values(list))].map((name) => name + '.webp').sort())
+  const keys = presets.map((_, index) => pictureKey(index))
+  assert.equal(new Set(keys).size, presets.length)
+  // An edited scene has no picture until the next `npm run pictures`. The page draws it.
+  for (const [index, key] of keys.entries())
+    assert.equal(shippedPicture(index), list[key] && `gallery/${list[key]}.webp`)
+  assert.equal(shippedPicture(presets.length), undefined)
+  const { options } = presets[3]
+  const before = pictureKey(3)
+  const { flow } = options
+  options.flow = 12.75
+  try {
+    assert.notEqual(pictureKey(3), before)
+    assert.equal(shippedPicture(3), undefined)
+  } finally {
+    if (flow === undefined) delete options.flow
+    else options.flow = flow
+  }
+  assert.equal(pictureKey(3), before)
 })
 
 test('cached stills can display before first frame and uncached invisible cards do no work', async () => {

@@ -262,7 +262,7 @@ The falling sheet is a parameterized flow model. The pool solves surface waves. 
 
 [Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
-Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
+Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after `npm run build` to draw new or edited scenes for the library. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 
 ## License
 
