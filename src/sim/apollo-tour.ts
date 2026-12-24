@@ -190,7 +190,7 @@ const laser = flight(
     // Hair-thin rods, end to end, make one line from the rock to the stars.
     shardCount: 18,
     shardX: 1.6,
-    shardY: 10.5,
+    shardY: 12,
     shardZ: -2,
     shardLength: 5,
     shardWidth: 0.02,
@@ -206,7 +206,7 @@ const laser = flight(
     frameRadius: 15,
     frameY: 7,
     framePitch: -20,
-    fov: 72,
+    fov: 62,
     bloom: 60,
     audioApolloReel: 2,
     audioApolloCall: 2,
