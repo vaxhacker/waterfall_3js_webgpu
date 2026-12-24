@@ -117,6 +117,8 @@ function snapshot(map: Map<string, unknown>) {
 /** Loading, looking up and changing cost more than adding two numbers. One line
  * can do a thousand of them. */
 const costly = steps / 1000
+/** Each event or step of the history that a line looks through. */
+const row = 5
 const identical = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
 
 /** Settings, scenes and your own functions in one Lisp. Running a line changes
@@ -185,6 +187,8 @@ export class SceneLisp {
         const glide = isNumber(key) ? glides.get(key) : undefined
         return { text: reading(key, this.now(key)), ...(glide && { note: `in ${glide.seconds} s` }) }
       })
+      // What can't be written down can't be saved, so the line fails here.
+      void this.lisp.sources
       this.lines.push(...changed.slice(0, most))
       if (changed.length > most) this.lines.push({ text: `and ${changed.length - most} more` })
       if (result !== undefined && !leaving && !this.lines.some(({ text: line }) => line === result)) this.lines.push({ text: result })
@@ -308,8 +312,8 @@ export class SceneLisp {
       }
       case 'scene': return this.scene(first === undefined ? undefined : words())
       case 'open': case 'close': return this.window(name, first === undefined ? undefined : words())
-      case 'events': return this.events(first === undefined ? '' : words())
-      case 'history': return typeof first === 'number' ? this.go(first) : this.steps(first === undefined ? '' : words())
+      case 'events': return this.events(first === undefined ? '' : words(), spend)
+      case 'history': return typeof first === 'number' ? this.go(first) : this.steps(first === undefined ? '' : words(), spend)
       case 'undo': case 'redo': return this.move(name)
       default: {
         const own = isName(first) || typeof first === 'string' ? (isName(first) ? first.text : first.toLowerCase()) : ''
@@ -352,9 +356,11 @@ export class SceneLisp {
     return titleOf(only)
   }
   /** Newest first, as in the Event Viewer. */
-  private events(wanted: string): Value {
+  private events(wanted: string, spend: Spend): Value {
+    const { events = [] } = this.app
+    spend(events.length * row)
     const source = sources.find((name) => name.toLowerCase() === wanted.trim().toLowerCase())
-    const found = findEvents(this.app.events ?? [], source ? { source, query: '' } : { source: '', query: wanted }).reverse()
+    const found = findEvents(events, source ? { source, query: '' } : { source: '', query: wanted }).reverse()
     this.list(found.map(({ at, level, source: from, message }) => () => ({ text: `${clockTime(at)}  ${message}`, note: level === 'Information' ? from : `${from}, ${level}` })), 'events')
     if (found.length) this.listing.push({ text: '(open "Event Viewer")', note: 'See them with their details', fill: '(open "Event Viewer")' })
     return found.map(({ at, level, source: from, message }) => [clockTime(at), level, from, message])
@@ -363,7 +369,8 @@ export class SceneLisp {
     if (!this.app.history) throw Error('The history starts with the scene.')
     return this.app.history
   }
-  private steps(wanted: string): Value {
+  private steps(wanted: string, spend: Spend): Value {
+    spend(this.past.size * row)
     const rows = sheetRows(this.past, wanted).sort((a, b) => b.step - a.step)
     this.list(rows.map(({ step, name, before, after, state }) => () => {
       const note = [name, before && after && `${before} → ${after}`, state].filter(Boolean).join(', ')
