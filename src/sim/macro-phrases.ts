@@ -450,4 +450,9 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   muddy: [38, ['Dry week', 'let the clay settle until the river runs clear'], ['Washed-out road', 'stir in clay until the whole river is yellow']],
   boulder: [37, ['Quiet stone', 'let the water slide off the boulder'], ['Broken water', 'throw the water wide where it hits the boulder']],
   clearing: [35, ['Storm overhead', 'pull the clouds back over the cliff'], ['Blue again', 'send the last clouds out over the lake']],
+  meltwater: [38, ['August', 'let the falls dry down to a single thread'], ['Snowmelt', 'send the last of the snow down the cliff']],
+  sundown: [36, ['An hour of sun', 'keep the sun on the cliff a little longer'], ['Last light', 'let the sun go and leave the cliff to the moon']],
+  dusksky: [37, ['Violet evening', 'cool the sky down to violet'], ['Peach evening', 'warm the sky up to peach']],
+  glasslake: [35, ['Glass lake', 'smooth the lake until it holds the whole cliff'], ['Evening breeze', 'let a breeze break up the reflection']],
+  moonlift: [36, ['Low moon', 'let the moon sink behind the trees, warm and round'], ['High moon', 'lift the moon until it is clear and white']],
 }

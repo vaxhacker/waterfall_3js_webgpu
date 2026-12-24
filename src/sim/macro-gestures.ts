@@ -464,7 +464,7 @@ export const gestures = {
   // The falls near Grand Marais. None of these moves the lip or the reach,
   // because the cliff is built for both.
   riverrise: ['Raise the river', ['flow', 6.6, 0.92], ['fallFlare', 0.42, 1.08], ['jetAir', 23, 1.18]],
-  stripes: ['Stripe the cliff', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08], ['surfaceContrast', 0.22, 1.18]],
+  stripes: ['Stripe the cliff', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 34, 1.08], ['surfaceContrast', 0.22, 1.18]],
   lowsun: ['Move the sun', ['elevation', 9, 0.95], ['sunHalo', 0.5, 1.08], ['skySaturation', -0.5, 1.02], ['skyPower', 0.18, 1.14]],
   lantern: ['Turn up the lamp', ['rimPower', 34, 0.96], ['fillPower', 1.4, 1.08], ['rimSoftness', -0.4, 1.14]],
   lampdye: ['Color the lamp', ['rimHue', 175, 0.82], ['fillHue', 175, 1.04], ['rimColor', 0.45, 0.94], ['fillColor', 0.45, 1.12]],
@@ -476,6 +476,11 @@ export const gestures = {
   muddy: ['Muddy the river', ['stainSilt', 0.8, 0.95], ['zonePoolCrayon', 62, 1.06], ['zoneSheetCrayon', 28, 1.16], ['zoneSprayCrayon', 42, 1.1]],
   boulder: ['Break on the boulder', ['rockSpray', 0.9, 0.95], ['spray', 36, 1.06], ['toeReach', 0.7, 1.16]],
   clearing: ['Clear the sky', ['cloudCover', -0.6, 0.95], ['skyPower', 0.3, 1.1], ['skySaturation', 0.5, 1.04]],
+  meltwater: ['Melt the snow', ['flow', 6, 0.95], ['zoneSheetBrightness', 1.3, 1.06], ['spray', 50, 1.14]],
+  sundown: ['Let the sun go down', ['elevation', -8, 0.95], ['sunlight', -0.8, 1.06], ['moonLight', 5, 1.14]],
+  dusksky: ['Color the evening', ['zoneSkyShift', 25, 0.95], ['tintSkyAmount', 15, 1.08], ['zoneSkySaturation', 30, 1.14]],
+  glasslake: ['Break the mirror', ['normal', 78, 0.95], ['chop', 1.3, 1.08], ['swell', 0.7, 1.16]],
+  moonlift: ['Raise the moon', ['moonY', 4.6, 0.95], ['moonCorona', 0.9, 1.08], ['moonWarmth', -0.6, 1.14]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
