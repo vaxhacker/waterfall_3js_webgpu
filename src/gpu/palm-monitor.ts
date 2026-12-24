@@ -1,10 +1,11 @@
-import { Matrix4, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
+import { Matrix4, OrthographicCamera, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import type { Settings } from '../sim/settings'
 import { InstrumentDisplay } from './instrument-display'
 import { PalmGrove, palmKey } from './palm-grove'
 import { palmForms } from './palm-kinds'
 import { dice, growPalm, growShrub, shrubLimit, type Palm, type Shrub } from './palm-sites'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from './window-stage'
+import { DEPTH } from './vertex-layouts'
+import { aloft, fastest, samplePrint, WindowStage, type WindowFrame, type WindowShade } from './window-stage'
 
 /** What a window asks for with every picture of its example palms. */
 export interface PalmShot {
@@ -19,17 +20,26 @@ export interface PalmShot {
 export interface PalmFrame extends WindowFrame {
   layout: GPUBindGroupLayout
   pipeline: GPURenderPipeline
+  shadowPipeline: GPURenderPipeline
+  /** What the pass of the sun reads of the numbers in `camera`. */
+  bindSun: (camera: GPUBuffer) => GPUBindGroup
 }
 
 // Every fragment of a palm leaves the number of its material in alpha, 34 or
 // more, so the page can show through around the crowns.
 const shader = `${samplePrint}
+// Late sun: warm light, deep shade and full color, as in the pictures of the scenes.
+fn sunny(c:vec3f)->vec3f {
+  let warm=c*vec3f(1.04,1.,.84);
+  let light=max(dot(warm,vec3f(.2126,.7152,.0722)),1e-5);
+  return max(vec3f(0.),mix(vec3f(light),warm,1.28))*pow(light/.24,.38);
+}
 @fragment fn fragment(p:Point)->@location(0) vec4f {
   var sum=vec4f(0.);
   for(var i=0u;i<4u;i++){
     let c=sampled(p.uv,i);
     let cover=min(c.a/34.,1.);
-    sum+=vec4f(printed(.9*c.rgb/max(cover,.001))*cover,cover);
+    sum+=vec4f(printed(sunny(c.rgb/max(cover,.001)))*cover,cover);
   }
   return sum*.25;
 }
@@ -44,8 +54,10 @@ const spots = [
   { across: .8, back: .8, toward: [-1, -.2] },
   { across: -.44, back: 1.6, toward: [1, -.3] },
 ] as const
-/** Beside the crowns and a little behind them, so that the leaflets let it through. */
-const sun = [-.76, .56, -.33] as const
+/** High and a little behind the crowns: their tops let it through and their hearts lie in shade. */
+const sun = [-.55, .78, -.3] as const
+/** Points along one side of the sun's map. */
+const mapSide = 1024
 
 /** A few palms as the settings grow them, drawn for a window by the pipelines
  * of the scene. They stand on their own, in the same light everywhere, and
@@ -55,6 +67,9 @@ export class PalmMonitor {
   private readonly camera = new PerspectiveCamera()
   private readonly vp = new Matrix4()
   private readonly stage = new WindowStage('palms')
+  private readonly sunCamera = new OrthographicCamera()
+  private sunMap: GPUTexture | undefined
+  private shade: WindowShade | undefined
   private device: GPUDevice | undefined
   private grove: PalmGrove | undefined
   private key = ''
@@ -65,7 +80,7 @@ export class PalmMonitor {
   deferred = false
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: PalmShot) {
-    this.camera.coordinateSystem = WebGPUCoordinateSystem
+    this.camera.coordinateSystem = this.sunCamera.coordinateSystem = WebGPUCoordinateSystem
     this.display = new InstrumentDisplay(canvas, 'Palms', shader, true)
   }
 
@@ -84,8 +99,14 @@ export class PalmMonitor {
       this.grove ??= new PalmGrove(device, frame.layout)
       const { camera, grove, vp } = this
       const key = [width, height, palmKey(frame.s)].join(), same = key === this.key
-      if (!same) this.stand(grove, frame.s, across / down)
-      if (!this.stage.light(frame, camera, width, height, sun) && same && !force) return
+      this.sunMap ??= device.createTexture({
+        label: 'Shade of the example palms', size: [mapSide, mapSide], format: DEPTH,
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      })
+      this.shade ??= { map: this.sunMap.createView(), view: new Matrix4() }
+      const { map, view } = this.shade
+      if (!same) this.stand(grove, frame.s, across / down, view)
+      if (!this.stage.light(frame, camera, width, height, sun, { map, view }) && same && !force) return
       if (!same) {
         vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
         grove.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2)
@@ -94,6 +115,15 @@ export class PalmMonitor {
       const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
         pass.setPipeline(frame.pipeline)
         grove.draw(pass, 'camera')
+      }, (cmd, numbers) => {
+        const pass = cmd.beginRenderPass({
+          label: 'Shade of the example palms', colorAttachments: [],
+          depthStencilAttachment: { view: map, depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: 'store' },
+        })
+        pass.setPipeline(frame.shadowPipeline)
+        pass.setBindGroup(0, frame.bindSun(numbers))
+        grove.draw(pass, 'all')
+        pass.end()
       })
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
@@ -106,7 +136,7 @@ export class PalmMonitor {
   }
 
   /** Grow the palms and step back until the tallest crown is in the picture. */
-  private stand(grove: PalmGrove, s: Settings, aspect: number) {
+  private stand(grove: PalmGrove, s: Settings, aspect: number, sunView: Matrix4) {
     const { camera } = this
     const grown = spots.map(({ back, toward }, i) => growPalm(s, i, { x: 0, y: aloft, z: -back, toward }))
     // Short palms look short. Only tall ones make the camera step back.
@@ -116,8 +146,8 @@ export class PalmMonitor {
     }))
     // Half of a trunk's lean goes to either side of its place.
     const palms = grown.map((palm, i) => ({ ...palm, x: spots[i]!.across * aspect * top / 2 - palm.lean[0] * palm.height / 2 }))
-    // Shade comes from the sun's map of the scene, which has no such palms in it.
-    grove.stand({ ...s, palmShade: 0 }, palms, under(s, palms))
+    // The window has a sun's map of its own, whatever the scene does.
+    grove.stand({ ...s, palmShade: 1 }, palms, under(s, palms))
     const back = top / 2 / Math.tan(Math.PI / 14)
     camera.fov = 180 / 7
     camera.near = back / 8
@@ -127,12 +157,30 @@ export class PalmMonitor {
     camera.position.set(0, aloft + .04 * top, back)
     camera.lookAt(0, aloft + .5 * top, 0)
     camera.updateProjectionMatrix()
+    this.aimSun(aspect * top / 2, top, sunView)
+  }
+
+  /** Point the sun's map at a grove that reaches this far to both sides. */
+  private aimSun(half: number, top: number, view: Matrix4) {
+    const { sunCamera } = this, across = Math.hypot(half, top / 2) + 1
+    sunCamera.left = sunCamera.bottom = -across
+    sunCamera.right = sunCamera.top = across
+    sunCamera.near = 1
+    sunCamera.far = 2 * across + 1
+    sunCamera.position.set(sun[0], sun[1], sun[2]).multiplyScalar(across + 1).add({ x: 0, y: aloft + top / 2, z: -1 })
+    sunCamera.lookAt(0, aloft + top / 2, -1)
+    sunCamera.updateProjectionMatrix()
+    sunCamera.updateMatrixWorld()
+    view.multiplyMatrices(sunCamera.projectionMatrix, sunCamera.matrixWorldInverse)
   }
 
   private release() {
     this.stage.release()
     this.grove?.destroy()
     this.grove = undefined
+    this.sunMap?.destroy()
+    this.sunMap = undefined
+    this.shade = undefined
     this.key = ''
   }
   close() {

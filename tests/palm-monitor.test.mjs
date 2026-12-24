@@ -107,3 +107,18 @@ test('the example stands in a straight space, however the scene is bent', async 
   straight.end()
   bent.end()
 })
+
+test('the example casts its own shade, and all of it lies on its map', async () => {
+  for (const size of [wide, phone]) for (const palmKind of ['Coconut', 'Clump', 'Royal']) {
+    const w = await window({ palmKind, shadows: false, palmHeight: 1.4, palmLean: .8 }, size)
+    while (!await w.pictures(1)) continue
+    const [numbers] = w.writes, { palms } = w.monitor.grove, sun = numbers.subarray(32, 48)
+    assert.equal(numbers[83], 1, 'whether or not the scene has shadows')
+    const onMap = (...at) => [0, 1, 2].map((row) => [...at, 1].reduce((sum, value, i) => sum + value * sun[row + i * 4], 0))
+    for (const { x, y, z, height, lean: [dx, dz] } of palms) for (const [px, py, pz] of [[x, y, z], [x + dx * height, y + height, z + dz * height]]) {
+      const [across, up, deep] = onMap(px, py, pz)
+      assert.ok(Math.abs(across) < .95 && Math.abs(up) < .95 && deep > 0 && deep < 1, `${palmKind}: ${[across, up, deep]}`)
+    }
+    w.end()
+  }
+})

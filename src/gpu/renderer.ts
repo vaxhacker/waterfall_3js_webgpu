@@ -860,9 +860,9 @@ export class Renderer {
       forGrid: (buffer: GPUBuffer) => {
         let groups = waves.get(buffer)
         if (!groups) {
-          const bindView=(uniform:GPUBuffer)=>this.group(p.globals, [
+          const bindView=(uniform:GPUBuffer,shade?:GPUTextureView)=>this.group(p.globals, [
                 { buffer: uniform },
-                ...this.shared,
+                ...this.shared.map((own,i)=>i===2?shade??own:own),
                 { buffer },
                 atlas,
                 galaxy,
@@ -874,7 +874,7 @@ export class Renderer {
               ])
           groups = {
             bindView,
-            globals:this.uniforms.map(bindView),
+            globals:this.uniforms.map((uniform)=>bindView(uniform)),
             water: this.group(p.water, [
               { buffer },
               opaque,
@@ -928,8 +928,14 @@ export class Renderer {
   paintPalms(screen: PalmMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    screen.deferred = !this.looks.shows('palm window', true, '', false, () => p.ready(() => p.warm('grove')))
-    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.grove }, force)
+    screen.deferred = !this.looks.shows('palm window', true, '', false, () => p.ready(() => {
+      p.warm('grove')
+      p.warm('groveShadow')
+    }))
+    if (!screen.deferred) screen.paint(this.device, {
+      ...frame, layout: p.poppyFrame, pipeline: p.grove, shadowPipeline: p.groveShadow,
+      bindSun: (camera) => this.group(p.sunFrame, [{ buffer: camera }, this.shared[0]!, this.shared[1]!]),
+    }, force)
   }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {

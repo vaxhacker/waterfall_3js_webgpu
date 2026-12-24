@@ -223,8 +223,10 @@ fn gvFrondPoint(id:u32,s:GroveStem,index:f32,each:f32,fine:bool,sun:bool)->Grove
   // Drawn looks ink every gap they find, so there a frond stays nearly whole.
   let drawn=g.style.x==8.||(g.style.x>=CARTOON&&g.style.x<=ANIME);
   let split=min(g.frond.x,select(1.,.25,drawn));
-  let near=select(.42,.32,fine);
-  let far=select(.42,.66,fine);
+  // The blades of a fan are straight up to `joined` and bend beyond it.
+  let joined=select(.42,.66,fine);
+  let near=select(.42,select(.32,joined,fan),fine);
+  let far=select(joined,.85,fine&&fan);
   let q=select(select(select(0.,near,row==1u),far,row==2u),1.,row==3u);
   let time=gvClock();
   var shake=g.forest.w*g.frond.z*sin(5.1*time+9.*x+4.*f.turn+hand);
@@ -234,16 +236,17 @@ fn gvFrondPoint(id:u32,s:GroveStem,index:f32,each:f32,fine:bool,sun:bool)->Grove
     shake+=3.*gv.wind.z*push*sin(time*(8.+5.*pick)+40.*pick);
   }
   if(fan){
-    // Blades leave the tip of the stalk in a round fan and join as far as `far`.
+    // Blades leave the tip of the stalk in a round fan.
     let spread=5.4*((f32(leaflet)+.5)*each/(2.*pairs)-.5);
     let long=g.crown.z*size*k1.y*(1.02-.035*abs(spread))*(.92+.16*pick);
     // The fan folds along its middle, and its thin ends hang.
     let d=normalize(T*cos(spread)+S*sin(spread)+U*(.42*abs(sin(spread))-.1+.6*f.dead)+gvAlong()*.5*push);
-    let soft=max(0.,q-.5);
-    let hang=(.35+1.5*f.age*g.crown.w+3.*f.dead+gv.dress.x)*soft*soft*long;
+    // They bend evenly over the rows there are.
+    let soft=max(0.,q-.35);
+    let hang=.6*(.35+1.5*f.age*g.crown.w+3.*f.dead+gv.dress.x)*soft*soft*long;
     let W=normalize(cross(d,U));
-    let half=long*q*tan(2.7*each/(2.*pairs))*select(1.,1.-min(1.,split),row==3u);
-    let p=center+d*long*q+vec3f(0.,.12*shake*soft*long-hang,0.)+W*(2.*edge-1.)*max(.5*px,half);
+    let half=long*tan(2.7*each/(2.*pairs))*select(mix(joined,1.-min(1.,split),(q-joined)/(1.-joined)),q,q<=joined);
+    let p=center+d*long*q+vec3f(0.,.09*shake*soft*long-hang,0.)+W*(2.*edge-1.)*max(.5*px,half);
     return Grove(vec4f(0.),p,cross(W,d),W*.6,vec3f(edge,q,x),vec4f(GV_LEAF,kind,age,pick));
   }
   // Wide open near the stalk, swept forward at the tip. The youngest frond is
@@ -522,7 +525,7 @@ fn gvLeaf(v:Grove,view:vec3f,px:vec3f)->GvSkin{
   let dry=smoothstep(1.07-g.leafColor.y*.91,1.18-g.leafColor.y*.63,.75*place+.35*along+.12*(dice-.5)+.12*age*g.leafColor.y);
   let straw=vec3f(.38,.2,.05)*(.5+.6*dice);
   paint=mix(paint,straw,dry);
-  let husk=mix(vec3f(.46,.32,.17),vec3f(.35,.29,.22),fract(9.*dice))*(.65+.7*dice);
+  let husk=mix(vec3f(.45,.31,.11),vec3f(.32,.25,.12),fract(9.*dice))*(.65+.7*dice);
   paint=mix(paint,husk,dead);
   var through=mix(paint*vec3f(1.95,1.5,.5)+vec3f(.012,.022,0.),straw*.8,dry);
   through=mix(through,husk*.6,dead);
