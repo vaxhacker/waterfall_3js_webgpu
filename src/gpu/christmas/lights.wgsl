@@ -12,10 +12,13 @@ fn xmasLampColor(order:f32)->vec3f{
   return xmasOwn(XMAS_LIGHTS,2u+which).rgb*xmasLampShow(order)*xmasOwn(XMAS_LIGHTS,0u).x;
 }
 /** How much of the lamps' light shows on other things: all of it at night, less
- * by day, and least in a golden evening, where the needles would lose their green. */
+ * by day, and least when gold lamps add to a golden evening, where the needles
+ * would lose their green. */
 fn xmasLampPart()->f32{
   let sun=solarColor();
-  return mix(1.-.5*smoothstep(1.3,5.,sun.g*g.droplet.w),.42,smoothstep(2.,7.,sun.r/sun.b));
+  let mean=xmasOwn(XMAS_LIGHTS,1u);
+  let evening=mix(.42,.75,smoothstep(.15,.45,mean.b/max(.001,mean.r)));
+  return mix(1.-.5*smoothstep(1.3,5.,sun.g*g.droplet.w),evening,smoothstep(2.,7.,sun.r/sun.b));
 }
 /** How deep a lamp sits in the tree, and how far off the even climb: stray() in lights.ts. */
 fn xmasLampStray(order:f32)->vec2f{
@@ -99,13 +102,13 @@ struct XmasWireOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   let frame=xmasFrame(way);
   let n=frame*vec3f(cos(angle),0.,sin(angle));
   let twist=abs(cos(angle-long*t*170.));
-  let wide=max(.0011+.0011*twist,.32*xmasPixelSize(xmas.trees[id].place.xyz+q));
+  let wide=max(.0011+.0011*twist,.55*xmasPixelSize(xmas.trees[id].place.xyz+q));
   let p=xmasPlace(q+n*wide,id);
   return XmasWireOut(clip(p),p,q,n,id);
 }
 @fragment fn xmasWireFS(v:XmasWireOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
-  var m=xmasPlain(vec3f(.008,.035,.014),normalize(v.n));
+  var m=xmasPlain(vec3f(.016,.062,.026),normalize(v.n));
   m.rough=.38;
   m.open=.6;
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);

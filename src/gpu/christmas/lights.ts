@@ -120,8 +120,9 @@ export const lights: XmasPart = {
       aim(tree, at, { view, pixels }, draw) {
         if (view === 'sun') return
         const lamps = grown.get(tree) ?? []
-        // Farther away the halo alone draws the lamp, as a point of light.
-        const solid = view === 'around' || pixels * size > 110, wired = view === 'camera' && pixels > 150
+        // Farther away the halo alone draws the lamp, as a point of light, and
+        // the wire would be finer than a pixel.
+        const solid = view === 'around' || pixels * size > 110, wired = view === 'camera' && pixels > 300
         for (const [order, { at: p, along }] of lamps.entries()) {
           const row = [...p, at, ...along, order]
           if (solid) draw('bulb', { grid: [12, 14] }, row)
