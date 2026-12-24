@@ -79,7 +79,9 @@ export function cliffForm(s: Settings) {
   // The same front without its ends. The cliff leaves it little by little, so
   // the slide runs down a nose of the cliff and not down a pillar.
   const nose = slide && { ...slide, half: 400, bow: 0 }
-  const slideFace = (along: number, y: number) => rockOut(nose!, outletX + along, y) - brinkZ - 0.07 +
+  // It takes over just before that rock bends back, where both face one way.
+  const slideFace = (along: number, y: number) => rockOut(nose!, outletX + along, y) - brinkZ +
+    mix(-0.07, 0.04, smooth(slide!.half - 0.7, slide!.half - 0.05, Math.abs(along))) +
     slide!.bow * (1 - Math.min(1, Math.abs(along) / slide!.half) ** 2)
   const noise = (x: number, id: number, y = 0) => rockNoise(x, y + 100 * id, seed)
   const chance = (i: number, id: number) => rockNoise(i, 100 * id, seed)
@@ -222,13 +224,15 @@ export function cliffForm(s: Settings) {
   }
   /** The height of a line in the beds, so that a row of the mesh keeps to it. */
   const bedLine = (along: number, count: number) => bedHeight * (count - 0.5 * rockNoise(0.6 * along, 21.5, seed))
-  return { seed, front, spot, notch, top, broken, face, out, bedLine, chance, noise, reach: reach - 1 }
+  /** 0 on the rock of a slide, whose stains run straight down, 1 on the cliff. */
+  const veers = (along: number) => slide ? smooth(slide.half - 0.6, slide.half + 2.5, Math.abs(along)) : 1
+  return { seed, front, spot, notch, top, broken, face, out, veers, bedLine, chance, noise, reach: reach - 1 }
 }
 export type CliffForm = ReturnType<typeof cliffForm>
 
 /** How far along the shore the water has veered on its way down to a place.
  * It takes the steepest way, so it leaves the ribs and gathers in the hollows. */
-export function cliffVeer({ face }: CliffForm) {
+export function cliffVeer({ face, veers }: CliffForm) {
   const wide = 60, cell = 0.75, rise = 0.4, rows = 15, count = Math.round((2 * wide) / cell) + 1
   const table = new Float32Array(count * rows)
   const read = (row: number, along: number) => {
@@ -247,7 +251,7 @@ export function cliffVeer({ face }: CliffForm) {
   }
   return (along: number, y: number) => {
     const u = clamp((capFoot - y) / rise, 0, rows - 1.001), row = Math.floor(u)
-    return mix(read(row, along), read(row + 1, along), u - row)
+    return veers(along) * mix(read(row, along), read(row + 1, along), u - row)
   }
 }
 
