@@ -31,9 +31,10 @@ const long = {
 // These compare processor time with a limit, so nothing may run beside them.
 const timed = ['gist-sharing.test.mjs']
 
-// This one pretends to be a page while it runs. A file that loads beside it
-// would take that for a real one.
-const apart = ['event-log.test.mjs']
+// The first pretends to be a page while it runs. A file that loads beside it
+// would take that for a real one. The others define the elements of whole
+// windows, and a process can define an element only once.
+const apart = ['event-log.test.mjs', 'app-pace.test.mjs', 'setting-explorer.test.mjs']
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
 
