@@ -140,7 +140,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       if (cost < best) [best, x, z] = [cost, u, v]
     }
     if (best > 40) return
-    const [thick, tall] = !young ? [1, 1] : (sequoia ? amongSequoias : amongCoast)(order < most + saplings, random(), random())
+    const [thick, tall] = !young ? [1, 1] as const : (sequoia ? amongSequoias : amongCoast)(order < most + saplings, random(), random())
     const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * thick), height = s.redwoodHeight * spot.tall * tall
     const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
     const y = land(x, z)
