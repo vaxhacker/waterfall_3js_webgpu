@@ -76,8 +76,6 @@ export const scenes = [
     'Rain falls on an amber canal. For one bar in every eight, somebody opens the club door.',
     'Falls',
     {
-      realHeight: 20, realPace: 1, realSurges: 0.8, surgeKind: 'Rolls', surgeRate: 0.8,
-      surgeBetween: 2,
       theme: 'Amber',
       region: 'Open highlands',
       bed: 'Formwork concrete',

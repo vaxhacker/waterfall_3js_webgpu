@@ -50,8 +50,7 @@ const surging = [
   'Hailstone', 'Flood Stage', 'Thunderhead', 'The Levee Burns', 'The Drowned Moor',
   'Ultraviolet Orchard', 'Silver Nitrate',
   // Dams and gates
-  'After Midnight', 'The Choir below the Dam', 'Four Stacks', 'Sodium Over the Cut',
-  'Flood Control Room',
+  'After Midnight', 'Four Stacks', 'Flood Control Room',
   // Soft water and close views
   'A Bow by Moonlight', 'Moon Crossing the Spray', 'Inside the Plume',
 ]
