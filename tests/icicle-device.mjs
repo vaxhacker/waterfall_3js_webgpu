@@ -168,6 +168,7 @@ export async function checkIcicle(page) {
       }), [], `${icicles} ${iceRidge}`)
     }
     // A jump from Explorer rings one control, with its name and value inside.
+    await page.evaluate(() => window.model.ringJump(true))
     for (const width of [360, 640]) {
       await page.setViewportSize({ width: width + 60, height: 860 })
       await view.evaluate((el, width) => { el.style.width = `${width}px` }, width)
@@ -187,7 +188,10 @@ export async function checkIcicle(page) {
     }
   } finally {
     await view.evaluate(el => el.remove())
-    await page.evaluate(() => document.querySelector('setting-spotlight')?.remove())
+    await page.evaluate(() => {
+      window.model.ringJump(false)
+      document.querySelector('setting-spotlight')?.remove()
+    })
     if (viewport) await page.setViewportSize(viewport)
   }
 }
