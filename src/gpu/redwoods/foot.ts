@@ -208,15 +208,17 @@ function caveOf(tree: Redwood, flare: number, land: Land): Cave {
     const far = front - deep
     return land(x + Math.cos(scar) * far - Math.sin(scar) * side, z + Math.sin(scar) * far + Math.cos(scar) * side) - y
   }
+  // The trunk narrows above its toes, and its walls with it: higher up they lie farther in by this much, pockets and all.
+  const lean = .22 * radius
   // Rock that stands higher than this across the middle ends the cave.
-  const steps = 10, blocked = Array.from({ length: steps + 1 }, (_, d) => Math.max(...[-.4, 0, .4].map((k) => rock(full * d / steps, half * k)))).findIndex((high) => high - mouth > .5 * tall)
+  const steps = 10, blocked = Array.from({ length: steps + 1 }, (_, d) => Math.max(...[-.4, 0, .4].map((k) => rock((full + lean) * d / steps, half * k)))).findIndex((high) => high - mouth > .5 * tall)
   const share = blocked < 0 ? 1 : Math.max(.3, (blocked - 1) / steps), deep = full * share
   // On either side the wall draws in as far as it must to pass before such rock, along the line that redCaveWall takes.
   const mean = (.15 + .28 * hollow) * front, wide = Math.max(mean, radius * (.30 + .36 * hollow))
   const sides = [-1, 1].map((hand) => [1, .75, .5, .25].find((free) => [.2, .4, .6, .8, 1, 1.2].every((q) => {
     const bulge = -.5 * mean * (1 - free) + (wide - mean) * free, side = mean * Math.cos(q) + bulge * Math.sin(2 * q)
     // The mouth wanders, and the wall with it, and pockets go deeper yet.
-    return [[0, 1], [0, 1.6], [.4, 1.3]].every(([more = 0, much = 1]) => rock(deep * Math.sin(q) + more, hand * (much * side + .3)) - mouth < .14 * tall)
+    return [[0, 1], [0, 1.6], [lean, 1], [lean, 1.6]].every(([more = 0, much = 1]) => rock((deep + more) * Math.sin(q), hand * (much * side + .3)) - mouth < .14 * tall)
   })) ?? 0)
   // Each number stands for the highest place around it.
   const rocks = Array.from({ length: 16 }, (_, k) => Math.max(...[-1, 0, 1].flatMap((v) => [-1, 0, 1].map((w) =>
