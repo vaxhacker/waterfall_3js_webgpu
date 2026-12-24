@@ -765,7 +765,7 @@ const underIce: Entry = {
       title: 'Table mountains',
       text: [
         'An eruption under thick ice stands in a lake of its own making. The lava turns to pillows and then, as the mountain grows into shallower water, to glassy rubble. The ice around it keeps the sides steep. If the top gets clear of the water, ordinary lava flows spread over it and make a flat lid. When the ice age ends, a mountain is left in the open that looks like a table with a cloth on it.',
-        'Such a mountain is called a tuya, after Tuya Butte in British Columbia. Herðubreið in Iceland, 1,682 m high, is known as the queen of that country’s mountains. One in the Togiak Valley in Alaska has a top of about 15 km², and where its pillows end one can still read how high the lake in the ice stood.',
+        'Such a mountain is called a tuya. In British Columbia a park, Tuya Mountains, was made to protect one. Herðubreið in Iceland, 1,682 m high, is known as the queen of that country’s mountains. One in the Togiak Valley in Alaska has a top of about 15 km², and where its pillows end one can still read how high the lake in the ice stood.',
       ],
     },
     {
@@ -1189,6 +1189,7 @@ const strange: Entry = {
     { title: 'Komatiites', publisher: 'Alex Strekeisen', url: 'https://www.alexstrekeisen.it/english/vulc/komatiites.php' },
     { title: 'The lava that doesn’t erupt anymore', publisher: 'Discover Magazine', url: 'https://www.discovermagazine.com/the-lava-that-doesnt-erupt-anymore-6679' },
     { title: 'Emplacement and cooling of komatiite lavas', publisher: 'Nature', url: 'https://www.nature.com/articles/309019a0' },
+    { title: 'Can lava flow like water? Assessing applications of critical flow theory to channelized basaltic lava flows', publisher: 'Journal of Geophysical Research (copy at the Forest Service)', url: 'https://research.fs.usda.gov/download/treesearch/65445.pdf' },
     { title: 'Shiretoko-Iozan', publisher: 'Japan Meteorological Agency', url: 'https://www.data.jma.go.jp/vois/data/filing/souran_eng/volcanoes/001_shiretoko-iozan.pdf' },
     { title: 'Stunning electric-blue flames erupt from volcanoes', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/140130-kawah-ijen-blue-flame-volcanoes-sulfur-indonesia-pictures' },
     { title: 'Why blue flames are now burning at Kilauea', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/kilauea-volcano-blue-flames-methane-science' },
