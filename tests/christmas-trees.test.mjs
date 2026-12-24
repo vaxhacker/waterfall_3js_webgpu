@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
@@ -73,4 +74,14 @@ test('trees stand on dry, firm ground, apart from each other, and stay where the
   }
   const [first] = trees, again = r.treeSpot(land, { ...tree, x: first.x, z: first.z }, [])
   assert.ok(Math.hypot(again.x - first.x, again.z - first.z) < .02)
+})
+
+test('no two parts of the tree use the same name in their shaders', () => {
+  const dir = 'src/gpu/christmas', owner = new Map()
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.wgsl')))
+    for (const [, name] of readFileSync(`${dir}/${file}`, 'utf8').matchAll(/^(?:@\w+(?:\([^)]*\))?\s*)*(?:fn|struct|const|override|alias)\s+(\w+)/gm)) {
+      assert.equal(owner.get(name), undefined, `${name} in ${file} and ${owner.get(name)}`)
+      owner.set(name, file)
+    }
+  assert.ok(owner.size > 100)
 })
