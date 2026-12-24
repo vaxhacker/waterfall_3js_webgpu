@@ -1820,7 +1820,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { twist: 'keys', neonGrid: 'rings', neonPeaks: 'drone', neonColors: 'scatter', wirefall: 'surge' },
   ),
   'Magnetic Coast': cast(
-    ['ghostline', 'mist', 'neonInk', 'neonRush', 'neonPeaks', 'neonColors', 'flow', 'glow'],
+    ['ghostline', 'mist', 'neonInk', 'wave', 'neonPeaks', 'neonColors', 'flow', 'glow'],
     'negative', { ghostline: 'reverse', mist: 'distance', neonInk: 'attack', neonPeaks: 'drone', flow: 'surge' },
   ),
   'A Slower Signal': cast(
