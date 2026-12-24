@@ -291,7 +291,10 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   let clock=laneTime*g.fallPace.z-g.cascadePhase.x;
   // Keep the number of beads constant along the fall even when the
   // viscosity changes. Their phase is the integrated displacement.
-  let advected=mix(laneTime*g.physics.z-g.fallPace.x,1.61*(laneTime-g.cascadePhase.y),g.sugar.w);
+  // Beads of liquid metal can be slower than the falls, and the curtain sways
+  // with them. For a part that left earlier, count back at their speed.
+  let beadTime=laneTime-history*g.metalClock.y;
+  let advected=mix(beadTime*g.physics.z-g.metalClock.z,1.61*(laneTime-g.cascadePhase.y),g.sugar.w);
   let feed=arrivalFlow(fall+history)*flowPulse(-clock);
   let flow=sqrt(feed/10.5);
   let channel=noise(vec2f(x*11.+s.x*5.,13.));
@@ -419,7 +422,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   if(ingredientShare(2.)>0.&&t>0.){
     // Resolve the rounded front in geometry. The projected mask uses
     // the same travelled phase and cross-section at fragment frequency.
-    let section=silverSection(x,fall,1.18*(laneTime-g.cascadePhase.y));
+    let section=silverSection(x,fall,1.18*(beadTime-g.metalClock.x));
     let band=1.-smoothstep(.18,.47,g.bowTrim.z/g.detail.y);
     // The base of a high-tension free jet converges on the same
     // arrival span used to apply pressure to the pool. Keep the
@@ -723,7 +726,7 @@ struct FallsBody {
   let materialFlow=photoSheet()&&ingredientShare(0.)+ingredientShare(2.)+ingredientShare(3.)>0.;
   let track=mix(r.world.x,r.source.y,select(g.fallShape.x,1.,materialFlow));
   let lane=(r.coords.y+g.cascadePhase.x)/g.fallPace.z;
-  let integrated=1.18*(lane-g.cascadePhase.y);
+  let integrated=1.18*(lane-g.metalClock.x);
   // The viscous film still moves across the shelf where drop height is zero.
   let syrupTime=select(lane,r.coords.z,r.coords.z>0.)-g.cascadePhase.y;
   let phaseTime=mix(select(foldClock(r.coords.y),integrated,materialFlow),1.61*syrupTime,g.sugar.w);
@@ -753,7 +756,7 @@ struct FallsBody {
   if(body.turn){color=turnLight(r,faceNormal,footprint,body.visibility,color);}
   var painted=mix(waterPaint(color),color,body.unpainted);
   if(g.neon.z>0.){
-    painted=neonFalls(painted,r.coords.x,lane-g.cascadePhase.y,select(r.coords.z,0.,feeder),r.layer,neonPixel);
+    painted=neonFalls(painted,r.coords.x,lane-g.metalClock.x,select(r.coords.z,0.,feeder),r.layer,neonPixel);
   }
   var across=r.coords.x;
   if(g.dyeC.w>0.&&r.source.x>.5&&!feeder){
@@ -1494,7 +1497,9 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     if(lane==0u&&ingredientShare(2.)>0.){
       // Birth records use the earlier impact phase. Do not drag a bead
       // already in the air across the water with a moving ligament.
-      let section=silverAt(x,1.,1.18*released);
+      // The beads it left have moved less than the water since.
+      let left=released+(g.cascadePhase.y-g.metalClock.x)-g.metalClock.y*share*(delay-shift/g.physics.z);
+      let section=silverAt(x,1.,1.18*left);
       let wet=1.-smoothstep(section.y-.13,section.y+.06,abs(section.x));
       let flare=ingredientShare(2.);
       alpha*=mix(1.,wet*(.26+.74*smoothstep(.42,.79,r.y)),flare);

@@ -214,7 +214,7 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
   try {
     const frames = [plain, slow].map(({ sim, s, data }) => { run(sim, 200, s); return data() })
     const changed = fields.filter((name) => String(readGlobal(frames[0], name)) !== String(readGlobal(frames[1], name)))
-    assert.deepEqual(changed, ['cascadePhase', 'fallPace', 'surgeForm', 'surgeBeat'])
+    assert.deepEqual(changed, ['cascadePhase', 'metalClock', 'fallPace', 'surgeForm', 'surgeBeat'])
     const [a, b] = frames.map((data) => vectors(data))
     assert.equal(a.cascadePhase.x, b.cascadePhase.x, 'the tap keeps its time')
     near(b.cascadePhase.y, a.cascadePhase.y / 2)
@@ -239,7 +239,7 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
       for (const t of [.1, .6, 1]) assert.equal(speed(b, { reach: 2, t }), speed(a, { reach: 2, t }))
       assert.equal(incoming(b, { s: { z: LIP }, rebound: 1 }), incoming(a, { s: { z: LIP }, rebound: 1 }))
       // As many folds between the lip and the pool, in the vertices and in the pixels.
-      const release = (g, laneTime) => clock(g, { laneTime }), folds = (g, laneTime) => advected(g, { laneTime, clock: release(g, laneTime) })
+      const release = (g, laneTime) => clock(g, { laneTime }), folds = (g, laneTime) => advected(g, { laneTime, beadTime: laneTime })
       for (const g of [a, b]) for (const t of [0, .3, 1]) near(fold(g, release(g, t)), folds(g, t))
       near(folds(b, 1) - folds(b, 0), folds(a, 1) - folds(a, 0))
       // The pulse that lands now left when the water did.
