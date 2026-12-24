@@ -73,6 +73,7 @@ function checkSubjects(s, keys) {
   requires('poppyStage', s.poppies)
   requires('poppySway', s.poppies)
   requires('poppyGlow', s.poppies)
+  requires('icicles', s.freeze || s.iceHours)
   requires('rootSpread', s.mangroves)
   requires('rockSpray', s.rocks)
   requires('poppyCuts', s.poppies)

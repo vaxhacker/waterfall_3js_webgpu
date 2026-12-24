@@ -2150,8 +2150,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { poppyBreeze: 'chords', closeflow: 'reverse', horizon: 'hall' },
   ),
   'On the Rocks': cast(
-    ['key', 'lavaTorch', 'lavaSeams', 'closeflow', 'crust', 'stone', 'grade', 'glow'],
-    'syncopation', { key: 'bells', lavaTorch: 'fire', closeflow: 'surge', grade: 'rings' },
+    ['thinice', 'frost', 'lavaTorch', 'lavaSeams', 'melt', 'crust', 'grade', 'glow'],
+    'syncopation', { thinice: 'bells', lavaTorch: 'fire', melt: 'surge', grade: 'rings' },
   ),
   'The Tree Was Left On': cast(
     ['dimmer', 'rootStep', 'flies', 'fog', 'flow', 'colour', 'night', 'glow'],

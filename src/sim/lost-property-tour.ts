@@ -234,8 +234,8 @@ export const scenes: ReelScene[] = [
   ),
   lost(
     'On the Rocks',
-    'Basalt needles · Blocks of ice under a lava fall',
-    'Three blocks of ice under a burning fall, and they are taking their time. The bells are what they would sound like in a glass.',
+    'Basalt needles · Lava behind a curtain of ice',
+    'The lava was ordered on the rocks. So far the ice is holding, and the bells are what it sounds like in a glass.',
     'Falls',
     {
       liquid: 'Magma',
@@ -255,7 +255,7 @@ export const scenes: ReelScene[] = [
       audioPad: 20,
     },
     dark(84, 7),
-    ['lava', 'fire', 'ice', 'boulders', 'glass bells'],
+    ['lava', 'ice', 'icicles', 'fire', 'glass bells'],
   ),
   lost(
     'The Tree Was Left On',
