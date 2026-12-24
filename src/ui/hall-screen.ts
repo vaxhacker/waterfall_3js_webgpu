@@ -3,7 +3,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { entryBays } from '../sim/hall-programs'
 import { liminal } from '../sim/liminal'
-import { controls, type Settings } from '../sim/settings'
+import { controls, draftFrame, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { HallView, drawPlan, travel } from './hall-view'
@@ -82,7 +82,7 @@ export class HallScreen extends LitElement {
   }
   private get preview() {
     const s = this.result
-    return this.off ? { ...s, hallBays: s.hallBays || entryBays, hallBypass: false } : s
+    return this.off ? Object.assign(draftFrame(s), { hallBays: s.hallBays || entryBays, hallBypass: false }) : s
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -106,14 +106,18 @@ export class HallScreen extends LitElement {
     this.visible = false
     this.look = undefined
     this.finish()
-    this.sleep()
+    this.close()
   }
+  private close() {
+    this.sleep()
+    this.renderer?.close()
+    this.renderer = undefined
+  }
+  /** Stop drawing. The renderer stays, so coming back needs no new shaders. */
   private sleep() {
     clearTimeout(this.timer)
     cancelAnimationFrame(this.frame)
     this.frame = 0
-    this.renderer?.close()
-    this.renderer = undefined
     this.draft = false
     this.release?.()
     this.feed = this.release = undefined
@@ -170,6 +174,7 @@ export class HallScreen extends LitElement {
         if (!gl) return this.usePlan()
         this.renderer = new HallView(gl)
       }
+      if (!this.renderer.ready) return this.refresh()
       const steady = this.reduced.matches
       const playing = this.running && !this.off && !steady
       if (playing && this.readTime) this.time = this.readTime()
@@ -197,7 +202,7 @@ export class HallScreen extends LitElement {
     }
   }
   private usePlan() {
-    this.sleep()
+    this.close()
     this.fallback = true
   }
 

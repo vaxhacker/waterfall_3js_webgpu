@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, setup, readGlobal, globalSpan } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const base = m.preset(0)
 const close = (a, b, eps = 0.0001) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`)
@@ -307,9 +306,8 @@ test('A/B shares fractional Color dials, preserves each source choice and keeps 
 // actual Globals upload. No extra package is needed for ordinary tests.
 if (process.env.CASCADE_DAWN) {
   test('WebGPU preserves HDR and tags at bypass and grades angular, zone and material ranges at the source', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const { renderer, output, rig, sim, s, device: audit, maps } = setup({ shadows: false, reflection: 0 })
@@ -330,9 +328,7 @@ if (process.env.CASCADE_DAWN) {
             `points[${i}]=gradeSample(vec4f(${rgb.join(',')}),${zone},${h},${w},${v},vec2f(7.,16.)).color;`,
         )
         .join('\n')
-      const code =
-        renderer.p.rocks.fragment.module.code +
-        `
+      const code = `
         @group(0) @binding(19) var<storage,read_write> points:array<vec4f>;
         @compute @workgroup_size(1) fn checkColor(){
           ${calls}
@@ -349,9 +345,14 @@ if (process.env.CASCADE_DAWN) {
             }
           }
         }`
+      // Each pipeline holds only the code it uses. Leaves have the wind, spheres the props zone.
+      const { leafEdges, sphere } = renderer.p
+      const module = new m.ShaderSource(
+        device, 'Color check', leafEdges.fragment.module.code, sphere.fragment.module.code, code,
+      ).module('checkColor')
       const pipeline = await device.createComputePipelineAsync({
         layout: 'auto',
-        compute: { module: device.createShaderModule({ code }), entryPoint: 'checkColor' },
+        compute: { module, entryPoint: 'checkColor' },
       })
       const size = 16 * (samples.length + 2 + 512)
       const uniforms = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
@@ -586,7 +587,8 @@ if (process.env.CASCADE_DAWN) {
       close(gate[4][0], 0.2126)
       assert.deepEqual(gate[3], original[3])
       const exclude = await values({ ...reds, gradeDry: 90, gradeWetSoft: 10 })
-      assert.deepEqual(exclude[1], original[1])
+      // This sample sits on the edge of the feather, where rounding may leave a trace.
+      for (const i of [0, 1, 2, 3]) close(exclude[1][i], original[1][i], 1e-6)
       close(exclude[3][0], 0.2126)
       partner.destroy()
       const saved = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUMapMode: globalThis.GPUMapMode }

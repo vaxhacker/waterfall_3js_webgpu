@@ -1,0 +1,430 @@
+/** A small Lisp. It knows numbers, text, lists and functions, and nothing about
+ * waterfalls. A `World` supplies every other name. */
+export class Name {
+  constructor(readonly text: string) {}
+}
+/** Two values joined by (cons 1 2), where the second is not a list. */
+export class Pair {
+  constructor(readonly car: Value, readonly cdr: Value) {}
+}
+export interface Lambda {
+  readonly params: readonly string[]
+  readonly body: readonly Value[]
+  readonly scope: Scope | undefined
+}
+export type Value = number | string | true | null | Name | Pair | Lambda | readonly Value[]
+/** Counts work against the limit of a line. */
+export type Spend = (steps: number) => void
+type Work = (args: readonly Value[], spend: Spend) => Value
+/** Functions that come from outside. Undefined means there is no such name. */
+export type World = (name: string) => Work | undefined
+interface Scope {
+  readonly values: Map<string, Value>
+  readonly above: Scope | undefined
+}
+
+export const isList = (value: Value): value is readonly Value[] => Array.isArray(value)
+export const isName = (value: Value | undefined): value is Name => value instanceof Name
+/** The empty list and nil are the same thing, as in any Lisp. */
+const truth = (value: Value) => value !== null && !(isList(value) && !value.length)
+
+const longest = 10_000
+/** Whether a name is one of a fixed few. */
+const among = <T extends string>(names: readonly T[], name: string): name is T => (names as readonly string[]).includes(name)
+const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
+/** Text that reads back as the same value. A list can hold itself many times
+ * over, so there is an end to what is written out. */
+export function show(value: Value): string {
+  let left = longest
+  const text = (item: Value) => {
+    if (--left < 0) throw Error('That is too long to write out.')
+    return written(item, text)
+  }
+  return text(value)
+}
+function written(value: Value, show: (value: Value) => string): string {
+  if (value === null || (isList(value) && !value.length)) return 'nil'
+  if (value === true) return 't'
+  if (typeof value === 'number') return String(Number(value.toPrecision(12)))
+  if (typeof value === 'string') return quoted(value)
+  if (isName(value)) return value.text
+  if (isList(value)) return `(${value.map(show).join(' ')})`
+  if (value instanceof Pair) {
+    const parts = [show(value.car)]
+    let { cdr } = value
+    for (; cdr instanceof Pair; cdr = cdr.cdr) parts.push(show(cdr.car))
+    return `(${parts.join(' ')} . ${show(cdr)})`
+  }
+  return `(lambda (${value.params.join(' ')}) ${value.body.map(show).join(' ')})`
+}
+
+const token = /\s+|;[^\n]*|"((?:\\[\s\S]|[^"\\])*)"?|([()]|#?')|([^\s()'";]+)/g
+/** A list still being read, with the quote marks before it. */
+interface Open {
+  readonly list: Value[]
+  readonly marks: readonly string[]
+  readonly outer: Open | undefined
+}
+/** Every form in the text. Parentheses still open at the end close themselves. */
+export function read(text: string): Value[] {
+  const top: Value[] = []
+  let open: Open = { list: top, marks: [], outer: undefined }
+  let marks: string[] = []
+  const add = (value: Value, before: readonly string[]) => {
+    open.list.push(before.reduce<Value>((form, mark) => [new Name(mark), form], value))
+    marks = []
+  }
+  const close = (outer: Open) => {
+    const { list, marks: before } = open
+    open = outer
+    add(joined(list), before)
+  }
+  for (const [, string, mark, word] of text.matchAll(token)) {
+    if (mark === "'") marks.unshift('quote')
+    else if (mark === "#'") marks.unshift('function')
+    else if (mark === '(') {
+      open = { list: [], marks, outer: open }
+      marks = []
+    } else if (mark === ')') {
+      if (!open.outer) throw Error('There is one ) too many.')
+      close(open.outer)
+    } else if (string !== undefined) add(string.replace(/\\([\s\S])/g, '$1'), marks)
+    else if (word !== undefined) add(atom(word), marks)
+  }
+  while (open.outer) close(open.outer)
+  return top
+}
+/** (1 . 2) is a pair. (1 . (2 3)) is the list (1 2 3). */
+function joined(list: readonly Value[]): Value {
+  const dot = list.findIndex((item) => isName(item) && item.text === '.')
+  if (dot < 0) return list
+  if (dot === 0 || dot !== list.length - 2) throw Error('A dot goes before the last value, as in (1 . 2).')
+  return list.slice(0, dot).reduceRight<Value>((rest, first) => cons(first, rest), list.at(-1) ?? null)
+}
+function atom(word: string): Value {
+  if (/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(word)) return Number(word)
+  const name = word.toLowerCase()
+  return name === 'nil' ? null : name === 't' ? true : new Name(name)
+}
+
+const number = (name: string, value: Value | undefined) => {
+  if (typeof value === 'number') return value
+  throw Error(value === undefined ? `(${name}) needs a number.` : `(${name}) works on numbers, not ${show(value)}.`)
+}
+const numbers = (name: string, args: readonly Value[], least = 1) => {
+  if (args.length < least) throw Error(`(${name}) needs ${least === 1 ? 'a number' : `${least} numbers`}.`)
+  return args.map((value) => number(name, value))
+}
+const listOf = (name: string, value: Value | undefined) => {
+  if (value === null) return []
+  if (value !== undefined && isList(value)) return value
+  throw Error(`(${name}) needs a list.`)
+}
+/** Joining a list to itself doubles it, so lists have a longest length. */
+const grown = (list: readonly Value[]) => {
+  if (list.length > longest) throw Error('That list is too long.')
+  return list
+}
+function cons(first: Value, rest: Value): Value {
+  if (rest === null) return [first]
+  return isList(rest) ? grown([first, ...rest]) : new Pair(first, rest)
+}
+const car = (name: string, value: Value | undefined) => value instanceof Pair ? value.car : listOf(name, value)[0] ?? null
+const cdr = (name: string, value: Value | undefined) => value instanceof Pair ? value.cdr : listOf(name, value).slice(1)
+/** cadr is the car of the cdr, and so on up to three letters. */
+const paths = ['a', 'd'].flatMap((x) => ['a', 'd'].flatMap((y) => [x + y, `a${x}${y}`, `d${x}${y}`]))
+const single = (name: string, work: (n: number) => number) => ([n]: readonly Value[]) => work(number(name, n))
+const fold = (name: string, step: (a: number, b: number) => number) => (args: readonly Value[]) => numbers(name, args).reduce((a, b) => step(a, b))
+const yes = (test: boolean) => test || null
+const inOrder = (name: string, test: (a: number, b: number) => boolean) => (args: readonly Value[]) =>
+  {
+    const all = numbers(name, args, 2)
+    return yes(all.slice(1).every((n, i) => test(all[i] ?? n, n)))
+  }
+const isEmpty = (value: Value) => value === null || (isList(value) && !value.length)
+const rounded = (n: number) => Number(n.toPrecision(12))
+function same(a: Value, b: Value, spend: Spend): boolean {
+  spend(1)
+  if (a === b) return true
+  if (isEmpty(a) || isEmpty(b)) return isEmpty(a) && isEmpty(b)
+  if (typeof a === 'number' && typeof b === 'number') return rounded(a) === rounded(b)
+  if (isName(a) && isName(b)) return a.text === b.text
+  if (a instanceof Pair && b instanceof Pair) return same(a.car, b.car, spend) && same(a.cdr, b.cdr, spend)
+  return isList(a) && isList(b) && a.length === b.length && a.every((item, i) => same(item, b[i] ?? null, spend))
+}
+
+const builtins: Record<string, Work> = {
+  '+': (args) => args.length ? fold('+', (a, b) => a + b)(args) : 0,
+  '*': (args) => args.length ? fold('*', (a, b) => a * b)(args) : 1,
+  '-': (args) => args.length === 1 ? -number('-', args[0]) : fold('-', (a, b) => a - b)(args),
+  '/': (args) => {
+    const all = numbers('/', args, 2)
+    if (all.slice(1).includes(0)) throw Error('That divides by zero.')
+    return all.reduce((a, b) => a / b)
+  },
+  min: fold('min', Math.min),
+  max: fold('max', Math.max),
+  '<': inOrder('<', (a, b) => a < b),
+  '>': inOrder('>', (a, b) => a > b),
+  '<=': inOrder('<=', (a, b) => a <= b),
+  '>=': inOrder('>=', (a, b) => a >= b),
+  '=': inOrder('=', (a, b) => a === b),
+  '1+': single('1+', (n) => n + 1),
+  '1-': single('1-', (n) => n - 1),
+  abs: single('abs', Math.abs),
+  floor: single('floor', Math.floor),
+  round: single('round', Math.round),
+  mod: ([left, right]) => {
+    const a = number('mod', left)
+    const b = number('mod', right)
+    if (!b) throw Error('That divides by zero.')
+    return a - b * Math.floor(a / b)
+  },
+  eq: ([a = null, b = null], spend) => yes(same(a, b, spend)),
+  equal: ([a = null, b = null], spend) => yes(same(a, b, spend)),
+  not: ([value = null]) => yes(!truth(value)),
+  null: ([value = null]) => yes(!truth(value)),
+  atom: ([value = null]) => yes(!truth(value) || !(isList(value) || value instanceof Pair)),
+  listp: ([value = null]) => yes(value === null || isList(value) || value instanceof Pair),
+  consp: ([value = null]) => yes(truth(value) && (isList(value) || value instanceof Pair)),
+  numberp: ([value]) => yes(typeof value === 'number'),
+  stringp: ([value]) => yes(typeof value === 'string'),
+  /** A whole number below n, or any number below a fraction such as 2.5. */
+  random: ([below]) => {
+    const n = number('random', below)
+    return Number.isInteger(n) ? Math.floor(Math.random() * n) : Math.random() * n
+  },
+  list: (args) => args,
+  length: ([list]) => listOf('length', list).length,
+  car: ([list]) => car('car', list),
+  cdr: ([list]) => cdr('cdr', list),
+  ...Object.fromEntries(paths.map((path) => [`c${path}r`, ([list = null]: readonly Value[]) =>
+    [...path].reduceRight<Value>((value, letter) => (letter === 'a' ? car : cdr)(`c${path}r`, value), list)])),
+  first: ([list]) => car('first', list),
+  rest: ([list]) => cdr('rest', list),
+  last: ([list]) => listOf('last', list).slice(-1),
+  cons: ([first = null, rest = null]) => cons(first, rest),
+  append: (args) => grown(args.flatMap((list) => listOf('append', list))),
+  reverse: ([list]) => [...listOf('reverse', list)].reverse(),
+  member: ([item = null, list], spend) => {
+    const all = listOf('member', list)
+    const at = all.findIndex((value) => same(value, item, spend))
+    return at < 0 ? null : all.slice(at)
+  },
+  assoc: ([key = null, list], spend) => listOf('assoc', list).find((entry) => truth(entry) && same(car('assoc', entry), key, spend)) ?? null,
+  nth: ([n, list]) => listOf('nth', list)[number('nth', n)] ?? null,
+}
+/** These run a function they are given, by name or as a (lambda). */
+const callers = ['funcall', 'apply', 'mapcar', 'reduce', 'remove-if', 'remove-if-not'] as const
+type Caller = typeof callers[number]
+const forms = ['quote', 'function', 'if', 'cond', 'when', 'unless', 'and', 'or', 'let', 'let*', 'progn', 'dotimes', 'dolist', 'setq', 'lambda', 'defun'] as const
+type Form = typeof forms[number]
+/** The names that belong to the language. */
+export const words: readonly string[] = [...forms, ...callers, ...Object.keys(builtins)]
+
+const steps = 100_000
+const tooLong = 'That was still going after 100,000 steps, so I stopped it.'
+const depth = 1000
+
+export class Lisp {
+  readonly functions = new Map<string, Lambda>()
+  private readonly globals: Scope = { values: new Map(), above: undefined }
+  private left = 0
+  private deep = 0
+  constructor(private readonly world: World) {}
+
+  /** The value of the last form. `after` hears about each one in turn. */
+  run(program: readonly Value[], after?: (form: Value, value: Value) => void): Value {
+    this.left = steps
+    this.deep = 0
+    let last: Value = null
+    for (const form of program) {
+      last = this.value(form, this.globals)
+      after?.(form, last)
+    }
+    return last
+  }
+  /** What (setq) made at the prompt. */
+  get variables() {
+    return this.globals.values
+  }
+  /** Text that makes every function and variable again, by name. */
+  get sources(): ReadonlyMap<string, string> {
+    const all = new Map<string, string>()
+    for (const [name, { params, body }] of this.functions) all.set(`defun ${name}`, `(defun ${name} (${params.join(' ')}) ${body.map(show).join(' ')})`)
+    for (const [name, value] of this.variables) {
+      const made = value && typeof value === 'object' && 'params' in value
+      // A function that remembers a (let) can't be written down.
+      if (made && value.scope !== this.globals) continue
+      try { all.set(`setq ${name}`, `(setq ${name} ${made ? '' : "'"}${show(value)})`) } catch { /* Too long to keep. */ }
+    }
+    return all
+  }
+  private readonly spend: Spend = (count) => {
+    this.left -= count
+    if (this.left < 0) throw Error(tooLong)
+  }
+  has(name: string) {
+    return this.functions.has(name) || words.includes(name) || !!this.world(name)
+  }
+  holds(name: string) {
+    return this.globals.values.has(name)
+  }
+  define(name: string, params: Value | undefined, body: readonly Value[]) {
+    if (words.includes(name) || this.world(name)) throw Error(`${name} already means something. Pick another name.`)
+    const made = this.lambda(params, body, undefined)
+    // It is saved as text, so it has to fit.
+    show(made)
+    this.functions.set(name, made)
+  }
+
+  private each(body: readonly Value[], scope: Scope): Value {
+    let last: Value = null
+    for (const form of body) last = this.value(form, scope)
+    return last
+  }
+  private lambda(params: Value | undefined, body: readonly Value[], scope: Scope | undefined): Lambda {
+    const names = listOf('defun', params)
+    if (!names.every(isName)) throw Error('The names it takes go in parentheses, such as (defun rush (n) (flow n)).')
+    return { params: names.map((name) => name.text), body, scope }
+  }
+  private find(name: string, scope: Scope | undefined): Scope | undefined {
+    for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
+  }
+  private value(form: Value, scope: Scope): Value {
+    this.spend(1)
+    if (isName(form)) {
+      if (form.text.startsWith(':')) return form
+      const home = this.find(form.text, scope)
+      if (home) return home.values.get(form.text) ?? null
+      throw Error(this.has(form.text) ? `${form.text} goes in parentheses: (${form.text})` : `${form.text} has no value.`)
+    }
+    if (!isList(form) || !form.length) return form
+    if (++this.deep > depth) throw Error('That calls itself too many times.')
+    try {
+      const [head = null, ...rest] = form
+      if (isName(head) && among(forms, head.text)) return this.special(head.text, rest, scope)
+      const args = () => rest.map((item) => this.value(item, scope))
+      if (!isName(head)) return this.apply(this.value(head, scope), args(), 'It')
+      const { text } = head
+      const local = this.find(text, scope)?.values.get(text)
+      if (local && typeof local === 'object' && 'params' in local) return this.apply(local, args(), `(${text})`)
+      if (!this.has(text)) throw new UnknownName(text)
+      return this.call(text, args())
+    } finally {
+      this.deep--
+    }
+  }
+  private call(name: string, args: readonly Value[]): Value {
+    const made = this.functions.get(name)
+    if (made) return this.apply(made, args, `(${name})`)
+    if (among(callers, name)) return this.pass(name, args)
+    const work = Object.hasOwn(builtins, name) ? builtins[name] : this.world(name)
+    if (work) {
+      const value = work(args, this.spend)
+      // Copying a long list is work too.
+      if (isList(value)) this.spend(value.length >> 8)
+      return value
+    }
+    throw among(forms, name) ? Error(`${name} can’t be passed along like a function.`) : new UnknownName(name)
+  }
+  private pass(name: Caller, [fn = null, ...rest]: readonly Value[]): Value {
+    const run = (...args: readonly Value[]) => {
+      this.spend(1)
+      return this.apply(fn, args, 'It')
+    }
+    if (name === 'funcall') return run(...rest)
+    if (name === 'apply') return run(...rest.slice(0, -1), ...listOf(name, rest.at(-1)))
+    const [list = [], ...others] = rest.map((item) => listOf(name, item))
+    switch (name) {
+      case 'mapcar': return list.slice(0, Math.min(list.length, ...others.map((other) => other.length))).map((item, i) => run(item, ...others.map((other) => other[i] ?? null)))
+      case 'reduce': return list.length ? list.reduce((all, item) => run(all, item)) : null
+      default: return list.filter((item) => truth(run(item)) === (name === 'remove-if-not'))
+    }
+  }
+  private apply(fn: Value, args: readonly Value[], title: string): Value {
+    if (isName(fn)) return this.call(fn.text, args)
+    if (!fn || typeof fn !== 'object' || !('params' in fn)) throw Error(`${show(fn)} is not a function.`)
+    const { params, body, scope } = fn
+    if (args.length !== params.length) throw Error(`${title} takes ${params.length || 'no'} value${params.length === 1 ? '' : 's'}, not ${args.length}.`)
+    return this.each(body, { values: new Map(params.map((name, i) => [name, args[i] ?? null])), above: scope ?? this.globals })
+  }
+  private special(form: Form, rest: readonly Value[], scope: Scope): Value {
+    const [first = null, second = null, ...more] = rest
+    switch (form) {
+      case 'quote': return first
+      case 'progn': return this.each(rest, scope)
+      case 'if': return this.value(truth(this.value(first, scope)) ? second : more[0] ?? null, scope)
+      case 'function': return isName(first) ? first : this.value(first, scope)
+      case 'when': return truth(this.value(first, scope)) ? this.each(rest.slice(1), scope) : null
+      case 'unless': return truth(this.value(first, scope)) ? null : this.each(rest.slice(1), scope)
+      case 'and': case 'or': {
+        let last: Value = form === 'and' ? true : null
+        for (const item of rest) {
+          last = this.value(item, scope)
+          if (truth(last) === (form === 'or')) break
+        }
+        return last
+      }
+      case 'cond': {
+        for (const clause of rest) {
+          const [test = null, ...body] = listOf('cond', clause)
+          const found = this.value(test, scope)
+          if (truth(found)) return body.length ? this.each(body, scope) : found
+        }
+        return null
+      }
+      case 'lambda':
+        if (!rest.length) throw Error('(lambda) looks like (lambda (n) (* n 2)).')
+        return this.lambda(first, rest.slice(1), scope)
+      case 'let': case 'let*': {
+        // In let* each value can use the ones before it.
+        const inner: Scope = { values: new Map(), above: scope }
+        const values = listOf(form, first).map((pair): [string, Value] => {
+          const [name, value = null] = isList(pair) ? pair : [pair]
+          if (!isName(name)) throw Error(`(${form}) looks like (${form} ((n 5)) (flow n)).`)
+          const found = this.value(value, form === 'let' ? scope : inner)
+          if (form === 'let*') inner.values.set(name.text, found)
+          return [name.text, found]
+        })
+        for (const [name, value] of values) inner.values.set(name, value)
+        return this.each(rest.slice(1), inner)
+      }
+      case 'dolist': {
+        const [name, list = null] = listOf('dolist', first)
+        if (!isName(name)) throw Error('(dolist) looks like (dolist (x (list 1 2 3)) …).')
+        for (const item of listOf('dolist', this.value(list, scope))) {
+          this.spend(1)
+          this.each(rest.slice(1), { values: new Map([[name.text, item]]), above: scope })
+        }
+        return null
+      }
+      case 'dotimes': {
+        const [name, count = null] = listOf('dotimes', first)
+        if (!isName(name)) throw Error('(dotimes) looks like (dotimes (i 5) …).')
+        const times = number('dotimes', this.value(count, scope))
+        for (let i = 0; i < times; i++) {
+          this.spend(1)
+          this.each(rest.slice(1), { values: new Map([[name.text, i]]), above: scope })
+        }
+        return null
+      }
+      case 'setq': {
+        if (!isName(first)) throw Error('(setq) looks like (setq n 5).')
+        const value = this.value(second, scope)
+        ;(this.find(first.text, scope) ?? this.globals).values.set(first.text, value)
+        return value
+      }
+      case 'defun':
+        if (!isName(first) || rest.length < 3) throw Error('(defun) looks like (defun storm () (rain 90) (wind 3)).')
+        this.define(first.text, second, more)
+        return first
+    }
+  }
+}
+
+export class UnknownName extends Error {
+  constructor(readonly text: string) {
+    super(`There is no ${text}.`)
+  }
+}

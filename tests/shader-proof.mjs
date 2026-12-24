@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
+import { nativeGpu } from './native-gpu.mjs'
 
 // Each work item writes one RGBA-sized record to group 0, binding 0.
 // Keep this small enough to use the same harness for CPU/GPU agreement
 // and tests of analytic filtering as a pixel grows in world space.
 export async function shaderProof(binding, code, count, rows) {
-  const { create, globals } = createRequire(import.meta.url)(resolve(binding))
+  const { gpu, globals } = nativeGpu([], binding)
   const { GPUBufferUsage: B, GPUMapMode: M } = globals
-  const gpu = create([])
   const adapter = await gpu.requestAdapter()
   const device = await adapter.requestDevice()
   try {

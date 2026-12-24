@@ -4,20 +4,24 @@ import type { Finish, Point, Triangle } from './architecture'
 // left edge, midrib, right edge or stalk. A station is in twenty-fourths of
 // the length, shared by all blade profiles and both levels of detail.
 // The sign still identifies the upstream strip for riverBank().
-const profiles: { breadth: number; envelope: number; left: number; right: number }[][] = []
+type Outline = { breadth: number; envelope: number; left: number; right: number }[]
+const profiles: Outline[] = []
+const grasses: Outline[] = []
 const inverseLength = 1 / Math.hypot(0.45, 0.85)
-function profile(segments: number) {
-  profiles[segments] ??= Array.from({ length: segments }, (_, i) => {
+function profile(segments: number, grass: boolean) {
+  const kept = grass ? grasses : profiles
+  kept[segments] ??= Array.from({ length: segments }, (_, i) => {
     const tip = i + 1 === segments
     const t = (i + 1) / segments
     const edge = Math.round(24 * t) << 18
-    const breadth = tip ? 0 : Math.sin(Math.PI * t) ** 0.74 * (segments > 4 && i % 2 ? 0.78 : 1)
+    // Grass keeps its width past the middle, then runs out to a long point.
+    const breadth = grass ? 1 - 0.94 * Math.max(0, (t - 0.35) / 0.65) ** 1.6 : tip ? 0 : Math.sin(Math.PI * t) ** 0.74 * (segments > 4 && i % 2 ? 0.78 : 1)
     // This smooth envelope contains the teeth of the scanned leaflet.
     // Keep its coordinates in sync with fanLocal in the vertex shader.
     const envelope = tip ? 0 : Math.min(1, 0.092 * (1 - t) + 1.07 * Math.sin(Math.PI * t))
-    return { breadth, envelope, left: edge, right: edge + ((tip ? 1 : 2) << 16) }
+    return { breadth, envelope, left: edge, right: edge + ((tip && !grass ? 1 : 2) << 16) }
   })
-  return profiles[segments]
+  return kept[segments]
 }
 export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
   const finish: Point = [0, 0, 0]
@@ -57,8 +61,8 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
     const tone = detailed
       ? ((Math.round(angle * (32 / Math.PI)) & 63) << 10) + Math.max(1, Math.min(31, Math.round(16 + 15 * rise / length)))
       : Math.round(shade * 32768)
-    const span = detailed ? 0.092 : stalk ? 0.84 : narrow ? 0.52 : 0.12
-    const outline = profile(segments)
+    const span = detailed ? 0.092 : stalk ? 0.84 : narrow ? 0.8 : 0.12
+    const outline = profile(segments, narrow)
     let left = point(0, -span),
       right = point(0, span)
     let a = detailed ? tone + (Math.round(width * span * 500) << 5) : tone,
@@ -68,6 +72,12 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
       const { breadth: spanAt, envelope, left: l, right: r } = outline[j]!
       const breadth = detailed ? envelope : spanAt
       const nextRight = point(t, breadth)
+      if (narrow) {
+        // Grass keeps its direction here. The shader widens it on screen.
+        const from = point(j / segments, 0), to = point(t, 0)
+        const size = 1 / Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2])
+        for (const k of [0, 1, 2] as const) n[k] = (to[k] - from[k]) * size
+      }
       finish[0] = a
       finish[1] = b
       const value = detailed ? tone + (Math.round(width * breadth * 500) << 5) : tone

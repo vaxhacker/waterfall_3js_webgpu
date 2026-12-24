@@ -1,3 +1,4 @@
+import { logger } from '../sim/event-log'
 import { takeTerrainWorker } from './first-device'
 import { materializeFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
@@ -28,7 +29,8 @@ export class LandscapeWorker {
         const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
         if (!url) return
         this.worker = takeTerrainWorker() ?? new Worker(url)
-        this.worker.onerror = this.worker.onmessageerror = () => this.fail()
+        this.worker.onerror = ({ message }) => this.fail(message)
+        this.worker.onmessageerror = () => this.fail()
         this.worker.postMessage({ scans: fieldScans() })
       }
       const worker = this.worker
@@ -55,15 +57,20 @@ export class LandscapeWorker {
       })
       worker.postMessage({ id, settings: materializeFrame(settings), miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
-      // normal CPU fallback, including in the single-file edition.
-      const timeout = setTimeout(() => this.fail(), 3000)
+      // normal CPU fallback, including in the single-file edition. One slow
+      // job ends only this worker. The next landscape starts another.
+      const timeout = setTimeout(() => {
+        logger('Performance').warn('A landscape took more than 10 seconds, so it is built without the helper')
+        this.release()
+      }, 10_000)
       return reply.finally(() => clearTimeout(timeout))
-    } catch {
-      this.fail()
+    } catch (error) {
+      this.fail(error)
       return
     }
   }
-  private fail() {
+  private fail(cause?: unknown) {
+    logger('Performance').warn('Landscapes are built without the helper, so opening a scene can stutter', cause)
     this.failed = true
     this.release()
   }

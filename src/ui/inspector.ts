@@ -10,7 +10,8 @@ import './sidechain'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { findsAudioInput, searchSettings, settingLabel } from './catalog'
+import { findsAudioInput, indexNextSetting, searchSettings, settingLabel } from './catalog'
+import { inSpareMoments } from './spare-moments'
 import { inspectorGroup, inspectorPath } from './paths'
 import { overtaken } from './jump-line'
 import { revealSetting } from './reveal'
@@ -225,6 +226,7 @@ export class FlowInspector extends SimulationPanel {
             placeholder="Search settings"
             aria-description="Search by name, section or option across Simulation, Apps, Macros, Mixer and Input. Follow a path marked ↗ to jump there. Escape clears search."
             .value=${this.query}
+            @focus=${() => inSpareMoments(indexNextSetting)}
             @input=${(e: Event) => this.search((e.target as HTMLInputElement).value)}
             @keydown=${(e: KeyboardEvent) => {
               if (e.key === 'Escape' && this.query) {

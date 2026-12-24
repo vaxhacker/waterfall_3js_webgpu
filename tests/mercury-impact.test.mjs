@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { deviceForAudit, m } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const silver = {
   ...m.preset(m.presets.findIndex(({ name }) => name === 'Mirror Test')),
@@ -80,8 +79,7 @@ test('metal contact readings follow the same gravity, spread and surface tension
 
 if (process.env.CASCADE_DAWN)
   test('GPU metal wakes split at the selected cords, respect freezing and leave plain water unchanged', async (t) => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     const saved = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUShaderStage: globalThis.GPUShaderStage }
     const B = globals.GPUBufferUsage

@@ -24,6 +24,7 @@ import {
   unpackMacros,
 } from '../sim/macros'
 import type { Parameter, Settings } from '../sim/settings'
+import type { Wearing } from '../sim/slides'
 import { ActionMenu, type Action } from './action-menu'
 import { searchSettings, sliderLabel } from './catalog'
 import { isKnob } from './control-face'
@@ -41,6 +42,7 @@ export class SceneMacros extends SettingsPanel {
   static override properties = {
     base: { attribute: false },
     scene: {},
+    wearing: { attribute: false },
     tour: {},
     tourName: {},
     editing: { state: true },
@@ -51,6 +53,8 @@ export class SceneMacros extends SettingsPanel {
   static override styles = [...super.styles, styles]
   declare base: Settings
   declare scene?: string
+  /** From halfway through a fade, the scene to look like. Edits still go to `scene`. */
+  declare wearing?: Wearing | undefined
   /** Set when the app can play the macro tour, and while it plays. */
   declare tour?: 'ready' | 'playing' | undefined
   /** What the playing tour is called. Any tour can open this panel. */
@@ -67,12 +71,12 @@ export class SceneMacros extends SettingsPanel {
    * so keep the same objects until the look or the scene changes. */
   private dresses: SliderDress[] = []
   private dressed = ''
-  private dress({ wallpaper, control, label }: MacroLook, count: number) {
-    const key = [this.scene, wallpaper, control, label, count].join('/')
+  private dress({ wallpaper, control, label }: MacroLook, scene: string | undefined, count: number) {
+    const key = [scene, wallpaper, control, label, count].join('/')
     if (key !== this.dressed) {
       this.dressed = key
       const inlaid = wallpaper !== 'Plain'
-      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, wall: wallpaper, inlaid, seed: `${this.scene}/${name}` }))
+      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, wall: wallpaper, inlaid, seed: `${scene}/${name}` }))
     }
     return this.dresses
   }
@@ -292,9 +296,10 @@ export class SceneMacros extends SettingsPanel {
     }
     const hasSections = slots.some(slot => slot.section)
     const heading = (i: number) => slots[i]?.section ?? 'Scene'
-    const look = lookFor(this.base, scene)
+    const worn = this.wearing?.scene ?? scene
+    const look = lookFor(this.wearing?.settings ?? this.base, worn)
     const plain = look.wallpaper === 'Plain' && look.control === 'Slider' && look.label === 'Plain'
-    const dresses = plain ? [] : this.dress(look, slots.length)
+    const dresses = plain ? [] : this.dress(look, worn, slots.length)
     const key = (i: number) => scene + ':' + macroKeys[i]
     const row = (i: number) => {
       const slot = slots[i]!

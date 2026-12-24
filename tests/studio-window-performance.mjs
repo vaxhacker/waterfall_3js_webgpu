@@ -308,6 +308,7 @@ async function run() {
   await shell.locator('header button.square[aria-label^=Expand]').click()
   for (const id of ['synth', 'drums']) await menu.choose(id)
   await measure('Three instruments')
+  await checkLayers(app, session)
   await app.evaluate(async (el) => el.showStudio('mixer'))
   const mixer = app.locator('sound-mixer')
   await mixer.locator('mix-strip[track=Master] .owner').click()
@@ -410,6 +411,26 @@ async function run() {
     JSON.stringify({ chrome: browser.version(), renderer, compositing, drag, opaque, stack, rows, series }, null, 2),
   )
   console.table(rows)
+}
+
+// Overlapping windows that share a layer are painted again on every step of
+// a drag, and all of them whenever one comes to the front.
+async function checkLayers(app, session) {
+  let layers = []
+  session.on('LayerTree.layerTreeDidChange', change => { layers = change.layers ?? layers })
+  await session.send('DOM.enable')
+  await session.send('LayerTree.enable')
+  const open = await app.evaluate(async (el) => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+    return el.shadowRoot.querySelectorAll('studio-window').length
+  })
+  const reasons = await Promise.all(layers.map(({ layerId }) => session.send('LayerTree.compositingReasons', { layerId })))
+  await session.send('LayerTree.disable')
+  await session.send('DOM.disable')
+  const own = reasons.filter(({ compositingReasonIds: ids }) => ids.some(id => /^willChangeOther$/i.test(id))).length
+  console.log('Windows and their own layers', open, own)
+  assert.equal(open, 3)
+  assert.ok(own >= open, 'Each window needs a layer of its own')
 }
 
 // A stopped clock must still show the most recent routed reading after

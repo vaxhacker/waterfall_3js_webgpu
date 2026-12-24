@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
-      export { fallTime, LIP } from './src/sim/nappe'
+      export { fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
     `,
@@ -18,7 +18,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges, fallTime, LIP } = await import(
+const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges, fallTime, jetReach, jetSection, LIP } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(realFalls.defaults)
 const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
@@ -123,7 +123,7 @@ const pushes = (sim) => {
   assert.equal(data.length, 4 * Surges.most)
   return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
 }
-const water = { ...m.preset(0), realHeight: 60, realSurges: 1 }
+const water = { ...m.preset(0), fallDirection: 1, realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
 
 test('tall falls take their time only when asked to', () => {
@@ -138,6 +138,19 @@ test('tall falls take their time only when asked to', () => {
   run(quick, 60, s)
   run(slow, 120, tall)
   assert.ok(Math.abs(quick.transit.cycles - slow.transit.cycles) < 1e-9)
+})
+
+test('slower water falls along the same curve, as thick as before', () => {
+  for (const patch of [{}, { jetLaunch: 100 }, { jetLaunch: 100, gravity: 3 }]) {
+    const s = { ...m.preset(0), realHeight: 60, ...patch }, slow = { ...s, realPace: 1 }
+    assert.equal(jetReach(slow), jetReach(s))
+    for (const u of [0, .5, 1]) assert.deepEqual(jetSection(slow, u), jetSection(s, u))
+  }
+})
+
+test('a preset with surges brings the slower fall', () => {
+  // At full speed the fronts pass one spot too often on an upright phone.
+  for (const [name, recipe] of Object.entries(realFallsBank.recipes)) if (recipe.realSurges > 0) assert.equal(recipe.realPace, 1, name)
 })
 
 test('a push sent by hand falls with the water, and reverse lifts it back', () => {

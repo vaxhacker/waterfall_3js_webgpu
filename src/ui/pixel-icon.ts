@@ -43,7 +43,9 @@ export class PixelIcon extends LitElement {
     this.locked = this.secret = false
   }
   protected override updated() {
-    const pen = this.renderRoot.querySelector('canvas')?.getContext('2d')
+    // Kept in memory, a still picture is painted with the page around it. On
+    // the graphics card each icon, and whatever is beside it, is a layer.
+    const pen = this.renderRoot.querySelector('canvas')?.getContext('2d', { willReadFrequently: true })
     if (!pen) return
     const { hue, locked } = this
     const drawn = dots(this.art, this.secret)

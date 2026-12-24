@@ -94,7 +94,9 @@ export class AchievementWatch implements ReactiveController {
       return
     }
     const { now, loaded, live } = work
-    const start = { ...loaded, ...this.given.get(loaded) }
+    // This runs every second. Copy the scene only if a recipe added to it.
+    const given = this.given.get(loaded)
+    const start = given ? { ...loaded, ...given } : loaded
     const baseline = this.baseline?.loaded === loaded ? this.baseline.settings : start
     for (const name of craftNames) this.progress.reach(name, crafts[name](now, baseline, live), this.round)
     // Slow motion and a pause must not make holding the level easier, and

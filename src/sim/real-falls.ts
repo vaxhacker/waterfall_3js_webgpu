@@ -28,8 +28,6 @@ export const realFalls = defineDials({
     'Draw a thin, broken white line where the falls meet the pool, with darker water in front. Best on small falls. Try half when the camera is close.'],
   realHeight: [LIP, 'Height to suggest', LIP, 500, .1, 'm',
     'Make the falls behave like taller ones. Tall falls gather into clumps and throw a higher plume of mist, which hides the landing line. The rocks stay the same size.'],
-  realPace: [0, 'True fall time', 0, 1, .01, '×',
-    'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed.'],
   realPlume: [0, 'Rising plume', 0, 2, .01, '×',
     'Lift a widening column of mist from the landing. Taller falls lift it higher.'],
   realVeil: [0, 'Shed mist', 0, 2, .01, '×',
@@ -38,6 +36,8 @@ export const realFalls = defineDials({
     'Send the mist up in uneven bursts along the landing. At zero it rises steadily.'],
   realGlow: [0, 'Drop glow', 0, 1, .01, '×',
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
+  realPace: [0, 'True fall time', 0, 1, .01, '×',
+    'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed.'],
 })
 
 /** The falls shader a scene needs. Each leaves out the settings it does not carry, so that they cost nothing. */

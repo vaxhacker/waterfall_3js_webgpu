@@ -1,3 +1,4 @@
+import { logger } from '../sim/event-log'
 import { emit } from './events'
 import { exportName } from '../brand'
 import { html, LitElement, nothing } from 'lit'
@@ -22,6 +23,8 @@ import './progress'
 import './file-transfer'
 import dialogStyles from './styles/dialog.css'
 import photoStyles from './styles/photo.css'
+
+const log = logger('Capture')
 
 const sizes = ['Screen', 'HD', '4K', '8K', '12K', '16K']
 const numbers = new Intl.NumberFormat()
@@ -136,7 +139,9 @@ export class PhotoStudio extends LitElement {
       this.file = new MediaFile(blob, exportName('png', `${plan.width}x${plan.height}`), 0)
       emit(this, 'photo-developed', plan.width)
       this.message = `${(blob.size / 1e6).toFixed(2)} MB · ${((performance.now() - this.started) / 1000).toFixed(1)} s`
+      log.info('Photo developed', `${plan.width} × ${plan.height} · ${this.message}`)
     } catch (error) {
+      if (this.lab === lab && !this.cancelling) log.error('The photo could not be developed', error)
       if (this.lab === lab)
         this.message = this.cancelling
           ? 'Cancelled. The shot is still frozen.'

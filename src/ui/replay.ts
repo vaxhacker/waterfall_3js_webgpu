@@ -2,6 +2,7 @@ import { exportName } from '../brand'
 import './progress'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
+import { logger } from '../sim/event-log'
 import { ReplayBuffer, ReplayClock, replayFps, replaySeconds } from '../sim/replay'
 import { startReplayAudio } from '../sim/replay-audio'
 import { foundation } from './foundation'
@@ -10,6 +11,8 @@ import { icon } from './icons'
 import { type MediaExport, MediaFile } from './media-export'
 import dialogStyles from './styles/dialog.css'
 import replayStyles from './styles/replay.css'
+
+const log = logger('Capture')
 
 interface Capture {
   encoder: VideoEncoder
@@ -84,9 +87,10 @@ export class InstantReplay extends LitElement {
     if (capture.encoder.state !== 'closed') capture.encoder.close()
     this.changed()
   }
-  private fail() {
+  private fail(cause?: unknown) {
     this.disarm()
     if (!this.isConnected) return
+    log.error('Instant replay stopped', cause)
     this.message = 'Replay capture failed. Try a smaller canvas or use video export.'
     this.requestUpdate()
     if (!this.dialog.open) this.dialog.showModal()
@@ -133,8 +137,8 @@ export class InstantReplay extends LitElement {
             this.requestUpdate()
           }
         },
-        error: () => {
-          if (this.capture?.encoder === encoder) this.fail()
+        error: (error) => {
+          if (this.capture?.encoder === encoder) this.fail(error)
         },
       })
       this.capture = { stop, encoder, audio, withSound, buffer, width, height }
@@ -166,8 +170,8 @@ export class InstantReplay extends LitElement {
             }
           }
           callback = source.requestVideoFrameCallback(frame)
-        } catch {
-          this.fail()
+        } catch (error) {
+          this.fail(error)
         }
       }
       const interrupted = () => {
@@ -181,9 +185,9 @@ export class InstantReplay extends LitElement {
       this.dialog.close()
       lab.invalidate()
       this.changed()
-    } catch {
+    } catch (error) {
       if (!this.capture) stop()
-      this.fail()
+      this.fail(error)
     }
   }
   private async retain(capture: Capture) {
@@ -212,6 +216,8 @@ export class InstantReplay extends LitElement {
       this.clearClip()
       this.hasSound = !!sound
       this.previewMuted = true
+      log.info('Replay kept', `${result.seconds.toFixed(1)} s`)
+      if (capture.withSound && !sound) log.warn('The replay has no sound')
       this.message = capture.withSound && !sound ? 'Replay audio was unavailable. The video is ready to save.' : ''
       this.clip = clip
       this.requestUpdate()
@@ -220,8 +226,8 @@ export class InstantReplay extends LitElement {
         this.player.defaultPlaybackRate = this.player.playbackRate = this.speed
         void this.player.play().catch(() => this.requestUpdate())
       }
-    } catch {
-      if (!cancelled()) this.fail()
+    } catch (error) {
+      if (!cancelled()) this.fail(error)
     }
   }
   private clearClip() {

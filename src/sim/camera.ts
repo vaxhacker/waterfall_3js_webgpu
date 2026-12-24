@@ -215,7 +215,8 @@ export class CameraRig {
     if (!held && s.path !== 'Manual' && !this.auto) this.clock += dt * s.drift
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
-    if (moving || keys.size) this.arrival = Math.max(this.arrival, s.settle)
+    // A hand or key hurries the opening glide to its end, without a jump.
+    if (moving || keys.size) this.arrival = Math.max(this.arrival, Math.min(s.settle, this.arrival + 5 * dt))
     if (moving) {
       const sign = s.inverted ? -1 : 1
       this.rotate(sign * this.pending.x * k, sign * this.pending.y * k)
