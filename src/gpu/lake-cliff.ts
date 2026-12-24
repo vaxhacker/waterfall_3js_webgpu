@@ -208,7 +208,8 @@ function shelf(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
       return [px, lakeFloor(s, d - 0.6, px, pz), pz]
     })
   }
-  const inside = (p: Point) => Math.abs(p[0]) < half && p[2] > -12 && p[2] < s.basin - 12
+  // The two reach over one another a little, so that no gap shows between them.
+  const inside = (p: Point) => Math.abs(p[0]) < half - 1.5 && p[2] > -10.5 && p[2] < s.basin - 13.5
   for (const side of [-1, 1]) {
     let before = across(side * 8)
     for (let along = 9; along <= span; along += 1) {
