@@ -2693,16 +2693,17 @@ test('a scene that keeps the last picture for a while says so until it is over',
   }
 })
 
-test('a pause and the volume reach the last scene while its picture waits for the next one', async () => {
+for (const [scene, patch] of [['the last scene', {}], ['a last scene with an LFO', { routes: { wind: 1 } }]])
+test(`a pause and the volume reach ${scene} while its picture waits for the next one`, async () => {
   const { lab, shell } = controller()
   const heard = []
   lab.audio.enabled = true
-  lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel])
+  lab.audio.update = (_flow, _distance, paused, settings) => heard.push([paused, settings.flow, settings.audioLevel, settings.audioTempo])
   lab.audio.holdFrame = () => heard.push('held')
-  shell.change({ detail: { flow: 3.21, audioLevel: 40 } })
+  shell.change({ detail: { flow: 3.21, audioLevel: 40, audioTempo: 97, ...patch } })
   lab.animate(20)
   const [, flow, level] = heard.at(-1)
-  assert.deepEqual([flow, level], [3.21, 40])
+  assert.deepEqual(heard.at(-1), [false, 3.21, 40, 97])
   let ready
   lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
   shell.load(4)
@@ -2713,19 +2714,19 @@ test('a pause and the volume reach the last scene while its picture waits for th
   assert.deepEqual(heard, [])
   shell.change({ detail: { audioLevel: 12 } })
   frames(80, 100)
-  assert.deepEqual(heard, [[false, flow, 12]])
+  assert.deepEqual(heard, [[false, flow, 12, 97]])
   lab.sim.paused = true
   frames(120)
   assert.equal(heard.at(-1), 'held')
   heard.length = 0
   lab.sim.paused = false
   frames(140, 160)
-  assert.deepEqual(heard, [[false, flow, 12]])
+  assert.deepEqual(heard, [[false, flow, 12, 97]])
   ready()
   await new Promise(setImmediate)
   heard.length = 0
   frames(180)
-  assert.deepEqual(heard, [[false, lab.settings.flow, 12]])
+  assert.deepEqual(heard, [[false, lab.settings.flow, 12, lab.settings.audioTempo]])
   assert.notEqual(lab.settings.flow, flow)
 })
 
