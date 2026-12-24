@@ -173,6 +173,11 @@ test('the ice stands where its water falls, whichever way the winter came', () =
   assert.ok(Math.abs(drawn().show(alone).foot()[4] - m.waterPath(alone, 0, 80)(0, 1).z) < .03)
 })
 
+test('a pulse and a sputter shut the water off and leave the ice where it is', () => {
+  const plain = m.pathTable(path)
+  for (const valve of [{ pulse: 100 }, { sputter: 100 }, { sputter: 100, sputterHz: 1.6, sputterDuty: 42 }]) assert.deepEqual(m.pathTable(m.waterPath({ ...cold, ...valve }, 0)), plain, JSON.stringify(valve))
+})
+
 test('an edit moves the ice with the water and the rock, as if the scene had just been opened', () => {
   const column = { ...cold, freeze: 90, iceSeeps: 0 }, seeps = { ...cold, freeze: 90, iceColumn: 0, iceCone: 0, iceSeeps: 1, iceDrip: 0 }
   const ledges = { ...seeps, slideRun: 3.2, slideCut: .5, lip: .4 }, shore = { ...seeps, region: 'Lake cliff', riverEnabled: true }

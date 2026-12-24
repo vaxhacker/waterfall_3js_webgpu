@@ -50,7 +50,7 @@ const across = 17, down = 25
 /** A small table of the falls, so that a time lapse reads it for nothing.
  * `freeze` is what the water itself has lost, never what froze around it. */
 export function waterPath(s: Settings, level = 0, freeze = 0): WaterPath {
-  const still = Object.assign(Object.create(s) as Settings, { pulse: 0, fallFlutter: 0, laminarRipple: 0, freeze })
+  const still = Object.assign(Object.create(s) as Settings, { pulse: 0, sputter: 0, fallFlutter: 0, laminarRipple: 0, freeze })
   const surface = designSurface(still, 0)
   const rows = Array.from({ length: down }, (_, j) => surface.station(j / (down - 1)))
   const table = Array.from({ length: across }, (_, i) => {
