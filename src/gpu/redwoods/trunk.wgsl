@@ -184,7 +184,7 @@ struct RedWood {
 fn redTall(far:f32)->f32{return clamp(.25*far,2.,10.);}
 // Corners stand closer along the outline of a trunk, where the relief shows
 // against the sky. The same as edging in trunk.ts.
-fn redEdge(facing:f32)->f32{return mix(.4,1.,smoothstep(.12,.50,abs(facing)));}
+fn redEdge(facing:f32)->f32{return mix(.42,1.5,smoothstep(.12,.55,abs(facing)));}
 struct RedCorner { s:RedSurface, p:vec3f, a:f32, h:f32 }
 // One corner of a patch. The outermost ring of cells is a skirt that hangs into
 // the wood and closes the gaps beside a coarser patch.
@@ -280,7 +280,7 @@ fn redGnarl(burl:RedBurl,off:vec2f,pixel:f32)->vec2f{
   let split=smoothstep(.0,.05,abs(noise(place*vec2f(2.7,2.1)+b.seed*5.)-.5)); // cracks across it
   let high=cell*(.16*small.high-.06*pinch*exp(-large.crease/.10)-.022*(1.-split))+wave*.16*shown*(wrinkle-.6);
   let hole=1.-(1.-smoothstep(.10,.20,large.far))*step(.80,large.own);
-  let open=mix(1.,smoothstep(-.06,.26,large.crease),.85*pinch)*mix(.70,1.,smoothstep(0.,.22,small.crease))*mix(.45,1.,split)*mix(1.,mix(.55,1.,smoothstep(0.,.5,wrinkle)),shown)*mix(.04,1.,hole);
+  let open=mix(1.,smoothstep(-.06,.26,large.crease),.85*pinch)*mix(.70,1.,smoothstep(0.,.22,small.crease))*mix(.62,1.,split)*mix(1.,mix(.55,1.,smoothstep(0.,.5,wrinkle)),shown)*mix(.04,1.,hole);
   return vec2f(high-.12*cell*(1.-hole),open);
 }
 fn redBarkMatter(q:RedPoint)->RedMatter{
@@ -376,11 +376,11 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   let fresh=saturate(one*read[0].fresh+two*read[1].fresh+1.1*(red.bark.y-.6)+.36*(own-.5)+.30*(blotch-.5)+.50*(broad-.5)+.34*(streak-.5)+.14*(grain-.5)*seen+.42*(.62-fold));
   var paint=redBarkPaint(fresh)*mix(.80,1.18,fract(own*7.))*mix(.74,1.22,streak);
   // It is dark between the fibres and under the torn edge of a sheet.
-  paint*=mix(1.,mix(.42,1.30,smoothstep(.22,.74,fine.x)),seen)*mix(.50,1.14,smoothstep(-.045,.030,crease*strong));
-  // Old furrows hold dust, soot and shade.
-  paint*=mix(vec3f(.56,.40,.31),vec3f(1.),smoothstep(-.24,.02,hollow*strong));
+  paint*=mix(1.,mix(.42,1.30,smoothstep(.22,.74,fine.x)),seen)*mix(.70,1.12,smoothstep(-.045,.030,crease*strong));
+  // Old furrows hold dust and soot. Their shade is a matter of light, further down.
+  paint*=mix(vec3f(.80,.62,.50),vec3f(1.),smoothstep(-.24,.02,hollow*strong));
 
-  paint*=mix(vec3f(.62,.50,.43),vec3f(1.),smoothstep(.02,.40,fold));
+  paint*=mix(vec3f(.86,.74,.66),vec3f(1.),smoothstep(.02,.40,fold));
   if(bald>0.){
     let skin=mix(redBarkPaint(.16),redBarkPaint(.52),smoothstep(.30,.70,blotch))*.95*mix(.72,1.25,noise(vec2f(a*t.foot.w,h)*9.+t.own.x*70.));
     paint=mix(paint,skin*mix(vec3f(.30,.22,.18),vec3f(1.),smoothstep(.0,.7,gnarl.y)),.68*bald);
