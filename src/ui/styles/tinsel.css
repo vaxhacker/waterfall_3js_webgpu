@@ -193,6 +193,9 @@ flow-slider, step-slider { color: var(--ink); }
     height: calc(14px + var(--shrink) / 4);
     margin: 0;
   }
+  /* The interface styles bring tracks of their own. */
+  :is(flow-slider, step-slider)::part(track)::-webkit-slider-runnable-track { height: 2px; border: 0; background: var(--track); box-shadow: none; }
+  :is(flow-slider, step-slider)::part(track)::-moz-range-track { height: 2px; border: 0; background: var(--track); box-shadow: none; }
   :is(flow-slider, step-slider)::part(track)::-webkit-slider-thumb {
     width: 14px;
     height: 14px;

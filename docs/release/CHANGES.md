@@ -5,6 +5,7 @@
 ## 1.7.0 · Deer, moss and the falls of Lake Superior
 
 - HUSH brings deer to the water. Pick a herd, a buck or a doe with a fawn, and set where they stand, how they look and how watchful they are.
+- TINSEL puts up to seven Christmas trees on the banks. Pick one of six looks, or choose the lights, baubles, garland, topper, presents and toy train yourself.
 - PELT grows moss and lichen on the stone, from thin carpets to hanging strands.
 - Four new kinds of falls: water sliding down rock steps, a striped sandstone cliff in open water, amber water, and a fall frozen into a cone of ice.
 - Five falls of Lake Superior as scenes, with a tour along the cliff: Bridalveil, Miners, Munising in summer and in winter, and Spray Falls.

@@ -154,3 +154,60 @@ test('a tree that is dragged moves in the same frame', () => {
   trees.update(one, .04)
   assert.equal(trees.trees.length, 1)
 })
+
+test('a tree that goes and comes back while others grow does no harm', async () => {
+  const trees = new r.ChristmasTrees(device, {}), other = { ...tree, x: 0, z: 1, height: r.treeHeight(2) }
+  const both = r.writeTrees([tree, other]), one = r.writeTrees([null, other])
+  let time = 0
+  const frame = async (patch) => { const s = moved(patch); time += .01; trees.plant(s, floor, 'here'); trees.update(s, time); await sleep(3) }
+  await frame({})
+  for (let i = 0; i < 12; i++) {
+    const xmasFull = .3 + i / 20
+    // Leave after a different number of steps each time.
+    for (let k = 0; k < 4 + 5 * i; k++) await frame({ xmasFull })
+    await frame({ xmasFull, xmasTrees: one })
+    assert.equal(trees.trees.length, 1)
+    await frame({ xmasFull, xmasTrees: both })
+  }
+  for (let i = 0; trees.growing || trees.trees.length < 2; i++) {
+    assert.ok(i < 3000, 'the tree never comes back')
+    await frame({})
+  }
+  const whole = new r.ChristmasTrees(device, {})
+  whole.plant(two, floor, 'here')
+  whole.update(two, 1, true)
+  assert.equal(drawnBy(trees), drawnBy(whole))
+})
+
+test('the first picture after a cut shows the trees of the new scene, whatever was growing', () => {
+  const trees = new r.ChristmasTrees(device, {}), next = { ...two, xmasKind: 'Blue spruce', xmasSnow: .9 }
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0)
+  const s = moved({ xmasFull: .3 })
+  trees.plant(s, floor, 'here')
+  trees.update(s, .02)
+  assert.ok(trees.growing)
+  trees.plant(next, floor, 'there')
+  trees.update(next, 0, true)
+  assert.ok(!trees.growing)
+  const whole = new r.ChristmasTrees(device, {})
+  whole.plant(next, floor, 'there')
+  whole.update(next, 0, true)
+  assert.equal(drawnBy(trees), drawnBy(whole))
+})
+
+test('a new look costs little when only one part of the tree is new', () => {
+  const trees = new r.ChristmasTrees(device, {}), asked = []
+  trees.plant(two, floor, 'here')
+  trees.update(two, 0, true)
+  drawnBy(trees)
+  for (const { units } of trees.shown.values()) for (const [i, { part }] of units.entries()) {
+    const { aim } = part
+    part.aim = (...all) => { asked.push(i); aim.apply(part, all) }
+  }
+  const s = moved({ xmasTopperSize: two.xmasTopperSize * 1.1 })
+  trees.plant(s, floor, 'here')
+  trees.update(s, .1, true)
+  drawnBy(trees)
+  assert.deepEqual(asked, [])
+})

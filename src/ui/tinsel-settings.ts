@@ -17,14 +17,16 @@ export const tinselKeys = [
 ] as const satisfies readonly Field[]
 
 /** Why a slider would change nothing right now. Automation can bring a
- * setting back from zero, so it counts as raised. */
-export function tinselIdle(key: Field, s: Settings) {
+ * setting back from zero, so it counts as raised. `level` is false where no
+ * tree has room for a track. */
+export function tinselIdle(key: Field, s: Settings, level = true) {
   const without = (key: 'xmasLights' | 'xmasBaubles') => !s[key] && !s.routes[key]
   if ((key === 'xmasGlow' || key === 'xmasBulb' || key === 'xmasTempo') && without('xmasLights')) return 'Raise Lights first.'
   if (key === 'xmasTempo' && s.xmasLightShow === 'Steady') return 'Steady lights stay as they are. Choose Twinkle, Breathe or Chase.'
   if ((key === 'xmasBaubleSize' || key === 'xmasShine') && without('xmasBaubles')) return 'Raise Baubles first.'
   if (key === 'xmasGarlands' && s.xmasGarland === 'None') return 'Choose a garland first.'
   if ((key === 'xmasTopperGlow' || key === 'xmasTopperSize') && s.xmasTopper === 'None') return 'Choose a topper first.'
+  if (key === 'xmasTrain' && !level) return 'The track needs level ground. Move a tree there first.'
 }
 
 const tree = (x: number, z: number, height: number, turn = 0): PlacedTree => ({ x, z, height, turn })

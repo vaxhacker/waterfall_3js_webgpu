@@ -6,7 +6,7 @@ import styles from './styles/deer-glass.css'
  * Whatever lies behind the element shows around it. */
 export class TreeGlass extends SceneGlass {
   static override styles = [SceneGlass.styles, styles]
-  static override properties = { slotted: { type: Number }, height: { type: Number }, still: { type: Boolean }, crown: { type: Number }, floor: { type: Number } }
+  static override properties = { slotted: { type: Number }, height: { type: Number }, still: { type: Boolean }, crown: { type: Number }, floor: { type: Number }, side: { type: Number } }
   /** Its place in the list of the scene. */
   declare slotted: number
   /** Meters. */
@@ -16,21 +16,23 @@ export class TreeGlass extends SceneGlass {
   /** Pixels from the top to the middle of the topper, and from the bottom to the foot. */
   declare crown: number
   declare floor: number
+  /** Pixels that stay free at either side. */
+  declare side: number
 
   constructor() {
     super()
     this.slotted = 0
     this.height = 2.4
     this.still = false
-    this.crown = this.floor = 0
+    this.crown = this.floor = this.side = 0
   }
   protected override look(): TreeShot {
     const host = this, density = () => Math.min(2, devicePixelRatio)
     return {
       get tree() { return { slot: host.slotted, height: host.height } },
       get frame() {
-        const tall = host.size.down / density() || 1
-        return { topper: host.crown / tall, foot: 1 - host.floor / tall }
+        const { across, down } = host.size, tall = down / density() || 1
+        return { topper: host.crown / tall, foot: 1 - host.floor / tall, wide: across / down - 2 * host.side / tall }
       },
       get turns() { return !host.still },
       size: () => ({ ...host.size, density: density() }),
@@ -39,7 +41,7 @@ export class TreeGlass extends SceneGlass {
   }
   protected override updated(changed: Map<PropertyKey, unknown>) {
     super.updated(changed)
-    if (['slotted', 'height', 'still', 'crown', 'floor'].some((key) => changed.has(key))) this.again()
+    if (['slotted', 'height', 'still', 'crown', 'floor', 'side'].some((key) => changed.has(key))) this.again()
   }
 }
 customElements.define('tree-glass', TreeGlass)

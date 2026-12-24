@@ -11,7 +11,6 @@ import { ChristmasTrees, type XmasPipeline } from './trees'
 export interface TreeShot {
   /** Its place in the list of the scene, which gives it its own boughs, and its height in meters. */
   readonly tree: { readonly slot: number, readonly height: number }
-  /** Where the topper and the foot of the trunk are in the picture, from 0 at the top to 1. */
   readonly frame: TreeFrame
   /** Turns slowly. */
   readonly turns: boolean
@@ -22,7 +21,9 @@ export interface TreeShot {
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
 }
-export interface TreeFrame { readonly topper: number, readonly foot: number }
+/** Where the topper and the foot of the trunk are in the picture, from 0 at the top
+ * to 1, and how wide the tree may be with all that hangs on it, in heights of the picture. */
+export interface TreeFrame { readonly topper: number, readonly foot: number, readonly wide: number }
 export interface TreeWindow extends WindowFrame {
   layout: GPUBindGroupLayout
   pipeline: XmasPipeline
@@ -52,12 +53,13 @@ const rises: Readonly<Record<XmasTopper, number>> = { Star: .105, Angel: .125, B
 
 /** Where a tree stands in its picture: the shares of the height for its tip
  * and its foot. The middle of the topper keeps its place, whatever it is, and
- * a wide tree comes no closer than its boughs allow. */
-export function placeTree({ xmasTopper, xmasTopperSize, xmasKind, xmasWidth }: Pick<Settings, 'xmasTopper' | 'xmasTopperSize' | 'xmasKind' | 'xmasWidth'>, { topper, foot }: TreeFrame, shape: number) {
+ * a wide tree comes no closer than its baubles and the toy train allow. */
+export function placeTree({ xmasTopper, xmasTopperSize, xmasKind, xmasWidth, xmasBaubleSize }: Pick<Settings, 'xmasTopper' | 'xmasTopperSize' | 'xmasKind' | 'xmasWidth' | 'xmasBaubleSize'>, { topper, foot, wide }: TreeFrame) {
   // Without a topper the tip itself stands there.
   const rise = xmasTopper === 'None' ? -.04 : rises[xmasTopper] * xmasTopperSize
-  const across = 2 * habits[xmasKind].wide * xmasWidth * 1.04
-  const tall = Math.min((foot - topper) / (1 + rise / 2), shape / across), tip = topper + tall * rise / 2
+  // The track of the train stands out by an eighth of the outline, and what hangs at the tips by its own size.
+  const across = 2.25 * habits[xmasKind].wide * xmasWidth + .05 * Math.max(1.2, xmasBaubleSize)
+  const tall = Math.min((foot - topper) / (1 + rise / 2), wide / across), tip = topper + tall * rise / 2
   return { tip, foot: tip + tall }
 }
 
@@ -134,7 +136,7 @@ export class TreeMonitor {
   }
   /** Level with the middle of the tree, so that it stands upright in the picture. */
   private aim(s: Settings, aspect: number) {
-    const { camera } = this, { height } = this.shot.tree, { tip, foot } = placeTree(s, this.shot.frame, aspect)
+    const { camera } = this, { height } = this.shot.tree, { tip, foot } = placeTree(s, this.shot.frame)
     // Meters from the top to the bottom of the picture, and how high its middle is above the foot.
     const seen = height / (foot - tip), middle = (foot - .5) * seen, back = seen / 2 / Math.tan(fov * Math.PI / 360), eye = .56 * height
     const angle = 2 * Math.PI * this.turned
