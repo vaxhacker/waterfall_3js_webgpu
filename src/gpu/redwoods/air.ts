@@ -16,7 +16,7 @@ export const canopyUniforms = (s: Settings) => [canopy(s), fog(s), s.redwoodSway
 /** The sky's light on rock, floor and water. The crowns take the sun away, but
  * the bright fog and the lit wood all around light the ground from every side.
  * At dusk and at night the eye opens too. */
-export const canopyDusk = (s: Settings) => 1 + (s.sky === 'Moonlight' ? 0.45 : s.sky === 'Sunset' ? 0.3 : 0.16) * canopy(s)
+export const canopyDusk = (s: Settings) => 1 + (s.sky === 'Moonlight' ? 1 : s.sky === 'Sunset' ? 0.3 : 0.16) * canopy(s)
 
 /** Share of the scene's own Light shafts that is left. They are drawn over the
  * finished picture and lie flat on the trunks, so tree by tree the shafts in
