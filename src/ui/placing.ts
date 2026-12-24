@@ -33,6 +33,8 @@ export abstract class Placing<Wish extends Place, Thing extends Standing> {
   get full() { return this.count >= this.slots.length }
   /** Height of the ground. */
   get ground() { return this.land.ground }
+  /** Height of the pool, at the top of its floods. */
+  get water() { return this.land.water }
   at(slot: number) { return this.all.find((thing) => thing.slot === slot) }
   /** This one, or the first there is. -1 without any. */
   chosen(slot: number) { return this.at(slot) ? slot : this.all[0]?.slot ?? -1 }

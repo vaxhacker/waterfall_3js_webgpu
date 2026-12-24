@@ -1,4 +1,4 @@
-import { herdOf, landOf, settle, type Deer } from '../gpu/deer-sites'
+import { herdOf, landOf, settle, siteKey, type Deer } from '../gpu/deer-sites'
 import { deerRange, readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -36,7 +36,7 @@ export class Herding extends Placing<PlacedDeer, Deer> {
 let last: { key: string, terrain: Terrain, herding: Herding } | undefined
 /** The map, the window around it and the ring in the scene all ask for the same one. */
 export function herdingOf(s: Settings, terrain: Terrain) {
-  const key = [s.deer, s.deerKind, s.deerSize, s.opening].join()
+  const key = [s.deer, s.deerKind, s.deerSize, s.opening, siteKey(s, terrain)].join()
   if (last?.key !== key || last.terrain !== terrain) last = { key, terrain, herding: new Herding(s, terrain) }
   return last.herding
 }

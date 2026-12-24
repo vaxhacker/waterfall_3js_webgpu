@@ -142,7 +142,7 @@ export function lightOf(s: Settings, { ground }: Land) {
 const skies: Record<Settings['sky'], readonly [sky: number, light: number]> = { Sunlight: [.85, 1], Sunset: [.7, .8], Moonlight: [.12, .3], Nebula: [.15, .3] }
 /** How well a deer stands out, from 0 to 1: how much lighter or darker it is
  * than what lies behind its back, neck and head. All tones run from 0 to 1. */
-export function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, s: Settings, { ground, splash }: Land, lit: (point: Point) => boolean) {
+export function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, s: Settings, { ground, splash, water: level }: Land, lit: (point: Point) => boolean) {
   const points = pointsOf(deer, [[-.4, .8], [0, .8], [.35, .9], [.6, 1.15], [.75, topOf(deer) - .2]]), [sky, light] = skies[s.sky], sun = light * Math.min(1.2, s.sunlight)
   const glows = s.liquid === 'Magma' || s.liquid === 'Plasma', own = .2 + (lit(points[1]!) ? .16 * sun : 0)
   const falls = .45 + .3 * sky, water = .25 + .28 * sky, snow = s.weather === 'Snow' || s.weather === 'Blizzard' ? Math.min(1, s.snowCover / 60) * (.4 + .5 * sky) : 0
@@ -155,7 +155,7 @@ export function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, 
       const px = x + dx * gone, py = y + dy * gone, pz = z + dz * gone, floor = ground(px, pz)
       if (py < 5 && pz < splash.front && pz > splash.front - 1.5 && px > splash.left + .2 + .06 * py && px < splash.right - .2 - .06 * py) return liquid(falls)
       // Rock comes in every shade, and a brown one hides a deer in any light.
-      if (py < Math.max(0, floor)) return floor < 0 ? liquid(water) : snow ? against(snow) : Math.min(.45, against(.15 + (lit([px - .4 * dx, py - .4 * dy, pz - .4 * dz]) ? .18 * sun : 0)))
+      if (py < Math.max(level, floor)) return floor < level ? liquid(water) : snow ? against(snow) : Math.min(.45, against(.15 + (lit([px - .4 * dx, py - .4 * dy, pz - .4 * dz]) ? .18 * sun : 0)))
       if (py > 9) return against(sky)
     }
     // Beyond the land the rock goes on.
@@ -243,7 +243,7 @@ class Lookout {
     const tall = body.size * rigOf(body.animal).at.bladeL[1]
     const wishes = all.flatMap(({ x, z }) => {
       const y = land.ground(x, z), view = Math.atan2(eye.x - x, eye.z - z)
-      if (y > highest !== (all === above) || y < (land.wades ? -land.wades * tall : .03)) return []
+      if (y > highest !== (all === above) || y < land.water + (land.wades ? -land.wades * tall : .03)) return []
       const middle = inPicture(this.shot, [x, y + .8 * tall, z])
       if (!middle.ahead || Math.max(Math.abs(middle.x), Math.abs(middle.y)) > 1.4) return []
       return turns.map((turn) => {

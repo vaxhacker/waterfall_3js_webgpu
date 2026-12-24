@@ -266,6 +266,20 @@ test('trunks that grow with an LFO stay on the ground that was found once', () =
   grove.destroy()
 })
 
+test('a grove stands where it would after the scene is opened again when the starting view changes', () => {
+  const { s, terrain, roots } = land('Hidden Sanctuary', { foliage: true, palms: 9, palmHeight: 1.2 }), { device } = setup(s)
+  const kept = new PalmGrove(device, {}), where = (grove) => grove.palms.map(({ x, y, z }) => [x, y, z].join())
+  const views = [{}, { frameRadius: 17 }, { frameRadius: 30 }].map((patch) => {
+    const fresh = new PalmGrove(device, {}), view = { ...s, ...patch }
+    for (const grove of [kept, fresh]) grove.plant(view, terrain, '', roots)
+    assert.deepEqual(where(kept), where(fresh), JSON.stringify(patch))
+    fresh.destroy()
+    return where(kept).join()
+  })
+  assert.ok(new Set(views).size > 1, 'the view moves some palm')
+  kept.destroy()
+})
+
 test('each slider of the grove does what it says', () => {
   const { stand } = land('Palm Spring'), mean = (list, of) => list.reduce((sum, item) => sum + of(item), 0) / list.length
   const left = (list) => list.filter(({ x }) => x < middle).length

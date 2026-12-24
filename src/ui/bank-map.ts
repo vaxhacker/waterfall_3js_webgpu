@@ -14,8 +14,8 @@ import styles from './styles/bank-map.css'
 
 export const degrees = 180 / Math.PI
 /** Where something stands, in words. */
-export const whereabouts = ({ x, y, z }: Standing) =>
-  `${y < -.02 ? 'in the water' : 'on the bank'}, ${x < -.7 ? 'left' : 'right'}${z < 1 ? ', near the falls' : ''}`
+export const whereabouts = ({ x, y, z }: Standing, water = 0) =>
+  `${y < water - .02 ? 'in the water' : 'on the bank'}, ${x < -.7 ? 'left' : 'right'}${z < 1 ? ', near the falls' : ''}`
 const slotOf = (event: Event) => Number((event.currentTarget as HTMLElement).dataset.slot)
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
@@ -178,7 +178,7 @@ export abstract class BankMap<Thing extends Standing> extends LitElement {
     }
     return html`<button type="button" class="thing ${this.names.one}" data-slot=${slot} aria-pressed=${chosen}
         style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;--body:${body.toFixed(1)}px;--reach:${reach.toFixed(1)}px"
-        aria-label=${`${name}, ${label}, ${whereabouts(thing)}`} aria-description="Arrow keys move it, with Shift further. Delete removes it."
+        aria-label=${`${name}, ${label}, ${whereabouts(thing, this.placing?.water)}`} aria-description="Arrow keys move it, with Shift further. Delete removes it."
         @pointerdown=${this.grab} @pointermove=${this.drag.move} @pointerup=${this.drag.end} @pointercancel=${this.drag.cancel}
         @keydown=${this.keys} @click=${() => { this.ring.slot = slot }}>${this.mark(heading)}</button>
       ${chosen ? html`<drag-target class="turn" style=${beside(0)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}

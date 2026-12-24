@@ -24,7 +24,7 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene without deer, and the head of one in the HUSH window beside it. */
-async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate) {
+async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1, rate, live = (s) => s) {
   const scene = setup({ deer: '', deerAntlers: .8 }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
   const face = new r.FaceCamera(animal, r.seedOf(0))
@@ -43,7 +43,7 @@ async function window(animal = { kind: 'White-tailed deer', role: 'male' }, leve
   return { ...scene, monitor, screen, found, tune(patch) { s = { ...s, ...patch } }, place(next) { herd = next }, async pictures(frames, force = false, held = false) {
     drawn = 0
     for (let i = 0; i < frames; i++) {
-      renderer.render(output, rig, sim, s, 0)
+      renderer.render(output, rig, sim, live(s), 0)
       if (!held) monitor.last = -Infinity
       renderer.paintDeer(monitor, force)
       await renderer.looks.pending
@@ -97,11 +97,13 @@ test('both antlers and the whole face are in the picture of every head', async (
   }
 })
 
-test('nothing is drawn or computed again while the deer hold still', async () => {
-  const w = await window()
+// A scene with two liquids in the pool comes as a frame that holds only what it changes.
+for (const [scene, live] of [['', undefined], [' beside mixed liquids', (s) => Object.assign(Object.create(s), { density: s.density })]]) test(`nothing is drawn or computed again while the deer hold still${scene}`, async () => {
+  const w = await window(undefined, 1, undefined, live)
   w.tune({ deerMovement: 0 })
   await w.first()
-  for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break
+  const settle = async () => { for (let i = 0; i < 400; i++) if (!await w.pictures(3)) break }
+  await settle()
   const { queue } = w.device, { writeBuffer } = queue
   let written = 0
   queue.writeBuffer = (buffer, ...rest) => { if (/deer/i.test(buffer.label)) written++; writeBuffer(buffer, ...rest) }
@@ -110,8 +112,11 @@ test('nothing is drawn or computed again while the deer hold still', async () =>
     assert.equal(await w.pictures(3), 0, 'the clock of the scene goes on')
   }
   assert.equal(written, 0)
-  w.tune({ deerAntlers: .5 })
-  assert.equal(await w.pictures(3), 1, 'a setting shows')
+  for (const patch of [{ deerAntlers: .5 }, { deerWinter: .9 }, { deerColor: .8 }]) {
+    w.tune(patch)
+    assert.equal(await w.pictures(3), 1, `${Object.keys(patch)} shows`)
+    await settle()
+  }
   w.end()
 })
 
