@@ -137,7 +137,7 @@ export class DeerMap extends LitElement {
     const angle = held.heading / degrees
     this.change(held.face(Math.atan2(reach * Math.sin(angle) + across, reach * Math.cos(angle) - up) * degrees))
   }
-  private remove(slot: number) {
+  private sendAway(slot: number) {
     this.passOn = true
     this.change(this.herding?.remove(slot))
   }
@@ -147,7 +147,7 @@ export class DeerMap extends LitElement {
     if (step) {
       this.take(slot)
       this.move(.2 * step[0], -.2 * step[1])
-    } else if (event.key === 'Delete' || event.key === 'Backspace') this.remove(slot)
+    } else if (event.key === 'Delete' || event.key === 'Backspace') this.sendAway(slot)
     else return
     event.preventDefault()
     event.stopPropagation()
@@ -173,7 +173,7 @@ export class DeerMap extends LitElement {
       ${chosen ? html`<drag-target class="turn" style=${beside(0)} label=${`Direction of the ${name.toLowerCase()}`} .value=${Math.round(heading)} .max=${360}
           text=${facing(heading)} hint="Drag to turn it." @pull-start=${() => this.take(slot)} @pull=${this.pull}
           @step=${({ detail: { across, up } }: CustomEvent<Pull>) => this.change(this.take(slot)?.face(heading + 5.625 * (across || up)))}>${hoofGrip(90 - heading)}</drag-target>
-        <button type="button" class="off" style=${beside(142)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.remove(slot)}>
+        <button type="button" class="off" style=${beside(142)} aria-label=${`Remove this ${name.toLowerCase()}`} @click=${() => this.sendAway(slot)}>
           <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9"/></svg></button>` : ''}`
   }
   protected override render() {

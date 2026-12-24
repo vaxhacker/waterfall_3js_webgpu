@@ -1455,7 +1455,7 @@ export class Renderer {
     }
     this.deer?.gather(s, this.land, this.area)
     const deer = shows('deer', !!this.deer?.deer.length, `${s.shadows} ${s.deerKind}`,
-      () => Promise.all([this.compile(s, shaped), this.deer?.dress()])) ? this.deer : undefined
+      async () => { await Promise.all([this.compile(s, shaped), this.deer?.dress()]) }) ? this.deer : undefined
     deer?.move(s, sim.time)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)

@@ -141,7 +141,7 @@ export class Lab {
     return this.stage.renderer
   }
   /** The ground without the boulders someone put on it. Deer and poppies keep to it. */
-  get land() { return this.ready ? this.renderer.land : undefined }
+  get land() { return this.ready ? this.renderer?.land : undefined }
   readonly audio: FallsAudio = new FallsAudio((base, other) => {
     const stage = other ? this.stage.arriving : this.stage
     if (!stage) return
