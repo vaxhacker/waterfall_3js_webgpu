@@ -611,7 +611,7 @@ export const scores: Readonly<Record<string, Score>> = {
 
   // A Week in December
   'The Lights Stay On Tonight': ['Lights out at midnight', -1, 2, 5, 3, 4, 6, -7, 8],
-  'The Train Is on Time': ['Express service', 1, 2, -6, 3, 5, 4, -7, 8],
+  'The Train Is on Time': ['Express service', 1, 4, -6, 3, 2, 5, -7, 8],
   'Candles for the Ice': ['Every candle at once', 1, 2, -5, 3, 4, 6, -7, 8],
   'Nobody Lives Out Here': ['Brighter than the sky', 2, 1, -4, 3, 5, 6, -7, 8],
 }
