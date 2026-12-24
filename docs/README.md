@@ -62,4 +62,4 @@
 
 ## Follow the project
 
-[Changes](release/CHANGES.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Ideas](IDEAS.md) · [Scene by scene](reviews/CATALOG-14.md) · [Final review list](reviews/SCENE-FINAL.md)
+[Changes](release/CHANGES.md) · [Studio checklist](release/STUDIO-CHECKLIST.md) · [Ideas](IDEAS.md) · [Notes on the open app proposals](reviews/APP-PROPOSALS-DEC-22.md) · [Scene by scene](reviews/CATALOG-14.md) · [Final review list](reviews/SCENE-FINAL.md)
