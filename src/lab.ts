@@ -4,6 +4,7 @@ import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
 import { logger } from './sim/event-log'
+import { CameraRig } from './sim/camera'
 import { Crossfader, opposite } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
@@ -189,9 +190,16 @@ export class Lab {
   crossfader: Crossfader | undefined
   readonly keys = new Set<string>()
   json() {
+    const near = this.crossfader?.active
+    let { camera } = this
+    // The picture still has the scene before. The chosen one is framed when it comes.
+    if (near?.before) {
+      camera = new CameraRig()
+      camera.frame(near.settings)
+    }
     return sceneJSON(
       this.settings,
-      this.camera,
+      camera,
       this.sim,
       this.index,
       this.crossfader?.serialize(this.sim.signalTime),

@@ -364,7 +364,7 @@ export class Crossfader {
     return {
       a: save('A'),
       b: save('B'),
-      position: this.position,
+      position: this.later === undefined ? this.position : this.dial,
       swapped: this.swapped,
       ...(this.coverage ? { coverage: this.coverage } : {}),
       mode: this.mode,

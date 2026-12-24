@@ -404,6 +404,34 @@ test('what is turned while a chosen scene is on its way belongs to that scene', 
   }
 })
 
+test('what is saved while a chosen scene is on its way opens like one saved after it came', async () => {
+  for (const [side, position] of [['A', 0], ['A', .5], ['B', 1]]) for (const index of [station, cliff]) {
+    const made = await mixing(position), { lab } = made, name = `${presets[index].name} on ${side} at ${position}`
+    const framing = () => {
+      const { camera: { target, yaw, pitch, radius }, crossfader } = JSON.parse(lab.json())
+      return { target, yaw, pitch, radius, position: crossfader.position }
+    }
+    made.choose(side, index)
+    const { radius } = lab.camera, early = framing()
+    assert.equal(lab.camera.radius, radius, 'the picture keeps its own camera')
+    await made.finish()
+    made.frames(1)
+    assert.deepEqual(early, framing(), name)
+    made.end()
+  }
+})
+
+test('what is saved while the fader waits for a deck has the place it was moved to', async () => {
+  const made = await mixing(0), { lab, mix } = made
+  made.choose('B', station)
+  made.fader(.8)
+  assert.deepEqual([mix.position, JSON.parse(lab.json()).crossfader.position], [0, .8])
+  await made.finish()
+  made.frames()
+  assert.deepEqual([mix.position, JSON.parse(lab.json()).crossfader.position], [.8, .8])
+  made.end()
+})
+
 test('a zone that is being pointed at is prepared for both decks', async () => {
   for (const index of [station, cliff]) {
     const made = await mixing(.5), { shell, lab } = made
