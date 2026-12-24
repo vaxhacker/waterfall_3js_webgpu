@@ -82,8 +82,8 @@ export const topics = {
     ],
     rocks: [
       'Boulder: rocks you place, and water around them',
-      `boulder moving-boulder placed-rocks placed-stone reflection-rocks rock say-line
-       stone-chips stone-gl stone-letters stone-word`,
+      `boulder moving-boulder placed-rock placed-rocks placed-stone reflection-rocks rock
+       say-line stone-chips stone-gl stone-letters stone-word`,
     ],
     'rock-slide': [
       'A smooth slope the water slides down',
@@ -139,8 +139,9 @@ export const topics = {
   objects: {
     '.': [
       'Animals and things in the scene, and what you can throw',
-      `aquarium breakfast checker chosen duck frog hard-floor launch-sample life macaw
-       marine gpu/monitor objects page-color placing props scene-grip solid stone wizard-hat`,
+      `aquarium bodies breakfast checker chosen duck frog hard-floor launch-sample life
+       macaw marine gpu/monitor objects page-color placing props scene-grip solid stone
+       wizard-hat`,
     ],
     deer: ['Deer on the banks', 'chosen-deer deer herd herding hoof hush opening-view placed-deer'],
   },
@@ -234,7 +235,7 @@ export const topics = {
     '.': [
       'Keeping the frame rate',
       `auto-fit benchmark device-budget device-limits frame-pacing pace-plot performance
-       preview-pacer texture-budget timer`,
+       preview-pacer texture-budget timer widget-app`,
     ],
   },
 
@@ -242,8 +243,9 @@ export const topics = {
   sound: {
     '.': [
       'The sound engine: what starts, plays and stops',
-      `audio bar-entry divine-presets note note-output percussion pulse-clock scene-sounds
-       sequencer session-presets sound soundscape strike voice worklet-meter`,
+      `audio bar-entry divine-presets ensemble note note-output oscillator-bank percussion
+       pulse-clock scene-sounds sequencer session-presets sound soundscape strike
+       struck-tone voice worklet-meter`,
     ],
     mixer: [
       'Mixer: strips, sends and meters',
@@ -272,7 +274,7 @@ export const topics = {
     city: ['2815: the city at night', 'city'],
     didgeridoo: ['Didgeridoo', 'didgeridoo'],
     drums: ['Rivet: the drum machine', 'break drums'],
-    falls: ['Falls: the roar of the water', 'falls-app falls-plate falls-studio'],
+    falls: ['Falls: the roar of the water', 'bubbles falls-app falls-plate falls-studio tide'],
     field: ['Field recorder', 'field recording-trace'],
     fire: ['FireSound', 'fire-app fire-glass fire-history fire-sound fire-studio'],
     grains: ['Grains', 'grain grains live-grains'],
@@ -331,7 +333,7 @@ export const topics = {
   tours: {
     '.': [
       'Playing and editing tours',
-      'cue-rhythm follow-action sim/next-tour reels shoot still-time tour tours',
+      'cue-rhythm follow-action sim/next-tour reels shoot still-time timeline-app tour tours',
     ],
     'built-in': [
       'The scenes of each tour that comes with the app',
@@ -353,7 +355,8 @@ export const topics = {
     '.': [
       'The scenes that come with the app, and finding them',
       `browser cards discovery library loaded-scenes preset-notes preview random
-       random-scene scene-changes scene-finder scene-search shipped-pictures ui/studio tags`,
+       random-scene scene-changes scene-finder scene-owners scene-search shipped-pictures
+       ui/studio tags`,
     ],
     collections: [
       'The scenes themselves',
@@ -368,7 +371,7 @@ export const topics = {
     crossfader: ['A/B: two scenes at once', 'ab-slider crossfader mix sweep'],
     sharing: [
       'Files, links and gists',
-      `config file-transfer gist go-back incoming json-files link-button manual-copy
+      `checks config file-transfer gist go-back incoming json-files link-button manual-copy
        open-panel scene-sharing share shared-contents shared-document sharing`,
     ],
   },
@@ -388,7 +391,7 @@ export const topics = {
     ],
     jumps: [
       'Leading you to one control',
-      `jump-line setting-entry setting-jump setting-locations setting-place
+      `jump jump-line setting-entry setting-jump setting-locations setting-place
        setting-spotlight`,
     ],
   },
@@ -420,8 +423,9 @@ export const topics = {
     '.': [
       'Windows: opening, stacking, moving and their glass',
       `appearance desktops glass-monitor instrument-display interface lift meter-regions
-       pointers scene-monitor studio-glass studio-tabs studio-window tip title-stripes
-       video-monitor wait-pointer warm-fonts warp-theme window windows workstation-theme`,
+       pointers scene-monitor small-screen studio-glass studio-tabs studio-window tip
+       title-stripes video-monitor wait-pointer warm-fonts warp-theme window windows
+       workstation-theme`,
     ],
   },
   apps: {
@@ -493,8 +497,8 @@ export const topics = {
       'What every other folder in the layer uses',
       `common compute-passes gpu/desktop dynamics elements environment frames globals kit
        layer-clocks sim/letters long-clock looks material-files materials once pipelines
-       plain-text gpu/post reconstruction renderer gpu/scene scene-object shader-source
-       simulation stage typed vertex-layouts`,
+       plain-text gpu/post reconstruction renderer gpu/scene scene-object scene-objects
+       shader-source simulation stage state-part typed vertex-layouts`,
     ],
   },
 }

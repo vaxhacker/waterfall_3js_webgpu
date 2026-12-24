@@ -91,6 +91,7 @@ export function plan(tracked) {
 
   function relativePath(path, file) {
     const to = moves.get(file) ?? file
+    // A test bundles './src/…' from the root, wherever the test itself is.
     const bare = path.replace(/^\.\//, '')
     if (/^src\//.test(bare) && !destination(join(dirname(file), path))) {
       const target = destination(bare)
