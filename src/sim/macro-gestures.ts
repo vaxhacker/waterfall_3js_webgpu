@@ -440,9 +440,12 @@ export const gestures = {
 
   // The Water Does Impressions. The dye turns the water without the rock,
   // and the waves open or close the pattern they fall in.
-  coin: ['Change the coin', ['lunarHue', 74, 0.96], ['zoneSheetCrayonHue', 74, 0.96], ['zonePoolCrayonHue', 74, 0.96], ['zoneSprayCrayonHue', 74, 0.96]],
+  coin: ['Change the metal', ['lunarHue', 74, 0.96], ['zoneSheetCrayonHue', 74, 0.96], ['zonePoolCrayonHue', 74, 0.96], ['zoneSprayCrayonHue', 74, 0.96]],
+  heatgold: ['Heat the gold', ['zoneSheetBrightness', 1.6, 0.96], ['zonePoolBrightness', 1.6, 1.08]],
   coat: ['Change the coat', ['zoneSheetCrayonHue', 66, 0.96], ['zoneSheetCrayonLightness', 9, 1.18], ['zoneSprayCrayonHue', 66, 1.04]],
   gaps: ['Open the gaps', ['surgeSize', 0.42, 0.95], ['surgeWidth', 0.55, 1.06], ['surgeTail', 0.7, 1.12]],
+  feathers: ['Spread the feathers', ['surgeSize', 0.42, 0.95], ['surgeWidth', 0.55, 1.06], ['fallPleat', 0.3, 1.18]],
+  bank: ['Bank into the turn', ['roll', 24, 0.96], ['crestRoll', 0.42, 1.08], ['jetBulk', 0.34, 1.18]],
   thinstripes: ['Thinner stripes', ['fallGap', 24, 0.96], ['surgeWidth', -0.42, 1.12]],
   drape: ['Dye the curtain', ['zoneSheetShift', 118, 0.96], ['zoneSprayShift', 118, 0.96], ['zoneSheetCrayonLightness', 7, 1.18]],
   followspot: ['Follow spot', ['rimCone', -4.5, 0.96], ['rimSoftness', -0.18, 1.08]],
@@ -458,6 +461,7 @@ export const gestures = {
   yarn: ['Dye the wool', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08]],
   // The rock of the lake cliff is built for the width and the throw of its falls, so this leaves both alone.
   thread: ['Pull the thread', ['flow', 7.7, 0.9], ['fallWaist', 0.62, 0.96], ['fallFlare', 0.74, 1.08], ['fallThickness', 0.071, 1.18]],
+  sunround: ['Send the sun around', ['sun', 38, 0.96], ['elevation', 5, 1.08], ['exposure', 0.3, 1.18]],
   steep: ['Let it steep', ['stainTannin', 0.52, 0.94], ['stainStreaks', 0.44, 1.08]],
   creamer: ['Pour more cream', ['foamFilm', -0.46, 0.94], ['foamLace', -0.84, 1.18]],
   cup: ['Slide the cup', ['whirlX', 0.78, 0.94], ['whirlZ', -0.64, 1.18]],

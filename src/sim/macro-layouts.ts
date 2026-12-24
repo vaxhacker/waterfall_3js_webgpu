@@ -2194,7 +2194,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
 
   // The Water Does Impressions
   'The Moon Has a Leak': cast(
-    ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'glow'],
+    ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'heatgold'],
     'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
   ),
   'The River Practices Its Loops': cast(
@@ -2218,15 +2218,15 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', crosslegs: 'hall' },
   ),
   'One Wing, Folded': cast(
-    ['gaps', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'glow'],
-    'orbit', { gaps: 'choir', fan: 'surge', twist: 'hall' },
+    ['feathers', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'bank'],
+    'orbit', { feathers: 'choir', fan: 'surge', twist: 'hall' },
   ),
   'The Pool Opens One Eye': cast(
     ['eyecolor', 'lids', 'glance', 'fibers', 'lightup', 'swap', 'disc', 'liftblack'],
     'orbit', { fibers: 'surge', eyecolor: 'hall', disc: 'bubbles' },
   ),
   'Please Do Not Pull the Thread': cast(
-    ['yarn', 'thread', 'wave', 'longlight', 'falltime', 'dusk', 'horizon', 'film'],
+    ['yarn', 'thread', 'wave', 'longlight', 'sunround', 'dusk', 'horizon', 'film'],
     'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
   ),
   'Cream, No Sugar': cast(
