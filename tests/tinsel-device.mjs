@@ -274,7 +274,8 @@ async function phone(browser) {
   const t = await open(browser, { width: 390, height: 844, phone: true }), { page, studio, trees, middle, drag, rest } = t
   await page.evaluate(() => window.start(window.tinselLooks['Candy shop']))
   const shell = await page.locator('#tinsel').boundingBox()
-  assert.ok(shell.y > .15 * 844, 'the falls stay in view above the window')
+  assert.ok(shell.y > .38 * 844, 'the falls and the tree stay in view above the window')
+  assert.ok(shell.height > 430, 'the picture in its frame is all there')
   await studio.locator('tree-map').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await rest()
   const map = await studio.locator('tree-map').boundingBox()
