@@ -556,7 +556,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   fallSpeed: 'Change the fall speed of rain, hail, snow and windblown leaves.',
   flakes: 'Scale individual rain, hail or snow particles.',
   fluff: 'Soften the edges of flakes in Snow or Blizzard.',
-  lightning: 'Increase flash brightness. Set to zero to disable flashes.',
+  lightning: 'Increase flash brightness. Set to zero to disable flashes. Strike interval sets how often they come.',
   sunlight: 'Scale direct light and solar highlights.',
   firePower: 'Increase illumination cast by the fire.',
   flame: 'Raise the flame and increase convection.',
