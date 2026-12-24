@@ -2365,6 +2365,7 @@ export class Renderer {
         s.palmShade > 0 ? grove?.revision : undefined,
         iceCone?.revision,
         deer?.revision,
+        slide?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,

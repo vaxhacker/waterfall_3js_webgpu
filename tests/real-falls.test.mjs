@@ -406,6 +406,27 @@ test('a file, a link and a photo keep the clocks of a slower fall', async () => 
   }
 })
 
+test('a fall down a rock slope opens again, however slow or fast its water is', async () => {
+  const slopes = {
+    'a tall fall down a slope': { realHeight: 248, realPace: 1, slideRun: 3 },
+    'the tallest down the longest': { realHeight: 500, realPace: 1, slideRun: 8, slideSteps: 7 },
+    'faster than through the air': { realHeight: LIP, slideRun: 8, slideSteps: 1, lip: .4, slideBulge: 2, slideBeds: 0, slideGather: .5 },
+  }
+  const paces = []
+  for (const [name, slope] of Object.entries(slopes)) {
+    const s = m.validateSettings({ ...m.preset(0), ...slowly, ...slope }), sim = new m.Simulation(), rig = new m.CameraRig()
+    rig.frame(s)
+    run(sim, 10, s)
+    paces.push(sim.transit.snapshot().pace[2])
+    const text = m.sceneJSON(s, rig, sim, 0), opened = new m.Simulation()
+    for (const file of [text, await m.readShare(new URL(await m.shareURL(text, site)).hash)]) {
+      m.restoreScene(file, new m.CameraRig(), opened)
+      assert.deepEqual(opened.transit.snapshot(), sim.transit.snapshot(), name)
+    }
+  }
+  assert(paces[0] > 9 && paces[1] > 30 && paces[2] < 1, 'outside the falls through the air: ' + paces)
+})
+
 test('behind the gate a change of pace makes no flash, and the water still adds up', () => {
   const s = m.validateSettings({ ...m.preset(0), worksEnabled: true, realHeight: 60, realPace: 1, fallDirection: 1 })
   const sim = new m.Simulation(), rig = new m.CameraRig()
@@ -579,6 +600,32 @@ test('tongues as they come have a shader of their own with these numbers built i
     assert.deepEqual(surgeLook(plainSurges(changed)), surgeLook(s))
   }
   assert.equal(fallsLook({ ...s, realSurges: 0, surgeKind: 'Rolls' }), '', 'no surges, no cost')
+})
+
+test('another kind of surge comes in while an LFO, a macro or weather moves the scene', async () => {
+  for (const patch of [{ surgeKind: 'Rockets' }, { surgeWidth: 1.5 }]) {
+    const scene = setup({ realHeight: 60, realSurges: 1, routes: { mist: 1 } }), { output, rig, sim, renderer } = scene
+    let { s } = scene
+    const look = [], { falls } = renderer.p
+    renderer.p.falls = (part, rock, sheet, stain) => { look.push(sheet); return falls(part, rock, sheet, stain) }
+    renderer.warm(s, false)
+    await renderer.p.settled()
+    const frame = () => {
+      const live = m.renderSettings(s, sim)
+      assert.notEqual(live, s, 'drawn through a view of the scene')
+      renderer.render(output, rig, sim, live, 0)
+      return look.at(-1)
+    }
+    frame()
+    assert.equal(frame(), 'Surge')
+    s = { ...s, ...patch }
+    assert.equal(frame(), 'Surge', 'the tongues stay while the other shader is compiled')
+    for (let i = 0; i < 20 && renderer.growing; i++) {
+      await renderer.looks.pending
+      frame()
+    }
+    assert.equal(look.at(-1), 'Kinds')
+  }
 })
 
 test('the shader knows every kind by its place in the list', async () => {
