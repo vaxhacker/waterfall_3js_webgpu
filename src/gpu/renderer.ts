@@ -1482,7 +1482,7 @@ export class Renderer {
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
     this.iceCone?.update(s, this.terrain, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, fallTime(s))
-    const iceCone = this.iceCone?.active ? this.iceCone : undefined
+    const iceCone = shows('ice column', !!this.iceCone?.active, `${s.shadows}`) ? this.iceCone : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
     else if (this.poppies && !s.routes.poppies) {

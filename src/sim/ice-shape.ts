@@ -13,6 +13,8 @@ const smooth = (a: number, b: number, n: number) => {
   return t * t * (3 - 2 * t)
 }
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
+/** Ice begins as nothing, so no piece of it is suddenly there. */
+const begin = (q: number) => smooth(0, .1, q)
 
 /** One icicle. It hangs from its root, and its tip lies `drift` away from
  * straight below. A small bend follows the arc of the water. */
@@ -43,9 +45,10 @@ export type WaterPath = (x: number, h: number) => Spot
 const outlet = { x: -.72, brink: 6.48, z: -3.26 } as const
 const across = 17, down = 25
 
-/** A small table of the falls, so that a time lapse reads it for nothing. */
-export function waterPath(s: Settings, level = 0): WaterPath {
-  const still = Object.assign(Object.create(s) as Settings, { pulse: 0, fallFlutter: 0, laminarRipple: 0 })
+/** A small table of the falls, so that a time lapse reads it for nothing.
+ * `freeze` is what the water itself has lost, never what froze around it. */
+export function waterPath(s: Settings, level = 0, freeze = 0): WaterPath {
+  const still = Object.assign(Object.create(s) as Settings, { pulse: 0, fallFlutter: 0, laminarRipple: 0, freeze })
   const surface = designSurface(still, 0)
   const rows = Array.from({ length: down }, (_, j) => surface.station(j / (down - 1)))
   const table = Array.from({ length: across }, (_, i) => {
@@ -99,7 +102,9 @@ export const pillarCount = 38, pathRows = 13
 export function columnShell(s: Settings, path: WaterPath, age = iceAge(s)) {
   const wide = Math.abs(path(.5, .25).x - path(-.5, .25).x), around = 2 * wide + 1.5
   const drop = path(0, 0).y - path(0, 1).y, free = 1 - .74 * s.iceCone, pillars: Pillar[] = []
-  if (!(s.iceColumn > 0) || !(age > 0)) return { around, pillars }
+  // The brow on the lip comes first, and it comes slowly.
+  const brow = s.iceColumn > 0 ? smooth(.03, .2, age * s.iceColumn) : 0
+  if (!(brow > 0)) return { around, pillars, brow: 0 }
   for (let i = 0; i < pillarCount; i++) {
     const luck = (salt: number) => chance(i, salt), place = (i + .15 + .7 * luck(1)) / pillarCount
     const side = outline((place + back) % 1)
@@ -109,13 +114,15 @@ export function columnShell(s: Settings, path: WaterPath, age = iceAge(s)) {
     if (!(q > 0)) continue
     const group = rockNoise(6.3 * place, .5, 31), edge = smooth(.24, .5, Math.abs(side.x)), big = luck(3) ** 1.6
     const share = free * (.8 + .55 * group + .3 * luck(4) + .25 * edge) * (.12 + .88 * q ** .7) * mix(.8, 1.2, clamp(s.icicles / 3))
+    // The last ones have little of the winter left, so they take their time.
+    const come = begin(q / 2)
     pillars.push({
-      at: place * around, reach: Math.min(1.04, share) * drop,
+      at: place * around, reach: Math.min(1.04, share) * drop * come,
       half: (.13 + .2 * big) * (.45 + .55 * Math.sqrt(q)) * s.iceRidge ** .5,
-      out: (.1 + .2 * big) * (.3 + .7 * Math.sqrt(q)) * s.iceRidge,
+      out: (.1 + .2 * big) * (.3 + .7 * Math.sqrt(q)) * s.iceRidge * come,
     })
   }
-  return { around, pillars }
+  return { around, pillars, brow }
 }
 
 /** The mean falls as rows for the shader: left xz and right xz, then the depth
@@ -138,11 +145,11 @@ export function columnIcicles(s: Settings, path: WaterPath, age = iceAge(s), det
     const right = i % 2, turn = (right ? front : 1) + (luck(1) - .62) * .2, { x, front: ahead, facing } = outline((turn + 1) % 1)
     const birth = .03 + .35 * luck(2), q = clamp((age * s.iceColumn - birth) / (.97 - birth))
     if (!(q > 0)) continue
-    const reach = (.03 + .3 * luck(5) ** 2) * (.2 + .8 * q ** .8), from = path(x, 0), to = path(x, reach)
+    const reach = (.03 + .3 * luck(5) ** 2) * (.2 + .8 * q ** .8) * begin(q), from = path(x, 0), to = path(x, reach)
     const off = .1 + .16 * luck(9), nx = Math.cos(facing), nz = Math.sin(facing)
     icicles.push({
       x: from.x + off * nx, y: from.y + .06 * luck(7) - .03, z: from.z + .5 * off * nz - .08,
-      length: reach * drop * mix(.72, 1.28, clamp(s.icicles / 5)), radius: (.01 + .024 * luck(6) ** 1.5) * (.35 + .65 * Math.sqrt(q)) * s.iceRidge,
+      length: reach * drop * mix(.72, 1.28, clamp(s.icicles / 5)), radius: (.01 + .024 * luck(6) ** 1.5) * (.35 + .65 * Math.sqrt(q)) * begin(q) * s.iceRidge,
       drift: [to.x - from.x + .05 * nx, (to.z - from.z) * .7 + .2 * Math.max(0, ahead)],
       bend: .6, flat: 1.1, turn: facing + Math.PI / 2, seed: 1 + 97 * luck(8), thin: .2, growth: q,
     })
@@ -165,7 +172,9 @@ export function seepIcicles(s: Settings, face: RockFace, path: WaterPath, level 
     if (Math.abs(x - middle) < clear) continue
     // The wettest beds: long stretches with a few dry ones between.
     const wet = rockNoise(.95 * x, 3.5, 71)
-    if (wet < .62 - .34 * s.iceSeeps || luck(1) > .82) continue
+    // Where a bed only just became wet, its icicles are still short.
+    const seeping = begin((wet - .62 + .34 * s.iceSeeps) * 1.5)
+    if (!(seeping > 0) || luck(1) > .82) continue
     let best = 0, root: Spot | undefined
     for (let d = -6.6; d < -.6; d += step) {
       const y = face(x, d), under = face(x, d + 2 * step)
@@ -183,10 +192,10 @@ export function seepIcicles(s: Settings, face: RockFace, path: WaterPath, level 
     if (!(q > 0)) continue
     const thick = luck(3) < .28, below = root.y - level
     if (!thick && luck(15) > detail) continue
-    const length = Math.min(below, (thick ? .75 + .9 * wet : .2 + .8 * luck(4) * wet) * Math.min(1.9, best + .75)) * (.15 + .85 * q)
+    const length = Math.min(below, (thick ? .75 + .9 * wet : .2 + .8 * luck(4) * wet) * Math.min(1.9, best + .75)) * (.15 + .85 * q) * begin(q) * seeping
     icicles.push({
       x: root.x + .04 * (luck(5) - .5), y: root.y + .02, z: root.z - .1 + .05 * luck(6), length,
-      radius: (thick ? .032 + .04 * luck(7) : .01 + .022 * luck(7)) * (.4 + .6 * Math.sqrt(q)) * s.iceRidge,
+      radius: (thick ? .032 + .04 * luck(7) : .01 + .022 * luck(7)) * (.4 + .6 * Math.sqrt(q)) * Math.sqrt(begin(q) * seeping) * s.iceRidge,
       drift: [.03 * (luck(8) - .5), -.02], bend: 1, flat: thick ? 1.35 : 1.05, turn: Math.PI, seed: 1 + 97 * luck(9),
       thin: thick ? 0 : .2, growth: q,
     })
@@ -251,7 +260,7 @@ export function frozenGround(s: Settings, path: WaterPath, age = iceAge(s)): Fro
     x, z, along: [dx / long, dz / long], half: .42 * long, height, radius,
     // Rock icicles alone leave the pool as it is.
     cover: poolCover(s, age), lead,
-    hole: { x: x + .22 * radius, z: z + 1.05 * radius, radius: height > .3 ? .13 + .38 * lead : 0 },
+    hole: { x: x + .22 * radius, z: z + 1.05 * radius, radius: (.13 + .38 * lead) * smooth(.3, .6, height) },
     crater: 1 - .75 * smooth(.6, 1, age),
   }
 }

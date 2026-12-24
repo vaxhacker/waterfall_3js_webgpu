@@ -6,9 +6,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/sim/ice-cone'
       export * from './src/sim/ice-shape'
-      export { icicleIndices, packIcicles, shellIndices } from './src/gpu/ice-cone'
+      export { IceConeDraw, icicleIndices, packIcicles, shellIndices } from './src/gpu/ice-cone'
+      export { morph, pairedMorph } from './src/sim/slides'
       export { applyAir, iceThickness } from './src/sim/environment'
-      export { controls, defaults, draftFrame, copySettings } from './src/sim/settings'
+      export { controls, defaults, draftFrame, copySettings, keepBlend } from './src/sim/settings'
       export { liveSettings } from './src/sim/modulation'`,
     resolveDir: process.cwd(),
   },
@@ -17,6 +18,31 @@ const { outputFiles } = await build({
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const cold = { ...m.defaults, freeze: 40, airTemp: -10, frost: 80, iceGlaze: .9, sideJets: 0, iceColumn: 1, iceCone: .8, iceSeeps: .7 }
 const path = m.waterPath(cold, 0)
+/** The ice as the graphics card gets it. */
+globalThis.GPUBufferUsage ??= { UNIFORM: 1, COPY_DST: 2, VERTEX: 4, INDEX: 8 }
+function drawn() {
+  const now = { frame: [], icicles: [], built: 0 }
+  const device = {
+    createBuffer: ({ label }) => ({ label, destroy() {} }),
+    createBindGroup: () => ({}),
+    queue: { writeBuffer({ label }, _, data) {
+      if (label === 'Ice') now.frame = [...data]
+      if (label === 'Icicles') { now.icicles = [...data]; now.built++ }
+    } },
+  }
+  const ice = new m.IceConeDraw(device, {})
+  const pass = { setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, setIndexBuffer() {}, drawIndexed: (_, many) => { now.shown = many ?? now.shown } }
+  now.show = (s, time = 0) => {
+    ice.update(m.liveSettings(s, { time, signalTime: time }), {}, 0, 1, 1)
+    now.shown = 0
+    ice.draw(pass, () => 1, () => 2, () => 3)
+    return now
+  }
+  /** Center and depth of the falls at the foot, and what has not melted. */
+  now.foot = () => now.frame.slice(32 + 12 * 8, 32 + 12 * 8 + 5)
+  now.left = () => now.frame[28]
+  return now
+}
 // A wall with two ledges, as Terrain keeps it: the highest stone at a depth of z - y.
 const wall = (x, d) => {
   for (let y = 6; y > -2; y -= .02) if (d + y < (y > 3 ? -3.3 : y > 1.6 ? -2.9 : -2.3) + .05 * Math.sin(3 * x)) return y
@@ -118,6 +144,108 @@ test('a saved scene gives the same ice every time', () => {
   assert.deepEqual(m.packIcicles(ice(.7)), m.packIcicles([
     ...m.columnIcicles(again, m.waterPath(again, 0), .7), ...m.seepIcicles(again, wall, m.waterPath(again, 0), 0, .7)]))
   assert.ok(ice(1).every((i) => Object.values(i).flat().every(Number.isFinite)))
+})
+
+test('the ice stands where its water falls, whichever way the winter came', () => {
+  for (const wide of [{ lip: 1.2, reach: 1.6, flow: 9 }, { lip: 1.7, reach: 1.1, flow: 14 }]) {
+    const far = { ...cold, ...wide }, fresh = drawn().show({ ...far, freeze: 90 }), slid = drawn()
+    for (let freeze = 0; freeze <= 90; freeze += 5) slid.show({ ...far, freeze })
+    assert.deepEqual(slid.frame, fresh.frame)
+    assert.deepEqual(slid.icicles, fresh.icicles)
+    const water = m.applyAir(m.draftFrame({ ...far, freeze: 90 }), 0), path = m.waterPath(water, 0, water.freeze)
+    const [left, , right, , middle] = fresh.foot()
+    for (const [is, was] of [[left, path(-.5, 1).x], [right, path(.5, 1).x], [middle, path(0, 1).z]]) assert.ok(Math.abs(is - was) < .02, `${is} ${was}`)
+  }
+  // A cone alone leaves the falls to freeze, and they land closer to the rock.
+  const alone = { ...cold, iceColumn: 0, reach: 1.6, freeze: 80 }
+  assert.ok(Math.abs(drawn().show(alone).foot()[4] - m.waterPath(alone, 0, 80)(0, 1).z) < .03)
+})
+
+test('ice comes back after it was switched off', () => {
+  const now = drawn(), all = now.show(cold).shown
+  assert.ok(all > 20)
+  assert.equal(now.show({ ...cold, iceColumn: 0, iceCone: 0, iceSeeps: 0 }).shown, 0)
+  assert.equal(now.show(cold).shown, all)
+})
+
+test('nothing pops in: every piece of ice begins as nothing', () => {
+  const bulk = (list) => new Map(list.map((i) => [`${i.seed} ${i.turn}`, i.length * i.radius]))
+  const compare = (steps, make, name, most = .004) => {
+    let last = make(0)
+    for (let i = 1; i <= steps; i++) {
+      const now = make(i / steps)
+      for (const [k, is] of now) {
+        assert.ok(last.has(k) || is < .0005, `${name} ${i / steps}: ${k} was there at once, ${is}`)
+        assert.ok(is - (last.get(k) ?? 0) < most, `${name} ${i / steps}: ${k} grew by ${is - (last.get(k) ?? 0)}`)
+      }
+      last = now
+    }
+  }
+  compare(400, (age) => bulk(ice(age)), 'age')
+  compare(200, (iceSeeps) => bulk(m.seepIcicles({ ...cold, iceSeeps }, wall, path, 0, .9)), 'rock icicles')
+  const pillars = (age) => new Map(m.columnShell(cold, path, age).pillars.map((p) => [p.at, p.reach * p.out]))
+  compare(400, pillars, 'pillars', .02)
+  let brow = 0
+  for (let age = 0; age <= 1; age += .0025) {
+    const next = m.columnShell(cold, path, age).brow
+    assert.ok(next >= brow && next - brow < .03)
+    brow = next
+  }
+  assert.equal(brow, 1)
+})
+
+test('in a morph ice is built once, and melts before its water leaves it', () => {
+  const winter = { ...cold, freeze: 88, lip: 1.7 }, spring = { ...m.defaults, lip: .4, flow: 4, reach: 2 }
+  const own = drawn().show(winter).foot(), steps = 60
+  for (const stagger of [false, true]) {
+    const out = drawn(), into = drawn(), other = drawn(), pair = m.pairedMorph(winter, spring), back = m.pairedMorph(spring, winter)
+    let water = m.liveSettings(winter, { time: 0, signalTime: 0 }).freeze
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, blend = m.morph(winter, spring, t, stagger, .36)
+      if (t === 1) break
+      out.show(blend)
+      other.show(pair.at(t, stagger, .36)[0])
+      into.show(back.at(t, stagger, .36)[1])
+      const live = m.liveSettings(blend, { time: 0, signalTime: 0 }), moved = Math.abs(blend.lip - winter.lip) / (winter.lip - spring.lip)
+      for (const now of [out, other]) if (now.left() > 0) {
+        assert.deepEqual(now.foot(), own, 'the ice stays where it grew')
+        assert.ok(moved < .2, `ice beside the falls at ${t}`)
+      }
+      const near = Math.abs(back.at(t, stagger, .36)[1].lip - winter.lip) / (winter.lip - spring.lip)
+      if (near > .2) assert.equal(into.shown, 0, `ice before its falls at ${t}`)
+      assert.ok(Math.abs(live.freeze - water) < 6, 'the water never freezes on the way')
+      water = live.freeze
+    }
+    assert.equal(out.left(), 0)
+    assert.ok(out.built === 1 && other.built === 1 && into.built <= 2, [out.built, other.built, into.built].join())
+    assert.ok(into.show(winter).shown > 20)
+  }
+  // Two scenes with the same falls and the same ice keep it all the way.
+  const dusk = { ...winter, sunlight: 2, exposure: .7 }, same = drawn()
+  for (let i = 0; i < 20; i++) assert.equal(same.show(m.morph(winter, dusk, i / 20, false)).left(), 1)
+  assert.equal(same.built, 1)
+  // A blend that is kept grows its own.
+  const kept = m.keepBlend(m.morph(winter, spring, .5, false))
+  assert.equal(drawn().show(kept).left(), 1)
+})
+
+test('lava and liquid metal keep all ice away', () => {
+  for (const liquid of ['Magma', 'Liquid metal']) {
+    const hot = { ...cold, freeze: 90, liquid }, now = drawn().show(hot)
+    assert.ok(m.iceBlocked(hot) && !m.hasIceCone(hot) && !now.shown)
+    const plain = { ...hot, iceColumn: 0, iceCone: 0, iceSeeps: 0 }, live = (s) => m.liveSettings(s, { time: 2, signalTime: 2 })
+    assert.equal(live(hot).freeze, live(plain).freeze)
+    assert.equal(live(hot).ripple, live(plain).ripple)
+    assert.equal(m.iceShelter(live(hot)), 0)
+    // It melts away as they are mixed in.
+    let last = 2
+    for (const liquidMix of [0, 5, 10, 15, 20, 25]) {
+      const age = m.iceShown(live({ ...cold, liquidB: liquid, liquidMix })).freeze / 100
+      if (liquidMix < 25) assert.ok(age < last)
+      last = age
+    }
+  }
+  assert.equal(m.iceBlocked(cold), undefined)
 })
 
 test('low quality leaves small icicles out and moves none', () => {

@@ -83,7 +83,7 @@ import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
 import { carryWorks } from './headworks'
-import { carryIce, iceCone } from './ice-cone'
+import { carryIce, iceCone, settleIce } from './ice-cone'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1321,6 +1321,7 @@ export function authoredSettings(s: Settings): Settings {
 /** A blend that is kept is a scene of its own from now on. */
 export function keepBlend(s: Settings) {
   authored.delete(s)
+  settleIce(s)
   return s
 }
 
