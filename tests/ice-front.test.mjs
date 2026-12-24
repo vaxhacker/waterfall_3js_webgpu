@@ -16,6 +16,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text', '.bin': 'binary' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+globalThis.GPUBufferUsage ??= { COPY_DST: 8, INDEX: 16, UNIFORM: 64 }
 const cold = { ...m.defaults, frontHeight: 260 }
 const front = [0, .4, .92], wide = m.frontRoom.columns
 const column = (shape, i) => shape.columns.subarray(8 * i, 8 * i + 8)
@@ -53,10 +54,16 @@ test('the wall runs from horizon to horizon without a gap', () => {
       let before = -Infinity
       const bearing = (i) => {
         const [x, z] = column(shape, i), ahead = -(z * Math.cos(turn) - x * Math.sin(turn))
-        assert.ok(ahead > .5 * s.frontDistance, `${ahead} m`)
+        assert.ok(ahead > .4 * s.frontDistance, `${ahead} m`)
         return Math.atan((x * Math.cos(turn) + z * Math.sin(turn)) / ahead) * 180 / Math.PI
       }
-      assert.ok(bearing(0) < -70 && bearing(count - 1) > 70, `${bearing(0)} to ${bearing(count - 1)}`)
+      assert.ok(bearing(0) < -60 && bearing(count - 1) > 60, `${bearing(0)} to ${bearing(count - 1)}`)
+      // It looks lower and lower to both sides, and is lost in the air where it stops.
+      const high = (i) => column(shape, i)[5] / Math.hypot(column(shape, i)[0], column(shape, i)[1]), half = count >> 1
+      for (const [end, side] of [[0, -1], [count - 1, 1]]) {
+        const edge = half + side * Math.round(count * .33)
+        assert.ok(high(edge) < .55 * high(half) && high(end) < .05 * high(half), `${high(half)} ${high(edge)} ${high(end)}`)
+      }
       for (let i = 0; i < count; i++) {
         const [, , nx, nz, along, edge] = column(shape, i)
         assert.ok(along > before)
@@ -89,6 +96,16 @@ test('more falls join the ones that are there, and one grows out of nothing', ()
   assert.equal(m.iceFrontShape({ ...cold, frontFlow: 0 }, front, wide).fallCount, 0)
 })
 
+test('the shader finds the column behind a place the way the wall was laid out', async () => {
+  const code = await readFile('src/gpu/ice-front.wgsl', 'utf8'), shape = m.iceFrontShape(cold, front, wide), lead = m.frontLead(cold)
+  assert.match(code, /bend=1\.\+\.9\*\(pow\(\(x-lead\)\*\(x-lead\)\+\.16,\.4\)-pow\(lead\*lead\+\.16,\.4\)\)/)
+  assert.equal(Number(/atan\(x\/bend\)\/([\d.]+)\+/.exec(code)[1]), m.frontReach)
+  for (const i of [3, 200, 480, 700, 950]) {
+    const x = column(shape, i)[0] / cold.frontDistance
+    assert.ok(Math.abs((Math.atan(x / m.frontBend(x, lead)) / m.frontReach + 1) / 2 * (wide - 1) - i) < .01)
+  }
+})
+
 test('capes throw long shadows when the sun is low, and none reaches the edge at noon', () => {
   const lit = (sun) => {
     const shape = m.iceFrontShape(cold, sun, wide)
@@ -107,15 +124,17 @@ test('the shader has room for all of it and falls with gravity', async () => {
   for (const key of ['columns', 'falls', 'bergs']) assert.equal(room[key] * 4, m.frontRoom[key] * m.frontStride[key], key)
   assert.match(/fn frontFlight[\s\S]*?\n}/.exec(code)[0], /g\.physics\.x/)
   const head = /struct IceFront \{([\s\S]*?)columns:/.exec(code)[1].match(/:vec4f,/g).length
-  let size
-  const device = { createBuffer: (spec) => (size ??= spec.size, { destroy() {} }), createBindGroup: () => ({}), queue: {} }
-  new m.IceFrontDraw(globalThis.GPUBufferUsage ? device : (globalThis.GPUBufferUsage = { COPY_DST: 8, INDEX: 16, UNIFORM: 64 }, device), {})
+  let size = 0
+  const createBuffer = (spec) => {
+    size = spec.size
+    return { destroy() {} }
+  }
+  new m.IceFrontDraw({ createBuffer, createBindGroup: () => ({}), queue: {} }, {})
   assert.equal(size, 16 * (head + room.columns + room.falls + room.bergs))
   assert.ok(size <= 65536)
 })
 
 test('off costs nothing, and a still sun writes only the clock', () => {
-  globalThis.GPUBufferUsage ??= { COPY_DST: 8, INDEX: 16, UNIFORM: 64 }
   const wrote = []
   const device = {
     createBuffer: ({ label }) => ({ label, destroy() {} }), createBindGroup: () => ({}),

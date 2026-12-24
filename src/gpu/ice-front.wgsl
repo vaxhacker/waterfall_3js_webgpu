@@ -7,7 +7,7 @@ struct IceFront {
   look:vec4f, // broken ice, mist, meltwater, seconds in rounds of 2048
   turn:vec4f, // cosine and sine of the bearing, slow seconds in rounds of 51200, air
   mesh:vec4f, // rows up the wall, rows of the land on top, rows down a fall, seed
-  shore:vec4f, // where the sea begins: its middle in z, radius, growth of its rings
+  shore:vec4f, // where the sea begins: its middle in z, radius, growth of its rings; nearest cape
   columns:array<vec4f,1920>, // place xz, facing xz; along, edge, shadow, gully and spray
   falls:array<vec4f,320>, // column, top, half width, seed; share, speed at the edge, ledge, age
   bergs:array<vec4f,48>, // place xz, size, seed
@@ -42,15 +42,16 @@ fn frontNoise(p:vec2f)->f32{
 fn frontSeen(length:f32,sample:f32)->f32{return 1.-smoothstep(.2,.45,sample/length);}
 
 // Depth runs out at 160 m and this goes on for miles. Everything beyond 100 m
-// is pressed into the rest, in its right order.
-fn frontClip(p:vec3f)->vec4f{
+// is pressed into the rest, in its right order. So little is left there that
+// water needs a share of its distance to stand in front of its wall.
+fn frontClip(p:vec3f,nearer:f32)->vec4f{
   var q=g.vp*vec4f(scenePoint(p),1.);
   let w=vec3f(g.vp[0].w,g.vp[1].w,g.vp[2].w);
   let z=vec3f(g.vp[0].z,g.vp[1].z,g.vp[2].z);
   let a=dot(z,w)/dot(w,w);
   let b=g.vp[3].z-a*g.vp[3].w;
   if(q.w>100.){
-    let far=q.w-100.;
+    let far=(q.w-100.)*(1.-nearer);
     q.z=(a+b/(100.+55.*far/(far+900.)))*q.w;
   }
   return q;
@@ -124,7 +125,7 @@ fn frontPoint(i:i32,j:i32)->vec3f{
   let c=frontColumnAt(i);
   let back=select(0.,front.size.x*.05*(pow(1.55,f32(j-rows))-1.),j>rows);
   let shape=frontOut(c,min(p.y,c.edge));
-  return FrontIce(frontClip(p),p,normalize(cross(across,up)+vec3f(0.,1e-6,0.)),vec4f(c.along,p.y,shape.y,c.shade),vec4f(c.gully,back,c.edge,c.spray));
+  return FrontIce(frontClip(p,0.),p,normalize(cross(across,up)+vec3f(0.,1e-6,0.)),vec4f(c.along,p.y,shape.y,c.shade),vec4f(c.gully,back,c.edge,c.spray));
 }
 
 // Light and air --------------------------------------------------------------
@@ -136,7 +137,7 @@ fn frontAir(p:vec3f,color:vec3f)->vec3f{
   let flat=length(v.xz);
   let away=flat/front.size.y;
   let low=exp(-max(0.,p.y)/(.55*front.size.x));
-  let amount=1.-exp(-front.turn.w*(.62*max(0.,away-.12)+.16*away*away)*(.62+.6*low));
+  let amount=1.-exp(-front.turn.w*(.46*max(0.,away-.35)+.006*away*away)*(.7+.5*low));
   return mix(color,frontSky(v),amount);
 }
 fn frontSky(v:vec3f)->vec3f{
@@ -234,13 +235,16 @@ const SEA_SECTORS=96u;
   let a=2.*PI*f32((cell%SEA_SECTORS+corner.x)%SEA_SECTORS)/f32(SEA_SECTORS);
   let r=front.shore.y*pow(front.shore.z,ring);
   let p=vec3f(r*sin(a),front.size.w,r*cos(a)+front.shore.x);
-  return FrontSea(frontClip(p),p);
+  return FrontSea(frontClip(p,0.),p);
 }
 // Where a place lies: x is the column of the wall behind it, y how far in front
-// of the wall it is, in metres.
+// of the wall it is, in metres. The line is the one of frontBend().
 fn frontBefore(p:vec2f)->vec2f{
   let q=vec2f(p.x*front.turn.x+p.y*front.turn.y,p.y*front.turn.x-p.x*front.turn.y);
-  let at=(atan(q.x/front.size.y)/1.497+1.)*.5*(front.size.z-1.);
+  let lead=front.shore.w;
+  let x=q.x/front.size.y;
+  let bend=1.+.9*(pow((x-lead)*(x-lead)+.16,.4)-pow(lead*lead+.16,.4));
+  let at=(atan(x/bend)/1.17+1.)*.5*(front.size.z-1.);
   let k=clamp(at,0.,front.size.z-1.001);
   let place=mix(front.columns[2*i32(k)].xy,front.columns[2*i32(k)+2].xy,fract(k));
   return vec2f(k,q.y-(place.y*front.turn.x-place.x*front.turn.y));
@@ -361,7 +365,7 @@ const BERG_ROWS=7u;
   let bob=.03*berg.z*sin(front.look.w*.71+berg.w);
   let y=front.size.w-.12*berg.z+min(1.,u*1.25)*top*berg.z*(.6+.6*hash(berg.w+9.))+bob;
   let p=vec3f(berg.x+turned.x,y,berg.y+turned.y);
-  return FrontBerg(frontClip(p),p,vec4f(berg.zw,frontColumn(frontBefore(berg.xy).x).shade,0.),u);
+  return FrontBerg(frontClip(p,.004),p,vec4f(berg.zw,frontColumn(frontBefore(berg.xy).x).shade,0.),u);
 }
 @fragment fn frontBergFS(v:FrontBerg)->ZonePixel{
   if(g.detail.z>0.&&v.p.y<poolStage()){discard;}
@@ -431,7 +435,7 @@ fn frontFlight(drop:f32)->vec2f{
   let turned=mix(.4,1.,abs(dot(across,vec2f(c.facing.y,-c.facing.x))));
   let q=p0+vec3f(across.x,0.,across.y)*side*max(least,wide*turned)*1.25;
   let n=normalize(vec3f(c.facing.x,.25,c.facing.y)+.75*side*vec3f(across.x,0.,across.y));
-  return FrontFall(frontClip(q),q,vec4f(side*1.25,drop,flight.x,u),vec4f(a.w,b.x,half,whole),
+  return FrontFall(frontClip(q,.04),q,vec4f(side*1.25,drop,flight.x,u),vec4f(a.w,b.x,half,whole),
     vec4f(scale,sat(half/wide),c.shade,flight.y),n);
 }
 @fragment fn frontFallFS(v:FrontFall)->ZonePixel{
@@ -485,7 +489,7 @@ const MIST_ROWS=7u;
   let tall=h*(.16+.3*front.look.y)*(.55+.45*min(1.5,c.spray))*(1.-.3*layer);
   let out=h*(.24+.22*layer+.1*u);
   let p=vec3f(c.at.x+c.facing.x*out,front.size.w+u*tall,c.at.y+c.facing.y*out);
-  return FrontMist(frontClip(p),p,vec4f(c.along,u,c.spray,layer));
+  return FrontMist(frontClip(p,.05),p,vec4f(c.along,u,c.spray,layer));
 }
 @fragment fn frontMistFS(v:FrontMist)->ZonePixel{
   if(g.detail.z>0.&&v.p.y<poolStage()){discard;}

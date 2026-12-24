@@ -42,8 +42,17 @@ export const frontRoom = { columns: 960, falls: 160, bergs: 48 } as const
 export const frontStride = { columns: 8, falls: 8, bergs: 4 } as const
 /** Where the sea lies. The pool is at 0. */
 export const seaLevel = -0.4
-/** How far to each side the wall is built, seen from the falls. */
-const reach = 1.497
+/** How far to each side the wall is built, as an angle seen from the falls. It
+ * is sixty distances away by then, and the air has taken it. */
+export const frontReach = 1.17
+/** The line of the wall from above, in distances: how far back it lies at `x` to
+ * the side. A straight wall would look equally high all along. This one leans
+ * back more and more, so it sinks into the horizon and still never ends.
+ * ice-front.wgsl has the same line. */
+export const frontBend = (x: number, lead: number) => 1 + 0.9 * (((x - lead) ** 2 + 0.16) ** 0.4 - (lead * lead + 0.16) ** 0.4)
+/** Its nearest cape stands a little to one side. */
+export const frontLead = (s: Settings) => 0.7 * (rockNoise(3, 71.5, frontSeed(s)) - 0.5)
+const frontSeed = (s: Settings) => Math.round(s.terrainSeed) % 997 + 23
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
@@ -66,32 +75,40 @@ export interface IceFrontShape {
   bergCount: number
 }
 
-/** The line of the wall seen from above, `t` in distances along it. Capes stand
- * out toward the falls and hide what lies behind them. */
-function plan(seed: number) {
-  const mean = 0.21
-  return (t: number, spacing: number) => {
-    const wide = rockNoise(0.62 * t + 40, 3.5, seed), near = rockNoise(1.55 * t + 90, 9.5, seed)
-    const bays = 0.32 * (0.35 * wide + 0.65 * ridge(wide)) +
-      0.17 * (0.5 * near + 0.5 * ridge(near)) * resolved(0.65, spacing) +
-      0.05 * rockNoise(5.3 * t + 20, 5.5, seed) * resolved(0.19, spacing)
-    // Far out the whole front bends away from us, as on the curve of a planet.
-    return -(1.02 + 0.17 * (Math.sqrt(1 + t * t) - 1) - (bays - mean) * mix(1, 1.6, clamp(Math.abs(t) / 2)))
+/** How far capes stand out from the line, `x` in distances along it. They hide
+ * what lies behind them, and are larger where they are farther away. */
+function capes(seed: number) {
+  return (x: number, spacing: number) => {
+    const wide = rockNoise(0.62 * x + 40, 3.5, seed), near = rockNoise(1.55 * x + 90, 9.5, seed)
+    return 0.36 * (0.35 * wide + 0.65 * ridge(wide)) * resolved(1.6, spacing) - 0.12 +
+      0.19 * (0.5 * near + 0.5 * ridge(near)) * resolved(0.65, spacing) - 0.07 +
+      0.05 * rockNoise(5.3 * x + 20, 5.5, seed) * resolved(0.19, spacing) +
+      1.3 * (rockNoise(0.21 * x + 70, 13.5, seed) - 0.5) * smooth(0.8, 4, Math.abs(x)) * resolved(4.8, spacing)
   }
 }
 
 /** Everything the shader needs to stand the wall up. It only changes with the
  * settings and with the sun, whose shadows run along the wall for miles. */
 export function iceFrontShape(s: Settings, sun: readonly [number, number, number], count: number): IceFrontShape {
-  const seed = Math.round(s.terrainSeed) % 997 + 23, H = s.frontHeight, D = s.frontDistance, jag = s.frontJagged
-  const line = plan(seed), turn = s.horizonTurn * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn)
-  const pace = 2 * reach / (count - 1), angle = (i: number) => -reach + pace * i
+  const seed = frontSeed(s), lead = frontLead(s), H = s.frontHeight, D = s.frontDistance, jag = s.frontJagged
+  const out = capes(seed), turn = s.horizonTurn * Math.PI / 180, cos = Math.cos(turn), sin = Math.sin(turn)
+  // Columns lie evenly in the picture: the same angle from one to the next.
+  const pace = 2 * frontReach / (count - 1), angle = (i: number) => -frontReach + pace * i
   const X = new Float64Array(count), Z = new Float64Array(count), along = new Float64Array(count), rim = new Float64Array(count)
-  const spacing = (i: number) => pace / Math.cos(angle(i)) ** 2
   for (let i = 0; i < count; i++) {
     const t = Math.tan(angle(i))
-    X[i] = D * t
-    Z[i] = D * line(t, spacing(i))
+    // Where the line crosses this ray.
+    let low = 0, high = 400
+    for (let k = 0; k < 40; k++) {
+      const x = (low + high) / 2 * Math.sign(t)
+      if (Math.abs(x) < Math.abs(t) * frontBend(x, lead)) low = Math.abs(x)
+      else high = Math.abs(x)
+    }
+    X[i] = low * Math.sign(t)
+  }
+  for (let i = 0; i < count; i++) Z[i] = -D * (frontBend(X[i]!, lead) - out(X[i]!, (X[Math.min(count - 1, i + 1)]! - X[Math.max(0, i - 1)]!) / 2))
+  for (let i = 0; i < count; i++) {
+    X[i]! *= D
     if (i) along[i] = along[i - 1]! + Math.hypot(X[i]! - X[i - 1]!, Z[i]! - Z[i - 1]!)
   }
   const middle = along[count >> 1]!
@@ -100,7 +117,7 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
   const step = (i: number) => (along[Math.min(count - 1, i + 1)]! - along[Math.max(0, i - 1)]!) / 2
   for (let i = 0; i < count; i++) {
     const q = along[i]! / H, cell = step(i) / H
-    const wide = rockNoise(0.55 * Math.tan(angle(i)) + 13, 21.5, seed)
+    const wide = rockNoise(0.55 * X[i]! / D + 13, 21.5, seed)
     // Towers and gaps along the edge, no two alike.
     const teeth = 0.17 * (rockNoise(0.9 * q + 7, 31.5, seed) - 0.5) * resolved(1.1, cell) +
       0.15 * (ridge(rockNoise(3.1 * q + 3, 41.5, seed)) - 0.4) * resolved(0.32, cell) +
@@ -113,8 +130,8 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
   const share = new Float64Array(count)
   let sum = 0
   for (let i = 0; i < count; i++) {
-    const group = rockNoise(3.7 * angle(i) + 60, 61.5, seed), dense = Math.min(3.2, spacing(i) / pace)
-    sum += (0.05 + smooth(0.38, 0.8, group)) * mix(1, dense, 0.4)
+    const group = rockNoise(3.7 * angle(i) + 60, 61.5, seed), dense = Math.min(8, step(i) / (pace * D))
+    sum += (0.05 + smooth(0.38, 0.8, group)) * mix(1, dense, 0.5)
     share[i] = sum
   }
   const place = (at: number) => {
@@ -134,9 +151,9 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
   const notches: { at: number; half: number; deep: number }[] = []
   for (let k = 0; k < fallCount; k++) {
     const born = clamp(number - k), at = place((chance(0, 9) + (k + 1) * 0.6180339887) % 1), i = Math.floor(at), f = at - i
-    const size = chance(k, 1) ** 2.4, water = Math.sqrt(s.frontFlow)
+    const size = chance(k, 1) ** 3.2, water = Math.sqrt(s.frontFlow)
     // Half the width in metres. A few are great rivers, most are threads.
-    const half = H * (0.0055 + 0.062 * size) * mix(0.55, 1, Math.min(1, water)) * water * born
+    const half = H * (0.0045 + 0.052 * size) * mix(0.55, 1, Math.min(1, water)) * water * born
     const edge = mix(rim[i]!, rim[i + 1]!, f), here = mix(along[i]!, along[i + 1]!, f)
     // Some spring out of a tunnel in the ice, well below the edge.
     const tunnel = size < 0.35 && chance(k, 2) < 0.2 ? 0.42 + 0.38 * chance(k, 3) : 1
@@ -170,7 +187,7 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
   const flat = Math.hypot(sun[0], sun[2]) || 1, rise = sun[1] / flat
   // The way to the sun, in the frame of the wall.
   const sx = (sun[0] * cos + sun[2] * sin) / flat, sz = (sun[2] * cos - sun[0] * sin) / flat
-  const spot = (x: number) => clamp((Math.atan(x / D) + reach) / pace, 0, count - 1.001)
+  const spot = (x: number) => clamp((Math.atan(x / D / frontBend(x / D, lead)) + frontReach) / pace, 0, count - 1.001)
   for (let i = 0; i < count; i++) {
     const a = Math.max(0, i - 1), b = Math.min(count - 1, i + 1), dx = X[b]! - X[a]!, dz = Z[b]! - Z[a]!, n = Math.hypot(dx, dz)
     const nx = -dz / n, nz = dx / n
@@ -179,7 +196,7 @@ export function iceFrontShape(s: Settings, sun: readonly [number, number, number
     if (sun[1] > 0) for (let k = 0, d = 0.16 * H; k < 44 && shade < 1e4; k++, d *= 1.16) {
       const x = X[i]! + nx * 0.14 * H + sx * d, z = Z[i]! + nz * 0.14 * H + sz * d, at = spot(x), j = Math.floor(at), f = at - j
       const top = mix(rim[j]!, rim[j + 1]!, f), over = top - d * rise
-      if (over <= shade || Math.abs(x) > 13 * D) continue
+      if (over <= shade || Math.abs(x) > 58 * D) continue
       const into = mix(Z[j]!, Z[j + 1]!, f) - z
       if (into > 0) shade = Math.max(shade, over * smooth(0, 0.05 * H, into))
     }

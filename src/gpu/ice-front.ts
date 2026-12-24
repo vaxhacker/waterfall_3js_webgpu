@@ -3,7 +3,7 @@
  * shape comes from src/sim/ice-front.ts, everything finer is made in the
  * shader. The buffers exist only while a scene has the wall.
  */
-import { frontRoom, frontStride, hasIceFront, iceFrontShape, seaLevel } from '../sim/ice-front'
+import { frontLead, frontRoom, frontStride, hasIceFront, iceFrontShape, seaLevel } from '../sim/ice-front'
 import type { Settings } from '../sim/settings'
 
 /** Columns along the wall, rows up its face, rows of land on top, rows down a
@@ -66,7 +66,7 @@ export class IceFrontDraw {
       Math.cos(turn), Math.sin(turn), time % 51200, .3 + .55 * s.horizonDepth + .22 * s.haze,
       level.face, level.top, level.fall, Math.round(s.terrainSeed) % 97 + 3,
       // It begins under the shore that foothills.ts leaves, and ends beyond the wall.
-      (s.basin - 24) / 2, 0.53 * s.basin, (45 * s.frontDistance / s.basin) ** (1 / level.rings), 0,
+      (s.basin - 24) / 2, 0.53 * s.basin, (150 * s.frontDistance / s.basin) ** (1 / level.rings), frontLead(s),
     ])
     // The shadows only move with the sun, in steps too small to see.
     const light = sun.map((v) => Math.round(v * 500) / 500) as [number, number, number]
