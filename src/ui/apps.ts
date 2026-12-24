@@ -2,6 +2,7 @@
  * The list of apps that are described in one place, and the tables that the
  * catalog, the menu, search and the windows read from it.
  */
+import { achievementsApp } from './achievements-app'
 import { agateApp } from './agate-app'
 import { altarApp } from './altar-app'
 import { apolloApp } from './apollo-app'
@@ -24,11 +25,14 @@ import { darkroomApp } from './darkroom-app'
 import { demoApp } from './demo-app'
 import { designerApp } from './designer-app'
 import { didgeridooApp } from './didgeridoo-app'
+import { dittoApp } from './ditto-app'
 import { droneApp } from './drone-app'
 import { dropApp } from './drop-app'
 import { dropletsApp } from './droplets-app'
 import { drumsApp } from './drums-app'
 import { dryftApp } from './dryft-app'
+import { encascadaApp } from './encascada-app'
+import { eventsApp } from './events-app'
 import { fallsApp } from './falls-app'
 import { fieldApp } from './field-app'
 import { fireApp } from './fire-app'
@@ -42,18 +46,23 @@ import { gripApp } from './grip-app'
 import { growroomApp } from './growroom-app'
 import { hallApp } from './hall-app'
 import { headworksApp } from './headworks-app'
+import { historyApp } from './history-app'
 import { icicleApp } from './icicle-app'
 import { infinityApp } from './infinity-app'
 import type { InstrumentSpec } from './instrument-catalog'
+import { interfaceApp } from './interface-app'
 import { juliaApp } from './julia-app'
 import { lensApp } from './lens-app'
 import { lfoApp } from './lfo-app'
 import { liquidApp } from './liquid-app'
+import { lispApp } from './lisp-app'
 import { loupeApp } from './loupe-app'
 import { metalApp } from './metal-app'
 import { moonbeamzApp } from './moonbeamz-app'
+import { onairApp } from './onair-app'
 import { opiumApp } from './opium-app'
 import { orbitApp } from './orbit-app'
+import { orbitaApp } from './orbita-app'
 import { orreryApp } from './orrery-app'
 import { panfordApp } from './panford-app'
 import { philterApp } from './philter-app'
@@ -95,6 +104,13 @@ export const definedApps = [
   dropApp,
   loupeApp,
   speedApp,
+  encascadaApp,
+  achievementsApp,
+  historyApp,
+  dittoApp,
+  lispApp,
+  eventsApp,
+  orbitaApp,
   designerApp,
   galliumApp,
   calderaApp,
@@ -111,6 +127,7 @@ export const definedApps = [
   sensorApp,
   lfoApp,
   spectraApp,
+  interfaceApp,
   beamzApp,
   orreryApp,
   sunoApp,
@@ -124,6 +141,7 @@ export const definedApps = [
   forecastApp,
   skyboxApp,
   saverApp,
+  onairApp,
   hallApp,
   lensApp,
   darkroomApp,

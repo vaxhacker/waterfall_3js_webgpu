@@ -3,14 +3,14 @@
  * the app's element and gives it what its definition needs. A sound app also
  * gets its strip and its effects here.
  */
-import { html, literal, unsafeStatic } from 'lit/static-html.js'
+import { html, unsafeStatic } from 'lit/static-html.js'
 import type { PropertyDeclarations, PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
 import type { AppDefinition } from './app-definition'
 import { type AppNeed, givenTo, type ShellFeeds, type WindowFeeds } from './app-feeds'
 import { type Given, properties } from './app-properties'
-import { type DefinedApp, definitionOf } from './apps'
+import { definitions } from './apps'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -21,17 +21,11 @@ import { instruments, type InstrumentId, type InstrumentSpec } from './instrumen
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults } from './loupe'
 
-const elements = {
-  encascada: literal`encascada-book`,
-  achievements: literal`achievements-browser`,
-  history: literal`history-browser`,
-  ditto: literal`ditto-editor`,
-  lisp: literal`lisp-listener`,
-  events: literal`event-viewer`,
-  onair: literal`on-air`,
-  orbita: literal`clock-studio`,
-  interface: literal`interface-studio`,
-} satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
+/** Large elements that are fetched when somebody first wants to see one. The
+ * others come along with instrument-studios.ts. */
+const late: Partial<Record<InstrumentId, () => Promise<unknown>>> = {
+  encascada: () => import('./encascada/encascada-book'),
+}
 
 type OwnNeed = Exclude<keyof WindowFeeds, 'preview'> // that one is an attribute
 
@@ -218,51 +212,35 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    const app = definitionOf(this.app)
-    if (!app || !(changed.has('app') || changed.has('standalone'))) return
-    const needs = givenTo(app, !!this.standalone)
+    if (!changed.has('app') && !changed.has('standalone')) return
+    const needs = givenTo(definitions[this.app], !!this.standalone)
     this.given = readers(needs)
     this.tellsPreview = !this.standalone && needs.some(([, need]) => need === 'preview')
   }
 
-  private defined({ element }: AppDefinition) {
-    const tag = unsafeStatic(element)
-    return html`<${tag} ?preview=${this.tellsPreview} ${properties(this.given, this)}
-      @instrument-note=${this.play} @clear-tail=${this.clearTail} @begin-voice=${this.beginVoice}></${tag}>`
-  }
   private instrument() {
-    const definition = definitionOf(this.app)
-    if (definition) return this.defined(definition)
-    const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
-    if (this.app === 'encascada') {
-      // The encyclopedia is the one large app that doesn't need to start
-      // with the simulator. Share the same module between the tile and window.
-      const show = () => html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`
-      // Lending the preview renderer to a library must leave the page mounted.
-      if (customElements.get('encascada-book')) return show()
-      return guard([], () => until(
-        import('./encascada/encascada-book').then(
+    const { element, title } = definitions[this.app]
+    const load = late[this.app]
+    const show = () => this.face(element)
+    // Once it is here, leave the loader out. Lending the book the preview
+    // renderer must leave its page mounted.
+    if (!load || customElements.get(element)) return show()
+    return guard([element], () =>
+      until(
+        load().then(
           show,
           // The browser remembers a module it failed to fetch, so opening the
           // window again can't ask for it a second time.
-          () => html`<p role="alert">Encascada could not load. Reload the page to try again.</p>`,
+          () => html`<p role="alert">${title} could not load. Reload the page to try again.</p>`,
         ),
-        html`<p role="status">Opening Encascada…</p>`,
-      ))
-    }
-    if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
-    if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
-    if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
-    if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
-    if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
-    if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
-      .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
-    return html`<${tag} .settings=${this.settings} .pins=${this.pins}
-      .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
-      .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}
-      .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings}
-      .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
+        html`<p role="status">Opening ${title}…</p>`,
+      ),
+    )
+  }
+  private face(element: AppDefinition['element']) {
+    const tag = unsafeStatic(element)
+    return html`<${tag} ?preview=${this.tellsPreview} ${properties(this.given, this)}
+      @instrument-note=${this.play} @clear-tail=${this.clearTail} @begin-voice=${this.beginVoice}></${tag}>`
   }
 }
 customElements.define('instrument-view', InstrumentView)

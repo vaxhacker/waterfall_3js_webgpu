@@ -6,7 +6,6 @@ import { settingLabel } from './catalog'
 import { channels, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { desktopFor } from '../sim/desktops'
-import { appearanceKeys } from '../sim/appearance'
 import { skyboxEntry } from '../sim/skybox-programs'
 import { moonEntry } from '../sim/moonlight'
 import { activeProfile, zoomProfile } from '../sim/lens'
@@ -43,13 +42,13 @@ export const instruments = {
   drop: definedSpecs.drop,
   loupe: definedSpecs.loupe,
   speed: definedSpecs.speed,
-  encascada: { title: 'Encascada', group: 'Educational', keys: [] },
-  achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
-  history: { title: 'History', group: 'Interface', keys: [] },
-  ditto: {title:'DITT0', group:'Interface', keys:[]},
-  lisp: { title: 'WaterfallLISP', group: 'Interface', keys: [] },
-  events: { title: 'Event Viewer', group: 'Interface', keys: [] },
-  orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
+  encascada: definedSpecs.encascada,
+  achievements: definedSpecs.achievements,
+  history: definedSpecs.history,
+  ditto: definedSpecs.ditto,
+  lisp: definedSpecs.lisp,
+  events: definedSpecs.events,
+  orbita: definedSpecs.orbita,
   designer: definedSpecs.designer,
   gallium: definedSpecs.gallium,
   caldera: definedSpecs.caldera,
@@ -66,7 +65,7 @@ export const instruments = {
   sensor: definedSpecs.sensor,
   lfo: definedSpecs.lfo,
   spectra: definedSpecs.spectra,
-  interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
+  interface: definedSpecs.interface,
   beamz: definedSpecs.beamz,
   orrery: definedSpecs.orrery,
   suno: definedSpecs.suno,
@@ -80,7 +79,7 @@ export const instruments = {
   forecast: definedSpecs.forecast,
   skybox: definedSpecs.skybox,
   saver: definedSpecs.saver,
-  onair: { title: 'ON AIR', group: 'Interface', keys: [] },
+  onair: definedSpecs.onair,
   hall: definedSpecs.hall,
   lens: definedSpecs.lens,
   darkroom: definedSpecs.darkroom,
