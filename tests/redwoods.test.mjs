@@ -6,7 +6,7 @@ import { m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { redwoods, redwoodChoices } from './src/sim/redwoods'
+      export { redwoods, redwoodChoices, redwoodTerrain } from './src/sim/redwoods'
       export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
       export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
       export { Lens } from './src/gpu/redwoods/lens'
@@ -30,7 +30,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, foot, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, air, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodTerrain, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, foot, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, air, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -58,7 +58,7 @@ test('the folder holds every redwood setting once, and search finds them', () =>
   assert.deepEqual(placed.sort(), [...keys].sort())
   assert.equal(searchSettings('redwood')[0], 'redwoods')
   assert.ok(searchSettings('sequoia').includes('redwoodKind'))
-  assert.ok(Object.keys(redwoods.controls).every(assignable))
+  assert.deepEqual(Object.keys(redwoods.controls).filter((key) => !assignable(key)), [...redwoodTerrain], 'no LFO makes the grove grow again')
 })
 
 test('Plants locks them, and random scenes leave them out', () => {
@@ -255,6 +255,30 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   assert.equal(frame({}).size, 0)
   assert.equal(renderer.redwoods, undefined)
   assert.equal(device.log.live, before)
+  renderer.destroy()
+})
+
+test('a scene with automation has its trees, and neither an LFO nor a morph makes them grow again', async () => {
+  const scene = setup({ ...m.preset(0), redwoods: 6 }), { s, output, rig, sim, renderer } = scene, groves = new Set()
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  const draw = (settings) => {
+    renderer.render(output, rig, sim, settings, 0)
+    groves.add(renderer.redwoods.wood)
+    return renderer.redwoods.wood.length
+  }
+  const swaying = { ...s, routes: { flow: 1, redwoodFog: 1 } }
+  for (let i = 0; i < 12; i++) {
+    sim.signalTime = i / 7
+    const live = m.renderSettings(swaying, sim)
+    assert.ok(!Object.hasOwn(live, 'redwoods'), 'a frame stores only what moves')
+    assert.ok(draw(live) > 6)
+  }
+  draw(s)
+  assert.equal(groves.size, 1, 'they are the trees of the scene')
+  const to = { ...s, redwoods: 15, redwoodSeed: 3, redwoodGirth: 8, redwoodHeight: 40, redwoodLimbs: 20, redwoodCrown: .4, redwoodFerns: 0, redwoodMoss: 1 }
+  for (let i = 0; i <= 30; i++) draw(m.morph(s, to, i / 30, false))
+  assert.equal(groves.size, 2, 'the one grove, then the other')
   renderer.destroy()
 })
 

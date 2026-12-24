@@ -1448,7 +1448,7 @@ export class Renderer {
     const coast = shows('redwoods', grown && !giant, `${s.shadows}`), sierra = shows('sequoias', grown && giant, `${s.shadows}`)
     const wooded = coast || sierra || (grown && !!this.redwoods)
     const sequoia = sierra || (!coast && !!this.redwoods?.sequoia)
-    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || (!s.redwoods && !s.routes.redwoods))) {
+    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || !s.redwoods)) {
       this.redwoods.destroy()
       delete this.redwoods
     }

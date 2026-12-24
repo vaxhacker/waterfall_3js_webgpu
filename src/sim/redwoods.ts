@@ -46,3 +46,8 @@ export const redwoods = defineDials({
   redwoodSway: [1, 'Redwood sway', 0, 3, .01, '×',
     'Let the wind move the crowns and hanging sprays. The trunks hardly stir.'],
 })
+
+/** Whatever makes the grove grow again. Like the terrain, it changes once in a morph and no LFO can move it. */
+export const redwoodTerrain = [
+  'redwoods', 'redwoodSeed', 'redwoodGirth', 'redwoodHeight', 'redwoodLean', 'redwoodFlare', 'redwoodHollow', 'redwoodLimbs', 'redwoodCrown', 'redwoodFerns',
+] as const satisfies readonly (keyof typeof redwoods.controls)[]

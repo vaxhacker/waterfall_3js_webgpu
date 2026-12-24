@@ -4,11 +4,11 @@ import { build } from 'esbuild'
 import { setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
-  stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'`, resolveDir: process.cwd() },
+  stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'; export { renderSettings } from './src/sim/modulation'`, resolveDir: process.cwd() },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'text', '.webp': 'empty' },
 })
-const { RedwoodMonitor } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { RedwoodMonitor, renderSettings } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const browser = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
 before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { gpu: { getPreferredCanvasFormat: () => 'bgra8unorm' } } }))
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
@@ -26,10 +26,10 @@ function window(redwood, patch) {
     else writeBuffer(buffer, ...rest)
   }
   let s = scene.s
-  return { ...scene, monitor, told, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false) {
+  return { ...scene, monitor, told, views, tune(change) { s = { ...s, ...change } }, async pictures(frames, force = false, frame = s) {
     views.length = 0
     for (let i = 0; i < frames; i++) {
-      renderer.render(output, rig, sim, s, 0)
+      renderer.render(output, rig, sim, frame, 0)
       // Past the 24 pictures a second that the window allows itself.
       monitor.last = -Infinity
       monitor.waited = 3
@@ -73,7 +73,7 @@ for (const redwood of ['foot', 'whole']) test(`the ${redwood} is drawn when the 
 
 test('the example is one tree of its own, the same whatever grows in the scene', async () => {
   const seen = []
-  for (const patch of [{ redwoods: 0 }, { redwoods: 12, redwoodSeed: 5, redwoodPlace: 'Along the banks' }, { space: 'Klein bottle' }]) {
+  for (const patch of [{ redwoods: 0 }, { redwoods: 12, redwoodSeed: 5, redwoodPlace: 'Along the banks' }, { space: 'Klein bottle' }, { mist: 100 }]) {
     const w = window('foot', patch)
     await first(w)
     const { monitor: { grove, tree }, renderer } = w
@@ -86,6 +86,21 @@ test('the example is one tree of its own, the same whatever grows in the scene',
     w.end()
   }
   assert.equal(new Set(seen).size, 1)
+})
+
+test('a scene with automation shows its example too, and no haze lies before a whole tree', async () => {
+  const w = window('whole', { mist: 90, routes: { flow: 1 } })
+  w.sim.signalTime = .3
+  w.tune({})
+  const live = renderSettings(w.s, w.sim)
+  assert.ok(!Object.hasOwn(live, 'redwoodHeight'))
+  for (let i = 0; i < 40 && !w.views.length; i++) await w.pictures(1, false, live)
+  assert.equal(w.monitor.stopped, false)
+  assert.equal(w.monitor.tree.wood.filter(({ wood }) => wood === 'tree').length, 1)
+  assert.equal(w.monitor.grove.wood.length, w.monitor.tree.wood.length)
+  assert.ok(w.renderer.frameData[271] > 0, 'the scene has haze')
+  assert.equal(w.views[0][271], 0)
+  w.end()
 })
 
 test('the foot is in the picture at every girth, and the whole tree stands to the scale of the window', async () => {

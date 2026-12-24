@@ -1,5 +1,6 @@
 import { Vector3, type Matrix4 } from 'three'
-import type { Settings } from '../../sim/settings'
+import { redwoodKinds } from '../../sim/redwoods'
+import { draftFrame, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { hillHeights } from '../foothills'
@@ -176,7 +177,7 @@ export class RedwoodGrove {
       this.place = place
       this.given = given
       // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
-      const own: Settings = { ...s, redwoodKind: sequoia ? 'Giant sequoia' : 'Coast redwood' }
+      const own = Object.assign(draftFrame(s), { redwoodKind: redwoodKinds[+sequoia]! })
       this.wood = (given?.wood ?? redwoodSites(own, terrain)).slice(0, room)
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
       const { land } = this

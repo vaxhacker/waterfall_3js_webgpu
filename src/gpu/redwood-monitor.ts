@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { daylight, type ExampleFrame, type ExampleLight, ExampleView, fastest, plainPrint } from './example-view'
 import { InstrumentDisplay } from './instrument-display'
@@ -138,7 +138,7 @@ export class RedwoodMonitor {
       const images = view.open(device, across, down, foot ? 2 / density : 2), { color, depth } = images
       this.grove ??= frame.clear()
       if (!same || !this.tree) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0 }
-      this.grove.plant({ ...s, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }, this.land, 'window', this.tree)
+      this.grove.plant(Object.assign(draftFrame(s), { redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', this.tree)
       const shown = foot ? this.stand(across / down, s.redwoodHeight) : this.stepBack(across / down, metres, left, s.redwoodHeight)
       view.aim(frame, color, foot ? filtered : raking)
       if (!foot || !s.redwoodSway) view.freeze()
