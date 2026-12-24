@@ -27,7 +27,7 @@ const victoria: Fall = {
     {
       title: 'Eight falls in turn',
       text: [
-        'The rock is [basalt](basalt-columns), 180 to 200 million years old. The park’s plan counts up to 13 flows, one on another, 10 to 80 m thick. Long cracks run through it from east to west. The river works its way back into one of them, opens it from side to side and falls over its edge along the whole width. Then it finds the next. Each leg of the zigzag below marks an earlier fall, seven in all. At the west end, at the Devil’s Cataract, the drop is already the shortest. There the river has begun on the eighth.',
+        'The rock is [basalt](basalt-columns), 180 to 200 million years old. The park’s plan counts up to 13 flows, one on another, 10 to 80 m thick. Long cracks run through it from east to west. The river works its way back into one of them, opens it from side to side and falls over its edge along the whole width. Then it finds the next. Each leg of the zigzag below marks an earlier fall, seven in all. At the west end, at the Devil’s Cataract, the drop is already the shortest. There the river has begun on the next.',
         'How fast this goes is read from stone tools. People left them in the sediments the river laid down as the falls passed. The dates allow either 4 to 5 cm a year or 7 to 8. At the faster rate the last 20 km of gorge took 250,000 to 300,000 years, so all of it happened with somebody there to look. The river’s turn into its present course is put much further back, about two million years. See [How a waterfall moves upstream](retreat).',
       ],
     },
@@ -227,14 +227,14 @@ const augrabies: Fall = {
     {
       title: 'A slot in pink gneiss',
       text: [
-        'Above the falls the Orange is broad and runs over rapids. Then it finds a crack. It drops 56 m into a deep pool and goes on through a gorge 18 to 20 km long and up to 240 m deep. The rock is a pink gneiss, hard and bare. It gives way along faults, so the falls are thought to have worked eastward along them, starting about 1.8 million years ago. The geologist who quotes that date adds that nobody has properly explained how it all began. See [How a waterfall moves upstream](retreat).',
+        'Above the falls the Orange is broad and runs over rapids. Then it finds a crack. It drops 56 m into a deep pool and goes on through a gorge 18 to 20 km long and up to 240 m deep. The rock is a pink gneiss, hard and bare. It gives way along faults, so the falls are thought to have worked eastward along them, starting about 1.8 million years ago. The geologist who quotes that date adds that nobody has properly explained the fault itself. See [How a waterfall moves upstream](retreat).',
       ],
     },
     {
       title: 'A hundred times the water',
       text: [
         'Between 2016 and 2020 the river averaged 79 m³/s here. In 1988 it carried about 7,800, took out the bridge by the gate and cut the park off for at least three weeks. The Water Research Commission’s magazine puts 1974 higher still, at just over 8,000. Dams upstream have cut the top off smaller floods since. Even so 2011, 2022 and 2023 brought between 3,500 and 4,800.',
-        'The park knows the steps by heart. At 1,900 m³/s waves wash over the first lookout. At 2,500 the path to the walkways is under water. Above 3,000 the river runs between the second and third decks, and the fourth is too slippery to stand on. In January 2022 the spray could be seen 15 km away, and the wind from the gorge was so strong that people could not look down with their eyes open. A row of extra falls came down the northern bank. It is one of the places where [discharge](discharge) can be read off the furniture.',
+        'The park knows the steps by heart. At 1,900 m³/s waves wash over the lookout where the river enters the gorge. At 2,500 the path to the walkways is under water. Above 3,000 the river runs between the second and third decks, and the fourth is too slippery to stand on. In January 2022 the spray could be seen 15 km away, and the wind from the gorge was so strong that people could not look down with their eyes open. A row of extra falls came down the northern bank. It is one of the places where [discharge](discharge) can be read off the furniture.',
       ],
     },
     {
@@ -301,20 +301,20 @@ const blueNile: Fall = {
       title: 'Lobo went under it',
       text: [
         'Jerónimo Lobo, a Jesuit from Lisbon, spent nine years in Ethiopia from the mid-1620s. “I passed under it without being wet,” he wrote, and he rested there in the cool and looked out at “a thousand delightful rainbows”. He noted that the noise carried a long way and that the neighbors were not deaf: “I conversed with several, and was as easily heard by them as I heard them.”',
-        'His book came out in English in 1735. The translator was Samuel Johnson, then 26 and short of prospects. He praised Lobo for a traveler whose “cataracts fall from the rock without deafening the neighbouring inhabitants”.',
+        'His book came out in English in 1735. The translator was Samuel Johnson, in his mid-twenties and short of prospects. He praised Lobo for a traveler whose “cataracts fall from the rock without deafening the neighbouring inhabitants”.',
       ],
     },
     {
       title: 'Bruce called him a liar',
       text: [
         'James Bruce came in May 1770, with the river swollen by rain. He called the fall “the most magnificent sight that ever I beheld”, and it left him dizzy. Then he remembered Lobo. The seat behind the water was “a downright falsehood” and the priest a “groveling, fanatic peasant”. A deep pool reached to the foot of the rock, he said, and no swimmer could have crossed it. Neither man says what the other would have found in a dry month. See [Behind the fall](behind-the-fall).',
-        'Bruce also measured. He stood poles of different lengths against the rock and made the drop “nearer forty feet than any other measure”, and he thought the missionaries’ 50 feet a little high. The real figure is above 130. At [Rjukanfossen](rjukanfossen) and [Vøringsfossen](voringsfossen) the first figures were about twice too high. Here they were three times too low. See [Measuring a waterfall](measuring).',
+        'Bruce also measured. He stood poles of different lengths against the rock and made the drop “nearer forty feet than any other measure”, and he thought the missionaries’ 50 feet a little high. The real figure is above 130. At [Rjukanfossen](rjukanfossen) and [Vøringsfossen](voringsfossen) the first figures were more than twice too high. Here they were three times too low. See [Measuring a waterfall](measuring).',
       ],
     },
     {
       title: 'The first bridge over the Nile here',
       text: [
-        'Just below, the whole river squeezes between rocks. Lobo saw an army cross there on beams. Then the emperor Susenyos sent for masons from India and had a stone arch built, in 1626 according to another Jesuit. Tradition in Ethiopia gives the bridge to his son Fasilides, and the historian Richard Pankhurst took that side.',
+        'Just below, the whole river squeezes between rocks. Lobo saw an army cross there on beams. Then the emperor Susenyos sent for masons from India and had it bridged in stone, in 1626 according to another Jesuit. Tradition in Ethiopia gives the bridge to his son Fasilides.',
         'It stands on the way to the falls, eight arches and 64 m long, and has been restored.',
       ],
     },
@@ -323,7 +323,7 @@ const blueNile: Fall = {
       text: [
         'A [power station](hydropower) of 11 MW opened beside the falls in 1964 and made little difference. The second, of 72 MW, followed in 2001. A gated weir now held back the lake, and most of the river went through pipes. The mean over the edge fell from about 128 m³/s to 41. In 2004 it was less than 5.',
         'The engineers who worked that out also asked what the river needs to stay alive. Their answer was 22 percent of its natural flow. In May 2010 the water found another way out altogether. A tunnel on the far side of the lake now takes 77 or 92 m³/s on average, depending on the account, to a plant of 460 MW on the Beles River.',
-        'The falls are fullest from about June to January, and better at weekends, when less water is taken. From 2014 to 2019 some 43,000 people came in a year, most of them in November and the fewest from March to May.',
+        'The falls are fullest from about June to January, and better at weekends, when less water is taken. From 2014 to 2019 more than 43,000 people came in a year, most of them in November and the fewest from March to May.',
       ],
     },
     {
@@ -361,7 +361,6 @@ const blueNile: Fall = {
     { title: 'Water Resources Studies in Headwaters of the Blue Nile Basin: A Review (2021)', publisher: 'Water (MDPI)', url: 'https://www.mdpi.com/2073-4441/13/11/1469' },
     { title: 'Den blå Nilen', publisher: 'Store norske leksikon', url: 'https://snl.no/Den_bl%C3%A5_Nilen' },
     { title: 'The old bridge over the Abbay river (The Indigenous and the Foreign in the Jesuit Ethiopian Heritage)', publisher: 'ISCTE, University Institute of Lisbon', url: 'https://home.iscte-iul.pt/~mjsr/html/expo_jesuits/architecture/tis_abbay_bridge.htm' },
-    { title: 'Abandoned historical bridges', publisher: 'The Reporter (Ethiopia)', url: 'https://www.thereporterethiopia.com/1166/' },
     { title: 'Tis Issat Falls', publisher: 'Lake Tana Biosphere Reserve', url: 'https://www.laketana-biosphere.com/visit/tis-issat-falls/' },
     { title: 'A Synthesis Report on Socio-Economic Profile of Abbay-Blue Nile, Baro-Akobo-Sobat-White Nile, Tekeze-Setit-Atbara and Main Nile Basins (draft, April 2007)', publisher: 'Eastern Nile Technical Regional Office (Nile Basin Initiative)', url: 'https://nilebasin.org/sites/default/files/2023-09/OSI_SocioEconomic_EN_Synthesis.pdf' },
   ],
@@ -379,7 +378,7 @@ const boyoma: Fall = {
   height: 60,
   drop: [3, 5],
   width: [460, 730],
-  notes: { height: 'The whole chain, over about 100 km', drop: 'No single cataract is higher', width: 'The last cataract, at Kisangani' },
+  notes: { height: 'The whole chain, over about 100 km', drop: 'No single cataract is higher', width: 'The last cataract, at Kisangani. Stanley put its main arm at 500 yards. An encyclopedia gives 730 m.' },
   kind: 'Chain of cataracts',
   names: 'Formerly Stanley Falls',
   text: [
@@ -530,7 +529,7 @@ const murchison: Fall = {
     {
       title: 'Baker counts crocodiles',
       text: [
-        'Samuel and Florence Baker came up from Lake Albert by canoe in 1864. The roar had woken Samuel Baker that morning, and he had taken it for thunder. On one sandbank he counted 27 large crocodiles, lying “like logs of timber”. Round the last bend he saw the river leap out of the rock, “snow white” against dark cliffs. He named it for the president of the Royal Geographical Society, Roderick Murchison, who was never there.',
+        'Samuel and Florence Baker came up from Lake Albert by canoe in 1864. Samuel Baker woke that morning to a roar and took it for thunder. On one sandbank he counted 27 large crocodiles, lying “like logs of timber”. Round the last bend he saw the river leap out of the rock, “snow white” against dark cliffs. He named it for the president of the Royal Geographical Society, Roderick Murchison, who was never there.',
         'Then he shot a crocodile from the canoe. The boatmen threw themselves flat and lost a paddle, the current took the boat into the reeds, and a hippopotamus came up underneath. Baker put the gap at 50 yards. That is some six times too wide.',
       ],
     },
@@ -544,13 +543,13 @@ const murchison: Fall = {
       title: 'Hemingway and the telephone wire',
       text: [
         'In January 1954 Ernest and Mary Hemingway flew over the falls to see them from the air. The tail wheel of their small plane caught an abandoned telephone line that ran across the falls, and they came down in the bush. A park warden walked to the wreck and found the doors shut and nobody in it. They had spent the night there with elephants for company, and a launch on its trip to the falls had taken them off in the morning.',
-        'The plane sent to fetch them hit an anthill as it took off, nosed over and burned. That crash hurt Hemingway badly. It also, the warden adds, emptied the hotel at Masindi of gin. Newspapers printed Hemingway’s obituary, and he read them.',
+        'The plane sent to fetch them hit an anthill as it took off, nosed over and burned. That crash hurt Hemingway badly. It also, the warden adds, seriously depleted the gin at the hotel in Masindi. Newspapers printed Hemingway’s obituary, and he read them.',
       ],
     },
     {
       title: 'The dam that went away and came back',
       text: [
-        'In June 2019 a South African company asked for a license to build a dam of 360 MW at Uhuru Falls. Boat crews, guides and conservation groups objected. In August the cabinet said there would be no dam in the park. In December it let a study go ahead after all. The company had no dam to its name.',
+        'In June 2019 a South African company asked for a license to build a dam of 360 MW at Uhuru Falls. Tour operators, conservation groups and people who live nearby objected. In August the cabinet said there would be no dam in the park. In December it let a study go ahead after all. The company had no dam to its name.',
         'The park around the falls has been protected since 1926 and a national park since 1952. The river below still has hippos, crocodiles, elephants on the banks and Nile perch in the deep water.',
       ],
     },
@@ -641,7 +640,7 @@ const kalambo: Fall = {
   id: 'kalambo',
   title: 'Kalambo Falls',
   subject: 'falls',
-  summary: 'One thin leap of more than 200 m, below the oldest known woodwork on earth.',
+  summary: 'One thin leap of more than 200 m, just below the oldest wooden structure known.',
   place: 'On the border of Zambia and Tanzania',
   region: 'africa',
   at: [-8.597, 31.24],
@@ -721,8 +720,8 @@ const epupa: Fall = {
     {
       title: 'A river with an oasis on each bank',
       text: [
-        'Dry Namibia has five rivers that run all year. The Kunene is the one that draws its border with Angola. It brings rain from the Angolan highlands through 1,000 km of country that gets less and less of its own. At Epupa it is half a kilometer wide, finds cracks in the rock and goes down them, each arm its own way. Some drop into slots so narrow that you see the smoke and not the fall. Baobabs and fig trees grow along the rim.',
-        'High water comes in April and low water in October. In a normal year the one is about eleven times the other, and a good year can bring 14 times as much as a bad one. It never quite stops.',
+        'Dry Namibia has five rivers that run all year. The Kunene draws the western part of its border with Angola. It brings rain from the Angolan highlands through 1,000 km of country that gets less and less of its own. At Epupa it is half a kilometer wide, finds cracks in the rock and goes down them, each arm its own way. Some drop into slots so narrow that you see the smoke and not the fall. Baobabs and fig trees grow along the rim.',
+        'High water comes in April and low water in October. In a normal year the one can be eleven times the other, and a good year can bring 14 times as much as a bad one. It never quite stops.',
       ],
     },
     {
