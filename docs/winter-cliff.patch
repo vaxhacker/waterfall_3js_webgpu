@@ -1,8 +1,8 @@
 diff --git a/src/gpu/lake-cliff.wgsl b/src/gpu/lake-cliff.wgsl
-index 60e59c20..42b58150 100644
+index 60e59c20..2395e80c 100644
 --- a/src/gpu/lake-cliff.wgsl
 +++ b/src/gpu/lake-cliff.wgsl
-@@ -189,6 +189,38 @@ fn lakeTree(p:vec3f,kind:i32,shade:f32,fine:f32,broad:f32)->vec3f{
+@@ -189,6 +189,40 @@ fn lakeTree(p:vec3f,kind:i32,shade:f32,fine:f32,broad:f32)->vec3f{
    return leaf*(.72+.55*fine);
  }
  
@@ -18,12 +18,14 @@ index 60e59c20..42b58150 100644
 +  let lies=smoothstep(.5,.78,noise(vec2f(s*.6,bed*3.7)));
 +  let heap=.15*lies*(.35+.9*noise(vec2f(s*2.7,bed*1.9+4.)))*step(.5,hash(bed*1.71+3.));
 +  let ledge=(1.-smoothstep(.3*heap,heap+.012,up+.03*(fine-.5)))*smoothstep(.015,.05,heap);
++  // The grain of the stone runs along its beds. Snow has none.
++  let rough=.6*(noise(vec2f(s*3.7,p.y*4.1+9.))-.5)+.3*(noise(vec2f(s*11.,p.y*12.))-.5);
 +  let cap=smoothstep(5.45,5.95,p.y);
 +  let low=1.-smoothstep(1.1,2.5,p.y+1.6*(noise(vec2f(s*.23,3.))-.5));
 +  // Fallen blocks carry it too.
 +  let level=max(cap,step(kind.x,0.))*smoothstep(.35,.75,face.y+.3*(blotch-.5)+.14*(fine-.5));
 +  let high=.1+1.15*pow(noise(vec2f(s*.31,7.)),2.)+.22*noise(vec2f(s*1.7,2.));
-+  let drift=1.-smoothstep(.55*high,high+.12,p.y+.22*(fine-.5)+.2*(blotch-.5));
++  let drift=1.-smoothstep(.55*high,high+.12,p.y+.5*rough);
 +  return g.ice.z*unmelted(p)*max(max(level,drift),ledge*max(cap,.85*low));
 +}
 +// Snow all around throws the light of the sky back up at the wall.

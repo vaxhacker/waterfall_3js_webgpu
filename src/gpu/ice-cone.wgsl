@@ -443,8 +443,11 @@ fn frozenGround(p:vec2f)->Frozen{
   // Downhill the hole is no wider than the stream that leaves it.
   let pit=select(0.,1.-smoothstep(.86,1.,toHole),ice.hole.z>0.)*(1.-smoothstep(.02,.3,below-max(0.,-stream)));
   var edge=stream;
-  // Uphill of the hole the stream runs under the cone.
-  if(height>.3){edge=max(edge,-below*2.-.2);}
+  // Uphill of the hole the stream runs under the cone. Where more is open,
+  // the ice ends in a ragged curve around its foot.
+  let front=r-length(ice.hole.xy-ice.cone.xy);
+  let torn=(noise(p*1.4+63.)-.5)*1.5+(noise(p*4.3+27.)-.5)*.5;
+  if(height>.3){edge=max(edge,-front*2.-.2+torn*sat(open-.3));}
   edge=min(edge,landing);
   // Its own border goes under water, so the sheet has no open end.
   let shore=.5*g.pool.x-abs(p-vec2f(0.,g.pool.y));
