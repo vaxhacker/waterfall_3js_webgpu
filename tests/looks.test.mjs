@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { setup } from './gpu-commands.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 /** A running scene that keeps a list of the passes built inside its frames. */
 async function running(base) {
@@ -170,6 +170,64 @@ test('a stain waits for its passes, with every sheet and on struck rock', async 
   assert.equal((await scene.ready()).water, 'stained surge struck')
   assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
   scene.end()
+})
+
+test('what clean water has drawn still waits for its stained passes', async () => {
+  for (const [key, water] of [['realSurges', 'surge clear'], ['rockSpray', 'real struck']]) {
+    const scene = await running({ realLight: 1, realHeight: 60 })
+    scene.frame()
+    scene.frame({ [key]: 1 })
+    assert.equal((await scene.ready()).water, water)
+    scene.frame({ [key]: 0 })
+    scene.frame({ stainTannin: .5 })
+    assert.equal((await scene.ready()).water, 'stained real clear')
+    assert.equal(scene.frame({ [key]: 1 }).water, 'stained real clear')
+    assert.equal((await scene.ready()).water, `stained ${water}`)
+    assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+    scene.end()
+  }
+})
+
+test('the color of a stain waits for the passes that draw it', async () => {
+  const scene = await running(), { log } = scene.device
+  const sent = () => {
+    const data = log.uniforms.findLast((block) => block.length === globalsLength)
+    return ['tint', 'stain'].map((name) => readGlobal(data, name))
+  }
+  scene.frame()
+  const clean = sent()
+  scene.frame({ stainTannin: .7 })
+  assert.deepEqual(sent(), clean, 'the pool would turn brown under white falls')
+  await scene.ready()
+  assert.notDeepEqual(sent()[0], clean[0])
+  assert.ok(sent()[1][2] > 10)
+  scene.end()
+})
+
+test('a morph between stained plain falls and clean white water builds nothing in its frames', async () => {
+  for (const [patch, end] of [
+    [{ stainSilt: .5 }, { stainSilt: 0, realLight: 1 }],
+    [{ realLight: 1 }, { realLight: 0, stainTannin: .5 }],
+  ]) for (const stagger of [false, true]) {
+    const scene = await running(patch), { s, sim, rig, renderer, output } = scene, to = { ...s, ...end }
+    const stage = Object.assign(new m.Stage(), { sim, camera: rig }), mode = stagger ? 'Cascade morph' : 'Soft morph'
+    stage.attach(renderer)
+    scene.during(() => stage.draw(output, s, 0, 1 / 60, 0))
+    m.landscapes.read(to)
+    stage.prepare(to, true, 4, 1 / 60, s)
+    await renderer.p.settled()
+    assert.ok(stage.arriving, mode)
+    const pair = m.pairedMorph(s, to)
+    for (const progress of [.04, .3, .5, .7, .96]) {
+      const [settings, target] = pair.at(progress, stagger, .36)
+      stage.transition({ mode, shape: m.transitionDefaults, progress, settings, target, index: 0, swap: false, complete: false, visibility: 1, incoming: false })
+      scene.during(() => stage.draw(output, settings, 0, 1 / 60, 0))
+    }
+    assert.deepEqual(scene.late.filter((entry) => entry === 'fallsFS' || entry === 'poolFS'), [], `${mode} ${Object.keys(patch)}`)
+    stage.destroy()
+    output.destroy()
+    scene.maps.destroy()
+  }
 })
 
 test('clean water carries nothing of the stain, and a stained scene compiles its water once', async () => {
