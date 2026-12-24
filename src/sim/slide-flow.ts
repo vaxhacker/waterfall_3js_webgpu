@@ -7,12 +7,13 @@ import type { Settings } from './settings'
 export const slideLanes = 49
 export const maxRows = 168
 const heads = 4, profileAt = 4 * heads, laneAt = profileAt + 4 * rockVectors
-const fallsAt = laneAt + 8 * slideLanes * maxRows
+export const lanesAt = laneAt
+export const landingsAt = laneAt + 8 * slideLanes * maxRows
 /** Lanes that may leave the others. */
 const strays = 6
 /** Places where water lands on stone and throws spray: up to four a lane. */
-const maxLandings = 4 * slideLanes
-export const slideFloats = fallsAt + 4 * maxLandings
+export const maxLandings = 4 * slideLanes
+export const slideFloats = landingsAt + 4 * maxLandings
 const G = 9.81
 /** The flow the falls carry on a plain day, and what that is for each metre of
  * a lip as thin as it is drawn, in m² a second. */
@@ -239,7 +240,7 @@ function march(bed: Bed, flow: number, out: Float32Array) {
   }
   const deep = new Float32Array(slideLanes), after = new Float32Array(slideLanes), before = new Float32Array(slideLanes), rough = p.beds / .24 + .18
   let landed = 0
-  out.fill(0, fallsAt)
+  out.fill(0, landingsAt)
   for (let r = 0; r < rows; r++) {
     lanes.forEach((l, i) => { deep[i] = l.q * wide / (spacing(i) * l.v) * rim(i) })
     lanes.forEach((l, i) => {
@@ -254,7 +255,7 @@ function march(bed: Bed, flow: number, out: Float32Array) {
       const dt = l.air ? (Math.sqrt(l.vy * l.vy + 2 * G * down) - l.vy) / G : length / l.v
       if (l.air) {
         const into = fly(l, on, dt)
-        if (into > .7 && foot > -.05 && landed < maxLandings) out.set([r + 1, i, into, l.q / feed], fallsAt + 4 * landed++)
+        if (into > .7 && foot > -.05 && landed < maxLandings) out.set([r + 1, i, into, l.q / feed], landingsAt + 4 * landed++)
       } else {
         run(l, on, dt, rough)
         // Across: off whatever stands out, and from thick water to thin.
@@ -337,10 +338,18 @@ export class SlideFlow {
     data.set([flow, landed, (gaps[0] ?? 100) - 1, (gaps[1] ?? 100) - 1], 8)
     data.set([rows, slideLanes, this.seconds, end, this.foot.x, this.foot.z, this.foot.half, bed.p.steps.length], 0)
   }
-  /** Give each vertex of the stone its distance from the water, in metres. The
+  /** Put lanes that lie between two solutions back on the rows of the stone. */
+  seat(data: Float32Array) {
+    const { rows, columns, left, step, y } = this.bed!
+    for (let r = 0, k = laneAt; r < rows; r++) for (let i = 0; i < slideLanes; i++, k += 8) {
+      const u = Math.min(columns - 1.001, Math.max(0, (data[k]! - left) / step)), c = Math.floor(u), at = r * columns + c
+      data[k + 1] = mix(y[at]!, y[at + 1]!, u - c)
+    }
+  }
+  /** The distance of each vertex of the stone from the water, in metres. The
    * wet stone beside a slide is wider below a place where water lands. */
-  wet(vertices: Float32Array) {
-    const { data } = this, { y, columns, left, step, rows } = this.bed!
+  away(vertices: Float32Array) {
+    const { data } = this, { y, columns, left, step, rows } = this.bed!, out = new Float32Array(vertices.length / 8)
     for (let k = 0; k < vertices.length; k += 8) {
       const x = vertices[k]!, height = vertices[k + 1]!
       const c = Math.min(columns - 1, Math.max(0, Math.round((x - left) / step)))
@@ -359,8 +368,9 @@ export class SlideFlow {
       }
       const gap = Math.min(Math.abs(x - data[at + 8 * i]!), Math.abs(x - data[at + 8 * j]!))
       const wide = Math.max(.05, .6 * (data[at + 8 * j]! - data[at + 8 * i]!))
-      vertices[k + 7] = Math.max(0, gap - wide)
+      out[k / 8] = Math.max(0, gap - wide)
     }
+    return out
   }
 }
 

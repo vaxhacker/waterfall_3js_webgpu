@@ -63,3 +63,17 @@ test('a scene looks as before once its slide is off again, spray on a rock inclu
     assert.equal(differs(await w.draw(), before, 0).length, 0)
   } finally { w.end() }
 })
+
+test('the drawn lanes glide when the flow jumps, and stand still in a pause', when, async () => {
+  const w = await studio('Through the Ferns', steps)
+  try {
+    const level = (flow) => m.levelOf(flow), shown = () => w.renderer.slide.levels.place
+    await w.draw({ flow: 4 })
+    assert.equal(shown(), level(4))
+    w.sim.time += 1 / 60
+    await w.draw({ flow: 16 })
+    assert.ok(shown() > level(4) && shown() < level(4) + .1, `${shown()}`)
+    const paused = await w.draw({ flow: 16 })
+    assert.equal(differs(await w.draw({ flow: 16 }), paused, 0).length, 0)
+  } finally { w.end() }
+})

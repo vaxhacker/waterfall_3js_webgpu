@@ -238,7 +238,7 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let s=slideSpot(row,u);
   let into=select(hit.z,.8+.45*s.b.x,foot);
   let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16)+.6*slideSent(u,s.t,t*period);
-  if(much<=.02||hash(k+round*1.7+29.)>sat(1.6*much)){return none;}
+  if(into<=0.||much<=.02||hash(k+round*1.7+29.)>sat(1.6*much)){return none;}
   let force=min(1.5,sqrt(into/3.))*(.75+.25*min(2.,sqrt(much)));
   let out=rockFacing(s.p.x,max(s.p.y,.05),.05);
   var p=s.p+out*.03;

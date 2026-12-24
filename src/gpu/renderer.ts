@@ -1303,7 +1303,7 @@ export class Renderer {
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
-    slide?.update(riverFlow(s))
+    slide?.update(riverFlow(s), sim.time)
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
       pass.setBindGroup(1, this.assets.bankPasses[0]!)
