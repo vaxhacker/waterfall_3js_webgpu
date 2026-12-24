@@ -288,49 +288,71 @@ const yosemite: Fall = {
     {
       title: 'Three stages',
       text: [
-        'The Upper Fall drops 436 m. The middle cascades add 206 m. The Lower Fall ends it with 98 m.',
-        'Snow runs this fall. It peaks in May or June. By August it is often a trickle or nothing at all, and it wakes again with the storms of fall. [A year of water](seasons) shows the same pattern in the river below.',
+        'The Upper Fall drops 436 m. The middle cascades add 206 m. The Lower Fall ends it with 98 m, a short walk from the bus stop.',
+        'Snow runs this fall. It wakes with the storms of November, peaks in May or June and is often a trickle or nothing at all by August. Visitors in the summer holidays often look up at a bare wall. [A year of water](seasons) shows the same pattern in the river below.',
       ],
     },
     {
       title: 'Granite and ice',
       text: [
-        'The granite cooled deep underground, most of it 105 to 85 million years ago. Glaciers later deepened the main valley far faster than its side valleys. The side streams were left up on the walls in [hanging valleys](hanging-valley).',
-        'Yosemite Creek did not always leap here. It once ran down a gully to one side. A ridge of rubble left by a glacier turned it over the cliff.',
+        'The granite cooled deep underground, most of it 105 to 85 million years ago. Glaciers later deepened the main valley far faster than its side valleys, and the side streams were left up on the walls in [hanging valleys](hanging-valley). At their largest they filled the valley to the rim. The last one, about 20,000 years ago, reached only two thirds of the way up.',
+        'Yosemite Creek did not always leap here. It once ran down the steep gully to the left of the falls. Some hundreds of thousands of years ago a glacier left a ridge of rubble across its path. The creek went around, and came to the edge of a cliff.',
+        'The wall still lets go of pieces. At noon on 16 November 1980 a slab of some 4,000 tons fell beside the upper fall and tore out 48 turns of the trail. Three people were killed and 19 hurt. It had been heard cracking the day before, and was taken for gunfire.',
       ],
     },
     {
-      title: 'Winter and night',
+      title: 'The hill of ice',
       text: [
-        'In winter falling spray builds a [cone of ice](freezing) at the foot of the Upper Fall. It can pass 90 m and is usually gone by mid-April. On cold spring mornings the creek below can fill with frazil, a slush of fine ice crystals.',
-        'In April and May, with strong flow and a full moon, the spray can show a [moonbow](spray-bow).',
+        'On cold nights spray freezes on the cliff to both sides of the Upper Fall, in plates a foot or two thick. When the sun touches them they crack off and go down with a crash that John Muir compared to a cock crowing for the whole valley. Below, plates and frozen spray pile up into a [cone of ice](freezing) with the fall running down inside it like water down a chimney. The park says that it can pass 90 m and is usually gone by mid-April. Muir put it at 120 to 150 m and tried to climb it with an axe.',
+        'On April mornings the creek below may run thick and white. That is frazil. Drops of mist freeze as they fall, float off and travel as slush. In a cold spring there can be twenty or thirty such mornings. It has usually cleared by nine.',
+      ],
+    },
+    {
+      title: 'What the wind can do',
+      text: [
+        'Muir lived in the valley and watched the falls as other people watch a neighbor. In one gale the whole Upper Fall was blown into ribbons and driven back up over the brow of the cliff. On another winter afternoon it stopped halfway down. It was not blown aside. It hung in the air on the wind that came up the wall, while more water poured over the edge and piled up on it, and he counted to one hundred and ninety before it let go.',
+        'One moonlit night he crept in [behind the fall](behind-the-fall) to look at the moon through the water. Then the wind dropped and the fall came back to its place, which was where he was standing. He got down on his knees and held on to the rock until it swung away again.',
+        'In April and May, with strong flow and a full moon, the spray at the foot can show a [moonbow](spray-bow).',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'The Ahwahneechee name Cholok is said to mean simply “the fall”.',
-        'Southern Sierra Miwok narrators told S. A. Barrett in 1906 of the po’lotī, dangerous spirit women who live in the water just below the falls.',
-        'On 27 March 1851 a militia of miners came into the valley to drive the Ahwahneechee out.',
+        'People have lived in the valley for some 8,000 years, and had villages that stood year after year for the last 4,000. The Ahwahneechee name Cholok is said to mean simply “the fall”.',
+        'Southern Sierra Miwok narrators told S. A. Barrett in 1906 of the po’lotī, dangerous spirit women who live in the water just below it. A girl from a village near the foot went to fetch water, and her basket came up full of snakes. She tried farther up the stream, and farther, and drew snakes each time, until she stood at the pool itself and a wind blew her in. She came home the next morning with a child wrapped in a blanket. Her mother could not wait and lifted the blanket. The wind rose again and blew the village and everyone in it into the pool.',
+        'On 27 March 1851 a militia of miners came into the valley to drive the Ahwahneechee out. Many escaped up Indian Canyon, just east of the falls.',
       ],
     },
     {
       title: 'On the set',
       text: [
         '[Yosemite Falls](scene:Yosemite Falls) is an interpretation of the spring fall. It has pale rock, a narrow strip of meltwater and a little frost in the shade. It shows one drop, not three.',
+        'For a morning after a cold night, lower the [air temperature](control:airTemp) and let the [time lapse](control:iceGrowth) run. For August, turn the [flow rate](control:flow) down to almost nothing.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Held up by the wind',
+      formula: 'drop-speed',
+      text: [
+        'A fall high and thin enough to have broken into drops can be stopped by air that rises as fast as the drops sink. For drops 3 mm across that is 7.9 m/s, and for the largest that hold together a little over 9 m/s, or 33 km/h. A gale turned upward by the cliff can do that. The lower half of the Upper Fall in winter is mostly drops, and Muir saw it stop about halfway down.',
+        'He guessed that hundreds of tons were hanging there. If he counted seconds, 500 tonnes in 190 of them means 500 / 190 = 2.6 m³/s coming over the edge, which is a fair winter flow for a creek. The guess holds together.',
       ],
     },
   ],
   diagram: 'year',
   scenes: ['Yosemite Falls'],
-  see: ['hanging-valley', 'seasons', 'bridalveil', 'horsetail-yosemite', 'freezing'],
+  see: ['hanging-valley', 'seasons', 'bridalveil', 'horsetail-yosemite', 'freezing', 'sound'],
   sources: [
     { title: 'Lower Yosemite Fall Viewing Area', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/yosemite-falls.htm' },
     { title: 'Waterfalls, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
     { title: 'Yosemite National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/yosemite-national-park/' },
     { title: 'Geology, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
     { title: 'Geology Tour, Origin of Yosemite Falls', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/geology-tour-origin-of-yosemite-falls-stop-2.htm' },
+    { title: 'Yosemite rock-fall database, narratives 1857–2011 (Data Series 746)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/ds/746/Yosemite_rock_fall_database_narratives_1857-2011.pdf' },
     { title: 'Frazil Ice', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/frazilice.htm' },
+    { title: 'John Muir, The Yosemite (1912)', publisher: 'The Century Co. (Project Gutenberg)', url: 'https://www.gutenberg.org/ebooks/7091' },
     { title: 'Cook\'s Meadow Tour, First People', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/cooks-meadow-tour-first-people-stop-3.htm' },
     { title: 'R. J. Hartesveldt, Yosemite Valley Place Names (1955)', publisher: 'Yosemite Online Library (reprint of Hartesveldt)', url: 'http://www.yosemite.ca.us/library/yosemite_valley_place_names/' },
     { title: 'S. A. Barrett, Myths of the Southern Sierra Miwok (1919)', publisher: 'University of California Publications in American Archaeology and Ethnology', url: 'http://www.yosemite.ca.us/library/myths_of_the_southern_sierra_miwok/' },
@@ -564,20 +586,31 @@ const horsetailYosemite: Fall = {
     {
       title: 'Sunlight, not fire',
       text: [
-        'For about two weeks in mid to late February the setting sun lines up with the east edge of El Capitan. If the sky is clear and the water is running, the light comes through it and the fall glows orange. A little haze is enough to spoil it.',
-        'It usually runs only from December to April, fed by a very small field of snow.',
+        'For fifty weeks of the year nobody looks at it. Horsetail Fall slips over the east edge of El Capitan from December to April, a few meters wide, and is easy to miss. Then, for about two weeks in mid to late February, the setting sun lines up with that edge. The rest of the cliff is already in shadow. If the sky is clear and the water is running, light comes through the spray from the side and the fall glows orange, for a few minutes, as if something were burning up there.',
+        'It fails more often than it works. A little haze in the west is enough to spoil it. So is a cold week, since the stream is then ice, or a dry one, since it is fed by a very small patch of snow. In some years it happens on one evening or two. Warmer winters bring less snow to that patch, and the park expects the sight to become rarer.',
       ],
     },
     {
-      title: 'The old Firefall',
+      title: 'The other Firefall',
       text: [
-        'Many people call the glow a “firefall”. The park keeps that word for an old evening show, in which hot embers were pushed off Glacier Point. Galen Rowell photographed the glowing water in color in 1973.',
+        'Many people call the glow a “firefall”. The park keeps that word for something else. From about 1872 the owner of a hotel at Glacier Point, across the valley, built a bonfire on the edge at dusk and pushed the embers over. Later it became a nightly show. A voice from the camp below called up, “Let the fire fall”, and it came down the cliff in a long red stream while the guests sang.',
+        'It was a great success, which was the trouble with it. The meadows were trampled and the roads were jammed. The director who stopped it wrote that it suited the valley as well as horns would suit a rabbit. The last one was on 25 January 1968.',
+        'Five years later the photographer Galen Rowell caught the water on El Capitan in color at sunset, and the valley had a firefall again. This one needs nobody to light it.',
       ],
     },
     {
       title: 'Crowds',
       text: [
-        'On 19 February 2022 the park counted 2,433 people there to watch. Roads and parking are now restricted in those weeks.',
+        'On 19 February 2022 the park counted 2,433 people there to watch. Few of the places they stood in had room for them. In other years people had trampled the river banks and then stood in the river, and in 2017 a piece of bank gave way under them. Now a lane of the road is closed in those weeks, parking is moved more than 2 km away, and whole stretches of the river are shut. Bring a lamp for the walk back.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Why only in February',
+      text: [
+        'The sun sets due west at the equinoxes and farthest south at midwinter. At 37.7° north it goes down at an azimuth whose cosine is sin(δ) / cos(37.7°), where δ is the sun’s height above the equator that day. In the third week of February δ is about −11°, so cos A = −0.191 / 0.791 = −0.241 and the sun sets at 256°, or 14° south of west. The cliff edge does the rest: a little earlier in the year the light is blocked, and a little later it falls on the whole face.',
+        'The sun stands at the same place on its way south, in the third week of October. There is no water then.',
       ],
     },
   ],
@@ -585,12 +618,12 @@ const horsetailYosemite: Fall = {
   sources: [
     { title: 'Horsetail Fall', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/horsetailfall.htm' },
     { title: 'Waterfalls', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
+    { title: 'Horsetail Fall (park blog, 22 February 2013)', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/blogs/horsetail-fall.htm' },
     { title: 'Yosemite Horsetail Fall \'Firefall\': What you need to know', publisher: 'Yosemite Conservancy', url: 'https://yosemite.org/horsetail-fall/' },
     { title: 'Horsetail Falls, California, United States', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Horsetail-Falls-90' },
+    { title: 'The original Yosemite Firefall', publisher: 'History.com', url: 'https://www.history.com/articles/firefall-yosemite-national-park' },
     { title: 'Encroaching Civilization - Visitor Services', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/historyculture/encroaching-civilization-visitor-services.htm' },
-    { title: 'Recreation', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/historyculture/recreation.htm' },
     { title: 'Geology', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
-    { title: 'Horsetail Fall (park blog, 22 February 2013)', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/blogs/horsetail-fall.htm' },
   ],
 }
 
@@ -611,14 +644,32 @@ const bridalveil: Fall = {
     {
       title: 'Blown about',
       text: [
-        'When the creek is low, the daytime breeze up the valley can break the whole fall into [spray](spray) and blow it back up toward the gulch it came from. In May it is too heavy for that. It runs all year.',
-        'The Southern Sierra Miwuk name is Pohono. Older books render it as “puffing winds”, or as a huckleberry patch. The meaning is not certain.',
+        'When the creek is low, the daytime breeze up the valley can break the whole fall into [spray](spray) and blow it back up toward the gulch it came from. In May it is too heavy for that and only soaks the visitors. It runs all year, which [Yosemite Falls](yosemite) up the valley cannot.',
+        'John Muir found a place 30 m up the rubble on the west side, from which you can look up along the underside of the water. It shoots clear of the edge, carried by its run down the slope above, and there is sky between it and the rock. He saw that the underside was grooved and streaked. That is what [water does as it breaks up](falling).',
       ],
     },
     {
       title: 'A valley cut off',
       text: [
-        'Ice cut the main valley much deeper than the creek could cut its own. The creek’s gulch now ends in the air, a clear case of a [hanging valley](hanging-valley).',
+        'The creek comes some 16 km down from Ostrander Lake, the one small lake at its head. Ice cut the main valley much deeper than the creek could cut its own. The creek’s gulch now ends in the air, a clear case of a [hanging valley](hanging-valley).',
+        'The last glacier in the valley, about 20,000 years ago, ended close to here. The foot of the fall and the edge of the ice were neighbors.',
+      ],
+    },
+    {
+      title: 'Pohono',
+      text: [
+        'The Southern Sierra Miwuk name is Pohono. Lafayette Bunnell, who rode in with the militia of 1851, understood it to mean a huckleberry patch and was never sure. Others rendered it as “puffing wind”. James Hutchings gave “spirit of the evil wind”, and Bunnell said that he had never heard that before Hutchings used it.',
+        'There is a story with a wind in it all the same. Southern Sierra Miwok narrators told S. A. Barrett in 1906 of a lake a short way above the fall where women live who are white and beautiful, with hair down to their feet. They can smell a person coming. They raise a gale to blow him into the lake, drown him and eat him. Not much was known of their looks, they said, because anyone who saw one left at top speed.',
+        'The veil was put on in 1856, when a newspaper editor from Mariposa, Warren Baer, suggested the English name for the lacy look of late summer. Hutchings said that it had been his idea.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How far a breeze carries it',
+      formula: 'reach',
+      text: [
+        'Drops 1 mm across fall at about 4 m/s once the air has slowed them. From 189 m they need 189 / 4 = 47 seconds. A breeze of 4 m/s moves them as far sideways in that time as they fall, 189 m, so the fall leans at 45 degrees. Where the cliff turns the breeze upward at 4 m/s they do not come down at all.',
       ],
     },
   ],
@@ -627,7 +678,10 @@ const bridalveil: Fall = {
     { title: 'Bridalveil Fall Viewing Area', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/bridalveil-fall.htm' },
     { title: 'Geologic History of the Yosemite Valley (Professional Paper 160, F. E. Matthes, 1930)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/pp/0160/report.pdf' },
     { title: 'Waterfalls', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
+    { title: 'Geology Tour, Origin of Yosemite Falls', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/geology-tour-origin-of-yosemite-falls-stop-2.htm' },
     { title: 'Protecting Pohono: The Restoration of Bridalveil Fall', publisher: 'Yosemite Conservancy', url: 'https://yosemite.org/protecting-pohono-bridalveil-fall/' },
+    { title: 'John Muir, The Yosemite (1912)', publisher: 'The Century Co. (Project Gutenberg)', url: 'https://www.gutenberg.org/ebooks/7091' },
+    { title: 'S. A. Barrett, Myths of the Southern Sierra Miwok (1919)', publisher: 'University of California Publications in American Archaeology and Ethnology', url: 'http://www.yosemite.ca.us/library/myths_of_the_southern_sierra_miwok/' },
     { title: 'R. J. Hartesveldt, Yosemite Valley Place Names (1955)', publisher: 'Yosemite Online Library (reprint of Hartesveldt)', url: 'http://www.yosemite.ca.us/library/yosemite_valley_place_names/' },
   ],
 }
