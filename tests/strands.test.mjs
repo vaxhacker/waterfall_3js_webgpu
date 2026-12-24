@@ -53,6 +53,22 @@ test('Falls that refract the scene keep one picture of the depth behind them, ot
   }
 })
 
+test('The columns under the lip of a falls with a bridge stand behind its water', () => {
+  for (const name of ['Multnomah Falls', 'The Drowned Moor']) {
+    const { vertices, solidCount } = m.landscapes.read(m.preset(m.presets.findIndex((p) => p.name === name)))
+    let lip = -9, cliff = -9
+    for (let i = 0; i < solidCount * 8; i += 8) {
+      const away = Math.abs(vertices[i] + .72), y = vertices[i + 1], z = vertices[i + 2]
+      // Between the shelf and the loose rocks of the bank on top.
+      if (y < 3.5 || y > 5.5 || z > -1.5) continue
+      if (away < .75) lip = Math.max(lip, z)
+      else if (away > 1.2 && away < 2.6) cliff = Math.max(cliff, z)
+    }
+    assert.ok(lip < -3.05, `${name}: the lip reaches ${lip}`)
+    assert.ok(cliff > -2.7, `${name}: the cliff beside it keeps its relief, ${cliff}`)
+  }
+})
+
 if (process.env.CASCADE_DAWN)
   test('A skin fades where a stone hides the sheet behind it, and nowhere else', async () => {
     const ctx = setup(traced), { globals: shot } = frame(ctx, ctx.s)
