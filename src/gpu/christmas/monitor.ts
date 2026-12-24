@@ -2,7 +2,7 @@ import { Matrix4, PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
 import type { XmasTopper } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import { InstrumentDisplay } from '../instrument-display'
-import { aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../window-stage'
+import { daylight, aloft, fastest, samplePrint, WindowStage, type WindowFrame } from '../window-stage'
 import { heapReach } from './gifts'
 import { habits, type ChristmasTree } from './shape'
 import { growTree } from './sites'
@@ -38,13 +38,13 @@ const shader = `${samplePrint}
   for(var i=0u;i<4u;i++){
     let c=sampled(p.uv,i);
     let light=printed(c.rgb);
-    sum+=vec4f(light,max(min(c.a/34.,1.),max(light.r,max(light.g,light.b))));
+    sum+=vec4f(light,max(min(c.a/119.,1.),max(light.r,max(light.g,light.b))));
   }
   return sum*.25;
 }
 `
 /** After closing time: the lamps on the tree do most of the work. */
-const evening = { day: .11, haze: false } as const
+const evening = .11
 const key = [-.52, .5, .69] as const
 const fov = 17, widest = 4096
 /** Seconds for one turn. */
@@ -114,7 +114,7 @@ export class TreeMonitor {
       this.aim(s, across / down)
       const angle = 2 * Math.PI * this.turned, [x, y, z] = key, sin = Math.sin(angle), cos = Math.cos(angle)
       // The light turns with the camera, so only the tree seems to move.
-      stage.light(frame, camera, width, height, [x * cos + z * sin, y, z * cos - x * sin], undefined, evening)
+      stage.light(frame, camera, width, height, { ...daylight, sun: [x * cos + z * sin, y, z * cos - x * sin], day: evening })
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       trees.update(s, frame.time, true)
       trees.aim('camera', s, vp, camera.position, height / 2 / Math.tan(fov * Math.PI / 360), 2)

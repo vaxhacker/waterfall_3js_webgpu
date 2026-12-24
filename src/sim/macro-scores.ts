@@ -595,6 +595,20 @@ export const scores: Readonly<Record<string, Score>> = {
   'Sable Falls': ['Gold over the top', 1, 2, 3, -7, 5, 4, -6, 8],
   'Chapel Falls': ['The mist lets go', -1, 3, 2, 4, 6, -5, 7, 8],
 
+  // Lost Property
+  'Open All Winter': ['Last guest', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Boat Hire Closes at Six': ['One oar each', 1, 2, 3, -4, 5, 6, -7, 8],
+  'None of Them Look Up': ['Mind the one behind', 1, 2, 4, 3, -5, 6, -7, 8],
+  'Do Not Shake the Lighthouse': ['Somebody shook it', 1, 2, 4, -3, 5, 6, -7, 8],
+  'The Other Side of the Lilies': ['Room for one frog', 1, 2, -3, 4, 5, 6, -7, 8],
+  'Down in Front': ['Sit down please', 1, 2, 3, -4, 5, 6, -7, 8],
+  'Nobody Told the Poppies': ['They opened anyway', 1, 3, 2, -4, 5, 6, -7, 8],
+  'The Ceiling Needs Watering': ['Mind your head', 1, 2, -3, 4, 5, 6, -7, 8],
+  'On the Rocks': ['Another round', 1, 2, 3, -4, 5, 6, -7, 8],
+  'The Tree Was Left On': ['Last one out', 1, 3, 2, -4, 5, 6, -7, 8],
+  'The Five-Second Rule': ['One each', 1, 2, 4, -3, 5, 6, -7, 8],
+  'Someone Is Keeping Count': ['Day five', 1, 2, 4, -3, 5, 6, -7, 8],
+
   // A Week in December
   'The Lights Stay On Tonight': ['Lights out at midnight', -1, 2, 5, 3, 4, 6, -7, 8],
   'The Train Is on Time': ['Express service', 1, 2, -6, 3, 5, 4, -7, 8],

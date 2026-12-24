@@ -88,13 +88,17 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 44 s | 13 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
 | [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 3 min 36 s | 12 | The Moon Has a Leak | Make a Wish |
 | [The Long Way to Grand Marais](https://thewaterfall.co/#t=hdhzaj) | 2 min 30 s | 9 | Munising Falls · Winter | Sable Falls |
+| [Lost Property](https://thewaterfall.co/#t=1iuz8f0) | 4 min 44 s | 12 | Open All Winter | Someone Is Keeping Count |
 | [A Week in December](https://thewaterfall.co/#t=1adoium) | 1 min 15 s | 4 | The Lights Stay On Tonight | Nobody Lives Out Here |
+| [The Deer Were Here First](https://thewaterfall.co/#t=1isn147) | 2 min 10 s | 8 | Air, With Morning in It | Moon Crossing the Spray |
+| [Bring a Coat](https://thewaterfall.co/#t=bn54dj) | 2 min 13 s | 8 | The Mountain Clears Its Throat | Make a Wish |
+| [Once Around the Power Station](https://thewaterfall.co/#t=16rshln) | 2 min 17 s | 8 | Below the Kick | Four Stacks |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 556 scenes across 83 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 568 scenes across 84 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1058,11 +1062,28 @@ Use Find in your browser to search 556 scenes across 83 collections. Numbers mat
 | 551 | [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) | Water | Ultra photorealistic | The spruces close in and the gorge goes dark early. What is left of the light stands at the top, and the creek carries it down. |
 | 552 | [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) | Water | Ultra photorealistic | The sun has reached the stone, not the pool. The river slides from one into the other. |
 
+### Lost Property
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 553 | [Open All Winter](https://thewaterfall.co/#p=1lg97cv) | Water | Ultra photorealistic | The season ended in October. The lamps are on, the parasols are up, and the snow swims for free. |
+| 554 | [Boat Hire Closes at Six](https://thewaterfall.co/#p=r2l441) | Magma | Ultra photorealistic | The skiff is wood and the lake is on fire. Please bring it back the way you found it. |
+| 555 | [None of Them Look Up](https://thewaterfall.co/#p=milbs6) | Water | Ultra photorealistic | Five meters below you a macaw crosses the river, and the next one is already on its way. |
+| 556 | [Do Not Shake the Lighthouse](https://thewaterfall.co/#p=1zwagg) | Water | Ultra photorealistic | There is a lighthouse in the globe, a river behind it and snow on both sides of the glass. You were asked nicely. |
+| 557 | [The Other Side of the Lilies](https://thewaterfall.co/#p=1163) | Water | Ultra photorealistic | From above they are a pond with flowers on it. From here they are the only shade there is, and the fish know it. |
+| 558 | [Down in Front](https://thewaterfall.co/#p=1xb9nxn) | Water | Ultra photorealistic | The largest sun of the year, and a palm has taken the seat in front of you. It is raining as well. |
+| 559 | [Nobody Told the Poppies](https://thewaterfall.co/#p=2oaqoc) | Water | Ultra photorealistic | The river stopped in the night. The poppies opened anyway. |
+| 560 | [The Ceiling Needs Watering](https://thewaterfall.co/#p=1wvbyh7) | Water | Ultra photorealistic | The meadow went up the wrong way round, stag and all. The river climbs, the poppies hang and the falls run backwards. |
+| 561 | [On the Rocks](https://thewaterfall.co/#p=19e4c01) | Magma | Ultra photorealistic | The lava was ordered on the rocks. So far the ice is holding. |
+| 562 | [The Tree Was Left On](https://thewaterfall.co/#p=me4gun) | Water | Ultra photorealistic | There is a lamp inside the mangrove and nobody has come back for it. The fireflies have started to ask. |
+| 563 | [The Five-Second Rule](https://thewaterfall.co/#p=fkv1kn) | Water | Ultra photorealistic | Somebody dropped seven sweets, each the size of an armchair. The river has rinsed them, so they still count. |
+| 564 | [Someone Is Keeping Count](https://thewaterfall.co/#p=ermtt) | Water | Ultra photorealistic | Four lines on every pod. Four ticks, then a rest. Whatever they are waiting for, it is not today. |
+
 ### A Week in December
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
-| 553 | [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) | Water | Ultra photorealistic | The moon takes the falls. The tree takes the rocks, half the pool and everybody who walks past. |
-| 554 | [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Water | Ultra photorealistic | It has gone around since breakfast. Nobody is allowed to open anything before it stops. |
-| 555 | [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Water | Ultra photorealistic | The falls stopped in November. Two trees keep the candles burning until they start again. |
-| 556 | [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Water | Ultra photorealistic | The nearest road is two valleys away. Five trees, every silver ball in its place, and not one footprint. |
+| 565 | [The Lights Stay On Tonight](https://thewaterfall.co/#p=14837q2) | Water | Ultra photorealistic | The moon takes the falls. The tree takes the rocks, half the pool and everybody who walks past. |
+| 566 | [The Train Is on Time](https://thewaterfall.co/#p=1l5dlvk) | Water | Ultra photorealistic | It has gone around since breakfast. Nobody is allowed to open anything before it stops. |
+| 567 | [Candles for the Ice](https://thewaterfall.co/#p=ch182u) | Water | Ultra photorealistic | The falls stopped in November. Two trees keep the candles burning until they start again. |
+| 568 | [Nobody Lives Out Here](https://thewaterfall.co/#p=xwqhip) | Water | Ultra photorealistic | The nearest road is two valleys away. Five trees, every silver ball in its place, and not one footprint. |

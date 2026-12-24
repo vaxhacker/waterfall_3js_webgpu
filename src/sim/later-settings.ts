@@ -13,6 +13,7 @@ import { placedTreesDefaults } from './placed-trees'
 import { xmas, xmasChoices } from './christmas'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
+import { redwoodChoices, redwoods } from './redwoods'
 import { realFalls } from './real-falls'
 import { rockSlide } from './rock-slide'
 import { rockSpray } from './rock-spray'
@@ -60,6 +61,8 @@ export const laterDefaults = {
   ...lakeCliff.defaults,
   ...waterStain.defaults,
   ...iceCone.defaults,
+  ...redwoods.defaults,
+  ...redwoodChoices,
   ...placedTreesDefaults,
   ...xmas.defaults,
   ...xmasChoices,

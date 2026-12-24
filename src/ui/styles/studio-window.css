@@ -259,6 +259,17 @@ small {
 :host(#pelt) section:has(#content:not([hidden])) { height: var(--window-height); }
 :host(#pelt) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
 :host(#pelt) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+/* A tall window, so the tree can be tall. It fills a phone. The toolbar at its
+   right stays free, with or without Explorer below it. */
+:host(#oldgrowth) {
+  --window-width: 924px;
+  --window-height: min(1060px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 1060px) / 2, 60px);
+  left: max(8px, 100vw - max(310px, var(--desk-reserve, 0px)) - 950px);
+}
+:host(#oldgrowth) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#oldgrowth) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#oldgrowth) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#dryft) {
   --window-width: 1102px;
 }

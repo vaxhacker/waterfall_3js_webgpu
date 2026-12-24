@@ -9,12 +9,12 @@ test('each preset has one numbered review row with its live title and a unique p
   const seen = new Set()
   const links = new Set()
   const groups = file.split(/^## \d\d · /m).slice(1)
-  assert.equal(groups.length, 13)
+  const numbers = [...file.matchAll(/^## (\d\d) · /gm)].map(([, number]) => number)
   const summary = [...file.matchAll(/^\| \[\d\d .+?\]\(#group-(\d\d)\) \| (\d+) \| (\d+) \|$/gm)]
   assert.equal(summary.length, groups.length, 'Every group needs a row in the summary')
-  assert.equal(Object.keys(m.collections).length, groups.length, 'Every review group is part of this build')
+  assert.deepEqual(numbers.map((number) => 'bank' + number), Object.keys(m.collections), 'Every review group is a bank of this build')
   for (const [i, section] of groups.entries()) {
-    const bank = m.collections['bank' + String(i + 1).padStart(2, '0')]
+    const bank = m.collections['bank' + numbers[i]]
     const titles = new Set()
     let reviewed = 0
     const rows = section.matchAll(/^- \[([ x])\] (\d+) · \[(.+?)\]\((https:\/\/[^\s#]+)#p=([a-z0-9]+)\)(.*)$/gm)
@@ -33,7 +33,7 @@ test('each preset has one numbered review row with its live title and a unique p
       links.add(link)
     }
     const [, group, size, done] = summary[i]
-    assert.equal(Number(group), i + 1)
+    assert.equal(group, numbers[i])
     assert.equal(titles.size, Number(size), 'Wrong scene count in group ' + group)
     assert.equal(reviewed, Number(done), 'Wrong review count in group ' + group)
     assert.ok(titles.size > 0)

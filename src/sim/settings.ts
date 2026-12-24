@@ -38,6 +38,7 @@ import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
 import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
 import { deer, deerChoices, type DeerKind } from './deer'
+import { redwoodChoices, redwoods, type RedwoodKind, type RedwoodLog, type RedwoodPlace } from './redwoods'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -75,6 +76,7 @@ import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
 import { lakeCliff } from './lake-cliff'
+import { landParts } from './land-parts'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
@@ -1072,6 +1074,7 @@ export const controls = {
   ...lakeCliff.controls,
   ...waterStain.controls,
   ...iceCone.controls,
+  ...redwoods.controls,
   ...xmas.controls,
 } as const
 export type Parameter = keyof typeof controls
@@ -1136,6 +1139,9 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     mossKind: MossKind
     lichenKind: LichenKind
     deerKind: DeerKind
+    redwoodKind: RedwoodKind
+    redwoodPlace: RedwoodPlace
+    redwoodLog: RedwoodLog
     xmasKind: XmasKind
     xmasLightColor: XmasLightColor
     xmasLightShow: XmasLightShow
@@ -1318,6 +1324,8 @@ export const defaults: Settings = {
   ...lakeCliff.defaults,
   ...waterStain.defaults,
   ...iceCone.defaults,
+  ...redwoods.defaults,
+  ...redwoodChoices,
   ...placedTreesDefaults,
   ...xmas.defaults,
   ...xmasChoices,
@@ -4146,13 +4154,14 @@ export function preset(index: number, current: Settings = defaults): Settings {
 
 const slowToPrepare = ['rockSpray', 'realFootLine', 'realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges'] as const
 /** Every scene, from this one on, by how long its effects compile. Falls that
- * strike rock or follow a real one take seconds. */
+ * strike rock or follow a real one take seconds, and so does stone with more
+ * in it than most land has. */
 export function scenesToPrepare(from: number) {
   const slow: number[] = [], quick: number[] = []
   for (let i = 0; i < presets.length; i++) {
     const scene = (from + i) % presets.length
-    const { options } = presets[scene]!
-    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0)
+    const { options } = presets[scene]!, { region = defaults.region, altar = defaults.altar } = options
+    const heavy = slowToPrepare.some((key) => (options[key] ?? defaults[key]) > 0) || landParts({ region, altar }).length > 0
     ;(heavy ? slow : quick).push(scene)
   }
   return { slow, quick }

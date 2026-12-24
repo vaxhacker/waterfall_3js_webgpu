@@ -66,7 +66,7 @@ export class TrimWheel extends LitElement {
           this.removeAttribute('data-pointer')
           if (e.key === 'Enter') emit(this, 'press', undefined)
         }}
-        @wheel=${this.wheel} @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
+        @wheel=${this.wheel} @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${this.start} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end}
         @pointercancel=${this.gesture.cancel} />`
   }
 }

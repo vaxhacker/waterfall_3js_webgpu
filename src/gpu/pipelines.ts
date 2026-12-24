@@ -29,6 +29,10 @@ import { deerLayout } from './deer-form'
 import { xmasLayout, xmasPasses, xmasShaders } from './christmas/trees'
 import { furLayout } from './deer-fur'
 import { hairLayout, skinLayout } from './deer-head'
+import { redwoodPasses, redwoodShaders, rowLayout } from './redwoods/grove'
+import { redwoodBake } from './redwoods/materials'
+import { airPlan } from './redwoods/air'
+import redwoodAirShader from './redwoods/air.wgsl'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -39,7 +43,8 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
-import { ShaderSource, withPart, type LandPart, type Part as ShaderPart } from './shader-source'
+import { ShaderSource, withPart, type Part as ShaderPart } from './shader-source'
+import type { LandPart } from '../sim/land-parts'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
@@ -169,6 +174,7 @@ export type LandPass = BankPass | 'pool' | 'stained pool'
 /** What the stone is usually compiled without, and what a pass with that part is called. */
 const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
 const everyPart: readonly LandPart[] = ['lake', 'objects']
+const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], everyPart]
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -245,6 +251,18 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
   // A herd of deer: the joints and the look of each animal.
   const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  // One grove of redwoods: its trees, its bark and its leaves.
+  const redwoodEntries: GPUBindGroupLayoutEntry[] = [
+    { binding: 0, visibility: F | V, buffer: {} },
+    { binding: 1, visibility: F | V, sampler: {} },
+    ...[2, 3, 4].map((binding) => ({ ...atlas, binding, visibility: F | V })),
+    texture(5, true),
+  ]
+  const redwoodFrame = layoutFor(device, redwoodEntries)
+  // Its passes that blend over the finished picture also read the fog in front of them.
+  const redwoodHaze = layoutFor(device, [...redwoodEntries,
+    { binding: 6, visibility: F, texture: { viewDimension: '3d' } }, { binding: 7, visibility: F, sampler: {} }])
+  const redwoodShapes = layoutFor(device, [{ binding: 0, visibility: V, buffer: {} }])
   // The Christmas trees and everything on them.
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
@@ -361,6 +379,20 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     deer ??= shader('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader)
     return deer
   }
+  let redwoods: ShaderSource | undefined
+  function redwoodModule() {
+    redwoods ??= shader('Redwoods', airjetShader, scene, ...redwoodShaders)
+    return redwoods
+  }
+  let forest: ShaderSource | undefined
+  function forestModule() {
+    forest ??= shader('Forest fog', ...cascade, mistShader, ...redwoodShaders, redwoodAirShader)
+    return forest
+  }
+  let forestAir: ReturnType<typeof airPlan> | undefined
+  const redwoodAir = () => (forestAir ??= airPlan(device, forestModule()))
+  let bark: ReturnType<typeof redwoodBake> | undefined
+  const redwoodBark = () => (bark ??= redwoodBake(device))
   let christmas: ShaderSource | undefined
   function xmasModule() {
     christmas ??= shader('Christmas trees', airjetShader, scene, ...xmasShaders)
@@ -399,6 +431,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       stems?: boolean
       vertices?: GPUVertexBufferLayout
       strip?: boolean
+      rows?: number
       depth?: 'write' | 'read'
       transparent?: boolean
       /** Add its light instead of covering what is behind. */
@@ -415,7 +448,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.vertices ? [opts.vertices] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.vertices ? [opts.vertices] : opts.rows ? [rowLayout(opts.rows)] : opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -499,11 +532,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // Hints can overlap or arrive too late. Drawing never waits on a
   // promise. An immediate cut keeps the pipeline it built synchronously.
   const compiling = new Map<string, Promise<GPURenderPipeline | undefined>>()
-  function warm(key: string, make: Factory, shaped?: boolean) {
+  function warm(key: string, make: Factory, shaped?: boolean): Promise<unknown> | undefined {
     const known = cache.get(key)
     if (known) {
-      if (shaped !== undefined) variants.warm(known, shaped)
-      return
+      return shaped === undefined ? undefined : variants.warm(known, shaped)
     }
     let pending = compiling.get(key)
     if (!pending) {
@@ -524,7 +556,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       if (!pending) return
       compiling.set(key, pending)
     }
-    variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
+    const job = shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped))
+    variants.queue(job)
+    return job
   }
   let globeModule: ShaderSource | undefined
   function sphereDescriptor() {
@@ -693,6 +727,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
+    redwoodAir: () => descriptor(forestModule(), 'redAirVS', 'redAirFS', { transparent: true, extra: redwoodAir().view }),
+    redwoodFar: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Redwoods from the sun',
+      layout: layout(sunFrame, redwoodShapes),
+      vertex: { module: redwoodModule().module('redFarSun'), entryPoint: 'redFarSun' },
+    }),
     mistSpray: () => veiledSpray('clear'),
     struckMistSpray: () => veiledSpray('struck'),
     partedMistSpray: () => veiledSpray('parted'),
@@ -721,6 +762,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
   }
   const effect = (key: keyof typeof effects) => optional(key, effects[key])
+  const redwood = (key: string) => {
+    const { vertex, fragment, rows, blend: transparent = false } = redwoodPasses.get(key)!
+    return () => descriptor(redwoodModule(), vertex, fragment, { rows, depth: transparent ? 'read' : 'write', transparent, extra: transparent ? redwoodHaze : redwoodFrame })
+  }
+  const redwoodSun = (key: string) => {
+    const { sun = '', sunCut, rows } = redwoodPasses.get(key)!
+    const module = redwoodModule().module(...sunCut ? [sun, sunCut] : [sun])
+    return (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: `Redwood shadow, ${key}`,
+      layout: layout(sunFrame, redwoodFrame),
+      vertex: { module, entryPoint: sun, buffers: [rowLayout(rows)] },
+      ...sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {},
+    })
+  }
+  const redwoodShadows = () => [() => warm('redwoodFar', effects.redwoodFar),
+    ...[...redwoodPasses].flatMap(([key, { sun }]) => sun ? [() => warm(`redwood sun ${key}`, redwoodSun(key))] : [])]
   // Queue the large water and bank shaders first. Build exactly the same
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
@@ -771,6 +829,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     settled: () => variants.settled(),
     gather: (hints: () => void) => variants.gather(hints),
     lookAhead: (hints: () => void) => variants.lookAhead(hints),
+    /** A grove of redwoods compiles dozens of passes, so looking ahead leaves it alone. */
+    get lookingAhead() { return variants.ahead },
     ready: (hints: () => void) => variants.ready(hints),
     /** Compile passes that keep their own pipelines. */
     warmOwn(key: string, start: (inTurn: typeof variants.inTurn) => Promise<unknown> | undefined) {
@@ -886,6 +946,35 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get deerHeadShadow() {
       return effect('deerHeadShadow')
     },
+    /** What a grove needs to bind its trees. */
+    get redwoodLayouts() {
+      return { frame: redwoodFrame, haze: redwoodHaze, shapes: redwoodShapes, bake: redwoodBark() }
+    },
+    get redwoodAir() {
+      return redwoodAir()
+    },
+    get redwoodAirLayer() {
+      return effect('redwoodAir')
+    },
+    get redwoodFar() {
+      return effect('redwoodFar')
+    },
+    redwood: (key: string) => optional(`redwood ${key}`, redwood(key)),
+    redwoodSun: (key: string) => optional(`redwood sun ${key}`, redwoodSun(key)),
+    /** Everything the first frame with redwoods will ask for, or a window that shows one alone. */
+    warmRedwoods(sequoia: boolean, shadows: boolean, shaped?: boolean, alone = false) {
+      const inTurn = <T>(start: () => Promise<T>) => variants.inTurn(start)
+      const starts: (() => Promise<unknown> | undefined)[] = redwoodBark()(sequoia).warm(inTurn)
+      if (shadows) starts.push(...redwoodShadows())
+      for (const [key, { alone: apart }] of redwoodPasses) {
+        if (apart && !alone) continue
+        starts.push(() => warm(`redwood ${key}`, redwood(key), shaped))
+      }
+      if (!alone) starts.push(...redwoodAir().warm(inTurn), () => warm('redwoodAir', effects.redwoodAir, shaped))
+      return variants.spread(starts)
+    },
+    /** The same for their shadows alone. */
+    warmRedwoodShadows: () => variants.spread(redwoodShadows()),
     get scanShadow() {
       return effect('scanShadow')
     },
@@ -1037,7 +1126,18 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       if (lake) return optional(`lake ${stain ? 'stained pool' : 'pool'}`, landSpec(stain ? 'stained pool' : 'pool', ['lake']))
       return stain ? stained('pool') : built.pool
     },
-    warmLand: (pass: LandPass, own: readonly LandPart[], shaped?: boolean) => warm([...own, pass].join(' '), landSpec(pass, own), shaped),
+    warmLand(pass: LandPass, own: readonly LandPart[], shaped?: boolean) {
+      if (own.length || (pass !== 'rocks' && pass !== 'pool')) warm([...own, pass].join(' '), landSpec(pass, own), shaped)
+      else if (shaped !== undefined) variants.warm(built[pass], shaped)
+    },
+    /** A land with parts was drawn with its own form of this pass, and the plain one is missing. */
+    displaced(pass: LandPass, shaped?: boolean) {
+      const plain = pass === 'rocks' || pass === 'pool' ? built[pass] : cache.get(pass)
+      return landForms.some((own) => {
+        const form = cache.get([...own, pass].join(' '))
+        return !!form && (!plain || (shaped !== undefined && variants.has(form, shaped) && !variants.has(plain, shaped)))
+      })
+    },
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */
     land(key: string, hints: () => void) {

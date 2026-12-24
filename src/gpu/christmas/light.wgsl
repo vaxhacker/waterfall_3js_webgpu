@@ -37,7 +37,7 @@ fn xmasLit(m:XmasMatter,p:vec3f,local:vec3f,id:u32,view:vec3f)->vec3f{
 fn xmasAired(color:vec3f,glow:vec3f,p:vec3f,mark:f32,at:vec4f)->ZonePixel{
   let plant=mark<36.;
   let lit=select(color,gradeTarget(color,g.plantGrade),plant)+glow;
-  return gradeSample(vec4f(atmospheric(p,lit),mark),select(Z_PROPS,Z_PLANTS,plant),p.y,gradeRain(p.y),0.,at.xy);
+  return gradeSample(vec4f(atmospheric(p,lit),select(119.,120.,plant)),select(Z_PROPS,Z_PLANTS,plant),p.y,gradeRain(p.y),0.,at.xy);
 }
 /** The usual end of a fragment stage. `p` is in the scene, `local` in tree space. */
 fn xmasPixel(m:XmasMatter,p:vec3f,local:vec3f,id:u32,mark:f32,at:vec4f)->ZonePixel{

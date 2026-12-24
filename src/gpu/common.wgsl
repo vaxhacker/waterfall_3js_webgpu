@@ -299,13 +299,14 @@ struct Globals {
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
+  redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
   treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
 fn atLake()->bool{return g.style.w==14.;}
 // The banks hold the power station, the pyramids, the bamboo or the altar. Any
-// other bank is compiled with false here, see landParts() in preparation.ts.
+// other bank is compiled with false here, see landParts() in land-parts.ts.
 fn hasObjects()->bool{return true;}
 @group(0) @binding(1) var grain: texture_2d<f32>;
 @group(0) @binding(2) var linear: sampler;
@@ -1021,8 +1022,44 @@ fn environment(dir:vec3f,rough:f32)->vec3f{
  let limit=.5*exp2(ceil(level))/f32(textureDimensions(radianceMap).y);
  return textureSampleLevel(radianceMap,linear,vec2f(uv.x,clamp(uv.y,limit,1.-limit)),level).rgb;
 }
-fn shadow(p:vec3f) -> f32 {
-  if (g.detail.w==0.) {return 1.;}
+// A place as the sun sees it: across, up and toward the sun, in metres.
+fn sunPlane(p:vec3f)->vec3f{
+  let side=normalize(select(vec3f(g.sun.z,0.,-g.sun.x),vec3f(1.,0.,0.),abs(g.sun.y)>.999));
+  return vec3f(dot(p,side),dot(p,cross(g.sun.xyz,side)),dot(p,g.sun.xyz));
+}
+// Sun that comes through the crowns of the redwoods, 1 in a pool of light.
+// It is the same all along a ray, so a pool on the ground ends its shaft.
+fn canopyLight(p:vec3f)->f32{
+  if(g.redwoods.x<=0.){return 1.;}
+  return canopyGaps(p,0.);
+}
+// The same for fog, which looks in paces. Holes narrower than a pace of that
+// many metres melt into their average, or they would come and go.
+fn canopyGaps(p:vec3f,pace:f32)->f32{
+  if(g.redwoods.x<=0.){return 1.;}
+  // The wind sets how far the crowns sway, not their pace. Times the age of the
+  // scene a pace would throw every pool of light about when the wind changes.
+  let t=.76*g.eye.w;
+  let sway=g.redwoods.z*min(1.,2.5*g.breeze.x*g.cycle.x);
+  let still=sunPlane(p).xy;
+  let q=still+.30*sway*vec2f(sin(.61*t),sin(.47*t+1.3))+g.redwoods.w*vec2f(17.3,41.9);
+  // No tree stands over the water, so the falls keep an opening of their own.
+  let open=1.-smoothstep(1.5,7.5,length(still-sunPlane(vec3f(-.7,3.,-1.)).xy));
+  let apart=smoothstep(.50,.68,.64*noise(q*.27)+.36*noise(q*.71+7.)+.15*open);
+  // Between the sprays of a crown. The limbs that hold them sway a little apart.
+  let r=mat2x2f(.8,.6,-.6,.8)*q+.14*sway*vec2f(sin(.53*t+2.),sin(.39*t));
+  let holes=smoothstep(.43,.63,.62*noise(r*1.05+31.)+.38*noise(r*2.4+11.));
+  let through=mix(mix(holes,.42,smoothstep(.5,2.2,pace)),1.,.22*open);
+  // The crowns close from about 30 metres up and end at about 90.
+  let above=1.-smoothstep(40.,88.,p.y);
+  return 1.-g.redwoods.x*above*(1.-apart*through);
+}
+fn shadow(p:vec3f)->f32{
+  if(g.detail.w==0.){return 1.;}
+  if(g.redwoods.x<=0.){return castShadow(p);}
+  return castShadow(p)*mix(1.,canopyLight(p),1.-g.ambient.y);
+}
+fn castShadow(p:vec3f) -> f32 {
   let q=g.light*vec4f(p,1.);
   let uv=q.xy*vec2f(0.5,-0.5)+0.5;
   if(q.z<=0.||q.z>=1.||any(uv<vec2f(0.))||any(uv>vec2f(1.))){return 1.;}

@@ -17,6 +17,7 @@ import { explorerRows } from './explorer-rows.mjs'
 if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   plugins: [litStyles],
+  loader: { '.wgsl': 'text' },
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -437,6 +438,7 @@ const city = bench(async (page, browser) => {
   await (await import('./frondz-device.mjs')).checkFrondz(page)
   await (await import('./pelt-device.mjs')).checkPelt(page)
   await (await import('./moss-parts-device.mjs')).checkMossParts(page)
+  await (await import('./old-growth-device.mjs')).checkOldGrowth(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
 })
 
