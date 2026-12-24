@@ -707,7 +707,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
       }
       return strip
     }
-    let prev = row(0)
+    // At a lake cliff the bed begins 10 cm behind the edge, inside the stone.
+    let prev = row(lake ? (0.1 * steps) / 26 : 0)
     // Return the exposed face all the way down into the ledge below.
     const bottom = ([x, , z]: Vertex): Vertex => [x, -s.depth - 4, z - 0.56]
     for (let i = 1; i < prev.length && !lake; i++) {

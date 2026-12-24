@@ -149,7 +149,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   var dir=ray(q.uv);
   dir.y*=1.-2.*g.detail.z;
   let skyColor=gradeLayer(skyRadiance(dir,0.),Z_SKY,24.,0.,0.,q.pos.xy);
-  let far=distantTerrain(dir,lakeHorizon(dir,skyColor),q.pos.xy);
+  let far=distantTerrain(dir,lakeHorizon(dir,skyColor,q.pos.xy),q.pos.xy);
   return ZonePixel(vec4f(far.rgb,1.),vec4f(far.sky,1.-far.sky,0.,1.),vec4f(0.,0.,0.,1.),vec4f(far.gate,0.,0.,1.));
 }
 struct Geometry {

@@ -33,7 +33,7 @@ import { stainActive } from './sim/water-stain'
 import { PageRest } from './page-rest'
 import type { Play } from './achievements/watch'
 import { pickHearth } from './sim/steam'
-import { SlideTrack, type SlideOptions } from './sim/slides'
+import { SlideTrack, type SlideOptions, type SlideFrame } from './sim/slides'
 import { SlideDrag } from './sim/slide-drag'
 import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
@@ -921,6 +921,15 @@ export class Lab {
     keepBlend(settings)
     if (this.renderer && this.following?.edited !== settings && !this.renderer.matches(settings)) this.following = { edited: settings, shown }
     return settings
+  }
+  /** Show another frame of the mix. While the worker builds land for its near
+   * side, the picture goes on waiting for that. The far side has land of its own. */
+  fade(frame: SlideFrame, replace?: 'active' | 'other') {
+    const { renderer, following } = this
+    this.index = frame.index
+    this.settings = frame.settings
+    this.stage.scrub(frame, replace)
+    if (following && !replace && this.renderer === renderer) following.edited = frame.settings
   }
   private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
