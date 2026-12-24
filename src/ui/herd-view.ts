@@ -1,5 +1,6 @@
 import { herdOf, landOf, seedOf, standsAt, strollFrom, type Deer, type Land } from '../gpu/deer-sites'
 import { rigOf } from '../gpu/deer-rig'
+import { bendSpace, type Point } from '../sim/bent-space'
 import { CameraRig } from '../sim/camera'
 import { PIT } from '../sim/hearth'
 import { readDeer, writeDeer, type PlacedDeer } from '../sim/placed-deer'
@@ -19,8 +20,8 @@ export function screenBeside({ left, right }: Pick<DOMRect, 'left' | 'right'>, w
 }
 /** How close to the edge of the picture a whole deer comes. */
 const edge = .95
-type Point = readonly [x: number, y: number, z: number]
-export type Shot = Pick<CameraRig, 'vp' | 'camera'>
+/** `bend` moves a point as scenes that bend space do. */
+export interface Shot extends Pick<CameraRig, 'vp' | 'camera'> { bend: (point: Point) => Point }
 
 /** The picture a scene opens with. */
 export function openingShot(s: Settings, terrain: Terrain, aspect: number): Shot {
@@ -29,11 +30,11 @@ export function openingShot(s: Settings, terrain: Terrain, aspect: number): Shot
   rig.arrival = s.settle
   rig.reducedMotion = true
   rig.update(aspect, s.fov, 0, s, terrain)
-  return rig
+  return { vp: rig.vp, camera: rig.camera, bend: (point) => bendSpace(s, point) }
 }
 /** Where a point is in the picture, from -1 to 1 across and up. */
-function inPicture({ vp: { elements: e } }: Shot, [x, y, z]: Point) {
-  const w = e[3] * x + e[7] * y + e[11] * z + e[15]
+function inPicture({ vp: { elements: e }, bend }: Shot, point: Point) {
+  const [x, y, z] = bend(point), w = e[3] * x + e[7] * y + e[11] * z + e[15]
   return { x: (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, y: (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, ahead: w > 0 }
 }
 const inside = (shot: Shot, point: Point) => {
@@ -88,17 +89,18 @@ function shownOf(deer: Standing, shows: (point: Point) => boolean) {
 export const seenIn = (shot: Shot, deer: Standing, land: Land) => shownOf(deer, (point) => inside(shot, point) && open(shot, point, land))
 /** Whether a picture has all of a deer in it, from head to hoof. Water may cover its legs. */
 export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every(([x, y, z]) => inside(shot, [x, y, z]) && open(shot, [x, Math.max(.05, y), z], land))
-/** Whether no more than a few leaves or a little spray are in front of its trunk and head. */
-export function isPlain({ camera: { position: eye } }: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
-  return pointsOf(deer, [[.85, topOf(deer)], [0, .75]]).every(([x, y, z]) => {
+/** How much of its head, back and trunk is clear of leaves and spray, from 0 to 1. */
+export function clearIn({ camera: { position: eye } }: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
+  const points = pointsOf(deer, [[.85, 1.35], [.6, topOf(deer)], [.35, .9], [0, .75], [-.4, .85]])
+  return points.filter(([x, y, z]) => {
     const far = Math.hypot(eye.x - x, eye.z - z), step = .1
     let hidden = 0
-    for (let gone = .3; gone < far && hidden < .25; gone += step) {
+    for (let gone = .3; gone < far && hidden < .15; gone += step) {
       const t = gone / far
       if (cover(x + (eye.x - x) * t, z + (eye.z - z) * t) > y + (eye.y - y) * t) hidden += step
     }
-    return hidden < .25
-  })
+    return hidden < .15
+  }).length / points.length
 }
 /** The part of the picture a deer takes, from the water or the ground up. */
 export function frameOf(shot: Shot, deer: Standing) {
@@ -118,7 +120,7 @@ function fallsIn(shot: Shot, { splash: { left, right, front } }: Land, lip: numb
 const meets = (a: Frame, b: Frame) => a.left < b.right && a.right > b.left && a.bottom < b.top && a.top > b.bottom
 
 /** The ways to the sun and to whatever lights a place by night. */
-function lightOf(s: Settings, { ground }: Land) {
+export function lightOf(s: Settings, { ground }: Land) {
   const up = s.elevation * Math.PI / 180, turn = (180 - s.sun) * Math.PI / 180, sun: Point = [Math.cos(up) * Math.sin(turn), Math.sin(up), Math.cos(up) * Math.cos(turn)]
   return ([x, y, z]: Point) => {
     if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 4) return true
@@ -131,19 +133,26 @@ function lightOf(s: Settings, { ground }: Land) {
     return true
   }
 }
-/** How well a deer stands out, from 0 to 1. Falls, spray and sky are lighter
- * than its coat, and the water usually is. Before rock the sun must be on it. */
-function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, { ground, splash }: Land, lit: (point: Point) => boolean) {
-  const points = pointsOf(deer, [[-.4, .8], [0, .75], [.35, .85], [.6, 1.1], [.75, topOf(deer) - .2]]), sunny = lit(points[1]!)
+/** How bright the open sky is behind a deer, and how strong the light that comes from it. */
+const skies: Record<Settings['sky'], readonly [sky: number, light: number]> = { Sunlight: [.85, 1], Sunset: [.7, .8], Moonlight: [.12, .3], Nebula: [.15, .3] }
+/** How well a deer stands out, from 0 to 1: how much lighter or darker it is
+ * than what lies behind its back, neck and head. All tones run from 0 to 1. */
+export function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, s: Settings, { ground, splash }: Land, lit: (point: Point) => boolean) {
+  const points = pointsOf(deer, [[-.4, .8], [0, .8], [.35, .9], [.6, 1.15], [.75, topOf(deer) - .2]]), [sky, light] = skies[s.sky], sun = light * Math.min(1.2, s.sunlight)
+  const glows = s.liquid === 'Magma' || s.liquid === 'Plasma', own = .2 + (lit(points[1]!) ? .16 * sun : 0)
+  const falls = glows ? .7 : .45 + .3 * sky, water = glows ? .7 : .25 + .28 * sky, snow = s.weather === 'Snow' || s.weather === 'Blizzard' ? Math.min(1, s.snowCover / 60) * (.4 + .5 * sky) : 0
+  const against = (tone: number) => Math.min(1, Math.abs(tone - own) / .3)
   const behind = ([x, y, z]: Point) => {
     const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z), [dx, dy, dz] = [(x - eye.x) / far, (y - eye.y) / far, (z - eye.z) / far]
     for (let gone = .5; gone < 30; gone += .25) {
       const px = x + dx * gone, py = y + dy * gone, pz = z + dz * gone, floor = ground(px, pz)
-      if (py < 5 && pz < splash.front + .5 && pz > splash.front - 1.5 && px > splash.left - .3 && px < splash.right + .3) return sunny ? .9 : 1
-      if (py < Math.max(0, floor)) return floor < 0 ? sunny ? .9 : .65 : sunny ? .75 : .3
-      if (py > 9 || Math.abs(px) > 12 || pz < -11) break
+      if (py < 5 && pz < splash.front + .5 && pz > splash.front - 1.5 && px > splash.left - .3 && px < splash.right + .3) return against(falls)
+      // Rock comes in every shade, and a brown one hides a deer in any light.
+      if (py < Math.max(0, floor)) return floor < 0 ? against(water) : snow ? against(snow) : Math.min(.45, against(.15 + (lit([px - .4 * dx, py - .4 * dy, pz - .4 * dz]) ? .18 * sun : 0)))
+      if (py > 9) return against(sky)
     }
-    return sunny ? .9 : 1
+    // Beyond the land the rock goes on.
+    return dy > .2 ? against(sky) : .2
   }
   return points.reduce((sum, point) => sum + behind(point), 0) / points.length
 }
@@ -184,9 +193,9 @@ class Lookout {
   }
   /** What a deer is worth here: large, from the side, in the open and against another tone. */
   worth(deer: Standing) {
-    const { shot, land, cover, lit } = this, most = this.most(deer), framed = most && shownOf(deer, (point) => inside(shot, point))
+    const { shot, s, land, cover, lit } = this, most = this.most(deer), framed = most && shownOf(deer, (point) => inside(shot, point))
     const share = framed && shownOf(deer, (point) => inside(shot, point) && open(shot, point, land))
-    return share && most * (share / framed) ** 2 * contrastOf(shot, deer, land, lit) * (isPlain(shot, deer, cover) ? 1 : .35)
+    return share && most * (share / framed) ** 2 * (.1 + .9 * Math.min(1, contrastOf(shot, deer, s, land, lit) / .7) ** 1.5) * (.25 + .75 * clearIn(shot, deer, cover))
   }
   /** The best place for a deer in this picture. `also` adds what else speaks for one, up to `both`. */
   find(placed: PlacedDeer, slot: number, others: readonly Standing[] = [], also: (deer: Standing) => number = () => 0) {
