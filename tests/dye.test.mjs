@@ -8,6 +8,7 @@ const tick = (sim, s, steps) => {
 const close = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`)
 const scene = {
   ...m.preset(0),
+  fallDirection: 1,
   ...m.dyeRecipes.Kingfisher,
   dyeFeed: 'Manual',
   dyeSweep: 0,

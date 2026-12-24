@@ -43,7 +43,8 @@ test('mist runs only for flowing photographic water that asks for it', async () 
 })
 
 test('mist outlives the water that made it and clears from the pool up', () => {
-  const s = m.validateSettings({ ...m.preset(0), ...misty, flow: 20, pulse: 0 })
+  // The times below are for water that falls at its normal speed.
+  const s = m.validateSettings({ ...m.preset(0), ...misty, flow: 20, pulse: 0, fallDirection: 1 })
   const dry = { ...s, flow: 0 }
   const sim = new m.Simulation()
   seconds(sim, s, 1)
