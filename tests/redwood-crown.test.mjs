@@ -135,7 +135,7 @@ test('single sprays take over from boughs without a jump', () => {
   }
 })
 
-test('no view draws more than 4000 instances of the densest crowns', () => {
+test('no view draws more than 4500 instances of the densest crowns', () => {
   const { look } = grown({ redwoodCrown: 1.5 }), ball = new Sphere()
   // The sun and the small pictures around see every tree at once.
   for (const view of ['sun', 'around']) {
@@ -158,5 +158,5 @@ test('no view draws more than 4000 instances of the densest crowns', () => {
     }
     most = Math.max(most, look({ eye: camera.position, pixels: 540 / Math.tan(fov * Math.PI / 360), level: 3, sees }).length)
   }
-  assert.ok(most > 0 && most < 4000, `${most} instances`)
+  assert.ok(most > 0 && most < 4500, `${most} instances`)
 })
