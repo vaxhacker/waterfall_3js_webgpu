@@ -868,4 +868,86 @@ const warming: Entry = {
   ],
 }
 
-export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming]
+const lightTricks: Entry = {
+  id: 'fire-falls',
+  title: 'Fire falls and tricks of light',
+  subject: 'water',
+  summary: 'Embers over a cliff, water like lava, rocks that rise and a river dyed by nothing.',
+  text: [
+    {
+      title: 'Let the fire fall',
+      text: [
+        'For most of a century the best-known fall in Yosemite on a summer night was made of bark. James McCauley ran a hotel at Glacier Point, 980 m above the valley. Around 1872 he pushed the embers of a fire over the edge in the dark. His sons later charged tourists for it. The hotel men who followed made it a nightly ritual: a heap of burning red fir bark, long rakes, and a glowing stream down the cliff at nine o’clock.',
+        'It never set the forest alight. It did something worse to the meadows, which were trampled and parked on every evening by people looking for a good view. The last fire fell on 25 January 1968. The hotel burned down the year after, with the pile of bark beside it.',
+      ],
+    },
+    {
+      title: 'The other one is real',
+      text: [
+        'Five years later the climber and photographer Galen Rowell took a picture of [Horsetail Fall](horsetail-yosemite), across the same valley, glowing like lava. Ansel Adams had photographed it in 1940, on black and white film, in which it is simply a bright fall.',
+        'Three things have to be right. In the second half of February the sun sets in just the direction from which it can graze the east shoulder of El Capitan. The wall behind has to be in shadow already, because the glow is mostly contrast. And there has to be water, which comes from a tiny patch of snow above. In some years it all fits on one or two evenings.',
+        'The sun passes through the same place again around 20 October. The light is right then too. As a rule the fall is dry.',
+      ],
+    },
+    {
+      title: 'Rocks that climb',
+      text: [
+        'Look hard at one spot in a fall for half a minute, then at the rock beside it. The rock rises. Robert Addams, a traveling lecturer, noticed it at the Falls of Foyers on Loch Ness and published it in 1834. Aristotle had seen the same thing with pebbles beside a stream, which makes it one of the oldest illusions on record.',
+        'Addams thought that his eyes went on sliding down after the water. In 1875 the physicist Ernst Mach pointed out what is wrong with that: then the whole view would have to move, and not only the part where the fall had been. The cause is further in. The nerve cells that report downward motion tire of it, and for some seconds the ones that report upward motion outvote them.',
+        'It has been called the waterfall illusion ever since, and it works in the laboratory with a striped cloth.',
+      ],
+    },
+    {
+      title: 'Why great falls fall slowly',
+      text: [
+        'A high fall seen from far away seems to float down. It is a matter of angles. Water at 30 m/s seen from 100 m sweeps across 17 degrees of the view in the first second. From 2 km it is less than one degree, about twice the width of the moon. The eye reads slow. In a picture this is the surest sign of size: speed the water up, and a cliff of 300 m shrinks to a garden wall.',
+      ],
+    },
+    {
+      title: 'Colors that are not dye',
+      text: [
+        'Pure water is very slightly blue, since it swallows a little of the red. It takes meters of it to show, so a thin sheet has no color and a deep brink like the [Horseshoe](niagara) has one. Algae and fine rock dust push it toward green. Bubbles hide all of that: they scatter every color alike, and [the water turns white](white-water).',
+        'In Costa Rica two clear streams meet and turn bright blue. The place is called El Teñidero, the dye works. In 2013 chemists found no colored substance in the Río Celeste at all. When the sour stream meets the neutral one, particles of about half a thousandth of a millimeter form, and those scatter the blue part of daylight. The river keeps the color for 14 km and over a waterfall. In a bottle it is gone. In 2023 biologists added that bacteria in the sour stream make the acid.',
+        '[Blood Falls](blood-falls) in Antarctica is the opposite case. That red is real stuff: iron, rusting as it meets the air.',
+      ],
+    },
+    {
+      title: 'Falling upward',
+      text: [
+        'On 21 October 2014 the tail of a hurricane blew the River Kinder back up onto its moor in Derbyshire. It was not the first time that the 24 m Kinder Downfall had fallen upward. There is no trick in it. A storm wind that hits a cliff has only one way to go, and drops that fall at 4 to 9 m/s through air that rises faster than that go along.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'Turn [Golden Hour](scene:Golden Hour) into your own February evening: lower [the sun](control:elevation) until only the water is lit, and shift [its direction](control:sun). For the climbing rocks, stare at the middle of [Angel Falls](scene:Angel Falls) for half a minute and then stop time with [the speed control](app:speed). [The bow](spray-bow) has its own article, and so has [the moon’s](cumberland).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The same sun twice',
+      text: [
+        'Where the sun sets depends on its declination, δ = −23.44° × cos(360° × (N + 10) / 365), with N the day of the year. On 22 February N is 53 and δ is −11.0 degrees. The other day with that value is N = 292, 19 October. The formula treats the orbit as a circle, which costs a day or two.',
+        'A direction to the sun is good for about a week, because δ changes by a third of a degree a day at that season.',
+      ],
+    },
+  ],
+  diagram: 'bow',
+  scenes: ['Golden Hour', 'Angel Falls'],
+  see: ['horsetail-yosemite', 'spray-bow', 'blood-falls', 'painters-and-cameras', 'white-water'],
+  sources: [
+    { title: 'Benchmarks: January 25, 1968: The last firefall', publisher: 'EARTH Magazine, American Geosciences Institute', url: 'https://www.earthmagazine.org/article/benchmarks-january-25-1968-last-firefall-yosemite-tradition-flames-out/' },
+    { title: 'Horsetail Fall', publisher: 'U.S. National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/horsetailfall.htm' },
+    { title: 'Horsetail Fall (park blog, 2013)', publisher: 'U.S. National Park Service', url: 'https://www.nps.gov/yose/blogs/horsetail-fall.htm' },
+    { title: 'Yosemite’s sunlit waterfall looks like glowing lava (2016)', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/photography/article/160219-yosemite-firefall-waterfall-sunset-pictures-nature' },
+    { title: 'Falling Water, Rising Rocks, 1834', publisher: 'The Scientist', url: 'https://www.the-scientist.com/falling-water-rising-rocks-1834-69225' },
+    { title: 'Waterfall illusion: still objects seem to move', publisher: 'EarthSky', url: 'https://earthsky.org/human-world/waterfall-optical-illusion-brain/' },
+    { title: 'Why is the ocean blue?', publisher: 'WebExhibits, Causes of Color', url: 'https://www.webexhibits.org/causesofcolor/5B.html' },
+    { title: 'Scattering of light by particles produces the color of Río Celeste (2013)', publisher: 'PLOS ONE', url: 'https://doi.org/10.1371/journal.pone.0075165' },
+    { title: 'Out of the blue: the sudden color shift of a tropical river (2023)', publisher: 'Environmental Microbiome', url: 'https://doi.org/10.1186/s40793-023-00464-2' },
+    { title: 'Video shows waterfall blown upwards by high winds (2014)', publisher: 'ITV News', url: 'https://itv.com/news/2014-10-21/video-shows-waterfall-blown-upwards-by-high-winds' },
+  ],
+}
+
+export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges, warming, lightTricks]
