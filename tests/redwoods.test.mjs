@@ -70,12 +70,15 @@ test('Plants locks them, and random scenes leave them out', () => {
 test('no slider moves a redwood, and more of them only add to those that stand', () => {
   const { s, renderer } = setup(), { terrain } = renderer
   const at = ({ x, z }) => [x, z].join()
+  // The two at the water keep their near side instead, or a thick one would stand before the falls.
+  const beside = ({ x, z, radius }) => Math.abs(z - 1.55) < .1 ? `beside ${(Math.sign(x) * (Math.abs(x) - 1.24 * radius)).toFixed(3)}` : at({ x, z })
   for (const place of ['Framing the falls', 'Along the banks', 'Far in the fog']) {
     const grown = (patch) => redwoodSites({ ...s, redwoodLog: 'None', redwoodPlace: place, redwoods: 12, ...patch }, terrain).filter(({ wood }) => wood === 'tree')
     const some = grown({}).map(at), all = new Set(grown({ redwoods: 24 }).map(at))
     assert.ok(some.length > 15 && some.length < all.size, place)
     assert.ok(some.every((spot) => all.has(spot)), place)
-    for (const patch of [{ redwoodGirth: 8 }, { redwoodHeight: 40 }, { redwoodLean: 1 }, { redwoodKind: 'Giant sequoia' }, { redwoodFlare: 0 }, { redwoodHollow: 0 }])
+    assert.deepEqual(grown({ redwoodGirth: 8 }).map(beside), grown({}).map(beside), `${place} girth`)
+    for (const patch of [{ redwoodHeight: 40 }, { redwoodLean: 1 }, { redwoodKind: 'Giant sequoia' }, { redwoodFlare: 0 }, { redwoodHollow: 0 }])
       assert.deepEqual(grown(patch).map(at), some, `${place} ${JSON.stringify(patch)}`)
     assert.notDeepEqual(grown({ redwoodSeed: 1 }).map(at), some)
   }
@@ -89,7 +92,8 @@ test('redwoods stand on dry ground, apart from each other, and leave the falls i
     const land = landHeight(s, terrain), giants = redwoodSites(s, terrain).filter(({ wood, radius }) => wood === 'tree' && radius > 1.5)
     assert.ok(giants.length > 8)
     for (const [i, { x, y, z, radius, length }] of giants.entries()) {
-      assert.ok(land(x, z) > 0 && Math.abs(land(x, z) - y) < 1.7, 'its foot is on the ground')
+      const under = Array.from({ length: 25 }, (_, k) => k ? land(x + 1.1 * radius * Math.cos(k * Math.PI / 12), z + 1.1 * radius * Math.sin(k * Math.PI / 12)) : land(x, z))
+      assert.ok(under.some((h) => h > 0 && Math.abs(h - y) < 1.7), 'its foot is on the ground')
       assert.ok(length > 40)
       for (const other of giants.slice(0, i)) assert.ok(Math.hypot(x - other.x, z - other.z) > radius + other.radius, 'no trunk grows into another')
       if (z > -2) assert.ok(Math.abs(x + .7) > 4.5 + radius * .5, `${x} ${z} hides the falls`)
@@ -360,9 +364,8 @@ test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', a
   assert.ok(frames > 4 && frames < 9, `they come up in ${frames} frames`)
   for (const name of ['redTrunkVS', 'redTrunkSun', 'redFarSun', 'redAirVS']) assert.ok(drawn.has(name), name)
   assert.ok(device.log.live > before)
-  const foggy = device.log.live
   assert.ok(!frame({ redwoods: 5, redwoodFog: 0 }).has('redAirVS'), 'clear air costs nothing')
-  assert.ok(device.log.live < foggy, 'and keeps nothing')
+  assert.equal(renderer.redwoods.air, undefined, 'and keeps nothing')
   assert.equal(frame({}).size, 0)
   assert.equal(renderer.redwoods, undefined)
   assert.equal(device.log.live, before)

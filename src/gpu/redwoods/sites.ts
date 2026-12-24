@@ -38,14 +38,15 @@ interface Spot {
   x: number; z: number; girth: number; tall: number
   /** One of a family: the old stump, or a trunk that sprouted around it and stays there. */
   family?: 'stump' | 'sprout'
-  /** It stands at the edge of the water with its back against the rock, not on the lowest ground around. */
+  /** It stands at the edge of the water with its back against the rock, not on the lowest ground around. Its
+   * place is that of its side toward the falls, so that a thicker trunk grows away from them. */
   shore?: boolean
 }
 /** Giants around the falls, the most important first. Between them stays open:
  * the falls, the pool and every place the scenes look from. */
 const framing: readonly Spot[] = [
-  { x: 5.6, z: 1.6, girth: 1, tall: 1, shore: true },
-  { x: -7, z: 1.5, girth: .94, tall: .95, shore: true },
+  { x: 2.75, z: 1.6, girth: 1, tall: 1, shore: true },
+  { x: -4.3, z: 1.5, girth: .94, tall: .95, shore: true },
   { x: -.6, z: -36, girth: .6, tall: .42 },
   { x: 7.4, z: -27, girth: .72, tall: .5 },
   { x: 12.4, z: -6.2, girth: 1.06, tall: 1.06 },
@@ -105,7 +106,7 @@ function spots(s: Settings) {
   const random = dice(9176 + 7919 * s.redwoodSeed)
   const mirrored = s.redwoodSeed % 2 ? -1 : 1, loose = s.redwoodSeed ? 2.4 : 0
   const jitter = (spot: Spot): Spot => ({
-    x: mirrored * spot.x + loose * (random() - .5) - (mirrored < 0 ? 1.2 : 0),
+    x: mirrored * spot.x + loose * (spot.shore ? .4 * mirrored * Math.sign(spot.x) * random() : random() - .5) - (mirrored < 0 ? 1.2 : 0),
     z: spot.z + loose * (random() - .5),
     girth: spot.girth * (1 + .08 * loose * (random() - .5)), tall: spot.tall, ...spot.shore && { shore: true },
   })
@@ -164,16 +165,28 @@ export function surveyed(height: Land): Land {
   }
 }
 
-/** No ground near the pool lies lower. */
-const poolBed = -3
 const compass = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)] as const)
+const winds = compass.filter((_, i) => i % 3 === 0)
+
+/** The ground that a foot spreads over, from the ground around it. It rises no faster from one side to the
+ * next than this, or beside a drop the foot would end in a bulge high over it. Rock hides the rest. */
+function footing(ring: readonly number[], most: number) {
+  const low = ring.map((h) => Math.min(most, h))
+  for (let round = 0; round < 2; round++) for (let i = 0; i < 16; i++) {
+    const k = round ? 15 - i : i, last = low[(k + (round ? 1 : 7)) % 8]!
+    low[k % 8] = Math.min(low[k % 8]!, last + .9)
+  }
+  return low
+}
 
 /** Where the mouth of a burnt hollow opens: as near to the wanted bearing as there is even, dry ground
  * in front of it. Over a drop its floor would jut out. */
 function mouthBearing(wanted: number, x: number, y: number, z: number, radius: number, land: Land) {
   let best = 2.6, bearing: number | undefined
   for (let k = 0; k < 24; k++) {
-    const turn = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12, c = Math.cos(wanted + turn), s = Math.sin(wanted + turn)
+    const turn = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12
+    if (.7 * Math.abs(turn) > best) break
+    const c = Math.cos(wanted + turn), s = Math.sin(wanted + turn)
     const front = [1.1, 1.5, 1.9].flatMap((far) => [-.5, 0, .5].map((side) => land(x + (c * far - s * side) * radius, z + (s * far + c * side) * radius)))
     const lowest = Math.min(...front)
     if (lowest < Math.max(y - 1.1, y > 0 ? .03 : -Infinity)) continue
@@ -193,12 +206,12 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const random = dice(5381 + 6007 * order + 104729 * s.redwoodSeed)
     // Take the lowest dry ground near the spot, so that the foot is in sight
     // and not on top of a cliff. The step is fixed, so girth and height leave
-    // every tree where it is.
+    // every tree where it is, but for the near side of the ones at the water.
     const outward = Math.atan2(spot.z + 2, spot.x + .7)
     let x = spot.x, z = spot.z, best = Infinity
-    const dry = (u: number, v: number) => compass.reduce((sum, [cx, cz], k) => sum + +(k % 3 === 0 && land(u + 2.2 * cx, v + 2.2 * cz) > 0), 0) / 8
+    const dry = (u: number, v: number) => winds.filter(([cx, cz]) => land(u + 2.2 * cx, v + 2.2 * cz) > 0).length / 8
     for (let step = 0; spot.shore && !aloft && best > 40 && step < 9; step++) {
-      const u = spot.x + .5 * step * Math.sign(spot.x), v = spot.z
+      const u = spot.x + (.5 * step + .62 * s.redwoodGirth * spot.girth) * Math.sign(spot.x), v = spot.z
       if (dry(u, v) >= .5) [best, x, z] = [step, u, v]
     }
     const shore = best < 40
@@ -212,7 +225,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     // A stump and the trunks around it keep clear of each other at any girth.
     const widest = spot.family === 'stump' ? 2 : spot.family ? 1.1 : Infinity
     const radius = Math.max(.14, Math.min(widest, .5 * s.redwoodGirth * spot.girth * thick)), height = s.redwoodHeight * spot.tall * tall
-    const around = (far: number) => compass.map(([cx, cz]) => land(x + cx * radius * far, z + cz * radius * far)), outer = around(1.45), ring = outer.filter((_, k) => k % 3 === 0)
+    const around = (far: number, ways = compass) => ways.map(([cx, cz]) => land(x + cx * radius * far, z + cz * radius * far)), ring = around(1.45, winds)
     // At the water its back is in the rock, and the foot starts from the lowest dry ground before it.
     const y = shore ? Math.max(.1, Math.min(land(x, z), ...around(1.1))) : land(x, z)
     // A trunk rises straight from ground that is not. Its foot follows the slope.
@@ -225,10 +238,13 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     // The hollow of the first giants opens toward the pool, where it is seen.
     const wanted = Math.atan2(6 - z, -.7 - x) + (order < 2 ? .25 : 2.4 * (random() - .5))
     const scar = burnt && s.redwoodHollow ? mouthBearing(wanted, x, level, z, radius, land) : undefined
-    // Down a bank the wood follows the ground, into the water too. Clefts between
-    // rocks are narrower than these steps, so beside a drop it goes to the bed of the pool.
-    const sampled = Math.min(level, ...[.7, .95, 1.2, 1.7].flatMap(around), ...outer)
-    const lowest = sampled < level - 1.2 && terrain.at(x, z) > -2.3 ? Math.min(sampled, poolBed) : sampled
+    // Down a bank the wood follows the ground, into the water too. Clefts between rocks are narrower than
+    // any steps, so near water it goes down to the bed, and on a hill deeper than it seems.
+    const giant = radius > 1, ways = giant ? compass : winds, near = around(1.15, ways)
+    const sampled = Math.min(level, ...ring, ...near, ...around(.75, ways), ...around(1.65, ways))
+    const basin = Math.max(Math.abs(x), Math.abs(z)) < 128 * terrain.spacing + 2 * radius
+    const lowest = basin || !aloft && level < 4 ? Math.min(sampled, -s.depth - .6) : level - 2 * (level - sampled)
+    const slope = giant && basin ? ring.map((h, k) => Math.min(h, near.at(3 * k - 1)!, near[3 * k]!, near[3 * k + 1]!)) : ring
     const top = redwoodTop(random(), young || order < 2)
     const tree: Redwood = {
       wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
@@ -236,7 +252,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
       scar: scar ?? wanted, hollow: scar !== undefined ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
-      ground: ring.map((h) => Math.min(1.7, h - level)), deep: Math.max(1.9, level - lowest + .9),
+      ground: footing(slope.map((h) => h - level), shore ? 0 : 1.7), deep: Math.max(giant ? 3.6 : 3, level - lowest + 1.4),
     }
     if (spot.family !== 'stump') return tree
     return { ...tree, wood: 'stump', radius: Math.min(widest, .5 * s.redwoodGirth * spot.girth), height: s.redwoodHeight, length: 1.1 + 2.2 * random(), broken: true, bend: 0 }
