@@ -2,13 +2,21 @@
 
 Open **Apps → Local Forecast** and choose a **Weather preset**. The change is immediate. Use the same waterfall to compare fine rain on the pool, wind pushing through leaves, low mist around stone and snow moving past the lens.
 
-[![Local Forecast with a ten-minute storm curve and the current waterfall](studio/forecast.png)](reviews/FACEPLATES-26.md)
+![Local Forecast with a ten-minute storm curve and the current waterfall](studio/forecast.png)
 
 ## Make a front pass through
 
 **Passing shower** repeats every 45 seconds. **Overnight snow** stretches to two hours. Pick one of the eight **Weather cycles** or turn on **Repeat storm** for your own weather. Build, Peak, Clear and Dry interval set the lengths of each stage. Drag across the time graph to set the cycle offset. The arrow keys also adjust it. The forecast runs on simulation time.
 
-Set cold air and **Settled snow** above zero to grow a layer over the static snow already in a scene. Warming the air leaves moisture that can outlast the flakes. For measurement details see [weather over the whole valley](reviews/FACEPLATES-26.md).
+Set cold air and **Settled snow** above zero to grow a layer over the static snow already in a scene. Warming the air leaves moisture that can outlast the flakes.
+
+To watch it happen, set the temperature below freezing and choose **Whiteout**. Raise the temperature after the storm. Water lingers on the ground after the last flakes disappear.
+
+| Falling snow | Settled snow | Thaw |
+| --- | --- | --- |
+| ![Blizzard crossing trees and pool](studio/snow-falling.png) | ![Snow on slopes and branches](studio/snow-settled.png) | ![Ground after a thaw](studio/snow-thaw.png) |
+
+The forecast schedules the existing precipitation, visibility and wind. Each 120 Hz step reads the current phase. Incoming weather reaches the pool, sensors, wet surfaces and plant water supply through the same simulation. Snow and meltwater use a scene-wide store. Slope, shoreline and exposure shape where they appear. The model cannot predict the drift behind a particular rock.
 
 ## Try regional conditions
 
@@ -16,8 +24,6 @@ Set cold air and **Settled snow** above zero to grow a layer over the static sno
 - Choose **Sapporoa · Snow squall** for blowing snow. Adjust **Snow fluffiness** and **Particle size**. Change **Weather** to **Clear** to stop precipitation and keep the wind.
 - The strip below the graph shows wind, gust, mist, wetness and the rate of impacts on the pool. Pausing the scene stops the clock.
 - Each preset begins with lightning off. **Lightning** sets strike intensity here. **Explorer → World → Lightning** sets the pattern, timing, position and afterglow.
-
-[![Blowing snow between pines](studio/snow-falling.png)](studio/snow-falling.png)
 
 The same weather reaches beyond the waterfall into the foreground and out to both sides. A submerged camera sees no airborne flakes.
 

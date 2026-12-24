@@ -34,9 +34,3 @@ The Moon has a [very tenuous exosphere](https://science.nasa.gov/moon/facts/). A
 4. Stop at the first solid crust. The shader uses local flight age and the water share of the liquid mix. The same phase state drives the direct and reflected views.
 
 The calculation uses constant heat capacities and latent heats. It omits heat transfer from the core, nucleation delay, supercooling, sublimation and feedback from the surrounding vapour. Laboratory studies of [water sheets in vacuum](https://arxiv.org/abs/2304.02967) and [individual droplets](https://pubmed.ncbi.nlm.nih.gov/17002384/) inform this choice of mechanism. They do not validate this waterfall’s scale or escape coefficient.
-
-## What we checked
-
-- [Numerical tests](../tests/decompression.test.mjs) cover 7,920 states, mass and energy balance, saturation, drag, targeting, links and interpolation.
-- [Editor checks](../tests/pressure-panel.mjs) exercise preset recall, narrow layouts and controls that depend on the current liquid.
-- [WebGPU readback](../tests/webgpu-audit.test.mjs) held the camera, wind and simulation fixed. At 448 × 252 on software Vulkan, changing only air pressure altered 23,681 RGB channel samples by more than two code values. Vapour escape changed 22,258, thickness 24,057, lip temperature 12,675 and the halo 56,783. Returning each control to its original value restored the image within the same threshold. These are image measurements. Hardware performance still needs a separate test.

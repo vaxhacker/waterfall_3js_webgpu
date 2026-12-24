@@ -4,7 +4,19 @@
 
 ![Green strip lighting across the municipal pool, a canvas mill on a jetty and three phosphor screens beside a moonlit fall](media/fixtures.webp)
 
-Find fixtures, light in mist and fluorescent faults in **Apps → [Beamz](ALT4R.md#beamz)**. Drag on the waterfall to aim the selected lamp. The Circuit page drives the fault. Turn up the lamp’s circuit mix to put it on that circuit. Leave it at zero on any other lamps that should stay steady.
+Find fixtures, light in mist and fluorescent faults in **Apps → [Beamz](#beamz)**. Drag on the waterfall to aim the selected lamp. The Circuit page drives the fault. Turn up the lamp’s circuit mix to put it on that circuit. Leave it at zero on any other lamps that should stay steady.
+
+## Beamz
+
+![Blue strip behind the fall, the beam footprint and the selected lamp’s position controls](studio/beamz-21.webp)
+
+**Key**, **Fill** and **Rim** select a lamp for editing. Move **Power** above zero to light it. In the plan view, drag its position and use the height control for elevation. Drag across the waterfall itself to aim the fixture. Press Home to aim at the center. The scene and the instrument share the coordinates. When you switch lamps, the first one stays where you put it.
+
+For a backlit curtain, start with **Glacier**, then change the strip length and the amount of light coming through the water. For a broken fixture, see [the last light in the baths](#the-last-light-in-the-baths). The moving Sun and Moon follow **Orrery**. Their scattered shafts have separate amounts here. At new moon the lunar shaft has no light to scatter.
+
+![Lighting comparison on the same fall. A warm point, cyan and magenta rim, blue backlight and cool tubes change the spray, bank and reflection.](studio/beam-study-21.webp)
+
+In reading order the pairs are unlit and Window light, Blue hour and Night swim, Glacier and Cool white, Amber wash and Service light. First compare the rim of the spray, then the reflection below it. The dark sky makes the individual lamps easier to see.
 
 ## The last light in the baths
 

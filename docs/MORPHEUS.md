@@ -1,6 +1,6 @@
-# Morpheus and the bottom toolbar
+# Morpheus
 
-[Play WaterfallSim](https://thewaterfall.co/) · [Tour Editor](GUIDE.md#build-a-tour) · [Studio map](STUDIO-MAP.md)
+Morpheus shapes the blend between two scenes of a tour. It lives inside the [Tour Editor](GUIDE.md#build-a-tour).
 
 ## Shape one transition
 
@@ -16,30 +16,6 @@ Open **Tours → Living Score → Edit tour**. Select the outgoing scene and set
 
 A final cue in a non-looping tour has no destination. Its scope says **Exit off**. Add another scene or enable **Loop** to connect the exit.
 
-## Play the water
-
-From Preview 32, hold a bottom tool to select it and open its instrument. A tap selects it. Turn the dials or drag the graph. Close the panel to keep the tool ready, or go straight to the water. Numbers select tools without opening a panel.
-
-| Tool | Across the graph | Up the graph | What to try |
-| --- | --- | --- | --- |
-| **1 · Orbit** | Azimuth | Elevation | Drag the orange camera, then change distance. |
-| **2 · Pour** | Cone angle | Nozzle height | Pick **Lotus** and drag to place a fountain. |
-| **3 · Splash** | Fan width | Vertical lift | Turn **Spray arc** down and rotate the burst with **Spray bearing**. |
-| **4 · Skip** | English | Spin | Pick **Disc**, add spin and drag sideways to turn the wake. |
-| **5 · Drop** | Object radius | Release height | Choose **Rubber duck**, then flick it across the pool. **Stick** has separate controls for heat and steam. |
-
-| Pour | Splash |
-| --- | --- |
-| ![Lotus jets from the adjustable Pour nozzle](studio/tool-pour.webp) | ![A ring of jets and its spray bearing in Splash](studio/tool-splash.webp) |
-| **Skip** | **Drop** |
-| ![Stone flight over a level pool with right English](studio/tool-skip.webp) | ![A rubber duck and an elapsed time plot in Drop](studio/tool-drop.webp) |
-
-**Loupe** controls the viewing lens and reference frame. Press **7** to toggle the lens. The speed readout opens **Time scale**. Pause and single step work directly.
-
-### Reading the instruments
-
-The nozzle and splash displays sample the simulation’s launch velocities and droplet radii with their own random state. Each plot shows a sample of the spray. The scene continues to simulate wind, viscosity, irregular water and collisions. Skip uses the stone’s lift, spin and steering on a level pool. Drop shows the gravity-only time to fall through the release height, √(2h/g), with points every 100 ms. The diagrams never throw objects, add water or advance the simulation clock.
-
 ## One pool, two flows
 
 Open either image in WaterfallSim. Both use the same camera and 42 m pool. Only **Flow rate** changes.
@@ -54,9 +30,3 @@ Open either image in WaterfallSim. Both use the same camera and 42 m pool. Only 
 4. In **Apps → Waterfall Designer**, move **Flow rate** between 0 and 13 m³/s. Let the spray settle before judging the result.
 
 **K0LORS → Materials** lets you tint **Waterfall** and **Pool & river** separately. The two parts still share liquid properties and gravity. The pool still receives impacts.
-
-## Find Sun
-
-The larger waterfall orb opens Apps. Search for **SunO)))**. The face and three arcs also appear in the menu row and live preview.
-
-![Sun device with the same face on the title bar and faceplate](reviews/studio-31/sun.webp)

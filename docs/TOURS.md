@@ -1,6 +1,6 @@
-# Ten tours in 104 shots
+# Ten directed tours
 
-[Open WaterfallSim](https://thewaterfall.co/) · [Build a tour](GUIDE.md#build-a-tour) · [All tours and scenes](CATALOG.md)
+[Open WaterfallSim](https://thewaterfall.co/) · [Build your own](GUIDE.md#build-a-tour) · [All tours and scenes](CATALOG.md)
 
 ## Last Call at the Pier
 
@@ -33,15 +33,3 @@ The pictures below are first frames of scenes from the tours rendered by the sim
 | **[Between Two Seconds](https://thewaterfall.co/#t=iin7nc)** · Follow one drop from ice to red glass. | **[The Weather Takes a Bow](https://thewaterfall.co/#t=1afco73)** · Count two beats from the flash to the thunder. | **[Everything Under the Boat](https://thewaterfall.co/#t=4eiz8h)** · Keep your eye on the boat as three mantas pass beneath it. |
 | [![A striped planet over the pillars of a temple](studio/tour-ceiling.webp)](https://thewaterfall.co/#t=udcpr) | [![Factory floodgates light up a deep blue whirlpool](studio/tour-overtime.webp)](https://thewaterfall.co/#t=1y78px1) | [![Palms against a red sun in bright comic print](studio/tour-holiday.webp)](https://thewaterfall.co/#t=bin093) |
 | **[A House Without a Roof](https://thewaterfall.co/#t=udcpr)** · Find the moon and its shadow on the striped planet. | **[The Water Clocks In](https://thewaterfall.co/#t=1y78px1)** · The gate starts closed. The first flood and the band arrive together. | **[Colourfast](https://thewaterfall.co/#t=bin093)** · Start on one red stitch. End on a sun that jumps with the beat. |
-
-## Listening check
-
-We rendered all ten tours in Chrome through both audio decks at the written pace, including the loop back to the start. All 104 transitions carried signal. The highest peak was −8.25 dBFS. Last Call at the Pier peaked at −8.47 dBFS, with no change larger than 6 dB between the steady passages on either side of its eight cuts.
-
-One of the 104 transitions exceeded that 6 dB threshold. In [Between Two Seconds](https://thewaterfall.co/#t=iin7nc), the drum stops when the drop freezes. The level falls by 6.47 dB into the breath and glass note. That change is part of the [written cut](../src/sim/zero-tour.ts#L804-L809). These are offline measurements. They do not test real-time playback under GPU load.
-
-## What changed under the editor
-
-- **Opening the library.** The catalog now loads the settings that differ from each base scene and expands them when needed. Two runs of an isolated Node import of the same 513 scenes and 76 tours took 860–888 ms before and 552–560 ms after. Retained heap after garbage collection fell from about 100 MiB to 69 MiB. This measures the catalog alone. Browser startup also includes assets, pipelines and the first frame.
-- **Saving edits.** The 104 new shots took 15,534,710 characters as expanded JSON. The same ten browser saves used 51,263 characters, with matching settings after reopening. The compact form follows the installed version of each base scene. Keep a JSON download when you want a full snapshot of a custom shot.
-- **Existing work.** All 465 earlier scenes and 447 stops from the previous 66 tours produced the same settings in both catalogs. The editor still reads older browser saves. Unknown entries stay in storage when you save a different tour.

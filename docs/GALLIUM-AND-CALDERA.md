@@ -1,14 +1,6 @@
-# Silver and fire
+# Gallium and Caldera
 
-[Open WaterfallSim](https://thewaterfall.co/) · [Preview 29 changes](release/CHANGES.md) · [Studio map](STUDIO-MAP.md) · [Checklist](release/STUDIO-CHECKLIST.md)
-
-The waterfall beside **Input** opens **Apps**. Tap it on a phone or focus it and press ↓ to search with the keyboard. Opening a window leaves the scene and sound alone. Selecting a program or editing a control engages the material.
-
-![WaterfallSim toolbar with the glass waterfall orb at the right](studio/apps-key.webp)
-
-The launcher follows the desktop. The first row shows Lagoon, Windows 3.11 and Amiga Workbench. The second shows Atari ST, DOS ASCII and Windows 8. At 1440 × 884 the clickable area measures 46 × 44 CSS pixels at the same position in every theme. At 375 pixels wide the target measures 40 × 44 and at 320 it measures 34 × 44.
-
-![The waterfall changes from glass to pixel art with the chosen desktop](reviews/studio-29/keys.webp)
+Two instruments for heavy liquids. **Gallium** shapes silver metal, **Caldera** shapes lava. Opening either window leaves the scene and sound alone. Selecting a program or editing a control engages the material.
 
 ## Shape the metal
 
@@ -46,17 +38,7 @@ The cross-section is an illustration driven by the controls. In the main scene a
 
 [![Black Transit with molten runoff on both banks](studio/black-transit.webp)](https://thewaterfall.co/#p=gbtav7)
 
-The top row shows the original bank contact with the new lava material. The bottom row adds the corrected flow. Each column uses the same camera, terrain, time and material in both renders. Turn off the side jets and the two 832 × 468 frames match byte for byte.
-
-![Black Transit from the front and two side angles, before and after rock deflection](reviews/studio-29/ledges.webp)
-
-The ledge solver used to multiply every contact by the fraction of water. Pure magma discarded all the hits. The solver now includes both liquids and uses the delayed landing pressure to renew the crust. Two of five left paths initially reached a wide shelf but timed out on the way down it. If the first route stalls, the solver now tries a second path with less lateral spread and more forward momentum. The [mesh test](../tests/rock-impact.test.mjs) samples the actual shader geometry where each intercepted stream meets the terrain. In 14 snapshots over 6.5 seconds, none of the 1,246 left or 1,246 right contacts penetrated the terrain field by more than 4 cm. The same check passes for the left bank in Last Light, Emerald Falls and Wind Through Reeds. A curved fit between the sampled points keeps the sheet on the rounded shoulder in Last Light. An [independent check](../tests/ledge-distances.mjs) casts rays against the underlying triangles, including the transformed rock scans. All 6,230 contacts found stone. The deepest point measured 3.48 cm under the projected surface in Last Light. The maximum gap to the nearest triangle was 9.53 cm across the five streams. These numbers describe the High mesh. At Ultra, 31 of 2,142 points in Last Light fell more than 4 cm behind two steep faces along the projection. All 31 were within 1.08 cm of stone by direct distance. A separate Low run found a maximum gap of 12 cm. The test does not cover every rock layout, camera or frame.
-
-All ten paths reached the basin in the opening, across the eight built-in macro presets and at all 101 whole-number positions of **Shoot the gap**. At those settings the two pressure centers stay in wet cells. The outermost splash can still hit the bank. On a narrow portrait screen the left landing can fall outside the frame.
-
-### Contact measurement limits
-
-The High mesh check sampled 6,230 contacts. None crossed the 4 cm depth threshold. The distance along a falling stream can differ from the nearest distance to the stone. In a separate Ultra run on Last Light, 31 of 2,142 samples exceeded 4 cm along the projection. Those points were within 1.08 cm of the actual triangles. Low detail can leave gaps of up to 12 cm in the sampled geometry. These checks cover the sampled paths, camera angles and meshes.
+The [mesh test](../tests/rock-impact.test.mjs) checks where each stream meets the terrain. On a narrow portrait screen the left landing can fall outside the frame.
 
 ## Mix both in one scene
 
@@ -69,60 +51,3 @@ The High mesh check sampled 6,230 contacts. None crossed the 4 cm depth threshol
 3. Switch a material off to replace its open inlets with water. Close the window to keep the current recipe. **Pure mercury** deliberately clears the blend.
 
 If the material is missing, the first edit puts it into A. When the crossfader sits at 100% B, it goes into B instead. Repeated doses of one material share its physical dial. The shared fluidity and drop distribution controls affect the full flow. The recipe travels in scene JSON and **Copy URL**. Transient spray positions vary during playback.
-
-## On a phone
-
-| Tap the orb beside Input | Move the cooling front | Pinch or spread the metal |
-| --- | --- | --- |
-| ![Waterfall orb at the right of the phone toolbar](reviews/studio-29/phone-portrait.webp) | ![Caldera at the Black raft setting](reviews/studio-29/phone-caldera.webp) | ![Gallium after choosing Split atom](reviews/studio-29/phone-gallium.webp) |
-
-The launcher stays on the toolbar. Touch windows fade in with their full hit area. Scroll inside Gallium for the lower knobs. These pictures are from a 390 × 844 Chrome touch viewport with WebGPU software rendering. Playback speed on a physical device depends on its GPU and operating conditions.
-
-## Checks
-
-The main-scene pictures above are 1120 × 630 WebGPU renders of Hidden Sanctuary on Dawn’s software adapter. The matched water-only frame was byte-identical to Preview 28. The eight scene links were decoded and compared against their authored settings.
-
-A second run held camera and time fixed at 640 × 360 and changed one parameter at a time. A pixel counts if any RGB channel changes by more than three 8-bit levels. Both repeat frames matched the control exactly. All 22 primary dials and both secondary dials changed pixels. The regions below are fixed image crops, so they include any visible mist, reflections and surrounding scenery.
-
-| Control swept from minimum to maximum | Whole frame | Falling sheet region | Foreground pool region |
-| --- | ---: | ---: | ---: |
-| Cooling front | 84,034 | 38,622 | 30,129 |
-| Fissure width | 80,771 | 33,343 | 32,961 |
-| Plate size | 87,538 | 36,100 | 35,591 |
-| Heat pulse | 84,862 | 33,842 | 35,697 |
-| Reflection | 86,303 | 34,926 | 35,451 |
-| Roughness | 77,494 | 29,182 | 34,812 |
-| Beading | 68,356 | 38,800 | 19,520 |
-| Max radius | 10,099 | 7,844 | 759 |
-| Length | 860 | 667 | 1 |
-
-The [material tests](../tests/material-studio.test.mjs) check activation, preset values, four inlets, duplicate ingredients, modulation, scene and link round trips and uniform layout. [Gallium](../tests/gallium-device.mjs) and [Caldera](../tests/caldera-device.mjs) exercise the Lit windows with keyboard, pointer and touch input. The menu passed 328 toolbar layouts. Its hit area measures 46 × 44 CSS pixels on the 1440-wide desktop and 40 × 44 on a 390-wide phone.
-
-## Long playback
-
-An untouched stereo insert now starts with a single gain. Editing a processor or inspecting the signal crossfades into the full path over 4 ms. Each short note still gets a new sound source. When it ends, its output and pan controls can be used again.
-
-Here are the Web Audio nodes requested over five simulated minutes using the preset scheduler and a counting audio context. This measures the short note and grain changes separately from the mixer. It does not measure processor load or battery life.
-
-| Scene | Original | With reuse | Reduction |
-| --- | ---: | ---: | ---: |
-| Bass Fissure | 104,758 | 79,974 | 23.7% |
-| The Big Drip | 104,511 | 72,104 | 31.0% |
-| Chromium Test Chamber | 100,487 | 72,193 | 28.2% |
-| Rain Debt | 30,391 | 9,660 | 68.2% |
-| Symbiotic Sea | 34,815 | 9,390 | 73.0% |
-| Hidden Sanctuary | 3,743 | 1,476 | 60.6% |
-
-The [browser test](../tests/playback-soak.mjs) reads the audio graph sample by sample. Chrome also reports buffers the output device missed. A healthy internal signal can still break up at the speakers. These runs used Linux Chrome at 48 kHz with 24 ms base latency, two available CPU cores and eight reported by the browser.
-
-| Scene and load | Duration | Longest silent gap in the graph | Output buffers missed | Output time lost |
-| --- | ---: | ---: | ---: | ---: |
-| Into K-Space on its own | 320 s | 0 ms | 0 | 0 ms |
-| Into K-Space during competing jobs | 320 s | 0 ms | 7 | 168 ms |
-| The Big Drip during competing jobs | 315 s | 0 ms | 13 | 312 ms |
-
-Both loaded runs lost output between 90 and 120 seconds. The workloads overlap in time, so these observations do not establish a specific trigger. The test now subtracts the count at the end of warmup and tracks each sequencer clock. A follow-up 48-second Into K-Space run on six available cores counted 411 scheduled pulses, zero skipped pulses and zero output losses. Safari on a MacBook and simultaneous live WebGPU rendering still need a hardware check.
-
-```sh
-npm run play -- --test --background --audio-soak --two-cores --reported-cpus=8 --seconds=320 --steady='Into K-Space'
-```

@@ -2,7 +2,7 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](STUDIO-MAP.md) · [Picture controls](GUIDE.md#controls)
 
-**To remove the tunnel or mirrored folds**, switch off **FX** in [SCENE.EXE](ALT4R.md#sceneexe). For a complex field of colored lines or glassy refraction, switch off **Orbit** in [JUL1A FRACTER](ALT4R.md#jul1a-fracter). The surface ridges have their own strength control.
+**To remove the tunnel or mirrored folds**, switch off **FX** in [SCENE.EXE](#sceneexe). For a complex field of colored lines or glassy refraction, switch off **Orbit** in [JUL1A FRACTER](#jul1a-fracter). The surface ridges have their own strength control.
 
 **To remove the flying toasters**, open **Apps → Screensavers** and move the power switch to **Off**. The flying objects disappear. Turn it back on and your edits return.
 
@@ -17,7 +17,7 @@ Opening, folding or closing a window leaves the picture alone. Each device share
 Open **Apps → Darkroom** for stills and film. The center monitor follows the scene. With playback paused you can compare the same frame under different settings.
 
 - Pick one of fifteen **Darkroom presets** to recall the print, camera gain and grain together. Try **Fern slide** for foliage, **Silver falls** for black and white, or **Clear base** to start clean.
-- Choose **Stock emulation** to change the color response while keeping camera gain and grain. Each of the twelve cartridges shows the same scene colors. [Compare the new rolls](DARKROOM.md).
+- Choose **Stock emulation** to change the color response while keeping camera gain and grain. Each of the twelve cartridges shows the same scene colors. [Compare the rolls on one frame](DARKROOM.md).
 - Move **Film wet/dry** to blend the whole print. **Stock strength** affects only the stock. Selecting a non-neutral roll at zero strength or a dry mix restores the zeroed control to full.
 - **Film** bypasses the stock, contrast, halation and grain. The settings stay available. **Film ISO** and **Exposure** still set camera gain with film off. Use **Lens & bokeh** for shutter, aperture and depth of field.
 - **Halation** adds a warm glow around bright highlights. Raise it to see the individual material levels. Raising **Film grain** makes size and color noise visible. Resume playback to see the cadence change.
@@ -55,6 +55,22 @@ Use **Apps → PHiLTER → Display format** to see all ten examples with the sam
 | Halftone | Dark areas grow into an angled pattern of ink dots. |
 
 These are [GPU simulations of display artifacts](../src/gpu/video-filters.wgsl). Choosing JPEG here changes what the camera sees. Use the capture menu to choose the actual file type. The [GPU tests](../tests/video-filters.test.mjs) compare each format across a color chart, different strengths and moving frames.
+
+## SCENE.EXE
+
+![Glass rosette over a waterfall in the live SCENE.EXE monitor](studio/scene-exe-21.webp)
+
+Try any of eight programs, or select Tunnel, Kaleidoscope, Copper bars or Liquid glass and adjust the mix yourself. Drag horizontally for scale, vertically for phase speed. To keep the foreground legible, open **Demoscene mix by material** and reduce its contribution there. **FX** bypasses the device while retaining the edits and routes.
+
+## JUL1A FRACTER
+
+![Peacock tail with equation, framing, contour, light, refraction and surface controls](studio/fracter-21.webp)
+
+Try one of ten programs. Move **Real** and **Imaginary** to change the Julia constant. Drag the image to move around the complex plane. The pan takes zoom and rotation into account. Adjust **Orbit light** and **Refraction** separately to choose where color and bending appear. **Orbit** bypasses the field. The **Surface** texture has independent controls so a scene can keep its subtle ridges.
+
+![Same camera and time showing neither device, SCENE.EXE, JUL1A FRACTER, then both](studio/fractal-layers-21.webp)
+
+The two upper frames show the original and SCENE.EXE. The lower frames show the orbit alone and both devices together. An active window uses the existing video monitor at up to 640 × 360 and 24 updates per second. When the monitor has no live feed, the labeled study uses a fixed Hidden Sanctuary picture. It shows the selected mapping without changing the scene or running a second simulation.
 
 ## Screensavers
 

@@ -15,32 +15,6 @@ Open **Apps → UI Settings → Window theme** and scroll to **Workstations**. E
 
 These are original interpretations of the window controls and palettes. All six keep the same shortcuts, focus order and window actions. For example, double-clicking any title bar still folds the window. The left gadget folds it too. The right one closes it.
 
-## Find Apps
-
-The waterfall beside **Input** opens Apps. Type a few letters and press Enter to launch a device. The glass icon grew from 40 to 44 pixels on desktop. The pixel tile takes its colors from the current desktop. Both fit between the same controls.
-
-![Apps in Lagoon, Windows 3.11, CDE and OpenWindows above NeWS, Motif, NeXTSTEP and IRIX](reviews/studio-30/tiles.webp)
-
-## Size and readability
-
-The desktop Apps key measures 46 × 46 CSS pixels. At 375 px wide the phone key measures 40 × 46, with 38 px for the glass icon. At 320 px wide the key measures 34 × 46. The pixel version leaves room for the raised edge. The [launcher test](../tests/app-launcher.mjs) checks the key and its keyboard behavior. The [phone test](../tests/app-windows.mjs) opens an actual device.
-
-The [contrast check](../tests/desktop-ink.mjs) samples the painted label and background, including gradients and bevels. On these six themes, the lowest measured title contrast was 4.93∶1 on CDE. The lowest value contrast was 5.88∶1 on OpenWindows. The samples cover UI Settings in Chromium. Browser-native popup menus and other screens can vary.
-
-The [theme switching test](../tests/theme-switch.mjs) checks five bevel settings on each of the six desktops. It measures the shadow and position of an actual Simulation tab. Each setting changes the shadow. All five keep the tab’s size and position fixed within each theme.
-
-### First switch
-
-The first visit to a theme could pause while the browser tried several historical font names. We kept three shared font stacks for compact labels, modern desktop text and fixed-width terminals. The top and side controls still use the same Lit elements.
-
-To check the effect, we ran the same 64 switches in fresh Chrome pages. The test times the Lit update and synchronous layout of Simulation. The 95th percentile fell from 166.6 ms to 37.9 ms in the instrumented comparison. The slowest measured switch fell from 258.3 to 45.6 ms. Another run forcing every title and control to use Arial measured 12.2 ms at the 95th percentile. We kept the fixed-width faces for the terminal designs. These are local timing samples under variable load. The test omits WebGPU and measures neither frame rate nor GPU time.
-
-```sh
-npm run play -- --test --theme-switch
-npm run play -- --test --toolbar
-npm run play -- --test --smoke-only --skins
-```
-
 ## Compare UI Settings
 
 Click a screenshot to try the desktop.

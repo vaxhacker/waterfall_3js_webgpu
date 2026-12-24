@@ -1,6 +1,6 @@
-# What the river leaves behind
+# Floods and the marks they leave
 
-[Open The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) · [Take The Sunken Meridian tour](https://thewaterfall.co/#t=4gwsgb) · [Visit A Wizard’s Palace](https://thewaterfall.co/#t=1g421vt) · [Build checks](release/STUDIO-CHECKLIST.md)
+[Open The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) · [Take The Sunken Meridian tour](https://thewaterfall.co/#t=4gwsgb) · [Visit A Wizard’s Palace](https://thewaterfall.co/#t=1g421vt)
 
 ![The camera stays still while the pond covers the steps and the two bronze gauges](studio/meridian-tide-22.webp)
 
@@ -54,31 +54,3 @@ The flood curve prescribes the level of the reservoir. A shared height goes into
 Each of 36 levels at 6 cm spacing holds a separate exposed and sheltered wet fraction. Filling and draining use exponential rates. At a half-life of *T*, the remaining fraction after *t* seconds is 2<sup>−t/T</sup>. The shader interpolates adjacent heights, varies the contact line with the stone grain and uses the local slope and texture to distinguish pockets. This makes two points at the same height dry differently without keeping a second simulation per rock. It does not track individual puddles flowing from one crack to another.
 
 Darkening and the narrow specular film take cues from [Jensen, Legakis and Dorsey on wet materials](https://www-graphics.stanford.edu/~henrik/papers/egwr99/) and [Lagarde and Harduin on drying, porosity and puddles](https://seblagarde.wordpress.com/wp-content/uploads/2013/08/gdce13_lagarde_harduin_light.pdf#page=61). The simulator uses its own elevation history and surface approximation.
-
-## Checks
-
-The High renders above use the application shaders and texture atlas on Dawn with a software Vulkan adapter. Measurements describe those frames. They cannot predict a particular graphics card’s frame rate.
-
-| Fixed camera comparison | The Fourteenth Mark, 896 × 504 | First scene, 768 × 432 |
-| --- | ---: | ---: |
-| Baseline versus empty memory, same height | 0 | 0 |
-| Raise the pool to 0.75 m | 220,653 | 175,966 |
-| Recently drained versus dry at the same height | 17,731 | 45,447 |
-| Six seconds later with maximum pocket retention | 10,266 | 31,504 |
-| Six seconds later with zero pocket retention | 660 | 1,823 |
-| Ten minutes later versus a steady low pool | 0 | 0 |
-| Bypass with a full wet history versus off | 0 | 0 |
-
-Counts include pixels where the sum of absolute differences in the three 8-bit RGB channels exceeds three. Every zero row also matched byte for byte in RGB. The test holds the wave field, camera and lighting fixed, gives both materials three seconds underwater, then varies the drying time. Run [the comparison](../tests/flood-samples.mjs) through `tests/gallery-native.mjs` with `--indices=460 --quality=High --width=896 --flood-samples`.
-
-[Wet cells and buoyancy](../tests/flood.test.mjs) cover 589,824 GPU cells over nine levels, a duck grounding and floating free, height bounds, broken saves and restore. [Bank culling](../tests/render-13.test.mjs) changes the flood and tide at a stationary camera. [The city](../tests/meridian.test.mjs) and [the palace](../tests/palace.test.mjs) check geometry, controls and program isolation.
-
-I recorded 36 seconds per scene from the browser mixer at 48 kHz in stereo. Across the six scenes, average levels ranged from −28.57 to −24.57 dBFS RMS. Peak levels ranged from −14.45 to −12.04 dBFS. These measurements check headroom. They don't tell us how a speaker or a particular pair of headphones will sound.
-
-### A check against Preview 21
-
-With flooding off, the two builds matched on all 42 readbacks for Hidden Sanctuary. The strict [paired comparison](../tests/render-pairs.mjs) flagged four one-bit differences in the 16-bit opaque and color buffers on the first frame of Orchid Gate. Its displayed frame matched. A diagnostic run that continued past the mismatch crashed in the native software renderer while hosting both builds in one process. I could reproduce the crash there. Its cause remains open.
-
-I then rendered Orchid Gate and Slow Water Radio in separate processes using [the gallery renderer](../tests/gallery-native.mjs) at High, 512 × 288 with four frames per scene. Both versions finished. On the fourth frame Slow Water Radio matched exactly. Orchid Gate differed at one pixel in 147,456, by one level on an 8-bit channel. The strict comparison remains unchanged.
-
-With both players running Preview 22, all 120 readbacks matched. Previews 21 and 22 also completed the same three scenes together with readback disabled. This narrows the failure to the cross-build readback case we tested. Its cause is still unknown.

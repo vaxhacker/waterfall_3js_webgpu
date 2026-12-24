@@ -21,7 +21,15 @@ The renderer converts that reference to optical depth with `−ln(T)`. It approx
 
 ## Air in the strand
 
-Raise **Air** and inspect the strand close up. **Radius** sets the largest pocket, **Size bias** shifts the distribution and **Fine bubbles** adds a second population. Each resolved lens has a reflected rim. As the view pulls back, the [area estimate](LIQUID-LOVE.md#what-happens-to-the-small-bubbles) takes over. Set Air to zero to remove both.
+Raise **Air** and inspect the strand close up. **Radius** sets the largest pocket, **Size bias** shifts the distribution and **Fine bubbles** adds a second population. Each resolved lens has a reflected rim. As the view pulls back, the [area estimate](#what-happens-to-the-small-bubbles) takes over. Set Air to zero to remove both.
+
+### What happens to the small bubbles
+
+Close to the camera, the shader looks through individual air lenses and shades the bright rim of each one. Once they are too small to resolve, their total projected area contributes to soft, transmitted light instead. The transition uses an estimate of radius weighted by area. Fine bubbles make the transition before larger ones. The fall reuses its filtered reflection, visibility and strand color.
+
+For a random number `u` uniformly distributed between zero and one, each cell has a normalized radius `r = 0.268 × (0.22 + 0.78 × uᵇ)`. The size bias is `b`. The mean area is `π E[r²]`, scaled by the local probability of a bubble. The radius used for the fade is `E[r³] / E[r²]`. The two subpixel populations combine as `1 − (1 − A)(1 − B)`. This is a filtered shading approximation. It does not simulate the motion of individual gas molecules.
+
+The model is in the [shader](../src/gpu/cataract.wgsl), with a [numerical test](../tests/syrup-air.test.mjs).
 
 ## Motion and limits
 

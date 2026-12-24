@@ -36,34 +36,3 @@ Both globes can cover a companion. Local light combines the visible fraction abo
 Two reflections reverse the colors in either liquid. In methane the entire second bow is nearer the antisolar point, so the water-like dark gap between bows disappears. The [mist pass](../src/gpu/rainbow.wgsl) and [droplet pass](../src/gpu/water-light.wgsl) share the same three angular bands. Methane's −0.002 and +0.008 index shifts use relative differences in the [90 K methane table](https://raw.githubusercontent.com/polyanskiy/refractiveindex.info-database/main/database/data/organic/CH4%20-%20methane/nk/Martonchik-liquid-90K.yml), based on [Martonchik and Orton](https://doi.org/10.1364/AO.33.008306). That file's phase label conflicts with its filename. Treat the differences as illustrative. The existing refractive index remains the center band. The mixer blends the shifts by methane volume share while retaining the app's effective bulk index. **Bow dispersion**, width, arc placement and color controls can deliberately exaggerate this. The mist uses an approximate finite cloud and a seven-band interpolation. Source discs are treated as points for bow directions. This omits a full wave scattering calculation, pressure and temperature dependence, and refraction through the surrounding air.
 
 [NASA's Titan overview](https://science.nasa.gov/saturn/moons/titan/facts/) describes methane rain beneath orange haze. These scenes imagine a clear interval with direct starlight. In thick haze a visible rainbow may be difficult to see, as discussed in [Optics of Rainbows](https://webs.optics.arizona.edu/gsmith/Rainbow.html). The planets, clear skies, apparent sizes, colors and mixed liquids are fictional. The ice shader draws intersecting ridges, dark troughs and reddish bands in rotating spherical coordinates, inspired by [Europa's fractured surface](https://science.nasa.gov/image-detail/pia18413-reddish-bands-on-europa/). Weather rain can still supply its own droplets independently of the pool.
-
-## Verification
-
-Run the model and renderer checks from the project root. Set `CASCADE_DAWN` only for a trusted local Dawn binding.
-
-```sh
-node --test tests/alien-optics.test.mjs
-LP_NUM_THREADS=2 CASCADE_DAWN=.cache/dawn.node CASCADE_MAPS=.cache node --test tests/alien-optics-gpu.test.mjs
-```
-
-The eight [model tests](../tests/alien-optics.test.mjs) include an independent incidence sweep, tracking over both poles, time reversal, eclipse overlap, material and slider edits, uniform packing in direct and mirrored passes, scene reconstruction and camera framing. The four [GPU probes](../tests/alien-optics-gpu.test.mjs) scan 4,096 angular or surface samples per row using the production shaders and renderer uniforms. They locate six distinct sundogs, test a forced roughness value, verify local and distant shadows, and compare both bow orders in droplets and mist. Reflected views normally use the filtered sky texture. The extra probe exercises the analytical blur directly.
-
-I inspected offscreen Dawn renders of the authored views, macro variations and individual control changes. The comparison used High quality at 1024 × 576, 160 simulation steps at 30 Hz and draws at the first and last step. Each count compares a fresh scene against the same scene with one control at zero after 5.33 seconds. A pixel counts when the sum of absolute differences across its three 8-bit color channels exceeds three. These counts test response and isolation. They depend on the build and adapter.
-
-| Scene | Control at zero | Pixels changed out of 589,824 |
-| --- | --- | ---: |
-| Four False Suns | Sundogs | 72,076 |
-| Four False Suns | Second sun tracking | 50,942 |
-| Four False Suns | Spray rainbow | 0 |
-| Amber Downpour | Second bow | 66,926 |
-| Amber Downpour | Spray rainbow | 282,682 |
-| Amber Downpour | Second sunlight | 0 |
-| The Crossing on Nysa | Second bow | 111,431 |
-| The Crossing on Nysa | Second sunlight | 377,247 |
-| The Crossing on Nysa | Second sun tracking | 81,913 |
-
-## Further studies
-
-- **A longer eclipse.** Give the two stars masses, a separation and a common center of mass. Plot the predicted contact times before adding a second terrain shadow map.
-- **A weather window.** Let a changing haze optical depth soften or hide each arc. Compare a broad methane fogbow with a thin rain curtain using explicit methane–ethane dispersion data.
-- **Iron under ice.** Let a rusty seep emerge beneath a glacier into clear blue water. Use the existing pigment, ice, fluid and camera controls to study the contrast of Blood Falls without implying a measured local chemistry.

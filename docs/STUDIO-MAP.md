@@ -6,7 +6,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
-**[Campfire](CAMPFIRE.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
+**[Campfire](CAMPFIRE.md)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
 **[Spheres](SPHERES.md)** shows the scene's hanging orbs as liquid on a printed record sleeve, with every one of their settings under a short index.
 
@@ -69,20 +69,20 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Explorer → World → [Flooded city](FLOOD.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
 | Explorer → World → [A Wizard’s Palace](FLOOD.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
-| Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → [HEADWORKS](HEADWORKS.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
-| Apps → [Liquid Love](HEADWORKS.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
+| Apps → [Liquid Love](LIQUID-LOVE.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
 | Apps → [Gallium](GALLIUM-AND-CALDERA.md#shape-the-metal) | Pull the silver bead apart or squeeze it together. Stretch it upward. Set the finish, strand count and how each strand spreads at the pool. |
 | Apps → [Caldera](GALLIUM-AND-CALDERA.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. Turn up Lava fire to burn gas along the hot seams, the landing and the falls. |
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
-| Apps → [GR1PH4ND](LIQUID-LOVE.md#gr1ph4nd) | Drag the camera path, [dive through the surface](CAMERA.md) or reset the framing without touching the lens. |
-| Apps → [Beamz](ALT4R.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
-| Apps → [ALT4R](ALT4R.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
-| Apps → [SCENE.EXE](ALT4R.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
-| Apps → [JUL1A FRACTER](ALT4R.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
-| Apps → [Growroom](LIQUID-LOVE.md#growroom) | Change vegetation, plant layout and the leaves on the riverbank. |
+| Apps → [GR1PH4ND](CAMERA.md#frame-a-shot) | Drag the camera path, [dive through the surface](CAMERA.md#through-the-waterline) or reset the framing without touching the lens. |
+| Apps → [Beamz](LIGHTS-AND-MOTION.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
+| Apps → [ALT4R](ALT4R.md) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
+| Apps → [SCENE.EXE](VIDEO.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
+| Apps → [JUL1A FRACTER](VIDEO.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
+| Apps → [Growroom](GROWROOM.md) | Change vegetation, plant layout and the leaves on the riverbank. |
 | Apps → OPIUM | Plant poppies on both banks. Drag the strip from bud to dry pod and choose one of eight kinds. |
 | Apps → FRONDZ | Plant palms of six kinds and choose where they stand. Shape trunks, crowns and leaves, and send wind through the grove. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |

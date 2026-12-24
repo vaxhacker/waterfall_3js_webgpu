@@ -14,7 +14,7 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 ## Open an app
 
-[![The Apps orb on the Preview 29 toolbar](studio/apps-key.webp)](GALLIUM-AND-CALDERA.md)
+![The Apps orb on the toolbar](studio/apps-key.webp)
 
 Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 
@@ -555,7 +555,7 @@ For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and dr
 
 For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the live picture to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
 
-Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](ALT4R.md).
+Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. See [ALT4R](ALT4R.md), [SCENE.EXE](VIDEO.md#sceneexe) and [JUL1A FRACTER](VIDEO.md#jul1a-fracter).
 
 ## Photograph a drop
 
@@ -641,7 +641,7 @@ Open **Render → Lens & bokeh** to change the sensor width, field of view, f-nu
 
 Use [Apps](VIDEO.md) to stack photographic and video effects. Use **Render** for the lens, HDR and window appearance. Color and display effects stay out of the physics solver.
 
-1. **Apps → Darkroom** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose one of twelve stock responses or a finished print. [Compare six new rolls](DARKROOM.md) on one waterfall. **Film wet/dry** blends the whole print, keeping the camera gain. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
+1. **Apps → Darkroom** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose one of twelve stock responses or a finished print. [Compare six rolls](DARKROOM.md) on one waterfall. **Film wet/dry** blends the whole print, keeping the camera gain. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
 2. **Apps → [PHiLTER](PHILTER.md) → Display format** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
 3. **Apps → Glitch & Bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Move the joystick to tear and separate colors. Raise the T-bar to mix in distortion. Bash image picks a new seed and raises corruption. Set speed to zero to hold a pattern.
 4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
@@ -682,7 +682,7 @@ With a tool focused, press **↓** or **Shift+Enter** to open its editor. Window
 
 **1–5** select Orbit, Pour, Splash, Skip and Drop directly. **7** toggles the Loupe. Pause and Step act immediately.
 
-[The four launch displays](MORPHEUS.md#play-the-water) respond to dragging and arrow keys. The labels below each plot name the horizontal and vertical controls. Tool presets take effect as soon as you choose them.
+[The four launch displays](TOOLS.md#what-each-tool-does) respond to dragging and arrow keys. The labels below each plot name the horizontal and vertical controls. Tool presets take effect as soon as you choose them.
 
 - Open **Splash** and choose a pattern. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
 - Hold **Pour** to open the nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
@@ -737,7 +737,7 @@ Open [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) and move the moon acro
 
 [![Fire on snow-covered rocks under a cold blue waterfall](../renders/Fire-in-snow.webp)](https://thewaterfall.co/#p=1dro0xz)
 
-For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz). Open [Apps → Campfire](CAMPFIRE.md#make-a-fire) or **World → Campfire & steam**. Both edit the same fire. Drag the flame to change height and draft. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
+For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz). Open [Apps → Campfire](CAMPFIRE.md) or **World → Campfire & steam**. Both edit the same fire. Drag the flame to change height and draft. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
 
 **Apps → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
 
@@ -758,10 +758,10 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
-| Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → [HEADWORKS](HEADWORKS.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
 | Apps → Stacks | Tap along the lip of the live falls and a heavy surge comes down there. Drag to lay several. Pick one of seven kinds by its picture, or a real fall by its name beside the height scale. Pull the edge in the big letters for how many come by themselves. Nine drawn sliders set their size, pace, width, edge and tail, the water between them, how they break up and sway, and the time the water takes to fall. **Repeat** hangs pushes over the lip that come round again: start from Zigzag, Across or Together, tap to place one, drag it to move it and tap it to take it away. **Surprise me** picks another kind and shape, and **Start over** brings the scene back. A small window keeps the other sliders under **Shape** and the names under **Falls**. In a scene without surges, **Start the surges** sets the look of a tall fall in one step. |
 | Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
-| Apps → [Liquid Love](HEADWORKS.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
+| Apps → [Liquid Love](LIQUID-LOVE.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |

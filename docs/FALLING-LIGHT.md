@@ -37,24 +37,3 @@ Load [Coast Road FM](https://thewaterfall.co/#p=i6d1ui). **Explorer → Render �
 | [A Slower Signal](https://thewaterfall.co/#p=18mvck6) | [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) |
 | --- | --- |
 | ![Colored filament streams cross each other over the water](studio/signal.webp) | ![Warm evening light at the lip of a broad fall](studio/perihelion.webp) |
-
-## What changed in the pixels
-
-The [WebGPU tests](../tests/webgpu-audit.test.mjs) compare the same paused view with one setting changed, then repeat the original view. These are individual red, green or blue values in a 448 × 252 readback. A pixel can contribute up to three changed values. These counts detect an inactive control and give an indication of reach. They do not score photographic accuracy.
-
-| Comparison | Changed channel values |
-| --- | ---: |
-| Local reflection on water | 753 |
-| Local reflection on liquid metal | 51,984 |
-| The Two Operators, waterfall transmission | 44,159 |
-| The Two Operators, Key power | 103,975 |
-| The Two Operators, Rim power | 101,349 |
-| Coast Road FM, ridge lines | 33,503 |
-| Coast Road FM, rock contours | 118,442 |
-| Coast Road FM, sliced sun | 122,431 |
-| Coast Road FM, pool grid | 75,026 |
-| Coast Road FM, falling lines | 56,528 |
-| Coast Road FM, palms | 24,348 |
-| Coast Road FM, heat shimmer | 139,290 |
-
-The comparison used Dawn with a software Vulkan adapter. The screenshots here use the same renderer at 1536 × 864. No timing in this study estimates GPU frame rates on a MacBook or an RTX 4090.

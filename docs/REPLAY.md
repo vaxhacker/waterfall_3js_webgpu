@@ -1,4 +1,4 @@
-# Hear the splash again
+# Replay the last splash with sound
 
 1. Enable sound in **Mixer**. Check that the Master meter moves. Choose **U → Enable replay** before you throw.
 2. Drop a ball, skip a stone or play an instrument. Press **U** to stop and inspect the last few seconds.
@@ -16,14 +16,3 @@ The recorder does not request the microphone, shared tab, desktop or a file from
 ## Timing and limits
 
 [The rolling buffer](../src/sim/replay.ts) reserves room for [stereo samples](../src/sim/replay-audio.ts) inside the existing 12 MiB media budget. At 48 kHz the ring uses 1,392,000 bytes. It covers the retained video window, a held frame and clock jitter. If the picture freezes for more than one second, the clock drops the same extra interval from sound and picture. Encoding starts when the clip ends, so turning on replay avoids continuous Opus encoding.
-
-The [browser test](../tests/replay-audio.mjs) uses the real Carrier instrument and distinct tones for each ear. The timing checks used headless Chrome 154. Longer test clips were independently decoded with FFmpeg.
-
-| Capture | Video | Decoded sound | Observed cue mismatch |
-| --- | ---: | ---: | ---: |
-| 320 px review, 420 Hz left and 450 Hz right | 1.610 s | 1.610 s | 3 ms |
-| Integrated build, same two tones | 1.609 s | 1.609 s | 0 ms at test resolution |
-| 48 kHz, 10.4 s session with 2.45 s hold | 5.818 s | 5.818 s | ≤50 ms over 10 transitions |
-| 44.1 kHz, 9.2 s session with 1.55 s hold | 5.508 s | 5.508 s | ≤38 ms over 10 transitions |
-
-Tests covered missing encoders, a processor that accepts video only, encoder failure and silent capture. All six test taps stopped and detached exactly once. No input device was requested. These are measurements on one host. Test your target browser and hardware before a performance.

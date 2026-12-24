@@ -38,13 +38,13 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 [**Campfire and the field guide · Preview 32**](docs/CAMPFIRE.md) · Open the waterfall orb at the end of the toolbar. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
 
-[![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/studio/campfire.webp)](docs/CAMPFIRE.md#make-a-fire)
+[![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/studio/campfire.webp)](docs/CAMPFIRE.md)
 
 [**Morpheus · Preview 31**](docs/MORPHEUS.md) · Scrub a transition in **Tour Editor** or drag the flight displays in **Pour**, **Splash**, **Skip** and **Drop**. Try the [same pool with the falls off and on](docs/MORPHEUS.md#one-pool-two-flows).
 
 | Scrub a Cascade morph | Shape the nozzle |
 | --- | --- |
-| [![Morpheus displaying separate paths for water, light and lens](docs/studio/morpheus.webp)](docs/MORPHEUS.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/studio/tool-pour.webp)](docs/MORPHEUS.md#play-the-water) |
+| [![Morpheus displaying separate paths for water, light and lens](docs/studio/morpheus.webp)](docs/MORPHEUS.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/studio/tool-pour.webp)](docs/TOOLS.md#what-each-tool-does) |
 
 [**Workstations · Preview 30**](docs/WORKSTATIONS.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon at the end of the toolbar, then choose **UI Settings → Window theme → Workstations**.
 
@@ -56,11 +56,11 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Silver streams spread into a mirror pool in Hidden Sanctuary](docs/studio/drawn-wire.webp)](docs/GALLIUM-AND-CALDERA.md#shape-the-metal) | [![Hot lava divides into black plates and orange seams below the same lip](docs/studio/basalt.webp)](docs/GALLIUM-AND-CALDERA.md#move-the-cooling-front) |
 
-[**Play from here · Preview 28**](docs/reviews/PLAY-28.md) · Click the Tour Editor ruler to play from any point. Try **Apps → HEADWORKS → Flow divider** and drag the orange gate. Halfway sends half the metered stream over the lip.
+[**Play from here · Preview 28**](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/PLAY-28.md) · Click the Tour Editor ruler to play from any point. Try **Apps → HEADWORKS → Flow divider** and drag the orange gate. Halfway sends half the metered stream over the lip.
 
 | Gate closed | Half open | Fully open |
 |---|---|---|
-| [![Dry cliff above the pool](docs/studio/gate-closed.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![Half the supply over the lip](docs/studio/gate-half.webp)](docs/reviews/PLAY-28.md#split-the-water) | [![The full waterfall](docs/studio/gate-full.webp)](docs/reviews/PLAY-28.md#split-the-water) |
+| [![Dry cliff above the pool](docs/studio/gate-closed.webp)](docs/HEADWORKS.md#split-the-water) | [![Half the supply over the lip](docs/studio/gate-half.webp)](docs/HEADWORKS.md#split-the-water) | [![The full waterfall](docs/studio/gate-full.webp)](docs/HEADWORKS.md#split-the-water) |
 
 [Close a sluice, mix four liquids or listen to a reading spread across the valley](docs/HEADWORKS.md). Open **Apps → HEADWORKS** and try **Rotterdam · isolation** followed by **IJssel · flood release**.
 
@@ -68,7 +68,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- | --- |
 | ![Empty curtain](docs/studio/sluice-stored.webp) | ![Crest reopening](docs/studio/sluice-release.webp) | ![Water hitting the pool](docs/studio/sluice-surge.webp) |
 
-[Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
+[Run a storm, try the DOS desktop or browse field recordings by waveform](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/MIX-25.md). [Snow across the valley](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/ed1592354/docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
 **Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 

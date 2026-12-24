@@ -1,12 +1,10 @@
-# Six new rolls in Darkroom
+# Six rolls in the Darkroom
 
 [Start the simulator](https://thewaterfall.co/) · [Picture controls](VIDEO.md#darkroom) · [Studio map](STUDIO-MAP.md)
 
 Freeze a frame with a bright sky, dark rock and green leaves. Open **Apps → Darkroom** and pick **White orchard**. Watch the leaves as you lower **Film wet/dry**. At 0% you can compare the same light through the same camera. At 100% you see the full print.
 
 ![Plum grove with cartridge, preview, camera meter and print and grain controls](studio/film-darkroom-19.webp)
-
-*Darkroom at 900 px with the Plum grove render fed to its paused monitor.*
 
 ## Contact sheet
 
@@ -24,7 +22,7 @@ All seven frames below were rendered with the same scene, camera position and in
 | --- | --- |
 | ![Purple foliage framing a cool pool](studio/film-13-19.webp) | ![Deep cyan rock with a golden sky](studio/film-14-19.webp) |
 
-### What changes
+## What changes
 
 - **Pale negatives** uses fine grain and a slight S-curve to keep detail in the mist. **Station at midnight** lifts the toe of the curve and gives the shadows larger grains. These two studies draw on ILFORD’s [DELTA 400](https://www.ilfordphoto.com/delta-400-professional-35mm) and [DELTA 3200 technical sheet](https://www.ilfordphoto.com/wp/wp-content/uploads/2025/07/DP3200_F25.pdf).
 - **Blue plate** gives very little weight to red, so warm cliffs get dark and the sky stays light. **White orchard** brightens regions where green dominates and darkens blues. The effect approximates a filtered infrared photograph using only RGB. See ILFORD’s [ORTHO PLUS](https://www.ilfordphoto.com/ortho-plus-35mm) and [SFX 200](https://www.ilfordphoto.com/sfx-200-35mm).
@@ -32,10 +30,6 @@ All seven frames below were rendered with the same scene, camera position and in
 
 These are creative interpretations of film. They do not model the physical response of a negative, developer, paper or scanner.
 
-## How to check it
+## How wet and dry blend
 
-The [swatch comparison](../tests/film-palette.mjs) sends 876 samples through the production WGSL color function on software WebGPU. The largest absolute channel difference from the [independent TypeScript reference](../src/sim/film-palette.ts) was below 0.00000023. This checks agreement between the menu and renderer. The captured image also includes exposure, lighting, grain and subsequent effects.
-
-**Stock strength** scales the color transform. **Film wet/dry** blends both the color and print contrast, and scales halation and grain. Camera gain stays fixed. With wet fraction `w`, print contrast `c` and stock amount `m`, the shader receives contrast `1 + (c − 1)w` and stock amount `mcw / (1 + (c − 1)w)`. This blends the contrast and color stages in one pass. [Tests](../tests/darkroom.test.mjs) cover both endpoints and partial mixes. The 0% render of White orchard matched the bypass image byte for byte.
-
-The [native gallery test](../tests/gallery-native.mjs) accepts `--film-samples --indices=0 --width=832 --quality=High` with the project's Dawn test setup. It produces all twelve raw responses, fifteen finished prints, a bypass and five wet/dry steps. The [Chrome test](../tests/darkroom-device.mjs) checks keyboard selection, cancel, power, gain, material sends, routing and layout.
+**Stock strength** scales the color transform. **Film wet/dry** blends both the color and print contrast, and scales halation and grain. Camera gain stays fixed. With wet fraction `w`, print contrast `c` and stock amount `m`, the shader receives contrast `1 + (c − 1)w` and stock amount `mcw / (1 + (c − 1)w)`. This blends the contrast and color stages in one pass.
