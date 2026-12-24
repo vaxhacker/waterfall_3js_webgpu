@@ -102,6 +102,7 @@ const elements = {
   frondz: literal`frondz-studio`,
   pelt: literal`pelt-studio`,
   hush: literal`hush-studio`,
+  tinsel: literal`tinsel-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
   beamz: literal`beamz-studio`,
@@ -256,9 +257,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'opium' || this.app === 'frondz' || this.app === 'pelt') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
-    if (this.app === 'hush') return html`<hush-studio .settings=${this.base ?? this.settings}
+    if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo} ?preview=${!this.standalone}
-      .readTerrain=${this.readTerrain} .readLand=${this.readLand} .pins=${this.pins}></hush-studio>`
+      .readTerrain=${this.readTerrain} .readLand=${this.readLand} .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`

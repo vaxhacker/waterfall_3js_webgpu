@@ -148,7 +148,10 @@ export class ChristmasTrees {
       this.grown[i]!.aim(this.trees[at]!, at, { view, pixels, level }, (pass, mesh, row) => {
         const key = `${name} ${pass} ${meshKey(mesh)}`
         let batch = known.get(key)
-        if (!batch) known.set(key, batch = { pass: `${name} ${pass}`, mesh, rows: [], first: 0, instances: 0 })
+        if (!batch) {
+          batch = { pass: `${name} ${pass}`, mesh, rows: [], first: 0, instances: 0 }
+          known.set(key, batch)
+        }
         if (row.length !== 4 * part.passes[pass]!.rows) throw Error(`${name} ${pass} takes ${part.passes[pass]!.rows} rows`)
         for (const value of row) batch.rows.push(value)
         batch.instances++
@@ -178,7 +181,8 @@ export class ChristmasTrees {
       const data = meshIndices(mesh)
       const buffer = this.device.createBuffer({ label: 'Christmas mesh', size: 4 * Math.ceil(data.byteLength / 4), usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST })
       this.device.queue.writeBuffer(buffer, 0, data)
-      this.meshes.set(key, known = { buffer, count: data.length })
+      known = { buffer, count: data.length }
+      this.meshes.set(key, known)
     }
     return known
   }

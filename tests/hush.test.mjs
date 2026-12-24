@@ -18,7 +18,8 @@ const { outputFiles } = await build({
       export { rigOf } from './src/gpu/deer-rig'
       export { drawLand, poolArea } from './src/ui/deer-land'
       export { Herding, herdingOf } from './src/ui/herding'
-      export { coverOf, herdInView, isPlain, isWhole, looksOf, openingShots, pictureShapes } from './src/ui/herd-view'
+      export { herdInView, isPlain, isWhole, looksOf } from './src/ui/herd-view'
+      export { coverOf, openingShots, pictureShapes } from './src/ui/opening-view'
       export { antlers, coat, hushIdle, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
       export { otherLocations } from './src/ui/setting-locations'
     `,

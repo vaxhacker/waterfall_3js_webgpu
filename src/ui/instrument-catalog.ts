@@ -48,6 +48,7 @@ import { frondzKeys } from './frondz-settings'
 import { opiumKeys } from './opium-settings'
 import { peltKeys } from './pelt-settings'
 import { hushKeys } from './hush-settings'
+import { tinselKeys } from './tinsel-settings'
 import { chromaKeys, gripKeys } from './motion-layout'
 import { forecastKeys } from '../sim/regional-weather'
 import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
@@ -128,6 +129,7 @@ export const instruments = {
   frondz: { title: 'FRONDZ', group: 'World', keys: frondzKeys },
   pelt: { title: 'PELT', group: 'World', keys: peltKeys, opaque: true },
   hush: { title: 'HUSH', group: 'World', keys: hushKeys, opaque: true },
+  tinsel: { title: 'TINSEL', group: 'World', keys: tinselKeys, opaque: true },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
