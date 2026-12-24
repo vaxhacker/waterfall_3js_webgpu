@@ -158,7 +158,7 @@ const dettifoss: Fall = {
       title: 'Dettifoss against the Rhine',
       formula: 'power',
       text: [
-        'Dettifoss: 1,000 × 9.81 × 200 m³/s × 45 m = 88 MW. Rhine Falls: 1,000 × 9.81 × 366 m³/s × 23 m = 83 MW. The lead is small and changes with the season. In February, when Dettifoss falls to about 100 m³/s, the Rhine is ahead. In August Dettifoss has 177 MW and nobody comes near.',
+        'Dettifoss: 1,000 × 9.81 × 200 m³/s × 45 m = 88 MW. Rhine Falls: 1,000 × 9.81 × 366 m³/s × 23 m = 83 MW. The lead is small and changes with the season. In February, when Dettifoss falls to about 100 m³/s, the Rhine is ahead. In August Dettifoss has 177 MW and leads again.',
       ],
     },
     {
@@ -545,7 +545,7 @@ const gavarnie: Fall = {
     {
       title: 'In the wall of the cirque',
       text: [
-        'Hugo asked what this thing could be, too high for a wall and too straight for a mountain, and settled on “the colosseum of nature”. The cirque of Gavarnie is a bowl of cliffs in three tiers at the head of the valley, and the fall hangs on the left of it. The ice that cut it was one of five sources of a glacier that reached past Lourdes, 55 km down the valley.',
+        'Hugo asked what this thing could be, as high as a mountain and shaped like a wall, and settled on “the colosseum of nature”. The cirque of Gavarnie is a bowl of cliffs in three tiers at the head of the valley, and the fall hangs on the left of it. The ice that cut it was one of five sources of a glacier that reached past Lourdes, 55 km down the valley.',
         'What is left of that ice sits on the ledges above the fall like steps. The strips were still joined up around 1800. Since then they have drawn back and broken into pieces. Avalanches pile snow at the foot of the wall, and the falling water eats tunnels through the piles and leaves snow bridges standing.',
       ],
     },
@@ -699,7 +699,7 @@ const highForce: Fall = {
     {
       title: 'The fight over Cow Green',
       text: [
-        'The dam was for Imperial Chemical Industries, which wanted more water for its works on the lower Tees, first of all to make fertilizer. The ground to be flooded held arctic and alpine plants left over from the ice age, on the sugar limestone. The Botanical Society of the British Isles took the case to Parliament in 1966. A scientist at Kew was quoted there calling the plan “an act of scientific vandalism”. The other side answered that only 17 acres out of 300 with rare plants would go under. The bill went through by 112 votes to 82.',
+        'The dam was for Imperial Chemical Industries, which wanted more water for its works on the lower Tees, first of all to make fertilizer. The ground to be flooded held arctic and alpine plants left over from the ice age, on the sugar limestone. The Botanical Society of the British Isles took the case to Parliament in 1966. A scientist at Kew was quoted there calling the plan “an act of scientific vandalism”. The other side answered that only 17 acres out of 300 with rare plants would go under. The Commons let the bill go on, by 112 votes to 82.',
         'The lake has since changed the weather beside it. A study found fewer ground frosts near the shore than before.',
       ],
     },
@@ -886,7 +886,7 @@ const marmore: Fall = {
       title: 'A drain with a view',
       text: [
         'The Velino built its own dam. Its water is so full of lime that it leaves crusts of [travertine](travertine) wherever it goes, and at the edge above the Nera valley the crusts grew over thousands of years to a plate more than 100 m thick. Behind it the river lost itself in lakes and marshes on the plain of Rieti.',
-        'In 271 BC the Roman statesman Manius Curius Dentatus is said to have had a channel cut through the plate. The marsh ran out over the edge, and there was the waterfall, 165 m in three steps. It works as a drain to this day. It also goes on clogging itself, since the water still leaves its crusts in every channel anyone digs.',
+        'In 271 BC the Roman statesman Manius Curius Dentatus is said to have had a channel cut through the plate. The marsh ran out over the edge, and there was the waterfall, 165 m in three steps. A study of the barrier says that the river had made a fall of 160 m here by itself long before, while the crusts were growing. The Roman one works as a drain to this day. It also goes on clogging itself, since the water still leaves its crusts in every channel anyone digs.',
       ],
     },
     {
@@ -1234,7 +1234,7 @@ const trollhattan: Fall = {
     {
       title: 'What was here',
       text: [
-        'The Göta drains Vänern, the largest lake in Sweden, and that lake collects the water of a tenth of the country. On average it carries 550 m³/s, more than any other Swedish river. At Trollhättan all of that went down a staircase of rock, and the biggest step was called Hell Fall. Ships had no way past. In 1064 the Norwegian king Harald Hardrada is said to have dragged sixty of them around on land. In the 1700s it took up to 900 horses to haul the goods past.',
+        'The Göta drains Vänern, the largest lake in Sweden, and that lake collects the water of an area a tenth the size of the country. On average it carries 550 m³/s, more than any other Swedish river. At Trollhättan all of that went down a staircase of rock, and the biggest step was called Hell Fall. Ships had no way past. In 1064 the Norwegian king Harald Hardrada is said to have dragged sixty of them around on land. In the 1700s it took up to 900 horses to haul the goods past.',
         'Christopher Polhem, the great engineer of the time, tried to build locks and had to give up. In 1800 they were ready at last, blasted out of the rock beside the falls. Hans Christian Andersen came through on a steamer and had three hours to look while it climbed. In his book of 1851 he tried the sea, he tried “effervescing champagne” and “boiling milk”, and then he gave up on words. The local boys who had offered themselves as guides, he noted with satisfaction, had also gone quiet.',
       ],
     },
