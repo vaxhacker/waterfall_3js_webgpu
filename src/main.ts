@@ -1484,7 +1484,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         launch.failure = message
         // A page that never drew has nothing to keep but the scene it was given.
         if (revealed || resumed) {
-          const steady = revealed > 0 && performance.now() - revealed > 30000
+          // Without a device the scene was never tried, so it is not at fault.
+          const steady = !this.lab.hasDevice || (revealed > 0 && performance.now() - revealed > 30000)
           launch.retry = () => reloadAfterFailure(this.session, steady)
         }
       }
@@ -2234,6 +2235,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
+    // Tab chooses the button that Space presses, even the one clicked last.
+    if (e.key === 'Tab') this.clicked = undefined
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
     const [field] = path
