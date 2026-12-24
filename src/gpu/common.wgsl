@@ -272,11 +272,21 @@ struct Globals {
   dose:vec4f, // final A, B, C and D shares, or all zero on the original A/B path
   realLand:vec4f, // landing line, suggested height in metres, shed mist, rising plume
   realMist:vec4f, // puffs, drop glow, two words of the feed over the last 12 s
+  // The slower fall. Physics.z shapes the falls as drawn, this times the water in them.
+  fallPace:vec4f, // the falling water's own seconds, the splash's flights, seconds in the air, their share of drawn ones
   realBody:vec4f, // white water, trapped air, fold shading, strand growth
   realClump:vec4f, // open columns, falling clumps, clump size, surges
   surgeForm:vec4f, // surge size, surge pace, the water's clock in flights modulo 512
   surgeBeat:vec4f, // the same clock in spacings of the small and the large surges, whole and rest
   surgeSent:array<vec4f,8>, // sent by hand: place on the lip, flights since, size (0 ends the list), seed
+  // The kind of surge. One with a time of its own puts its clock in the two above.
+  surgeKind:vec4f, // place in the list of kinds, water left between, break-up, sway
+  surgeSmall:vec4f, // small surges: flights between them, lanes and points per metre, depth in spacings
+  surgeLarge:vec4f, // the same for large ones
+  surgeFront:vec4f, // roundness, size of the points and of their teeth, steady speed
+  surgeTail:vec4f, // spacings the trail lasts, how much less at the sides, softness of a front, and how narrow drifting dust is
+  surgeLife:vec4f, // age of the first and the last, age at which all of it fades in, from and to
+  surgeNeed:vec4f, // least heavy water for small and large ones, spacings to look down, edge
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -411,6 +421,7 @@ fn openWater()->f32 {
 // they do not pay for it.
 override realFalls:bool=true;
 override surges:bool=true; // the same for scenes without surges
+override surgeKinds:bool=true; // and for surges that are tongues as they come
 // Water that starts to freeze soon stops falling in clumps and foam, so ice
 // keeps its own look.
 fn whiteIce()->f32{return smoothstep(0.,.3,g.ice.x);}
@@ -576,6 +587,12 @@ fn sheetSpeed(travel:f32,height:f32)->f32{
   return length(vec2f(span,2.*height*travel))*abs(g.cascadePhase.z)/g.physics.z;
 }
 
+// The clock that the folds in the sheet count in, from the time to release
+// that the pulses use. They stay as long as drawn when the fall takes longer.
+fn foldClock(release:f32)->f32{
+  let lane=(release+g.cascadePhase.x)/g.fallPace.z;
+  return release+lane*(g.physics.z-g.fallPace.z)+(g.cascadePhase.x-g.fallPace.x);
+}
 fn flowPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;
   let u=fract(t/length)*length;

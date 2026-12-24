@@ -1,6 +1,7 @@
 import { unassignedMacro } from '../sim/macros'
 import { legacyColorKey } from '../sim/material-edits'
 import { html, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { EditableKey } from '../sim/recipe'
 import { SettingsPanel } from './fields'
@@ -22,23 +23,29 @@ export class SceneRecipe extends SettingsPanel {
   declare scene?: string
   private fields: EditableKey[] = []
   private readonly rows = new GrowingList(this)
+  /** Lit leaves an empty comment behind for every row that goes. Each scene
+   * starts a new list, so they don't pile up. Focus keeps the one it is in. */
+  private list: string | undefined
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('settings') && !changed.has('scene')) return
-    if (changed.has('scene')) this.rows.reset()
     const available = (key: EditableKey) => !legacyColorKey(key) &&
       !unassignedMacro(this.settings, key) && !missingInsert(this.settings, key)
-    const list = [...recipeKeys(this.settings)]
+    const keys = [...recipeKeys(this.settings)]
     const previous = this.fields
     const current = this.shadowRoot?.activeElement
+    if (changed.has('scene')) {
+      this.rows.reset()
+      if (!current) this.list = this.scene
+    }
     // Hold the exact position while editing a slider through its default.
     // A setting that finishes at its default leaves when Quick is revisited.
     if (!changed.has('scene') && current) {
       const set = new Set(previous)
-      this.fields = previous.filter(available).concat(list.filter((field) => !set.has(field)))
+      this.fields = previous.filter(available).concat(keys.filter((field) => !set.has(field)))
     } else {
       const rank = (key: EditableKey) => order.indexOf(section(key))
-      this.fields = list.sort((a, b) => rank(a) - rank(b))
+      this.fields = keys.sort((a, b) => rank(a) - rank(b))
     }
   }
   protected override render() {
@@ -46,7 +53,7 @@ export class SceneRecipe extends SettingsPanel {
     if (!fields.length)
       return html`<small>All settings are at their defaults. Edit a setting or load a scene to see its controls here.</small>`
     return html`<small>${fields.length} scene settings · Mapped controls show their starting values.</small>
-      ${repeat(
+      ${keyed(this.list, repeat(
         this.rows.visible(fields),
         (key) => key,
         (
@@ -54,7 +61,7 @@ export class SceneRecipe extends SettingsPanel {
           i,
         ) => html`${!i || section(fields[i - 1]!) !== section(key) ? html`<h3>${section(key)}</h3>` : nothing}
         ${this.control(key)}`,
-      )}
+      ))}
       ${this.rows.tail()}`
   }
 }

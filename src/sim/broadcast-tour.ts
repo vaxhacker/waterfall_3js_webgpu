@@ -374,7 +374,6 @@ export const broadcastScenes: ReelScene[] = [
       maskEyes: 1.5,
       maskPop: 1.1,
       maskFangs: 7,
-      maskJaw: 0.4,
       maskPatina: 0.1,
       maskWrinkle: 0.4,
       maskSutures: 0.2,

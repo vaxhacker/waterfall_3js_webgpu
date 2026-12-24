@@ -122,6 +122,12 @@ export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects =
   return { library: plan.library, shared: plan.prepare(false, effects) }
 }
 
+/** Names of the passes for each look where no rock stands in the falls. */
+export const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const
+/** What the shader of each look of the falls leaves out. */
+const fallsWithout: Record<FallsLook, Record<string, number>> = {
+  '': { realFalls: 0, surgeKinds: 0 }, Real: { surges: 0, surgeKinds: 0 }, Surge: { surgeKinds: 0 }, Kinds: {},
+}
 /** What stands in the main falls: nothing, rock of the scene, or rocks someone placed. */
 export type Rock = 'clear' | 'struck' | 'parted'
 const rockFiles = {
@@ -322,7 +328,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         constants: {
           ...(opts.drawing ? { drawing: 1 } : {}),
           ...(opts.flooding ? { flooding: 1 } : {}),
-          ...(opts.falls === '' ? { realFalls: 0 } : opts.falls === 'Real' ? { surges: 0 } : {}),
+          ...(opts.falls === undefined ? {} : fallsWithout[opts.falls]),
         },
         targets: [
           {
@@ -517,6 +523,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     realGlisten: () => sheet(drops, 'read', 'Real'),
     surgeCurtain: () => sheet(drops, 'write', 'Surge'),
     surgeGlisten: () => sheet(drops, 'read', 'Surge'),
+    kindsCurtain: () => sheet(drops, 'write', 'Kinds'),
+    kindsGlisten: () => sheet(drops, 'read', 'Kinds'),
     // The same passes where the main falls strike rock.
     struckCurtain: () => sheet(struckDrops(), 'write'),
     struckGlisten: () => sheet(struckDrops(), 'read'),
@@ -524,12 +532,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     struckRealGlisten: () => sheet(struckDrops(), 'read', 'Real'),
     struckSurgeCurtain: () => sheet(struckDrops(), 'write', 'Surge'),
     struckSurgeGlisten: () => sheet(struckDrops(), 'read', 'Surge'),
+    struckKindsCurtain: () => sheet(struckDrops(), 'write', 'Kinds'),
+    struckKindsGlisten: () => sheet(struckDrops(), 'read', 'Kinds'),
     partedCurtain: () => sheet(partedDrops(), 'write'),
     partedGlisten: () => sheet(partedDrops(), 'read'),
     partedRealCurtain: () => sheet(partedDrops(), 'write', 'Real'),
     partedRealGlisten: () => sheet(partedDrops(), 'read', 'Real'),
     partedSurgeCurtain: () => sheet(partedDrops(), 'write', 'Surge'),
     partedSurgeGlisten: () => sheet(partedDrops(), 'read', 'Surge'),
+    partedKindsCurtain: () => sheet(partedDrops(), 'write', 'Kinds'),
+    partedKindsGlisten: () => sheet(partedDrops(), 'read', 'Kinds'),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
@@ -772,7 +784,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** The falls in two parts: the sheet that writes depth, then the strands in front. */
     falls(part: 'Curtain' | 'Glisten', rock: Rock, look: FallsLook) {
       if (rock !== 'clear') return effect(`${rock}${look}${part}`)
-      if (look) return effect(look === 'Real' ? `real${part}` : `surge${part}`)
+      if (look) return effect(`${clearFalls[look]}${part}`)
       return part === 'Glisten' ? effect('glisten') : built.curtain
     },
     mist,

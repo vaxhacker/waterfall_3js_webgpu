@@ -35,7 +35,10 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
+import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
+import { surgeKinds } from './surge-kinds'
+import { readPattern } from './surge-pattern'
 import { lichenKinds, mossKinds } from './moss'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
@@ -135,6 +138,7 @@ const choices = {
   sky: skies,
   space: spaces,
   weather: weatherTypes,
+  surgeKind: surgeKinds,
 }
 type Choice = keyof typeof choices
 
@@ -296,8 +300,12 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks') {
-      readRocks(value)
+    if (key === 'rocks' || key === 'surgePattern') {
+      if (key === 'rocks') readRocks(value)
+      else readPattern(value)
+      result[key] = value
+    } else if (key === 'scriptureWords') {
+      readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
@@ -607,6 +615,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const mist = transit?.mist
   if (mist !== undefined && (!Array.isArray(mist) || mist.length !== mistStations))
     throw Error('Invalid mist history')
+  const pace = transit?.pace
+  if (pace !== undefined && (!Array.isArray(pace) || pace.length !== 4)) throw Error('Invalid pace of the falls')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
@@ -614,6 +624,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
         ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
+        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], 1, 9), number(pace[3], 1, 9)] } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)
