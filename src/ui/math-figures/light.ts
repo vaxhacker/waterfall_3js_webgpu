@@ -160,10 +160,12 @@ export const sky: MathFigure = {
   draw(pen, { s, t }) {
     const orbit = s.orreryEnabled ? orreryAt(s, t) : undefined
     const suns = (['B', 'C'] as const).filter((id) => s[`sun${id}Power`]).map((id) => ({ ...companionAt(s, id, orbit), id }))
+    // A radius of 0 means that the scene has no such body.
+    const moon = orbit?.moon.radius ?? s.moon, planet = orbit?.planet.radius ?? s.planet
     dome(pen, [
       { name: 'Sun', azimuth: orbit?.star.azimuth ?? s.sun, altitude: orbit?.star.altitude ?? s.elevation, color: '#ffd76a', size: 8 },
-      { name: 'Moon', azimuth: orbit?.moon.azimuth ?? s.moonX + t * s.moonSpeed, altitude: orbit?.moon.altitude ?? s.moonY, color: '#dfe6ee', size: 6 },
-      { name: 'Planet', azimuth: orbit?.planet.azimuth ?? s.longitude + t * s.orbitSpeed, altitude: orbit?.planet.altitude ?? s.latitude, color: '#e76624', size: 6 },
+      ...moon ? [{ name: 'Moon', azimuth: orbit?.moon.azimuth ?? s.moonX + t * s.moonSpeed, altitude: orbit?.moon.altitude ?? s.moonY, color: '#dfe6ee', size: 6 }] : [],
+      ...planet ? [{ name: 'Planet', azimuth: orbit?.planet.azimuth ?? s.longitude + t * s.orbitSpeed, altitude: orbit?.planet.altitude ?? s.latitude, color: '#e76624', size: 6 }] : [],
       ...suns.map(({ id, azimuth, altitude }) => ({ name: id === 'B' ? 'Second sun' : 'Third sun', azimuth, altitude, color: id === 'B' ? '#338ced' : '#e24d8b', size: 6 })),
     ])
   },
