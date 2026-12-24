@@ -227,25 +227,60 @@ test('stereo Echo scenes retain their automation, delay and bypass with no multi
   near(m.echoTime(restored), m.echoTime(saved))
 })
 
-test('linked limiter bounds opposite polarities without moving the attack, even at maximum drive', () => {
+test('linked limiter sees both ears’ peaks 1.5 ms ahead and never passes its ceiling, even at maximum drive', () => {
   const setup = { ...m.limiter.defaults, audioLimiterBypass: 0, audioLimiterGain: 18 }
   for (const rate of [32000, 44100, 48000, 96000]) {
+    const ahead = Math.round(rate * m.limiterAhead), n = 1024
     for (const ceiling of [-36, -9, -3.5]) {
       const dsp = m.limiterKernel(rate)
-      const l = new Float32Array(128), r = new Float32Array(128)
-      const dl = new Float32Array(128), dr = new Float32Array(128)
+      const l = new Float32Array(n), r = new Float32Array(n)
+      const dl = new Float32Array(n), dr = new Float32Array(n)
       l[3] = 0.75
       r[3] = -1.5
       l[28] = -2
       r[28] = 0.125
-      dsp.process({ ...setup, audioLimiterCeiling: ceiling }, l, r, dl, dr)
-      assert.equal(dl.findIndex(v => v !== 0), 3)
-      near(r[3] + dr[3], -amp(ceiling))
-      near(l[3] + dl[3], amp(ceiling) / 2)
-      near(l[28] + dl[28], -amp(ceiling))
-      near(r[28] + dr[28], amp(ceiling) / 16)
-      assert.ok(dsp.meter.reduction > 26 && dsp.meter.input > 14)
+      let reduction = 0
+      for (let i = 0; i < n; i += 128) {
+        const part = x => x.subarray(i, i + 128)
+        dsp.process({ ...setup, audioLimiterCeiling: ceiling }, part(l), part(r), part(dl), part(dr))
+        reduction = Math.max(reduction, dsp.meter.reduction)
+      }
+      const outL = l.map((x, i) => x + dl[i]), outR = r.map((x, i) => x + dr[i])
+      const heard = [3, 28].map(i => i + ahead)
+      for (const out of [outL, outR]) {
+        assert.ok(out.every((x, i) => heard.includes(i) || Math.abs(x) < 1e-6), 'only the two peaks, 1.5 ms late')
+        assert.ok(out.every(x => Math.abs(x) <= amp(ceiling) * 1.000001))
+      }
+      near(outL[heard[1]], -amp(ceiling))
+      near(outR[heard[1]], amp(ceiling) / 16)
+      near(outL[heard[0]], -outR[heard[0]] / 2)
+      assert.ok(reduction > 26 && dsp.meter.input > 14)
     }
+  }
+})
+
+test('the limiter turns a held bass note down without buzz, at any release', () => {
+  const rate = 48000
+  for (const hz of [40, 60, 110]) for (const release of [10, 42, 120, 460]) {
+    const s = { ...m.limiter.defaults, audioLimiterBypass: 0, audioLimiterGain: 0, audioLimiterRelease: release }
+    const dsp = m.limiterKernel(rate)
+    const x = Float32Array.from({ length: 2 * rate }, (_, i) => 2 * amp(-9) * Math.sin(2 * Math.PI * hz * i / rate))
+    const l = new Float32Array(x.length), r = new Float32Array(x.length)
+    for (let i = 0; i < x.length; i += 128) {
+      const part = a => a.subarray(i, i + 128)
+      dsp.process(s, part(x), part(x), part(l), part(r))
+    }
+    const out = l.map((d, i) => d + x[i]).subarray(rate)
+    let sine = 0, cosine = 0, power = 0
+    for (const [i, y] of out.entries()) {
+      sine += y * Math.sin(2 * Math.PI * hz * i / rate) * 2 / rate
+      cosine += y * Math.cos(2 * Math.PI * hz * i / rate) * 2 / rate
+      power += y * y / rate
+    }
+    const note = (sine ** 2 + cosine ** 2) / 2
+    near(Math.sqrt(2 * note), amp(-9), 0.001)
+    // The limiter without lookahead left between 0.6 and 13% here.
+    assert.ok(Math.sqrt(Math.max(0, power - note) / note) < 0.001, `${hz} Hz, ${release} ms`)
   }
 })
 

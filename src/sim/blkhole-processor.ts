@@ -71,6 +71,7 @@ function processor(attackStage: typeof createAttack, tailStage: typeof createTai
     function read(line: Float32Array, offset: number) {
       let at = resonator - offset
       if (at < 0) at += line.length
+      if (at >= line.length) at = 0
       const i = at | 0
       return line[i]! + (at - i) * (line[i + 1 === line.length ? 0 : i + 1]! - line[i]!)
     }

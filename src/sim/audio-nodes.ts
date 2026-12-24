@@ -59,6 +59,25 @@ export function peakReader(ctx: BaseAudioContext, tap: AudioNode) {
   return { peaks, spectrum, disconnect }
 }
 
+/** Stop an envelope where it is. Firefox has no cancelAndHoldAtTime. */
+export function hold(param: AudioParam, now: number) {
+  if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now)
+  else {
+    const value = param.value
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(value, now)
+  }
+}
+
+/** Fade a voice out from wherever its envelope is, and get the time to stop it.
+ * A hold can reach the audio thread late. A ramp then starts from the wrong
+ * value and clicks. This glide starts from the value of the moment. */
+export function fadeOut(param: AudioParam, now: number) {
+  hold(param, now)
+  param.setTargetAtTime(0, now, 0.004)
+  return now + 0.03
+}
+
 export function audioNodes(ctx: BaseAudioContext) {
   // One context can serve both tour cues. Retire perpetual sources with
   // their cue, while short scheduled notes still use their own stop times.
@@ -68,9 +87,21 @@ export function audioNodes(ctx: BaseAudioContext) {
     source.addEventListener('ended', () => running.delete(source), { once: true })
     return source
   }
+  const shapers: WaveShaperNode[] = []
+  /** Use this for a curve that is not 0 in the middle. Chrome takes such a
+   * shaper for one that never falls silent, and keeps it on the audio thread
+   * for good, even after its scene has gone. Empty the curve to let it go. */
+  function shaper(curve: Float32Array<ArrayBuffer>) {
+    const node = ctx.createWaveShaper()
+    node.curve = curve
+    shapers.push(node)
+    return node
+  }
   function stop() {
     for (const source of running) source.stop()
     running.clear()
+    for (const node of shapers) node.curve = null
+    shapers.length = 0
   }
   const targets = new WeakMap<AudioParam, number>()
   function initialize(param: AudioParam, value: number) {
@@ -132,7 +163,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer }
+  return { ctx, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
