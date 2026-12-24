@@ -119,8 +119,9 @@ const gold = night(
     orrerySpin: 0,
     orreryRate: 0,
     orreryTilt: 0,
-    orrerySun: 9,
-    orreryMoonRadius: 9.8,
+    // Larger, and the black disc is wider than a phone.
+    orrerySun: 6,
+    orreryMoonRadius: 6.6,
     orreryMoonInclination: 0,
     orreryMoonNode: 0,
     orreryMoonPeri: 0,
@@ -339,13 +340,12 @@ const ember = night(
     freeze: 98,
     icicles: 2.35,
     frost: 12,
-    translucency: 94,
+    translucency: 40,
     iceRidge: 1.3,
     iceFissure: 0.8,
     iceScatter: 0.06,
     iceGlaze: 0.95,
     iceVeins: 0.06,
-    iceDrip: 1.7,
     frameRadius: 7,
     frameX: -0.6,
     frameY: 3.6,
@@ -469,9 +469,10 @@ const down = night(
     sunlight: 1.4,
     exposure: -0.4,
     planetType: 'Earth',
-    planet: 32,
+    // The whole disc clears the lip of the fall.
+    planet: 20,
     longitude: 0,
-    latitude: 20,
+    latitude: 31,
     planetPhase: -60,
     rings: 0,
     limbPower: 4,
@@ -523,16 +524,16 @@ const jellies = night(
     basin: 60,
     bed: 'Obsidian',
     // Deep water smears the animals seen through it.
-    depth: 1.6,
+    depth: 2.4,
     ripple: 4,
-    tintWaterHue: 250,
-    tintWaterSaturation: 80,
-    tintWaterLightness: 16,
-    tintWaterAmount: 45,
+    tintWaterHue: 205,
+    tintWaterSaturation: 60,
+    tintWaterLightness: 24,
+    tintWaterAmount: 65,
     swell: 0,
     normal: 8,
     reflection: 150,
-    clearWater: 4,
+    clearWater: 0.25,
     absorption: 0.25,
     waterfallShape: 'Horsetail',
     flow: 9,
@@ -567,7 +568,7 @@ const jellies = night(
     depthA: 100,
     phaseA: 270,
     routes: { seaGlow: 1 },
-    routeRanges: { seaGlow: { 1: { min: 1.1, max: 2.2, curve: 1, scale: 1 } } },
+    routeRanges: { seaGlow: { 1: { min: 1.4, max: 2.8, curve: 1, scale: 1 } } },
 
     audioRoot: 98,
     audioChoir: 24,
@@ -716,7 +717,7 @@ const under = { diveEnabled: true, diveBubbles: 30, diveMuffle: 80, diveCutoff: 
 
 // The same pool with deep, clear water in it.
 const deep = {
-  bed: 'Mossy basalt', backdrop: 'Landscape', depth: 7, swell: 0.15, ripple: 82, normal: 20, jellies: 18,
+  bed: 'Mossy basalt', backdrop: 'Landscape', depth: 7, swell: 0.15, ripple: 82, normal: 20, clearWater: 4, jellies: 18,
   reflection: 70, tintWaterAmount: 0, skyPower: 1, sunlight: 1, exposure: -0.6,
 } as const
 
@@ -738,7 +739,7 @@ export const cues: ReelCue[] = [
 
   // Down the plug, and it comes up behind ice.
   shoots(ember, dissolve(4 * bar, bar), move('View', { push: 22, yaw: 12 }), { audioDrops: 0 }),
-  shoots(ember, circle(5 * bar, bar, heart, toward(20, [-0.72, 2.5, 17.7])), move('View', { push: 10, yaw: -18 }), {
+  shoots(ember, circle(5 * bar, bar, heart, toward(31, [-0.72, 2.5, 17.7])), move('View', { push: 10, yaw: -18 }), {
     frameRadius: 4.6, frameY: 3.4, framePitch: -16, frameYaw: 12, audioEuclid: 62,
   }),
 
@@ -755,7 +756,7 @@ export const cues: ReelCue[] = [
   shoots(jellies, circle(7 * bar, 2 * bar, toward(66, [-0.5, -5, 9]), toward(27, [0.9, 1.1, 9.2])),
     move('View', { yaw: 26 }), {
       ...under, diveEase: 3, diveHeight: -5, frameRadius: 5, frameX: -0.5, frameY: 7, frameZ: 4, framePitch: 5,
-      fov: 76, elevation: 60, sunRadius: 5, swimDepth: 1.2, ...deep, schoolSpread: 2, schoolZ: 4.5, animalSize: 1.3,
+      fov: 76, elevation: 60, sunRadius: 5, swimDepth: 1.2, ...deep, schoolSpread: 2, schoolZ: 3.4, animalSize: 1.3,
     }),
 
   // It was behind something all along.
@@ -767,6 +768,6 @@ export const cues: ReelCue[] = [
     move('View', { push: 18, yaw: -8, tilt: 3 }), {
       frameRadius: 7, frameX: 1.2, framePitch: -18, frameYaw: 0, fov: 72, aperture: 0,
       sun: -34, elevation: 22, planetPhase: 130, haze: 0.25, sunHalo: 0.6, exposure: -0.4, bloom: 34,
-      limbPower: 4, limbHue: 200, pollen: 900, audioBells: 34, audioChoir: 40,
+      limbPower: 4, limbHue: 200, pollen: 900, audioBells: 34, audioChoir: 40, audioEuclid: 34, audioSynth: 28,
     }),
 ]

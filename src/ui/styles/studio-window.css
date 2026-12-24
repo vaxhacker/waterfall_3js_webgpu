@@ -138,7 +138,7 @@ small {
 /* The outer frame owns position and size. Only the selected tab's
    contents scroll. Folding a window leaves just its title on screen. */
 :host(#color) section:has(#content:not([hidden])) {
-  height: min(660px, 100dvh - 120px);
+  height: min(670px, 100dvh - 120px);
 }
 :host(#color) #content:not([hidden]) {
   display: flex;
@@ -166,15 +166,37 @@ small {
   --window-width: 918px;
   top: clamp(8px, 100dvh - 670px, 88px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 20vw);
-  --window-height: min(100dvh - 16px, max(654px, 100dvh - 108px));
+  --window-height: min(100dvh - 16px, max(654px, 100dvh - 96px));
+}
+/* A laptop screen is only just high enough for some faces with their strip. */
+@media (height < 960px) {
+  :host(.instrument) #content { padding: 3px; }
 }
 /* Step new editors down the left edge so earlier title bars stay reachable. */
 :host(.instrument[tool]) {
-  --window-width: min(656px, 100vw - 32px - var(--tool-slot, 0) * 14px);
-  --tool-top: calc(clamp(72px, 12vh, 108px) + var(--tool-slot, 0) * 34px);
-  --window-height: min(474px, 100dvh - var(--tool-top) - 104px);
+  --tool-room: calc(100vw - 32px - var(--tool-slot, 0) * 14px);
+  --window-width: min(var(--tool-room), max(656px, min(var(--tool-width, 0px), var(--tool-room) - var(--desk-reserve, 0px))));
+  --tool-top: calc(clamp(72px, 12vh, 96px) + var(--tool-slot, 0) * 34px);
+  /* As tall as its controls. It scrolls where they would reach the readouts
+     and the buttons in the corner, or on a very low screen the dock. */
+  --readouts: calc(var(--edge, 26px) + 89px);
+  --window-height: max(100dvh - var(--tool-top) - var(--readouts), min(424px, 100dvh - var(--tool-top) - 104px));
   top: var(--tool-top);
   left: calc(clamp(8px, 1vw, 20px) + var(--tool-slot, 0) * 14px);
+}
+/* The dock lifts the readouts here. layout.css has the same limits. */
+@media (width <= 1490px) {
+  :host(.instrument[tool]) { --readouts: calc(var(--edge, 26px) + 175px); }
+}
+/* A low screen has more room beside a long tool than below it. Next to
+   Explorer the tool keeps its ordinary width. */
+@media (width >= 1220px) and (height < 900px) {
+  :host(:is(#pour, #splash):not([beside])) { --tool-width: 920px; }
+}
+/* Every group of Skip side by side, where half of the falls stays in view.
+   They stand a little left of the middle of the screen. */
+@media (width >= 1920px) and (height >= 1000px) and (pointer: fine) {
+  :host(#skip:not([beside])) { --tool-width: clamp(872px, 45vw, 1090px); }
 }
 @media (max-width: 810px), (max-height: 550px) {
   :host(.instrument[tool]) {
@@ -198,6 +220,15 @@ small {
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
 }
+/* The palms get every bit of height that the sliders leave. */
+:host(#frondz) {
+  --window-width: 930px;
+  --window-height: min(1000px, 100dvh - 16px);
+  top: clamp(8px, (100dvh - 1000px) / 2, 60px);
+}
+:host(#frondz) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#frondz) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#frondz) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 /* One metal face with every control on it. A phone gives it the screen. */
 :host(#panford) {
   --window-width: 1282px;
@@ -238,6 +269,8 @@ small {
   left: clamp(8px, 1vw, 18px);
   top: var(--works-top);
 }
+/* The picture follows the width, and the sliders under it stay in view. */
+:host(#river) { --window-width: min(46vw, 700px, max(100dvh - 264px, 540px)); }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#headworks), :host(#river) {
     --window-width: 100vw;
@@ -510,9 +543,6 @@ small {
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
-}
-:host(#legend) {
-  --window-width: 760px;
 }
 /* The falls and the dock stay in view beside the log. */
 :host(#events) {

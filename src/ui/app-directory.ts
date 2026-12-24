@@ -33,7 +33,7 @@ const entries = {
   drop: ['object ball duck stick toss release throw toys', toolGlyphs.Drop],
   loupe: ['magnifying glass magnifier pixel pin zoom', toolGlyphs.loupe],
   speed: ['simulation speed slow motion time rate faster slower', toolGlyphs.step],
-  timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
+  timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story intro text title card', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
     'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study niagara wiki',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
@@ -167,6 +167,10 @@ const entries = {
     'opium poppy poppies papaver flowers blossom bloom petals buds seed pods capsules meconopsis garden bank plants',
     'M12 22v-3M12 19C3 19 4 9 12 9S21 19 12 19ZM9 9V7h6v2M5 3.5 9 7M19 3.5 15 7M9.5 2 11 7M14.5 2 13 7M8.5 12q-1 2 .5 4',
   ],
+  frondz: [
+    'palm palms palm trees coconut coconuts royal fan date jungle fronds leaves tropical beach island grove hurricane',
+    'M11 22q-1-7 2-13M13 9Q9 3 3 7q6-1 10 2M13 9q-5 0-7 6 3-4 7-6M13 9q0-6 6-6-4 2-6 6M13 9q6-3 9 3-4-3-9-3M13 9q4 2 3 7-1-4-3-7M7 22h9',
+  ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning thunderstorm wind windy clouds winter',
     'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
@@ -178,7 +182,6 @@ const entries = {
     'on air utility twitch stream streaming live go live broadcast obs channel viewers',
     'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
   ],
-  legend: ['legend scene names titles captions lower third stream overlay title card text credits tour name', 'M2 4h20v16H2zM5 13h9M5 16.5h6M17 8v4m-2-4h4'],
   textures: [
     'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic art style painting drawing pixels',
     'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
@@ -305,7 +308,7 @@ export const appFolders = [
     ['River & pool', ['river', 'headworks', 'flood', 'ripplez', 'foam', 'resort']],
     ['Other liquids', ['liquid', 'gallium', 'caldera', 'walker', 'chroma']]),
   folder('Throw & pour', 'splash', '#6fe3d4', ['', ['pour', 'splash', 'skip', 'drop']]),
-  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'campfire', 'altar', 'wrlds', 'hall']]),
+  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'frondz', 'campfire', 'altar', 'wrlds', 'hall']]),
   folder('Sky & light', 'suno', '#ffd479', ['', ['skybox', 'forecast', 'suno', 'moonbeamz', 'orrery', 'beamz', 'dryft']]),
   folder('Camera & tours', 'lens', '#ffb27a', ['', ['orbit', 'grip', 'lens', 'loupe', 'speed', 'timeline']]),
   folder('Filters & effects', 'color', '#ffb27a', ['', ['color', 'textures', 'darkroom', 'philter', 'bash', 'demo', 'julia', 'saver']]),
@@ -317,7 +320,7 @@ export const appFolders = [
     ['Nature', ['falls', 'fire', 'birds', 'crickets', 'field']],
     ['City, radio & noise', ['city', 'apollo', 'scripture', 'spirit', 'metal', 'grains']]),
   folder('Mixing & automation', 'mixer', '#cdb4ff', ['', ['mixer', 'orbita', 'spectra', 'input', 'lfo', 'sensor']]),
-  folder('System', 'interface', '#d5e2dd', ['', ['interface', 'history', 'widget', 'events', 'lisp', 'ditto', 'onair', 'legend', 'achievements', 'encascada']]),
+  folder('System', 'interface', '#d5e2dd', ['', ['interface', 'history', 'widget', 'events', 'lisp', 'ditto', 'onair', 'achievements', 'encascada']]),
 ]
 export const folderApps = ({ apps }: AppFolder) => apps
 const places = new Map(appFolders.flatMap(folder => folder.parts.flatMap(part => part.ids.map(id => [id, { folder, part }] as const))))

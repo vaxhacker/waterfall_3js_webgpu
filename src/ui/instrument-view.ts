@@ -5,7 +5,6 @@ import { until } from 'lit/directives/until.js'
 import type { AppId } from './app-directory'
 import type { Preview } from './browser'
 import type { Broadcast } from './broadcast'
-import type { SceneTitles } from './titles/scene-titles'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
@@ -43,7 +42,6 @@ const elements = {
   lisp: literal`lisp-listener`,
   events: literal`event-viewer`,
   onair: literal`on-air`,
-  legend: literal`legend-studio`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
   gallium: literal`gallium-studio`,
@@ -101,6 +99,7 @@ const elements = {
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
   opium: literal`opium-studio`,
+  frondz: literal`frondz-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
   beamz: literal`beamz-studio`,
@@ -148,7 +147,6 @@ export class InstrumentView extends AudioPanel {
     watchVideo: { attribute: false },
     renderer: { attribute: false },
     broadcast: { attribute: false },
-    titles: { attribute: false },
     missing: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
@@ -185,7 +183,6 @@ export class InstrumentView extends AudioPanel {
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
   declare broadcast?: Broadcast | undefined
-  declare titles?: SceneTitles | undefined
   private declare missing: boolean
 
   constructor() {
@@ -251,9 +248,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'opium') return html`<opium-studio .settings=${this.base ?? this.settings}
+    if (this.app === 'opium' || this.app === 'frondz') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
-      .pins=${this.pins}></opium-studio>`
+      .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`
@@ -293,7 +290,6 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
-    if (this.app === 'legend') return html`<legend-studio .titles=${this.titles} .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></legend-studio>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}
