@@ -164,6 +164,7 @@ const discharge: Entry = {
       formula: 'critical-depth',
       text: [
         'A calm river passes through one particular depth just before a free edge, where its flow carries the least energy. Hunter Rouse measured the depth at the edge itself in the 1930s and found 0.715 of that.',
+        'The figure is for a smooth, nearly level channel that ends in a free fall. The drop should be more than 0.6 of the critical depth and the channel at least 3 critical depths wide. Close to the banks the water at the edge is a little deeper than in the middle.',
         'Take 90 percent of the daytime treaty flow over the 670 m crest of the Horseshoe: q = 0.90 × 2,832 / 670 = 3.80 m²/s. Then the critical depth is (3.80² / 9.81)^⅓ = 1.14 m, the edge depth 0.81 m and the speed there 4.7 m/s.',
       ],
     },
@@ -196,6 +197,7 @@ const discharge: Entry = {
     { title: 'How streamflow is measured', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/how-streamflow-measured' },
     { title: 'Drainage of the Niagara River', publisher: 'Niagara Falls Info', url: 'https://niagarafallsinfo.com/niagara-falls-history/niagara-falls-geology/niagara-geological-areas/drianage-of-the-niagara-river' },
     { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
+    { title: 'Hydraulics: end depth in a free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit14/14_2f.pdf' },
     { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
     { title: 'The Niagara telecolorimeter (2018)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/node/8492' },
     { title: 'Niagara Falls', publisher: 'The Canadian Encyclopedia', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
