@@ -22,6 +22,23 @@
   transform: translate(-50%, -50%) scale(var(--fit, 0));
 }
 
+/* In the Apps menu the face hangs from the caption above it. */
+:host([opens]) .device {
+  inset-block-start: 0;
+  transform-origin: top;
+  transform: translateX(-50%) scale(var(--fit, 0));
+}
+.hit {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: var(--face-width, 0);
+  block-size: var(--face-height, 0);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 instrument-view {
   display: block;
 }
