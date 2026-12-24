@@ -22,6 +22,7 @@ article {
   --desk-thumb: 5px;
   --desk-thumb-height: 16px;
   --thumb-shadow: none;
+  --thumb-lit: #a8482c;
   --thumb-border: 0;
   --side: 20px;
   position: relative;

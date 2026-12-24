@@ -19,18 +19,19 @@ export const oldGrowthKeys = [
 
 /** Automation can bring the trees up from zero, so it counts as planted. */
 export const planted = (s: Settings) => s.space === 'Gorge' && (!!s.redwoods || !!s.routes.redwoods)
-/** What brings up trees that can be seen. They grow in the open gorge and in no other space. */
-export const plantTrees = (s: Settings): Partial<Settings> => ({ redwoods: s.redwoods || 9, ...(s.space !== 'Gorge' && { space: 'Gorge' }) })
+/** What brings up trees that can be seen, those of a look or a few. They grow in the open gorge and in no other space. */
+export const plantTrees = (s: Settings, look: LookPatch = { redwoods: s.redwoods || 9 }): Partial<Settings> =>
+  ({ ...look, ...(s.space !== 'Gorge' && { space: 'Gorge' }) })
 
 /** Why a slider would change nothing right now. The others still change the example. */
 export function oldGrowthIdle(key: Field, s: Settings) {
   if (key === 'redwoodSeed' && !planted(s)) return 'Grow redwoods first.'
 }
 
-/** A look sets the trees and the frost. It leaves the arrangement alone. */
+/** A look sets the trees, the height of the sun and the frost. It leaves the arrangement alone. */
 type LookPatch = Partial<Omit<Settings, 'redwoodSeed'>>
 const { redwoodSeed: _, ...grove } = redwoods.defaults
-const look = (patch: LookPatch): LookPatch => ({ ...grove, ...redwoodChoices, redwoodLog: 'None', frost: 0, ...patch })
+const look = (patch: LookPatch): LookPatch => ({ ...grove, ...redwoodChoices, redwoodLog: 'None', elevation: 38, frost: 0, ...patch })
 
 export const treeLooks: Readonly<Record<string, LookPatch>> = {
   'One tree and the falls': look({

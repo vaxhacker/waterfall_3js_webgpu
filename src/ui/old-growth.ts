@@ -44,6 +44,11 @@ export class OldGrowthStudio extends InstrumentPanel {
     return oldGrowthKeys.some(key => previous[key] !== live[key])
   }
 
+  /** A scene without trees has no look, and another one that comes later is not this one edited. */
+  protected override willUpdate(changes: PropertyValues<this>) {
+    super.willUpdate(changes)
+    if (changes.has('settings') && !planted(this.settings)) this.chosen = undefined
+  }
   private slide(key: Parameter, name: string) {
     return this.liveLevel(key, { name, live: this.live, idle: oldGrowthIdle(key, this.settings) })
   }
@@ -58,7 +63,7 @@ export class OldGrowthStudio extends InstrumentPanel {
   }
   private apply(name: string) {
     this.chosen = name
-    this.tune({ ...treeLooks[name] })
+    this.tune(plantTrees(this.settings, treeLooks[name]))
   }
   /** The button goes away, so the height takes over its focus. */
   private async plant() {

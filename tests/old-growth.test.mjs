@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
-      export { oldGrowthIdle, oldGrowthKeys, planted, treeGroups, treeLooks } from './src/ui/old-growth-settings'
+      export { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks } from './src/ui/old-growth-settings'
       export { tallText } from './src/ui/tall-letters'
       export { footRadius } from './src/ui/redwood-drawing'
       export { redwoodChoices, redwoods } from './src/sim/redwoods'
@@ -19,7 +19,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const {
-  oldGrowthIdle, oldGrowthKeys, planted, treeGroups, treeLooks, tallText, footRadius, redwoodChoices, redwoods, controls, defaults, choices,
+  oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks, tallText, footRadius, redwoodChoices, redwoods, controls, defaults, choices,
   otherLocations,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 
@@ -36,13 +36,20 @@ test('eight looks set every tree setting but the arrangement, each within its ra
   const trees = oldGrowthKeys.filter(key => key !== 'redwoodSeed').sort()
   for (const [name, patch] of Object.entries(treeLooks)) {
     assert.deepEqual(Object.keys(patch).filter(key => key.startsWith('redwood')).sort(), trees, name)
-    assert.equal(typeof patch.frost, 'number', `${name} clears or lays the snow`)
+    for (const key of ['frost', 'elevation']) assert.equal(typeof patch[key], 'number', `${name} leaves nothing of the look before it`)
     assert.ok(patch.redwoods > 0, `${name} grows trees`)
     for (const [key, value] of Object.entries(patch)) {
       if (typeof value === 'string') { assert.ok(choices[key][1].includes(value), `${name} ${key}`); continue }
       const [, low, high, step] = controls[key], steps = (value - low) / step
       assert.ok(value >= low && value <= high && Math.abs(steps - Math.round(steps)) < 1e-6, `${name} ${key} ${value}`)
     }
+  }
+})
+
+test('a look and the button grow trees that can be seen, in whatever space the scene is', () => {
+  for (const space of ['Gorge', choices.space[1].find(name => name !== 'Gorge')]) for (const look of [undefined, ...Object.values(treeLooks)]) {
+    const s = { ...defaults, space }
+    assert.ok(planted({ ...s, ...plantTrees(s, look) }), space)
   }
 })
 
