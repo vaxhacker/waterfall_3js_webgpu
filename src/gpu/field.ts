@@ -128,7 +128,7 @@ type Point = [number, number, number]
 const unit = (n: number): Point => [n, n, n]
 
 const bounds = new WeakMap<Scans, ReturnType<typeof scanBoxes>>()
-function localBoxes(scans: Scans) {
+export function localBoxes(scans: Scans) {
   let boxes = bounds.get(scans)
   if (!boxes) {
     boxes = scanBoxes(scans)

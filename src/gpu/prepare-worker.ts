@@ -1,3 +1,4 @@
+import { makeSkin, type SkinJob } from './deer-mesh'
 import { useScans, type Scans } from './field'
 import { prepare } from './preparation'
 import type { Settings } from '../sim/settings'
@@ -6,9 +7,14 @@ let scratch: Float32Array | undefined
 self.onmessage = ({
   data,
 }: {
-  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans }
+  data: { id: number; settings: Settings; miniature: boolean; compact?: boolean } | { scans: Scans } | { deer: SkinJob; key: string }
 }) => {
   if ('scans' in data) return useScans(data.scans)
+  if ('deer' in data) {
+    const skin = makeSkin(data.deer)
+    self.postMessage({ key: data.key, skin }, { transfer: [skin.vertices, skin.indices.buffer as ArrayBuffer, ...(skin.hairs ? [skin.hairs] : [])] })
+    return
+  }
   const { vertices, solidCount, withoutHemp, hemp, architecture, terrain, field } = prepare(
     data.settings,
     data.miniature,
@@ -21,8 +27,8 @@ self.onmessage = ({
   const packed = data.compact ? vertices : vertices.slice()
   self.postMessage(
     { id: data.id, vertices: packed, solidCount, withoutHemp, hemp, architecture,
-      heights: terrain.heights, face: terrain.face, branches: terrain.branches, field },
+      heights: terrain.heights, face: terrain.face, solid: terrain.solid, plants: terrain.plants, branches: terrain.branches, field },
     { transfer: [packed.buffer, architecture.bounds.buffer, terrain.heights.buffer, field.values.buffer,
-      ...(terrain.face ? [terrain.face.buffer] : [])] },
+      ...[terrain.face, terrain.solid].flatMap((cells) => cells ? [cells.buffer] : [])] },
   )
 }

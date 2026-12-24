@@ -16,6 +16,7 @@ import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
 import type { PalmMonitor } from './palm-monitor'
 import type { MossFrame, MossMonitor } from './moss-monitor'
+import type { DeerMonitor } from './deer-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
 import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
@@ -99,6 +100,7 @@ import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { MossCoat, coatPlants, strandsGrow } from './moss-coat'
+import { DeerHerd } from './deer-herd'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -203,7 +205,7 @@ function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
   const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
   const moving = palmsMove(s) || s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
-  if (!plants && !moving && !(s.poppies && s.poppyNod)) return 0
+  if (!plants && !moving && !(s.poppies && s.poppyNod) && !s.deer) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
 
@@ -383,6 +385,8 @@ export class Renderer {
   poppies?: PoppyBed
   grove?: PalmGrove
   private moss?: MossCoat
+  /** The deer, while a scene has any. */
+  deer?: DeerHerd
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -403,7 +407,7 @@ export class Renderer {
   private readonly uniforms: GPUBuffer[]
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
-  private land: Terrain
+  land: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
   private bed: GPUBuffer
@@ -413,6 +417,7 @@ export class Renderer {
   private fanSun?: GPUBindGroup
   private treeSun?: GPUBindGroup
   private poppySun?: GPUBindGroup
+  private deerSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
@@ -664,6 +669,7 @@ export class Renderer {
       if (hasTreeRoots(s)) p.warm('treeShadow')
       if (s.poppies > 0) p.warm('poppyShadow')
       if (palmGrove(s)) p.warm('groveShadow')
+      if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
     if (palmGrove(s)) p.warm('grove', shaped)
@@ -673,6 +679,7 @@ export class Renderer {
       for (const plant of coatPlants(s)) for (const support of ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : [])] as const)
         p.warm(`${plant}${support}`, shaped)
     }
+    if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1002,6 +1009,15 @@ export class Renderer {
       },
     }
   }
+  /** The deer once more, for a window. */
+  paintDeer(screen: DeerMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('deer window', true, '', false, () => p.ready(() => {
+      for (const key of ['deer', 'deerHead', 'deerHair'] as const) p.warm(key)
+    }))
+    if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.deerFrame, pipes: { body: p.deer, head: p.deerHead, hair: p.deerHair } }, force)
+  }
   /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
@@ -1010,9 +1026,9 @@ export class Renderer {
     if (screen.deferred) return
     screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
-  /** Mangroves, palm roots, moss or a look that is being compiled still have to catch up with the settings. */
+  /** Mangroves, palm roots, moss, deer or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending)
+    return !!(this.treeRoots?.growing || this.moss?.growing || this.looks.pending || this.deer?.building)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1057,6 +1073,7 @@ export class Renderer {
     this.poppies?.destroy()
     this.grove?.destroy()
     this.moss?.destroy()
+    this.deer?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1305,8 +1322,9 @@ export class Renderer {
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
+    const wait = !!film || this.assets.finishTrees
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
-      this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
+      this.looks.shows(look, on, `${kind} ${shaped}`, wait, compile)
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
@@ -1542,6 +1560,14 @@ export class Renderer {
     if (plants.length) this.moss ??= new MossCoat(device, p.mossFrame, q)
     this.moss?.update(cmd, s, sim.mossGrowth.cover(s, sim.time), plants, another || opening || !!film || this.assets.finishTrees)
     const coated = this.moss?.plants ?? []
+    if (s.deer) this.deer ??= new DeerHerd(device, p.deerFrame)
+    else if (this.deer) {
+      this.deer.destroy()
+      delete this.deer
+    }
+    this.deer?.gather(s, this.land, this.area, wait)
+    const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
+    deer?.move(s, sim.time)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2174,6 +2200,7 @@ export class Renderer {
         treeRoots?.revision,
         poppies?.revision,
         s.palmShade > 0 ? grove?.revision : undefined,
+        deer?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2303,6 +2330,11 @@ export class Renderer {
         pass.setPipeline(p.groveShadow)
         pass.setBindGroup(0, this.poppySun)
         grove.draw(pass, 'all')
+      }
+      if (deer) {
+        this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setBindGroup(0, this.deerSun)
+        deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2495,6 +2527,9 @@ export class Renderer {
           pass.setPipeline(p.grove)
           grove.draw(pass, 'all')
         }
+        if (deer) {
+          deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
+        }
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
@@ -2596,6 +2631,14 @@ export class Renderer {
         poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, perMeter * [.6, 1, 1.4][q]!, finest)
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
+      if (deer) {
+        const eye = camera.camera.position, coarsest = this.miniature || !q ? 1 : 0
+        // The height of the animal in pixels chooses its skin.
+        deer.draw(pass, { body: variant(p.deer), head: variant(p.deerHead), hair: variant(p.deerHair), ...i ? {} : { fur: variant(p.deerFur) }, ground: variant(p.deerGround) }, wait, ({ x, y, z, size }) => {
+          const tall = size * perMeter / Math.max(.3, Math.hypot(x - eye.x, y + .7 - eye.y, z - eye.z))
+          return Math.max(coarsest, i, tall > 850 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
+        })
       }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
