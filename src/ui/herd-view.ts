@@ -27,12 +27,13 @@ const inside = ({ vp: { elements: e } }: Shot, [x, y, z]: Point) => {
   const w = edge * (e[3] * x + e[7] * y + e[11] * z + e[15])
   return Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) < w && Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) < w
 }
-/** Nothing of the ground, and nothing solid on it, is in between. */
-function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { ground, clear }: Land) {
+/** Nothing of the ground, nothing solid on it and no falling water is in between. */
+function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { ground, clear, splash }: Land) {
   const far = Math.hypot(eye.x - x, eye.z - z)
   for (let gone = .5; gone < far; gone += .2) {
     const t = gone / far, px = x + (eye.x - x) * t, pz = z + (eye.z - z) * t, over = y + (eye.y - y) * t - ground(px, pz)
     if (over < 0 || (over < 2.4 && !clear(px, pz, 0))) return false
+    if (pz < splash.front && px > splash.left - .3 && px < splash.right + .3) return false
   }
   return true
 }
@@ -54,6 +55,8 @@ export function timesWhole(shots: readonly Shot[], deer: Parameters<typeof outli
 const middle = -.7
 /** Whoever is this near to the deer in the picture goes with it. */
 const company = 3.4
+/** Nobody climbs a cliff to be in the picture. */
+const highest = 2.6
 /** A place for every 40 cm of the ground that a scene opens with. */
 const places = Array.from({ length: 31 * 31 }, (_, i) => ({ x: -6.7 + .4 * (i % 31), z: -3.6 + .4 * Math.floor(i / 31) }))
 
@@ -63,8 +66,13 @@ const places = Array.from({ length: 31 * 31 }, (_, i) => ({ x: -6.7 + .4 * (i % 
 function bestPlace(s: Settings, land: Land, shots: readonly Shot[], deer: PlacedDeer, slot: number, least: number) {
   const body = { animal: { kind: s.deerKind, role: deer.role }, size: s.deerSize * (.96 + .08 * seedOf(slot)) }, right = deer.x > middle
   // Most places are out of the picture, whoever could stand there.
-  const wishes = places.filter(({ x, z }) => shots.filter((shot) => inside(shot, [x, Math.max(0, land.ground(x, z)) + .4 * body.size, z])).length > least).flatMap(({ x, z }) => {
-    const across = x > middle !== right, heading = across ? -deer.heading : deer.heading, away = Math.hypot(x - (across ? 2 * middle - deer.x : deer.x), z - deer.z) + (across ? 1 : 0)
+  const wishes = places.filter(({ x, z }) => {
+    const y = Math.max(0, land.ground(x, z))
+    return y < highest && shots.filter((shot) => inside(shot, [x, y + .4 * body.size, z])).length > least
+  }).flatMap(({ x, z }) => {
+    // Closer to the viewer it is larger, so a step that way counts for less than one back.
+    const across = x > middle !== right, heading = across ? -deer.heading : deer.heading, near = z - deer.z
+    const away = Math.hypot(x - (across ? 2 * middle - deer.x : deer.x), near > 0 ? near / 3 : 2 * near) + (across ? 1 : 0) + Math.max(0, land.ground(x, z) - .8)
     return [1, .4].map((turn, i) => ({ across, away: away + i, placed: { ...deer, x, z, heading: turn * heading } }))
   }).sort((a, b) => a.away - b.away)
   let best: { across: boolean, placed: PlacedDeer } | undefined, count = least
@@ -81,10 +89,13 @@ function bestPlace(s: Settings, land: Land, shots: readonly Shot[], deer: Placed
 
 /** A herd as one: on the other side of the falls if its deer in the picture
  * is there, and with whoever stood near that one still beside it. */
-function follow(herd: PlacedHerd, slot: number, { across, placed }: { across: boolean, placed: PlacedDeer }, near: number) {
+function follow({ ground }: Land, herd: PlacedHerd, slot: number, { across, placed }: { across: boolean, placed: PlacedDeer }, near: number) {
   const sides = herd.map((deer) => deer && across ? { ...deer, x: 2 * middle - deer.x, heading: -deer.heading } : deer), { x, z } = sides[slot]!
-  return writeDeer(sides.map((deer, i) => i === slot ? placed : deer && Math.hypot(deer.x - x, deer.z - z) < near
-    ? { ...deer, x: deer.x + placed.x - x, z: deer.z + placed.z - z } : deer))
+  return writeDeer(sides.map((deer, i) => {
+    if (i === slot || !deer || Math.hypot(deer.x - x, deer.z - z) > near) return i === slot ? placed : deer
+    const beside = { ...deer, x: deer.x + placed.x - x, z: deer.z + placed.z - z }, y = ground(beside.x, beside.z)
+    return y > -.4 && y < highest ? beside : deer
+  }))
 }
 
 /** The herd of these settings, brought to where the opening picture of the
@@ -98,7 +109,7 @@ export function herdInView(s: Settings, terrain: Terrain) {
     const place = bestPlace(s, land, shots, deer, slot, count)
     // Its company can be in its way there.
     if (place) for (const near of [company, 0]) {
-      const text = follow(herd, slot, place, near), now = shown(text)
+      const text = follow(land, herd, slot, place, near), now = shown(text)
       if (now > count) { best = text; count = now }
     }
   }

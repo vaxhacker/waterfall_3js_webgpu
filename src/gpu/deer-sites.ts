@@ -201,13 +201,14 @@ function wayAround(land: Land, body: Body, home: Spot, others: readonly Deer[]):
 }
 
 /** The nearest place with a way to walk, with the least turn away from the
- * direction it was given. */
+ * direction it was given. It is about as high as the wish, not on a cliff above. */
 function roomToWalk(land: Land, body: Body, wish: Spot, others: readonly Deer[]) {
+  const { ground } = land, level = Math.max(0, ground(wish.x, wish.z))
   for (let r = 0; r <= 2; r += .4) for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
     const count = Math.max(1, Math.ceil(2 * Math.PI * r / .6))
     for (let i = 0; i < count; i++) {
       const a = 2 * Math.PI * i / count, home = { x: wish.x + r * Math.cos(a), z: wish.z + r * Math.sin(a), heading: wish.heading + turn * Math.PI / 4 }
-      if (!carries(land, body, home, 'Walking', others)) continue
+      if (Math.abs(ground(home.x, home.z) - level) > 1 || !carries(land, body, home, 'Walking', others)) continue
       const route = wayAround(land, body, home, others)
       if (route.length) return { home, route }
     }

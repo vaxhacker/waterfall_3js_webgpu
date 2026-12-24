@@ -52,8 +52,8 @@ test('every look sets every deer setting and stands on the ground of very differ
 
 test('every look shows a whole deer in the opening picture, on a phone held upright and on a computer', () => {
   assert.deepEqual(h.pictureShapes, [390 / 844, 1440 / 900])
-  const wide = ['Ice Cathedral', 'First Snow', 'Hailstone']
-  for (const at of ['Golden Hour', 'Milkweed at Noon', 'The Drowned Arcade', 'Ember Grotto', 'Jade Monsoon', 'Silver Meadow', 'Paper Canyon', 'Lunar Falls', ...wide]) {
+  const wide = ['Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']
+  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'The Sunken Forum', 'Lunar Falls', 'Four Stacks', ...wide]) {
     const { s, terrain } = scene(at)
     for (const [name, look] of Object.entries(h.hushLooks)) {
       const there = h.validateSettings({ ...s, ...look, deer: h.herdInView({ ...s, ...look }, terrain) }), { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain)
