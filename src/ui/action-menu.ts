@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit, focusWindow } from './events'
+import { emit, focusWindow, watchScroll } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import styles from './styles/action-menu.css'
@@ -56,15 +56,27 @@ export class ActionMenu extends LitElement {
     this.menu.showPopover()
     this.watching = new AbortController()
     const { signal } = this.watching
-    window.addEventListener('resize', this.close, { signal })
     await this.updateComplete
     if (!this.open) return
     this.place()
+    // The key can move under an open menu. A phone also reports a new size some
+    // time after a turn, or when its keyboard or address bar goes away. So the
+    // menu goes along with the key, and closes only once that is out of sight.
+    window.addEventListener('resize', this.follow, { signal })
+    watchScroll(this, this.follow, signal)
+    const sight = new IntersectionObserver(([key]) => {
+      if (!key!.isIntersecting) this.close()
+    })
+    sight.observe(this.key)
+    signal.addEventListener('abort', () => sight.disconnect())
     focusWindow(this.rows[0]!)
   }
+  /** Later in the same frame, when the window around it has found its place. */
+  private readonly follow = () => requestAnimationFrame(() => this.place())
   /** Hangs from the right end of its key, or stands on it near the bottom. */
   private place() {
     const { menu } = this
+    if (!this.open) return
     const key = this.key.getBoundingClientRect()
     const { width, height } = menu.getBoundingClientRect()
     const below = window.innerHeight - key.bottom >= height + 11

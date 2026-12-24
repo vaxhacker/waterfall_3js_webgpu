@@ -31,10 +31,6 @@ button span {
 button[aria-checked="true"] {
   border-color: var(--ui-text, currentColor);
 }
-button:focus-visible {
-  outline: 2px solid var(--aqua, currentColor);
-  outline-offset: 1px;
-}
 button:hover {
   border-color: var(--aqua, currentColor);
 }

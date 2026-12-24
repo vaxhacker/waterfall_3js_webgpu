@@ -34,6 +34,7 @@ const { outputFiles } = await build({
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
    import {revealSetting} from './src/ui/reveal'
+   import {ringJump} from './src/ui/setting-spotlight'
    import './src/ui/instrument-menu'
    import {createSteelPan} from './src/sim/steel-pan'
    import './src/ui/rainmaker'
@@ -78,7 +79,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -94,7 +95,9 @@ const { outputFiles } = await build({
    import './src/ui/sky-body'
    import './src/ui/transport-keys'
    import {showPicture} from './src/ui/live-picture'
-   Object.assign(window.model,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   import * as iceLayout from './src/ui/ice-layout'
+   import {skipUnused} from './src/sim/config'
+   Object.assign(window.model,iceLayout,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -119,6 +122,7 @@ const { outputFiles } = await build({
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
+  await (await import('./audio-modules-device.mjs')).checkAudioModules(browser)
   await (await import('./explorer.mjs')).checkExplorer(browser)
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
   const jumps = await import('./setting-jumps.mjs')
@@ -172,7 +176,7 @@ try {
   assert.ok(await inspector.evaluate((el) => el.settings.flow > window.model.defaults.flow))
   await inspector.evaluate((el) => (el.settings = { ...window.model.defaults, flow: 6.11, spray: 0.345 }))
   // The slider shares compiled CSS across instances, while each shadow root
-  // still inherits its scene color and provides a keyboard focus ring.
+  // still inherits its scene color. Nothing gets a border from the focus.
   const sliders = inspector.locator('flow-slider')
   assert.ok(
     await sliders.evaluateAll(([a, b]) => {
@@ -185,7 +189,8 @@ try {
   const mapButton = button('Map LFO · Flow rate')
   await page.keyboard.press('Tab')
   await mapButton.focus()
-  assert.equal(await mapButton.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid')
+  assert.ok(await mapButton.evaluate((el) => el.matches(':focus-visible')))
+  assert.equal(await mapButton.evaluate((el) => getComputedStyle(el).outlineStyle), 'none')
   assert.equal(
     await sliders
       .first()
@@ -345,10 +350,12 @@ try {
   await (await import('./strike-device.mjs')).checkStrikeInputs(page)
   await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
   await (await import('./sankyoku-device.mjs')).checkSankyoku(page)
+  await (await import('./pan-ford-device.mjs')).checkPanFord(page)
   await (await import('./brin-device.mjs')).checkBrin(page)
   await (await import('./scripture-device.mjs')).checkScripture(page)
   await (await import('./apollo-device.mjs')).checkApollo(page)
   await (await import('./city-device.mjs')).checkCity(page)
+  await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
@@ -387,10 +394,16 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
+  await (await import('./flood-device.mjs')).checkFlood(page)
+  await (await import('./wrlds-device.mjs')).checkWrlds(page)
   await (await import('./river-device.mjs')).checkRiver(page)
+  await (await import('./icicle-device.mjs')).checkIcicle(page)
+  await (await import('./spheres-device.mjs')).checkSpheres(page)
+  await (await import('./foam-device.mjs')).checkFoam(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
+  await (await import('./boulder-device.mjs')).checkBoulder(browser)
   const { checkBrassGauge, checkDryft } = await import('./dryft-device.mjs')
   await checkBrassGauge(page)
   await checkDryft(page)
@@ -521,7 +534,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes, mapping-keys')) {
+      for (const routes of fields('parameter-routes')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
@@ -579,6 +592,7 @@ try {
         hints.inspect(shadow.querySelector('precise-value')?.shadowRoot, slider.param)
         seen.add(slider.param)
       }
+      for (const fader of fields('water-fader')) capture(fader, fader.param)
       for (const field of fields('flow-select')) {
         capture(field, field.field)
         await field.updateComplete
@@ -789,7 +803,7 @@ try {
     mixer.remove()
     for (const app of window.model.instrumentIds) {
       const view = document.createElement('instrument-view')
-      Object.assign(view, { app, standalone: app === 'campfire' || app === 'dryft', settings: inspector.settings, playing: false, audible: false })
+      Object.assign(view, { app, standalone: ['campfire', 'dryft', 'foam'].includes(app), settings: inspector.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
@@ -903,6 +917,76 @@ try {
           }
         }
       }
+      if (app === 'boulder') {
+        // The scene inspected here has a river, where no boulder can stand.
+        view.settings = { ...inspector.settings, riverEnabled: false }
+        await view.updateComplete
+        const studio = view.shadowRoot.querySelector('boulder-studio')
+        await studio.updateComplete
+        const shelf = studio.shadowRoot.querySelector('boulder-shelf')
+        await shelf.updateComplete
+        capture(shelf.shadowRoot.querySelector('[data-setting]'), 'rocks')
+      }
+      if (app === 'ripplez') {
+        const { shadowRoot } = view.shadowRoot.querySelector('ripplez-studio')
+        // The Apps panel's picture gets no pool feed. WebGPU can still work.
+        if (/WebGPU/.test(shadowRoot.querySelector('pool-basin').message)) issues.push('RiPPLEZ preview blames WebGPU')
+        // Ripple strength scales every wave, so at zero nothing else looks alive.
+        view.settings = { ...inspector.settings, ripple: 0 }
+        await view.updateComplete
+        await shadowRoot.host.updateComplete
+        const alive = [...shadowRoot.querySelectorAll('.modules flow-slider')].filter(dial => !dial.closest('[data-idle]')).map(dial => dial.param)
+        if (alive.join() !== 'ripple') issues.push('RiPPLEZ at zero strength keeps ' + alive)
+        // An LFO can raise it from zero.
+        view.settings = { ...view.settings, routes: { ripple: 1 }, swell: 1, rippleFoam: 1 }
+        await view.updateComplete
+        await shadowRoot.host.updateComplete
+        if (shadowRoot.querySelector('.modules [data-idle]')) issues.push('RiPPLEZ under an LFO is dimmed')
+      }
+      if (app === 'spheres') {
+        const device = view.shadowRoot.querySelector('spheres-studio')
+        for (const line of device.shadowRoot.querySelectorAll('nav button')) {
+          line.click()
+          await device.updateComplete
+          await collect(view.shadowRoot)
+        }
+      }
+      if (app === 'whitewater' || app === 'wrlds') {
+        // These show their settings a page at a time, and WHITEWATER lays
+        // itself out by its size, a frame after it opens.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const device = view.shadowRoot.querySelector(app + '-studio')
+        for (const field of window.model.instruments[app].keys) {
+          if (!await device.reveal(field)) issues.push(app + ' jump to ' + field)
+          await collect(device.shadowRoot)
+        }
+      }
+      if (app === 'panford') {
+        // One line maps whichever setting was opened last.
+        const bass = view.shadowRoot.querySelector('pan-ford-studio')
+        for (const key of window.model.instruments.panford.keys) {
+          bass.openSetting(key)
+          await bass.updateComplete
+          await collect(bass.shadowRoot)
+        }
+      }
+      if (app === 'wf2080') {
+        // One strip maps whichever control was touched last.
+        const rack = view.shadowRoot.querySelector('wf2080-studio'), root = rack.shadowRoot
+        const touch = async key => {
+          await rack.updateComplete
+          const routes = root.querySelector('.strip parameter-routes')
+          await routes.updateComplete
+          if (routes.param === key && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(key)
+        }
+        for (const slider of root.querySelectorAll('[data-key] flow-slider')) {
+          const { param } = slider
+          slider.shadowRoot.querySelector('input').focus({ preventScroll: true })
+          await touch(param)
+        }
+        root.querySelector('.sound').click()
+        await touch('audioWf2080Sound')
+      }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')
         const active = () => {
@@ -922,7 +1006,7 @@ try {
             if (!entry.getRootNode().host.matches('drag-value')) continue
             entry.click()
             await device.updateComplete
-            const row = device.shadowRoot.querySelector('mapping-row')
+            const row = device.shadowRoot.querySelector('parameter-routes')
             await row?.updateComplete
             if (row?.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(row.param)
           }
@@ -1618,10 +1702,8 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   assert.equal(await slides.locator('tour-sequence .clip').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
-  // Files leave out Rock spray and the tree settings at their defaults, as
-  // they did before these existed.
-  const later = { rockSpray: 0, mangroves: 0, palmRoots: 0, rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1 }
-  const filed = JSON.parse(JSON.stringify(tour, (key, value) => Object.hasOwn(later, key) && value === later[key] ? undefined : value))
+  // Files leave out later settings while unused, as they did before those existed.
+  const filed = await page.evaluate(() => JSON.parse(JSON.stringify(window.played, window.model.skipUnused)))
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')
   await slides.getByRole('button', { name: 'Download JSON' }).click()

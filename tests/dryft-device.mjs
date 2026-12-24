@@ -185,6 +185,18 @@ export async function checkDryft(page) {
     await page.mouse.up()
     assert.equal((await read('fire'))[0], false)
     assert.ok((await read('cinders'))[0] < 200)
+    // A second finger does not change what the drag goes back to.
+    await set({ fire: false, cinders: 200 })
+    await page.mouse.move(ember.x + ember.width / 2, ember.y + ember.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(ember.x + ember.width / 2, ember.y + ember.height / 2 - 24, { steps: 4 })
+    await tube('mist').evaluate(el => {
+      const touch = { bubbles: true, composed: true, isPrimary: false, pointerId: 7, pointerType: 'touch' }
+      for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(type, touch))
+    })
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await read('fire', 'cinders'), [false, 200])
+    await page.mouse.up()
     // Another layer's keys do not put out what these lit.
     await set({ fire: false, cinders: 0, fireAsh: 0 })
     await slider('Embers amount').press('End')
@@ -262,10 +274,10 @@ export async function checkDryft(page) {
     assert.equal(await station.getByRole('switch').count(), 0)
     await set({ freeze: 100, fire: false })
     await settle()
-    assert.deepEqual(await states(), ['Waterfall · Frozen · Frozen fraction is in World → Ice waterfall', 'Campfire · Fire out · Its switch is in Apps → Campfire'])
-    await button('Frozen fraction is in World → Ice waterfall', station).click()
+    assert.deepEqual(await states(), ['Waterfall · Frozen · Frozen fraction is in Apps → Icicle', 'Campfire · Fire out · Its switch is in Apps → Campfire'])
+    await button('Frozen fraction is in Apps → Icicle', station).click()
     await button('Its switch is in Apps → Campfire', station).click()
-    assert.deepEqual(await take(), [['open-section', 'freeze'], ['open-apps', 'fire']])
+    assert.deepEqual(await take(), [['open-apps', 'freeze'], ['open-apps', 'fire']])
     await set({ freeze: 0, flow: 0, fire: true })
     await app.evaluate(el => { el.sim.quench.douse(el.settings); el.run(20); el.requestUpdate() })
     await settle()
@@ -358,6 +370,12 @@ export async function checkDryft(page) {
           assert.ok(box.width >= 35.5 && box.height >= 35.5, `${key}: a thumb fits its LFO buttons at ${width}px, not ${box.width} by ${box.height}`)
       }
     }
+
+    // A phone on its side leaves the window little room. The picture keeps some.
+    await app.evaluate(el => { el.style.width = '390px'; el.style.setProperty('--dryft-room', '328px') })
+    await settle()
+    const { height: strip } = await app.locator('dryft-picture').boundingBox()
+    assert.ok(strip >= 80, `the picture is ${strip} px high`)
 
     // The menu's preview is inert.
     await app.evaluate(el => { el.preview = true })

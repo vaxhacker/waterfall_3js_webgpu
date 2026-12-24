@@ -9,14 +9,16 @@ const skyline: readonly (readonly Point[])[] = [
 ]
 const slopes = [['#8aa3b2', '#b3c8c9', '#dde1c9'], ['#638895', '#97b3a7', '#dde3c2'], ['#577b75', '#7c9980', '#afbc79']] as const
 
-/** Parts that never change. Each is painted once and laid in behind the river. */
-export function* paintMountains({ rnd, rand, choose, reseed, c, lin, shape, segment, dot, soft, clip }: Brush) {
+/** Parts that never change. Each is painted once and laid in behind the river.
+ * `more` thins the strokes for a first sketch. */
+export function* paintMountains({ rnd, rand, choose, reseed, c, lin, shape, segment, dot, soft, clip }: Brush, more: number) {
   reseed(71)
   soft(301, 58, 210, 45, '#bfdbe792')
   for (let i = 0; i < 56; i++) {
     const x = rand(146, 446)
     soft(x, rand(18, 44) + Math.abs(301 - x) * .09, rand(24, 85), rand(3, 16), choose(['#87b9d22a', '#98cced21', '#fffef881']))
   }
+  yield
   for (const [k, peaks] of skyline.entries()) {
     const ridge: [number, number][] = []
     const from = peaks[0]?.[0] ?? 0, to = peaks[peaks.length - 1]?.[0] ?? 0
@@ -46,7 +48,8 @@ export function* paintMountains({ rnd, rand, choose, reseed, c, lin, shape, segm
           lit ? '#fffdf2cc' : '#eff8f481')
       }
     }
-    for (let i = 0; i < 80; i++) {
+    yield
+    for (let i = 0; i < 80 * more; i++) {
       soft(rand(from, to), rand(40, 94), rand(8, 42), rand(3, 12), choose(['#fdfbe966', '#6a918342', '#b4c6ad55', '#88acbb40']))
     }
     c.restore()
@@ -61,30 +64,31 @@ export function* paintMountains({ rnd, rand, choose, reseed, c, lin, shape, segm
 }
 
 /** Grass, light and shade for the whole sheet. The land is cut out of it. */
-export function* paintMeadow({ rand, choose, reseed, c, lin, line, dot, soft }: Brush) {
+export function* paintMeadow({ rand, choose, reseed, c, lin, line, dot, soft }: Brush, more: number) {
   reseed(4123)
   c.fillStyle = lin(240, 57, 247, 272, '#a5b680', '#b2bd72', '#889a4a', '#c2bc62', '#b8ab58')
   c.fillRect(0, 0, 628, 460)
-  for (let i = 0; i < 750; i++) {
+  for (let i = 0; i < 750 * more; i++) {
     soft(rand(40, 580), rand(50, 289), rand(9, 65), rand(4, 21),
       choose(['#23452aab', '#5877318c', '#ece178aa', '#fff297a0', '#45602280', '#44886971', '#ffdfa780']), rand(-.25, .21))
     if (i % 40 === 0) yield
   }
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 1500 * more; i++) {
     const x = rand(44, 585), y = rand(58, 311), len = rand(1, 11)
     line([[x - len, y + rand(-1, 1)], [x, y], [x + len, y + rand(.1, 2)]],
       choose(['#f9ef8791', '#fffbd877', '#304d2a67', '#263f286b', '#73914da1']), rand(.18, .65))
+    if (i % 500 === 499) yield
   }
-  yield
-  for (let i = 0; i < 4600; i++) {
+  for (let i = 0; i < 4600 * more; i++) {
     dot(rand(40, 585), rand(58, 310), rand(.3, 1.6), choose(['#efcb6577', '#fff4aa8c', '#23382177', '#151f1c76']), rand(.15, .8))
+    if (i % 1500 === 1499) yield
   }
 }
 
 const earth = ['#946040', '#ddad74', '#e1b67e', '#ac7044', '#d59458', '#f6cf8c', '#9b653e', '#c2864c', '#855437', '#6e4629', '#4d3725']
 const seams = [-15, 7, 14, 20, 26, 41, 49, 56, 72, 89, 97, 123, 170]
 /** Layered earth. The front of the block is cut out of it. */
-export function* paintEarth({ rnd, rand, choose, reseed, c, shape, line, segment, dot, soft }: Brush) {
+export function* paintEarth({ rnd, rand, choose, reseed, c, shape, line, segment, dot, soft }: Brush, more: number) {
   reseed(870)
   c.fillStyle = '#4d3725'
   c.fillRect(40, 180, 540, 260)
@@ -100,18 +104,18 @@ export function* paintEarth({ rnd, rand, choose, reseed, c, shape, line, segment
     }
     shape(under.concat(over.reverse()), tone, '#654525', .65)
     line(under.map(([x, y]) => [x, y - 1]), '#fce0a56b', .85)
-    for (let i = 0; i < 230; i++) {
+    for (let i = 0; i < 230 * more; i++) {
       const x = rand(45, 575), d = rand(1, 11), u = rand(low, high)
       line([[x - d, seam(x - d, u, k)], [x, seam(x, u, k)], [x + d * .5, seam(x + d * .5, u, k)]],
         choose(['#54332666', '#492a1869', '#ffe9b678', '#ffce817c']), rand(.25, .8))
     }
     yield
   }
-  for (let i = 0; i < 880; i++) {
+  for (let i = 0; i < 880 * more; i++) {
     soft(rand(45, 568), rand(240, 418), rand(3, 23), rand(2, 12), choose(['#71371752', '#fdcd824b', '#472c2559', '#ffd49562']), .21)
     if (i % 80 === 0) yield
   }
-  for (let i = 0; i < 5200; i++) {
+  for (let i = 0; i < 5200 * more; i++) {
     const x = rand(46, 570), y = rand(242, 417), l = rnd()
     if (l < .39) segment(x, y, x + rand(1, 4.4), y - rand(2, 6), choose(['#401f1466', '#f9db9678', '#2b1a1580']), rand(.18, .6))
     else if (l > .82) {
@@ -119,6 +123,7 @@ export function* paintEarth({ rnd, rand, choose, reseed, c, shape, line, segment
       dot(x, y, r, choose(['#aa7747', '#795033', '#dcb679', '#bf915c', '#8c623c']), r * rand(.26, .69), .2, '#55371fb3', .42)
       segment(x - r * .65, y - .56, x + .5 * r, y - .36, '#f6dab18f', .52)
     } else dot(x, y, rand(.2, .9), choose(['#39251e9f', '#ffda9f8c']))
+    if (i % 1300 === 1299) yield
   }
 }
 
@@ -132,13 +137,14 @@ export function paintShadow({ shape, soft }: Brush, { foot }: Block) {
 }
 
 /** The front of the block, its dark side faces, and the turf and roots along the cut. */
-export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, clip }: Brush, block: Block, rock: ImageBitmap) {
+export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, clip }: Brush, block: Block, rock: OffscreenCanvas) {
   const { topY, cutY, face, end, foot, cut } = block
   const front = [...cut, ...[...foot].reverse()]
   clip(front)
   c.drawImage(rock, 0, 0, 628, 460)
   shape([[45, 180], [144, 180], [144, 380], [44, 370]], lin(47, 258, 146, 267, '#472e2396', '#49281555', '#26160a74'))
   shape([[406, 180], [590, 180], [590, 431], [406, 431]], '#301c17af')
+  yield
   reseed(871)
   for (let i = 0; i < 232; i++) {
     const x = rand(415, 573), y = rand(250, 397)

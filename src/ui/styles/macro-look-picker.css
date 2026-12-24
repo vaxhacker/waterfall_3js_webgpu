@@ -1,34 +1,39 @@
 :host { display: contents; }
+/* A window like the others. Its title bar, frame and paper are the shared ones
+   of the theme, from .glass, and its header is laid out as in studio-window.
+   It can cover the panel, so it is backed like the Apps list. */
 #sheet {
-  /* The sheet is dark on every panel, so nothing in it may take the panel's ink. */
-  --silver-ink: var(--desk-field-ink);
-  --desk-face: var(--desk-field-ink);
-  --desk-mid: var(--desk-field-ink);
-  --desk-text: var(--desk-field-ink);
   position: fixed;
   inset: auto;
   margin: 0;
   padding: 0;
-  color: var(--desk-field-ink, #f3fbfc);
-  background: var(--desk-field-bg, hsl(var(--tint, 190 30%) 10%));
-  border: var(--ui-stroke);
-  border-radius: min(var(--radius, 12px), 14px);
-  box-shadow: 0 18px 50px #0009, 0 2px 8px #0006;
+  overflow: hidden;
+  background-color: var(--desk-panel-color, #0b181ef5);
+  backdrop-filter: var(--launcher-filter, var(--window-filter, blur(var(--blur)) saturate(125%)));
 }
 #sheet:popover-open { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 8px 7px 14px;
+  padding: 4px 6px 4px 12px;
 }
-header h2 { flex: none; font-size: 15px; }
-header small { flex: 1; color: color-mix(in srgb, currentColor 72%, transparent); font-size: var(--ui-detail); }
+h2 { gap: 9px; min-width: 0; white-space: nowrap; }
+/* The badge of a Windows title bar. It does not stand for a drag here. */
+.grip { display: none; }
+h2 small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--ui-detail);
+  font-weight: 450;
+  letter-spacing: .005em;
+  opacity: .85;
+}
 .grid {
   display: grid;
   grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
   gap: 5px 0;
-  padding: 1px 10px 12px;
+  padding: 9px 10px 12px;
+  border-top: var(--ui-stroke);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -52,7 +57,6 @@ header small { flex: 1; color: color-mix(in srgb, currentColor 72%, transparent)
 [role='option']:hover look-sample { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 60%, transparent); }
 [role='option'][aria-selected='true'] { color: var(--aqua); font-weight: 650; }
 [role='option'][aria-selected='true'] look-sample { box-shadow: 0 0 0 3px var(--aqua); }
-[role='option']:focus-visible { outline-offset: -1px; }
 footer {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

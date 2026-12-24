@@ -27,9 +27,8 @@ export class FallsAudio {
   private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
-  /** The loudest master volume the listener allows: their own slider, from the
-   * moment a scene or tour that others may have made opens. Unset, a scene
-   * from the gallery follows its own mappings. */
+  /** The loudest master volume a scene or tour opened from a link, file or gist
+   * may reach: the listener's own slider. Everything else has no limit. */
   ceiling: number | undefined
   get state(): AudioContextState | 'interrupted' | 'off' | 'starting' {
     if (this.starting) return 'starting'
@@ -39,8 +38,11 @@ export class FallsAudio {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (this.state === 'running') this.studio?.playVoice(id, note, velocity)
   }
+  /** Start a voice from its first note, now or as soon as sound runs. */
+  readonly beginVoice = (id: VoiceId) => this.studio?.beginVoice(id)
   readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
   readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
+  readonly clearTail = (end?: 'from' | 'to') => this.studio?.clearTail(end)
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
   readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined

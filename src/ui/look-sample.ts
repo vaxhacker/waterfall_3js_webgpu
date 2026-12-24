@@ -40,7 +40,7 @@ export class LookSample extends LitElement {
     const name = (text: string) => look.label === 'Masking tape'
       ? html`<tape-label .text=${text} .seed=${`${roll}/${text}`}></tape-label>` : html`<b class=${look.label}>${text}</b>`
     const control = (at: number) => isKnob(look.control)
-      ? html`<control-face .kind=${look.control} .at=${at}></control-face>` : html`<i style=${`--at:${at}`}></i>`
+      ? html`<control-face .kind=${look.control} .wall=${look.wallpaper} .at=${at}></control-face>` : html`<i style=${`--at:${at}`}></i>`
     return html`<panel-surface .kind=${look.wallpaper} ?bare=${only && only !== 'wallpaper'}>${
       only === 'wallpaper' ? nothing
         : only === 'control' ? control(0.7)

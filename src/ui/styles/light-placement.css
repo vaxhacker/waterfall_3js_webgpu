@@ -69,7 +69,6 @@ svg[data-pad] {
 svg[data-pad]:is(:hover,:focus-visible) {
   background: #183142;
 }
-svg[data-pad]:focus-visible { outline: 2px solid var(--line); }
 svg[data-pad="height"] { cursor: ns-resize; }
 svg * {
   pointer-events: none;
@@ -113,7 +112,8 @@ svg * {
 .other { cursor: pointer; }
 .other circle { pointer-events: all; fill: #121a33; stroke: #c6dbfa; stroke-dasharray: 2 2; }
 .other[data-lit] circle { stroke: white; stroke-dasharray: none; }
-.other:is(:hover,:focus-visible) circle { stroke: var(--line); stroke-width: 2px; fill: #283f68; }
+.other:is(:hover,:focus-visible) circle { fill: #283f68; }
+.other:hover circle { stroke: var(--line); stroke-width: 2px; }
 .plan text { fill: #fff; font: bold 4.5px system-ui, sans-serif; }
 .plan .label { fill: #091123; }
 .plan .point, .height .point { fill: var(--beam); stroke: white; }

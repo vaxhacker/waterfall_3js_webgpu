@@ -1,0 +1,53 @@
+:host { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; color: #fff; }
+:host::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dashed #fff;
+  opacity: .85;
+  filter: drop-shadow(0 0 2px #5a0a2ecc);
+}
+:host([bare])::before { content: none; }
+:host([idle]) { opacity: .4; }
+/* The grip and the words do the showing. The slider keeps its place in the
+   tab order and answers the arrow keys. */
+flow-slider { position: absolute; left: 14px; top: -20px; width: 40px; height: 40px; opacity: 0; overflow: hidden; }
+.grip {
+  position: absolute;
+  left: 14px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  transform: translateY(var(--apart, 0));
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.grip::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: #fffafb;
+  box-shadow: 0 0 0 3px #ffffff59, 0 2px 8px #40051fb3;
+}
+svg { position: relative; width: 17px; height: 17px; fill: none; stroke: #c3103f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (forced-colors: active) {
+  flow-slider:focus-within + .grip::before { box-shadow: 0 0 0 3px #c3103f, 0 0 0 6px #fff; }
+}
+p {
+  position: absolute;
+  left: 60px;
+  top: -13px;
+  margin: 0;
+  padding: 4px 9px;
+  border-radius: 13px;
+  transform: translateY(var(--apart, 0));
+  white-space: nowrap;
+  font: 500 14px/18px var(--flood-font);
+  background: #5a0a2ecc;
+}
+precise-value { pointer-events: auto; --aqua: #fff; --value-size: 14px; --value-weight: 700; --value-pad: 0 2px; --input-width: 6ch; }

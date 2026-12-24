@@ -1,7 +1,7 @@
 :host {
   position: fixed;
   z-index: 8;
-  top: calc(82px + env(safe-area-inset-top, 0px));
+  top: calc(82px + var(--next-tour, 0px) + env(safe-area-inset-top, 0px));
   right: calc(8px + env(safe-area-inset-right, 0px));
   left: calc(8px + env(safe-area-inset-left, 0px));
   width: fit-content;
@@ -38,7 +38,7 @@ button:not(.square):hover {
 @media (width <= 810px), (height <= 550px) {
   :host {
     /* Below the second row of buttons. */
-    top: calc(108px + env(safe-area-inset-top, 0px));
+    top: calc(108px + var(--next-tour, 0px) + env(safe-area-inset-top, 0px));
   }
 }
 @media (pointer: coarse) {

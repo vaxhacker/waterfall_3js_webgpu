@@ -54,12 +54,8 @@
   }
   select[data-swatches] option:disabled { color: #cebda8; cursor: default; }
   select[data-swatches] option:checked { background: #4a2621; color: #ffdb85; }
-  select[data-swatches] option:is(:hover, :focus-visible):enabled {
-    background: #723521;
-    outline: 1px solid #fece91;
-    outline-offset: -1px;
-    color: white;
-  }
+  select[data-swatches] option:is(:hover, :focus-visible):enabled { background: #723521; color: white; }
+  select[data-swatches] option:hover:enabled { outline: 1px solid #fece91; outline-offset: -1px; }
   select[data-swatches] option::checkmark { order: 1; margin-left: auto; }
   @media (pointer: coarse) {
     select[data-swatches] option:not([hidden]) { min-height: 44px; }

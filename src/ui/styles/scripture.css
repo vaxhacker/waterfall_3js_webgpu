@@ -129,7 +129,9 @@ preset-picker { width:clamp(265px,33%,390px) }
 }
 .chosen small,.chosen svg,.chosen .duration { color:var(--gold) }
 .cut:hover { background-color:#332719 }
-.cut:has(:focus-visible) { outline:2px solid #ffe48e; outline-offset:-3px }
+@media (forced-colors: active) {
+  .cut:has(:focus-visible) { outline:2px solid #ffe48e; outline-offset:-3px; }
+}
 .transport { color:var(--ui-muted); font-size:12px }
 .play {
   min-height:32px;

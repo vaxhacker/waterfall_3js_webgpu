@@ -6,39 +6,43 @@ import type { Settings } from './settings'
 export const flood = defineDials({
   floodBase: [
     0.18, 'Pool rise', 0, 1.4, 0.01, 'm',
-    'Set the low waterline above the original pool. At 1.40 m the pool is full. The lunar tide adds to the whole cycle.',
+    'Where the pool stands between floods. Higher drowns more of the shore. The lunar tide adds to it.',
   ],
   floodPulse: [
     38, 'Flood pulse', 0, 100, 1, '%',
-    'Fill this fraction of the space up to 1.40 m on each cycle. Set to zero for a steady pool or ride Pool rise by hand.',
+    'How high each flood climbs above Pool rise. At 0% the pool stays still, at 100% it reaches 1.40 m.',
   ],
   floodPeriod: [
     38, 'Flood period', 4, 300, 0.1, 's',
-    'Length of the complete flood cycle in simulation seconds. The tide follows its own orbit.',
+    'Time from one flood to the next. Short floods come and go quickly, long ones creep up the rock.',
   ],
   floodHold: [
     18, 'Crest hold', 0, 70, 1, '%',
-    'Fraction of each cycle at high water. A longer hold lets the stone soak through.',
+    'How much of each cycle the water stays at its highest before it drains.',
   ],
   floodSoak: [
     0.62, 'Soak time', 0.05, 20, 0.01, 's',
-    'Time to fill half the remaining dry pores while the surface is under water.',
+    'How long rock must be under water to get dark. Turn it up and a short flood leaves only a faint mark.',
   ],
   floodDry: [
     11, 'Drying time', 0.1, 180, 0.1, 's',
-    'Time for exposed stone to lose half its moisture. Turn down to watch the high-water stain fade.',
+    'How long the dark wet band stays after the water drops. Turn it down and the rock turns pale again before the next flood.',
   ],
   floodPocket: [
     62, 'Pocket retention', 0, 100, 1, '%',
-    'Keep glints on sheltered ledges after the water retreats. At maximum these pockets drain nine times more slowly.',
+    'How long cracks and ledges stay dark and shiny after open rock has dried.',
   ],
   floodStain: [
     84, 'High-water stain', 0, 100, 1, '%',
-    'Darken pores and bring up the wet sheen on recently submerged banks. Leave the flood height alone.',
+    'How dark and glossy the rock gets where the flood has been. At 0% it leaves no mark.',
   ],
   floodMoss: [
     53, 'Wet moss', 0, 100, 1, '%',
-    'Deepen the green on damp sheltered stone. The effect follows retained water and fades as the bank dries.',
+    'How much green moss shows on the damp rock. It fades as the rock dries.',
+  ],
+  floodLife: [
+    0, 'Shore life', 0, 100, 1, '%',
+    'How many barnacles, mussels and snails hold on between Pool rise and the top of the flood, with lichen above. They stay when the rock is dry.',
   ],
 })
 
@@ -63,6 +67,11 @@ export function floodActive(s: Flood) {
 export function floodLimit(s: Flood) {
   if (worksRunning(s) && !s.hardFloor) return basinLimit
   return s.floodEnabled && !s.hardFloor ? s.floodBase + (1.4 - s.floodBase) * (s.floodPulse / 100) : 0
+}
+
+/** The heights shore life grows between, from low water to the top of the flood. */
+export function shoreBand(s: Flood): readonly [low: number, crest: number] {
+  return worksRunning(s) && !s.hardFloor ? [.2, basinLimit] : [floodActive(s) ? s.floodBase : 0, floodLimit(s)]
 }
 
 /** Prescribed inflow and drawdown. The rectangular hard floor has a separate

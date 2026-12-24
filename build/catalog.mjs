@@ -89,8 +89,8 @@ for (const group of groups) {
     '| ---: | --- | --- | --- | --- |',
   )
   for (const scene of sceneCatalog.filter((s) => s.group === group)) {
-    const { index, name, liquid, lightning } = scene
-    const label = link(name, presetURL(index)) + (lightning ? ' ⚡' : '')
+    const { index, name, liquid, flashes } = scene
+    const label = link(name, presetURL(index)) + (flashes ? ' ⚡' : '')
     lines.push(
       `| ${index + 1} | ${label} | ${cell(liquid)} | ${cell(preset(index).look)} | ${cell(note(name) || scene.description)} |`,
     )

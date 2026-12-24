@@ -112,13 +112,11 @@
   background: #17402f;
   border-bottom: 2px solid var(--signal);
 }
-.drawing flow-slider::part(socket):hover,
-.drawing flow-slider::part(socket):focus-visible { border-color: #763016; outline-color: #983c17; }
+.drawing flow-slider::part(socket):hover { border-color: #763016; outline-color: #983c17; }
 .drawing button.pin:hover, .drawing button.pin[aria-pressed='true'] {
   background: #fae0a9;
   color: #8d3211;
 }
-.drawing button.pin:focus-visible { outline-color: var(--green); }
 .walker > .bank {
   --ring: #ffda98;
   --seam: #ffce8861;

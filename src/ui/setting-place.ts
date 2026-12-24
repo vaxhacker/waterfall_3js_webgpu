@@ -5,7 +5,7 @@ import type { Field } from './fields'
 import { instrumentFor, instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
 import { pathFor, pathWindow } from './paths'
 import { otherLocations } from './setting-locations'
-import { takenOver } from './simulation-entry'
+import { heldInSimulation, takenOver } from './simulation-entry'
 
 /** The window a setting has a control in, by the name on that window. */
 export interface SettingPlace {
@@ -18,8 +18,10 @@ export interface SettingPlace {
 
 const titled = new Map<string, InstrumentId>(instrumentIds.map((id) => [`Apps › ${instruments[id].title}`, id]))
 /** The app with a control for a setting. The owner comes first. Without one,
- * another app can still show the control, as Pour does with the nozzle. */
+ * another app can still show the control, as Pour does with the nozzle. None
+ * is the way in while a switch in Simulation keeps the setting idle. */
 export function appFor(key: Field, scene?: Settings): InstrumentId | undefined {
+  if (scene && heldInSimulation(key, scene)) return
   const own = instrumentFor(key, scene)
   if (own) return own
   for (const path of otherLocations[key] ?? []) {

@@ -54,6 +54,13 @@
 :host([covered]) section.glass {
   backdrop-filter: none;
 }
+/* An opaque face hides what is behind it, so only the title bar is glass. A
+   blur behind the whole window is worked out again on every frame in which
+   anything on that face moves. */
+:host([opaque]) :is(.edge, section.glass) { backdrop-filter: none; }
+:host([opaque]:not([covered])) section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
 section {
   display: flex;
   flex-direction: column;
@@ -191,6 +198,18 @@ small {
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
 }
+/* One metal face with every control on it. A phone gives it the screen. */
+:host(#panford) {
+  --window-width: 1282px;
+  --window-height: calc(100dvh - 16px);
+  top: clamp(8px, (100dvh - 780px) / 2, 88px);
+  left: clamp(8px, (100vw - 1282px) / 2, 90px);
+}
+:host(#panford) #content { padding: 0; overflow-x: hidden; }
+@media (width < 836px) {
+  /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
+  :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
+}
 :host(#dryft) {
   --window-width: 1102px;
 }
@@ -207,7 +226,7 @@ small {
 }
 :host(#moonbeamz) #content { padding: 0; }
 @media (width < 716px) {
-  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, 100dvh - 16px); }
+  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, var(--window-height)); }
   :host(#moonbeamz) #content:not([hidden]) { flex: 1; display: flex; }
   :host(#moonbeamz) ::slotted(instrument-view) { flex: 1; min-width: 0; }
 }
@@ -236,6 +255,202 @@ small {
     --window-height: min(480px, 56dvh);
     top: calc(100dvh - var(--window-height) - 90px);
   }
+}
+/* A box front over its settings, which scroll inside. The falls stay in
+   view beside it, or above it on a phone. */
+:host(#foam) {
+  --window-width: min(44vw, 560px);
+  --foam-top: clamp(8px, 100dvh - 700px, 88px);
+  --window-height: min(720px, 100dvh - var(--foam-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--foam-top);
+}
+:host(#foam) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#foam) #content:not([hidden]) { display: flex; flex: 1; overflow: hidden; padding: 0; }
+:host(#foam) ::slotted(instrument-view) { flex: 1; min-width: 0; min-height: 0; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#foam) {
+    --window-width: 100vw;
+    --foam-top: 42dvh;
+    --window-height: calc(58dvh - 8px);
+    left: 8px;
+  }
+}
+/* The falls stay in view beside the drawing, or above it on a phone. The
+   sliders under the boulders scroll. */
+:host(#boulder) {
+  --window-width: 640px;
+  --boulder-top: clamp(6px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--boulder-top) - 6px);
+  left: clamp(8px, 1vw, 14px);
+  top: var(--boulder-top);
+}
+:host(#boulder) #content { padding: 0; }
+@media (width < 720px) {
+  :host(#boulder) {
+    --window-width: min(100vw - 12px, 440px);
+    --window-height: min(100dvh - 12px, var(--window-width) * .984 + 218px);
+    left: max(6px, 50vw - 220px);
+  }
+  :host(#boulder:not([floating])) { top: auto; bottom: 8px; height: fit-content; }
+}
+@media (width >= 560px) and (height < 676px) and (orientation: landscape) {
+  :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
+  :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
+}
+/* Keep the falls in view beside the flood, or above it on a phone. */
+:host(#flood) {
+  --window-width: min(50vw, 640px);
+  --flood-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--flood-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--flood-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#flood) {
+    --window-width: 100vw;
+    --flood-top: clamp(16dvh, 100dvh - 625px, 26dvh);
+    left: 8px;
+  }
+}
+:host(#flood.instrument) #content {
+  padding: 0;
+  border-top: 0;
+}
+/* Keep the falls in view beside the ice, or above it on a phone. */
+:host(#icicle) {
+  --window-width: min(50vw, 640px);
+  --ice-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--ice-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--ice-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#icicle) {
+    --window-width: 100vw;
+    --ice-top: clamp(16dvh, 100dvh - 625px, 26dvh);
+    left: 8px;
+  }
+}
+/* The chest runs right up to the frame. */
+:host(#icicle.instrument) #content {
+  padding: 0;
+  border-top: 0;
+}
+/* Keep the falls in view beside the sleeve, or above it on a phone. */
+:host(#spheres) {
+  --window-width: min(50vw, 640px);
+  --sleeve-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--sleeve-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--sleeve-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#spheres) {
+    --window-width: 100vw;
+    --sleeve-top: clamp(16dvh, 100dvh - 625px, 26dvh);
+    left: 8px;
+  }
+}
+/* The sleeve and its sheet run right up to the frame. */
+:host(#spheres.instrument) #content {
+  padding: 0;
+  border-top: 0;
+}
+/* Leave the falls and the pool in view beside the basin. */
+:host(#ripplez) {
+  --window-width: min(44vw, 640px);
+  --window-height: min(844px, 100dvh - 98px);
+  left: clamp(8px, 1vw, 18px);
+  top: 88px;
+}
+/* The pavement runs to the frame on every side. */
+:host(#ripplez) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#ripplez) #content:not([hidden]) { flex: 1; padding: 0; container-type: size; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#ripplez) {
+    --window-width: 100vw;
+    --window-height: clamp(516px, 62dvh, 700px);
+    left: 8px;
+    top: 104px;
+  }
+}
+/* The real falls stay in view: beside the window, or below it on a phone,
+   where the face scrolls inside. */
+:host(#whitewater) {
+  --window-width: clamp(390px, 46vw, 640px);
+  --water-top: clamp(8px, 100dvh - 846px, 88px);
+  --window-height: calc(100dvh - var(--water-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--water-top);
+}
+:host(#whitewater) #content {
+  padding: 0;
+  scrollbar-width: none;
+}
+/* The face hides whatever is behind it, so only the title bar is glass. A
+   blur behind the whole window is worked out again whenever a drop moves. */
+:host(#whitewater) section.glass { backdrop-filter: none; }
+:host(#whitewater:not([covered])) .edge[hidden] ~ section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#whitewater) {
+    width: min(100vw, 640px);
+    --water-top: 58px;
+    --window-height: max(300px, 50dvh);
+    left: 0;
+  }
+}
+/* An IRIX window: its own title bar, and the falls in view beside it, or
+   above it on a phone. */
+:host(#wrlds) {
+  --window-width: min(50vw, 640px);
+  --world-top: clamp(8px, 100dvh - 810px, 72px);
+  --window-height: calc(100dvh - var(--world-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--world-top);
+}
+@media (width < 1180px) and (orientation: landscape) { :host(#wrlds) { --window-width: min(56vw, 640px); } }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#wrlds) {
+    --window-width: 100vw;
+    --world-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    left: 8px;
+  }
+}
+:host(#wrlds) section.glass { border: 0; border-radius: 13px 13px 4px 4px; background: #4b4858; box-shadow: 0 16px 70px #0009; }
+:host(#wrlds) header {
+  min-height: 44px;
+  box-sizing: border-box;
+  color: #f3f1f8;
+  background: linear-gradient(#6a667a, #4d4a5b 55%, #403d4c);
+  box-shadow: inset 0 1px 1px #b9b5c8, inset 0 -1px #24222d;
+}
+:host(#wrlds) header :is(h2, button) { color: inherit; text-shadow: none; }
+:host(#wrlds) header svg:first-of-type { stroke: #c8d0ff; fill: #5a6abf; }
+:host(#wrlds) header button svg { stroke: currentColor; fill: none; }
+:host(#wrlds) header h2 { font: italic 700 18px/1.2 "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; letter-spacing: .2px; }
+:host(#wrlds) header small { font: 13px/1.2 "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; color: #d9d6e4; }
+:host(#wrlds.instrument) #content { padding: 0; border-top: 0; overflow: hidden; }
+/* The rack runs right up to the frame. On a phone the falls stay above it. */
+:host(#wf2080) {
+  --window-width: 640px;
+  --rack-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--rack-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--rack-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#wf2080) {
+    --window-width: 100vw;
+    --rack-top: 22dvh;
+    left: 8px;
+  }
+}
+:host(#wf2080.instrument) #content {
+  padding: 0;
+  border-top: 0;
 }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
@@ -279,6 +494,16 @@ small {
     --face-top: 76px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     --drawing-room: calc(var(--window-height) - 48px);
+    top: var(--face-top);
+  }
+  /* PAN•FORD is nearly as wide as the screen, so it opens below the bar too. */
+  :host(#panford) { --window-height: calc(100dvh - 84px); top: 76px; }
+}
+/* On a phone the same three leave the top bar in view. */
+@media (width <= 810px) and (height > 550px) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft) {
+    --face-top: 66px;
+    --window-height: calc(100dvh - var(--face-top) - 8px);
     top: var(--face-top);
   }
 }

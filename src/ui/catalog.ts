@@ -1,6 +1,11 @@
 import { once } from '../sim/once'
-import { calderaKeys, galliumKeys } from '../sim/material-studio'
+import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
+import { sphereKeys } from './spheres-layout'
+import { worldKeys } from './wrlds-settings'
 import { headworksKeys } from '../sim/headworks-design'
+import { floodKeys } from './flood-cycle'
+import { icicleKeys } from './ice-forms'
+import { ripplezKeys } from '../sim/ripples'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
 import { altarForms, altarMarks, altarStones } from '../sim/altar'
 import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
@@ -203,12 +208,12 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 export const isField = (key: string): key is Field =>
-  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key)
+  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || key === 'rocks'
 
 export const settingLabel = (key: Field) =>
-  isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+  key === 'rocks' ? 'Boulders' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
-const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
+const fields = Object.keys({ ...controls, ...choices, ...switches, rocks: '' }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
@@ -222,6 +227,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
   ...Object.fromEntries(filmKeys.map(key => [key, 'fluid liquid mixer oil rainbow film iridescence slick'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
+  rocks: 'boulder bouncer stone stones obstacle drop place under falls splash',
   altar: 'world altar and bats shrine temple alt4r stepped stone monument',
   altarForm: 'shrine altar silhouette pillars arch altar structure sculpture',
   altarStone: 'shrine altar material stone finish surface metal patina',
@@ -323,9 +329,15 @@ const synonyms: Partial<Record<Field, string>> = {
   escapeRate: 'vapor water vacuum vapour evaporation boiling ice',
   skinDepth: 'pressure cold spray freezing ice exposed thickness',
   ...Object.fromEntries(galliumKeys.filter(k => k.startsWith('metal')).map(k => [k, 'gallium liquid metal mercury silver chrome beads drop specular reflection'])),
+  ...Object.fromEntries(calderaFireKeys.map(k => [k, 'caldera magma lava fire flames burning gas sparks embers spatter'])),
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
+  ...Object.fromEntries(icicleKeys.map(key => [key, 'icicle ice waterfall frozen freeze winter'])),
+  ...Object.fromEntries(sphereKeys.map(key => [key, 'spheres suspended orbs balls lens chrome'])),
+  ...Object.fromEntries(ripplezKeys.map(key => [key, 'ripplez fluid ripples waves swell hydrodynamics advanced physics pool shoreline surface'])),
+  ...Object.fromEntries(worldKeys.map(key => [key, 'wrlds wrl vrml sgi irix virtual world model'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
-  floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
+  ...Object.fromEntries(floodKeys.map(key => [key, 'flood memory high water waterline wet rock drying'])),
+  floodEnabled: 'flood memory surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',
   floorRelief: 'hard floor depression puddles',
   floorDrain: 'hard floor drainage flooding runoff drain',

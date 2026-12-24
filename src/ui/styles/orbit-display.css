@@ -48,7 +48,9 @@ input {
 }
 label:has(:checked) { color: #14102d; background: #6cffe5; border-color: white; }
 label:has(:disabled) { opacity: .55; cursor: not-allowed; }
-label:has(:focus-visible) { outline: 2px solid white; outline-offset: 1px; }
+@media (forced-colors: active) {
+  label:has(:focus-visible) { outline: 2px solid white; outline-offset: 1px; }
+}
 label:hover { border-color: #fff; }
 output { margin-left: auto; color: #ffde84; text-transform: none; }
 .glass {
@@ -61,7 +63,6 @@ output { margin-left: auto; color: #ffde84; text-transform: none; }
 }
 .glass:active { cursor: grabbing; }
 .glass[data-shape] { cursor: crosshair; }
-.glass:focus-visible { outline: 2px solid white; outline-offset: -2px; z-index: 1; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 figcaption { text-transform: none; min-height: 19px; }
 strong { color: #ff9cca; text-transform: uppercase; }

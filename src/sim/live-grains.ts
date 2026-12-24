@@ -1,3 +1,4 @@
+import { audioModule } from './audio-module'
 import type { audioNodes } from './audio-nodes'
 import { grainKernel, type GrainMeter, type LiveGrain } from './grain-kernel'
 import type { GrainScore } from './grain-score'
@@ -54,17 +55,8 @@ function register(make: typeof grainKernel, name: string) {
 }
 
 const processor = 'cascade-river-grains'
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
 
-async function install(ctx: BaseAudioContext) {
-  const source = `(${register.toString()})(${grainKernel.toString()}, '${processor}')`
-  const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(() => `(${register.toString()})(${grainKernel.toString()}, '${processor}')`)
 
 /** One pre-fader tap per active cue. No route from the Grains strip,
  * common mix or analysis graph ever returns to this inlet. */
@@ -113,8 +105,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
   async function start() {
     info = { state: 'loading', seconds: 0, peaks: new Float32Array(0) }
     try {
-      if (!modules.has(ctx)) modules.set(ctx, install(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (!amount || closed || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, processor, {
         numberOfInputs: 1,

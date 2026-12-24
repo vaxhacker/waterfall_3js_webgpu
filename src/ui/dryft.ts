@@ -137,15 +137,18 @@ export class DryftStudio extends SettingsPanel {
 
   /** The amounts and the fire as a drag found them. */
   private held: Pick<Settings, 'cinders' | 'fireAsh' | 'fire'> & { doused: boolean } | undefined
-  private readonly grasp = () => {
+  private readonly grasp = ({ isPrimary }: PointerEvent) => {
+    // A second finger neither starts nor ends the drag of the first.
+    if (!isPrimary) return
     const { cinders, fireAsh, fire } = this.settings
     this.held = { cinders, fireAsh, fire, doused: this.air.doused }
     // It may end outside the window or be canceled, after its own undo.
-    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, this.settled)
+    for (const end of ['pointerup', 'pointercancel'] as const) window.addEventListener(end, this.settled)
   }
-  private readonly settled = () => {
+  private readonly settled = (event?: PointerEvent) => {
+    if (event && !event.isPrimary) return
     this.held = undefined
-    for (const end of ['pointerup', 'pointercancel']) window.removeEventListener(end, this.settled)
+    for (const end of ['pointerup', 'pointercancel'] as const) window.removeEventListener(end, this.settled)
   }
   /** Embers and their ash rise from the campfire. Asking for more lights it.
    * A drag that is taken back leaves the fire as it was. A reset or a preset

@@ -57,7 +57,7 @@ export class SettingAbout extends SettingsPanel {
   // heading above shows the name and the marks.
   private editor() {
     const { field, settings, label } = this
-    if (isChoice(field) || isSwitch(field)) return this.control(field)
+    if (field === 'rocks' || isChoice(field) || isSwitch(field)) return this.control(field)
     const key = field as Parameter
     return html`<flow-slider .param=${key} .label=${label} .value=${settings[key]} .sources=${settings}
       .mask=${settings.routes[key] ?? 0} .amounts=${settings.routeAmounts?.[key]}

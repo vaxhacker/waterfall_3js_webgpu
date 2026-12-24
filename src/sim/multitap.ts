@@ -1,17 +1,10 @@
+import { audioModule } from './audio-module'
 import { tapKeys, type TapFrame } from './multitap-design'
 import { tapProcessor, tapSource, tapVoices } from './multitap-processor'
 
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
 const fields = ['audioTempo', ...tapKeys] as const
 
-async function install(ctx: BaseAudioContext) {
-  const url = URL.createObjectURL(new Blob([tapSource()], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(tapSource)
 
 export interface TapReading {
   state: 'loading' | 'active' | 'unavailable'
@@ -52,8 +45,7 @@ export function createMultitap(input: AudioNode, target: AudioNode, frame: TapFr
   }
   async function start() {
     try {
-      if (!modules.has(ctx)) modules.set(ctx, install(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (closed || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, tapProcessor, {
         channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],

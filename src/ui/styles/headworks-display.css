@@ -68,8 +68,11 @@ dd { font-weight: 700; }
 .cutaway input::-webkit-slider-thumb { appearance: none; width: 100%; height: 0; }
 .cutaway input::-moz-range-thumb { height: 0; border: none; }
 .cutaway input:focus-visible { outline: none; }
-.cutaway:has(input:focus-visible) .grip { outline: 2px solid white; outline-offset: 1px; }
-.cutaway:has(input:is(:hover,:focus-visible)) .grip { fill: #ffad43; stroke-width: 3; }
+@media (forced-colors: active) {
+  .cutaway:has(input:focus-visible) .grip { outline: 2px solid white; outline-offset: 1px; }
+}
+.cutaway:has(input:is(:hover,:focus-visible)) .grip { fill: #ffad43; }
+.cutaway:has(input:hover) .grip { stroke-width: 3; }
 .transmission {
   display: flex;
   align-items: center;

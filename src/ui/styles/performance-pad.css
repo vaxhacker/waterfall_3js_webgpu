@@ -28,7 +28,7 @@ i {
   opacity:.62;
 }
 b{background:currentColor;border-radius:1px}
-button:is(:hover,:focus-visible,[aria-pressed=true]) {border-color:var(--aqua)}
+button:is(:hover, [aria-pressed=true]) { border-color:var(--aqua); }
 button[aria-pressed=true] { background:color-mix(in srgb,var(--aqua) 16%,transparent) }
 button[aria-pressed=true] i {opacity:1}
 button.held {background:var(--aqua);color:var(--ui-on-accent)}
