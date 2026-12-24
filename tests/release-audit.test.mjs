@@ -1330,6 +1330,16 @@ test('a follow action travels in links and files, and older ones open as before'
     assert.throws(() => m.parseTour(JSON.stringify({ ...short, loop: false, after: wrong })), JSON.stringify(wrong))
 })
 
+test('scenes whose picture flickers are marked like those with lightning', () => {
+  const names = m.presets.map(({ name }) => name)
+  for (const name of m.flickeringScenes) {
+    assert.ok(names.includes(name), `${name} is no scene`)
+    assert.ok(m.libraryFlashes(names.indexOf(name)), name)
+    assert.ok(m.tourFlashes({ ...short, cues: [{ ...short.cues[0], scene: name, settings: undefined }] }), name)
+  }
+  assert.ok(!m.libraryFlashes(names.indexOf('Hidden Sanctuary')))
+})
+
 test('the die opens another scene each time, and Undo brings back the one before it', () => {
   const { shell, lab, run } = watching()
   lab.audio.enabled = true
@@ -1342,7 +1352,7 @@ test('the die opens another scene each time, and Undo brings back the one before
     shell.randomScene()
     assert.notEqual(run(1.6), 'cut')
     shell.edits.look()
-    assert.ok(!seen.slice(-20).includes(lab.index) && !m.sceneFlashes(m.presetView(lab.index)))
+    assert.ok(!seen.slice(-20).includes(lab.index) && !m.libraryFlashes(lab.index))
     assert.equal(lab.settings.audioLevel, 31)
     seen.push(lab.index)
   }

@@ -1,5 +1,5 @@
-import { sceneFlashes } from './flashes'
-import { presets, presetView } from './settings'
+import { libraryFlashes } from './flashes'
+import { presets } from './settings'
 
 /** Scenes picked at random, none of them twice within twenty. Nobody sees the
  * name first, so nothing could warn of flashes: scenes with any stay out. */
@@ -22,6 +22,6 @@ export class RandomScenes {
   }
   private pick(): number {
     const index = Math.floor(Math.random() * presets.length)
-    return this.recent.includes(index) || sceneFlashes(presetView(index)) ? this.pick() : index
+    return this.recent.includes(index) || libraryFlashes(index) ? this.pick() : index
   }
 }

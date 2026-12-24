@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { sceneFlashes } from '../../sim/flashes'
-import { presets, presetView } from '../../sim/settings'
+import { libraryFlashes } from '../../sim/flashes'
+import { presets } from '../../sim/settings'
 import type { Preview } from '../browser'
 import { emit } from '../events'
 import styles from '../styles/live-scene.css'
@@ -24,9 +24,9 @@ export class LiveScene extends LitElement {
     this.index = 0
     this.playing = false
   }
-  /** Scenes with lightning stay still, so that no page flashes by surprise. */
+  /** Scenes with flashes stay still, so that no page flashes by surprise. */
   static canPlay(index: number) {
-    return !!presets[index] && !sceneFlashes(presetView(index))
+    return !!presets[index] && !libraryFlashes(index)
   }
   override connectedCallback() {
     super.connectedCallback()

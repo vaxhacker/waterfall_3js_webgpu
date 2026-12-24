@@ -1,7 +1,8 @@
 import { opposite, type Crossfader, type Side } from './crossfader'
+import { flickeringScenes } from './flickering-scenes'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
-import { channels, presetView, type Parameter, type Settings } from './settings'
+import { channels, presets, presetView, type Parameter, type Settings } from './settings'
 import type { SlideOptions, Transition } from './slides'
 import { cueView, sceneIndex, tours, type Tour } from './tours'
 
@@ -43,6 +44,10 @@ export function sceneFlashes(settings: Settings, mix?: Crossfader) {
   return canFlash(settings) || (!!mix && (sideFlashes(mix, 'A') || sideFlashes(mix, 'B')))
 }
 
+/** A scene of the library: its lightning, or a flicker that was measured. */
+export const libraryFlashes = (index: number) =>
+  flickeringScenes.has(presets[index]?.name ?? '') || sceneFlashes(presetView(index))
+
 /** One side of an A/B mix, with what the other can add to it. */
 export function sideFlashes(mix: Crossfader, side: Side) {
   return canFlash(mix.slot(side).settings, morphs(mix.mode) ? mix.slot(opposite(side)).settings : undefined)
@@ -60,6 +65,7 @@ export function tourFlashes({ cues, loop, after }: Pick<Tour, 'cues' | 'loop' | 
   const next = after?.saved ? undefined : tours.find(({ name }) => name === after?.tour)
   if (next && tourFlashes(next)) return true
   if (cues.some((cue, i) => (loop || i < cues.length - 1) && washes(cue))) return true
+  if (cues.some(({ scene, settings }) => !settings && flickeringScenes.has(scene))) return true
   const views = cues.map(cue => cueView(cue) ?? presetView(sceneIndex(cue.scene)))
   const ahead: Depths = {}
   const reach = (i: number) => {

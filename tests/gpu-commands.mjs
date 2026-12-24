@@ -59,6 +59,7 @@ const { outputFiles } = await build({
       'sim/music-tour',
       'sim/random-scene',
       'sim/flashes',
+      'sim/flickering-scenes',
       'sim/macro-sessions',
       'sim/macro-dials',
       'sim/effect-chains',

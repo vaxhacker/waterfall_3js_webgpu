@@ -6,7 +6,7 @@ import { industrialBeds } from './industrial'
 import { branching } from './branches'
 import { chantStyles } from './chant-score'
 import { riverFlow } from './environment'
-import { sceneFlashes } from './flashes'
+import { libraryFlashes } from './flashes'
 import { category, note } from './gallery'
 import { angleOfView } from './lens'
 import { presetView, presets, type Settings } from './settings'
@@ -362,7 +362,7 @@ function describe(scene: (typeof presets)[number], index: number) {
     liquid: s.liquid,
     gravity: s.gravity,
     flow: Number(riverFlow(s).toFixed(2)),
-    flashes: sceneFlashes(s),
+    flashes: libraryFlashes(index),
   }
 }
 export type Scene = ReturnType<typeof describe>

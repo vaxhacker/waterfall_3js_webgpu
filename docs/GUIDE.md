@@ -308,7 +308,7 @@ Drag the right edge of a clip to trim it and drag the grip to reorder. The solid
 
 ### Scenes to try
 
-Press **H** for an unobstructed view. Some presets contain lightning flashes. These are labeled in the menu. Use World → Lightning to lower their intensity or set it to zero.
+Press **H** for an unobstructed view. Some presets contain lightning or flicker on a phone. Both are labeled **Flashes** in the menu. Use World → Lightning to lower their intensity or set it to zero.
 
 | Scene | What to watch |
 | --- | --- |
