@@ -3,6 +3,7 @@ import { poolAxis, poolHead } from '../sim/resort'
 import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import { cliffSites, lakeLand } from './lake-cliff'
 export { riverGround } from '../sim/river-line'
 
 type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
@@ -138,9 +139,17 @@ export function patchDensity(chance: number, x: number, z: number, layout: Setti
 export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array) {
   const used: Site[] = []
   const bounds = poolSite(s)
+  // A lake cliff has no bank. Trees stand on top of it, and mushrooms at its edge.
+  const top = lakeLand(s) ? cliffSites(s) : undefined
   for (let i = 0; i < 32; i++) {
     const sign = i % 2 ? 1 : -1
     const palm = i < 16
+    if (top) {
+      const along = palm ? 4.4 + 1.7 * Math.floor(i / 2) + 0.7 * Math.sin(4 * i) : 2.7 + 0.8 * Math.floor(i / 2 - 8) + 0.3 * Math.sin(4 * i)
+      const { x, y, z } = top(sign * along, palm ? 1.5 + 2.6 * ((0.618 * i) % 1) : 0.1 + 0.4 * ((0.618 * i) % 1))
+      data.set([x, y - (palm ? 0.18 : 0.068), z, sign], 4 * i)
+      continue
+    }
     const z = i < 6 ? [2.8, 1.1, -1.35, -1.6, 5.55, 5.1][i]! : -1.45 + ((i * 3.31) % 8.65)
     const line = s.plantLayout === 'Cultivated'
     const dz = line && palm ? -1.9 + Math.floor(i / 2) * 1.25 : z
