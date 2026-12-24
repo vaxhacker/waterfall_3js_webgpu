@@ -547,7 +547,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
     moss=.92*laid*skin.a;
     let green=mix(skin.rgb,vec3f(.105,.120,.030)*(.5+skin.g*3.),.40);
     // In a furrow it is dark, but still green and a little brighter than the wood.
-    paint=mix(paint,max(green*mix(.50,1.08,smoothstep(-.22,.05,hollow))*mix(.70,1.06,smoothstep(-.04,.02,crease)),vec3f(.056,.092,.020)*mix(.75,1.25,tufts)),moss);
+    paint=mix(paint,max(green*mix(.50,1.08,smoothstep(-.22,.05,hollow))*mix(.70,1.06,smoothstep(-.04,.02,crease)),vec3f(.050,.082,.019)*mix(.80,1.20,tufts)*clamp(.40+9.*skin.g,.45,1.45)),moss);
     // Its shoots stand on the relief of the bark.
     n=normalize(n+.85*moss*(lean-q.n));
     thin=.3*moss;
