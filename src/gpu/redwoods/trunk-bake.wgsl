@@ -102,18 +102,18 @@ fn bakeFelt(at:vec2f,thin:f32)->vec2f{
   let slow=bakeGrained(uv,vec2i(13,5),salt+70u);
   let left=mix(.10,.60,round)+1.15*(slow-.5)+.55*(fibre-.5);
   let large=bakeSheets(p,saturate(left),7u,.34,vec2i(34,15),salt+200u);
-  let small=bakeSheets(p,saturate(.55+1.3*(bakeGrained(p,vec2i(44,24),salt+71u)-.5)),4u,.60,vec2i(105,52),salt+300u);
+  let small=bakeSheets(p,saturate(.55+1.3*(bakeGrained(p,vec2i(44,24),salt+71u)-.5)),4u,.60,vec2i(84,36),salt+300u);
   // Cracks run along a ridge without parting it.
   let split=bakeFurrows(uv,vec2f(31.,1.),vec2i(17,7),1.5,1.4,salt+40u);
   let slit=.17*smoothstep(.50,.86,bakeNoise(uv,vec2i(23,8),salt+41u))*smoothstep(.1,.4,split.y);
   let check=(1.-smoothstep(.3*slit,slit+.006,bakeRidge(split)+.10*torn))*smoothstep(.01,.06,slit);
 
   var h=mix(1.-.92*deep,.60+.16*round+.20*dome,wall);
-  h+=(.16*(large.h-.5)+.110*(small.h-.5))*mix(.5,1.,wall)-.10*check*wall+.070*(fibre-.5);
+  h+=(.17*(large.h-.5)+.125*(small.h-.5))*mix(.8,1.,wall)-.10*check*wall+.060*(fibre-.5);
   // What has stood in the weather is pale. Red shows in the furrows and where a flake came off.
   let lately=smoothstep(.45,.75,large.own);
   let patches=smoothstep(.30,.80,bakeNoise(uv,vec2i(3,2),salt+75u));
-  let fresh=.66-.22*large.top*round-.30*small.top+.32*lately*(1.-.6*large.top)+.26*(1.-rise)+.22*check+.26*(patches-.5)+.44*(fibre-.5)+.16*(small.own-.5);
+  let fresh=.68-.22*large.top*round-.30*small.top+.32*lately*(1.-.6*large.top)+.26*(1.-rise)+.22*check+.26*(patches-.5)+.30*(fibre-.5)+.34*(small.own-.5);
   return vec2f(h,fresh);
 }
 // thin is 0 for the broad ridges and 1 for the peeling straps.
@@ -184,8 +184,8 @@ fn bakeFibre(uv:vec2f)->vec2f{
   var m=uv;
   m.x+=.014*(bakeNoise(uv,vec2i(7,6),211u)-.5)+.005*(bakeNoise(uv,vec2i(21,19),212u)-.5);
   let mat=smoothstep(.26,.74,.20*bakeNoise(m,vec2i(70,11),207u)+.38*bakeNoise(m,vec2i(210,24),208u)+.42*bakeNoise(m,vec2i(460,52),209u));
-  let tuft=bakeSheets(m,bakeGrained(m,vec2i(20,15),241u)*1.2-.08,4u,.55,vec2i(48,27),320u);
-  h=mix(h,.12*h+.66*mat+.30*tuft.h,SEQUOIA);
+  let tuft=bakeSheets(m,bakeGrained(m,vec2i(20,15),241u)*1.2-.08,5u,.60,vec2i(40,17),320u);
+  h=mix(h,.52*h+.26*mat+.34*tuft.h-.04,SEQUOIA);
   var loose=0.;
   for(var k=0u;k<2u;k++){
     let cells=select(vec2i(13,17),vec2i(21,25),k==1u);
