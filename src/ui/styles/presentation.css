@@ -53,7 +53,7 @@
   opacity: 0.35;
   cursor: default;
 }
-.presenting ~ :is(flow-inspector, .dock, .info, .corner),
+.presenting ~ :is(.dock, .info, .corner),
 .presenting .studio-actions {
   display: none;
 }

@@ -5,24 +5,19 @@ import { checkBeaker } from './liquid-beaker.mjs'
 // sound or permission is needed to test the two material editors.
 export async function checkLiquids(page, browser, code) {
   const routes = await page.evaluate(async () => {
-    const panel = document.createElement('flow-inspector')
-    panel.settings = { ...window.model.defaults, liquidMix: 34, viscosity: 6, syrupCoils: 3 }
-    panel.tab = 'Fluid'
-    panel.time = 1
-    document.body.append(panel)
+    const { defaults, explore, readFolder } = window.model
+    const explorer = explore({ ...defaults, liquidMix: 34, viscosity: 6, syrupCoils: 3 })
+    document.body.append(explorer)
     try {
-      await panel.updateComplete
-      const shortcuts = [...panel.shadowRoot.querySelectorAll('button.replay')]
+      const [fluid] = await readFolder(explorer, 'Fluid')
+      const shortcuts = [...fluid.querySelectorAll('button.replay')]
         .filter(button => /Liquid Love|Walker House/.test(button.textContent)).length
-      const source = panel.shadowRoot.querySelector('flow-select').field
-      panel.tab = 'Quick'
-      await panel.updateComplete
-      const recipe = panel.shadowRoot.querySelector('scene-recipe')
-      await recipe.updateComplete
-      const quick = [...recipe.shadowRoot.querySelectorAll('flow-slider')].map(slider => slider.param).sort()
+      const source = fluid.querySelector('flow-select').field
+      const recipe = await readFolder(explorer, '~scene')
+      const quick = [...recipe[0].querySelectorAll('flow-slider')].map(slider => slider.param).sort()
       return { shortcuts, source, quick }
     } finally {
-      panel.remove()
+      explorer.remove()
     }
   })
   assert.deepEqual(routes, { shortcuts: 0, source: 'liquid', quick: ['liquidMix', 'syrupCoils', 'viscosity'] })
@@ -408,7 +403,7 @@ async function checkTouch(browser, code, slates) {
   page.on('pageerror', e => errors.push(e.message))
   const client = await page.context().newCDPSession(page)
   try {
-    await page.setContent('<body style="margin:0"><flow-inspector style="display:none"></flow-inspector></body>')
+    await page.setContent('<body style="margin:0"></body>')
     await page.addScriptTag({ content: code })
     page.setDefaultTimeout(5000)
     await page.evaluate(() => {

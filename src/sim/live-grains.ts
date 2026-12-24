@@ -61,7 +61,7 @@ const install = audioModule(() => `(${register.toString()})(${grainKernel.toStri
 /** One pre-fader tap per active cue. No route from the Grains strip,
  * common mix or analysis graph ever returns to this inlet. */
 export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNode, grains: AudioNode) {
-  const { ctx, gain, set } = nodes
+  const { ctx, lead, gain, set } = nodes
   const wet = gain(0)
   wet.connect(grains)
   let node: AudioWorkletNode | undefined
@@ -139,7 +139,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       return
     }
     const now = ctx.currentTime
-    if (amount && !s.audioGrainLive) release = now + 0.16
+    if (amount && !s.audioGrainLive) release = now + lead + 0.16
     amount = s.audioGrainLive
     set(wet.gain, Math.sin(amount * Math.PI / 200), 0.016)
     if (node && now >= release && !amount) return retire()
@@ -186,7 +186,7 @@ export function liveGrains(nodes: ReturnType<typeof audioNodes>, falls: AudioNod
       set(wet.gain, 0, 0.006)
       if (node) {
         node.parameters.get('freeze')!.setValueAtTime(1, ctx.currentTime)
-        node.parameters.get('paused')!.setValueAtTime(1, ctx.currentTime + 0.075)
+        node.parameters.get('paused')!.setValueAtTime(1, ctx.currentTime + lead + 0.075)
       }
     },
     close() {

@@ -6,6 +6,7 @@ import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
 import './setting-jump'
 import { pathFor } from './paths'
+import { settingPlace } from './setting-place'
 import { amount, describeInput, sceneName, stepTime, stepWords } from './step-words'
 import styles from './styles/step-details.css'
 
@@ -57,7 +58,7 @@ export class StepDetails extends LitElement {
         <ul>${this.growing.visible(changes).map(([key, { was, now, rewired }]) => html`<li>
           <span>${settingLabel(key)}<small>${pathFor(key)}</small></span>
           <span>${was === now ? 'Automation' : html`<s>${was}</s> → <b>${now}</b>${rewired ? ' and automation' : nothing}`}</span>
-          <setting-jump look="compact" .field=${key}></setting-jump><setting-jump look="compact" explorer .field=${key}></setting-jump></li>`)}
+          ${settingPlace(key).window === 'explorer' ? nothing : html`<setting-jump look="compact" .field=${key}></setting-jump>`}<setting-jump look="compact" explorer .field=${key}></setting-jump></li>`)}
           ${words?.structure.map((name) => html`<li><span>${name.charAt(0).toUpperCase() + name.slice(1)}</span><span>Changed</span></li>`)}
         </ul>${this.growing.tail()}` : nothing}`
   }

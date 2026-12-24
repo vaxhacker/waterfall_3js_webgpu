@@ -1,22 +1,16 @@
 import assert from 'node:assert/strict'
+import { explorerRows } from './explorer-rows.mjs'
 
 export async function checkFloodPanel(page) {
   const viewport = page.viewportSize()
   const host = page.locator('#flood-panel')
   await page.evaluate(() => {
-    const { defaults, applyPatch, palette, updateWindowStyle, Simulation } = window.model
-    const el = document.createElement('flow-inspector')
+    const { defaults, explore, palette, updateWindowStyle, Simulation } = window.model
+    const el = explore({ ...defaults, flow: 7.1 })
     el.id = 'flood-panel'
-    el.style.cssText = 'position:fixed;top:0;left:0;width:340px;max-height:97dvh;overflow:auto;z-index:500'
+    el.style.cssText = 'position:fixed;top:0;left:0;width:340px;height:97dvh;z-index:500'
     updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
-    el.settings = { ...defaults, flow: 7.1 }
     el.floodMonitor = new Simulation()
-    el.time = 1
-    el.changes = []
-    el.addEventListener('tune', ({ detail }) => {
-      el.settings = applyPatch(el.settings, detail)
-      el.changes.push(detail)
-    })
     document.body.append(el)
   })
   try {
@@ -24,9 +18,8 @@ export async function checkFloodPanel(page) {
     const gauge = host.locator('flood-gauge')
     const bank = host.locator('parameter-bank').filter({has: page.getByLabel('Flood preset',{exact:true})})
     const state = () => host.evaluate(el => el.settings)
-    await host.getByRole('button', {name:'Fluid',exact:true}).click()
-    await host.getByRole('button', {name:'Flood memory',exact:true}).click()
-    assert.equal(await host.evaluate(el => el.changes.length),0)
+    await explorerRows(page, host).open('Fluid › Flood memory')
+    assert.equal(await host.evaluate(el => el.edits.length),0)
     assert.equal(await gauge.count(),0)
     await preset.selectOption('Flash flood')
     assert.equal((await state()).floodPeriod,8)
@@ -37,9 +30,7 @@ export async function checkFloodPanel(page) {
       for (let i=0; i<290; i++) el.floodMonitor.tick(el.settings)
     })
     await gauge.scrollIntoViewIfNeeded()
-    await page.waitForFunction(({before}) =>
-      document.querySelector('#flood-panel').shadowRoot.querySelector('flood-gauge')
-        .shadowRoot.querySelector('output').textContent !== before,{before})
+    await page.waitForFunction(([output, before]) => output.textContent !== before, [await height.elementHandle(), before])
     const open = gauge.locator('path.open')
     const pocket = gauge.locator('path.pocket')
     assert.ok((await open.evaluate(el => el.getBBox().width))>1)
@@ -53,7 +44,7 @@ export async function checkFloodPanel(page) {
       const keys = Object.keys(el.settings).filter(k => k.startsWith('flood'))
       const missed = []
       for (const key of keys) if (!await window.model.revealSetting(el,key)) missed.push(key)
-      return { count: keys.length, missed, changes:el.changes.length }
+      return { count: keys.length, missed, changes:el.edits.length }
     })
     assert.deepEqual(fields,{ count:11, missed:[], changes:2 })
     await preset.selectOption('Spring thaw')
@@ -82,7 +73,7 @@ export async function checkFloodPanel(page) {
     assert.equal(await gauge.count(),0)
     assert.equal((await state()).floodEnabled,false)
     await host.evaluate(async el => {
-      el.settings={...el.settings, hardFloor:true}
+      window.model.show(el, {...el.settings, hardFloor:true})
       await el.updateComplete
     })
     assert.equal(await preset.count(),0)

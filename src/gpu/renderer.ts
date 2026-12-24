@@ -101,6 +101,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
+import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
 import { foundryUniforms, skyService } from '../sim/foundry'
@@ -534,6 +535,11 @@ export class Renderer {
   compileScene(s: Settings) {
     return this.p.gather(() => this.hint(s, false))
   }
+  /** Compile one effect that a scene lacks, while another plays. Gives nothing
+   * once the scene has them all. */
+  compileAhead(s: Settings) {
+    return this.p.lookAhead(() => this.hint(s, false))
+  }
   // Compile the active geometry's optional attachments without requesting
   // assets, allocating maps, changing settings or waiting for the GPU.
   prepareWaterReveal(s: Settings) {
@@ -549,10 +555,11 @@ export class Renderer {
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
-    this.hint(s, false)
-    // A mask on screen or a mix can ask for more than the settings do.
-    if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
-    return this.p.settled()
+    return this.p.ready(() => {
+      this.hint(s, false)
+      // A mask on screen or a mix can ask for more than the settings do.
+      if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
+    })
   }
   private get hasArchitecture() {
     return this.architecture.start < this.architecture.end
@@ -635,7 +642,7 @@ export class Renderer {
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
-      LocalReflection.warm(this.device, p.inTurn)
+      p.warmOwn('reflection', (inTurn) => LocalReflection.warm(this.device, inTurn))
     }
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
@@ -910,10 +917,7 @@ export class Renderer {
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { latest, p } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
-    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => {
-      p.warm('poppies')
-      return p.settled()
-    })
+    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => p.ready(() => p.warm('poppies')))
     if (screen.deferred) return
     screen.paint(this.device, { ...latest, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
@@ -1450,11 +1454,11 @@ export class Renderer {
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), rock, () => {
+      (flowing || sim.transit.lingering), rock, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, shaped)
-      return this.compile(s, shaped)
-    })
+      void this.compile(s, shaped)
+    }))
     if (this.mist && !mistActive(s)) {
       this.mist.destroy()
       this.mist = undefined
@@ -1899,7 +1903,7 @@ export class Renderer {
         ...fangUniforms(s, this.terrain),
         ...drawingUniforms(s),
         ...syrupUniforms(s),
-        ...sheetUniforms(s, this.miniature),
+        ...sheetUniforms(s, this.miniature, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
         ...evergreenUniforms(s),
         ...airjetUniforms(s, sim.time),
         ...orbitUniforms(s),

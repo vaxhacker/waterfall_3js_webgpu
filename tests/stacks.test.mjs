@@ -12,18 +12,20 @@ const { outputFiles } = await build({
       export { designSurface } from './src/sim/designer-flow'
       export { CameraRig } from './src/sim/camera'
       export { inPicture } from './src/sim/scene-crop'
-      export { lipLine, placeOnLip, pushWidth, surgeCrop } from './src/sim/surge-view'
+      export { lipLine, placeOnLip, pushWidth, surgeCrop, tapPush } from './src/sim/surge-view'
       export { fallsLook } from './src/sim/real-falls'
       export { realFallsBank } from './src/ui/real-falls'
       export { surgeStop } from './src/ui/surge-start'
-      export { calmPace, surgeKinds, surgeShape } from './src/sim/surge-kinds'
+      export { calmPace, surgeKinds, surgeSeconds, surgeShape } from './src/sim/surge-kinds'
       export { controls } from './src/sim/settings'
+      export { regions } from './src/sim/setting-options'
       export { placeNames } from './src/ui/falls-names'
       export { calmPatch, calmShape, fallPatch, fullLip, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
       export { endsOf, shareOf, timeAt } from './src/ui/time-span'
-      export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
-      export { patternLimit, readPattern, writePattern } from './src/sim/surge-pattern'
+      export { asTheyFall, freeMoment, joinPattern, layPattern, patterns, respace } from './src/ui/push-pattern'
+      export { calmPattern, calmRepeat, patternLimit, patternPushes, readPattern, writePattern } from './src/sim/surge-pattern'
+      export { Surges } from './src/sim/surges'
       export { word, wordWidth } from './src/ui/stacks-letters'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
@@ -48,7 +50,6 @@ test('one step brings the surges, whatever keeps them away', () => {
     'dry behind the gate': { ...tall, worksEnabled: true, worksGate: 0, flow: 0 },
     reversed: { ...tall, fallDirection: -1 },
     lava: { ...tall, liquid: 'Magma' },
-    roof: { ...tall, region: 'Power station' },
   }
   const said = new Set()
   for (const [name, s] of Object.entries(scenes)) {
@@ -60,7 +61,16 @@ test('one step brings the surges, whatever keeps them away', () => {
     assert.equal(m.surgeStop(fixed), undefined, name)
     assert.equal(m.fallsLook(fixed), 'Surge', name)
   }
-  assert.ok(said.size >= 8, 'each says what it is')
+  assert.ok(said.size >= 7, 'each says what it is')
+})
+
+test('no landscape stands in the way, the power station included', () => {
+  assert.ok(m.regions.includes('Power station'))
+  for (const region of m.regions) {
+    const s = { ...tall, region }
+    assert.equal(m.surgeStop(s), undefined, region)
+    assert.ok(m.fallsLook(s), region)
+  }
 })
 
 test('a scene without the look gets the whole preset, and one with it keeps its own', () => {
@@ -114,6 +124,16 @@ test('a tap finds the place under it, and the marker is as wide as the push', ()
   assert.ok(wide(2) > 1.7 * wide(1), 'twice the size is about twice as wide')
   // The same push covers less of a wider lip.
   assert.ok(m.pushWidth({ ...tall, lip: 1.6 }, 1) < m.pushWidth({ ...tall, lip: .8 }, 1))
+})
+
+test('a tap sends a push of the size that the falls keep', () => {
+  const at = (surgeKind, realHeight, surgeSize, more) => ({ ...tall, surgeKind, realHeight, surgeSize, ...more })
+  for (const s of [at('Billows', 10, 2, { surgeEdge: 2, surgeWidth: 4 }), at('Billows', 20, 1.6), at('Billows', 200, .5), at('Tears', 10, 2), at('Rolls', 60, 1.4)]) {
+    const { size, width } = m.tapPush(s), shown = new m.Surges().uniforms(s, 0, 0)[0], text = `${s.surgeKind} of ${s.realHeight} m`
+    assert.equal(size, shown, `${text}: the surges have ${shown}`)
+    assert.equal(width, m.pushWidth(s, size), text)
+  }
+  assert.ok(m.tapPush(at('Billows', 10, 2, { surgeEdge: 2, surgeWidth: 4 })).size < 1.6, 'smaller than it was asked for')
 })
 
 test('the marker stays on a narrow lip and on a small face', () => {
@@ -304,6 +324,11 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.equal(m.calmPatch(held, size, 3).patch, size, 'other edits pass as they are')
   const slow = { surgeRate: .25 }
   assert.equal(m.calmPatch(low, slow).patch, slow)
+  // The falls go slower than the slider in thin, fast water. The scene keeps a value of the slider.
+  const thin = { ...low, realPace: 0, gravity: 25, fluidity: 2, surgeRate: .25 }, [, least] = m.controls.surgeRate
+  assert.ok(m.calmPace(thin) < least)
+  assert.deepEqual(m.calmPatch(thin, { surgeRate: 1 }), { patch: { surgeRate: least }, held: { asked: 1, kept: least } })
+  assert.equal(m.calmPatch(thin, slow).patch, slow, 'its low end is not held')
   // Falls lower than ten metres flicker with or without surges.
   assert.equal(m.calmPatch(tall, { realHeight: 6.4 }).patch.realHeight, 10)
   assert.equal(m.calmPatch(tall, { realHeight: 6.4, realSurges: 0 }).patch.realHeight, 10)
@@ -315,7 +340,7 @@ test('the falls never take a pace that flickers, and give the asked one back', (
   assert.ok(fast.patch.surgeRate < .6 && !('realPace' in fast.patch), 'the time of surges that came before stays')
   for (const surgeKind of m.surgeKinds) for (const realHeight of [6, 9, 60, 500]) for (const realPace of [0, 1]) {
     const s = { ...tall, surgeKind, realHeight, realPace }
-    assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= m.calmPace(s) + 1e-9)
+    assert.ok(m.calmPatch(s, { surgeRate: 3 }).patch.surgeRate <= Math.max(least, m.calmPace(s)) + 1e-9)
   }
 })
 
@@ -351,6 +376,20 @@ test('the three patterns come at once, and far enough apart at every pace', () =
   assert.deepEqual(sides, [-1, 1, -1, 1, -1, 1], 'a zigzag steps from side to side')
 })
 
+test('the falls bring what Stacks lays exactly as it lies', () => {
+  const asLaid = (text, round) => assert.deepEqual(m.calmPattern(text, round), { pushes: m.patternPushes(text), round }, `${text} in ${round} s`)
+  for (let tenth = 30; tenth <= 120; tenth++) {
+    const round = tenth / 10
+    asLaid('', round)
+    for (const name of Object.keys(m.patterns)) for (let turn = 0; turn < 1; turn += .053) {
+      const text = m.layPattern(name, turn, 12)
+      asLaid(m.layPattern(name, turn, round), round)
+      const moved = m.roundPatch(text, round)
+      asLaid(moved.surgePattern, moved.surgeRound)
+    }
+  }
+})
+
 test('a push finds the nearest moment with room', () => {
   const one = [{ across: 0, moment: 50 }]
   assert.equal(m.freeMoment(one, 0, 20, 6), 20)
@@ -360,6 +399,146 @@ test('a push finds the nearest moment with room', () => {
   assert.equal(m.freeMoment([{ across: 0, moment: 2 }], 0, 98.6, 6), 94, 'also over the end of the round')
   const all = Array.from({ length: 6 }, (_, i) => ({ across: 0, moment: 16 * i }))
   assert.equal(m.freeMoment(all, 0, 40, 3), undefined, 'or none when it is full')
+})
+
+test('a tap on the falls joins the round at the moment it is made', () => {
+  assert.deepEqual(m.joinPattern([], 12.4, 7.505, 6), [{ across: 12, moment: 50 }])
+  const zigzag = m.readPattern(m.layPattern('Zigzag', 0, 6))
+  for (let turn = 3; turn < 4; turn += .013) for (const across of [-100, -40, 0, 70, 100]) {
+    let pushes = zigzag
+    for (const count of [7, 8]) {
+      const next = m.joinPattern(pushes, across, turn, 6)
+      if (!next) continue
+      assert.deepEqual([next.length, next.slice(0, -1)], [count, pushes], 'those before it stay')
+      const { moment } = next.at(-1), away = Math.abs(moment - 100 * (turn % 1))
+      assert.ok(Math.min(away, 100 - away) * .06 <= .57, `${moment} is about ${turn}`)
+      assert.ok(gaps(next, 6).every(seconds => seconds >= .45), m.writePattern(next))
+      pushes = next
+    }
+    assert.ok(pushes.length > 6, 'a zigzag has room for more')
+    if (pushes.length === 8) assert.equal(m.joinPattern(pushes, across, turn, 6), undefined, 'never a ninth')
+  }
+  // Nothing free for a second around: it would come long after the tap.
+  const close = [0, 8, 16, 24, 32].map(moment => ({ across: 0, moment }))
+  assert.equal(m.joinPattern(close, 0, .16, 6), undefined)
+})
+
+test('in a round made very short outside Stacks the board, a tap and the falls keep the same moments', () => {
+  const apart = (a, b) => Math.min((a - b + 200) % 100, (b - a + 200) % 100)
+  /** When each push last left the lip, from the numbers that the shader gets, oldest first. */
+  const falls = (pushes, surgeRound, seconds) => {
+    const s = { ...tall, surgeKind: 'Rolls', surgePattern: m.writePattern(pushes), surgeRound }, surges = new m.Surges()
+    surges.advance(s, seconds)
+    const { round } = m.calmPattern(s.surgePattern, surgeRound), data = surges.uniforms(s, 0, seconds).slice(8, 8 + 4 * m.Surges.most), left = new Map()
+    for (let i = 0; i < m.Surges.most; i++) {
+      const [across, flown, size] = data.slice(4 * i)
+      if (size) left.set(Math.round(100 * across), ((100 * (surges.turn - flown * m.surgeSeconds(s) / round)) % 100 + 100) % 100)
+    }
+    return { left, round, turn: surges.turn }
+  }
+  const agree = (pushes, round, seconds, most, text) => {
+    const { left } = falls(pushes, round, seconds)
+    assert.equal(left.size, pushes.length, text)
+    for (const { across, moment } of m.asTheyFall(pushes, round)) assert.ok(apart(left.get(across), moment) < most, `${text}, ${across}: the board has ${moment}, the falls ${left.get(across)}`)
+  }
+  // Four and four, .48 s apart in a round of twelve.
+  const eight = [0, 4, 8, 12, 50, 54, 58, 62].map((moment, i) => ({ across: -70 + 20 * i, moment }))
+  for (let seconds = 40; seconds < 44; seconds += .37) {
+    for (const round of [3, 4.1, 6]) agree(eight, round, seconds, 1e-6, `eight in ${round} s`)
+    const five = eight.slice(0, 5), { round, turn } = falls(five, 3, seconds), before = m.asTheyFall(five, round)
+    for (const across of [-95, 35, 95]) {
+      const next = m.joinPattern(before, across, turn, round)
+      if (!next) continue
+      agree(next, 3, seconds, 1e-6, `a tap at ${seconds} s`)
+      const { left } = falls(next, 3, seconds)
+      assert.ok(apart(left.get(across), 100 * (turn % 1)) * round / 100 < .56, `it comes about when it is tapped: ${left.get(across)}, ${100 * (turn % 1)}`)
+      for (const push of before) assert.ok(apart(left.get(push.across), push.moment) < 1.01, 'and the others stay')
+    }
+    assert.ok([-95, 35, 95].some(across => m.joinPattern(before, across, turn, round)), `there is room at ${seconds} s`)
+    assert.equal(m.joinPattern(m.asTheyFall(eight, 3.6), 0, turn, 3.6), undefined, 'eight are all')
+  }
+})
+
+/** The falls while their settings change from picture to picture: the seconds
+ * at which pushes left the lip, and those that showed up anywhere below it. */
+const falling = (settingsAt, seconds) => {
+  const surges = new m.Surges(), left = [], late = []
+  for (let i = 0; i <= 60 * seconds; i++) {
+    const now = i / 60, s = settingsAt(now), own = m.surgeSeconds(s)
+    surges.advance(s, now)
+    const data = surges.uniforms(s, 0, now).slice(8, 8 + 4 * m.Surges.most)
+    for (let p = 0; p < m.Surges.most; p++) {
+      const [across, flown, size] = data.slice(4 * p), at = now - flown * own
+      if (!size || left.some(push => push.across === across && Math.abs(push.at - at) < 1e-6)) continue
+      left.push({ across, at })
+      if (i && flown * own > 1 / 60 + 1e-6) late.push(`${across} at ${now.toFixed(2)} s, ${(flown * own).toFixed(2)} s below the lip`)
+    }
+  }
+  const times = left.map(({ at }) => at).sort((a, b) => a - b)
+  return { left, late, closest: Math.min(...times.slice(1).map((at, i) => at - times[i]).filter(gap => gap > 1e-6)) }
+}
+/** Pushes laid close, and a round pulled to 3 s from this second on. */
+const crowded = {
+  'five close ones': { pattern: '-60:0 60:4 -20:8 20:12 0:50', round: 12 },
+  'a zigzag and two taps': { pattern: '-70:10 -20:27 70:27 20:35 -35:43 35:60 -70:77 70:93', round: 6 },
+}
+const pulled = (round, from, takes) => now => Math.round(10 * (round + (3 - round) * Math.max(0, Math.min(1, (now - from) / takes)))) / 10
+
+test('a round that gets shorter sends no push twice, and none too soon after another', () => {
+  const s = { ...tall, realHeight: 60, surgeKind: 'Rolls' }
+  const calm = (surgePattern, roundAt, seconds, text) => {
+    const { left, late, closest } = falling(now => Object.assign(Object.create(s), { surgePattern, surgeRound: roundAt(now) }), seconds)
+    assert.ok(left.length > seconds / 6, text)
+    assert.ok(closest > .45 - 1e-6, `${text}: two came ${closest.toFixed(3)} s apart`)
+    assert.deepEqual(late, [], `${text}: out of nowhere`)
+  }
+  for (const [name, { pattern, round }] of Object.entries(crowded)) {
+    for (const takes of [.5, 1.5, 3]) for (let from = 8; from < 14; from += .61) calm(pattern, pulled(round, from, takes), 26, `${name}, ${round} to 3 s from ${from.toFixed(2)} s in ${takes} s`)
+    for (const hertz of [.1, .3, 1, 3]) calm(pattern, now => 7.5 + 4.5 * Math.sin(2 * Math.PI * hertz * now), 60, `${name}, an LFO of ${hertz} Hz`)
+  }
+})
+
+test('the Round bar in Stacks leaves the pushes in the air where they are', () => {
+  // It lays the pattern anew, and some change places in the list.
+  const s = { ...tall, realHeight: 60, surgeKind: 'Rolls' }
+  for (const [name, { pattern, round }] of Object.entries(crowded)) for (const [low, high] of [[3, round], [round, 3]]) for (const takes of [.5, 2]) for (let from = 8; from < 14; from += .61) {
+    const roundAt = now => Math.round(10 * (high + (low - high) * Math.max(0, Math.min(1, (now - from) / takes)))) / 10
+    const { late, closest } = falling(now => Object.assign(Object.create(s), m.roundPatch(pattern, roundAt(now))), 26), text = `${name}, ${high} to ${low} s from ${from.toFixed(2)} s in ${takes} s`
+    assert.ok(closest > .45 - 1e-6, `${text}: two came ${closest.toFixed(3)} s apart`)
+    assert.deepEqual(late, [], `${text}: out of nowhere`)
+  }
+})
+
+test('the board and its taps count seconds on screen when the clock of the falls runs faster', () => {
+  const eight = [0, 4, 8, 12, 50, 54, 58, 62].map((moment, i) => ({ across: -70 + 20 * i, moment }))
+  for (const [timeScale, fallDirection] of [[2, 1], [1, 2], [2, 2], [1.6, 1.3]]) for (const surgeRound of [3, 6, 12]) for (const pushes of [eight, eight.slice(0, 5)]) {
+    const s = { ...tall, realHeight: 60, surgeKind: 'Rolls', surgePattern: m.writePattern(pushes), surgeRound, timeScale, fallDirection }, text = `${pushes.length} in ${surgeRound} s, ${timeScale} by ${fallDirection}`
+    const { round, speed } = m.calmRepeat(s), surges = new m.Surges(), board = m.asTheyFall(pushes, round / speed)
+    surges.advance(s, 97.3)
+    const data = surges.uniforms(s, 0, 97.3).slice(8, 8 + 4 * m.Surges.most)
+    for (let i = 0; i < m.Surges.most; i++) {
+      const [across, flown, size] = data.slice(4 * i)
+      if (!size) continue
+      const left = 100 * (surges.turn - flown * m.surgeSeconds(s) / round), { moment } = board.find(push => push.across === Math.round(100 * across)), away = ((left - moment) % 100 + 100) % 100
+      assert.ok(Math.min(away, 100 - away) < 1e-6, `${text}: the board has ${moment}, the falls ${left}`)
+    }
+    assert.ok(gaps(board, round / speed).every(seconds => seconds > .45 - 1e-6), text)
+    const tapped = m.joinPattern(board, 90, surges.turn, round / speed)
+    if (tapped) {
+      const { moment } = m.asTheyFall(tapped, round / speed).at(-1), away = ((moment - 100 * surges.turn) % 100 + 100) % 100
+      assert.ok(Math.min(away, 100 - away) * round / speed / 100 < .6, `${text}: a tap comes ${away}% of the round late`)
+    }
+    // The Round bar lays them as they fall, unless even its longest round is too short.
+    const laid = m.roundPatch(s.surgePattern, surgeRound, speed), falls = m.calmPattern(laid.surgePattern, laid.surgeRound / speed)
+    assert.ok(laid.surgeRound >= surgeRound && laid.surgeRound <= 12, text)
+    if (laid.surgeRound < 12) assert.deepEqual(falls.pushes, m.readPattern(laid.surgePattern), text)
+  }
+  // A new pattern begins at once.
+  for (const name of Object.keys(m.patterns)) for (const round of [.75, 1.5, 3]) {
+    const pushes = m.readPattern(m.layPattern(name, .37, round)), { round: kept } = m.calmPattern(m.writePattern(pushes), round)
+    const soon = Math.min(...m.asTheyFall(pushes, round).map(({ moment }) => ((moment / 100 - .37) % 1 + 1) % 1 * kept))
+    assert.ok(soon > 0 && soon < .8, `${name} in ${round} s begins after ${soon} s`)
+  }
 })
 
 test('a shorter round moves the pushes apart, and a longer one brings them back', () => {

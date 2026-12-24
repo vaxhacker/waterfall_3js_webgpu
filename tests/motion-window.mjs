@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
  * fixture omits the GPU loop, so explicitly run the camera after editing. */
 export async function checkMotionWindow(app, page) {
   const button = (root, name) => root.getByRole('button', {name, exact:true})
-  const panel = app.locator('flow-inspector')
+  const panel = app.locator('settings-explorer')
   const find = panel.getByRole('searchbox', { name: 'Search settings' })
   const grip = app.locator('#grip')
   const chroma = app.locator('#chroma')
@@ -20,8 +20,8 @@ export async function checkMotionWindow(app, page) {
   await page.setViewportSize({ width:1420, height:810 })
   await app.evaluate(el => {
     el.canvas = el.shadowRoot.querySelector('canvas')
-    el.previousMotion = { settings:el.lab.settings, paused:el.lab.sim.paused, panel:el.panel }
-    el.panel = true
+    el.previousMotion = { settings:el.lab.settings, paused:el.lab.sim.paused, explorer:el.explorerOpen }
+    el.explorerOpen = true
     el.popup = null
     el.lab.sim.paused = true
     el.lab.settings = {...el.lab.settings, lensMm:48, dyeMask:19}
@@ -119,7 +119,7 @@ export async function checkMotionWindow(app, page) {
     el.lab.sim.dye.clear()
     el.lab.settings = el.previousMotion.settings
     el.lab.sim.paused = el.previousMotion.paused
-    el.panel = el.previousMotion.panel
+    el.explorerOpen = el.previousMotion.explorer
     el.lab.camera.frame(el.lab.settings)
     delete el.previousMotion
     el.requestUpdate()

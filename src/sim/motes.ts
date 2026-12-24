@@ -4,7 +4,7 @@ import { worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import type { Settings } from './settings'
 
-// Keep each default, control and hint together. The inspector, scene files,
+// Keep each default, control and hint together. Explorer, scene files,
 // search and modulation all consume the same set of numeric fields.
 function field(
   value: number,

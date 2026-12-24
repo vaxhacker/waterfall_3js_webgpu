@@ -69,7 +69,7 @@ async function checkHourglass(app) {
     }
   }, [waiting, theme])
   const rest = await pointers(false)
-  assert.equal(rest[0], 'pointer')
+  assert.match(rest[0], /^url\(.*, pointer$/)
   const glass = await pointers(true)
   const desktop = await pointers(true, 'Windows 95')
   for (const [button, water] of [glass, desktop]) {

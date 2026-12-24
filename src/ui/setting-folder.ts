@@ -7,10 +7,10 @@ import type { FloodMonitor } from './flood'
 import { revealSetting } from './reveal'
 import { SettingList } from './setting-list'
 import type { SettingChange } from './setting-row'
-import './simulation-folders'
+import './scene-folders'
 import controlStack from './styles/control-stack.css'
 
-/** The controls of one folder: the pieces the Simulation panel draws for it,
+/** The controls of one folder: the pieces that draw it,
  * a list of settings, or both. It ignores live values while out of view.
  *
  * @fires everything the controls inside do
@@ -74,7 +74,7 @@ export class SettingFolderView extends SettingsPanel {
    * setting asks for it. Then this returns false. */
   async reveal(field: Field) {
     await this.updateComplete
-    for (const body of this.renderRoot.querySelectorAll<SettingsPanel>('simulation-folder, setting-list')) {
+    for (const body of this.renderRoot.querySelectorAll<SettingsPanel>('scene-folder, setting-list')) {
       if (body instanceof SettingList && !(await body.show(field))) continue
       if (await revealSetting(body, field)) return true
     }
@@ -83,8 +83,8 @@ export class SettingFolderView extends SettingsPanel {
   protected override render() {
     const { settings, base, pins, tags, changes } = this
     const { pieces, fields } = this.folder
-    return html`${pieces.map(({ place, folder }) => html`<simulation-folder .place=${place} .folder=${folder} .settings=${settings}
-        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused}></simulation-folder>`)}
+    return html`${pieces.map(({ place, folder }) => html`<scene-folder .place=${place} .folder=${folder} .settings=${settings}
+        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .ready=${this.ready} .paused=${this.paused}></scene-folder>`)}
       ${fields.length ? html`<setting-list located .fields=${fields} .settings=${settings} .pins=${pins}
         .tags=${tags} .changes=${changes} .selected=${this.selected}></setting-list>` : nothing}`
   }

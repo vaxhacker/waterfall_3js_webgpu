@@ -186,7 +186,7 @@ export async function checkSensor(page, browser, source) {
   phone.setDefaultTimeout(5000)
   phone.on('pageerror', error => errors.push(error.message))
   try {
-    await phone.setContent('<flow-inspector hidden></flow-inspector>')
+    await phone.setContent('')
     await phone.addScriptTag({content:source})
     await mount(phone)
     await button(phone,'Impact').tap()

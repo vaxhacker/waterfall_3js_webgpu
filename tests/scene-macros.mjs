@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { programBar } from './program-bar.mjs'
+import { explorerRows } from './explorer-rows.mjs'
 
 const store = 'Store setup', recall = 'Recall setup'
 
-export async function exerciseMacros(inspector) {
-  const setting = (key) => inspector.evaluate((panel, id) => panel.settings[id], key)
-  const before = await inspector.evaluate((panel) => panel.settings)
-  await inspector.evaluate(panel=>{
+export async function exerciseMacros(page) {
+  const { el: explorer, search: find, open, button: listed } = explorerRows(page)
+  const setting = (key) => explorer.evaluate((panel, id) => panel.settings[id], key)
+  const before = await explorer.evaluate((panel) => panel.settings)
+  await explorer.evaluate(panel=>{
     const rack = document.createElement('scene-macros')
     rack.id='editor'
     rack.style.cssText='position:absolute;left:335px;top:0;width:320px'
@@ -22,11 +24,11 @@ export async function exerciseMacros(inspector) {
     document.body.append(rack)
     window.closeRack = () => {panel.removeController(controller);rack.remove()}
   })
-  const rack = inspector.page().locator('#editor')
+  const rack = page.locator('#editor')
   const button = name => rack.getByRole('button',{name,exact:true})
   const count = await rack.locator('flow-slider').count()
   assert.ok(count >= 8 && count <= 12)
-  const values = () => inspector.evaluate((panel, length) =>
+  const values = () => explorer.evaluate((panel, length) =>
     Array.from({length}, (_, i) => panel.settings['macro'+(i+1)]), count)
   // A moving scene hands every fader new settings. Only one that shows something new may draw.
   assert.deepEqual(await rack.evaluate(async el => {
@@ -184,8 +186,8 @@ export async function exerciseMacros(inspector) {
   assert.equal(await setting('flow'), 5.5)
   assert.ok((await setting('timeScale')) > before.timeScale)
   // A second connected rack shares the same preset, just like the K window.
-  const mirror = inspector.page().locator('scene-macros[floating]')
-  await inspector.evaluate((panel) => {
+  const mirror = page.locator('scene-macros[floating]')
+  await explorer.evaluate((panel) => {
     const second = document.createElement('scene-macros')
     second.setAttribute('floating', '')
     second.style.cssText = 'position:fixed;right:10px;top:10px;width:225px'
@@ -205,7 +207,7 @@ export async function exerciseMacros(inspector) {
   assert.equal(await setting('macro1'), 100)
   await others.load('Centered')
   await mirror.evaluate((el) => {
-    el.base = el.settings = document.querySelector('flow-inspector').settings
+    el.base = el.settings = document.querySelector('settings-explorer').settings
   })
   await others.pick(store)
   await mirror.evaluate((el) => el.remove())
@@ -220,12 +222,12 @@ export async function exerciseMacros(inspector) {
       await flow.locator('summary').click()
       await low.fill('4')
     }
-    await inspector.evaluate((panel) => {
+    await explorer.evaluate((panel) => {
       panel.scene = 'A different scene'
     })
     assert.deepEqual(await setting('macroMap'), savedMap)
     assert.equal(await assignments.count(), 0)
-    await inspector.evaluate((panel) => {
+    await explorer.evaluate((panel) => {
       panel.scene = undefined
     })
   }
@@ -279,13 +281,13 @@ export async function exerciseMacros(inspector) {
   assert.equal(await setting('macro1'), 43.125)
   await button('Edit value · Flood tide').click()
   await exact.fill('93')
-  await inspector.evaluate((panel) => {
+  await explorer.evaluate((panel) => {
     panel.scene = 'A different scene'
   })
   assert.equal(await presets.offers(recall), false)
   assert.equal(await exact.count(), 0)
   assert.equal(await setting('macro1'), 43.125)
-  await inspector.evaluate((panel) => {
+  await explorer.evaluate((panel) => {
     panel.scene = undefined
   })
   await presets.pick(recall)
@@ -303,7 +305,7 @@ export async function exerciseMacros(inspector) {
     }
   })
   assert.match(await presets.notice.innerText(), /Storage unavailable/)
-  await inspector.evaluate(() => {
+  await explorer.evaluate(() => {
     const key = 'cascade.macros.v1.current'
     localStorage.setItem(key, '{')
     window.dispatchEvent(new StorageEvent('storage', { key }))
@@ -311,32 +313,30 @@ export async function exerciseMacros(inspector) {
   await presets.pick(recall)
   assert.match(await presets.notice.innerText(), /could not be loaded/)
   assert.deepEqual(await setting('macroMap'), savedMap)
-  await inspector.evaluate(() => {
+  await explorer.evaluate(() => {
     localStorage.removeItem('cascade.macros.v1.current')
     window.dispatchEvent(new StorageEvent('storage'))
   })
   assert.equal(await presets.offers(recall), false)
-  await inspector.evaluate(()=>window.closeRack())
-  const sidebar = name => inspector.getByRole('button',{name,exact:true})
-  const find = inspector.getByLabel('Search settings')
+  await explorer.evaluate(()=>window.closeRack())
   await find.fill('Flood tide')
-  assert.equal(await inspector.getByRole('slider', { name: 'Flood tide', exact: true }).count(), 1)
-  await sidebar('Pin Flood tide').click()
-  await sidebar('Favorites').click()
-  await sidebar('Unpin Flood tide').click()
-  await inspector.evaluate((panel) => {
-    panel.settings = { ...panel.settings, routes: { macro1: 17 } }
+  assert.equal(await explorer.getByRole('slider', { name: 'Flood tide', exact: true }).count(), 1)
+  await listed('Pin Flood tide').click()
+  await open('~favorites')
+  await listed('Unpin Flood tide').click()
+  await explorer.evaluate((panel) => {
+    window.model.show(panel, { ...panel.settings, routes: { macro1: 17 } })
   })
-  await inspector.evaluate(panel => {
+  await explorer.evaluate(panel => {
     const view = document.createElement('instrument-view')
     Object.assign(view, { app: 'lfo', settings: panel.settings, id: 'macro-links' })
     document.body.append(view)
   })
-  const links = inspector.page().locator('#macro-links')
+  const links = page.locator('#macro-links')
   await links.getByRole('button', { name: 'Unmap A from Macro 1 · Flood tide' }).waitFor()
   await links.evaluate(view => view.remove())
-  await sidebar('Sound').click()
-  await inspector.evaluate(el => {
+  await open('Input')
+  await explorer.evaluate(el => {
     el.addEventListener('open-input', () => {
       const input = document.createElement('side-chain')
       input.settings = el.settings
@@ -345,16 +345,15 @@ export async function exerciseMacros(inspector) {
       document.body.append(input)
     },{once:true})
   })
-  await sidebar('Open audio input & sidechain').click()
-  const input = inspector.page().locator('side-chain')
+  await listed('Open audio input & sidechain').click()
+  const input = page.locator('side-chain')
   await input.getByRole('button', { name: 'Remove Macro 1 · Flood tide connection' }).waitFor()
   await input.getByRole('button', { name: 'Edit Macro 1 · Flood tide connection' }).click()
   await input.getByText(/Macro moves /).waitFor()
   await input.evaluate(el=>el.remove())
-  assert.equal(await inspector.locator('sound-mixer,sound-studio').count(),0)
-  await sidebar('Quick').click()
-  await inspector.evaluate((panel, s) => {
-    panel.settings = s
+  await open('~scene')
+  await explorer.evaluate((panel, s) => {
+    window.model.show(panel, s)
   }, before)
   console.log('Scene macro assignment, editing, banks, search, pins and route labels passed')
 }

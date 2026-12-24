@@ -38,7 +38,7 @@ export class WindowMotion implements ReactiveController {
 
   hostConnected() {
     window.addEventListener('resize', this.follow)
-    // A window and the Simulation inspector share the desktop backdrop.
+    // The windows share the desktop backdrop.
     // A movable part inside another control (the probe) owns no glass.
     if (this.panelSelector) this.hostUpdated()
     else {
