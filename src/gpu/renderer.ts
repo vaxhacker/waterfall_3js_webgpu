@@ -2804,7 +2804,8 @@ export class Renderer {
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && falls){
+        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if (spheres?.capture && falls){
           pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
