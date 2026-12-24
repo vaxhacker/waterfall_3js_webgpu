@@ -120,32 +120,36 @@ const dettifoss: Fall = {
     {
       title: 'A river of meltwater',
       text: [
-        'The Jökulsá á Fjöllum starts at the Vatnajökull ice cap and carries so much ground-up rock that it runs gray. In winter only springs feed it. By mid-August it runs four times as strong. Selfoss stands just upstream and Hafragilsfoss just below.',
+        'The Jökulsá á Fjöllum starts under the Vatnajökull ice cap and carries so much ground-up rock that it runs gray. In winter only springs feed it, about 100 m³/s. In July the ice begins to melt in earnest, and by the middle of August the river is at 400. It works as a thermometer. In the hot summer of 2021 it stayed high for two months and reached 700 on the last day of August. The next July a hut warden near Askja found the ground white eight mornings in a row, and the river hardly passed 350.',
+        'Dettifoss is the middle one of three. Selfoss, 10 m high and very wide, stands just upstream, Hafragilsfoss with 27 m just below. Between the falls the canyon has sliced through a row of old craters, and in the wall you can see the crack that fed them.',
       ],
     },
     {
-      title: 'Three floods',
+      title: 'Three floods, or none',
       text: [
-        'The canyon is 25 to 28 km long, about 100 m deep in many places and nearly 120 at the deepest. Dating of rock terraces above the river shows that most of the work was done in three bursts, about 9,000, 5,000 and 2,000 years ago. Volcanoes under the ice melted it and let the water go all at once. One late flood peaked at 700,000 m³/s or more. Each drove the falls upstream by as much as 2 km.',
-        'Between floods the fall still [moves](retreat). The park puts it at about half a meter a year. You can feel the rock shake beside it.',
+        'The canyon is 25 to 28 km long and about 100 m deep. Who dug it? In 2015 a team from Edinburgh and Potsdam gave a clear answer. They measured helium-3, which cosmic rays make in rock once it lies open to the sky, on the steps above the river. The ages fell into three groups: 9,000, 5,000 and 2,000 years. So three floods had done the work, each in days, when volcanoes under the ice melted it and let the water go at once. Whole columns of [basalt](basalt-columns) were tipped over and carried off, and each flood drove the falls some 2 km upstream. The first made Ásbyrgi, a horseshoe canyon near the sea, and then left it dry. An American survey of the deposits had put the last great flood at 700,000 m³/s or more.',
+        'In 2018 a second team, from London, dated steps in the canyon with the same isotope and came to the opposite view. It found a retreat of about 70 cm a year and gave the credit to the ordinary river, working all the time. The argument is about what a step in a canyon wall means, and it is open.',
+        'The park goes and looks at the fall. It says that Dettifoss still [moves](retreat) south by about half a meter a year, and that the narrow last 500 m of the canyon are its own work since the floods. You can feel why. Put a hand on the rock beside it, and it shakes.',
       ],
     },
     {
       title: 'The most powerful?',
       text: [
-        'The park calls Dettifoss the most powerful waterfall in Europe. That means flow and height together. It does not carry the most water. The [Rhine Falls](rhine) carry far more, over a lower drop, and the two come out close. The technical notes work it through.',
+        'The park calls Dettifoss the most powerful waterfall in Europe. That means flow and height together. It does not carry the most water, not even in Iceland. Urriðafoss in the south has 363 m³/s over a small drop, almost the same as the [Rhine Falls](rhine). In power, Dettifoss and the Rhine come out close. The technical notes work it through.',
       ],
     },
     {
       title: 'Left alone',
       text: [
-        'The river has never been dammed. The lava here leaks too much to hold a reservoir. The poet Einar Benediktsson wanted the fall harnessed, and Þorsteinn Erlingsson answered him with a poem against it. In August 2019 the catchment above the planned dams, and the main channel below them, were closed to power schemes.',
+        'The poet Einar Benediktsson wanted the fall harnessed and said so in verse. Þorsteinn Erlingsson was so much against it that he answered with a poem of his own, “Við fossinn”, By the Waterfall. The geology was on his side. The lava here leaks too much to hold a reservoir, and the plans for the canyon were given up.',
+        'Plans for the highland above it lived longer. On 10 August 2019 the minister signed an order at Ásbyrgi that closed the river to power schemes, the first of its kind in the country.',
+        'It is bare ground. Snow buntings and wheatears live among the stones, and sometimes a falcon comes by. The road on the east side is shut until late May.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Dettifoss](scene:Dettifoss) is an interpretation of the flood from the side: gray water, black rock and spray blowing back upstream.',
+        '[Dettifoss](scene:Dettifoss) looks at the fall from the side: gray water, black rock, and a second, finer stream of spray that the wind drives back upstream. Selfoss and the canyon are left out. Turn [Flow](control:flow) down to half and you have the same place in February.',
       ],
     },
   ],
@@ -154,7 +158,13 @@ const dettifoss: Fall = {
       title: 'Dettifoss against the Rhine',
       formula: 'power',
       text: [
-        'Dettifoss: 1,000 × 9.81 × 200 m³/s × 45 m = 88 MW. Rhine Falls: 1,000 × 9.81 × 366 m³/s × 23 m = 83 MW. The lead is small and changes with the season. In February, when Dettifoss falls to about 100 m³/s, the Rhine is ahead.',
+        'Dettifoss: 1,000 × 9.81 × 200 m³/s × 45 m = 88 MW. Rhine Falls: 1,000 × 9.81 × 366 m³/s × 23 m = 83 MW. The lead is small and changes with the season. In February, when Dettifoss falls to about 100 m³/s, the Rhine is ahead. In August Dettifoss has 177 MW and nobody comes near.',
+      ],
+    },
+    {
+      title: 'Half a meter a year, tested',
+      text: [
+        'The Edinburgh study gives the upper 5 km of the canyon to two floods, 5,000 and 2,000 years ago. At 70 cm a year an ordinary river needs 7,100 years for the same 5 km, and at the park’s half a meter 10,000. Two quite different stories end at the same place, and that is why it takes dates to tell them apart.',
       ],
     },
   ],
@@ -167,7 +177,6 @@ const dettifoss: Fall = {
     { title: 'Dettifoss and a row of waterfalls', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/north-east/dettifoss-and-a-row-of-waterfalls/' },
     { title: 'Dettifoss', publisher: 'Store norske leksikon', url: 'https://snl.no/Dettifoss' },
     { title: 'Dettifoss Waterfall', publisher: 'Visit North Iceland', url: 'https://www.northiceland.is/en/place/dettifoss-waterfall' },
-    { title: 'The Diamond Circle in North Iceland', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/diamond-circle/' },
     { title: 'Er Dettifoss vatnsmesti foss Evrópu?', publisher: 'University of Iceland Science Web (Vísindavefurinn)', url: 'https://www.visindavefur.is/svar.php?id=4198' },
     { title: 'Jökulsá á Fjöllum sem hitamælir (Einar Sveinbjörnsson, meteorologist)', publisher: 'Heimildin (formerly Kjarninn)', url: 'https://heimildin.is/ybw43/jokulsa-a-fjollum-sem-hitamaelir/' },
     { title: 'Deeply incised canyon created by just three flash floods', publisher: 'GFZ German Research Centre for Geosciences', url: 'https://www.gfz.de/en/press/news/details/deeply-incised-canyon-created-by-just-three-flash-floods' },
@@ -175,6 +184,9 @@ const dettifoss: Fall = {
     { title: 'Great Holocene floods along Jökulsá á Fjöllum, north Iceland (Waitt, 2002)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/publications/great-holocene-floods-along-jokulsa-a-fjollum-north-iceland' },
     { title: 'Imaggeo on Mondays: The most powerful waterfall in Europe', publisher: 'European Geosciences Union', url: 'https://blogs.egu.eu/geolog/2014/07/14/imaggeo-on-mondays-the-most-powerful-waterfall-in-europe/' },
     { title: 'Jökulsárgljúfur', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur' },
+    { title: 'Uplift and erosion histories of ancient and modern landscapes (thesis, 2018)', publisher: 'Imperial College London (Spiral)', url: 'https://spiral.imperial.ac.uk/entities/publication/99eb07f6-905e-4d82-82fb-61ca0c24d7b0' },
+    { title: 'Constraining bedrock erosion during extreme flood events (Baynes, 2016)', publisher: 'University of Edinburgh, record in FAO AGRIS', url: 'https://agris.fao.org/search/en/records/67653ce1c0e94e3bc2917812' },
+    { title: 'Vatnasvið Jökulsár á Fjöllum fyrsta svæðið sem friðlýst er gegn orkuvinnslu', publisher: 'Government of Iceland, 10 August 2019', url: 'https://www.stjornarradid.is/efst-a-baugi/frettir/stok-frett/2019/08/10/Vatnasvid-Jokulsar-a-Fjollum-fyrsta-svaedid-sem-fridlyst-er-gegn-orkuvinnslu/' },
   ],
 }
 
@@ -196,32 +208,42 @@ const seljalandsfoss: Fall = {
     {
       title: 'Behind the water',
       text: [
-        'A layer of lava caps the cliff over beds of tuff and breccia. The cliff is undercut, which leaves a hollow [behind the fall](behind-the-fall). A path goes in on one side and out on the other. It is wet, and in winter it may be closed when ice hangs over it.',
+        'From the front it is a white line on a cliff. From behind it is a window. A layer of lava caps the cliff, and below it lie beds of tuff and breccia in several colors, made when lava met water or ice and broke up. They crumble, the lava does not, and what remains is a hollow [behind the fall](behind-the-fall) with room for a path. It goes in on one side and out on the other.',
+        'The fall is only 11 m wide and carries about a cubic meter a second when it is in good form, so the wind does what it likes with it. Gusts throw it about, sometimes violently. Half a dozen smaller falls along the same cliff do not seem to come from a river at all but from springs that break out at the top.',
       ],
     },
     {
       title: 'Far from the sea',
       text: [
-        'Waves cut this cliff at the end of the last ice age, when the sea stood much higher. The sea has since drawn back several kilometers. [Skógafoss](skogafoss), farther east, drops off the same old coast.',
-        'The pool has a name of its own, Kerið, the Tub. Sea trout and sea char can be seen in it.',
+        'This was the coast. Waves cut the cliff at the end of the last ice age, when the sea stood much higher against the land. Since then the sea has drawn back some 5 km, and a plain has grown in front of the cliff. [Skógafoss](skogafoss), farther east, drops off the same old shore.',
+        'The pool has a name of its own, Kerið, the Tub. Sea trout and sea char can be seen in it. They have come up from the sea to the exact place where the sea used to be.',
       ],
     },
     {
       title: 'The hidden neighbor',
       text: [
-        'A few minutes’ walk away is Gljúfrabúi, a 40 m fall in a cleft behind a rock called Franskanef. The geopark records that people held the rock and the cliffs around it to be homes of the huldufólk, the hidden people.',
+        'A few minutes’ walk away is Gljúfrabúi, the one who lives in the gorge. It falls 40 m into a cleft behind a rock called Franskanef, and to see more than the top of it you take off your shoes and wade in between the walls. Its river is another kind, smaller and fed by springs in a marsh on the heath. The geopark records that people held the rock and the cliffs around it to be homes of the huldufólk, the hidden people. A little cave there is called Ömpuhellir, after a woman who lived in it as a hermit. The farm on the land, Hamragarðar, is empty now.',
       ],
     },
     {
       title: 'Falling rock',
       text: [
-        'Cliffs like this shed stone. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. In May 2023, after rock had come down again, the council approved repairs to the paths.',
+        'A cliff that is hollow at the bottom sheds stone at the top. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. In spring 2023 it happened again, and the council approved repairs. In winter the spray freezes on the roof of the hollow, and in a thaw the ice comes down in slabs, so the round is often closed. Since July 2017 the parking costs money, which is meant for paths and toilets.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Seljalandsfoss](scene:Seljalandsfoss) is an interpretation. The sheet stands clear of the rock and low sun reaches into the hollow behind it.',
+        '[Seljalandsfoss](scene:Seljalandsfoss) keeps the two things that matter: the sheet stands clear of the rock, and low sun reaches into the hollow behind it. The path and the people are left out. For the view from inside there is [Under the Overhang](scene:Under the Overhang). Raise [Gust](control:gust) to see why nobody stays dry.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How far a wind carries it',
+      formula: 'drop-speed',
+      text: [
+        'A drop of 3 mm falls at about 8 m/s once the air has caught it, so 60 m take it about 8 seconds. In a wind of 10 m/s it goes sideways at nearly the same speed as the air. That makes some 70 m, more than the fall is high. The core of the stream, where the water is still in lumps, takes 3.5 seconds and hardly moves over.',
       ],
     },
   ],
@@ -259,33 +281,52 @@ const gullfoss: Fall = {
     {
       title: 'Two steps into a crack',
       text: [
-        'The Hvítá, the White River, brings meltwater from the Langjökull and Hofsjökull ice caps. At Gullfoss it goes down one step of about 11 m and another of about 20, and disappears into a canyon 70 m deep.',
-        'Hard lava makes the lips. Between the lavas lie beds of sediment nearly 10 m thick, and those give way first.',
+        'You walk toward Gullfoss and the river disappears. The Hvítá, the White River, comes down from the Langjökull and Hofsjökull ice caps over a flat moor, goes down one step of about 11 m and another of about 20 at an angle to the first, and is gone, into a canyon 100 m wide from rim to rim.',
+        'The lips are lava. Between the lavas lie beds of old river sediment, and the top one, 8 m of gravel turned to stone, has loose pockets that the water simply washes out. Then the lava above has nothing under it. The environment agency blames those pockets for most of the speed at which the fall eats its own feet.',
       ],
     },
     {
       title: 'Who cut the canyon?',
       text: [
-        'The river has probably run in this area for about 10,000 years, moving west until it cut the present canyon. How much it cut by itself, and how much was done by glacier floods, is still argued over.',
+        'For a long time there were two answers. One said that the river had done it, at an even pace, since the ice left. The other said that a flood had done it. Behind the melting ice sheet a lake was dammed up in the highland at Kjölur, 25 to 30 km³ of it by the first estimate, and when the ice let go, it ran out here. In 1993 Haukur Tómasson worked out that it had filled and emptied about once in ten years for a century or two, and that the largest floods had 200,000 to 300,000 m³/s. The canyon looks right for it. It is a box, too large for the river in it.',
+        'Greta Wells and her colleagues went over the whole way of the water again and in 2022 published a map of what it had left: scoured rock, fields of boulders, canyons where nothing runs today. They count four routes and perhaps two lakes. What is missing is dates. The environment agency thought the even pace more likely, and its management plan of 2016 says that river and floods did it together.',
       ],
     },
     {
       title: 'Sigríður of Brattholt',
       text: [
-        'In 1907 an Englishman asked to buy the falls. The farmer at Brattholt, Tómas, refused, but he later leased them. His daughter Sigríður Tómasdóttir, who had guided visitors here and helped make the first path down, fought the lease in court. The judgment went against the family. Her lawyer, Sveinn Björnsson, later the first president of Iceland, recalled that she had threatened to throw herself into the falls if work began.',
-        'In the end the rent stopped being paid and the lease lapsed. No dam was built. The state bought the falls in 1945 and made them a nature reserve in 1979. Her memorial stands beside them.',
+        'Early in 1907 an Englishman offered 50,000 krónur for the falls. That was fifty times what the farm at Brattholt was insured for. “I will not sell my friend,” said the farmer, Tómas Tómasson. But later he leased them, and men who stood for foreign companies got hold of the lease.',
+        'His daughter Sigríður Tómasdóttir was 36. She had never been to school, read a great deal, drew flowers, and had built the first path to the falls with her sisters. She set out to have the lease declared void. For years she went to Reykjavík and back on her own case, over mountain roads and through rivers, in every season. She lost. Her lawyer, Sveinn Björnsson, later the first president of Iceland, wrote that she then threatened to throw herself into the falls on the day the digging began, and to see if they thought that would bring them luck.',
+        'No digging began. The investors lost interest, in 1928 the rent stopped coming, and the lease was void after all. The state bought the falls in 1945. In 1979 they became a nature reserve, partly on land that Einar Guðmundsson, who had grown up at Brattholt as a foster child, gave for nothing. Her memorial stands beside them.',
       ],
     },
     {
       title: 'Why golden?',
       text: [
-        'The name may come from the way the water can gleam like gold, or from the [bow](spray-bow) that often stands over it. Nobody is sure.',
+        'The name may come from the way the water can gleam like gold, or from the [bow](spray-bow) that often stands over it. Nobody is sure. The summer river is milky with rock flour, 130 m³/s of it against 109 in the mean of the year. The largest floods on record had about 2,000.',
+        'The spray is good to plants. Berry heath, moss and scrub grow where it falls. It is less good to people. In frost it glazes the lower path, and then the path is shut.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Gullfoss](scene:Gullfoss) is an interpretation. Lines of white water run slantwise across a shelf before the drop. The simulator has one main fall, so the two steps are only suggested.',
+        '[Gullfoss](scene:Gullfoss) keeps the slant. Lines of white water run diagonally across a shelf before the drop, and the river above is part of the picture. The simulator has one main fall, so the second step and the canyon are only suggested. [River silt](control:riverSilt) sets how milky the water is.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A flood in numbers',
+      formula: 'discharge',
+      text: [
+        '300,000 m³/s would empty a lake of 25 km³ in 83,000 seconds, a little less than a day. That is 2,750 times the river of today. The Hvítá at its mean of 109 m³/s needs more than seven years for the same water.',
+      ],
+    },
+    {
+      title: 'What was not built',
+      formula: 'power',
+      text: [
+        '1,000 × 9.81 × 109 m³/s × 32 m = 34 MW, before any losses, and only if the whole river goes through the pipes. That is about ten large wind turbines of today.',
       ],
     },
   ],
@@ -299,6 +340,8 @@ const gullfoss: Fall = {
     { title: 'Af hverju heitir Gullfoss þessu nafni ef það er ekkert gull í honum?', publisher: 'University of Iceland Science Web (Vísindavefurinn)', url: 'https://www.visindavefur.is/svar.php?id=6268' },
     { title: 'Culture and history (Gullfoss)', publisher: 'Environment Agency of Iceland', url: 'https://umhverfisstofnun.is/english/visiting-iceland/protected-areas/south/gullfoss/culture-and-history/' },
     { title: 'Gullfoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/gullfoss' },
+    { title: 'Geomorphology of jökulhlaups along the Hvítá river, SW-Iceland (Wells et al., Jökull 72, 2022)', publisher: 'Iceland Glaciological Society', url: 'https://jokull.jorfi.is/wp-content/uploads/2023/02/jokull2022.72.035.pdf' },
+    { title: 'Reconstruction of Early Holocene jökulhlaups along the Hvítá River and Gullfoss waterfall (EGU 2020)', publisher: 'University of Texas, University of Iceland and University of Edinburgh', url: 'https://meetingorganizer.copernicus.org/EGU2020/EGU2020-1065.html' },
   ],
 }
 
@@ -320,26 +363,51 @@ const plitvice: Fall = {
     {
       title: 'Steps of lakes',
       text: [
-        'Sixteen larger lakes and many small ones step down from 636 m to 503 m above the sea. Each spills into the next. The Great Waterfall comes from a separate stream, the Plitvica, and drops to the start of the Korana. It is the highest in Croatia. In hard winters the lakes and falls [freeze](freezing).',
+        'Most waterfalls are cutting their river down. These are building it up. Sixteen larger lakes and many small ones step down from 636 m to 503 m above the sea, and each is held by a dam of soft stone that the overflow keeps making higher. The upper lakes lie in broad basins of dolomite, the lower ones in a narrow limestone canyon.',
+        'The Great Waterfall, Veliki slap, does not belong to the chain. It comes from a separate stream, the Plitvica, over the canyon wall at the end. Encyclopedias give it 78 m. The park measures 62 m to the first pool and 87 to the start of the Korana. It is the highest in Croatia, on two thirds of a cubic meter a second.',
       ],
     },
     {
       title: 'Dams that grow',
       text: [
-        'The water is loaded with dissolved limestone. Where it splashes over an edge it lets some go, and moss, algae and bacteria hold the new stone in place. This is [travertine](travertine), and here it grows by around a centimeter a year. The barriers now growing are about 6,000 to 7,000 years old. Floods also break them. A study in 2021 found signs that at two of the lakes they have lately been wearing down.',
+        'The water has been through limestone and is loaded with it. Where it splashes over an edge it loses carbon dioxide, and some of the stone has to come out. Moss, algae and bacteria do the rest. Freshwater moss lives on the bicarbonate in the water, and when it takes the carbon for itself, crystals of calcite are left on its stem. The moss turns to stone at the bottom while it goes on growing at the top. A survey in 2016 to 2019 counted 44 kinds of moss on the dams and cascades. Palustriella commutata is the commonest. This is [travertine](travertine), or tufa.',
+        'The park gives the dams about 13.5 mm a year. Mud settles in the lakes 17 times more slowly, so the lakes get deeper. The dams growing today began 6,000 to 7,000 years ago. Older ones stand dry above the water, up to 300,000 years old, from earlier warm times between the ice ages.',
       ],
     },
     {
-      title: 'A legend and a park',
+      title: 'The drowned waterfall',
       text: [
-        'In a legend the park retells, a Black Queen answered prayers for rain and filled the lakes.',
-        'Plitvice became Croatia’s first national park in 1949 and joined the World Heritage List in 1979.',
+        'Four hundred years ago Kozjak, the largest lake, was two lakes with a dam and a 40 m waterfall between them. The dam at the outlet grew faster. The water rose behind it, crept up the fall and closed over it. It is still there. On a clear day you can look down on it from the electric boat.',
+        'The other way takes one bad month. In March and April 2018 two high waters came two weeks apart, and on 9 April a piece of the dam at Milino Lake broke off and much of the lake ran out. A study in 2021 went through decades of gauges and found the balance turning. The flow has grown since 2001, the floods with it, and at Kozjak the crest now loses more than it gains.',
+      ],
+    },
+    {
+      title: 'A queen, a sawmill, a war',
+      text: [
+        'In a legend that the park retells, the land had dried up, the people prayed for days, and the Black Queen sent rain until the lakes were full. Prošćansko, the first of them, is said to have its name from prositi, to beg.',
+        'In 1890 a merchant from Senj built a sawmill at the upper lakes and moved the water around to suit it. Six years later a professor bought the place, pulled the sheds down and opened an inn. By then there was a society in Zagreb, founded in 1893, to look after the lakes. Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979.',
+        'On Easter Sunday, 31 March 1991, Croatian police and police of the Serb Krajina fought here. A Croatian and a Serb policeman were killed, and the war had its first dead. From 1992 to 1997 the park was on the list of World Heritage in Danger, for its broken buildings and drains. The dams had gone on growing all the time.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Plitvice Lakes](scene:Plitvice Lakes) is an interpretation. Fine threads of water fall into a clear pool, and you can see pale terraces under the ripples. The chain of lakes is left out.',
+        '[Plitvice Lakes](scene:Plitvice Lakes) keeps the texture. Fine threads of water with gaps between them fall into a clear pool, and you can see pale terraces under the ripples. The chain of lakes is left out, and the dam does not grow while you watch. For ice, which comes here in hard winters, see [Freezing](freezing) and try [Air temperature](control:airTemp).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Forty meters in four centuries',
+      formula: 'travertine',
+      text: [
+        'If the outlet of Kozjak grew at today’s 5.6 mm a year, 400 years make 2.2 m. At the park’s mean of 13.5 mm they make 5.4 m. Neither covers a fall of 40 m. So either the dam grew much faster then, or the drowned fall kept most of its height under water because the lower lake was already deep. The park does not say which.',
+      ],
+    },
+    {
+      title: 'The whole staircase',
+      text: [
+        '636 − 503 = 133 m in sixteen steps, a mean of 8 m each. At 2.8 m³/s, the mean of Kozjak, all of them together have 1,000 × 9.81 × 2.8 × 133 = 3.7 MW. The Rhine Falls have twenty times as much and build nothing.',
       ],
     },
   ],
@@ -355,6 +423,9 @@ const plitvice: Fall = {
     { title: 'Hydrological System of the Plitvice Lakes: Trends and Changes in Water Levels, Inflows, and Losses (Radišić et al., 2021)', publisher: 'Hydrology (MDPI); University of Rijeka and Plitvice Lakes National Park authors', url: 'https://www.mdpi.com/2306-5338/8/4/174' },
     { title: 'Plitvice Lakes National Park (World Heritage open data)', publisher: 'UNESCO World Heritage Centre', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D98&limit=1' },
     { title: 'Plitvice Lakes National Park (World Heritage datasheet)', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/plitvice-lakes-national-park/' },
+    { title: 'The wonderful world of freshwater mosses', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/the-wonderful-world-of-freshwater-mosses/' },
+    { title: 'Povijest', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/prirodna-i-kulturna-bastina/kulturno-povijesna-bastina/povijest/' },
+    { title: 'Prosecutor v. Milan Martić, judgment of 12 June 2007', publisher: 'International Criminal Tribunal for the former Yugoslavia', url: 'https://www.icty.org/x/cases/martic/tjug/en/070612.pdf' },
   ],
 }
 
@@ -378,32 +449,57 @@ const rhine: Fall = {
     {
       title: 'A river across an old one',
       text: [
-        'In the ice ages the Rhine changed its bed more than once, and gravel filled the beds it left. The river now runs over hard limestone and meets one of those buried channels. It has washed the gravel out, and the edge of the limestone is the fall. The rocks standing in midstream are what is left of that edge. The fall itself is about 15,000 to 17,000 years old.',
+        'The Rhine has moved house several times. Until about 200,000 years ago it left Schaffhausen to the west. That valley filled with gravel from the Alps, and it turned south. That one filled too. After the last ice age it had to find its way once more, over a table of hard limestone, and at Neuhausen it ran into the side of its own buried bed. Gravel is easy. The river washed it out, and the limestone wall of the old channel has been standing in the open ever since, 23 m high, with the river going over it. That was about 15,000 to 17,000 years ago.',
+        'So this fall did not walk to its place like [Niagara](niagara). It was dug up. And the Rhine comes out of Lake Constance almost without stones, so it has little to grind with. The rock under the water is green with algae, which no river with a full load of gravel would allow.',
       ],
     },
     {
       title: 'Snow sets the pace',
       text: [
-        'The mean flow is 366 m³/s. February averages about 250 and June about 560, when the high snow melts. From 1959 to 2020 the gauge saw a peak of 1,173 in May 1999 and a daily low of 115 in February 1963. The whole pattern is drawn in [A year of water](diagram:year).',
+        'The mean flow is 366 m³/s. February averages about 250 and June about 560, when the high snow melts. From 1959 to 2020 the gauge saw a peak of 1,173 in May 1999 and a daily low of 115 in February 1963. Older books give 95 for the year 1921. The whole pattern is drawn in [A year of water](diagram:year).',
+        'Some years the snow does not come. In April 2025 there was about half the usual water, and the mossy rocks under the fall stood in the sun. Botanists wait for that. In November 2011 one of them walked out at low water and found Fissidens grandifrons, a moss of warm countries that had been looked for here in vain five years before.',
+      ],
+    },
+    {
+      title: 'Rocks in a coat',
+      text: [
+        'Two teeth of limestone stand in the middle, the last of the old wall. The big one has stairs, and boats go there. They are not as natural as they look. The small one was given a wall for protection at the end of the 19th century. In 1979 people began to fear that the big one was shaking in high water, and in the winter of 1984 a footbridge 130 m long was built out to it, the rock was laid dry, and it got a skin of sprayed concrete. In 2024 a geologist set a seismometer the size of a small pot on top of it to measure how it hums. There is no cause for worry, say the two cantons that own it. If the note ever changes, they will know that something inside has given way.',
       ],
     },
     {
       title: 'Work and argument',
       text: [
-        'The falls stopped every boat between Lake Constance and Basel, so goods went around by road. Salmon came up as far as the falls until power stations lower down shut them out. Mills and iron forges used the water from the Middle Ages on. In 1888 the first aluminum smelter in Europe started here on [power](hydropower) from the falls.',
-        'People have pushed back as well. A committee to protect the falls was formed in 1951. In May 2014 voters in Schaffhausen turned down a law that would have let more power plants onto the Rhine, 59 percent against. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
+        'The falls stopped every boat between Lake Constance and Basel. Goods went around by road, and the little castle of Wörth below the falls was the place where they changed from one to the other. Salmon came as far as the basin and were caught there, until power stations lower down shut them out. Young eels still get past, crawling up the wet rock at the side. Mills used the water from the 12th century, iron forges from 1404.',
+        'In 1887 the ironworks asked for up to 75 m³/s to make aluminum. The geologist Albert Heim gave a lecture against it, sums included. In 1888 Europe’s first aluminum smelter started all the same, on [power](hydropower) from the falls. A committee to protect them was formed in 1951, when the present power station was finished. In May 2014 voters in Schaffhausen turned down a law that would have let more plants onto the Rhine, 59 percent against. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
       ],
     },
     {
-      title: 'Painters',
+      title: 'People who looked',
       text: [
-        'The oldest known picture is a woodcut of 1544. Goethe spent 18 September 1797 here and watched the falls from several sides. J. M. W. Turner drew them in 1802.',
+        'The oldest report is from May 1416. Poggio Bracciolini, a papal secretary on the way to the baths at Baden, had to get off his boat and walk around. He heard a sound that “seemed to express the indignation of the river at being thus impeded”, and it carried half a mile. The oldest picture is a woodcut of 1544.',
+        'Goethe set out at half past six in the morning on 18 September 1797, in fog, and took notes like a physicist: which parts look green, which purple, how a rainbow stands still in foam that tries to tear it apart. He went back at ten, and in the afternoon. J. M. W. Turner drew the falls in 1802. In April 1857, when the railway over them was opened, they were lit up with fireworks. These days the fireworks are on 31 July.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Rhine Falls](scene:Rhine Falls) is an interpretation. The current parts around a narrow stack of rock and joins again below.',
+        '[Rhine Falls](scene:Rhine Falls) keeps the rock in the middle. The current parts around a narrow stack and the two plumes meet again below. The width, the castle and the boats are left out. For June raise [Flow](control:flow), for February lower it, and let [River grade](control:riverGrade) make the rapids above the lip faster.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Thin water',
+      formula: 'critical-depth',
+      text: [
+        'At 366 m³/s each meter of the 150 m edge gets 2.4 m³/s. Over a level sill that makes a sheet some 0.6 m deep at the edge, moving at 4 m/s. In June it is 0.8 m. The falls look mighty because they are broad and broken, and [white water](white-water) looks deeper than it is.',
+      ],
+    },
+    {
+      title: 'What was asked for in 1887',
+      formula: 'power',
+      text: [
+        '75 m³/s over 23 m is 17 MW. In a normal June that would have been one part in seven of the river. On the lowest day of 1963, with 115 m³/s, it would have been two thirds. Heim came to much the same with the figures of his time: a quarter or a fifth at ordinary levels, half or more in a bad winter. He thought that the falls need 400 to look their best.',
       ],
     },
   ],
@@ -422,6 +518,12 @@ const rhine: Fall = {
     { title: 'Die Rückkehr des Lachses in der Schweiz – Potential und Perspektiven (expert report, 2016)', publisher: 'Fischwerk for the Bundesamt für Umwelt', url: 'https://www.bafu.admin.ch/dam/en/sd-web/pcdBvk2GtgKN/rueckkehr-lachs.pdf' },
     { title: 'Tagebücher 1797, September (3. Reise in die Schweiz)', publisher: 'J. W. von Goethe\'s diary, Zeno.org edition', url: 'http://www.zeno.org/Literatur/M/Goethe,+Johann+Wolfgang/Tageb%C3%BCcher/1797/September+(3.+Reise+in+die+Schweiz)' },
     { title: 'J.M.W. Turner, \'Schaffhausen: Looking across the Rhinefall to Laufen Castle\' 1802', publisher: 'Tate', url: 'https://www.tate.org.uk/art/research-publications/jmw-turner/joseph-mallord-william-turner-schaffhausen-looking-across-the-rhinefall-to-laufen-castle-r1148451' },
+    { title: 'So wird die Standfestigkeit des Rheinfallfelsens gemessen', publisher: 'SRF (Swiss public broadcaster), 28 July 2024', url: 'https://www.srf.ch/news/schweiz/beobachtung-mit-neuer-methode-so-wird-die-standfestigkeit-des-rheinfallfelsens-gemessen' },
+    { title: 'Swiss geotope no. 039: Rheinfall', publisher: 'swisstopo and the Swiss Academy of Sciences', url: 'https://data.geo.admin.ch/ch.swisstopo.geologie-geotope/PDF/geotope-CH_039.pdf' },
+    { title: 'Life of Poggio Bracciolini, chapter 2 (William Shepherd, with the letter of 1416)', publisher: 'Elfinspell', url: 'https://elfinspell.com/PoggioLifeCh2.html' },
+    { title: 'Fissidens grandifrons Brid. im Rheinfall bei Schaffhausen (Lüth, Meylania 48, 2012)', publisher: 'Bryolich, Swiss association of bryology and lichenology', url: 'http://www.bryolich.ch/pdfs/meylania/Meylania_48_7_8_Lueth.pdf' },
+    { title: 'Vortrag über die Rheinfallfrage, gehalten am 1. April 1887 (Albert Heim)', publisher: 'Badische Landesbibliothek Karlsruhe', url: 'https://digital.blb-karlsruhe.de/download/pdf/6821929.pdf' },
+    { title: 'Moos-Felsen statt tosende Wassermassen', publisher: 'Stuttgarter Nachrichten (dpa), 10 April 2025', url: 'https://www.stuttgarter-nachrichten.de/inhalt.rheinfall-bei-schaffhausen-moos-felsen-statt-tosende-wassermassen-zu-sehen.912c1f77-88ed-4213-93e1-f7efb44347d3.html' },
   ],
 }
 
