@@ -54,7 +54,8 @@ export async function checkLisp(page) {
     host.id = 'lisp-check'
     host.style.cssText = 'position:fixed;left:2px;top:2px;width:320px;height:560px;z-index:99'
     document.body.append(host)
-    const events = window.lispEvents = []
+    const events = []
+    window.lispEvents = events
     window.lispLeaks = 0
     let scene = { ...window.model.defaults }
     window.lispOpen = () => {
