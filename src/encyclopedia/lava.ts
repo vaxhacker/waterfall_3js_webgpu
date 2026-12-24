@@ -151,6 +151,12 @@ const lavaFalls: Entry = {
       ],
     },
     {
+      title: 'Would it coil like honey?',
+      text: [
+        'Honey lays itself on the toast in coils. In experiments with streams of silicone oil from holes 2 to 4 mm wide, a falling stream stopped coiling when its viscosity divided by its density was less than 0.665 × (g × H × Q²)^¼. For 1 m³/s of lava falling 20 m that limit is 0.665 × (9.81 × 20 × 1²)^¼ = 2.5 m²/s. Lava of 100 Pa·s has 100 / 2,600 = 0.04, more than sixty times too little. So a big lava fall should not coil. The rule was not tested on lava or on anything this size, and it takes no account of a skin.',
+      ],
+    },
+    {
       title: 'Heat lost on the way',
       formula: 'glow',
       text: [
@@ -171,6 +177,7 @@ const lavaFalls: Entry = {
     { title: 'Lava falls forming drapery', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/lava-falls-forming-drapery' },
     { title: 'A new model for Quaternary lava dams in Grand Canyon', publisher: 'Geosphere', url: 'https://doi.org/10.1130/GES01128.1' },
     { title: 'Tuweep', publisher: 'Grand Canyon National Park', url: 'https://www.nps.gov/grca/planyourvisit/tuweep.htm' },
+    { title: 'M. Habibi and others, Buckling of liquid columns (2010)', publisher: 'Physical Review Letters, copy at the University of Amsterdam', url: 'https://pure.uva.nl/ws/files/1005301/87621_332175.pdf' },
     { title: 'Extensional rheometry of mobile fluids, part II', publisher: 'arXiv', url: 'https://arxiv.org/abs/2302.12411' },
   ],
 }
