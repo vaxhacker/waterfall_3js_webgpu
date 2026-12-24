@@ -52,14 +52,18 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
   }
 }
 
-/** Triangles to search. `indices` is there for a mesh that shares its corners. */
+/** Triangles to search, where they stand. */
 export interface Support {
   vertices: GPUBuffer
-  indices?: GPUBuffer
+  /** For a mesh that shares its corners: the list, its first entry and the corner that zero stands for. */
+  indices?: { buffer: GPUBuffer; format: GPUIndexFormat; start?: number; base?: number }
   triangles: number
   /** The packed normals of tree-roots.ts. */
   rooted?: boolean
+  /** Three rows of four, for a rock that is moved, turned and scaled. */
+  place?: ArrayLike<number>
 }
+const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
 interface View { strands: GPUBuffer; cups: GPUBuffer; order: GPUBuffer; pick: GPUBindGroup; draw: [strands: GPUBindGroup, cups: GPUBindGroup] }
 
 /** Hanging moss, stalks and cups of one scene. */
@@ -95,7 +99,7 @@ export class MossStrands {
     })
   }
   /** Search the stone again when it is no longer the one of `key`. */
-  survey(cmd: GPUCommandEncoder, key: string, supports: readonly Support[], scene: GPUBindGroup) {
+  survey(cmd: GPUCommandEncoder, key: string, supports: () => readonly Support[], scene: GPUBindGroup) {
     if (key === this.surveyed) return
     this.surveyed = key
     for (const buffer of this.counts.splice(0)) buffer.destroy()
@@ -103,13 +107,15 @@ export class MossStrands {
     const pass = cmd.beginComputePass({ label: 'Moss survey' })
     pass.setPipeline(this.plan.step('mossSurvey'))
     pass.setBindGroup(0, scene)
-    for (const { vertices, indices, triangles, rooted } of supports) {
-      const count = this.device.createBuffer({ label: 'Moss survey', size: 16, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
-      new Uint32Array(count.getMappedRange()).set([triangles, +!!indices, +!!rooted, 0])
+    for (const { vertices, indices, triangles, rooted, place } of supports()) {
+      const count = this.device.createBuffer({ label: 'Moss survey', size: 80, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
+      const memory = count.getMappedRange(), corners = indices ? indices.format === 'uint32' ? 1 : 2 : 0
+      new Uint32Array(memory, 0, 5).set([triangles, corners, rooted ? 1 : place ? 2 : 0, indices?.start ?? 0, indices?.base ?? 0])
+      new Float32Array(memory, 32).set(place ?? still)
       count.unmap()
       this.counts.push(count)
       pass.setBindGroup(1, this.device.createBindGroup({ layout: this.plan.survey, entries:
-        [count, vertices, indices ?? this.unused, this.sites, this.tally].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) }))
+        [count, vertices, indices?.buffer ?? this.unused, this.sites, this.tally].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) }))
       pass.dispatchWorkgroups(Math.ceil(triangles / triangleGroup))
     }
     pass.end()

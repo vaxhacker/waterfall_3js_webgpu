@@ -1,6 +1,7 @@
 import { Matrix4, Vector3 } from 'three'
 import { rockBed, rockReach, type PlacedRock, type RockPose } from '../sim/placed-rocks'
 import { rockMesh, rockShapes } from '../sim/rock-shapes'
+import type { Support } from './moss-strands'
 import type { Terrain } from '../sim/terrain'
 
 // The gorge's own rock face, which repeats without a seam.
@@ -44,14 +45,17 @@ export class PlacedStones {
   private readonly length: number
   private readonly count: number
   private shapes: readonly number[] = []
+  private places = new Float32Array()
+  /** Changes with the rocks, so what grows on them is placed again. */
+  revision = 0
   constructor(private readonly device: GPUDevice) {
     const meshes = rockShapes.map(rockMesh)
     this.length = meshes[0]!.indices.length
     this.count = meshes[0]!.vertices.length / 8
     const make = (label: string, size: number, usage: number) =>
       device.createBuffer({ label, size, usage: usage | GPUBufferUsage.COPY_DST })
-    this.vertices = make('Placed rock shapes', meshes.length * this.count * 32, GPUBufferUsage.VERTEX)
-    this.indices = make('Placed rock faces', this.length * 2, GPUBufferUsage.INDEX)
+    this.vertices = make('Placed rock shapes', meshes.length * this.count * 32, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE)
+    this.indices = make('Placed rock faces', this.length * 2, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)
     this.instances = make('Placed rocks', 8 * 64, GPUBufferUsage.VERTEX)
     meshes.forEach(({ vertices }, i) => { device.queue.writeBuffer(this.vertices, i * this.count * 32, vertices) })
     device.queue.writeBuffer(this.indices, 0, meshes[0]!.indices)
@@ -61,7 +65,16 @@ export class PlacedStones {
   }
   place(shapes: readonly number[], instances: Float32Array<ArrayBuffer>) {
     this.shapes = shapes
+    this.places = instances
+    this.revision++
     if (shapes.length) this.device.queue.writeBuffer(this.instances, 0, instances)
+  }
+  /** Every rock as it stands, for what grows on it. */
+  get supports(): Support[] {
+    return this.shapes.map((shape, i) => ({
+      vertices: this.vertices, triangles: this.length / 3, place: this.places.subarray(16 * i, 16 * i + 12),
+      indices: { buffer: this.indices, format: 'uint16', base: shape * this.count },
+    }))
   }
   draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
     if (!this.shapes.length) return

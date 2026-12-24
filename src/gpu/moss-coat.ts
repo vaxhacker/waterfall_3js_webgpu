@@ -70,7 +70,7 @@ export class MossCoat {
   }
   /** Place what stands off the coat. `key` names the stone, `views` are the
    * camera's own buffers and then the mirror's, when it is drawn. */
-  stand(cmd: GPUCommandEncoder, plan: StrandPlan, drawing: GPUBindGroupLayout, key: string, supports: readonly Support[],
+  stand(cmd: GPUCommandEncoder, plan: StrandPlan, drawing: GPUBindGroupLayout, key: string, supports: () => readonly Support[],
     views: readonly GPUBuffer[], noise: GPUBindingResource, linear: GPUBindingResource) {
     this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
     if (this.scenes.length < views.length) this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [

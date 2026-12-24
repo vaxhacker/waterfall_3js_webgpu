@@ -13,7 +13,14 @@ struct Item {
   face:vec4f, // normal of the stone, seed
   make:vec4f, // what it is, kind of moss, width of a pixel there, how much of it shows
 }
-struct Survey { triangles:u32, indexed:u32, rooted:u32, spare:u32 }
+struct Survey {
+  triangles:u32,
+  corners:u32, // 0 in order, 1 by whole words, 2 by half words
+  sort:u32,    // bank, tree roots, or a rock of its own
+  start:u32,   // first of its corners in the list, and what they count from
+  base:u32, spare1:u32, spare2:u32, spare3:u32,
+  place:array<vec4f,3>, // rows of the matrix that stands a rock in the scene
+}
 @group(1) @binding(2) var<uniform> survey:Survey;
 @group(1) @binding(3) var<storage,read> stoneData:array<f32>;
 @group(1) @binding(4) var<storage,read> stoneIndex:array<u32>;
@@ -28,11 +35,15 @@ fn siteStart(what:u32)->u32{
   return select(select(0u,siteRoom[0],what>0u),siteRoom[0]+siteRoom[1],what>1u);
 }
 fn stoneCorner(triangle:u32,corner:u32)->u32{
-  let i=triangle*3u+corner;
-  if(survey.indexed!=0u){return stoneIndex[i]*8u;}
-  return i*8u;
+  let i=survey.start+triangle*3u+corner;
+  var at=i;
+  if(survey.corners==1u){at=stoneIndex[i];}
+  if(survey.corners==2u){at=(stoneIndex[i/2u]>>(16u*(i%2u)))&0xffffu;}
+  return (survey.base+at)*8u;
 }
-fn stonePoint(at:u32)->vec3f{return vec3f(stoneData[at],stoneData[at+1u],stoneData[at+2u]);}
+fn stonePoint(at:u32)->vec3f{
+  return vec4f(stoneData[at],stoneData[at+1u],stoneData[at+2u],1.)*mat3x4f(survey.place[0],survey.place[1],survey.place[2]);
+}
 
 @compute @workgroup_size(64) fn mossSurvey(@builtin(global_invocation_id) id:vec3u){
   let triangle=id.x;
@@ -44,18 +55,19 @@ fn stonePoint(at:u32)->vec3f{return vec3f(stoneData[at],stoneData[at+1u],stoneDa
   let c=stonePoint(stoneCorner(triangle,2u));
   let kind=stoneData[first+6u];
   var n=vec3f(stoneData[first+3u],stoneData[first+4u],stoneData[first+5u]);
-  if(survey.rooted!=0u){
+  if(survey.sort==1u){
     if((u32(kind)>>6u)==1u){return;}
     let code=u32(stoneData[first+7u]);
     n=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
-  }else{
+  }else if(survey.sort==0u){
     let whole=i32(kind+.5);
     if(whole!=0&&whole!=4&&whole!=6){return;}
   }
   let sheet=cross(b-a,c-a);
   let area=.5*length(sheet);
   if(area<1e-6){return;}
-  n=normalize(n);
+  let rows=survey.place;
+  n=normalize(vec3f(dot(cross(rows[1].xyz,rows[2].xyz),n),dot(cross(rows[2].xyz,rows[0].xyz),n),dot(cross(rows[0].xyz,rows[1].xyz),n)));
   let under=smoothstep(.1,-.35,n.y);
   let steep=smoothstep(.5,.1,abs(n.y));
   let flat=smoothstep(.15,.6,n.y);
