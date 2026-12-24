@@ -1279,7 +1279,7 @@ export class Lab {
       // PNG export uses the SDR output transform even on HDR displays.
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
-      this.renderer!.syncTerrain(settings, this.sim)
+      this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.isTour())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused

@@ -1,11 +1,11 @@
 [
   {
     "version": "1.6.0",
-    "title": "Palms, star ratings and a title for every tour",
+    "title": "Palms, star ratings and a trip to the Moon",
     "changes": [
       "FRONDZ grows palms by the falls. Start from one of nine looks, or shape the trunks, crowns, leaves and wind yourself.",
       "Explorer takes the place of the Simulation panel, with every setting in it.",
-      "Every tour opens with a title of its own. Write it in the Tour Editor, choose one of eight styles and press Show now to see it over the scene. LEGEND is no longer an app.",
+      "LEGEND is gone. No scene or tour puts its name over the picture by itself. If you want a title on a tour of your own, write it in the Tour Editor.",
       "Rate scenes with one to five stars in the library, and copy all your ratings as JSON.",
       "Eighteen new scenes in two new tours: The Night the Sun Went Missing, and Twelve Reels Home for the flight to the Moon.",
       "The Apps menu has ten folders that open in place, a steady preview and a look for every interface style.",

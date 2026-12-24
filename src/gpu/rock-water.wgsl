@@ -278,7 +278,8 @@ struct Splash {
 @fragment fn rockSplashFS(v:Splash)->ZonePixel {return splashPixel(v);}
 // The same with the mist that hangs in front of it, from mist.wgsl.
 @fragment fn mistRockSplashFS(v:Splash)->ZonePixel {return mistOver(splashPixel(v),v.pos,v.world.y);}
-fn splashPixel(v:Splash)->ZonePixel {
+fn splashPixel(v:Splash)->ZonePixel {return zonePixel(splashLook(v),Z_SPRAY);}
+fn splashLook(v:Splash)->vec4f {
   let d=dot(v.at,v.at);
   if(d>=1.){discard;}
   var alpha=v.alpha;
@@ -300,7 +301,7 @@ fn splashPixel(v:Splash)->ZonePixel {
     tone=1.12;
   }
   if(alpha<.004){discard;}
-  return zonePixel(vec4f(atmospheric(v.world,breaking(shadow(v.world))*tone),alpha),Z_SPRAY);
+  return vec4f(atmospheric(v.world,breaking(shadow(v.world))*tone),alpha);
 }
 
 // What runs off a rock falls on as a loose sheet, to the next rock or the pool.
