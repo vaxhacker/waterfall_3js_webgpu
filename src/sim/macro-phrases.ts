@@ -430,4 +430,10 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   slab: [36, ['Rough slab', 'let the veins sink back into the stone'], ['Polished slab', 'bring up the veins and the moon in them']],
   yarn: [36, ['Plain wool', 'let the minerals fade out of the rock'], ['Loud stripes', 'soak the rock in iron and manganese']],
   thread: [38, ['One strand', 'let the stream thin out to a single strand'], ['Thick as rope', 'pull until the stream comes down as thick as a rope']],
+  steep: [37, ['Weak tea', 'thin the brown until the bottom shows'], ['Black coffee', 'stain the pool until nothing shows']],
+  creamer: [35, ['A drop of milk', 'open holes in the cream until the coffee shows'], ['Extra cream', 'close the cream over the cup']],
+  flavor: [36, ['Blueberry', 'turn the cream past pink to blue'], ['Mint', 'turn the cream past green to mint']],
+  cup: [36, ['Left hand', 'slide the middle of the whirl to the left'], ['Right hand', 'slide the middle of the whirl to the right']],
+  roast: [35, ['Light roast', 'let more light into the cup'], ['Dark roast', 'let the cup go dark around the cream']],
+  plug: [37, ['Level cup', 'fill the hole in the middle'], ['Down the drain', 'pull the middle down and let it swallow']],
 }

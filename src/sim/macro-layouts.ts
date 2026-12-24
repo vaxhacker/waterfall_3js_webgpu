@@ -2233,12 +2233,12 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['rapids', 'river', 'spillway', 'moon', 'cobalt', 'stars', 'slab', 'focus'],
     'surge', { rapids: 'surge', river: 'hall', spillway: 'bubbles' },
   ),
-  'Nine Minutes of Sun': cast(
-    ['sun', 'spillway', 'gaps', 'falltime', 'wave', 'stone', 'dusk', 'glow'],
-    'breath', { sun: 'hall', spillway: 'surge', wave: 'bubbles' },
-  ),
   'Please Do Not Pull the Thread': cast(
     ['yarn', 'thread', 'wave', 'longlight', 'falltime', 'dusk', 'horizon', 'film'],
     'breath', { yarn: 'pluck', thread: 'surge', wave: 'hall', dusk: 'birds' },
+  ),
+  'Cream, No Sugar': cast(
+    ['whirl', 'steep', 'creamer', 'cup', 'flavor', 'plug', 'roast', 'amber'],
+    'duet', { whirl: 'surge', steep: 'hall', creamer: 'bubbles' },
   ),
 }

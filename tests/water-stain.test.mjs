@@ -28,8 +28,12 @@ const saved = (settings, index) => {
 const site = 'https://example.org/'
 const tea = { stainTannin: .7 }, clay = { stainSilt: .8, stainClay: .5 }
 
-test('water keeps its color in every scene', () => {
+// Scenes that were made with the stain. Every other one keeps the color it had.
+const steeped = new Set(['Cream, No Sugar'])
+
+test('water keeps its color in every other scene', () => {
   m.presets.forEach((p, i) => {
+    if (steeped.has(p.name)) return
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], waterStain.defaults[key], p.name + ' ' + key)
     assert.deepEqual(liquidTint(s, s.liquid), liquids[s.liquid].tint, p.name)

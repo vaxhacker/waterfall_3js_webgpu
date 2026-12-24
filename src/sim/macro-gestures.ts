@@ -454,6 +454,12 @@ export const gestures = {
   yarn: ['Dye the wool', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08]],
   // The rock of the lake cliff is built for the width and the throw of its falls, so this leaves both alone.
   thread: ['Pull the thread', ['flow', 7.7, 0.9], ['fallWaist', 0.62, 0.96], ['fallFlare', 0.74, 1.08], ['fallThickness', 0.071, 1.18]],
+  steep: ['Let it steep', ['stainTannin', 0.52, 0.94], ['stainStreaks', 0.44, 1.08]],
+  creamer: ['Pour more cream', ['foamFilm', -0.46, 0.94], ['foamLace', -0.84, 1.18]],
+  cup: ['Slide the cup', ['whirlX', 0.78, 0.94], ['whirlZ', -0.64, 1.18]],
+  flavor: ['Change the flavor', ['zonePoolShift', 100, 0.96], ['zonePoolSaturation', 30, 1.18]],
+  plug: ['Pull the plug', ['whirlDepth', 1.6, 1.08], ['foamCurl', 0.62, 1.18]],
+  roast: ['Change the roast', ['zonePoolBrightness', -0.9, 0.96], ['sunlight', -0.5, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
