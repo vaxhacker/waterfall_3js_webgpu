@@ -352,7 +352,7 @@ class Writer {
   private readonly said = new Map<Values, Map<string, string>>()
   private readonly marks: Map<Values, string>
   private name = ''
-  constructor(private readonly shared: Map<string, Values>, private readonly locals: Scope) {
+  constructor(private readonly locals: Scope, private readonly shared = new Map<string, Values>()) {
     this.marks = new Map([...shared].map(([mark, values]) => [values, mark]))
   }
   defun(name: string, made: Lambda) {
@@ -499,7 +499,7 @@ export class Lisp {
    * ones, everything is written once more with them. */
   private write<T>(work: (writer: Writer) => T): T {
     const { size } = this.shared
-    const written = work(new Writer(this.shared, this.locals))
+    const written = work(new Writer(this.locals, this.shared))
     return this.shared.size === size ? written : this.write(work)
   }
   private readonly spend: Spend = (count) => {
@@ -533,7 +533,7 @@ export class Lisp {
     if (theirs ? words.includes(name) && !later.includes(name) : this.has(name)) throw Error(`${name} already means something. Pick another name.`)
     const made = this.lambda(params, body, scope)
     // It is saved as text, so it has to fit.
-    this.write((writer) => writer.defun(name, made))
+    new Writer(this.locals).defun(name, made)
     this.functions.set(name, made)
   }
   /** Why a name means nothing here. It may have gone with its scene. */

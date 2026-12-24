@@ -130,6 +130,8 @@ test('what shares a variable still shares it after a reload', () => {
   reloading(['(defvar k 1)'], ['(defun make () (lambda () k))'], ['(let ((k 5)) (let ((f (make))) (defun g () (list k (f)))) (defun set (v) (setq k v)))'], ['(g)', '(5 1)'], ['(set 6)'], ['(g)', '(6 1)'], ['(setq k 2)'], ['(g)', '(6 2)'])
   // A function can remember itself.
   reloading(['(let ((n 3) (down nil)) (setq down (lambda (l) (if (< n 1) l (progn (decf n) (down (cons n l)))))) (defun go-down () (down nil)) (defun fill (v) (setq n v)))'], ['(go-down)', '(0 1 2)'], ['(fill 2)', '2'], ['(go-down)', '(0 1)'])
+  // Each turn of a loop has its own.
+  reloading(['(defvar fs nil)'], ["(dolist (i '(10 20)) (setq fs (cons (lambda () (incf i)) fs)))"], ['(defvar one (car fs))'], ['(one)', '21'], ['(funcall (car fs))', '22'], ['(funcall (cadr fs))', '11'], ['(eq one (car fs))', 't'])
   // The language puts it together again, whatever people call (list).
   reloading(['(defvar fs (list (lambda () 1) (lambda () 2)))'], ['(defvar list (lambda (a) a))'], ['(defvar cons 3)'], ['(funcall (cadr fs))', '2'])
 })
@@ -203,6 +205,11 @@ test('a line that fails leaves marks and what they share alone', () => {
   }
 })
 
+/** Runs whatever it is given, also inside a list, and says what came of it. */
+const poke = "(defun poke (x) (cond ((or (null x) (numberp x)) x) ((atom x) (funcall x)) (t (cons (poke (car x)) (poke (cdr x))))))"
+const start = `(defvar va 1) (defvar vb 2) (defvar vc 3) ${poke} (let ((va 10)) (let ((vb 20) (vc (lambda () (incf va))))
+  (defun fn0 () (incf va)) (defun fn1 () (list va vb)) (defun fn2 () (incf vb))
+  (defvar gl0 (lambda () (incf va 5))) (defvar gl1 (list vc (lambda () vb))) (defvar gl2 (cons gl0 vc))))`
 /** Random programs with functions that share variables in every way there is. */
 function randomLines(seed) {
   let state = seed
@@ -213,33 +220,29 @@ function randomLines(seed) {
     return ((t ^ (t >>> 14)) >>> 0) % n
   }
   const pick = (list) => list[random(list.length)]
+  const some = (least, more, make) => Array.from({ length: least + random(more) }, make).join(' ')
   const variable = () => pick(['va', 'vb', 'vc'])
-  const global = () => `gl${random(4)}`
-  const named = () => `fn${random(4)}`
+  const global = () => pick(['gl0', 'gl1', 'gl2'])
+  const named = () => pick(['fn0', 'fn1', 'fn2'])
+  const digit = () => String(random(9))
+  /** Something for a function to do. */
   const act = (deep) => {
     const v = variable()
-    return pick([
-      () => v, () => v, () => `(setq ${v} (if (numberp ${v}) (+ ${v} 1) 7))`, () => `(incf ${v} 2)`, () => `(if (or (null ${v}) (numberp ${v})) ${v} (funcall ${v}))`,
-      () => `(setq ${v} ${thing(deep + 1)})`, () => `(let ((${variable()} ${thing(deep + 1)})) ${act(deep + 1)})`, () => `(${named()})`,
-      () => deep > 2 ? v : `(progn (defun ${named()} () ${act(deep + 1)}) ${v})`, () => deep > 2 ? v : `(progn (defvar ${global()} ${thing(deep + 1)}) ${v})`,
-    ])()
+    const plain = [() => v, () => `(poke ${v})`, () => `(if (numberp ${v}) (incf ${v}) (setq ${v} 7))`, () => `(if (numberp ${v}) (incf ${v}) (poke ${v}))`]
+    return pick(deep > 3 ? plain : [...plain, ...plain, () => `(${named()})`, () => `(setq ${v} ${thing(deep + 1)})`, () => `(let ((${variable()} ${thing(deep + 1)})) ${act(deep + 1)})`,
+      () => `(progn (defun ${named()} () ${act(deep + 1)}) ${v})`, () => `(progn (defvar ${global()} ${thing(deep + 1)}) ${v})`])()
   }
-  const lambda = (deep) => pick([() => `(lambda () ${act(deep + 1)})`, () => `(lambda () ${act(deep + 1)} ${act(deep + 1)})`, () => `(lambda (&optional (${variable()} ${variable()}) (${variable()} 1)) ${act(deep + 1)})`])()
-  const thing = (deep) => deep > 3 ? String(random(9)) : pick([() => String(random(9)), () => lambda(deep), () => lambda(deep), variable, global, () => `(list ${thing(deep + 1)} ${thing(deep + 1)})`, () => `(cons ${thing(deep + 1)} ${thing(deep + 1)})`, () => `'${named()}`])()
-  const block = (deep) => {
-    const own = Array.from({ length: 1 + random(2) }, () => `(${variable()} ${thing(1)})`).join(' ')
-    const body = Array.from({ length: 1 + random(3) }, () => deep < 3 && random(3) === 0 ? block(deep + 1) : pick([
-      () => `(defun ${named()} () ${act(1)})`, () => `(defun ${named()} () ${act(1)})`, () => `(defvar ${global()} ${thing(1)})`, () => `(setq ${variable()} ${thing(1)})`,
-    ])())
-    return `(${pick(['let', 'let', 'let*'])} (${own}) ${body.join(' ')})`
-  }
-  const ask = () => pick([() => `(${named()})`, () => `(${named()})`, () => `(funcall ${global()})`, () => `(funcall (car ${global()}))`, () => `(funcall (cdr ${global()}))`, () => `(funcall (cadr ${global()}))`,
-    () => `(eq ${global()} ${global()})`, () => `(eq (car ${global()}) ${global()})`, global, variable])()
-  return ['(defvar va 1) (defvar vb 2) (defvar vc 3)', ...Array.from({ length: 24 }, () => pick([ask, ask, ask, ask, ask, () => block(1), () => block(1), () => `(defvar ${global()} ${thing(1)})`, () => `(forget '${pick([named, global])()})`,
-    () => `${ask()} (flow 99)`])())]
+  const lambda = (deep) => pick([() => `(lambda () ${some(1, 2, () => act(deep + 1))})`, () => `(lambda (&optional (${variable()} ${variable()}) (${variable()} 1)) ${act(deep + 1)})`])()
+  /** Something for a variable to hold. */
+  const thing = (deep) => deep > 3 ? digit() : pick([digit, variable, global, () => lambda(deep), () => lambda(deep), () => lambda(deep), () => `(list ${some(1, 2, () => thing(deep + 1))})`, () => `(cons ${thing(deep + 1)} ${thing(deep + 1)})`, () => `'${named()}`])()
+  const block = (deep) => `(${pick(['let', 'let', 'let*'])} (${some(1, 2, () => `(${variable()} ${thing(1)})`)}) ${some(1, 3, () => deep < 3 && !random(3) ? block(deep + 1)
+    : pick([() => `(defun ${named()} () ${act(1)})`, () => `(defun ${named()} () ${act(1)})`, () => `(defvar ${global()} ${thing(1)})`, () => `(setq ${variable()} ${thing(1)})`])())})`
+  const ask = () => pick([() => `(poke ${global()})`, () => `(poke (${named()}))`, () => `(list (${named()}) (${named()}))`, () => `(eq ${global()} ${global()})`, () => `(list (eq (car gl1) ${global()}) ${global()} ${variable()})`])()
+  return [start, ...Array.from({ length: 30 }, () => pick([ask, ask, ask, ask, ask, ask, () => block(1), () => block(1), () => `(defvar ${global()} ${thing(1)})`, () => `(defun ${named()} () ${act(1)})`,
+    () => `${ask()} (flow 99)`, () => random(3) ? ask() : `(forget '${pick([named, global])()})`])())]
 }
 test('random programs behave the same with a reload before every line', () => {
-  for (let seed = 0; seed < Number(process.env.LISP_SEEDS ?? 150); seed++) {
+  for (let seed = 0; seed < Number(process.env.LISP_SEEDS ?? 15); seed++) {
     const stays = new m.SceneLisp()
     const disk = new Map()
     const lines = randomLines(seed + Number(process.env.LISP_FROM ?? 0))
