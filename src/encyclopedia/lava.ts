@@ -11,14 +11,14 @@ const viscosity: Entry = {
       text: [
         'Honey has a viscosity of about 10 pascal-seconds, ten thousand times that of water. Peanut butter has 250 and Silly Putty 8,000. Pitch, which shatters under a hammer, has some 230 million and still flows. A funnel of it at the University of Queensland has let go of nine drops since 1930.',
         'Melted rock covers all of that and goes on in both directions. The runniest natural melts are near 0.1 and the stiffest near 100 trillion.',
-        'One eruption can show a good part of the range. In 2018 fissure 8 on Kīlauea poured out basalt at 64 Pa·s, about six times as thick as honey, and it ran to the sea. Fissure 17, a little to one side, brought up cooler magma that had sat in the ground for a long time, and it came out at nearly 11,000. It made half a percent of the lava and did not get far. Such numbers come [from samples and from films](studying-lava).',
+        'A single eruption can bring up very different lavas. In 2018 fissure 8 on Kīlauea poured out basalt at 64 Pa·s, about six times as thick as honey, and it ran to the sea. Fissure 17, a little to one side, brought up cooler magma that had sat in the ground for a long time, and it came out at anything up to nearly 11,000. It made half a percent of the lava and did not get far. Such numbers come [from samples and from films](studying-lava).',
       ],
     },
     {
       title: 'Chains of silica',
       text: [
         'Most of a melt is silicon and oxygen. Each silicon atom holds four oxygens. Where silica is plentiful these groups share their oxygens and link up into chains and nets, and the links have to give before anything can move.',
-        'Basalt is about half silica by weight. Rhyolite has up to 77 percent. Those extra points are worth a factor of ten billion.',
+        'Basalt is about half silica by weight. Rhyolite has up to 77 percent. Those extra points can be worth a factor of ten billion.',
       ],
     },
     {
@@ -31,8 +31,8 @@ const viscosity: Entry = {
     {
       title: 'Bubbles and crystals',
       text: [
-        'Real lava is a melt with things in it. In 2024 Brenna Halverson and Alan Whittington reheated pieces of the 2018 lava with most of the bubbles still inside. At 1,115 °C they measured 167 Pa·s. Ten degrees lower there were twice as many crystals and the viscosity was as high as 1,800.',
-        'The older way of testing, which works without bubbles, had given 14,000 at the warmer of the two. The bubbles had been keeping the lava runny, and by more than the usual models allow.',
+        'Real lava is a melt with things in it. In 2024 Brenna Halverson and Alan Whittington reheated pieces of the 2018 lava with most of the bubbles still inside. At 1,115 °C they measured 167 Pa·s. Ten degrees lower there were more than twice as many crystals and the viscosity was as high as 1,800.',
+        'The older way of testing, which works without bubbles, had given 14,000 at the warmer of the two. Part of the difference is the bubbles. They may keep lava runny by more than the usual models allow.',
       ],
     },
     {
@@ -78,6 +78,7 @@ const viscosity: Entry = {
   sources: [
     { title: 'Never stick your hand into a viscous material', publisher: 'In the Company of Volcanoes (Alison Graettinger and Janine Krippner)', url: 'https://inthecompanyofvolcanoes.blogspot.com/2017/02/never-to-stick-your-hand-into-viscous.html' },
     { title: 'Explainer: the pitch drop experiment', publisher: 'University of Queensland', url: 'https://news.uq.edu.au/2014-11-10-explainer-pitch-drop-experiment' },
+    { title: 'The pitch drop experiment', publisher: 'University of Queensland, School of Mathematics and Physics', url: 'https://smp.uq.edu.au/pitch-drop-experiment' },
     { title: 'Viscosity of magmatic liquids: a model', publisher: 'Earth and Planetary Science Letters (copy at the University of British Columbia)', url: 'https://www.eoas.ubc.ca/~krussell/VISCOSITY/grdViscosity_files/grdViscosityPaper.pdf' },
     { title: 'The 2018 eruption of Kīlauea: insights from liquid viscosity', publisher: 'Chemical Geology (copy at the National Science Foundation)', url: 'https://par.nsf.gov/servlets/purl/10240304' },
     { title: 'From flow to furnace: low viscosity of three-phase lavas measured at Kīlauea 2018 eruption conditions', publisher: 'Geology (copy at the National Science Foundation)', url: 'https://par.nsf.gov/servlets/purl/10621035' },
