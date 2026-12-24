@@ -166,9 +166,11 @@ test('sound switched on without any output starts when one appears', async () =>
   w.device.there = false
   await w.on()
   await w.check(3)
+  assert.ok(w.audio.lost)
   w.device.there = true
   await w.check(2)
   assert.equal(w.audio.state, 'running')
+  assert.ok(!w.audio.lost)
 })
 
 test('the engine runs at the rate of the device, but never above 48 kHz', async () => {

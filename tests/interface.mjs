@@ -200,6 +200,7 @@ const panel = bench(async (page, browser) => {
   await (await import('./tour-rebuild.mjs')).checkTourRebuild(page)
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   await (await import('./tour-timeline.mjs')).checkTimeline(page, browser, outputFiles[0].text)
+  await (await import('./tour-editing.mjs')).checkTourEditing(page)
   const button = (name) => inspector.getByRole('button', { name, exact: true })
   const find = inspector.getByLabel('Search settings', { exact: true })
   assert.equal(await button('Quick').getAttribute('aria-pressed'), 'true')
@@ -433,7 +434,9 @@ const moon = bench(async (page) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./lisp-device.mjs')).checkLisp(page)
-  await (await import('./event-viewer-device.mjs')).checkEventViewer(page)
+  const events = await import('./event-viewer-device.mjs')
+  await events.checkEventViewer(page)
+  await events.checkWindowSize(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
 })
 

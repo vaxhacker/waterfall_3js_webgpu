@@ -5,7 +5,7 @@ import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
-import { startOutput } from './audio-output'
+import { outputFailed, startOutput } from './audio-output'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
 import { prepareRooms } from './reverb-tail'
 import { watchPlayback } from './audio-lifecycle'
@@ -35,6 +35,10 @@ export class FallsAudio {
   get state(): AudioContextState | 'interrupted' | 'off' | 'starting' {
     if (this.starting) return 'starting'
     return this.enabled && this.studio ? this.studio.ctx.state : 'off'
+  }
+  /** Sound is on, but its output has failed. It is asked for again until it returns. */
+  get lost() {
+    return this.enabled && !!this.studio && outputFailed(this.studio.ctx)
   }
   readonly readVoice = (id: MonitoredVoice) => this.state === 'running' ? this.studio?.readVoice(id) : undefined
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {

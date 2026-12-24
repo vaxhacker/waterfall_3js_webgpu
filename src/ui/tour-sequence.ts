@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { sceneIndex, type TourPlayer } from '../sim/tours'
-import { atTime, hundredths, limit, trimHold, type Interval, type TourTiming } from '../sim/tour-timing'
+import { atTime, hundredths, limit, liveOffset, trimHold, type Interval, type TourTiming } from '../sim/tour-timing'
 import { foundation } from './foundation'
 import { emit } from './events'
 import { icon } from './icons'
@@ -82,7 +82,10 @@ export class TourSequence extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
-    if (this.hasUpdated) this.size.observe(this.frame)
+    if (!this.hasUpdated) return
+    this.size.observe(this.frame)
+    // Out of the page it lost its scroll. Bring the marker back into view.
+    this.requestUpdate('zoom')
   }
   override disconnectedCallback() {
     this.cancel()
@@ -142,7 +145,7 @@ export class TourSequence extends LitElement {
     const p = this.player
     const item = p && this.timing.intervals[p.position]
     if (p && item) {
-      const offset = limit(p.progress, 0, 1) * (item.end - item.start)
+      const offset = liveOffset(p, item)
       this.follow.style.left = percent((item.start + offset) / this.length)
       if (!this.inspecting) return this.display(item, offset, true)
     }
@@ -163,6 +166,9 @@ export class TourSequence extends LitElement {
     const anchor = limit(fraction * this.pixels - this.frame.scrollLeft, 0, this.width)
     this.zoom = limit(value, 1, 32)
     void this.updateComplete.then(() => { this.frame.scrollLeft = fraction * this.pixels - anchor })
+  }
+  private focusClip(index: number) {
+    this.frame.querySelectorAll<HTMLButtonElement>('.clip')[index]?.focus({ preventScroll: true })
   }
   private select(index: number, offset = 0) {
     emit<SelectCue>(this, 'edit-cue', { index, offset })
@@ -195,7 +201,7 @@ export class TourSequence extends LitElement {
       if (index === undefined) return
       const to = limit(index, 0, last)
       this.select(to)
-      this.frame.querySelectorAll<HTMLButtonElement>('.clip')[to]?.focus({ preventScroll: true })
+      this.focusClip(to)
     }
     e.preventDefault()
     e.stopPropagation()
@@ -206,7 +212,7 @@ export class TourSequence extends LitElement {
     e.preventDefault()
     const handle = e.currentTarget as HTMLElement
     if (action === 'seek') this.ruler.focus({ preventScroll: true })
-    else handle.parentElement?.focus({ preventScroll: true })
+    else handle.closest('button')?.focus({ preventScroll: true })
     target.setPointerCapture(e.pointerId)
     this.grab = { action, item, pointer: e.pointerId, x: e.clientX, scale: this.pixels / this.length,
       scroll: this.frame.scrollLeft, target, moved: false }
@@ -268,12 +274,22 @@ export class TourSequence extends LitElement {
     else if (!cancel && this.insertion !== undefined) {
       const from = g.item.index
       const to = this.insertion - Number(this.insertion > from)
-      if (to !== from) emit<MoveCue>(this, 'move-cue', { from, to })
+      if (to !== from) {
+        emit<MoveCue>(this, 'move-cue', { from, to })
+        this.focusClip(to)
+      }
     }
     this.insertion = undefined
     this.requestUpdate()
   }
   private cancel = () => this.end(undefined, true)
+  /** While a trim shortens the tour, keep the scroll range. The browser would
+   * otherwise pull the strip along under the pointer. */
+  private get room() {
+    const left = this.grab?.action === 'trim' ? this.frame.scrollLeft : 0
+    // Borders and scroll ranges are cut to whole pixels, so leave one to spare.
+    return left ? Math.max(0, Math.ceil(left + this.width - this.pixels) + 1) : 0
+  }
   private tickMarks() {
     const spacing = scale(this.pixels, this.length)
     return Array.from({length: Math.ceil(this.length / spacing)}, (_, i) => {
@@ -293,9 +309,9 @@ export class TourSequence extends LitElement {
     const span = `left:${x};width:${percent((end - start) / this.length)}`
     const continuous = w < 32 && duration * this.pixels / this.length > 42
     const thumbnail = !this.preview ? html`<scene-thumb .index=${sceneIndex(cue.scene)}></scene-thumb>` : nothing
-    const label = html`<b>${pad(index + 1)}${cue.wait ? html`<span> Ⅱ</span>` : nothing}</b>
+    const label = html`<span class="label"><b>${pad(index + 1)}${cue.wait ? html`<span> Ⅱ</span>` : nothing}</b>
       <span class="caption"><strong>${cue.scene}</strong>
-        <small>${seconds(cue.hold)}${cue.settings ? ' · Custom' : ''}</small></span>`
+        <small>${seconds(cue.hold)}${cue.settings ? ' · Custom' : ''}</small></span></span>`
     const shot = cue.shot
     const grip = (action: 'move' | 'trim') => html`<span class=${action === 'move' ? 'grip' : 'trim'} aria-hidden="true"
       data-tip=${action === 'move' ? 'Drag to reorder this scene and its exit' : 'Drag to change the hold'}
@@ -352,7 +368,7 @@ export class TourSequence extends LitElement {
       </div>
       <nav aria-label="Tour scenes" @keydown=${this.key} @pointermove=${this.drag}
         @pointerup=${this.end} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel}>
-        <div class="channel" style=${`width:${this.pixels}px;--tick:${scale(this.pixels, this.length) * this.pixels / this.length}px`}>
+        <div class="channel" style=${`width:${this.pixels}px;border-right-width:${this.room}px;--tick:${scale(this.pixels, this.length) * this.pixels / this.length}px`}>
           <div class="ruler" aria-hidden="true">${this.tickMarks()}</div>
           <input aria-label="Tour playhead" aria-keyshortcuts="Enter" type="range" min="0" max=${total} step="any"
             aria-description="Click to play. Drag to scrub. Escape cancels the drag. Arrows move by a tenth of a second. Enter plays."

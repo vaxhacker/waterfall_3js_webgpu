@@ -1,0 +1,33 @@
+/* Ridges across the corner. The triangle is what shows, the square is held. */
+:host {
+  position: relative;
+  display: block;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+}
+:host::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: repeating-linear-gradient(135deg, var(--grip-light, transparent) 0 1px, var(--grip-shade, currentColor) 1px 3px, transparent 3px 4px);
+}
+/* A finger needs more to hold. */
+@media (pointer: coarse) {
+  :host::after {
+    content: '';
+    position: absolute;
+    inset: -22px 0 0 -22px;
+  }
+}
+:host(:focus-visible) {
+  outline: none;
+  background: var(--grip-focus, var(--ui-hover));
+}
+@media (forced-colors: active) {
+  :host { --grip-shade: CanvasText !important; }
+  :host(:focus-visible) { outline: 2px solid Highlight; }
+}

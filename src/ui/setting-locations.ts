@@ -115,7 +115,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Pour nozzle": "pourLocked discharge pourHeight pourSpeed pourWidth pourSize pourSpread pourTilt pourHeading pourWobble pourJets pourSpin pourPulse pourRate pourX pourZ nozzle",
   "Fluid › Pressure & flight": "gasPressure jetTemp skinDepth escapeRate",
   "Fluid › Real falls": "realHeight realLight realFootLine",
-  "Fluid › Real falls › Falling water": "realAir realShade realCoarsen realGaps realClumps realClumpSize",
+  "Fluid › Real falls › Falling water": "realAir realShade realCoarsen realGaps realClumps realClumpSize realSurges surgeSize surgeRate",
   "Fluid › Real falls › Mist": "realPlume realVeil realPuffs realGlow",
   "Fluid › Ripples": "ripple rippleSize rippleRate rippleDecay rippleBands rippleSharp rippleDrift rippleSkew rippleEcho rippleTwist rippleFoam rippleGlint rippleScatter",
   "Fluid › Rock skipping": "autoSkip skipShape skipColor skipRadius skipEnglish spin skipPattern",

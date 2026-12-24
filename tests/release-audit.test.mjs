@@ -1678,6 +1678,18 @@ test('Turn on pressed twice while the sound starts leaves it on', async () => {
   assert.deepEqual([audio.enabled, audio.state], [true, 'running'])
 })
 
+test('with its output lost, sound can still be muted, and an instrument leaves it on', async () => {
+  const { shell, lab: { audio } } = controller()
+  const ctx = Object.assign(new EventTarget(), { state: 'suspended', currentTime: 0, resume: () => new Promise(() => {}) })
+  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {}, retire() {} }
+  Object.defineProperty(audio, 'lost', { get: () => audio.enabled })
+  audio.enabled = true
+  await shell.wakeVoice({ detail: 'PanFord' })
+  assert.equal(audio.enabled, true)
+  await shell.sound()
+  assert.equal(audio.enabled, false)
+})
+
 test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {
   const { shell, lab } = controller()
   const cleared = []
