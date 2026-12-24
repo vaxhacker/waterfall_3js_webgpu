@@ -1315,7 +1315,8 @@ export class Renderer {
     }
     const discharge = riverFlow(s)
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
-    const metal = clock.trailMetal(transit[1]!, film ? undefined : metalPace(camera.camera, s))
+    const fallPace = sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep)
+    const metal = clock.trailMetal(transit[1]!, fallPace[0]!, film ? undefined : metalPace(camera.camera, s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
@@ -1918,7 +1919,7 @@ export class Renderer {
         ...nappeUniforms(s),
         ...cityService,
         ...waterLightUniforms(s, orbit?.star),
-        ...metalUniforms(transit[1]!, metal),
+        ...metalUniforms(transit[1]!, fallPace[0]!, metal),
         macroAmount(s),
         s.macroStack / 2000,
         s.macroVignette,
@@ -1996,7 +1997,7 @@ export class Renderer {
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
-      real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
+      real.splice(8, 0, ...fallPace)
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
       uniformLength = values.length + phases.length + real.length
       u.set(values)

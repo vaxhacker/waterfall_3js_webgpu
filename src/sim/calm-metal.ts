@@ -22,13 +22,16 @@ export function metalPace(camera: PictureCamera, s: Settings) {
   return 1 - upright * Math.max(0, 1 - calm / passing)
 }
 
-/** How many flights the beads are behind the falling water, and what is
- * missing from its speed. The distance adds up, so a picture that changes its
- * shape changes only their speed and no bead jumps. */
-export interface MetalTrail { behind: number, held: number }
-export const freeMetal: MetalTrail = { behind: 0, held: 0 }
+/** How far the beads are behind the falling water, in flights and in seconds,
+ * and what is missing from its speed. The distance adds up, so a picture that
+ * changes its shape changes only their speed and no bead jumps. The seconds add
+ * up on their own, or a change of gravity would move all of them at once. */
+export interface MetalTrail { behind: number, late: number, held: number }
+export const freeMetal: MetalTrail = { behind: 0, late: 0, held: 0 }
 
-/** The flights of the beads and what is missing from the speed of the water,
- * for the shader. Subtracted here, where numbers are exact for years. The beads
- * have then never flown further than the water, and are as exact as it is. */
-export const metalUniforms = (cycles: number, { behind, held }: MetalTrail) => [cycles - behind, held, 0, 0]
+/** The flights of the beads, what is missing from the speed of the water, and
+ * the seconds of the beads, for the shader. The curtain that they hang in sways
+ * with them. Subtracted here, where numbers are exact for years. The beads have
+ * then never flown further than the water, and are as exact as it is. */
+export const metalUniforms = (cycles: number, seconds: number, { behind, late, held }: MetalTrail) =>
+  [cycles - behind, held, seconds - late, 0]

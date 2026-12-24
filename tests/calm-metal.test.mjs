@@ -71,7 +71,7 @@ test('standing and rising falls', () => {
 
 /** The beads' own flights over a list of pictures. */
 function drawn(clock, water, share) {
-  return m.metalUniforms(water, clock.trailMetal(water, share))[0]
+  return m.metalUniforms(water, 0, clock.trailMetal(water, 0, share))[0]
 }
 
 test('no bead jumps when the picture changes its shape', () => {
@@ -87,6 +87,24 @@ test('no bead jumps when the picture changes its shape', () => {
     before = now
   }
   near(water - before, 200 * step * .59)
+})
+
+test('the curtain sways with its beads, also when a flight takes longer', () => {
+  const clock = new m.OpticalClock()
+  let water = 700, seconds = 800
+  const both = (share) => { const [beads, , sway] = m.metalUniforms(water, seconds, clock.trailMetal(water, seconds, share)); return { beads, sway } }
+  let last = both(.41)
+  assert.deepEqual(last, { beads: water, sway: seconds })
+  for (let i = 0; i < 600; i++) {
+    // Less gravity makes the flight longer. Neither the beads nor the sway jump.
+    const flight = i < 300 ? 1.1 : 2.7, share = i < 450 ? .41 : 1
+    water += 1 / 60 / flight
+    seconds += 1 / 60
+    const now = both(share)
+    near(now.sway - last.sway, share / 60)
+    near(now.sway - last.sway, (now.beads - last.beads) * flight)
+    last = now
+  }
 })
 
 test('the beads fly as far at any frame rate, stand in a pause and run back', () => {

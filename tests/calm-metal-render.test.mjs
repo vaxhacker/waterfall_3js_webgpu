@@ -13,11 +13,12 @@ function start(name) {
     const state = shot?.sim ?? sim, steps = seconds && state.advance(seconds, s, 1)
     renderer.render(image, shot ? rig.exposure(shot.plan, shot.offset) : rig, state, s, steps)
     const frame = device.log.uniforms.find((u) => u.length === globalsLength)
-    const [beads, held] = readGlobal(frame, 'metalClock'), water = readGlobal(frame, 'cascadePhase')[1]
+    const [beads, held, sway] = readGlobal(frame, 'metalClock'), water = readGlobal(frame, 'cascadePhase')[1]
+    const [own] = readGlobal(frame, 'fallPace')
     const waves = steps ? device.log.uniforms.find((u) => u.length === 8) : undefined
     // The waves count from the last step, the picture is up to one step ahead.
     if (waves) near(waves[6] + (state.time + state.remainder) * waves[7], beads, 2e-5 * Math.max(1, Math.abs(waves[6])))
-    return { beads, held, water }
+    return { beads, held, sway, water, own }
   }
   const end = () => {
     renderer.destroy()
@@ -32,8 +33,9 @@ test('the renderer slows the beads of metal on an upright picture only, and leav
   const { s, tall, wide, drawn, near, end } = start('Mirror Test'), before = structuredClone(s)
   try {
     for (let i = 0; i < 6; i++) {
-      const { beads, held, water } = drawn(wide, step)
+      const { beads, held, sway, water, own } = drawn(wide, step)
       assert.equal(beads, water)
+      assert.equal(sway, own)
       assert.equal(held, 0)
     }
     let last = drawn(wide), slow = 0
@@ -41,6 +43,7 @@ test('the renderer slows the beads of metal on an upright picture only, and leav
       const next = drawn(tall, step)
       slow = 1 - next.held
       near(next.beads - last.beads, slow * (next.water - last.water))
+      near(next.sway - last.sway, slow * (next.own - last.own))
       last = next
     }
     assert(slow > .39 && slow < .41 && last.water - last.beads > .4)
