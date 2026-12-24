@@ -119,14 +119,15 @@ export async function checkOldGrowth(page) {
     assert.deepEqual(await asked(), [{ redwoodLog: 'Bridge' }, { redwoodPlace: 'Far in the fog' }])
 
     // The picture is an example of its own, never the scene. The scale marks how much of the trunk it shows.
+    // Until there is one, a drawing of the foot stands in its place.
     const pictures = metres => host.evaluate(async (el, metres) => {
       const studio = el.shadowRoot.querySelector('old-growth-studio'), root = studio.shadowRoot
       root.querySelector('.picture redwood-glass').dispatchEvent(new CustomEvent('tree-shown', { detail: metres ?? undefined }))
       await studio.updateComplete
-      return [!!root.querySelector('scene-glass'), root.querySelector('tree-scale').inView ?? null]
+      return [!!root.querySelector('scene-glass'), root.querySelector('tree-scale').inView ?? null, !!root.querySelector('foot-drawing')]
     }, metres)
-    assert.deepEqual(await pictures(null), [false, null])
-    assert.deepEqual(await pictures(17), [false, 17])
+    assert.deepEqual(await pictures(null), [false, null, true])
+    assert.deepEqual(await pictures(17), [false, 17, false])
 
     // The usual pin and LFO buttons.
     await button('Pin Fallen log').click()

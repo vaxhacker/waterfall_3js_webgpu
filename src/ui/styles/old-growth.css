@@ -39,7 +39,7 @@ article {
 far-trees { position: absolute; z-index: -1; inset: 0 0 0 300px; }
 
 .picture { grid-area: picture; position: relative; min-height: 250px; }
-.picture redwood-glass { position: absolute; inset: 0; background: #26322c; }
+.picture redwood-glass, foot-drawing { position: absolute; inset: 0; background-color: transparent; }
 h2 {
   position: absolute;
   top: 18px;

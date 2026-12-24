@@ -7,8 +7,10 @@ import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
 import { oldGrowthIdle, oldGrowthKeys, planted, plantTrees, treeGroups, treeLooks, type TreeGroup } from './old-growth-settings'
 import { matchesRecipe } from './preset-picker'
+import type { RedwoodLook } from './redwood-drawing'
 import './face-picker'
 import './far-trees'
+import './foot-drawing'
 import './maker-mark'
 import './program-bar'
 import './redwood-glass'
@@ -74,20 +76,22 @@ export class OldGrowthStudio extends InstrumentPanel {
 
   protected override render() {
     const s = this.settings, height = (this.live ?? s).redwoodHeight, grown = planted(s)
+    const look: RedwoodLook = {
+      kind: s.redwoodKind, height: s.redwoodHeight, girth: s.redwoodGirth, limbs: s.redwoodLimbs / 100, crown: s.redwoodCrown,
+      lean: s.redwoodLean, flare: s.redwoodFlare, hollow: s.redwoodHollow, bark: s.redwoodBark, color: s.redwoodColor, moss: s.redwoodMoss,
+    }
     const matching = looks.find(({ id }) => matchesRecipe(s, treeLooks[id] ?? {}))?.id
     return html`<article aria-label="OLD GROWTH">
       <far-trees aria-hidden="true"></far-trees>
       <div class="picture">
+        ${this.visible ? nothing : html`<foot-drawing .look=${look} .ferns=${s.redwoodFerns}></foot-drawing>`}
         <redwood-glass .watchVideo=${this.watchVideo}
           @tree-shown=${(event: CustomEvent<number | undefined>) => { this.visible = event.detail }}></redwood-glass>
         <h2><tall-type text="OLD GROWTH" width="13.5"></tall-type></h2>
         ${grown ? nothing : html`<button class="plant" @click=${this.plant}>Grow redwoods</button>`}
       </div>
       <tree-scale role="img" aria-label=${`A redwood of ${Math.round(height)} meters beside a person and the falls`}
-        .look=${{
-          kind: s.redwoodKind, height: s.redwoodHeight, girth: s.redwoodGirth, limbs: s.redwoodLimbs / 100, crown: s.redwoodCrown,
-          lean: s.redwoodLean, flare: s.redwoodFlare, hollow: s.redwoodHollow, bark: s.redwoodBark, color: s.redwoodColor, moss: s.redwoodMoss,
-        }} .watchVideo=${this.watchVideo} .height=${height} .ferns=${s.redwoodFerns} .inView=${this.visible}></tree-scale>
+        .look=${look} .watchVideo=${this.watchVideo} .height=${height} .ferns=${s.redwoodFerns} .inView=${this.visible}></tree-scale>
       <program-bar label="Look" placeholder="Choose a look" .options=${looks} .value=${matching ?? this.chosen}
         .note=${matching || !this.chosen ? undefined : 'edited'} @choose=${(event: CustomEvent<string>) => this.apply(event.detail)}></program-bar>
       <div class="height">

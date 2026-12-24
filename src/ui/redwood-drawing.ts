@@ -110,7 +110,8 @@ function paintLimb({ c, x, y, scale }: Ground, limb: Limb, look: RedwoodLook, { 
   }
 }
 
-function* paintBark({ c, x, y, scale }: Ground, look: RedwoodLook, { rnd }: ReturnType<typeof dice>, seed: number) {
+/** `fine` makes thinner ridges, and more of them. */
+function* paintBark({ c, x, y, scale }: Ground, look: RedwoodLook, { rnd }: ReturnType<typeof dice>, seed: number, fine = 1) {
   const { axis, radius } = trunk(look), { height, girth, color, moss, bark, hollow } = look
   const X = (z: number, across: number) => x + scale * (axis(z) + radius(z) * across), Y = (z: number) => y - scale * z
   c.save()
@@ -125,13 +126,13 @@ function* paintBark({ c, x, y, scale }: Ground, look: RedwoodLook, { rnd }: Retu
   c.fillStyle = css(base, .66)
   c.fillRect(x - 40 * scale, Y(height), 80 * scale, height * scale + 4)
   // Long ridges with dark furrows between them, worn gray in places.
-  for (let i = Math.round(30 * girth * scale); i > 0; i--) {
+  for (let i = Math.round(30 * girth * scale * fine); i > 0; i--) {
     const across = 2 * rnd() - 1, from = height * rnd() ** 1.5, long = mix(1.5, 9, rnd())
     const light = clamp(.95 - .78 * (across + .35) ** 2 - (across > .3 ? .18 : 0)), worn = .7 * clamp(1.6 * drift(from * .06, 2 * across + seed) - .72)
     const deep = rnd() < .12 + .25 * bark, green = !deep && rnd() < .8 * moss * Math.exp(-from / 9)
     c.globalAlpha = deep ? .75 : .8
     c.strokeStyle = css(deep ? furrow : green ? lichen : blend(base, gray, worn), mix(.32, 1.12, light) * mix(.85, 1.15, rnd()))
-    c.lineWidth = scale * girth * mix(.012, .034, rnd()) + .2
+    c.lineWidth = scale * girth * mix(.012, .034, rnd()) / fine + .2
     c.beginPath()
     for (let j = 0; j <= 5; j++) {
       const z = from + long * j / 5
@@ -162,6 +163,10 @@ export function* paintRedwood(ground: Ground, look: RedwoodLook, { seed = 5, spr
   yield* paintBark(ground, look, chance, seed)
   for (const limb of limbs.slice(behind)) { paintLimb(ground, limb, look, chance); yield }
 }
+
+/** The foot of a redwood up close, `tall` metres of it. The trunk narrows toward the top, as for someone who looks up at it. */
+export const paintFoot = (ground: Ground, look: RedwoodLook, tall: number) =>
+  paintBark(ground, { ...look, height: 1.45 * tall, moss: .3 * look.moss }, dice(5 * 7919), 5, 3)
 
 /** The falls from the front, 6 m from lip to pool, between two banks of
  * broken rock. The origin is the middle of the pool's edge. */
