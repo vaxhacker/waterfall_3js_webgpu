@@ -1,4 +1,5 @@
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
+import { nextScene } from './audio-module'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -257,6 +258,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
+      nextScene(this.ctx)
       this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)

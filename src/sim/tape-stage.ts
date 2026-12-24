@@ -1,4 +1,4 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
 import { logger } from './event-log'
 import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'
@@ -21,6 +21,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
   let closed = false
   const params = headKeys.map((name) => ({ name, key: tapeKey(id, name) }))
   const previous: Partial<TapeFrame> = {}
+  const failure = sceneFailure(ctx)
   const meter: TapeReading = {
     state: 'loading',
     inputL: 0,
@@ -45,6 +46,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
 
   function unavailable(cause?: unknown) {
     if (!closed && meter.state !== 'unavailable') logger('Sound').warn('The tape effect stopped. The sound goes on without it', cause)
+    failure.note()
     meter.state = 'unavailable'
     retire()
   }
@@ -98,7 +100,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
     frame = s
     if (!amount && mix) release = ctx.currentTime + 0.18
     mix = amount
-    if (meter.state === 'unavailable') return
+    if (failure.lasts) return
     if (!mix && (!node || ctx.currentTime >= release)) return retire()
     if (node) apply()
     else if (!opening) {

@@ -1,4 +1,4 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
 import { delayBank } from './audio-timing'
 import { watchMeter } from './worklet-meter'
 import { aheadSeconds, glueKeys, type GlueDesign } from './glue-design'
@@ -17,7 +17,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
   let opening: Promise<void> | undefined
   let frame: GlueDesign | undefined
   let offSince = 0
-  let failed = false
+  const failure = sceneFailure(ctx)
   let closed = false
   const reading: GlueReading = { state: 'loading', reduction: 0, match: 0, input: 0 }
   const last: Partial<GlueDesign> = {}
@@ -36,7 +36,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
   }
 
   function unavailable() {
-    failed = true
+    failure.note()
     reading.state = 'unavailable'
     detach()
   }
@@ -95,7 +95,7 @@ export function busGlue(source: AudioNode, limiter: AudioNode, read?: KeyReader,
   }
 
   function update(s: GlueDesign) {
-    if (closed || failed) return
+    if (closed || failure.lasts) return
     const on = blend(s) > 0
     // A caller may reuse its live modulation frame. Compare the parameters
     // last sent to the processor, not the potentially mutated frame.

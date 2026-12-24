@@ -137,6 +137,22 @@ function spaces(
     ir.copyToChannel(right, 1)
     return ir
   }
+  // A room that could not be fetched sounds like the gorge in this scene. The
+  // next scene asks for it again.
+  const found = new Map<number, Promise<AudioBuffer>>()
+  function find(index: number) {
+    let room = found.get(index)
+    if (!room) {
+      const shared = cache.get(index) ?? build(index)
+      cache.set(index, shared)
+      room = shared.catch(() => {
+        if (cache.get(index) === shared) cache.delete(index)
+        return gorge
+      })
+      found.set(index, room)
+    }
+    return room
+  }
   type Voice = {
     room: AudioBuffer | undefined
     convolver: ConvolverNode
@@ -217,14 +233,9 @@ function spaces(
     resting = true
     changed = false
     making = index
-    let pending = cache.get(index)
-    if (!pending) {
-      pending = build(index).catch(() => gorge)
-      cache.set(index, pending)
-    }
     // Coalesce automation. A stale decode may fill the cache, but must
     // never replace a different room, or leave a final adjustment pending.
-    ready = pending
+    ready = find(index)
       .then(async (ir) => {
         if (!wanted()) return
         const response = await resize(ctx, ir, stretch, wanted)

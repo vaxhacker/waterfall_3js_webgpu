@@ -25,6 +25,7 @@ async function soundPage(t) {
     stdin: {
       contents: `
         export { SoundMixer } from './src/sim/sound-morph'
+        export { rooms as reverbRooms } from './src/sim/reverb-design'
         export { eventLog } from './src/sim/event-log'
         export { liveSettings } from './src/sim/modulation'
         export { riverFlow } from './src/sim/discharge'
@@ -87,6 +88,61 @@ test('a part that fails is left out while the rest plays on, and Mute still work
   assert.ok(result.playing > 0.01, JSON.stringify(result))
   assert.ok(result.muted < 0.001, JSON.stringify(result))
   assert.deepEqual(result.faults, ['A part of the sound failed. The rest of it plays on: Rings'])
+})
+
+test('what could not be loaded is asked for again in the next scene, and never with each frame', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async (source) => {
+    const { SoundMixer, defaults, reverbRooms } =
+      await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const ctx = new OfflineAudioContext(2, 48000, 48000), { audioWorklet } = ctx, load = audioWorklet.addModule.bind(audioWorklet)
+    let online = false
+    const asked = { modules: 0, room: 0 }, { file } = reverbRooms[2]
+    audioWorklet.addModule = async (url) => {
+      asked.modules++
+      if (!online) throw Error('offline')
+      return load(url)
+    }
+    const { fetch } = window
+    window.fetch = async (url, ...rest) => {
+      if (url !== file) return fetch(url, ...rest)
+      asked.room++
+      if (!online) throw TypeError('offline')
+      return fetch(url, ...rest)
+    }
+    const mixer = new SoundMixer(ctx)
+    const s = {
+      ...defaults, audioLevel: 60, audioRoom: 2, audioArea: 0, audioLimiterBypass: 0, audioConverterBypass: 0, audioConverterMix: 100,
+      audioTapeBypass: 0, audioTapeMix: 100, audioGlueBypass: 0, audioGlueMix: 100, audioFxMasterHoleBypass: 0,
+      effectChains: { Master: ['Tape', 'EQ', 'Glue', 'Converter', 'BLKH0LE'] },
+    }
+    const state = () => ({
+      limiter: mixer.limiter?.state, glue: mixer.glue?.state, tape: mixer.tapeMeter('Tape')?.state,
+      converter: mixer.converter?.state, hole: mixer.hole?.read().state, ...asked,
+    })
+    async function play(scene) {
+      for (let i = 0; i < 40; i++) {
+        mixer.update(9, 9, scene, i / 60)
+        await mixer.ready
+      }
+      return state()
+    }
+    const next = { ...s, audioTempo: 140 }, seen = [await play(s)]
+    online = true
+    seen.push(await play(s))
+    mixer.jump(s, next)
+    seen.push(await play(next))
+    mixer.close()
+    window.fetch = fetch
+    return seen
+  }, source)
+  const all = (state, modules, room) => ({ limiter: state, glue: state, tape: state, converter: state, hole: state, modules, room })
+  const [refused, sameScene, nextScene] = result
+  assert.deepEqual(refused, all('unavailable', 5, 1))
+  assert.deepEqual(sameScene, refused)
+  // The room has a module of its own, which it needs now that it is here.
+  assert.deepEqual(nextScene, all('active', 11, 2))
 })
 
 /** Runs in the page. */
