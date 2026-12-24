@@ -19,6 +19,8 @@ export interface RockStep {
   half: number
   /** How far the face below steps back under the nose. */
   cut: number
+  /** How many times as wide the notch is at the bottom of that face. */
+  flare: number
 }
 
 export interface RockProfile {
@@ -92,10 +94,10 @@ export function rockOut(p: RockProfile, x: number, y: number) {
     if (drop <= 0) break
     const s = share(step, drop)
     z += step.depth * (i ? .8 + .4 * rockNoise(1.17 * u, 9.5 + i, p.seed) : 1) * s
-    middle = mix(middle, step.middle, s)
-    half = mix(half, step.half, s)
     // The face below the nose, down to the next ledge.
     const r = (drop - step.nose) / Math.max(.05, step.y - step.nose - (steps[i + 1]?.y ?? p.foot))
+    middle = mix(middle, step.middle, s)
+    half = mix(half, step.half * mix(1, step.flare, Math.min(1, Math.max(0, r))), s)
     if (r > 0 && r < 1) z -= step.cut * Math.sin(Math.PI * r ** .6)
   }
   const beside = Math.max(0, Math.abs(u - middle) - half)
@@ -168,6 +170,6 @@ export function packRock(p: RockProfile, out = new Float32Array(4 * rockVectors)
     p.beds, p.bed, p.lumps, p.bow,
     p.seed, 0, 0, 0,
   ])
-  p.steps.forEach((s, i) => { out.set([s.y, s.nose, s.depth, s.curve, s.middle, s.half, s.cut, 0], 20 + 8 * i) })
+  p.steps.forEach((s, i) => { out.set([s.y, s.nose, s.depth, s.curve, s.middle, s.half, s.cut, s.flare], 20 + 8 * i) })
   return out
 }

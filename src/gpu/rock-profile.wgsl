@@ -40,10 +40,10 @@ fn rockOut(x:f32,y:f32)->f32 {
     if(drop<=0.){break;}
     let s=1.-pow(1.-min(1.,drop/a.y),a.w);
     z+=a.z*select(1.,.8+.4*rockGrain(vec2f(1.17*u,9.5+f32(i)),seed),i>0u)*s;
-    notch=mix(notch,b.xy,s);
     var next=place.w;
     if(i+1u<count){next=rockPart(7u+2u*i).x;}
     let r=(drop-a.y)/max(.05,a.x-a.y-next);
+    notch=mix(notch,vec2f(b.x,b.y*mix(1.,b.w,clamp(r,0.,1.))),s);
     if(r>0.&&r<1.){z-=b.z*sin(3.14159265*pow(r,.6));}
   }
   let beside=max(0.,abs(u-notch.x)-notch.y);

@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       export { tuneAnswer } from './src/ui/whip'
       export { fitPicture } from './src/ui/stream-picture'
       export { clock } from './src/ui/on-air-clock'
-      export { streamAddress, StreamHealth } from './src/ui/broadcast'
+      export { retryWait, streamAddress, StreamHealth } from './src/ui/broadcast'
       export { PageRest } from './src/page-rest'
       export { findApps } from './src/ui/app-directory'
     `,
@@ -104,6 +104,22 @@ test('a covered window is found by its frames, whatever the page says', () => {
   assert.equal(rest.check(11110, false), false)
 })
 
-test('the clock reads minutes, then hours', () => {
-  assert.deepEqual([7, 67, 3753].map(s => m.clock(0, s * 1000)), ['0:07', '1:07', '1:02:33'])
+test('the clock reads minutes, then hours, also past a day', () => {
+  assert.deepEqual([7, 67, 3753, 93784].map(s => m.clock(0, s * 1000)), ['0:07', '1:07', '1:02:33', '26:03:04'])
+})
+
+test('calls come quickly at first, then twice a minute for as long as it takes', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(m.retryWait), [1, 2, 4, 8, 16, 30, 30, 30])
+  // The count keeps growing all night, and the wait does not.
+  for (const misses of [100, 1023, 1024, 5000]) assert.equal(m.retryWait(misses), 30)
+})
+
+test('a call that sent video once is told from one that never did', () => {
+  const run = (sent) => {
+    const health = new m.StreamHealth()
+    for (let s = 0; s <= 20; s++) health.look({ at: s * 1000, made: s * 30, sent: sent(s), heard: s })
+    return [health.worked, health.stuck]
+  }
+  assert.deepEqual(run(() => 0), [false, 'sending'])
+  assert.deepEqual(run(s => Math.min(s, 3) * 30), [true, 'sending'])
 })

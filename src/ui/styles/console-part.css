@@ -6,6 +6,7 @@
   --part-ink: var(--ink, #fff3d5);
   --part-soft: var(--soft, #c0cfda);
   --part-accent: var(--accent, #ebc987);
+  --part-hover: var(--hover, #ffe1a6);
   --part-signal: var(--signal, #92dcef);
   --part-sans: var(--face-sans, Inter, 'Helvetica Neue', Arial, sans-serif);
   --part-serif: var(--face-serif, 'Linux Libertine Display O', Georgia, 'Liberation Serif', 'Times New Roman', serif);
@@ -47,7 +48,7 @@ button:disabled { cursor: default; opacity: .45; }
   pointer-events: none;
 }
 @media (hover: hover) {
-  .lit:enabled:hover { color: #ffe1a6; }
+  .lit:enabled:hover { color: var(--part-hover); }
   .lit:enabled:hover::after { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {

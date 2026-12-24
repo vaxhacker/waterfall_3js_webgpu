@@ -60,8 +60,8 @@ export function lakeCliffProfile(s: Settings): RockProfile {
     notch: 0, beds: 0.03 + 0.085 * wear, bed: bedHeight, lumps: 0.1 + 0.05 * slope, wander: 0.06, bow: 0,
     seed: rockSeed(s),
     steps: [
-      { y: 6.44, nose: 0.14, depth: 2.4, curve: 5, middle: 0, half: 400, cut: 0.2 + 0.5 * Math.min(1, s.cliffCap) },
-      { y: shelfTop, nose: 0.12, depth: 0.16 + 0.12 * wear, curve: 3, middle: 0, half: 400, cut: 0.95 * slope },
+      { y: 6.44, nose: 0.14, depth: 2.4, curve: 5, middle: 0, half: 400, cut: 0.2 + 0.5 * Math.min(1, s.cliffCap), flare: 1 },
+      { y: shelfTop, nose: 0.12, depth: 0.16 + 0.12 * wear, curve: 3, middle: 0, half: 400, cut: 0.95 * slope, flare: 1 },
     ],
   }
 }
