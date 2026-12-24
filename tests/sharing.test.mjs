@@ -206,6 +206,15 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   assert.equal(saved.name, 'Local test')
 })
 
+test('links and saved tours with a scene that was taken out open the one before it', async () => {
+  const old = 'The Bronze Meridian', instead = 'The Fourteenth Mark'
+  assert.equal(JSON.parse(await readShare('#p=1j2p5bf')).preset, instead)
+  const saved = await readTour(wire('tour', {
+    name: 'Local test', loop: false, cues: [{ scene: old, hold: 6, mode: 'Cut', in: 0, out: 0 }],
+  }))
+  assert.equal(saved.cues[0].scene, instead)
+})
+
 test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
   const keys = Object.keys(controls).filter(assignable)
   // LFO A to D and the sidechain are the bits of one number. A lane is a

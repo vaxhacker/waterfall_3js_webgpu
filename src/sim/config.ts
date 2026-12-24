@@ -108,6 +108,8 @@ type Choice = keyof typeof choices
 export const previousTitles = new Map([
   ['Somebody Left the Maze On', 'Somebody Left the Lights On'],
   ['100% Electronica', '300% Electronica'],
+  // Taken out. Its links, stars and saved tours open the scene before it.
+  ['The Bronze Meridian', 'The Fourteenth Mark'],
 ])
 export function presetIndex(title: unknown) {
   if (typeof title !== 'string') return -1
