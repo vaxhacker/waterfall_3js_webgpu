@@ -423,6 +423,25 @@ test('Stop lets go of everything at any point, with the macros of the tour', () 
   }
 })
 
+test('a macro tour that ends or is stopped leaves a held slider where it is', () => {
+  const { macroTour } = m
+  const [cue] = macroTour.cues
+  const [{ key }] = m.macros(cue.settings)[0].targets
+  for (const stop of [false, true]) for (const moved of [true, false]) {
+    const app = start({ ...macroTour, loop: false, cues: [cue] })
+    app.run(5)
+    const hand = app.grab(key)
+    if (moved) hand.move(cue.settings[key])
+    const { [key]: value } = app.swung
+    if (stop) app.shell.stopTour()
+    else app.run(cue.hold)
+    assert.equal(app.shell.tour, null)
+    assert.deepEqual([app.base[key], app.swung[key]], [value, value], `${key} when the tour ${stop ? 'is stopped' : 'ends'}`)
+    hand.release()
+    assert.equal(app.swung[key], value)
+  }
+})
+
 test('a pause keeps what was changed in either phase', () => {
   for (const seconds of [2, 5]) {
     const app = start(stops('Soft morph'))
