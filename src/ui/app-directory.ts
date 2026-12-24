@@ -51,57 +51,9 @@ const entries = {
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency lag framerate stats', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves paint brightness contrast saturation', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
-  designer: [
-    'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger width height size wider taller',
-    'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
-  ],
-  gallium: [
-    'metal mercury molten liquid chrome silver specular gloss reflection mirror roughness surface tension beads necks drops',
-    'M12 2C10 6 4 10 4 15a8 7 0 0 0 16 0C20 10 14 6 12 2ZM8 15q0-2 2-4M10 19q5 2 7-2',
-  ],
-  caldera: [
-    'magma lava molten rock eruption hot basalt heat cooling front crust plates fissures fracture volcanic fire volcano',
-    'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
-  ],
   boulder: [
     'boulder bouncer bounce rocks rock stone boulders obstacle object place cliff ledge bank formation strata minerals crystals collision impact strike',
     'M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4',
-  ],
-  headworks: [
-    'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
-    'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
-  ],
-  flood: [
-    'flood memory pool rise high water tide mark wet rock stain moss drying drawdown soak surge shore waterline',
-    'M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2',
-  ],
-  stacks: [
-    'stacks surges surge pushes heavy falls stacked lip brink tap send waves pulses tall height crash weight pace skogafoss gullfoss yosemite bridalveil staubbach victoria niagara iguazu thruscross tongues rockets billows rolls tears smoke beads',
-    'M4 3h16M4 3q1 6 3.5 6T10 3M10 3q0 11 3.5 11T17 3M7 9q0 12 3 12t3.2-7',
-  ],
-  ripplez: [
-    'ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash',
-    'M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0',
-  ],
-  whitewater: [
-    'whitewater rapids aeration air bubbles froth breakup threads strands crest lip impact plunge plume rebound splash waterfall',
-    'M3 4h6q6 1 6 13M3 8h4q4 1 4 9M2 20q2-2 5 0t5 0 5 0 5 0M18 15q2-5 3-1M8 15Q5 10 4 15M18 9h.1M21 7h.1',
-  ],
-  foam: [
-    'foam bubbles suds soap froth lather raft pool film drainage lace rafts shore',
-    'M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16',
-  ],
-  river: [
-    'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
-    'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
-  ],
-  icicle: [
-    'icicle ice frozen waterfall freeze winter cold frost thaw melt glacier snow',
-    'M2 4h20M4 4l2 9 2-9M9 4l3 17 3-17M16 4l2 7 2-7',
-  ],
-  spheres: [
-    'spheres suspended orbs balls beads droplets floating chrome mercury lens glass ribbons mobius möbius band torus tether satellites dripping refraction pearls',
-    'M10 3a7 7 0 1 0 .01 0M7 8a3 3 0 0 1 3-2M19 15a3 3 0 1 0 .01 0M20 4.5a1.5 1.5 0 1 0 .01 0',
   ],
   sensor: [
     'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment automation automate reactive',
@@ -116,22 +68,6 @@ const entries = {
     'M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9',
   ],
   interface:['window theme glass appearance desktop display properties user interface opacity font lettering tooltips amiga atari st windows macintosh dark light mode skins preferences options look','M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3'],
-  resort: [
-    'swimming pools basin mosaic baths industrial',
-    'M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8',
-  ],
-  liquid: [
-    'liquid mixer blend mixing water oil rainbow film iridescence slick prism storm petrol blue ratio marbling viscosity density fluidity refraction surface tension',
-    'M12 21S2 15 2 8.7a5.3 5.3 0 0 1 10-2.5 5.3 5.3 0 0 1 10 2.5C22 15 12 21 12 21ZM3 11q3-3 9 0t9 0M8 8h.2',
-  ],
-  walker: [
-    'syrup syrups maple honey molasses treacle pouring thermal drag transmission bubbles coils',
-    'M7 2h10l-2 5H9ZM9 7q0 4-3 7m9-7q0 4 3 7M12 8v8m-3-2c-9 3 15 4 6 0M6 17c-11 6 23 6 12 0',
-  ],
-  chroma: [
-    'dye tracer tracers flow prints pigment ink marbling stream pulse river source print paint',
-    'M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13ZM5 12q3-3 7 0t7 0M4 16q3-3 8 0t8 0M7 20q2-3 6-1t6 0',
-  ],
   grip: [
     'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view waterline underwater dive bubbles wet lens drip muffle pan fly flyover animation',
     'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
@@ -140,7 +76,6 @@ const entries = {
     'altar shrine ritual sigil seal star sculpture temple carving glyph standing stone gold pentagram statue',
     'M2 20h20M4 17h16M5 17V9h14v8M3 9V5h18v4M7 5V3h10v2m-8 8 3-3 3 3-3 3Z',
   ],
-  droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],
   beamz: [
     'lighting beam key fill rim lamps strips fixtures studio backlit water backlighting haze fluorescent circuits mist flare dimmer color wheel temperature lights spotlight',
     'M2 6l4-4 5 5-4 4zM9 12l5 10m-2-13 10 5M11 11l9 9M15 2v4m-2-2h4M4 14v4m-2-2h4',

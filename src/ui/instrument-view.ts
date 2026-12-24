@@ -38,20 +38,8 @@ const elements = {
   events: literal`event-viewer`,
   onair: literal`on-air`,
   orbita: literal`clock-studio`,
-  designer: literal`waterfall-designer`,
-  gallium: literal`gallium-studio`,
-  caldera: literal`caldera-studio`,
-  headworks: literal`headworks-studio`,
   boulder: literal`boulder-studio`,
-  flood: literal`flood-studio`,
-  ripplez: literal`ripplez-studio`,
-  stacks: literal`stacks-studio`,
-  whitewater: literal`whitewater-studio`,
-  foam: literal`foam-studio`,
   wrlds: literal`wrlds-studio`,
-  river: literal`upstream-river`,
-  icicle: literal`icicle-studio`,
-  spheres: literal`spheres-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
@@ -60,7 +48,6 @@ const elements = {
   skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,
   hall: literal`hall-studio`,
-  resort: literal`resort-studio`,
   lens: literal`lens-controls`,
   darkroom: literal`darkroom-studio`,
   textures: literal`texture-studio`,
@@ -87,13 +74,9 @@ const elements = {
   apollo: literal`apollo-studio`,
   scripture: literal`scripture-studio`,
   crickets: literal`mushikago-studio`,
-  liquid: literal`liquid-mixer`,
-  walker: literal`walker-house`,
   altar: literal`altar-studio`,
-  droplets: literal`droplet-studio`,
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
-  chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
   beamz: literal`beamz-studio`,
   forecast: literal`local-forecast`,
@@ -312,14 +295,11 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
-    if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'lfo' || this.app === 'altar' || this.app === 'growroom') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
-      .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
-      .running=${this.playing} .pins=${this.pins}></chroma-flow>`
     if (this.app === 'grip') return html`<grip-hand .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
     if (this.app === 'beamz') return html`<beamz-studio .settings=${this.base ?? this.settings}
@@ -358,36 +338,11 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
-    if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}
-      .settings=${this.base ?? this.settings} .live=${this.settings} .running=${this.playing}
-      .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'boulder') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .sceneName=${this.sceneName} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
-    if (this.app === 'flood') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .terrain=${this.terrain} .watchVideo=${this.watchVideo}
-      ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'stacks') return html`<${tag} .scene=${this.owner} .settings=${this.base ?? this.settings} .live=${this.settings} .sceneName=${this.sceneName}
-      .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo} .readTurn=${this.readTurn} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
-    if (this.app === 'foam') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.standalone && this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .pins=${this.pins}></${tag}>`
-    if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
-    if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
-      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
       .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
@@ -399,7 +354,7 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
       .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`

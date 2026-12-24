@@ -3,14 +3,51 @@
  * catalog, the menu, search and the windows read from it.
  */
 import type { AppDefinition } from './app-definition'
+import { calderaApp } from './caldera-app'
+import { chromaApp } from './chroma-app'
+import { designerApp } from './designer-app'
+import { dropletsApp } from './droplets-app'
+import { floodApp } from './flood-app'
+import { foamApp } from './foam-app'
 import { frondzApp } from './frondz-app'
+import { galliumApp } from './gallium-app'
+import { headworksApp } from './headworks-app'
+import { icicleApp } from './icicle-app'
 import type { InstrumentSpec } from './instrument-catalog'
+import { liquidApp } from './liquid-app'
 import { opiumApp } from './opium-app'
+import { resortApp } from './resort-app'
+import { ripplezApp } from './ripplez-app'
+import { riverApp } from './river-app'
+import { spheresApp } from './spheres-app'
+import { stacksApp } from './stacks-app'
+import { walkerApp } from './walker-app'
+import { whitewaterApp } from './whitewater-app'
 
 /** Apps that are described in one place. Older ones are still spread over
  * instrument-catalog, app-directory, app-notes, app-activity and
  * instrument-view, and can move here one at a time. */
-export const definedApps = [opiumApp, frondzApp] as const
+export const definedApps = [
+  designerApp,
+  galliumApp,
+  calderaApp,
+  headworksApp,
+  floodApp,
+  ripplezApp,
+  stacksApp,
+  whitewaterApp,
+  foamApp,
+  riverApp,
+  icicleApp,
+  spheresApp,
+  opiumApp,
+  frondzApp,
+  chromaApp,
+  liquidApp,
+  walkerApp,
+  dropletsApp,
+  resortApp,
+] as const
 
 export type DefinedApp = (typeof definedApps)[number]['id']
 const each = <T>(part: (app: AppDefinition) => T) =>

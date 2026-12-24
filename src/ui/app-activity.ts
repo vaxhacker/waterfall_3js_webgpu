@@ -1,10 +1,8 @@
 import { sliderLabel } from './catalog'
 import { modelIds, modelKeys } from './wrlds-settings'
-import { blendNames, shareOf } from '../sim/liquid-mix'
 import { moteLayers } from '../sim/mote-layers'
 import { moteCounts } from '../sim/motes'
 import { sceneMask } from '../sim/scene-signals'
-import { syrupShare } from '../sim/syrup'
 import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
 import { activeFilter, activeProfile } from '../sim/lens-profiles'
@@ -14,7 +12,6 @@ import { hasSaver } from '../sim/saver-programs'
 import { textureIds, type Parameter, type Settings } from '../sim/settings'
 import { bandEnabled, bands, zones } from '../sim/zones'
 import { sendKey } from '../sim/zone-effects'
-import { fallsLook } from '../sim/real-falls'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
 import { definitionOf } from './apps'
 import type { Field } from './fields'
@@ -84,7 +81,6 @@ export function sceneActivity(id: AppId, s?: Settings) {
   const defined = definitionOf(id)
   if (defined) return defined.active?.(s) ?? ''
   switch (id) {
-    case 'resort': return s.resortEnabled ? 'Swimming pool' : ''
     case 'hall': return !s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''
     case 'saver': return !s.saverBypass && hasSaver(s) ? 'Screensaver layers' : ''
     case 'beamz': {
@@ -95,21 +91,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
-    case 'designer': return s.flow ? 'Water flow' : ''
-    case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
-    case 'flood': return s.floodEnabled && !s.hardFloor ? 'Flood cycle' : ''
-    case 'whitewater': return s.flow ? 'Falling water' : ''
-    case 'stacks': return ['Surge', 'Kinds'].includes(fallsLook(s)) ? 'Surges' : ''
-    case 'foam': return s.flow && s.foam ? 'Pool foam' : ''
-    case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
-    case 'icicle': return s.freeze > 0 ? 'Ice' : ''
-    case 'spheres': return s.orbCount >= .5 ? 'Suspended spheres' : ''
-    case 'liquid': return blendNames(s).join(' + ')
-    case 'gallium': return shareOf(s, 'Liquid metal') > 0 ? 'Liquid metal' : ''
-    case 'caldera': return shareOf(s, 'Magma') > 0 ? 'Magma' : ''
-    case 'walker': return syrupShare(s) > 0 ? 'Syrup' : ''
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
-    case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
@@ -118,7 +100,6 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'campfire': return s.fire ? 'Campfire' : ''
     case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
     case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
-    case 'chroma': return s.dyeEnabled && s.riverEnabled ? s.dyeHold ? 'Held print' : 'Dye' : ''
     case 'grip': return s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
     case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
     case 'textures': return s.look

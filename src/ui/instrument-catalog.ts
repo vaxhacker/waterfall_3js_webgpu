@@ -2,18 +2,9 @@ import { altarKeys, darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
-import { designerKeys } from './designer-programs'
-import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
+import { materialInDose } from '../sim/material-studio'
 import { boulderKeys } from './boulder-settings'
-import { sphereKeys } from './spheres-layout'
-import { headworksKeys } from '../sim/headworks-design'
-import { floodKeys } from './flood-cycle'
-import { ripplezKeys } from '../sim/ripples'
-import { curtainKeys } from '../sim/whitewater'
-import { foamAppKeys } from './foam-settings'
 import { settingLabel } from './catalog'
-import { riverKeys } from './river-settings'
-import { icicleKeys } from './ice-forms'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
@@ -32,7 +23,6 @@ import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
 import { moonbeamKeys, moonEntry } from '../sim/moonlight'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
-import { resortKeys } from '../sim/resort'
 import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
 import { darkroomKeys } from '../sim/darkroom-programs'
 import { philterKeys } from '../sim/philter'
@@ -45,10 +35,9 @@ import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
 import { detailGate, growroomKeys } from './growroom-settings'
 import { definedSpecs } from './apps'
-import { chromaKeys, gripKeys } from './motion-layout'
+import { gripKeys } from './motion-layout'
 import { forecastKeys } from '../sim/regional-weather'
-import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
-import { dropletKeys } from '../sim/drop-programs'
+import { liquidGate } from './liquid-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
@@ -93,19 +82,19 @@ export const instruments = {
   lisp: { title: 'WaterfallLISP', group: 'Interface', keys: [] },
   events: { title: 'Event Viewer', group: 'Interface', keys: [] },
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
-  designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
-  gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
-  caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
+  designer: definedSpecs.designer,
+  gallium: definedSpecs.gallium,
+  caldera: definedSpecs.caldera,
   boulder: { title: 'Boulder', group: 'World', keys: boulderKeys },
-  headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
-  flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
-  ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
-  stacks: { title: 'Stacks', group: 'Water', keys: ['surgePattern'], opaque: true },
-  whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
-  foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },
-  river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
-  icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
-  spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
+  headworks: definedSpecs.headworks,
+  flood: definedSpecs.flood,
+  ripplez: definedSpecs.ripplez,
+  stacks: definedSpecs.stacks,
+  whitewater: definedSpecs.whitewater,
+  foam: definedSpecs.foam,
+  river: definedSpecs.river,
+  icicle: definedSpecs.icicle,
+  spheres: definedSpecs.spheres,
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
@@ -123,7 +112,7 @@ export const instruments = {
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   opium: definedSpecs.opium,
   frondz: definedSpecs.frondz,
-  chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
+  chroma: definedSpecs.chroma,
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
@@ -156,11 +145,11 @@ export const instruments = {
   apollo: { title: 'APOLLO', group: 'Sound', bus: 'Apollo', voice: 'Apollo', keys: Object.keys(apollo.controls) },
   scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Scripture', voice: 'Scripture', keys: [...Object.keys(scripture.controls), 'scriptureWords'] },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
-  liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
-  walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
+  liquid: definedSpecs.liquid,
+  walker: definedSpecs.walker,
   altar: { title: 'ALT4R', group: 'World', keys: altarKeys },
-  droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
-  resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
+  droplets: definedSpecs.droplets,
+  resort: definedSpecs.resort,
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
   infinity: {title:'∞', group:'Sound', bus:'Infinity', keys:Object.keys(infinity.controls)},
   agate: {
