@@ -9,16 +9,28 @@ const plain = '@media (forced-colors:none){:focus-visible{outline:none!important
 // Every mouse pointer is drawn to match the chosen interface (pointers.ts),
 // and gives way to the hourglass while a scene gets ready.
 const pointer = (kind) => `cursor:var(--busy,var(--cursor-${kind},${kind}))`
-const pointers = /(?<![\w.#-])cursor:\s*(default|pointer|text|move|grab|grabbing|crosshair|not-allowed|(?:ew|ns|nwse|nesw)-resize)(?=\s*[;}!])/g
+const kinds = ['default', 'pointer', 'text', 'move', 'grab', 'grabbing', 'crosshair', 'not-allowed', 'ew-resize', 'ns-resize', 'nwse-resize', 'nesw-resize']
+const pointers = /(?<![\w.#-])cursor:\s*([a-z-]+)(?=\s*[;}!])/g
 // The browser gives links, text boxes and labels a pointer of their own.
 const own = `:where(:any-link){${pointer('pointer')}}:where(input,textarea){${pointer('text')}}` +
-  `:where(label,button,select,input:is([type=range],[type=checkbox],[type=radio],[type=color],[type=file])){${pointer('default')}}`
+  `:where(label,button,select,input:is([type=range],[type=checkbox],[type=radio],[type=color],[type=file])){${pointer('default')}}` +
+  // High contrast keeps the pointers of the system. `.amount` is the popup
+  // of a slider on a wallpaper, which sets the theme's values again.
+  `@media (forced-colors:active){:host,.amount{${kinds.map((kind) => `--cursor-${kind}:initial!important`).join(';')}}}`
 
 // Each local CSS file becomes one reusable Lit stylesheet. Keep the sheets in
 // the bundle so shadow roots work identically in hosted and file:// builds.
 export const litStyles = {
   name: 'lit-styles',
   setup(build) {
+    // Lit keeps one copy of a sheet that comes up twice in an element's list,
+    // and every element shares it. In each file, the same rules would be there
+    // once for every sheet of the element.
+    build.onResolve({ filter: /^shared-pointers$/ }, ({ path }) => ({ path, namespace: 'lit-styles' }))
+    build.onLoad({ filter: /^shared-pointers$/, namespace: 'lit-styles' }, () => ({
+      contents: `import { unsafeCSS } from 'lit'; export default unsafeCSS(${JSON.stringify(own)})`,
+      resolveDir: import.meta.dirname,
+    }))
     build.onLoad({ filter: /\.css$/ }, async ({ path }) => {
       const { code, warnings } = await transform(await readFile(path, 'utf8'), {
         loader: 'css',
@@ -28,7 +40,7 @@ export const litStyles = {
       return {
         // Only the compiled local stylesheet enters unsafeCSS. Scene values
         // are set separately as custom properties on the component host.
-        contents: `import { unsafeCSS } from 'lit'; export default unsafeCSS(${JSON.stringify(own + code.replace(pointers, (_, kind) => pointer(kind)) + plain)})`,
+        contents: `import { unsafeCSS } from 'lit'; import shared from 'shared-pointers'; export default [shared, unsafeCSS(${JSON.stringify(code.replace(pointers, (rule, kind) => kinds.includes(kind) ? pointer(kind) : rule) + plain)})]`,
         resolveDir: dirname(path),
         warnings,
       }
