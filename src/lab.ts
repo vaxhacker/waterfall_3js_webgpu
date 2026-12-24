@@ -678,6 +678,10 @@ export class Lab {
     const renderer = await create(maps, this.budget.render(this.settings))
     if (this.disposed || this.failed) return renderer.destroy()
     this.stage.attach(renderer)
+    landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
+    // The plain passes are there. A land with its own would compile them in its first frame.
+    await landscapes.shaders(this.settings)
+    if (this.disposed || this.failed) return
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -802,6 +806,7 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
+      await landscapes.shaders(settings)
       await stage.renderer?.compileScene(settings)
       if (this.disposed || signal.aborted) return
       before = performance.now()
@@ -815,6 +820,7 @@ export class Lab {
         if (prepared) shots.set(fieldKey(settings), prepared)
         const other = preset(targetIndex ?? (index + 1) % presets.length, base)
         const partner = await this.miniatures.build(other, signal)
+        await landscapes.shaders(other)
         if (this.disposed || signal.aborted) return
         if (partner) shots.set(fieldKey(other), partner)
         partnerReady = true

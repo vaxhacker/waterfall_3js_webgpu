@@ -1332,17 +1332,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const after = this.tour.later(2)
       if (after) landscapes.prefetch(this.tourSound(after))
     }
+    const target = next && !this.track.active
+      ? this.upcoming?.cue === next
+        ? this.upcoming.settings
+        : this.tourSound(next)
+      : this.arrival?.settings
+    // A short stop can end before the next one has the shaders of its land.
+    if (next && target && !this.track.active && landscapes.shaders(target)) {
+      this.waitingForMorph = () => !!landscapes.shaders(target)
+      return
+    }
     const frame = this.track.advance(
       transitionTime,
       this.index,
       this.lab.settings,
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
-      next && !this.track.active
-        ? this.upcoming?.cue === next
-          ? this.upcoming.settings
-          : this.tourSound(next)
-        : this.arrival?.settings,
+      target,
     )
     if (!frame) return
     this.lab.index = frame.index

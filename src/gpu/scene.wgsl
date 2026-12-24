@@ -1122,7 +1122,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(!plant&&g.style.w==13.){color=canyonStrata(p,color);}
   let cliff=atLake()&&!plant&&kind==0;
-  if(cliff&&g.scene.x==0.){
+  if(atLake()&&cliff&&g.scene.x==0.){
     let stone=lakeCliffStone(p,v.kind,normalize(v.normal),n,color,fine,blotch,wet,footprint);
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
   }
@@ -1139,7 +1139,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
     // Seen edge on, the stone of a cave faces more stone and not the sky.
-    if(cliff){film*=sat(3.*dot(face,view));}
+    if(atLake()&&cliff){film*=sat(3.*dot(face,view));}
     if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
       let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
       color=floodStain(color,memory,fine);
@@ -1271,8 +1271,8 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let reflectedLight=max(0.,dot(n,normalize(vec3f(-0.4,0.9,0.2))));
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
-    if(cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
-    if(cliff&&g.ice.z>0.){lit+=color*snowFill(n);}
+    if(atLake()&&cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
+    if(atLake()&&cliff&&g.ice.z>0.){lit+=color*snowFill(n);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;

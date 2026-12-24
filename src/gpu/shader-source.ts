@@ -32,36 +32,47 @@ function declarations(file: string) {
   return result
 }
 
-/** Every question whether the water is stained, for a pool or a part of it too. */
-const hook = /if\(stained\w*\(\)\)\{/
-const withoutStain = new WeakMap<Declaration, Declaration>()
-/** The switch itself. Fixed, so that no pipeline has to set one that its
- * shader may not reach any more. */
-const noStain = declaration('\nconst stainedWater=false;')
+/** What some water or some land needs, and the rest is compiled without. */
+export type Part = 'stain' | 'lake'
 
-/** Clean water gets the text it had before water could be stained. Code that a
- * constant turns off can still change how a driver rounds the rest. */
-function clean(item: Declaration) {
-  if (item.name === 'stainedWater') return noStain
-  if (!hook.test(item.text)) return item
-  let plain = withoutStain.get(item)
+/** Where a shader asks for each part, always as `if(…){…}`, and what the
+ * question becomes without it. Fixed there, so that no pipeline has to set a
+ * switch that its shader may not reach any more. */
+const parts: Record<Part, { asks: RegExp; name: string; never: Declaration }> = {
+  stain: { asks: /\bif\((?=stained\w*\(\)\)\{)/, name: 'stainedWater', never: declaration('\nconst stainedWater=false;') },
+  lake: { asks: /\bif\((?=atLake\(\)(?:&&|\)\{))/, name: 'atLake', never: declaration('\nfn atLake()->bool{return false;}') },
+}
+const lighter: Record<Part, WeakMap<Declaration, Declaration>> = { stain: new WeakMap(), lake: new WeakMap() }
+
+/** The place behind the bracket that closes the one before `at`. */
+function closing(text: string, at: number) {
+  for (let depth = 1; depth; at++) depth += Number('({['.includes(text[at]!)) - Number(')}]'.includes(text[at]!))
+  return at
+}
+
+/** The text without a part. Code that a constant turns off can still change
+ * how a driver rounds the rest, and it takes as long to compile. */
+function without(part: Part, item: Declaration) {
+  const { asks, name, never } = parts[part]
+  if (item.name === name) return never
+  if (!asks.test(item.text)) return item
+  let plain = lighter[part].get(item)
   if (plain) return plain
   let { text } = item
-  for (let found = hook.exec(text); found; found = hook.exec(text)) {
-    let end = found.index + found[0].length
-    for (let depth = 1; depth; end++) depth += Number(text[end] === '{') - Number(text[end] === '}')
+  for (let found = asks.exec(text); found; found = asks.exec(text)) {
+    const end = closing(text, closing(text, found.index + found[0].length) + 1)
     const before = text.slice(0, found.index), after = text.slice(end), other = /^\s*else\b/.exec(after)
     // What an else held on either side stays, without its else.
     text = other ? before + after.slice(other[0].length) : before.replace(/\belse\s*$/, '') + after
   }
   plain = declaration(text)
-  withoutStain.set(item, plain)
+  lighter[part].set(item, plain)
   return plain
 }
 
-const stained = new WeakMap<GPUShaderModule, () => GPUShaderModule>()
-/** The same shaders with the stain, for one that `clean` made. */
-export const stainedModule = (module: GPUShaderModule) => stained.get(module)?.() ?? module
+const twins = new WeakMap<GPUShaderModule, (part: Part) => GPUShaderModule>()
+/** The same shaders with a part that they were made without. */
+export const withPart = (module: GPUShaderModule, part: Part) => twins.get(module)?.(part) ?? module
 
 /** One family of shaders that share their files. The browser reads a whole
  * module again for every pipeline, so each pipeline gets a module with only
@@ -77,19 +88,18 @@ export class ShaderSource {
     this.files = files
   }
   module(...entries: string[]) {
-    return this.made(entries, entries.join(), () => this.files.flatMap(declarations))
+    return this.without([], ...entries)
   }
-  /** The shaders of water that carries no stain. */
-  clean(...entries: string[]) {
-    const module = this.made(entries, `clean ${entries.join()}`, () => this.files.flatMap(declarations).map(clean))
-    stained.set(module, () => this.module(...entries))
-    return module
-  }
-  private made(entries: string[], key: string, declared: () => readonly Declaration[]) {
+  /** The shaders of water or land that has no use for these parts. */
+  without(left: readonly Part[], ...entries: string[]): GPUShaderModule {
+    const key = [entries.join(), ...left].join(' without ')
     let module = this.modules.get(key)
     if (!module) {
-      module = this.device.createShaderModule({ label: this.label, code: this.reach(entries, declared()) })
+      const all = this.files.flatMap(declarations)
+      const text = this.reach(entries, left.reduce((items, part) => items.map((item) => without(part, item)), all))
+      module = this.device.createShaderModule({ label: this.label, code: text })
       this.modules.set(key, module)
+      if (left.length) twins.set(module, (part) => this.without(left.filter((other) => other !== part), ...entries))
     }
     return module
   }

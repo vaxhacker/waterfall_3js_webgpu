@@ -46,7 +46,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { clearFalls, pipelinePlan, startPlan } from './pipelines'
+import { clearFalls, pipelinePlan, startPlan, type LakePass } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -93,7 +93,7 @@ import { slideDrops, slides, slideShape } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
-import { lakeCliffUniforms } from '../sim/lake-cliff'
+import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -454,6 +454,8 @@ export class Renderer {
   private width = 0
   private height = 0
   private flooded = false
+  /** The last frame stood at a lake cliff, which has shaders of its own. */
+  private lake = false
   /** The sheet of water that the last frame drew. */
   private sheet: FallsLook = ''
   private stain = false
@@ -595,10 +597,25 @@ export class Renderer {
   /** Compile the wet rock before flooding is switched on. */
   prepareFlood(s: Settings) {
     const sends = coverageUniforms(s)
-    return this.warmFlood(sends[0] ? !!sends[1] : undefined)
+    return this.warmFlood(s, sends[0] ? !!sends[1] : undefined)
   }
-  private warmFlood(shaped?: boolean) {
-    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, shaped)
+  private warmFlood(s: Settings, shaped?: boolean) {
+    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, hasLakeCliff(s), shaped)
+  }
+  /** Compile what only this land is drawn with, before anything shows it. Gives
+   * nothing once it is there, and for land that has no shaders of its own. */
+  prepareLand(s: Settings) {
+    if (!hasLakeCliff(s) || !this.device.createRenderPipelineAsync) return undefined
+    const sends = coverageUniforms(s), shaped = sends[0] ? !!sends[1] : undefined
+    const passes = this.lakePasses(s)
+    return this.p.land(`${passes.join()} ${shaped}`, () => { for (const pass of passes) this.p.warmLake(pass, shaped) })
+  }
+  private lakePasses(s: Settings) {
+    const passes: LakePass[] = ['rocks', stainActive(s) ? 'stainedPool' : 'pool'], flooded = floodActive(s)
+    if (flooded) passes.push('floodRocks')
+    if (s.hardFloor) passes.push('floor')
+    if (slides(s)) passes.push(flooded ? 'floodSlideStone' : 'slideStone')
+    return passes
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
@@ -660,9 +677,10 @@ export class Renderer {
     if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
     if (hasTreeRoots(s)) prepare(treeRootProp)
-    const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
+    const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled, lake = hasLakeCliff(s)
+    if (lake) for (const pass of this.lakePasses(s)) p.warmLake(pass, shaped)
     if (shaped !== undefined) {
-      for (const pipeline of [p.rocks, p.scanned, p.sky, p.pool]) p.warmCoverage(pipeline, shaped)
+      for (const pipeline of [...(lake ? [] : [p.rocks, p.pool]), p.scanned, p.sky]) p.warmCoverage(pipeline, shaped)
       if (falling) p.warmCoverage(p.curtain, shaped)
       if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
@@ -673,11 +691,11 @@ export class Renderer {
       s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
     const flooded = floodActive(s)
     if (flooded) {
-      p.warm('floodRocks', shaped)
+      if (!lake) p.warm('floodRocks', shaped)
       p.warm('floodScanned', shaped)
     }
     if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
-    if (s.hardFloor) p.warm('floor', shaped)
+    if (s.hardFloor && !lake) p.warm('floor', shaped)
     if (!edit && s.shadows) {
       p.warm('shadow')
       p.warm('scanShadow')
@@ -729,7 +747,7 @@ export class Renderer {
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
-      p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
+      if (!lake) p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
       if (falling) {
         p.warm('slideSheet', shaped)
         p.warm('slideOver', shaped)
@@ -743,7 +761,7 @@ export class Renderer {
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
     const looks = new Set<FallsLook>(staged ? [look] : [look, '', this.sheet]), stain = stainActive(s)
-    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), falling && slides(s), shaped)
+    if (stain) p.warmStained(falling ? looks : [], rock, photographic(s), falling && slides(s), lake, shaped)
     // A scene that opens with a stain has no use for the passes without one.
     const sheets = staged && stain ? new Set<FallsLook>() : looks
     if (falling) for (const sheet of sheets) if (sheet) p.warm(`${clearFalls[sheet]}Curtain`, shaped)
@@ -1215,7 +1233,7 @@ export class Renderer {
     variant: Variant = ordinary, hidden?: readonly number[],
   ) {
     const { start, end } = this.architecture
-    pass.setPipeline(variant(this.flooded ? this.p.floodRocks : this.p.rocks))
+    pass.setPipeline(variant(this.p.bank(this.flooded ? 'floodRocks' : 'rocks', this.lake)))
     pass.setBindGroup(1, this.assets.bankPasses[+depthOnly]!)
     const first = this.drawGaps(pass, hidden)
     if (start === end) this.bankVertices(pass, limit, density, first)
@@ -1374,7 +1392,8 @@ export class Renderer {
     const shaped = sends[0] ? !!sends[1] : undefined
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
       this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
-    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
+    this.lake = hasLakeCliff(s)
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
@@ -1382,7 +1401,7 @@ export class Renderer {
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
       pass.setBindGroup(1, this.assets.bankPasses[0]!)
-      slide.drawStone(pass, variant(this.flooded ? p.floodSlideStone : p.slideStone))
+      slide.drawStone(pass, variant(p.bank(this.flooded ? 'floodSlideStone' : 'slideStone', this.lake)))
     }
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
@@ -2617,7 +2636,7 @@ export class Renderer {
           drawSolids(pass, instances)
         }
         if (floor) {
-          pass.setPipeline(p.floor)
+          pass.setPipeline(p.bank('floor', this.lake))
           pass.setBindGroup(1,this.assets.bankPasses[0]!)
           pass.setIndexBuffer(this.indices!,gridFormat(grid.n))
           pass.drawIndexed(grid.n*grid.n*6)
@@ -2675,7 +2694,7 @@ export class Renderer {
       if (fill !== 'skip') this.drawBanks(pass, this.counts[0]!, density, true, variant, bank.depthGaps)
       this.drawBanks(pass, count, density, false, variant, hidden)
       if (floor && !i) {
-        pass.setPipeline(variant(p.floor))
+        pass.setPipeline(variant(p.bank('floor', this.lake)))
         pass.setBindGroup(1, this.assets.bankPasses[0]!)
         pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
         pass.drawIndexed(grid.n * grid.n * 6)
@@ -2820,7 +2839,7 @@ export class Renderer {
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
     let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
-    water.setPipeline(primary(stain ? p.stainedPool : p.pool))
+    water.setPipeline(primary(p.poolWater(this.lake, stain)))
     water.setBindGroup(0, globals[0]!)
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
