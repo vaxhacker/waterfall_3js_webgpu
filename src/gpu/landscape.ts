@@ -7,6 +7,7 @@ import { bankPosition, bankScale, patchDensity, plantSite, riverGround } from '.
 import { bankBlades } from './blades'
 import { hempPlant } from './hemp'
 import { placeTerrain } from './place-terrain'
+import { foothills, hillRows } from './foothills'
 import { outcrops } from './outcrops'
 import { needle } from './needles'
 import { cavern } from './cavern'
@@ -386,38 +387,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   tri([-40, -s.depth, -40], [-40, -s.depth, 54], [40, -s.depth, 54], 0, 1, up)
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
   // Close the simulation perimeter with sloping ground and a distant ridge.
-  const phase = variant * Math.PI * (3 - Math.sqrt(5))
-  function ridge(angle: number, j: number): Vertex {
-    const rx = s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
-    const x = Math.sin(angle) * rx,
-      z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
-    if (site && Math.abs(x - poolAxis) < site.width + 1.2 &&
-        z > site.start - 1.2 && z < site.end + 1.2)
-      return [x, -s.depth - 0.02, z]
-    const fold =
-      Math.sin(0.43 * x + 0.19 * z + phase) +
-      Math.cos(0.52 * z - 0.17 * x) +
-      Math.sin(0.25 * x + Math.cos(0.78 * z))
-    const scree = 0.24 * Math.sin(2.56 * x + 0.92 * z) * Math.cos(z * 2.45)
-    const ridges =
-      0.62 * Math.sin(0.16 * x + Math.cos(0.11 * z) + phase) + 0.36 * Math.cos(0.26 * z + 0.2 * x - phase)
-    const rise = Math.max(0, j - 5) * (s.cityTowers > 0 ? Math.max(0, 1 - s.cityLift / 9) : 1)
-    // Keep the original submerged shelf. Above the strand, broad strata
-    // split into gullies, with softer dune crests in the pyramid valley.
-    const shelf = Math.min(1.2, (j - 2.35) * 0.88) + fold * 0.31 + scree
-    const spur = Math.abs(Math.sin(x * 0.54 + z * 0.18 + 0.69 * fold))
-    const cliff = rise * (0.54 + ridges * 0.35 + 0.073 * spur)
-    const terrace = Math.sin(4.3 * cliff + 0.49 * fold) * 0.14
-    const dune = rise * (0.29 + ridges * 0.19) + 0.38 * Math.sin(0.59 * x + 0.26 * z + ridges)
-    const escarpment = rise * (0.58 + 0.21 * ridges) + 0.43 * fold
-    const benches = 2.6 * Math.floor(escarpment / 2.6) + 0.24 * (escarpment % 2.6)
-    const relief =
-      area === 13 ? benches + spur * 0.22 : area === 11 ? dune : cliff + terrace + (spur - 0.5) * 0.83
-    const y = j === 0 ? -s.depth - 0.02 : shelf + relief * Math.min(1, rise * 0.33)
-    return [x, y, z]
-  }
+  const ridge = foothills(s)
   const sectors = lightGround ? 156 : 336
-  const ridgeColumn = (i: number) => Array.from({ length: 27 }, (_, j) => ridge((TAU * i) / sectors, j))
+  const ridgeColumn = (i: number) => Array.from({ length: hillRows }, (_, j) => ridge((TAU * i) / sectors, j))
   // Both city basins supply their own perimeter beyond the channel.
   if (!channel) {
     let left = ridgeColumn(0)

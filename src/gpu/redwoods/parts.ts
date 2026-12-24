@@ -1,0 +1,74 @@
+import type { Vector3 } from 'three'
+import type { Settings } from '../../sim/settings'
+import type { Land, Redwood } from './sites'
+
+/** The camera, the pool's mirror, the sun's depth map, and the small
+ * pictures all around that glass and local reflections read. */
+export const redwoodViews = ['camera', 'mirror', 'sun', 'around'] as const
+export type RedwoodView = (typeof redwoodViews)[number]
+
+/** What one instance is drawn with. A grid has (columns + 1) × (rows + 1)
+ * vertices, row after row. Quads have four each: vertex_index / 4 is the quad
+ * and vertex_index % 4 its corner, going around. */
+export type Mesh = { grid: readonly [columns: number, rows: number] } | { quads: number }
+
+/** One render pass of a part. The names are entry points in its shader. */
+export interface RedwoodPass {
+  vertex: string
+  fragment: string
+  /** Vertex stage for the sun's depth map. Without it the pass casts no shadow. */
+  sun?: string
+  /** Fragment stage of that, to discard the gaps between leaves. */
+  sunCut?: string
+  /** Rows of four numbers in one instance, at @location(0) and on. */
+  rows: number
+  /** Blend over the picture and leave its depth alone. */
+  blend?: boolean
+}
+/** Textures that a part draws once with compute passes, see bake.wgsl. */
+export interface RedwoodImage {
+  label: string
+  shader: string
+  /** Texels at Low and at the other qualities. */
+  size: readonly [low: readonly [number, number], high: readonly [number, number]]
+  layers: number
+  /** A first pass into 16-bit floats that `draw` can read back. */
+  scratch?: string
+  draw: string
+  /** How each mip comes from the one before. bakeCut weighs colour by alpha. */
+  halve: 'bakePlain' | 'bakeCut'
+}
+
+/** The wood of a scene, the same for every part. */
+export interface Grove {
+  s: Settings
+  /** Standing trees, second tops, stumps and logs. A row names one by its place in this list. */
+  wood: readonly Redwood[]
+  sequoia: boolean
+  /** Height of the bare ground at a place. */
+  land: Land
+}
+/** One look at the grove. */
+export interface Sight {
+  view: RedwoodView
+  eye: Vector3
+  /** Pixels that a metre covers from one metre away. */
+  pixels: number
+  /** 0 for small previews, 1 for Low, 2 for High, 3 for Ultra. */
+  level: number
+  /** Whether a ball can be in the picture. */
+  sees(x: number, y: number, z: number, radius: number): boolean
+}
+/** Draw one instance. Name the nearest first. */
+export type Draw = (pass: string, mesh: Mesh, row: readonly number[]) => void
+export interface GrownPart {
+  /** The trees or a redwood setting changed. */
+  grow(grove: Grove): void
+  /** Name all that this look needs, each as finely as it shows. */
+  aim(sight: Sight, draw: Draw): void
+}
+export interface RedwoodPart {
+  shader: string
+  passes: Readonly<Record<string, RedwoodPass>>
+  create(): GrownPart
+}

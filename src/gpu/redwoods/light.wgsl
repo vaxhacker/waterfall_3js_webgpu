@@ -1,0 +1,51 @@
+// How every part of a redwood meets the light, so that it stays one tree.
+struct RedMatter {
+  paint:vec3f,  // colour in linear light
+  n:vec3f,      // normal of the fine relief
+  rough:f32,
+  gloss:f32,    // 0 dry fibre, 1 wet
+  open:f32,     // sky that reaches it, 0 to 1
+  sun:f32,      // sun that its own relief lets by, 0 to 1
+  thin:f32,     // light that comes through from behind, 0 for wood
+}
+// Shade of the crowns overhead: 1 in a pool of sun.
+fn redCrownLight(p:vec3f)->f32{
+  if(red.form.w<=0.){return 1.;}
+  let q=p-g.sun.xyz*((p.y-34.)/max(.12,g.sun.y));
+  let gap=.62*noise(q.xz*.31)+.38*noise(q.xz*.83+7.);
+  return mix(1.,smoothstep(.40,.60,gap),min(1.,.92*red.form.w));
+}
+// How wet a face stays, 0 to 1: toward the falls, on top, and near the ground.
+fn redDamp(p:vec3f,n:vec3f,up:f32,reach:f32)->f32{
+  let toward=normalize(vec3f(red.place.x,0.,red.place.y)-vec3f(p.x,0.,p.z)+vec3f(1e-4));
+  return saturate(.30+.36*dot(n,toward)+.6*max(0.,n.y)+.5*exp(-max(0.,up)/max(.1,reach)));
+}
+// Snow that lies on a face, from the scene's Frost.
+fn redSnow(n:vec3f,hold:f32)->f32{
+  return red.place.z*smoothstep(.40,.72,n.y+.35*(hold-.5)+.25*red.place.z);
+}
+// Water that the pool leaves on whatever stands in it.
+fn redShore(p:vec3f,rag:f32)->f32{return 1.-smoothstep(.03,.30,p.y-poolStage()+.12*(rag-.5));}
+fn redView(p:vec3f)->vec3f{return normalize(scenePoint(g.eye.xyz)-p);}
+fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
+  let view=redView(p);
+  // A ridge seen edge-on must not turn its face away from the eye.
+  let n=normalize(m.n+view*max(0.,.04-dot(m.n,view)));
+  let day=lightColor()*shadow(p+face*.05)*redCrownLight(p)*m.sun;
+  let shade=1.-.38*min(1.,red.form.w);
+  let sky=.33+.67*g.ambient.x;
+  let hemi=skyTint()*(.26+.18*n.y)*sky+vec3f(.120,.105,.070)*(.55-.35*n.y)*sky;
+  let nl=dot(n,g.sun.xyz);
+  var lit=m.paint*(hemi*m.open*shade+day*.34*saturate((nl+.10)/1.10));
+  lit+=m.paint*m.thin*day*.42*saturate(-nl)*(.35+.65*pow(saturate(dot(-view,g.sun.xyz)),3.));
+  lit+=day*min(ggx(n,view,m.rough,.034),2.)*m.gloss*m.open;
+  // Sun on the ground and on the other trunks warms the shaded side.
+  lit+=m.paint*lightColor()*.030*m.open*(.6-.4*nl)*shade;
+  lit+=(rig(p,n,view,m.paint,m.rough)+fireLight(p,n,view,m.paint,m.rough))*m.open;
+  return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),34.),Z_PLANTS,p.y,gradeRain(p.y),0.,at.xy);
+}
+// Clip space of the sun. Whatever stands nearer than its lens still casts.
+fn redSunPlace(p:vec3f)->vec4f{
+  let q=g.light*vec4f(p,1.);
+  return vec4f(q.xy,max(q.z,0.),q.w);
+}
