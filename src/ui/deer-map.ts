@@ -188,7 +188,7 @@ export class DeerMap extends LitElement {
   protected override render() {
     const { herding, herd } = this, chosen = herding?.chosen(this.ring.slot)
     return html`<div class="ground" @click=${this.add}><canvas aria-hidden="true"></canvas>
-        <deer-glass quiet outlined level="2" .watchVideo=${this.watchVideo} .herd=${herd} .camera=${this.above} .follow=${this.follow} label="The deer from above"></deer-glass></div>
+        <deer-glass quiet outlined level="2" rate="12" .watchVideo=${this.watchVideo} .herd=${herd} .camera=${this.above} .follow=${this.follow} label="The deer from above"></deer-glass></div>
       <div role="group" aria-label="Deer on the map">${repeat(herd, ({ slot }) => slot, (deer) => this.marks(deer, deer.slot === chosen))}</div>`
   }
 }

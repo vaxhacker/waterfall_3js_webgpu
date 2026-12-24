@@ -20,6 +20,8 @@ export interface DeerShot {
   readonly level: number
   /** With a pale edge and a small shadow, to stand out from a map. */
   readonly outlined?: boolean
+  /** The most pictures in a second while the deer stay where they are. */
+  readonly rate?: number
   /** The canvas in device pixels, and how many of them make a CSS pixel.
    * Nothing is drawn without a size. */
   size(): { across: number, down: number, density: number }
@@ -95,7 +97,9 @@ export class DeerMonitor {
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {
     if (this.stopped) return
     this.waited++
-    this.deferred = !force && (performance.now() - this.last < 1000 / fastest || this.waited < 3)
+    // A deer that somebody drags follows the hand.
+    const rate = this.shot.herd() === this.standing && this.shot.rate || fastest
+    this.deferred = !force && (performance.now() - this.last < 1000 / rate || this.waited < 3)
     const { across, down, density } = this.shot.size()
     if (this.deferred || !(across > 0 && down > 0)) return
     this.waited = 0
@@ -110,7 +114,8 @@ export class DeerMonitor {
       camera.coordinateSystem = WebGPUCoordinateSystem
       camera.updateProjectionMatrix()
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      if (!this.stage.light(frame, camera, width, height) && !this.stale && !force) return
+      const relit = this.stage.light(frame, camera, width, height)
+      if (!force && !this.stale && (!relit || !this.standing?.length)) return
       herd.move(frame.s, frame.time)
       const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => herd.draw(pass, frame.pipes, false, () => this.shot.level))
       this.display.draw(device, color, across, down, true)

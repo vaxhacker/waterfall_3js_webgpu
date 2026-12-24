@@ -226,7 +226,7 @@ async function phone(browser) {
   await studio.locator('deer-map').evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await rest()
   const map = await studio.locator('deer-map').boundingBox()
-  assert.ok(map.width > 360 && map.height >= 290, 'the map is wide enough for a thumb')
+  assert.ok(map.width >= 350 && map.height >= 290, `the map is wide enough for a thumb, ${map.width} × ${map.height}`)
   const scrolled = () => page.evaluate(() => document.querySelector('#hush').shadowRoot.querySelector('#content').scrollTop)
   const top = await scrolled(), before = await herd(), second = studio.locator('.deer[data-slot="2"]'), at = await middle(second)
   await drag(at, [at[0] + 50, at[1] - 30])

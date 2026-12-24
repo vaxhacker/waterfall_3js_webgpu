@@ -29,6 +29,7 @@ export class DeerGlass extends SceneGlass {
       camera: (shape) => host.camera(shape),
       get level() { return host.level },
       get outlined() { return !!host.outlined },
+      get rate() { return host.rate },
       size: () => ({ ...host.size, density: Math.min(2, devicePixelRatio) }),
       drawn: (find) => { host.follow?.(find) },
       failed: () => { host.failed = true },
