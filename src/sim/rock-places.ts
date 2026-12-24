@@ -1,5 +1,5 @@
 import type { BoulderShape } from './boulder-shapes'
-import type { Boulder, RockPose } from './placed-rocks'
+import type { Boulder, Boulders, RockPose } from './placed-rocks'
 import { rockMesh, type RockShape } from './rock-shapes'
 
 /** A place for one boulder at the foot of the falls. Every boulder stands in
@@ -55,7 +55,7 @@ function turnedBox(shape: RockShape, yaw: number) {
   return box
 }
 
-type Falls = (y: number) => { x: number; z: number }[]
+export type Falls = (y: number) => { x: number; z: number }[]
 /** The falls the places are fitted to: middle and width at chest height. */
 export function footing(falls: Falls) {
   const across = falls(1.2).map(p => p.x), left = Math.min(...across), right = Math.max(...across), width = right - left
@@ -86,4 +86,9 @@ export function stand(falls: Falls, index: number, { shape, material, turn }: Bo
     x: round(x - size * (low[0] + high[0]) / 2), y: round(top - size * tall * high[1]),
     z: round(at.z + k * place.out - size * thick * (low[2] + high[2]) / 2),
   }
+}
+
+/** Where every boulder of a pile stands, one entry for each place. */
+export function layPile(falls: Falls, pile: Boulders): (RockPose | null)[] {
+  return pile.map((rock, place) => rock && stand(falls, place, rock))
 }

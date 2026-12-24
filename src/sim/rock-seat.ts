@@ -1,7 +1,7 @@
 import { designSurface } from './designer-flow'
 import { readRocks, rocksPlaced, type Boulders, type RockPose } from './placed-rocks'
 import { outlet, steady } from './rock-contact'
-import { stand } from './rock-places'
+import { layPile } from './rock-places'
 import { authoredSettings, type Settings } from './settings'
 
 const lanes = 17
@@ -31,8 +31,7 @@ export function openFalls(s: Settings) {
 /** Every boulder on its spot, in the order of the places. */
 export function seatRocks(s: Settings): RockPose[] {
   if (!rocksPlaced(s)) return []
-  const falls = openFalls(s)
-  return parsed(s.rocks).flatMap((rock, place) => rock ? [stand(falls, place, rock)] : [])
+  return layPile(openFalls(s), parsed(s.rocks)).filter(pose => pose !== null)
 }
 
 /** Changes whenever a rock has to be moved. Empty without rocks. */
