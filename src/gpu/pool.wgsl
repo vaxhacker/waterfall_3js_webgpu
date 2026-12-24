@@ -814,7 +814,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     let deepBubbles=sat(.39*air*supply+v.foam.x*.76);
     let broken=coverBand(coverage,channelGap,deepBubbles,ridges,breaking);
     foam=mix(foam,broken*sat(g.fx.y*6.),water);
-    if(stained()){
+    if(stainedPool()){
       foam=stainRafts(p.xz,delta.y*g.impactAxis.z,foam,pixel);
       coverage=max(coverage,foam);
     }
