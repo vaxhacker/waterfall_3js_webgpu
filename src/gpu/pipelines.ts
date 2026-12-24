@@ -26,7 +26,7 @@ import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
 import { deerLayout } from './deer-form'
-import { xmasPasses, xmasShaders } from './christmas/passes'
+import { firPasses, xmasPasses, xmasShaders } from './christmas/passes'
 import { furLayout } from './deer-fur'
 import { hairLayout, skinLayout } from './deer-head'
 import { redwoodPasses, redwoodShaders } from './redwoods/passes'
@@ -921,20 +921,24 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     xmasSun: (key: string) => optional(`christmas sun ${key}`, xmasSun(key)),
     /** The same, or nothing while it is still compiling. */
     xmasIfReady: (key: string) => cache.get(`christmas ${key}`),
-    /** Every pass of a Christmas tree. */
-    warmXmas(shadows: boolean, shaped?: boolean) {
+    /** Every pass of a Christmas tree. A window shows the bare tree first, so nothing else compiles beside it. */
+    warmXmas(shadows: boolean, shaped?: boolean, bareFirst = false) {
+      const start = (key: string) => () => warm(`christmas ${key}`, xmas(key), shaped)
       const starts = [...xmasPasses].flatMap(([key, { sun }]) => [
-        () => warm(`christmas ${key}`, xmas(key), shaped),
+        start(key),
         ...(shadows && sun ? [() => warm(`christmas sun ${key}`, xmasSun(key))] : []),
       ])
       // Looking ahead starts one pass at a time by itself.
-      if (variants.ahead) return void starts.forEach((start) => start())
+      if (variants.ahead) return void starts.forEach((begin) => begin())
       // All at once would hold up the picture, and one by one takes longer than three together.
-      const threes = Array.from({ length: Math.ceil(starts.length / 3) }, (_, i) => starts.slice(3 * i, 3 * i + 3))
-      void variants.spread(threes.map((three) => () => {
-        const jobs = three.flatMap((start) => start() ?? [])
-        return jobs.length ? Promise.allSettled(jobs) : undefined
-      }))
+      const inThrees = (all: typeof starts) => variants.spread(
+        Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(3 * i, 3 * i + 3)).map((three) => () => {
+          const jobs = three.flatMap((begin) => begin() ?? [])
+          return jobs.length ? Promise.allSettled(jobs) : undefined
+        }),
+      )
+      if (bareFirst) variants.queue(inThrees(firPasses.map(start)).then(() => inThrees(starts)))
+      else void inThrees(starts)
     },
     get deer() {
       return effect('deer')

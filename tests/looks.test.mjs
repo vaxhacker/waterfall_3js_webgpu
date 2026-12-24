@@ -350,9 +350,11 @@ test('the TINSEL window shows the bare tree first, and the passes start three at
   const scene = await running(), { renderer } = scene, { device, p } = renderer
   scene.frame()
   const make = device.createRenderPipelineAsync, idle = device.queue.onSubmittedWorkDone
+  const asked = []
   let begun = 0, most = 0
   device.createRenderPipelineAsync = function (spec) {
     most = Math.max(most, ++begun)
+    asked.push(spec.fragment.entryPoint)
     return make.call(this, spec)
   }
   device.queue.onSubmittedWorkDone = async function () {
@@ -365,6 +367,7 @@ test('the TINSEL window shows the bare tree first, and the passes start three at
   paint()
   assert.deepEqual([shown.length, screen.deferred], [0, true])
   for (let turn = 0; turn < 50 && !p.xmasIfReady('fir snow'); turn++) await new Promise(setImmediate)
+  const early = [...asked].sort()
   paint()
   assert.deepEqual(shown, [[true, true, false]], 'the tree stands before its presents are ready')
   assert.equal(screen.deferred, true, 'a paused scene draws the window again')
@@ -373,6 +376,7 @@ test('the TINSEL window shows the bare tree first, and the passes start three at
   assert.deepEqual(shown[1], [true, true, true])
   assert.equal(screen.deferred, false)
   assert.equal(most, 3)
+  assert.deepEqual(early, ['xmasForkFS', 'xmasLimbFS', 'xmasPadFS', 'xmasTrunkFS'], 'nothing else compiles beside the bare tree')
   assert.deepEqual(scene.late, [], 'nothing compiles while a frame is drawn')
   Object.assign(device, { createRenderPipelineAsync: make })
   device.queue.onSubmittedWorkDone = idle

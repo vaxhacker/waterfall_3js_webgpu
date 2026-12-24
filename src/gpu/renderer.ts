@@ -1137,7 +1137,7 @@ export class Renderer {
   paintTree(screen: TreeMonitor, force: boolean) {
     const { windowFrame: frame, p } = this
     if (!frame) return
-    const whole = this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false)))
+    const whole = this.looks.shows('christmas window', true, '', false, () => p.ready(() => p.warmXmas(false, undefined, true)))
     // The bare tree stands as soon as it can be drawn, and what hangs on it follows piece by piece.
     screen.deferred = !whole && !firPasses.every(p.xmasIfReady)
     if (!screen.deferred) screen.paint(this.device, { ...frame, layout: p.xmasFrame, pipeline: whole ? p.xmas : p.xmasIfReady }, force)
