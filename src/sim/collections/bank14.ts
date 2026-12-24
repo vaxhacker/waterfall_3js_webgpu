@@ -71,7 +71,7 @@ export const bank14 = {
     jettyZ: 6,
     jettyYaw: 60,
     // Lava this thick takes its time. Slow and golden, it does not flash.
-    timeScale: 0.4,
+    timeScale: 0.34,
     zoneSheetShift: 10,
     // The lake lights the boat from below, so the sky keeps out of it.
     sky: 'Moonlight',
