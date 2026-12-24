@@ -7,7 +7,8 @@ const { outputFiles } = await build({
     contents: `
       export { xmasGarlands, xmasKinds, xmasToppers } from './src/sim/christmas'
       export { preset } from './src/sim/settings'
-      export { cutLine, garlandLine, garlands, lengthOf, pieceRows } from './src/gpu/christmas/garlands'
+      export { cutLine, garlandLine, garlands, lengthOf } from './src/gpu/christmas/garlands'
+      export { pieceRows } from './src/gpu/christmas/passes'
       export { bowLines, topper, topperSize } from './src/gpu/christmas/topper'
       export { skinAt } from './src/gpu/christmas/shape'
       export { growTree } from './src/gpu/christmas/sites'
