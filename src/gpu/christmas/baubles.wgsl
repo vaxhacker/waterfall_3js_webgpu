@@ -57,15 +57,15 @@ fn xmasAround(dir:vec3f,local:vec3f,seed:f32,rough:f32,blur:f32,open:f32)->vec3f
   let wide=sqrt(blur*blur+rough*rough*.8);
   let level=log2(max(1.,blur*f32(textureDimensions(radianceMap).y)/PI))/7.;
   // A little soft at the least: the ball draws half the sky together, and thin clouds would look like scratches.
-  let sky=environment(dir,max(.28,max(rough,level)))*mix(1.25,.35,smoothstep(.1+wide,-.25-wide,dir.y));
+  let sky=environment(dir,max(.28,max(rough,level)))*mix(1.6,.4,smoothstep(.1+wide,-.25-wide,dir.y));
   let out=normalize(vec3f(local.x,.3*length(local.xz)+.001,local.z));
   // Boughs lie in layers, and their tips stand out against the sky.
   let at=vec2f(dir.x+1.7*dir.z,dir.y)+7.*seed;
-  let tips=noise(vec2f(at.x*9.,at.y*21.))-.5;
-  let soft=1./(1.+9.*blur*blur+130.*pow(rough,3.));
+  let tips=noise(vec2f(at.x*7.,at.y*13.))-.5;
+  let soft=1./(1.+170.*blur*blur+130.*pow(rough,3.));
   let depth=dot(dir,out)-.7*(1.-open)+.6*tips*soft;
   let boughs=max(smoothstep(.1+wide,-.1-wide,depth),.85*smoothstep(.6,.86,dir.y+.5*tips*soft));
-  let snow=xmas.more.x*smoothstep(.35,.7,noise(vec2f(at.x*13.,at.y*29.)));
+  let snow=xmas.more.x*mix(.4,smoothstep(.35,.7,noise(vec2f(at.x*8.,at.y*15.))),soft);
   let relief=.35+3.2*(tips+.5)*(tips+.5)*soft+.8*(1.-soft);
   let green=(mix(vec3f(.02,.07,.028),XMAS_SNOW*.45,snow)*skyTint()*.5*open+mix(vec3f(.17,.21,.09),XMAS_SNOW*.5,snow)*xmasLampsMean())*relief;
   var seen=mix(sky,green,boughs);
@@ -137,9 +137,9 @@ fn xmasGlitter(q:vec3f,n:vec3f,view:vec3f,pixel:f32,seed:f32)->f32{
     let id=dot(cell,vec3f(1.,57.,113.))+31.*seed;
     let tilt=vec3f(hash(id),hash(id+17.3),hash(id+41.9))-.5;
     let face=sat(dot(normalize(n+1.1*tilt),near));
-    sum+=(.25+.8*hash(id+5.1)+5.*pow(face,48.))*select(1.-fract(level),fract(level),k==1u);
+    sum+=(.35+.9*hash(id+5.1)+6.*pow(face,48.))*select(1.-fract(level),fract(level),k==1u);
   }
-  return mix(.9,sum,smoothstep(2.6,4.6,level));
+  return mix(1.05,sum,smoothstep(2.6,4.6,level));
 }
 
 /** Skin of a glass body: 0 ball, 1 drop, 2 onion with a spire below, 3 ball with
@@ -527,9 +527,9 @@ fn xmasFigurePoint(v:XmasHung)->array<vec3f,3>{
   shine+=lightColor()*shadow(v.p+n*.03)*min(ggx(n,view,max(.1,bend),.04),8.)*.6;
   // The light of the lamps behind it gathers in the glass.
   shine+=v.paint.rgb*xmasAround(normalize(-view-.8*n),v.local,seed,.05,3.*bend,v.form.y)*.8;
-  shine+=v.paint.rgb*(skyTint()*.22+xmasLampsMean()*.16)*(.25+rim)*v.form.y;
+  shine+=v.paint.rgb*(skyTint()*.2+xmasLampsMean()*.12)*(.2+rim)*v.form.y;
   let snow=xmasCap(n.y);
-  let held=max(.42+.5*pow(1.-nv,1.3),snow);
+  let held=max(.34+.58*pow(1.-nv,1.3),snow);
   let light=mix(shine,XMAS_SNOW*(skyTint()*.4+xmasLampsMean()*.3),snow);
   return zonePixel(vec4f(atmospheric(v.p,light),held),Z_PROPS);
 }
