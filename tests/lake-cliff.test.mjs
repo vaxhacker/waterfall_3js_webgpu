@@ -246,6 +246,23 @@ test('no part of the wall turns inside out under a wide crest', () => {
   }
 })
 
+test('the trench of a river never hangs out of a wall that recedes', () => {
+  for (const shape of [{ cliffBelly: -40 }, { cliffBelly: -80, cliffShore: 45 }, { cliffBelly: -100, cliffShore: 60 }]) for (const lip of [0.4, 1.05]) {
+    for (const bed of [{}, { riverWidth: 8, riverDepth: 1.1, riverLength: 20 }, { riverWidth: 14, riverDepth: 2, meander: 1 }]) {
+      const s = { ...lake, riverEnabled: true, waterfallShape: 'Natural', lip, ...shape, ...bed }, form = m.cliffForm(s)
+      let open = 0
+      for (let along = -8; along <= 8; along += 0.1) for (let y = 3; y < 5.6; y += 0.05) {
+        const { x, z, nx, nz } = form.spot(along)
+        for (let d = form.out(along, y); d < -0.05; d += 0.05) if (form.top(x + nx * d, z + nz * d) < y) {
+          open++
+          break
+        }
+      }
+      assert.equal(open, 0, `${JSON.stringify({ ...shape, ...bed, lip })}: ${(open * 0.005).toFixed(2)} m² of the trench in the open`)
+    }
+  }
+})
+
 test('no joint looks like a window in a level face', () => {
   // A metre left of these falls one was 25 cm wide and high, and 13 cm deep.
   const form = m.cliffForm(m.preset(m.presets.findIndex((p) => p.name === 'Please Do Not Pull the Thread')))

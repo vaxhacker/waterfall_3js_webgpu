@@ -197,6 +197,26 @@ export function cliffForm(s: Settings) {
     const back = Math.max(0, brinkZ - (curved ? beforeCrest(s, x, z) : z))
     return s.riverEnabled ? Math.abs(x - riverSection(s, back).x) - wideHalf(s, back) : Math.abs(x - outletX) - feedHalf(back)
   }
+  /** The bed of a river lies in a trench right behind the edge, deeper than the
+   * foot of the cap. A wall that recedes stays in front of it and goes back
+   * below it, or the trench would hang out of the rock. */
+  const trench = s.riverEnabled ? Math.min(brinkY - 1.05, riverSection(s, 0).y - s.riverDepth - 0.3) : Infinity
+  let columnAt = NaN, floors: number[] = []
+  function underTrench(along: number, y: number, d: number) {
+    const { x, z, nx, nz } = spot(along)
+    // Many heights of one column ask for the same ground.
+    if (along !== columnAt) floors = []
+    columnAt = along
+    let front = d
+    for (let back = 0.16, i = 0; -back > front - 0.1; back += 0.08, i++) {
+      // The ground on top still slopes down into the trench here. The bed below
+      // it already has its full depth.
+      const deep = back + 0.4, floor = floors[i] ?? top(x - nx * deep, z - nz * deep), room = floor - 0.12 - y
+      floors[i] = floor
+      front = Math.max(front, 0.1 - back - 2.5 * Math.max(0, room))
+    }
+    return front
+  }
   /** How far a bed has grown together with the one below it, 0 to 1. It changes
    * along the shore, so thin beds run out into thick ones. lakeBed in
    * lake-cliff.wgsl colors the stone by the same rule. */
@@ -286,7 +306,7 @@ export function cliffForm(s: Settings) {
       const over = Math.max(0, d - room + 0.12)
       d -= (1 - open) * (over * over) / (over + 0.24)
     }
-    return d
+    return d < 0 && y < 6.2 && y > trench - 0.9 ? underTrench(along, y, d) : d
   }
   /** The face with the caves and the notch at the waterline. */
   function out(along: number, y: number) {
