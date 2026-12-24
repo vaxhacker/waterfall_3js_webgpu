@@ -112,7 +112,7 @@ const niagara: Fall = {
   ],
   diagram: 'retreat',
   scenes: ['Niagara · Horseshoe Falls'],
-  see: ['retreat', 'hydropower', 'plunge-pool', 'white-water', 'yellowstone-lower'],
+  see: ['retreat', 'hydropower', 'saint-anthony', 'plunge-pool', 'white-water', 'yellowstone-lower'],
   sources: [
     { title: 'Niagara Falls (Waterfalls)', publisher: 'The Canadian Encyclopedia (Historica Canada)', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
     { title: 'Niagara River', publisher: 'The Canadian Encyclopedia (Historica Canada)', url: 'https://thecanadianencyclopedia.ca/en/article/niagara-river' },
@@ -429,7 +429,7 @@ const havasu: Fall = {
     },
   ],
   scenes: ['Havasu Falls'],
-  see: ['travertine', 'plitvice', 'kuang-si', 'seasons'],
+  see: ['travertine', 'hierve-el-agua', 'plitvice', 'kuang-si', 'seasons'],
   sources: [
     { title: 'Travels in Geology: Havasu Canyon: Land of blue-green water', publisher: 'EARTH Magazine (American Geosciences Institute)', url: 'https://www.earthmagazine.org/article/travels-geology-havasu-canyon-land-blue-green-water/' },
     { title: 'Havasupai Places (Indigenous Voices of the Colorado Plateau)', publisher: 'Northern Arizona University, Cline Library', url: 'https://library.nau.edu/speccoll/exhibits/indigenous_voices/havasupai/places.html' },
@@ -503,7 +503,7 @@ const snoqualmie: Fall = {
       ],
     },
   ],
-  see: ['hydropower', 'churchill', 'palouse', 'celilo'],
+  see: ['hydropower', 'willamette', 'passaic', 'churchill', 'palouse', 'celilo'],
   sources: [
     { title: 'National Register of Historic Places Registration Form, Snoqualmie Falls', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/88f12c2b-db08-4c31-9c59-36acf64e305e' },
     { title: 'Snoqualmie Indian Tribe v. FERC (Ninth Circuit, 2008)', publisher: 'National Indian Law Library', url: 'https://nill.narf.org/bulletins/federal/documents/snoqualmie.pdf' },
@@ -572,7 +572,7 @@ const dryFalls: Fall = {
       ],
     },
   ],
-  see: ['retreat', 'palouse', 'dettifoss', 'celilo', 'niagara'],
+  see: ['retreat', 'palouse', 'dettifoss', 'celilo', 'great-falls-missouri', 'niagara'],
   sources: [
     { title: 'Ice Age Floods in Washington', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/file/8449' },
     { title: 'The Channeled Scablands of Eastern Washington: The Geologic Story of the Spokane Flood', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/gip/70007447/report.pdf' },
@@ -832,7 +832,7 @@ const akaka: Fall = {
       ],
     },
   ],
-  see: ['falling', 'measuring', 'wallaman', 'behind-the-fall', 'jog'],
+  see: ['falling', 'measuring', 'ruby-falls', 'wallaman', 'behind-the-fall', 'jog'],
   sources: [
     { title: 'ʻAkaka Falls State Park', publisher: 'Hawaiʻi Department of Land and Natural Resources, Division of State Parks', url: 'https://dlnr.hawaii.gov/dsp/parks/hawaii/akaka-falls-state-park/' },
     { title: 'Volcano Watch — Flowing Lava Falls Hard to Observe (29 October 1998)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/news/volcano-watch-flowing-lava-falls-hard-observe' },
@@ -965,7 +965,7 @@ const celilo: Fall = {
       ],
     },
   ],
-  see: ['guaira', 'churchill', 'hydropower', 'dry-falls'],
+  see: ['kettle-falls', 'willamette', 'guaira', 'churchill', 'hydropower', 'dry-falls'],
   sources: [
     { title: 'Celilo Falls', publisher: 'Columbia River Inter-Tribal Fish Commission', url: 'https://critfc.org/salmon-culture/tribal-salmon-culture/celilo-falls/' },
     { title: 'Celilo Falls disappears in hours after The Dalles Dam floodgates are closed on March 10, 1957.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/file/10010' },
@@ -1228,7 +1228,7 @@ const helmcken: Fall = {
       ],
     },
   ],
-  see: ['freezing', 'behind-the-fall', 'takakkaw', 'basalt-columns'],
+  see: ['freezing', 'burney', 'behind-the-fall', 'takakkaw', 'basalt-columns'],
   sources: [
     { title: 'Helmcken Falls (BC Geographical Names record)', publisher: 'BC Geographical Names Office', url: 'https://apps.gov.bc.ca/pub/bcgnws/names/29284.html' },
     { title: 'Helmcken Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/helmcken-falls' },
@@ -1442,7 +1442,567 @@ const shoshone: Fall = {
   ],
 }
 
+const saintAnthony: Fall = {
+  id: 'saint-anthony',
+  title: 'St. Anthony Falls',
+  subject: 'falls',
+  summary: 'Owámniyomni, the fall that walked from St. Paul to Minneapolis and was then held by a wall.',
+  place: 'Minneapolis, Minnesota, United States',
+  region: 'north-america',
+  at: [44.982, -93.259],
+  river: 'Mississippi River',
+  height: [5, 15],
+  flow: 248,
+  notes: { height: 'Before 1869. Zebulon Pike made the drop itself 16½ ft. The 50 ft often given probably counts the rapids too.', flow: 'The yearly mean of 93 years at the gauge near Anoka, upstream.' },
+  kind: 'Limestone ledge, now a chute of concrete',
+  rock: 'Limestone on soft sandstone',
+  names: 'Owámniyomni in Dakota',
+  text: [
+    {
+      title: 'The tunnel',
+      text: [
+        'On the morning of 4 October 1869 some workers under the Mississippi noticed that they were getting wet. They were digging a tailrace for a mill, 2 m square and already 600 m long, in soft sandstone. The bed of the river, a sheet of limestone, was their roof. Within hours the leak had turned the tunnel into a cavern 27 m wide. The next day the roof fell in, and a whirlpool opened in the river.',
+        'Bakers left their ovens and barbers their customers. People built rafts, loaded them with rocks and sank them in the hole, and stood on the last one to celebrate “the triumph of human skill”. Then the river ate the rafts. For the next six years it kept finding new ways under the limestone, and mills went into the holes.',
+      ],
+    },
+    {
+      title: 'Twelve thousand years on foot',
+      text: [
+        'The falls had been moving all along. They began near what is now downtown St. Paul, when the water of a melting ice sheet came down the valley, and passed the mouth of the Minnesota River some 10,000 to 11,000 years ago. From there they cut a gorge of 13.7 km, a little over a meter a year. The hard limestone on top and the sand below made it easy. The water dug out the sand, and the limestone fell off in slabs. See [How falls move](retreat).',
+        'In 1878 the geologist Newton Winchell compared old maps and descriptions, worked out the speed of the falls, divided, and got about 8,000 years since the ice. It was one of the first true dates in geology, and not far off.',
+        'And the limestone was running out. Engineers found that the sheet ended less than 300 m above the lip. Beyond it there was nothing to fall over.',
+      ],
+    },
+    {
+      title: 'A wall under a river',
+      text: [
+        'So the Army’s engineers built one. From 1874 to 1876 they dug a passage below the limestone from bank to bank and filled it with concrete, a wall 564 m long and up to 12 m deep. Then they laid an apron over the lip. It is concrete now, and it is what people photograph. The wall still holds. Nobody has inspected it for as long as anyone can say, and no office will admit to owning it. The drinking water of a million people depends on the pool above.',
+        'On 5 September 1882 a small station on Upton Island lit the bars and shops of Washington Avenue. The Park Service calls it the first hydroelectric central station in the country. The flour mills were already there, and for fifty years no city in the United States made more flour.',
+      ],
+    },
+    {
+      title: 'Owámniyomni',
+      text: [
+        'Louis Hennepin named the falls after St. Anthony in 1680. He had just seen a Dakota man in an oak beside them, weeping and offering a beaver robe to the spirit of the water. The Dakota name is Owámniyomni, and the place is sacred to them. Dakota women went to Wíta Wanáǧi, Spirit Island, just below, to give birth within reach of the spray. In 1766 Jonathan Carver found that island full of eagles’ nests, because so many fish were killed trying to get up the falls. Little of the island is left.',
+        'In 2020 Congress ordered the five acres beside the closed upper lock to be given up. The Dakota-led group Owámniyomni Okhódayapi was to receive them by the end of 2026, and plans prairie, oaks and a way down to the water.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How long was left?',
+      text: [
+        'The sheet of limestone had less than 1,000 ft to go, or 305 m. At 1.24 m a year, which is 13.7 km in 11,000 years, that is 245 years. At the 3.5 ft a year that the county’s own atlas gives, it is 285. After that the lip would have stood in loose sand and gravel, and the falls would have ended as a rapid. The tunnel nearly saved them the wait.',
+      ],
+    },
+    {
+      title: 'Heard from how far?',
+      text: [
+        'Carver said that he heard the falls from 15 miles away, and a British geologist in 1835 from nearly 30. Spread out evenly, sound loses 6 dB with each doubling of the distance. From 100 m to 24 km is almost eight doublings, or 48 dB. A fall that makes 85 dB at 100 m is down to 37 at 24 km, before the air and the trees take their share. On a still night without a city it is not absurd. See [The sound of a fall](sound).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Under the Overhang](scene:Under the Overhang) shows the shape that made this fall walk, a hard lid over a hollow. For the shape that stopped it, open [Headworks](app:headworks). The simulator’s rock never moves, so the wall comes free.',
+      ],
+    },
+  ],
+  diagram: 'retreat',
+  see: ['retreat', 'niagara', 'knickpoint', 'san-rafael', 'hydropower', 'sound'],
+  sources: [
+    { title: 'River of History, chapter 6: St. Anthony Falls', publisher: 'National Park Service', url: 'https://www.nps.gov/miss/learn/historyculture/river-of-hisory-chapter-6.htm' },
+    { title: 'River of History, chapter 1: Geology', publisher: 'National Park Service', url: 'https://www.nps.gov/miss/learn/historyculture/river-of-history-chapter-1.htm' },
+    { title: 'Owámniyomni: Still We Gather (2024)', publisher: 'Open Rivers, University of Minnesota, with Owámniyomni Okhódayapi', url: 'https://openrivers.lib.umn.edu/article/owamniyomni-still-we-gather/' },
+    { title: 'Owámniyomni Okhódayapi', publisher: 'Owámniyomni Okhódayapi', url: 'https://owamniyomni.org/' },
+    { title: 'Mississippi River gorge landslides, Landslide Hazard Atlas', publisher: 'Hennepin County', url: 'https://www.hennepincounty.gov/-/media/hennepinus/residents/emergencies/landslides/landslide-atlas-chapter-7-mississippi-river-gorge-landslides-comp.pdf' },
+    { title: 'Using St. Anthony Falls to date the end of the ice age', publisher: 'Science Education Resource Center, Carleton College', url: 'https://serc.carleton.edu/vignettes/collection/25473.html' },
+    { title: 'The cutoff wall: St. Anthony Falls’ hidden hazard', publisher: 'Minnesota House of Representatives', url: 'https://www.house.mn.gov/comm/docs/t39uQU4udkCi8ijCnlhxZw.pdf' },
+    { title: 'Timeline of the riverfront', publisher: 'Minnesota Historical Society', url: 'https://www.mnhs.org/millcity/learn/history/timeline' },
+    { title: 'The fragile geology of St. Anthony Falls', publisher: 'Minnesota Reformer, on Patch', url: 'https://patch.com/minnesota/minneapolis/fragile-geology-st-anthony-falls-imperiled' },
+    { title: 'Federal land in Minneapolis expected to transfer to Dakota-led organization (2025)', publisher: 'MPR News', url: 'https://www.mprnews.org/story/2025/04/15/federal-land-in-minneapolis-expected-to-transfer-to-dakotaled-organization-next-year' },
+  ],
+}
+
+const rubyFalls: Fall = {
+  id: 'ruby-falls',
+  title: 'Ruby Falls',
+  subject: 'falls',
+  summary: 'A fall inside a mountain in Tennessee, found in 1928 by a man looking for a different cave.',
+  place: 'Lookout Mountain, Chattanooga, Tennessee, United States',
+  region: 'north-america',
+  at: [35.019, -85.339],
+  river: 'An underground stream, to the Tennessee River',
+  height: 44,
+  notes: { height: 'The usual 145 ft. The owners’ guide for schools says that the exact height is unknown.' },
+  kind: 'Underground plunge',
+  rock: 'Limestone',
+  text: [
+    {
+      title: 'Seventeen hours',
+      text: [
+        'Leo Lambert wanted to reopen the old cave at the foot of Lookout Mountain. A railroad tunnel had cut off its entrance in 1905. So Lambert raised money, bought land higher up and had a shaft dug for an elevator, down through solid limestone, at 5 ft a day. It was to be 420 ft deep. In late December 1928, at 260 ft, the drill broke into a gap too low to stand in, and air blew out of it.',
+        'Lambert crawled in with a few others and a carbide lamp. They came back 17 hours later. They had followed the sound of water for some 600 m, until the floor gave out and Lambert dropped into a pool. Beside it a stream was falling out of the dark. On a later trip Ruby Lambert came along, and the fall has had her name since. She threw away the clothes that her husband had worn on the first one. The mud, according to the owners, had an overwhelming smell.',
+      ],
+    },
+    {
+      title: 'The wrong cave wins',
+      text: [
+        'Both caves were open to visitors by 1930. The old one had been a campsite, a hospital in the Civil War and a hideout, and had a signature said to be Andrew Jackson’s. The new one had a waterfall. Tours of the old one ended in 1935, and its elevator has since been sealed.',
+        'The company still went bankrupt in the Depression. The next owners put up signs along the roads of the South that said “See Ruby Falls”, and people did. In the 1960s the cave was a fallout shelter, stocked for 720 people for several weeks.',
+      ],
+    },
+    {
+      title: 'Rain, a mountain later',
+      text: [
+        'The water is rain that has sunk into the mountain. It comes over the edge about 340 m below the summit, runs off through passages where nobody can follow and ends up in the Tennessee River. After a wet week the fall is loud. In a dry spell it would be thin, and then the owners can send water from another part of the cave around again. They say so themselves.',
+        'It is about 16 °C down there in every month. There is no big natural way in, so there is little to eat and little that lives there.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Nobody has seen the top',
+      text: [
+        'From the floor of the chamber only the lower part of the fall is in view. The rest goes up into a shaft. That is why a fall with half a million visitors a year has no exact height. A stopwatch would not settle it. From 44 m a clump of water that met no air would need 3.0 seconds and arrive at 29 m/s. A mistake of a fifth of a second is then a mistake of 6 m. See [How falls are measured](measuring).',
+        'Sending the water around again is cheap. To lift 10 liters a second back up 44 m takes 1,000 × 9.81 × 0.010 × 44 = 4.3 kW, and more in practice, since no pump is perfect. A few electric kettles use as much.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'There is no cave to walk into, but the light is easy. Take [In the White Room](scene:In the White Room), put the [sun](control:elevation) below the horizon and turn the [moonlight](control:moonLight) off. [Trümmelbach](trummelbach) is the other fall in this book with a roof on.',
+      ],
+    },
+  ],
+  diagram: 'falling',
+  see: ['trummelbach', 'measuring', 'falling', 'spray'],
+  sources: [
+    { title: 'Our story', publisher: 'Ruby Falls', url: 'https://www.rubyfalls.com/our-story/' },
+    { title: 'Educational resource guide 2026–2027', publisher: 'Ruby Falls', url: 'https://www.rubyfalls.com/wp-content/uploads/2026/02/FINAL-2026-2027-Ruby-Falls-Educational-Resource-Guide-2.10.26.pdf' },
+    { title: 'Questions and answers', publisher: 'Ruby Falls', url: 'https://www.rubyfalls.com/plan-your-visit/faq/' },
+    { title: 'Ruby Falls', publisher: 'Tennessee Encyclopedia', url: 'https://tennesseeencyclopedia.net/entries/ruby-falls/' },
+    { title: 'Ruby Falls', publisher: 'Showcaves of the World', url: 'https://showcaves.com/english/usa/showcaves/RubyFalls.html' },
+    { title: 'Discovering the hidden underworld of Ruby Falls (2025)', publisher: 'Chattanooga Tourism Co.', url: 'https://www.visitchattanooga.com/blog/post/wonder-down-under-discovering-the-hidden-underworld-of-ruby-falls/' },
+  ],
+}
+
+const kettleFalls: Fall = {
+  id: 'kettle-falls',
+  title: 'Kettle Falls',
+  subject: 'falls',
+  summary: 'A great salmon fishery of the upper Columbia, under a reservoir since 1940.',
+  place: 'Washington, United States',
+  region: 'north-america',
+  at: [48.639, -118.109],
+  river: 'Columbia River',
+  height: 15,
+  flow: 2800,
+  notes: { height: 'Nearly 50 ft in all, in several steps, before 1940.', flow: 'The yearly mean of 87 years at the gauge on the Canadian border, upstream.' },
+  kind: 'Drowned cascades',
+  rock: 'Quartzite',
+  names: 'Shonitkwu, “noisy waters”. La Chaudière',
+  text: [
+    {
+      title: 'Three dams for three daughters',
+      text: [
+        'Coyote made these falls, and Aeneas Seymour of the Lakes people told how. An old man was starving with his three daughters because they could not reach the salmon. Coyote offered him a dam in the river in return for the youngest. The old man agreed, and then explained that the eldest had to marry first. So Coyote built falls for fishing at low water and took the eldest, built more for middle water and took the second, and built the highest for high water and got the youngest at last. That is why the falls had three levels and people could fish at any height of the river. Coyote made the old man Salmon Chief and told him to see that everybody shared.',
+        'The Confederated Tribes of the Colville Reservation have printed the story in their Book of Legends, beside others in which it was Beaver’s daughter.',
+      ],
+    },
+    {
+      title: 'The Salmon Chief',
+      text: [
+        'The rule was kept. When David Thompson arrived in June 1811 the river was full of fish and one person was fishing, with a spear. The others were waiting. The Salmon Chief would open the season when enough fish had got past, and would divide the catch at the end of each day. Thompson thought this superstition. Some experiments later he wrote that the people here “knew the habits of the Salmon better than we did”.',
+        'Between 1,000 and 2,000 people came to fish, and up to 14 tribes met here to trade, buffalo robes from the plains against shells from the coast. Baskets hung from the rocks, and salmon that failed in their leap fell into them. In 1845 the priest Pierre-Jean De Smet saw a basket emptied seven or eight times a day with about 250 fish in it each time. The painter Paul Kane, two years later, thought that the leaping fish looked like a flock of birds.',
+        'Kane also explained the name. Boulders caught in hollows below the falls were driven round and round until they had worn holes as smooth as the inside of an iron kettle.',
+      ],
+    },
+    {
+      title: 'The Ceremony of Tears',
+      text: [
+        'The fish were going long before the dam. Canneries near the mouth of the river, 55 of them by 1886, took more than the run could stand. In 1929 the catch at the falls was 1,333 for the season. Then Grand Coulee closed the river 160 km downstream, without a ladder. In June 1940 the tribes called people together at Kettle Falls for three days to say goodbye. Six chiefs spoke, through a loudspeaker. A senator told them that the electricity would be a great benefit. Within a year the falls were 27 m under Lake Roosevelt.',
+        'In August 2019 the Colville Tribes let salmon go above Grand Coulee, the first there in about eighty years. In 2020 they released 100 in the Sanpoil River and found 36 nests that fall. When the reservoir is drawn down very far in spring, the tallest rocks of Kettle Falls come up for a few days.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What a salmon can jump',
+      text: [
+        'A fish that leaves the water at speed v can rise v²/2g, like anything else that is thrown. Biologists give a Chinook salmon a top speed of 22.4 ft/s in a short burst, or 6.8 m/s. That is 6.8² / 19.6 = 2.4 m. A fish that has been in the river for a while loses about a quarter of its speed, and with it almost half of the jump: 1.3 m is left. These fish had swum some 1,100 km from the sea.',
+        'Fifteen meters in one drop would have been the end of the run. In steps, with pools between them, it could be done, and each step was a place to stand with a spear. Coyote’s three levels are good engineering.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Flood Stage](scene:Flood Stage) has the weight of a big river in June. In the [river](app:river) app you can bring the level up over the rocks. [Celilo Falls](celilo), downstream, went the same way 17 years later.',
+      ],
+    },
+  ],
+  see: ['celilo', 'willamette', 'guaira', 'plunge-pool', 'hydropower'],
+  sources: [
+    { title: 'Book of Legends (2024)', publisher: 'Confederated Tribes of the Colville Reservation, History/Archaeology Program', url: 'https://www.bpa.gov/-/media/Aep/environmental-initiatives/cultural-resources/book-of-legends-2024.pdf' },
+    { title: 'Kettle Falls: thumbnail history', publisher: 'HistoryLink.org', url: 'https://www.historylink.org/file/7577' },
+    { title: 'Kettle Falls', publisher: 'Northwest Power and Conservation Council', url: 'https://www.nwcouncil.org/reports/columbia-river-history/kettlefalls/' },
+    { title: 'Ceremony of Tears', publisher: 'Northwest Power and Conservation Council', url: 'https://www.nwcouncil.org/reports/columbia-river-history/ceremonyoftears/' },
+    { title: 'Salmon spawn in the upper Columbia after an 80-year hiatus (2020)', publisher: 'Cascade PBS', url: 'https://www.cascadepbs.org/environment/2020/12/salmon-spawn-upper-columbia-after-80-year-hiatus/' },
+    { title: 'Tribes release salmon above Grand Coulee Dam (2019)', publisher: 'Spokane Public Radio', url: 'https://www.spokanepublicradio.org/regional-news/2019-08-15/tribes-release-salmon-above-grand-coulee-dam' },
+    { title: 'Evaluation of fish migration in the Sultan canyon, with leaping speeds (2006)', publisher: 'Snohomish County Public Utility District', url: 'https://www.snopud.com/wp-content/uploads/2021/08/EvalMigration_070106.pdf' },
+  ],
+}
+
+const willamette: Fall = {
+  id: 'willamette',
+  title: 'Willamette Falls',
+  subject: 'falls',
+  summary: 'A big river fall between paper mills near Portland, where people still catch lamprey by hand.',
+  place: 'Oregon City, Oregon, United States',
+  region: 'north-america',
+  at: [45.352, -122.618],
+  river: 'Willamette River',
+  height: 12,
+  flow: [650, 920],
+  notes: { height: 'Given as 40 or 41 ft.', flow: 'Yearly means at the gauges of Salem, above, and Portland, below.' },
+  kind: 'Broad ledge across a river',
+  rock: 'Basalt',
+  names: 'tumwata',
+  text: [
+    {
+      title: 'Eels',
+      text: [
+        'In July people hold their breath, dive under the falls and pull fish off the rocks by hand. The fish hang on with their mouths. Pacific lamprey look like eels and are not. They have no jaws and no scales, and their kind has been around for 340 million years. A Nez Perce fisheries chairman calls them “the grandparents of the river”. They are fatty, they have been medicine as well as food, and for the tribes of the region they rank with salmon.',
+        'There used to be many places like this one. Dams have drowned some and starved the others. Federal biologists wrote in 2012 that Willamette Falls is the last place in the Columbia basin where lamprey can be gathered as it was always done. The Yakama, Umatilla, Warm Springs, Nez Perce and Grand Ronde all come, and do not agree about who has the older right.',
+      ],
+    },
+    {
+      title: 'Coyote builds a trap',
+      text: [
+        'In the Clackamas story, as the Confederated Tribes of Grand Ronde give it, Coyote came here and found hungry people beside a river full of salmon. The water was too deep for spears. So he built a big waterfall, to bring the fish to the surface, and put a fish trap beside it.',
+        'The people at the falls were the Clowewalla and the Clackamas. An American agent wrote in 1837 that they claimed the fishing and took a toll from the tribes who came for it. In 1855 the land was ceded by treaty, and the government moved them by force to the reservation at Grand Ronde.',
+      ],
+    },
+    {
+      title: 'Fourteen miles of wire',
+      text: [
+        'Locks opened on the west bank in 1873, so that boats could get by. In 1889 a company sent direct current from a powerhouse at the falls to the streetlights of Portland, 14 miles or 23 km away. It was the first long line in the country. A year later the company did it again with alternating current.',
+        'The paper mills came in the same years, one on each side in the end, and between them they shut the public out.',
+      ],
+    },
+    {
+      title: 'tumwata village',
+      text: [
+        'The mill on the east bank closed in 2011, and the one across the river in 2025. The Grand Ronde bought the eastern one in 2019, 23 acres of it, and began to take it down. They have named the place tumwata village, after a Native name for the falls. The ground was broken in May 2026, and in December the regional government released 20 million dollars for a walk along the river. Then the public should be able to walk up to the falls again.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The step that sets a valley',
+      text: [
+        'The ledge is the edge of a lava flow that once blocked the river. It works like the sill of a bath. The Willamette above it can cut down only as fast as the basalt allows, so for a long way upstream the river is slow and nearly level. Take away the ledge and a [step](knickpoint) 12 m high would set off up the valley, as it has done in Ecuador at [San Rafael](san-rafael).',
+        'In December 1861 the river at Salem reached 14,200 m³/s, 22 times the mean. What high water does to a low step is told under [Moconá](mocona).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'Start from [Quiet Current](scene:Quiet Current) and widen the [river](app:river), or open [Headworks](app:headworks) and be the mill. There is no paper mill to put beside it.',
+      ],
+    },
+  ],
+  see: ['celilo', 'kettle-falls', 'hydropower', 'knickpoint', 'snoqualmie'],
+  sources: [
+    { title: 'Our homelands, with a statement on Willamette Falls', publisher: 'Confederated Tribes of Grand Ronde', url: 'https://www.grandronde.org/culture-history/our-homelands/' },
+    { title: 'Indigenous communities catch lamprey at Willamette Falls every summer (2024)', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/article/2024/07/27/willamette-falls-lamprey-celebration/' },
+    { title: 'Development takes shape at Willamette Falls (May 2026)', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/article/2026/05/28/tumwata-village-oregon-tribal-leaders-willamette-falls/' },
+    { title: 'Metro approves $20 million for Grand Ronde riverwalk (December 2026)', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/article/2026/12/16/grand-ronde-tumwata-village-riverwalk-metro-bond/' },
+    { title: 'Will Willamette River lampreys rebound for Northwest tribes? (2012)', publisher: 'National Oceanic and Atmospheric Administration', url: 'https://response.restoration.noaa.gov/node/592' },
+    { title: 'Oregon City Falls A-C generator, 1889', publisher: 'Oregon Historical Society', url: 'https://www.oregonhistoryproject.org/articles/historical-records/oregon-city-falls-a-c-generator-1889/' },
+    { title: 'Tribe’s historical claims to managing the Willamette Falls fishery (2018)', publisher: 'Smoke Signals, Confederated Tribes of Grand Ronde', url: 'https://www.smokesignals.org/articles/2018/12/13/beckham-report-bolsters-tribes-historical-claims-to-managing-willamette-falls-fishery/' },
+    { title: 'Basalt', publisher: 'Oregon Cultural Heritage Commission', url: 'https://ochcom.org/wp-content/uploads/2026/01/Basalt-Rubin.pdf' },
+  ],
+}
+
+const passaic: Fall = {
+  id: 'passaic',
+  title: 'Great Falls of the Passaic',
+  subject: 'falls',
+  summary: 'A river that drops into a crack in the middle of Paterson, New Jersey, and started a factory town.',
+  place: 'Paterson, New Jersey, United States',
+  region: 'north-america',
+  at: [40.916, -74.182],
+  river: 'Passaic River',
+  height: 23.5,
+  width: 79,
+  flow: 33,
+  notes: { flow: 'The yearly mean of 128 years at the gauge of Little Falls, upstream. Leaflets say 88.' },
+  kind: 'Plunge into a crack',
+  rock: 'Basalt over sandstone',
+  names: 'Totowa Falls, Passaic Falls',
+  text: [
+    {
+      title: 'Lunch with Hamilton',
+      text: [
+        'On a July day in 1778 George Washington sat down under an oak near these falls with a few officers, and they had cold ham, tongue, biscuit and grog. One of them called the falls “meek” beside Niagara. Another was Alexander Hamilton. Thirteen years later Hamilton was running the Treasury and wanted a town that would make things, so that America need not buy them from Britain, and the Society for Establishing Useful Manufactures picked this place for it.',
+        'Pierre L’Enfant, who also planned the city of Washington, was hired to lead the water to the mills and wanted an aqueduct. Peter Colt asked Hamilton to remind L’Enfant of economy, took over, and finished the job with a dam and a canal in 1794. The Society gave up spinning after five years. It kept the water, sold it by the wheel and lived on that until 1945. Paterson made cotton, silk, locomotives, Colt’s revolvers and the engine that took Lindbergh to Paris.',
+      ],
+    },
+    {
+      title: 'A river with the wrong valley',
+      text: [
+        'The rock is lava that came up when Africa and America began to part, some 200 million years ago. Later the layers were bent, and the hard edges stand up as the Watchung ridges. In the ice age a lake filled the country behind them. When the ice let go, about 13,000 years ago, the water ran out over the ridge at this spot and found a crack more than 20 m deep in the basalt.',
+        'It still falls into the side of that crack, turns hard and runs out at the end. A footbridge crosses the crack in front of the falls. Now and then a block falls off. Apart from that the falls have hardly changed since they began. Compare [Niagara](niagara), which has gone 11 km in the same time.',
+      ],
+    },
+    {
+      title: '“Some things can be done as well as others”',
+      text: [
+        'On 30 September 1827 a covered bridge was being pulled across the chasm, and the whole town had come to look. A roller fell into the water and the bridge hung halfway. Sam Patch, a cotton spinner who had worked in mills since the age of seven, stepped out of the crowd at the edge, jumped some 20 m, and swam back with the rope. The bridge led to a pleasure garden that its owner had made of the woods by the falls, which had been everybody’s, and one historian thinks that this was the point. Others think that Patch had simply seen a crowd.',
+        'He did it here at least twice more, moved on to Niagara in October 1829, and died on 13 November of that year at the falls of the Genesee in Rochester. He has been called the first American to make a living that way.',
+      ],
+    },
+    {
+      title: 'Saved from a road',
+      text: [
+        'The Lenape lived and fished along this river, and were pushed out in the 18th century. One of their names nearby, Acquackanonk, may mean “at the stream of lampreys”.',
+        'In the 1960s the state planned a highway through the canals and the old mills. Mary Ellen Kramer, who was married to the mayor, fought it with a young city engineer and a student of architecture, and in 1970 the district went on the National Register, which stopped the road. Since 2011 the falls have been part of a national historical park.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Two billion gallons',
+      text: [
+        'Leaflets say that two billion gallons go over the falls each day. That is 2 × 10⁹ × 3.785 / 1,000 / 86,400 = 88 m³/s. The gauge just upstream has 128 years of records, and their mean is 33. So the leaflet describes a good wet week. In October 1903 the river reached 898 m³/s, and the lowest day on record is zero.',
+        'The power station beside the falls, built in 1914, can use much of what there is. Its engineers expected about fifty days a year with too little water. Under the license of 2020 it has to leave 400 cubic feet a second, or 11 m³/s, for the falls in daylight on weekends. On a dry Tuesday you may be looking at a cliff.',
+      ],
+      formula: 'discharge',
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Shift Change](scene:Shift Change) has the working town and [Turbine House](scene:Turbine House) the machinery. The crack is missing from both. In [Headworks](app:headworks) you can keep the water or let it go, weekends included.',
+      ],
+    },
+  ],
+  see: ['hydropower', 'niagara', 'basalt-columns', 'saint-anthony', 'snoqualmie'],
+  sources: [
+    { title: 'Paterson Great Falls: historic resource study (2020)', publisher: 'National Park Service', url: 'https://www.nps.gov/pagr/learn/historyculture/upload/Paterson-Great-Falls-Historic-Resource-Study-2020-Final508-2.pdf' },
+    { title: 'Paterson’s geology', publisher: 'National Park Service', url: 'https://www.nps.gov/pagr/learn/nature/paterson-geology.htm' },
+    { title: 'Success story: the Great Falls hydropower project', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/paterson-falls-new-jersey.htm' },
+    { title: 'Great Falls fast facts', publisher: 'Passaic Valley Sewerage Commission', url: 'https://nj.gov/pvsc/protect/pdf/Great_Falls_Fast_Facts.pdf' },
+    { title: 'Great Falls raceway and power system', publisher: 'American Society of Civil Engineers', url: 'https://www.asce.org/about-civil-engineering/history-and-heritage/historic-landmarks/great-falls-raceway-and-power-system' },
+    { title: 'Sam Patch (Rochester History, 1991)', publisher: 'Rochester Public Library', url: 'https://www.libraryweb.org/~rochhist/v53_1991/v53i3.pdf' },
+    { title: 'The wonderful leaps of Sam Patch', publisher: 'American Heritage', url: 'https://www.americanheritage.com/wonderful-leaps-sam-patch?issue=51980' },
+    { title: 'Paterson’s Great Falls', publisher: 'Untapped New York', url: 'https://www.untappedcities.com/patersons-great-falls/' },
+    { title: 'Gauge 01389500, Passaic River at Little Falls', publisher: 'United States Geological Survey', url: 'https://waterdata.usgs.gov/monitoring-location/USGS-01389500/' },
+  ],
+}
+
+const greatFallsMissouri: Fall = {
+  id: 'great-falls-missouri',
+  title: 'Great Falls of the Missouri',
+  subject: 'falls',
+  summary: 'Five falls in a row that cost Lewis and Clark a month, and now have five dams.',
+  place: 'Great Falls, Montana, United States',
+  region: 'north-america',
+  at: [47.57, -111.123],
+  river: 'Missouri River',
+  height: 26.5,
+  flow: 203,
+  notes: { height: 'The largest of the five, as measured in 1805. With Ryan Dam on top it is 45 m.', flow: 'The yearly mean of 69 years at the gauge near Great Falls.' },
+  kind: 'Plunge, the largest of five',
+  rock: 'Sandstone about 120 million years old',
+  text: [
+    {
+      title: 'The right river',
+      text: [
+        'In June 1805 the Missouri split in two, and Meriwether Lewis and William Clark had to choose. All their men thought it was the north fork. But the Hidatsa had told them in the winter that the true Missouri had a great waterfall in it. On 13 June Lewis, walking ahead across the plain, heard falling water and then saw spray “like a collumn of smoke”. He had the right river, and sat down to describe what he called “the grandest sight I ever beheld”. Then he found that words would not do, and wished that he were a painter.',
+        'The next morning he went to see how long the rapids lasted. He found a second fall of 19 ft, then a third of nearly 50, straight as a ruler from bank to bank, then a small one, then a fifth of 26 with an eagle’s nest on an island below it. He had met five falls in about 16 km. The eagle got one of them, Black Eagle Falls, named after it.',
+      ],
+    },
+    {
+      title: 'Half a mile',
+      text: [
+        'The Hidatsa were also understood to have said that the way around was half a mile. It was 18, through ravines and over prickly pear, with everything they owned, in moccasins with double soles. It took about a month. The Blackfeet, the Shoshone and others came to the falls often, but in those weeks there was nobody to ask or to hire. At the upper camp there were grizzlies, which were animals of the plains then and ate the buffalo that the river washed up.',
+      ],
+    },
+    {
+      title: 'The river was moved',
+      text: [
+        'The Missouri used to have another valley here. About 15,000 years ago the ice came down as far as the present town and buried it. When the ice went back the river cut a new way across country, over sandstone with softer beds of mudstone between. A young river on layered rock makes steps. The highest one is where the Sunburst Sandstone is thickest, 120 million years old and full of the marks of tides.',
+      ],
+    },
+    {
+      title: 'Electric City',
+      text: [
+        'Paris Gibson, who dealt in wool, had read the journals. He came to see the falls and founded a town above them in 1884 for the sake of the power. The first dam stood by 1890 or 1891. Now there are five. Black Eagle, Rainbow and the Great Falls each have one on top, Colter Falls is at the bottom of a reservoir, and only Crooked Falls, 6 m high, is as Lewis saw it. No road goes there.',
+        'The dams make about 220 MW between them. The state’s geologists remark that the two captains might be amazed at how little water goes over the falls some days. In spring there may be too much for the turbines, and then the Great Falls run, with a dam for a hat.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the falls are worth',
+      text: [
+        'The river drops 612 ft over the whole series, or 187 m. With 203 m³/s that is 1,000 × 9.81 × 203 × 187 = 372 MW in an average year, if nothing were lost. The plants can make about 220. The rest goes into the friction of the river, into floods that no turbine can take, and into the heads that the dams do not catch.',
+      ],
+      formula: 'power',
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Fault Line](scene:Fault Line) has the hard horizontal beds. In [Headworks](app:headworks) try to run five falls with water for two.',
+      ],
+    },
+  ],
+  see: ['hydropower', 'shoshone', 'knickpoint', 'celilo', 'dry-falls'],
+  sources: [
+    { title: 'Lewis and Clark in Montana, a geologic perspective: Great Falls of the Missouri', publisher: 'Montana Bureau of Mines and Geology', url: 'https://www.mbmg.mtech.edu/Pubs/Lewis-Clark/lewis-clark-greatfalls.asp' },
+    { title: 'The five falls of the Missouri', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/the-five-falls-of-the-missouri.htm' },
+    { title: 'The Great Falls according to Lewis', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/the-great-falls-according-to-lewis.htm' },
+    { title: 'Portage route', publisher: 'National Park Service', url: 'https://www.nps.gov/places/portage-route.htm' },
+    { title: 'Meriwether Lewis reaches the Great Falls', publisher: 'History.com', url: 'https://www.history.com/this-day-in-history/June-13/meriwether-lewis-reaches-the-great-falls' },
+    { title: 'Montana’s greatest wonder: the Missouri River', publisher: 'University of Montana', url: 'https://www.umt.edu/this-is-montana/columns/stories/mgw-missouri-3of5.php' },
+    { title: 'Great Falls, Montana', publisher: 'Encyclopedia of the Great Plains, University of Nebraska', url: 'https://plainshumanities.unl.edu/encyclopedia/doc/egp.ct.026.html' },
+    { title: 'Black Eagle', publisher: 'NorthWestern Energy', url: 'https://northwesternenergy.com/black-eagle' },
+  ],
+}
+
+const burney: Fall = {
+  id: 'burney',
+  title: 'Burney Falls',
+  subject: 'falls',
+  summary: 'A creek that dries up in summer above a fall that never does.',
+  place: 'Shasta County, California, United States',
+  region: 'north-america',
+  at: [41.011, -121.653],
+  river: 'Burney Creek',
+  height: 39,
+  flow: 4.4,
+  notes: { flow: 'The usual 100 million gallons a day.' },
+  kind: 'Plunge with springs in the wall',
+  rock: 'Basalt over older lava and lake beds',
+  text: [
+    {
+      title: 'The second waterfall',
+      text: [
+        'In August you can walk up the bed of Burney Creek with dry feet. A little over a kilometer above the falls the first water comes up between the stones, and by the time it reaches the edge it is a river. Two white falls go over the lip. Between and beside them, halfway down the cliff, many small ones come straight out of the rock.',
+        'A sheet of [basalt](basalt-columns) forms the lip, 3 to 37 m thick, and full of cracks from its cooling and from earthquakes since. Rain and snowmelt sink into it as into a sponge. Below it lies older lava whose cracks have silted up with clay. The water cannot go down any farther, so it goes sideways, until the cliff cuts it off.',
+      ],
+    },
+    {
+      title: 'Always cold',
+      text: [
+        'Water that has spent a long time underground forgets the season. It comes out at 6 to 9 °C, in July as in January. On a hot day the gorge is a cool room with a wind in it. In winter, when the air is far below freezing, the springs keep running and small icicles grow over the cliff around them.',
+        'The black swift needs exactly this. It nests on the wall among the moss, behind and between the falls, in a nest made of moss, and goes in and out through the water. Rainbow trout and otters use the pool, which is about 7 m deep. Douglas firs, which want more water than the lava plain has to give, grow large at the bottom.',
+      ],
+    },
+    {
+      title: 'Soft white rock',
+      text: [
+        'The falls are walking upstream like most falls. The layers below the basalt are weaker, the water digs them out and the lip breaks off in blocks. It has left a gorge 2 km long. One of the soft layers is a chalky white. It is diatomite, the shells of algae, billions of them, from a lake that was here more than a million years ago.',
+      ],
+    },
+    {
+      title: 'Not dammed',
+      text: [
+        'The Ilmawi, one of the bands of the Pit River Tribe, lived beside the falls. Many of their descendants hold the falls and the blue pool to be a sacred place, and the tribe helps to look after the park. In 2024 it got back 650 hectares of meadow higher up, where Burney Creek begins.',
+        'In 1917 a power company began to buy the land and the water of the Pit River. Frank and Scott McArthur, who feared for the falls, bought the 160 acres around them first and gave them to the state in 1920. All they asked was that the park be named after their parents. The river was dammed all the same, a little farther down. So many people come now that on summer weekends the gate closes when the lot is full.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Why springs do not freeze',
+      text: [
+        'To cool 1 kg of water from 8 °C to 0 takes 8 × 4.19 = 34 kJ. At 4.4 m³/s the creek brings 4,400 × 34,000 J = 150 MW of warmth with it, all winter, compared with ice water. The fall itself adds 0.09 °C on the way down, which is not worth mentioning. A creek fed by snowmelt at 0 °C has no such reserve, and that is why [Takakkaw](takakkaw) freezes and Burney does not. See [Frozen falls](freezing).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Through the Ferns](scene:Through the Ferns) and [Palm Spring](scene:Palm Spring) are the nearest. The simulator pours its water over the lip only. For the thin falls out of the wall use [split](control:split) and a low [flow](control:flow), and imagine that they begin lower down.',
+      ],
+    },
+  ],
+  diagram: 'year',
+  see: ['seasons', 'freezing', 'basalt-columns', 'retreat', 'multnomah'],
+  sources: [
+    { title: 'Geological Gems of California State Parks, note 25: McArthur-Burney Falls', publisher: 'California Geological Survey and California State Parks', url: 'https://demo2.parks.ca.gov/pages/734/files/GeoGem%20Note%2025%20McArthru%20Burney%20Falls%20Memorial%20State%20Park.pdf' },
+    { title: 'McArthur-Burney Falls Memorial State Park brochure (2016)', publisher: 'California State Parks', url: 'https://www.parks.ca.gov/pages/455/files/mcarthurburneyfallsmemorialspfinalweblayout120816.pdf' },
+    { title: 'Falls trail nature saunter, video transcript', publisher: 'California State Parks', url: 'https://demo2.parks.ca.gov/pages/735/files/transcriptfallstrailtourmcarthurburneyfalls.pdf' },
+    { title: 'McArthur-Burney Falls Memorial State Park', publisher: 'California State Parks', url: 'https://www.parks.ca.gov/?page_id=455' },
+    { title: 'Burney Gardens protected forever and returned to the Pit River Tribe (2024)', publisher: 'Shasta Land Trust', url: 'https://shastalandtrust.squarespace.com/blog/2024/6/10/burney-gardens-protected-forever-amp-returned-to-the-pit-river-tribe' },
+  ],
+}
+
+const hierveElAgua: Fall = {
+  id: 'hierve-el-agua',
+  title: 'Hierve el Agua',
+  subject: 'falls',
+  summary: 'Two falls of stone in Oaxaca, made by springs that bubble and are not hot.',
+  place: 'San Lorenzo Albarradas, Oaxaca, Mexico',
+  region: 'north-america',
+  at: [16.866, -96.276],
+  river: 'Mineral springs',
+  height: [50, 90],
+  notes: { height: 'The two walls of travertine. An archaeologist who mapped the site has them up to 50 m high.' },
+  kind: 'Fossil falls of travertine, still growing',
+  rock: 'Travertine',
+  names: '“The water boils”',
+  text: [
+    {
+      title: 'A waterfall without a waterfall',
+      text: [
+        'From across the valley there is no doubt that two rivers are going over that cliff. They are white, they fan out, they have folds and drips. They do not move. The water that made them comes from a few small springs.',
+        'The springs come up on a shelf at the edge and bubble, which is what the name says: the water boils. It is at 17 to 19 °C. What bubbles is carbon dioxide. The water has been deep down and has taken up lime, gypsum and salt on the way, under pressure. In the open the gas leaves and the lime settles. See [Travertine](travertine).',
+      ],
+    },
+    {
+      title: 'Canals that turned to stone',
+      text: [
+        'Under the crust there are walls. People settled here between 300 and 100 BC, by the latest study, and later led the springs down the slope in narrow canals to rows of small terraces. The lime settled in the canals too, and the whole work turned to stone.',
+        'In 1967 the archaeologist James Neely explained it as one of the oldest irrigated fields in Mexico. In 1987 three others looked at the chemistry of the water and said that these had been salt pans. Another replied in the same journal. In 2016 Fabio Flores Granados of the national university, who had dug there too, believed neither. The terraces are a meter or two wide, no farm tool was ever found on them, the soil is too salty for corn, and there were offerings by the springs. In this reading the people of the place had built a sacred mountain of water.',
+      ],
+    },
+    {
+      title: 'Whose water?',
+      text: [
+        'The springs belong to people who argue. San Isidro Roaguía, the village beside them, built pools and huts and lives on the visitors. San Lorenzo Albarradas, the town it belongs to, says that the land and the income are its own. The site was closed for that in 2005, and again in March 2021, when the town announced that it was for good. In October of that year the village opened it, for 200 people a day. Ask before you drive.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How fast does it grow?',
+      text: [
+        'For every 100 g of new stone 44 g of carbon dioxide has to get out of the water. Suppose that a spring brings one liter a second and leaves 200 mg of lime from each liter on the cliff. That is 0.2 g a second, 17 kg a day and 6.3 tonnes a year, or about 2.6 m³ of travertine. Spread over a wall 50 m high and 20 m wide it is a layer of 2.6 mm. In a thousand years the wall is 2.6 m thicker.',
+        'The two figures are round guesses, not measurements from here. They show why such a small spring can make such a large thing, if nobody hurries it and nobody leads it into a swimming pool.',
+      ],
+      formula: 'travertine',
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Havasu Falls](scene:Havasu Falls) has the blue water and the curtains of new stone. To see what travertine looks like when the river is gone, take the [flow](control:flow) down until only the wall is left.',
+      ],
+    },
+  ],
+  see: ['travertine', 'havasu', 'kuang-si', 'blood-falls'],
+  sources: [
+    { title: 'Apropiación cultural del paisaje en la época prehispánica: Hierve el Agua (2016)', publisher: 'Universidad Nacional Autónoma de México', url: 'https://www.cephcis.unam.mx/wp-content/uploads/2019/12/hierve-el-agua.pdf' },
+    { title: 'Salt production at Hierve el Agua, Oaxaca (1987)', publisher: 'American Antiquity, Cambridge University Press', url: 'https://www.cambridge.org/core/journals/american-antiquity/article/abs/salt-production-at-hierve-el-agua-oaxaca/1C8E05B26E79E8EF4CF728642D1CC970' },
+    { title: 'Pocitos and registros: comments on water-control features at Hierve el Agua (1989)', publisher: 'American Antiquity, Cambridge University Press', url: 'https://www.cambridge.org/core/journals/american-antiquity/article/abs/pocitos-and-registros-comments-on-watercontrol-features-at-hierve-el-agua-oaxaca/A05B6993378F7BD32CA19F539E84E2E7' },
+    { title: 'Hierve el Agua', publisher: 'Showcaves of the World', url: 'https://showcaves.com/english/mx/karst/HierveElAgua.html' },
+    { title: 'Hierve el Agua ya recibe a turistas tras ser reabierto (November 2021)', publisher: 'SDP Noticias', url: 'https://www.sdpnoticias.com/estados/oaxaca/hierve-el-agua-en-oaxaca-ya-recibe-a-turistas-tras-ser-reabierto/' },
+    { title: 'Hierve el Agua cerrará definitivamente para turistas (March 2021)', publisher: 'adn Noticias', url: 'https://www.adn40.mx/mexico/hierve-el-agua-oaxaca-turistas-erv/' },
+  ],
+}
+
 export const northAmerica: readonly Fall[] = [
   niagara, multnomah, latourell, yosemite, havasu, snoqualmie, dryFalls, palouse, horsetailYosemite, bridalveil,
-  akaka, cumberland, celilo, montmorency, churchill, takakkaw, helmcken, della, yellowstoneLower, shoshone,
+  akaka, cumberland, celilo, montmorency, churchill, takakkaw, helmcken, della, yellowstoneLower, shoshone, saintAnthony, rubyFalls, kettleFalls, willamette, passaic, greatFallsMissouri, burney, hierveElAgua,
 ]
