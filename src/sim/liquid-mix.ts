@@ -1,5 +1,6 @@
 import type { Settings } from './settings'
 import { liquids, type Liquid } from './liquids'
+import { liquidTint } from './water-stain'
 
 export const mixtureDefaults = {
   liquidB: 'Honey' as Liquid,
@@ -295,7 +296,7 @@ export function mixtureProperties(s: Settings) {
 }
 export function mixtureUniforms(s: Settings) {
   return [
-    ...liquids[s.liquidB].tint,
+    ...liquidTint(s, s.liquidB),
     Object.keys(liquids).indexOf(s.liquidB),
     fraction(s),
     s.mixPattern,

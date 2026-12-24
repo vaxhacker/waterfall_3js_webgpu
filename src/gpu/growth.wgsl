@@ -179,9 +179,8 @@ fn bankPigment(uv:vec3f,kind:i32,px:vec2f,fine:f32,blotch:f32)->vec3f {
   let seed=uv.z;
   if(seed<0.){
     let joint=(1.-smoothstep(.0,.05+px.x,min(t,1.-t)))*(1.-smoothstep(.06,.26,px.x));
-    let wood=select(vec3f(.138,.207,.035),vec3f(.093,.144,.042),kind==11);
     let grain=(1.-smoothstep(.06,.28,px.y))*(.39*(fine-.5)+.25*(blotch-.5));
-    return mix(wood,vec3f(.29,.26,.079),joint*.71)*(.98+grain);
+    return mix(vec3f(.138,.207,.035),vec3f(.29,.26,.079),joint*.71)*(.98+grain);
   }
   let young=sat(.4+((seed-.8)*1.74+.72*(hash(round(seed*32768.))-.5))*g.living.z+.29*(blotch-.5));
   let warmth=smoothstep(.21,1.,t);

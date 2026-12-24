@@ -11,7 +11,7 @@ import type { Lab } from '../lab'
 import { settleTourMacros } from '../sim/macro-sessions'
 import { joinTours, randomTour } from '../sim/next-tour'
 import { RandomScenes } from '../sim/random-scene'
-import { keepBlend, preset, presets, type Settings } from '../sim/settings'
+import { preset, presets, type Settings } from '../sim/settings'
 import { ShotPath } from '../sim/shot'
 import {
   defaultSlides,
@@ -511,7 +511,7 @@ export class TourController {
     this.afterMorph = undefined
     this.morphOptions = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
-    if (this.track.active) owners.loaded.set(owners.single, keepBlend(lab.settings))
+    if (this.track.active) owners.loaded.set(owners.single, lab.settle())
     if (shared) owners.single.shared = true
     owners.limitVolume()
     if (this.track.active || lab.stage.preparing) {
@@ -560,17 +560,24 @@ export class TourController {
       const after = player.later(2)
       if (after) landscapes.prefetch(this.cueSound(after))
     }
+    const target =
+      next && !this.track.active
+        ? this.upcoming?.cue === next
+          ? this.upcoming.settings
+          : this.cueSound(next)
+        : this.arrival?.settings
+    // A short stop can end before the next one has the shaders of its land.
+    if (next && target && !this.track.active && landscapes.shaders(target)) {
+      this.loading = () => !!landscapes.shaders(target)
+      return
+    }
     const frame = this.track.advance(
       time,
       lab.index,
       lab.settings,
       this.transition,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
-      next && !this.track.active
-        ? this.upcoming?.cue === next
-          ? this.upcoming.settings
-          : this.cueSound(next)
-        : this.arrival?.settings,
+      target,
     )
     if (!frame) return
     this.show(frame)

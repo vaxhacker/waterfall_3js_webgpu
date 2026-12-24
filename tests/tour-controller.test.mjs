@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       name: 'no graphics card, no windows',
       setup(b) {
         b.onLoad({ filter: /gpu\/cache\.ts$/ }, () => ({
-          contents: `export const landscapes = { request() {}, prefetch() {} }`,
+          contents: `export const landscapes = { request() {}, prefetch() {}, shaders() {} }`,
         }))
         b.onLoad({ filter: /ui\/tours\.ts$/ }, () => ({
           contents: `export const keepFollow = () => {}, withKeptFollow = (tour) => tour`,
@@ -59,12 +59,13 @@ function start({ calm = false } = {}) {
       transition() {},
       cancel: () => did.push('cancel'),
       camera: { frame() {}, advance() {} },
-      sim: {},
+      sim: { mossGrowth: { clear() {} } },
     },
     holdVolume() {},
     freeVolume() {},
     invalidate() {},
     clear: () => did.push(`cut to ${lab.index}`),
+    settle: () => lab.settings,
   }
   const shell = {
     lab,

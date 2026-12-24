@@ -32,7 +32,7 @@ Still by hand:
 
 | File | What | If forgotten |
 | --- | --- | --- |
-| The app that owns the keys, see [An app](#an-app) | `keys`. If two apps list a key, the last one wins | **Quiet** |
+| The app that owns the keys, see [An app](#an-app) | `keys`. If two apps list the same one, a test fails | **Quiet** |
 | [setting-locations.ts](../../src/ui/setting-locations.ts) | Generated: `npm run play -- --test --interface --write-paths` | Search cannot jump to it |
 
 Only if it applies:
@@ -49,25 +49,54 @@ Put it under `choices` in its group. For older settings outside a group the list
 
 ## An app
 
-An app is one Lit element that gets settings and sends `tune` with a partial patch. Describe it with [`defineApp`](../../src/ui/app-definition.ts), as [opium-app.ts](../../src/ui/opium-app.ts) does: title, place in the menu, settings, search words, drawing, note, light, and in `needs` what its window has to be given.
+An app is one Lit element that gets settings and sends `tune` with a partial patch, and one definition that says everything else about it. [opium-app.ts](../../src/ui/opium-app.ts) is a scene app and [steel-app.ts](../../src/ui/steel-app.ts) a sound app. In short:
+
+```ts
+export const opiumApp = defineApp({
+  id: 'opium',
+  title: 'OPIUM',
+  group: 'World',
+  heading: 'Scene',
+
+  element: 'opium-studio',
+  keys: opiumKeys,
+  needs: ['settings', 'live', 'pins', 'running', 'watchVideo'],
+  active: (s) => (s.poppies ? 'Poppies' : ''),
+
+  words: 'opium poppy poppies papaver flowers …',
+  glyph: 'M12 22v-3M12 19C3 19 4 9 12 9S21 19 12 19Z…',
+  tags: ['nature', 'flowers', 'growth'],
+  use: 'Plant poppies on both banks and take them from bud to dry pod.',
+  lore: 'A paper seed packet left in the gauge house. Nobody remembers sowing it.',
+})
+```
+
+The Apps menu, search, the notes, the light, the window and the strip follow from it. [app-definitions.test.mjs](../../tests/app-definitions.test.mjs) puts a made-up app in and checks each of them.
 
 | File | What | If forgotten |
 | --- | --- | --- |
-| [apps.ts](../../src/ui/apps.ts) | Add the definition | The app does not exist |
+| `<id>-app.ts` in [src/ui](../../src/ui) | The definition | |
+| [apps.ts](../../src/ui/apps.ts) | Import it and add it to the end of `instrumentApps` | The app does not exist |
 | [instrument-studios.ts](../../src/ui/instrument-studios.ts) | Import the element | A test fails |
 | [app-windows.mjs](../../tests/app-windows.mjs) | The browser test that opens every app | A test fails |
-| [main.ts](../../src/main.ts) and [instrument-view.ts](../../src/ui/instrument-view.ts) | Only for something that `needs` does not offer yet | Does not compile |
+| `columns` in [app-directory.ts](../../src/ui/app-directory.ts) | Its place in the menu, if that isn't the last one under its heading. The four columns should stay about equally tall | It stands last |
 
-Older apps are still spread over instrument-catalog, app-directory, app-notes, app-activity and instrument-view. Each can move to a definition by itself.
+**What the element gets** is `needs`, and nothing else. [app-feeds.ts](../../src/ui/app-feeds.ts) lists every word with what it means.
+
+- Each need sets the property with the same name. If the element calls it something else, say so: `{ settings: 'live' }` sets its `settings` to the live values.
+- `windowNeeds` is for an open window only. A preview never gets these, so put there what starts something or costs time.
+- `soundNeeds` is the usual list for an instrument.
+- A new kind of need takes a line in `ShellFeeds` in app-feeds.ts, a property in [instrument-view.ts](../../src/ui/instrument-view.ts) and its reader in `feeds` in [main.ts](../../src/main.ts). It does not compile while one is missing.
 
 Things to know:
 
 - **`settings` has two meanings.** Most scene apps get the scene's own values as `settings` and what they are right now as `live`. Sound apps get what they are right now as `settings` and the scene's own as `base`. Draw from the moving values. Start an edit from the scene's own. In a sound app, `editOwn` in [instrument-panel.ts](../../src/ui/instrument-panel.ts) does that and sends only what changed.
+- A very large element can load on its own when somebody first opens it. Encascada does, see `late` in instrument-view.ts.
 - An element can be removed and put back. Whatever `disconnectedCallback` lets go, `connectedCallback` has to take again.
 - H and a presented tour hide a window without disconnecting it. Stop work and close readers when the window is out of sight, not only in `disconnectedCallback`.
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
-- The catalog must not import an element, or every app loads with the first screen.
+- A definition must not import an element, or every app loads with the first screen. It must not import the catalog either, which reads the definitions. A test checks both.
 
 ## An instrument
 

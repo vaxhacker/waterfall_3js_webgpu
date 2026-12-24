@@ -1,3 +1,5 @@
+/** What an agent in the browser can do here: the tools, their input and what
+ * each answers. */
 import { readTourPatch } from '../sim/config'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { maxDocument, tooLarge } from '../sim/shared-document'
@@ -5,7 +7,6 @@ import { controls, defaults, type Parameter, type Settings } from '../sim/settin
 import { searchTours } from '../sim/tour-search'
 import { tourDuration, tours, type Tour } from '../sim/tours'
 import { appDirectory, findApps, type AppId } from '../ui/app-directory'
-import { appNotes } from '../ui/app-notes'
 import { choices, isChoice, isField, searchSettings, settingLabel } from '../ui/catalog'
 
 const sceneActions = [
@@ -259,7 +260,7 @@ export const agentTools: readonly AgentTool[] = [
     inputSchema: object({ query: query('A name, a subject such as “fire” or “synth”, or a #tag. Leave it out to list from the start.'), limit }),
     annotations: reads,
     run: (host, args) => page(findApps(text(args, 'query')).ids, args, (id) =>
-      ({ id, title: appDirectory[id].title, use: appNotes[id].use, open: host.apps.has(id) })),
+      ({ id, title: appDirectory[id].title, use: appDirectory[id].use, open: host.apps.has(id) })),
   },
   {
     name: 'set_app',

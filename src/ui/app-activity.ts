@@ -1,27 +1,15 @@
-import { sliderLabel } from './catalog'
-import { modelIds, modelKeys } from './wrlds-settings'
-import { blendNames, shareOf } from '../sim/liquid-mix'
-import { moteLayers } from '../sim/mote-layers'
-import { moteCounts } from '../sim/motes'
-import { sceneMask } from '../sim/scene-signals'
-import { syrupShare } from '../sim/syrup'
-import { displayActive } from '../sim/philter'
+/**
+ * The icon of an app, a strip or a setting, and what each of them does in the
+ * current scene.
+ */
 import { html, nothing } from 'lit'
-import { activeFilter, activeProfile } from '../sim/lens-profiles'
-import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
-import { hasSaver } from '../sim/saver-programs'
-import { textureIds, type Parameter, type Settings } from '../sim/settings'
-import { bandEnabled, bands, zones } from '../sim/zones'
-import { sendKey } from '../sim/zone-effects'
-import { fallsLook } from '../sim/real-falls'
+import type { Settings } from '../sim/settings'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
-import { definitionOf } from './apps'
 import type { Field } from './fields'
 import { returnStatus } from './return-status'
-import { sensorRoute } from './sensor-layout'
 import { mixerAddress } from './mixer-address'
-import { instrumentFor, instrumentOn } from './instrument-catalog'
+import { instrumentFor, instrumentOn, instruments, isInstrument } from './instrument-catalog'
 
 const extras = {
   Master: 'M4 3v18m8-18v18m8-18v18M1 8h6v3H1ZM9 14h6v3H9ZM17 5h6v3h-6Z',
@@ -48,8 +36,7 @@ export function ownerIcon(key: Field, path = '') {
 }
 export function appBus(id: AppId) {
   if (id === 'mixer') return 'Master'
-  const app = appDirectory[id]
-  return 'bus' in app ? app.bus : undefined
+  return isInstrument(id) ? instruments[id].bus : undefined
 }
 
 const strips = new Map(mixerBuses.map(item => [item.id, item]))
@@ -66,77 +53,6 @@ export function sourceStatus(s: Settings | undefined, id: MeterId, solo = s && a
   return ''
 }
 
-function grading(s: Settings) {
-  if (colorTargets.some(id => s[`tint${id}Amount`])) return 'Scene tints'
-  if (zones.some(id => s[`zone${id}Shift`] || s[`zone${id}Brightness`] ||
-    s[`zone${id}Saturation`] || s[`zone${id}Crayon`])) return 'Material adjustments'
-  if (s.gradeBypass || !s.gradeMix) return ''
-  if (s.paletteAmount) return 'Palette'
-  if (s.toneMix) return 'Tone curve'
-  if (s.eqMix && (s.neutralBrightness || s.neutralTint || bands.some(n => bandEnabled(s, n) && s[`eq${n}Amount`] &&
-    (s[`eq${n}Shift`] || s[`eq${n}Brightness`] || s[`eq${n}Saturation`] || s[`eq${n}Vibrance`])))) return 'Color EQ'
-  return ''
-}
-
-// Use the effect's controls, independently of whether its editor is open.
-export function sceneActivity(id: AppId, s?: Settings) {
-  if (!s) return ''
-  const defined = definitionOf(id)
-  if (defined) return defined.active?.(s) ?? ''
-  switch (id) {
-    case 'resort': return s.resortEnabled ? 'Swimming pool' : ''
-    case 'hall': return !s.hallBypass && s.hallBays > 0 ? 'Gallery' : ''
-    case 'saver': return !s.saverBypass && hasSaver(s) ? 'Screensaver layers' : ''
-    case 'beamz': {
-      const lamps = +!!s.keyPower + +!!s.fillPower + +!!s.rimPower
-      return lamps ? lamps === 1 ? '1 lamp' : `${lamps} lamps` : ''
-    }
-    case 'suno': return s.sunlight ? s.sky : ''
-    case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
-    case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
-    case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
-    case 'designer': return s.flow ? 'Water flow' : ''
-    case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
-    case 'flood': return s.floodEnabled && !s.hardFloor ? 'Flood cycle' : ''
-    case 'whitewater': return s.flow ? 'Falling water' : ''
-    case 'stacks': return ['Surge', 'Kinds'].includes(fallsLook(s)) ? 'Surges' : ''
-    case 'foam': return s.flow && s.foam ? 'Pool foam' : ''
-    case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
-    case 'icicle': return s.freeze > 0 ? 'Ice' : ''
-    case 'spheres': return s.orbCount >= .5 ? 'Suspended spheres' : ''
-    case 'liquid': return blendNames(s).join(' + ')
-    case 'gallium': return shareOf(s, 'Liquid metal') > 0 ? 'Liquid metal' : ''
-    case 'caldera': return shareOf(s, 'Magma') > 0 ? 'Magma' : ''
-    case 'walker': return syrupShare(s) > 0 ? 'Syrup' : ''
-    case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
-    case 'droplets': return s.flow && s.spray ? 'Spray' : ''
-    case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
-    case 'dryft': {
-      const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
-      return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''
-    }
-    case 'campfire': return s.fire ? 'Campfire' : ''
-    case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
-    case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
-    case 'chroma': return s.dyeEnabled && s.riverEnabled ? s.dyeHold ? 'Held print' : 'Dye' : ''
-    case 'grip': return s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
-    case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
-    case 'textures': return s.look
-    case 'darkroom':
-      if (s.filmBypass || !s.filmWet) return ''
-      if (s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
-      return s.halation && zones.some(z => s[sendKey('halation', z)]) ? 'Halation' : ''
-    case 'philter': return displayActive(s) ? s.filter : ''
-    case 'demo':
-      return !s.demoBypass && s.demo !== 'Off' && s.demoMix && zones.some(z => s[sendKey('demoMix', z)]) ? s.demo : ''
-    case 'julia':
-      return !s.juliaBypass && s.julia && zones.some(z => s[sendKey('julia', z)]) ? 'Fractal orbit' : ''
-    case 'bash':
-      return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
-    case 'color': return grading(s)
-    case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
-    case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
-    case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
-    default: return ''
-  }
-}
+/** What an app does in this scene, for its light in the menu. It goes by the
+ * effect's own controls, whether or not a window is open. */
+export const sceneActivity = (id: AppId, s?: Settings) => (s && appDirectory[id].active?.(s)) ?? ''

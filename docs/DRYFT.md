@@ -36,7 +36,7 @@ The graphics card reports no counts, so DRYFT works them out from the same rules
 
 Press a tube, a name or a handle to open that layer beside the tubes. The picture stays clear. Press the same tube, the picture or **Mixer** to go back, or press **Escape**.
 
-![Embers open in the console, with lifetime, lift, spread and rotation as brass parts](reviews/dryft/embers.webp)
+![Embers open in the console, with lifetime, lift, spread and rotation as brass parts](studio/dryft-embers.webp)
 
 - Drag a part, or use the arrow keys. Press its value to type. Double-click a part to reset it.
 - The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. Hold a source, or press **↓** on it, to open its amount and range.
@@ -46,7 +46,7 @@ Press a tube, a name or a handle to open that layer beside the tubes. The pictur
 
 On a phone the console stands under the picture and everything else is the same.
 
-<img src="reviews/dryft/phone.webp" width="300" alt="DRYFT on a phone, with the chamber above eight tubes in two rows">
+<img src="studio/dryft-phone.webp" width="300" alt="DRYFT on a phone, with the chamber above eight tubes in two rows">
 
 ## Try it
 

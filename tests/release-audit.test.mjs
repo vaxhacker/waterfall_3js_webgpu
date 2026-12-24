@@ -106,6 +106,8 @@ const { outputFiles } = await build({
       export { SkyMonitor } from './src/gpu/sky-monitor'
       export { VideoMonitor } from './src/gpu/video-monitor'
       export { eventLog } from './src/sim/event-log'
+      export { fieldKey } from './src/gpu/field'
+      export { seatKey, seatRocks } from './src/sim/rock-seat'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -134,7 +136,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -147,7 +149,7 @@ function controller() {
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
   lab.beforeRender = shell.tours.advance
-  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, syncTerrain() {} }
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, carries: () => false, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
   lab.pacer.allow = () => true
@@ -210,6 +212,13 @@ test('quick effects of other scenes are prepared first, slow ones once frames ke
   await finish()
   lab.lookAhead()
   assert.deepEqual(asked, [false, false, true])
+})
+
+test('a scene whose land has shaders of its own is prepared with the slow ones', () => {
+  const { slow, quick } = m.scenesToPrepare(3), own = (i) => m.landParts(m.preset(i)).join()
+  assert.deepEqual([...slow, ...quick].sort((a, b) => a - b), [...m.presets.keys()])
+  assert.deepEqual(quick.filter(own).map((i) => m.presets[i].name), [])
+  assert.deepEqual([...new Set(slow.map(own))].sort(), ['', 'lake', 'objects'])
 })
 
 test('a browser that draws nothing while an effect compiles prepares no more of them', async () => {
@@ -1869,6 +1878,26 @@ test('a shared scene opened while muted leaves none of its volume behind', async
     assert.equal(made.lab.settings.audioLevel, 100, 'it arrives as it was saved')
     leave(made)
     assert.deepEqual(await made.heard(), free, name)
+  }
+})
+
+test('the land and the boulders of a shared scene stand still in a morph under its volume limit', () => {
+  const rocks = m.writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }, { shape: 'Round', material: 'Slate', turn: 0 }])
+  for (const [name, settings, place] of [
+    ['a lake cliff', m.preset(m.sceneIndex('Please Do Not Pull the Thread')), fieldKey],
+    ['boulders', { ...m.preset(8), rocks }, (s) => seatKey(seatRocks(s))],
+  ]) {
+    const { shell, lab, run } = listening({ scene: false })
+    shell.sharingHost.openScene(m.sceneJSON({ ...settings, audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8))
+    shell.tours.morphTo(12)
+    const seen = new Set()
+    for (let i = 0; i < 40; i++) {
+      run(1 / 60)
+      assert.ok(shell.tours.track.active)
+      assert.equal(lab.settings.audioLevel, 10)
+      seen.add(place(lab.live))
+    }
+    assert.equal(seen.size, 1, name)
   }
 })
 

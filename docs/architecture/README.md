@@ -2,7 +2,7 @@
 
 [Version](../../package.json) · [The shell](#the-shell) · [One frame](#one-frame) · [Changing scenes](#changing-scenes) · [Controls and tours](#controls-and-tours) · [Saved work](#saved-work) · [Sound and sidechain](#sound-and-sidechain)
 
-Next: [how we write code](CODE.md) · [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
+Next: [how we write code](CODE.md) · [where files go](FOLDERS.md) · [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
 ## Three layers
 
@@ -118,7 +118,7 @@ People have links, files and tours from every earlier version. They rely on this
 | --- | --- |
 | Preset and tour names | Everything finds a scene by name, and short links are a hash of it. A rename needs `previousTitles` in config.ts, or `previousTourCodes` in [share.ts](../../src/sim/share.ts). Order is free |
 | Setting names and choice texts | A link with an unknown name is refused. Retired names stay in [legacy.ts](../../src/sim/legacy.ts) |
-| The values of a preset | Links store only what differs from it. A change to the preset changes every link to it |
+| The values of a preset | Links store only what differs from it. A change to the preset changes every link to it. When an old link would make no picture any more, keep the old values in [earlier-scenes.ts](../../src/sim/earlier-scenes.ts) |
 | Slider ranges | A smaller range refuses old files that used the ends |
 | The order of [strips](../../src/sim/strip-catalog.ts) and of the fields in a link | Both are saved by position. Add at the end |
 
@@ -132,7 +132,7 @@ Browser storage uses two prefixes, `cascade.` and `waterfallsim.`. Both stay. Tw
 
 The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool from opening a [tool face](../../src/ui/tool-face.ts). Apps and the bottom bar address the same window. [Campfire](../../src/ui/campfire.ts) edits existing scene parameters. Its drawing uses [the simulation’s heat, draft and spark calculations](../../src/ui/campfire-scene.ts). Both fire editors send douse and relight to the same [quench state](../../src/sim/steam.ts).
 
-[Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../reviews/FIELD-GUIDE-32.md#window-cost).
+[Window motion](../../src/ui/window-motion.ts) registers desktop panels with [the stack](../../src/ui/window-stack.ts). A [single blurred presentation](../../src/ui/studio-glass.ts) can cover the open windows. Sampling a color clears that layer. Waterfall Designer can offload [filament drawing](../../src/ui/designer-raster.ts) while the main thread owns projection and picking. See [the measurements](../PERFORMANCE.md#open-windows).
 
 ## Sound and sidechain
 

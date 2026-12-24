@@ -1,3 +1,4 @@
+import { checkExplorerMorph } from './explorer-morph.mjs'
 import { launcher } from './app-launcher.mjs'
 import { explorerRows } from './explorer-rows.mjs'
 import { addEffect } from './rack-ui.mjs'
@@ -44,6 +45,7 @@ export async function checkStudioWindows(page) {
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
   await checkDockedExplorer(page)
   await checkExplorerWindow(page)
+  await checkExplorerMorph(page)
   await checkExplorerMix(page)
   await checkMixThemes(page)
   await checkAchievementsWindow(page)

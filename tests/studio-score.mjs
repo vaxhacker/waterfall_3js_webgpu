@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 const [before, after = '.cache'] = process.argv.slice(2)
 assert.ok(before, 'Pass the old and new recording folders, each containing levels.csv and listening/')
 const read = (file) => readFile(file, 'utf8')
-const notes = (await read('docs/audio/score-13.tsv')).trimEnd().split('\n').slice(1)
+const notes = (await read('tests/fixtures/score-13.tsv')).trimEnd().split('\n').slice(1)
 const cell = (s) => /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s
 async function recordings(directory) {
   const rows = (await read(`${directory}/levels.csv`)).trimEnd().split('\n').slice(1)

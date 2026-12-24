@@ -480,6 +480,8 @@ export class OrreryStudio extends SettingsPanel {
     const event = way < 0 ? found.previous : found.next
     if (!event) return
     this.clock(event.day)
+    // The clock stops a hair before or after the event. Look on from there.
+    this.found.clear()
     this.said = `${event.name}, ${event.detail}`
   }
 

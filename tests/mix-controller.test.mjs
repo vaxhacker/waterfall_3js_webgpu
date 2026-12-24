@@ -37,6 +37,9 @@ const { outputFiles } = await build({
         b.onLoad({ filter: /ui\/mix-part\.ts$/ }, () => ({
           contents: 'export const refreshMix = () => { mixPage.refreshed++ }',
         }))
+        b.onLoad({ filter: /gpu\/cache\.ts$/ }, () => ({
+          contents: 'export const landscapes = { requestBeside() {} }',
+        }))
       },
     },
   ],
@@ -61,7 +64,9 @@ function start() {
     settings: preset(3),
     ownLevel: 40,
     audio: { clearTail: (side) => did.push(`clear ${side}`), ceiling: undefined },
-    stage: { scrubbing: true, scrub: log('scrub'), cancel: log('cancel') },
+    stage: { scrubbing: true, cancel: log('cancel') },
+    fade: ({ index, settings }) => did.push('scrub') && Object.assign(lab, { index, settings }),
+    follow() {},
     keys: new Set(),
     json: () => 'the scene before',
     applyScene(json, ready) {
@@ -187,7 +192,7 @@ test('a mix that moves by itself waits behind a menu', () => {
   mix.open(7)
   news()
   let steps = 0
-  const moving = { moving: true, advance: () => ++steps }
+  const moving = { moving: true, arrive: () => [], advance: () => ++steps }
   shell.interrupted = true
   mix.advance(moving, 1 / 60)
   assert.equal(steps, 0)

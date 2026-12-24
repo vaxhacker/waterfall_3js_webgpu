@@ -1,0 +1,25 @@
+/**
+ * Field recorder: a recording of real water, its loop and its envelope.
+ * Its window is in field-recorder.ts.
+ */
+import { fieldDials } from '../sim/field-design'
+import { keysOf } from '../sim/typed'
+import { defineApp } from './app-definition'
+
+export const fieldApp = defineApp({
+  id: 'field',
+  title: 'Field recorder',
+  group: 'Sound',
+  heading: 'Soundscape',
+
+  element: 'field-recorder',
+  keys: ['audioField', ...keysOf(fieldDials.controls)],
+  bus: 'Field',
+  needs: [{ settings: 'live', running: 'sounding' }, 'pins', 'readField', 'meterLevels'],
+
+  words: 'field recorder recording sample ambience',
+  glyph: 'M6 9h12v12H6zM8 9 4 5l2-2 5 6m2 0 5-6 2 2-4 4M9 13h6m-5 4h.1m4 0h.1',
+  tags: ['audio', 'samples', 'nature'],
+  use: 'Choose a field recording, trim its loop and shape its envelope.',
+  lore: 'A reel of river sounds from a suitcase found in the reeds.',
+})

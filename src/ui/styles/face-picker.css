@@ -100,7 +100,7 @@ button:hover, button[aria-expanded="true"] {
 [role="option"][aria-selected="true"] {font-weight:780}
 [role="option"][data-active] {
   background:color-mix(in srgb,currentColor 15%,transparent);
-  box-shadow: inset 3px 0 currentColor;
+  box-shadow: var(--option-mark, inset 3px 0 currentColor);
 }
 .group {
   text-transform:uppercase;

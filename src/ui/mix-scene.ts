@@ -20,12 +20,12 @@ export class MixScene extends MixPiece {
     this.renderRoot.querySelector('button')?.focus(options)
   }
   protected reads(mix: Crossfader) {
-    return [mix.slot(this.side).index, sideFlashes(mix, this.side)]
+    return [mix.chosen(this.side), sideFlashes(mix, this.side)]
   }
   protected override render() {
     const { mix, side } = this
     if (!mix) return nothing
-    const { index } = mix.slot(side)
+    const index = mix.chosen(side)
     const name = this.name(side)
     return html`<button
       class="slot slot-${side}"

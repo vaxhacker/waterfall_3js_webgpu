@@ -150,7 +150,10 @@ export async function checkBookOffline(browser, url) {
     const book = box.locator('encascada-book')
     const index = book.locator('article-index')
     await index.getByRole('link').first().waitFor()
-    assert.equal(await index.getByRole('link').count(), 83)
+    // The page says how many articles it holds. Each needs its line in the list.
+    const count = Number((await book.locator('catalog-page').getByRole('status').textContent()).split(' ')[0])
+    assert.ok(count > 130, `${count} articles`)
+    assert.equal(await index.getByRole('link').count(), count)
     await book.locator('featured-fall scene-thumb img').waitFor()
     await page.mouse.move(0, 0)
     await box.screenshot({ path: '.cache/encascada-offline.png' })

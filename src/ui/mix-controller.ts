@@ -5,9 +5,11 @@
  */
 import type { ReactiveControllerHost } from 'lit'
 import type { AchievementWatch } from '../achievements/watch'
+import { landscapes } from '../gpu/cache'
 import type { Lab } from '../lab'
-import { Crossfader, type Side } from '../sim/crossfader'
+import { Crossfader, opposite, type Side } from '../sim/crossfader'
 import type { Level } from '../sim/event-log'
+import { preset } from '../sim/settings'
 import type { MixAction, SceneCrossfader } from './crossfader'
 import type { EditHistoryController } from './edit-history-controller'
 import type { SceneOwner } from './loaded-scenes'
@@ -96,7 +98,7 @@ export class MixController {
     const mix = shell.lab.crossfader
     if (!mix) return
     if (action === 'keep') this.putAway(mix)
-    else if (action === 'apply') this.apply()
+    else if (action === 'apply') this.apply(mix)
     else if (!this.cancel(mix)) return
     shell.requestUpdate()
     shell.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
@@ -124,10 +126,9 @@ export class MixController {
     const mix = lab.crossfader
     if (!mix) return
     lab.holdVolume()
-    const frame = mix.frame()
-    lab.index = frame.index
-    lab.settings = frame.settings
-    lab.stage.scrub(frame, replace)
+    const { waitsAt } = lab.stage
+    if (!replace && waitsAt !== undefined) mix.postpone(waitsAt)
+    lab.fade(mix.frame(), replace)
     if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
@@ -137,7 +138,20 @@ export class MixController {
     this.shown = mix.side
   }
 
-  readonly changed = (e: CustomEvent<'active' | undefined>) => this.sync(e.detail)
+  /** The scene that was chosen for this side is there. */
+  private show(mix: Crossfader, side: Side) {
+    this.shell.owners.limitVolume()
+    this.sync(side === mix.side ? 'active' : 'other')
+  }
+
+  readonly changed = ({ detail }: CustomEvent<'active' | 'kept' | undefined>) => {
+    if (detail !== 'kept') return this.sync(detail)
+    // The blend on screen still has its land. The scene made of it may need another.
+    const { lab } = this.shell
+    const { settings } = lab
+    this.sync()
+    lab.follow(settings)
+  }
 
   /** Before every picture. */
   advance(mix: Crossfader, dt: number) {
@@ -145,7 +159,10 @@ export class MixController {
     if (!lab.stage.scrubbing) {
       mix.display(lab.settings)
       this.sync()
-    } else if (
+      return
+    }
+    for (const side of mix.arrive()) this.show(mix, side)
+    if (
       mix.moving &&
       !lab.stage.waitingForPartner &&
       !this.shell.interrupted &&
@@ -171,12 +188,20 @@ export class MixController {
 
   /** Put this scene on the side that waits for one. False if none does. */
   choose(index: number) {
-    const { lab, owners } = this.shell
-    const mix = lab.crossfader
-    if (!mix || !this.picking) return false
-    mix.choose(this.picking, index)
-    owners.limitVolume()
-    this.sync(this.picking === mix.side ? 'active' : 'other')
+    const { picking: side, shell } = this
+    const mix = shell.lab.crossfader
+    if (!mix || !side) return false
+    // A deck on screen plays on until the next land and its stone are there.
+    // One out of sight changes at once, and the stage waits before it shows it.
+    const waiting = mix.shows(side)
+      ? landscapes.requestBeside(
+          preset(index, mix.active.settings),
+          mix.slot(opposite(side)).settings,
+        )
+      : undefined
+    mix.choose(side, index, waiting)
+    if (waiting) refreshMix()
+    else this.show(mix, side)
     return true
   }
 
@@ -227,9 +252,14 @@ export class MixController {
     this.shell.hint(keptHint)
   }
 
-  private apply() {
+  private apply(mix: Crossfader) {
     const { lab, tours } = this.shell
+    const { active } = mix
+    const hurried = mix.hurry()
+    if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
     tours.reset()
+    // The deck that goes on has not been on screen yet, so it opens like any other scene.
+    if (hurried && mix.active !== active) lab.clear()
     lab.invalidate()
   }
 

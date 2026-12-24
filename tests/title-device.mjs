@@ -315,7 +315,7 @@ export async function checkShowNow(browser, script) {
     // The size at which a phone does not zoom in, and controls for a finger.
     if (phone) {
       const [summary] = await editor.locator('tour-intro').evaluate(el => [el.renderRoot.querySelector('summary').ariaLabel])
-      assert.equal(summary, 'Title style: Wide Release')
+      assert.equal(summary, 'Title style: Lost Kingdom')
       await editor.locator('tour-intro summary').tap()
       const sizes = await editor.locator('tour-intro').evaluate(el => ({
         low: [...el.renderRoot.querySelectorAll('input, select, button, summary')].filter(one => one.getBoundingClientRect().height < 40).map(one => one.localName),
