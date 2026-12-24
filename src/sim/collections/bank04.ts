@@ -629,6 +629,7 @@ export const bank04 = {
     audioMixGrainsDry: 1.2,
   },
   'Venus · Sulfur Sky': {
+    fallDirection: 0.4,
     frameY: 5.69,
     sunHalo: 0.7,
     stars: 0.11,
