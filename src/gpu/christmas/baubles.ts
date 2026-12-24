@@ -131,13 +131,13 @@ function glass({ at, tier, seed, open, face, roomy, sized }: Place, i: number, s
   const roll = dice(seed + .5), colors = themeColors[s.xmasTheme], color = [0, 1, 0, 2, 1, 3][i % 6]!
   const form = roll(), showy = roomy && tier < .6 && roll() < .45, kind = showy ? (form < .6 ? 3 : 2) : form < .78 ? 0 : form < .92 ? 1 : 2
   const [top, bottom] = bodies[kind]!, size = sized(.32 + top + bottom) * s.xmasBaubleSize * (kind === 1 ? .9 : 1)
-  // A white ball with a dent looks like an eye, so it gets a full color.
-  const full = colors.filter((one) => Math.min(...one) < .5), paint = kind === 3 ? full[i % full.length]! : colors[color]!
+  // A white ball with a dent looks like an eye, and on a gold one a gold star is lost.
+  const foil = foilOf(s.xmasTheme), full = colors.filter((one) => Math.min(...one) < .5 && Math.hypot(one[0] - foil[0], one[1] - foil[1], one[2] - foil[2]) > .3), paint = kind === 3 ? full[i % full.length]! : colors[color]!
   // Mirror glass, satin and glitter by the shine that is asked for.
   const dull = (i * .618034 + .31) % 1 >= s.xmasShine, glitter = roll() < .4, vary = roll(), neck = .014 + .32 * size
   return {
     kind, at, size, neck, low: neck + (top + bottom) * size, wide: size * (kind === 1 ? .97 : 1), open, face, seed,
-    paint: tinted(paint, roll), accent: kind === 3 ? foilOf(s.xmasTheme) : colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * vary : .12 * vary * (1 - s.xmasShine),
+    paint: tinted(paint, roll), accent: kind === 3 ? foil : colors[[1, 3, 3, 2][color]!]!, finish: dull ? glitter ? 2 : .75 + .25 * vary : .12 * vary * (1 - s.xmasShine),
     pattern: kind === 3 ? 0 : showy || roll() < .42 ? 1 + Math.floor(5 * roll()) : 0,
   }
 }
