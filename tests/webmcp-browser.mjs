@@ -297,7 +297,10 @@ try {
   // A mix opens, moves, crosses over by itself and closes again.
   const first = (await use('get_status')).scene
   const other = (await use('find_scenes', { query: 'night', limit: 1 })).results[0].name
-  assert.deepEqual((await use('mix_scenes', { scene: other, position: 40 })).mix, { a: first, b: other, position: 40, moving: false })
+  // The first scene plays on until the other one is built, so the mix may still be on its way.
+  const { moving, ...mixed } = (await use('mix_scenes', { scene: other, position: 40 })).mix
+  assert.deepEqual([mixed, typeof moving], [{ a: first, b: other, position: 40 }, 'boolean'])
+  if (card) await page.waitForFunction(() => { const { crossfader: mix } = document.querySelector('cascade-lab').lab; return !mix.moving && Math.abs(mix.position - 0.4) < 0.001 }, null, { timeout: 20_000 })
   await shot('5-mix')
   await use('mix_scenes', { position: 0, sweep_seconds: 1 })
   if (card) await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader.position === 1)

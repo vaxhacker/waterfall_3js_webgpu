@@ -21,6 +21,8 @@ interface Place {
   owners(): readonly unknown[]
   /** The next change is one of theirs, and perhaps the first. */
   goOn(first: boolean, keys: Iterable<Parameter>): void
+  /** The picture stands still for Photo, and the moves with it. */
+  held(): boolean
 }
 
 /** Moves settings to new values over time, all together once per picture. A
@@ -31,6 +33,7 @@ export class SettingGlides implements ReactiveController {
   private frame: number | undefined
   /** They have changed something since they started. */
   private under = false
+  private heldAt: number | undefined
 
   constructor(host: ReactiveControllerHost, private readonly place: Place) {
     host.addController(this)
@@ -59,7 +62,7 @@ export class SettingGlides implements ReactiveController {
     for (const key of this.moves.keys()) if (names.has(key)) this.moves.delete(key)
     if (this.moves.size || this.frame === undefined) return
     cancelAnimationFrame(this.frame)
-    this.frame = undefined
+    this.frame = this.heldAt = undefined
   }
   private moved() {
     const now = this.place.owners()
@@ -68,6 +71,16 @@ export class SettingGlides implements ReactiveController {
   private readonly step = (now: number) => {
     this.frame = undefined
     if (this.moved()) return this.stop()
+    if (this.place.held()) {
+      this.heldAt ??= now
+      this.frame = requestAnimationFrame(this.step)
+      return
+    }
+    if (this.heldAt !== undefined) {
+      const rest = now - this.heldAt
+      this.heldAt = undefined
+      for (const [key, move] of this.moves) this.moves.set(key, { ...move, start: move.start + rest })
+    }
     const before = this.place.settings()
     const patch: Partial<Record<Parameter, number>> = {}
     const done: Parameter[] = []

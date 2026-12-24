@@ -12,6 +12,7 @@ const { outputFiles } = await build({
       export { defaults } from './src/sim/settings'
       export { tours } from './src/sim/tours'
       export { EditHistory } from './src/sim/edit-history'
+      export { SettingGlides } from './src/ui/setting-glides'
       export { EventLog, logger } from './src/sim/event-log'
       export { assignable, modulate } from './src/sim/modulation'
       export { readTourPatch } from './src/sim/config'
@@ -34,7 +35,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { agentTools, runTool, offerTools, defaults, tours, EditHistory, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
+const { agentTools, runTool, offerTools, defaults, tours, EditHistory, SettingGlides, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -526,6 +527,31 @@ test('slow changes of several settings are one step', () => {
   assert.equal(history.size, 1)
   history.edit(history.line, { ...now, flow: 3, rain: 1, mist: 0.1 }, { at: 9001, join: true })
   assert.equal(history.size, 2, 'by hand, another setting is another step')
+})
+
+test('a slow change waits while Photo holds the picture', (t) => {
+  let now = 0, next, held = false
+  t.mock.method(performance, 'now', () => now)
+  globalThis.requestAnimationFrame = (step) => { next = step; return 1 }
+  globalThis.cancelAnimationFrame = () => { next = undefined }
+  t.after(() => { delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame })
+  let settings = { ...defaults, flow: 5 }
+  const glides = new SettingGlides({ addController() {} }, {
+    settings: () => settings, tune: (patch) => { settings = { ...settings, ...patch } }, owners: () => [], goOn() {}, held: () => held,
+  })
+  const to = (time) => { for (; now < time; now += 100) next?.(now) }
+  glides.start(new Map([['flow', { to: 15, seconds: 10 }]]))
+  to(5000)
+  const half = settings.flow
+  assert.ok(half > 9 && half < 11)
+  held = true
+  to(60_000)
+  assert.equal(settings.flow, half)
+  held = false
+  to(63_000)
+  assert.ok(settings.flow > half && settings.flow < 15, 'it goes on from there')
+  to(66_000)
+  assert.equal(settings.flow, 15)
 })
 
 test('boulders stand where they are put', async () => {

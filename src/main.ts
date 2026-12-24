@@ -497,7 +497,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     },
     startMix: index => shell.openMix(index),
     moveMix(position) {
-      shell.lab.crossfader?.seek(position)
+      const { crossfader: mix, stage } = shell.lab
+      shell.lateSweep = undefined
+      // The page would stand still to build the other scene itself.
+      if (stage.waitingForPartner) {
+        mix?.follow(position)
+        return shell.requestUpdate()
+      }
+      mix?.seek(position)
       shell.syncMix()
     },
     sweepMix(seconds) {
@@ -505,12 +512,24 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (!mix) return
       // Every step of a slow change would stop the sweep.
       shell.glides.stop()
+      // Playing now would forget the place it is on its way to.
+      shell.lateSweep = shell.lab.stage.waitingForPartner && mix.moving ? { mix, position: mix.dial, seconds } : undefined
+      if (shell.lateSweep) return
       mix.loop = false
       mix.seconds = seconds
       mix.play()
       shell.syncMix()
     },
-    finishMix: action => shell.finishMix(action),
+    finishMix(action) {
+      const { crossfader: mix, stage } = shell.lab
+      shell.lateSweep = undefined
+      // One scene is made of the place that was asked for, also before the mix has reached it.
+      if (mix && action === 'apply' && stage.waitingForPartner && mix.moving) {
+        mix.seek(mix.dial)
+        shell.syncMix()
+      }
+      shell.finishMix(action)
+    },
     goToStep: id => shell.edits.go(id),
     async act(action, x, z) {
       const { lab } = shell
@@ -799,6 +818,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     tune: (detail) => this.change(new CustomEvent('tune', { detail })),
     owners: () => [this.sceneOwner, this.tour, this.track.active],
     goOn: (first, keys) => this.edits.goOn(first, keys),
+    held: () => this.photo.busy,
   })
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
@@ -1368,8 +1388,22 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (shot && hold > 0)
       this.shotPath.advance(this.lab.camera, this.lab.settings, shot, start / hold, end / hold)
   }
+  /** A sweep that an agent asked for, from a place the mix has yet to reach. */
+  private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
   private advanceTour = (dt: number, seeking = false) => {
     const mix = this.lab.crossfader
+    const late = this.lateSweep
+    if (late && !this.lab.stage.waitingForPartner) {
+      this.lateSweep = undefined
+      // Unless someone has moved it or closed it meanwhile.
+      if (mix === late.mix && mix.moving && mix.dial === late.position) {
+        mix.seek(late.position)
+        mix.loop = false
+        mix.seconds = late.seconds
+        mix.play()
+        this.syncMix()
+      }
+    }
     if (mix) {
       if (!this.lab.stage.scrubbing) {
         mix.display(this.lab.settings)
