@@ -39,7 +39,8 @@ const moves = [{ palmKind: 'Royal' }, { palmPlace: 'In groves' }, { palmShare: 4
   { palmShade: 1 }, { palmSnow: .7 }, { palmWind: 30 }, { palmSide: -.3 }, { palmDistance: .4 }, { palmSpread: 1.3 }, { palmSeed: 2 }]
 
 test('every scene keeps the palms it has', () => {
-  assert.deepEqual(Object.keys(m.defaults).slice(-keys.length), keys, 'links count on the order, so new settings go last')
+  const all = Object.keys(m.defaults), first = all.indexOf(keys[0])
+  assert.deepEqual(all.slice(first, first + keys.length), keys, 'links count on the order, so later settings follow the palms')
   for (let i = 0; i < m.presets.length; i++) {
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], palmDefaults[key], m.presets[i].name + ' ' + key)

@@ -1,0 +1,374 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { mossDials, mossDefaults, mossGrows, lichenGrows } from './src/sim/moss'
+      export { growthUniforms } from './src/sim/growth'
+      export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
+      export { MossStrands, siteRoom, strandLists, strandPlan, strandStarts } from './src/gpu/moss-strands'
+      export { warmMossTiles } from './src/gpu/moss-tiles'
+      export { default as strandShader } from './src/gpu/moss-strands.wgsl'
+      export { default as common } from './src/gpu/common.wgsl'
+      export { assignable } from './src/sim/destinations'
+      export { shuffleDefaults } from './src/sim/random'
+      export { randomScene } from './src/sim/config'
+      export { keepGrown } from './src/sim/moss-growth'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+  assignable, shuffleDefaults, randomScene, keepGrown } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const keys = Object.keys(mossDefaults)
+
+test('every scene keeps the flat moss and lichen it had', () => {
+  for (let i = 0; i < m.presets.length; i++) {
+    const s = m.preset(i)
+    for (const key of keys) assert.equal(s[key], mossDefaults[key], m.presets[i].name + ' ' + key)
+    assert.ok(!mossGrows(s) && !lichenGrows(s) && !strandsGrow(s))
+  }
+})
+
+test('the new settings come last, so older links keep their places', () => {
+  assert.deepEqual(Object.keys(m.defaults).slice(-keys.length).sort(), [...keys].sort())
+  assert.ok(Object.keys(mossDials.controls).every(assignable))
+})
+
+test('saved scenes keep their bytes, and a scene with new moss comes back', () => {
+  const s = m.preset(45), rig = new m.CameraRig()
+  rig.frame(s)
+  const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), 45)
+  for (const key of keys) assert.ok(!save(s).includes(`"${key}"`), key)
+  const grown = { ...s, mossKind: 'Peat', lichenKind: 'Map', lichen: .5, mossSpread: 40, mossSpeed: 2 }
+  assert.deepEqual(m.validateSettings(JSON.parse(save(grown)).settings), grown)
+  assert.throws(() => m.validateSettings({ ...s, mossKind: 'Plastic' }))
+  const { settings } = randomScene(m.preset(3), { ...shuffleDefaults, seed: 'waterfall', wild: true })
+  for (const key of keys) assert.equal(settings[key], mossDefaults[key], key)
+})
+
+const near = (value, wanted, by = .0002) => assert.ok(Math.abs(value - wanted) < by, `${value} is not ${wanted}`)
+/** A scene that has run for `time` seconds, and its cover after some more. */
+function running(s, time) {
+  const sim = new m.Simulation()
+  sim.time = time
+  sim.tick(s)
+  return { sim, cover: (now, seconds = 0) => {
+    for (let i = 0; i < seconds * 120; i++) sim.tick(now)
+    return sim.mossGrowth.cover(now, sim.time)
+  } }
+}
+const plain = { ...m.preset(0), timeScale: 1 }
+const young = { ...plain, mossKind: 'Cushion', mossSpread: 22, mossSpeed: 2 }
+
+test('growth counts from the moment it is set, however long the scene has run', () => {
+  const { sim, cover } = running(plain, 300)
+  near(cover(young), .22)
+  near(cover(young, 5), .32)
+  // A pause holds it, and still shows what is set meanwhile.
+  sim.paused = true
+  sim.advance(1, young)
+  near(cover(young), .32)
+  near(cover({ ...young, mossSpread: 60 }), .6)
+  // Another kind goes on where the last one was. Undo and redo begin again.
+  near(cover({ ...young, mossKind: 'Peat' }, 1), .34)
+  near(cover(plain, 1), 1)
+  near(cover(young), .22)
+  near(cover({ ...young, mossSpeed: -4 }, 2), .14)
+  near(cover({ ...young, mossSpeed: -4 }, 8), 0)
+  near(cover({ ...young, mossSpeed: 0 }, 1), .22)
+  near(cover(young, 60), 1)
+  near(cover({ ...young, mossSpeed: 0 }), .22)
+})
+
+test('a new speed set by hand goes on from the cover reached', () => {
+  const { sim, cover } = running(young, 0)
+  const edit = (s, patch) => ({ ...s, ...keepGrown(s, patch, sim.mossGrowth.cover(s, sim.time)) })
+  near(cover(young, 6), .34, .003)
+  const slower = edit(young, { mossSpeed: -1 })
+  assert.equal(slower.mossSpread, 34)
+  near(cover(slower, 4), .3)
+  const held = edit(slower, { mossSpeed: 0 })
+  near(cover(held, 5), .3)
+  near(cover(edit(held, { mossSpeed: 5 }), 2), .4)
+  // A look sets its own Spread. Undo brings the old one back.
+  near(cover(edit(held, { mossSpeed: 1, mossSpread: 100 })), 1)
+  near(cover(slower), .34)
+  // Nothing else moves Spread, and automation of Spread keeps its own.
+  for (const patch of [{ mossDepth: 2 }, { mossSpeed: young.mossSpeed }]) assert.equal(keepGrown(young, patch, .5), patch)
+  const patch = { mossSpeed: 1 }
+  assert.equal(keepGrown(plain, patch, .5), patch)
+  assert.equal(keepGrown({ ...young, routes: { mossSpread: 1 } }, patch, .5), patch)
+})
+
+test('automation of the speed bends the growth and never starts it again', () => {
+  const { cover } = running({ ...young, mossSpeed: 0 }, 300)
+  const moved = (mossSpeed) => ({ ...young, mossSpeed, routes: { mossSpeed: 1 } })
+  near(cover(moved(4), 5), .42)
+  near(cover(moved(0), 1), .42)
+  near(cover(moved(-1), 2), .4)
+  const macro = { ...young, mossSpeed: 3, routes: { macro1: 1 }, macroMap: [{ label: 'Grow', targets: [{ key: 'mossSpeed', from: 0, to: 4 }] }] }
+  near(cover(macro, 1), .43)
+  near(cover({ ...macro, mossSpeed: 1 }, 1), .44)
+})
+
+test('a file, a link and a photo open as far grown as the scene was', async () => {
+  const { sim, cover } = running(plain, 300), rig = new m.CameraRig()
+  rig.frame(young)
+  const grown = cover(young, 4)
+  near(grown, .3)
+  assert.equal(sim.forkForPhoto().mossGrowth.cover(young, sim.time), grown)
+  const json = m.sceneJSON(young, rig, sim, 0), link = await m.shareURL(json, 'https://waterfall.test/')
+  for (const saved of [json, await m.readShare(new URL(link).hash)]) {
+    const copy = new m.Simulation(), { settings } = m.restoreScene(saved, new m.CameraRig(), copy)
+    near(copy.mossGrowth.cover(settings, copy.time), grown, 1e-9)
+    copy.tick(settings)
+    near(copy.mossGrowth.cover(settings, copy.time), grown)
+  }
+  // A preview and a jump in a tour have only the clock.
+  near(new m.Simulation().mossGrowth.cover(young, 10), .42)
+  assert.ok(!m.sceneJSON({ ...young, mossSpeed: 0 }, rig, sim, 0).includes('mossGrowth'))
+})
+
+test('a new kind takes the place of the flat growth, and leaves the other alone', () => {
+  const s = { ...m.preset(0), mossCover: 1, lichen: .6 }
+  const [cover, stain] = [4, 8]
+  const plain = growthUniforms(s, 0)
+  assert.equal(plain[cover], 1)
+  const mossy = growthUniforms({ ...s, mossKind: 'Cushion', mossSpread: 0 }, 0)
+  assert.equal(mossy[cover], 0)
+  assert.equal(mossy[stain], plain[stain])
+  const crusted = growthUniforms({ ...s, lichenKind: 'Map' }, 0)
+  assert.equal(crusted[stain], 0)
+  assert.equal(crusted[cover], plain[cover])
+  const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
+  assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
+  assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 24)
+})
+
+test('the buffers of what hangs are as long as the shader takes them to be', () => {
+  const lengths = (name) => strandShader.match(new RegExp(`const ${name}=array<u32,\\d>\\(([^)]*)\\)`))[1].split(',').map(parseFloat)
+  assert.deepEqual(lengths('siteRoom'), [...siteRoom])
+  assert.deepEqual(lengths('itemRoom'), strandLists.map(({ room }) => room))
+  assert.deepEqual(lengths('itemStart'), strandStarts)
+  assert.equal(+strandShader.match(/kept:array<u32,(\d+)>/)[1], strandStarts.at(-1) + strandLists.at(-1).room)
+  // Each list is bound as a part of one buffer, and a part has to start at a multiple of 256 bytes.
+  for (const start of strandStarts) assert.equal(start * 48 % 256, 0)
+})
+
+test('nothing is stored, computed or drawn for the flat kinds, and leaving a new one frees it all', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const frame = (patch) => {
+    device.log.draws.length = device.log.dispatches.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return {
+      draws: new Set(device.log.draws.map(([vertex]) => vertex).filter((name) => /^(moss|lichen|strand)/.test(name))),
+      steps: new Set(device.log.dispatches.map(([step]) => step).filter((name) => name.startsWith('moss'))),
+    }
+  }
+  /** Frames until every sheet of close detail is there. */
+  const settled = (patch) => {
+    let last = frame(patch)
+    for (let i = 0; i < 9 && renderer.moss.growing; i++) last = frame(patch)
+    return last
+  }
+  const none = { draws: new Set(), steps: new Set() }
+  assert.deepEqual(frame({ mossDepth: 3, mossStalks: 1 }), none)
+  assert.equal(renderer.moss, undefined)
+  const before = device.log.live
+  const wild = { mossKind: 'Wild mix', lichenKind: 'Wild mix', mossCover: 1, lichen: .5 }
+  assert.deepEqual(frame(wild), none, 'nothing is drawn while its passes compile')
+  await renderer.looks.pending
+  const grown = settled(wild)
+  assert.ok(['mossBankVS', 'lichenBankVS', 'strandVS'].every((name) => grown.draws.has(name)), [...grown.draws].join())
+  const picking = ['mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']
+  assert.deepEqual([...grown.steps], ['mossMeasure', 'mossSurvey', ...picking])
+  assert.deepEqual([...frame(wild).steps], picking, 'the stone is searched once')
+  assert.equal(frame({ ...wild, mossStalks: 0, mossHang: 0, lichenKind: 'Map' }).steps.size, 0)
+  assert.deepEqual(frame({}), none)
+  assert.equal(renderer.moss, undefined)
+  assert.equal(device.log.live, before)
+  renderer.destroy()
+})
+
+test('a second plant waits for its passes while the first stays', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const drawn = (patch) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, mossCover: 1, lichen: .5, mossHang: 0, mossStalks: 0, ...patch }, 0)
+    return [...new Set(device.log.draws.map(([vertex]) => vertex).filter((name) => /^(moss|lichen|strand)/.test(name)))].sort()
+  }
+  drawn({})
+  drawn({ mossKind: 'Cushion' })
+  await renderer.looks.pending
+  const moss = drawn({ mossKind: 'Cushion' })
+  assert.ok(moss.length && moss.every((name) => name.startsWith('moss')))
+  assert.deepEqual(drawn({ mossKind: 'Cushion', lichenKind: 'Map' }), moss)
+  assert.ok(renderer.looks.pending)
+  await renderer.looks.pending
+  assert.ok(drawn({ mossKind: 'Cushion', lichenKind: 'Map' }).includes('lichenBankVS'))
+  assert.ok(!drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'))
+  await renderer.looks.pending
+  assert.ok(drawn({ mossKind: 'Peat', lichenKind: 'Map', mossHang: .3 }).includes('strandVS'))
+  renderer.destroy()
+})
+
+test('a new kind waits for its sheets while the one before it stays', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const write = device.queue.writeBuffer.bind(device.queue)
+  let kind
+  device.queue.writeBuffer = (buffer, at, data, ...rest) => {
+    if (buffer === renderer.moss?.buffers[0]) kind = data[0]
+    return write(buffer, at, data, ...rest)
+  }
+  const kinds = { Cushion: 0, 'Wild mix': 5 }
+  const frame = (mossKind) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, mossCover: 1, mossStalks: 0, mossHang: 0, mossKind }, 0)
+    return { sheets: renderer.moss?.tiles.drawn.size, kind, drawn: device.log.draws.some(([vertex]) => vertex === 'mossBankVS') }
+  }
+  frame('Carpet')
+  frame('Cushion')
+  await renderer.looks.pending
+  assert.deepEqual(frame('Cushion'), { sheets: 1, kind: kinds.Cushion, drawn: true })
+  for (const sheets of [2, 3, 4]) assert.deepEqual(frame('Wild mix'), { sheets, kind: kinds.Cushion, drawn: true })
+  assert.deepEqual(frame('Wild mix'), { sheets: 5, kind: kinds['Wild mix'], drawn: true })
+  // The first frame of a scene has nothing to hold on to.
+  renderer.moss.destroy()
+  delete renderer.moss
+  renderer.clear()
+  assert.deepEqual(frame('Wild mix'), { sheets: 5, kind: kinds['Wild mix'], drawn: true })
+  renderer.destroy()
+})
+
+test('automation takes the cover through zero without building anything again', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const frame = (patch) => {
+    device.log.draws.length = device.log.dispatches.length = 0
+    renderer.render(output, rig, sim, { ...s, mossKind: 'Cushion', mossCover: 1, routes: { mossCover: 1 }, ...patch }, 0)
+    return device.log.draws.some(([vertex]) => /^(moss|strand)/.test(vertex))
+  }
+  frame({ mossKind: 'Carpet' })
+  frame({})
+  await renderer.looks.pending
+  for (let i = 0; i < 4; i++) frame({})
+  const coat = renderer.moss, { live } = device.log
+  assert.ok(coat && frame({}))
+  assert.equal(frame({ mossCover: 0 }), false)
+  assert.equal(frame({}), true)
+  assert.equal(renderer.moss, coat)
+  assert.equal(device.log.live, live)
+  assert.ok(!device.log.dispatches.some(([step]) => step === 'mossSurvey'), 'the stone is not searched again')
+  // By hand it is gone, and so is all that it held.
+  assert.equal(frame({ mossCover: 0, routes: {} }), false)
+  assert.equal(renderer.moss, undefined)
+  renderer.destroy()
+})
+
+test('compiling ahead comes to an end, and whoever asks meanwhile waits for it too', async () => {
+  const waiting = [], device = {
+    createBindGroupLayout: () => ({}), createPipelineLayout: () => ({}), createShaderModule: () => ({}), createSampler: () => ({}),
+    createRenderPipelineAsync: () => new Promise((done) => waiting.push(done)),
+    createComputePipelineAsync: () => new Promise((done) => waiting.push(done)),
+  }
+  const plan = strandPlan(device, { module: () => ({}) }), now = (start) => start()
+  for (const warm of [() => plan.warm(now), () => warmMossTiles(device, now)]) {
+    const first = warm(), asked = waiting.length
+    let ready = false
+    const second = warm().then(() => { ready = true })
+    assert.equal(waiting.length, asked, 'nothing is compiled twice')
+    await new Promise(setImmediate)
+    assert.equal(ready, false)
+    for (const done of waiting.splice(0)) done({})
+    await Promise.all([first, second])
+    assert.equal(warm(), undefined, 'a scene that has all it needs asks for nothing')
+  }
+})
+
+test('a crowd is thinned by the places themselves, so a still view repeats and a moving one keeps the same', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { gpu, globals } = nativeGpu([])
+  const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
+  Object.assign(globalThis, globals)
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
+    // The passes as they are. Only which places have grown is made up: all of them.
+    const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
+    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'strandPixel', 'stoneCorner', 'stonePoint', 'mossFind']
+      .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
+    const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
+    const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}
+      fn sat(x:f32)->f32{return clamp(x,0.,1.);}
+      ${passes}
+      fn mossFind(at:u32)->Found{
+        var what=HANGS;
+        if(at>=siteStart(CUPS)){what=CUPS;}else if(at>=siteStart(STALKS)){what=STALKS;}
+        if(at-siteStart(what)>=atomicLoad(&tally[what])){return Found();}
+        return Found(array(NEAR+1u,${listOf('STALKS')},${listOf('CUPS')})[what],Item(vec4f(sites[at].at,1.),vec4f(0.),vec4f(0.)));
+      }` })
+    const make = device.createBuffer.bind(device), buffers = {}
+    device.createBuffer = (d) => {
+      const buffer = make(/^(Moss|Lichen)/.test(d.label ?? '') ? { ...d, usage: d.usage | B.COPY_SRC | B.COPY_DST } : d)
+      buffers[d.label] = buffer
+      return buffer
+    }
+    const plan = strandPlan(device, { module: () => module })
+    const drawing = device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility: 1, buffer: {} }, { binding: 1, visibility: 2, texture: { viewDimension: '2d-array' } },
+      { binding: 2, visibility: 1, buffer: { type: 'read-only-storage' } },
+    ] })
+    const look = make({ size: 256, usage: B.UNIFORM }), image = device.createTexture({ size: [1, 1, 2], format: 'rgba8unorm', usage: T.TEXTURE_BINDING })
+    const strands = new MossStrands(device, plan, drawing, [look], image.createView({ dimension: '2d-array' }))
+    const scene = device.createBindGroup({ layout: plan.frame, entries: [
+      { binding: 0, resource: { buffer: look } }, { binding: 1, resource: image.createView({ dimension: '2d', arrayLayerCount: 1 }) }, { binding: 2, resource: device.createSampler() },
+    ] })
+    const { room } = strandLists[2], places = new Float32Array(4 * 20000)
+    for (let i = 0; i < places.length; i += 4) places.set([Math.sin(i) * 5, (i % 97) / 40, Math.cos(i * 1.7) * 5], i)
+    for (const start of [0, siteRoom[0], siteRoom[0] + siteRoom[1]]) device.queue.writeBuffer(buffers['Moss places'], 16 * start, places)
+    const all = (count) => Array.from({ length: count }, (_, i) => [places.subarray(4 * i, 4 * i + 3).join(), 1])
+    /** What shows in each list when so many want to: the places in the order they are drawn, with their length. */
+    const shown = async (hangs, stalks, cups) => {
+      device.queue.writeBuffer(buffers['Moss places found'], 0, new Uint32Array([hangs, stalks, cups, 0]))
+      const { size } = buffers['Moss strands'], cmd = device.createCommandEncoder(), read = make({ size: 64 + size, usage: B.MAP_READ | B.COPY_DST })
+      strands.pick(cmd, 0, scene)
+      cmd.copyBufferToBuffer(buffers['Moss draws'], 0, read, 0, 64)
+      cmd.copyBufferToBuffer(buffers['Moss strands'], 0, read, 64, size)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(GPUMapMode.READ)
+      const data = read.getMappedRange().slice(0)
+      read.destroy()
+      const draws = new Uint32Array(data), items = new Float32Array(data, 64)
+      return strandStarts.map((start, list) => Array.from({ length: draws[4 * list + 1] }, (_, i) => {
+        const at = 12 * (start + i)
+        return [items.subarray(at, at + 3).join(), items[at + 3]]
+      }))
+    }
+    const cups = async (wanted) => (await shown(0, 0, wanted))[2]
+    const few = await cups(3000)
+    assert.deepEqual(few, all(3000))
+    const crowd = await cups(6000)
+    assert.ok(crowd.length <= room && crowd.length > .95 * room, `${crowd.length} of ${room}`)
+    for (let i = 0; i < 5; i++) assert.deepEqual(await cups(6000), crowd)
+    // Stalks in thousands leave every strand close by as it is.
+    const [strandsNear, , , stalks] = await shown(5000, 20000, 0)
+    assert.deepEqual(strandsNear, all(5000))
+    assert.ok(stalks.length > .95 * strandLists[3].room)
+    // A tenth more come into view. Those that give way were already short.
+    const more = new Set((await cups(6600)).map(([place]) => place)), had = new Set(crowd.map(([place]) => place))
+    const known = new Set(few.map(([place]) => place))
+    assert.ok([...more].every((place) => had.has(place) || !known.has(place)), 'nobody comes back in a denser crowd')
+    const gone = crowd.filter(([place]) => !more.has(place))
+    assert.ok(gone.length > 100 && gone.every(([, length]) => length < .7), `${gone.length} gone, up to ${Math.max(...gone.map(([, length]) => length))}`)
+    strands.destroy()
+  } finally {
+    device.destroy()
+    Object.assign(globalThis, saved)
+  }
+})

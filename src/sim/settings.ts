@@ -35,6 +35,7 @@ import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
+import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -1056,6 +1057,7 @@ export const controls = {
   ...surgeShape.controls,
   ...surgeRepeat.controls,
   ...palmDials.controls,
+  ...mossDials.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1116,6 +1118,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     palmKind: PalmKind
     palmOther: PalmKind
     palmPlace: PalmPlace
+    mossKind: MossKind
+    lichenKind: LichenKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1280,6 +1284,7 @@ export const defaults: Settings = {
   ...repeatDefaults,
   // Links and saved work count on the order of settings. New ones go last.
   ...palmDefaults,
+  ...mossDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

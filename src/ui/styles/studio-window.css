@@ -241,6 +241,24 @@ small {
   /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
   :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
 }
+:host(#pelt) {
+  --window-width: 1016px;
+  --window-height: min(964px, 100dvh - 16px);
+  top: 8px;
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1224px);
+}
+/* A low screen gives PELT its whole height and keeps the Apps button free
+   beside it. With more room, or less width, the whole bar stays in view. */
+@media (width > 810px) and (height >= 860px), (810px < width < 1232px) and (height >= 710px) {
+  :host(#pelt) {
+    --window-height: min(964px, 100dvh - 84px);
+    top: 76px;
+    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1036px);
+  }
+}
+:host(#pelt) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#pelt) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#pelt) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#dryft) {
   --window-width: 1102px;
 }
@@ -593,9 +611,9 @@ small {
   /* PAN•FORD is nearly as wide as the screen, so it opens below the bar too. */
   :host(#panford) { --window-height: calc(100dvh - 84px); top: 76px; }
 }
-/* On a phone the same three leave the top bar in view. */
+/* On a phone the same three leave the top bar in view, and so does PELT. */
 @media (width <= 810px) and (height > 550px) {
-  :host(#moonbeamz), :host(#orrery), :host(#dryft) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt) {
     --face-top: 66px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     top: var(--face-top);
