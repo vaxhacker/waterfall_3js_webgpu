@@ -391,30 +391,21 @@ const snoqualmie: Fall = {
     {
       title: 'A fall with a timetable',
       text: [
-        'A rock on the rim parts the river into two plumes. They join on the way down and land 82 m below.',
-        'How much there is to part has been settled by a court. Left alone, the river would send more than 28 m³/s over the edge on four days out of five. Two power plants take most of it. Under the license fought over in the years after 2004, the falls get 28 m³/s through May and June. For most of the rest of the year they get 2.8 by day and 0.7 by night, when nobody is looking. Summer weekends earn a little more. Floods keep no timetable. On 24 November 1990 the gauge near the falls read 2,230 m³/s.',
+        'A rock on the rim parts the river into two plumes. They join on the way down and land 82 m below. The rock used to be bigger, and caught so many logs that it was dynamited in 1900.',
+        'How much there is to part has been settled by a court. Left alone, the river would send more than 28 m³/s over the edge on four days out of five. Two power plants take most of it. Under the license fought over in the years after 2004, the falls get 28 m³/s through May and June, which is the time to see them. For most of the rest of the year they get 2.8 by day and 0.7 by night, when nobody is looking. Summer weekends earn a little more. Floods keep no timetable. On 24 November 1990 the gauge near the falls read 2,230 m³/s.',
       ],
     },
     {
       title: 'A sacred place',
       text: [
-        'The Snoqualmie call themselves the People of the Moon. In their teaching, Moon the Transformer remade the world for human beings to live in, and here he turned a wooden fish weir into the waterfall. He meant the salmon to go up it. They could not, and there are none above it to this day.',
-        'The tribe holds that the mist from the falls joins the earth to the heavens, and that a powerful spirit lives in the pool. People still come to fast, bathe and pray. That is why the minimum flow went to court. Less water means less mist. The judges upheld the plants’ license in 2008, and with it the full flow of May and June, which the regulator had raised partly for the sake of the tribe’s rites.',
-        'In Lushootseed the fall is šəqaʔłdəł, which the tribe’s lessons gloss as “upper lip”. The pool has a name of its own, sqʷəd. In 2009 the place was listed on the National Register as a Traditional Cultural Property. In 2019 the tribe bought the lodge at the brink and some 45 acres around it, for 125 million dollars, from the Muckleshoot.',
+        'The Snoqualmie hold that the mist from the falls joins the earth to the heavens. Less water means less mist, and that is why the minimum flow went to court. The judges upheld the plants’ license in 2008, and with it the full flow of May and June, which the regulator had raised partly for the sake of the tribe’s rites.',
+        'In Lushootseed the fall is šəqaʔłdəł, which the tribe’s lessons gloss as “upper lip”. In the story as Snuqualmie Charlie told it to Arthur Ballard, who printed it in 1929, Moon the Transformer made it out of a wooden fish weir. No salmon gets past it to this day.',
       ],
     },
     {
       title: 'Power in a cave',
       text: [
-        'Charles Baker used to pass the falls as a railway engineer. When the crash of 1893 cost him that job, he persuaded his father to pay for a power plant. The crew sank a shaft 82 m through the rock beside the river, cut a hall at the bottom and put the generators there. It was the first power plant in the world built wholly underground. On 31 July 1899 Baker’s daughter Dorothy, eighteen months old, threw the switch, and Seattle had light from 50 km away.',
-        'It ended badly for Baker. There was a fire in 1903, which he took for arson, and the same year his father died. Everything had been put in the father’s name to keep it from the son’s creditors. The lawyers now took the papers at their word, and Baker was out. Much of his machinery was still running a hundred years later. With a second plant of 1910 downstream, the site is rated at about 54 MW. See [Power from a fall](hydropower).',
-      ],
-    },
-    {
-      title: 'Visitors',
-      text: [
-        'The first party of sightseers came through the forest in 1855, fifteen of them. The railway arrived in 1889 and brought John Muir, who called it the most interesting fall he had seen. In 1893 a man jumped from the top with a parachute before a large crowd. The updraft caught him and threw him against the rock, and he did not live to see the hospital.',
-        'The big rock on the brink used to be bigger. It was called Seattle Rock and caught so many logs that it was dynamited in 1900. One account has two men, one of them said to be Chief Seattle, guiding a raiding party down the river in canoes. At the rock the two jumped, and the raiders went over. What is left of it is what splits the fall.',
+        'The crew that built the first plant sank a shaft 82 m through the rock beside the river, cut a hall at the bottom and put the generators there. It was the first power plant in the world built wholly underground. It started on 31 July 1899 and lit Seattle, 50 km away. Much of its machinery was still running a hundred years later. With a second plant of 1910 downstream, the site is rated at about 54 MW. See [Power from a fall](hydropower).',
       ],
     },
   ],
@@ -432,13 +423,13 @@ const snoqualmie: Fall = {
     { title: 'National Register of Historic Places Registration Form, Snoqualmie Falls', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/88f12c2b-db08-4c31-9c59-36acf64e305e' },
     { title: 'Snoqualmie Indian Tribe v. FERC (Ninth Circuit, 2008)', publisher: 'National Indian Law Library', url: 'https://nill.narf.org/bulletins/federal/documents/snoqualmie.pdf' },
     { title: 'Lesson Plan: Stories of the Land (Grades 3-5)', publisher: 'Snoqualmie Indian Tribe', url: 'https://curriculum.snoqualmietribe.us/wp-content/uploads/2026/01/Lesson-Plan_Stories-of-the-Land.pdf' },
-    { title: 'Snoqualmie, Muckleshoot Tribes Close Historic Deal to Transfer Salish Lodge and Land', publisher: 'Snoqualmie Indian Tribe', url: 'https://snoqualmietribe.us/snoqualmie-muckleshoot-tribes-close-historic-deal-to-transfer-salish-lodge-and-land/' },
     { title: 'Snoqualmie Falls', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/281' },
     { title: 'Snoqualmie Falls generators begin producing electricity on July 31, 1899.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/3533' },
     { title: 'About Snoqualmie Falls', publisher: 'Puget Sound Energy', url: 'https://www.pse.com/en/pages/facilities/snoqualmie-falls' },
     { title: 'Snoqualmie Falls Cavity Generating Station', publisher: 'American Society of Civil Engineers', url: 'https://www.asce.org/about-civil-engineering/history-and-heritage/historic-landmarks/snoqualmie-falls-cavity-generating-station' },
     { title: 'Snoqualmie River near Snoqualmie (record flow)', publisher: 'NOAA Northwest River Forecast Center', url: 'https://www.nwrfc.noaa.gov/river/station/flowplot/flowplot.cgi?id=SQUW1' },
     { title: 'Geologic map of the Snoqualmie 7.5-minute quadrangle, King County, Washington (abstract, 2009 Portland GSA Annual Meeting)', publisher: 'Geological Society of America', url: 'https://gsa.confex.com/gsa/2009AM/webprogram/Paper164349.html' },
+    { title: 'The story of Moon the Transformer, as told by Snuqualmie Charlie', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/2586' },
   ],
 }
 
@@ -469,21 +460,14 @@ const dryFalls: Fall = {
       text: [
         'The Grand Coulee was there first. The ice had pushed the Columbia out of its bed, and the river had begun a new one 80 km long across the lava. The floods made a drain of it.',
         'They did not wear the basalt down so much as take it apart. Water moving at that speed pulls whole [columns](basalt-columns) out of their sockets, like teeth. The falls [ate their way upstream](retreat) for about 32 km, leaving the Lower Grand Coulee behind them. When the ice melted, the Columbia went home to its old valley. The falls stopped where they were.',
-        'At full flood there was not much to see. The water over the lip was so deep that the cliff made only a wrinkle in the surface. It was a proper waterfall just at the end of each flood, for a little while, with nobody there to look at it.',
+        'At full flood there was not much to see. The water over the lip was so deep that the cliff made only a wrinkle in the surface. It was a proper waterfall just at the end of each flood, for a little while.',
+        'The peoples of the Columbia also say that the river once ran here. In the story that Clara Moore, a Sanpoil, told in 1950, Coyote took it away.',
       ],
     },
     {
       title: 'An idea too big',
       text: [
-        'J Harlen Bretz, once a high school teacher in Seattle, proposed in 1923 that one enormous flood had carved this country. Geology had spent a century getting rid of floods that explained everything, and was not pleased to be offered a new one. He was asked where the water had come from and could not say.',
-        'Joseph Pardee of the Geological Survey could. In 1910 he had found the old shorelines of the lake above Missoula. Some thirty years later he described ripples of gravel 9 to 15 m high on its floor, which only a lake leaving in a hurry could have made. Satellite pictures finished the argument in the 1970s. In 1979 Bretz, at 96, received the highest medal of American geology. All his enemies were dead, he told his son, and he had nobody left to gloat over.',
-      ],
-    },
-    {
-      title: 'Coyote’s dry river',
-      text: [
-        'The peoples of the Columbia say that the river once ran here. Clara Moore, a Sanpoil storyteller who had lived all her life near the site of Grand Coulee Dam, told in 1950 how it stopped. Coyote was bringing the salmon up from [Celilo](celilo) and made camp by a family at the place where Dry Falls are now. He fed the old people and asked to marry their two daughters. They said that they would rather be free for a while. So he took the river away and made it run where it runs now, and left them hungry.',
-        'He told the old man that a smart man would run it through here again one day. Moore said that with a chuckle, because it was just then happening. The upper coulee is now Banks Lake, a reservoir of Columbia water for the fields of the basin.',
+        'J Harlen Bretz proposed in 1923 that one enormous flood had carved this country. He was asked where the water had come from and could not say. Joseph Pardee of the Geological Survey could. In 1910 he had found the old shorelines of the lake above Missoula. Some thirty years later he described ripples of gravel 9 to 15 m high on its floor, which only a lake leaving in a hurry could have made. Satellite pictures finished the argument in the 1970s.',
       ],
     },
   ],
@@ -527,38 +511,16 @@ const palouse: Fall = {
       title: 'A river in shoes too big for it',
       text: [
         'The bowl under Palouse Falls is far too large for the stream that drops into it. So is the canyon below. Neither is the river’s work.',
-        'The Palouse used to turn west and reach the Columbia another way. [Ice Age floods](dry-falls) broke over the divide and cut a shorter road straight down to the Snake, through solid basalt. The river took it. The new fall then worked its way back upstream for some 8 km, a few days at a time, while the floods lasted. The river of today is too weak to go on with it. Of all the falls that the floods made, it is one of the last with water in it.',
+        'The Palouse used to turn west and reach the Columbia another way. [Ice Age floods](dry-falls) broke over the divide and cut a shorter road straight down to the Snake, through solid basalt. The river took it. The new fall then worked its way back upstream for 8 to 10 km, a few days at a time, while the floods lasted. The river of today is too weak to go on with it. Of all the falls that the floods made, it is one of the last with water in it.',
         'The path from the rim to the canyon floor goes down through twelve million years.',
+        'The Palus, whose homeland this is, call the fall Aputaput, “falling water”. In their tradition the canyon was torn open by Beaver as he fled from giant brothers, and his claw marks are still on the walls.',
       ],
     },
     {
       title: 'Drip and torrent',
       text: [
-        'The river drains wheat fields, not mountains. Its average is 17 m³/s at the gauge upstream, but three quarters of the year’s water comes from January to April. August averages just under 1. In 1968 the gauge read nothing at all for the first half of that month, and nothing again at the end of it.',
+        'The river drains wheat fields, not mountains. Its average is 17 m³/s at the gauge upstream, but three quarters of the year’s water comes from January to April, and that is when to come. August averages just under 1. In 1968 the gauge read nothing at all for the first half of that month, and nothing again at the end of it.',
         'The other end of the scale was 4 February 1963, with 950 m³/s, more than fifty times the average.',
-      ],
-    },
-    {
-      title: 'Beaver',
-      text: [
-        'This is the homeland of the Palus. In their tradition the canyon was torn open by Beaver as he fled down the river from giant brothers who wanted the oil from his tail for their hair. His claw marks are still on the walls. He died where the river meets the Snake, and his heart turned into the big rock there, for which the people are named: Palus is “big rock in the river”. It is under water now.',
-        'Some tellers have four brothers and some five, and some say that the brothers were wolves. The fall is Aputaput, “falling water”. Another page of the tribes gives it as Ipeluut tikem.',
-      ],
-    },
-    {
-      title: 'Over the edge',
-      text: [
-        'On 21 April 2009 Tyler Bradt, who had come many times to look, paddled a kayak off the lip along a smooth green tongue of water. He fell for 3.7 seconds, was under for six, and came up with a broken paddle and a sprained wrist. It was the highest drop anyone had run. The friends on the bank had been asked to be ready for a broken back. “I wanted to do it, I guess, because I can,” he said.',
-        'In 2014 the falls became Washington’s official state waterfall. Schoolchildren from the area had written the bill.',
-      ],
-    },
-  ],
-  technical: [
-    {
-      title: 'Checking the 3.7 seconds',
-      formula: 'free-fall',
-      text: [
-        'A free fall of 3.7 seconds covers ½ × 9.81 × 3.7² = 67 m. The drop was given as 186 ft, or 57 m, which takes only 3.4 seconds in empty air. The difference is what one would expect of a boat that started down the sloping tongue at the lip, still partly held up by the water, and met air on the way. He landed at about 33 m/s, or 120 km/h, in water full of bubbles, which gives.',
       ],
     },
   ],
@@ -570,8 +532,7 @@ const palouse: Fall = {
     { title: 'Cultural Landscapes: People of the Land', publisher: 'Confederated Tribes of the Colville Reservation', url: 'https://www.bpa.gov/-/media/Aep/environmental-initiatives/cultural-resources/cct-landscape-people-of-the-land-brochure-2013.pdf' },
     { title: 'Palouse Falls', publisher: 'Spokane Historical (Eastern Washington University)', url: 'https://spokanehistorical.org/items/show/428' },
     { title: 'Palouse Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/palouse-falls-state-park.htm' },
-    { title: 'Washington State Waterfall', publisher: 'Washington State Legislature', url: 'https://leg.wa.gov/learn-and-participate/educational-resources/state-symbols/waterfall' },
-    { title: 'Waterfall Kayaking Video, Ultimate Adventure Bucket List', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/adventure/article/waterfall-kayaking-video' },
+    { title: 'Palouse Falls: a natural site of wonder (23 May 2016)', publisher: 'The Columbian', url: 'https://www.columbian.com/news/2016/may/23/palouse-falls-a-natural-site-of-wonder/' },
   ],
 }
 
@@ -755,7 +716,7 @@ const cumberland: Fall = {
     {
       title: 'Held up by pebbles',
       text: [
-        'A hard, pebbly sandstone holds the lip. It lies in the rocks of the plateau like a tilted shelf. The falls began where that shelf comes out of a hilltop near Burnside, some 40 miles away by river. The shale under it wore away, the edge broke, and the river has cut its way back to here, lower into the shelf all the time. The gorge is the track.',
+        'A hard, pebbly sandstone holds the lip. It lies in the rocks of the plateau like a tilted shelf. The falls began where that shelf comes out of a hilltop near Burnside, some 64 km away by river. The shale under it wore away, the edge broke, and the river has cut its way back to here, lower into the shelf all the time. The gorge is the track.',
         'By now the shale is far below and out of reach. What keeps the fall going is that some layers of the same sandstone are harder than others.',
       ],
     },
@@ -770,14 +731,7 @@ const cumberland: Fall = {
       title: 'Trickle and flood',
       text: [
         'The mean is 92 m³/s, but few days are average ones. On the driest in the record the river brought 0.1 m³/s, which is a garden stream. On 28 January 1918 it brought 1,690.',
-        'Above the falls lives a small fish that lives nowhere else, the Cumberland darter. It is down to short stretches of twelve streams.',
-      ],
-    },
-    {
-      title: 'Nearly dammed',
-      text: [
-        'The first settlers at the falls, Lewis and Mary Renfro, came in 1850 and took in guests. Lewis Renfro believed that a lost silver mine was near. Swindlers sold shares in it as far away as Paris, and by 1875 Renfro was in debt and out of the property.',
-        'A power company bought it next. In the 1920s it planned a dam above the falls and a tunnel to carry the river around them. Tom Wallace, who edited the Louisville Times, fought the plan from 1926 to 1931. He won over motorists, who wanted somewhere to go, and people who did not trust the power companies. Conservationists had not thought of asking either. T. Coleman du Pont offered to buy the land for Kentucky. The legislature accepted in March 1930, and it became a state park in 1931.',
+        'In the 1920s a power company planned a dam above the falls and a tunnel to carry the river around them. After a long fight in the newspapers T. Coleman du Pont offered to buy the land for Kentucky, and in 1931 it became a state park.',
       ],
     },
   ],
@@ -801,7 +755,6 @@ const cumberland: Fall = {
     { title: 'Lower Yosemite Fall Viewing Area', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/yosemite-falls.htm' },
     { title: 'Annual mean flow, gauge 03404500, Cumberland River at Cumberland Falls', publisher: 'U.S. Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=03404500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
     { title: 'N. G. Huffman, Hanging the Moonbow: Tom Wallace and the Cumberland Falls Fight, 1926–1931', publisher: 'University of Louisville', url: 'https://ir.library.louisville.edu/etd/648/' },
-    { title: 'Cumberland darter', publisher: 'U.S. Fish and Wildlife Service', url: 'https://www.fws.gov/media/cumberland-darter' },
   ],
 }
 
@@ -821,33 +774,30 @@ const celilo: Fall = {
   names: 'Wyam (Sahaptin)',
   text: [
     {
-      title: 'Ten thousand years of fishing',
+      title: 'A river through a slot',
       text: [
-        'A river as large as the Columbia should not fit through a gap 45 m wide. Below Celilo it did. It came over the falls in a wide arc and went straight into a slot in the basalt. Every salmon bound for the upper river had to come up through that and then up the falls, close to the rock.',
-        'So people stood on the rock. They fished here and along the narrows below for more than 10,000 years. Families kept their own places, handed down, on wooden platforms over the water, and worked dip nets on poles 6 m long. Many wore a rope, because to fall in without one was usually the end. Nobody fished before the First Salmon rite, and those who could not fish took what they needed from the catch.',
-        'As many as 5,000 people came at the height of the season, some of them traders from the Midwest and southern California. Lewis and Clark, who passed in October 1805, called it the “great mart” of the country. Wyam is said to mean “echo of falling water”.',
+        'A river as large as the Columbia should not fit through a gap 45 m wide. Below Celilo it did. It came over the falls in a wide arc and went straight into a slot in the basalt.',
+        'Every salmon bound for the upper river had to come up through that and then up the falls, close to the rock. So people stood on the rock and fished, here and along the narrows below, for more than 10,000 years. Wyam, the name of the place, is said by some to mean “echo of falling water”.',
       ],
     },
     {
       title: 'The falls that vanished every spring',
       text: [
-        'Clark’s men carried the canoes around the first drop of 6 m and let them down the next, of 2.4 m, on ropes of elk skin. One rope broke, and the people below caught the canoe and gave it back. Patrick Gass measured 37 ft 8 in for the whole. They also noticed the marks of high water on the walls and understood what they meant. In the spring flood the narrows below could not pass the river, the water backed up, and the falls nearly disappeared. That, they wrote, was how the salmon got past.',
-        'In such a flood ten times as much water came through as goes over [Niagara](niagara).',
+        'Lewis and Clark came down the river in October 1805, at low water. They found a first drop of 6 m, a second of 2.4 m and more below. Patrick Gass, of their party, made the whole of it 37 ft 8 in, or 11.5 m, spread over about a kilometer.',
+        'They also noticed the marks of high water on the walls and understood what they meant. In the spring flood the narrows below could not pass the river, the water backed up, and the falls nearly disappeared. That, they wrote, was how the salmon got past. The tribes’ fish commission says that in such a flood ten times as much water came through as goes over [Niagara](niagara) today.',
       ],
     },
     {
       title: '10 March 1957',
       text: [
-        'The dam at The Dalles was one of a row that made the river a staircase of lakes. In April 1956 Chief Tommy Thompson, said to be more than a hundred years old, led the last First Salmon rite while the falls still ran, and wept as he spoke. Three years earlier a federal fisheries man had advised that the tribes should not be told in advance when the river would be held low, or they would fish the harder.',
-        'The gates closed at ten in the morning on 10 March 1957, a Sunday. At least 10,000 people watched from the hills, some to celebrate. Four and a half hours later it was a lake.',
-        'The government paid 26.9 million dollars to the Yakama, Warm Springs, Umatilla and Nez Perce for the drowned fishing places. It did not buy their treaty right to fish, which they still have and use.',
+        'The dam at The Dalles was one of a row that made the river a staircase of lakes. Its gates closed at ten in the morning on 10 March 1957. At least 10,000 people watched from the hills. Four and a half hours later the falls were a lake.',
+        'The government paid 26.9 million dollars to the Yakama, Warm Springs, Umatilla and Nez Perce for the drowned fishing places. It did not buy their treaty right to fish.',
       ],
     },
     {
       title: 'Still there',
       text: [
-        'People in the village had heard blasting for the dam, and many believed ever after that the falls had been blown up, so that nobody would fight to have them back. The Army’s engineers looked in their files and found nothing, and in 2007 sent a boat with sonar. The pictures, released the next year, show the whole arc of the falls on the floor of the lake. “I actually cried, I was so relieved,” said the writer Elizabeth Woody, of the Warm Springs tribes.',
-        'The village of Celilo is still there too, with a longhouse on the bank, facing smooth water.',
+        'Many people believed that the falls had been blown up while the dam was being built. In 2007 the Army’s engineers sent a boat with sonar. The pictures, released the next year, show the falls whole on the floor of the lake.',
       ],
     },
   ],
@@ -1202,7 +1152,7 @@ const yellowstoneLower: Fall = {
       title: 'Cooked rock',
       text: [
         'The recipe takes 631,000 years. First a volcano empties itself in one eruption and the ground falls into the hole. Then lava rises under the floor and cracks it. About 480,000 years ago more lava pours out, rhyolite, so stiff that each flow is hundreds of feet thick. Hot gas and acid water come up the cracks for a few hundred thousand years, as they do at the mud pots today, and turn the hard lava in one long strip to something close to clay.',
-        'Now bring a river across it. The Yellowstone cut the soft strip away and stopped at the edge of the sound rock. That edge is the Lower Falls, 94 m high. The Upper Falls, 33 m, stand on another hard edge a little way upstream. The canyon below is 240 to 370 m deep and still steams in places.',
+        'Now bring a river across it. The Yellowstone cut the soft strip away and stopped at the edge of the sound rock. That edge is the Lower Falls, 94 m high. The Upper Falls, 33 m, stand on another hard edge a little way upstream. The canyon below is 250 to 350 m deep and still steams in places.',
       ],
     },
     {
@@ -1216,13 +1166,8 @@ const yellowstoneLower: Fall = {
       title: 'The green stripe',
       text: [
         'A notch in the lip makes the water deeper at one point. There it leaves the edge in a smooth sheet that stays clear for longer, and you see its own green. Everywhere else it breaks up at once and turns [white](white-water). [Shoot and drop](falling) are at work side by side.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
+        'The most water comes with the snowmelt in spring, about 240 m³/s at the peak. By late fall there may be 19.',
         'The yellow walls did not name the river. The name translates a Hidatsa one, Mi tse a-da-zi, Rock Yellow River. It belonged to sandstones far downstream in Montana.',
-        'Charles Cook came on the canyon in 1869 without warning. He sat down, and he thought it was five minutes before anyone spoke. Nathaniel Langford lay flat on the edge the next year and was most struck by the silence: the river raged down there, and no sound of it came up. Ospreys were fishing far below. Another of the party watched bald eagles drop from their nests in the walls to rob them of the trout. In 1871 the painter Thomas Moran came with the government geologist Ferdinand Hayden, who put the height at 350 ft. In 1872 Congress made this the first national park and paid Moran 10,000 dollars for a canvas of the falls and the canyon. It gave the park itself nothing that year.',
       ],
     },
   ],
@@ -1235,8 +1180,6 @@ const yellowstoneLower: Fall = {
     { title: 'The grand story of the Grand Canyon of the Yellowstone', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/observatories/yvo/news/grand-story-grand-canyon-yellowstone' },
     { title: 'Grand Canyon of the Yellowstone, Artist Point', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm' },
     { title: 'Grand Canyon of the Yellowstone, Lookout Point', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-lookout-point.htm' },
-    { title: 'N. P. Langford, The Discovery of Yellowstone Park (1905)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/11145' },
-    { title: 'Yellowstone National Park, Its Exploration and Establishment', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/gip/7000078/report.pdf' },
   ],
 }
 
@@ -1261,8 +1204,8 @@ const shoshone: Fall = {
       title: 'Left by a flood',
       text: [
         'Near the end of the Ice Age a lake of 52,000 km² lay over what is now the Utah desert. It rose until it found a low place in its rim, a saddle of loose gravel at Red Rock Pass, and went over. Gravel does not last long as a dam. The top 105 m of the lake, some 5,000 km³ of water, ran off down the Snake. The Great Salt Lake is what stayed behind.',
-        'The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago.',
-        'Most falls [move](retreat). This one has worn back very little since. The rock is thick, hard and full of silica, and nothing like that flood has come again.',
+        'The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago. Under the lip is an old lava full of silica, massive and hard, and the river has made slow work of it.',
+        'Until 1849 they were called the Canadian Falls. In a story of the Shoshone and Bannock, Coyote was carrying fish home in a basket of water, tripped, and piled up rocks to stop what he had spilled. The falls are the last and largest of his dams.',
       ],
     },
     {
@@ -1276,15 +1219,7 @@ const shoshone: Fall = {
     {
       title: 'Where the salmon stopped',
       text: [
-        'A salmon in the pool below had swum 990 km up the Snake, and the Columbia before that, and could go no further. Shoshone, Bannock and other peoples came here to fish and camp. Dams far downstream stop the salmon now, long before they see the falls.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'The Shoshone and Bannock tell of Ejuba, Coyote, who went fishing in the Yellowstone country and spilled the basket on the way home. In some tellings it was an old woman’s basket. The water ran, and he piled up rocks to stop it, and it went over each of his dams in turn. Idaho Falls was the first, then American Falls. The last and largest became Shoshone Falls, or, as others tell it, Twin Falls.',
-        'Until 1849 they were called the Canadian Falls. Men of a mounted-rifle expedition renamed them for the Shoshone people. Timothy O’Sullivan, who had photographed the battlefields of the Civil War, came in 1868 with a government survey and again in 1874. He liked to put one small person into the picture, looking. Thomas Moran painted the falls in 1900, five years before they were turned off.',
-        'A hotel stood on the rim from 1886. A smoldering cigar was blamed when it burned. It was also said that some ladies of Twin Falls had disapproved of what went on there.',
+        'A salmon in the pool below had swum 990 km up the Snake, and the Columbia before that, and could go no further. Dams far downstream stop the salmon now, long before they see the falls.',
       ],
     },
     {
@@ -1318,12 +1253,7 @@ const shoshone: Fall = {
     { title: 'Hydroelectric plants', publisher: 'Idaho Power', url: 'https://www.idahopower.com/about-us/energy/energy-sources/hydroelectric/hydroelectric-plants/' },
     { title: 'Annual mean flow, gauge 13090000, Snake River near Kimberly', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=13090000&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
     { title: 'Area blocked to salmon in the Columbia Basin', publisher: 'Columbia River Inter-Tribal Fish Commission', url: 'https://critfc.org/tribal-treaty-fishing-rights/policy-support/columbia-river-treaty/area-blocked-salmon-columbia-basin/' },
-    { title: 'Historic agricultural resources of Twin Falls County, Idaho', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/ID_Historic_Agricultural_Resources_of_Twin_Falls_County_MPD_Final.pdf' },
-    { title: 'Murphy and Murphy, Shoshone-Bannock Subsistence and Society (Anthropological Records 16:7)', publisher: 'University of California Press', url: 'https://www.gutenberg.org/files/38884/38884-h/38884-h.htm' },
-    { title: 'Shoshone-Bannock Tribes testify in Boise', publisher: 'Shoshone-Bannock Tribes', url: 'https://www.sbtribes.com/shoshone-bannock-tribes-testify-in-boise-opposing-removal-or-breaching-of-dams-in-idaho/' },
-    { title: 'Debunking the myth: fear of Yellowstone', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/archeology-debunkingthemyth-fear-of-yellowstone.htm' },
     { title: 'Salmon Falls and Thousand Springs (Reference Series 184)', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/0184.pdf' },
-    { title: 'Timothy O\'Sullivan and the Shoshone Falls', publisher: 'Library of Congress', url: 'https://blogs.loc.gov/picturethis/2019/03/timothy-osullivan-and-the-shoshone-falls/' },
     { title: 'Peak flows, gauge 13090000, Snake River near Kimberly', publisher: 'United States Geological Survey', url: 'https://nwis.waterdata.usgs.gov/nwis/peak?site_no=13090000&agency_cd=USGS&format=rdb' },
   ],
 }
