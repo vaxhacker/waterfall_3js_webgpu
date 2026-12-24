@@ -37,7 +37,7 @@ export const treeLooks: Readonly<Record<string, LookPatch>> = {
     redwoods: 1, redwoodHeight: 109, redwoodGirth: 7.5, redwoodBark: 1.2, redwoodColor: .7, redwoodFog: .3, redwoodFerns: .8,
   }),
   'Fog at dawn': look({
-    redwoods: 16, redwoodHeight: 96, redwoodGirth: 5, redwoodFog: 1, redwoodMoss: .6, redwoodFerns: .9, elevation: 12,
+    redwoods: 16, redwoodHeight: 96, redwoodGirth: 5, redwoodFog: 1, redwoodMoss: .6, redwoodFerns: .9, elevation: 20,
   }),
   'Sun between the trunks': look({
     redwoods: 12, redwoodHeight: 100, redwoodGirth: 5.6, redwoodLimbs: 45, redwoodFog: .6, redwoodColor: .8, elevation: 28,
