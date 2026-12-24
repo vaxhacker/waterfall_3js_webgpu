@@ -348,7 +348,7 @@ struct RedLooseOut {
   let sequoia=redSequoia();
   var paint=mix(mix(vec3f(.255,.213,.180),vec3f(.290,.180,.118),sequoia),mix(vec3f(.345,.140,.058),vec3f(.370,.140,.050),sequoia),v.look.x);
   paint*=v.look.y*mix(.62+.7*fine.x,1.,v.look.w);
-  paint=mix(paint,vec3f(.075,.105,.022),smoothstep(.62,.95,v.look.z)*(1.-.4*v.look.w));
+  paint=mix(paint,vec3f(.075,.105,.022),smoothstep(.08,.30,v.look.z)*(1.-.4*v.look.w));
   let n=normalize(v.n);
   return redPixel(RedMatter(paint,n,.85,.2,.9,1.,.25),v.p,n,v.pos);
 }
