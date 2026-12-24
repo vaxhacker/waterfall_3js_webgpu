@@ -5,11 +5,13 @@
 | To | Do this |
 | --- | --- |
 | Hide a level | Click its count at the top left |
-| See one part of the app | Choose it under **All sources** |
+| See one part of the app | Choose it under **All sources**. Every category is always there |
+| See your achievements | Choose **Achievements** under **All sources**. It lists everything you have unlocked, also on earlier visits |
 | Find an event | Type a word from it, or from its details |
 | Read the details | Click the event. The arrow keys go to the next one |
 | Sort | Click a heading |
 | Resize the window | Drag its bottom right corner. Double-click the corner for the usual size |
+| Read it from a prompt | `(events)` in [WaterfallLISP](LISP.md) |
 | Copy | The button at the top copies every event shown, the one beside an event only that one |
 
 ## What it logs

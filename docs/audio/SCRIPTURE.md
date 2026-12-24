@@ -12,8 +12,6 @@ Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Le
 
 ![The printed verse and diagonal letter path illuminate the same word](../reviews/studio-28/scripture.webp)
 
-**Land two words on the beat.** Set the clock to 100 BPM in 4/4 and choose **Sweet wine**, **Once**, pitch **0 st**, and **Start delay 0.6 s**. Start the scene on a bar line. Listen for *wine* at about 2.40 seconds and *melt* at 4.79 seconds. Those are the next two downbeats, with the reader's original pause intact. Let the echoes decay before bringing in another reading. This is a manual timing recipe. **Continuous** schedules its pauses in seconds.
-
 **Passages · 4–6 s** selects 24 intact takes at the original speed. **All** includes the shorter lines too. Changing pitch changes the duration.
 
 | Goal | Playback | Timing |
@@ -24,9 +22,42 @@ Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Le
 | React to a signal | On cue | Route a macro, LFO or input to Cue. Cross 50% from below. Return below 50% to arm the next phrase. A crossing during speech leaves the words intact. |
 | Scatter readings throughout a scene | Continuous | Set the opening delay, Pause and Variation. Select a book to narrow the choices. |
 
-The brass registers identify the chapter and verse. Each passage is set into a grid 31 letters wide, one letter every 32 cells. That step makes a diagonal, wrapping at the edge. During the pause the title words stay lit. During playback the caption and grid share [505 approximate word starts](../../src/sim/scripture-phrases.json) timed against the source recordings. The highlights track pitch changes. Point at a printed word to trace it in the grid, or focus the verse and use the arrow keys. Escape returns to the voice. Reduced motion keeps the title words lit.
+The brass registers identify the chapter and verse. Each passage is set into a grid 31 letters wide, one letter every 32 cells. That step makes a diagonal, wrapping at the edge. During the pause the title words stay lit. During playback the caption and grid share [505 word times](../../src/sim/scripture-phrases.json) measured on the recordings. The highlights track pitch changes. Point at a printed word to trace it in the grid, or focus the verse and use the arrow keys. Escape returns to the voice. Reduced motion keeps the title words lit.
+
+## Read in time
+
+**Timing** starts on **Free**. The reader keeps their own pace and the pauses are in seconds, as they always were. Choose **In time** and the reading follows the scene’s tempo, swing and bars instead.
+
+| Control | Starts at | What it does |
+| --- | --- | --- |
+| Timing | Free | Free or In time. Nothing below is heard in Free. |
+| Cadence | Eighths | The beats words can fall on: Eighths, Dotted, Triplets, Half time, or Call and answer, which replies from the other side. |
+| Landing word | Last word | The word that falls on the first beat of a bar, at any tempo and pitch. First word, Last word or Picked word. |
+| Left echo, Right echo | 1/8 dotted, 1/4 | The length of each echo as a note. **In ms** goes back to the Left and Right dials. |
+| Cadence amount | 75% | At zero the words keep the reader’s own timing around the landing word. At 100% each group of words is on a beat. |
+| Word changes | 30% | How often a reading repeats a word or its closing words, stutters, waits a beat or answers itself. |
+| Pause in bars | 2 bars | Whole empty bars between readings. Variation changes it by whole bars. |
+
+The words stand under the bars below the verse, a bar or two to a row. Each is where it is felt, and the rule under it lasts as long as it sounds. Choose a word there or in the verse, then set it to **Play**, **Repeat** or **Rest**, or press **Land on the bar**. Choosing the same word again steps through the three. The arrow keys move between words. In Continuous the bars move on with each reading, so set **Playback** to **Once** to work on one line. Every reading keeps its own words, and they are saved with the scene and in its links.
+
+Four programs read in time. Put one over a scene with drums and set **Level** to about 80%. Loud drums cover the words: a speech recogniser caught 21 of 26 words of Procession over The All-Night Substation and 5 of 26 over Thunder on Three.
+
+| Program | Try it on | What to listen for |
+| --- | --- | --- |
+| Procession | The All-Night Substation | One group of words to a beat, a little lower, with half-note echoes. |
+| Two lecterns | Half the Windows in Ancoats | Each line split between two sides of the room. |
+| Testimony | Where the Pennies Went | A dotted beat with words repeated, cut short and called again. |
+| Dub psalter | Soft Reset | The title word on the bar, carried off by long dotted echoes. |
+
+A reading waits for the next bar that has room for the words before its landing word, so **Play selected** and a cue can take a bar or two to answer. A new tempo or pitch moves the words that are still to come, and when they no longer fit, the rest of the line lands a bar later. A word that can’t be on time after a pause waits for the same place in the next bar. In a hidden tab the browser may wake the page only once a second, and then most words are left out until you come back. The changes come from the seed of each reading, so a scene, a second deck and an exported file all play the same thing.
 
 **Lectern** strips out the delay. **Night watch** separates left and right repeats. **Cathedral** ducks the delay while the reader speaks, then lets the echoes bloom. The 12-second listening example is a stereo Chrome render of that preset at 64% Level. The MP3 has 10 dB added for listening. The source recording has its own credits below.
+
+## Word times
+
+Each word has the place to cut before it, the moment it is felt, which is the vowel it stresses, and the end of its voice. A word that runs on from the one before is marked and moves together with it, because a cut there would clip a consonant. The times came from aligning each text with its recording and were then checked on spectrograms.
+
+`node --test tests/scripture-cadence.test.mjs` checks where words fall and what is saved. `node tests/scripture-cadence-render.mjs` renders readings in Chrome through changes of tempo and pitch, pauses, a sleeping timer, two decks and the fades Firefox uses.
 
 ## Sources and rights
 

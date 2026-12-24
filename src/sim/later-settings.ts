@@ -1,4 +1,5 @@
 import { analog } from './analog-design'
+import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
@@ -6,6 +7,10 @@ import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { surgeChoices, surgeShape } from './surge-kinds'
+import { repeatDefaults } from './surge-pattern'
+import { scriptureRhythm } from './scripture-design'
+import { scriptureWordsDefaults } from './scripture-words'
 import { treeRoots } from './tree-roots'
 import { wf2080 } from './wf2080-design'
 
@@ -29,5 +34,11 @@ export const laterDefaults = {
   ...poppyChoices,
   ...placedDefaults,
   ...wf2080.defaults,
+  ...dyeEddyDefaults,
   ...strip('Wf2080'),
+  ...surgeChoices,
+  ...surgeShape.defaults,
+  ...repeatDefaults,
+  ...scriptureRhythm.defaults,
+  ...scriptureWordsDefaults,
 }

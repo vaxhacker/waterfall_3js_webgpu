@@ -17,6 +17,7 @@ import { extensionLoss, reproduction, workingDistance } from './close-focus'
 import { sprayAngle, sprayDispersion, conductorFresnel, fringeSpacing } from './water-light'
 import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
+import { swellLength, swellSum, swellTerms, transmission } from './math-figures'
 import { airLoad, filmPhase, saturation, waterFilm } from './decompression'
 import { blendFractions, blendVolume, contactFactor, fraction, hasMixture, shareOf } from './liquid-mix'
 import { activeFilter, activeProfile, angleOfView, lensExposure } from './lens'
@@ -38,7 +39,7 @@ import {
   gustAtOrigin,
 } from './environment'
 import { coalKelvin, fireBend, fireChroma, fireRadius, sparkAt } from './fire'
-import { detail, liquids, type Settings } from './settings'
+import { detail, type Settings } from './settings'
 import {
   dropletRadius,
   STEP,
@@ -80,27 +81,7 @@ export interface Reading {
 
 // A cross-section through world z=0 of all four GPU swell components.
 // Dynamic wave-grid displacement and local impacts are additional terms.
-export function swellAt(x: number, t: number, s: Settings) {
-  const component = (k: number, rate: number, dx: number, dz: number) => {
-    const psi = dz * x * 1.8 + t * 0.72
-    const phase =
-      k * x * dx -
-      t * s.travel * s.fluidity * rate * Math.sqrt(s.gravity * k) +
-      s.phase +
-      s.chaos * Math.sin(psi)
-    return Math.sin((s.pi / Math.PI) * phase)
-  }
-  return (
-    ((((0.043 * component(s.waveK, 0.74, 0.48, 0.88) +
-      0.022 * component(3.65, 0.95, -0.87, 0.49) +
-      0.018 * s.harmonic * component(s.waveK * 2, 1.04, 0.48, 0.88) +
-      0.012 * component(7.8, 0.78, -0.36, 0.93)) *
-      s.ripple) /
-      100) *
-      s.swell) /
-    (1 + Math.log10(1 + s.viscosity) * 0.61)
-  )
-}
+export const swellAt = (x: number, t: number, s: Settings) => swellSum(swellTerms(s, t, x))
 
 export function equations(
   s: Settings,
@@ -136,7 +117,7 @@ export function equations(
     '/s',
   )
   waves('Capillary weight', 'σ / 12500', s.tension / 12500)
-  waves('Wavelength before distortion', 'λ = 2π / k', (2 * Math.PI) / s.waveK, 'm')
+  if (s.pi) waves('Wavelength before distortion', 'λ = 2π² / (k π′)', swellLength(s, s.waveK), 'm')
   waves(
     'Primary frequency',
     'ω = .74 √(gk) · travel · F · π′/π',
@@ -455,21 +436,8 @@ export function equations(
       (180 / Math.PI) * Math.asin(Math.SQRT1_2 / s.ior),
       '°',
     )
-    const weights = blendFractions(s)
-    const inputs = [s.liquid, s.liquidB, s.liquidC, s.liquidD]
-    const juice = shareOf(s, 'Kool-Aid')
-    for (let i = 0; i < 3; i++) {
-      const tint = inputs.reduce((sum, id, j) => sum + weights[j]! * liquids[id].tint[i]!, 0)
-      const distance = -s.absorption / s.clearWater
-      const natural = Math.exp(distance * ([2.05, 0.85, 0.88][i]! - 0.83 * Math.min(0.66, tint)))
-      const sugary = Math.exp(distance * [0.36, 3.4, 2.38][i]! * (0.75 + s.sugar))
-      optics(
-        'RGB'[i] + ' transmission at 1 m',
-        'T = exp(−σ d / clarity)',
-        (natural * (1 - juice) + sugary * juice) * 100,
-        '%',
-      )
-    }
+    for (const [i, share] of transmission(s, 1).entries())
+      optics('RGB'[i] + ' transmission at 1 m', 'T = exp(−σ d / clarity)', share * 100, '%')
   }
   const body = section('Objects'),
     rho = solidDensity[s.ball === 'Stick' ? 'Wood' : s.ball],
