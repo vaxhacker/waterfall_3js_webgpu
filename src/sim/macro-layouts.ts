@@ -2213,10 +2213,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['coat', 'footlights', 'closeflow', 'channels', 'floorcloth', 'splinter', 'twist', 'glow'],
     'surge', { coat: 'hall', closeflow: 'surge', footlights: 'drone' },
   ),
-  'The Long Way Down': cast(
-    ['wave', 'gaps', 'falltime', 'twist', 'stars', 'dusk', 'horizon', 'glow'],
-    'breath', { wave: 'hall', gaps: 'surge', twist: 'bubbles' },
-  ),
   'Something Is Standing in the Cave': cast(
     ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
     'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', twist: 'hall' },
@@ -2228,10 +2224,6 @@ export const layouts: Readonly<Record<string, Layout>> = {
   'The Pool Opens One Eye': cast(
     ['whirl', 'poolpivot', 'colour', 'lunar', 'disc', 'longlight', 'froth', 'film'],
     'orbit', { whirl: 'surge', colour: 'hall', disc: 'bubbles' },
-  ),
-  'The Marble Won’t Set': cast(
-    ['rapids', 'river', 'spillway', 'moon', 'cobalt', 'stars', 'slab', 'focus'],
-    'surge', { rapids: 'surge', river: 'hall', spillway: 'bubbles' },
   ),
   'Please Do Not Pull the Thread': cast(
     ['yarn', 'thread', 'wave', 'longlight', 'falltime', 'dusk', 'horizon', 'film'],

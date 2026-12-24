@@ -427,7 +427,6 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   inkwell: [37, ['Black ink', 'keep the line as dark as it goes'], ['Blue ink', 'water the ink until its color shows']],
   skypaint: [36, ['Mustard sky', 'turn the sky past green to mustard'], ['Pink sky', 'turn the sky past violet to pink']],
   stance: [35, ['Knees together', 'bring the streams in on the way down'], ['Feet apart', 'set the streams down wide']],
-  slab: [36, ['Rough slab', 'let the veins sink back into the stone'], ['Polished slab', 'bring up the veins and the moon in them']],
   yarn: [36, ['Plain wool', 'let the minerals fade out of the rock'], ['Loud stripes', 'soak the rock in iron and manganese']],
   thread: [38, ['One strand', 'let the stream thin out to a single strand'], ['Thick as rope', 'pull until the stream comes down as thick as a rope']],
   steep: [37, ['Weak tea', 'thin the brown until the bottom shows'], ['Black coffee', 'stain the pool until nothing shows']],
