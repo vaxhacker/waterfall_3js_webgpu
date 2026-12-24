@@ -3,7 +3,7 @@ import { gistPage } from '../sim/gist'
 import { loadStars } from './library-controls'
 import { savedSceneNames, sceneStarsKey } from '../sim/scene-finder'
 import { presets } from '../sim/settings'
-import { shareURL, tourURL } from '../sim/share'
+import { embedCode, shareURL, tourURL } from '../sim/share'
 import { fileName, packText, sceneText, tourText } from '../sim/shared-document'
 import { presetIndex } from '../sim/config'
 import { sameTour, tourDuration, tours, type Tour } from '../sim/tours'
@@ -154,6 +154,9 @@ export class SharePanel extends LitElement {
   private copyLink = () => this.withLink(async url => {
     if (await this.copy(url)) this.notice = 'Link copied.'
   })
+  private copyEmbed = () => this.withLink(async url => {
+    if (await this.copy(embedCode(url, this.name))) this.notice = 'Embed code copied. Paste it into the HTML of your page.'
+  })
   private send = () => this.withLink(async url => {
     try {
       await navigator.share({ title: this.name, url })
@@ -217,6 +220,7 @@ export class SharePanel extends LitElement {
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}
+        ${pack ? nothing : html`<button type="button" @click=${this.copyEmbed}>${icon('embed', 16)}Copy embed code</button>`}
         <button type="button" class=${pack ? 'primary' : nothing} ?disabled=${empty} @click=${this.gist}>${icon('open', 16)}Share to Gist</button>
         <button type="button" ?disabled=${empty} @click=${this.save}>${icon('json', 16)}Save file</button>
       </div>
@@ -225,6 +229,7 @@ export class SharePanel extends LitElement {
       ${this.pasting ? html`<p class="next">No new tab? <a href=${gistPage} target="_blank" rel="noopener noreferrer">Open gist.github.com</a></p>
         <gist-short-link></gist-short-link>` : nothing}
       ${pack ? nothing : html`<p class="about"><b>Link</b> · Holds everything itself and uploads nothing.${this.subject === 'scene' ? ' Leaves out thrown objects.' : ''}</p>`}
+      ${pack ? nothing : html`<p class="about"><b>Embed</b> · Shows just the moving waterfall in another web page, without controls or sound.</p>`}
       <p class="about"><b>Gist</b> · A page of text on GitHub. Making one needs a free GitHub account. Opening one needs none. Anyone with the address can open it, even a “secret” gist.</p>`
   }
 }

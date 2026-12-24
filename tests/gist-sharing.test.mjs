@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       export * from './src/sim/flashes'
       export * from './src/sim/gist'
       export * from './src/sim/incoming'
-      export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
+      export { embedCode, shareURL, tourURL, readShare, readTour } from './src/sim/share'
       export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
@@ -53,6 +53,17 @@ const oldLink = (url, { title = '', by = '' }) => {
   const head = /^#\w+=1\./.exec(new URL(url).hash)[0]
   return url.split('#')[0] + head + deflateSync(JSON.stringify(named)).toString('base64url')
 }
+test('embed code holds the same scene and survives any title', async () => {
+  const url = await m.shareURL(scene(4, { flow: 7.25 }), site)
+  const code = m.embedCode(url, 'A "wet" <b>night</b> & day')
+  const src = /^<iframe src="([^"]+)" title="A &quot;wet&quot; &lt;b&gt;night&lt;\/b&gt; &amp; day" loading="lazy" [^<>]*><\/iframe>$/.exec(code)?.[1]
+  assert.ok(src, code)
+  const page = new URL(src)
+  assert.equal(page.origin + page.pathname, 'https://example.org/play/')
+  assert.ok(page.searchParams.has('embed'))
+  assert.equal(page.hash, new URL(url).hash)
+  assert.equal(m.restoreScene(await m.readShare(page.hash), new m.CameraRig(), new m.Simulation()).settings.flow, 7.25)
+})
 const fails = (run, message) => assert.rejects(async () => run(), error => {
   assert.ok(error instanceof m.SharingError, String(error?.stack))
   assert.match(error.message, message)

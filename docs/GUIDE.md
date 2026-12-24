@@ -786,6 +786,7 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together.
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
+- **Copy embed code** gives you HTML for your own web page. It shows just the moving waterfall or tour, without controls or sound. Scrolling and clicks go to your page. The scene’s still picture shows while it loads, and stays in a browser without WebGPU. Scenes you changed show the still of the scene you started from. Any link works as an embed with `?embed` before the `#`.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.

@@ -284,6 +284,14 @@
     to { transform: scale(1.95, 2.4); opacity: 0; }
   }
 }
+/* In a frame on another page there is only the picture. */
+.embed .boot > *,
+.embed .boot::after {
+  display: none;
+}
+.embed .boot::before {
+  background: var(--still, none) center/cover;
+}
 @media (forced-colors: active) {
   .boot::before, .boot::after { display: none; }
   .boot progress {

@@ -38,3 +38,11 @@ studio-glass[active] ~ :is(studio-window, flow-inspector)[covered]:not([front]) 
     visibility: hidden;
   }
 }
+/* In a frame on another page there is only the picture. The wheel and touches
+   go to that page. */
+:host([embed]) > :not(canvas, slot) {
+  display: none;
+}
+:host([embed]) > canvas {
+  pointer-events: none;
+}

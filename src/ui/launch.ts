@@ -1,4 +1,5 @@
 import { LitElement, html, nothing } from 'lit'
+import { embedded } from './embed'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import './progress'
@@ -53,7 +54,8 @@ export class LaunchStatus extends LitElement {
   }
 
   protected override render() {
-    if (this.phase === 'hidden' && !this.failure) return nothing
+    // In a frame only the still behind this shows, also after a failure.
+    if (embedded || (this.phase === 'hidden' && !this.failure)) return nothing
     const completed = this.phase === 'ready' ? 6 : this.step - 1
     return html`
       ${this.failure ? nothing : html`<waterfall-spinner aria-hidden="true"></waterfall-spinner>`}
