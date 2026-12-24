@@ -631,7 +631,7 @@ const morning = night(
     ringPitch: 13,
     ringSpan: 1.7,
     ringTilt: -18,
-    poppies: 240,
+    poppies: 100,
     poppyKind: 'Corn poppy',
     poppyHeight: 1.3,
     poppySize: 1.8,
