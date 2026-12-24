@@ -2869,6 +2869,17 @@ test('a hidden window gets a new scene all at once, when it is seen again', () =
   assert.ok(shown.every((value, i) => value !== first[i]))
 })
 
+test('a scene loaded and changed in one line still knows its own values', () => {
+  const { shell } = controller()
+  const { flow, elevation } = m.preset(4)
+  shell.visitScene({ detail: { index: 4 } })
+  shell.change({ detail: { flow: flow / 2 } })
+  assert.deepEqual([shell.editable.flow, shell.loadedScene.flow], [flow / 2, flow])
+  // The sun that the book asks for belongs to the scene as it opens.
+  shell.visitScene({ detail: { index: 4, elevation: elevation + 1 } })
+  assert.equal(shell.loadedScene.elevation, elevation + 1)
+})
+
 test('Apps marks the performance Widget as open while it is', () => {
   const { shell } = controller()
   const panel = { monitor: false }

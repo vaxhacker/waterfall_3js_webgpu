@@ -1942,6 +1942,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.change(new CustomEvent('tune', { detail: { elevation } }))
       // The book set the sun, not the person.
       this.sceneOwner.edited = false
+    } else {
+      // The rest of a line at the prompt changes it before the next update.
+      this.loadedScenes.of(this.sceneOwner, this.editable)
     }
     const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
     if (book && small()) book.folded = true
