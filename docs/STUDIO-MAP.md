@@ -92,7 +92,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
-| Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field and time separate echoes around the end of each phrase. |
+| Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field, or choose In time to set their words over the scene’s bars. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
@@ -123,7 +123,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
 | Recording | Field recorder offers five stereo recordings, loop markers and edge fades. |
 | APOLLO | Tune the receiver and choose a mission. |
-| SCRIPTURE | Choose a reading and set its entry and echoes. |
+| SCRIPTURE | Choose a reading, then Timing, and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
 | 2815 | Mix wet traffic, sirens and slow chords. |
 | WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
