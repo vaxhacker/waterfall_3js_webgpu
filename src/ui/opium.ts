@@ -3,6 +3,7 @@ import type { CameraRig } from '../sim/camera'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { PoppyKind } from '../sim/poppies'
+import { advice } from './advice'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
 import { opiumMark } from './opium-mark'
@@ -66,7 +67,7 @@ export class OpiumStudio extends InstrumentPanel {
     return html`<article aria-label="OPIUM">
       <header>
         <h2>${opiumMark}OPIUM</h2>
-        <face-picker frames setting="poppyKind" label="Kind of poppy" .value=${s.poppyKind} .options=${poppySamples.options}
+        <face-picker frames setting="poppyKind" label="Kind of poppy" .hint=${advice.poppyKind} .value=${s.poppyKind} .options=${poppySamples.options}
           @choose=${(e: CustomEvent<PoppyKind>) => this.tune({ poppyKind: e.detail })}></face-picker>
         ${this.pin('poppyKind', 'Kind of poppy')}
       </header>
@@ -82,7 +83,7 @@ export class OpiumStudio extends InstrumentPanel {
         <section aria-label="Field"><h3>Field</h3>
           ${this.level('poppies')}
           <div class="second"><span>Second poppy</span>${this.pin('poppyOther', 'Second poppy')}
-            <face-picker frames setting="poppyOther" label="Second poppy" .value=${s.poppyShare || s.routes.poppyShare ? s.poppyOther : none}
+            <face-picker frames setting="poppyOther" label="Second poppy" .hint=${advice.poppyOther} .value=${s.poppyShare || s.routes.poppyShare ? s.poppyOther : none}
               .options=${second} @choose=${(e: CustomEvent<PoppyKind | typeof none>) => this.mix(e.detail)}></face-picker></div>
           ${field.map(key => this.level(key))}
         </section>
