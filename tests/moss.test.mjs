@@ -9,6 +9,8 @@ const { outputFiles } = await build({
       export { mossDials, mossDefaults, mossGrows, mossSpreadAt, lichenGrows } from './src/sim/moss'
       export { growthUniforms } from './src/sim/growth'
       export { mossUniforms, strandsGrow } from './src/gpu/moss-coat'
+      export { siteRoom, strandLists } from './src/gpu/moss-strands'
+      export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { assignable } from './src/sim/destinations'
       export { shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
@@ -18,7 +20,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { mossDials, mossDefaults, mossGrows, mossSpreadAt, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { siteRoom, strandLists, strandShader, mossDials, mossDefaults, mossGrows, mossSpreadAt, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -67,6 +69,12 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   assert.equal(crusted[stain], 0)
   assert.equal(crusted[cover], plain[cover])
   assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 24)
+})
+
+test('the buffers of what hangs are as long as the shader takes them to be', () => {
+  const lengths = (name) => strandShader.match(new RegExp(`const ${name}=array<u32,3>\\(([^)]*)\\)`))[1].split(',').map(parseFloat)
+  assert.deepEqual(lengths('siteRoom'), [...siteRoom])
+  assert.deepEqual(lengths('itemRoom'), strandLists.map(([, room]) => room))
 })
 
 test('nothing is stored, computed or drawn for the flat kinds, and leaving a new one frees it all', async () => {

@@ -1,11 +1,12 @@
 import type { ShaderSource } from './shader-source'
 
-/** Places the survey keeps, as siteRoom in moss-strands.wgsl. */
-const sites = 131072 + 262144 + 131072
+/** Places the survey keeps, for hanging moss, stalks and cups, as siteRoom in moss-strands.wgsl. */
+export const siteRoom = [131072, 262144, 131072] as const
+const sites = siteRoom.reduce((sum, room) => sum + room, 0)
 const siteBytes = 16, itemBytes = 48
 /** What is drawn: how many at most, as itemRoom in moss-strands.wgsl, and the corners of one. */
-const lists = [['Moss strands', 6144, 150], ['Moss strands far off', 24576, 36], ['Lichen cups', 4096, 384]] as const
-const orderBytes = 16 * lists.length
+export const strandLists = [['Moss strands', 6144, 150], ['Moss strands far off', 24576, 36], ['Lichen cups', 4096, 384]] as const
+const orderBytes = 16 * strandLists.length
 const triangleGroup = 64
 
 export type StrandPlan = ReturnType<typeof strandPlan>
@@ -86,10 +87,10 @@ export class MossStrands {
     this.tally = make('Moss places found', 16, COPY_DST)
     this.unused = make('No shared corners', 16)
     this.empty = device.createBuffer({ label: 'No moss drawn', size: orderBytes, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true })
-    new Uint32Array(this.empty.getMappedRange()).set(lists.flatMap(([, , corners]) => [corners, 0, 0, 0]))
+    new Uint32Array(this.empty.getMappedRange()).set(strandLists.flatMap(([, , corners]) => [corners, 0, 0, 0]))
     this.empty.unmap()
     this.views = looks.map((look) => {
-      const items = lists.map(([label, room]) => make(label, room * itemBytes)), order = make('Moss draws', orderBytes, COPY_DST | INDIRECT)
+      const items = strandLists.map(([label, room]) => make(label, room * itemBytes)), order = make('Moss draws', orderBytes, COPY_DST | INDIRECT)
       const draw = items.map((buffer) => device.createBindGroup({ layout: drawing, entries: [
         { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles }, { binding: 2, resource: { buffer } },
       ] }))

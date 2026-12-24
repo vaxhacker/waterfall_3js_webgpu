@@ -2532,7 +2532,8 @@ export class Renderer {
           pass.setVertexBuffer(0, this.stone)
           pass.setPipeline(variant(p.coat(plant, 'Bank')))
           const first = this.drawGaps(pass, hidden)
-          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
+          // Moss has a second layer that lines the gaps between its raised faces.
+          if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, plant === 'moss' ? 2 : 1, first)
           const scan = variant(p.coat(plant, 'Scan'))
           this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
           this.stones?.draw(pass, scan)

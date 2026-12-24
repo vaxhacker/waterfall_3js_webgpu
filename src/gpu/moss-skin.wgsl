@@ -14,7 +14,7 @@ struct Moss {
 }
 fn mossBuild(kind:u32)->Moss{
   switch kind {
-    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.2,.295,.066));}
+    case CUSHION:{return Moss(.27,.042,.0075,.008,.006,.13,vec3f(.016,.023,.006),vec3f(.066,.112,.017),vec3f(.185,.27,.07));}
     case FEATHER:{return Moss(.31,.02,.009,.016,.014,.29,vec3f(.022,.022,.006),vec3f(.043,.077,.016),vec3f(.122,.192,.043));}
     case PEAT:{return Moss(.3,.034,.014,.014,.013,.19,vec3f(.026,.021,.008),vec3f(.1,.118,.028),vec3f(.31,.32,.1));}
     case CURTAIN:{return Moss(.19,.03,.018,.01,.014,.19,vec3f(.015,.02,.006),vec3f(.05,.077,.011),vec3f(.155,.215,.04));}
@@ -92,7 +92,7 @@ fn mossPigment(m:Moss,high:f32,young:f32,round:f32,own:f32,other:f32,broad:f32,r
   // Patches differ in age: fresh yellow, deep green, and olive where it is old.
   color*=mix(vec3f(.76,.89,.86),vec3f(1.1,1.05,.87),smoothstep(.25,.75,.6*broad+.4*own));
   color*=.78+.44*other;
-  color=mix(color*vec3f(.8,.67,.55),color,smoothstep(.02,.4,round));
+  color=mix(color*vec3f(.84,.76,.62),color,smoothstep(.02,.35,round));
   let straw=mix(vec3f(.16,.13,.065),vec3f(.43,.39,.23),young);
   return mix(color,straw*(.7+.5*own),sat(1.25*dry-.35*own+.1*young));
 }

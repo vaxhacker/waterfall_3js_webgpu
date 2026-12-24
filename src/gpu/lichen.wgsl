@@ -14,7 +14,7 @@ fn crustOf(v:Mossy,share:f32)->Crusted{
   if(v.ground.x<=0.){return Crusted(v.pos,v.p,v.normal,vec2f(0.));}
   return crustRaise(v.p-v.normal*v.ground.x,v.normal,share);
 }
-@vertex fn lichenBankVS(v:Geometry)->Crusted{let m=mossBank(v);return crustOf(m,m.ground.w);}
+@vertex fn lichenBankVS(v:Geometry)->Crusted{let m=mossBank(v,false);return crustOf(m,m.ground.w);}
 @vertex fn lichenScanVS(v:Geometry,i:Instance)->Crusted{return crustOf(mossScan(v,i),1.);}
 @vertex fn lichenRootVS(v:Geometry)->Crusted{return crustOf(mossRoot(v),1.);}
 
