@@ -419,4 +419,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   inkwell: [37, ['Black ink', 'keep the line as dark as it goes'], ['Blue ink', 'water the ink until its color shows']],
   skypaint: [36, ['Mustard sky', 'turn the sky past green to mustard'], ['Pink sky', 'turn the sky past violet to pink']],
   stance: [35, ['Knees together', 'bring the streams in on the way down'], ['Feet apart', 'set the streams down wide']],
+  slab: [36, ['Rough slab', 'let the veins sink back into the stone'], ['Polished slab', 'bring up the veins and the moon in them']],
 }

@@ -2153,4 +2153,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['whirl', 'poolpivot', 'colour', 'lunar', 'disc', 'longlight', 'froth', 'film'],
     'orbit', { whirl: 'surge', colour: 'hall', disc: 'bubbles' },
   ),
+  'The Marble Won’t Set': cast(
+    ['rapids', 'river', 'spillway', 'moon', 'cobalt', 'stars', 'slab', 'focus'],
+    'surge', { rapids: 'surge', river: 'hall', spillway: 'bubbles' },
+  ),
 }

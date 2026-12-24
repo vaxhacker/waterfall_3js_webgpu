@@ -441,6 +441,7 @@ export const gestures = {
   inkwell: ['Thin the ink', ['dyeALightness', 34, 1.18], ['dyeBLightness', 34, 1.18], ['dyeCLightness', 34, 1.18]],
   skypaint: ['Repaint the sky', ['zoneSkyCrayonHue', 150, 0.96], ['zoneSkyCrayonLightness', 12, 1.18]],
   stance: ['Change its stance', ['fallWaist', 0.46, 0.96], ['fallGather', -44, 1.08], ['fallSpread', 0.42, 1.18]],
+  slab: ['Polish the slab', ['zonePoolBrightness', 0.8, 0.96], ['moonGlint', 1, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

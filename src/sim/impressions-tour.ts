@@ -242,6 +242,25 @@ export const scenes = [
     dissolve(13, 4, 40),
     ['whirlpool', 'moon', 'eye', 'from above'],
   ),
+  act(
+    'The Marble Won’t Set',
+    'Black river · Moon rays',
+    'The river is trying out for a marble floor. It has the veins right, but it cannot hold still.',
+    'High tides',
+    {
+      theme: 'Lunar dust',
+      audioField: 22,
+      audioRoar: 44,
+      audioSpray: 24,
+      audioDrops: 10,
+      audioPanFord: 34,
+      audioPanFordInterval: 2,
+      audioPanFordBars: 2,
+      audioPanFordNotes: 3,
+    },
+    cascade(12, 3.5),
+    ['marble', 'river', 'moon rays', 'rapids'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
