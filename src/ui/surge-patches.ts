@@ -3,7 +3,8 @@ import { calmPace, surgeKinds, surgeShape, type SurgeKind } from '../sim/surge-k
 import { readPattern, writePattern } from '../sim/surge-pattern'
 import type { NamedFall } from './falls-names'
 import { respace } from './push-pattern'
-import { realFallsBank, surgeMixes } from './real-falls'
+import { realFallsBank, surgeMixes, tallAndHeavy } from './real-falls'
+import { leastFallTime } from './surge-drawings'
 import { surgeStop } from './surge-start'
 
 type Patch = Partial<Settings>
@@ -36,8 +37,8 @@ export const fallPatch = (s: Settings, name: string, live = s, lip = s.lip): Pat
 export const likeWhich = (s: Settings, pace = s.surgeRate) => namedFalls.find(({ name }) =>
   Object.entries(whole(name)).every(([key, value]) => (key === 'surgeRate' ? pace : s[key as keyof Settings]) === value))?.name ?? ''
 
-/** What sets how fast the surges may follow each other. */
-const paced = ['surgeRate', 'surgeKind', 'realHeight', 'realPace'] as const satisfies (keyof Settings)[]
+/** What sets how fast the surges may follow each other, and what brings them. */
+const paced = ['surgeRate', 'surgeKind', 'realHeight', 'realPace', 'realSurges'] as const satisfies (keyof Settings)[]
 /** A pace that was asked for, and the slower one that the falls keep. */
 export interface HeldPace { asked: number, kept: number }
 
@@ -45,9 +46,12 @@ export interface HeldPace { asked: number, kept: number }
  * before. It comes back as soon as the water has time for it. */
 export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { patch: Patch, held?: HeldPace | undefined } {
   if (!paced.some(key => key in patch)) return { patch }
-  const wish = patch.surgeRate ?? asked, after = { ...s, ...patch }
+  // The first surges of a scene need the time of a real fall, as with "Start the surges".
+  const first = s.realSurges <= 0 && patch.realSurges && (patch.realPace ?? s.realPace) < leastFallTime
+  const edit = first ? { ...patch, realPace: tallAndHeavy.realPace } : patch
+  const wish = edit.surgeRate ?? asked, after = { ...s, ...edit }
   const kept = Math.min(wish, Math.floor(100 * calmPace(after) + 1e-6) / 100)
-  return { patch: kept === after.surgeRate ? patch : { ...patch, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
+  return { patch: kept === after.surgeRate ? edit : { ...edit, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }
 }
 
 /** Another round, with the pushes as far apart as they have to be. Placed is
