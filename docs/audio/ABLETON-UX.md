@@ -8,7 +8,7 @@
 
 This is a design study for 1.3, dated 20 December 2026. The recommendations and test targets below are proposals. I compared the Live 12 online manual with screenshots in Ableton’s [30 April 2026 PDF](https://cdn-resources.ableton.com/resources/pdfs/live-manual/12/2026-04-30/live12-manual-en.pdf#page=1), interviews, WaterfallSim source and the existing [1.3 workflow study](WORKFLOWS-13.md). PDF links identify the exact figures inspected. The online edition has different chapter numbers. This review involved no hands-on Live session, listening trial or new participant test.
 
-[Live examples](#how-live-makes-a-dense-interface-readable) · [Interaction contract](#proposed-interaction-contract) · [Mixer](#mixer-and-device-workflows) · [Color](#color-as-a-material-mixer) · [Input](#input-as-a-signal-path) · [Simulation and Lit](#simulation-and-shared-lit-controls) · [Release checks](#release-checks)
+[Live examples](#how-live-makes-a-dense-interface-readable) · [Interaction contract](#proposed-interaction-contract) · [Mixer](#mixer-and-device-workflows) · [Color](#color-as-a-material-mixer) · [Input](#input-as-a-signal-path) · [Explorer and Lit](#explorer-and-shared-lit-controls) · [Release checks](#release-checks)
 
 ## What the existing controls tell a first-time user
 
