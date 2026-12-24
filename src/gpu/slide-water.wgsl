@@ -22,10 +22,21 @@ fn slideGap(row:u32,lane:u32)->f32 {
 fn slideSpot(row:u32,u:f32)->SlideSpot {
   let i=min(u32(u),SLIDE_LANES-2u);
   let f=u-f32(i);
-  let a=mix(slideLane(row,i,0u),slideLane(row,i+1u,0u),f);
+  let left=slideLane(row,i,0u);
+  let right=slideLane(row,i+1u,0u);
+  let a=mix(left,right,f);
   var b=mix(slideLane(row,i,1u),slideLane(row,i+1u,1u),f);
   b.y=mix(abs(slideLane(row,i,1u).y),abs(slideLane(row,i+1u,1u).y),f);
-  return SlideSpot(vec3f(a.x,a.y,rockOut(a.x,a.y)+a.z),a.w,b);
+  let stone=rockOut(a.x,a.y);
+  var z=stone+a.z;
+  // Over a hollow the stone jumps back within a hair's breadth, and water in
+  // the air may not follow it. There it hangs between its two lanes.
+  let aloft=smoothstep(0.,.04,max(left.z,right.z));
+  if(aloft>0.){
+    let hangs=mix(rockOut(left.x,left.y)+left.z,rockOut(right.x,right.y)+right.z,f);
+    z=max(stone,mix(z,hangs,aloft));
+  }
+  return SlideSpot(vec3f(a.x,a.y,z),a.w,b);
 }
 // What comes down now, as a share of the flow the lanes were solved for.
 fn slideFeed(t:f32,ago:f32)->f32 {

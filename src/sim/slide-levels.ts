@@ -1,4 +1,4 @@
-import { landingsAt, lanesAt, maxLandings, slideFloats, slideLanes, type SlideFlow } from './slide-flow'
+import { landingsAt, lanesAt, maxLandings, maxRows, slideFloats, slideLanes, type SlideFlow } from './slide-flow'
 
 // A strand that leaves a ledge a little sooner lands somewhere else, so with a
 // moving flow the lanes solved for each frame would hop from side to side. The
@@ -13,6 +13,7 @@ const flowAt = (level: number) => (least + step * level) ** 2
 
 interface Level {
   data: Float32Array
+  depth: Float32Array
   /** From each vertex of the stone to the water, in metres. */
   away: Float32Array
 }
@@ -28,6 +29,7 @@ export class SlideLevels {
   solved = 0
   private asked = 0
   private seconds = 0
+  private readonly depth = new Float32Array(maxRows * slideLanes)
   private readonly kept = new Map<number, Level>()
   constructor(private readonly flow: SlideFlow, private stone: Float32Array) {}
   /** Start again on another rock. */
@@ -41,7 +43,7 @@ export class SlideLevels {
     if (!level) {
       this.flow.solve(flowAt(k))
       this.solved++
-      level = { data: this.flow.data.slice(), away: this.flow.away(this.stone) }
+      level = { data: this.flow.data.slice(), depth: this.flow.depth.slice(), away: this.flow.away(this.stone) }
       this.kept.set(k, level)
     }
     return level
@@ -60,8 +62,8 @@ export class SlideLevels {
     return true
   }
   private lay() {
-    const { data, place } = this, k = Math.floor(place), f = place - k
-    const a = this.level(k).data, b = f ? this.level(k + 1).data : a
+    const { data, depth, place } = this, k = Math.floor(place), f = place - k
+    const low = this.level(k), high = f ? this.level(k + 1) : low, a = low.data, b = high.data
     for (let i = 0; i < landingsAt; i++) data[i] = a[i]! + (b[i]! - a[i]!) * f
     // The row where the pool begins, and the places that throw spray, can't lie
     // between two others. One place after another changes over.
@@ -72,7 +74,10 @@ export class SlideLevels {
       const from = (i * .618034) % 1 < f ? b : a, at = landingsAt + 4 * Math.floor((i + .5) / maxLandings * from[9]!)
       for (let part = 0; part < 4; part++) data[landingsAt + 4 * i + part] = from[9] ? from[at + part]! : 0
     }
-    if (f) this.flow.seat(data)
+    if (f) {
+      for (let i = 0; i < depth.length; i++) depth[i] = low.depth[i]! + (high.depth[i]! - low.depth[i]!) * f
+      this.flow.seat(data, depth)
+    }
     this.clear = false
     for (let i = 0; i < slideLanes; i++) this.clear ||= data[lanesAt + 8 * (data[3]! * slideLanes + i) + 2]! > .03
   }

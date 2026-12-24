@@ -177,6 +177,24 @@ test('water stays on the stone or in front of it, never turns back, and its lane
   }
 })
 
+test('water in the air hangs evenly between its lanes over a deep hollow', () => {
+  for (const [slideSteps, slideRun] of [[4, 3], [3, 1.6], [6, 4]]) {
+    const p = m.slideFront({ ...defaults, slideRun, slideSteps, slideLedge: .6, slideRound: .3, slideCut: 1, slideGather: .1, lip: 1.3 }), flow = new m.SlideFlow(p)
+    for (const feed of [4, 10.5]) {
+      flow.solve(feed)
+      let worst = 0, aloft = 0
+      for (let r = 0; r < flow.rows; r++) for (let i = 1; i < slideLanes - 1; i++) {
+        const near = [i - 1, i, i + 1].map((k) => lane(flow, r, k))
+        if (near.some(([, , off, , , deep]) => off < .05 || deep < 0)) continue
+        const [a, z, b] = near.map(([x, y, off]) => m.rockOut(p, x, y) + off)
+        worst = Math.max(worst, Math.abs(z - (a + b) / 2))
+        aloft++
+      }
+      assert.ok(aloft > 300 && worst < .1, `${slideSteps} steps at ${feed}: ${worst.toFixed(3)} m off, ${aloft} places`)
+    }
+  }
+})
+
 test('water slows on ledges, lands below them, and takes longer than through the air', () => {
   const s = falls['Sable steps'], p = m.slideFront(s), flow = new m.SlideFlow(p)
   flow.solve(10.5)
