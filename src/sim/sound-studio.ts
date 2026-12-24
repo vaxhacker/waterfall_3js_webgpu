@@ -23,7 +23,7 @@ import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
 import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
-import { inMood, moodOf, moodPitch, moodReply } from './mood-design'
+import { inMood, moodOf, moodPitch, moodReply, overlay } from './mood-design'
 import { strikeReader } from './strike-input'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
@@ -399,7 +399,7 @@ export function createStudio(
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
   function pulseDesign(swing: number) {
-    return swing === design.audioSwing ? design : Object.assign(Object.create(design) as typeof design, { audioSwing: swing })
+    return swing === design.audioSwing ? design : overlay(design, { audioSwing: swing })
   }
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(swing)

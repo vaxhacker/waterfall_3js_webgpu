@@ -91,12 +91,16 @@ export function moodReply(s: Mooded, count: number) {
 
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
+/** Settings with a few values laid over them. The rest reads through, so
+ * nothing is copied, and the settings below may be frozen. */
+export const overlay = <S extends object>(s: S, patch: Partial<S>): S =>
+  Object.create(s, Object.getOwnPropertyDescriptors(patch))
+
 /** The settings as the instruments should hear them. It reads through to the
  * scene, which is never written, and costs nothing without a mood. */
 export function inMood<S extends AudioDesign>(s: S): S {
   const m = moodOf(s)
   if (!m) return s
-  const heard: S = Object.create(s)
   const patch: Partial<AudioDesign> = {
     audioRoot: s.audioRoot * 2 ** (m.key / 12),
     audioSynthTone: within(s.audioSynthTone * m.light, 200, 8800),
@@ -104,5 +108,5 @@ export function inMood<S extends AudioDesign>(s: S): S {
     audioDensity: within(s.audioDensity * m.pace, 1, 48),
     audioDrift: within(s.audioDrift / m.pace, 2, 90),
   }
-  return Object.assign(heard, patch)
+  return overlay<AudioDesign>(s, patch) as S
 }

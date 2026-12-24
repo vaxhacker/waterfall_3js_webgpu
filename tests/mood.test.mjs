@@ -56,6 +56,15 @@ test('a mood never writes to the scene and stays inside every range', () => {
   }
 })
 
+test('a swing laid over a mood keeps the mood, whatever is frozen', () => {
+  const heard = Object.freeze(m.inMood(Object.freeze(scene({ audioMood: 7 }))))
+  const swung = m.overlay(heard, { audioSwing: 40 })
+  assert.equal(swung.audioSwing, 40)
+  assert.equal(swung.audioRoot, heard.audioRoot)
+  assert.equal(swung.audioMood, 7)
+  assert.notEqual(heard.audioSwing, 40)
+})
+
 test('Brïn Éo and the splash bells play in the mood', () => {
   for (let i = 1; i <= m.moods.length; i++) for (let scale = 0; scale < 4; scale++) {
     const s = scene({ audioMood: i, audioBrinScale: scale }), { notes } = m.moods[i - 1]
