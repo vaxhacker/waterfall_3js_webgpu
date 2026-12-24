@@ -2732,6 +2732,37 @@ test(`a pause and the volume reach ${scene} while its picture waits for the next
   assert.notEqual(lab.settings.flow, flow)
 })
 
+test('the puddle of RiPPLEZ reads the water on screen after a blend and across an A/B mix', () => {
+  const { lab } = controller()
+  const { stage } = lab, screen = {}
+  const world = (depth) => ({ terrain: { at: () => depth }, takeTargets() {}, destroy() {}, matches: () => true, partner: () => world(-depth) })
+  Object.assign(stage.renderer, { paintPool() {}, takeTargets() {}, destroy() {} })
+  lab.watchPool(screen)
+  const reads = (sim) => {
+    sim.time = 7
+    sim.touchPool(0.3, 1.1, lab.settings)
+    assert.equal(lab.sim, sim)
+    assert.equal(screen.scene.rings, sim.rings)
+    assert.deepEqual([screen.scene.time, screen.scene.wet(0, 1)], [7, sim.terrain.at() < 0])
+  }
+  const frame = { settings: m.preset(12), target: m.preset(12), index: 12, visibility: 1, mode: 'Soft morph' }
+  for (const depth of [-1, 1]) {
+    const next = new stage.constructor(lab.budget)
+    next.attach(world(depth))
+    stage.incoming = next
+    stage.transition({ ...frame, progress: 1, complete: true, swap: true, incoming: true })
+    reads(next.sim)
+  }
+  const cross = (incoming) => stage.scrub({ ...frame, progress: 0.5, complete: false, swap: false, incoming })
+  const first = lab.sim
+  cross(false)
+  const second = stage.incoming.sim
+  for (const sim of [first, second, first]) {
+    cross(sim === second)
+    reads(sim)
+  }
+})
+
 test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {
   for (const [hz, gpuMs] of [[24, 4], [30, 4], [50, 4], [30, 30]]) {
     const { lab } = controller()

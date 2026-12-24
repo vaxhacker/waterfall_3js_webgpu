@@ -487,11 +487,12 @@ export class Lab {
       if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
     }
     this.poolMonitor = screen
-    const { sim } = this
+    // A blend or an A/B mix puts another simulation on screen. Ask each time.
+    const { stage } = this
     screen.scene = {
-      get time() { return sim.time },
-      get rings() { return sim.rings },
-      wet: (x, z) => (sim.terrain?.at(x, z) ?? -1) < 0,
+      get time() { return stage.sim.time },
+      get rings() { return stage.sim.rings },
+      wet: (x, z) => (stage.sim.terrain?.at(x, z) ?? -1) < 0,
       repaint,
     }
     repaint()
