@@ -118,7 +118,7 @@ export class ScriptureStudio extends InstrumentPanel {
     const frame = this.readVoice?.() as ScriptureFrame | undefined
     this.frame = frame?.cut === undefined ? undefined : frame
     // Only a new phrase needs a different source overview.
-    if (previous !== this.current) this.word = -1
+    if (previous !== this.current) { this.word = -1; this.requestUpdate() }
     else this.refresh()
   }
   private drawn: ScriptureFrame | undefined

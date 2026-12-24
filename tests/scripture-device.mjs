@@ -402,7 +402,8 @@ async function checkBars(page, host, panel, set, photo) {
   assert.equal(await panel.getByRole('slider',{name:'Cadence amount',exact:true}).isDisabled(),true)
   assert.deepEqual(await host.evaluate(el => ['audioScripturePull','scriptureWords','audioScriptureGap']
     .map(key => window.model.instrumentEntry(key,el.settings).focus)),['audioScriptureTiming','audioScriptureTiming','audioScriptureGap'])
-  await timing.selectOption('1')
+  await bars.getByRole('button',{name:'Read in time',exact:true}).click()
+  assert.equal(await timing.inputValue(),'1')
   await set({audioScriptureTurns:0,audioScripturePull:100})
   assert.equal(await panel.locator('.voice h4 span').textContent(),'Pause · 1–3 bars')
   assert.equal(await panel.getByRole('slider',{name:'Pause',exact:true}).isDisabled(),true)
@@ -413,6 +414,20 @@ async function checkBars(page, host, panel, set, photo) {
   assert.equal(await bars.locator('.word').count(),13)
   assert.equal(await bars.locator('.landing').textContent(),'melt')
   assert.equal(await word('melt').evaluate(el => el.offsetLeft),0)
+  // The next reading can arrive together with settings that move no word.
+  const turned = await bars.evaluate(async el => {
+    const first = () => el.renderRoot.querySelector('button.word').textContent.trim() + el.renderRoot.querySelectorAll('button.word').length
+    const seen = []
+    for (const index of [1,0]) {
+      el.settings = {...el.settings}
+      el.follow(index)
+      await el.updateComplete
+      seen.push(first())
+    }
+    return seen
+  })
+  assert.equal(turned[1],'And13')
+  assert.notEqual(turned[0],turned[1],'The bars keep the words of the last reading')
   await word('mountains').click()
   assert.equal(await panel.locator('scripture-matrix .active text').textContent(),'MOUNTAINS')
   await bars.getByRole('button',{name:'Repeat',exact:true}).click()
@@ -420,6 +435,13 @@ async function checkBars(page, host, panel, set, photo) {
   assert.equal(await bars.locator('.word',{hasText:'mountains'}).count(),2)
   await word('mountains').press('ArrowRight')
   assert.equal(await bars.locator('strong').textContent(),'shall')
+  // The next key has to start from the word on show.
+  const focused = () => bars.evaluate(el => el.renderRoot.activeElement?.textContent.trim())
+  assert.equal(await focused(),'shall')
+  for (const [key,name] of [['ArrowRight','drop'],['ArrowRight','sweet'],['ArrowLeft','drop'],['ArrowLeft','shall']]) {
+    await page.keyboard.press(key)
+    assert.deepEqual([await focused(),await bars.locator('strong').textContent()],[name,name],key)
+  }
   // Choosing a chosen word again goes on from Play to Repeat to Rest.
   await word('shall').first().click()
   await word('shall').first().click()

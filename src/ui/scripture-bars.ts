@@ -58,9 +58,10 @@ export class ScriptureBars extends LitElement {
   follow(index: number, score?: ScriptureScore) {
     if (index !== this.index || score?.parts !== this.heard?.parts) {
       if (index !== this.index) this.preview = undefined
+      const before = this.heard
       this.index = index
       this.heard = score
-      this.requestUpdate()
+      this.requestUpdate('heard', before ?? null)
     }
     this.now = score?.now
     this.move()
@@ -152,6 +153,7 @@ export class ScriptureBars extends LitElement {
     emit(this, 'tune', { scriptureWords: markWords(scriptureWords, this.index, { land: on ? word : undefined, states }),
       ...(on && { audioScriptureLand: picked }) })
   }
+  private readonly wake = () => emit(this, 'tune', { audioScriptureTiming: 1 })
   private readonly clear = () =>
     emit(this, 'tune', { scriptureWords: markWords(this.settings.scriptureWords, this.index, { states: [] }) })
   private readonly point = (event: MouseEvent) => {
@@ -161,20 +163,21 @@ export class ScriptureBars extends LitElement {
     if (word === this.word) this.set(((wordMarks(this.settings.scriptureWords, this.index).states[word] ?? 0) + 1) % wordStates.length)
     else this.choose(word)
   }
-  private readonly key = async (event: KeyboardEvent) => {
+  private readonly key = (event: KeyboardEvent) => {
     const last = scriptureLine(this.index).words.length - 1
     const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1, Home: -last, End: last }[event.key]
     if (!step) return
     event.preventDefault()
     event.stopPropagation()
-    this.choose(Math.max(0, Math.min(last, Math.max(0, this.word) + step)))
-    await this.updateComplete
-    this.renderRoot.querySelector<HTMLElement>('.word[tabindex="0"]')?.focus()
+    const next = Math.max(0, Math.min(last, Math.max(0, this.word) + step))
+    this.choose(next)
+    this.renderRoot.querySelector<HTMLElement>(`button[data-word="${next}"]`)?.focus()
   }
 
   private editor(landing: number) {
     const { word, index, settings: { scriptureWords } } = this
-    if (this.idle) return html`<p>Choose In time to read the line over these bars.</p>`
+    if (this.idle) return html`<button data-tip="Set Timing to In time" aria-description="Set Timing to In time" @click=${this.wake}>Read in time</button>
+      <p>Puts these words on the scene’s beats.</p>`
     const marks = wordMarks(scriptureWords, index)
     const reset = marks.land !== undefined || marks.states.some(Boolean)
       ? html`<button class="reset" data-tip="Set every word of this reading back to Play" @click=${this.clear}>Reset words</button>` : nothing
