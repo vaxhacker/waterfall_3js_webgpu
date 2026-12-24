@@ -1,5 +1,6 @@
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
+import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
 import { scheduleAhead } from './audio-playback'
@@ -13,6 +14,7 @@ import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
+import type { FieldClip } from './field-monitor'
 import { createFieldPlayer } from './field-player'
 import { createGrains } from './grain-player'
 export { grainPitch, grainShape } from './grain-player'
@@ -84,9 +86,24 @@ export function soundLibrary(ctx: BaseAudioContext) {
   const gorge = noiseBuffer(ctx, true)
   const noise = noiseBuffer(ctx)
   const start = joinLoop(noise)
-  const recording = read('audio/water.wav')
-    .then((buffer) => ({ buffer, start: joinLoop(buffer) }))
-    .catch(() => undefined)
+  // Filtered noise plays in place of a recording that did not load. The next
+  // scene asks for it again.
+  const failure = sceneFailure(ctx)
+  let water: Promise<FieldClip | undefined> | undefined
+  let lost = false
+  function recording() {
+    if (lost && !failure.lasts) water = undefined
+    if (water) return water
+    lost = false
+    water = read('audio/water.wav')
+      .then((buffer) => ({ buffer, start: joinLoop(buffer) }))
+      .catch(() => {
+        failure.note()
+        lost = true
+        return undefined
+      })
+    return water
+  }
   const fields = fieldLibrary(ctx, recording, joinLoop)
   const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
   function backwards(source: AudioBuffer) {
@@ -98,7 +115,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, gorge, noise, start, recording, fields, rooms, backwards, voices: voiceBuilders(),
+  return { read, gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
 }
 

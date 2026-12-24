@@ -146,6 +146,58 @@ test('what could not be loaded is asked for again in the next scene, and never w
   assert.deepEqual(nextScene, all('active', 11, 2))
 })
 
+test('a water recording that did not load is asked for once in each scene until it is there', async (t) => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async (source) => {
+    const { fetch } = window
+    // A cut to a new scene every 0.4 s, with a frame every 40 ms.
+    async function play(network) {
+      const { SoundMixer, defaults } =
+        await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+      const ctx = new OfflineAudioContext(2, 24000 * (0.4 * network.length + 0.1), 24000)
+      const asked = { water: 0, take: 0 }, seen = []
+      let online
+      window.fetch = async (url, ...rest) => {
+        if (/water.wav$/.test(url)) asked.water++
+        if (/field/.test(url)) asked.take++
+        if (!online) throw TypeError('offline')
+        return fetch(url, ...rest)
+      }
+      const mixer = new SoundMixer(ctx)
+      const scene = (i) => ({ ...defaults, audioTempo: 100 + 10 * i, audioField: 60, audioFieldTake: i ? 1 : 0 })
+      const ticks = Array.from({ length: 10 * network.length }, (_, k) => ctx.suspend((k + 1) * 0.04).then(async () => {
+        const i = Math.floor(k / 10)
+        // The first scene is still offline when it opens.
+        online = network[i] && k > 4
+        if (i && k % 10 === 0) mixer.jump(scene(i - 1), scene(i))
+        mixer.update(9, 9, scene(i), k * 0.04)
+        await mixer.ready
+        if (k % 10 === 9) seen.push({ field: mixer.readField().state, ...asked })
+      }).finally(() => ctx.resume()))
+      await Promise.all([ctx.startRendering(), ...ticks])
+      mixer.close()
+      return seen
+    }
+    const hosted = await play([true, false, true, true])
+    const data = Object.assign(document.createElement('script'), { type: 'application/json', id: 'cascade-audio', textContent: '{}' })
+    document.body.append(data)
+    const singleFile = await play([false, false])
+    data.remove()
+    window.fetch = fetch
+    return { hosted, singleFile: singleFile.map(({ water }) => water) }
+  }, source)
+  assert.deepEqual(result, {
+    hosted: [
+      { field: 'fallback', water: 1, take: 0 },
+      { field: 'fallback', water: 2, take: 1 },
+      { field: 'loop', water: 3, take: 2 },
+      { field: 'loop', water: 3, take: 2 },
+    ],
+    singleFile: [0, 0],
+  })
+})
+
 /** Runs in the page. */
 async function renderPair({ source, names, rate, half }) {
   const { SoundMixer, areaResponse, liveSettings, preset, presets, riverFlow } =
