@@ -111,8 +111,10 @@ fn redGrained(t:RedTree,bearing:f32,h:f32,part:vec2f)->RedGrain{
   let v=h/size;
   let much=hash(seed*7.);
   let spin=(.05+.75*much*much*much)*select(-1.,1.,hash(seed*17.)>.35);
-  let u=spin*v+.060*sin(1.7*v+seed*40.)+.022*sin(4.3*v+seed*23.);
-  let du=(spin+.102*cos(1.7*v+seed*40.)+.0946*cos(4.3*v+seed*23.))/size;
+  var u=spin*v+.060*sin(1.7*v+seed*40.)+.022*sin(4.3*v+seed*23.);
+  var du=(spin+.102*cos(1.7*v+seed*40.)+.0946*cos(4.3*v+seed*23.))/size;
+  // The grain of a sequoia is nearly straight.
+  if(redSequoia()>.5){u*=.40;du*=.40;}
   let turn=a/(2.*PI);
   return RedGrain(array(
     RedWrap(vec2f(turn*one+u,v+hash(seed*3.)),vec2f(du,1./size),one),
@@ -160,7 +162,7 @@ fn redCords(t:RedTree,around:f32,h:f32,soft:f32)->f32{
 fn redWinding(w:RedWrap)->f32{return 2.*PI*w.uv.x/w.tiles;}
 // Metres of a cord above its folds, and how much of it corners this far apart can carry.
 const RED_CORD=.55;
-fn redCorded(t:RedTree)->f32{return RED_CORD*mix(.60,1.25,hash(t.own.x*41.))*(1.-.35*redSequoia());}
+fn redCorded(t:RedTree)->f32{return RED_CORD*mix(.60,1.25,hash(t.own.x*41.))*(1.-.62*redSequoia());}
 
 // Where lightning ran down a trunk, or a neighbour fell against it, the bark is
 // gone in a long strip along the grain and gray wood lies bare. x is metres from
@@ -224,7 +226,8 @@ fn redCorner(part:RedPart,id:u32,sunk:f32)->RedCorner{
     part_=grain.part;
     let winding=redWinding(grain.wraps[0]);
     let cord=redCorded(t)*(redCords(t,winding,h,.07)-.75)*(1.-smoothstep(.12,.40,cell));
-    bark=(redBarkHeight(t,grain,a,h,s.shape.r,cell)-RED_LEVEL+cord)*(1.-.55*grain.burl);
+    // The torn walls of a sequoia are too fine for corners. Coarse and fine patches would part there.
+    bark=(redBarkHeight(t,grain,a,h,s.shape.r,select(cell,2.*cell,redSequoia()>.5))-RED_LEVEL+cord)*(1.-.55*grain.burl);
     let scar=redScar(t,winding,h).x;
     // Living bark rolls in along both sides of it.
     bark=mix(bark+.55*exp(-pow((scar+.07)/.06,2.)),-.80,smoothstep(-.3*cell,.3*cell+.02,scar));
@@ -255,9 +258,9 @@ struct RedPoint {
 // Weathered gray, brown, and the rust of wood that lay open lately.
 fn redBarkPaint(fresh:f32)->vec3f{
   let sequoia=redSequoia();
-  let gray=mix(vec3f(.190,.162,.139),vec3f(.250,.165,.112),sequoia);
-  let brown=mix(vec3f(.168,.108,.073),vec3f(.255,.128,.066),sequoia);
-  let rust=mix(vec3f(.265,.112,.051),vec3f(.320,.128,.050),sequoia);
+  let gray=mix(vec3f(.190,.162,.139),vec3f(.326,.168,.109),sequoia);
+  let brown=mix(vec3f(.168,.108,.073),vec3f(.282,.121,.063),sequoia);
+  let rust=mix(vec3f(.265,.112,.051),vec3f(.262,.092,.041),sequoia);
   return mix(mix(gray,brown,smoothstep(.10,.45,fresh)),rust,smoothstep(.45,.95,fresh));
 }
 struct RedBark {
@@ -420,8 +423,18 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let fuv=main.uv*turns;
   let seen=select(1.-smoothstep(1.2,4.5,log2(texels*max(max(abs(fx.x),abs(fy.x)),.2*max(abs(fx.y),abs(fy.y))))),0.,plain);
   var fine=vec4f(.5,.5,.5,0.);
-  if(seen>0.){fine=textureSampleGrad(redBark,redSampler,fuv,2,fx,fy);}
-  let grain=mix(.5,fine.x,seen);
+  if(seen>0.){
+    fine=textureSampleGrad(redBark,redSampler,fuv,2,fx,fy);
+    // The walls of a sequoia's furrows are deep and narrow on the tile, so fibres are
+    // drawn out wide there. Finer ones take their place.
+    if(redSequoia()>.5&&height-hollow<.58){
+      let thin=vec2f(round(turns.x*main.tiles*3.)/main.tiles,turns.y*1.3);
+      let thinner=textureSampleGrad(redBark,redSampler,main.uv*thin+vec2f(.37,.61),2,1.2*dx[k]*thin,1.2*dy[k]*thin);
+      fine=mix(fine,thinner,smoothstep(.58,.42,height-hollow));
+    }
+  }
+  // The fibres of a sequoia differ more in colour.
+  let grain=mix(.5,select(fine.x,3.*fine.x-1.,redSequoia()>.5),seen);
   // Further off the same strands at three and a half times their size: torn edges and hair as wide as a finger.
   let bold=select((1.-smoothstep(1.1,3.7,log2(texels*max(max(abs(fx.x),abs(fy.x)),.2*max(abs(fx.y),abs(fy.y))))-1.8))*(1.-.6*seen),0.,plain);
   var strand=vec4f(.5,.5,.5,0.);
@@ -567,9 +580,11 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   paint=mix(paint,vec3f(.46,.27,.13),.85*hair);
   // Snow lies on ledges a hand wide, not on every fibre, and the wind packs some
   // of it into the furrows of one side.
-  let ledge=normalize(mix(q.n,n,.40));
+  var ledge=normalize(mix(q.n,n,.40));
+  var hold=height;
+  if(sequoia>.5){ledge=normalize(mix(q.n,n,.20));hold=height-.18;}
   let blown=red.place.z*smoothstep(.15,.85,dot(q.n,vec3f(-.80,0.,.60)))*smoothstep(.50,.72,streak+.35*(blotch-.5))*smoothstep(.12,-.08,hollow)*(1.-smoothstep(.0,.35,-ledge.y));
-  paint=mix(paint,vec3f(.76,.85,.92),max(redSnow(ledge,saturate(height)),.75*blown));
+  paint=mix(paint,vec3f(.76,.85,.92),max(redSnow(ledge,saturate(hold)),.75*blown));
   let shore=redShore(q.p,blotch);
   paint*=mix(1.,.48,shore);
 
@@ -633,7 +648,10 @@ struct RedLooseOut {
   let slab=f32(patch_.size.w==0.);
   let dice=patch_.span.w*3.73+f32(strip)*1.618+31.*t.own.x;
   let c1=hash(dice); let c2=hash(dice+11.3); let c3=hash(dice+23.9); let c4=hash(dice+41.7); let c5=hash(dice+67.1);
-  let real=mix(mix(mix(.007,.026,c3*c3),mix(.030,.105,c3*c3),slab),mix(.0006,.0013,c3),fibre);
+  var real=mix(mix(mix(.007,.026,c3*c3),mix(.030,.105,c3*c3),slab),mix(.0006,.0013,c3),fibre);
+  // A sequoia sheds small flakes, no slabs.
+  let flake=slab>.5&&redSequoia()>.5;
+  if(flake){real*=.55;}
   let a=patch_.span.y+patch_.size.x*c1;
   let h=patch_.span.z+patch_.size.y*c2;
   let eye=scenePoint(g.eye.xyz);
@@ -664,7 +682,8 @@ struct RedLooseOut {
   let relief=redRelief(t,h);
   let size=mix(1.,min(1.,relief/.12),slab);
   let wide=max(real*size,1.5*pixel);
-  let long=mix(mix(mix(.06,.24,c4),mix(.38,1.40,c4*c4),slab),mix(.02,.085,c4*c4),fibre)*size;
+  var long=mix(mix(mix(.06,.24,c4),mix(.38,1.40,c4*c4),slab),mix(.02,.085,c4*c4),fibre)*size;
+  if(flake){long*=.18;}
   let u=(f32(step_)+f32(corner==2u||corner==3u))/3.;
   let x=select(-.5,.5,corner==1u||corner==2u);
   // Most hang from the top end.
