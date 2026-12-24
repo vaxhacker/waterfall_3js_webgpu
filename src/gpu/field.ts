@@ -64,6 +64,10 @@ export const fieldKey = (s: Settings) =>
     s.bankStart,
     ...(hasLakeCliff(s) ? [...cliffKey(s), s.foliage ? s.cliffTrees : 0, ...lakeCliffTerrain.map((key) => s[key]), slideShape(s)] : []),
   ].join('/')
+/** The land without its slide. A slide moves only a few loose stones at its
+ * foot, but the lake cliff is cut for it. */
+export const plainKey = (s: Settings) =>
+  hasLakeCliff(s) ? fieldKey(s) : fieldKey(Object.create(s, { slideRun: { value: 0 } }) as Settings)
 /** The ground alone. The same bed carries any planting, so water keeps moving over it. */
 export const bedKey = (s: Settings) =>
   fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)

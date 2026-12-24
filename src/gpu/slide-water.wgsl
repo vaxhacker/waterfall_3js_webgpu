@@ -1,6 +1,8 @@
 // Water running down the rock of rock-profile.wgsl, drawn from the lanes that
 // slide-flow.ts solves. Smooth stone shows through a clear skin. The water is
 // white where it trips, falls or lands. A scene without a slide never compiles this.
+// The one place that reads the running clock.
+fn slideSeconds()->f32{return g.cascadePhase.x;}
 const SLIDE_LANES=49u;
 const SLIDE_ROWS=168u;
 const LAVA=5.;
@@ -22,14 +24,25 @@ fn slideGap(row:u32,lane:u32)->f32 {
 fn slideSpot(row:u32,u:f32)->SlideSpot {
   let i=min(u32(u),SLIDE_LANES-2u);
   let f=u-f32(i);
-  let a=mix(slideLane(row,i,0u),slideLane(row,i+1u,0u),f);
+  let left=slideLane(row,i,0u);
+  let right=slideLane(row,i+1u,0u);
+  let a=mix(left,right,f);
   var b=mix(slideLane(row,i,1u),slideLane(row,i+1u,1u),f);
   b.y=mix(abs(slideLane(row,i,1u).y),abs(slideLane(row,i+1u,1u).y),f);
-  return SlideSpot(vec3f(a.x,a.y,rockOut(a.x,a.y)+a.z),a.w,b);
+  let stone=rockOut(a.x,a.y);
+  var z=stone+a.z;
+  // Over a hollow the stone jumps back within a hair's breadth, and water in
+  // the air may not follow it. There it hangs between its two lanes.
+  let aloft=smoothstep(0.,.04,max(left.z,right.z));
+  if(aloft>0.){
+    let hangs=mix(rockOut(left.x,left.y)+left.z,rockOut(right.x,right.y)+right.z,f);
+    z=max(stone,mix(z,hangs,aloft));
+  }
+  return SlideSpot(vec3f(a.x,a.y,z),a.w,b);
 }
 // What comes down now, as a share of the flow the lanes were solved for.
 fn slideFeed(t:f32,ago:f32)->f32 {
-  return max(0.,arrivalFlow(t)*flowPulse(g.cascadePhase.x-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
+  return max(0.,arrivalFlow(t)*flowPulse(slideSeconds()-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
 }
 // Extra water of the surges sent by hand, 0 without one. Each has a steep
 // front and a long tail, see surgeSent in surge.wgsl.
@@ -122,7 +135,7 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   if(much<.004){discard;}
   let a=u*.075; // metres across at the lip, so a strand keeps its name
   // Moves with the water: everything on one line left the lip together.
-  let w=v.lane.y-g.cascadePhase.x;
+  let w=v.lane.y-slideSeconds();
   let ice=g.ice.x;
   let face=normalize(v.normal);
   // On a ledge the water that has just landed churns instead of running in strands.
@@ -193,9 +206,13 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
     // Any other liquid hides the stone and has the color of the falls.
     let tint=pouredTint();
     let lava=ingredientShare(LAVA);
-    let shine=mix(vec3f(schlick(.05,sat(dot(n,view)))),tint,ingredientShare(2.));
-    var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(n,g.sun.xyz)))*(.4+1.05*shade)+environment(ray,.14)*shine;
-    if(lava>0.){thick=mix(thick,magma(vec2f(a*2.6,.55*v.lane.y-.55*g.cascadePhase.x)),lava);}
+    // Its skin is smooth: a mirror would draw a ring around every grain that
+    // makes water glitter. Only the strands and a slow swell bend it.
+    let swell=noise(vec2f(a*9.,.8*w))-.5;
+    let m=normalize(face+vec3f(-.55*round_,.16*swell,.08*swell));
+    let shine=mix(vec3f(schlick(.05,sat(dot(m,view)))),tint,ingredientShare(2.));
+    var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(m,g.sun.xyz)))*(.4+1.05*shade)+environment(reflect(-view,m),.24)*shine;
+    if(lava>0.){thick=mix(thick,magma(vec2f(a*2.6,.55*v.lane.y-.55*slideSeconds())),lava);}
     body_=mix(body_,thick*cover,other);
     alpha=mix(alpha,cover,other);
   }
