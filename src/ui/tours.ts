@@ -13,7 +13,9 @@ import './cue-rhythm'
 import './follow-action'
 import './transition-fields'
 import './shot-controls'
+import './tour-intro'
 import type { ShotMove } from '../sim/shot'
+import type { Intro } from '../sim/tour-intro'
 import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { skipUnused } from '../sim/config'
@@ -27,6 +29,7 @@ import {
   parseTour,
   plainTour,
   readTourEntry,
+  sameStops,
   sameTour,
   tourEntry,
   tourShelf,
@@ -41,6 +44,7 @@ import {
   type Tour,
   type TourPlayer,
   withFollow,
+  withIntro,
 } from '../sim/tours'
 import './morph'
 import { fadeChannels, transitionDefaults } from '../sim/transition'
@@ -96,9 +100,14 @@ export function savedTours(): Tour[] {
     return []
   }
 }
-/** The same tour as Tours lists it, whatever its follow action. */
-export const findTour = (tour: Tour, saved: readonly Tour[] = savedTours()) =>
-  [...tours, ...saved].find(known => sameTour(withFollow(known, tour), tour))
+/** The same tour as Tours lists it. One with another title or follow action
+ * will do, unless exactly this one is there as well. */
+export function findTour(tour: Tour, saved: readonly Tour[] = savedTours()) {
+  const known = [...tours, ...saved]
+  return known.find(one => sameTour(one, tour)) ?? known.find(one => sameStops(one, tour))
+}
+/** Whether Tours has it as it is. Only its follow action may be another one. */
+export const isListed = (tour: Tour) => [...tours, ...savedTours()].some(known => sameTour(withFollow(known, tour), tour))
 /** The follow actions that someone chose for built-in tours, by name. */
 function keptFollows(): Record<string, Follow> {
   try {
@@ -115,7 +124,7 @@ export function withKeptFollow(tour: Tour): Tour {
 }
 /** Keep the follow action of a tour in the list. One that was only opened keeps it while it plays. */
 export function keepFollow(tour: Tour) {
-  const same = (known: Tour) => sameTour(withFollow(known, tour), tour)
+  const same = (known: Tour) => sameStops(known, tour)
   const { loop, after } = tour
   try {
     // A built-in tour saved under its own name is both.
@@ -398,14 +407,26 @@ export class TourEditor extends LitElement {
     return shared ? { ...tour, shared } : tour
   }
   private updateDraft(patch: Partial<Tour>, place?: SelectCue) {
+    this.revise({ ...this.draft, ...patch }, place)
+  }
+  private revise(tour: Tour, place?: SelectCue) {
     const before = this.state()
-    this.write({ ...this.draft, ...patch })
+    this.write(tour)
     if (place) this.select(place)
     if (!this.gesture) this.remember(before)
   }
   /** Take a follow action, also from the list of tours. */
   follow({ loop, after }: Follow) {
-    this.updateDraft({ loop, after })
+    const tour = { ...this.draft, loop, after }
+    // The one that is set already is no edit.
+    if (!sameTour(tour, this.draft)) this.revise(tour)
+  }
+  private introduce({ detail }: CustomEvent<Intro | null>) {
+    const tour = withIntro(this.draft, detail ?? undefined)
+    if (sameTour(tour, this.draft)) return
+    // Typing is one step until the field is left, as for the name.
+    if (detail?.text !== this.draft.intro?.text) this.begin()
+    this.revise(tour)
   }
   private replace(tour: Tour, opened = false) {
     this.finish()
@@ -452,6 +473,9 @@ export class TourEditor extends LitElement {
     const cues = [...this.draft.cues]
     cues[this.activeCue] = next
     this.updateDraft({ cues }, place)
+  }
+  focusIntro() {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('tour-intro')?.focus({ preventScroll: true }))
   }
   focusFollow() {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('follow-action')?.focus({ preventScroll: true }))
@@ -763,7 +787,10 @@ export class TourEditor extends LitElement {
             @change=${() => this.updateDraft({ openMacros: !draft.openMacros })}/>Open Macros on play
         </label>
       </div>
-      <follow-action .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
+      <div class="ends">
+        <tour-intro .tour=${draft} @intro-change=${this.introduce} @intro-typed=${() => this.finish()}></tour-intro>
+        <follow-action class=${draft.after ? 'long' : ''} .tour=${draft} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}></follow-action>
+      </div>
       ${cache(this.json === null ? html`
         <tour-sequence .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
           .preview=${this.preview} .playing=${this.playing && !this.paused}

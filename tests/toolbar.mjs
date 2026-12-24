@@ -209,9 +209,13 @@ const appsButton = bench(async (fixture, page) => {
   await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
 })
 
-const names = bench(async (fixture, page) => {
-  await (await import('./legend-device.mjs')).checkNameRoom(fixture, page)
+const titleRoom = bench(async (fixture, page) => {
+  await (await import('./title-device.mjs')).checkTitleRoom(fixture, page)
 })
+
+const showNow = async (browser) => {
+  await (await import('./title-device.mjs')).checkShowNow(browser, result.outputFiles[0].text)
+}
 
 const pullouts = bench(async (fixture, page) => {
   // The campfire is lit in the window of a phone.
@@ -225,7 +229,7 @@ await runParts({
   // This one listens to sound as it plays.
   alone: sharing.sound,
   sideBySide: {
-    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, names }),
+    ...(!toolsOnly && { ...appWindows, desktop, appMenu, appsButton, titleRoom, showNow }),
     launch, ...sharing.others, header, pullouts, previews,
   },
 })

@@ -18,24 +18,22 @@ function glow(paper: Paper, bits: Bitmap, x: number, y: number) {
 /** The white letters that a camcorder writes on its tape. */
 export const holidayTape: TitleStyle = {
   name: 'Holiday Tape', note: 'The white letters a camcorder writes on its tape', home: 'Bottom left', enter: 1.5, leave: 0.35, exit: 'fade',
-  compose({ scene, tour }, { frame, place, scale }, ruler) {
+  compose(title, { frame, place, scale }, ruler) {
     const area = safeArea(frame), u = unitOf(frame) * scale
     const dots = (text: string) => drawn(text, write, ruler).width * 100 * wide + pen.stroke
     // Whole pixels only: the biggest dot with which everything fits.
     const most = Math.max(1, Math.round(0.46 * u))
     const set = (dot: number) => {
       const across = Math.floor(area.width / dot) - 2 * margin
-      const name = fitName(capitals(scene), dots, { width: across, height: 1e4, size: 1, leading: 1, lines: 5 })
-      const under = tour ? fitName(capitals(tour), dots, { width: across, height: 1e4, size: 1, leading: 1, lines: 3 }) : undefined
-      const rows = [...name.rows, ...(under?.rows ?? [])].map(({ text }) => text)
-      return { name, rows, dot, width: Math.ceil(Math.max(...rows.map(dots), 62)) + 2 * margin, height: (rows.length + 1) * row + 5 + 2 * margin,
-        fits: name.size === 1 && (under?.size ?? 1) === 1 }
+      const name = fitName(capitals(title), dots, { width: across, height: 1e4, size: 1, leading: 1, lines: 5 })
+      const rows = name.rows.map(({ text }) => text)
+      return { rows, dot, width: Math.ceil(Math.max(...rows.map(dots), 62)) + 2 * margin, height: (rows.length + 1) * row + 5 + 2 * margin, fits: name.size === 1 }
     }
     let page = set(most)
     while (page.dot > 1 && (!page.fits || page.height * page.dot > area.height * 0.92)) page = set(page.dot - 1)
     // A very small picture has no room for whole pixels. Then the dots shrink.
     const small = Math.min(1, area.width / (page.width * page.dot), area.height / (page.height * page.dot))
-    const dot = page.dot * small, { name, rows } = page
+    const dot = page.dot * small, { rows } = page
     const free = stand(area, place, page.width * dot, page.height * dot)
     const box: Box = small < 1 ? free : { ...free, x: Math.round(free.x), y: Math.round(free.y) }
     const right = place.endsWith('right'), middle = !right && !place.endsWith('left')
@@ -81,7 +79,7 @@ export const holidayTape: TitleStyle = {
     const total = once(() => letters().reduce((sum, { width }) => sum + width, 0) + 1)
     const all = once(() => tape(Infinity))
     return {
-      box, lines: name.rows.map(({ text }) => text), size: pen.capital * dot,
+      box, lines: rows, size: pen.capital * dot,
       paint(paper, now) {
         const typed = step(now, 0.3, 1), picture = typed < 1 ? tape(Math.floor(typed * total() / 7) * 7) : all()
         const w = page.width * dot, h = page.height * dot
