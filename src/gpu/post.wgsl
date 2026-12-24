@@ -594,7 +594,9 @@ fn sampleObjective(film:vec2f)->vec3f{
   var ao=0.;
   if(g.post.y>0.){
     let z=sampleZ(uv);
-    for(var i=0;i<8;i++){
+    // The sky keeps the farthest depth and takes no shadow. From forty meters on
+    // its depth is so close to a tree's that it was darkened all around the tree.
+    for(var i=0;i<8&&z<1.;i++){
       let a=f32(i)*2.4;
       let dz=z-sampleZ(uv+vec2f(cos(a),sin(a))*0.002*(f32(i)+1.));
       ao+=smoothstep(0.000007,0.0002,dz)*(1.-smoothstep(0.0003,0.0014,dz));
