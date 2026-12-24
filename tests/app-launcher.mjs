@@ -419,6 +419,9 @@ async function checkPreviewPane(root, page, names) {
   await dialog.waitFor({ state: 'hidden' })
   assert.deepEqual(await root.evaluate((el) => el.openedFromPicture), ['speed'])
   await trigger.click()
+  // The next visit starts where this one ended.
+  assert.equal(await active(), 'app-speed')
+  assert.equal(await dialog.locator('.folder[aria-expanded="true"]').getAttribute('aria-label'), 'Camera & tours')
   await (await show('agate')).hover()
   await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
   await search.fill('')

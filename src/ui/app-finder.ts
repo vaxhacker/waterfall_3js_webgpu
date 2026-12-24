@@ -68,12 +68,11 @@ export class AppFinder extends LitElement {
     this.at = ''
     this.query = ''
     this.stars = loadStars(storageKey, savedApps)
-    this.folder = appFolders[0]
-    this.inner = appFolders[0]!.parts[0]
   }
   override connectedCallback() {
     super.connectedCallback()
-    this.at = lookKey(this.look)
+    // Open where the last visit ended.
+    this.locate()
   }
   override disconnectedCallback() {
     clearTimeout(this.delay)
@@ -92,11 +91,23 @@ export class AppFinder extends LitElement {
         : sceneActivity(id, before) !== sceneActivity(id, this.settings)
     }))
   }
+  protected override firstUpdated() {
+    this.reveal()
+  }
   private get input() {
     return this.renderRoot.querySelector('input')!
   }
   override focus(options?: FocusOptions) {
     this.input.focus(options)
+  }
+  /** Unfold the way to what the preview shows, and mark it. */
+  private locate() {
+    const { look } = this
+    if (!look) return
+    const { folder, part } = 'app' in look ? appPlace(look.app) : look
+    this.folder = folder
+    this.inner = part ?? folder.parts[0]
+    this.at = lookKey(look)
   }
   /** Every row on show, from top to bottom. */
   private rows(): Row[] {
@@ -145,10 +156,9 @@ export class AppFinder extends LitElement {
     else if (query.trim()) this.point(undefined)
     else {
       // Leave the app that was found in sight, in the folder where it lives.
-      const { look } = this
-      if (!look) return this.point(this.rows()[0])
-      if ('app' in look) ({ folder: this.folder, part: this.inner } = appPlace(look.app))
-      this.at = lookKey(look)
+      clearTimeout(this.delay)
+      if (this.look) this.locate()
+      else this.point(this.rows()[0])
     }
     void this.updateComplete.then(() => query ? this.renderRoot.querySelector('.tree')?.scrollTo(0, 0) : this.reveal())
   }
