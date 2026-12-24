@@ -362,13 +362,9 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .brand img { width: 34px; }
   .top { gap: 5px; }
   .chooser, .utilities { padding-inline: 4px; }
-  .chooser .square { width: 30px; }
-  .random-options { width: 15px; }
 }
-/* The help sheet has the die as well, with an arrow for a finger. */
-.mobile-options .random-options { width: 34px; }
 @media (max-width: 605px) {
-  .chooser > :is(.square, .random-buttons) { display: none; }
+  .chooser > .square { display: none; }
   .top { gap: 3px; }
 }
 @media (max-width: 455px) {
@@ -383,9 +379,6 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .scene.cues b, .scene svg:last-child { display:none; }
 }
 
-@media (min-width: 811px) and (max-width: 957px) {
-  .chooser .square { width: 25px; }
-}
 @media (min-width: 811px) and (max-width: 920px) {
   .utilities .copy-image { display:none; }
   .utilities button { width: 26px; }

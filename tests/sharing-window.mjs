@@ -439,7 +439,7 @@ async function checkWayBack(browser, script) {
   Object.assign(work, {
     'looping tour': el => {
       el.playTour(window.catalog.tours[1])
-      el.endTour({ detail: 'Stop' })
+      el.loopTour()
     },
     'saved tour': el => {
       const { parseTour, saveTour, tours } = window.catalog
@@ -774,9 +774,9 @@ const steps = (names) => {
         await run(6)
         await free()
       }, 100)
-      await listen('a tour that waited', async () => {
+      for (const surprise of [false, true]) await listen(surprise ? 'a surprise' : 'a tour that waited', async () => {
         await paste(tour('First'))
-        await app.evaluate((el, next) => el.playNext(next), tour('Next'))
+        await app.evaluate((el, [next, surprise]) => el.playNext(next, surprise), [tour('Next'), surprise])
         const there = () => app.evaluate(el => el.tour.tour.name === 'Next' && !el.tour.entering)
         let leaving = 0
         for (let i = 0; i < 24 && !await there(); i++) {
@@ -784,7 +784,7 @@ const steps = (names) => {
           await run(0.5)
         }
         assert.ok(await there())
-        if (leaving > 10.1) louder.push(`a tour that waited, on the way in: played at ${leaving.toFixed(1)}`)
+        if (leaving > 10.1) louder.push(`${surprise ? 'a surprise' : 'a tour that waited'}, on the way in: played at ${leaving.toFixed(1)}`)
         await run(0.8)
         await free()
       }, 100)

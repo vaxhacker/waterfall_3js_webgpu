@@ -17,8 +17,8 @@ export function joinTours(from: Settings, to: Settings, calm: boolean, before?: 
 
 /** A built-in tour picked at random. Nobody sees its name first, so nothing
  * could warn of flashes: tours with any stay out. */
-export function randomTour(except: readonly string[], random = Math.random): Tour {
+export function surpriseTour(except: readonly string[], random = Math.random): Tour {
   const choices = tours.filter(({ name }) => !except.includes(name))
   const tour = choices[Math.floor(random() * choices.length)]!
-  return tourFlashes(tour) ? randomTour([...except, tour.name], random) : tour
+  return tourFlashes(tour) ? surpriseTour([...except, tour.name], random) : tour
 }

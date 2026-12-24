@@ -26,21 +26,11 @@ export interface Cue extends SlideOptions {
 export interface Tour {
   name: string
   loop: boolean
-  /** Goes on at random after the last scene. `loop` is off then, so a version
-   * from before this opens the tour and stops at its end. */
-  random?: boolean
   cues: Cue[]
   openMacros?: boolean
   /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
   shared?: boolean
 }
-/** What a tour does after its last scene. */
-export const endings = ['Stop', 'Loop', 'Random'] as const
-export type Ending = (typeof endings)[number]
-export const tourEnding = ({ loop, random }: Pick<Tour, 'loop' | 'random'>): Ending =>
-  random ? 'Random' : loop ? 'Loop' : 'Stop'
-export const withEnding = ({ random, ...tour }: Tour, ending: Ending): Tour =>
-  ({ ...tour, loop: ending === 'Loop', ...(ending === 'Random' ? { random: true } : {}) })
 /** A tour as it is saved or sent. */
 export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
@@ -724,7 +714,6 @@ function validateTour(data: unknown, compact = false): Tour {
     !data.name.trim() ||
     !('loop' in data) ||
     typeof data.loop !== 'boolean' ||
-    ('random' in data && typeof data.random !== 'boolean') ||
     ('openMacros' in data && typeof data.openMacros !== 'boolean') ||
     !('cues' in data) ||
     !Array.isArray(data.cues) ||
@@ -762,19 +751,13 @@ function validateTour(data: unknown, compact = false): Tour {
     }
     return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch), false) : stop
   })
-  return {
-    name: data.name.trim(),
-    loop: data.loop,
-    ...('random' in data && data.random ? { loop: false, random: true } : {}),
-    cues,
-    ...('openMacros' in data && data.openMacros ? { openMacros: true } : {}),
-  }
+  return { name: data.name.trim(), loop: data.loop, cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
 // Compare the normalized player form. The authoring objects and a
 // round-tripped copy can have different property insertion order.
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
-  if (a.name !== b.name || tourEnding(a) !== tourEnding(b) || a.cues.length !== b.cues.length) return false
+  if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
   if (!!a.openMacros !== !!b.openMacros) return false
   // One stop at a time and compact, so that a long tour never writes out all
@@ -920,6 +903,8 @@ export function cueSettings(c: Cue, display: Settings): Settings {
 export interface NextTour {
   readonly tour: Tour
   readonly exit: SlideOptions
+  /** Named only when it starts. */
+  readonly surprise?: boolean
   /** Called when it takes over. */
   readonly begin?: () => void
 }
@@ -954,8 +939,8 @@ export class TourPlayer {
   ) {
     this.waiting = !!this.current.wait
   }
-  setEnding(ending: Ending) {
-    if (ending !== tourEnding(this.tour)) this.tour = withEnding(this.tour, ending)
+  setLoop(loop: boolean) {
+    if (loop !== this.tour.loop) this.tour = { ...this.tour, loop }
   }
   get position() {
     return Math.max(0, this.index)

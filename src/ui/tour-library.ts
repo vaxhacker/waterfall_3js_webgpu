@@ -1,6 +1,6 @@
 import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { sameTour, type Ending, type Tour } from '../sim/tours'
+import { sameTour, type Tour } from '../sim/tours'
 import { foundation } from './foundation'
 import { emit } from './fields'
 import { action } from './shared'
@@ -46,15 +46,22 @@ export class TourLibrary extends LitElement {
     if (detail !== this.source) this.selected = this.source = detail
     emit(this, 'cue-tour', this.selected)
   }
-  private get showing() {
-    return !!this.activeTour && sameTour(this.activeTour, this.selected)
-  }
-  private end = (tour: Tour, ending: Ending) => {
-    const { showing } = this
-    this.selected = tour
-    if (showing) emit(this, 'tour-ending', ending)
+  private toggleLoop = () => {
+    const live = this.activeTour && sameTour(this.activeTour, this.selected)
+    this.selected = { ...this.selected, loop: !this.selected.loop }
+    if (live) emit(this, 'tour-loop', this.selected.loop)
   }
   private close = () => emit(this, 'dismiss', null)
+  private next() {
+    return html`<div class="actions">
+      <button ?disabled=${!!this.activeTour && sameTour(this.activeTour, this.selected)}
+        aria-description="The tour on screen finishes its last scene first, even if it loops. Replaces a tour that already waits."
+        @click=${() => emit(this, 'play-next', structuredClone(this.selected))}>${icon('right', 16)}Play after this one</button>
+      <button aria-description="A random tour comes next, and after it another, until you cancel or choose one."
+        @click=${() => emit(this, 'surprise-next', null)}>${icon('shuffle', 16)}Surprise me</button>
+    </div>`
+  }
+
   protected override render() {
     return html`<div class="backdrop" @click=${this.close}></div>
       <section class="glass" role="dialog" aria-label="Tours">
@@ -65,10 +72,8 @@ export class TourLibrary extends LitElement {
         </header>
         <tour-picker .renderer=${this.renderer} .source=${this.source}
           .saved=${this.saved} .draft=${this.selected} @select-tour=${this.select}>
-          ${tourActions(this.selected, this.end, mode => emit(this, mode, structuredClone(this.selected)))}
-          ${this.live ? html`<div class="actions"><button ?disabled=${this.showing}
-            aria-description="The tour on screen finishes its last scene first, even if it loops. Replaces a tour that already waits."
-            @click=${() => emit(this, 'play-next', structuredClone(this.selected))}>${icon('right', 16)}Play after this one</button></div>` : nothing}
+          ${tourActions(this.selected, this.toggleLoop, mode => emit(this, mode, structuredClone(this.selected)))}
+          ${this.live ? this.next() : nothing}
           <button class="edit" aria-label="Edit tour" aria-description="Open a copy in the Tour Editor. Keep the current scene and playback."
             @click=${() => emit(this, 'edit-tour', this.selected)}>
             ${icon('sliders', 16)}Edit tour ${icon('right', 16)}

@@ -82,17 +82,21 @@
     display: none;
   }
 }
-.tour-actions tour-ending {
-  --ending-name: none;
-  --ending-pad: 0;
-  --ending-hover: #ffffff59;
-  color: inherit;
+.tour-actions .loop {
   width: 30px;
   border-left: 1px solid #06241f42;
   border-radius: 0;
 }
+.tour-actions .loop span {
+  display: none;
+}
+.tour-actions .loop[aria-pressed='true'] {
+  background: #fff5;
+  color: var(--desk-inverse, #06241f);
+  box-shadow: inset 0 -3px 0 currentColor;
+}
 @media (max-width: 410px) {
-  .tour-actions :is(tour-ending, .auto, .stop) {
+  .tour-actions :is(.loop, .auto, .stop) {
     width: 25px;
   }
   .scene.cues {

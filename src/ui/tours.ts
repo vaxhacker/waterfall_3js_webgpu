@@ -10,7 +10,6 @@ import { timecode, type SelectCue, type MoveCue } from './tour-sequence'
 import { limit, hundredths, liveOffset, splitJoin, tourTiming, type TourTiming } from '../sim/tour-timing'
 import actions from './styles/tour-actions.css'
 import './cue-rhythm'
-import './tour-ending'
 import './shot-controls'
 import type { ShotMove } from '../sim/shot'
 import type { TourPosition } from '../sim/tour-scrub'
@@ -28,15 +27,13 @@ import {
   plainTour,
   readTourEntry,
   sameTour,
-  tourEnding,
   tourEntry,
   tourShelf,
   addTours,
   saveTour,
   tours,
-  withEnding,
   type Cue,
-  type Ending,
+  type NextTour,
   type Tour,
   type TourPlayer,
 } from '../sim/tours'
@@ -80,12 +77,25 @@ export function tourHold(player: TourPlayer, toggle: () => void) {
   </button>`
 }
 
-/** One line below the toolbar: what waits to come on, and a way to call it off.
+export function tourLoop(loop: boolean, toggle: () => void) {
+  return html`<button
+    class="loop icon"
+    type="button"
+    aria-label="Loop tour"
+    aria-pressed=${loop}
+    data-tip=${loop ? 'Repeat from the first scene. Turn off to stop after the final scene.' : 'Stop after the final scene. Turn on to repeat.'}
+    @click=${toggle}
+  >
+    ${icon('repeat', 16)}<span>Loop</span>
+  </button>`
+}
+
+/** One line below the toolbar: the tour that waits, and a way to call it off.
  * The presenting view has no dock, so its hints show here too. */
-export function comingNext(name: string | undefined, label: string, cancel: () => void, hint = '') {
+export function tourNext(next: NextTour | undefined, cancel: () => void, hint: string) {
   return html`<div class="next-tour">
-    <span role="status">${hint || (name ? `Next: ${name}` : nothing)}</span>
-    ${name ? action('close', label, cancel, 13) : nothing}
+    <span role="status">${hint || (next ? `Next: ${next.surprise ? 'Surprise' : next.tour.name}` : nothing)}</span>
+    ${next ? action('close', 'Cancel next tour', cancel, 13) : nothing}
   </div>`
 }
 
@@ -102,9 +112,9 @@ export function savedTours(): Tour[] {
     return []
   }
 }
-/** The same tour as Tours lists it, however it ends. */
+/** The same tour as Tours lists it, whichever way its loop switch stands. */
 export const findTour = (tour: Tour, saved: readonly Tour[] = savedTours()) =>
-  [...tours, ...saved].find(known => sameTour(withEnding(known, tourEnding(tour)), tour))
+  [...tours, ...saved].find(known => sameTour({ ...known, loop: tour.loop }, tour))
 /** Add shared tours to the saved ones. Returns how many were new. */
 export function keepTours(incoming: readonly Tour[]) {
   const { added, text } = addTours(localStorage.getItem(storageKey), incoming)
@@ -121,7 +131,7 @@ function newName() {
 type Run = 'play-tour' | 'present-tour'
 export type PlayTourAt = TourPosition & { paused?: boolean }
 type Transport = 'pause' | 'resume'
-export function tourActions(tour: Tour, end: (tour: Tour, ending: Ending) => void, run: (action: Run) => void, transport?: Transport) {
+export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => void, transport?: Transport) {
   const pause = transport === 'pause'
   const label = pause ? 'Pause tour' : transport === 'resume' ? 'Resume tour' : 'Play tour'
   return html`<div class="actions">
@@ -132,8 +142,7 @@ export function tourActions(tour: Tour, end: (tour: Tour, ending: Ending) => voi
     <button @click=${() => run('present-tour')} aria-description="Advance scenes yourself with the arrow keys. Esc leaves presentation view.">
       ${icon('slideshow', 17)}Present
     </button>
-    <tour-ending .value=${tourEnding(tour)}
-      @change=${({ detail }: CustomEvent<Ending>) => end(withEnding(tour, detail), detail)}></tour-ending>
+    ${tourLoop(tour.loop, loop)}
     <library-link .item=${tour}></library-link>
   </div>`
 }
@@ -375,11 +384,8 @@ export class TourEditor extends LitElement {
     return shared ? { ...tour, shared } : tour
   }
   private updateDraft(patch: Partial<Tour>, place?: SelectCue) {
-    this.rewrite({ ...this.draft, ...patch }, place)
-  }
-  private readonly rewrite = (tour: Tour, place?: SelectCue) => {
     const before = this.state()
-    this.write(tour)
+    this.write({ ...this.draft, ...patch })
     if (place) this.select(place)
     if (!this.gesture) this.remember(before)
   }
@@ -736,7 +742,7 @@ export class TourEditor extends LitElement {
           <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
           <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>
         </div>
-        ${tourActions(draft, (tour) => this.rewrite(tour), this.run, this.transport)}
+        ${tourActions(draft, () => this.updateDraft({loop: !draft.loop}), this.run, this.transport)}
       </header>
       <div class="meta">
         <div class="tour-status" role="status">${this.message ||

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { contrast } from './desktop-ink.mjs'
 
-// The line below the toolbar and what fills it: a tour chosen in Tours, or the
-// end of a tour set to Random. On a touch screen.
+// The line below the toolbar and its two buttons in Tours, on a touch screen.
 // Without a GPU the tour stands still, so every state holds.
 export async function checkNextTour(browser, script) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
@@ -33,7 +32,7 @@ export async function checkNextTour(browser, script) {
 
     // Without a tour there is nothing to come after.
     await button('Choose a tour').click()
-    assert.equal(await button('Play after this one').count(), 0)
+    assert.equal(await button('Play after this one').count() + await button('Surprise me').count(), 0)
     await button('Close tours').click()
     await app.evaluate((shell) => shell.setTour('tour'))
     await button('Choose a tour').click()
@@ -43,8 +42,7 @@ export async function checkNextTour(browser, script) {
     const faint = []
     for (const theme of ['Lagoon', 'DOS ASCII', 'Windows 95', 'Windows 11', 'Amiga Workbench', 'NeXTSTEP']) {
       await app.evaluate((shell, theme) => shell.setTheme(theme), theme)
-      const targets = [...['Present', 'Play after this one'].map((name) => [name, button(name)]),
-        ['Loop', app.locator('tour-library tour-ending')]]
+      const targets = ['Present', 'Play after this one', 'Surprise me'].map((name) => [name, button(name)])
       for (const [name, count, ratio] of await contrast(page, targets))
         if (count < 10 || ratio < 4.5) faint.push(`${theme}: ${name} ${ratio}`)
     }
@@ -94,29 +92,9 @@ export async function checkNextTour(browser, script) {
     await says('')
     assert.equal(await button('Cancel next tour').count(), 0)
     await back()
-
-    // Random names what comes next at once. Its cross leaves the tour at Stop.
-    const ending = app.locator('.tour-actions').getByRole('combobox', { name: 'When the tour ends' })
-    const following = async () => {
-      await ending.selectOption('Random')
-      const name = await app.evaluate((shell) => {
-        shell.advanceTour(0)
-        return shell.tour.follow.tour.name
-      })
-      await says(`Next: ${name}`)
-      return name
-    }
-    await following()
-    await button('Stop random mode').click()
-    assert.equal(await app.locator('.next-tour button').count(), 0)
-    assert.equal(await ending.inputValue(), 'Stop')
-    await ending.selectOption('Loop')
-    assert.ok(await app.evaluate((shell) => shell.tour.tour.loop && !shell.random))
-    // Tours shows the same choice, and changes it for the tour on screen.
     await button('Choose a tour').click()
-    await app.locator('tour-library').getByRole('combobox', { name: 'When the tour ends' }).selectOption('Stop')
-    assert.equal(await ending.inputValue(), 'Stop')
-    await button('Close tours').click()
+    await button('Surprise me').click()
+    await says('Next: Surprise')
 
     // An open editor lets go of a tour that ends, although its player goes on.
     await app.evaluate(async (shell) => {
@@ -137,14 +115,14 @@ export async function checkNextTour(browser, script) {
     await editor.getByRole('button', { name: 'Play tour', exact: true }).waitFor()
 
     // Presenting, the line also names the tour that starts.
-    await app.evaluate((shell) => {
-      shell.randomChoices = { kind: 'Tours', hold: 60 }
-      return shell.setTour('manual')
-    })
-    const name = await following()
+    await app.evaluate((shell) => shell.setTour('manual'))
+    await button('Choose a tour').click()
+    await button('Surprise me').click()
+    await says('Next: Surprise')
+    const name = await app.evaluate((shell) => shell.tour.follow.tour.name)
     await pass()
     await says(name)
-    assert.notEqual(await app.evaluate((shell) => shell.tour.follow.tour.name), name)
+    await says('Next: Surprise')
 
     // A tour of macros leaves them still when it stops, also halfway through
     // the fade into its first scene. Reduced motion fades into every tour.

@@ -56,7 +56,6 @@ const { outputFiles } = await build({
       'sim/terrain',
       'sim/tours',
       'sim/next-tour',
-      'sim/random-mode',
       'sim/flashes',
       'sim/macro-sessions',
       'sim/macro-dials',

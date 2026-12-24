@@ -165,26 +165,6 @@ a.brand:is(:hover, :focus-visible),
   color: var(--aqua);
   background: color-mix(in srgb, var(--aqua) 9%, transparent);
 }
-.random-buttons {
-  display: flex;
-  flex: none;
-}
-.random-options {
-  width: 17px;
-  height: 34px;
-  color: var(--silver-ink, #aac5c5);
-}
-@media (min-width: 1376px) {
-  .random-buttons { margin-inline-end: 4px; }
-}
-/* Random mode is running. */
-.random-buttons[data-on] > button {
-  color: var(--ui-on-accent);
-  background: var(--aqua);
-}
-.random-buttons[data-on] > button:hover { background: color-mix(in srgb, var(--aqua) 80%, white); }
-.random-buttons[data-on] > .random { border-radius: var(--ui-radius) 0 0 var(--ui-radius); }
-.random-buttons[data-on] > .random-options { border-radius: 0 var(--ui-radius) var(--ui-radius) 0; }
 .scene svg:first-child {
   color: var(--aqua);
 }

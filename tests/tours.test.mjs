@@ -461,7 +461,7 @@ test('malformed settings are preserved on the shelf even when the payload is fal
   }
 })
 
-test('another ending for a tour preserves the dwell clock and never edits the library or cuts off a return', () => {
+test('tour loop toggles preserve the dwell clock and never edit the library or cut off a return', () => {
   assert.ok(tours.every((t) => t.loop))
   const library = tours[0]
   const copy = structuredClone(library)
@@ -469,16 +469,16 @@ test('another ending for a tour preserves the dwell clock and never edits the li
   player.seek(library.cues.length - 1)
   player.tick(0.6)
   const remaining = player.holdRemaining
-  player.setEnding('Stop')
+  player.setLoop(false)
   assert.equal(player.holdRemaining, remaining)
   assert.equal(player.next, undefined)
   assert.equal(player.remaining, remaining)
   assert.equal(parseTour(JSON.stringify(player.tour)).loop, false)
-  player.setEnding('Loop')
+  player.setLoop(true)
   assert.equal(player.next, library.cues[0])
   player.depart()
   player.tick(0.1)
-  player.setEnding('Stop')
+  player.setLoop(false)
   assert.equal(player.next, library.cues[0])
   player.advance()
   assert.equal(player.position, 0)
@@ -742,7 +742,7 @@ test('a bad ruler event never interrupts the current shot, and wrap belongs to l
   assert.ok(player.playAt(2,999))
   assert.equal(player.tick(0), 0)
   assert.equal(player.next, undefined)
-  player.setEnding('Loop')
+  player.setLoop(true)
   assert.ok(player.playAt(2,999))
   assert.equal(player.next, example.cues[0])
   assert.ok(Math.abs(player.tick(0) - transitionDuration(player.current)) < 1e-10)

@@ -1022,11 +1022,6 @@ export class Lab {
   // A tour can nominate its next landscape. Never let an adjacent but
   // unrelated catalog entry evict the next cue from the worker queue.
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
-  /** Get a scene that may come next ready in the background. */
-  prepareScene(settings: Settings) {
-    landscapes.prefetch(settings)
-    if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(settings))
-  }
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
   private waitedFrom = 0
@@ -1336,7 +1331,10 @@ export class Lab {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
-          if (next) this.prepareScene(next)
+          if (next) {
+            landscapes.prefetch(next)
+            if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
+          }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&

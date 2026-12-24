@@ -4,6 +4,21 @@
 }
 .controls {display:grid;gap:var(--popup-gap,14px)}
 button {font-size:var(--ui-label);min-height:34px}
+.segments {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  padding:3px;
+  gap:2px;
+  border:var(--ui-stroke);
+  border-radius:var(--ui-radius);
+  background:var(--well);
+}
+.segments button {border-radius:calc(var(--ui-radius) - 3px)}
+.segments button[aria-pressed=true] {
+  color:var(--ui-on-accent);
+  background:var(--active);
+  font-weight:650;
+}
 .dials {display:grid;gap:4px}
 .adjust {
   display:grid;

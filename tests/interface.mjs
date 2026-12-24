@@ -218,19 +218,6 @@ const panel = bench(async (page, browser) => {
   await quickFlow.press('ArrowUp')
   assert.ok(await inspector.evaluate((el) => el.settings.flow > window.model.defaults.flow))
   await inspector.evaluate((el) => (el.settings = { ...window.model.defaults, flow: 6.11, spray: 0.345 }))
-  // A night of random scenes must not fill the list with what is left of old rows.
-  assert.ok(await quickList.evaluate(async (list) => {
-    const { settings, scene } = list, { defaults } = window.model, sizes = []
-    for (let i = 0; i < 12; i++) {
-      list.settings = i % 2 ? { ...defaults, mist: 0.77, density: 1.23 } : settings
-      list.scene = `Scene ${i}`
-      await list.updateComplete
-      sizes.push(list.shadowRoot.childNodes.length)
-    }
-    Object.assign(list, { settings, scene })
-    await list.updateComplete
-    return Math.max(...sizes) <= Math.max(...sizes.slice(0, 2))
-  }))
   // The slider shares compiled CSS across instances, while each shadow root
   // still inherits its scene color. Nothing gets a border from the focus.
   const sliders = inspector.locator('flow-slider')
@@ -1786,13 +1773,12 @@ const equations = bench(async (page) => {
     if (width === 390) await page.screenshot({ path: '.cache/tours-mobile.png' })
   }
   await page.setViewportSize({ width: 1200, height: 800 })
-  const ending = slides.getByRole('combobox', { name: 'When the tour ends' })
-  assert.equal(await ending.inputValue(), 'Loop')
-  for (const choice of ['Stop', 'Random', 'Loop']) {
-    await ending.selectOption(choice)
-    assert.equal(await ending.inputValue(), choice)
-    assert.equal(await slides.locator('tour-ending span').innerText(), choice)
-  }
+  const loopButton = slides.getByRole('button', { name: 'Loop tour', exact: true })
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
+  await loopButton.click()
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'false')
+  await loopButton.click()
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'true')
   await edit.click()
   assert.equal(await page.locator('tour-library').count(), 0)
   assert.equal((await chooser('Scene 1').textContent()).trim(), 'The Belfry')
@@ -1879,7 +1865,7 @@ const equations = bench(async (page) => {
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
   await slides.getByRole('button', { name: 'Import tour' }).click()
   assert.equal(await chooser('Tour name').inputValue(), 'No loop')
-  assert.equal(await ending.inputValue(), 'Stop')
+  assert.equal(await loopButton.getAttribute('aria-pressed'), 'false')
   await page.setViewportSize({ width: 320, height: 568 })
   const overflow = await slides.evaluate((el) =>
     [...el.shadowRoot.querySelectorAll('.cue,.row')]
