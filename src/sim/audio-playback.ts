@@ -99,7 +99,7 @@ export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
  * lost in one blend is enough, which is three of the longest buffers. It is
  * tried again after five minutes, then after twenty, and so on. */
 export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
-  let before = 0, wall: number | undefined, clock = 0, behind = 0
+  let before: number | undefined, wall: number | undefined, clock = 0, behind = 0
   let until = -Infinity, rest = 300_000
   return (both: boolean, now = performance.now()) => {
     if (now < until) return true
@@ -107,17 +107,19 @@ export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
       wall = undefined
       return false
     }
-    const lost = playbackStats(ctx)?.underrunDuration ?? 0, time = ctx.currentTime
-    if (wall === undefined) {
+    const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
+    // Losses from before the blend, or while the page was away, don't count.
+    if (wall === undefined || now - wall > 5000) {
       before = lost
       behind = 0
     } else if (now - wall < 250) {
       // Where the browser doesn't count, its audio clock falls behind.
       behind += (now - wall) / 1000 - (time - clock)
     }
+    before ??= lost
     wall = now
     clock = time
-    if (lost - before < 0.2 && behind < 0.25) return false
+    if ((lost ?? 0) - (before ?? 0) < 0.2 && behind < 0.25) return false
     until = now + rest
     rest *= 4
     wall = undefined

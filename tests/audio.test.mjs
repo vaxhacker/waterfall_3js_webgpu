@@ -28,6 +28,7 @@ const { outputFiles } = await build({
       export { PulseClock } from './src/sim/pulse-clock'
       export { moveFader, SoundMixer } from './src/sim/sound-morph'
       export { createRainmaker } from './src/sim/rainmaker'
+      export { createSankyoku } from './src/sim/sankyoku'
       export * from './src/sim/audio-nodes'
       export * from './src/sim/analog'
       export * from './src/sim/analog-design'
@@ -1594,6 +1595,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
           const { checkGrainRender } = await import('./grain-render.mjs')
           await renderPlayback(page, source)
           await (await import('./brief-blend-render.mjs')).checkBriefBlend(page, source)
+          await (await import('./sankyoku-damp-render.mjs')).checkSankyokuDamping(page, source)
           await (await import('./tone-pools-render.mjs')).checkTonePools(page)
           await (await import('./bar-entry-render.mjs')).checkBarEntry(page, source)
           await checkGrainRender(page)

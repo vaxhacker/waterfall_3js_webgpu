@@ -441,7 +441,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (this.releaseAt > 0) {
       if (this.ctx.currentTime >= this.releaseAt) {
         this.release()
-      } else if (p) {
+      } else if (p && !(p.brief && p.late)) {
         this.view.refresh()
         return // Coalesce rapid skips until the quieter port is free.
       }
@@ -506,7 +506,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
    * first plays until the picture is half way, then the second, with a short
    * fade between them. A blend that has already begun keeps the louder one. */
   private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
-    const late = p.complete || p.progress > 0.5
+    // A fade through black can let go of the first scene before the middle.
+    const late = p.complete || p.entered || p.progress > 0.5
     if (p.opened || late !== p.late) {
       if (late) this.open(this.other)
       this.settle(late, p.opened ? 0.09 : 0.22)
@@ -520,8 +521,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const timing = retiring && mixTiming(stage?.settings ?? base, retiring.timing)
     if (timing) retiring.align(timing)
     this.fade.dive.update(stage ? stage.listener : listener)
-    // A fade through black has already let go of the first scene.
-    if (late || !p.entered) this.render(active, base, stage, distance, time, timing)
+    this.render(active, base, stage, distance, time, timing)
     this.begins()
     if (p.complete) this.passage = undefined
     this.view.refresh()

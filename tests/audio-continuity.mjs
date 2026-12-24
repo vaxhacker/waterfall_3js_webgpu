@@ -85,6 +85,17 @@ export function playbackTests({
       ctx.playbackStats.underrunDuration = 1 + lost
       return check(true, i * 20)
     }), [false, false, false, true])
+    // A tab that comes back in the middle of a blend, and a loss from before
+    // the browser had anything to count.
+    const away = watchBlends(ctx)
+    assert.equal(away(true, 0), false)
+    ctx.playbackStats.underrunDuration += 0.4
+    assert.equal(away(true, 60_000), false)
+    const early = watchBlends(ctx), stats = ctx.playbackStats
+    ctx.playbackStats = undefined
+    assert.equal(early(true, 0), false)
+    ctx.playbackStats = stats
+    assert.equal(early(true, 20), false)
   })
 
   test('output underruns come only from observed browser playback', () => {

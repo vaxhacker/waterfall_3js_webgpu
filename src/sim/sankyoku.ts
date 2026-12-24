@@ -1,5 +1,4 @@
 import type { AudioDesign } from './audio-design'
-import { hold } from './audio-nodes'
 import { players, partKey, type Player } from './sankyoku-design'
 import { modelRate, renderLayer, type Layer } from './sankyoku-kernel'
 import { flutePhrase } from './sankyoku-phrase'
@@ -15,6 +14,9 @@ type Strike = {
   position: number
   sources: AudioBufferSourceNode[]
   gate: GainNode
+  /** Damping has a gain of its own. It is booked ahead, and Firefox can't hold
+   * the decay in `gate` at a later time: the string swells until then. */
+  choke: GainNode
 }
 
 type Clock = { at: number; span: number; step: number; length: number }
@@ -75,10 +77,7 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
 
   function damp(hit: Strike, now: number) {
     if (hit.end <= now) return
-    if (now > hit.at) {
-      hold(hit.gate.gain, now)
-      hit.gate.gain.setTargetAtTime(0, now, 0.0026)
-    }
+    if (now > hit.at) hit.choke.gain.setTargetAtTime(0, now, 0.0026)
     hit.end = now
     for (const source of hit.sources) source.stop(now <= hit.at ? now : now + 0.021)
   }
@@ -124,14 +123,15 @@ export const createSankyoku: VoiceBuilder = ({ ctx, set, gain, pan, filter }, de
     const register = flute ? Math.min(1, (690 / hz) ** 0.85)
       : drum ? 1 : Math.sqrt(Math.min(1, hz / (koto ? 220 : 124)))
     const strength = velocity * balance[id] * register
-    const gate = gain(0)
+    const gate = gain(0), choke = gain(1)
+    gate.connect(choke)
     if (koto && velocity < 0.86) {
       // Roll off upper partials on soft strokes. Open the filter smoothly
       // as pen pressure approaches the normal keyboard attack.
       const cutoff = Math.min(ctx.sampleRate * 0.45, 315 + 495 / (0.86 - velocity))
-      gate.connect(filter('lowpass', Math.max(hz * 1.65, cutoff))).connect(channel.input)
-    } else gate.connect(channel.input)
-    const hit: Strike = { player: id, at, end, string, velocity, position, gate, sources: [] }
+      choke.connect(filter('lowpass', Math.max(hz * 1.65, cutoff))).connect(channel.input)
+    } else choke.connect(channel.input)
+    const hit: Strike = { player: id, at, end, string, velocity, position, gate, choke, sources: [] }
     strikes.add(hit)
     gate.gain.setValueAtTime(strength, at)
     if (!flute) {
