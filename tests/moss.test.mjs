@@ -349,7 +349,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
     // The passes as they are. Only which places have grown is made up: all of them.
     const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
-    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteSeat', 'mossFind']
+    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteStand', 'siteSeat', 'mossFind']
       .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
     const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
     const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}
@@ -422,7 +422,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
   }
 })
 
-test('what stands off the coat grows only where the coat does', { skip: !process.env.CASCADE_DAWN }, async () => {
+test('what stands off the coat grows only where the coat does, and goes where the stone goes', { skip: !process.env.CASCADE_DAWN }, async () => {
   const ctx = setup(), entries = {}
   for (const name of ['createRenderPipeline', 'createRenderPipelineAsync', 'createComputePipeline']) {
     const make = ctx.device[name]
@@ -447,6 +447,9 @@ test('what stands off the coat grows only where the coat does', { skip: !process
     return frame
   }
   const plain = await globalsOf({ mangroves: 1 })
+  const river = await globalsOf({ riverEnabled: true }), folded = await globalsOf({ pattern: 'Origami' })
+  assert.ok(globalSpan(river, 'channel')[0] > 0 && globalSpan(folded, 'pattern')[0] > 0)
+  const half = await globalsOf({ mangroves: 1 }, (data) => { globalSpan(data, 'season').set([.5, 0, 0]) })
   const { gpu, globals } = nativeGpu([])
   const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, globalThis[key]]))
   Object.assign(globalThis, globals)
@@ -527,12 +530,17 @@ test('what stands off the coat grows only where the coat does', { skip: !process
       assert.deepEqual(errors, [])
       return { count: roots.length, off: Math.max(0, ...roots.map((root) => Math.min(...drawn.map((face) => face.closestPointToPoint(root, near).distanceTo(root))))) }
     }
-    const onStone = ({ count, off }, name) => assert.ok(count > 20 && off < .02, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
+    const onStone = ({ count, off }, name, near = .02) => assert.ok(count > 20 && off < near, `${name}: ${count} strands, up to ${off.toFixed(3)} m off the stone`)
     const beside = [3, 2, 1], wood = 63 << 12, tree = 32, foot = [4.5, 0, 2]
     onStone(await hangs(plain, patch(0, 1, beside)), 'a bank')
     for (const [name, kind] of [['a carving', 6.05], ['a boat', 5.9375], ['its oars', 5.90625]]) assert.equal((await hangs(plain, patch(kind, 1, beside), { propGrowth: 1 })).count, 0, name)
     onStone(await hangs(plain, patch(tree, wood, beside, foot), { rooted: true }), 'a root')
     assert.equal((await hangs(plain, patch(3 * 64 + 1, wood, beside, foot), { rooted: true })).count, 0, 'the packed trunk of a palm')
+    // Stone that is drawn elsewhere than its corners say.
+    onStone(await hangs(half, patch(tree, wood, beside, foot), { rooted: true }), 'a root that grows')
+    // A crease cuts through triangles that stay flat.
+    onStone(await hangs(folded, patch(0, 1, beside)), 'folded stone', .06)
+    onStone(await hangs(river, patch(0, -1, [3.4, 6.6, -8])), 'the bank of a river')
   } finally {
     for (const [key, value] of Object.entries(saved)) value === undefined ? delete globalThis[key] : Object.assign(globalThis, { [key]: value })
     device.destroy()

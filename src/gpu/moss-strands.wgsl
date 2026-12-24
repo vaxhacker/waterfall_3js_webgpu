@@ -19,6 +19,11 @@ struct Site { at:vec3f, face:u32 } // place, and the packed normal of the stone,
 // The stone of a slide has a normal and a distance to the water that moves, so
 // its places name a corner of it.
 const onSlide=1u<<24u;
+// A bank that follows the river and the lip. Roots name their tree in the same bits.
+const riverside=1u<<25u;
+const treeAt=25u;
+const onRoot=1u<<31u;
+fn sliding(face:u32)->bool{return face<onRoot&&(face&onSlide)!=0u;}
 struct Item {
   root:vec4f, // foot, length
   face:vec4f, // normal of the stone, seed
@@ -38,7 +43,7 @@ struct Survey {
 @group(1) @binding(3) var<storage,read> stoneData:array<f32>;
 @group(1) @binding(4) var<storage,read> stoneIndex:array<u32>;
 @group(1) @binding(5) var<storage,read_write> sites:array<Site>;
-@group(1) @binding(6) var<storage,read_write> tally:array<atomic<u32>,8>; // places written down, and from 4 on those that there are
+@group(1) @binding(6) var<storage,read_write> tally:array<atomic<u32>,200>; // places written down, from 4 on those that there are, and from 8 on the foot of each tree
 @group(1) @binding(7) var<storage,read_write> lists:array<Item>;
 @group(1) @binding(8) var<storage,read_write> order:array<u32,16>;
 @group(1) @binding(9) var<storage,read_write> marks:array<u32>;
@@ -93,10 +98,14 @@ fn stonePiece(triangle:u32)->Piece{
     // Leaves, and trunks of palms, whose corners are not places.
     let part=u32(kind)>>6u;
     if(part==1u||part==3u){return Piece();}
+    let tree=u32(kind)&63u;
+    for(var i=0u;i<3u;i++){atomicStore(&tally[8u+3u*tree+i],bitcast<u32>(n[i]));}
+    what=onRoot|(tree<<treeAt);
     let code=u32(stoneData[first+7u]);
     n=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
   }else if(survey.sort==0u){
     if(!mossBears(kind)){return Piece();}
+    what=select(0u,riverside,stoneData[first+7u]<0.);
   }
   let sheet=cross(b-a,c-a);
   let area=.5*length(sheet);
@@ -120,15 +129,34 @@ fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
   let r=sqrt(hash(seed*389.+1.7));
   return piece.a*(1.-r)+piece.b*(r*(1.-turn))+piece.c*(r*turn);
 }
-fn placeOpen(p:vec3f)->bool{
+// Where the stone of a place is drawn now, as displace and treePoint have it,
+// and how much of the growth it carries there.
+struct Stand { p:vec3f, share:f32 }
+fn siteStand(site:Site)->Stand{
+  var p=site.at;
+  var share=1.;
+  if(site.face>=onRoot){
+    let tree=(site.face>>treeAt)&63u;
+    let at=8u+3u*tree;
+    let foot=bitcast<vec3f>(vec3u(atomicLoad(&tally[at]),atomicLoad(&tally[at+1u]),atomicLoad(&tally[at+2u])));
+    share=plantProgress(foot,13.71*f32(tree)+.7);
+    p=foot+(p-foot)*share;
+  }else if(!sliding(site.face)&&(site.face&riverside)!=0u){
+    p=riverBank(p);
+  }
+  return Stand(warp(p),share);
+}
+fn placeOpen(p:vec3f,face:u32)->bool{
   if(p.y<.02){return false;}
-  return survey.beside==0u||slideWets(p)<=0.;
+  if(survey.beside==0u){return true;}
+  if((face&riverside)!=0u){return slideWets(riverBank(p))<=0.;}
+  return slideWets(p)<=0.;
 }
 @compute @workgroup_size(64) fn mossMeasure(@builtin(global_invocation_id) id:vec3u){
   let piece=stonePiece(id.x);
   for(var what=0u;what<3u;what++){
     for(var i=0u;i<piece.count[what];i++){
-      if(placeOpen(piecePoint(piece,what,i))){atomicAdd(&tally[4u+what],1u);}
+      if(placeOpen(piecePoint(piece,what,i),piece.face)){atomicAdd(&tally[4u+what],1u);}
     }
   }
 }
@@ -138,7 +166,7 @@ fn placeOpen(p:vec3f)->bool{
     let share=.98*f32(siteRoom[what])/f32(max(1u,atomicLoad(&tally[4u+what])));
     for(var i=0u;i<piece.count[what];i++){
       let p=piecePoint(piece,what,i);
-      if(!placeOpen(p)||hash(placeSeed(p)*211.+3.)>share){continue;}
+      if(!placeOpen(p,piece.face)||hash(placeSeed(p)*211.+3.)>share){continue;}
       let slot=atomicAdd(&tally[what],1u);
       if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,piece.face);}
     }
@@ -157,12 +185,12 @@ fn strandPixel(p:vec3f)->f32{
 // something can hang. All that grows there is chosen without regard to the
 // water, so that nothing turns into something else when that moves.
 struct Seat { n:vec3f, bare:f32, moss:f32, tall:f32, room:f32 }
-fn siteSeat(site:Site)->Seat{
-  if(site.face<onSlide){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(site.at),1.,1.,1e3);}
+fn siteSeat(site:Site,p:vec3f)->Seat{
+  if(!sliding(site.face)){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(p),1.,1.,1e3);}
   let at=(site.face-onSlide)*8u;
   let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);
-  let away=slideAway(site.at,n,slideStone[at+7u]);
-  return Seat(n,mossShore(site.at),slideHigh(away),smoothstep(.15,.5,away),max(0.,away-.1));
+  let away=slideAway(p,n,slideStone[at+7u]);
+  return Seat(n,mossShore(p),slideHigh(away),smoothstep(.15,.5,away),max(0.,away-.1));
 }
 // One more than the list it belongs to, and 0 for nothing.
 struct Found { list:u32, item:Item }
@@ -171,21 +199,24 @@ fn mossFind(at:u32)->Found{
   if(at>=siteStart(CUPS)){what=CUPS;}else if(at>=siteStart(STALKS)){what=STALKS;}
   if(at-siteStart(what)>=min(siteRoom[what],atomicLoad(&tally[what]))){return Found();}
   let site=sites[at];
-  let p=site.at;
-  let seed=placeSeed(p);
+  let seed=placeSeed(site.at);
   let chance=hash(seed*71.+5.);
   // Low quality and the mirror show half of them.
   if(moss.detail.x<5.&&fract(seed*91.)>.5){return Found();}
+  let stand=siteStand(site);
+  let p=stand.p;
+  let share=stand.share;
+  if(share<=0.){return Found();}
   let pixel=strandPixel(p);
   if(pixel<=0.||p.y<poolStage()+.03){return Found();}
-  let seat=siteSeat(site);
+  let seat=siteSeat(site,p);
   let n=seat.n;
   let place=mossGround(p,n);
   let bare=seat.bare;
   if(bare<.05){return Found();}
-  let hold=mossHold(p,n,place.x*(1.-.5*moss.kind.w),.5,moss.grow.x*bare,3.)*bare;
+  let hold=mossHold(p,n,place.x*(1.-.5*moss.kind.w),.5,moss.grow.x*share*bare,3.)*bare;
   if(what==CUPS){
-    let crust=crustHold(p,n,place.y,moss.crust.x*bare);
+    let crust=crustHold(p,n,place.y,moss.crust.x*share*bare);
     if(u32(moss.kind.y)!=REDCUP&&(u32(moss.kind.y)!=MIXED||faceNoise(p,n,2.1,131.)<.62)){return Found();}
     let grown=smoothstep(.55*chance,.55*chance+.4,crust);
     let tall=(.011+.017*fract(seed*37.))*grown*(.6+.4*moss.crust.w)*seat.tall;
@@ -213,7 +244,7 @@ fn mossFind(at:u32)->Found{
   if(stays<=0.){return Found();}
   // Beards want dry bright air, moss the wet.
   let lichen=u32(moss.kind.y);
-  let crust=select(0.,crustHold(p,n,place.y+.12,moss.crust.x*bare),lichen==BEARD||(lichen==MIXED&&fract(seed*53.)<.45));
+  let crust=select(0.,crustHold(p,n,place.y+.12,moss.crust.x*share*bare),lichen==BEARD||(lichen==MIXED&&fract(seed*53.)<.45));
   let kind=mossChoice(p,n,place.x,.5).kind;
   let willing=select(.3,1.,kind==CURTAIN);
   let beard=crust>hold*step(chance,willing);
@@ -224,7 +255,7 @@ fn mossFind(at:u32)->Found{
   // It keeps clear of water at its full length, so that coming closer never
   // lets it reach the water and go.
   let full=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.06);
-  let clear=select(1.,smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05)),site.face<onSlide);
+  let clear=select(1.,smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05)),!sliding(site.face));
   let long=min(full,seat.room)*stays*clear;
   if(long<.015){return Found();}
   return Found(select(NEAR,FAR,pixel>farPixel)+1u,Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
