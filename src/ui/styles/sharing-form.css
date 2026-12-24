@@ -82,6 +82,7 @@ textarea {
   padding: 0 8px;
 }
 .choices tour-intro {
+  --intro-touch: var(--field);
   margin: 0 0 6px 35px;
 }
 .choice span {
