@@ -2474,8 +2474,13 @@ export class Renderer {
         pass.end()
         continue
       }
-      pass.setVertexBuffer(0, this.stone)
       const vp = i && batch && film ? film.reference.vp : camera.vp
+      if (redwoods) {
+        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
+        redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)), ['solid'])
+      }
+      pass.setVertexBuffer(0, this.stone)
       // The bed and ridge go down before the foreground. Prime their
       // occluders first, within the geometry budget (reviews/LOW-GPU.md).
       // The reflection does the same, by its own size.
@@ -2505,11 +2510,7 @@ export class Renderer {
         pass.setPipeline(variant(p.poppies))
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
       }
-      if (redwoods) {
-        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
-        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
-        redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)))
-      }
+      redwoods?.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)), ['cut'])
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
