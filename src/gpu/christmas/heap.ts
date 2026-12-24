@@ -79,15 +79,18 @@ export const giftUnit = (height: number) => Math.min(.55, .075 + .062 * height)
 /** How far the stand reaches from the trunk. No present goes there. */
 export const standReach = ({ height, trunk }: ChristmasTree) => 2.2 * trunk + .03 * height + .05
 
-/** Whether a train goes past a present: inside its circle, or outside where it hides none of a wide one. */
-function besides(gift: Gift, { radius, wide }: { radius: number; wide: number }, tree: number) {
-  const { middle, axes, half } = blockOf(gift), from = Math.hypot(middle[0], middle[2])
+/** The circle of a toy train, with its middle and the width of a car. */
+interface Ring { radius: number; x: number; z: number; wide: number }
+/** Whether a train goes past a present: inside its circle, or behind it, where it doesn't hide the train. */
+function besides(gift: Gift, { radius, x, z, wide }: Ring) {
+  const { middle, axes, half } = blockOf(gift), from = Math.hypot(middle[0] - x, middle[2] - z)
   let far = 0
   for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) {
     const corner = add(add(add(middle, axes[0], a * half[0]), axes[1], b * half[1]), axes[2], c * half[2])
-    far = Math.max(far, Math.hypot(corner[0], corner[2]))
+    far = Math.max(far, Math.hypot(corner[0] - x, corner[2] - z))
   }
-  return far < radius - .85 * wide || (from - Math.hypot(half[0], half[2]) - Math.abs(axes[1][0] * half[1]) > radius + .85 * wide && (radius < .75 * tree || middle[2] < -.3 * radius))
+  return far < radius - .85 * wide
+    || middle[2] < z - .25 * radius && from - Math.hypot(half[0], half[2]) - Math.abs(axes[1][0] * half[1]) > radius + .85 * wide
 }
 
 /** How far a present may hang over a hollow at one corner, and sink into moss or cloth. */
@@ -97,16 +100,16 @@ const steepest = .58
 
 /** Where presents can lie: the ground with the skirt on it, the least height
  * above the pool, how far the stand is in the way, and the track of the toy train. */
-export interface Room { floor: Field; air: number; stand: number; track?: { radius: number; wide: number } | undefined }
+export interface Room { floor: Field; air: number; stand: number; track?: Ring | undefined }
 /** So many presents of a tree in the order they were laid: the first ones stay
  * where they are when more come. What finds no safe place is left out. */
 export function layGifts(tree: ChristmasTree, { floor, air, stand: inner, track }: Room, most = plan.length): Gift[] {
   const { height, radius, skirt } = tree, roll = dice(tree.seed * .73 + .19), size = giftUnit(height), gifts: Gift[] = [], blocks: Block[] = []
-  const outer = track ? Math.max(track.radius, .8 * radius) : 1.3 * radius, reach = floor.reach - floor.step, step = .5 * height * .1 + .12
+  const outer = track ? track.radius : 1.3 * radius, reach = floor.reach - floor.step, step = .5 * height * .1 + .12
   /** Presents stay below the lowest boughs, except in front of them. */
   const fits = (gift: Gift) => {
     const out = Math.hypot(gift.at[0], gift.at[2]), room = skirt * 1.02 + Math.max(0, out / radius - .88) * 6 * skirt
-    return topOf(gift) < room && (!track || besides(gift, track, radius))
+    return topOf(gift) < room && (!track || besides(gift, track))
   }
   const post: Block = { middle: [0, .5, 0], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [inner * .8, 1, inner * .8] }
   const free = (gift: Gift, but?: number) => {
@@ -214,7 +217,7 @@ export function layGifts(tree: ChristmasTree, { floor, air, stand: inner, track 
     let best: Gift | undefined, least = Infinity
     for (let t = 0; t < 40; t++) {
       const spread = roll(), hand = (i + +(t > 24)) % 2 ? -1 : 1, azimuth = Math.PI / 2 + Math.PI * hand * spread * (front ? .56 : 1), out = Math.min(reach - .6 * Math.hypot(w, d), want * (.8 + .55 * roll() * roll() + (t > 24 ? .5 * roll() : 0)))
-      const x = out * Math.cos(azimuth), z = out * Math.sin(azimuth), gift = settle(base, x, z, azimuth - Math.PI / 2 + (roll() - .5) * 1.1)
+      const x = (track?.x ?? 0) + out * Math.cos(azimuth), z = (track?.z ?? 0) + out * Math.sin(azimuth), gift = settle(base, x, z, azimuth - Math.PI / 2 + (roll() - .5) * 1.1)
       if (!gift || !fits(gift)) continue
       let near = gifts.length ? Infinity : 0
       for (const other of gifts) near = Math.min(near, Math.hypot(other.at[0] - x, 1.5 * (other.at[1] - gift.at[1]), other.at[2] - z) - .45 * (Math.min(w, d) + Math.min(other.wide, other.deep)))
