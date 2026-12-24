@@ -634,3 +634,7 @@ small {
 @media (height < 380px) {
   :host(#timeline) { top: 8px; --window-height: calc(100dvh - 16px); }
 }
+/* A size that someone chose goes before the usual one of any window. */
+:host([sized]) section:has(#content:not([hidden])) {
+  height: min(var(--own-height), var(--window-height)) !important;
+}
