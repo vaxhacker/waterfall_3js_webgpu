@@ -111,6 +111,9 @@ input[type='radio'] {
   border: var(--ui-stroke);
   font-size: var(--ui-label);
 }
+.buttons:has(> :nth-child(4)) button {
+  flex-basis: 40%;
+}
 .buttons .primary {
   color: var(--ui-on-accent);
   background: var(--aqua);

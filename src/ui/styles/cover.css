@@ -289,8 +289,15 @@
 .embed .boot::after {
   display: none;
 }
+/* The still is a thumbnail. Blur hides its pixels. */
+.embed .boot {
+  overflow: hidden;
+}
 .embed .boot::before {
+  inset: -1vw;
+  height: auto;
   background: var(--still, none) center/cover;
+  filter: blur(.35vw);
 }
 @media (forced-colors: active) {
   .boot::before, .boot::after { display: none; }
