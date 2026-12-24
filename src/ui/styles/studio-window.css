@@ -214,11 +214,11 @@ small {
   --window-width: 1016px;
   --window-height: min(964px, 100dvh - 16px);
   top: 8px;
-  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1106px);
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1212px);
 }
 /* A low screen gives PELT its whole height and keeps the Apps button free
    beside it. With more room, or less width, the whole bar stays in view. */
-@media (width > 810px) and (height >= 980px), (810px < width < 1114px) and (height >= 710px) {
+@media (width > 810px) and (height >= 860px), (810px < width < 1220px) and (height >= 710px) {
   :host(#pelt) {
     --window-height: min(964px, 100dvh - 84px);
     top: 76px;
