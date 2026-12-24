@@ -288,7 +288,7 @@ export const things: Readonly<Record<string, Thing>> = {
 const thingNamed = (kind: string | undefined) => kind !== undefined && Object.hasOwn(things, kind) ? things[kind] : undefined
 
 const bare = (name: string) => name.normalize('NFD').toLowerCase().replace(/[^a-z\d]/g, '')
-const named = ({ all }: Thing, name: string) => all().find((one) => [one.name, one.also].some((own) => own && bare(own) === bare(name)))
+const named = ({ all }: Thing, name: string) => bare(name) ? all().find((one) => [one.name, one.also].some((own) => bare(own) === bare(name))) : undefined
 function find(kind: string, thing: Thing, who: Value) {
   const name = isName(who) ? who.text : typeof who === 'string' || typeof who === 'number' ? String(who) : ''
   if (!bare(name) || isKeyword(who)) throw Error(`Say which ${thing.noun} first: ${thing.example}`)
@@ -351,51 +351,64 @@ function change(thing: Thing, one: One, given: readonly Value[], bench: Bench): 
   return last
 }
 
+/** The call of a thing up to the caret. */
+interface Call {
+  readonly thing: Thing
+  /** Undefined while nothing says which one. */
+  readonly who: string | undefined
+  readonly one: One | undefined
+  readonly parts: ReadonlyMap<string, Part>
+  /** The keywords and values so far, without a list of all of them in front. */
+  readonly given: readonly string[]
+}
+function callOf([kind, who, ...rest]: readonly string[]): Call | undefined {
+  const thing = thingNamed(kind)
+  if (!thing) return
+  const one = who === undefined ? undefined : named(thing, who)
+  // For (lfo x …) the words are known, and only not what they are now.
+  return { thing, who, one, parts: (one ?? thing.all()[0])?.parts ?? new Map(), given: rest[0] === '()' ? rest.slice(1) : rest }
+}
+/** The part whose value comes next. */
+const partAt = ({ parts, given }: Call) => given.length % 2 ? parts.get(given.at(-1) ?? '') : undefined
 const candidate = (key: Field, scene: Settings): Candidate => ({ text: lispName(key), note: () => valueWords(key, scene[key]), words: settingLabel(key) })
 /** What can come next in the call of a thing, or in a list in it. Undefined
  * where any value can stand. */
 export function completeThing(place: Place, scene: Settings, space: string): Completion | undefined {
-  const [kind, who, ...given] = place.before
-  const thing = thingNamed(kind)
-  if (!thing) return completeList(place, scene, space)
+  const call = callOf(place.before)
+  if (!call) return completeList(place, scene, space)
+  const { thing, who, one, parts, given } = call, { text } = place
   if (who === undefined) {
-    if (place.text) return nothingNext
-    return completion(place, thing.all().map((one) => ({ text: one.name, note: () => one.about(scene), words: one.also })), place.marked ? '' : "'", space)
+    if (text) return nothingNext
+    return completion(place, thing.all().map((each) => ({ text: each.name, note: () => each.about(scene), words: each.also })), place.marked ? '' : "'", space)
   }
-  const one = named(thing, who)
-  if (!one) return
   if (given.length % 2) {
-    const { texts, words } = one.parts.get(given.at(-1) ?? '') ?? {}
-    if (texts) return completion(place, texts.map((text) => ({ text })), place.text ? '' : '"', place.text === 'closed' ? '' : '"')
-    return words && !place.text ? completion(place, words.map((text) => ({ text })), '', space) : undefined
+    const { texts, words } = partAt(call) ?? {}
+    if (texts) return completion(place, texts.map((each) => ({ text: each })), text ? '' : '"', text === 'closed' ? '' : '"')
+    return words && !text ? completion(place, words.map((each) => ({ text: each })), '', space) : undefined
   }
-  if (place.text || place.marked) return nothingNext
-  const parts: Candidate[] = [...one.parts].filter(([word]) => !given.includes(word)).map(([text, part]) => ({ text, note: () => part.now(scene) }))
-  if (given.some((word) => one.parts.get(word)?.glides) && !given.includes(':over')) parts.push({ text: ':over', note: () => 'then a time in seconds' })
-  return completion(place, parts, '', space)
+  if (text || place.marked) return nothingNext
+  const next = [...parts].filter(([word]) => !given.includes(word)).map(([word, part]): Candidate => ({ text: word, note: () => one ? part.now(scene) : '' }))
+  if (given.some((word) => parts.get(word)?.glides) && !given.includes(':over')) next.push({ text: ':over', note: () => 'then a time in seconds' })
+  return completion(place, next, '', space)
 }
 /** In a list such as '(flow mist) after :drives. */
 function completeList(place: Place, scene: Settings, space: string): Completion | undefined {
-  if (place.text) return
   for (const deep of [1, 2]) {
-    const around = place.outer.at(-deep), [kind, who, ...given] = around?.before ?? []
-    const thing = thingNamed(kind)
-    if (!thing || !around?.quoted) continue
-    const part = given.length % 2 ? named(thing, who ?? '')?.parts.get(given.at(-1) ?? '') : undefined
+    const around = place.outer.at(-deep), call = around?.quoted && callOf(around.before)
+    if (!call) continue
     // Deeper in, only the first word is a name.
-    const keys = deep > 1 && place.before.length ? [] : part?.inside?.(scene, deep) ?? []
+    const keys = place.text || (deep > 1 && place.before.length) ? [] : partAt(call)?.inside?.(scene, deep) ?? []
     return keys.length ? completion(place, keys.map((key) => candidate(key, scene)).filter(({ text }) => !place.before.includes(text)), '', space) : undefined
   }
 }
 /** What fits after a whole word in the call of a thing. */
-export function hintThing({ before: [kind, who, ...given], typed, text, marked }: Place, scene: Settings): string {
-  const thing = thingNamed(kind)
-  if (!thing || typed || text || marked) return ''
+export function hintThing({ before, typed, text, marked }: Place, scene: Settings): string {
+  const call = callOf(before)
+  if (!call || typed || text || marked) return ''
+  const { thing, who, one, parts, given } = call
   if (who === undefined) return some(thing.all().map(({ name }) => `'${name}`))
-  const one = named(thing, who)
-  if (!one || (given.length && !(given.length % 2))) return ''
-  if (!given.length) return some([...one.parts.keys()])
-  const word = given.at(-1) ?? '', part = one.parts.get(word)
-  if (word === ':over') return 'seconds, up to 600'
-  return part ? `${part.now(scene)} now, takes ${part.takes}` : ''
+  if (!given.length) return before.length > 2 ? '' : some([...parts.keys()])
+  if (given.length % 2 && given.at(-1) === ':over') return 'seconds, up to 600'
+  const part = partAt(call)
+  return part ? `${one ? `${part.now(scene)} now, ` : ''}takes ${part.takes}` : ''
 }

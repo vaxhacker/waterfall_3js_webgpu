@@ -224,8 +224,8 @@ test('a copy puts right what the other one had before', () => {
   assert.equal(oscillator(next, 'B'), oscillator(at, 'A'))
   assert.equal(oscillator(next, 'A'), oscillator(at, 'A'))
   assert.equal(oscillator(after("(lfo 'b (lfo 'a) :phase 180)", at), 'B'), oscillator({ ...at, phaseA: 180 }, 'A'))
-  // Only what became different is named.
-  assert.deepEqual(texts("(lfo 'b (lfo 'a))", at), ['LFO B moves flow (7%), mist', 'rate-b 3 Hz', 'shape-b Hold', 'envelope-b on'])
+  // Only what became different is named. The two begin with another depth, phase and division.
+  assert.deepEqual(texts("(lfo 'b (lfo 'a))", at), ['LFO B moves flow (7%), mist', 'rate-b 3 Hz', 'depth-b 12%', 'phase-b 0°', 'division-b 4', 'shape-b Hold', 'envelope-b on'])
   const glide = run("(lfo 'b (lfo 'a) :over 4)", at)
   assert.deepEqual([glide.glides.get('rateB'), glide.patch.shapeB], [{ to: 3, seconds: 4 }, 'Hold'])
 })
@@ -276,13 +276,14 @@ test('the prompt completes the names, words and choices of a thing', () => {
   }
   for (const [line, next] of [
     ['(lf|', '(lfo '], ["(track 'dro|", "(track 'drone "], ['(track dro|', "(track 'drone "], ["(lfo 'a :ra|", "(lfo 'a :ra"], ["(lfo 'a :rat|", "(lfo 'a :rate "], ["(lfo 'a :rat| 2)", "(lfo 'a :rate 2)"], ["lfo 'a :rat|", "lfo 'a :rate "],
-    ["(lfo 'a :shape |", "(lfo 'a :shape \"S"], ["(lfo 'a :shape sa|", "(lfo 'a :shape \"Saw\""], ["(lfo 'a :shape \"sa|\")", "(lfo 'a :shape \"Saw\")"],
+    ["(lfo 'a :shape |", "(lfo 'a :shape "], ["(lfo 'a :shape sa|", "(lfo 'a :shape \"Saw\""], ["(lfo 'a :shape \"sa|\")", "(lfo 'a :shape \"Saw\")"],
     ["(lfo 'a :rate 2 :ov|", "(lfo 'a :rate 2 :over "], ["(lfo 'a :drives '(fire-vis|", "(lfo 'a :drives '(fire-vis"], ["(lfo 'a :drives '(flow viscosi|", "(lfo 'a :drives '(flow viscosity "],
     ["(lfo 'a :drives '(flow) :amo|", "(lfo 'a :drives '(flow) :amounts "], ["(lfo 'a :rate (visc|", "(lfo 'a :rate (viscosity "],
   ]) assert.equal(at(line).tab, next, line)
   assert.deepEqual(at("(lfo '|").names, ['a', 'b', 'c', 'd'])
   assert.equal(at("(track '|").names.length, m.mixerBuses.length)
   assert.deepEqual(at("(track 'drone :mute |").names, ['t', 'nil'])
+  assert.ok(['Sine', 'Saw', 'Hold'].every((shape) => at("(lfo 'a :shape |").names.includes(shape)))
   assert.deepEqual(at("(lfo 'a |").names.slice(0, 5), [':rate', ':depth', ':phase', ':division', ':shape'])
   assert.ok(!at("(lfo 'a :rate 2 |").names.includes(':rate') && at("(lfo 'a :rate 2 |").names.includes(':over') && !at("(lfo 'a :shape \"Saw\" |").names.includes(':over'))
   assert.equal(at("(lfo 'a :rat|").notes[0], `${still.rateA} Hz`)
@@ -292,14 +293,17 @@ test('the prompt completes the names, words and choices of a thing', () => {
   assert.deepEqual(at("(lfo 'a :amounts '((|", after("(lfo 'a :drives '(flow mist))")).names, ['flow', 'mist'])
   // A call in the same place takes anything.
   assert.ok(at("(lfo 'a :drives (|").names.includes('find'))
-  for (const line of ["(lfo 'a :rate |", "(lfo 'x |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |"]) assert.deepEqual(at(line).names, [], line)
+  // For a name that is only known when it runs, the words still fit.
+  assert.deepEqual([at("(lfo x :rat|").tab, at("(track (car l) :lev|").tab], ["(lfo x :rate ", "(track (car l) :level "])
+  assert.equal(at("(lfo 'b (lfo 'a) :pha|").tab, "(lfo 'b (lfo 'a) :phase ")
+  for (const line of ["(lfo 'a :rate |", "(lfo 'a :rate 2 :over |", "(lfo 'a :speed |"]) assert.deepEqual(at(line).names, [], line)
 })
 test('the prompt says what a part is and what it takes', () => {
   const lisp = new m.SceneLisp()
   for (const [line, hint] of [
     ["(lfo 'a :rate ", `${still.rateA} Hz now, takes 0.01 to 12 Hz`], ["(lfo 'a :rate 2 :depth ", `${still.depthA}% now, takes 0 to 100%`], ["(track 'drone :mute ", 'off now, takes t or nil'],
     ['(lfo ', "'a, 'b, 'c, 'd"], ["(lfo 'a ", ':rate, :depth, :phase, :division and 12 more'], ["(lfo 'a :rate 2 :over ", 'seconds, up to 600'], ["(lfo 'a :drives ", "nothing now, takes a list such as '(flow mist)"],
-    ["(lfo '", ''], ["(lfo 'x ", ''], ["(lfo 'a :rate 2 ", ''], ["(lfo 'a :speed ", ''], ["(lfo 'a :rate 2", ''], ["(lfo 'a :shape \"", ''],
+    ["(lfo x :rate ", 'takes 0.01 to 12 Hz'], ["(lfo 'b (lfo 'a) :phase ", `${still.phaseB}° now, takes 0 to 360°`], ["(lfo '", ''], ["(lfo 'b (lfo 'a) ", ''], ["(lfo 'a :rate 2 ", ''], ["(lfo 'a :speed ", ''], ["(lfo 'a :rate 2", ''], ["(lfo 'a :shape \"", ''],
   ]) assert.equal(lisp.hint(line, still), hint, line)
   assert.match(lisp.hint('(track ', still), /^'falls, 'field, 'birds, 'crickets and \d+ more$/)
 })
