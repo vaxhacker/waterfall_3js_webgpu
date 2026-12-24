@@ -51,9 +51,12 @@ export interface GrownPart {
 export const waveRound = 2000 * Math.PI
 /** Every part has this many rows of four numbers of its own in the uniform block. */
 export const ownRows = 8
-export interface XmasPart {
+/** How a part is drawn. passes.ts has all of them. */
+export interface XmasDrawing {
   shader: string
   passes: Readonly<Record<string, XmasPass>>
+}
+export interface XmasPart extends XmasDrawing {
   /** The settings that grow() reads, or a function of them when only a part of a
    * setting matters. The shader gets everything that can move without growing from `look`. */
   grows: readonly (keyof Settings | ((s: Settings) => unknown))[]

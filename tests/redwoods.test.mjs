@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { redwoods, redwoodChoices, redwoodTerrain } from './src/sim/redwoods'
       export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
-      export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
+      export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/passes'
       export { Lens } from './src/gpu/redwoods/lens'
       export { foot } from './src/gpu/redwoods/foot'
       export { canopyRays, canopyUniforms } from './src/gpu/redwoods/air'
