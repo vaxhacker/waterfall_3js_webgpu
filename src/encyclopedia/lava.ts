@@ -770,7 +770,7 @@ const underIce: Entry = {
       title: 'Table mountains',
       text: [
         'An eruption under thick ice stands in a lake of its own making. The lava turns to pillows and then, as the mountain grows into shallower water, to glassy rubble. The ice around it keeps the sides steep. If the top gets clear of the water, ordinary lava flows spread over it and make a flat lid. When the ice age ends, a mountain is left in the open that looks like a table with a cloth on it.',
-        'Such a mountain is called a tuya. In British Columbia a park, Tuya Mountains, was made to protect one. Herðubreið in Iceland, 1,682 m high, is known as the queen of that country’s mountains. One in the Togiak Valley in Alaska has a top of about 15 km², and where its pillows end one can still read how high the lake in the ice stood.',
+        'Such a mountain is called a tuya. In British Columbia a park, Tuya Mountains, was made to protect one. Herðubreið in Iceland is known as the queen of that country’s mountains. One in the Togiak Valley in Alaska covers about 15 km², and where its pillows end one can still read how high the lake in the ice stood.',
       ],
     },
     {
@@ -790,7 +790,7 @@ const underIce: Entry = {
     {
       title: 'Ice for lava',
       text: [
-        'Melting a kilogram of ice takes 334,000 joules. A kilogram of lava that cools from 1,150 to 0 °C gives off about 1.4 million. That would do for 4 kg of ice. If the meltwater leaves with 17 degrees, it comes to 3.3. Haukur Tómasson, who worked on Katla, reckoned with 3.5.',
+        'Melting a kilogram of ice takes 334,000 joules. A kilogram of lava that cools from 1,150 to 0 °C gives off about 1.4 million. That would do for 4 kg of ice. If the meltwater leaves with 17 degrees, it comes to 3.4. Haukur Tómasson, who worked on Katla, reckoned with 3.5.',
         'At Gjálp 3 km³ of ice, or 2.75 billion tonnes, had to be melted. By that rule it took 790 million tonnes of magma, about 0.3 km³. Spread over 13 days the ice took up 820 gigawatts. Lava that forms a crust could never have passed on so much. The magma must have been shattered to glass as it came out.',
       ],
     },
@@ -811,7 +811,6 @@ const underIce: Entry = {
     { title: 'The jökulhlaup from Katla in 1918', publisher: 'Annals of Glaciology', url: 'https://www.cambridge.org/core/journals/annals-of-glaciology/article/jokulhlaup-from-katla-in-1918/6209392C96BF5A987B1E2E697B044C3E' },
     { title: 'A tuya in Togiak Valley, southwest Alaska', publisher: 'Journal of Research of the United States Geological Survey', url: 'https://www.usgs.gov/publications/a-tuya-togiak-valley-southwest-alaska' },
     { title: 'Tuya Mountains Park', publisher: 'BC Parks', url: 'https://bcparks.ca/tuya-mountains-park/' },
-    { title: 'Herðubreið', publisher: 'SummitPost', url: 'https://www.summitpost.org/her-ubrei/152981' },
     { title: 'Guide to Herðubreið', publisher: 'Perlan, Reykjavík', url: 'https://perlan.is/articles/herdubreid-iceland' },
     { title: 'Propagation style controls lava–snow interactions', publisher: 'Nature Communications', url: 'https://www.nature.com/articles/ncomms6666' },
   ],
