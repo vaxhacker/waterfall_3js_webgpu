@@ -9,6 +9,7 @@ import { MAX_WAVE_STEPS as MAX_STEPS } from '../sim/cascade'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { riverFlow } from '../sim/environment'
 import { envelope, fallTime, STEP, solverSteps, waveSpeed } from '../sim/dynamics'
+import { airTime } from '../sim/nappe'
 import type { Simulation } from '../sim/dynamics'
 import { spaces, type Settings } from '../sim/settings'
 import foamState from './foam-state.wgsl'
@@ -194,8 +195,8 @@ export class WaveGrid {
         s.metalSpread,
         metal,
         s.metalWake,
-        sim.transit.cycles - (sim.time * s.fallDirection) / flight,
-        s.fallDirection / flight,
+        sim.transit.cycles - (sim.time * s.fallDirection) / airTime(s),
+        s.fallDirection / airTime(s),
       ])
       this.device.queue.writeBuffer(this.params, metalOffset, this.metal)
     }
@@ -219,7 +220,7 @@ export class WaveGrid {
         : poolStage(s, time)
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
-      const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight, s)
+      const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight * sim.transit.stretch, s)
       this.values[offset + 5] = arrival * motion
       this.values[offset + 10] = Math.sqrt(arrival)
       pass.setBindGroup(0, this.groups[this.active]!, [i * STRIDE])

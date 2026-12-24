@@ -120,6 +120,7 @@ import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
+import type { SentSurge } from './ui/lip-launcher'
 import type { PoolTap } from './ui/pool-basin'
 import { prepareBehindOpening } from './ui/behind-opening'
 import { warmFonts } from './ui/warm-fonts'
@@ -131,6 +132,7 @@ import { instrumentEntry, instrumentFor, instruments, isInstrument, isOpaque, ty
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
+import { shippedPicture } from './sim/shipped-pictures'
 import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
 import './ui/math'
 import './ui/browser'
@@ -201,7 +203,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
   private readonly lab = new Lab()
  private readonly pictures = new ScenePictures(
-   new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? ''),
+   new PictureCache(document.querySelector<HTMLMetaElement>('meta[name=cascade-version]')?.content ?? '', shippedPicture),
  )
  private readonly requestPicture = (event: Event) => {
    this.pictures.request((event as CustomEvent<PictureRequest>).detail)
@@ -383,6 +385,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private readonly readSimTime = () => this.lab.sim.time
   private readonly readTargetDistance = () => this.lab.camera.targetDistance
   private readonly readTransit = () => this.lab.sim.transit
+  private readonly readTurn = () => this.lab.sim.surges.turn
   private readonly readTerrain = () => this.lab.sim.terrain
   private readonly readQuench = () => this.lab.sim.quench
   private readonly readSpheres = () => this.lab.sim
@@ -1383,6 +1386,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
     this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
+    this.addEventListener('prepare-surges', (e) => this.lab.prepareSurges((e as CustomEvent<Partial<Settings>>).detail))
     this.addEventListener('prepare-fire', () => this.lab.prepareFire())
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
@@ -1649,7 +1653,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
-      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' ? lab.camera : undefined}
+      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' || id === 'stacks' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readQuench=${this.readQuench}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
@@ -1921,7 +1925,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!Number.isInteger(index) || !tour.cues[index] || !Number.isFinite(offset)) return
     // The editor starts playback here. Scrubbing and seeking within a tour
     // should not bring the panel back after someone has closed it.
-    const starting = this.tour?.tour !== tour || this.pendingMacroPlay
+    const starting = this.tour?.tour !== tour || this.tour.cued || this.pendingMacroPlay
     this.resetTrack()
     this.presenting = false
     this.tour = new TourPlayer(tour)
@@ -2019,6 +2023,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { sim } = this.lab
     // A paused scene shows the new ring where it lands and stays paused.
     if (sim.touchPool(detail.x, detail.z, this.lab.live)) this.lab.invalidate()
+  }
+  private sendSurge = ({ detail }: CustomEvent<SentSurge>) => {
+    this.lab.sim.sendSurge(detail.across, detail.size, this.editable)
+    this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
     this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))
@@ -2237,7 +2245,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // While muted a scene shows the volume it was saved with. Turning the
       // sound on keeps the quieter of that and the listener's own.
       if (!audio.enabled && audio.ceiling !== undefined) audio.ceiling = Math.min(audio.ceiling, this.editable.audioLevel)
-      if (audio.enabled && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
+      if (audio.enabled && !audio.lost && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
       this.lab.holdVolume()
       if (audio.enabled) this.achievements.did('sound')
@@ -2251,8 +2259,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
     const { audio, sim } = this.lab
     if (sim.paused) this.pause()
-    // While it starts, the speaker's own press would mute it again.
-    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
+    // While it starts or waits for an output, the speaker's own press would mute it again.
+    if (audio.state !== 'running' && audio.state !== 'starting' && !audio.lost) await this.sound()
     audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
@@ -2935,7 +2943,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused}
+          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
@@ -3103,7 +3111,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
-                      .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool}
+                      .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool} .readTurn=${this.readTurn} @send-surge=${this.sendSurge}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain}
                       .readQuench=${this.readQuench}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
@@ -3114,7 +3122,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
                       @stop-glides=${(e: CustomEvent<string[] | undefined>) => this.glides.stop(e.detail ?? undefined)}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' || id === 'stacks' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}

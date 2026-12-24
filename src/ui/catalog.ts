@@ -17,6 +17,7 @@ import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
+import { surgeKinds, surgeShape } from '../sim/surge-kinds'
 import {
   themes,
   planetTypes,
@@ -59,7 +60,7 @@ import { macroKeys } from '../sim/macro-dials'
 import { macros, unassignedMacro } from '../sim/macros'
 import { beamAliases } from './lighting'
 import { fixtures, lampParts } from '../sim/lighting'
-import type { Field, SettingKey } from './fields'
+import type { Field, SettingKey, TextField } from './fields'
 import { searchPaths } from './paths'
 import { stationControls, stationRoof } from '../sim/station'
 import { diveSwitches } from '../sim/dive-design'
@@ -93,6 +94,7 @@ export const choices = {
   hempForm: ['Hemp appearance', hempForms],
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
+  surgeKind: ['Kind of surge', surgeKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -210,13 +212,16 @@ const sourceNames = new Set([
 ])
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
+/** Settings kept as one text, with their names. */
+const texts: Record<TextField, string> = { rocks: 'Boulders', surgePattern: 'Repeating pushes' }
+export const isText = (key: string): key is TextField => Object.hasOwn(texts, key)
 export const isField = (key: string): key is Field =>
-  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || key === 'rocks'
+  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || isText(key)
 
 export const settingLabel = (key: Field) =>
-  key === 'rocks' ? 'Boulders' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+  isText(key) ? texts[key] : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
-const fields = Object.keys({ ...controls, ...choices, ...switches, rocks: '' }) as Field[]
+const fields = Object.keys({ ...controls, ...choices, ...switches, ...texts }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
@@ -305,6 +310,9 @@ const synonyms: Partial<Record<Field, string>> = {
   hempTint: 'hemp foliage palette purple plum gold',
   ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
+  ])),
+  ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
+    key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
   ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',

@@ -52,6 +52,8 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
+import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
+import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
@@ -1048,6 +1050,8 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
+  ...surgeShape.controls,
+  ...surgeRepeat.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1104,6 +1108,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hempForm: (typeof hempForms)[number]
     poppyKind: PoppyKind
     poppyOther: PoppyKind
+    surgeKind: SurgeKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1111,6 +1116,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     worksEnabled: boolean
     /** Placed rocks as one short text, see placed-rocks.ts. */
     rocks: string
+    /** Repeating pushes as one short text, see surge-pattern.ts. */
+    surgePattern: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1259,6 +1266,9 @@ export const defaults: Settings = {
   ao: true,
   shadows: true,
   foliage: true,
+  ...surgeChoices,
+  ...surgeShape.defaults,
+  ...repeatDefaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -2076,7 +2086,7 @@ const sources: Preset[] = [
   {
     name: 'Emerald Falls',
     description: 'Original ravine · Retro',
-    options: { look: 'Retro', shrubs: 0, grass: 0, hemp: 0, leafFall: 0, autumn: 0, aperture: 0, pulse: 0 },
+    options: { look: 'Retro', skyYaw: 16, shrubs: 0, grass: 0, hemp: 0, leafFall: 0, autumn: 0, aperture: 0, pulse: 0 },
   },
   {
     name: 'Last Light',
@@ -2092,7 +2102,7 @@ const sources: Preset[] = [
       audioSpray: 36,
       terrainSeed: 711,
       frameRadius: 15.4,
-      frameYaw: 12.8,
+      frameYaw: 8,
       framePitch: -1.6,
       frameX: -1.2,
       frameY: 3.25,
@@ -2116,7 +2126,8 @@ const sources: Preset[] = [
       sky: 'Sunset',
       grain: 14,
       region: 'Bamboo grove',
-      sun: -32,
+      sun: -60,
+      elevation: 14,
       aperture: 31,
       path: 'Drift',
     },
@@ -2206,6 +2217,7 @@ const sources: Preset[] = [
       warp: 1.25,
       sky: 'Nebula',
       waveK: 6,
+      shadowFloor: 0.6,
     },
   },
   {
@@ -2428,7 +2440,7 @@ const sources: Preset[] = [
       skyPower: 1.35,
       exposure: -0.64,
       whirlSpeed: 1.5,
-      whirlDepth: 1.9,
+      whirlDepth: 3,
       ambient: 0.9,
       rockHeight: 0.48,
       rockWidth: 0.63,

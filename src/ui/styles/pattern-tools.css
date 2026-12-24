@@ -1,0 +1,12 @@
+:host { display: flex; align-items: center; gap: var(--tools-gap, 16px); }
+surge-bar { flex: 1; }
+div { display: flex; }
+button { box-sizing: border-box; display: grid; justify-items: center; margin: 0; padding: 3px var(--tools-side, 6px) 0; color: inherit; background: none; border: 0; border-radius: 0; font: 700 12px/18px var(--desk-font); cursor: pointer; }
+/* The picture stands over its name. */
+svg { order: var(--tools-order, -1); display: block; width: var(--tools-picture, 40px); height: 24px; fill: currentColor; }
+span { display: var(--tools-names, block); }
+button:is(:hover, :focus-visible) { color: var(--stack-ink); background: #fff; text-shadow: none; }
+button:focus { outline: none; }
+@media (forced-colors: active) {
+  button:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}

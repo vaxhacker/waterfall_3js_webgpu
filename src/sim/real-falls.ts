@@ -1,6 +1,8 @@
+import { fallsParted } from './designer'
 import { defineDials } from './dials'
 import { LIP } from './nappe'
 import type { Settings } from './settings'
+import { surgesArePlain } from './surge-kinds'
 
 /** Every amount starts at zero, so a scene keeps its present look until one is raised. */
 export const realFalls = defineDials({
@@ -36,13 +38,17 @@ export const realFalls = defineDials({
     'Send the mist up in uneven bursts along the landing. At zero it rises steadily.'],
   realGlow: [0, 'Drop glow', 0, 1, .01, '×',
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
+  realPace: [0, 'True fall time', 0, 1, .01, '×',
+    'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed.'],
 })
 
-/** The falls shader a scene needs. Each leaves out the settings it does not carry, so that they cost nothing. */
-export type FallsLook = '' | 'Real' | 'Surge'
+/** The falls shader a scene needs. Each leaves out the settings it does not
+ * carry, so that they cost nothing. Falls that come down as separate jets take
+ * the one with all kinds, because only that keeps surges out of the gaps. */
+export type FallsLook = '' | 'Real' | 'Surge' | 'Kinds'
 
 export function fallsLook(s: Settings): FallsLook {
-  if (s.realSurges > 0 && s.realHeight > LIP) return 'Surge'
+  if (s.realSurges > 0 && s.realHeight > LIP) return surgesArePlain(s) && !fallsParted(s) ? 'Surge' : 'Kinds'
   return s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
     ? 'Real' : ''
 }

@@ -2,6 +2,8 @@
   flex: none;
   min-width: 0;
 }
+/* Even where a drag goes through the figure. */
+:host([editing]) { pointer-events: auto; }
 button,
 input {
   color: var(--aqua);

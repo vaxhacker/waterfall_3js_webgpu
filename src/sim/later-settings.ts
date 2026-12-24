@@ -6,6 +6,8 @@ import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { surgeChoices, surgeShape } from './surge-kinds'
+import { repeatDefaults } from './surge-pattern'
 import { treeRoots } from './tree-roots'
 import { wf2080 } from './wf2080-design'
 
@@ -30,4 +32,7 @@ export const laterDefaults = {
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),
+  ...surgeChoices,
+  ...surgeShape.defaults,
+  ...repeatDefaults,
 }
