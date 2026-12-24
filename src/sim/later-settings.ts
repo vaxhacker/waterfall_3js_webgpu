@@ -1,4 +1,5 @@
 import { analog } from './analog-design'
+import { dyeEddyDefaults } from './dye'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
@@ -29,5 +30,6 @@ export const laterDefaults = {
   ...poppyChoices,
   ...placedDefaults,
   ...wf2080.defaults,
+  ...dyeEddyDefaults,
   ...strip('Wf2080'),
 }

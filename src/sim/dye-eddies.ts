@@ -1,5 +1,5 @@
 import type { CascadeTransit } from './cascade'
-import { dyeCurrent } from './dye-current'
+import { dyeCurrent, dyeTravel } from './dye-current'
 import type { DyeFlow, DyePoint } from './dye-flow'
 import type { Settings } from './settings'
 
@@ -57,24 +57,10 @@ export function dyeEddies(
   out.fill(0)
   if (!active || !s.dyeEnabled || !s.dyeCurls || !flow.rows.length) return out
   const winding = (s.dyeCurls / 100) * s.dyeCurlTurns
-  const water = dyeCurrent(s, transit, time)
-  const a = water.land(-0.5), b = water.land(0.5)
-  const lx = b.x - a.x, lz = b.z - a.z
-  const line = Math.max(1e-6, lx * lx + lz * lz)
-  const along = (x: number, z: number) => sat(((x - a.x) * lx + (z - a.z) * lz) / line)
-  /** Metres from where the falls land. Close in, follow the swing of the
-   * cord, or dye that lands ahead of the line would arrive already wound up. */
-  const travelled = ({ x, z }: DyePoint) => {
-    const from = (dx: number, dz: number) => {
-      const t = along(x - dx, z - dz)
-      return Math.hypot(x - dx - a.x - t * lx, z - dz - a.z - t * lz)
-    }
-    const far = from(0, 0)
-    if (!s.dyeFoot || far > 0.6) return far
-    let foot = water.swing(along(x, z) - 0.5)
-    for (let n = 0; n < 3; n++) foot = water.swing(along(x - foot.x, z - foot.z) - 0.5)
-    return from(foot.x, foot.z) + (far - from(foot.x, foot.z)) * (far / 0.6) ** 2
-  }
+  // Measure from the landing of the last dye step, so that a held print keeps
+  // still under moving cords. A print from before there were eddies has none.
+  flow.landing ??= dyeCurrent(s, transit, time).landing()
+  const { ahead, distance: travelled } = dyeTravel(flow.landing)
   const pool: Eddy[] = [], splash: Eddy[] = []
   let rolled = 0, thrown = 0
 
@@ -103,7 +89,6 @@ export function dyeEddies(
 
   // The stream pushes in and the pool rolls up around it. Two eddies side
   // by side that turn against each other carry dye out between them.
-  const ahead = { x: -lz / Math.sqrt(line), z: lx / Math.sqrt(line) }
   const burst = (from: DyePoint, to: DyePoint, u: number, lean: number, mark: number, n: number) => {
     // Most die young, so that the splash thins out instead of ending in a line.
     const life = s.dyeSplashReach * (0.3 + 0.7 * chance(mark, n + 17))

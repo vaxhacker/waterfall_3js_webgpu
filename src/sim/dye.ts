@@ -82,6 +82,15 @@ export const dye = defineDials({
   dyeCLightness: [62, 'Pigment C lightness', 0, 100, .1, '%', 'Make pigment C a dark edge or a bright highlight.'],
 })
 
+/** The eddies came after dye scenes were already being shared. */
+export const dyeEddyKeys = [
+  'dyeCurls', 'dyeCurlTurns', 'dyeCurlStart', 'dyeCrisp',
+  'dyeSplash', 'dyeSplashSize', 'dyeThrow', 'dyeSplashReach', 'dyePairs',
+  'dyeCurlCount', 'dyeCurlSize', 'dyeCurlReach', 'dyeFolds', 'dyeFoot',
+] as const
+export const dyeEddyDefaults = Object.fromEntries(dyeEddyKeys.map(key => [key, dye.defaults[key]])) as
+  Record<typeof dyeEddyKeys[number], number>
+
 export const dyeDefaults = {
   ...dye.defaults,
   dyeEnabled: false,

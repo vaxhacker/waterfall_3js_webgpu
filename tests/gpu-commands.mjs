@@ -158,6 +158,7 @@ const { outputFiles } = await build({
       'ui/water-light',
     ]
       .map((k) => 'export * from "./src/' + k + '"')
+      .concat("import { DataUtils } from 'three'; export const halfToFloat = DataUtils.fromHalfFloat")
       .join('\n'),
     resolveDir: process.cwd(),
   },

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { globalsLength, m } from './gpu-commands.mjs'
+import { globalsLength, m, setup } from './gpu-commands.mjs'
 
 const candy = m.preset(m.presets.findIndex((p) => p.name === 'Ribbon Candy, Still Warm'))
 const run = (s, seconds) => {
@@ -64,6 +64,84 @@ test('eddies drift and wind up without a jump, and a held or restored print keep
   const copy = new m.DyeFlow()
   copy.restore(sim.dye.snapshot())
   assert.deepEqual(m.dyeEddies(candy, copy, sim.transit, sim.time), read(candy, sim).data)
+})
+
+test('a held print keeps its eddies still while the water, the cords and the clock go on', () => {
+  const sim = run(candy, 8), held = { ...candy, dyeHold: true }
+  const before = read(candy, sim).data
+  const cycles = sim.transit.cycles
+  for (let n = 0; n < 1 / m.STEP; n++) sim.tick(held)
+  assert.ok(sim.transit.cycles > cycles + 0.2, 'the cords kept swinging')
+  assert.deepEqual(read(held, sim).data, before)
+  // The cords themselves may change. Only new dye follows them.
+  assert.deepEqual(read({ ...held, syrupFold: 0.4, syrupWidth: 3, dyeFoot: 20 }, sim).data, before)
+
+  const opened = new m.Simulation()
+  const json = m.sceneJSON(held, new m.CameraRig(), sim, 0)
+  const { settings } = m.restoreScene(json, new m.CameraRig(), opened)
+  for (let n = 0; n < 30; n++) opened.tick(settings)
+  assert.deepEqual(read(settings, opened).data, before)
+  const copy = new m.DyeFlow()
+  copy.copy(sim.dye)
+  copy.wash()
+  copy.undoWash()
+  assert.deepEqual(m.dyeEddies(held, copy, opened.transit, opened.time), before)
+
+  const saved = sim.dye.snapshot()
+  assert.throws(() => m.readDye({ ...saved, landing: 'AAAA' }))
+  assert.throws(() => m.readDye({ ...saved, landing: btoa('\x00\x00\xc0\x7f'.repeat(9)) }), 'not a number')
+  assert.equal(m.readDye({ ...saved, landing: undefined }).landing, undefined)
+})
+
+test('a drawn frame uploads both lists and their maps below the pigment, and clears them when they go off', () => {
+  const { renderer, output, sim, device, rig, maps, s } = setup(candy)
+  const uploads = [], copies = []
+  const write = device.queue.writeBuffer, encode = device.createCommandEncoder
+  device.queue.writeBuffer = (buffer, start, data, ...rest) => {
+    if (buffer.label === 'Dye eddies') uploads.push(data.slice())
+    write(buffer, start, data, ...rest)
+  }
+  device.createCommandEncoder = () => {
+    const cmd = encode(), copy = cmd.copyBufferToTexture
+    cmd.copyBufferToTexture = (from, to, size) => {
+      if (from.buffer.label === 'Dye eddies') copies.push({ from, to, size })
+      copy(from, to, size)
+    }
+    return cmd
+  }
+  try {
+    for (let i = 0; i < 60; i++) sim.tick(s)
+    renderer.render(output, rig, sim, s, 0)
+    assert.equal(uploads.length, 1)
+    const [{ from, to, size }] = copies, half = uploads[0]
+    assert.equal(size[1] * from.bytesPerRow, half.byteLength)
+    assert.equal(to.origin[1] + size[1], to.texture.height, 'the last rows of the atlas')
+    const at = (row, texel, k) => m.halfToFloat(half[(from.bytesPerRow / 2) * row + 4 * texel + k])
+    const { pool, splash } = read(s, sim)
+    for (const [row, { box, eddies }] of [[0, pool], [size[1] / 2, splash]]) {
+      assert.ok(eddies.length > 20)
+      assert.ok(Math.abs(at(row, 0, 0) - box[0]) < 0.01 && Math.abs(at(row + 1, 0, 0) - s.dyeCrisp / 100) < 1e-3)
+      for (const [i, [x, z, radius, turn, stretch, axis]] of eddies.entries()) {
+        const got = [at(row, i + 1, 0) + at(row + 1, i + 1, 2), at(row, i + 1, 1) + at(row + 1, i + 1, 3),
+          at(row, i + 1, 2), at(row, i + 1, 3), at(row + 1, i + 1, 0), at(row + 1, i + 1, 1)]
+        for (const [k, want] of [x, z, radius * stretch, turn, stretch, axis].entries())
+          assert.ok(Math.abs(got[k] - want) < 0.005, `${k} of eddy ${i}: ${got[k]} for ${want}`)
+      }
+      let named = 0
+      for (let cell = 0; cell < size[0]; cell++) named += at(row + 2, cell, 0) !== 0
+      assert.ok(named > 20, 'the map names eddies')
+    }
+    renderer.render(output, rig, sim, { ...s, dyeCurls: 0, dyeCrisp: 0 }, 0)
+    assert.equal(uploads.length, 2)
+    assert.ok(uploads[1].every((x) => x === 0))
+    renderer.render(output, rig, sim, { ...s, dyeCurls: 0, dyeCrisp: 0 }, 0)
+    assert.equal(uploads.length, 2, 'nothing more to send while they are off')
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
 
 test('each eddy slider does what it says', () => {
