@@ -234,7 +234,9 @@ export const scenes = [
       audioPanFordBars: 2,
       audioPanFordNotes: 4,
     },
-    dissolve(14, 4, 40),
+    // The camera comes up from above to the side. Any faster, and the arms of
+    // cream would flicker past on a phone.
+    dissolve(14, 6, 40),
     ['whirlpool', 'dark water', 'cream', 'from above'],
   ),
   act(
