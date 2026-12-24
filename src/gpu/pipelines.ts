@@ -200,12 +200,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   // One grove of redwoods: its trees, its bark and its leaves.
-  const redwoodFrame = layoutFor(device, [
+  const redwoodEntries: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility: F | V, buffer: {} },
     { binding: 1, visibility: F | V, sampler: {} },
     ...[2, 3, 4].map((binding) => ({ ...atlas, binding, visibility: F | V })),
     texture(5, true),
-  ])
+  ]
+  const redwoodFrame = layoutFor(device, redwoodEntries)
+  // Its passes that blend over the finished picture also read the fog in front of them.
+  const redwoodHaze = layoutFor(device, [...redwoodEntries,
+    { binding: 6, visibility: F, texture: { viewDimension: '3d' } }, { binding: 7, visibility: F, sampler: {} }])
   const redwoodShapes = layoutFor(device, [{ binding: 0, visibility: V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
@@ -575,7 +579,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const effect = (key: keyof typeof effects) => optional(key, effects[key])
   const redwood = (key: string) => {
     const { vertex, fragment, rows, blend: transparent = false } = redwoodPasses.get(key)!
-    return () => descriptor(redwoodModule(), vertex, fragment, { rows, depth: transparent ? 'read' : 'write', transparent, extra: redwoodFrame })
+    return () => descriptor(redwoodModule(), vertex, fragment, { rows, depth: transparent ? 'read' : 'write', transparent, extra: transparent ? redwoodHaze : redwoodFrame })
   }
   const redwoodSun = (key: string) => {
     const { sun = '', sunCut, rows } = redwoodPasses.get(key)!
@@ -653,7 +657,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** What a grove needs to bind its trees. */
     get redwoodLayouts() {
-      return { frame: redwoodFrame, shapes: redwoodShapes, bake: redwoodBark() }
+      return { frame: redwoodFrame, haze: redwoodHaze, shapes: redwoodShapes, bake: redwoodBark() }
     },
     get redwoodAir() {
       return redwoodAir()
