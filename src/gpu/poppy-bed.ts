@@ -159,6 +159,7 @@ export class PoppyBed {
   private readonly mesh: Mesh
   private roots: { terrain: Terrain; place: string; banks: ReturnType<typeof poppyRoots> } | undefined
   private grown = ''
+  private moved = ''
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
   private readonly head = new Vector4()
@@ -189,11 +190,14 @@ export class PoppyBed {
       this.grown = ''
     }
     const grown = [s.poppies, s.poppyKind, s.poppyOther, s.poppyShare, s.poppySide, s.poppyHeight, s.poppySize, s.poppyStage,
-      s.poppyAges, s.poppyCuts, s.poppyCutShare, s.poppyBeads, s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod].join()
+      s.poppyAges, s.poppyCuts, s.poppyCutShare, s.poppyBeads].join()
+    // These four leave the stems as they are and change only their shadow.
+    const moved = [s.poppyFringe, s.poppyCrumple, s.poppySway, s.poppyNod].join()
     if (this.grown !== grown) {
       this.grown = grown
       this.stand(poppyStems(s, this.roots.banks))
-    }
+    } else if (this.moved !== moved) this.revision++
+    this.moved = moved
     this.dress(s)
   }
   /** Stand exactly these stems. */
