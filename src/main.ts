@@ -116,7 +116,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { copySettings, defaults, keepBlend, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
+import { copySettings, defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -1048,7 +1048,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.syncMix(this.mixPicker === mix.side ? 'active' : 'other')
     this.menu(null)
   }
-  private mixChanged = (e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)
+  private mixChanged = ({ detail }: CustomEvent<'active' | 'kept' | undefined>) => {
+    if (detail !== 'kept') return this.syncMix(detail)
+    // The blend on screen still has its land. The scene made of it may need another.
+    const { lab } = this, { settings } = lab
+    this.syncMix()
+    lab.follow(settings)
+  }
   private syncMix(replace?: 'active' | 'other') {
     const { lab } = this
     const mix = lab.crossfader
@@ -1153,7 +1159,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.arrival = undefined
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
-    if (this.track.active) this.loadedScenes.set(this.inputScene, keepBlend(this.lab.settings))
+    if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settle())
     if (shared) this.inputScene.shared = true
     this.limitVolume()
     if (this.track.active || this.lab.stage.preparing) {
@@ -2239,9 +2245,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.crossfader.edit(settings)
       this.syncMix(restart ? 'active' : undefined)
     } else {
+      const before = this.lab.settings
       this.resetTrack()
       this.lab.settings = settings
       if (restart) this.lab.clear()
+      else this.lab.follow(before)
     }
     this.lab.invalidate()
     this.requestUpdate()
