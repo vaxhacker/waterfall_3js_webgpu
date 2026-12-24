@@ -1,6 +1,6 @@
 # WaterfallSim architecture
 
-[Version](../../package.json) · [One frame](#one-frame) · [Changing scenes](#changing-scenes) · [Controls and tours](#controls-and-tours) · [Saved work](#saved-work) · [Sound and sidechain](#sound-and-sidechain)
+[Version](../../package.json) · [The shell](#the-shell) · [One frame](#one-frame) · [Changing scenes](#changing-scenes) · [Controls and tours](#controls-and-tours) · [Saved work](#saved-work) · [Sound and sidechain](#sound-and-sidechain)
 
 Next: [how we write code](CODE.md) · [add a feature](EXTENDING.md) · [what to improve, and which parts could be libraries](LIBRARIES.md)
 
@@ -11,7 +11,7 @@ Next: [how we write code](CODE.md) · [add a feature](EXTENDING.md) · [what to 
 - **[Simulation](../../src/sim)** holds the settings, the water, the sound, tours and saves. It never imports the other two, so all of it except sound and capture runs in plain Node. Most tests use that.
 - **[Renderer](../../src/gpu)** draws one scene with WebGPU. It reads settings and simulation state and never changes a setting. One file, [pool-monitor.ts](../../src/gpu/pool-monitor.ts), borrows a drawing helper from the interface.
 - **[Interface](../../src/ui)** is Lit elements: typed properties in, events out. Eight imports reach into the renderer, for monitors and object shapes.
-- **The shell** is [main.ts](../../src/main.ts) (windows, keys, tours, A/B, links) and [lab.ts](../../src/lab.ts) (device, frame loop, tools, capture).
+- **[The shell](#the-shell)** is [main.ts](../../src/main.ts) with its controllers (windows, keys, tours, A/B, links) and [lab.ts](../../src/lab.ts) (device, frame loop, tools, capture).
 
 ## Who owns a scene
 
@@ -30,6 +30,24 @@ A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/came
 | [`landscapes`](../../src/gpu/cache.ts) | finished ground meshes and one [worker](../../src/gpu/landscape-worker.ts). There is one for the whole page | the page closes |
 
 A lost device is final. The picture stops, a message appears, and a reload brings it back.
+
+## The shell
+
+`<cascade-lab>` in [main.ts](../../src/main.ts) draws the page. It has the menus, keys, tools, edits, links and the session. Each larger topic has a file of its own, with its state and what people do with it:
+
+| File | Owns |
+| --- | --- |
+| [window-controller.ts](../../src/ui/window-controller.ts) | which windows are open, which one is in front, where the keyboard goes when one closes |
+| [jump-controller.ts](../../src/ui/jump-controller.ts) | the way from the name of a setting to its control, in whichever window has it |
+| [probe-controller.ts](../../src/ui/probe-controller.ts) | the point under the pointer or the pin, and who waits for a sample |
+| [mix-controller.ts](../../src/ui/mix-controller.ts) | opening, blending and ending an A/B mix, and choosing the scene of a side |
+| [tour-controller.ts](../../src/ui/tour-controller.ts) | the tour that plays, the morph that runs, and the step before every picture |
+| [edit-history-controller.ts](../../src/ui/edit-history-controller.ts) | the steps of Undo and Redo, and what is kept over a reload |
+| [scene-owners.ts](../../src/ui/scene-owners.ts) | who made the scenes on screen, how they were when they loaded, and the volume limit that follows |
+
+Each says what it needs from the app in an interface at its top, such as `WindowShell`, and `CascadeLab` implements all of them. So a test gives it a plain object, as [window-controller.test.mjs](../../tests/window-controller.test.mjs) does. They reach each other through the shell: a tour that starts ends the mix with `shell.mix.end()`.
+
+`TourController.reset` is the one way to end whatever is running. Another scene, a new mix and nearly every edit call it first. Two kinds of edit let things run on: those to a side of a mix, and those to the macros that a tour opens.
 
 ## One frame
 
@@ -73,10 +91,10 @@ Expensive looks compile when first needed. [`Looks`](../../src/gpu/looks.ts) kee
 
 ![A slider edit and a timed tour can each update Lab.settings. Scene saves use these base values. LFOs and the detector shape Lab.live for playback.](settings.svg)
 
-Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
+Move **Flow rate** in [Explorer](../../src/ui/settings-explorer.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.tune`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
-- **Tours** run through `advanceTour` before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.
+- **Tours** run through [`TourController.advance`](../../src/ui/tour-controller.ts) before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.
 - **Sharing** uses [`sceneJSON`](../../src/sim/config.ts) for settings, camera and CPU state. [Custom scene links](../../src/sim/share.ts) store changes against a preset and omit ordinary thrown bodies. Files and links both rebuild the GPU grid. [Shared documents](../../src/sim/shared-document.ts) add an optional title, maker or pack around the same scene and tour formats, and check all of it on the way in. [Gists](../../src/sim/gist.ts) are read from two GitHub hosts at addresses built from a checked ID. The [`<scene-sharing>`](../../src/ui/scene-sharing.ts) window previews them before anything changes.
 
 Settings come in two kinds of object, and mixing them up is the easiest way to lose a value:
@@ -88,7 +106,7 @@ Settings come in two kinds of object, and mixing them up is the easiest way to l
 
 [`EditHistory`](../../src/sim/edit-history.ts) keeps the differences between edits. It compares the scene after each update, so an edit does not have to report itself. While A/B is on, write to the active side. `Lab.settings` is only the blend and is replaced on the next frame.
 
-For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` through `Lab.applyScene`. Tour links (`#t=` and `#tour=`) go to `openTour`, which starts at the first scene. `playTour` flows in from the scene on screen.
+For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` through `Lab.applyScene`. Tour links (`#t=` and `#tour=`) go to `TourController.open`, which starts at the first scene. `play` flows in from the scene on screen.
 
 ## Saved work
 

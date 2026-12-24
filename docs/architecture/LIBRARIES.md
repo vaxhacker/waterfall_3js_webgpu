@@ -51,7 +51,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 ### 5. Take main.ts apart
 
-194 commits changed it between 18 and 23 December, more than any other source file. Tours, the A/B mix, the probe and the windows can each become a controller, as [edit history](../../src/ui/edit-history-controller.ts) already is.
+Done for tours, the A/B mix, the probe, the windows and jumps to a setting. Each is a controller now, listed under [the shell](README.md#the-shell), and main.ts went from about 3,400 lines to 2,250. What is left there is mostly the template. The loupe, the menus and the session are the next candidates.
 
 ## Which parts could be libraries
 
