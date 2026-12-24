@@ -60,8 +60,10 @@ const flight = shoot(
     // No air out here. The river is only a tremor, and the voices are close.
     audioResponse: 6,
     audioField: 0,
-    audioRoar: 16,
+    audioRoar: 10,
     audioSpray: 0,
+    // Leave the top open, or the voices turn to mud.
+    audioCutoff: 9000,
     audioDrops: 0,
     audioSwell: 12,
     audioCycle: 12,
@@ -88,7 +90,7 @@ const flight = shoot(
     audioMixBrinTapeB: -10,
 
     // The marked exchange first, then the ones after it on the same reel.
-    audioApollo: 62,
+    audioApollo: 76,
     audioApolloScan: 1,
     audioApolloGap: 18,
     audioApolloTones: -5,
@@ -367,6 +369,16 @@ const descent = flight(
     frameZ: 3,
     framePitch: 80,
     fov: 60,
+
+    // The Moon comes up at you and backs away again.
+    shapeA: 'Sine',
+    syncA: false,
+    rateA: 0.02,
+    depthA: 100,
+    phaseA: 270,
+    routes: { lunarRadius: 1 },
+    routeRanges: { lunarRadius: { 1: { min: 13, max: 33, curve: 1, scale: 1 } } },
+
     audioApolloReel: 6,
     audioApolloCall: 3,
     audioRoot: 82.4,
@@ -384,6 +396,8 @@ const visor = flight(
   {
     ...earth,
     theme: 'Amber',
+    opening: 0.8,
+    basin: 24,
     zonePoolSaturation: -100,
     zonePoolBrightness: -3,
     planet: 12,
@@ -409,7 +423,7 @@ const visor = flight(
     orbDrift: 0,
     orbPulse: 0,
     orbMirror: 1,
-    orbHue: 42,
+    orbHue: 34,
     orbTint: 1,
     orbRough: 0.02,
     orbSatellites: 14,
@@ -470,12 +484,12 @@ const roast = flight(
     framePitch: -6,
     fov: 62,
 
-    // The horizon rocks from one shoulder to the other in sixteen bars.
+    // One slow roll from shoulder to shoulder, half a minute each way.
     shapeA: 'Sine',
-    syncA: true,
-    divisionA: 32,
+    syncA: false,
+    rateA: 0.016,
     depthA: 100,
-    phaseA: 0,
+    phaseA: 270,
     routes: { roll: 1 },
     routeRanges: { roll: { 1: { min: -42, max: 42, curve: 1, scale: 1 } } },
 
@@ -609,14 +623,13 @@ const home = flight(
 
     // Air again, so there is something to hear.
     audioResponse: 20,
-    audioField: 44,
-    audioRoar: 46,
-    audioSpray: 34,
-    audioBirdsong: 40,
+    audioField: 24,
+    audioRoar: 26,
+    audioSpray: 16,
+    audioBirdsong: 34,
     audioSongGap: 6,
     audioApolloReel: 11,
     audioApolloCall: 1,
-    audioApollo: 48,
     audioBrinGlass: 50,
     audioBrinLight: 70,
   },
@@ -657,19 +670,22 @@ export const cues: ReelCue[] = [
   shoots(hatch, dissolve(5 * bar, bar), move({ push: 34, start: 12 })),
   // Through the round door and out through the round loop.
   shoots(loop, { mode: 'Soft morph', hold: 6 * bar, in: bar / 2, out: bar / 2, ...morphRecipes['Tidal glass'] },
-    move({ yaw: 24, push: 12 })),
+    move({ push: 62, ease: 80 })),
   // The quietest picture, before the drop.
   shoots(five, { mode: 'Cut', hold: 4 * bar, in: 0, out: 0 }, move({ push: 10 })),
   shoots(descent, dissolve(5 * bar, bar), move({ push: 46, ease: 60 })),
-  shoots(visor, dissolve(7 * bar, bar), move({ yaw: 26, push: 16 })),
+  shoots(visor, dissolve(7 * bar, bar), move({ yaw: -9, push: 14 })),
   shoots(roast, { mode: 'Cut', hold: 7 * bar, in: 0, out: 0 }, move({ push: 14 })),
   shoots(survey, { mode: 'Cut', hold: 5 * bar, in: 0, out: 0 }, move({ yaw: -10 })),
   shoots(soup, dissolve(4 * bar, 2 * bar), move({ push: 14, tilt: 6 })),
-  // The first air since the start.
-  shoots(home, dissolve(10 * bar, bar), move({ push: 16 })),
+  // The first air since the start. Begin on the water, then back away until
+  // the Moon comes into the picture.
+  shoots(home, dissolve(10 * bar, bar), move({ push: -110, tilt: -22, finish: 88 }), {
+    frameRadius: 9.5, frameY: 4.6, framePitch: 13,
+  }),
   // Another crew, the Christmas before. The last word goes to them.
   shoots(home, match(5 * bar, bar, toward(17, lens), toward(13, lens)), move({ push: -10, tilt: -3 }), {
     audioApolloGenesis: 1, audioApolloCall: 5, audioApolloGap: 60, audioApolloNoise: 0, audioApolloFade: 0,
-    audioBirdsong: 18, audioField: 26, audioRoar: 24, audioSpray: 16,
+    audioApollo: 88, audioBirdsong: 14, audioField: 10, audioRoar: 12, audioSpray: 6,
   }),
 ]
