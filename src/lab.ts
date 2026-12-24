@@ -883,7 +883,8 @@ export class Lab {
   /** The settings to draw now. The newest edit is built next, not every step. */
   private settingsToDraw() {
     const { settings, following } = this
-    if (following?.edited === settings) {
+    // A picture carries the newest settings, so it has to show them.
+    if (following?.edited === settings && !this.capture) {
       if (following.waiting?.()) return following.shown
       const { asked } = following
       this.dirty = true
@@ -1068,7 +1069,9 @@ export class Lab {
     this.reportWait(waiting, now)
     if (waiting) {
       this.fit?.suspend()
-      this.before = now
+      // Frames held back on purpose say nothing about the speed.
+      this.before = this.report = now
+      this.frames = 0
       return
     }
     this.waitingForScene = undefined
