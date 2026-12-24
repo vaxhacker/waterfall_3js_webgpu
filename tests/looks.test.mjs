@@ -346,6 +346,39 @@ test('the OPIUM window waits for the poppies, and the scene does not', async () 
   scene.end()
 })
 
+test('the TINSEL window shows the bare tree first, and the passes start three at a time', async () => {
+  const scene = await running(), { renderer } = scene, { device, p } = renderer
+  scene.frame()
+  const make = device.createRenderPipelineAsync, idle = device.queue.onSubmittedWorkDone
+  let begun = 0, most = 0
+  device.createRenderPipelineAsync = function (spec) {
+    most = Math.max(most, ++begun)
+    return make.call(this, spec)
+  }
+  device.queue.onSubmittedWorkDone = async function () {
+    await new Promise(setImmediate)
+    begun = 0
+  }
+  const shown = []
+  const screen = { deferred: false, paint: (_, { pipeline }) => shown.push(['fir trunk', 'fir snow', 'gifts steam'].map((key) => !!pipeline(key))) }
+  const paint = () => scene.during(() => renderer.paintTree(screen, true))
+  paint()
+  assert.deepEqual([shown.length, screen.deferred], [0, true])
+  while (!p.xmasIfReady('fir snow')) await new Promise(setImmediate)
+  paint()
+  assert.equal(screen.deferred, false)
+  assert.deepEqual(shown, [[true, true, false]], 'the tree stands before its presents are ready')
+  assert.equal(renderer.growing, true, 'a paused scene draws the window again')
+  await renderer.looks.pending
+  paint()
+  assert.deepEqual(shown[1], [true, true, true])
+  assert.equal(most, 3)
+  assert.deepEqual(scene.late, [], 'nothing compiles while a frame is drawn')
+  Object.assign(device, { createRenderPipelineAsync: make })
+  device.queue.onSubmittedWorkDone = idle
+  scene.end()
+})
+
 test('surges wait for their passes, and leave when the calmer water is ready', async () => {
   const scene = await running({ realLight: 1, realHeight: 60 })
   assert.equal(scene.frame().water, 'real clear')
