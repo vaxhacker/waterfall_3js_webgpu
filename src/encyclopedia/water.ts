@@ -497,6 +497,26 @@ const seasons: Entry = {
       ],
     },
     {
+      title: 'The river has a clock too',
+      text: [
+        'In spring the Merced also rises and falls once a day. The sun melts snow in the afternoon, high up, and the water has to walk. It gets to Yosemite Valley between eleven at night and three in the morning. So the loudest hour of the falls is one when nearly everybody is asleep.',
+        'The rangers read the clock backward. As the lower snow goes, the water comes from farther up and arrives later. When the peak comes after three in the morning and it is only spring, there is not much snow left, and a dry summer is on its way.',
+      ],
+    },
+    {
+      title: 'A flood that takes a month',
+      text: [
+        'The rain that feeds [Victoria Falls](victoria) comes down mostly in Angola, hundreds of kilometers to the northwest. On 6 April 2020 the crest of a flood passed the gauge at Chavuma, where the Zambezi comes back into Zambia, with 5,825 m³/s. It reached the falls 27 days later and had shrunk to 4,568. In between lies a plain that the river covers every year like a shallow lake, and that takes its time to drain.',
+        'That is why the falls are at their fullest in April and May, under a blue sky, when the rains are over. It also shows how little a mean is worth. On the same day in May a year before, 1,136 m³/s had gone over the edge, a quarter as much.',
+      ],
+    },
+    {
+      title: 'The biggest day is out of season',
+      text: [
+        'The highest water ever measured in Yosemite Valley did not come in May. It came on 2 January 1997, when warm rain fell on snow. Floods like that do more to a waterfall than years of ordinary springs. They [empty the pool](plunge-pool) and carry off the blocks at the foot, and the [cliff moves on](retreat).',
+      ],
+    },
+    {
       title: 'When to go',
       text: [
         '[Yosemite Falls](yosemite) is at its best in spring and often a trickle by August. [Victoria Falls](victoria) peaks from March to May and thins to separate falls by October. [Jog](jog) wants the monsoon. [Dettifoss](dettifoss) runs hardest in August, when the glacier behind it is melting fastest.',
@@ -505,7 +525,19 @@ const seasons: Entry = {
     {
       title: 'Falls on a switch',
       text: [
-        'At some falls a timetable matters more than the weather. The water of [Marmore](marmore) is let out of its pipes at set hours, after a sound signal. [Rjukanfossen](rjukanfossen) is let loose only now and then. At [Niagara](niagara) a treaty sets one flow for summer days and another for the rest.',
+        'At some falls a timetable matters more than the weather. The water of [Marmore](marmore) is let out of its pipes at set hours, after a sound signal. [Rjukanfossen](rjukanfossen) is let loose only now and then. At [Niagara](niagara) a treaty sets one flow for summer days and another for the rest. The whole story of that is in [switched off and given back](dams-and-returns).',
+      ],
+    },
+    {
+      title: 'A calendar that moves',
+      text: [
+        'All these months are means of the past. Where snow turns into rain, the peak comes earlier and the dry end of the summer gets longer. What has been measured so far is in [waterfalls in a warming climate](warming-climate).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator has no calendar, but it has all the parts. [Yosemite Falls](scene:Yosemite Falls) with [Flow rate](control:flow) far down is August. [Flood Stage](scene:Flood Stage) is January 1997. In [Flood Memory](app:flood) a flood leaves its mark on the moss, which is how you read last spring on a real cliff.',
       ],
     },
   ],
@@ -527,13 +559,16 @@ const seasons: Entry = {
   ],
   diagram: 'year',
   scenes: ['Yosemite Falls', 'Jog Falls', 'Flood Stage'],
-  see: ['discharge', 'yosemite', 'rhine', 'niagara', 'freezing'],
+  see: ['warming-climate', 'discharge', 'dams-and-returns', 'freezing', 'yosemite', 'rhine'],
   sources: [
     { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
     { title: 'Discharge of the Rhine at Neuhausen, yearbook table', publisher: 'Swiss Federal Office for the Environment', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
     { title: 'Merced River at Happy Isles Bridge, gauge 11264500', publisher: 'United States Geological Survey', url: 'https://waterdata.usgs.gov/monitoring-location/USGS-11264500/' },
     { title: 'Niagara River at Buffalo, gauge 04216000', publisher: 'United States Geological Survey', url: 'https://waterdata.usgs.gov/monitoring-location/USGS-04216000/' },
     { title: 'Waterfalls in Yosemite', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
+    { title: 'Rollercoaster rivers', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/blogs/Rollercoaster-Rivers.htm' },
+    { title: 'Spring flooding, Yosemite', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/nature/flooding.htm' },
+    { title: 'River flows at Victoria Falls and Chavuma', publisher: 'Zambezi River Authority', url: 'https://zambezira.org/node/753' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
     { title: 'Dettifoss - Vatnajökull National Park', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/dettifoss' },
     { title: 'Orari e aperture (Cascata delle Marmore, official site)', publisher: 'Cascata delle Marmore official site (Comune di Terni concession)', url: 'https://cascatadellemarmore.info/orari-e-aperture/' },
@@ -554,10 +589,33 @@ const sound: Entry = {
       ],
     },
     {
+      title: 'C major with an F in it',
+      text: [
+        'In 1874 the Swiss geologist Albert Heim took trained musicians to waterfalls in the Alps and had them write down what they heard. At one fall after another it was the same: the chord of C, E and G, and with it an F that does not belong. The tones were clearest where the water crashed freely into a pool. A stream that only rushed along had none. Heim noticed that the last movement of Beethoven’s Pastoral Symphony, just after the storm, opens on that very mixture. Beethoven, he thought, had it from the water, whether he knew it or not.',
+        'It may be true, or a steady roar may be a place where an ear hears what it brought along. An acoustics expert who went through the old notes in recent years took the musicians at their word. We found nobody who has gone back with a microphone. If you have a musical friend, stand them in front of a fall and don’t tell them about the F.',
+      ],
+    },
+    {
+      title: 'Rattling windows',
+      text: [
+        'In the 1840s there were dams in Ohio, Connecticut and Massachusetts that annoyed the neighbors. When the water came over at a certain height, in one unbroken sheet, windows and doors shook in houses up to 2.5 miles away. A gentle breeze made it worse and a strong wind stopped it. Elias Loomis collected six cases in 1843 and estimated the beats. A long dam shook slowly and a short one fast, about as an organ pipe of that length would, lying on its side.',
+        'A few obstacles on the crest, which broke the curtain up, were enough to spoil it.',
+      ],
+    },
+    {
       title: 'Below hearing',
       text: [
-        'Large falls make infrasound, waves too slow for the ear. Researchers recorded the San Rafael, a 150 m fall in Ecuador that stopped flowing in 2020. Between 0.5 and 4.5 cycles a second, most of what they picked up was the fall. The sound grew stronger at times, which they took for high water. Its pitch stayed where it was. [Shoshone Falls](shoshone) has been recorded too.',
+        'Large falls make infrasound, waves too slow for the ear. In the 1960s John Rinehart measured how the ground trembles beside falls of different height. The taller the fall, the slower the tremble. It fits a simple idea: the noise of the landing runs up to the lip, nudges the water there, and that water brings the nudge down again. The Lower Falls of the [Yellowstone](yellowstone-lower) are felt by instruments at about 2 beats a second, up to 6 km off, and the strength follows the flow of the river closely.',
+        'Researchers recorded the San Rafael, a 150 m fall in Ecuador that [stopped flowing in 2020](how-long-a-fall-lives). Between 0.5 and 4.5 cycles a second, most of what they picked up was the fall. The sound grew stronger at times, which they took for high water. Its pitch stayed where it was. [Shoshone Falls](shoshone) has been recorded too.',
+        'On 16 June 2009 instruments stood 500 m from [Niagara](niagara) for four minutes. The pressure went up and down by more than 100 pascals, 5 to 20 times a second. In the range that we can hear, that would be past the threshold of pain. The author of the study thinks that a pigeon could hear it 400 km away, and that migrating birds may steer by the big falls. Nobody has tested that.',
         'People who stand near [Dettifoss](dettifoss) report feeling it in the rock.',
+      ],
+    },
+    {
+      title: 'Living with the noise',
+      text: [
+        'To learn what a loud river does to animals, biologists from Boise State University carried tons of loudspeakers into quiet mountains in Idaho and played whitewater for two summers. Birds and bats moved out. The birds whose songs lay in the same pitch as the water went first. Those that stayed found fewer caterpillars, though the caterpillars, being made of clay, had not made a sound.',
+        'Animals that belong there have found ways round it. Some [frogs of the torrents](torrent-life) call above the noise, and one waves its feet. The [dipper](birds-behind-falls) flashes its white eyelids at the other birds instead of singing louder.',
       ],
     },
     {
@@ -576,14 +634,38 @@ const sound: Entry = {
         'A single bubble that rang at 4.5 Hz would need a radius of 0.73 m. Whether the low sound of a great fall comes from such pockets or from the sheet beating on the pool is not settled by the sources used here.',
       ],
     },
+    {
+      title: 'The dam as an organ pipe',
+      text: [
+        'A pipe open at both ends sounds at the speed of sound divided by twice its length. For the dam of 100 feet at East Windsor that is 340 / (2 × 30.5) = 5.6 Hz, and people had counted about 5. For the 450 feet at Springfield it is 1.2, and they had estimated 1.',
+      ],
+    },
+    {
+      title: 'Height and tremble',
+      text: [
+        'Rinehart’s falls lie near a line where the beats per second are the speed of sound divided by the height. For the 145 m of the San Rafael that makes 340 / 145 = 2.3 Hz, and 2 to 3 were recorded. For the 51 m of Niagara it makes 6.7, inside the range of 5 to 20. For the Lower Falls of the Yellowstone, 94 m, it makes 3.6 where about 2 were measured. As a rule of thumb it holds, and as a law it does not.',
+      ],
+    },
+    {
+      title: 'How far the sound carries',
+      text: [
+        'Sound that spreads evenly loses pressure in proportion to distance. From 100 Pa at 0.5 km, 100 × 0.5 / 400 = 0.13 Pa is left at 400 km. A quiet place without wind has about 0.1. That is where the 400 km come from. They take no account of hills, wind or the bending of sound in the air.',
+      ],
+    },
   ],
   scenes: ['In the White Room', 'Dettifoss'],
-  see: ['plunge-pool', 'white-water', 'falling', 'dettifoss', 'shoshone'],
+  see: ['plunge-pool', 'torrent-life', 'birds-behind-falls', 'white-water', 'dettifoss', 'shoshone'],
   sources: [
     { title: 'The sound produced by a dripping tap is driven by resonant oscillations of an entrapped air bubble', publisher: 'Scientific Reports', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6014985/' },
+    { title: 'A. J. Bedard, Waterfall low-frequency vibrations and infrasound: implications for avian migration and hazard detection', publisher: 'NOAA Institutional Repository', url: 'https://repository.library.noaa.gov/view/noaa/44367/noaa_44367_DS1.pdf' },
+    { title: 'Seismic energy from waterfalls in Yellowstone National Park (2014)', publisher: 'American Geophysical Union', url: 'https://agu.confex.com/agu/fm14/webprogram/Paper25596.html' },
     { title: 'Acoustics as a tool for detecting and inferring streamflow', publisher: 'Boise State University and Sandia National Laboratories', url: 'https://www.osti.gov/servlets/purl/1643402' },
     { title: 'The disappearance of Ecuador’s tallest waterfall', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/the-disappearance-of-ecuadors-tallest-waterfall-146502/' },
     { title: 'Infrasound from Shoshone Falls, Idaho', publisher: 'Boise State University', url: 'https://scholarworks.boisestate.edu/fluvial_data/9' },
+    { title: 'Waterfall phenomena (on Heim’s tones, 1874)', publisher: 'Science Frontiers', url: 'https://www.science-frontiers.com/sf119/sf119p12.htm' },
+    { title: 'Musical tones of waterfalls', publisher: 'Weird Universe', url: 'https://www.weirduniverse.net/blog/comments/musical_tones_of_waterfalls' },
+    { title: 'Experimental broadcast of whitewater river noise drives bats and birds away (2021)', publisher: 'California Polytechnic State University, on ScienceDaily', url: 'https://www.sciencedaily.com/releases/2021/05/210524091954.htm' },
+    { title: 'In the blink of an eye: how river noise shapes the dipper’s silent signals', publisher: 'Max Planck Society', url: 'https://www.mpg.de/25216643/0814-psy-in-the-blink-of-an-eye-how-river-noise-shapes-the-dipper-s-silent-signals-155111-x' },
     { title: 'The Diamond Circle in North Iceland', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/diamond-circle/' },
   ],
 }
