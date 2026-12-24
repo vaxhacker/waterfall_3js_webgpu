@@ -807,6 +807,7 @@ export class Renderer {
       {
         globals: GPUBindGroup[]
         bindView:(uniform:GPUBuffer)=>GPUBindGroup
+        bindShaded:WindowFrame['bind']
         water: GPUBindGroup
         rayInput: GPUBindGroup | undefined
       }
@@ -861,7 +862,7 @@ export class Renderer {
       forGrid: (buffer: GPUBuffer) => {
         let groups = waves.get(buffer)
         if (!groups) {
-          const bindView=(uniform:GPUBuffer,shade?:GPUTextureView)=>this.group(p.globals, [
+          const bindShaded=(uniform:GPUBuffer,shade?:GPUTextureView)=>this.group(p.globals, [
                 { buffer: uniform },
                 ...this.shared.map((own,i)=>i===2?shade??own:own),
                 { buffer },
@@ -873,9 +874,12 @@ export class Renderer {
                 dye,
                 { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed },
               ])
+          // Callers map lists of cameras with this one, so it takes nothing but the camera.
+          const bindView=(uniform:GPUBuffer)=>bindShaded(uniform)
           groups = {
             bindView,
-            globals:this.uniforms.map((uniform)=>bindView(uniform)),
+            bindShaded,
+            globals:this.uniforms.map(bindView),
             water: this.group(p.water, [
               { buffer },
               opaque,
@@ -1418,7 +1422,7 @@ export class Renderer {
     )
       this.bindings = this.makeBindings(rt, atlas, destination, galaxy, world)
     const bindings = this.bindings
-    const { globals, bindView, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
+    const { globals, bindView, bindShaded, water: waterGroup, rayInput } = bindings.forGrid(grid.current)
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
@@ -2386,7 +2390,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
