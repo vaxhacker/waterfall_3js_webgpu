@@ -20,7 +20,7 @@ fn xmasTrunkPoint(index:u32,id:u32)->array<vec3f,2>{
 @fragment fn xmasTrunkFS(v:XmasBarkOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
   let grain=noise(vec2f(9.*atan2(v.n.z,v.n.x),v.local.y*7.));
-  var m=xmasPlain(vec3f(.15,.11,.08)*(.5+.9*grain),normalize(v.n));
+  var m=xmasPlain(vec3f(.125,.105,.088)*(.5+.9*grain),normalize(v.n));
   m.open=.4;
   return xmasPixel(m,v.p,v.local,v.id,34.,v.pos);
 }
@@ -52,7 +52,7 @@ fn xmasLimbPoint(v:XmasLimbIn)->array<vec3f,2>{
 @fragment fn xmasLimbFS(v:XmasBarkOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
   let grain=noise(vec2f(v.uv.x*8.,v.uv.y*60.)+v.local.xz*3.);
-  var m=xmasPlain(mix(vec3f(.13,.095,.07),xmasOwn(XMAS_FIR,5u).rgb*.8,v.uv.z)*(.55+.8*grain),normalize(v.n));
+  var m=xmasPlain(mix(vec3f(.115,.095,.078),xmasOwn(XMAS_FIR,5u).rgb*.8,v.uv.z)*(.55+.8*grain),normalize(v.n));
   m.open=mix(.15,.8,v.uv.z*v.uv.z);
   return xmasPixel(m,v.p,v.local,v.id,34.,v.pos);
 }
@@ -105,9 +105,12 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   if(quad<3u){
     let hand=f32(quad)-1.;
     let shoot=xmasShoot(v,hand);
-    let wide=max(v.more.z*(1.-.4*end)*(1.-.3*abs(hand)),.4*pixel);
+    let real=v.more.z*(1.-.4*end)*(1.-.3*abs(hand));
+    let wide=max(real,.4*pixel);
     let face=normalize(cross(shoot.along,view)+vec3f(1e-5));
-    o.p=xmasSpine(v,shoot,end*1.01-.02)+face*side*wide;
+    // The needles on top grow over it.
+    o.p=xmasSpine(v,shoot,end*1.01-.02)+face*side*wide-shoot.up*(real+.001);
+    o.young=real/wide;
     o.n=normalize(view-shoot.along*dot(view,shoot.along)+vec3f(1e-5));
     o.side=face;
     o.uv=vec3f(side,end,2.);
@@ -182,7 +185,8 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   let tone=.75+.5*fract(v.light.x*13.7);
   var paint=mix(xmasOwn(XMAS_FIR,2u).rgb,xmasOwn(XMAS_FIR,3u).rgb,q.young);
   if(q.uv.z==1.){paint=mix(paint,xmasOwn(XMAS_FIR,4u).rgb,.6);}
-  if(q.uv.z==2.){paint=xmasOwn(XMAS_FIR,5u).rgb;}
+  // Wood that is thinner than a pixel takes the color of the needles around it.
+  if(q.uv.z==2.){paint=mix(xmasOwn(XMAS_FIR,2u).rgb,xmasOwn(XMAS_FIR,5u).rgb,q.young);}
   o.paint=vec4f(mix(paint*tone,.75*XMAS_SNOW,q.snow),q.open);
   return o;
 }
@@ -206,7 +210,7 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   let ahead=sat(dot(-xmasView(v.p),g.sun.xyz));
   let sky=skyTint()*(.3+.7*g.ambient.x)*m.open*(.6+.42*n.y);
   let sun=lightColor()*shadow(v.p+g.sun.xyz*.16)*m.thin*(.07+.5*ahead*ahead*ahead);
-  m.glow=gradeTarget(m.paint*(sky+vec3f(1.5,1.2,.5)*sun),g.plantGrade);
+  m.glow=gradeTarget(m.paint*(sky+vec3f(1.3,1.1,.45)*sun),g.plantGrade);
   return xmasPixel(m,v.p,v.local,v.id,34.,v.pos);
 }
 
