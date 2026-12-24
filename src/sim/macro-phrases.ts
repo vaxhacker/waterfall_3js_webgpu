@@ -424,4 +424,6 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   poppyBloom: [36, ['Tight buds', 'close the flowers back into bud'], ['Bare pods', 'let the petals go and leave the pods standing']],
   poppyBreeze: [34, ['Straight stems', 'stand the stems up in still air'], ['Bowed heads', 'bend the long stems over the bank']],
   poppySilk: [35, ['Paper petals', 'flatten the light in the petals'], ['Lit from behind', 'let the sun through every petal']],
+  dimmer: [37, ['Night light', 'turn the lamp down to a small red glow'], ['Left on full', 'light the roots right up to the leaves']],
+  rootStep: [34, ['Feet together', 'pull a thick bundle of roots in under the trunk'], ['Long stride', 'stand the tree wide on a few thin legs']],
 }

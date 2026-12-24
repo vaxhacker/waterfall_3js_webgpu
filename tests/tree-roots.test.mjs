@@ -32,8 +32,12 @@ function grow(name, patch = on, level = 1) {
   return { s, terrain, palms, mesh: treeRootMesh(s, terrain, palms, level) }
 }
 
-test('every scene starts with mangroves and palm roots off', () => {
+// Scenes that were made with them. Every other one starts without.
+const rooted = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
+
+test('every other scene starts with mangroves and palm roots off', () => {
   for (let i = 0; i < m.presets.length; i++) {
+    if (rooted.has(m.presets[i].name)) continue
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], treeRoots.defaults[key], m.presets[i].name + ' ' + key)
     assert.equal(hasTreeRoots(s), false)

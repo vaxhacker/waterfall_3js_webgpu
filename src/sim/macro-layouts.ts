@@ -2153,4 +2153,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['key', 'lavaTorch', 'lavaSeams', 'closeflow', 'crust', 'stone', 'grade', 'glow'],
     'syncopation', { key: 'bells', lavaTorch: 'fire', closeflow: 'surge', grade: 'rings' },
   ),
+  'The Tree Was Left On': cast(
+    ['dimmer', 'rootStep', 'flies', 'fog', 'flow', 'colour', 'night', 'glow'],
+    'nocturne', { dimmer: 'sines', flies: 'crickets', fog: 'hall', flow: 'ebb' },
+  ),
 }

@@ -257,6 +257,27 @@ export const scenes: ReelScene[] = [
     dark(84, 7),
     ['lava', 'fire', 'ice', 'boulders', 'glass bells'],
   ),
+  lost(
+    'The Tree Was Left On',
+    'Mangrove · Lamp in the roots',
+    'There is a lamp inside the mangrove and nobody has come back for it. The fireflies have started to ask.',
+    'Falls',
+    {
+      audioTempo: 60,
+      tempo: 60,
+      audioDrops: 14,
+      audioCrickets: 44,
+      audioCricketCount: 9,
+      audioPanFord: 42,
+      audioPanFordInterval: 0,
+      audioPanFordBars: 4,
+      audioPanFordNotes: 1,
+      audioPanFordLength: 160,
+      audioPanFordHum: 40,
+    },
+    stay(60, 5),
+    ['mangrove', 'roots', 'lamp', 'fireflies', 'night', 'crickets'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

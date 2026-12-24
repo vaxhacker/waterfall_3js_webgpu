@@ -445,6 +445,8 @@ export const gestures = {
   poppyBloom: ['Bud to pod', ['poppyStage', 36, 0.96], ['poppyAges', 24, 1.18], ['poppyCrumple', -0.24, 1.08]],
   poppyBreeze: ['Nodding stems', ['poppySway', 0.9, 0.96], ['poppyHeight', 0.2, 1.18], ['poppyNod', 0.32, 1.08]],
   poppySilk: ['Petal silk', ['poppyGlow', 0.72, 0.92], ['poppySatin', 0.66, 1.18], ['poppyFringe', -0.42, 1.08]],
+  dimmer: ['Dimmer', ['keyPower', 5.2, 1.18], ['keyHue', 24, 0.96], ['lampMist', 0.2, 1.08]],
+  rootStep: ['Take a step', ['rootSpread', 0.34, 0.96], ['rootReach', -1.4, 1.08], ['rootDensity', -0.9, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures
