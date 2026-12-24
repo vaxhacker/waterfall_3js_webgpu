@@ -143,7 +143,7 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.route(origin, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<settings-explorer style="width:300px;height:min(640px,100vh - 66px)"></settings-explorer><control-tip></control-tip>',
+      body: '<settings-explorer style="width:560px;height:min(640px,100vh - 66px)"></settings-explorer><control-tip></control-tip>',
     }),
   )
   await page.goto(origin)
@@ -208,7 +208,7 @@ const panel = bench(async (page, browser) => {
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   await (await import('./tour-timeline.mjs')).checkTimeline(page, browser, outputFiles[0].text)
   await (await import('./tour-editing.mjs')).checkTourEditing(page)
-  assert.equal(await row('~scene').getAttribute('aria-expanded'), 'true')
+  assert.equal(await row('~scene').getAttribute('aria-selected'), 'true')
   await explorer.getByText(/All settings are at their defaults/).waitFor()
   await show({ flow: 6.11, spray: 0.345 })
   const quickList = explorer.locator('scene-recipe')
@@ -1236,7 +1236,7 @@ const settings = bench(async (page) => {
   assert.deepEqual({ issues, empty: hints.empty, missing, missingRoutes }, {
     issues: [], empty: [], missing: [], missingRoutes: [],
   })
-  const chooser = (label) => page.getByLabel(label, { exact: true })
+  const chooser = (label) => page.locator('settings-explorer .settings').getByLabel(label, { exact: true })
   // Enter Explorer from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
   assert.equal(await chooser('Texture mode').count(), 0)
@@ -1260,8 +1260,8 @@ const settings = bench(async (page) => {
     })
     document.body.append(view)
   })
-  await chooser('Text mode').selectOption('PlayStation')
-  await chooser('Window theme').selectOption('Aero glass')
+  await page.locator('instrument-view').getByLabel('Text mode', { exact: true }).selectOption('PlayStation')
+  await page.locator('instrument-view').getByLabel('Window theme', { exact: true }).selectOption('Aero glass')
   await page.evaluate(() => document.querySelector('instrument-view')?.remove())
   await open('Motion')
   assert.equal(await folders.getByRole('button', { name: /GR1PH4ND/ }).count(), 0)

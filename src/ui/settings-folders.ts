@@ -39,7 +39,6 @@ export class SettingsFolders extends SettingsPanel {
     paused: { type: Boolean },
     ready: { type: Boolean },
     selected: {},
-    single: { type: Boolean },
     stray: { state: true },
   }
   static override styles = [...super.styles, styles]
@@ -55,8 +54,6 @@ export class SettingsFolders extends SettingsPanel {
   declare ready: boolean
   /** The setting in use. */
   declare selected?: Field | undefined
-  /** Only the folder itself. The ones inside it have a place of their own. */
-  declare single: boolean
   /** A setting someone asked for that its folder leaves out for now. */
   declare private stray: Field | undefined
   private sections: readonly Folder[] = []
@@ -66,7 +63,7 @@ export class SettingsFolders extends SettingsPanel {
     super()
     this.tags = new Map()
     this.changes = new Map()
-    this.paused = this.ready = this.single = false
+    this.paused = this.ready = false
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('folder')) return
@@ -74,7 +71,7 @@ export class SettingsFolders extends SettingsPanel {
       this.growing.reset()
       this.stray = undefined
     }
-    this.sections = this.single ? [this.folder] : sectionsOf(this.folder)
+    this.sections = sectionsOf(this.folder)
   }
 
   /** Focus the control of a setting in this folder. If the folder leaves it
