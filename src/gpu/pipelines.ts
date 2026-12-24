@@ -348,7 +348,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     file === falls ? renamed(file, { 'fn sheetPoint(': 'fn sheetWhole(', 'fn fallingSheet(': 'fn sheetUnbroken(' }) : file),
   ...rockFiles[rock], boilFalls))
   let steam: ShaderSource | undefined
-  const fogModule = () => (steam ??= shader('Boiling fog', ...cascade, renamed(mistShader, {
+  const fogModule = () => (steam ??= shader('Boiling fog', ...cascade.map((file) =>
+    file === waterLightShader ? renamed(file, { 'fn spraySpectrum(': 'fn sprayOwnSpectrum(' }) : file), renamed(mistShader, {
     '@compute @workgroup_size(1)\nfn mistPlace(': 'fn mistOwnPlace(', 'fn mistAir(': 'fn mistOwnAir(',
     'fn mistShadow(': 'fn mistOwnShadow(', 'fn mistRadiance(': 'fn mistOwnRadiance(',
   }), boilFog))

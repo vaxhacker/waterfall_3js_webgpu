@@ -67,10 +67,10 @@ fn boilFroth(r:Ribbon,face:vec3f,visible:f32,cells:f32)->vec3f{
   let n=normalize(select(-geom,geom,dot(geom,view)>0.)+vec3f(1.6*(cells-.5),.45,.5));
   let sun=g.sun.xyz;
   let glare=mix(paleLight(lightColor()),lightColor(),.5);
-  let direct=.3*glare*visible*sat((dot(n,sun)+.45)/1.45);
+  let direct=.2*glare*visible*sat((dot(n,sun)+.45)/1.45);
   // Froth is thin enough here that the sun also shines through from behind.
-  let through=.11*glare*visible*pow(sat(dot(-view,sun)),3.);
-  let fill=mix(paleLight(skyTint()),skyTint(),.35)*(.42+.3*n.y);
+  let through=.08*glare*visible*pow(sat(dot(-view,sun)),3.);
+  let fill=mix(paleLight(skyTint()),skyTint(),.45)*(.36+.25*n.y);
   let pigment=pouredTint();
   let hint=mix(vec3f(1.),pigment/max(.05,max(pigment.r,max(pigment.g,pigment.b))),.22);
   return hint*(direct+through+fill)*(.62+.76*cells);
