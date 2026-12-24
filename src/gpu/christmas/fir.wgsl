@@ -8,20 +8,35 @@ fn xmasTrunkPoint(index:u32,id:u32)->array<vec3f,2>{
   let r=tree.form.y*(1.-.96*pow(up,.9))+.0015;
   return array<vec3f,2>(out*r+vec3f(0.,up*tree.place.w,0.),out);
 }
+/** `what` is the tree, and the light at the foot, halfway up and at the top. */
 @vertex fn xmasTrunkVS(@builtin(vertex_index) index:u32,@location(0) what:vec4f)->XmasBarkOut{
   let id=u32(what.x);
   let q=xmasTrunkPoint(index,id);
   let p=xmasPlace(q[0],id);
-  return XmasBarkOut(clip(p),p,q[0],q[1],id,vec3f(f32(index%13u)/12.,q[0].y,0.));
+  let h=q[0].y/xmas.trees[id].place.w;
+  return XmasBarkOut(clip(p),p,q[0],q[1],id,vec3f(f32(index%13u)/12.,h,select(mix(what.z,what.w,2.*h-1.),mix(what.y,what.z,2.*h),h<.5)));
 }
 @vertex fn xmasTrunkSun(@builtin(vertex_index) index:u32,@location(0) what:vec4f)->@builtin(position) vec4f{
   return xmasSunPlace(xmasTrunkPoint(index,u32(what.x))[0],u32(what.x));
 }
+/** Bark, in meters around the wood and along it: 0 in the cracks, 1 on the scales. */
+fn xmasBark(at:vec2f)->f32{return sat(1.7*(.62*noise(at*vec2f(150.,34.))+.38*noise(at*vec2f(430.,170.)+7.))-.35);}
 @fragment fn xmasTrunkFS(v:XmasBarkOut)->ZonePixel{
+  let pixel=length(fwidth(v.local))*g.sampling.x;
   if(xmasSunk(v.p)){discard;}
-  let grain=noise(vec2f(9.*atan2(v.n.z,v.n.x),v.local.y*7.));
-  var m=xmasPlain(vec3f(.125,.105,.088)*(.5+.9*grain),normalize(v.n));
-  m.open=.4;
+  let at=vec2f(6.28318*xmas.trees[v.id].form.y*v.uv.x,v.local.y);
+  let high=xmasBark(at);
+  let slope=vec2f(xmasBark(at+vec2f(.002,0.)),xmasBark(at+vec2f(0.,.002)))-high;
+  let out=normalize(v.n);
+  let fine=1.-smoothstep(.002,.008,pixel);
+  let n=normalize(out-fine*1.3*(vec3f(-out.z,0.,out.x)*slope.x+vec3f(0.,slope.y,0.)));
+  var paint=mix(xmasOwn(XMAS_FIR,5u).rgb*.3,mix(vec3f(.15,.138,.12),xmasOwn(XMAS_FIR,5u).rgb,.35),mix(.6,high,fine));
+  // The saw left pale wood at the foot, and the bark chipped at its edge.
+  paint=mix(paint,vec3f(.4,.3,.19)*(.8+.3*noise(at*vec2f(600.,60.))),1.-smoothstep(.012,.016,at.y+.012*high));
+  var m=xmasPlain(paint,n);
+  m.rough=.85;
+  m.coat=.12;
+  m.open=v.uv.z*(.6+.4*high);
   return xmasPixel(m,v.p,v.local,v.id,34.,v.pos);
 }
 
@@ -106,7 +121,7 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
     let hand=f32(quad)-1.;
     let shoot=xmasShoot(v,hand);
     let real=v.more.z*(1.-.4*end)*(1.-.3*abs(hand));
-    let wide=max(real,.4*pixel);
+    let wide=max(real,.5*pixel);
     let face=normalize(cross(shoot.along,view)+vec3f(1e-5));
     // The needles on top grow over it.
     o.p=xmasSpine(v,shoot,end*1.01-.02)+face*side*wide-shoot.up*(real+.001);
@@ -140,9 +155,10 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   let ahead=bend.x*mix(1.,.55+.45*low,flat)*(1.-.62*t*t*t*last)+.22*(r-.5);
   let way=along*cos(ahead)+out*sin(ahead);
   let long=own.x*(.74+.4*r2)*mix(1.,.72+.28*low,flat)*(1.-.3*pow(abs(2.*t-1.),5.));
-  // All needles together cover as much as the real ones, however few there are.
+  // All needles together cover as much as the real ones, however few there are,
+  // and none is thinner than a pixel.
   let real=own.z*v.root.w*(1.+2.*sides)*own.y/v.more.w;
-  let need=.95*pixel;
+  let need=1.1*pixel;
   let keep=min(1.,real/need);
   let shown=select(1.,smoothstep(keep,keep-.12,(k+.5)/v.more.w),keep<1.);
   o.there=shown>0.;
@@ -152,7 +168,7 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   let above=dot(face,view);
   let turned=normalize(select(-face,face,above>0.)+view*.8);
   let across=normalize(cross(way,turned)+vec3f(1e-5));
-  o.p=xmasSpine(v,shoot,.02+.98*t)+way*long*shown*end+mix(up,along,.4)*long*bend.y*end+across*side*wide*mix(.6,.75,end);
+  o.p=xmasSpine(v,shoot,.02+.98*t)+way*long*shown*end+mix(up,along,.4)*long*bend.y*end+across*side*wide*mix(.9,1.1,end);
   // Far away many needles share a pixel, and only the light on the whole spray is left.
   let blur=smoothstep(.0012,.008,pixel);
   o.n=normalize(mix(select(-face,face,above>0.)+.4*out,up+.35*out+.5*view,.7*blur));
@@ -164,7 +180,9 @@ fn xmasNeedle(v:XmasForkIn,view:vec3f,pixel:f32)->XmasNeedle{
   if(v.more.y>0.){
     let q=xmasSpine(v,shoot,t);
     let gap=.5+.3*sin(43.*q.x+13.*q.y)*sin(39.*q.z-11.*q.y+3.*q.x)+.25*sin(97.*q.x-31.*q.z+60.*v.light.x);
-    o.snow=smoothstep(0.,.4,v.more.y+.12*t-.55*gap)*(1.-smoothstep(.2,.45+.5*v.more.y,low))*mix(1.,.2+.6*v.more.y,end)*(.75+.25*r2);
+    let each=(1.-smoothstep(.2,.45+.5*v.more.y,low))*mix(1.,.2+.6*v.more.y,end)*(.75+.25*r2);
+    // From far away it is one pale spray, not white needles between green ones.
+    o.snow=smoothstep(0.,.4,v.more.y+.12*t-.55*gap)*mix(each,(.38+.35*v.more.y)*select(.3,1.,above>0.),.85*blur);
     o.n=normalize(mix(o.n,up+vec3f(0.,.6,0.),.6*o.snow));
   }
   return o;

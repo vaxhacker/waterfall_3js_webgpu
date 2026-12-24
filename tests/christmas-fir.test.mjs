@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/gpu/christmas/shape'
+      export { forksOf, padsOf, shade } from './src/gpu/christmas/fir'
       export { growTree } from './src/gpu/christmas/sites'
       export { xmasKinds } from './src/sim/christmas'
     `,
@@ -76,4 +77,22 @@ test('hooks are on twigs near the outside, spread out, with air below them', () 
     const near = list.map(({ at }, i) => Math.min(...list.map((other, j) => i === j ? 9 : Math.hypot(...at.map((v, k) => v - other.at[k])))))
     assert.ok(Math.min(...near) > .012 * height, `${name}: ${Math.min(...near) / height}`)
   })
+})
+
+test('it is dark at the trunk and light outside, and snow lies thicker on more twigs the more there is', () => {
+  const mean = (list) => list.reduce((sum, x) => sum + x, 0) / list.length
+  for (const kind of m.xmasKinds) for (const height of [1.2, 4.2]) {
+    const tree = grow(kind, height), forks = m.forksOf(tree, 0, .75), shade = m.shade(tree, forks), name = `${kind}, ${height} m`
+    // Light at the ends of all shoots between two shares of the way to the skin.
+    const light = (from, to) => mean(forks.flatMap(({ row: [x, y, z, long, ax, , az, , , , end] }) => {
+      const out = [x + ax * long, y, z + az * long], share = away(out) / m.skinAt(tree, y, Math.atan2(out[2], out[0]))
+      return y < .7 * height && share >= from && share < to ? [end] : []
+    }))
+    assert.ok(light(0, .4) < .5 * light(.8, 2), `${name}: ${light(0, .4)} inside, ${light(.8, 2)} outside`)
+    const [none, dusting, half, all] = [0, .25, .6, 1].map((snow) => m.padsOf(tree, 0, snow, shade)), thick = (pads) => mean(pads.map((row) => row[13]))
+    assert.equal(none.length, 0, name)
+    assert.ok(dusting.length < .15 * half.length && half.length < all.length, `${name}: ${[dusting, half, all].map((pads) => pads.length)}`)
+    assert.ok(thick(all) > 1.3 * thick(half), `${name}: ${thick(half)}, ${thick(all)}`)
+    for (const row of all) assert.ok(Math.abs(row[9] - row[1]) < Math.hypot(row[8] - row[0], row[10] - row[2]) + .02 * height, `${name}: snow on a steep twig`)
+  }
 })
