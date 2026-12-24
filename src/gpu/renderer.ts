@@ -106,7 +106,7 @@ import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
-import { objectsMove, SceneObjects, sceneObjects } from './scene-objects'
+import { objectsMove, passesOf, SceneObjects, sceneObjects } from './scene-objects'
 import { palmGroveObject } from './palm-grove-object'
 import { placedRockObject } from './placed-rock-object'
 import { poppyObject } from './poppy-object'
@@ -774,10 +774,10 @@ export class Renderer {
       p.warm('shadow')
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
-      for (const kind of sceneObjects) if (kind.passes && kind.grows(s)) p.warmObjectSun(kind.passes)
+      for (const kind of sceneObjects) if (kind.grows(s)) for (const own of passesOf(kind)) p.warmObjectSun(own)
       if (s.deer) for (const key of ['deerShadow', 'deerHeadShadow'] as const) p.warm(key)
     }
-    for (const kind of sceneObjects) if (kind.passes && kind.grows(s)) p.warmObject(kind.passes, shaped)
+    for (const kind of sceneObjects) if (kind.grows(s)) for (const own of passesOf(kind)) p.warmObject(own, shaped)
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)

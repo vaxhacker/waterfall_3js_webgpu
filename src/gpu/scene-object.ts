@@ -82,9 +82,11 @@ export interface Standing {
  * reflections and masks all follow. The methods get what `create` made. */
 export interface SceneObject<T extends Standing = Standing> {
   id: string
-  /** A thing without passes is stone. It sets those of the scanned rocks when it
-   * is drawn, and throws its shadow with them. */
-  passes?: ObjectPasses
+  /** The shaders that it is drawn with. A single one is set before `draw`. Of
+   * several, `draw` sets each itself, and all of them compile together. A thing
+   * without any is stone. It sets the passes of the scanned rocks, and throws its
+   * shadow with them. */
+  passes?: ObjectPasses | readonly ObjectPasses[]
   /** For passes that take long to compile. A live scene keeps its old picture until then. */
   look?: Look
   /** The prop that it stands in for. The props leave out one a frame, so only
@@ -101,9 +103,10 @@ export interface SceneObject<T extends Standing = Standing> {
   moves?(s: Settings): boolean
 
   create(parts: ObjectParts): T
-  /** Bring it up to date. False if there is nothing to draw. */
+  /** Bring it up to date. False if there is nothing to draw. It grows from the
+   * first frame that asks for it, also while its passes still compile. */
   plant(object: T, ground: Ground): boolean
-  /** Its pass is set, and group 0 of the scene. */
+  /** Group 0 of the scene is set, and its pass if it has only one. */
   draw(object: T, pass: GPURenderPassEncoder, view: ObjectView): void
   drawSun(object: T, pass: GPURenderPassEncoder, p: Pipelines): void
 }
