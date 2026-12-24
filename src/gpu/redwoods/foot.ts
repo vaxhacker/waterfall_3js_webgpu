@@ -17,13 +17,15 @@ interface Root extends Ball { length: number; rows: readonly Row[] }
 interface Bed extends Ball { rows: readonly Row[] }
 /** A strip of bark or a stick. */
 interface Shed extends Ball { rows: readonly Row[]; lies: boolean }
-interface Shoot extends Ball { mesh: Mesh; row: Row }
+/** `rare` is the least of Ferns and sorrel at which it grows. */
+interface Shoot extends Ball { mesh: Mesh; row: Row; rare: number }
 /** What lies and grows around a trunk, with the number of the tree in its rows. It takes a thousand looks at the ground. */
 interface Ground { index: number; roots: readonly Root[]; shoots: readonly Shoot[]; beds: readonly Bed[]; shed: readonly Shed[]; tallest: number }
 /** What follows the cells in RedCave and in RedSill. */
 interface Cave { walls: Row; sill: Row }
-/** The foot of one tree. Its cave and its ground are worked out when they first come in sight. Until the ground is, the one it had before serves. */
-interface Foot { tree: Redwood; index: number; cave?: Cave; ground?: Ground; settled: boolean; far: number; seen: boolean }
+/** The foot of one tree. Its cave and its ground are worked out when they first come in sight, and last as long as
+ * `key`, all that they follow from. Until a new ground is settled, the one before serves. */
+interface Foot { tree: Redwood; index: number; key: string; cave?: Cave; ground?: Ground; settled: boolean; far: number; seen: boolean }
 const grids = (...sizes: [number, number][]) => sizes.map((grid) => ({ grid }) as const)
 const rootMeshes = grids([28, 72], [16, 36], [8, 14]), bedMeshes = grids([10, 14], [5, 7]), shedMeshes = grids([8, 12], [4, 5])
 /** The same ground for a tree that has another number now. */
@@ -146,19 +148,19 @@ function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken:
 }
 
 /** Shoots come up in groups on a ring just outside the wood. */
-function shootsOf(tree: Redwood, much: number, flare: number, land: Land): Shoot[] {
+function shootsOf(tree: Redwood, flare: number, land: Land): Shoot[] {
   const { seed, radius, scar, hollow } = tree, random = dice(Math.round(seed * 1e6) + 77), list: Shoot[] = []
   const groups = Math.round(3 + 2.6 * radius)
   for (let i = 0; i < groups; i++) {
     const middle = 2 * Math.PI * random(), count = 7 + Math.floor(17 * random() ** 1.3), wide = .10 + .22 * random(), size = random()
     for (let k = 0; k < count; k++) {
-      // Every shoot is rolled, also those left out, so that more of them never move the first.
       const a = middle + wide * (random() - .5) * 2, far = woodAt(tree, a, flare) + .04 + .30 * random() ** 2
       const tall = (.22 + 1.05 * size * random() + .25 * random()) * Math.min(1, .5 + .4 * radius), own = random(), lean = .10 + .45 * random()
       const x = tree.x + Math.cos(a) * far, z = tree.z + Math.sin(a) * far, y = land(x, z)
-      if (random() > much || y < .04 || hollow && between(a, scar) < .12 + .38 * hollow) continue
+      const rare = random()
+      if (y < .04 || hollow && between(a, scar) < .12 + .38 * hollow) continue
       const sprays = Math.round(5 + 9 * tall)
-      list.push({ x, y: y + tall / 2, z, reach: tall, mesh: { quads: 3 + 2 * sprays }, row: [x, y - .02, z, own, a + 1.2 * (random() - .5), tall, lean, sprays] })
+      list.push({ x, y: y + tall / 2, z, reach: tall, rare, mesh: { quads: 3 + 2 * sprays }, row: [x, y - .02, z, own, a + 1.2 * (random() - .5), tall, lean, sprays] })
     }
   }
   return list
@@ -239,10 +241,16 @@ export const foot: RedwoodPart = {
     shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2, cut: true },
   },
   create() {
-    let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, first = true
+    let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, first = true, on: Land | undefined, ferns = 0
     return {
       grow({ s, wood, giant, land, sequoia }: Grove) {
-        const flare = s.redwoodFlare, last = new Map(feet.map(({ tree, ground }) => [tree.seed, ground]))
+        const flare = s.redwoodFlare, last = new Map(feet.map((foot) => [foot.tree.seed, foot])), still = on === land
+        on = land
+        ferns = s.redwoodFerns
+        const near = (tree: Redwood) => wood.filter((one) => one !== tree && (one.wood === 'tree' || one.wood === 'stump') && Math.hypot(one.x - tree.x, one.z - tree.z) < 9 + 2 * tree.radius)
+        const lying = giant ? [giant.x, giant.z, ...giant.along, giant.long, giant.radius] : []
+        const keyOf = (tree: Redwood) => [flare, ...lying,
+          ...[tree, ...near(tree)].flatMap(({ x, y, z, radius, seed, folds, scar, hollow }) => [x, y, z, radius, seed, folds, scar, hollow])].join()
         const taken = (x: number, z: number) => {
           if (!giant) return false
           const { x: fx, z: fz, along: [ax, , az], long, radius } = giant, flat = Math.hypot(ax, az) || 1
@@ -252,9 +260,9 @@ export const foot: RedwoodPart = {
         settle = (tree, index) => {
           const plot = new Plot(tree, land), { at } = plot
           // Roots leave the ground beside another trunk to that one.
-          const beside = wood.filter((one) => one !== tree && (one.wood === 'tree' || one.wood === 'stump') && Math.hypot(one.x - tree.x, one.z - tree.z) < 9 + 2 * tree.radius)
+          const beside = near(tree)
           const crowded = (x: number, z: number) => taken(x, z) || beside.some((one) => Math.hypot(one.x - x, one.z - z) < one.radius * (1.1 + .3 * flare))
-          const shoots = sequoia || !s.redwoodFerns ? [] : shootsOf(tree, s.redwoodFerns, flare, at)
+          const shoots = sequoia ? [] : shootsOf(tree, flare, at)
           const ground = {
             index, shoots, tallest: Math.max(0, ...shoots.map(({ reach }) => reach)),
             roots: flare && tree.radius > .35 ? rootsOf(tree, index, flare, at, crowded) : [],
@@ -266,8 +274,9 @@ export const foot: RedwoodPart = {
         first = !feet.length
         feet = wood.flatMap((tree, index): Foot[] => {
           if (tree.wood === 'log' || tree.wood === 'leader') return []
-          const ground = last.get(tree.seed)
-          return [{ tree, index, settled: false, far: 0, seen: false, ...ground && { ground: renumbered(ground, index) } }]
+          const key = keyOf(tree), old = last.get(tree.seed), same = still && old?.key === key
+          return [{ tree, index, key, settled: same && old.settled, far: 0, seen: false,
+            ...old?.ground && { ground: renumbered(old.ground, index) }, ...same && old.cave && { cave: old.cave } }]
         })
       },
       aim({ view, eye, pixels, level, sees, unfinished }, draw) {
@@ -282,7 +291,8 @@ export const foot: RedwoodPart = {
           const { tree, index, far } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
           // The bark leaves out the mouth of a cave, so its walls are drawn at any distance.
           if (view !== 'sun' && tree.hollow && sees(x, y + 1.4 * radius, z, 3.2 * radius)) {
-            const cave = foot.cave ??= dig(tree)
+            foot.cave ??= dig(tree)
+            const { cave } = foot
             const mesh = view === 'around' || size < 40 ? [16, 10] as const : size < 220 || level < 2 ? [36, 24] as const : [72, 56] as const
             draw('cave', { grid: mesh }, [index, ...mesh, ...cave.walls])
             const flat = size < 60 ? [8, 10] as const : [20, 30] as const
@@ -297,6 +307,8 @@ export const foot: RedwoodPart = {
             foot.ground = ground
             foot.settled = true
             heights -= measured
+            // One more look, since this ground has a shadow of its own.
+            unfinished()
           }
           const { ground } = foot
           if (!foot.settled) unfinished()
@@ -323,7 +335,7 @@ export const foot: RedwoodPart = {
         for (const { tree, ground, seen, far } of feet) {
           if (!seen || !ground || pixels * ground.tallest < 9 * Math.max(.4, far - tree.radius - .5)) continue
           for (const shoot of ground.shoots) {
-            if ((pixels * shoot.reach) ** 2 > 81 * apart(shoot) && sees(shoot.x, shoot.y, shoot.z, shoot.reach)) draw('shoot', shoot.mesh, shoot.row)
+            if (shoot.rare <= ferns && (pixels * shoot.reach) ** 2 > 81 * apart(shoot) && sees(shoot.x, shoot.y, shoot.z, shoot.reach)) draw('shoot', shoot.mesh, shoot.row)
           }
         }
       },

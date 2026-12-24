@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { redwoodSites, landHeight, surveyed, trunkAt } from './src/gpu/redwoods/sites'
       export { redwoodPasses, redwoodShaders } from './src/gpu/redwoods/grove'
       export { Lens } from './src/gpu/redwoods/lens'
+      export { foot } from './src/gpu/redwoods/foot'
       export { canopyRays, canopyUniforms } from './src/gpu/redwoods/air'
       export { defaults } from './src/sim/settings'
       export { Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem } from 'three'
@@ -29,7 +30,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, air, foothills, hillHeights,
+const { redwoods, redwoodChoices, redwoodSites, landHeight, surveyed, trunkAt, redwoodPasses, redwoodShaders, Lens, foot, canopyRays, canopyUniforms, defaults, Frustum, Matrix4, PerspectiveCamera, Sphere, WebGPUCoordinateSystem, common, mist, air, foothills, hillHeights,
   assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...redwoods.defaults, ...redwoodChoices }
@@ -161,6 +162,36 @@ test('the fog gives back the share of Light shafts that the crowns take from the
     const back = redShafts({ optics: { z: shafts / 100 * canopyRays(s) }, redwoods: { x, y } }, Math.min)
     assert.ok(Math.abs(back - shafts / 70) < 1e-9, `${JSON.stringify(change)} gives ${back} for ${shafts} %`)
   }
+})
+
+test('the ground around the feet is measured once, and again only where something under them changes', () => {
+  let measured = 0
+  const land = (x, z) => {
+    measured++
+    return .1 * Math.sin(x) + .1 * Math.cos(z)
+  }
+  const part = foot.create(), wood = redwoodSites({ ...defaults, redwoods: 6 }, { at: () => 1 }), eye = { x: 0, y: 2, z: 12 }
+  // Looks until nothing is left to settle, and what the last of them draws.
+  const rest = (change, trees = wood) => {
+    measured = 0
+    part.grow({ s: { ...defaults, ...change }, wood: trees, giant: undefined, land, sequoia: false, soil: 0 })
+    for (let look = 1; look < 200; look++) {
+      let more = false
+      const drawn = []
+      part.aim({ view: 'camera', eye, pixels: 900, level: 2, sees: () => true, unfinished() { more = true } }, (pass) => drawn.push(pass))
+      if (!more) return { looks: look, measured, shoots: drawn.filter((pass) => pass === 'shoot').length }
+    }
+  }
+  const first = rest({})
+  assert.ok(first.measured > 5000 && first.looks > 1, 'a last look comes after the last ground, for its shadow')
+  for (const change of [{ redwoodLimbs: 20 }, { redwoodCrown: 0 }, { redwoodHeight: 60 }]) assert.deepEqual(rest(change), { ...first, looks: 1, measured: 0 }, JSON.stringify(change))
+  const few = rest({ redwoodFerns: .2 }), none = rest({ redwoodFerns: 0 })
+  assert.equal(few.measured + none.measured, 0)
+  assert.ok(none.shoots === 0 && few.shoots > 0 && few.shoots < first.shoots)
+  assert.ok(rest({ redwoodFlare: 1.4 }).measured > 5000)
+  rest({})
+  const far = { ...wood[0], x: 60, z: 60, seed: .123 }, one = rest({}, [...wood, far])
+  assert.ok(one.measured > 0 && one.measured < first.measured / 2, `${one.measured} places for one more tree`)
 })
 
 test('a view that is kept holds every ball that a camera within it can see', () => {

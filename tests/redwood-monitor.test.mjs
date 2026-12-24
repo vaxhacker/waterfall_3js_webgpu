@@ -81,7 +81,7 @@ test('the example is one tree of its own, the same whatever grows in the scene',
     assert.notEqual(grove, renderer.redwoods)
     assert.ok(tree.wood.every(({ x, z }) => Math.hypot(x - 200, z) < 40), 'far from the scene')
     const { canopy } = renderer.latest
-    assert.deepEqual([...w.views[0].subarray(canopy, canopy + 4)], [0, 0, 0, 0], 'without the shade of the scene')
+    assert.deepEqual([...w.views[0].subarray(canopy, canopy + 4)], [Math.fround(.9), 0, 0, 0], 'in a shade of its own, whatever grows in the scene')
     seen.push(JSON.stringify([tree, [...w.views[0].subarray(0, 32)], [...w.views[0].subarray(48, 51), ...w.views[0].subarray(52, 55)]]))
     w.end()
   }
