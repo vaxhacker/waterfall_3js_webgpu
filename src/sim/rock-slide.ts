@@ -1,5 +1,5 @@
 import { defineDials } from './dials'
-import { rockNoise, type RockProfile, type RockStep } from './rock-profile'
+import { rockLedges, rockNoise, type RockProfile, type RockStep } from './rock-profile'
 import type { Settings } from './settings'
 
 /** Rock slope at zero leaves the falls free, so every scene keeps its look. */
@@ -50,7 +50,6 @@ export function slideFront(s: Settings): RockProfile {
   }
   // No two ledges are alike.
   const drops = share(1, .3, 2.2), depths = share(2, .4, 1.4)
-  const least = Math.min(...drops) * slideTop
   const level = count > 1 ? s.slideRun * s.slideLedge : 0, lip = 1.95 * s.lip, gather = s.slideGather
   // The first ledge is the bed above the lip, so the others take its share.
   const rest = 1 - depths[0]!
@@ -75,19 +74,35 @@ export function slideFront(s: Settings): RockProfile {
       flare: count > 1 ? 1 : gather < 0 ? 1 - gather * (.5 + 1.8 / Math.max(.3, s.lip)) : 1 - .7 * gather,
     }
   })
-  // A stone stands in the tallest step that has room for one and splits the water.
-  const wide = steps.map((v, i) => ({ v, height: drops[i]! * slideTop })).filter(({ v, height }, i) => i && height > 1 && v.half > .8)
-    .sort((a, b) => b.height - a.height)[0]?.v
-  const size = wide ? Math.min(.38, .14 + .1 * wide.half) : 0
-  const boss = wide && { across: wide.middle + (vary(0, 6) > .5 ? 1 : -1) * (.2 + .4 * vary(1, 6)) * wide.half, y: wide.y - wide.nose - .3 * size, size }
   const widest = Math.max(...steps.map((v) => Math.abs(v.middle) + v.half * Math.max(1, v.flare)))
-  return {
+  const plain: RockProfile = {
     x: -.72, top: slideTop, z: over - 3.24, foot: -s.depth,
     half: Math.max(2.6, widest + .9), fade: 1.7, back: 1.7,
     run: s.slideRun - level, bulge: s.slideBulge, notch: .16 + .5 * Math.max(0, gather),
     beds: .02 + .22 * s.slideBeds, bed: .17 + .16 * vary(0, 5), lumps: .1 + .08 * s.slideBeds,
-    wander: count > 1 ? Math.min(.26, .3 * least) : 0, bow: .22, seed, steps, ...(boss && { boss }),
+    // As uneven as they can be without one ledge meeting the next.
+    wander: count > 1 ? Math.min(.42, .45 * Math.min(...steps.map((v, i) => drops[i]! * slideTop - v.nose))) : 0,
+    bow: .22, seed, steps,
   }
+  const front = count > 2 ? unlike(plain) : plain
+  // A stone stands in the tallest step that has room for one and splits the water.
+  const tallest = steps.map((v, i) => ({ v, i, height: drops[i]! * slideTop })).filter(({ v, height }, i) => i && height > 1 && v.half > .8)
+    .sort((a, b) => b.height - a.height)[0]
+  if (!tallest) return front
+  const { v, i } = tallest, size = Math.min(.38, .14 + .1 * v.half)
+  const across = v.middle + (vary(0, 6) > .5 ? 1 : -1) * (.2 + .4 * vary(1, 6)) * v.half
+  return { ...front, boss: { across, y: rockLedges(front, front.x + across)[i]!.nose - .3 * size, size } }
+}
+/** Ledges that all tilt alike look cut by a machine. This takes, of a few
+ * seeds, the one whose neighbours differ most from side to side. */
+function unlike(p: RockProfile) {
+  const reach = .7 * Math.max(...p.steps.map((v) => v.half))
+  const apart = Array.from({ length: 8 }, (_, k) => {
+    const front = { ...p, seed: p.seed + k }, left = rockLedges(front, p.x - reach), right = rockLedges(front, p.x + reach)
+    const tilt = right.map((ledge, i) => ledge.y - left[i]!.y)
+    return { front, least: Math.min(...tilt.slice(1).map((v, i) => Math.abs(v - tilt[i]!))) }
+  })
+  return apart.reduce((a, b) => b.least > a.least ? b : a).front
 }
 /** Changes whenever the rock has to be built again. */
 export const slideShape = (s: Settings) => slides(s)
