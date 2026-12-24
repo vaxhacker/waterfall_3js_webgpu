@@ -2045,8 +2045,8 @@ const prior: (Preset & Caption)[] = [
       embers: 97,
       smoke: 30,
       flicker: 55,
-      // At full speed the beads flickered on wide pictures too.
-      fallDirection: 0.62,
+      // Any faster, the beads flash too much on wide pictures with Mirror polish, Silver links or two macro presets.
+      fallDirection: 0.45,
       flow: 6.2,
       lip: 1.14,
       breakup: 0.48,
