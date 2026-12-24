@@ -79,9 +79,19 @@ struct Shoots {
   home:vec3f,   // where its cushion is seated
   shade:f32,    // beside a cushion, how dark the bare stone is
 }
+// The way of a ray down to stone that curves away under it.
+struct Way {
+  start:vec3f, ray:vec3f,
+  n:vec3f,      // of the stone below its start
+  ahead:vec3f,  // along the stone
+  lift:f32,     // height of the start above the stone
+  facing:f32,   // how steeply it comes down
+  bend:f32,     // turn of the stone in radians a metre
+}
+fn wayHigh(w:Way,t:f32)->f32{return w.lift-w.facing*t+.5*w.bend*t*t;}
+fn wayFoot(w:Way,t:f32)->vec3f{return w.start+w.ray*t-normalize(w.n+w.ahead*w.bend*t)*wayHigh(w,t);}
 // Follow the ray from the raised surface to the pile, then down between the
-// shoots. `lift` is the height of the raised surface above the stone.
-// `bend` is how fast the stone curves away under it, in radians a metre.
+// shoots.
 fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,lod:f32,pixel:f32)->Shoots{
   let n=lay.n;
   let m=lay.m;
@@ -94,7 +104,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   // again as far behind its nearest point as that lies ahead.
   let meets=facing*facing-2.*bend*lift;
   let run=min(.6,select(2.*facing/max(bend,1e-3),2.*lift/(facing+sqrt(max(0.,meets))),meets>0.));
-  let along0=normalize(ray+n*facing+1e-6);
+  let way=Way(start,ray,n,normalize(ray+n*facing+1e-6),lift,facing,bend);
   var t=0.;
   var before=0.;
   var gap=lift;
@@ -103,10 +113,8 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   for(var i=1.;i<=steps;i+=1.){
     // Steps shorten toward the stone, where the lower cushions stand.
     let next=run*select(i/steps,.62,steps==1.);
-    let p=start+ray*next;
-    let above=lift-facing*next+.5*bend*next*next;
-    pile=mossPile(p-normalize(n+along0*bend*next)*above,lay);
-    let g1=above-pile.high;
+    pile=mossPile(wayFoot(way,next),lay);
+    let g1=wayHigh(way,next)-pile.high;
     if(g1<=0.||steps==1.){
       found=pile.high>-m.shoot*.8*lay.depth;
       t=select(mix(before,next,sat(gap/(gap-g1+1e-6))),min(run,(lift-pile.high)/facing),steps==1.);
@@ -117,20 +125,17 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   }
   if(!found){
     // A ray that leaves over the edge of the stone meets the sky, not its shade.
-    let passed=lift-facing*run+.5*bend*run*run;
-    out.shade=smoothstep(-m.shoot,0.,pile.high/max(.1,lay.depth))*smoothstep(0.,.3,lay.hold)*(1.-smoothstep(0.,.006,passed));
+    out.shade=smoothstep(-m.shoot,0.,pile.high/max(.1,lay.depth))*smoothstep(0.,.3,lay.hold)*(1.-smoothstep(0.,.006,wayHigh(way,run)));
     return out;
   }
   if(steps>1.){
     for(var i=0;i<2;i++){
-      let p=start+ray*t;
-      let above=lift-facing*t+.5*bend*t*t;
-      pile=mossPile(p-normalize(n+along0*bend*t)*above,lay);
-      t+=clamp((above-pile.high)/max(.05,facing-bend*t),-run/steps*.5,run/steps*.5)*.7;
+      pile=mossPile(wayFoot(way,t),lay);
+      t+=clamp((wayHigh(way,t)-pile.high)/max(.05,facing-bend*t),-run/steps*.5,run/steps*.5)*.7;
     }
   }
-  let over0=lift-facing*t+.5*bend*t*t;
-  let foot=start+ray*t-normalize(n+along0*bend*t)*over0;
+  let hit=start+ray*t;
+  let foot=wayFoot(way,t);
   let e=max(pixel*1.5,m.cell*.045);
   let a=mossPile(foot+up*e,lay).high-pile.high;
   let b=mossPile(foot+side*e,lay).high-pile.high;
@@ -147,22 +152,23 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
   let spin=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
   let scale=1./(m.tile*moss.form.y);
   let shift=vec2f(fract(pile.seed*3.17),fract(pile.seed*5.71));
-  let o=start+ray*t-pile.home;
+  let o=hit-pile.home;
   // Laid on from the nearest of 26 fixed directions. A frame that turned with
   // the stone would comb the shoots into stripes.
   let face=normalize(round(dome*1.2));
   let along=mossUp(face);
   let across=cross(face,along);
   let place=vec2f(dot(o,across),-dot(o,along));
-  let over1=ray-dome*dot(ray,dome);
-  let slide=vec2f(dot(over1,across),-dot(over1,along));
+  let skim=ray-dome*dot(ray,dome);
+  let slide=vec2f(dot(skim,across),-dot(skim,along));
   let slant=max(.2,-dot(ray,dome));
   let hops=select(1.,moss.detail.x,near>.05);
   // Shoots a few pixels wide are soft to the eye, with no black between them.
   let crisp=1.-smoothstep(.04,.2,pixel/(m.shoot*moss.form.y));
   var s=0.;
   var over=0.;
-  let floor0=over0/deep;
+  // The cushions of the lining are higher than the ray that comes in below them.
+  let ground=max(wayHigh(way,t),pile.high)/deep;
   for(var i=0.;i<=hops;i+=1.){
     let at=spin*((place+slide*s)*scale)+shift;
     let tile=textureSampleLevel(mossTiles,linear,at,layer,lod);
@@ -170,7 +176,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
     if(left<=0.||i>=hops||near<=.05){
       if(left<0.&&i>0.){s-=deep/slant/hops*sat(left/min(-1e-4,left-over));}
       // Between the last shoots of the margin the stone shows.
-      if((1.-tile.r)*near>floor0+.02){out.shade=.8;return out;}
+      if((1.-tile.r)*near>ground+.02){out.shade=.8;return out;}
       out.hit=true;
       out.high=mix(.6,tile.r,mix(.8,1.,crisp));
       out.young=mix(.42,tile.g,mix(.8,1.,crisp));
@@ -183,7 +189,7 @@ fn mossMeet(start:vec3f,ray:vec3f,lift:f32,bend:f32,lay:Lay,layer:u32,near:f32,l
     over=left;
     s+=deep/slant/hops;
   }
-  out.p=start+ray*(t+s);
+  out.p=hit+ray*s;
   out.open=mix(.6,mix(mix(.4,.13,crisp),1.,smoothstep(.05,.9,out.high)),near);
   return out;
 }
@@ -207,6 +213,11 @@ fn mossLift()->f32{
   return lift*moss.form.x+.001;
 }
 const LINING=2.;
+// Metres for one pixel at a depth from the eye.
+fn mossPixel(depth:f32)->f32{
+  let lens=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
+  return 2.*max(.05,depth)/(lens*g.screen.y)*g.sampling.x;
+}
 fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
   // Seen along a level face, a ray runs on past the edge of the stone, and
   // would find moss over empty air. The moss lies lower there. On a round
@@ -214,7 +225,14 @@ fn mossRaise(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32)->Mossy{
   let facing=dot(n,normalize(scenePoint(g.eye.xyz)-p));
   let low=mix(.2,1.,smoothstep(.02,.3,facing));
   // Just clear of the stone, a little more with distance so that they never flicker.
-  let lift=select(mossLift()*low,.0012+.00035*length(p-g.eye.xyz),hard==LINING);
+  let least=.0012+.00035*length(p-g.eye.xyz);
+  // When it is only a few pixels high, the coat lies on the stone and keeps its
+  // shading. Narrow faces along an edge would hang in the air as dotted lines.
+  let tall=mossLift()*low;
+  let raise=smoothstep(3.,9.,tall/mossPixel((g.vp*vec4f(scenePoint(p),1.)).w));
+  let lining=hard==LINING;
+  if(lining&&raise<=0.){return mossHide();}
+  let lift=select(max(least,tall*raise),least,lining);
   let clear=mossScour(p);
   let raised=p+n*lift;
   return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard,low);
@@ -358,7 +376,11 @@ fn mossShade(hit:Shoots,kind:u32,lay:Lay,view:vec3f,near:f32,pixel:f32,sunken:bo
   let n=normalize(v.normal);
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let facing=dot(n,view);
-  if(facing<.02){discard;}
+  // Smoothed normals still look this way along the edge of a face that is turned
+  // away, and would leave a line of moss in the air above it.
+  let flatFace=cross(across,down);
+  let turnedAway=dot(flatFace,view)*dot(flatFace,n)<=0.;
+  if(facing<.02||turnedAway){discard;}
   let lift=v.ground.x;
   // Where the ray would reach bare stone, and the stone below its middle.
   let run=min(lift/facing,.3);

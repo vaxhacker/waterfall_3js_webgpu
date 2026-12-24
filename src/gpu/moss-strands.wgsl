@@ -98,8 +98,7 @@ fn strandPixel(p:vec3f)->f32{
   let q=g.vp*vec4f(scenePoint(p),1.);
   let room=1.15*q.w+.8;
   if(q.w<.05||abs(q.x)>room||abs(q.y)>room){return 0.;}
-  let lens=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
-  return 2.*q.w/(lens*g.screen.y)*g.sampling.x;
+  return mossPixel(q.w);
 }
 fn addItem(list:u32,item:Item){
   let count=4u*list+1u;

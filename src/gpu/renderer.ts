@@ -1942,7 +1942,7 @@ export class Renderer {
         ...transit,
         ...sprayUniforms(s, shape),
         ...veilUniforms(s,orbit),
-        ...growthUniforms(s, sim.time),
+        ...growthUniforms(s, sim.time, { moss: plants.includes('moss'), lichen: plants.includes('lichen') }),
         ...(branches?.frame ?? bareBranches),
         ...illuminationUniforms(s),
         ...fireUniforms(s),
