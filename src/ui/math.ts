@@ -131,7 +131,7 @@ export class LiveMath extends LitElement {
   }
   private navigate(e: KeyboardEvent) {
     const i = tabs.indexOf(this.topic)
-    const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide ? 7 : 3
+    const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide && matchMedia('(min-width:811px)').matches ? 7 : 3
     const targets: Record<string, number> = {
       Home: 0,
       End: tabs.length - 1,

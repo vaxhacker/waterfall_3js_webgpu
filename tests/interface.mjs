@@ -1432,6 +1432,18 @@ const equations = bench(async (page) => {
   assert.equal(await math.locator('flow-slider').count(), 7)
   await math.locator('summary').click()
   await math.screenshot({ path: '.cache/waves.png' })
+  // A saved wide view keeps three topics to a row where there is no room for it.
+  await math.evaluate((panel) => { panel.wide = true })
+  for (const [width, across, below] of [[1200, 7, 'Combustion'], [811, 7, 'Combustion'], [810, 3, 'Optics'], [768, 3, 'Optics']]) {
+    await page.setViewportSize({ width, height: 1024 })
+    assert.equal(await math.getByRole('tablist').evaluate((nav) => getComputedStyle(nav).gridTemplateColumns.split(' ').length), across, `${width} px`)
+    await tab('Waves').click()
+    await tab('Waves').press('Home')
+    await tab('Overview').press('ArrowDown')
+    assert.equal(await tab(below).getAttribute('aria-selected'), 'true', `${width} px`)
+  }
+  await math.evaluate((panel) => { panel.wide = false })
+  await tab('Waves').click()
   await page.setViewportSize({ width: 320, height: 600 })
   await tab('Waves').press('End')
   assert.ok(await tab('Modulation').evaluate((b) => b.getBoundingClientRect().right <= innerWidth))

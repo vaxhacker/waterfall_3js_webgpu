@@ -180,7 +180,7 @@ details button {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
-@media (min-height: 691px) {
+@media (min-width: 811px) and (min-height: 691px) {
   :host([wide]) nav {
     grid-template-columns: repeat(7, 1fr);
   }
