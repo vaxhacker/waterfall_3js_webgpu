@@ -264,7 +264,7 @@ class RenderAssets {
   /** What Looks has compiled on this device. */
   readonly looks = new Set<string>()
   halfReflections = false
-  /** A saved picture waits for trees that are still growing. */
+  /** A saved picture waits for trees that are still growing, and for looks that are being compiled. */
   finishTrees = false
   constructor(
     private readonly device: GPUDevice,
@@ -890,6 +890,7 @@ export class Renderer {
   }
   clear() {
     this.reset = true
+    this.looks.open()
   }
   private timer?: RenderTimer
   gpuSample: ((ms: number) => void) | undefined
@@ -1208,7 +1209,7 @@ export class Renderer {
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
-      this.looks.shows(look, on, `${kind} ${shaped}`, !!film, compile)
+      this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
@@ -1321,8 +1322,10 @@ export class Renderer {
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     // At 0 the new sheet looks like the plain one, so it stands in while that is compiled.
-    const plain = shows('plain falls', !reshapes, rock)
-    const reshaped = shows('real falls', reshapes, rock) || (!reshapes && !plain)
+    // Until the new sheet is there itself, the plain one is still in use.
+    const real = shows('real falls', reshapes, rock)
+    const plain = shows('plain falls', !real, rock)
+    const reshaped = real || !plain
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
