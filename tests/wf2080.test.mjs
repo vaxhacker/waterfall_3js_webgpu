@@ -61,9 +61,17 @@ function processor(order = waves.keys()) {
     },
   }
 }
+const browserNames = { AudioWorkletNode: globalThis.AudioWorkletNode, Worker: globalThis.Worker }
 /** One audio context without a browser. Its decks build the voice as the app
- * does, and `play` runs whatever they connected. */
-function context() {
+ * does, and `play` runs whatever they connected. The suites share one process,
+ * so the browser's names go back once the test ends. */
+function context(t) {
+  t.after(() => {
+    for (const [name, value] of Object.entries(browserNames)) {
+      if (value === undefined) delete globalThis[name]
+      else globalThis[name] = value
+    }
+  })
   const { tick, Module } = thread(), live = new Set(), asked = []
   const ctx = { currentTime: 0, state: 'running', audioWorklet: { addModule: async () => {} }, Module, live }
   let workers = 0, worker
@@ -166,9 +174,9 @@ test('a sound that is let go never swells', () => {
   }
 })
 
-test('a dial that moves leaves the chords and their timing alone', async () => {
+test('a dial that moves leaves the chords and their timing alone', async t => {
   const take = async moving => {
-    const c = context(), deck = c.deck(), step = 15 / 96, counts = []
+    const c = context(t), deck = c.deck(), step = 15 / 96, counts = []
     deck.update(base)
     await deck.ready
     for (let next = 0, frame = 0; frame < 60 * 12; frame++) {
@@ -186,8 +194,8 @@ test('a dial that moves leaves the chords and their timing alone', async () => {
   assert.deepEqual(await take(true), still)
 })
 
-test('the chord that sounds is the one the Chord page marks, whatever Length does', async () => {
-  const c = context(), deck = c.deck(), step = 15 / 96, sound = m.wfSounds[1]
+test('the chord that sounds is the one the Chord page marks, whatever Length does', async t => {
+  const c = context(t), deck = c.deck(), step = 15 / 96, sound = m.wfSounds[1]
   let s = { ...base, audioWf2080Sound: 1 }, heard = ''
   deck.update(s)
   await deck.ready
@@ -211,9 +219,9 @@ test('the chord that sounds is the one the Chord page marks, whatever Length doe
   assert.ok(wrong < 1.7, `the wrong chord for ${wrong.toFixed(1)} s of 40`)
 })
 
-test('Root bends the notes that sound and never piles them up', async () => {
+test('Root bends the notes that sound and never piles them up', async t => {
   const strings = async (seconds, root) => {
-    const c = context(), deck = c.deck()
+    const c = context(t), deck = c.deck()
     let most = 0
     deck.update(base)
     await deck.ready
@@ -237,12 +245,12 @@ test('Root bends the notes that sound and never piles them up', async () => {
   assert.ok(thrown.most <= 100, `${thrown.most} voices`)
 })
 
-test('a leap of Root and a change of register start new notes, and no old one slides', async () => {
+test('a leap of Root and a change of register start new notes, and no old one slides', async t => {
   // Hertz before and after, and the notes that sound a moment later. Less than
   // a semitone just bends the 16 that are there.
   for (const [from, to, count] of [[98, 147, 32], [147, 98, 32], [92, 91, 32], [183, 184, 32], [110, 116, 16]]) {
     const run = async root => {
-      const c = context(), deck = c.deck()
+      const c = context(t), deck = c.deck()
       deck.update({ ...base, audioRoot: from })
       await deck.ready
       c.play(4)
@@ -257,7 +265,7 @@ test('a leap of Root and a change of register start new notes, and no old one sl
     assert.ok(change < 0.5, `${from} to ${to} Hz changes ${change.toFixed(2)} of the sound at once`)
   }
   // A quick hand leaps with every frame, over two octaves in 0.2 seconds.
-  const c = context(), deck = c.deck(), counts = []
+  const c = context(t), deck = c.deck(), counts = []
   deck.update({ ...base, audioRoot: 55 })
   await deck.ready
   c.play(4)
@@ -269,8 +277,8 @@ test('a leap of Root and a change of register start new notes, and no old one sl
   assert.ok(Math.max(...counts) <= 48, `${Math.max(...counts)} voices`)
 })
 
-test('a failed worker ends the processor as well', async () => {
-  const c = context(), deck = c.deck()
+test('a failed worker ends the processor as well', async t => {
+  const c = context(t), deck = c.deck()
   deck.update(base)
   while (!c.workers()) await undefined
   const [processor] = c.live
@@ -281,9 +289,9 @@ test('a failed worker ends the processor as well', async () => {
   assert.equal(processor.process([], [[new Float32Array(128), new Float32Array(128)]]), false)
 })
 
-test('a scene change finds the loops ready', async () => {
+test('a scene change finds the loops ready', async t => {
   for (const sound of [0, 1, 2]) {
-    const c = context(), s = { ...base, audioWf2080Sound: sound }, first = c.deck()
+    const c = context(t), s = { ...base, audioWf2080Sound: sound }, first = c.deck()
     first.update(s)
     await first.ready
     assert.deepEqual([c.asked.length, c.workers()], [4, 1])
@@ -303,7 +311,7 @@ test('a scene change finds the loops ready', async () => {
     next.close()
   }
   // A deck that closes before its loops are done leaves them for the next.
-  const c = context(), gone = c.deck()
+  const c = context(t), gone = c.deck()
   gone.update(base)
   await new Promise(done => setTimeout(done))
   gone.close()
