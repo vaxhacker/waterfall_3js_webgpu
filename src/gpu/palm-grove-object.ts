@@ -14,7 +14,7 @@ import type { SceneObject } from './scene-object'
 /** How much larger a palm counts when its detail is chosen, from Low to Ultra. */
 const closer = [0.6, 1, 1.3] as const
 
-export const palmGroveObject: SceneObject<PalmGrove> = {
+export const palmGroveObject = {
   id: 'palm grove',
   look: 'palms',
   // The plain palms stay up until the passes of the grove are compiled.
@@ -48,4 +48,4 @@ export const palmGroveObject: SceneObject<PalmGrove> = {
     grove.draw(pass, from)
   },
   drawSun: (grove, pass) => grove.draw(pass, 'all'),
-}
+} satisfies SceneObject<PalmGrove>

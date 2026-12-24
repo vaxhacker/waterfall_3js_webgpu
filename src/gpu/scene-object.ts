@@ -9,6 +9,7 @@ import type { Terrain } from '../sim/terrain'
 import type { Variant } from './coverage'
 import type { Look } from './looks'
 import type { Pipelines } from './pipelines'
+import type { Placement } from './placed-rocks'
 
 /** Shaders that draw the same buffers for a camera and for the sun. */
 export interface ObjectPasses {
@@ -40,6 +41,7 @@ export interface Ground {
   /** The land by itself, and with the rocks on it that someone placed. */
   land: Terrain
   terrain: Terrain
+  rocks: Placement | undefined
   /** Where the palms of a scene always stood, four numbers for each. */
   palms: Float32Array
   /** 0 for Low, 1 for High, 2 for Ultra */
@@ -61,6 +63,9 @@ export interface ObjectView extends Ground {
   perMeter: number
   /** The kind of pass to use, for a picture with masks. */
   variant: Variant
+  /** Stone is wet up to the flood, and the falls break on the placed rocks. */
+  flooded: boolean
+  parted: boolean
 }
 
 /** What an object owns while it stands in a scene. */
@@ -77,7 +82,9 @@ export interface Standing {
  * reflections and masks all follow. The methods get what `create` made. */
 export interface SceneObject<T extends Standing = Standing> {
   id: string
-  passes: ObjectPasses
+  /** A thing without passes is stone. It sets those of the scanned rocks when it
+   * is drawn, and throws its shadow with them. */
+  passes?: ObjectPasses
   /** For passes that take long to compile. A live scene keeps its old picture until then. */
   look?: Look
   /** The prop that it stands in for. */
@@ -95,7 +102,7 @@ export interface SceneObject<T extends Standing = Standing> {
   create(parts: ObjectParts): T
   /** Bring it up to date. False if there is nothing to draw. */
   plant(object: T, ground: Ground): boolean
-  /** The pass is set, and with it group 0. */
+  /** Its pass is set, and group 0 of the scene. */
   draw(object: T, pass: GPURenderPassEncoder, view: ObjectView): void
   drawSun(object: T, pass: GPURenderPassEncoder): void
 }

@@ -14,7 +14,7 @@ import { instanceLayout } from './vertex-layouts'
 /** How much larger a flower counts when its mesh is chosen, from Low to Ultra. */
 const closer = [0.6, 1, 1.4] as const
 
-export const poppyObject: SceneObject<PoppyBed> = {
+export const poppyObject = {
   id: 'poppies',
   look: 'poppies',
   passes: {
@@ -45,4 +45,4 @@ export const poppyObject: SceneObject<PoppyBed> = {
     bed.draw(pass, from, s.poppyDew > 0)
   },
   drawSun: (bed, pass) => bed.draw(pass, 'all', false, 1),
-}
+} satisfies SceneObject<PoppyBed>

@@ -1,3 +1,7 @@
+/**
+ * The boulders that somebody placed: the land with them on it, and their shapes
+ * in graphics memory. How a scene draws them is in placed-rock-object.ts.
+ */
 import { Matrix4, Vector3 } from 'three'
 import { rockBed, rockReach, type PlacedRock, type RockPose } from '../sim/placed-rocks'
 import { rockMesh, rockShapes } from '../sim/rock-shapes'
@@ -10,9 +14,17 @@ function transform({ x, y, z, size, yaw, form: [sx, sy, sz] }: RockPose) {
     .scale(new Vector3().setScalar(size)).setPosition(x, y, z)
 }
 
+/** Boulders on the land, and what the graphics card needs to draw them. */
+export interface Placement {
+  terrain: Terrain
+  instances: Float32Array<ArrayBuffer>
+  /** For each boulder, its place in the list of shapes. */
+  shapes: readonly number[]
+}
+
 /** The same stones, in the same places, for the picture, their shadows and
  * everything that touches them. The land itself is shared and never written. */
-export function placeRocks(poses: readonly RockPose[], land: Terrain) {
+export function placeRocks(poses: readonly RockPose[], land: Terrain): Placement {
   const terrain = land.copy(), v = new Vector3(), instances = new Float32Array(poses.length * 16)
   const rocks = poses.map((pose, i): PlacedRock => {
     const { vertices, indices } = rockMesh(pose.shape), matrix = transform(pose), count = vertices.length / 8
@@ -36,14 +48,16 @@ export function placeRocks(poses: readonly RockPose[], land: Terrain) {
 }
 
 /** The ten cuts in graphics memory, 0.8 MB, and up to eight placed rocks.
- * A renderer makes this with its first rock. */
+ * A scene makes this with its first rock. */
 export class PlacedStones {
   private readonly vertices: GPUBuffer
   private readonly indices: GPUBuffer
   private readonly instances: GPUBuffer
   private readonly length: number
   private readonly count: number
-  private shapes: readonly number[] = []
+  private placement: Placement | undefined
+  /** Counts the moves, for the map of the sun. */
+  revision = 0
   constructor(private readonly device: GPUDevice) {
     const meshes = rockShapes.map(rockMesh)
     this.length = meshes[0]!.indices.length
@@ -56,20 +70,19 @@ export class PlacedStones {
     meshes.forEach(({ vertices }, i) => { device.queue.writeBuffer(this.vertices, i * this.count * 32, vertices) })
     device.queue.writeBuffer(this.indices, 0, meshes[0]!.indices)
   }
-  get any() {
-    return this.shapes.length
+  place(placement: Placement) {
+    if (placement === this.placement) return
+    this.placement = placement
+    this.revision++
+    this.device.queue.writeBuffer(this.instances, 0, placement.instances)
   }
-  place(shapes: readonly number[], instances: Float32Array<ArrayBuffer>) {
-    this.shapes = shapes
-    if (shapes.length) this.device.queue.writeBuffer(this.instances, 0, instances)
-  }
-  draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
-    if (!this.shapes.length) return
-    pass.setPipeline(pipeline)
+  /** With a pass for scanned stone, which the caller has set. */
+  draw(pass: GPURenderPassEncoder) {
+    if (!this.placement) return
     pass.setVertexBuffer(0, this.vertices)
     pass.setVertexBuffer(1, this.instances)
     pass.setIndexBuffer(this.indices, 'uint16')
-    this.shapes.forEach((shape, i) => { pass.drawIndexed(this.length, 1, 0, shape * this.count, i) })
+    this.placement.shapes.forEach((shape, i) => { pass.drawIndexed(this.length, 1, 0, shape * this.count, i) })
   }
   destroy() {
     this.vertices.destroy()

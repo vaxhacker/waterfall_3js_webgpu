@@ -6,16 +6,27 @@
 import type { Settings } from '../sim/settings'
 import type { Look } from './looks'
 import { palmGroveObject } from './palm-grove-object'
+import { placedRockObject } from './placed-rock-object'
 import { poppyObject } from './poppy-object'
-import type { ObjectParts, ObjectView, SceneObject, Standing } from './scene-object'
+import type { ObjectParts, ObjectPasses, ObjectView, SceneObject, Standing } from './scene-object'
 import { treeRootObject } from './tree-root-object'
 
 /** In the order in which the sun and the captures draw them. */
-export const sceneObjects: readonly SceneObject[] = [treeRootObject, poppyObject, palmGroveObject]
+export const sceneObjects: readonly SceneObject[] = [
+  placedRockObject,
+  treeRootObject,
+  poppyObject,
+  palmGroveObject,
+]
 
 /** The same, for the camera and its mirror. What hides most goes first, so that
  * the rest is not painted in vain. */
-export const cameraOrder: readonly SceneObject[] = [treeRootObject, palmGroveObject, poppyObject]
+export const cameraOrder: readonly SceneObject[] = [
+  placedRockObject,
+  treeRootObject,
+  palmGroveObject,
+  poppyObject,
+]
 
 /** Whether a shadow moves by itself, so that the sun has to keep up with it. */
 export function objectsMove(s: Settings) {
@@ -101,22 +112,32 @@ export class SceneObjects {
     const slots = frame.from === 'capture' ? this.slots : this.cameraSlots
     for (const { drawn, kind } of slots) {
       if (!drawn) continue
-      pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
+      if (kind.passes) pass.setPipeline(frame.variant(frame.p.object(kind.passes)))
       kind.draw(drawn, pass, frame)
     }
   }
 
+  /** The shadows of all that has passes of its own. */
   drawSun(pass: GPURenderPassEncoder) {
     for (const slot of this.slots) {
       const { drawn, kind, shade } = slot
-      if (!drawn || shade === undefined) continue
-      slot.sunGroup ??= this.sunGroup(kind)
+      if (!drawn || !kind.passes || shade === undefined) continue
+      slot.sunGroup ??= this.sunGroup(kind.passes)
       pass.setPipeline(this.parts.p.objectSun(kind.passes))
       pass.setBindGroup(0, slot.sunGroup)
       kind.drawSun(drawn, pass)
     }
   }
-  private sunGroup({ passes }: SceneObject) {
+  /** The shadows of the stone, with group 0 of the scanned rocks. The renderer
+   * keeps them while nothing but plants move. */
+  drawStoneSun(pass: GPURenderPassEncoder) {
+    for (const { drawn, kind } of this.slots) {
+      if (!drawn || kind.passes) continue
+      pass.setPipeline(this.parts.p.scanShadow)
+      kind.drawSun(drawn, pass)
+    }
+  }
+  private sunGroup(passes: ObjectPasses) {
     const { p } = this.parts
     // The shaders of the landscape read nothing but the numbers.
     if (!passes.files)

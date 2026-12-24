@@ -91,7 +91,7 @@ import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
-import { PlacedStones, placeRocks } from './placed-rocks'
+import { placeRocks, type Placement } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
@@ -385,7 +385,8 @@ export class Renderer {
   terrain: Terrain
   private land: Terrain
   private rockKey: string | undefined
-  private stones: PlacedStones | undefined
+  /** The land with the rocks that someone placed on it. */
+  private rocks: Placement | undefined
   private bed: GPUBuffer
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
@@ -527,6 +528,7 @@ export class Renderer {
         area: this.area,
         land: this.land,
         terrain: this.terrain,
+        rocks: undefined,
         palms: this.roots,
         // How fine and how soon
         detail: 0,
@@ -539,6 +541,8 @@ export class Renderer {
         eye: new Vector3(),
         perMeter: 1,
         variant: ordinary,
+        flooded: false,
+        parted: false,
       },
       [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!],
     )
@@ -583,7 +587,7 @@ export class Renderer {
     return this.warmFlood(sends[0] ? !!sends[1] : undefined)
   }
   private warmFlood(shaped?: boolean) {
-    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, shaped)
+    return this.p.warmFlood(this.hasArchitecture, !!this.rocks, shaped)
   }
   // Everything these settings draw, compiled beside the scene.
   private compile(s: Settings, shaped?: boolean) {
@@ -666,9 +670,9 @@ export class Renderer {
       p.warm('shadow')
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
-      for (const kind of sceneObjects) if (kind.grows(s)) p.warmObjectSun(kind.passes)
+      for (const kind of sceneObjects) if (kind.passes && kind.grows(s)) p.warmObjectSun(kind.passes)
     }
-    for (const kind of sceneObjects) if (kind.grows(s)) p.warmObject(kind.passes, shaped)
+    for (const kind of sceneObjects) if (kind.passes && kind.grows(s)) p.warmObject(kind.passes, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1022,7 +1026,6 @@ export class Renderer {
     this.releaseFixedShadow()
     this.assets.release()
     this.field.destroy()
-    this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
     this.darkroom?.grid.destroy()
@@ -1189,13 +1192,10 @@ export class Renderer {
     const poses = seatRocks(s), key = seatKey(poses)
     if (key === this.rockKey) return
     this.rockKey = key
-    if (!key && !this.stones?.any) return
-    const placed = key ? placeRocks(poses, this.land) : undefined
-    this.terrain = placed?.terrain ?? this.land
-    if (placed) this.stones ??= new PlacedStones(this.device)
-    this.stones?.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
+    if (!key && !this.rocks) return
+    this.rocks = key ? placeRocks(poses, this.land) : undefined
+    this.terrain = this.rocks?.terrain ?? this.land
     this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
-    this.shadowKey = ''
     this.releaseFixedShadow()
   }
 
@@ -1267,9 +1267,8 @@ export class Renderer {
     const shaped = sends[0] ? !!sends[1] : undefined
     const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
       this.looks.shows(look, on, `${kind} ${shaped}`, !!film || this.assets.finishTrees, compile)
-    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.rocks}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
-    const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
@@ -1371,13 +1370,14 @@ export class Renderer {
       delete this.bindings
     }
     // Boulders follow the pool. A scene without them keeps its contact.
-    const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
+    const level = this.rocks ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     const strikes = hits ? this.rockSpray!.strikes : noStrikes
     const photoreal = photographic(s), wanted = photoreal ? fallsLook(s) : ''
     // Rock breaks the sheet in use too, while the one it goes to is compiled.
     const struck = shows('struck rock', hits, `${this.sheet} ${wanted} ${photoreal && mistActive(s)}`)
-    const parted = struck && !!this.stones?.any
+    const boulders = this.rocks?.shapes.length ?? 0
+    const parted = struck && boulders > 0
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     // A sheet at 0 looks like the plainer ones, so the last one stays while another is compiled.
     if (shows(waters[wanted], true, rock)) this.sheet = wanted
@@ -1469,8 +1469,11 @@ export class Renderer {
     frame.area = this.area
     frame.land = this.land
     frame.terrain = this.terrain
+    frame.rocks = this.rocks
     frame.detail = q
     frame.finish = !!film || this.assets.finishTrees
+    frame.flooded = this.flooded
+    frame.parted = parted
     objects.plant(shows)
     const { replaced } = objects
     const shape = designerUniforms(s)
@@ -2183,7 +2186,7 @@ export class Renderer {
             pass.draw(spans[i + 1]! - spans[i]!, 1, spans[i]!)
           pass.setBindGroup(0, bindings.scan!)
           this.field.draw(pass, p.scanShadow, false)
-          this.stones?.draw(pass, p.scanShadow)
+          objects.drawStoneSun(pass)
           pass.end()
           this.fixedShadow = { texture, spans }
         }
@@ -2217,7 +2220,7 @@ export class Renderer {
       objects.drawSun(pass)
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
-      if (!fixed) this.stones?.draw(pass, p.scanShadow)
+      if (!fixed) objects.drawStoneSun(pass)
       pass.end()
       this.shadowKey = shadowKey
     }
@@ -2286,9 +2289,8 @@ export class Renderer {
       if (parted && sprayCount) {
         if (veiled) this.mist!.veil(pass, mistPlan)
         pass.setPipeline(variant(veiled ? p.mistRockSplash : p.rockSplash))
-        const rocks = this.stones!.any
         // Several small bursts need fewer drops each than one big one.
-        pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
+        pass.draw(6, boulders * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * boulders)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       if (veiled) this.mist!.veil(pass, mistPlan)
@@ -2371,7 +2373,7 @@ export class Renderer {
       }
       if (parted) {
         pass.setPipeline(variant(p.rockSheet))
-        pass.draw(15 * 10 * 6, this.stones!.any)
+        pass.draw(15 * 10 * 6, boulders)
       }
       if (s.freeze > 0) {
         pass.setPipeline(variant(p.ice))
@@ -2396,7 +2398,6 @@ export class Renderer {
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
-        if (this.stones?.any) this.stones.draw(pass, stone())
         frame.from = 'capture'
         frame.variant = ordinary
         objects.draw(pass)
@@ -2476,10 +2477,6 @@ export class Renderer {
       }
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
-      if (this.stones?.any) {
-        this.stones.draw(pass, variant(stone()))
-        if (parted) this.stones.draw(pass, variant(p.rockWater))
-      }
       frame.from = i ? 'mirror' : 'camera'
       frame.vp = vp
       frame.eye = camera.camera.position

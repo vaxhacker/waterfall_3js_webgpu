@@ -8,7 +8,7 @@ import type { SceneObject } from './scene-object'
 import { TreeRootDraw } from './tree-root-draw'
 import { geo } from './vertex-layouts'
 
-export const treeRootObject: SceneObject<TreeRootDraw> = {
+export const treeRootObject = {
   id: 'tree roots',
   passes: {
     label: 'Tree root',
@@ -26,4 +26,4 @@ export const treeRootObject: SceneObject<TreeRootDraw> = {
   },
   draw: (roots, pass) => roots.draw(pass),
   drawSun: (roots, pass) => roots.draw(pass),
-}
+} satisfies SceneObject<TreeRootDraw>
