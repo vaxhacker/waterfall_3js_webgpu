@@ -101,6 +101,10 @@ const elements = {
   droplets: literal`droplet-studio`,
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
+  pelt: literal`pelt-studio`,
+  hush: literal`hush-studio`,
+  oldgrowth: literal`old-growth-studio`,
+  tinsel: literal`tinsel-studio`,
   chroma: literal`chroma-flow`,
   grip: literal`grip-hand`,
   beamz: literal`beamz-studio`,
@@ -139,6 +143,7 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readTurn: { attribute: false },
     readTerrain: { attribute: false },
+    readLand: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
@@ -174,6 +179,8 @@ export class InstrumentView extends AudioPanel {
   /** Rounds that the repeating pushes over the lip have made. */
   declare readTurn?: () => number
   declare readTerrain?: () => Terrain
+  /** The same without the boulders someone placed. */
+  declare readLand?: () => Terrain | undefined
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
@@ -260,6 +267,12 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
+    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
+      .pins=${this.pins}></${tag}>`
+    if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo} ?preview=${!this.standalone}
+      .readTerrain=${this.readTerrain} .readLand=${this.readLand} .pins=${this.pins}></${tag}>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
       .running=${this.playing} .pins=${this.pins}></chroma-flow>`

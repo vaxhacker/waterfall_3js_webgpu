@@ -40,7 +40,7 @@ export const realFalls = defineDials({
   realGlow: [0, 'Drop glow', 0, 1, .01, '×',
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
   realPace: [0, 'True fall time', 0, 1, .01, '×',
-    'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed.'],
+    'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed. Heavy white water never falls so fast that it flickers.'],
 })
 export const realFallsSettings = settingGroup({ lock: 'Falls & river', dials: realFalls, rolls: true })
 

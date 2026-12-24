@@ -1,5 +1,5 @@
 /* --d is one unit of the drawing, a 720th of the dial. */
-:host { position: relative; aspect-ratio: 1; container-type: size; }
+:host { position: relative; isolation: isolate; aspect-ratio: 1; container-type: size; }
 :host > *, svg { --d: calc(100cqw / 720); }
 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .figures { fill: #fff3d5; text-anchor: middle; font-family: var(--part-serif); }
@@ -67,6 +67,8 @@ input.ring { width: calc(686 * var(--d)); height: calc(686 * var(--d)); }
 :host([compact]:not([view='observatory'])) .body[aria-pressed='true'][data-body='planet'] { --hit: 136; }
 span.body, :host([compact]) span.body { --hit: 46; --size: 46; pointer-events: none; }
 span.body[data-body='planet'], :host([compact]) span.body[data-body='planet'] { --hit: 58; --size: 58; }
+/* Over the chosen body, which is lifted over the others. */
+.grip, .hand { z-index: 1; }
 .grip { --hit: 40; cursor: ns-resize; }
 :host([compact]) .grip { --hit: 80; }
 @media (hover: hover) { .body:hover::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #ffe7b780; } }

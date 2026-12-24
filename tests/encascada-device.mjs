@@ -104,7 +104,8 @@ export async function checkEncascada(page) {
     assert.ok(count > 80, `${count} articles`)
 
     assert.equal(await articles.count(), count)
-    assert.equal(await list.getByRole('heading').count(), 10)
+    // One heading for each subject of topics and one for each region.
+    assert.equal(await list.getByRole('heading').count(), await page.evaluate(() => new Set(window.model.entries.map(e => e.region ?? e.subject)).size))
     await browse.getByRole('button', { name: 'South America' }).click()
     await byId('kaieteur').click()
     await heading('Kaieteur Falls').waitFor()
@@ -262,7 +263,7 @@ async function checkScreens(page, book, key, heading) {
   const flows = book.getByRole('listbox', { name: /^Flow of falls/ })
   assert.equal(await book.locator('entry-card').getByText('Angel Falls').count(), 0, 'a fall without flow data is no longer selected')
   const place = book.getByRole('combobox', { name: 'Place' })
-  await place.selectOption({ label: 'Oceania' })
+  await place.selectOption({ label: 'Antarctica' })
   await book.getByText('No flow measurements available.', { exact: false }).waitFor()
   assert.equal(await flows.count(), 0)
   assert.equal(await top.count(), 0, 'the scale slider has no effect on an empty chart')

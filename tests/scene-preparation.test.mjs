@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      export { bambooRun } from './src/gpu/bamboo'
       export { LandscapeCache } from './src/gpu/cache'
       export { fieldKey, populate } from './src/gpu/field'
       export { landscape, groundPlants } from './src/gpu/landscape'
@@ -23,7 +24,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' },
   write: false,
 })
-const { LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, plantSite, Terrain, altarForms } = await import(
+const { bambooRun, LandscapeCache, fieldKey, populate, landscape, groundPlants, prepare, preset, presets, plantSite, Terrain, altarForms } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const rain = preset(presets.findIndex((p) => p.name === 'Rain on the Desktop'))
@@ -116,28 +117,63 @@ test('bamboo leaf joints share their stalk height and buried growth origin', () 
   const scene = preset(presets.findIndex((p) => p.name === 'Bamboo Downpour'))
   for (const preview of [true, false]) {
     const { vertices: v, solidCount, terrain } = prepare(scene, preview)
-    const stalks = new Map()
-    for (let i = solidCount * 8; i < v.length; i += 8) {
+    // The pass for soft edges draws the whole grove as one run.
+    const [first, count] = bambooRun(v)
+    const canes = Array.from({ length: v.length / 8 }, (_, i) => i).filter((i) => Math.floor(v[i * 8 + 6]) === 11)
+    assert.deepEqual([first, first + count - 1, count], [canes[0], canes.at(-1), canes.length])
+    const plants = new Map()
+    for (let i = solidCount * 8; i < v.length; i += 24) {
       if (Math.floor(v[i + 6]) !== 11) continue
-      const x = v[i + 3], y = v[i + 4], z = v[i + 5]
+      const [x, y, z] = v.subarray(i + 3, i + 6)
       const key = `${x}/${z}`
-      if (!stalks.has(key)) {
+      if (!plants.has(key)) {
         assert.ok(Math.abs(terrain.at(x, z) - 0.074 - y) < 1e-6)
-        stalks.set(key, { y, rings: new Set(), joints: new Set() })
+        plants.set(key, { y, nodes: new Map(), wood: new Map(), leaves: [], sides: new Map() })
       }
-      const stalk = stalks.get(key)
-      assert.equal(y, stalk.y)
-      const code = v[i + 7]
-      assert.ok(Number.isInteger(code) && code > 0 && code < 2 ** 24)
-      if (((code >> 16) & 3) === 3) stalk.rings.add(v[i + 1])
-      else if ((code >> 18) === 0) stalk.joints.add(v[i + 1])
+      const plant = plants.get(key)
+      for (let k = i; k < i + 24; k += 8) {
+        const p = v.subarray(k, k + 3), code = v[k + 7]
+        assert.deepEqual([...v.subarray(k + 3, k + 6)], [x, plant.y, z])
+        assert.ok(Number.isInteger(code) && code > 0 && code < 2 ** 24)
+        assert.ok(p.every(Number.isFinite) && p[1] >= y && p[1] < y + 11.5)
+        assert.ok(Math.hypot(p[0] - x, p[2] - z) < 4.5)
+        const part = code & 3
+        if (part === 1) {
+          plant.nodes.set((code >> 8) & 63, p[1])
+          // A corner, by its node and its direction from the axis.
+          plant.sides.set(code & 0x3ffc, [p, code >> 18])
+        }
+        if (part < 3) plant.wood.set(p[1], [...(plant.wood.get(p[1]) ?? []), p])
+        else if (k === i) {
+          assert.equal((code >> 13) & 3, 0)
+          plant.leaves.push(p)
+        }
+      }
     }
-    assert.ok(stalks.size > 4)
-    for (const { rings, joints } of stalks.values()) {
-      assert.equal(joints.size, 13)
-      for (const y of joints) assert.ok(rings.has(y))
+    assert.ok(plants.size > 4)
+    for (const { y, nodes, wood, leaves, sides } of plants.values()) {
+      // Every node is there, one above the other, and the foot is bare.
+      const rings = [...nodes].sort(([a], [b]) => a - b), every = preview ? 2 : 1
+      const last = rings.at(-1)[0]
+      assert.ok(last > 14)
+      assert.deepEqual(rings.map(([j]) => j), rings.map((_, i) => Math.min(last, i * every)))
+      for (let i = 1; i < rings.length; i++) assert.ok(rings[i][1] > rings[i - 1][1])
+      // The soft outline lies on the culm: its packed radius is the drawn one.
+      for (const [corner, [p, packed]] of sides) {
+        const opposite = sides.get(corner ^ (32 << 2))[0]
+        const r = Math.hypot(p[0] - opposite[0], p[2] - opposite[2]) / 2
+        assert.ok(preview ? packed === 0 : Math.abs((packed * 0.14) / 63 - r) < 0.0012)
+      }
+      assert.ok(leaves.length > 100)
+      const crown = Math.max(...wood.keys())
+      for (const p of leaves) {
+        assert.ok(p[1] - y > 0.2 * (crown - y))
+        // Same height exactly, or the wind would pull the leaf off its twig.
+        assert.ok(wood.get(p[1])?.some((q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 0.0031))
+      }
     }
   }
+  assert.deepEqual(bambooRun(prepare(rain).vertices), [0, 0])
 })
 
 test('rock texture projection agrees across facets and moving river blades retain their sign', () => {

@@ -148,6 +148,11 @@ export async function checkLauncher(root, page, apps) {
     ['environmental sensor', 'sensor'],
     ['vegetation', 'growroom'],
     ['poppies', 'opium'],
+    ['coconut', 'frondz'],
+    ['lichen', 'pelt'],
+    ['antlers', 'hush'],
+    ['giant redwood', 'oldgrowth'],
+    ['tannenbaum', 'tinsel'],
     ['steel pan', 'steel'],
     ['ambient chord', 'drone'],
   ]) {

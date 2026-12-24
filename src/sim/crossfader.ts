@@ -10,7 +10,9 @@ import { readShape, transitionDefaults, type TransitionShape } from './transitio
 export type Side = 'A' | 'B'
 export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
 /** The marks are those of SceneOwner. They are never saved with the mix. */
-export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined }
+export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined
+  /** The scene chosen for this deck, while its land is on its way. */
+  next?: { index: number; waiting: () => boolean } | undefined }
 
 type SavedSlot = { preset: string; patch: Partial<Settings> }
 export interface CrossfaderState {
@@ -55,6 +57,8 @@ export class Crossfader {
   // Keep the pointer and the audible/rendered position separate. Browser
   // input may be much faster than a GPU frame. Only the newest point matters.
   private destination: number | undefined
+  /** Where the fader was put while the other deck could not be shown yet. */
+  private later: number | undefined
   private rate = 0
   coverage?: Coverage
   glideMs = 110
@@ -105,10 +109,10 @@ export class Crossfader {
     return this.swapped ? 1 - this.phase : this.phase
   }
   get moving() {
-    return this.running || this.destination !== undefined
+    return this.running || this.destination !== undefined || this.later !== undefined
   }
   get dial() {
-    const p = this.destination ?? this.phase
+    const p = this.later ?? this.destination ?? this.phase
     return this.swapped ? 1 - p : p
   }
   private get nearerRight() {
@@ -139,6 +143,15 @@ export class Crossfader {
   slot(side: Side) {
     return (side === 'A') !== this.swapped ? this.left : this.right
   }
+  /** The scene that the name of a deck tells, also before the picture shows it. */
+  chosen(side: Side) {
+    const { index, next } = this.slot(side)
+    return next?.index ?? index
+  }
+  /** The picture shows something of this deck. */
+  shows(side: Side) {
+    return this.slot(side) === this.active || (this.phase > 0 && (!!this.coverage || this.phase < 1))
+  }
 
   swap() {
     this.swapped = !this.swapped
@@ -149,9 +162,21 @@ export class Crossfader {
     else this.right = slot
   }
 
-  choose(side: Side, index: number) {
+  /** Put a scene on a deck. While something of it is missing, the deck plays on
+   * with the one before, until `arrive`. A newer choice takes its place. */
+  choose(side: Side, index: number, waiting?: () => boolean) {
     this.stop()
-    this.assign(side, { index, settings: preset(index, this.active.settings) })
+    if (waiting) this.slot(side).next = { index, waiting }
+    else this.assign(side, { index, settings: preset(index, this.active.settings) })
+  }
+  /** Put the chosen scenes on their decks that are ready, or all of them. */
+  arrive(all = false) {
+    return (['A', 'B'] as const).filter((side) => {
+      const { next } = this.slot(side)
+      if (!next || (!all && next.waiting())) return false
+      this.assign(side, { index: next.index, settings: preset(next.index, this.active.settings) })
+      return true
+    })
   }
 
   // The quality and output format are properties of one shared display.
@@ -185,8 +210,30 @@ export class Crossfader {
     this.seek(side === 'A' ? 0 : 1)
   }
 
+  /** Stay at this end until the other deck can be shown, and go to the fader then. */
+  postpone(end: number) {
+    if (this.phase === end) return
+    this.later = this.phase
+    this.phase = end
+  }
+
+  /** Go to the fader now, whether the other deck can be shown or not. */
+  private catchUp() {
+    if (this.later === undefined) return false
+    this.phase = this.later
+    this.later = undefined
+    return true
+  }
+
+  /** The mix ends, so nothing waits any longer. Says whether something did. */
+  hurry() {
+    const chosen = this.arrive(true).length > 0
+    return this.catchUp() || chosen
+  }
+
   seek(position: number) {
     this.stop()
+    this.later = undefined
     if (!Number.isFinite(position)) return
     const p = Math.min(1, Math.max(0, position))
     this.phase = this.swapped ? 1 - p : p
@@ -196,6 +243,7 @@ export class Crossfader {
     if (!Number.isFinite(position)) return
     const p = Math.min(1, Math.max(0, position))
     this.velocity = 0
+    this.later = undefined
     delete this.clock
     this.destination = this.swapped ? 1 - p : p
   }
@@ -228,12 +276,14 @@ export class Crossfader {
 
   play() {
     this.stop()
+    this.later = undefined
     this.velocity = this.nearerRight ? -1 : 1
     if (this.loop) this.restartClock()
   }
 
   advance(dt: number) {
     if (!this.moving || !Number.isFinite(dt) || dt <= 0) return false
+    if (this.catchUp()) return true
     if (this.destination !== undefined) {
       this.glide(this.destination, dt)
       return true

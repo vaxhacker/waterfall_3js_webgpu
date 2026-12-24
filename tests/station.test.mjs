@@ -41,6 +41,7 @@ const {
   stationUniforms,
   stationHalls,
   stationX,
+  wingOffset,
   stackBase,
   stackRise,
   gateLamps,
@@ -87,8 +88,8 @@ test('station recipes leave the camera, liquid, stack height and modulation rout
 test('four tapered ladders register with the filtered rungs and recess fully inside the shafts', () => {
   for (const stackHeight of [0.55, 0.95, 1.55]) {
     const s = { ...defaults, region: 'Power station', stackHeight }
-    const y0 = stackBase + 0.54
-    const run = stackRise(s) - 1.35
+    const y0 = stackBase + 0.4
+    const run = stackRise(s) - 1.5
     const count = Math.round(run / 0.31)
     const ladders = new Map()
     station(s, (a, b, c, kind, finish) => {
@@ -100,7 +101,7 @@ test('four tapered ladders register with the filtered rungs and recess fully ins
       const pts = [a, b, c]
       for (const [u, y, v] of pts) {
         const t = (y - y0) / run
-        const inside = (0.81 - 0.235 * t) * Math.cos(Math.PI / 36)
+        const inside = (0.925 - 0.4 * t) * Math.cos(Math.PI / 64)
         assert.ok(Math.hypot(u - x, v - z - 0.19) < inside, 'subpixel steel still breaking the silhouette')
       }
       // Only the rungs cross the axis. Check both edges, not the
@@ -110,7 +111,7 @@ test('four tapered ladders register with the filtered rungs and recess fully ins
       ladders.set(x, heights)
       for (const [u, y, v] of pts) {
         assert.ok(Math.abs(Math.abs(u - x) - 0.16) < 1e-8)
-        assert.ok(v - z > 0.81 - 0.235 * (y - y0) / run, 'rung buried in close view')
+        assert.ok(v - z > 0.98 - 0.4 * (y - y0) / run, 'rung buried in close view')
         heights.add(y)
       }
     })
@@ -159,11 +160,59 @@ test('the gallery and outdoor light sources coincide with the glazing and lamp m
     for (const [row, hall] of stationHalls(riverEnabled).entries()) {
       const i = 16 + 4 * row
       const front = glass.filter(
-        ([, y, z]) => z < hall.z && z > hall.z - 0.1 && y >= hall.bottom && y < hall.top,
+        ([, y, z]) => Math.abs(hall.z - 0.42 - z) < 0.01 && y >= hall.bottom && y < hall.top,
       )
       assert.ok(front.length)
       assert.equal(Math.min(...front.map((p) => p[1])), u[i + 1], 'sill')
       assert.equal(Math.max(...front.map((p) => p[1])), u[i + 2], 'crown')
+    }
+  }
+})
+
+test('the station mesh is sound and keeps to its plot with or without the river', () => {
+  for (const riverEnabled of [false, true]) {
+    station({ ...defaults, region: 'Power station', riverEnabled }, (a, b, c) => {
+      const u = b.map((v, i) => v - a[i])
+      const v = c.map((v, i) => v - a[i])
+      const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2
+      assert.ok(area > 1e-7, `triangle at ${a}`)
+      for (const [x, y, z] of [a, b, c]) {
+        assert.ok(Math.abs(x - stationX) < 12.8 && z > -19.2 && z < -1.6, `${x} ${z}`)
+        assert.ok(y > -3.4 && y <= stackBase + stackRise(defaults) + 0.01, `${y}`)
+      }
+    })
+  }
+})
+
+test('each pane sits back in a solid brick wall with nothing in front of it', () => {
+  const triangles = []
+  station({ ...defaults, region: 'Power station' }, (a, b, c, kind, finish) => triangles.push([a, b, c, finish]))
+  // The first surface met when looking straight in from half a metre outside.
+  const first = (x, y, z) => {
+    let hit = { z: -Infinity }
+    for (const [a, b, c, finish] of triangles) {
+      const det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+      if (Math.abs(det) < 1e-9) continue
+      const u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / det
+      const v = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / det
+      const depth = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2])
+      if (u >= 0 && v >= 0 && u + v <= 1 && depth < z && depth > hit.z) hit = { z: depth, finish }
+    }
+    return hit
+  }
+  for (const [row, { bays, pitch, bottom, top, z }] of stationHalls(false).entries()) {
+    for (const x of row === 2 ? [stationX - wingOffset, stationX + wingOffset] : [stationX]) {
+      for (let bay = 0; bay < bays; bay++) {
+        // The stepped headwall takes the place of the monitor's middle bays.
+        if (row === 1 && bay > 0 && bay < bays - 1) continue
+        const u = x + (bay + 0.5 - bays / 2) * pitch + 0.1
+        const y = (bottom + top) / 2
+        const pane = first(u, y, z + 0.5)
+        const wall = first(u - 0.1 + pitch * 0.47, y, z + 0.5)
+        assert.equal(pane.finish, 4)
+        assert.equal(wall.finish, 1)
+        assert.ok(wall.z - pane.z > 0.15, 'depth of the reveal')
+      }
     }
   }
 })

@@ -190,7 +190,7 @@ export class WorldView extends LivePicture {
             aria-label=${`${name}, on the model`} aria-valuetext=${worldText(key, s[key])} aria-description=${advice[key]} data-tip=${advice[key]}
             style=${`left:${Math.max(8, Math.min(width - 8, x)).toFixed(1)}px;top:${Math.max(8, Math.min(height - 8, y)).toFixed(1)}px`}
             @input=${(e: Event) => emit(this, 'tune', { [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}
-            @pointerdown=${(e: PointerEvent) => this.start(e, handle)} @pointermove=${this.move} @pointerup=${this.drop} @pointercancel=${this.drop}>`
+            @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.start(e, handle)} @pointermove=${this.move} @pointerup=${this.drop} @pointercancel=${this.drop}>`
       })}
       ${pair.map(({ key }, i) => html`<div class="tag" data-key=${key} style=${`left:${places[i]!.x.toFixed(1)}px;top:${places[i]!.y.toFixed(1)}px`}>
         <span>${names[i]}</span><precise-value .param=${key} .label=${names[i]!} .value=${s[key]} .text=${worldText(key, s[key])}></precise-value></div>`)}

@@ -40,7 +40,7 @@ test('Flood and tide lift a submerged camera, preserving true depth and the acti
 test('Air reuses the sprite pass only underwater with nonzero density, even when all above-water spray is off', () => {
   const { sim, rig, s, device, renderer, maps, output } = setup(waterline)
   try {
-    assert.ok(globalsLength * 4 <= 16384)
+    assert.ok(globalsLength <= m.frameRoom)
     function inspect(patch) {
       const scene = { ...s, ...patch }
       rig.update(16/9, s.fov, 0, scene, sim.terrain, sim)

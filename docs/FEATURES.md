@@ -8,7 +8,7 @@ See [what changed in each version](release/CHANGES.md).
 
 - [x] [Stream to Twitch](TWITCH.md) from **Apps → ON AIR**, without OBS. Send the scene alone or the whole tab, with the simulator’s sound.
 
-- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). Every built-in tour opens with its own title, on your screen and in the stream. Your tours can have one in eight styles.
+- [x] [Titles for tours](GUIDE.md#open-a-tour-with-a-title). A title shows on your screen and in the stream. Your tours can have one in eight styles.
 
 - [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
 
@@ -21,7 +21,7 @@ See [what changed in each version](release/CHANGES.md).
 - [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
-- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
+- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls and lava. Browse Contents by topic or region, search by local name or sort by title. Look up 92 real falls by map, size or date, and read 25 articles on how waterfalls form and work and 19 on magma and lava. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
 - [x] [Waterline in GR1PH4ND](CAMERA.md#through-the-waterline). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 
@@ -69,7 +69,7 @@ See [what changed in each version](release/CHANGES.md).
 
 - [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
 
-- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, files, packs and GitHub Gists, with a preview before opening and a way back.
+- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, greeting cards, files, packs and GitHub Gists, with a preview before opening and a way back.
 - [x] Eight editable scene macros per preset, sixteen assignments per macro, LFO and sidechain routing, a local store and shareable mappings. [Illustrated example](GUIDE.md#scene-macros)
 - [x] Reusable floating Lit panel, keyboard controls, live route labels and a Help button to copy the version.
 - [x] Smooth A/B scrubbing. Coalesce hand input per displayed frame, preserve fractional light and lens values, and share the glide setting with the scene.
