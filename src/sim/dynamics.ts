@@ -22,6 +22,7 @@ import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
+import { MossGrowth } from './moss-growth'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
@@ -341,6 +342,7 @@ export class Simulation {
   readonly forge = new ForgeDrive()
   readonly airMotion = new AirMotion()
   readonly floodMemory = new FloodMemory()
+  readonly mossGrowth = new MossGrowth()
   readonly transit = new CascadeTransit()
   readonly surges = new Surges()
   readonly works = new Headworks()
@@ -408,6 +410,7 @@ export class Simulation {
     out.forge.age = this.forge.age
     out.airMotion.restore(this.airMotion.snapshot())
     out.floodMemory.copy(this.floodMemory)
+    out.mossGrowth.copy(this.mossGrowth)
     out.hearth.copy(this.hearth)
     out.quench.restore(this.quench.snapshot())
     out.drumFires.restore(this.drumFires.snapshot())
@@ -441,6 +444,7 @@ export class Simulation {
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
+    this.mossGrowth.clear()
     this.spheres.restore()
     this.patterns.reset()
     this.rings.fill(0)
@@ -790,6 +794,7 @@ export class Simulation {
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
     this.surges.advance(s, this.transit.seconds)
     if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
+    this.mossGrowth.step(s, this.time, STEP)
     this.time += STEP
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides

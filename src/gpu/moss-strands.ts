@@ -4,13 +4,24 @@ import type { ShaderSource } from './shader-source'
 export const siteRoom = [131072, 262144, 131072] as const
 const sites = siteRoom.reduce((sum, room) => sum + room, 0)
 const siteBytes = 16, itemBytes = 48
+/** Crowd in moss-strands.wgsl: 3 lists of 256 steps, their cuts, and 1024 runs of 512 places. */
+const crowdBytes = 3072 + 16 + 1024 * 16, runLength = 512
 /** What is drawn: how many at most, as itemRoom in moss-strands.wgsl, and the corners of one. */
 export const strandLists = [['Moss strands', 6144, 150], ['Moss strands far off', 24576, 36], ['Lichen cups', 4096, 384]] as const
 const orderBytes = 16 * strandLists.length
-const triangleGroup = 64
+const groupSize = 64
+/** What picks the strands of a view, in turn, and how many work groups each takes. */
+const picking = [
+  ['mossPick', Math.ceil(sites / groupSize)], ['mossCut', 1], ['mossCount', Math.ceil(sites / runLength / groupSize)],
+  ['mossSum', 1], ['mossPlace', Math.ceil(sites / runLength / groupSize)],
+] as const
+/** What finds the places on the stone, each over all of it. */
+const searching = ['mossMeasure', 'mossSurvey'] as const
+type Step = (typeof searching)[number] | (typeof picking)[number][0]
+const steps: readonly Step[] = [...searching, ...picking.map(([step]) => step)]
 
 export type StrandPlan = ReturnType<typeof strandPlan>
-/** The two passes that place what stands off the coat. Built when a scene first asks. */
+/** The passes that place what stands off the coat. Built when a scene first asks. */
 export function strandPlan(device: GPUDevice, source: ShaderSource) {
   const { COMPUTE: C } = GPUShaderStage
   const frame = device.createBindGroupLayout({ label: 'Moss scene', entries: [
@@ -24,13 +35,11 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
     { binding: 2, visibility: C, buffer: {} }, read(3), read(4), write(5), write(6),
   ] })
   const pick = device.createBindGroupLayout({ label: 'Moss pick', entries: [
-    { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10].map(write),
+    { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10, 11, 12].map(write),
   ] })
-  const inputs = { mossSurvey: survey, mossPick: pick }
-  type Step = keyof typeof inputs
   const spec = (entryPoint: Step): GPUComputePipelineDescriptor => ({
     label: entryPoint,
-    layout: device.createPipelineLayout({ bindGroupLayouts: [frame, inputs[entryPoint]] }),
+    layout: device.createPipelineLayout({ bindGroupLayouts: [frame, (searching as readonly string[]).includes(entryPoint) ? survey : pick] }),
     compute: { module: source.module(entryPoint), entryPoint },
   })
   const built: Partial<Record<Step, GPUComputePipeline>> = {}
@@ -42,7 +51,7 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
     async warm(inTurn: <T>(start: () => Promise<T>) => Promise<T>) {
       if (preparing || !device.createComputePipelineAsync) return
       preparing = true
-      await Promise.all((['mossSurvey', 'mossPick'] as const).filter((step) => !built[step]).map(async (step) => {
+      await Promise.all(steps.filter((step) => !built[step]).map(async (step) => {
         try {
           built[step] ??= await inTurn(() => device.createComputePipelineAsync(spec(step)))
         } catch {
@@ -71,6 +80,9 @@ interface View { items: readonly GPUBuffer[]; order: GPUBuffer; pick: GPUBindGro
 export class MossStrands {
   private readonly sites: GPUBuffer
   private readonly tally: GPUBuffer
+  /** What a view found at each place, and how it fits the lists. */
+  private readonly marks: GPUBuffer
+  private readonly crowd: GPUBuffer
   private readonly views: readonly View[]
   private readonly unused: GPUBuffer
   /** Draws of nothing, copied over the counts before each choice. */
@@ -84,7 +96,9 @@ export class MossStrands {
     const { STORAGE, COPY_DST, INDIRECT } = GPUBufferUsage
     const make = (label: string, size: number, usage = 0) => device.createBuffer({ label, size, usage: STORAGE | usage })
     this.sites = make('Moss places', sites * siteBytes)
-    this.tally = make('Moss places found', 16, COPY_DST)
+    this.tally = make('Moss places found', 32, COPY_DST)
+    this.marks = make('Moss marks', sites * 4)
+    this.crowd = make('Moss crowd', crowdBytes, COPY_DST)
     this.unused = make('No shared corners', 16)
     this.empty = device.createBuffer({ label: 'No moss drawn', size: orderBytes, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true })
     new Uint32Array(this.empty.getMappedRange()).set(strandLists.flatMap(([, , corners]) => [corners, 0, 0, 0]))
@@ -95,7 +109,7 @@ export class MossStrands {
         { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles }, { binding: 2, resource: { buffer } },
       ] }))
       return { items, order, draw, pick: device.createBindGroup({ layout: plan.pick, entries:
-        [look, this.sites, this.tally, ...items, order].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
+        [look, this.sites, this.tally, ...items, order, this.marks, this.crowd].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
     })
   }
   /** Search the stone again when it is no longer the one of `key`. */
@@ -105,18 +119,24 @@ export class MossStrands {
     for (const buffer of this.counts.splice(0)) buffer.destroy()
     cmd.clearBuffer(this.tally)
     const pass = cmd.beginComputePass({ label: 'Moss survey' })
-    pass.setPipeline(this.plan.step('mossSurvey'))
     pass.setBindGroup(0, scene)
-    for (const { vertices, indices, triangles, rooted, place } of supports()) {
+    const stones = supports().map(({ vertices, indices, triangles, rooted, place }) => {
       const count = this.device.createBuffer({ label: 'Moss survey', size: 80, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
       const memory = count.getMappedRange(), corners = indices ? indices.format === 'uint32' ? 1 : 2 : 0
       new Uint32Array(memory, 0, 5).set([triangles, corners, rooted ? 1 : place ? 2 : 0, indices?.start ?? 0, indices?.base ?? 0])
       new Float32Array(memory, 32).set(place ?? still)
       count.unmap()
       this.counts.push(count)
-      pass.setBindGroup(1, this.device.createBindGroup({ layout: this.plan.survey, entries:
-        [count, vertices, indices?.buffer ?? this.unused, this.sites, this.tally].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) }))
-      pass.dispatchWorkgroups(Math.ceil(triangles / triangleGroup))
+      const group = this.device.createBindGroup({ layout: this.plan.survey, entries:
+        [count, vertices, indices?.buffer ?? this.unused, this.sites, this.tally].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) })
+      return { group, groups: Math.ceil(triangles / groupSize) }
+    })
+    for (const step of searching) {
+      pass.setPipeline(this.plan.step(step))
+      for (const { group, groups } of stones) {
+        pass.setBindGroup(1, group)
+        pass.dispatchWorkgroups(groups)
+      }
     }
     pass.end()
   }
@@ -124,11 +144,14 @@ export class MossStrands {
   pick(cmd: GPUCommandEncoder, view: number, scene: GPUBindGroup) {
     const { order, pick } = this.views[view]!
     cmd.copyBufferToBuffer(this.empty, 0, order, 0, orderBytes)
+    cmd.clearBuffer(this.crowd)
     const pass = cmd.beginComputePass({ label: 'Moss in view' })
-    pass.setPipeline(this.plan.step('mossPick'))
     pass.setBindGroup(0, scene)
     pass.setBindGroup(1, pick)
-    pass.dispatchWorkgroups(Math.ceil(sites / 64))
+    for (const [step, groups] of picking) {
+      pass.setPipeline(this.plan.step(step))
+      pass.dispatchWorkgroups(groups)
+    }
     pass.end()
   }
   draw(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline, view: number) {
@@ -141,6 +164,6 @@ export class MossStrands {
   }
   destroy() {
     for (const { items, order } of this.views) for (const buffer of [...items, order]) buffer.destroy()
-    for (const buffer of [this.sites, this.tally, this.unused, this.empty, ...this.counts]) buffer.destroy()
+    for (const buffer of [this.sites, this.tally, this.marks, this.crowd, this.unused, this.empty, ...this.counts]) buffer.destroy()
   }
 }

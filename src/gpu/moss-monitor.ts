@@ -86,7 +86,7 @@ export class MossMonitor {
       const scale = Math.min(2, largest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       this.aim(width / height)
-      const rocks = this.stones(device), { s, time, coat: kind } = frame, look = kind ? [...kind.scene.plants, ...mossUniforms(s, time, 1, 'window')].join() : ''
+      const rocks = this.stones(device), { s, coat: kind } = frame, look = kind ? [...kind.scene.plants, ...mossUniforms(s, kind.scene.cover, 1, 'window')].join() : ''
       const changed = this.stage.light(frame, this.camera, width, height) || look !== this.look
       if (!changed && !force) return
       this.look = look
@@ -95,7 +95,7 @@ export class MossMonitor {
         rocks.draw(pass, frame.stone)
         if (own) kind!.draw(pass, own, rocks)
       }, (cmd, camera) => {
-        own?.update(cmd, s, time, kind!.scene.plants, false)
+        own?.update(cmd, s, kind!.scene.cover, kind!.scene.plants, false)
         if (own) kind!.stand(cmd, own, camera, rocks)
       })
       this.display.draw(device, color, across, down, true)

@@ -1,7 +1,9 @@
 // What stands off the coat: moss and beard lichen that hang, spore stalks and
-// red-capped cups. One pass finds places on the stone for all of them when the
-// stone changes. Another picks, for each view, those that have grown and are
-// near enough to see.
+// red-capped cups. When the stone changes, mossMeasure counts the places on it
+// for each of them and mossSurvey writes down as many as there is room for. For
+// each view mossPick marks those that have grown and are near enough to see, and
+// the four small passes after it write them down. The same view always gets the
+// same list in the same order, since soft edges blend.
 const HANGS=0u; const STALKS=1u; const CUPS=2u;
 const siteRoom=array<u32,3>(131072u,262144u,131072u);
 // Strands close by, simpler ones far off, and cups.
@@ -27,12 +29,27 @@ struct Survey {
 @group(1) @binding(3) var<storage,read> stoneData:array<f32>;
 @group(1) @binding(4) var<storage,read> stoneIndex:array<u32>;
 @group(1) @binding(5) var<storage,read_write> sites:array<Site>;
-@group(1) @binding(6) var<storage,read_write> tally:array<atomic<u32>,4>;
+@group(1) @binding(6) var<storage,read_write> tally:array<atomic<u32>,8>; // places written down, and from 4 on those that there are
 @group(1) @binding(7) var<storage,read_write> strandList:array<Item>;
 @group(1) @binding(8) var<storage,read_write> farList:array<Item>;
 @group(1) @binding(9) var<storage,read_write> cupList:array<Item>;
-@group(1) @binding(10) var<storage,read_write> order:array<atomic<u32>,12>;
+@group(1) @binding(10) var<storage,read_write> order:array<u32,12>;
+@group(1) @binding(11) var<storage,read_write> marks:array<u32>;
+@group(1) @binding(12) var<storage,read_write> crowd:Crowd;
 @group(1) @binding(2) var<storage,read> items:array<Item>;
+
+// Every place has a rank of its own. When more want to show than a list can
+// hold, those of the lowest rank stay, so that a moving view keeps the same ones.
+const allRanks=65536u;
+const rankSteps=256u;
+// Places that one invocation counts and writes down, and how many of these runs there are.
+const runLength=512u;
+const runs=1024u;
+struct Crowd {
+  ranked:array<atomic<u32>,768>, // of each list, how many have a rank in each step
+  cut:array<u32,3>,              // ranks from here on do not fit
+  runs:array<vec4u,runs>,        // where each run starts in the three lists, and how many it has
+}
 
 fn siteStart(what:u32)->u32{
   return select(select(0u,siteRoom[0],what>0u),siteRoom[0]+siteRoom[1],what>1u);
@@ -48,28 +65,29 @@ fn stonePoint(at:u32)->vec3f{
   return vec4f(stoneData[at],stoneData[at+1u],stoneData[at+2u],1.)*mat3x4f(survey.place[0],survey.place[1],survey.place[2]);
 }
 
-@compute @workgroup_size(64) fn mossSurvey(@builtin(global_invocation_id) id:vec3u){
-  if(id.x>=survey.triangles){return;}
-  // In a scattered order, so that a full list thins out everywhere alike.
-  let triangle=(id.x*select(2477u,2503u,survey.triangles%2477u==0u))%survey.triangles;
+fn placeSeed(p:vec3f)->f32{return hash(dot(p,vec3f(127.1,311.7,74.7)));}
+// A triangle of the stone and how many places of each sort it has.
+struct Piece { a:vec3f, b:vec3f, c:vec3f, n:vec3f, start:f32, count:vec3u }
+fn stonePiece(triangle:u32)->Piece{
+  if(triangle>=survey.triangles){return Piece();}
   let first=stoneCorner(triangle,0u);
   let a=stonePoint(first);
-  if(length(a.xz)>13.){return;}
+  if(length(a.xz)>13.){return Piece();}
   let b=stonePoint(stoneCorner(triangle,1u));
   let c=stonePoint(stoneCorner(triangle,2u));
   let kind=stoneData[first+6u];
   var n=vec3f(stoneData[first+3u],stoneData[first+4u],stoneData[first+5u]);
   if(survey.sort==1u){
-    if((u32(kind)>>6u)==1u){return;}
+    if((u32(kind)>>6u)==1u){return Piece();}
     let code=u32(stoneData[first+7u]);
     n=shootNormal(vec2f(f32((code>>12u)&63u),f32(code>>18u))/63.);
   }else if(survey.sort==0u){
     let whole=i32(kind+.5);
-    if(whole!=0&&whole!=4&&whole!=6){return;}
+    if(whole!=0&&whole!=4&&whole!=6){return Piece();}
   }
   let sheet=cross(b-a,c-a);
   let area=.5*length(sheet);
-  if(area<1e-6){return;}
+  if(area<1e-6){return Piece();}
   let rows=survey.place;
   n=normalize(vec3f(dot(cross(rows[1].xyz,rows[2].xyz),n),dot(cross(rows[2].xyz,rows[0].xyz),n),dot(cross(rows[0].xyz,rows[1].xyz),n)));
   let under=smoothstep(.1,-.35,n.y);
@@ -79,16 +97,32 @@ fn stonePoint(at:u32)->vec3f{
   let near=smoothstep(9.5,7.5,length(a.xz-vec2f(0.,1.)));
   let wanted=area*vec3f(45.*under+8.*steep,260.*flat*near,100.*flat*near);
   let start=hash(f32(triangle)*.731+dot(a,vec3f(7.1,3.3,5.7)));
+  let odd=vec3f(hash(start*97.),hash(start*97.+13.),hash(start*97.+26.));
+  return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)));
+}
+fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
+  let seed=hash(piece.start*531.+f32(what*16u+i)*7.13);
+  let turn=hash(seed*917.+3.1);
+  let r=sqrt(hash(seed*389.+1.7));
+  return piece.a*(1.-r)+piece.b*(r*(1.-turn))+piece.c*(r*turn);
+}
+@compute @workgroup_size(64) fn mossMeasure(@builtin(global_invocation_id) id:vec3u){
+  let piece=stonePiece(id.x);
   for(var what=0u;what<3u;what++){
-    let count=min(8u,u32(wanted[what]+hash(start*97.+f32(what)*13.)));
-    for(var i=0u;i<count;i++){
-      let seed=hash(start*531.+f32(what*16u+i)*7.13);
-      let turn=hash(seed*917.+3.1);
-      let r=sqrt(hash(seed*389.+1.7));
-      let p=a*(1.-r)+b*(r*(1.-turn))+c*(r*turn);
-      if(p.y<.02){continue;}
+    for(var i=0u;i<piece.count[what];i++){
+      if(piecePoint(piece,what,i).y>=.02){atomicAdd(&tally[4u+what],1u);}
+    }
+  }
+}
+@compute @workgroup_size(64) fn mossSurvey(@builtin(global_invocation_id) id:vec3u){
+  let piece=stonePiece(id.x);
+  for(var what=0u;what<3u;what++){
+    let share=.98*f32(siteRoom[what])/f32(max(1u,atomicLoad(&tally[4u+what])));
+    for(var i=0u;i<piece.count[what];i++){
+      let p=piecePoint(piece,what,i);
+      if(p.y<.02||hash(placeSeed(p)*211.+3.)>share){continue;}
       let slot=atomicAdd(&tally[what],1u);
-      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,pack4x8snorm(vec4f(n,0.)));}
+      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,pack4x8snorm(vec4f(piece.n,0.)));}
     }
   }
 }
@@ -100,62 +134,52 @@ fn strandPixel(p:vec3f)->f32{
   if(q.w<.05||abs(q.x)>room||abs(q.y)>room){return 0.;}
   return mossPixel(q.w);
 }
-fn addItem(list:u32,item:Item){
-  let count=4u*list+1u;
-  let slot=atomicAdd(&order[count],1u);
-  if(slot>=itemRoom[list]){atomicSub(&order[count],1u);return;}
-  switch list {
-    case 0u:{strandList[slot]=item;}
-    case 1u:{farList[slot]=item;}
-    default:{cupList[slot]=item;}
-  }
-}
-@compute @workgroup_size(64) fn mossPick(@builtin(global_invocation_id) id:vec3u){
+// The list it belongs to, counted from 1, and nothing at 0.
+struct Found { list:u32, item:Item }
+fn mossFind(at:u32)->Found{
   var what=HANGS;
-  if(id.x>=siteStart(CUPS)){what=CUPS;}else if(id.x>=siteStart(STALKS)){what=STALKS;}
-  if(id.x-siteStart(what)>=min(siteRoom[what],atomicLoad(&tally[what]))){return;}
-  let site=sites[id.x];
+  if(at>=siteStart(CUPS)){what=CUPS;}else if(at>=siteStart(STALKS)){what=STALKS;}
+  if(at-siteStart(what)>=min(siteRoom[what],atomicLoad(&tally[what]))){return Found();}
+  let site=sites[at];
   let p=site.at;
   let n=normalize(unpack4x8snorm(site.face).xyz);
-  let seed=hash(dot(p,vec3f(127.1,311.7,74.7)));
+  let seed=placeSeed(p);
   let chance=hash(seed*71.+5.);
   // Low quality and the mirror show half of them.
-  if(moss.detail.x<5.&&fract(seed*91.)>.5){return;}
+  if(moss.detail.x<5.&&fract(seed*91.)>.5){return Found();}
   let pixel=strandPixel(p);
-  if(pixel<=0.||p.y<poolStage()+.03){return;}
+  if(pixel<=0.||p.y<poolStage()+.03){return Found();}
   let place=mossGround(p,n);
   let bare=mossScour(p);
-  if(bare<.05){return;}
+  if(bare<.05){return Found();}
   let hold=mossHold(p,n,place.x*(1.-.5*moss.kind.w),.5,moss.grow.x*bare,3.)*bare;
   if(what==CUPS){
     let crust=crustHold(p,n,place.y,moss.crust.x*bare);
-    if(u32(moss.kind.y)!=REDCUP&&(u32(moss.kind.y)!=MIXED||faceNoise(p,n,2.1,131.)<.62)){return;}
+    if(u32(moss.kind.y)!=REDCUP&&(u32(moss.kind.y)!=MIXED||faceNoise(p,n,2.1,131.)<.62)){return Found();}
     let grown=smoothstep(.55*chance,.55*chance+.4,crust);
     let tall=(.011+.017*fract(seed*37.))*grown*(.6+.4*moss.crust.w);
     let shows=smoothstep(1.,2.6,tall/pixel);
-    if(grown<.15||shows<=0.){return;}
-    addItem(2u,Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows)));
-    return;
+    if(grown<.15||shows<=0.){return Found();}
+    return Found(3u,Item(vec4f(p-n*.002,tall),vec4f(n,seed),vec4f(3.,0.,pixel,shows)));
   }
   if(what==STALKS){
-    if(chance>moss.grow.w||hold<.25){return;}
+    if(chance>moss.grow.w||hold<.25){return Found();}
     let kind=mossChoice(p,n,place.x,.5).kind;
     let shows=smoothstep(.3,.7,.0013/pixel);
-    if(kind==CURTAIN||shows<=0.){return;}
+    if(kind==CURTAIN||shows<=0.){return Found();}
     // Stalks come up in crowds.
-    if(faceNoise(p,n,5.7,43.)<.62-.35*moss.grow.w){return;}
+    if(faceNoise(p,n,5.7,43.)<.62-.35*moss.grow.w){return Found();}
     let m=mossBuild(kind);
     let lay=Lay(m,n,0.,hold,1.,1.,moss.form.x);
     let foot=p+n*max(0.,mossPile(p,lay).high-.4*m.shoot);
     let grown=smoothstep(.25,.7,hold);
-    addItem(0u,Item(vec4f(foot,(.024+.028*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
-    return;
+    return Found(1u,Item(vec4f(foot,(.024+.028*fract(seed*37.))*moss.form.y*grown),vec4f(n,seed),vec4f(2.,f32(kind),pixel,shows)));
   }
-  if(moss.form.z<=0.){return;}
+  if(moss.form.z<=0.){return Found();}
   // With distance there are fewer, each as much wider. One that goes draws itself in.
   let kept=clamp(.0026/pixel,.1,1.);
   let stays=sat((kept-fract(seed*29.))/(.25*kept));
-  if(stays<=0.){return;}
+  if(stays<=0.){return Found();}
   // Beards want dry bright air, moss the wet.
   let lichen=u32(moss.kind.y);
   let crust=select(0.,crustHold(p,n,place.y+.12,moss.crust.x*bare),lichen==BEARD||(lichen==MIXED&&fract(seed*53.)<.45));
@@ -163,12 +187,80 @@ fn addItem(list:u32,item:Item){
   let willing=select(.3,1.,kind==CURTAIN);
   let beard=crust>hold*step(chance,willing);
   let firm=select(hold,crust,beard);
-  if(!beard&&chance>willing){return;}
+  if(!beard&&chance>willing){return Found();}
   let grown=smoothstep(.7*chance,.7*chance+.3,firm);
   let free=select(.55,1.,n.y<-.1);
   let long=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*stays*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.02);
-  if(long<.015||mossScour(p-vec3f(0.,long,0.)+n*.05)<.3){return;}
-  addItem(select(0u,1u,pixel>farPixel),Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
+  if(long<.015||mossScour(p-vec3f(0.,long,0.)+n*.05)<.3){return Found();}
+  return Found(select(1u,2u,pixel>farPixel),Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
+}
+
+@compute @workgroup_size(64) fn mossPick(@builtin(global_invocation_id) id:vec3u){
+  let list=mossFind(id.x).list;
+  if(list==0u){marks[id.x]=0u;return;}
+  let rank=min(u32(hash(placeSeed(sites[id.x].at)*173.+9.)*f32(allRanks)),allRanks-1u);
+  marks[id.x]=list|(rank<<2u);
+  atomicAdd(&crowd.ranked[(list-1u)*rankSteps+rank*rankSteps/allRanks],1u);
+}
+@compute @workgroup_size(1) fn mossCut(){
+  for(var list=0u;list<3u;list++){
+    let room=f32(itemRoom[list])*.98;
+    var before=0.;
+    var cut=allRanks;
+    for(var i=0u;i<rankSteps;i++){
+      let here=f32(atomicLoad(&crowd.ranked[list*rankSteps+i]));
+      if(before+here>room){
+        cut=u32((f32(i)+(room-before)/here)*f32(allRanks/rankSteps));
+        break;
+      }
+      before+=here;
+    }
+    crowd.cut[list]=cut;
+  }
+}
+@compute @workgroup_size(64) fn mossCount(@builtin(global_invocation_id) id:vec3u){
+  let cut=vec3u(crowd.cut[0],crowd.cut[1],crowd.cut[2]);
+  var found=vec3u(0u);
+  for(var i=0u;i<runLength;i++){
+    let mark=marks[id.x*runLength+i];
+    found+=select(vec3u(0u),vec3u(1u),(vec3u(mark&3u)==vec3u(1u,2u,3u))&(vec3u(mark>>2u)<cut));
+  }
+  crowd.runs[id.x]=vec4u(found,found.x+found.y+found.z);
+}
+@compute @workgroup_size(1) fn mossSum(){
+  var before=vec3u(0u);
+  for(var i=0u;i<runs;i++){
+    let run=crowd.runs[i];
+    crowd.runs[i]=vec4u(before,run.w);
+    before+=run.xyz;
+  }
+  for(var list=0u;list<3u;list++){order[4u*list+1u]=min(before[list],itemRoom[list]);}
+}
+@compute @workgroup_size(64) fn mossPlace(@builtin(global_invocation_id) id:vec3u){
+  let run=crowd.runs[id.x];
+  if(run.w==0u){return;}
+  var next=run.xyz;
+  for(var i=0u;i<runLength;i++){
+    let at=id.x*runLength+i;
+    let mark=marks[at];
+    if(mark==0u){continue;}
+    let list=(mark&3u)-1u;
+    let rank=mark>>2u;
+    let cut=crowd.cut[list];
+    if(rank>=cut){continue;}
+    let slot=next[list];
+    next[list]+=1u;
+    if(slot>=itemRoom[list]){continue;}
+    var item=mossFind(at).item;
+    // The next to give way are already drawing themselves in.
+    let leaving=min(.15*f32(cut),2.*f32(allRanks-cut));
+    item.root.w*=sat(f32(cut-rank)/max(1.,leaving));
+    switch list {
+      case 0u:{strandList[slot]=item;}
+      case 1u:{farList[slot]=item;}
+      default:{cupList[slot]=item;}
+    }
+  }
 }
 
 // A ribbon that hangs in the wind: a point `t` of the way down.
@@ -180,7 +272,8 @@ fn hangPoint(item:Item,own:f32,part:f32,long:f32,t:f32)->vec3f{
   let p=item.root.xyz-n*.006+loose*(.026*smoothstep(0.,.18,t)+.03*long*sin(t*4.+turn)*t)+away*.012*part-vec3f(0.,long*t,0.);
   return p+windSample(p,t*t*min(1.,long*1.6)*.55,item.face.w*9.).xyz;
 }
-const dropSize=.0027;
+// Half the width of a drop. The stone of a window stands further from the eye.
+fn dropSize()->f32{return select(.0027,.0081,any(moss.detail.zw!=vec2f(0.)));}
 // A drop gathers at the tip of hanging moss, lets go and falls to the pool.
 fn dropPoint(item:Item,corner:vec2u)->Strand{
   let seed=item.face.w;
@@ -192,13 +285,13 @@ fn dropPoint(item:Item,corner:vec2u)->Strand{
   let speed=9.8*fall;
   var p=hangPoint(item,own,0.,item.root.w,.97)-vec3f(0.,4.9*fall*fall,0.);
   let wanted=step(fract(seed*23.),moss.tone.w)*(1.-moss.kind.w)*step(item.make.x,.5)*step(poolStage(),p.y);
-  let round=dropSize*smoothstep(0.,gather*.8,clock)*wanted;
+  let round=dropSize()*smoothstep(0.,gather*.8,clock)*wanted;
   let half=max(round,.5*item.make.z)*step(1e-5,round);
   let view=normalize(scenePoint(g.eye.xyz)-p);
   let side=normalize(cross(vec3f(0.,1.,0.),view));
   let up=cross(view,side);
   let at=2.*vec2f(corner)-1.;
-  p+=half*(side*at.x+up*at.y*(1.+min(5.,speed*.008/dropSize)));
+  p+=half*(side*at.x+up*at.y*(1.+min(5.,speed*.008/dropSize())));
   let make=vec4f(4.,0.,item.make.z,sat(round*round/(half*half+1e-9)));
   return Strand(clip(p),p,view,side,vec4f(at,0.,half),make,seed);
 }
