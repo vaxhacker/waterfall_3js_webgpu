@@ -11,7 +11,7 @@ const smooth = (n: number) => {
 }
 const lerp = (a: number, b: number, t: number) => a + t * (b - a)
 
-function center(s: Settings, d: number) {
+export function center(s: Settings, d: number) {
   const t = saturate(d / s.riverLength)
   const head = smooth((t - 0.71) / 0.29)
   return x0 + s.meander * Math.min(1, s.riverLength / 12) * (Math.sin(5 * t) * smooth(t / 0.3) - 0.41 * head)

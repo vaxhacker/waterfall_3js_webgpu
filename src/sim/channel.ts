@@ -3,7 +3,7 @@ import { riverFlow, riverVelocity } from './discharge'
 import { backwater } from './headworks'
 import { riverSupply } from './inflow'
 import { jetSection } from './nappe'
-import { riverSection as section } from './river-line'
+import { center, riverSection as section } from './river-line'
 import type { Settings } from './settings'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
