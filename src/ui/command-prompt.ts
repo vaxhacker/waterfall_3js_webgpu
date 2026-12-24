@@ -21,7 +21,7 @@ const few = 8
  *
  * Tab completes as far as all matches agree, and then lists them. More Tabs
  * step through the list, Enter keeps the current one and Escape goes back.
- * Where nothing fits, Tab leaves the prompt.
+ * Where nothing fits, and at an empty prompt, Tab leaves it.
  *
  * @fires prompt-change the text after each edit
  * @fires prompt-enter a line, when Enter sends it
@@ -76,6 +76,7 @@ export class CommandPrompt extends LitElement {
     emit(this, 'prompt-change', text)
   }
   private look(line: string, caret: number): Menu | undefined {
+    if (!line.trim()) return undefined
     const found = this.complete(line, caret)
     if (!found.options.length || (touch() && !found.typed)) return undefined
     return { found: touch() ? { ...found, options: found.options.slice(0, few) } : found, line, at: -1 }
