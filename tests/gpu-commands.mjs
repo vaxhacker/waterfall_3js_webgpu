@@ -14,6 +14,7 @@ const { outputFiles } = await build({
       'sim/png',
       'gpu/reconstruction',
       'sim/device-budget',
+      'sim/scene-size',
       'sim/auto-fit',
       'sim/texture-budget',
       'sim/frame-pacing',
