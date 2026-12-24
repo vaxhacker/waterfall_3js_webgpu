@@ -27,12 +27,18 @@ export interface Giant {
 /** One log from the right bank into the pool, or across the gorge above the falls. */
 export function fallenGiant(s: Settings, land: Land): Giant | undefined {
   if (s.redwoodLog === 'None') return
-  const radius = .36 * s.redwoodGirth * .5 + .35
-  const [from, to] = s.redwoodLog === 'Bridge'
-    ? [[6.4, land(6.4, -5.2) + radius * .8, -5.2], [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]] as const
-    : [[8.6, land(8.6, 7.4) + radius * .7, 7.4], [.8, -.35, 3.2]] as const
-  const span = [to[0] - from[0], to[1] - from[1], to[2] - from[2]] as const, long = Math.hypot(...span)
-  return { x: from[0], y: from[1], z: from[2], along: [span[0] / long, span[1] / long, span[2] / long], radius, share: .80, long, seed: .37 }
+  const pool = s.redwoodLog === 'In the pool', radius = pool ? .27 * s.redwoodGirth * .5 + .56 : .36 * s.redwoodGirth * .5 + .35
+  // It fell between two giants. The thicker they are, the shorter is what came to lie between them.
+  const root = 8.9 - .45 * Math.max(0, s.redwoodGirth - 4.6)
+  const from = pool ? [root, 0, 6.88 - .105 * (root - 1.2)] : [6.4, land(6.4, -5.2) + radius * .8, -5.2]
+  const to = pool ? [1.2, .30 * radius, 6.88] : [-8.6, land(-8.6, -4.4) + radius * .8, -4.4]
+  // The broken end lies in the water, and the rest as high as the stones under it.
+  if (pool) for (let i = 1; i <= 24; i++) {
+    const t = i / 24, ground = land(to[0]! + (from[0]! - to[0]!) * t, to[2]! + (from[2]! - to[2]!) * t)
+    if (t > .2) from[1] = Math.min(5.5, Math.max(from[1]!, to[1]! + (ground + .50 * radius - to[1]!) / t))
+  }
+  const span = [to[0]! - from[0]!, to[1]! - from[1]!, to[2]! - from[2]!] as const, long = Math.hypot(...span)
+  return { x: from[0]!, y: from[1]!, z: from[2]!, along: [span[0] / long, span[1] / long, span[2] / long], radius, share: .80, long, seed: .37 }
 }
 /** Its surface without knots, bark and moss, as redLogRadius in floor.wgsl. Bearing 0 is the upper side. */
 export function giantAt({ x, y, z, along: [ax, ay, az], radius, share, long, seed }: Giant, a: number, h: number, sunk = 0) {
@@ -68,7 +74,15 @@ const patches = (() => {
 const stumpBowl = (share: number, radius: number) => .30 * radius * smooth(.12, .72, share)
 
 /** Something that is drawn as one instance: where it is, how large, and its numbers. */
-interface Plant { x: number; y: number; z: number; size: number; row: readonly number[] }
+interface Plant {
+  x: number; y: number; z: number; size: number
+  /** Its numbers for the shader. `aim` fills in those that depend on the eye. */
+  row: number[]
+  /** Branches of a young tree, or how much sorrel grows on a plot. */
+  most: number
+  away: number
+}
+const plant = (x: number, y: number, z: number, size: number, row: number[], most = 0): Plant => ({ x, y, z, size, row, most, away: 0 })
 interface Floor { plots: Plant[]; ferns: Plant[]; young: Plant[] }
 
 /** One number for a corner of a plot, see redUnpack in floor.wgsl. */
@@ -109,7 +123,7 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
   }
   for (const { x, z, radius, wood: kind } of wood) {
     if (kind !== 'tree' && kind !== 'stump') continue
-    const foot = radius * (1.12 + .33 * s.redwoodFlare), reach = 2 + 2.6 * Math.min(1.6, radius)
+    const foot = radius * (1.12 + .33 * s.redwoodFlare), reach = 2.8 + 3.2 * Math.min(1.6, radius)
     around(x, z, foot + 2.2 * reach, (k, far) => {
       const gap = far - foot
       shelter[k] = Math.max(shelter[k]!, Math.exp(-((Math.max(0, gap) / reach) ** 2)))
@@ -159,14 +173,16 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
   for (let v = 0; v < span; v += each) for (let u = 0; u < span; u += each) {
     const x = west + u + each * random(), z = north + v + each * random(), big = random(), seed = random(), chance = random(), sort = random()
     const k = at(x, z), y = level[k]!, near = shelter[k]!
-    if (taken[k] || y < .14 || steep[k]! > 1.5) continue
+    if (taken[k] || y < .28 || steep[k]! > 1.7) continue
     const group = smooth(.34, .66, .7 * patches(x * .42 + 21, z * .42) + .3 * patches(x * 1.1, z * 1.1 + 33))
-    if (chance < much * Math.sqrt(near) * (.16 + 1.5 * group) * (sequoia ? .14 : 1)) {
+    // What a place can hold is settled first, so that more ferns never take a young tree away.
+    const tree = sort < .035
+    if (!tree && chance < much * Math.sqrt(near) * (.16 + 1.5 * group) * (sequoia ? .14 : 1)) {
       const size = (.50 + .72 * big ** 1.3) * (sequoia ? .7 : 1), seat = Math.min(y, raw[k]!) - .05
-      ferns.push({ x, y: seat, z, size, row: [x, seat, z, seed, ...upright(x, z), .55 + .45 * open[k]!] })
-    } else if (sort < .030 * much * near * (sequoia ? .5 : 1)) {
+      ferns.push(plant(x, seat, z, size, [x, seat, z, seed, size, 0, 0, 0, ...upright(x, z), .55 + .45 * open[k]!]))
+    } else if (tree && chance < 1.2 * much * near * (sequoia ? .5 : 1)) {
       const tall = .45 + 2.1 * big ** 2
-      young.push({ x, y, z, size: tall, row: [x, y - .03, z, seed, tall, Math.round(16 + 12 * tall), .6 + .4 * open[k]!] })
+      young.push(plant(x, y, z, tall, [x, y - .03, z, seed, tall, 0, 0, .6 + .4 * open[k]!], Math.round(16 + 12 * tall)))
     }
   }
   // The dark under each plant.
@@ -182,10 +198,10 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
       if (y < .35) continue
       if (sort < .36) {
         const tall = (.30 + 1.45 * big ** 2) * (1 - .45 * Math.abs(a))
-        young.push({ x, y, z, size: tall, row: [x, y - .02, z, seed, tall, Math.round(14 + 12 * tall), 1] })
+        young.push(plant(x, y, z, tall, [x, y - .02, z, seed, tall, 0, 0, 1], Math.round(14 + 12 * tall)))
       } else {
         const size = .34 + .46 * big
-        ferns.push({ x, y, z, size, row: [x, y, z, seed, ...up, 1] })
+        ferns.push(plant(x, y, z, size, [x, y, z, seed, size, 0, 0, 0, ...up, 1]))
       }
     }
   }
@@ -202,25 +218,27 @@ function layFloor({ s, wood, sequoia, land, soil }: Grove, giant: Giant | undefi
       const y = inside ? top.y - stumpBowl(1 - away / tree.radius, tree.radius) : land(x, z) - .04
       if (y < .14) continue
       const tall = .5 + 1.5 * big ** 2
-      if (inside && i < 2) young.push({ x, y, z, size: tall, row: [x, y - .03, z, seed, tall, Math.round(16 + 12 * tall), .9] })
-      else ferns.push({ x, y, z, size: (inside ? .4 : .55) + .5 * big, row: [x, y, z, seed, 0, 1, 0, .9] })
+      const size = (inside ? .4 : .55) + .5 * big
+      if (inside && i < 2) young.push(plant(x, y, z, tall, [x, y - .03, z, seed, tall, 0, 0, .9], Math.round(16 + 12 * tall)))
+      else ferns.push(plant(x, y, z, size, [x, y, z, seed, size, 0, 0, 0, 0, 1, 0, .9]))
     }
   }
 
   const plots: Plant[] = [], salt = dice(911)
   for (let v = 0; v < across; v++) for (let u = 0; u < across; u++) {
     const seed = salt(), corners: number[] = []
-    let most = 0, low = Infinity, high = -Infinity
+    let most = 0, green = 0, low = Infinity, high = -Infinity
     for (let j = 0; j <= side; j++) for (let i = 0; i <= side; i++) {
       const k = u * side + i + n * (v * side + j), y = level[k]!
       most = Math.max(most, cover[k]!, lush[k]!)
+      green = Math.max(green, lush[k]!)
       low = Math.min(low, y)
       high = Math.max(high, y)
       corners.push(pack(y, cover[k]!, open[k]!, lush[k]!))
     }
     if (most < .15) continue
     const x = place(u * side), z = row(v * side), half = .5 * side * cell
-    plots.push({ x: x + half, y: (low + high) / 2, z: z + half, size: Math.hypot(half, half, (high - low) / 2) + .15, row: [x, z, cell, seed, ...corners] })
+    plots.push(plant(x + half, (low + high) / 2, z + half, Math.hypot(half, half, (high - low) / 2) + .15, [x, z, cell, seed, ...corners, 0, 0, 0], +(green > .1)))
   }
   return { plots, ferns, young }
 }
@@ -249,6 +267,7 @@ export const floor: RedwoodPart = {
     let wood: Grove['wood'] = [], soil = 0
     let giant: Giant | undefined
     let ground: Floor = { plots: [], ferns: [], young: [] }
+    const seen: Plant[] = []
     return {
       grow(grove) {
         ({ wood, soil } = grove)
@@ -291,35 +310,49 @@ export const floor: RedwoodPart = {
           }
         }
         if (view === 'around') return
-        const near = (plants: readonly Plant[], least: number) => plants
-          .map((plant) => ({ ...plant, away: Math.max(.4, far(plant.x, plant.y, plant.z) - .5 * plant.size) }))
-          .filter(({ x, y, z, size, away }) => pixels * size / away > least && sees(x, y, z, 1.35 * size)).sort((a, b) => a.away - b.away)
+        /** Visits what is in view and larger than some pixels, the nearest first. */
+        const near = (plants: readonly Plant[], least: number, show: (row: number[], away: number, size: number, plant: Plant) => void) => {
+          seen.length = 0
+          for (const plant of plants) {
+            const { x, y, z, size } = plant
+            plant.away = Math.max(.4, far(x, y, z) - .5 * size)
+            if (pixels * size > least * plant.away && sees(x, y, z, 1.35 * size)) seen.push(plant)
+          }
+          seen.sort((a, b) => a.away - b.away)
+          for (const plant of seen) show(plant.row, plant.away, plant.size, plant)
+        }
         const { ferns, young, plots } = ground
-        for (const { size, away, row } of near(ferns, sun ? 0 : 7)) {
+        near(ferns, sun ? 0 : 7, (row, away, size) => {
           // Pieces along a frond, and how many fronds: fewer where they are small.
           const shown = sun ? 0 : pixels * size / away
           const [many, pieces] = sun ? [13, 3] as const : shown > 240 && level > 1 ? [fronds, 9] as const : shown > 75 ? [fronds, 5] as const : shown > 26 ? [13, 3] as const : [9, 2] as const
-          draw('fern', { quads: 2 * many * pieces }, [...row.slice(0, 4), size, many, pieces, 1 / pixels, ...row.slice(4)])
-        }
-        for (const { size, away, row } of near(young, sun ? 0 : 9)) {
-          const most = row[5]!, shown = pixels * size / away, branches = shown > 120 || sun ? most : Math.ceil(most * .6)
-          draw('young', { quads: stem + 2 * branches }, [...row.slice(0, 5), branches, 1 / pixels, row[6]!])
-        }
+          row[5] = many
+          row[6] = pieces
+          row[7] = 1 / pixels
+          draw('fern', { quads: 2 * many * pieces }, row)
+        })
+        near(young, sun ? 0 : 9, (row, away, size, { most }) => {
+          const branches = pixels * size > 120 * away || sun ? most : Math.ceil(most * .6)
+          row[5] = branches
+          row[6] = 1 / pixels
+          draw('young', { quads: stem + 2 * branches }, row)
+        })
         if (sun) return
         if (soil) draw('soil', { grid: [96, 48] }, [96, 48, soil, 0])
-        for (const { away, row } of near(plots, view === 'mirror' ? 30 : 8)) {
+        near(plots, view === 'mirror' ? 30 : 8, (row, away, _size, { most }) => {
           const metre = pixels / away
-          if (!soil) draw('duff', { grid: [side, side] }, [...row, 0, 1 / pixels, 0])
-          if (view !== 'camera' || !level) continue
+          row[54] = 1 / pixels
+          row[55] = 0
+          if (!soil) draw('duff', { grid: [side, side] }, row)
+          if (view !== 'camera' || !level) return
           const things = metre > 260 && level > 1 ? 46 : metre > 90 ? 30 : metre > 40 ? 12 : 0
-          if (things) draw('bit', { quads: things }, [...row, things, 1 / pixels, 0])
-          if (!s0(row)) continue
+          if (things) draw('bit', { quads: things }, row)
+          if (!most) return
           const folded = metre > 150 && level > 1, leaves = metre > 60 ? 130 : metre > 28 ? 60 : 0
-          if (leaves) draw('sorrel', { quads: leaves * (folded ? 3 : 1) }, [...row, leaves, 1 / pixels, +folded])
-        }
+          row[55] = +folded
+          if (leaves) draw('sorrel', { quads: leaves * (folded ? 3 : 1) }, row)
+        })
       },
     }
   },
 }
-/** Whether any sorrel grows on a plot. */
-const s0 = (row: readonly number[]) => row.some((value, i) => i > 3 && value % 16 > 1)
