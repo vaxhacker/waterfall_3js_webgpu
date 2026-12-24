@@ -58,9 +58,11 @@ const surging = [
 // Falls on the lake cliff that were made with this water. Bridalveil Falls
 // slides down the rock and has none of it.
 const cliffs = ['Spray Falls', 'Munising Falls', 'Miners Falls']
+// The falls in the woods beside them. Only Tahquamenon Falls drops free.
+const woods = ['Tahquamenon Falls', 'Mosquito Falls', 'Sable Falls', 'Chapel Falls']
 
 // Scenes made for this water. Every other one keeps the look it had before.
-const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...cliffs])
+const made = new Set(['Skógafoss', ...['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})), ...surging, ...cliffs, ...woods])
 
 test('real falls stay off in every scene that was not made for them', () => {
   m.presets.forEach((p, i) => {
