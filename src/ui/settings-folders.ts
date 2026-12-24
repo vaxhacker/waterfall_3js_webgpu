@@ -56,6 +56,8 @@ export class SettingsFolders extends SettingsPanel {
   declare selected?: Field | undefined
   /** A setting someone asked for that its folder leaves out for now. */
   declare private stray: Field | undefined
+  /** Its own control was just used. The edit arrives with the next `base`. */
+  private strayMoved = false
   private sections: readonly Folder[] = []
   private readonly growing = new GrowingList(this, 1)
 
@@ -76,9 +78,11 @@ export class SettingsFolders extends SettingsPanel {
 
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
-    const { stray, base } = this
+    if (!changed.has('base')) return
+    const { stray, strayMoved } = this
+    this.strayMoved = false
     // Not while it is moved itself, which may be a drag.
-    if (stray && changed.has('base') && changed.get('base')?.[stray] === base[stray]) void this.recheck(stray)
+    if (stray && !strayMoved) void this.recheck(stray)
   }
   /** Another choice or scene can bring the control back to its folder. Then
    * the copy above it goes, and the folder's own has the keyboard if it had. */
@@ -115,7 +119,7 @@ export class SettingsFolders extends SettingsPanel {
   private lost(field: Field) {
     const { base, settings, pins } = this
     // The falls use some of them without the river. Their row says where.
-    return html`<div class="stray">${sharedWater.includes(field) ? nothing : html`<small>This scene does not use it right now.</small>`}
+    return html`<div class="stray" @tune=${() => { this.strayMoved = true }}>${sharedWater.includes(field) ? nothing : html`<small>This scene does not use it right now.</small>`}
       <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked, base.riverEnabled)} .settings=${settings} .pins=${pins}
         .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)} .selected=${field === this.selected}></setting-row></div>`
   }
