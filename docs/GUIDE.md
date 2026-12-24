@@ -140,7 +140,6 @@ Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the 
 
 - **Stop** rests on the last shot.
 - **Loop** starts the tour again. Built-in tours begin with this one.
-- **Another tour** asks which one and starts it. After that, the follow action of that tour counts, so two tours can lead to each other all night. If the tour you picked is gone, this one rests on its last shot and says so.
 - **Random** starts a random tour, then another, until you stop or choose something else. None comes back within the last twenty, and tours marked **Flashes** are left out.
 
 The next tour comes in with a morph. Open **Morph settings** to choose another transition, its length and its shape. A plain fade takes its place with reduced motion and where the morph would flash. The toolbar has the follow action too while a tour plays, and so does the Tour Editor. Your choice stays with the tour, also when you save or share it. Turning Loop off during a return transition lets that transition finish.
