@@ -382,7 +382,7 @@ export const settingLocations:Record<string,string>={
   "Render › Neon contours › Palm outlines": "neonPalm neonPalmHue neonPalmRibs neonPalmWidth",
   "Render › Neon contours › Streamlines": "neonStreams neonTrace neonCross neonJet neonTail",
   "Render › Neon contours › Sunset": "neonRadius neonCuts neonSunHue",
-  "Render › Translucency & glow": "leafTransmission leafScatter sprayLight sprayThickness waterfallFoam bloomScatter biolumeFalloff",
+  "Render › Translucency & glow": "leafTransmission leafScatter sprayLight sprayThickness waterfallFoam bloomScatter pop biolumeFalloff",
   "World": "region bed space warp",
   "World › A Wizard’s Palace": "palaceHeight palaceSpan palaceBays palaceBulb palacePatina palaceIvory palaceLight",
   "World › A Wizard’s Palace › Floating hat": "wizardHat wizardHatX wizardHatZ wizardHatYaw wizardHatDrift wizardHatHue wizardHatGem",

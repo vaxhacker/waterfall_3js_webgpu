@@ -8,6 +8,7 @@ import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
+import { Pop } from './pop'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
@@ -425,6 +426,7 @@ export class Renderer {
   /** The sheet of water that the last frame drew. */
   private sheet: FallsLook = ''
   private readonly looks: Looks
+  private pop?: Pop
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -1004,6 +1006,7 @@ export class Renderer {
     this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
+    this.pop?.destroy()
     this.darkroom?.grid.destroy()
     delete this.darkroom
     for (const item of [
@@ -1018,6 +1021,7 @@ export class Renderer {
       item.destroy()
   }
   releaseTargets() {
+    this.pop?.release()
     this.releaseFixedShadow()
     this.dyeAtlas?.destroy()
     delete this.dyeAtlas
@@ -1834,7 +1838,7 @@ export class Renderer {
         moonBounce,
         orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
         moonBeam,
-        0,
+        s.pop / 100,
         ...fixtureData(s,clock,camera.reducedMotion),
         s.batSpeed,
         s.batSize,
@@ -2732,6 +2736,11 @@ export class Renderer {
       pass.setBindGroup(1, inputs)
       pass.draw(3)
       pass.end()
+    }
+    if (s.pop && !maskPreview) {
+      this.pop ??= new Pop(device, this.uniforms[0]!)
+      this.pop.draw(cmd, rt.color, rt.depth, rt.opaque, s.pop / 100)
+      cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     }
     if (!film && !inspecting && this.history && bindings.shutter) {
       postPass(rt.opaque, p.shutter, bindings.shutter)

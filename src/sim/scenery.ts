@@ -45,6 +45,7 @@ export const sceneryDefaults = {
   mineralHeight: 1,
   mineralGlint: 0.42,
   bloomScatter: 0.56,
+  pop: 0,
   biolumeFalloff: 1,
 } as const
 export const sceneryControls = {
@@ -70,6 +71,7 @@ export const sceneryControls = {
   mineralHeight: ['Mineral tide line', 0, 5, 0.01, 'm'],
   mineralGlint: ['Crystal glint', 0, 2, 0.01, '×'],
   bloomScatter: ['Bloom spread', 0, 1, 0.01, ''],
+  pop: ['Pop', 0, 100, 1, '%'],
   biolumeFalloff: ['Glow falloff', 0.2, 3, 0.01, '×'],
 } as const
 export const sceneryAdvice: Record<keyof typeof sceneryDefaults, string> = {
@@ -103,6 +105,7 @@ export const sceneryAdvice: Record<keyof typeof sceneryDefaults, string> = {
   mineralHeight: 'Set the upper edge of the evaporation band above the pool.',
   mineralGlint: 'Catch the sun on exposed facets of salt deposits.',
   bloomScatter: 'Spread the light from bright surfaces across a larger area of the lens.',
+  pop: 'Deepen the shade where things touch, strengthen sun against shadow and let bright light glow.',
   biolumeFalloff: 'Concentrate the glow around the luminous parts of living organisms.',
 }
 export function sceneryUniforms(s: Settings, hempScan = false) {

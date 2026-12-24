@@ -224,7 +224,7 @@ export class SceneFolder extends SettingsPanel {
         <preset-picker .recipes=${lensRecipes} .settings=${p.settings} subject="lens flare"></preset-picker>
         <small>Frame the sun or a lamp in the shot. Rocks and branches can hide the source.</small>
         ${p.sliders('flare', 'flareSpread', 'flareSize', 'flareCount', 'flareFringe', 'flareStreak', 'flareWidth', 'flareLength', 'flareSpikes', 'flareAngle', 'flareVeil', 'flareRing', 'flareCoating', 'flareHue', 'flareIris')}` },
-      { title: 'Translucency & glow', body: (p) => p.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'biolumeFalloff') },
+      { title: 'Translucency & glow', body: (p) => p.sliders('leafTransmission', 'leafScatter', 'sprayLight', 'sprayThickness', 'waterfallFoam', 'bloomScatter', 'pop', 'biolumeFalloff') },
       { body: (p) => html`${p.control('hdr')}${p.settings.hdr ? p.sliders('highlights') : nothing}${p.control('size')}
         ${['8K', '16K'].includes(p.settings.size) ? html`<small>Large render targets use significant GPU memory. The device limit applies.</small>` : nothing}
         ${p.control('quality')}` },
