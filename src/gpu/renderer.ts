@@ -574,6 +574,10 @@ export class Renderer {
     // Live settings read through a prototype, which a spread would lose.
     this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
   }
+  /** Compile the falls that Stacks' button brings, while its window is open. */
+  prepareSurges(s: Settings, patch: Partial<Settings>) {
+    this.hint(Object.assign(Object.create(s) as Settings, patch), false)
+  }
   // Spread a large vertex upload across the hold. A manual advance can still
   // flush the remaining bytes before drawing any triangles from this buffer.
   stageUpload(frames = 1) {

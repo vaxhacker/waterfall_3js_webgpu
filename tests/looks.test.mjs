@@ -6,14 +6,17 @@ import { setup } from './gpu-commands.mjs'
 async function running(base) {
   const scene = setup(base), { device, output, rig, sim, renderer } = scene
   const late = []
-  let inside = false
+  let inside = false, compiled = 0
   for (const kind of ['Render', 'Compute']) {
     const make = device[`create${kind}Pipeline`]
     device[`create${kind}Pipeline`] = (spec) => {
       if (inside) late.push(spec.fragment?.entryPoint ?? spec.compute?.entryPoint ?? spec.vertex.entryPoint)
       return make(spec)
     }
-    device[`create${kind}PipelineAsync`] = async (spec) => make(spec)
+    device[`create${kind}PipelineAsync`] = async (spec) => {
+      compiled++
+      return make(spec)
+    }
   }
   let sheets = [], s = scene.s, shadows = 0
   const { falls } = renderer.p
@@ -40,7 +43,7 @@ async function running(base) {
   // As the stage does before a scene is shown.
   renderer.warm(s, false)
   await renderer.p.settled()
-  return { ...scene, late, frame, during, shadows: () => shadows, async ready() {
+  return { ...scene, late, frame, during, shadows: () => shadows, compiled: () => compiled, async ready() {
     assert.equal(renderer.growing, true, 'a paused scene draws again once its passes are there')
     while (renderer.growing) {
       await renderer.looks.pending
@@ -181,6 +184,23 @@ test('the whole look of Tall and heavy by hand holds up no frame', async () => {
   assert.equal(scene.frame(heavy).water, 'plain clear')
   const ready = await scene.ready()
   assert.deepEqual([ready.water, ready.mist], ['surge clear', true])
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('surges prepared by the Stacks window come at once', async () => {
+  const scene = await running(), { renderer } = scene
+  assert.equal(scene.frame().water, 'plain clear')
+  const heavy = { realHeight: 60, realLight: 1, realCoarsen: 1, realPlume: .6, realVeil: .7, realSurges: 1 }, before = structuredClone(scene.s)
+  scene.during(() => renderer.prepareSurges(scene.s, heavy))
+  assert.deepEqual(scene.s, before, 'the scene keeps its settings')
+  assert.equal(scene.frame().water, 'plain clear')
+  await renderer.p.settled()
+  const made = scene.compiled()
+  scene.frame(heavy)
+  const ready = await scene.ready()
+  assert.deepEqual([ready.water, ready.mist], ['surge clear', true])
+  assert.equal(scene.compiled(), made, 'nothing is left to compile')
   assert.deepEqual(scene.late, [])
   scene.end()
 })

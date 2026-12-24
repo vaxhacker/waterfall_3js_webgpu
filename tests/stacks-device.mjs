@@ -31,7 +31,7 @@ export async function checkStacks(page) {
       projectionMatrix: { elements: [1.4, 0, 0, 0, 0, 2.5, 0, 0, 0, 0, -1, -1, 0, 0, -.2, 0] },
     } }
     const base = { ...defaults, look: 'Ultra photorealistic', liquid: 'Water', freeze: 0 }
-    Object.assign(el, { standalone: true, app: 'stacks', base, rig, edits: [], sent: [], glasses: 0, playing: true })
+    Object.assign(el, { standalone: true, app: 'stacks', base, rig, edits: [], prepared: [], sent: [], glasses: 0, playing: true })
     el.watchVideo = (_, scene) => {
       el.glasses++
       el.draw = async () => {
@@ -47,6 +47,7 @@ export async function checkStacks(page) {
       updateWindowStyle(el.style, el.base)
     }
     el.addEventListener('tune', e => { el.edits.push(e.detail); el.set(e.detail) })
+    el.addEventListener('prepare-surges', e => el.prepared.push(e.detail))
     el.addEventListener('send-surge', e => el.sent.push(e.detail))
     el.set({})
     document.body.append(el)
@@ -56,6 +57,7 @@ export async function checkStacks(page) {
     const start = role('button', 'Start the surges')
     await start.waitFor()
     assert.equal(await view.evaluate(el => el.edits.length), 0)
+    assert.deepEqual(await view.evaluate(el => el.prepared.map(patch => patch.realSurges)), [1], 'the button is made ready once')
     assert.equal(await view.evaluate(el => el.glasses), 1, 'one live picture for the falls and the letters')
     assert.equal(await view.locator('lip-launcher').count(), 0)
     await start.click()
