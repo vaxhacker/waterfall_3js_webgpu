@@ -72,6 +72,32 @@ test('a look keeps its name through changes by hand, and loses it to an undo or 
   assert.equal(see(worn, true), undefined, 'another scene')
 })
 
+test('a look loses its name once nothing of it is left, however many steps back that was', () => {
+  const loaded = { ...defaults, mossCover: .6 }, moved = { ...loaded, mossHue: 40 }, names = Object.keys(peltLooks)
+  /** The name after these steps: a look to put on, or settings to arrive at. */
+  const walk = (...steps) => {
+    const last = new LastLook()
+    let now = loaded
+    for (const step of steps) {
+      const look = peltLooks[step]
+      if (look) last.apply(step, look, now, loaded)
+      now = look ? { ...now, ...look } : typeof step === 'function' ? step(now) : step
+      last.follow(now, false)
+    }
+    return last.name
+  }
+  for (const name of names) {
+    assert.equal(walk(moved, name, loaded), undefined, `a slider, ${name}, then Reset all`)
+    assert.equal(walk(name, now => ({ ...now, mossCover: .3 }), name, now => ({ ...now, mossCover: .4 })), name, `${name} twice, then changed by hand`)
+    for (const other of names) if (other !== name) {
+      // Both looks leave some settings at the plain value that the scene has too.
+      assert.equal(walk(name, other, loaded), undefined, `${name}, ${other}, then Reset all`)
+      assert.equal(walk(moved, name, other, moved), undefined, `a slider, ${name}, ${other}, then back to the slider`)
+      assert.equal(walk(name, other, now => ({ ...now, mossCover: .4 })), other)
+    }
+  }
+})
+
 test('a press on a picture shows its plant, and leaves an amount that is set', () => {
   assert.deepEqual(growMoss({ ...defaults, mossCover: 0 }, 'Peat'), { mossKind: 'Peat', mossCover: 1 })
   assert.deepEqual(growMoss({ ...defaults, mossCover: .2 }, 'Peat'), { mossKind: 'Peat' })
