@@ -1342,7 +1342,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready) return
     const index = this.randomScenes.take(lab.index)
     const settings = this.keepVolume(preset(index, lab.settings))
-    this.morphInto({ index, settings, loaded: settings, shared: false, edited: false, given: undefined },
+    this.morphInto({ index, settings, loaded: settings, shared: false, edited: false, given: undefined, sameVisit: false },
       { ...joinTours(lab.settings, settings, this.calm.matches), out: 0.6, in: 0.9 })
   })
   private randomButton() {
@@ -1353,16 +1353,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
   private morphTo(index: number, options?: SlideOptions) {
+    this.opened = {}
     this.startMorph(index, preset(index, this.lab.settings), options)
   }
   morphInto(arrival: Required<Arrival>, options?: SlideOptions) {
+    if (!arrival.sameVisit) this.opened = {}
     this.startMorph(arrival.index, arrival.settings, options)
     this.arrival = arrival
     this.limitVolume()
   }
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
-    // The history can also morph to a step of the scene that is open.
-    if (this.tour || index !== this.index) this.opened = {}
     this.resetTrack()
     this.manualOptions = options
     this.waitingForMorph = landscapes.requestBeside(settings, this.lab.settings)
@@ -1471,7 +1471,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.hint(message, null)
   }
   /** Put a state from the history on screen. */
-  arrive({ index, settings, loaded, shared, edited, given }: Arrival) {
+  arrive({ index, settings, loaded, shared, edited, given, sameVisit }: Arrival) {
     const { lab, achievements } = this
     // A slow change that was taken back must not go on.
     this.glides.stop()
@@ -1499,7 +1499,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.syncMix('active')
       lab.prepareSwitch(lab.settings)
     } else {
-      this.opened = {}
+      if (!sameVisit) this.opened = {}
       lab.index = index
       lab.settings = settings
       this.loadedScenes.set(this.inputScene, loaded)
@@ -2423,8 +2423,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The editor starts playback here. Scrubbing and seeking within a tour
     // should not bring the panel back after someone has closed it.
     const starting = this.tour?.tour !== tour || this.tour.cued || this.pendingMacroPlay
-    // With its stops edited, it is still the tour that was opened.
-    if (this.tour?.tour.name !== tour.name) this.opened = {}
+    // With its stops edited, or under a new name, it is still the tour that was opened.
+    const playing = this.tour?.tour
+    const same = playing && (playing.name === tour.name || sameStops({ ...tour, name: playing.name }, playing))
+    if (!same) this.opened = {}
     this.resetTrack()
     this.presenting = false
     this.tour = new TourPlayer(tour)

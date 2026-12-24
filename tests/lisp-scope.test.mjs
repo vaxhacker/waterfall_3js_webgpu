@@ -45,7 +45,7 @@ const tour = (more) => ({
   name: 'Short', loop: true, ...more,
   cues: [0, 1].map((index) => ({ scene: m.presets[index].name, mode: 'Soft morph', hold: 1, out: 0.5, in: 0.5, settings: { ...m.preset(index), lightning: 0 } })),
 })
-const other = { ...tour(), name: 'Other' }
+const other = { ...tour(), name: 'Other', cues: tour().cues.slice(1) }
 
 /** The app with one scene open. A window that is `watching` hears of every
  * change. One that is not was closed, and opens again for the next line. */
@@ -147,6 +147,25 @@ test('names stay as long as nothing else is opened', () => {
       until(() => shell.destination === null)
       assert.equal(shell.edits.history.line.at, at)
     },
+    'such a morph, undone on the way': ({ shell, tune, run }) => {
+      tune({ flow: 9 })
+      const { at } = shell.edits.history.line
+      tune({ mist: 70 })
+      shell.edits.morph(at)
+      run(0.2)
+      assert.ok(shell.track.active)
+      shell.edits.undo()
+      assert.deepEqual([shell.edits.history.line.at, shell.destination, shell.editable.mist], [at + 1, null, 70])
+    },
+    'two such morphs, the second before the first has landed': ({ shell, tune, run, until }) => {
+      tune({ flow: 9 })
+      const { at } = shell.edits.history.line
+      tune({ mist: 70 })
+      shell.edits.morph(at)
+      run(0.2)
+      shell.edits.morph(at + 1)
+      until(() => shell.destination === null)
+    },
     'the scene starts over': ({ shell }) => shell.restartRecipe(),
   }, 'kept')
 })
@@ -168,6 +187,7 @@ test('names go when something else is opened', () => {
     'the next scene': ({ shell }) => shell.stepScene(1),
     'the die': ({ shell, until }) => { shell.randomScene(); until(() => shell.destination === null) },
     'a morph': ({ shell, until }) => { shell.morphTo(away); until(() => shell.destination === null) },
+    'a morph to the scene that is open': ({ shell, until }) => { shell.morphTo(home); until(() => shell.destination === null) },
     'a morph that stops halfway': ({ shell, run, tune }) => { shell.morphTo(away); run(0.5); assert.ok(shell.track.active); tune({ flow: 9 }) },
     'a remix': ({ shell }) => shell.shuffle({ detail: { seed: 'a', remix: true, wild: false, strength: 0.5, shape: 1, tilt: 0, locks: [], recipe: 'Any scene', motion: 'Scene', includeAudio: false } }),
     'a link': ({ shell, lab }) => shell.applyShared(lab.json()),
@@ -185,7 +205,27 @@ test('names go when something else is opened', () => {
   check({
     'undo into the scene before': ({ step }) => step('undo'),
     'a step of the history in another scene': ({ shell }) => shell.edits.go(0),
+    'a morph to one': ({ shell, until }) => { shell.edits.morph(0); until(() => shell.destination === null) },
   }, 'gone', ({ load, say }) => { load(away); say('(setq calm 4)') })
+  check({
+    'a step from before the scene was opened again': ({ shell }) => shell.edits.go(shell.edits.history.back()),
+    'a morph to one': ({ shell, until }) => { shell.edits.morph(shell.edits.history.back()); until(() => shell.destination === null) },
+  }, 'gone', ({ load, tune, say }) => { tune({ flow: 9 }); load(home); say('(setq calm 4)') })
+})
+test('names set on the way to a scene go with it, when the way leads back', () => {
+  const back = {
+    'undo': ({ shell }) => shell.edits.undo(),
+    'a morph': ({ shell, until }) => { shell.morphTo(home); until(() => shell.destination === null) },
+    'a morph through the history': ({ shell, until }) => { shell.edits.morph(shell.edits.history.line.at); until(() => shell.destination === null) },
+  }
+  const onTheWay = (start) => (app) => {
+    start(app)
+    app.run(0.2)
+    assert.equal(app.lab.index, home)
+    app.say('(setq calm 4)')
+  }
+  check(back, 'gone', onTheWay(({ shell }) => shell.morphTo(away)))
+  check(back, 'gone', onTheWay(({ shell, load }) => { load(away); load(home); shell.edits.morph(shell.edits.history.back()) }))
 })
 test('names set on the way into a tour last through its stops', () => {
   const start = ({ shell, say, update }) => {
@@ -202,6 +242,8 @@ test('names set on the way into a tour last through its stops', () => {
     'Hold': (app) => { stop(app, 0); app.shell.holdTour(); app.run(3); app.shell.holdTour(); app.run(3) },
     'another marker in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: shell.tour.tour, index: 1, offset: 0.5 } }),
     'a stop edited in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), loop: false }, index: 1, offset: 0 } }),
+    'a new name in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter' }, index: 1, offset: 0 } }),
+    'a new name and what follows': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), name: 'Shorter', loop: false }, index: 1, offset: 0 } }),
     'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
     'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
     'a setting changed': (app) => { stop(app, 1); app.tune({ flow: 9 }); app.run(1) },
