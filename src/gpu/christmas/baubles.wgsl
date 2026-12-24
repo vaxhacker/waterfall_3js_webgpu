@@ -45,49 +45,53 @@ fn xmasHungOut(v:XmasHung,q:vec3f,n:vec3f,uv:vec2f)->XmasHungOut{
 }
 fn xmasHungSun(v:XmasHung,q:vec3f,n:vec3f)->vec4f{return xmasSunPlace(v.at.xyz+xmasHungAt(v,q,n,0.)[0],u32(v.paint.w));}
 
+/** The light of all lamps together, and of one of them. */
+fn xmasLampsMean()->vec3f{return xmasOwn(XMAS_LIGHTS,1u).rgb*xmasOwn(XMAS_LIGHTS,0u).x*xmasOwn(XMAS_BAUBLES,0u).y;}
+fn xmasLampSeen(own:f32)->vec3f{
+  return xmasOwn(XMAS_LIGHTS,2u+u32(4.99*fract(own*41.))).rgb*xmasLampShow(floor(own*900.))*xmasOwn(XMAS_LIGHTS,0u).x;
+}
 /** What a mirror on the tree sees in a direction: the scene, the dark boughs on
  * the side of the trunk, and the lamps on them. The lamps stand in fixed places
  * around each ornament. `blur` is the width in radians of all that one pixel sees. */
-fn xmasAround(dir:vec3f,local:vec3f,id:u32,seed:f32,rough:f32,blur:f32,open:f32)->vec3f{
-  let tree=xmas.trees[id];
+fn xmasAround(dir:vec3f,local:vec3f,seed:f32,rough:f32,blur:f32,open:f32)->vec3f{
   let wide=sqrt(blur*blur+rough*rough*.8);
   let level=log2(max(1.,blur*f32(textureDimensions(radianceMap).y)/PI))/7.;
-  let sky=environment(dir,max(rough,level))*mix(1.,.3,smoothstep(.1+wide,-.25-wide,dir.y));
+  let sky=environment(dir,max(rough,level))*mix(1.25,.35,smoothstep(.1+wide,-.25-wide,dir.y));
   let out=normalize(vec3f(local.x,.3*length(local.xz)+.001,local.z));
   // Boughs lie in layers, and their tips stand out against the sky.
   let at=vec2f(dir.x+1.7*dir.z,dir.y)+7.*seed;
-  let tips=noise(vec2f(at.x*7.,at.y*23.))-.5;
+  let tips=noise(vec2f(at.x*9.,at.y*21.))-.5;
   let soft=1./(1.+9.*wide*wide);
-  let depth=dot(dir,out)-.9*(1.-open)+.55*tips*soft;
-  let boughs=max(smoothstep(.16+wide,-.14-wide,depth),.8*smoothstep(.62,.92,dir.y+.5*tips*soft));
-  let lamp=xmasOwn(XMAS_LIGHTS,1u).rgb*xmasOwn(XMAS_LIGHTS,0u).x;
-  let snow=xmas.more.x*smoothstep(.35,.7,noise(vec2f(at.x*11.,at.y*31.)));
-  let green=mix(vec3f(.016,.055,.024),XMAS_SNOW*.45,snow)*(.45+2.2*(tips+.5)*soft+.8*(1.-soft));
-  var seen=mix(sky,green*(skyTint()*.35*open+lamp*.9),boughs);
+  let depth=dot(dir,out)-.7*(1.-open)+.6*tips*soft;
+  let boughs=max(smoothstep(.1+wide,-.1-wide,depth),.85*smoothstep(.6,.86,dir.y+.5*tips*soft));
+  let snow=xmas.more.x*smoothstep(.35,.7,noise(vec2f(at.x*13.,at.y*29.)));
+  let green=mix(vec3f(.018,.066,.026),XMAS_SNOW*.45,snow)*(.3+3.2*(tips+.5)*(tips+.5)*soft+.8*(1.-soft));
+  var seen=mix(sky,green*(skyTint()*.5*open+xmasLampsMean()*1.3),boughs);
 
   // One lamp in each cell of a net of directions, in rows like the string that carries them.
   let turn=atan2(dir.z,dir.x)/6.28318+.5;
-  let rise=(asin(clamp(dir.y,-1.,1.))+.13*sin(12.5664*turn+6.*seed))/PI*9.+4.5;
+  let rise=(asin(clamp(dir.y,-1.,1.))+.16*sin(12.5664*turn+6.*seed))/PI*8.+4.;
   let row=floor(rise);
-  let round=max(.25,cos((row-4.)*PI/9.));
-  let many=ceil(17.*round);
+  let ring=max(.25,cos((row-3.5)*PI/8.));
+  let many=ceil(14.*ring);
   let along=turn*many;
   let cell=floor(along);
   let own=hash(cell+31.*row+97.*seed);
-  let off=(vec2f(along-cell,rise-row)-.5-.36*(vec2f(own,hash(own*713.+3.))-.5))*vec2f(6.28318*round/many,PI/9.);
-  let small=.02+.022*fract(own*7.3);
+  let off=(vec2f(along-cell,rise-row)-.5-.4*(vec2f(own,hash(own*713.+3.))-.5))*vec2f(6.28318*ring/many,PI/8.);
+  // Some are close by, most are farther off.
+  let close=pow(fract(own*7.3),3.);
+  let small=.016+.03*close;
   let spread=sqrt(small*small+wide*wide*.5);
   let inside=smoothstep(.5,.3,max(abs(along-cell-.5),abs(rise-row-.5)));
-  let point=exp(-dot(off,off)/(spread*spread))*small*small/(spread*spread)*inside;
+  let point=(.35+close)*exp(-dot(off,off)/(spread*spread))*small*small/(spread*spread)*inside;
   let lit=step(fract(own*29.7),xmasOwn(XMAS_BAUBLES,0u).x);
-  seen+=xmasLampColor(vec4f(floor(own*4.99),floor(own*900.),0.,0.))*lit*boughs*16.*mix(point,.006,smoothstep(.08,.22,spread));
-  // The nearest lamp hangs above and a little to one side.
+  seen+=xmasLampSeen(own)*lit*boughs*20.*mix(point,.004,smoothstep(.08,.22,spread));
+  // The nearest lamp hangs above and a little to one side, and lights the glass around its picture.
   let side=select(-1.,1.,fract(seed*17.)>.5);
-  let near=normalize(out*1.1+vec3f(-out.z,0.,out.x)*side*(.35+.4*fract(seed*5.))+vec3f(0.,.75,0.));
+  let near=normalize(out*1.1+vec3f(-out.z,0.,out.x)*side*(.4+.4*fract(seed*5.))+vec3f(0.,.8,0.));
   let gap=acos(clamp(dot(dir,near),-1.,1.));
-  let size=sqrt(.0036+wide*wide*.5);
-  seen+=xmasLampColor(vec4f(floor(fract(seed*41.)*4.99),floor(seed*900.),0.,0.))*step(.01,xmasOwn(XMAS_BAUBLES,0u).x)*12.*.0036/(size*size)*exp(-gap*gap/(size*size));
-  return seen;
+  let size=.0025+wide*wide*.5;
+  return seen+xmasLampSeen(seed)*xmasOwn(XMAS_BAUBLES,0u).y*(14.*.0025/size*exp(-gap*gap/size)+.3*exp(-gap*gap*2.5)+.05);
 }
 
 /** How far the skin turns within a pixel, in radians: that wide a piece of the world is in it. */
@@ -101,7 +105,6 @@ struct XmasGlaze {
   spark:f32, // glitter
 }
 fn xmasGlazed(z:XmasGlaze,v:XmasHungOut,bend:f32,open:f32,extra:vec3f)->ZonePixel{
-  let id=u32(v.paint.w);
   let view=xmasView(v.p);
   let n=normalize(z.n+view*max(0.,.03-dot(z.n,view)));
   let nv=sat(dot(n,view));
@@ -109,21 +112,22 @@ fn xmasGlazed(z:XmasGlaze,v:XmasHungOut,bend:f32,open:f32,extra:vec3f)->ZonePixe
   let rim=z.coat*(.04+.96*pow(1.-nv,5.))*(1.-.7*z.rough);
   let tint=z.paint*z.metal*(1.-rim)+rim;
   let snow=xmasCap(normalize(v.n).y+.22*(noise(v.local.xz*140.)-.5));
-  var shine=xmasAround(reflect(-view,n),v.local,id,v.more.y,z.rough,2.*bend,open)*tint;
+  var shine=xmasAround(reflect(-view,n),v.local,v.more.y,z.rough,2.*bend,open)*tint;
   shine+=lightColor()*shadow(v.p+n*.03)*min(ggx(n,view,max(.08,rough),.04),8.)*(tint+.25*z.coat);
   var m=xmasPlain(mix(z.paint*z.dull,XMAS_SNOW,snow),normalize(mix(n,vec3f(0.,1.,0.),.35*snow)));
   m.rough=mix(z.rough,1.,snow);
   m.coat=0.;
-  m.open=open;
+  // The side of the tree and the belly lie in the shade.
+  m.open=open*mix(.25,1.,smoothstep(-.7,.8,dot(n,normalize(vec3f(v.local.x,.7*length(v.local.xz)+.001,v.local.z)))));
   m.glow=(shine+extra+z.paint*z.spark)*(1.-snow);
-  return xmasPixel(m,v.p,v.local,id,41.,v.pos);
+  return xmasPixel(m,v.p,v.local,u32(v.paint.w),41.,v.pos);
 }
 /** Coverage of a painted band around d=0, with its edges as soft as a pixel. */
 fn xmasBand(d:f32,half:f32,pixel:f32)->f32{return sat((half-abs(d))/pixel+.5)*min(1.,2.*half/pixel);}
 /** Flakes of glitter in a skin at q, each tilted its own way. They grow with the
  * distance, so that none is finer than a pixel, and then calm down to a sheen. */
 fn xmasGlitter(q:vec3f,n:vec3f,view:vec3f,pixel:f32,seed:f32)->f32{
-  let level=clamp(log2(.45/pixel),2.,6.4);
+  let level=clamp(log2(.6/pixel),2.,6.6);
   let near=normalize(view+vec3f(.3*sin(9.*seed),.8,.3*cos(9.*seed)));
   var sum=0.;
   for(var k=0u;k<2u;k++){
@@ -131,9 +135,9 @@ fn xmasGlitter(q:vec3f,n:vec3f,view:vec3f,pixel:f32,seed:f32)->f32{
     let id=dot(cell,vec3f(1.,57.,113.))+31.*seed;
     let tilt=vec3f(hash(id),hash(id+17.3),hash(id+41.9))-.5;
     let face=sat(dot(normalize(n+1.1*tilt),near));
-    sum+=(.35+.5*hash(id+5.1)+5.*pow(face,48.))*select(1.-fract(level),fract(level),k==1u);
+    sum+=(.25+.8*hash(id+5.1)+5.*pow(face,48.))*select(1.-fract(level),fract(level),k==1u);
   }
-  return mix(.75,sum,smoothstep(2.4,4.,level));
+  return mix(.9,sum,smoothstep(2.6,4.6,level));
 }
 
 /** Skin of a glass body: 0 ball, 1 drop, 2 onion with a spire below, 3 ball with
@@ -199,19 +203,18 @@ fn xmasGlassPoint(v:XmasHung)->array<vec3f,3>{
     let along=(fract(a/6.28318*many+.5*abs(row%2.))-.5)*6.28318*far/many;
     trim=sat((.055-length(vec2f(along,q.y-row/3.6)))/pixel+.5);
   }
-  if(u32(v.more.x)==3u){trim=smoothstep(.695,.72,q.z)*step(length(q.xy),.66);}
+  if(u32(v.more.x)==3u){trim=sat((.655-length(q.xy))/pixel+.5)*step(0.,q.z);}
   let satin=min(v.accent.w,1.);
   let all=sat(v.accent.w-1.);
   let paint=mix(v.paint.rgb,v.accent.rgb,trim);
   let pressed=f32(u32(v.more.x)==3u)*trim;
   let grain=max(all*(1.-trim),trim*(1.-pressed)*(1.-.8*all));
   let n=normalize(v.n);
-  var z=XmasGlaze(paint,n,mix(mix(.03,.34,satin),.6,grain),mix(mix(.95,.62,satin),.3,grain),mix(mix(1.,.35,satin),.1,grain),mix(mix(.07,.5,satin),.75,grain),0.);
+  var z=XmasGlaze(paint,n,mix(mix(.03,.34,satin),.6,grain),mix(mix(.95,.62,satin),.3,grain),mix(mix(1.,.35,satin),.1,grain),mix(mix(.16,.42,satin),.65,grain),0.);
   if(grain>.01){
-    let lamp=xmasOwn(XMAS_LIGHTS,1u).rgb*xmasOwn(XMAS_LIGHTS,0u).x;
     let flakes=xmasGlitter(q,n,xmasView(v.p),pixel,v.more.y);
-    let light=dot(skyTint()*.3+lamp*.8+lightColor()*.05,vec3f(.33));
-    z.dull*=mix(1.,.55+.6*flakes,grain);
+    let light=dot(skyTint()*.3+xmasLampsMean()*.8+lightColor()*.05,vec3f(.33));
+    z.dull*=mix(1.,.3+.7*min(flakes,1.6),grain);
     z.spark=grain*max(0.,flakes-1.)*light*.8;
   }
   return xmasGlazed(z,v,bend,v.form.y,vec3f(0.));
@@ -313,12 +316,18 @@ fn xmasOutline(kind:u32,a:f32)->vec2f{
   }
   return d*far;
 }
+/** Meters along a cane for a row of its mesh: closer together at the round ends. */
+fn xmasCaneAt(row:f32)->f32{
+  let edge=min(row,26.-row);
+  let s=select(.1+(edge-3.)*.1375,.1*(1.-sqrt(max(0.,1.-edge*edge/9.))),edge<3.);
+  return select(s,2.95-s,row>13.);
+}
 /** The skin of a figure, its loop at the origin. c goes around, row along. */
 fn xmasFigureSkin(kind:u32,c:f32,row:f32,seed:f32)->vec3f{
   let a=6.28318*c;
   if(kind==XMAS_CANE){
     // Up the stick and around the crook that lies on the twig.
-    let s=row/26.*2.95;
+    let s=xmasCaneAt(row);
     let bend=clamp((s-1.72)/.31,0.,PI);
     let out=vec3f(-cos(bend),sin(bend),0.);
     let rest=vec2f(min(0.,s-1.72),max(0.,s-1.72-.31*PI));
@@ -443,7 +452,7 @@ fn xmasFigurePoint(v:XmasHung)->array<vec3f,3>{
     n=select(-facet,facet,dot(facet,view)>0.);
   }
   if(kind==XMAS_CANE){
-    let s=uv.y/26.*2.95;
+    let s=xmasCaneAt(uv.y);
     let turn=fract(uv.x+s*1.9);
     // One broad stripe and one thin beside it.
     paint=mix(paint,v.accent.rgb,max(xmasBand(turn-.3,.21,pixel*2.),xmasBand(turn-.76,.045,pixel*2.)));
@@ -451,7 +460,8 @@ fn xmasFigurePoint(v:XmasHung)->array<vec3f,3>{
     if(uv.y>9.3&&uv.y<14.){open*=.35;}
     paint=mix(paint,v.accent.rgb,xmasBand(q.y+1.02,.035,pixel)+xmasBand(q.y+.42,.03,pixel));
   }else if(kind==XMAS_STAR){
-    paint*=.86+.28*step(.5,fract(uv.x*5.));
+    // Foil is never quite flat.
+    n=normalize(n+.3*(vec3f(noise(q.xy*7.),noise(q.yx*7.+17.),noise(q.xy*5.+51.))-.5));
   }else if(kind==XMAS_RODS&&v.form.z==0.){
     paint*=.8+.35*noise(vec2f(uv.x*9.,uv.y*3.+40.*v.more.y));
     paint=mix(paint,v.accent.rgb,xmasBand(uv.x-.3,.035,pixel)+xmasBand(uv.x-.04,.07,pixel));
@@ -462,11 +472,11 @@ fn xmasFigurePoint(v:XmasHung)->array<vec3f,3>{
     let y=q.y+.98;
     if(v.accent.w>3.5){paint*=.82+.36*noise(q.xy*70.+90.*v.more.y);}else{paint*=.72+.5*noise(vec2f(q.x*30.+90.*v.more.y,q.y*2.5));}
     // A sewn or iced border, and what makes him a man.
-    var line=xmasBand(uv.y-2.,.24,pixel*9.);
+    var line=xmasBand(uv.y-2.62,.2,pixel*9.);
     if(kind==XMAS_COOKIE){
       let x=abs(q.x);
-      line=max(line,sat((.05-length(vec2f(x-.13,y-.72)))/pixel+.5));
-      line=max(line,xmasBand(length(vec2f(x,y-.64))-.17,.022,pixel)*step(y,.58));
+      line=max(line,sat((.05-length(vec2f(x-.13,y-.7)))/pixel+.5));
+      line=max(line,xmasBand(length(vec2f(x,y-.62))-.17,.02,pixel)*step(y,.57));
       line=max(line,sat((.06-min(length(vec2f(x,y-.18)),length(vec2f(x,y+.08))))/pixel+.5));
     }else{line*=step(.4,fract(atan2(q.x,y)*4.5));}
     if(q.z>0.){paint=mix(paint,v.accent.rgb,line);}
@@ -497,8 +507,8 @@ fn xmasFigurePoint(v:XmasHung)->array<vec3f,3>{
   }
   if(made>1.5){
     // Light from behind comes through, bent.
-    let behind=xmasAround(refract(-view,n,.7),v.local,u32(v.paint.w),v.more.y,.1,.2,open);
-    return xmasGlazed(XmasGlaze(paint,n,.05,0.,1.,.12,0.),v,bend,open,behind*paint*.9);
+    let behind=xmasAround(normalize(-view-.75*n),v.local,v.more.y,.04,3.*bend,open);
+    return xmasGlazed(XmasGlaze(paint,n,.04,0.,1.8,.03,0.),v,bend,open,behind*paint);
   }
   return xmasGlazed(XmasGlaze(paint,n,select(.12,.16,made>.5),select(.92,0.,made>.5),1.,select(.1,.95,made>.5),0.),v,bend,open,vec3f(0.));
 }

@@ -29,7 +29,7 @@ const metal = 0, lacquer = 1, clear = 2, wood = 3, felt = 4
 /** `tips`: points of a star, or 1 for a snowflake of rods. */
 interface Figure { name: FigureName; paint: Color; accent: Color; made: number; tips?: number }
 
-const gold: Color = [.95, .6, .2], silver: Color = [.82, .86, .92], white: Color = [.88, .87, .84], twine: Color = [.4, .27, .13], dough: Color = [.36, .15, .045]
+const gold: Color = [.95, .6, .2], silver: Color = [.82, .86, .92], white: Color = [.88, .87, .84], twine: Color = [.4, .27, .13], dough: Color = [.42, .19, .065]
 /** The small ornaments of a theme, and the metal of its caps and hooks. */
 const dressed: Readonly<Record<XmasTheme, { cap: Color; figures: readonly Figure[] }>> = {
   'Red and gold': { cap: gold, figures: [
@@ -185,8 +185,8 @@ export const baubles: XmasPart = {
     hook: { vertex: 'xmasHookVS', fragment: 'xmasHookFS', sun: 'xmasHookSun', rows: 5 },
   },
   grows: ['xmasBaubles', 'xmasBaubleSize', 'xmasFigures', 'xmasShine', 'xmasTheme'],
-  // Share of the places for a lamp in a reflection that have one.
-  look: (s) => [Math.min(.95, .7 * Math.sqrt(s.xmasLights / 380)), 0, 0, 0],
+  // Lamps in reflections: the share of their places that are taken, and the light of all.
+  look: ({ xmasLights }) => [Math.min(.9, .6 * Math.sqrt(xmasLights / 380)), Math.min(1, Math.sqrt(xmasLights / 380)), 0, 0],
   create() {
     let grown = new Map<ChristmasTree, { hung: Ornament[]; cap: Color }>()
     return {
