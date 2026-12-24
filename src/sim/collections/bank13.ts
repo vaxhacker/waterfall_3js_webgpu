@@ -529,6 +529,8 @@ export const bank13 = {
     opening: 0.8,
     rockHeight: 2,
     backdrop: 'Rogland night',
+    // A notch in the rim shows a little sky behind the beam. It has the color of the rock.
+    ...crayon('Sky', 100, 16, 30, 53),
     // The day is outside. Down here it is only a red glow on the left wall.
     sun: 100,
     elevation: 72,
