@@ -2557,7 +2557,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       }
       if (this.pinned) this.unpin()
       else if (this.probing) this.toggleProbe()
-      else if (!this.popup && this.apps.has('loupe') && this.foreground === 'loupe') this.toggleStudio('loupe')
+      else if (!this.popup && !this.hiddenUI && !this.presenting && this.apps.has('loupe') && this.foreground === 'loupe') this.toggleStudio('loupe')
       else if (this.magnifying && !this.popup) this.toggleLoupe()
       else if (this.hiddenUI) this.hide()
       else if (this.presenting && !this.popup) this.exitPresentation()

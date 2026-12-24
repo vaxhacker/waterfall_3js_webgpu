@@ -2913,6 +2913,24 @@ test('an agent reads the camera where its path has taken it, and takes over from
   }
 })
 
+test('Escape brings hidden controls back and leaves the Loupe window open', (t) => {
+  const elements = ['HTMLElement', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement']
+  for (const name of elements) globalThis[name] = class {}
+  t.after(() => { for (const name of elements) delete globalThis[name] })
+  const { shell } = controller()
+  const press = () => {
+    shell.key({ key: 'Escape', composedPath: () => [{}], preventDefault() {} })
+    return [shell.apps.has('loupe'), shell.hiddenUI, shell.presenting]
+  }
+  shell.apps = new Set(['loupe'])
+  shell.foreground = 'loupe'
+  shell.hide()
+  assert.deepEqual(press(), [true, false, false])
+  shell.presenting = true
+  assert.deepEqual(press(), [true, false, false])
+  assert.deepEqual(press(), [false, false, false], 'in sight it still closes')
+})
+
 test('an agent brings an app that is already open to the front', () => {
   const { shell } = controller()
   shell.apps = new Set(['campfire', 'orrery'])
