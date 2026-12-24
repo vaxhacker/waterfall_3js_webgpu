@@ -227,7 +227,7 @@ export async function checkTitleRoom(fixture, page) {
   }
   const shows = selector => fixture.evaluate((el, selector) => !!el.shadowRoot.querySelector(selector)?.getClientRects().length, selector)
   const sign = () => fixture.evaluate(el => !!el.shadowRoot.querySelector('on-air-badge').shadowRoot.querySelector('div')?.getClientRects().length)
-  await look('controls', el => { el.panel = false })
+  await look('controls', el => { el.explorerOpen = false; el.requestUpdate() })
   // No device here, so the mixer is opened as if there were one.
   await look('A/B mixer', el => {
     el.lab.ready = true
@@ -273,7 +273,7 @@ export async function checkShowNow(browser, script) {
     const app = page.locator('toolbar-fixture'), editor = app.locator('tour-editor'), show = editor.getByRole('button', { name: 'Show now' })
     await app.evaluate(async (el, phone) => {
       el.full = true
-      el.panel = el.math = el.macrosOpen = !phone
+      el.explorerOpen = el.math = el.macrosOpen = !phone
       await el.setTour('tour')
       const sheet = document.createElement('style')
       sheet.textContent = '.loading{display:none}'
@@ -298,7 +298,7 @@ export async function checkShowNow(browser, script) {
     const pressAt = (x, y) => phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
     /** What lies over the scene, and what the editor holds. */
     const read = () => app.evaluate(el => {
-      const windows = [...el.shadowRoot.querySelectorAll('studio-window, flow-inspector, live-math')]
+      const windows = [...el.shadowRoot.querySelectorAll('studio-window, live-math')]
       const { draft, past, future } = el.shadowRoot.querySelector('tour-editor') ?? {}
       let at = document.activeElement
       while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement

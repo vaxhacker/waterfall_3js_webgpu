@@ -94,7 +94,7 @@ export abstract class MotionPad extends LitElement {
   }
   protected move(event: PointerEvent) {
     const drag = this.gesture
-    if (drag?.id !== event.pointerId) return
+    if (drag?.id !== event.pointerId || !this.canvas.clientWidth || !this.canvas.clientHeight) return
     const patch = drag.move(...this.pointer(event))
     if (patch) emit(this, 'tune', patch)
   }

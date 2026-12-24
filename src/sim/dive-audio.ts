@@ -1,4 +1,4 @@
-import { atAudioTime, audioNodes } from './audio-nodes'
+import { afterFade, audioNodes } from './audio-nodes'
 import type { DiveTrack } from './dive'
 import type { Settings } from './settings'
 
@@ -61,7 +61,7 @@ export function createDiveFilter(source: AudioNode, output: AudioNode) {
       sends.set(sends.low.frequency, listener.cutoff, .036)
     } else {
       if (!sends || cancel) return
-      cancel = atAudioTime(ctx, ctx.currentTime + .34, close)
+      cancel = afterFade(ctx, 0.34, close)
     }
     const mix = listener?.mix ?? 0
     sends.set(sends.subtract.gain, -mix, .022)

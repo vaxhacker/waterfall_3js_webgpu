@@ -323,6 +323,17 @@ async function withoutVideo() {
   await page.waitForFunction(() => /Choose this tab/.test(fake.broadcast.message))
   assert.deepEqual(await page.evaluate(() => [fake.calls.length, fake.wrong.readyState, fake.broadcast.state]), [0, 'ended', 'idle'])
 
+  // H hides the window without taking it out of the page. That is as good as closed.
+  const preview = (on) => page.waitForFunction((on) => fake.broadcast.previewing === on, on)
+  await preview(true)
+  await page.evaluate(() => { document.querySelector('on-air').style.display = 'none' })
+  await preview(false)
+  await page.evaluate(() => { fake.failures.length = 0; fake.refuse = 403; fake.broadcast.setView('scene'); void fake.broadcast.start('live_good') })
+  await page.waitForFunction(() => fake.broadcast.failed)
+  assert.equal(await page.evaluate(() => fake.failures.length), 1)
+  await page.evaluate(() => { document.querySelector('on-air').style.display = '' })
+  await preview(true)
+
   // A start that fails after the window was closed still leaves its mark.
   await page.evaluate(() => { fake.refuse = 403; fake.broadcast.setView('scene'); document.querySelector('on-air').remove(); void fake.broadcast.start('live_good') })
   await page.waitForFunction(() => fake.broadcast.failed)

@@ -76,7 +76,7 @@ fn immersedBubble(id:u32,i:u32)->SprayParticle{
   return sprayParticle(air,vec4f(axes,lift,seed));
 }
 
-fn airFilm(v:SprayParticle,footprint:f32)->ZonePixel{
+fn airFilm(v:SprayParticle,footprint:f32)->vec4f{
   let radius=length(v.uv);
   if(v.attrs.y<.002||radius>=1.){discard;}
   if(v.attrs.x==SPRAY_PLUME){
@@ -86,7 +86,7 @@ fn airFilm(v:SprayParticle,footprint:f32)->ZonePixel{
     let edge=1.-smoothstep(.02,.83+.17*roll,radius);
     let alpha=v.attrs.y*edge*edge*(.069+.34*roll*fine);
     let pearl=mix(vec3f(.31,.63,.68),vec3f(.87,.97,.94),fine)*(.22+.73*g.droplet.w);
-    return gradeSample(vec4f(pearl,alpha),Z_POOL,v.world.y,1.,v.speed,v.pos.xy);
+    return vec4f(pearl,alpha);
   }
   let z=sqrt(max(0.,1.-radius*radius));
   let fresnel=schlick(.021,z);
@@ -98,5 +98,5 @@ fn airFilm(v:SprayParticle,footprint:f32)->ZonePixel{
   let c=vec3f(.048,.215,.249)*(.3+top*.2)+
     vec3f(.66,.96,1.)*(.24+g.droplet.w)*light*(.95*rim+fresnel+2.21*spark);
   let alpha=sat(.108+.62*rim+spark+fresnel)*(1.-smoothstep(1.-width,1.,radius))*v.attrs.y;
-  return gradeSample(vec4f(c,alpha),Z_POOL,v.world.y,1.,v.speed,v.pos.xy);
+  return vec4f(c,alpha);
 }

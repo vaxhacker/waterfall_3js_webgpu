@@ -3,8 +3,10 @@ import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
 import { type SceneCrop, wholeScene } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
-import { type LipLine, lipLine, pushWidth, surgeCrop } from '../sim/surge-view'
+import { calmRepeat } from '../sim/surge-pattern'
+import { type LipLine, lipLine, surgeCrop, tapPush } from '../sim/surge-view'
 import './lip-launcher'
+import type { SentSurge } from './lip-launcher'
 import type { PushBoard } from './push-board'
 import './push-board'
 import './scene-glass'
@@ -13,7 +15,7 @@ import styles from './styles/stacks-picture.css'
 /** The live falls, and the taps on them. The one picture runs on under the
  * controls, so that anything cut out of them shows the same water. Set
  * --free-side and --free-foot to what they cover at the right and the foot.
- * @fires send-surge
+ * @fires send-surge for a push that falls once
  * @fires tune when the pushes that come round are changed */
 export class StacksPicture extends LitElement {
   static override styles = styles
@@ -66,19 +68,25 @@ export class StacksPicture extends LitElement {
   private readonly follow = () => {
     const camera = this.rig?.camera
     if (!camera || this.shut) return
-    this.renderRoot.querySelector<PushBoard>('push-board')?.follow()
     const glass = this.box('scene-glass'), free = this.box('.free'), { lip, waterfallShape, fallStrength } = this.settings
+    // After the sizes are read, so that they need no second layout.
+    this.renderRoot.querySelector<PushBoard>('push-board')?.follow()
     const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, this.raised].map(n => n.toFixed(4)).concat(JSON.stringify([glass, free, lip, waterfallShape, fallStrength])).join()
     if (view === this.seen) return
     this.seen = view
     this.line = lipLine(camera, this.crop, glass, free, this.settings, this.raised)
   }
+  /** With the board open a push joins the round and comes down as part of it.
+   * Where that is full it falls once. */
+  private readonly send = (event: CustomEvent<SentSurge>) => {
+    if (this.renderRoot.querySelector<PushBoard>('push-board')?.join(100 * event.detail.across)) event.stopPropagation()
+  }
   protected override render() {
-    const { settings: s, line, board } = this, width = pushWidth(s, s.surgeSize)
+    const { settings: s, line, board } = this, { size, width } = tapPush(s), { round, speed } = calmRepeat(s)
     const words = !this.running ? 'Paused' : board ? 'Place pushes over the lip' : 'Tap along the lip'
     return html`<scene-glass .watchVideo=${this.watchVideo} .cut=${board ? this.high : this.low} label="The falls, live" @scene-frame=${this.follow}></scene-glass>
-      <div class="free">${this.shut || !line ? nothing : html`<lip-launcher .line=${line} .size=${s.surgeSize} .width=${width} .words=${words} .bare=${board}></lip-launcher>
-        ${board ? html`<push-board .pattern=${s.surgePattern} .round=${s.surgeRound} .line=${line} .room=${this.box('.free').width} .width=${width} .readTurn=${this.readTurn}></push-board>` : nothing}`}</div>`
+      <div class="free">${this.shut || !line ? nothing : html`<lip-launcher .line=${line} .size=${size} .width=${width} .words=${words} .bare=${board} @send-surge=${this.send}></lip-launcher>
+        ${board ? html`<push-board .pattern=${s.surgePattern} .round=${round / speed} .line=${line} .room=${this.box('.free').width} .width=${width} .readTurn=${this.readTurn}></push-board>` : nothing}`}</div>`
   }
 }
 customElements.define('stacks-picture', StacksPicture)

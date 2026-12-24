@@ -113,7 +113,7 @@ export async function checkBookWindow(page) {
   assert.equal(await scene(), await origin(), 'reset must include the selected sun height')
   const beforeEdit = await scene()
   await box.getByRole('button', { name: 'Close Encascada' }).click()
-  await page.keyboard.press('y')
+  if (!await app.evaluate(el => el.explorerOpen)) await page.keyboard.press('y')
   const explorer = app.locator('#explorer settings-explorer')
   const query = explorer.getByLabel('Search settings')
   await query.fill('Height of the sun')

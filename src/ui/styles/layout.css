@@ -4,8 +4,8 @@ studio-window#mixer:has(> sound-mixer[short]) {
 /* Leave the search results accessible beside the mixer. On tablets and
    phones the console slides horizontally and folds to a single title bar. */
 @media (min-width: 1024px) {
-  flow-inspector:not([floating]) ~ #mixer {
-    --desk-reserve: calc(292px + var(--edge));
+  #explorer[narrow]:not([floating]) ~ #mixer {
+    --desk-reserve: calc(300px + var(--edge));
   }
 }
 /* Lift the readouts clear of the centered tool dock when there is no
@@ -25,13 +25,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .top {
     top: 16px;
   }
-  flow-inspector {
-    top: 79px;
-  }
-  flow-inspector {
-    width: 278px;
-    max-height: calc(100dvh - 171px);
-  }
   .tool {
     min-width: 54px;
   }
@@ -47,8 +40,8 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .corner {
     bottom: calc(var(--edge) + 86px);
   }
-  flow-inspector {
-    max-height: calc(100dvh - 236px);
+  #explorer[narrow] {
+    --explorer-height: calc(100dvh - 250px);
   }
 }
 @media (max-width: 1210px) {
@@ -141,13 +134,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
     display: flex;
     justify-content: space-around;
     padding-bottom: 0;
-  }
-  flow-inspector {
-    top: 66px;
-  }
-  flow-inspector {
-    max-height: calc(100dvh - 163px);
-    z-index: 2;
   }
   .preset {
     z-index: 4;
@@ -242,9 +228,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .transport .square {
     width: 23px;
   }
-  flow-inspector {
-    width: calc(100vw - 24px);
-  }
   .math-button {
     padding: 9px 12px;
   }
@@ -305,12 +288,18 @@ studio-window#mixer:has(> sound-mixer[short]) {
     display: none;
   }
 }
+/* The tools and Pause stay in reach below Explorer on a phone. */
+@media (max-width: 810px) and (min-height: 551px) {
+  #explorer {
+    --explorer-height: calc(100dvh - 155px);
+  }
+}
 /* The open A/B strip grows with the loop range, delay and type size. */
 :host {
   --mix-space: calc(var(--mix-height, 151px) + var(--edge) + 10px);
 }
-/* They stand aside while a title is tried out. Both set their own display. */
-:is(flow-inspector, live-math)[hidden] {
+/* It stands aside while a title is tried out, and sets its own display. */
+live-math[hidden] {
   display: none;
 }
 /* Titles over the scene have room for the usual bars in title-overlay.css. The
@@ -328,8 +317,8 @@ on-air-badge[active]:not([hidden]) ~ title-overlay {
   title-overlay:has(~ scene-crossfader) {
     padding-bottom: max(190px, var(--mix-space));
   }
-  flow-inspector:has(~ scene-crossfader) {
-    max-height: calc(100dvh - var(--mix-space) - 113px);
+  #explorer:has(~ scene-crossfader) {
+    --explorer-height: calc(100dvh - var(--mix-space) - 113px);
   }
   @media (max-width: 1439px) {
     .info:has(~ scene-crossfader) {
@@ -346,14 +335,14 @@ on-air-badge[active]:not([hidden]) ~ title-overlay {
     scene-crossfader ~ .corner {
       bottom: var(--mix-space);
     }
-    flow-inspector:has(~ scene-crossfader) {
-      max-height: calc(100dvh - var(--mix-space) - 160px);
+    #explorer[narrow]:has(~ scene-crossfader) {
+      --explorer-height: calc(100dvh - var(--mix-space) - 174px);
     }
   }
 }
 @media (max-width: 810px), (max-height: 550px) {
-  flow-inspector:has(~ scene-crossfader) {
-    max-height: max(44px, calc(100dvh - var(--mix-space) - 66px));
+  #explorer:has(~ scene-crossfader) {
+    --explorer-height: max(44px, calc(100dvh - var(--mix-space) - 66px));
   }
   .info:has(~ scene-crossfader) live-math {
     max-height: max(40px, calc(100dvh - var(--mix-space) - 122px));
@@ -362,7 +351,7 @@ on-air-badge[active]:not([hidden]) ~ title-overlay {
 .disconnect:has(~ scene-crossfader) {
   bottom: var(--mix-space);
 }
-scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-inspector, studio-window, scene-crossfader) {
+scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, studio-window, scene-crossfader) {
   visibility: hidden;
 }
 /* A jump to the A/B button, which a window can cover. */
@@ -371,7 +360,7 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
 }
 /* Compare changes only the grade. Keep the editor under the pointer. */
 @media (max-width: 1000px) {
-  :is(flow-inspector, .top):has(~ studio-window#color color-console[watching]),
+  :is(#explorer, .top):has(~ studio-window#color color-console[watching]),
   studio-window#color:has(color-console[watching]) ~ :is(.info, .corner, .dock) {
     visibility: hidden;
   }

@@ -2,7 +2,7 @@
 
 [Play](https://thewaterfall.co/) · [README](../README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to open the [scene library](CATALOG.md#scenes). Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+Start in **Hidden Sanctuary**. Click its name to open the [scene library](CATALOG.md#scenes). Choose a shot for its light, movement or sound, then search Explorer for the setting you want to change.
 
 [Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
 
@@ -55,19 +55,19 @@ Open **Apps → GR1PH4ND → Shot preset → Waterline**. The camera descends ov
 
 ### Shape the pool separately
 
-Leave **Apps → Waterfall Designer** open beside **Simulation → Fluid → Pool & shoreline**. Turn off **Hard floor** for a natural basin. **Pool span** extends the water toward the camera. **Bank opening** sets how far the sides spread, and **Start of widening** sets where they spread. The Designer’s **Flow rate**, **Lip width** and **Lip projection** shape the falling water.
+Leave **Apps → Waterfall Designer** open beside **Explorer → Fluid → Pool & shoreline**. Turn off **Hard floor** for a natural basin. **Pool span** extends the water toward the camera. **Bank opening** sets how far the sides spread, and **Start of widening** sets where they spread. The Designer’s **Flow rate**, **Lip width** and **Lip projection** shape the falling water.
 
 For a calmer pool under a strong fall, turn down **Surface swell** and **Current**, then lower **Fluid → Hydrodynamics → Impact impulse**. To isolate the basin while you work, turn off **HEADWORKS** if active and set **Flow rate** to zero. Let existing spray settle. Compare [the same basin with the falls off and on](reviews/MORPHEUS-31.md#one-pool-two-flows). The pool and falls share gravity and liquid properties. **K0LORS → Materials** can tint **Waterfall** and **Pool & river** separately.
 
 ### Raise the pool and drain it
 
-Open [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9). In **Simulation → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
+Open [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9). In **Explorer → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
 
 Shore life grows on natural rock, not on this scene’s stonework. Open [Havasu Falls](https://thewaterfall.co/#p=1tb1aqt) and turn on **Flood memory** in the same place. Set **Flood pulse** to 60% and turn **Shore life** up. Each time the water drops, it uncovers mussels low on the rock and barnacles above them. Lichen grows higher up, where the flood doesn’t reach.
 
 **High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
 
-**Simulation → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
+**Explorer → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
 
 ## World falls
 
@@ -161,7 +161,7 @@ Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and
 
 Select **Filters** beside Quick Tags. Within **Material** select **Mercury** and **Spheres** to see either kind of scene. Choose **Night** under **Light** to keep only night shots. Each number counts results with the other groups still in effect. Tap a selected chip to remove it. **Clear** keeps your typed search and category.
 
-Use the star on a card to save a favorite. The star beside Filters shows your favorites. Stars are bookmarks, with no numeric rating. They survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
+Use the star on a card to save a favorite. The star beside Filters shows your favorites. Favorites are bookmarks. To rate a scene, point at its card and give it one to five stars in the details at the right, for the whole scene and for its picture, water, camera, sound and originality. On a card that has the keyboard, 1 to 5 rate the whole scene and 0 takes that away. Click a star again to remove it. **Rated** lists your ratings, best first, and **Export ratings** copies them all as JSON. Favorites and ratings survive reloads and updates in this browser profile at the same site. Clearing site data removes them. Private windows, downloaded files, other devices and shared links can have different collections. The overlapping circles find 24 related scenes from the full catalog. The captions show shared traits. **Back** returns to your original filters and scroll position. [How matching works](SCENE-DISCOVERY.md)
 
 ### Drop a rubber duck
 
@@ -368,13 +368,11 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Tithe of Gold | Watch the sun pick out the weathered stone in the ruined arch. |
 | Beat Frequency | Watch two slightly different flow cycles reinforce and cancel every 20 seconds. |
 
-## A smaller simulation panel
+## Every setting in one place
 
-![Six Quick settings, search and pinned Favorites](../renders/Quick.webp)
+![Explorer beside the falls, open on the settings of this scene](../renders/Explorer.webp)
 
-Press **Y** for [Explorer](PARAMETERS.md#explorer). Everything is in one tree, from **This scene**, which shows the same controls as Quick, down to every single setting. Pin a setting to share it with Simulation or add your own tags. **Changed** compares the current values with the scene you loaded.
-
-**Simulation → Quick** lists the settings that make this scene different, including mapped controls. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
+[Explorer](PARAMETERS.md#explorer) stands beside the falls. Press **N** to open or close it. **This scene** lists the settings that make this scene different, including mapped controls. **Changed** compares the current values with the scene you loaded. Search by setting name or option across every folder. Pin the controls you use to keep them in **Favorites** across scenes, or add your own tags. Each folder shows its controls when you open it. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
 Click a numeric readout for exact entry. Enter commits a valid value. Escape cancels. Search **tempo** for two independent clocks. **LFO → Sync to tempo** sets modulation tempo from 30 to 220 BPM. **Mixer → Master → Clock & tuning** sets audio tempo from 40 to 200 BPM. Set both to the same number to give their pulses equal periods.
 
@@ -500,7 +498,7 @@ Open **Apps → Droplets**. Drag **Length** down to stretch a bead and **Waist**
 
 [![Four fixed grips around the live droplet](studio/droplets-17-desk.webp)](studio/droplets-17-desk.webp)
 
-Try a different **Liquid** in **Simulation → Fluid**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](reviews/FALLING-LIGHT.md).
+Try a different **Liquid** in **Explorer → Fluid**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](reviews/FALLING-LIGHT.md).
 
 ### Let a scene play the notes
 
@@ -875,7 +873,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | M / H / C | Live math / toggle controls / save a PNG |
 | ? / Escape | Open / close shortcuts |
 
-Hover or keyboard-focus an inspector control for a short explanation. On narrow screens, tap the WaterfallSim symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Simulation** to open the inspector. To change material properties independently, select a liquid first and then adjust the sliders.
+Hover or keyboard-focus a control for a short explanation. On narrow screens, tap the WaterfallSim symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Explorer** for the settings. To change material properties independently, select a liquid first and then adjust the sliders.
 
 ## Device limits
 
@@ -952,7 +950,7 @@ The [Lit controls](../src/ui) compose [shared stylesheets](../src/ui/styles) ins
 
 A new prop starts in [the prop registry](../src/gpu/props.ts). Give it an id, WGSL vertex and fragment entry points, an instance-count function and either a static vertex count or a mesh generator keyed by quality. Macaws use a generated mesh. The grove and bats use procedural vertices. Mark blended draws as transparent and order them after opaque geometry. The registry caches each generated mesh until disposal.
 
-For a slider, add its default and range to [settings](../src/sim/settings.ts), give it a [tooltip](../src/ui/advice.ts), then use the reusable [SettingsPanel](../src/ui/fields.ts) in the inspector. [Texture studio](../src/ui/texture.ts) is a small example. The [texture definitions](../src/sim/textures.ts) generate slider bounds, initial values and help from one table. New parameters still need a simulation or shader consumer and a test. Keep the order of packed shader uniforms synchronized with [Globals](../src/gpu/common.wgsl).
+For a slider, add its default and range to [settings](../src/sim/settings.ts), give it a [tooltip](../src/ui/advice.ts), then use the reusable [SettingsPanel](../src/ui/fields.ts) in one of the [scene folders](../src/ui/scene-folders.ts). [Texture studio](../src/ui/texture.ts) is a small example. The [texture definitions](../src/sim/textures.ts) generate slider bounds, initial values and help from one table. New parameters still need a simulation or shader consumer and a test. Keep the order of packed shader uniforms synchronized with [Globals](../src/gpu/common.wgsl).
 
 ## Implementation
 
@@ -963,7 +961,7 @@ For a slider, add its default and range to [settings](../src/sim/settings.ts), g
 - Photographic modes use local 2K color, normal and packed material maps from [Mossy Rock by Rob Tuytel](https://polyhaven.com/a/mossy_rock) (CC0), sampled on three axes. Ultra adds a second scale of surface detail. Scans of [rock faces](https://polyhaven.com/a/rock_face_02), [mossy boulders](https://polyhaven.com/a/rock_moss_set_01), [ferns](https://polyhaven.com/a/fern_02) and shrubs are instanced in the gorge. The sky uses a [forest panorama](https://polyhaven.com/a/forest_slope). See [asset credits](../public/THIRD-PARTY-NOTICES.txt).
 - Earth combines [daylight imagery](https://science.nasa.gov/earth/earth-observatory/the-blue-marble-true-color-global-imagery-at-1km-resolution/) with [night lights](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Other textures include NASA’s [Blue Marble](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/), the NASA/ESA [Hubble Jupiter map](https://science.nasa.gov/asset/hubble/jupiter-global-map-2019/) and a [Solar System Scope Mars texture](https://www.solarsystemscope.com/textures/) based on NASA data. The maps and sky panoramas are compressed and resampled for the browser. [Full credits and licenses](../public/THIRD-PARTY-NOTICES.txt).
 - [Thermal and optical models](../src/sim/environment.ts) estimate ice growth with a one-phase Stefan approximation and spark motion with gravity and drag. The pool uses a height field. The renderer approximates reflections and refraction with planar and screen-space passes. The highest texture setting still combines scans with procedural geometry, materials and particles.
-- [Parameters and presets](../src/sim/settings.ts) define the units, ranges, material defaults and initial states. [Lit elements](../src/ui) expose them to the inspector. Settings and captures stay local.
+- [Parameters and presets](../src/sim/settings.ts) define the units, ranges, material defaults and initial states. [Lit elements](../src/ui) expose them in Explorer. Settings and captures stay local.
 
 ## Verification
 
@@ -978,7 +976,7 @@ npm run build
 npm run test:browser
 ```
 
-`npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs).
+`npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs). One test [plays four scenes in Chrome](../tests/sound-output.test.mjs) without a sound device, and is skipped where Chrome is not installed.
 
 Run `npm run play -- --test --tab-audio` to exercise the browser picker with simulated streams, including a quiet sine wave, switching sources, missing audio and cancellation. It never opens a real sharing prompt.
 

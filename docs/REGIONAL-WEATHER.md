@@ -15,7 +15,7 @@ Set cold air and **Settled snow** above zero to grow a layer over the static sno
 - Compare **Miamist · Sea breeze** with **Miamist · Cloudburst**. Drag **Crosswind** through zero and watch the measured wind change sign. **Side drift** angles the rain independently of the plants.
 - Choose **Sapporoa · Snow squall** for blowing snow. Adjust **Snow fluffiness** and **Particle size**. Change **Weather** to **Clear** to stop precipitation and keep the wind.
 - The strip below the graph shows wind, gust, mist, wetness and the rate of impacts on the pool. Pausing the scene stops the clock.
-- Each preset begins with lightning off. **Lightning** sets strike intensity here. **Simulation → World → Lightning** sets the pattern, timing, position and afterglow.
+- Each preset begins with lightning off. **Lightning** sets strike intensity here. **Explorer → World → Lightning** sets the pattern, timing, position and afterglow.
 
 [![Blowing snow between pines](reviews/studio-26/323-whiteout.png)](reviews/studio-26/323-whiteout.png)
 

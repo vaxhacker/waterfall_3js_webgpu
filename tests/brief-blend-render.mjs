@@ -78,3 +78,90 @@ export async function checkBriefBlend(page, source) {
   }
   console.log('Brief blends', result.map(({ alarm, both, jump }) => ({ alarm, both, jump })))
 }
+
+/** The tab is hidden in the middle of a tour's blend. The picture stops, and
+ * the audio clock calls ten times a second, as audio-lifecycle.ts does. The
+ * louder scene plays alone, whenever the tab comes back, and the blend then
+ * ends in the second one. A tab that streams goes on drawing and blending. */
+export async function checkHiddenBlend(page, source) {
+  // One scene starts to give way 0.57 s after the tab is gone, for 0.1 s.
+  const cases = [
+    ...[0.35, 0.65].flatMap(at => [0.62, 1.5].map(away => ({ at, away }))),
+    { at: 0.35, away: 1.5, streams: true }, { at: 0.35, away: 1.5, kind: 'ab' }, { at: 0.35, away: 0.3 },
+  ]
+  const result = await page.evaluate(async ({ source, cases }) => {
+    const { SoundMixer, audioDefaults } = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
+    const rate = 48000
+    const power = (x, hz) => {
+      let a = 0, b = 0
+      x.forEach((v, i) => {
+        a += v * Math.sin((i * 2 * Math.PI * hz) / rate)
+        b += v * Math.cos((i * 2 * Math.PI * hz) / rate)
+      })
+      return (2 * Math.hypot(a, b)) / x.length
+    }
+    const out = []
+    for (const { at, away, streams, kind } of cases) {
+      const ctx = new OfflineAudioContext(2, 4 * rate, rate), engine = new SoundMixer(ctx)
+      engine.output.connect(ctx.destination)
+      const a = {
+        ...audioDefaults, audioResponse: 0, audioLevel: 75, audioCarrier: 100, audioCarrierHz: 110,
+        audioMixCarrierSolo: 1, audioMixCarrierTapeB: -60, routes: {}, macroMap: [], flow: 12, freeze: 0,
+      }
+      const b = { ...a, audioCarrierHz: 170 }
+      engine.update(12, 6, a, 0)
+      await engine.ready
+      const decks = new Set(), scenes = []
+      const mix = { side: 'A', reverse: false, position: 0, slot: side => ({ settings: side === 'A' ? a : b }) }
+      // A blend of one second that starts at 0.4 s, in frames of 20 ms.
+      const gone = 0.4 + at
+      let progress = 0
+      const frames = Array.from({ length: 196 }, (_, i) => 0.02 + i * 0.02).map((time, i) => ctx.suspend(time).then(async () => {
+        const hidden = time > gone && time <= gone + away
+        if (hidden && i % 5 === 0) {
+          engine.schedule(time)
+          engine.settleBlend()
+        }
+        if (!hidden || streams) {
+          if (time > 0.4 && progress < 1) progress = Math.min(1, progress + 0.02)
+          mix.position = progress
+          if (kind !== 'ab' && progress > 0 && progress < 1.02) engine.transition(a, {
+            mode: 'Dissolve', target: b, progress, complete: progress === 1, incoming: progress > 0.5, settings: a,
+          })
+          if (progress === 1) progress = 1.02
+          engine.update(12, 6, progress >= 1 ? b : a, time, undefined, kind === 'ab' ? mix : undefined)
+          if (progress > 0) await engine.ready
+        }
+        for (const deck of engine.voices) if (deck) decks.add(deck)
+        scenes.push(engine.voices.filter(Boolean).length)
+      }).finally(() => ctx.resume()))
+      const [pcm] = await Promise.all([ctx.startRendering(), ...frames])
+      engine.close()
+      const x = pcm.getChannelData(0), levels = (from, to) => [110, 170].map(hz => power(x.subarray(from * rate, to * rate), hz))
+      let jump = 0
+      for (let i = Math.round(0.1 * rate); i < x.length; i++) jump = Math.max(jump, Math.abs(x[i] - x[i - 1]))
+      const count = time => scenes[Math.round(time / 0.02) - 1]
+      out.push({
+        at, away, streams: !!streams, kind, jump, decks: decks.size, most: Math.max(...scenes),
+        hidden: count(gone + Math.min(away, 0.7) - 0.02), alone: levels(gone + away - 0.2, gone + away), after: levels(3.6, 3.9),
+      })
+    }
+    return out
+  }, { source, cases })
+  const info = JSON.stringify(result, null, 1), [first] = result
+  for (const { at, away, streams, kind, jump, decks, most, hidden, alone, after } of result) {
+    assert.equal(most, 2, info)
+    assert.ok(jump < first.jump * 1.5 && jump < 0.02, info)
+    const [loud, quiet] = at < 0.5 ? alone : alone.toReversed()
+    // The louder scene never starts over. The quieter one does if it was the second.
+    if (away > 0.6 && !streams && !kind) assert.equal(decks, at < 0.5 ? 3 : 2, info)
+    if (away > 1 && !streams && !kind) {
+      assert.equal(hidden, 1, info)
+      assert.ok(loud > 100 * quiet && loud > 0.9 * Math.max(...after), info)
+    }
+    if (kind) assert.ok(hidden === 2 && alone.every(level => level > 0.1 * loud), info)
+    else assert.ok(after[1] > 100 * after[0], info)
+    if (streams || (away < 0.5 && !kind)) assert.equal(decks, 2, info)
+  }
+  console.log('Hidden blends', result.map(({ at, away, decks, jump }) => ({ at, away, decks, jump })))
+}

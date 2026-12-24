@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { explorerRows } from './explorer-rows.mjs'
 
 export async function checkSkyboxDevice(page) {
   const size = page.viewportSize()
@@ -278,17 +279,14 @@ export async function checkSkyboxDevice(page) {
     await host.evaluate((el) => el.remove())
     await page.setViewportSize(size)
   }
-  const inspector = page.locator('flow-inspector')
-  const search = inspector.getByLabel('Search settings', { exact: true })
+  const explorer = explorerRows(page), { el, search } = explorer
   await search.fill('SKYYB0X1000')
   const sky = await page.evaluate(() => window.model.instruments.skybox)
-  const more = inspector.getByRole('button', { name: 'Show more settings' })
-  while (await more.count()) await more.click()
-  const keys = await inspector.locator('control-path').evaluateAll((list) => list.map((el) => el.field))
+  const keys = await explorer.found()
   assert.equal(keys[0], 'backdrop')
   assert.deepEqual(keys.slice().sort(), sky.keys.slice().sort())
-  const jump = inspector.getByRole('button', { name: 'Apps › SKYYB0X1000 · Skybox', exact: true })
-  await inspector.evaluate((el) =>
+  const jump = explorer.button('Apps › SKYYB0X1000 · Skybox')
+  await el.evaluate((el) =>
     el.addEventListener(
       'open-apps',
       (e) => {
@@ -298,8 +296,8 @@ export async function checkSkyboxDevice(page) {
     ),
   )
   await jump.click()
-  assert.equal(await inspector.evaluate((el) => el.testDestination), 'backdrop')
+  assert.equal(await el.evaluate((el) => el.testDestination), 'backdrop')
   await search.fill('Sun azimuth')
-  await inspector.getByRole('button', { name: 'Apps › Orrery · Sun azimuth', exact: true }).waitFor()
+  await explorer.button('Apps › Orrery · Sun azimuth').waitFor()
   await search.press('Escape')
 }

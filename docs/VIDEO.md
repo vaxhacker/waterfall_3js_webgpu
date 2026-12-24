@@ -64,7 +64,7 @@ These are [GPU simulations of display artifacts](../src/gpu/video-filters.wgsl).
 - **Program collection** filters the list. Choose one of the 18 names to replace the screensaver layers and turn them on. The waterfall, sound, camera and window theme stay as they were.
 - **Edit layer** chooses which controls to display. It preserves the other layers. Start with **Star tunnel**, switch the editor to **Glass bubbles** and raise the number of bubbles to combine them.
 - **Reset classic** clears the hypercube, screens, bubbles and interference family. **Reset desktop** clears the desktop props and night effects. Use **Off** to hide the whole combination.
-- A full scene selected from the scene library can also include a checkered ball, a sky terminal, fish, custom lighting or music. Those are separate scene settings. Use Simulation search to find them.
+- A full scene selected from the scene library can also include a checkered ball, a sky terminal, fish, custom lighting or music. Those are separate scene settings. Search Explorer to find them.
 
 The small screens use the same final camera frame as the stage. Folding the window disconnects the preview. Turning a device off bypasses its effect while leaving the preview available.
 

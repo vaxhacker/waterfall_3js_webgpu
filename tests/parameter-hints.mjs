@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict'
+import { explorerRows } from './explorer-rows.mjs'
 import { checkStudioDiscovery } from './studio-discovery.mjs'
 
-// Exercise keyboard and pointer delivery through the nested Lit roots, including
-// the tab picker that also has persistent instructions for screen readers.
-export async function checkParameterHints(page, panel) {
-  const button = (name) => panel.getByRole('button', { name, exact: true })
-  const find = panel.getByLabel('Search settings', { exact: true })
+// Exercise keyboard and pointer delivery through the nested Lit roots.
+export async function checkParameterHints(page) {
+  const { el: panel, search: find, open: folder, button } = explorerRows(page)
   const tooltip = page.getByRole('tooltip')
   const open = button('Open audio input & sidechain')
-  const sound = button('Sound')
-  await sound.click()
-  assert.equal(await sound.getAttribute('aria-pressed'), 'true')
-  const source = open
-  await source.hover()
+  await folder('Input')
+  // The folder comes to the top, which can bring the button under the pointer.
+  await page.mouse.move(900, 20)
+  await open.hover()
   await tooltip.waitFor()
   assert.match(await tooltip.innerText(), /microphone/)
-  await source.press('Escape')
+  await open.press('Escape')
   await tooltip.waitFor({ state: 'hidden' })
 
-  await button('Favorites').click()
+  await folder('~favorites')
   for (const text of ['mic', 'Tab audio', 'Audio visualizer']) {
     await find.fill(text)
     await open.waitFor()
@@ -42,6 +40,8 @@ export async function checkParameterHints(page, panel) {
   const settings = page.locator('control-tip')
   try {
     await page.setViewportSize({ width: 568, height: 320 })
+    // The window has a title bar above this.
+    await panel.evaluate((el) => (el.style.marginTop = '50px'))
     await settings.evaluate((el) => {
       el.settings = { ...window.model.defaults, tipDelay: 50, tipSize: 19, tipWidth: 180 }
     })
@@ -59,8 +59,9 @@ export async function checkParameterHints(page, panel) {
     await tooltip.waitFor({ state: 'hidden' })
   } finally {
     await settings.evaluate((el) => (el.settings = undefined))
+    await panel.evaluate((el) => (el.style.marginTop = ''))
     await page.setViewportSize(previous)
   }
-  await button('Quick').click()
-  await checkStudioDiscovery(page, panel)
+  await folder('~scene')
+  await checkStudioDiscovery(page)
 }
