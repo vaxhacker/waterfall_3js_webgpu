@@ -1,4 +1,5 @@
 import { analogKeys } from './analog-design'
+import { glideLead } from './audio-nodes'
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
@@ -85,6 +86,7 @@ export function createInsert(
   library?: SpaceLibrary,
 ) {
   const ctx = source.context
+  const lead = glideLead(ctx)
   const fading = new Set<Fade>()
   let active: Path | undefined
   let pending: Fade | undefined
@@ -165,7 +167,7 @@ export function createInsert(
       if (next.reverb) next.reverb.feed.value = 1
       if (next.hole) next.hole.feed.value = 1
     } else {
-      const start = now + warmup + (stagger ? transfer : 0)
+      const start = now + lead + warmup + (stagger ? transfer : 0)
       const end = start + transfer
       crossfade(active.level, next.level, start, end)
       if (active.reverb && next.reverb && !reversed) crossfade(active.reverb.feed, next.reverb.feed, start, end)

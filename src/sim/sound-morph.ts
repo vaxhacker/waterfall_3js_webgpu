@@ -1,4 +1,6 @@
 import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
+import { nextScene } from './audio-module'
+import { afterFade, glideLead } from './audio-nodes'
 import { atAudioTime, immediate, mixTiming, type MixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
@@ -108,14 +110,6 @@ function masterRoute(order: readonly RackEffect[], crossed = false) {
   return { order, crossed, deck, shared }
 }
 
-/** Firefox works out a glide from the time it was asked for, which has passed
- * when the audio thread hears of it, and jumps. Ask a tenth of a second ahead
- * there. It is the one browser without cancelAndHoldAtTime. */
-function faderLead(ctx: BaseAudioContext) {
-  const exact = 'startRendering' in ctx || typeof AudioParam === 'undefined' || 'cancelAndHoldAtTime' in AudioParam.prototype
-  return exact ? 0 : 0.1
-}
-
 /** Send the crossfader from its last target to a new one. */
 export function moveFader(position: AudioParam, now: number, last: number, target: number, duration: number) {
   // A blend sends a new target with every drawn frame. Glide toward each one
@@ -165,7 +159,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   }
   const ports = [side(true), side(false)] as const
   position.start()
-  const lead = faderLead(ctx)
+  const lead = glideLead(ctx)
   let last = 0
   function move(target: number, duration: number) {
     if (target === last) return
@@ -196,6 +190,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private passage: Passage | undefined
   private readonly meters: ReturnType<typeof meterBank>
   private quiet = true
+  private updated = 0
   private route = masterRoute(masterEffects)
   private idle: (() => void) | undefined
   private eqSolo: EQSolo | undefined
@@ -258,6 +253,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
+      nextScene(this.ctx)
       this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
@@ -419,6 +415,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       this.idle = undefined
     }
     this.quiet = false
+    this.updated = this.ctx.currentTime
     const order = effectOrder(design, 'Master')
     // Tape and EQ go back when the bass and its last echo are over. A scene
     // that a cut replaces no longer counts.
@@ -506,10 +503,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       before?.breakEntry(s),
     )
   }
-  /** A blend for a computer that loses sound when two scenes play at once. The
-   * first plays until the picture is half way, then the second, with a short
-   * fade between them. A blend that has already begun keeps the louder one. */
-  private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
+  /** Leave one scene of a brief blend playing. True once it is the second. */
+  private takeOver(p: Passage) {
     // A fade through black can let go of the first scene before the middle.
     const late = p.complete || p.entered || p.progress > 0.5
     if (p.opened || late !== p.late) {
@@ -519,6 +514,23 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       p.opened = false
       p.late = late
     }
+    return late
+  }
+  /** Call this again and again while the page is hidden. Its picture stops, and
+   * both scenes of a blend would play until someone looks. Keep the louder one,
+   * and let the blend go on as a brief one after that. A page that streams still
+   * draws. An A/B mix is meant to stand still. */
+  settleBlend() {
+    const p = this.passage
+    if (this.quiet || p?.kind !== 'tour' || !p.opened || this.ctx.currentTime - this.updated < 0.5) return
+    p.brief = true
+    this.takeOver(p)
+  }
+  /** A blend for a computer that loses sound when two scenes play at once. The
+   * first plays until the picture is half way, then the second, with a short
+   * fade between them. A blend that has already begun keeps the louder one. */
+  private handOver(p: Passage, distance: number, time: number, listener?: DiveAudio) {
+    const late = this.takeOver(p)
     const active = this.open(this.active), base = late ? p.to : p.from
     const stage = this.sample?.(base, late !== p.entered)
     const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
@@ -543,7 +555,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.dive.update()
     for (const voice of this.voices) voice?.silence()
     if (!('startRendering' in this.ctx)) {
-      this.idle = atAudioTime(this.ctx, this.ctx.currentTime + 0.18, () => {
+      this.idle = afterFade(this.ctx, 0.18, () => {
         this.fade.master.silence()
         this.fade.limiter.retire()
         this.idle = undefined
