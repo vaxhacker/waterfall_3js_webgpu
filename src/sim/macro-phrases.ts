@@ -411,4 +411,7 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
 
   poolLamps: [36, ['Green pool', 'turn the lamps down and let the water go green'], ['Violet pool', 'turn the lamps up and let the water go violet']],
   parasols: [35, ['Red canvas', 'keep the red stripes and wash the tiles white'], ['Blue canvas', 'paint the stripes blue and colour the tiles']],
+  lavaTorch: [36, ['Pilot light', 'turn the burning gas down to a few low flames'], ['Whole fall alight', 'stand tall flames on every seam']],
+  rockBoat: [35, ['Flat calm', 'let the lake set around the hull'], ['Rough crossing', 'lift and roll the skiff on hot waves']],
+  lavaSeams: [37, ['Closed plates', 'heal the crust into broad dark slabs'], ['Fine cracks', 'open bright seams between small plates']],
 }

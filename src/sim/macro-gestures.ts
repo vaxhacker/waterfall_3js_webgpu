@@ -432,6 +432,9 @@ export const gestures = {
   // Lost Property
   poolLamps: ['Pool lamps', ['resortLampHue', 74, 0.96], ['resortWaterHue', 58, 1.08], ['resortPower', 2.6, 1.18]],
   parasols: ['Repaint the parasols', ['resortAccent', -140, 0.96], ['resortTint', 42, 1.08], ['resortHue', 62, 1.18], ['resortPitch', 0.3, 1.31]],
+  lavaTorch: ['Burning gas', ['magmaFlame', 0.72, 0.92], ['magmaFire', 26, 1.18], ['magmaSparks', 28, 1.08]],
+  rockBoat: ['Rock the boat', ['swell', 0.62, 0.94], ['ripple', 46, 1.08]],
+  lavaSeams: ['Open seams', ['magmaFracture', 34, 0.96], ['magmaPlate', -30, 1.18], ['magmaFront', 27, 1.08], ['magmaHeat', 0.26, 1.31]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

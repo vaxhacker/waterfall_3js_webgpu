@@ -52,6 +52,29 @@ export const scenes: ReelScene[] = [
     dark(72, 6),
     ['swimming pool', 'hotel', 'snow', 'night', 'parasols', 'steel pan'],
   ),
+  lost(
+    'Boat Hire Closes at Six',
+    'Burning lava · Rowing skiff',
+    'The skiff is wood and the lake is on fire. Please bring it back the way you found it.',
+    'Falls',
+    {
+      liquid: 'Magma',
+      audioTempo: 72,
+      tempo: 72,
+      audioFlame: 50,
+      audioTimber: 46,
+      audioEmbers: 34,
+      audioPanFord: 38,
+      audioPanFordInterval: 0,
+      audioPanFordBars: 4,
+      audioPanFordNotes: 2,
+      audioWf2080: 28,
+      audioWf2080Sound: 0,
+      audioWf2080Bright: -18,
+    },
+    dark(72, 6),
+    ['lava', 'fire', 'rowing boat', 'night', 'sine bass'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

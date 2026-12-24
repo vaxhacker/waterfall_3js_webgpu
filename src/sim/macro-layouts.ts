@@ -2121,4 +2121,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['poolLamps', 'snow', 'parasols', 'flow', 'longlight', 'horizon', 'mist', 'glow'],
     'nocturne', { poolLamps: 'pans', flow: 'surge', horizon: 'sines' },
   ),
+  'Boat Hire Closes at Six': cast(
+    ['lavaTorch', 'rockBoat', 'lavaSeams', 'closeflow', 'crust', 'grade', 'night', 'glow'],
+    'surge', { lavaTorch: 'fire', rockBoat: 'throb', closeflow: 'surge', night: 'drifters' },
+  ),
 }

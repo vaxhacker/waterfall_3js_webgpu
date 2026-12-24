@@ -76,6 +76,8 @@ export const players = {
   pans: [s => s.audioSteel, ['audioSteelMallet', 30, 0.94], ['audioSteelRing', 0.52, 1.18]],
   // Tone and throb of the sine bass. Its pitch and pattern stay put.
   sines: [s => s.audioPanFord, ['audioPanFordHarmonics', 32, 0.94], ['audioPanFordLength', 42, 1.18]],
+  throb: [s => s.audioPanFord, ['audioPanFordPulse', 24, 0.96], ['audioPanFordRate', 1.9, 1.18]],
+  drifters: [s => s.audioWf2080, ['audioWf2080Drift', 76, 0.96], ['audioWf2080Bloom', 62, 1.18]],
 } as const satisfies Record<string, Part>
 
 export type Player = keyof typeof players
