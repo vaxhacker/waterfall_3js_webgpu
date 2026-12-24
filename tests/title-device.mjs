@@ -227,7 +227,7 @@ export async function checkTitleRoom(fixture, page) {
   }
   const shows = selector => fixture.evaluate((el, selector) => !!el.shadowRoot.querySelector(selector)?.getClientRects().length, selector)
   const sign = () => fixture.evaluate(el => !!el.shadowRoot.querySelector('on-air-badge').shadowRoot.querySelector('div')?.getClientRects().length)
-  await look('controls', el => { el.explorerOpen = false; el.requestUpdate() })
+  await look('controls', el => { el.explorerOpen = false })
   // No device here, so the mixer is opened as if there were one.
   await look('A/B mixer', el => {
     el.lab.ready = true

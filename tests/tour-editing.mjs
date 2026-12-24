@@ -90,6 +90,8 @@ export async function checkTourEditing(page) {
       const top = part => el.locator(part).boundingBox().then(({ y }) => y)
       assert.equal(await top('tour-intro'), await top('follow-action'))
       await fields.getByText('Lost Kingdom').click()
+      // It hears that it is unfolded a moment after the click.
+      await el.locator('tour-intro[open]').waitFor()
       assert.ok(await top('tour-intro') < await top('follow-action'))
       await fields.getByRole('button', { name: 'Trailhead' }).click()
       await fields.getByLabel('Position').selectOption('Bottom left')

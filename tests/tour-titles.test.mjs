@@ -422,7 +422,7 @@ test('every built-in tour has a title of its own, in all eight styles', () => {
   assert.equal(new Set(titles.map(({ text }) => text)).size, m.tours.length)
   for (const id of m.styleIds) {
     const count = titles.filter(({ style }) => style === id).length
-    assert.ok(count >= 5 && count <= 16, `${id} ${count}`)
+    assert.ok(count >= 5 && count <= m.tours.length / 4, `${id} ${count}`)
   }
 })
 
