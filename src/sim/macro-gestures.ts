@@ -432,6 +432,8 @@ export const gestures = {
   // The Water Does Impressions. The dye turns the water without the rock,
   // and the waves open or close the pattern they fall in.
   coin: ['Change the coin', ['lunarHue', 74, 0.96], ['zoneSheetCrayonHue', 74, 0.96], ['zonePoolCrayonHue', 74, 0.96], ['zoneSprayCrayonHue', 74, 0.96]],
+  handwriting: ['Loosen the hand', ['current', 1.3, 0.94], ['syrupCoils', -1.6, 1.18]],
+  inkwell: ['Thin the ink', ['dyeALightness', 34, 1.18], ['dyeBLightness', 34, 1.18], ['dyeCLightness', 34, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

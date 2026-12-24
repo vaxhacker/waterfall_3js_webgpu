@@ -2121,4 +2121,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'glow'],
     'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
   ),
+  'The River Practices Its Loops': cast(
+    ['handwriting', 'inkfeed', 'inkwell', 'inkweave', 'inkpool', 'whirl', 'flow', 'amber'],
+    'duet', { handwriting: 'bells', inkfeed: 'bubbles', flow: 'ebb', inkwell: 'hall' },
+  ),
 }
