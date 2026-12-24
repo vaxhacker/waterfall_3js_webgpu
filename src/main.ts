@@ -844,7 +844,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
     // A tour that goes on to its next scene leaves a move alone, like the hand.
     owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
-    hold: (held) => this.drivers.take('move', held, this.editable, this.editable),
+    hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live),
     goOn: (first, keys) => this.edits.goOn(first, keys),
     held: () => this.photo.busy,
   })
@@ -1386,9 +1386,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return !!(this.track.arriving ? this.tour?.tour : this.tour?.staged)?.openMacros
   }
   /** The scene as stopping the tour leaves it. */
-  private settled(settings: Settings) {
+  private settled(settings: Settings, first = false) {
     if (!this.macrosPlay) return settings
-    const held = this.drivers.above('tour')
+    let held = this.drivers.above('tour')
+    if (first && held) held = new Map([...held].map(([key, { before }]) => [key, { valueIn: before, before }]))
     const next = settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain, held)
     this.spareHeld(held, settings, next)
     return next
@@ -1610,6 +1611,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The next stop may have been prepared before the sound came on.
     this.lab.holdVolume()
     this.lab.stage.transition(frame)
+    if (frame.swap && frame.authored && !isBlend(frame.mode)) this.lab.follow(frame.authored)
     const passed = !frame.complete && this.ahead && this.tour?.later(1 + this.ahead)
     if (passed) {
       this.track.hurry()
@@ -2516,7 +2518,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { settings: before } = lab
     // The step this makes keeps the blend, with what is shared in it.
     if (track.active && this.fromOthers) this.sceneOwner.shared = true
-    this.edits.duringTour(this.settled(before), this.settled(settings))
+    this.edits.duringTour(before, settings, (s, first) => this.settled(s, first))
     if (cameraMoves.some((key) => settings[key] !== before[key])) this.inputScene.steered = true
     lab.settings = settings
     if (track.active) {
