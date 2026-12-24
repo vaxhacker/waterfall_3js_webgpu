@@ -424,8 +424,6 @@ export const scenes = [
       slideBeds: 0.35,
       lip: 0.27,
       flow: 5,
-      zoneSheetBrightness: 1.7,
-      zoneSheetSaturation: -30,
       sky: 'Sunset',
       sun: 122,
       elevation: 10,

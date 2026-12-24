@@ -476,7 +476,7 @@ export const gestures = {
   muddy: ['Muddy the river', ['stainTannin', 0.8, 0.95], ['stainSilt', 0.5, 1.06], ['zoneSheetCrayon', 28, 1.16], ['zoneSprayCrayon', 42, 1.1]],
   boulder: ['Break on the boulder', ['rockSpray', 0.9, 0.95], ['spray', 36, 1.06], ['toeReach', 0.7, 1.16]],
   clearing: ['Clear the sky', ['cloudCover', -0.6, 0.95], ['skyPower', 0.3, 1.1], ['skySaturation', 0.5, 1.04]],
-  meltwater: ['Melt the snow', ['flow', 6, 0.95], ['zoneSheetBrightness', 1.3, 1.06], ['spray', 50, 1.14]],
+  meltwater: ['Melt the snow', ['flow', 6, 0.95], ['zoneSheetBrightness', 0.5, 1.06], ['spray', 50, 1.14]],
   sundown: ['Let the sun go down', ['elevation', -8, 0.95], ['sunlight', -0.8, 1.06], ['moonLight', 5, 1.14]],
   dusksky: ['Color the evening', ['zoneSkyShift', 25, 0.95], ['tintSkyAmount', 15, 1.08], ['zoneSkySaturation', 30, 1.14]],
   glasslake: ['Break the mirror', ['normal', 78, 0.95], ['chop', 1.3, 1.08], ['swell', 0.7, 1.16]],
