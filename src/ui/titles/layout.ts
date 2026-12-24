@@ -105,7 +105,7 @@ export interface Fitted {
   readonly size: number
 }
 
-/** Nobody reads more than 120 signs in passing, and a tour can have any name. */
+/** Nobody reads more than 120 signs in passing. A longer text ends in dots. */
 function shorten(name: string) {
   const start = /^.{1,120}(?!\S)|^.{1,120}/su.exec(name)?.[0] ?? name
   return start === name ? name : `${start.trimEnd()}…`

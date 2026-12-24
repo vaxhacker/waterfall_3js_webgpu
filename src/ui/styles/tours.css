@@ -157,7 +157,7 @@ header { gap: 8px; }
   grid-template-columns: minmax(0,1fr) minmax(0,.94fr) minmax(0,1.16fr);
   gap: 5px;
   min-width: 0;
-  --panel: clamp(235px, 100dvh - 460px, 357px);
+  --panel: clamp(235px, 100dvh - 506px, 357px);
   grid-auto-rows: var(--panel);
 }
 section {

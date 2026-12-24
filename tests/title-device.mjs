@@ -160,10 +160,10 @@ export async function checkTitles(browser) {
   assert.deepEqual(await last(), { text: 'First Snow', style: 'bulletin', place: undefined, size: 'Large', hold: 4 })
 
   if (!await fields.locator('title-sample').count()) await fields.locator('summary').click()
-  for (const [width, columns] of [[1000, 4], [730, 4], [480, 2], [304, 2]]) {
+  for (const [width, columns] of [[1190, 8], [730, 4], [480, 2], [304, 2]]) {
     await page.locator('#box').evaluate((el, w) => { el.style.width = `${w}px` }, width)
     await painted(page)
-    const wide = await fields.evaluate(el => [el, ...el.renderRoot.querySelectorAll('*')].filter(node => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline').map(node => node.localName))
+    const wide = await fields.evaluate(el => [el, ...el.renderRoot.querySelectorAll('*')].filter(node => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline').map(node => `${node.localName}.${node.className} ${node.scrollWidth} > ${node.clientWidth}`))
     assert.deepEqual(wide, [], `fits in ${width} px`)
     const boxes = await fields.locator('title-sample').evaluateAll(all => all.map(one => { const { x, width, height } = one.getBoundingClientRect(); return { x, width, height } }))
     assert.equal(new Set(boxes.map(({ x }) => Math.round(x))).size, columns, `${width} px`)

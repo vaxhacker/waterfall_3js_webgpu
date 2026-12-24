@@ -1,4 +1,5 @@
 :host {
+  container: intro / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -26,22 +27,21 @@ button {
   gap: 6px;
   min-height: 34px;
   padding-inline: 10px;
+  border: var(--ui-stroke);
+  font-weight: 600;
   color: var(--desk-field-ink, inherit);
   background: var(--desk-control, #ffffff12);
-  box-shadow: var(--desk-motion, none);
+  box-shadow: var(--raised, none);
+}
+@media (hover: hover) {
+  button:enabled:hover { color: white; background: var(--selection, #ffffff24); }
 }
 summary { color: var(--aqua); cursor: pointer; padding: 6px 0; }
 details[open] { flex-basis: 100%; }
-.looks { container: looks / inline-size; }
-.looks {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px;
-  gap: 14px;
-  padding-top: 8px;
-}
+.looks { display: grid; gap: 10px; padding-top: 8px; }
 choice-list {
-  --choice-columns: 4;
-  --choice-gap: 14px;
+  --choice-columns: 8;
+  --choice-gap: 12px;
   /* The shared list takes the colors of the window around it. */
   --ink: var(--desk-text, #f3fbfc);
   --soft: var(--ui-muted);
@@ -49,5 +49,16 @@ choice-list {
   --hover: var(--desk-text, #fff);
   --face-sans: inherit;
 }
-.fields { display: grid; align-content: start; gap: 10px; }
-.fields label { display: grid; gap: 3px; }
+.fields { display: flex; gap: 8px 16px; }
+.fields label { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+@container intro (width < 940px) {
+  choice-list { --choice-columns: 4; }
+}
+@container intro (width < 540px) {
+  .text { flex-basis: 100%; }
+  details:not([open]) { margin-left: auto; }
+  choice-list { --choice-columns: 2; }
+  .fields { flex-wrap: wrap; }
+  .fields label { flex-direction: column; align-items: stretch; gap: 3px; }
+  .fields label:first-child { flex-basis: 100%; }
+}
