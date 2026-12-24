@@ -9,6 +9,7 @@ interface Result extends Omit<LandscapeData, 'terrain'> {
   heights: Float32Array
   face: Terrain['face']
   solid: Terrain['solid']
+  plants: Terrain['plants']
   branches: Terrain['branches']
   id: number
 }
@@ -74,6 +75,7 @@ export class LandscapeWorker {
           terrain.heights.set(data.heights)
           terrain.face = data.face
           terrain.solid = data.solid
+          terrain.plants = data.plants
           terrain.branches = data.branches
           this.pending = undefined
           resolve({

@@ -4,6 +4,7 @@ import { Terrain } from '../sim/terrain'
 import { bankBounds } from './bank-visibility'
 import { populate } from './field'
 import { landscape, groundPlants } from './landscape'
+import { plantSpots } from './plant-spots'
 
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
   const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch, compact)
@@ -15,6 +16,7 @@ export function prepare(s: Settings, miniature = false, scratch?: Float32Array, 
   const field = populate(s, terrain)
   terrain.solid = solidCells(terrain, vertices, solidCount)
   const planted = groundPlants(vertices, roots, terrain, s)
+  terrain.plants = plantSpots(planted, roots, field)
   // Fan leaves follow the grass. A tail of rooted hemp disappears at
   // zero density in displace(). Never truncate vines or other geometry.
   let withoutHemp = planted.length / 8

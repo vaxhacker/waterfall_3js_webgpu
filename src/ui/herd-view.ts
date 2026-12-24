@@ -42,13 +42,42 @@ function outline({ x, y, z, size, animal, heading }: Pick<Deer, 'x' | 'y' | 'z' 
   const tall = size * rigOf(animal).at.bladeL[1], sin = Math.sin(heading), cos = Math.cos(heading), top = animal.role === 'male' ? 2.1 : 1.55
   return [[-.55, .1], [.4, .1], [-.55, 1.1], [.85, top]].map(([fore, up]) => [x + fore! * tall * sin, y + up! * tall, z + fore! * tall * cos])
 }
-/** In how many pictures a deer is whole, from head to hoof. Nought if that is
- * not more than `least`. */
-export function timesWhole(shots: readonly Shot[], deer: Parameters<typeof outline>[0], land: Land, least = 0) {
+/** How high plants stand over each cell of the ground, in the amounts of now. */
+export function coverOf(s: Settings, terrain: Terrain) {
+  const tops = new Map<number, number>(), { spacing } = terrain
+  if (s.foliage) for (const { x, z, top, wide, kind, from } of terrain.plants ?? []) if (from < (kind === 'foreground' ? s.foreground : s[kind] / 100)) {
+    const hemp = kind === 'hemp', reach = .9 * wide * (hemp ? s.hempLeaf : 1), ground = terrain.at(x, z), height = (top - ground) * (hemp ? s.hempHeight : 1)
+    for (let i = -reach; i <= reach; i += spacing) for (let j = -reach; j <= reach; j += spacing) if (i * i + j * j <= reach * reach) {
+      const cell = terrain.cell(x + i, z + j)
+      tops.set(cell, Math.max(ground + height, tops.get(cell) ?? -Infinity))
+    }
+  }
+  return (x: number, z: number) => tops.get(terrain.cell(x, z)) ?? -Infinity
+}
+
+type Standing = Parameters<typeof outline>[0]
+/** Whether a picture has all of a deer in it, from head to hoof. */
+export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every((point) => inside(shot, point) && open(shot, point, land))
+/** Whether no more than a few leaves are in front of its trunk and head. */
+export function isPlain({ camera: { position: eye } }: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
+  const [, , , nose] = outline(deer), trunk: Point = [deer.x, deer.y + .75 * deer.size * rigOf(deer.animal).at.bladeL[1], deer.z]
+  return [nose!, trunk].every(([x, y, z]) => {
+    const far = Math.hypot(eye.x - x, eye.z - z), step = .1
+    let hidden = 0
+    for (let gone = .3; gone < far && hidden < .25; gone += step) {
+      const t = gone / far
+      if (cover(x + (eye.x - x) * t, z + (eye.z - z) * t) > y + (eye.y - y) * t) hidden += step
+    }
+    return hidden < .25
+  })
+}
+/** What the pictures show of a deer: one for each that has all of it, and one
+ * more where no plant is in the way. Nought unless that is more than `least`. */
+function worth(shots: readonly Shot[], deer: Standing, land: Land, cover: ReturnType<typeof coverOf>, least: number) {
   const points = outline(deer), framed = shots.filter((shot) => points.every((point) => inside(shot, point)))
-  if (framed.length <= least) return 0
-  const count = framed.filter((shot) => points.every((point) => open(shot, point, land))).length
-  return count > least ? count : 0
+  if (2 * framed.length <= least) return 0
+  const sum = framed.reduce((sum, shot) => sum + (points.every((point) => open(shot, point, land)) ? isPlain(shot, deer, cover) ? 2 : 1 : 0), 0)
+  return sum > least ? sum : 0
 }
 
 /** Around the middle of the falls, where a herd changes sides. */
@@ -60,15 +89,14 @@ const highest = 2.6
 /** A place for every 40 cm of the ground that a scene opens with. */
 const places = Array.from({ length: 31 * 31 }, (_, i) => ({ x: -6.7 + .4 * (i % 31), z: -3.6 + .4 * Math.floor(i / 31) }))
 
-/** The place nearest to its own where more than `least` pictures show a deer
- * whole, and the most of them. Its side of the falls comes first, then its own
- * direction. */
-function bestPlace(s: Settings, land: Land, shots: readonly Shot[], deer: PlacedDeer, slot: number, least: number) {
+/** The place nearest to its own where the pictures show the most of a deer, and
+ * more than `least`. Its side of the falls comes first, then its own direction. */
+function bestPlace(s: Settings, land: Land, cover: ReturnType<typeof coverOf>, shots: readonly Shot[], deer: PlacedDeer, slot: number, least: number) {
   const body = { animal: { kind: s.deerKind, role: deer.role }, size: s.deerSize * (.96 + .08 * seedOf(slot)) }, right = deer.x > middle
   // Most places are out of the picture, whoever could stand there.
   const wishes = places.filter(({ x, z }) => {
     const y = Math.max(0, land.ground(x, z))
-    return y < highest && shots.filter((shot) => inside(shot, [x, y + .4 * body.size, z])).length > least
+    return y < highest && 2 * shots.filter((shot) => inside(shot, [x, y + .4 * body.size, z])).length > least
   }).flatMap(({ x, z }) => {
     // Closer to the viewer it is larger, so a step that way counts for less than one back.
     const across = x > middle !== right, heading = across ? -deer.heading : deer.heading, near = z - deer.z
@@ -77,12 +105,12 @@ function bestPlace(s: Settings, land: Land, shots: readonly Shot[], deer: Placed
   }).sort((a, b) => a.away - b.away)
   let best: { across: boolean, placed: PlacedDeer } | undefined, count = least
   for (const { across, placed } of wishes) {
-    if (!timesWhole(shots, { ...body, ...placed, y: Math.max(-.2, land.ground(placed.x, placed.z)), heading: placed.heading * Math.PI / 180 }, land, count)) continue
-    const now = standsAt(s, land, placed, slot), more = now ? timesWhole(shots, now, land, count) : 0
+    if (!worth(shots, { ...body, ...placed, y: Math.max(-.2, land.ground(placed.x, placed.z)), heading: placed.heading * Math.PI / 180 }, land, cover, count)) continue
+    const now = standsAt(s, land, placed, slot), more = now ? worth(shots, now, land, cover, count) : 0
     if (!now || !more) continue
     best = { across, placed: { ...placed, x: now.x, z: now.z } }
     count = more
-    if (count === shots.length) break
+    if (count === 2 * shots.length) break
   }
   return best
 }
@@ -112,11 +140,14 @@ function letWalk(s: Settings, land: Land, terrain: Terrain, wide: Shot) {
  * scene shows one of its deer whole on both shapes, or on one if no ground
  * is in the other. The first deer comes first. */
 export function herdInView(s: Settings, terrain: Terrain) {
-  const land = landOf(s, terrain), shots = openingShots(s, terrain), herd = readDeer(s.deer)
-  const shown = (deer: string) => shots.filter((shot) => herdOf({ ...s, deer }, terrain).some((one) => timesWhole([shot], one, land))).length
+  const land = landOf(s, terrain), cover = coverOf(s, terrain), shots = openingShots(s, terrain), herd = readDeer(s.deer)
+  const shown = (deer: string) => {
+    const there = herdOf({ ...s, deer }, terrain)
+    return shots.reduce((sum, shot) => sum + Math.max(0, ...there.map((one) => worth([shot], one, land, cover, 0))), 0)
+  }
   let best = s.deer, count = shown(best)
-  for (const [slot, deer] of herd.entries()) if (deer && deer.stance !== 'Walking' && count < shots.length) {
-    const place = bestPlace(s, land, shots, deer, slot, count)
+  for (const [slot, deer] of herd.entries()) if (deer && deer.stance !== 'Walking' && count < 2 * shots.length) {
+    const place = bestPlace(s, land, cover, shots, deer, slot, count)
     // Its company can be in its way there.
     if (place) for (const near of [company, 0]) {
       const text = follow(land, herd, slot, place, near), now = shown(text)

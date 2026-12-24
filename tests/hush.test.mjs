@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export { rigOf } from './src/gpu/deer-rig'
       export { drawLand, poolArea } from './src/ui/deer-land'
       export { Herding, herdingOf } from './src/ui/herding'
-      export { herdInView, looksOf, openingShots, pictureShapes, timesWhole } from './src/ui/herd-view'
+      export { coverOf, herdInView, isPlain, isWhole, looksOf, openingShots, pictureShapes } from './src/ui/herd-view'
       export { antlers, coat, hushIdle, hushKeys, hushLooks, watching } from './src/ui/hush-settings'
       export { otherLocations } from './src/ui/setting-locations'
     `,
@@ -60,11 +60,11 @@ test('every look shows a whole deer in the opening picture, on a phone held upri
   for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'The Sunken Forum', 'Lunar Falls', 'Four Stacks', ...wide]) {
     const { s, terrain } = scene(at)
     for (const [name, look] of Object.entries(h.hushLooks)) {
-      const there = h.validateSettings({ ...s, ...look, deer: h.herdInView({ ...s, ...look }, terrain) }), { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain)
-      const [phone, desk] = h.openingShots(there, terrain).map((shot) => herd.filter((deer) => h.timesWhole([shot], deer, land)).length)
-      assert.ok(desk, `${name}: no whole deer on a computer in ${at}`)
+      const there = h.validateSettings({ ...s, ...look, deer: h.herdInView({ ...s, ...look }, terrain) }), { herd } = new h.Herding(there, terrain), land = h.landOf(there, terrain), cover = h.coverOf(there, terrain)
+      const [phone, desk] = h.openingShots(there, terrain).map((shot) => herd.some((deer) => h.isWhole(shot, deer, land) && h.isPlain(shot, deer, cover)))
+      assert.ok(desk, `${name}: no whole deer in plain sight on a computer in ${at}`)
       // An upright phone opens these on the falls and the pool, with no ground in sight.
-      assert.ok(phone || wide.includes(at), `${name}: no whole deer on a phone in ${at}`)
+      assert.ok(phone || wide.includes(at), `${name}: no whole deer in plain sight on a phone in ${at}`)
       assert.equal(herd.length, h.readDeer(look.deer).filter(Boolean).length, `${name}: somebody is missing in ${at}`)
     }
   }

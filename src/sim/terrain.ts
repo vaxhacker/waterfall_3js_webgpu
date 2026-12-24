@@ -23,6 +23,15 @@ export function faceHeight(face: Float32Array, x: number, d: number) {
 }
 
 /** Orthographic raster of the riverbed, shared by object collisions and the GPU shoreline. */
+/** One plant of the banks. */
+export interface PlantSpot {
+  x: number; z: number
+  /** The height it comes up to, and how far it reaches to the sides, in meters. */
+  top: number; wide: number
+  /** The setting that thins it out, and the share of that from which it is there. */
+  kind: 'shrubs' | 'grass' | 'hemp' | 'foreground'; from: number
+}
+
 export class Terrain {
   branches: readonly BranchSite[] | undefined
   face: Float32Array | undefined
@@ -32,6 +41,8 @@ export class Terrain {
   readonly heights = new Float32Array(N * N)
   /** 1 where a column, a wall or a machine stands, see solid-cells.ts. The heights leave those out. */
   solid: Uint8Array<ArrayBuffer> | undefined
+  /** Whatever grows in front of a deer can hide it. */
+  plants: readonly PlantSpot[] | undefined
   private readonly dx: number
   private readonly origin: number
   private ridges: Float32Array | undefined
@@ -52,6 +63,7 @@ export class Terrain {
     next.heights.set(this.heights)
     next.branches = this.branches
     next.solid = this.solid
+    next.plants = this.plants
     return next
   }
   add(vertices: Float32Array, vertexCount: number) {
