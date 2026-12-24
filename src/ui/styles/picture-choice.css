@@ -27,7 +27,8 @@ button {
 button > :not(span) { opacity: .62; transition: opacity .16s; }
 button:hover > :not(span) { opacity: .85; }
 button:hover, button:focus-visible { color: var(--choice-on, currentColor); }
-span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
+/* A name that turns bold may stand out a little, but never breaks. */
+span { white-space: nowrap; }
 [aria-checked='true'] { --picture-ink: var(--choice-picked, currentColor); color: var(--choice-on, currentColor); font-weight: 700; }
 [aria-checked='true'] > :not(span) { opacity: 1; }
 button > i { display: block; width: 100%; aspect-ratio: var(--picture-shape, 1); }

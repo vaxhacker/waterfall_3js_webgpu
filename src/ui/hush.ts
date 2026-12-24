@@ -103,7 +103,7 @@ export class HushStudio extends InstrumentPanel {
       <section class="antlers" aria-label="Antlers">${antlers.map(key => this.level(key))}</section>
       <deer-map .settings=${s} .terrain=${this.terrain} .land=${this.land} .watchVideo=${this.watchVideo} @deer-add=${(e: CustomEvent<{ x: number, z: number }>) => this.add(e.detail)}></deer-map>
       <section class="this" aria-label=${slot < 0 ? 'First deer' : 'This deer'}>
-        <h3>${slot < 0 ? 'First deer' : 'This deer'}</h3>
+        <h3>${slot < 0 ? 'First deer' : 'This deer'} ${this.pin('deer', 'Deer')}</h3>
         <picture-choice class="heads" label="Buck, doe or fawn" .value=${role} .options=${deerRoles.map(id => ({ id, label: names[id], picture: deerHead(s.deerKind, id) }))}
           @choose=${(e: CustomEvent<DeerRole>) => this.become({ role: e.detail })}></picture-choice>
         <picture-choice class="poses" label="Pose" .value=${stance} .options=${deerStances.map(id => ({ id, label: id, picture: deerPose(role, id) }))}
@@ -111,7 +111,7 @@ export class HushStudio extends InstrumentPanel {
       </section>
       <div class="count">
         <button type="button" class="plain" data-setting="deer" aria-description=${advice.deer} data-tip=${advice.deer} ?disabled=${!herding || herding.full} @click=${() => this.add()}>Add a deer</button>
-        <output aria-live="polite">${count} of ${deerLimit}</output>${this.pin('deer', 'Deer')}
+        <output aria-live="polite">${count} of ${deerLimit}</output>
         <button type="button" class="plain" ?disabled=${!count} @click=${() => this.write('')}>Clear</button>
       </div>
       <section class="all" aria-label="All deer">

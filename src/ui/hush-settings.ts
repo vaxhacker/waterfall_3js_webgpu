@@ -1,5 +1,5 @@
 import { deer, deerKinds, type DeerKind } from '../sim/deer'
-import { deerGroups, writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
+import { writeDeer, type DeerRole, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 
@@ -19,20 +19,24 @@ export function hushIdle(key: Field, s: Settings) {
 }
 
 const one = (role: DeerRole, stance: DeerStance, x: number, z: number, heading: number): PlacedDeer => ({ role, stance, x, z, heading })
+/** The first one stands left of the falls, where the window leaves the scene free. */
 const herds = {
-  buck: deerGroups['A buck at the water'],
-  family: deerGroups['Doe and fawn on the bank'],
-  snow: [
-    one('male', 'Standing', 3.6, 2.2, -45), one('female', 'Grazing', 5, 1.4, -100), one('female', 'Standing', -4.4, 3, 60),
-    one('fawn', 'Standing', -5.2, 4.2, 95), one('female', 'Lying down', 5.8, 3.6, -30),
+  buck: [
+    one('male', 'Standing', -3.9, 0, 45), one('female', 'Grazing', -5.2, 2.7, 75), one('fawn', 'Standing', -4.5, 5, 60),
+    one('female', 'Standing', 3.6, 2.8, -60), one('fawn', 'Lying down', 4.8, 3.4, -95),
   ],
-  fawns: [one('fawn', 'Standing', 3.4, 2.2, -40), one('fawn', 'Lying down', 4.6, 3, -75), one('female', 'Grazing', 5.6, 1.6, -110)],
-  drinking: [one('female', 'Drinking', -3.9, 3.2, 80), one('fawn', 'Drinking', -4.2, 4.6, 95), one('male', 'Standing', -5.6, 2.4, 60)],
-  bucks: [one('male', 'Standing', 3.3, 2.4, -50), one('male', 'Grazing', 5, 3.6, -100)],
-  stags: [one('male', 'Standing', -4.6, 2.6, 45), one('female', 'Grazing', -5.9, 4, 100), one('female', 'Standing', 3.6, 3, -60)],
+  family: [one('female', 'Grazing', -3.9, 0, 45), one('fawn', 'Standing', -5.1, 2.7, 50)],
+  fawns: [one('fawn', 'Standing', -3.9, 0, 40), one('fawn', 'Lying down', -5.1, 2.8, 70), one('female', 'Grazing', 4.6, 2.4, -110)],
+  drinking: [one('female', 'Drinking', -3.9, 0, 45), one('fawn', 'Drinking', -5.1, 2.8, 85), one('male', 'Standing', 3.2, 2.6, -50)],
+  snow: [
+    one('male', 'Standing', -3.9, 0, 45), one('female', 'Grazing', -5.2, 2.7, 100), one('fawn', 'Standing', -5, 3.9, 80),
+    one('female', 'Standing', 3.6, 2.2, -60), one('female', 'Lying down', 5.8, 3.6, -30),
+  ],
+  bucks: [one('male', 'Standing', -3.9, 0, 50), one('male', 'Grazing', -5.2, 2.7, 85)],
+  stags: [one('male', 'Standing', -3.9, 0, 45), one('female', 'Grazing', -5.2, 2.8, 95), one('female', 'Standing', 3.6, 3, -60)],
   fallow: [
-    one('male', 'Standing', 4, 1.6, -40), one('female', 'Grazing', 5.2, 2.8, -120), one('female', 'Walking', -4.8, 3.4, 90),
-    one('fawn', 'Standing', 3.6, 3.6, -20), one('fawn', 'Lying down', -5.4, 4.8, 70),
+    one('male', 'Standing', -3.9, 0, 40), one('female', 'Grazing', -5.2, 2.7, 105), one('fawn', 'Standing', -4.9, 3.9, 60),
+    one('female', 'Walking', 3.6, 2.2, -90), one('fawn', 'Lying down', 4.8, 3.4, -70),
   ],
 } satisfies Record<string, readonly PlacedDeer[]>
 

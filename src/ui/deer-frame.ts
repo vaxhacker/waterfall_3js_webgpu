@@ -19,7 +19,7 @@ export function headFrame(animal: Animal, seed: number): HeadFrame {
     return { x: Math.abs(tx), y: (ty - y) * Math.cos(nod) - (tz - z) * Math.sin(nod) }
   }) : []
   return {
-    low: y - 1.04 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.07 * tip.y)),
+    low: y - .84 * skull, high: y + Math.max(.86 * skull, ...tips.map((tip) => 1.07 * tip.y)),
     wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull,
   }
 }

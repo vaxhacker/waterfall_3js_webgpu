@@ -28,9 +28,9 @@ face-picker::part(trigger) {
   padding: 0 6px;
   border: 0;
   border-radius: 0;
-  color: inherit;
+  color: var(--pill-ink, #2a1f17);
   background: none;
   box-shadow: none;
-  font: 600 var(--pill-size, 13px)/1.2 system-ui, sans-serif;
+  font: 600 var(--pill-size, 13px)/1.2 var(--desk-font, system-ui);
 }
 @media (forced-colors: active) { :host { outline: 1px solid ButtonBorder; } }

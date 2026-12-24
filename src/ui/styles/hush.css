@@ -11,13 +11,15 @@ article {
   --field: #2a1f1714;
   /* The colors of the shared controls. */
   --aqua: var(--mark);
+  --silver-ink: var(--ink);
   --ui-muted: var(--soft);
   --ui-hover: #2a1f1714;
   --desk-field-bg: #f3ede5;
   --desk-field-ink: var(--ink);
-  --desk-font: system-ui, sans-serif;
+  --desk-font: Inter, 'Segoe UI', system-ui, sans-serif;
   /* From the top to the first sliders. A low screen gives the word less room. */
   --air: clamp(170px, 100dvh - 760px, 240px);
+  --neck: 118px;
   --side: clamp(176px, 24.4cqi, 226px);
   position: relative;
   isolation: isolate;
@@ -63,11 +65,11 @@ article {
 deer-portrait {
   position: absolute;
   z-index: -1;
-  top: 6px;
-  left: 50%;
+  /* Down to the map, with the head above it. */
+  grid-area: 1 / 1 / 3 / 4;
+  inset: 6px 50% calc(0px - var(--neck)) auto;
   width: min(620px, 100%);
-  height: calc(var(--air) + 326px);
-  transform: translateX(-50%);
+  transform: translateX(50%);
   pointer-events: none;
 }
 look-pill {
@@ -83,7 +85,7 @@ look-pill {
 .all { grid-area: 3 / 3; }
 .this, .all { min-width: 0; padding-top: 30px; }
 .count { grid-area: 4 / 1; }
-deer-map { grid-area: 3 / 2 / 5; margin-top: 118px; }
+deer-map { grid-area: 3 / 2 / 5; margin-top: var(--neck); }
 maker-mark {
   grid-area: 4 / 3;
   place-self: end;
@@ -168,7 +170,7 @@ flow-slider::part(label) { font-size: 12.5px; }
   }
   .air { height: 330px; }
   .word { top: 58px; left: 12px; width: calc(100% - 24px); height: 92px; }
-  deer-portrait { top: 44px; height: 286px; }
+  deer-portrait { grid-area: auto; inset: 44px 50% auto auto; height: 252px; }
   look-pill { position: absolute; inset: 8px 12px auto; width: auto; margin: 0; --pill-height: 42px; --pill-size: 15px; }
   deer-map { height: clamp(290px, 80cqi, 460px); margin: 0 -14px; --map-corner: 0; }
   .count { order: 1; min-height: 60px; }

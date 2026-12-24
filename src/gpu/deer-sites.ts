@@ -15,6 +15,7 @@ export interface Deer {
   /** 0 to 1, its own for size, shade, antlers and habits. */
   seed: number
   size: number
+  /** `y` is the height its hooves stand at, on average. */
   x: number; y: number; z: number
   /** Radians. 0 faces +Z, a left turn is positive. */
   heading: number
@@ -126,5 +127,7 @@ export function settle(s: Settings, ground: Deer['ground'], { x, z, heading, rol
   const spot = found ?? (stance === 'Drinking' ? nearestSpot(s, ground, animal, size, wish, 'Grazing', others) : undefined)
   if (!spot) return
   const route = stance === 'Walking' ? wayAround(s, ground, animal, size, spot, others) : []
-  return { slot, animal, stance: found ? stance : 'Grazing', seed, size, ...spot, y: ground(spot.x, spot.z), ground, route }
+  // Between stones the ground under its belly can lie far below the hooves.
+  const heights = feetOf(rigOf(animal)).map(([side, , fore]) => ground(...ahead(spot, size * fore, size * side)))
+  return { slot, animal, stance: found ? stance : 'Grazing', seed, size, ...spot, y: heights.reduce((sum, y) => sum + y) / heights.length, ground, route }
 }

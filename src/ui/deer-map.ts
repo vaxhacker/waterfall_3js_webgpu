@@ -22,7 +22,7 @@ const degrees = 180 / Math.PI
 /** Pixels from a deer to the print that turns it. */
 const reach = 46
 /** The deer are drawn a little larger than their ground, to see their poses. */
-const grown = 1.35
+const grown = 1.7
 const compass = ['toward you', 'toward you and right', 'right', 'toward the falls and right', 'toward the falls', 'toward the falls and left', 'left', 'toward you and left']
 /** Which way a deer faces and where it stands, in words. */
 const facing = (heading: number) => compass[Math.round(heading / 45) % 8]!
