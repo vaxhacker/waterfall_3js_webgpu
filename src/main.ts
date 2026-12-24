@@ -1532,7 +1532,8 @@ export class CascadeLab extends LitElement {
     // clearing an unrelated notice that has arrived in the meantime.
     this.dismissHint(this.guidance)
     this.guidance = ''
-    const fromExplorer = this.fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
+    const fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
+    this.fromExplorer = fromExplorer
     return this.jumps.run(place, async (current) => {
       ringJump(fromExplorer)
       try {
