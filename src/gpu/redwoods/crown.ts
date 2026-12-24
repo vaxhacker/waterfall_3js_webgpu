@@ -5,7 +5,7 @@ import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
 import { buried, dice, trunkAt, type Land, type Redwood } from './sites'
 
 export const leaves: RedwoodImage = {
-  label: 'Redwood sprays', shader: bake, size: [[256, 512], [512, 1024]], layers: 4, draw: 'bakeSprays', halve: 'bakeCut',
+  label: 'Redwood sprays', shader: bake, size: [[256, 512], [512, 1024]], layers: 7, draw: 'bakeSprays', halve: 'bakeCut',
 }
 
 /** How much of a trunk still stands, and whether its top has snapped off. */

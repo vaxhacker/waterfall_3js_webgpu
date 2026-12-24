@@ -1,7 +1,7 @@
-// Leaves of the crown, their stalk at the bottom. Layers 0 and 1 are two sprays
-// for the near, 48 cm wide and 96 cm long. Layer 2 is a whole branch with its
-// sprays for the far. Layer 3 is a dead branch. Coast redwoods have flat rows
-// of needles, giant sequoias cords of scales (SEQUOIA).
+// Leaves of the crown, their stalk at the bottom. Layers 0 to 2 are sprays for
+// the near, 3 and 4 a branch with several of them, 5 a longer one for the far.
+// Layer 6 is a dead branch. Coast redwoods have flat rows of needles, giant
+// sequoias cords of scales (SEQUOIA).
 struct BakeStem { q:vec2f, share:f32, near:f32 } // place beside a stem and along it, 0 to 1
 fn bakeStem(p:vec2f,a:vec2f,dir:vec2f,long:f32,thick:f32)->BakeStem{
   let q=vec2f(dot(p-a,vec2f(-dir.y,dir.x)),dot(p-a,dir));
@@ -84,26 +84,32 @@ fn bakeShoot(s:BakeShoots,q:vec2f,long:f32,k:i32,salt:u32)->BakeShoot{
   return BakeShoot(vec2f(0.,foot),vec2f(hand*sin(angle),cos(angle)),select(s.reach*shape,0.,none),share,fract(dice*7.31+.17),own);
 }
 
-// A flat spray of the coast redwood. The older one has lost some twigs.
+// A flat spray of the coast redwood, 40 cm wide and 80 cm long. No two twigs
+// are alike, and some have fallen, so that light comes through everywhere.
 fn bakeSpray(p:vec2f,old:f32,salt:u32)->BakeLeaf{
-  let long=.90;
-  let q=vec2f(p.x-.05*sin(2.6*p.y+f32(salt))*p.y,p.y);
-  var best=BakeLeaf(bakeStem(q,vec2f(0.),vec2f(0.,1.),long,.0042).near,.40,.05,1.);
-  best=bakeJoin(best,bakeTwig(q,vec2f(0.,.66),vec2f(0.,1.),.27,.0185,salt,0.));
-  let shoots=BakeShoots(.050,.225,vec2f(1.06,.62),.03,mix(.03,.16,old));
+  let long=.75;
+  let wave=.030*sin(7.*p.y+f32(salt))+.012*sin(17.*p.y+2.*f32(salt));
+  let q=vec2f(p.x-wave*smoothstep(0.,.3,p.y),p.y);
+  var best=BakeLeaf(bakeStem(q,vec2f(0.),vec2f(0.,1.),long,.0030).near,.40,.05,1.);
+  best=bakeJoin(best,bakeTwig(q,vec2f(0.,.60),vec2f(0.,1.),.155,.0150,salt,0.));
+  let shoots=BakeShoots(.037,.165,vec2f(1.10,.58),.03,.10+.16*old);
   for(var k=-6;k<=1;k++){
     let s=bakeShoot(shoots,q,long,k,salt);
     if(s.long<=.012){continue;}
-    let brown=old*step(.80,s.dice.x+.25*(1.-s.share));
-    best=bakeJoin(best,bakeTwig(q,s.at,s.dir,s.long,mix(.0205,.0165,s.share),s.salt,brown));
-    // Longer twigs fork once or twice.
-    if(s.long>.10){
-      let turn=select(-.72,.72,s.dice.y>.5);
+    let brown=step(.95-.16*old,s.dice.x+.2*(.5-s.share));
+    // Every twig bends its own way.
+    let side=vec2f(-s.dir.y,s.dir.x);
+    let y=dot(q-s.at,s.dir);
+    let u=q-side*(s.dice.z-.5)*3.2*y*max(0.,y);
+    best=bakeJoin(best,bakeTwig(u,s.at,s.dir,s.long,mix(.0175,.0130,s.share),s.salt,brown));
+    if(s.long>.075){
+      let turn=select(-.75,.75,s.dice.y>.5);
       for(var j=0u;j<2u;j++){
-        let side=select(turn,-turn,j==1u);
-        let fork=s.at+s.dir*s.long*select(.36,.58,j==1u);
-        let way=vec2f(s.dir.x*cos(side)+s.dir.y*sin(side),s.dir.y*cos(side)-s.dir.x*sin(side));
-        best=bakeJoin(best,bakeTwig(q,fork,way,s.long*select(.46,.34,j==1u),.0165,s.salt+900u+j,brown));
+        if(fract(s.dice.x*(5.3+f32(j)))<.35){continue;}
+        let a=select(turn,-turn,j==1u);
+        let fork=s.at+s.dir*s.long*select(.34,.60,j==1u);
+        let way=vec2f(s.dir.x*cos(a)+s.dir.y*sin(a),s.dir.y*cos(a)-s.dir.x*sin(a));
+        best=bakeJoin(best,bakeTwig(u,fork,way,s.long*select(.50,.36,j==1u),.0135,s.salt+900u+j,brown));
       }
     }
   }
@@ -138,37 +144,44 @@ fn bakeBrush(p:vec2f,old:f32,salt:u32)->BakeLeaf{
   }}
   return best;
 }
-// A branch of the coast redwood, 1.2 m wide and 2.4 m long, with its sprays.
-fn bakeBough(p:vec2f)->BakeLeaf{
-  let long=2.28;
-  let q=vec2f(p.x-.07*sin(1.9*p.y+.6)*p.y,p.y);
-  var best=BakeLeaf(bakeStem(q,vec2f(0.),vec2f(0.,1.),long,.013).near,.42,.05,1.);
-  let sprays=BakeShoots(.150,.60,vec2f(1.02,.55),.04,.05);
-  let twigs=BakeShoots(.050,.150,vec2f(.98,.58),.10,.06);
+// Several sprays of the coast redwood on one branch, as they look from farther
+// away. `long` is the length of the branch, `spray` that of its longest spray.
+fn bakeBough(p:vec2f,long:f32,spray:f32,salt:u32)->BakeLeaf{
+  let own=f32(salt);
+  let wave=.06*long*sin(2.4*p.y/long+own)*p.y/long+.012*long*sin(9.*p.y/long+2.*own);
+  let q=vec2f(p.x-wave,p.y);
+  var best=BakeLeaf(bakeStem(q,vec2f(0.),vec2f(0.,1.),long,.0045*long).near,.42,.05,1.);
+  let sprays=BakeShoots(.30*spray,spray,vec2f(1.12,.50),.05,.16);
+  let twigs=BakeShoots(.036,.125,vec2f(1.05,.55),.06,.24);
   for(var k=-5;k<=1;k++){
-    let s=bakeShoot(sprays,q,long,k,11u);
+    let s=bakeShoot(sprays,q,long,k,salt);
     if(s.long<=.04){continue;}
-    let stem=bakeStem(q,s.at,s.dir,s.long,.0055);
-    if(abs(stem.q.x)>.17||stem.q.y<-.02||stem.q.y>s.long+.1){continue;}
-    let brown=step(.93,s.dice.x);
-    let tone=.24+.30*s.dice.y;
-    best=bakeJoin(best,BakeLeaf(stem.near,.40,.05,1.));
-    best=bakeJoin(best,bakeFeather(stem.q,vec2f(0.,s.long*.72),vec2f(0.,1.),s.long*.28+.05,.021,tone,.3,brown));
-    for(var j=-4;j<=1;j++){
-      let t=bakeShoot(twigs,stem.q,s.long,j,s.salt);
-      if(t.long<=.01){continue;}
-      best=bakeJoin(best,bakeFeather(stem.q,t.at,t.dir,t.long,.0205,tone+.18*(t.dice.x-.5),.42*smoothstep(.4,.9,t.dice.y),brown));
+    let stem=bakeStem(q,s.at,s.dir,s.long,.0040);
+    var u=stem.q;
+    if(abs(u.x)>.45*spray||u.y<-.02||u.y>s.long+.1){continue;}
+    u.x-=(s.dice.z-.5)*1.5*u.y*max(0.,u.y)/spray+.012*sin(23.*u.y+9.*s.dice.x);
+    let brown=step(.955,s.dice.x);
+    let tone=.20+.34*s.dice.y;
+    best=bakeJoin(best,BakeLeaf(max(abs(u.x)-.0036*(1.-.6*saturate(u.y/s.long)),max(-u.y,u.y-s.long)),.36,.05,1.));
+    best=bakeJoin(best,bakeFeather(u,vec2f(0.,s.long*.74),vec2f(0.,1.),s.long*.26+.03,.0135,tone,.3,brown));
+    for(var j=-5;j<=1;j++){
+      let t=bakeShoot(twigs,u,s.long,j,s.salt);
+      if(t.long<=.012){continue;}
+      let side=vec2f(-t.dir.y,t.dir.x);
+      let y=dot(u-t.at,t.dir);
+      let v=u-side*(t.dice.z-.5)*4.*y*max(0.,y);
+      best=bakeJoin(best,bakeFeather(v,t.at,t.dir,t.long,.0135,tone+.22*(t.dice.x-.5),.45*smoothstep(.45,.95,t.dice.y),max(brown,step(.97,t.dice.z))));
     }
   }
   return best;
 }
 // Half a tuft of the giant sequoia, 1.3 m wide and high: bare stems that fan
 // out from the bottom and end in thick brushes.
-fn bakeTuft(p:vec2f)->BakeLeaf{
+fn bakeTuft(p:vec2f,salt:u32)->BakeLeaf{
   var best=BakeLeaf(9.,0.,0.,0.);
   let cords=BakeShoots(.036,.200,vec2f(.70,.36),.34,.03);
   for(var i=0u;i<9u;i++){
-    let dice=bakeDice(vec3u(i,77u,5u));
+    let dice=bakeDice(vec3u(i,77u+salt,5u));
     let turn=(f32(i)-4.)*.27+.16*(dice.x-.5);
     let long=(1.13+.13*dice.y)*(1.-.13*abs(turn));
     let dir=bakeWay(turn);
@@ -181,7 +194,7 @@ fn bakeTuft(p:vec2f)->BakeLeaf{
     let tone=.26+.26*dice.y;
     best=bakeJoin(best,bakeCord(q,vec2f(0.,long*.8),vec2f(0.,1.),long*.2+.05,.010,tone,.3,0.));
     for(var k=-7;k<=0;k++){
-      let c=bakeShoot(cords,q,long,k,200u+i);
+      let c=bakeShoot(cords,q,long,k,200u+20u*salt+i);
       if(c.long<=.01){continue;}
       best=bakeJoin(best,bakeCord(q,c.at,c.dir,c.long,.0105,tone+.24*(c.dice.x-.5),.42*c.dice.y,step(.95,c.dice.z)));
     }
@@ -217,15 +230,17 @@ fn bakeSprays(@builtin(global_invocation_id) id:vec3u){
   for(var i=0u;i<16u;i++){
     let uv=(vec2f(id.xy)+bakeSub(i))/vec2f(size);
     let q=vec2f(uv.x-.5,1.-uv.y);
-    let old=f32(id.z&1u);
+    let k=id.z;
+    let old=f32(k==2u);
     var leaf:BakeLeaf;
-    if(id.z==3u){leaf=bakeDead(q*vec2f(.9,1.8)-vec2f(0.,.02));}
-    else if(id.z==2u){
-      if(SEQUOIA>0.){leaf=bakeTuft(q*1.3-vec2f(0.,.02));}
-      else{leaf=bakeBough(q*vec2f(1.2,2.4)-vec2f(0.,.02));}
+    if(k==6u){leaf=bakeDead(q*vec2f(.9,1.8)-vec2f(0.,.02));}
+    else if(SEQUOIA>0.){
+      if(k<3u){leaf=bakeBrush(q*vec2f(.48,.96)-vec2f(0.,.012),old,57u+k*13u);}
+      else{leaf=bakeTuft(q*1.3-vec2f(0.,.02),k);}
     }
-    else if(SEQUOIA>0.){leaf=bakeBrush(q*vec2f(.48,.96)-vec2f(0.,.012),old,57u+id.z*13u);}
-    else{leaf=bakeSpray(q*vec2f(.48,.96)-vec2f(0.,.012),old,3u+id.z*13u);}
+    else if(k<3u){leaf=bakeSpray(q*vec2f(.40,.80)-vec2f(0.,.012),old,3u+k*13u);}
+    else if(k<5u){leaf=bakeBough(q*vec2f(.8,1.6)-vec2f(0.,.015),1.50,.44,5u+k*17u);}
+    else{leaf=bakeBough(q*vec2f(1.5,3.)-vec2f(0.,.02),2.86,.80,11u);}
     if(leaf.near<0.){sum+=vec4f(leaf.tone,leaf.thin,leaf.wood,1.);}
   }
   textureStore(bakeTo,id.xy,id.z,bakeMean(sum));
