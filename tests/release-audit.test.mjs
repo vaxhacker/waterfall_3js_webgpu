@@ -230,6 +230,7 @@ test('a browser that draws nothing while an effect compiles prepares no more of 
   await paused.finish()
   paused.lab.sim.paused = false
   paused.lab.lookAhead()
+  assert.equal(paused.asked.length, 2)
 })
 
 test('no effect is prepared in a recording, a hidden page, a pause, software, on a phone or while a device is measured', () => {
