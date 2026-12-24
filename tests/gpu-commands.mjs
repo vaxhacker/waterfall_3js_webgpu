@@ -1,6 +1,5 @@
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
 // Exercise the renderer command path without a browser or a fake shading result.
 const { outputFiles } = await build({
   stdin: {
@@ -72,6 +71,7 @@ const { outputFiles } = await build({
       'sim/macro-presets',
       'gpu/renderer',
       'gpu/pipelines',
+      'gpu/globals',
       'gpu/shader-source',
       'gpu/probe',
       'sim/settings',
@@ -179,28 +179,15 @@ for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUM
   const items = {}
   globalThis[name] = new Proxy(items, { get: (target, k) => (target[k] ??= 1 << Object.keys(target).length) })
 }
-const wgsl = fs
-  .readFileSync('src/gpu/common.wgsl', 'utf-8')
-  .split('struct Globals {')[1]
-  .split('}')[0]
-  .replace(/\/\/[^\n]*/g, '')
-const fields = Array.from(wgsl.matchAll(/(\w+):\s*(mat4x4f|vec4f|array<vec4f,(\d+)>)/g))
-export const globalsLength = fields.reduce(
-  (a, [, name, type, n]) => a + (n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4),
-  0,
-)
+export const { globalsLength } = m
 export function readGlobal(data, field) {
   return Array.from(globalSpan(data, field))
 }
 export function globalSpan(data, field) {
   assert.equal(data.length, globalsLength, 'wrong GPU structure')
-  let offset = 0
-  for (const [, name, type, n] of fields) {
-    const width = n ? Number(n) * 4 : type === 'mat4x4f' ? 16 : 4
-    if (name === field) return data.subarray(offset, offset + width)
-    offset += width
-  }
-  assert.fail('Missing global ' + field)
+  const found = m.globalFields.find(({ name }) => name === field)
+  assert.ok(found, 'Missing global ' + field)
+  return data.subarray(found.at, found.at + found.size)
 }
 const noop = () => {}
 function resource(spec) {

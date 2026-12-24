@@ -176,7 +176,6 @@ const stage = (patch) => {
   return { sim, s, data, g: () => vectors(data()), end: () => { renderer.destroy(); maps.destroy(); output.destroy() } }
 }
 const near = (a, b, within = 2e-4) => assert.ok(Math.abs(a - b) <= within, `${a} is not ${b}`)
-const globalsText = (await wgsl('common')).split('struct Globals {')[1].split('}')[0]
 const slowly = { realHeight: 4 * LIP, realPace: 1 }
 
 test('tall falls take their time only when asked to', () => {
@@ -208,8 +207,7 @@ test('without the slower fall the shaders and files get what they got before', (
 })
 
 test('the slower fall changes nothing the shaders get but the clocks of the falling water', () => {
-  const fields = Array.from(globalsText.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
-  assert.ok(fields.length > 100)
+  const fields = m.globalFields.map(({ name }) => name)
   const [plain, slow] = [stage({ realHeight: 4 * LIP, realSurges: 1, realPlume: 1 }), stage({ ...slowly, realSurges: 1, realPlume: 1 })]
   try {
     const frames = [plain, slow].map(({ sim, s, data }) => { run(sim, 200, s); return data() })
@@ -478,8 +476,8 @@ test('a photo takes the pushes along, a file and a new scene do not', () => {
 })
 
 test('the falls get the pushes that are in the air', async () => {
-  const [globals, surge] = await Promise.all(['common', 'surge'].map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))
-  assert.ok(globals.includes(`surgeSent:array<vec4f,${Surges.most}>`))
+  const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
+  assert.equal(m.globals.surges.surgeSent, `array<vec4f,${Surges.most}>`)
   assert.ok(surge.includes(`i<${Surges.most};`))
   const { renderer, device, output, maps, rig, sim, s } = setup({ realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.5, surgeRate: 1.4 })
   const frame = () => {
