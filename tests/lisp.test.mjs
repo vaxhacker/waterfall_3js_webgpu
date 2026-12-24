@@ -279,6 +279,8 @@ test('apps open and close by name, together with the rest of the line', () => {
   assert.match(first(lisp.run('(close "history")', m.defaults, { openApps: open })), /No open window/)
   assert.deepEqual(lisp.run('(close)', m.defaults, { openApps: open }).lines.map(({ text }) => text), ['Event Viewer', 'WaterfallLISP'])
   assert.deepEqual(windows('(open "history") (flow 99)'), [])
+  const gone = lisp.run('(close "lisp")', m.defaults, { openApps: open })
+  assert.deepEqual([gone.bye, gone.windows.size], [true, 0])
   const both = lisp.run('(flow 4) (open "history") (close "event viewer")', m.defaults, { openApps: open })
   assert.deepEqual([both.patch, [...both.windows]], [{ flow: 4 }, [['history', true], ['events', false]]])
 })

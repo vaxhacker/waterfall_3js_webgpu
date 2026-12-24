@@ -17,6 +17,9 @@ export async function checkEventViewer(page) {
     host.style.cssText = 'position:fixed;left:2px;top:2px;width:640px;height:420px;z-index:9999'
     const viewer = document.createElement('event-viewer')
     window.eventsBefore = viewer.log.events
+    // A busy computer can bring a stall in between, which would be the newest.
+    const { add } = viewer.log
+    viewer.log.add = (event) => { if (event.message !== 'The page stood still') add.call(viewer.log, event) }
     viewer.log.clear()
     for (let i = 0; i < 200; i++) viewer.log.add({ level: 'Information', source: 'Scene', message: `Opened scene ${i}`, at: 1e12 + i * 1000 })
     viewer.log.add({ level: 'Warning', source: 'Sound', message: 'Audio is unavailable', at: 1e12 + 300_000 })
@@ -67,6 +70,7 @@ export async function checkEventViewer(page) {
   } finally {
     await page.evaluate(() => {
       const { log } = document.querySelector('#event-check event-viewer')
+      delete log.add
       log.clear()
       log.restore(JSON.stringify(window.eventsBefore))
       delete window.eventsBefore

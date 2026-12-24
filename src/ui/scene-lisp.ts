@@ -344,7 +344,9 @@ export class SceneLisp {
     const found = byId.length ? byId : called(all, titleOf, wanted)
     const only = this.one(found.length ? found : findApps(wanted).ids.filter((id) => all.includes(id)), wanted, 'apps', line)
     if (!only) throw Error(name === 'open' ? `No app is called ${show(wanted)}. (open) lists them.` : `No open window is called ${show(wanted)}. (close) lists them.`)
-    this.windows.set(only, name === 'open')
+    // Closing the window with the prompt is the same as leaving it.
+    if (only === 'lisp' && name === 'close') this.leaving = true
+    else this.windows.set(only, name === 'open')
     this.changes++
     this.lines.push({ text: titleOf(only), note: name === 'open' ? 'opens' : 'closes' })
     return titleOf(only)
@@ -431,7 +433,7 @@ export class SceneLisp {
     ]
   }
   private names(settings: Settings): Candidate[] {
-    return fixedNames().map((text) => {
+    return fixedNames().filter((text) => !this.lisp.functions.has(text)).map((text) => {
       const key = fieldNamed(text)
       return key ? { text, note: () => displayValue(key, settings[key]), words: settingLabel(key) } : { text, note: () => commands[text] ?? '' }
     })
