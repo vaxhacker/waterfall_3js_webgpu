@@ -30,6 +30,7 @@ import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
 import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
+import { PoolWakes } from './pool-wakes'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -214,24 +215,15 @@ export class Simulation {
   readonly bodies: Body[] = []
   private checker: Body | undefined
   readonly impacts: Impact[] = []
-  readonly rings = new Float32Array(8 * 4)
+  readonly wakes = new PoolWakes()
+  readonly rings = this.wakes.rings // the same numbers, for the shaders
   readonly riverWakes = new RiverWakes()
-  private nextRing = 0
-  wakeSnapshot() {
-    if (!this.rings.some((x) => x !== 0)) return
-    return { cursor: this.nextRing, rings: Array.from(this.rings) }
-  }
-  restoreWakes(cursor: number, rings: number[]) {
-    this.nextRing = cursor
-    this.rings.set(rings)
-  }
   private ring(p: Vector3, size: number) {
     if (p.y > 5) {
       this.riverWakes.hit(p, this.time, size)
       return
     }
-    this.rings.set([p.x, p.z, this.time, size], 4 * this.nextRing)
-    this.nextRing = (this.nextRing + 1) % 8
+    this.wakes.add(p, this.time, size)
   }
   get remainder() {
     return Math.max(0, this.budget)
@@ -369,8 +361,7 @@ export class Simulation {
     out.outlet = this.outlet
     out.pourBudget = this.pourBudget
     out.ventData.set(this.ventData)
-    out.rings.set(this.rings)
-    out.nextRing = this.nextRing
+    out.wakes.copy(this.wakes)
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.restore(this.transit.snapshot())
@@ -412,8 +403,7 @@ export class Simulation {
     this.floodMemory.clear()
     this.spheres.restore()
     this.patterns.reset()
-    this.rings.fill(0)
-    this.nextRing = 0
+    this.wakes.clear()
     this.drumFires.restore()
     this.hearth.reset()
     this.quench.restore()

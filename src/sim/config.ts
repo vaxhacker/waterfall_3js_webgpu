@@ -381,13 +381,6 @@ function savedTransit(sim: Simulation) {
     ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2)] } : {}),
   }
 }
-/** Each wake holds the time it began, and keeps its age when the clock is capped. */
-function savedWakes(sim: Simulation) {
-  const wakes = sim.wakeSnapshot()
-  const late = sim.time - capped(sim.time)
-  if (!wakes || !late) return wakes
-  return { ...wakes, rings: wakes.rings.map((x, i) => i % 4 === 2 ? within(x - late, 1e6) : x) }
-}
 function saveValue(this: object, key: string, value: unknown) {
   if (clocks.has(key) && typeof value === 'number') return capped(value)
   if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
@@ -438,7 +431,7 @@ export function sceneJSON(
       sphereImpacts: sim.spheres.snapshot(),
       dripPhase: sim.spheres.dripPhase || undefined,
       drumFires: sim.drumFires.snapshot(),
-      wakes: savedWakes(sim),
+      wakes: sim.wakes.snapshot(settings, sim.time),
       bodies: sim.bodies.map(savedBody),
       hearth: {
         state: h.state,
@@ -556,12 +549,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const quench = readQuench(physics.quench)
   const spheres=readOrbImpacts(physics.sphereImpacts)
   const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
-  const wakes = physics.wakes == null ? null : record(physics.wakes)
-  const cursor = wakes ? number(wakes.cursor, 0, 7) : 0
-  if (!Number.isInteger(cursor) || (wakes && (!Array.isArray(wakes.rings) || wakes.rings.length !== 32)))
-    throw Error('Invalid wake history')
-  const rings =
-    wakes && (wakes.rings as unknown[]).map((x, i) => (i % 4 === 3 ? number(x, 0, 100) : number(x)))
+  const wakes = sim.wakes.read(physics.wakes)
   // Validate the entire snapshot before mutating the live simulation.
   // Restore the initial orbit distance before the current zoom. A macro
   // lens uses their ratio to reproduce the same physical working distance.
@@ -588,7 +576,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
   sim.restoreBodies(bodies)
-  if (rings) sim.restoreWakes(cursor, rings)
+  sim.wakes.restore(wakes)
   Object.assign(sim.hearth, hearth)
   sim.hearth.tip.copy(tip)
   sim.hearth.velocity.copy(velocity)
