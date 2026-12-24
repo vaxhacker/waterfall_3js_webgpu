@@ -68,6 +68,8 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   const crusted = growthUniforms({ ...s, lichenKind: 'Map' }, 0)
   assert.equal(crusted[stain], 0)
   assert.equal(crusted[cover], plain[cover])
+  const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
+  assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
   assert.equal(mossUniforms({ ...s, lichenKind: 'Map' }, 0, 1).length, 24)
 })
 
