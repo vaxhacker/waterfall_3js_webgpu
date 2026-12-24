@@ -1358,8 +1358,8 @@ test('the title belongs to the start of a tour, and goes from one tour to the ne
 
 test('a built-in tour with another title keeps the follow action chosen for it', (t) => {
   const [first] = m.tours
-  const { kept } = shelf(t, m.withIntro(first, undefined))
-  const { shell } = watching(m.withIntro(first, { ...first.intro, text: 'Another' }))
+  const { kept } = shelf(t, first)
+  const { shell } = watching(m.withIntro(first, { ...m.plainLook, text: 'Another' }))
   shell.followTour({ ...shell.tour.tour, loop: false })
   assert.deepEqual([shell.tour.tour.loop, shell.tour.tour.intro.text], [false, 'Another'])
   assert.equal(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name].loop, false)
@@ -1368,7 +1368,7 @@ test('a built-in tour with another title keeps the follow action chosen for it',
 })
 
 test('a built-in tour saved with another title has a row of its own in Tours', (t) => {
-  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const [first] = library, own = m.withIntro(first, { ...m.plainLook, text: 'Mine' })
   const { kept } = shelf(t, own)
   const [saved] = m.tourShelf(kept.get('cascade.tours.v1')).tours
   assert.equal(findTour(own).intro.text, 'Mine')
@@ -1376,16 +1376,16 @@ test('a built-in tour saved with another title has a row of its own in Tours', (
   // With a follow action or title that nobody saved, it is still found.
   assert.equal(findTour({ ...own, loop: false }, [saved]).name, first.name)
   const list = new TourLibrary(), picked = []
-  list.dispatchEvent = ({ type, detail }) => picked.push([type, detail.intro.text])
+  list.dispatchEvent = ({ type, detail }) => picked.push([type, detail.intro?.text])
   list.activeTour = saved
   list.willUpdate(new Map([['activeTour', undefined]]))
   assert.ok(list.saved.includes(list.source), 'the row of the saved one is marked')
   list.select({ detail: first })
-  assert.deepEqual([list.source, picked], [first, [['cue-tour', first.intro.text]]], 'and the other one can be picked')
+  assert.deepEqual([list.source, picked], [first, [['cue-tour', undefined]]], 'and the other one can be picked')
 })
 
 test('another title is work of your own until it is saved, and another follow action is not', (t) => {
-  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const [first] = library, own = m.withIntro(first, { ...m.plainLook, text: 'Mine' })
   const { save } = shelf(t)
   const { shell } = watching()
   const worked = (tour) => {
@@ -1398,7 +1398,8 @@ test('another title is work of your own until it is saved, and another follow ac
 })
 
 test('choosing the title or follow action that is there already is no step', () => {
-  const [first] = library, editor = new TourEditor()
+  const first = m.withIntro(library[0], { ...m.plainLook, text: 'First' }), editor = new TourEditor()
+  editor.source = first
   editor.willUpdate(new Map())
   editor.replace(m.withIntro(first, undefined), true)
   editor.follow({ loop: !first.loop })
