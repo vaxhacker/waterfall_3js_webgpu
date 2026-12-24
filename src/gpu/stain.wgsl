@@ -139,6 +139,18 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
 }
 
+// The curtain with White water off. Its light is worked out without the depth of
+// the water, so the stain goes over it: cream foam with streaks of clear water.
+fn stainPlain(color:vec3f,x:f32,release:f32,t:f32,thick:f32)->vec3f{
+  let clear=mix(1.-smoothstep(.02,.3,t),1.,stainTongue(x,release,t,0.));
+  let hue=mix(stainFroth(22.),stainClear(.35+.6*min(.6,thick)),clear);
+  return mix(color,paleLight(color)*hue/(1.+.6*g.stain.w),g.stainForm.z);
+}
+// The front of a surge over a stained sheet. It is the same water with more air,
+// so its torn edge runs through the color of the sheet instead of ending in white.
+fn stainFront(pale:vec3f,sheet:vec3f,cover:f32)->vec3f{
+  return mix(pale,mix(sheet,pale*stainFoam(.3),smoothstep(.15,.95,cover)),g.stainForm.z);
+}
 // What stains such a river also makes its foam last. It leaves the foot of the
 // falls in rafts that drift off over the dark water, wear away and part.
 // at: metres in the plane of the pool. off: metres past the landing. foam: what

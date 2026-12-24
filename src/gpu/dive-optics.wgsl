@@ -98,7 +98,11 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   if(stained()){
     // Light also crosses the water on its way down to the eye.
     trans*=stainClear(path);
-    scatter=mix(scatter,.8*stainDeep()*stainClear(.5*max(0.,level-g.eye.y)),g.stainForm.z);
+    // Water throws far more light forward than back, so brown water glows red
+    // towards the surface where water seen from above is black.
+    let over=.5*max(0.,level-g.eye.y);
+    let glow=.8*stainDeep()*stainClear(over)+.2*stainClear(over+.3)*(.25+sat(direction.y+.3));
+    scatter=mix(scatter,glow,g.stainForm.z);
   }
   let light=(.54+.46*floor)*(.53+.64*sat(direction.y+.42))*(.38+g.droplet.w);
   var shafts=vec3f(0.);

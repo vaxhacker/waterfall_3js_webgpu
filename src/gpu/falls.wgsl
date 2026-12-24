@@ -1042,6 +1042,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         let sheet=cataract(r,v,color,warpUV,footprint,visibility,s,clump,air,entrained,
                            section,faceNormal,speed,thickness,discharge,select(g.tint.rgb,pigment,dosed()));
         color=sheet.color;
+        if(stained()&&airy<1.){color=mix(stainPlain(color,r.source.y,t+r.ledge.x-g.cascadePhase.y,t,thickness),color,airy);}
         // The spray of a landing takes the light of the water it comes from.
         var burstLight=milk;
         if(airy>0.){burstLight=mix(milk,.83*whiteFoam,airy);}
@@ -1097,7 +1098,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
             let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
             var cover=surge.cover*edge;
             if(surgeKinds){cover*=parted;}
-            let pale=mix(.9*milk,1.05*whiteFoam,airy);
+            var pale=mix(.9*milk,1.05*whiteFoam,airy);
+            if(stained()){pale=stainFront(pale,color,cover);}
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
             if(surgeKinds){alpha*=surge.body;}
