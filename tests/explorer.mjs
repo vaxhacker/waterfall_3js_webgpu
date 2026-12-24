@@ -506,7 +506,27 @@ async function foldersAlone(page) {
   assert.equal(await f.evaluate((el) => el.reveal('vibrance')), true)
   // This scene has no use for sugar. It is still there for someone who asks.
   assert.equal(await f.evaluate((el) => el.reveal('sugar')), true)
-  await f.getByText('This scene does not use it right now.').waitFor()
+  const apart = f.getByText('This scene does not use it right now.')
+  await apart.waitFor()
+  // It stays there while it is moved, and until the folder shows it again.
+  const sugar = f.getByRole('slider', { name: 'Sugar concentration', exact: true })
+  await sugar.press('ArrowRight')
+  await page.waitForTimeout(100)
+  assert.equal(await apart.count(), 1)
+  await f.evaluate((el) => el.dispatchEvent(new CustomEvent('tune', { detail: { liquid: 'Kool-Aid' } })))
+  await apart.waitFor({ state: 'detached' })
+  assert.equal(await sugar.count(), 1)
+  await sugar.and(f.locator(':focus')).waitFor()
+  // The falls use turbulence with any river, so nothing says otherwise.
+  await f.evaluate((el) => {
+    el.folder = new model.SettingTree(model.folderPieces).nodes(model.defaults).find(({ id }) => id === 'Fluid').children.find(({ label }) => label === 'Upstream river')
+    return el.updateComplete
+  })
+  assert.equal(await f.evaluate((el) => el.reveal('turbulence')), true)
+  assert.equal(await apart.count(), 0)
+  await f.locator('.stray').getByText('Hydrodynamics').first().waitFor()
+  await f.evaluate((el) => el.dispatchEvent(new CustomEvent('tune', { detail: { riverEnabled: true, riverLinked: true } })))
+  await f.locator('.stray').waitFor({ state: 'detached' })
 }
 
 /** Every folder on its own, compared with the same place in Explorer, wide and
