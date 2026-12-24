@@ -35,6 +35,12 @@ export abstract class AnchoredPanel extends LitElement {
     return signal
   }
 
+  /** For a button that only opens the panel, and closes it again. */
+  toggle(anchor: HTMLElement) {
+    if (this.opened) this.close()
+    else this.open(anchor)
+  }
+
   readonly close = () => {
     if (!this.listeners) return
     this.listeners.abort()

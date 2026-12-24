@@ -43,6 +43,7 @@ const symbols = {
   copy: 'M8 8h12v13H8zM16 5V3H4v13h1',
   copyImage: 'M7 3h14v14H7zM17 20H3V7M7 14l5-5 4 4 2-2 3 3M16.7 6.5a.7.7 0 1 0 1.4 0 .7.7 0 1 0-1.4 0',
   repeat: 'M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v2M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-2',
+  end: 'M3 12h12M10 6l6 6-6 6M20 5v14',
   camera: 'M3 7h4l2-3h6l2 3h4q1 0 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2ZM8 13a4 4 0 1 0 8 0 4 4 0 1 0-8 0',
   expand: 'M3 9V4h6M15 4h6v5M21 15v5h-6M9 20H3v-5',
   collapse: 'M3 9h6V4M15 4v5h6M21 15h-6v5M9 20v-5H3',

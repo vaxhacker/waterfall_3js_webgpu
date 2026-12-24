@@ -1,7 +1,7 @@
 import { sceneFlashes } from './flashes'
-import { surpriseTour } from './next-tour'
+import { randomTour } from './next-tour'
 import { presets, presetView } from './settings'
-import { cue, type Tour } from './tours'
+import { cue, withEnding, type Tour } from './tours'
 
 export const randomKinds = ['Scenes', 'Tours', 'Both'] as const
 export type RandomKind = (typeof randomKinds)[number]
@@ -66,8 +66,9 @@ export class RandomPicks {
     const scene = randomPreset(this.scenes, this.random), { name } = presets[scene]!
     return { scene, tour: { name, loop: false, cues: [cue(name)] } }
   }
+  /** What comes after it is random too. */
   tour(): RandomStop {
-    return { tour: surpriseTour(this.tours, this.random) }
+    return { tour: withEnding(randomTour(this.tours, this.random), 'Random') }
   }
   /** What the Random button opens now, from the scene on screen. */
   take(current: number) {
@@ -88,7 +89,12 @@ export class RandomMode {
   /** The first tour comes after one scene. */
   private scenes = between - 1
 
-  constructor(private readonly picks: RandomPicks, private choices: RandomChoices) {
+  /** After a tour that someone chose, or from the scene on screen. */
+  constructor(private readonly picks: RandomPicks, private choices: RandomChoices, after?: Tour) {
+    if (after) {
+      picks.saw({ tour: after })
+      this.scenes = 0
+    }
     this.next = this.pick()
   }
   get remaining() {

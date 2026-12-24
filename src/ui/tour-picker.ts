@@ -2,7 +2,7 @@ import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { tourFlashes } from '../sim/flashes'
-import { sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
+import { sceneIndex, tourEnding, tours, tourDuration, type Tour } from '../sim/tours'
 import { indexNextShot, searchTours } from '../sim/tour-search'
 import { inSpareMoments } from './spare-moments'
 import { emit } from './fields'
@@ -80,7 +80,7 @@ export class TourPreview extends LitElement {
         )}
       </div>
       <footer>
-        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${this.tour.loop ? ' · Loops' : ''}</span>
+        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${{ Stop: '', Loop: ' · Loops', Random: ' · Then random' }[tourEnding(this.tour)]}</span>
         <span class="timing" aria-hidden="true">
           ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
         </span>

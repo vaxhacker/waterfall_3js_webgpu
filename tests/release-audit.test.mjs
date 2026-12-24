@@ -137,7 +137,7 @@ const { CascadeLab, landscapes, TourEditor, SceneStudio, SceneSharing, GlassMoni
 
 function controller() {
   const shell = new CascadeLab()
-  shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+  shell.renderRoot = { querySelector: () => ({ focus() {}, checkVisibility: () => true }), querySelectorAll: () => [] }
   shell.style = { setProperty() {}, getPropertyValue() {} }
   const lab = shell.lab
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
@@ -1104,7 +1104,7 @@ test('only the last tour chosen waits, and none after a cancel, Stop or Play', (
   assert.deepEqual(made.now, ['Short', 0, 'Other'])
   shell.cancelNext()
   assert.equal(run(7), '0 1 0 1', 'Loop goes on')
-  shell.loopTour()
+  shell.endTour({ detail: 'Stop' })
   shell.playNext(long)
   shell.jumpToCue(1)
   let dropped = 0
@@ -1136,30 +1136,153 @@ test('a tour chosen late is built while the scene on screen runs on', async (t) 
   assert.ok(shell.tour.elapsedHold < 0.02, 'all of its first scene is left')
 })
 
-test('surprises go on until one is cancelled or a tour is chosen', () => {
-  const made = watching(short)
-  const { shell, run } = made
-  shell.surprise()
-  const names = ['Short']
-  for (let i = 0; i < 4; i++) {
-    shell.presenting = i % 2 === 1
-    const { name } = shell.tour.follow.tour
-    assert.ok(shell.tour.follow.surprise && !names.includes(name))
-    names.push(name)
-    shell.jumpToCue(shell.tour.tour.cues.length - 1)
-    shell.stepCue(1)
-    assert.notEqual(run(0.1), 'cut')
-    assert.equal(shell.tour.tour.name, name)
-    assert.equal(shell.message, name, 'named when it starts')
+// Random mode that stays with a scene for 15 s.
+const randomly = (kind, tour) => {
+  const made = watching(tour)
+  made.shell.randomChoices = { kind, hold: 15 }
+  return made
+}
+
+test('a tour that ends in Random goes on with scenes and tours', () => {
+  const made = randomly('Both', m.withEnding(short, 'Random'))
+  const { shell, lab, run } = made
+  assert.equal(run(0.1), '0')
+  assert.ok(shell.random, 'what comes next has its name from the start')
+  const kinds = []
+  for (let i = 0; i < 9; i++) {
+    const { next } = shell.random
+    shell.presenting = i === 0
+    if (shell.tour) {
+      assert.equal(shell.tour.follow.tour, next.tour)
+      assert.equal(m.tourEnding(shell.tour.tour), 'Random')
+      shell.jumpToCue(shell.tour.tour.cues.length - 1)
+      shell.stepCue(1)
+    } else assert.equal(run(14.8).split(' ').length, 1, 'it stays')
+    assert.notEqual(run(12), 'cut')
+    kinds.push(next.scene === undefined ? 'tour' : 'scene')
+    assert.equal(shell.presenting, false)
+    if (next.scene === undefined) assert.deepEqual([shell.tour.tour.name, shell.message], [next.tour.name, next.tour.name])
+    else assert.deepEqual([shell.tour, lab.index], [null, next.scene])
+    assert.notEqual(shell.random.next, next)
+    // The clock of the scene ran for a while already.
+    if (!shell.tour) shell.random.stay(-shell.random.held)
   }
-  shell.playNext(long)
-  assert.equal(shell.tour.follow.surprise, false)
-  shell.surprise()
-  shell.cancelNext()
-  assert.equal(shell.tour.follow, undefined)
+  assert.equal(kinds.join(' '), 'scene scene scene tour scene scene scene tour scene')
 })
 
-test('a surprise is any built-in tour that never flashes, apart from the ones left out', (t) => {
+test('the choice for the end of a tour starts and ends random mode', () => {
+  const { shell, run } = randomly('Tours', short)
+  const end = (detail) => { shell.endTour({ detail }); run(0.05) }
+  shell.playNext(long)
+  end('Loop')
+  assert.equal(shell.tour.follow.tour, long, 'a tour that waits comes on however this one ends')
+  end('Random')
+  const { next } = shell.random
+  assert.equal(shell.tour.follow.tour, next.tour)
+  // A chosen tour takes its place. Without it the choice counts again.
+  shell.playNext(long)
+  run(0.05)
+  assert.deepEqual([shell.random, shell.tour.follow.tour], [undefined, long])
+  shell.cancelNext()
+  run(0.05)
+  assert.ok(shell.random && shell.tour.follow)
+  shell.cancelNext()
+  run(0.05)
+  assert.deepEqual([shell.random, shell.tour.follow, m.tourEnding(shell.tour.tour)], [undefined, undefined, 'Stop'])
+  for (const ending of ['Stop', 'Loop']) {
+    end('Random')
+    end(ending)
+    assert.deepEqual([shell.random, shell.tour.follow, m.tourEnding(shell.tour.tour)], [undefined, undefined, ending])
+  }
+  // A tour that was only picked waits for Play.
+  shell.stopTour()
+  shell.cueTour({ detail: m.withEnding(long, 'Random') })
+  run(4)
+  assert.equal(shell.random, undefined)
+  shell.startFromLibrary({ detail: m.withEnding(long, 'Random') })
+  run(0.05)
+  assert.ok(shell.random)
+})
+
+test('the Random button opens another scene each time, and Undo brings back the one before it', () => {
+  const { shell, lab, run } = watching()
+  shell.edits.look()
+  shell.setEdited({ ...lab.settings, flow: 6.789 })
+  shell.edits.look()
+  const seen = [20]
+  for (let i = 0; i < 25; i++) {
+    shell.randomScene()
+    assert.notEqual(run(3.2), 'cut')
+    shell.edits.look()
+    assert.ok(!seen.slice(-m.memory).includes(lab.index))
+    seen.push(lab.index)
+  }
+  assert.equal(shell.random, undefined)
+  for (let i = 0; i < 25; i++) shell.edits.undo()
+  assert.deepEqual([lab.index, lab.settings.flow], [20, 6.789])
+  // Pressed again on the way, it still ends in one place.
+  shell.randomScene()
+  run(1)
+  shell.randomScene()
+  assert.notEqual(run(5), 'cut')
+  assert.equal(shell.destination, null)
+})
+
+test('random mode waits while paused, keeps the volume and ends when someone chooses', () => {
+  const made = randomly('Scenes')
+  const { shell, lab, run } = made
+  lab.audio.enabled = true
+  lab.settings = { ...lab.settings, audioLevel: 31 }
+  shell.startRandom()
+  const first = shell.destination
+  assert.equal(run(4).split(' ').at(-1), String(first))
+  const { remaining, next } = shell.random
+  lab.sim.paused = true
+  run(100)
+  assert.deepEqual([shell.random.remaining, lab.index], [remaining, first])
+  lab.sim.paused = false
+  // An edit stays until the next scene.
+  shell.setEdited({ ...lab.settings, flow: 6.789 })
+  assert.equal(run(remaining - 0.2), String(first))
+  assert.equal(lab.settings.flow, 6.789)
+  assert.equal(run(4), `${first} ${next.scene}`)
+  assert.deepEqual([lab.settings.flow, lab.settings.audioLevel], [m.preset(next.scene).flow, 31])
+  // The button goes on at once.
+  const after = shell.random.next
+  shell.randomScene()
+  assert.equal(run(4), `${next.scene} ${after.scene}`)
+  assert.ok(shell.random)
+  for (const choose of [
+    () => shell.stepScene(1), () => shell.load(3), () => shell.playTour(short), () => shell.cancelNext(),
+    () => shell.openMix(5), () => shell.arrive({ index: 3, settings: m.preset(3), loaded: m.preset(3), shared: false, edited: false }),
+  ]) {
+    shell.startRandom()
+    run(4)
+    assert.ok(shell.random)
+    choose()
+    assert.equal(shell.random, undefined, String(choose))
+    if (lab.crossfader) shell.finishMix('keep')
+    shell.resetTrack()
+  }
+})
+
+test('a night of random scenes adds one step to the history', () => {
+  const { shell, run } = randomly('Scenes')
+  shell.edits.look()
+  shell.startRandom()
+  for (let i = 0; i < 6; i++) {
+    run(18)
+    shell.edits.look()
+  }
+  shell.cancelNext()
+  run(4)
+  shell.edits.look()
+  assert.equal(shell.edits.history.size, 1)
+  shell.edits.undo()
+  assert.equal(shell.lab.index, 20)
+})
+
+test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.
   const [stop] = short.cues
@@ -1172,7 +1295,7 @@ test('a surprise is any built-in tour that never flashes, apart from the ones le
   t.after(() => m.tours.splice(-flashing.length))
   const found = new Set()
   for (let i = 0; i < m.tours.length; i++) {
-    const { name } = m.surpriseTour(['Moonfall', 'One Heat'], () => i / m.tours.length)
+    const { name } = m.randomTour(['Moonfall', 'One Heat'], () => i / m.tours.length)
     found.add(name)
   }
   const calm = m.tours.filter((tour) => !m.tourFlashes(tour)).map(({ name }) => name)
@@ -1194,7 +1317,6 @@ test('achievements count a chosen tour that comes in, and the end of the one bef
   assert.deepEqual(earned(false, chosen), ['Long', 'tour-end'])
   assert.deepEqual(earned(true, chosen), ['Long'])
   assert.deepEqual(earned(false, (shell) => { chosen(shell); shell.stepCue(1) }), ['Long'], 'Next is not the end')
-  assert.deepEqual(earned(true, (shell) => shell.surprise()), [])
 })
 
 // The text kept over an update, and the way back from something opened.
@@ -1223,9 +1345,9 @@ const returns = {
 }
 
 for (const [way, restored] of Object.entries(returns)) {
-  test(`${way} keeps what waits and the last surprises`, () => {
+  test(`${way} keeps what waits`, () => {
     const chosen = restored(watching(short, long))
-    assert.ok(m.sameTour(chosen.shell.tour.follow.tour, long) && !chosen.shell.tour.follow.surprise)
+    assert.ok(m.sameTour(chosen.shell.tour.follow.tour, long))
     chosen.shell.jumpToCue(1)
     assert.equal(chosen.run(2.1), '1 4')
     // An update keeps up to five million characters. Written out in full, one
@@ -1234,10 +1356,6 @@ for (const [way, restored] of Object.entries(returns)) {
     const { length } = made.shell.session()
     made.shell.playNext(longest)
     assert.ok(made.shell.session().length - length < 1e4 && JSON.stringify(longest).length > 3e6)
-    made.shell.picks.tours = m.tours.map(({ name }) => name).filter((name) => name !== 'Moonfall')
-    made.shell.surprise()
-    const { follow } = restored(made).shell.tour
-    assert.deepEqual([follow.surprise, follow.tour.name], [true, 'Moonfall'], 'the only one left')
   })
 
   test(`${way} goes on with the tour that another one flowed into`, () => {
@@ -1381,12 +1499,12 @@ test('someone else’s scene keeps its volume limit until a tour of one’s own 
   assert.deepEqual(await picked.heard(), free)
 })
 
-test('a tour that waited or a surprise lifts the limit of a shared tour, paused or not', async () => {
-  for (const surprise of [false, true]) for (const paused of [false, true]) for (const next of [false, true]) {
+test('a tour that waited lifts the limit of a shared tour, paused or not', async () => {
+  for (const paused of [false, true]) for (const next of [false, true]) {
     const made = listening({ scene: false })
     const { shell, lab } = made
     shell.sharingHost.openTour(loud('Theirs', 0))
-    shell.playNext(loud('Next', 5), surprise)
+    shell.playNext(loud('Next', 5))
     assert.deepEqual(await made.heard(), limited)
     lab.sim.paused = paused
     if (next || paused) {
@@ -1395,7 +1513,7 @@ test('a tour that waited or a surprise lifts the limit of a shared tour, paused 
     }
     if (!paused) made.arrive({ name: 'Next' })
     assert.equal(shell.tour.tour.name, 'Next')
-    assert.deepEqual(await made.heard(), free, JSON.stringify({ surprise, paused, next }))
+    assert.deepEqual(await made.heard(), free, JSON.stringify({ paused, next }))
   }
 })
 
@@ -1406,7 +1524,7 @@ test('a shared tour is limited however it is started again, and from the first m
     ({ shell }) => shell.playTour(structuredClone(shell.tour.tour), true),
     ({ shell }) => { const { tour } = shell.tour; shell.stopTour(); shell.playTour(tour, true) },
     ({ shell, gallery }) => { const { tour } = shell.tour; gallery(); shell.playTour(tour) },
-    ({ shell }) => { shell.tour.setLoop(false); shell.playTour(shell.tour.tour) },
+    ({ shell }) => { shell.tour.setEnding('Stop'); shell.playTour(shell.tour.tour) },
   ]) {
     const made = listening({ scene: false })
     made.shell.sharingHost.openTour(theirs)
