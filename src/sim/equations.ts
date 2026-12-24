@@ -28,8 +28,7 @@ import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
 import { lipDraft, stationVelocity } from './channel'
-import { tallTime } from './cascade'
-import { airTime, jetReach, jetSection } from './nappe'
+import { airTime, jetReach, jetSection, tallTime } from './nappe'
 import {
   riverVelocity,
   riverFlow,
