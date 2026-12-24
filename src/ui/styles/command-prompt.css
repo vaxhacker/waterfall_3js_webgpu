@@ -1,0 +1,27 @@
+/* The owner sets the font and the --command colours. */
+:host { display: block; }
+label { display: flex; gap: 1ch; }
+b { flex: none; color: var(--command-accent, currentcolor); }
+.field { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  caret-color: var(--command-accent, currentcolor);
+  caret-shape: block;
+  outline: 0;
+}
+.ghost {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  white-space: pre;
+  color: var(--command-soft, currentcolor);
+  pointer-events: none;
+}
+.ghost i { visibility: hidden; font-style: normal; }

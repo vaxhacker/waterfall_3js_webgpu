@@ -1,3 +1,4 @@
+import { logger } from '../sim/event-log'
 import { emit } from './events'
 import { brand, exportName } from '../brand'
 import dialogStyles from './styles/dialog.css'
@@ -7,6 +8,8 @@ import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
 import { action } from './shared'
 import { type MediaExport, MediaFile } from './media-export'
+
+const log = logger('Capture')
 
 const formats = [
   { name: 'WebM · VP9', type: 'video/webm;codecs=vp9', extension: 'webm' },
@@ -143,7 +146,8 @@ export class ClipRecorder extends LitElement {
       recorder.ondataavailable = (e) => {
         if (e.data.size) chunks.push(e.data)
       }
-      recorder.onerror = () => {
+      recorder.onerror = (event) => {
+        log.error('The video could not be recorded', (event as Event & { error?: unknown }).error)
         this.message = 'Encoding failed. Try WebM at a lower resolution or frame rate.'
         this.discard = true
         this.stop()
@@ -158,8 +162,13 @@ export class ClipRecorder extends LitElement {
             const seconds = (performance.now() - start) / 1000
             this.clip = new MediaFile(file, exportName(format.extension), seconds)
             emit(this, 'clip-ready', seconds)
-            this.message = `Clip ready · ${(file.size / 1e6).toFixed(2)} MB`
-          } else this.message = 'No frames were encoded. Try WebM or a smaller canvas.'
+            const size = `${(file.size / 1e6).toFixed(2)} MB`
+            this.message = `Clip ready · ${size}`
+            log.info('Video recorded', `${seconds.toFixed(1)} s, ${size}, ${file.type}`)
+          } else {
+            this.message = 'No frames were encoded. Try WebM or a smaller canvas.'
+            log.error('The video has no pictures in it', format.type)
+          }
         }
         if (!this.discard || this.message) this.dialog.showModal()
       }
@@ -179,7 +188,8 @@ export class ClipRecorder extends LitElement {
         this.elapsed = Math.floor((performance.now() - start) / 1000)
       }, 250)
       this.deadline = window.setTimeout(() => this.stop(), this.duration * 1000)
-    } catch {
+    } catch (error) {
+      log.error('The video could not be recorded', error)
       if (stream) this.releaseStream(stream)
       this.message = 'This encoder could not start. Try a different format or smaller resolution.'
     }

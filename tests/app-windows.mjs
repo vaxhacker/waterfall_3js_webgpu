@@ -3,7 +3,10 @@ import { strict as assert } from 'node:assert'
 
 export const apps = {
   achievements: 'achievements-browser',
+  history: 'history-browser',
   ditto: 'ditto-editor',
+  lisp: 'lisp-listener',
+  events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
   orbita:'clock-studio',
@@ -31,6 +34,7 @@ export const apps = {
   suno: 'suno-studio',
   moonbeamz: 'moonbeamz-studio',
   growroom: 'growroom-studio',
+  opium: 'opium-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',
   birds: 'aviary-studio',

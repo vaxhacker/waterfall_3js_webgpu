@@ -22,9 +22,9 @@ export const valueText = (key: Field, value: unknown) =>
   displayValue(key, typeof value === 'number' ? value.toFixed(digits(key)) : value)
 
 /** What changed between two versions of a scene, in words and in the order
- * of the settings tree. */
-export function describeChanges(from: Settings, to: Settings): ReadonlyMap<Field, SettingChange> {
-  return new Map(byPlace(sceneChanges(from, to)).map((key) => [key, {
+ * of the settings tree. `touched` can say which settings may differ. */
+export function describeChanges(from: Settings, to: Settings, touched?: readonly string[]): ReadonlyMap<Field, SettingChange> {
+  return new Map(byPlace(sceneChanges(from, to, touched)).map((key) => [key, {
     was: words(key, from[key], to[key]), now: words(key, to[key], from[key]), rewired: rewired(from, to, key),
   }]))
 }

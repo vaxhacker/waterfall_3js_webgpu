@@ -121,6 +121,27 @@ test('a paused outlet switch refreshes rush shadows and the mirror follows the s
   }
 })
 
+test('a paused change to the falls redraws the shadows of the plants it moves', () => {
+  const state = setup({ ...m.preset(0), quality: 'High', shadows: true })
+  const { s, output, rig, sim, device, renderer } = state
+  const draw = (change) => {
+    device.log.draws.length = 0
+    renderer.render(output, rig, sim, { ...s, ...change }, 0)
+    return device.log.draws.some(([vs]) => vs === 'scanSun')
+  }
+  try {
+    for (const change of [{ flow: s.flow + 5 }, { freeze: 60 }, { fallSpread: s.fallSpread + 0.4 }, { impactWidth: 1.6 }]) {
+      draw({})
+      assert.ok(!draw({}))
+      assert.ok(draw(change), Object.keys(change)[0])
+      draw({ foliage: false })
+      assert.ok(!draw({ ...change, foliage: false }))
+    }
+  } finally {
+    close(state)
+  }
+})
+
 test('a moving sun, a scene cut and disabled shadows retire the fixed depth image', () => {
   const state = setup({ quality: 'High', shadows: true, sway: 1, foliage: true, hemp: 100 })
   const { s, output, rig, sim, device, renderer } = state

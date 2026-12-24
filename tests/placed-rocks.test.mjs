@@ -285,7 +285,7 @@ test('a flood wets the boulders with the banks, and compiles both ahead of the f
   try {
     draw(flooded)
     assert.equal(renderer.growing, true, 'a paused scene draws again once the rock is wet')
-    await renderer.wetting
+    await renderer.looks.pending
     assert.equal(renderer.growing, false)
     draw(flooded)
     assert.deepEqual(stones(early), [{ flooding: 1 }])

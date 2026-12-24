@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const recipe = {
   ...m.withLiquid('Water'), liquidB:'Honey', liquidMix:25, mixBias:1,
@@ -45,8 +44,7 @@ test('Liquid Love keeps the A/B uniforms and uploads both doses to the camera an
 })
 
 if (process.env.CASCADE_DAWN) test('Dawn evaluates four local materials, light transmission and volume shares on the rendered noise field', async () => {
-  const { create,globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-  const gpu = create([])
+  const { gpu, globals } = nativeGpu()
   const adapter = await gpu.requestAdapter()
   const device = await adapter.requestDevice()
   const fixture = setup()

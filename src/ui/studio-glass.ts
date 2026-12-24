@@ -91,15 +91,7 @@ class StudioGlass extends LitElement {
       this.style.clipPath = shape
     }
     this.monitor ??= new GlassMonitor(this.renderRoot.querySelector('canvas')!, ok => this.toggleAttribute('active', ok))
-    // Preserve the original sample grid, even on a fractional CSS edge.
-    const x = width / vw, y = height / vh
-    const refresh = this.monitor.resize(width, height, {
-      left: Math.min(...bounds.map(b => b.left)) * x,
-      top: Math.min(...bounds.map(b => b.top)) * y,
-      right: Math.max(...bounds.map(b => b.right)) * x,
-      bottom: Math.max(...bounds.map(b => b.bottom)) * y,
-    })
-    if (!refresh) return bounds
+    if (!this.monitor.resize(width, height)) return bounds
     // Re-register to request a single fresh frame even while paused.
     this.unsubscribe?.()
     this.unsubscribe = this.watch(this.monitor)

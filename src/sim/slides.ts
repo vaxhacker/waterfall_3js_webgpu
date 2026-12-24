@@ -1,3 +1,4 @@
+import { appearanceKeys } from './appearance'
 import { works } from './headworks-design'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
@@ -42,6 +43,8 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 // A wet field belongs to its deck. Morphing the seed would erase its
 // history on every frame. A direct seed edit or explicit route still works.
 const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
+const windows = new Set<string>(appearanceKeys)
+const pictureKeys = keys.filter(key => !windows.has(key))
 const water = new Set<Parameter>([
   'fallDelay',
   'fallSmoothing',
@@ -138,7 +141,11 @@ export function morph(from: Settings, to: Settings, t: number, stagger: boolean,
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
   const s = morphSurface(surface)
-  interpolate(from, to, t, stagger, lag, s, keys)
+  interpolate(from, to, t, stagger, lag, s, pictureKeys)
+  // Every open window is drawn again for each new colour, which holds up the
+  // waterfall. The windows change their look once, all together, halfway.
+  const side = t < 0.5 ? from : to
+  Object.assign(s, Object.fromEntries(appearanceKeys.map(key => [key, side[key]])))
   return carryFeedback(surface, s)
 }
 

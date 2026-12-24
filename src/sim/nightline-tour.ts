@@ -719,7 +719,8 @@ export const cues: ReelCue[] = [
     matchZoom: 60,
     matchBlend: 40,
   },
-  // Down at the water with the door standing open.
+  // Down at the water with the door standing open. The red of the sign
+  // fills the frame on the way in.
   {
     scene: sodium,
     patch: {
@@ -740,9 +741,9 @@ export const cues: ReelCue[] = [
     hold: 6 * bar,
     out: bar,
     in: bar,
-    fadeLight: 70,
-    fadeHue: 190,
-    fadeTint: 12,
+    fadeLight: 40,
+    fadeHue: 354,
+    fadeTint: 100,
     fadeInEase: 1.6,
   },
   // First drop. Then the room swings round while the ball stays put.
@@ -910,7 +911,8 @@ export const cues: ReelCue[] = [
     out: 0,
   },
   // Somebody finds the light switch and the music stops. One last kick
-  // goes round the echo while the tubes hum.
+  // goes round the echo while the tubes hum. The curtain hangs where the
+  // canal falls, so the way out leads back into the rain.
   {
     scene: basement,
     patch: {
@@ -961,6 +963,14 @@ export const cues: ReelCue[] = [
       chainLanes: {},
     },
     shot: { ...move, push: -9, yaw: -4 },
-    ...dissolve(6 * bar, 2 * bar),
+    mode: 'Match',
+    hold: 6 * bar,
+    out: bar,
+    in: bar,
+    matchFrom: 1,
+    matchTo: 1,
+    matchY: 33,
+    matchZoom: 60,
+    matchBlend: 40,
   },
 ]

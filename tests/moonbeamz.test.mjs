@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const near = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} is not ${b}`)
 const program = name => m.orreryPrograms.find(p => p.name === name).patch
@@ -197,12 +196,10 @@ test('presets, links and modulation change only the light of the moon', () => {
 })
 
 if (process.env.CASCADE_DAWN) test('Dawn draws each trim, and none of them when the moon gives no light', async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   const kept = Object.fromEntries(Object.keys(globals).map(key => [key, globalThis[key]]))
   Object.assign(globalThis, globals)
   const width = 384, height = 216
-  // Keep the instance. Dawn ends the process when it is collected early.
-  const gpu = create([])
   const device = await (await gpu.requestAdapter()).requestDevice()
   const errors = []
   device.addEventListener('uncapturederror', e => errors.push(e.error.message))

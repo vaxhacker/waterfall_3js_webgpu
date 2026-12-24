@@ -2,7 +2,7 @@ import { poolHall } from '../gpu/liminal'
 import { galleryData } from '../sim/ballast'
 import { hallTerrain } from '../sim/liminal'
 import { OpticalClock } from '../sim/optics'
-import type { Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import { roomVertex, roomFragment, screenVertex, screenFragment } from './hall-shaders'
 
 type Context = WebGL2RenderingContext
@@ -26,15 +26,15 @@ function program(gl: Context, vertex: string, fragment: string) {
     gl.deleteShader(shader)
   }
   gl.linkProgram(id)
-  if (!gl.getProgramParameter(id, gl.LINK_STATUS)) {
-    const log = gl
-      .getAttachedShaders(id)
-      ?.map((s) => gl.getShaderInfoLog(s))
-      .join('\n')
-    gl.deleteProgram(id)
-    throw Error(log || 'Could not build the gallery preview')
-  }
   return id
+}
+function check(gl: Context, id: WebGLProgram) {
+  if (gl.getProgramParameter(id, gl.LINK_STATUS)) return
+  const log = gl
+    .getAttachedShaders(id)
+    ?.map((s) => gl.getShaderInfoLog(s))
+    .join('\n')
+  throw Error(log || 'Could not build the gallery preview')
 }
 
 function locations(gl: Context, id: WebGLProgram) {
@@ -57,6 +57,8 @@ export class HallView {
   private readonly clock = new OpticalClock()
   private readonly roomSlot: ReturnType<typeof locations>
   private readonly screenSlot: ReturnType<typeof locations>
+  private readonly progress: KHR_parallel_shader_compile | null
+  private linked = false
   private fence: WebGLSync | null = null
   private geometry?: Settings
   private count = 0
@@ -65,6 +67,10 @@ export class HallView {
   private vertices = new Float32Array(60000)
 
   constructor(private readonly gl: Context) {
+    // Match the unlit screen while the driver is still busy.
+    gl.clearColor(0.031, 0.075, 0.071, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    this.progress = gl.getExtension('KHR_parallel_shader_compile')
     this.room = program(gl, roomVertex, roomFragment)
     this.screen = program(gl, screenVertex, screenFragment)
     this.roomSlot = locations(gl, this.room)
@@ -83,6 +89,18 @@ export class HallView {
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.color, 0)
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth)
+  }
+
+  // Any other question about a program waits until the driver has built it.
+  // The page and the falls would wait too. Without the extension, ask anyway.
+  get ready() {
+    if (this.linked) return true
+    const { gl, room, screen, progress } = this
+    const programs = [room, screen]
+    if (progress && !programs.every((id) => gl.getProgramParameter(id, progress.COMPLETION_STATUS_KHR))) return false
+    for (const id of programs) check(gl, id)
+    this.linked = true
+    return true
   }
 
   // A second renderer must not build a queue of stale frames on a
@@ -125,7 +143,7 @@ export class HallView {
     // Trim the submerged ends of the piers here so fragment shading keeps
     // its early depth rejection through many layers of columns.
     poolHall(
-      s.resortEnabled ? { ...s, resortEnabled: false } : s,
+      s.resortEnabled ? Object.assign(draftFrame(s), { resortEnabled: false }) : s,
       (a, b, c, material, finish) => {
         if (material === 4 || Math.max(a[1], b[1], c[1]) <= 0) return
         for (const p of [a, b, c]) put(p[0] + 0.72, Math.max(0, p[1]), p[2] + 3.26, finish)

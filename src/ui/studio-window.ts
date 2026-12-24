@@ -8,6 +8,7 @@ import { icon } from './icons'
 import { overtaken } from './jump-line'
 import styles from './styles/studio-window.css'
 
+import { SteadyBar } from './steady-bar'
 import { WindowMotion } from './window-motion'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
@@ -23,6 +24,11 @@ export class StudioWindow extends LitElement {
   declare subtitle?: string
   declare folded: boolean
   private readonly motion = new WindowMotion(this)
+
+  constructor() {
+    super()
+    new SteadyBar(this)
+  }
 
   protected override firstUpdated() {
     // Allocate once. Closing an earlier editor must never move the rest,

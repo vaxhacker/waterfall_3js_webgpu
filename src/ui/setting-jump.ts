@@ -9,15 +9,17 @@ import { jumpTo, settingPlace, type SettingPlace } from './setting-place'
 import focus from './styles/focus.css'
 import styles from './styles/setting-jump.css'
 
-const placeIcon = ({ app, window }: SettingPlace) =>
-  app ? appIcon(app, 14) : icon(window === 'mix' ? 'swap' : 'sliders', 14)
+const placeIcon = ({ app, window }: Partial<SettingPlace>) =>
+  !window ? icon('explorer', 14) : app ? appIcon(app, 14) : icon(window === 'mix' ? 'swap' : 'sliders', 14)
 
 /** Opens a setting where it lives, with a ring around its control. As a
  * button it names the window, `compact` is an icon for a row, and `trail` is
- * the whole path as a link. The path of a folder leads to that folder.
+ * the whole path as a link. The path of a folder leads to that folder. With
+ * `explorer` it opens the setting in its Explorer folder instead.
  *
  * @fires open-apps, open-color, open-input, open-macros, open-mix, open-mixer
  *   or open-simulation the field
+ * @fires open-explorer the field, with `explorer`
  * @fires open-section the field, from the path of a folder
  */
 export class SettingJump extends LitElement {
@@ -29,6 +31,7 @@ export class SettingJump extends LitElement {
     look: { reflect: true },
     preview: { type: Boolean },
     unreached: { type: Boolean },
+    explorer: { type: Boolean },
   }
   static override styles = [focus, styles]
   declare field: Field | undefined
@@ -43,17 +46,20 @@ export class SettingJump extends LitElement {
   declare preview: boolean
   /** Leave it out of the Tab order, for a row that has a key for it. */
   declare unreached: boolean
+  declare explorer: boolean
 
   constructor() {
     super()
     this.look = 'button'
-    this.preview = this.unreached = false
+    this.preview = this.unreached = this.explorer = false
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector('button')?.focus(options)
   }
   private readonly go = () => {
-    if (this.field) jumpTo(this, this.field)
+    if (!this.field) return
+    if (this.explorer) emit(this, 'open-explorer', this.field)
+    else jumpTo(this, this.field)
   }
   private trail(field: Field, label: string) {
     const { preview } = this
@@ -70,10 +76,10 @@ export class SettingJump extends LitElement {
     if (!field) return
     const label = this.label || settingLabel(field)
     if (look === 'trail') return this.trail(field, label)
-    const place = settingPlace(field, this.scene)
+    const place: Pick<SettingPlace, 'name'> & Partial<SettingPlace> = this.explorer ? { name: 'Explorer' } : settingPlace(field, this.scene)
     const tip = `Open ${place.name} and highlight this control.`
     return html`<button type="button" aria-label=${`Open ${label} in ${place.name}`} data-tip=${tip} aria-description=${tip}
-      tabindex=${this.unreached ? -1 : 0} @click=${this.go}>${look === 'compact' ? icon('open', 14)
+      tabindex=${this.unreached ? -1 : 0} @click=${this.go}>${look === 'compact' ? icon(this.explorer ? 'explorer' : 'open', 14)
         : html`${placeIcon(place)}<span>Open in ${place.name}</span>${icon('open', 14)}`}</button>`
   }
 }

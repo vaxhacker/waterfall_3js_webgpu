@@ -204,6 +204,13 @@ preset-picker {
   background: linear-gradient(#bd5537, #87331f);
 }
 .modes button:hover, .pick:hover { filter: brightness(1.28); }
+/* A layer for each group that moves with a slider, a scene or the picture in
+   the finder. In one layer a new number draws everything beside it again. A
+   transform would move the groups to whole pixels. */
+lens-optics, .finder, .screen, .barrel, .banks section {
+  position: relative;
+  will-change: left;
+}
 .rings, .banks {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

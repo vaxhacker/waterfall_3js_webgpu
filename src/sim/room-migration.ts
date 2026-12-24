@@ -68,6 +68,19 @@ function macros(value: unknown) {
   })
 }
 
+const tables = ['routes', 'routeRanges', 'routeAmounts', 'chainLanes'] as const
+const historical = (key: unknown) => typeof key === 'string' && (destinations.has(key) || obsolete.has(key))
+
+/** Whether settings hold any name that migrateRoom would replace. Most don't,
+ * and can be read as they are instead of copying thousands of fields. */
+export function needsRoomMigration(source: Saved) {
+  const { macroMap } = source
+  return [...destinations.keys(), ...obsolete].some(key => Object.hasOwn(source, key)) ||
+    tables.some(key => record(source[key]) && Object.keys(source[key]).some(historical)) ||
+    (Array.isArray(macroMap) && macroMap.some((row: unknown) => record(row) && Array.isArray(row.targets) &&
+      row.targets.some((item: unknown) => record(item) && historical(item.key))))
+}
+
 // Merge only known historical names. A saved parallel tape mix takes
 // precedence where the old file deliberately used B for another effect.
 // No return feeds itself. The new audio graph never reads a legacy field.
@@ -95,7 +108,7 @@ export function migrateRoom(source: Saved) {
     values.audioReturnReverbBypass = full && !existing ? 0 : (source.audioReturnReverbBypass ?? 0)
     if (!existing) values.audioTapeBHeadBypass = 1
   }
-  for (const key of ['routes', 'routeRanges', 'routeAmounts', 'chainLanes'])
+  for (const key of tables)
     if (Object.hasOwn(values, key)) values[key] = routes(values[key], key === 'routeRanges')
   if (Object.hasOwn(values, 'macroMap')) values.macroMap = macros(values.macroMap)
   return values

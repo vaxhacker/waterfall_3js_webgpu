@@ -1,3 +1,4 @@
+import './parallel.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -83,6 +84,7 @@ const {
   makeTarget,
   readMacros,
   applyPatch,
+  patchView,
   editMapping,
   editRack,
   rackOrder,
@@ -786,18 +788,29 @@ test('plant bases are embedded in the raster of the actual scanned rock ledges',
   assert.ok(hemp.length >= 4)
   for (const root of hemp) close(vertices[root.start + 4], terrain.at(root.x, root.z) - 0.074)
 })
-test('articulated macaw mesh has a complete, finite triangle list with two wings and six material IDs', () => {
-  const data = macaw()
-  assert.equal(data.length % 24, 0)
-  assert.ok(data.every(Number.isFinite))
-  const materials = new Set(),
-    wings = new Set()
-  for (let i = 0; i < data.length; i += 8) {
-    materials.add(data[i + 6])
-    if (data[i + 7]) wings.add(Math.sign(data[i + 2]))
-  }
-  assert.equal(materials.size, 6)
-  assert.equal(wings.size, 2)
+test('every macaw level is a clean indexed mesh with two wings, and a coarse bird keeps its size', () => {
+  const meshes = [0, 1, 2].map((level) => macaw(level))
+  const sizes = meshes.map(({ vertices, indices }) => {
+    assert.ok(vertices.every(Number.isFinite))
+    assert.equal(new Set(indices).size, vertices.length / 8)
+    assert.ok(indices.every((i) => i < vertices.length / 8))
+    const at = (i) => new Vector3().fromArray(vertices, 8 * i)
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = at(indices[i])
+      assert.ok(at(indices[i + 1]).sub(a).cross(at(indices[i + 2]).sub(a)).length() > 1e-11)
+    }
+    const sides = new Set(), body = []
+    for (let i = 0; i < vertices.length; i += 8) {
+      close(new Vector3().fromArray(vertices, i + 3).length(), 1)
+      sides.add(Math.sign(vertices[i + 7]))
+      if (!vertices[i + 7]) body.push(vertices[i])
+    }
+    assert.equal(sides.size, 3)
+    return Math.max(...body) - Math.min(...body)
+  })
+  for (const size of sizes) assert.ok(Math.abs(size - sizes[2]) < 0.01)
+  const counts = meshes.map(({ indices }) => indices.length / 3)
+  assert.ok(counts[0] < counts[1] && counts[1] < counts[2], counts.join())
 })
 test('skip produces a narrow wake and fine spray, with serializable sub-millimetre drops', () => {
   const sim = new Simulation(),
@@ -1075,12 +1088,6 @@ test('spotlight axes, phase illumination, focal length and focus pull', () => {
   close(focusDistance({ ...s, focus: 3, focusPull: 2, pullRate: 1 }, 0.25), 5)
 })
 
-test('each macaw detail tier adds geometry and all three are finite', () => {
-  const meshes = [0, 1, 2].map((level) => macaw(level))
-  assert.ok(meshes[0].length < meshes[1].length && meshes[1].length < meshes[2].length)
-  for (const mesh of meshes) assert.ok(mesh.length % 24 === 0 && mesh.every(Number.isFinite))
-})
-
 test('adaptive resolution reacts to sustained frame times within a bounded range', () => {
   const governor = new ResolutionGovernor()
   assert.equal(governor.sample(12), 1)
@@ -1202,7 +1209,9 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   const pass = {
     setPipeline: (id) => bound.push(id),
     setVertexBuffer: () => {},
+    setIndexBuffer: () => {},
     draw: (n, count) => draws.push([n, count]),
+    drawIndexed: (n, count) => draws.push([n, count]),
   }
   const registry = new PropPass(
     (item) => item.id,
@@ -1213,15 +1222,15 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   )
   const scene = { ...s, birds: 2, bats: 3, fungi: 2, tendrils: 1, palms: 1, spores: 5 }
   for (const level of [0, 0, 1]) registry.draw(pass, scene, level)
-  assert.equal(uploads, 2)
-  assert.deepEqual(bound.slice(0, 4), ['macaw', 'bat', 'grove', 'spore'])
+  assert.equal(uploads, 4)
+  assert.deepEqual(bound.slice(0, 5), ['macaw', 'bat', 'palms', 'grove', 'spore'])
   assert.deepEqual(
-    draws.slice(0, 4).map((d) => d[1]),
-    [2, 3, 17, 30],
+    draws.slice(0, 5).map((d) => d[1]),
+    [2, 3, 1, 3, 30],
   )
   assert.ok(draws.every(([vertices]) => vertices % 3 === 0))
   registry.destroy()
-  assert.equal(released, 2)
+  assert.equal(released, 4)
 })
 test('texture changes keep all roots, terrain samples and instance batches in the same world', () => {
   const base = preset(130)
@@ -1246,8 +1255,8 @@ test('every palette is complete and scene transitions take the short hue path', 
     assert.equal(settings.theme, theme)
     validateSettings(settings)
   }
-  const mid = morph({ ...s, accentHue: 355 }, { ...s, accentHue: 5 }, 0.5, false)
-  close(mid.accentHue, 0)
+  const mid = morph({ ...s, skipHue: 355 }, { ...s, skipHue: 5 }, 0.5, false)
+  close(mid.skipHue, 0)
 })
 test('all pour recipes follow gravity and pulse timing across pause and release', () => {
   assert.equal(Object.keys(pourRecipes).length, nozzles.length)
@@ -1577,21 +1586,24 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
   for (const [k, v] of Object.entries(defaults))
     if (typeof v !== 'object' && v !== undefined) assert.equal(searchSettings(k).includes(k), !legacyColorKey(k), 'Search visibility ' + k)
   for (const [name, target] of catalogue()) {
-    let state = defaults
+    // A stop takes about a hundred edits, and applyPatch copies the whole scene
+    // for each. Make the same edits on one private copy.
+    const state = { ...defaults }
+    const edit = patch => Object.assign(state, patchView(state, patch))
     // Set fader positions with the slots empty before assigning children.
     // Otherwise an automatic macro could move a newly entered control.
     if (target.macroMap.length) {
       const slots = target.macroMap.map(({ label }) => ({ label, targets: [] }))
-      state = applyPatch(state, { macroMap: readMacros(slots) })
+      edit({ macroMap: readMacros(slots) })
     }
     // Build each customized rack with the mixer's own add and remove edits, then
     // return any control that adding a device switched on to the scene's value.
     for (const [id, order] of Object.entries(target.effectChains)) {
       const edits = [...rackOrder(state, id).map((remove) => ({ remove })), ...order.map((add) => ({ add }))]
-      for (const edit of edits) {
-        const { effectChains, ...switched } = editRack(state, id, edit)
-        state = { ...state, effectChains }
-        for (const key of Object.keys(switched)) state = applyPatch(state, { [key]: target[key] })
+      for (const step of edits) {
+        const { effectChains, ...switched } = editRack(state, id, step)
+        state.effectChains = effectChains
+        for (const key of Object.keys(switched)) edit({ [key]: target[key] })
       }
     }
     for (const key of sceneRecipe(target)) {
@@ -1601,7 +1613,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, message)
       else if (typeof value === 'string') assert.ok(menuChoices[key][1].includes(value), message)
       else assert.ok(typeof value === 'boolean' && switches[key], message)
-      state = applyPatch(state, { [key]: value })
+      edit({ [key]: value })
     }
     if (target.macroMap.length) {
       const slots = target.macroMap.map(({ label, section, targets }, i) => ({
@@ -1615,7 +1627,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
           return { ...makeTarget(state, macroKeys[i], key), low, high, curve }
         }),
       }))
-      state = applyPatch(state, { macroMap: readMacros(slots) })
+      edit({ macroMap: readMacros(slots) })
     }
     const routes = {}
     for (const [key, mask] of Object.entries(target.routes)) {
@@ -1629,7 +1641,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
         const pct = Math.round((amount ?? 1) * 100)
         assert.ok(Math.abs(pct) <= 100)
         const lane = bit === 16 ? target.chainLanes[key] : undefined
-        state = { ...state, ...editMapping(state, { key, bit, amount: pct / 100, range, lane }) }
+        Object.assign(state, editMapping(state, { key, bit, amount: pct / 100, range, lane }))
       }
     }
     const result = { ...state, routes }

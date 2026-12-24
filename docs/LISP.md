@@ -1,0 +1,64 @@
+# WaterfallLISP
+
+Open **Apps → WaterfallLISP** and type. Every setting is a function with the setting’s name.
+
+```lisp
+(flow)                 ; read it
+(flow 18)              ; change it
+(flow 18 :over 4)      ; get there in 4 seconds
+(sky "Sunset")         ; choices go in quotes
+(fire t)               ; switches take t or nil
+```
+
+For a single command you can leave out the parentheses: `flow 18` does the same as `(flow 18)`. Parentheses you forget to close at the end close themselves.
+
+| To | Type |
+| --- | --- |
+| Find a setting | `(find "fog")` |
+| Find a scene | `(scenes "rain")` |
+| Load a scene | `(scene "lamp street")`. If more than one name fits, it lists them |
+| See the basics | `(help)` |
+| Close the window | `(bye)` |
+
+**Tab** finishes a name. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. Click a line of an answer to put it at the prompt.
+
+## Write your own
+
+```lisp
+(defun storm () (rain 90) (wind 3) (mist 120))
+(defun rush (n) (flow (min 24 (* n (flow)))))
+```
+
+Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one.
+
+A line happens all at once. If any part of it fails, no setting, scene or function changes.
+
+## Lists
+
+```lisp
+(car '(a b c))                         ; a
+(cdr '(a b c))                         ; (b c)
+(cons 1 '(2 3))                        ; (1 2 3)
+(cons 1 2)                             ; (1 . 2)
+(mapcar #'1+ '(1 2 3))                 ; (2 3 4)
+(scene (car (scenes "rain")))          ; load the first scene found
+(dolist (p '((flow . 12) (mist . 40))) ; change settings from a list
+  (funcall (car p) (cdr p)))
+```
+
+| For | There is |
+| --- | --- |
+| Lists | `car cdr cons list first rest last nth length append reverse member assoc`, and `cadr`, `cddr`, `caddr` and the others with two or three letters |
+| Functions | `defun lambda funcall apply mapcar reduce remove-if remove-if-not` |
+| Choosing | `if cond when unless and or` |
+| Names and repeats | `let let* setq progn dotimes dolist quote function` |
+| Numbers | `+ - * / 1+ 1- min max abs mod floor round random` |
+| Comparing | `< > <= >= = eq equal not null atom listp consp numberp stringp` |
+
+A line stops by itself after 100,000 steps. For a surprise:
+
+```lisp
+(let ((found (scenes "rain"))) (scene (nth (random (length found)) found)))
+```
+
+A setting such as `rockHeight` in a scene’s JSON is `rock-height` here, and both work.

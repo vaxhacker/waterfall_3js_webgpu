@@ -216,3 +216,31 @@ test('names are spelled with their accents', () => {
   // Better the system's letters than a name with a mark missing.
   assert.equal(write('Tiếng'), undefined)
 })
+
+for (const mode of ['Soft morph', 'Cascade morph']) test(`${mode} changes the look of the windows once, halfway`, () => {
+  // A desktop theme on one side, so that every part of the look has to agree.
+  const from = { ...preset(0), theme: 'Lagoon', ...m.palette('Lagoon'), roundness: 20, flow: 2 }
+  const to = { ...preset(0), theme: 'Windows 95', ...m.palette('Windows 95'), roundness: 0, flow: 8 }
+  const dressed = settings => {
+    const worn = new Map()
+    m.updateWindowStyle({
+      getPropertyValue: key => worn.get(key) ?? '',
+      setProperty: (key, value) => worn.set(key, value),
+      removeProperty: key => worn.delete(key),
+    }, settings)
+    return JSON.stringify([...worn])
+  }
+  const track = new m.SlideTrack(), looks = [], flows = new Set()
+  for (let i = 0; i < 80; i++) {
+    const frame = track.advance(0.05, 0, from, { mode, hold: 0, out: 2, in: 2 }, 1, to)
+    looks.push(dressed(frame.settings))
+    flows.add(frame.settings.flow)
+    if (frame.complete) break
+  }
+  const changes = looks.flatMap((look, i) => i && look !== looks[i - 1] ? [i / looks.length] : [])
+  assert.equal(changes.length, 1)
+  assert.ok(Math.abs(changes[0] - 0.5) < 0.03, `changed at ${changes[0]}`)
+  assert.equal(looks[0], dressed(from))
+  assert.equal(looks.at(-1), dressed(to))
+  assert.ok(flows.size > 40, 'the waterfall still blends')
+})

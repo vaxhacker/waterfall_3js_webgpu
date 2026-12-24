@@ -15,13 +15,15 @@ const seconds = (sim, s, time) => {
   while (sim.time < end) sim.tick(s)
 }
 
-test('mist runs only for flowing photographic water that asks for it', () => {
+test('mist runs only for flowing photographic water that asks for it', async () => {
   const ctx = setup({ quality: 'High' })
   const { s, sim, renderer, maps, output } = ctx
   try {
     sim.tick(s)
     assert.deepEqual(draw(ctx, s), [], 'nothing runs at the default settings')
     assert.deepEqual(draw(ctx, { ...s, realHeight: 60, realGlow: 1 }), [], 'height and glow need no pass')
+    assert.deepEqual(draw(ctx, { ...s, ...misty }), [], 'nothing runs while its passes compile')
+    await renderer.looks.pending
     const steps = draw(ctx, { ...s, ...misty })
     for (const step of ['mistPlace', 'mistSettle', 'mistFit', 'mistMarch', 'mistLayerFS', 'mistSprayFS'])
       assert.ok(steps.includes(step), step)

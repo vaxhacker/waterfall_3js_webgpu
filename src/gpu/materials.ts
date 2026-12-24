@@ -227,8 +227,8 @@ export class MaterialStream {
       } finally {
         image.close()
       }
-    } catch {
-      console.warn('Keeping procedural stars. Panorama unavailable.')
+    } catch (error) {
+      console.warn('Keeping procedural stars. Panorama unavailable.', error)
     } finally {
       this.loadingGalaxy = false
     }

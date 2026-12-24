@@ -843,9 +843,9 @@ test('music buttons switch detector and destinations together without rewriting 
 })
 
 test('music responses reach every scene, survive save and keep low-level noise out', () => {
-  for (const recipe of musicResponses) {
-    for (let index = 0; index < presets.length; index++) {
-      const s = preset(index)
+  for (let index = 0; index < presets.length; index++) {
+    const s = preset(index)
+    for (const recipe of musicResponses) {
       const row = new MusicAudition().apply(s, recipe)
       const next = { ...s, ...row }
       const idle = modulate(next, 0.4, 0),
@@ -853,6 +853,8 @@ test('music responses reach every scene, survive save and keep low-level noise o
       const moves = Object.keys(recipe.suggestions).filter((k) => Math.abs(idle[k] - active[k]) > 0.001)
       assert.ok(moves.length >= 1, recipe.name + ' → ' + presets[index].name)
     }
+  }
+  for (const recipe of musicResponses) {
     const patch = new MusicAudition().apply(defaults, recipe)
     const s = { ...defaults, ...patch, ball: 'Stick' }
     assert.deepEqual(validateSettings(s), s)
