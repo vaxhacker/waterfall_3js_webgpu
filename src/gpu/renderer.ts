@@ -1,8 +1,7 @@
-import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
 import { SpherePass } from './suspended'
-import { activeFilter, activeProfile, glassUniforms } from '../sim/lens'
+import { activeFilter, activeProfile } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
 import type { DisplayPass } from './reconstruction'
@@ -48,7 +47,6 @@ import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'th
 import type { CameraRig } from '../sim/camera'
 import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
 import {
-  authoredSettings,
   draftFrame,
   detail,
   type Settings,
@@ -62,7 +60,7 @@ import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
-import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
+import { FireMap, lavaBurning, lavaFireDraws, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
@@ -74,25 +72,20 @@ import { WaveGrid } from './solver'
 import { DyeAtlas } from './dye-atlas'
 import { bareBranches, BranchDraw } from './branch-draw'
 import { shareOf } from '../sim/liquid-mix'
-import { phaseUniforms } from './liquid-phases'
 import { landingShape, localSheet, sheetGrid, traceCurtain, primaryOnly } from '../sim/whitewater'
 import { skyService } from '../sim/foundry'
-import { resortUniforms } from '../sim/resort'
-import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
-import { palaceUniforms } from '../sim/palace'
+import { floodActive, floodLevel } from '../sim/flood-memory'
 import { machinePresent } from '../sim/machines'
 import { drawingLooks } from '../sim/drawing'
 import { syrupShare } from '../sim/syrup'
 import { lipDraft } from '../sim/channel'
 import { sheetWind } from '../sim/decompression'
-import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
-import { plainSurges } from '../sim/surge-kinds'
+import { fallsLook, type FallsLook } from '../sim/real-falls'
 import { MistVolume, mistActive } from './mist'
 import { patternSide } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { forgeUniforms } from '../sim/forge'
 import { lunarGain } from '../sim/illumination'
-import { moonlightUniforms } from '../sim/moonlight'
 
 // A grid has (n + 1)^2 vertices. The 256-cell wave grid already
 // exceeds 16 bits even though the regular 152-cell Ultra sheet fits.
@@ -1543,65 +1536,19 @@ export class Renderer {
       effect,
       reveal: layer?.source === false ? layer : undefined,
     })
-    {
-      // What globals-writers.ts does not write yet.
-      const values = [
-        ...palaceUniforms(s, sim.time + exposureStep, this.terrain),
-        ...resortUniforms(s),
-        floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
-        +floodActive(s),
-        ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0,
-        ...sim.floodMemory.bands,
-        +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
-        camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
-        s.laminar / 100, s.laminarReach / 100, s.laminarRipple / 100, s.jetSpray / 100,
-        s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100,
-        Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
-        Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
-        s.relicBlue, s.relicAmber, s.relicPatina / 100, s.relicGilding / 100,
-        s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
-        ...altarUniforms(s),
-        ...glassUniforms(s, camera.camera, camera.inspectingMask),
-        s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
-        ...lavaFireUniforms(s),
-        ...moonlightUniforms(s, moonGain),
-        scaleX,
-        scaleY,
-        dx,
-        dy,
-        1 / stride,
-        film?.plan.samples ?? 1,
-        +leafEdges,
-        batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
-        s.sprayFilter,
-        s.foliageFilter,
-        s.glintFilter,
-        s.contactFilter,
-      ]
-      const u = this.frameData
-      const phases = phaseUniforms(s)
-      const real = realFallsUniforms(s)
-      // Without the new mist the earlier banks keep their full strength.
-      if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
-      else real.fill(0, 2, 4)
-      real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.palace)
-      u.set(phases, at.ingredientC)
-      u.set(real, at.realLand)
-      device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
-      if (mirrorPass) {
-        // writeBuffer snapshots its input before we prepare the second camera.
-        if (batch && film) {
-          u.set(film.reference.vp.elements, at.vp)
-          u.set(film.reference.inverse.elements, at.inv)
-          // This reference view has one sample per texel and no film shift.
-          u.set([1, 1, 0, 0, 1, 1, +leafEdges, 0], at.photoUV)
-        }
-        u[at.detail + 1] = subdivisions[1]!
-        u[at.detail + 2] = 1 // a mirrored camera
-        device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, globalsLength)
+    const u = this.frameData
+    device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
+    if (mirrorPass) {
+      // writeBuffer snapshots its input before we prepare the second camera.
+      if (batch && film) {
+        u.set(film.reference.vp.elements, at.vp)
+        u.set(film.reference.inverse.elements, at.inv)
+        // This reference view has one sample per texel and no film shift.
+        u.set([1, 1, 0, 0, 1, 1, +leafEdges, 0], at.photoUV)
       }
+      u[at.detail + 1] = subdivisions[1]!
+      u[at.detail + 2] = 1 // a mirrored camera
+      device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, globalsLength)
     }
     const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
     const { solidCount, bodyCount, burningDrums } = instances

@@ -39,7 +39,7 @@ export type Slots<Block extends BlockName> = {
   readonly [Field in keyof Globals[Block]]: SlotFor<Globals[Block][Field]>
 } & { readonly all: Pick<Slot, 'copy'> }
 
-/** One function for each block of the table. */
+/** One function for each block of the table. Leaving one out does not compile. */
 export type Writers = {
   readonly [Block in BlockName]: (frame: GlobalsFrame, to: Slots<Block>) => void
 }
@@ -48,7 +48,7 @@ export class PackedGlobals {
   readonly numbers = new Float32Array(globalsRoom)
   private readonly steps: readonly ((frame: GlobalsFrame) => void)[]
 
-  constructor(writers: Partial<Writers>) {
+  constructor(writers: Writers) {
     this.steps = keysOf(globals).map((block) => this.bind(block, writers))
   }
 
@@ -56,10 +56,10 @@ export class PackedGlobals {
     for (const step of this.steps) step(frame)
   }
 
-  private bind<Block extends BlockName>(block: Block, writers: Partial<Writers>) {
+  private bind<Block extends BlockName>(block: Block, writers: Writers) {
     const write = writers[block]
     const to = this.slots(block)
-    return (frame: GlobalsFrame) => write?.(frame, to)
+    return (frame: GlobalsFrame) => write(frame, to)
   }
 
   private slots<Block extends BlockName>(block: Block) {

@@ -4,12 +4,11 @@
  * with `set`, or a list of its own length with `copy`. Many parts of the
  * simulation hand over the numbers of a whole block, which go into `all`.
  *
- * The blocks after the last one here are still written in renderer.ts.
- *
  * This runs for every frame. Make no lists here, and read the settings instead
  * of keeping anything.
  */
 import { airjetUniforms } from '../sim/airjet'
+import { altarUniforms } from '../sim/altar'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { streaksKept } from '../sim/calm-streaks'
 import { lipDraft } from '../sim/channel'
@@ -25,6 +24,7 @@ import { effluentUniforms } from '../sim/effluent'
 import { focalLength, focusDistance, riverSurface, riverVelocity } from '../sim/environment'
 import { evergreenUniforms } from '../sim/evergreen'
 import { fireUniforms } from '../sim/fire'
+import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { foundryUniforms } from '../sim/foundry'
 import { growthUniforms } from '../sim/growth'
 import { backwater } from '../sim/headworks'
@@ -32,13 +32,14 @@ import { PIT } from '../sim/hearth'
 import { idleUniforms } from '../sim/idle'
 import { illuminationUniforms } from '../sim/illumination'
 import { industrialUniforms } from '../sim/industrial'
-import { lensExposure } from '../sim/lens'
+import { glassUniforms, lensExposure } from '../sim/lens'
 import { lifeUniforms } from '../sim/life'
 import { orbitalIrradiance } from '../sim/lighting'
 import { liminalUniforms } from '../sim/liminal'
 import { mixtureUniforms } from '../sim/liquid-mix'
 import { machinesUniforms } from '../sim/machines'
 import { maskUniforms } from '../sim/mask'
+import { moonlightUniforms } from '../sim/moonlight'
 import { moteUniforms } from '../sim/motes'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { neonUniforms } from '../sim/neon'
@@ -47,14 +48,17 @@ import { oilUniforms } from '../sim/oil'
 import { orbitUniforms } from '../sim/orbits'
 import { orreryUniforms } from '../sim/orrery'
 import { inkUniforms } from '../sim/paint-cycle'
+import { palaceUniforms } from '../sim/palace'
 import { planetariumUniforms } from '../sim/planetarium'
 import { printUniforms } from '../sim/print-curve'
 import { printmakingUniforms } from '../sim/printmaking'
+import { resortUniforms } from '../sim/resort'
 import { rippleUniforms } from '../sim/ripples'
 import { sandUniforms } from '../sim/sand'
 import { saverUniforms } from '../sim/saver'
 import { sceneryUniforms } from '../sim/scenery'
 import {
+  authoredSettings,
   beds,
   boltTypes,
   demos,
@@ -75,6 +79,7 @@ import { skyUniforms } from '../sim/sky'
 import type { SlideFrame } from '../sim/slides'
 import { stationUniforms } from '../sim/station'
 import { sunsUniforms } from '../sim/suns'
+import { plainSurges } from '../sim/surge-kinds'
 import { syrupUniforms } from '../sim/syrup'
 import { textureUniforms } from '../sim/textures'
 import { filmCoefficients } from '../sim/thermal'
@@ -93,6 +98,8 @@ import { gradeUniforms } from '../sim/zones'
 import { dyeUniforms } from './dye-atlas'
 import type { Writers } from './globals-packing'
 import { hempUniforms } from './hemp'
+import { lavaFireUniforms } from './lava-fire'
+import { phaseUniforms } from './liquid-phases'
 import { fangUniforms } from './mask-bones'
 
 const rad = Math.PI / 180
@@ -106,7 +113,7 @@ const changes: Partial<Record<SlideFrame['mode'], number>> = {
   Fade: 4,
 }
 
-export const writers: Partial<Writers> = {
+export const writers: Writers = {
   view({ s, sim, camera, dt, light, sun }, to) {
     const { x, y, z } = camera.camera.position
     to.vp.copy(camera.vp.elements)
@@ -431,4 +438,62 @@ export const writers: Partial<Writers> = {
     to.airLens.set(s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine)
   },
   pond: ({ pond }, to) => to.all.copy(pond),
+  palace: ({ s, sim, dt, terrain }, to) => to.all.copy(palaceUniforms(s, sim.time + dt, terrain)),
+  resort: ({ s }, to) => to.all.copy(resortUniforms(s)),
+  flood({ s, sim, dt }, to) {
+    // An LFO moves the water. The shore grew over years of what was set.
+    const [low, crest] = shoreBand(authoredSettings(s))
+    const level = floodLevel(s, sim.time + dt)
+    to.flood.set(level, s.floodStain / 100, s.floodMoss / 100, +floodActive(s))
+    to.shore.set(low, crest, s.floodLife / 100, 0)
+    to.highWater.copy(sim.floodMemory.bands)
+  },
+  dive({ s, camera }, to) {
+    const { active, surface, depth, immersion, wet, age } = camera.dive
+    to.dive.set(+(s.diveEnabled && active), surface, depth, immersion)
+    to.diveGlass.set(wet, age, s.diveBubbles * 0.01, s.diveDry)
+  },
+  jet({ s }, to) {
+    const aim = (s.jetAim * Math.PI) / 180
+    const lift = (s.jetLift * Math.PI) / 180
+    const cone = Math.cos((s.jetCone * Math.PI) / 180)
+    const { laminar, laminarReach, laminarRipple, jetSpray } = s
+    to.clearJet.set(laminar / 100, laminarReach / 100, laminarRipple / 100, jetSpray / 100)
+    to.valve.set(s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100)
+    to.nozzle.set(Math.sqrt(s.jetRelease / 100), s.jetSpeed, aim, lift)
+    to.jetCone.set(cone, s.jetAspect / 100, (s.jetRim / 100) ** 2, 0)
+  },
+  relics({ s, reliefLayers }, to) {
+    const { museumRelief, museumPatina, museumRake } = s
+    to.relic.set(s.relicBlue, s.relicAmber, s.relicPatina / 100, s.relicGilding / 100)
+    to.museum.set(museumRelief / 100, museumPatina / 100, museumRake / 100, reliefLayers)
+  },
+  altar: ({ s }, to) => to.all.copy(altarUniforms(s)),
+  glass: ({ s, camera }, to) => to.all.copy(glassUniforms(s, camera.camera, camera.inspectingMask)),
+  lava({ s }, to) {
+    const scale = 2 ** ((50 - s.magmaPlate) / 32)
+    to.caldera.set(s.magmaFront / 100, s.magmaFracture / 100, scale, s.magmaPulse / 100)
+    to.lavaFire.copy(lavaFireUniforms(s))
+  },
+  moonlight: ({ s, moonGain }, to) => to.all.copy(moonlightUniforms(s, moonGain)),
+  sampling({ s, scaleX, scaleY, dx, dy, stride, samples, leafEdges, mirrorMode }, to) {
+    to.photoUV.set(scaleX, scaleY, dx, dy)
+    to.sampling.set(1 / stride, samples, +leafEdges, mirrorMode)
+    to.stability.set(s.sprayFilter, s.foliageFilter, s.glintFilter, s.contactFilter)
+  },
+  phases: ({ s }, to) => to.all.copy(phaseUniforms(s)),
+  realFalls({ s, sim, dt, misty }, to) {
+    // Without the new mist the earlier banks keep their full strength.
+    const [veil, plume] = misty ? [s.realVeil, s.realPlume] : [0, 0]
+    const [near = 0, far = 0] = misty ? sim.transit.mistUniforms() : []
+    to.realLand.set(s.realFootLine, s.realHeight, veil, plume)
+    to.realMist.set(s.realPuffs, s.realGlow, near, far)
+    to.fallPace.copy(sim.transit.paceUniforms(s, sim.time, fallTime(s), dt))
+    to.realBody.set(s.realLight, s.realAir, s.realShade, s.realCoarsen)
+    to.realClump.set(s.realGaps, s.realClumps, s.realClumpSize, s.realSurges)
+  },
+  surges({ s, sim, transit, surging }, to) {
+    const [seconds, cycles] = [transit[0]!, transit[1]!]
+    to.all.copy(sim.surges.uniforms(surging ? plainSurges(s) : s, cycles, seconds))
+  },
 }
