@@ -164,15 +164,15 @@ test('the glass projects the fan that the trims describe', () => {
 
 test('the example keeps its lip and foot in place at every size, inside its stills', () => {
   const { x, lip, foot, aspect } = m.exampleFalls
-  for (const [w, h, phone] of [[1052, 586, false], [362, 632, true], [320, 420, true], [430, 700, true], [430, 900, true]]) {
+  for (const [w, h, phone] of [[1052, 586, false], [362, 632, true], [320, 420, true], [430, 700, true], [430, 900, true], [640, 340, true]]) {
     const plan = m.glassPlan(w, h, phone), box = h - plan.scene.top, cut = m.exampleCrop(plan, w / box)
     const at = v => plan.scene.top + ((v - cut.y) / cut.height + .5) * box
     near(at(lip), plan.scene.lip, 1e-6)
     near(at(foot), plan.scene.foot, 1e-6)
     near(cut.x, x)
     const stretch = w / box / (cut.width * aspect / cut.height)
-    assert.ok(stretch > .999 && stretch < 1.09, `${w} × ${h} stretches the falls by ${stretch}`)
-    assert.ok(cut.width <= 1.001 && cut.y - cut.height / 2 > -.001 && cut.y + cut.height / 2 < 1.001, `${w} × ${h} reads past the stills`)
+    assert.ok(stretch > .999 && stretch < 1.101, `${w} × ${h} stretches the falls by ${stretch}`)
+    assert.ok(cut.width < 1.2 && cut.y - cut.height / 2 > -.001 && cut.y + cut.height / 2 < 1.001, `${w} × ${h} reads past the stills`)
   }
 })
 
@@ -182,6 +182,10 @@ test('the example shows a trim over every scene, and goes dark without a moon', 
   // The scene has no spray, no rainbow and other water. The example has its own.
   assert.deepEqual(look({ mist: 0, spray: 0, bowGain: 0, liquid: 'Magma' }), look({}))
   assert.equal(look({ moonShafts: 0 }).mist, 0, 'the cloud catches the beams')
+  // Their light is in the color of the moon. Here it would count twice.
+  const dim = look({ moonLight: 1 })
+  assert.ok(dim.light < look({}).light)
+  for (const id of ['mist', 'glint', 'bow']) assert.equal(dim[id], look({})[id], id)
   for (const patch of [{ moon: 0 }, { moonY: -4 }, { moonLight: 0 }]) {
     const { tint, ...rest } = look(patch)
     assert.ok(Object.values(rest).every(v => v === 0), JSON.stringify(patch))

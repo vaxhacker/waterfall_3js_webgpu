@@ -68,24 +68,26 @@ export function lookFor(s: Settings, state: MoonState): Look {
     tint: [body[0] / plain[0], body[1] / plain[1], body[2] / plain[2]],
     light,
     beams,
+    // These three are lit by the color of the moonlight, which has its strength.
     // The cloud catches the beams, so it is dark without them.
-    mist: beams * s.moonBeamMist,
+    mist: light ? s.moonShafts / 100 * s.moonBeamMist : 0,
     corona: light * s.moonCorona,
     ring: light * s.moonRing,
-    glint: light * s.moonGlint,
-    bow: light * s.bowMoon,
+    glint: light ? s.moonGlint : 0,
+    bow: light ? s.bowMoon : 0,
   }
 }
 
 /** Where the example waterfall stands in its stills: the middle of the water,
  * its lip and its foot, each from zero to one, and the shape of a still. */
 export const exampleFalls = { x: .5, lip: .279, foot: .693, aspect: 16 / 9 } as const
-/** The part of a still that puts the lip and the foot where the plan has them.
- * The wide window needs a little more than a still has across, and spreads it. */
+/** The part of a still that puts the lip and the foot where the plan has them. A
+ * window wider than a still spreads it by a tenth at most. Past that the
+ * shader mirrors the rocks at the sides. */
 export function exampleCrop({ scene, height: tall }: GlassPlan, shape: number): SceneCrop {
   const { x, lip, foot, aspect } = exampleFalls, box = tall - scene.top
-  const height = (foot - lip) * box / (scene.foot - scene.lip)
-  return { x, y: lip + height * (.5 - (scene.lip - scene.top) / box), width: Math.min(1, height * shape / aspect), height }
+  const height = (foot - lip) * box / (scene.foot - scene.lip), across = height * shape / aspect
+  return { x, y: lip + height * (.5 - (scene.lip - scene.top) / box), width: Math.max(Math.min(1, across), across / 1.1), height }
 }
 
 type C = CanvasRenderingContext2D

@@ -21,7 +21,7 @@ The glass shows an example waterfall, the same one over every scene. The moon ab
 - **Keys.** Press a grip and the strip below shows its settings. Drag a key, turn the wheel, use the arrow keys or press the digits to type.
 - **Back.** Press the same grip, clear glass, **Back** or Escape.
 - **Map.** Connect LFO **A** to **D** or the sidechain (**SC**) to the setting on the meter. Hold a button for its amount and range. The pin keeps the control in your favorites.
-- **Presets.** The four prints show the example in each setting. **Plain** returns every trim to rest.
+- **Presets.** The four prints show the sky, the beams and the halo of each setting over the example. **Plain** returns every trim to rest.
 - **Orrery.** The readout at the top right is the moon of the scene. Press it for the figures. Each one opens the control that sets it.
 
 The example has spray and a pool of its own, so it shows every trim. An amber line on the glass says when an effect cannot appear in your scene, and why.
@@ -71,6 +71,8 @@ The **Moonbow** recipe in Water light & rainbows still sets the moonbow together
 ## How the light is made
 
 There is no second light engine. `src/sim/moonlight.ts` reads the shared Orrery model and packs three vectors for the shaders. The beams use the same depth march as the sunbeams, the moonlit mist uses the same cloud as the spray rainbow, and the ring uses the same crystal profile as the solar halo.
+
+The example on the glass is made of pictures this simulator drew of its own scene *Quiet Current*, once without a moon and once in moonlight. A small shader lights them with your trims and keeps the water falling.
 
 At their defaults the new dials reproduce the constants that were in the shaders. Six matched 960 × 540 frames, three of them with moon beams on, are byte-identical before and after the change. The glow and the ring fade with the beams as the moon wanes, sets or enters the shadow.
 

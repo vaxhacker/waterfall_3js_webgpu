@@ -34,7 +34,7 @@ const across: Partial<Record<Optic, readonly [MoonbeamKey, number]>> = { light: 
 export class MoonGlass extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, live: { attribute: false }, state: { attribute: false }, view: { attribute: false }, 
+    settings: { attribute: false }, live: { attribute: false }, state: { attribute: false }, view: { attribute: false },
     watchVideo: { attribute: false }, wide: { type: Boolean, reflect: true }, active: {}, param: {}, open: { type: Boolean }, quiet: { type: Boolean }, summary: {},
     plan: { state: true }, near: { state: true }, held: { state: true }, pulled: { state: true },
   }

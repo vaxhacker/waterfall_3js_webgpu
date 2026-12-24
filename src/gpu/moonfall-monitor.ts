@@ -31,6 +31,11 @@ export interface MoonfallShot {
 const fastest = 24
 /** The longest side that is worth drawing: the stills have no more detail. */
 const longest = 1920
+/** Seconds after which every movement in the shader is back where it began.
+ * Windows stay open for days, and a longer clock would lose its fractions. */
+export const moonfallLoop = 12800
+/** Milliseconds before a picture that did not load is asked for again. */
+const patience = 10_000
 
 /** One waterfall by night that is the same over every scene. The moon lights
  * it the way the trims say, and its water keeps falling. Nothing here looks at
@@ -41,6 +46,7 @@ export class MoonfallMonitor {
   private device: GPUDevice | undefined
   private stills: GPUTexture | undefined
   private loading = false
+  private retry = -Infinity
   private stopped = false
   /** Seconds the water has fallen. */
   private time = 0
@@ -57,7 +63,7 @@ export class MoonfallMonitor {
     if (this.device !== device) this.release()
     this.device = device
     if (!this.stills) {
-      void this.load(device)
+      if (performance.now() >= this.retry) void this.load(device)
       return
     }
     const now = performance.now()
@@ -66,7 +72,7 @@ export class MoonfallMonitor {
     const { x, y, width, height, across, down } = this.shot.cut()
     if (!(across > 0 && down > 0)) return
     // A window that was away goes on where it stopped.
-    if (!paused) this.time += Math.min(.1, Math.max(0, (now - this.last) / 1000))
+    if (!paused) this.time = (this.time + Math.min(.1, Math.max(0, (now - this.last) / 1000))) % moonfallLoop
     try {
       const { color, mist, bow, glint } = this.shot.light(), scale = Math.min(1, longest / Math.max(across, down))
       this.params.set([x, y, width, height, ...color, this.time, mist, bow, glint, 0])
@@ -82,7 +88,7 @@ export class MoonfallMonitor {
     if (this.loading) return
     this.loading = true
     try {
-      const answer = await fetch(this.shot.source)
+      const answer = await fetch(this.shot.source, { signal: AbortSignal.timeout(15_000) })
       if (!answer.ok) throw Error(`The stills answered ${answer.status}`)
       const image = await createImageBitmap(await answer.blob(), { premultiplyAlpha: 'none' }), size = [image.width, image.height]
       // The window may have closed, or the graphics card gone, in the meantime.
@@ -96,7 +102,9 @@ export class MoonfallMonitor {
       }
       image.close()
     } catch (error) {
-      if (this.device === device) this.fail(error)
+      // Only a lost download. The sky and the moon stay, and the next try may do.
+      logger('Graphics').warn('The moonlit falls did not load', error)
+      this.retry = performance.now() + patience
     } finally {
       this.loading = false
     }
@@ -115,7 +123,7 @@ export class MoonfallMonitor {
   close() {
     this.display.close()
     this.release()
-    this.last = -Infinity
+    this.last = this.retry = -Infinity
     this.deferred = false
   }
 }

@@ -3,6 +3,7 @@ import type { MoonfallLight } from '../gpu/moonfall-monitor'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { moonBlocked, warmMoon, type MoonState } from '../sim/moonlight'
 import type { Settings } from '../sim/settings'
+import { emit } from './events'
 import { discSurveyed, paintDisc, surveyDisc } from './lunar-disc'
 import { exampleCrop, glassPlan, lookFor, paintOptics, paintSky, type GlassPlan, type Look } from './moon-optics'
 import './moonfall-glass'
@@ -11,7 +12,9 @@ import styles from './styles/moon-projection.css'
 /** The picture behind the glass: an example waterfall, the same over every
  * scene, under the enlarged moon of the shared Orrery. The trims light it as
  * they light the scene. Without a moon in the sky the disc is gray and the
- * falls lie in the dark. It only shows. */
+ * falls lie in the dark. It only shows.
+ *
+ * @fires printable once the falls are there for the prints */
 export class MoonProjection extends LitElement {
   static override styles = styles
   static override properties = {
@@ -27,6 +30,7 @@ export class MoonProjection extends LitElement {
   private readonly drawn: Record<string, string> = {}
   private still?: HTMLCanvasElement
   private taken = -Infinity
+  private takenIn = ''
   private pending = 0
   private painted = -Infinity
   private lit: { key: string, light: MoonfallLight } = { key: '', light: { color: [0, 0, 0], mist: 0, bow: 0, glint: 0 } }
@@ -42,10 +46,14 @@ export class MoonProjection extends LitElement {
   private readonly keep = (event: Event) => {
     event.stopPropagation()
     const now = performance.now(), live = this.renderRoot.querySelector('moonfall-glass')?.shadowRoot?.querySelector('canvas')
-    if (!live || now - this.taken < 2500) return
+    // In a resting scene no later picture follows, so a new light counts at once.
+    if (!live || now - this.taken < 2500 && this.takenIn === this.lit.key) return
     this.taken = now
+    this.takenIn = this.lit.key
+    const first = !this.still
     this.still ??= Object.assign(document.createElement('canvas'), { width: 320, height: 160 })
     this.still.getContext('2d')?.drawImage(live, 0, 0, 320, 160)
+    if (first) emit(this, 'printable', undefined)
   }
   /** Draw this picture with other trims, for a print. */
   readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) => {

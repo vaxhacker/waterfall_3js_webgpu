@@ -9,7 +9,7 @@ struct Look {
 }
 @group(0) @binding(2) var<uniform> look: Look;
 
-// Where things are in a still.
+// Where things are in a still, as in exampleFalls of moon-optics.ts.
 const lip = 0.279;
 const foot = 0.693;
 const middle = 0.5;
@@ -17,14 +17,22 @@ const shape = 1.7778;
 
 fn linear3(c: vec3f) -> vec3f { return pow(max(c, vec3f(0.)), vec3f(2.2)); }
 fn still(at: vec2f, row: f32) -> vec3f {
-  let uv = clamp(at, vec2f(0.001), vec2f(0.999));
+  // A wide window sees a little past the sides, where the rocks are mirrored.
+  let across = 1. - abs(1. - abs(at.x));
+  let uv = clamp(vec2f(across, at.y), vec2f(0.001), vec2f(0.999));
   return textureSampleLevel(picture, linear, vec2f(uv.x, (uv.y + row) / 3.), 0.).rgb;
 }
+// Whole numbers, because cells share their corners: with fractions some cards
+// round the same corner two ways, and the water tears. The pattern repeats
+// after 256 cells, so the clock can start over without a jump.
 fn hash(p: vec2f) -> f32 {
-  let q = fract(p * vec2f(.1031, .1147));
-  let r = q + dot(q, q.yx + 33.33);
-  return fract((r.x + r.y) * r.x * 7.13);
+  let i = vec2u(vec2i(p)) & vec2u(255u);
+  var n = (i.x * 0x9E3779B1u) ^ (i.y * 0x85EBCA77u);
+  n = (n ^ (n >> 15u)) * 0x2C1B3C6Du;
+  n = n ^ (n >> 12u);
+  return f32(n & 0xffffffu) / 16777216.;
 }
+fn square(x: f32) -> f32 { return x * x; }
 fn noise(p: vec2f) -> f32 {
   let i = floor(p);
   let f = fract(p);
@@ -32,7 +40,7 @@ fn noise(p: vec2f) -> f32 {
   return mix(mix(hash(i), hash(i + vec2f(1., 0.)), u.x), mix(hash(i + vec2f(0., 1.)), hash(i + 1.), u.x), u.y);
 }
 fn cloud(p: vec2f) -> f32 {
-  return .53 * noise(p) + .27 * noise(p * 2.1 + 7.) + .13 * noise(p * 4.3 + 19.) + .07 * noise(p * 8.9 + 41.);
+  return .53 * noise(p) + .27 * noise(p * 2. + 7.3) + .13 * noise(p * 4. + 19.6) + .07 * noise(p * 9. + 41.2);
 }
 // The still in both lights.
 fn lit(at: vec2f) -> vec3f {
@@ -68,7 +76,7 @@ fn lit(at: vec2f) -> vec3f {
 
   // Spray over the foot of the falls, where it catches the moon.
   let drift = cloud(vec2f(spot.x * 5. - t * .04, spot.y * 9. + t * .1));
-  let bank = exp(-pow(abs(spot.x) / .36, 2.) - pow((spot.y + .02) / select(.06, .15, spot.y < -.02), 2.));
+  let bank = exp(-square(spot.x / .36) - square((spot.y + .02) / select(.06, .15, spot.y < -.02)));
   let spray = bank * smoothstep(.22, .82, drift);
   c += look.moon * spray * look.mist * vec3f(.055, .088, .16);
 
@@ -86,7 +94,7 @@ fn lit(at: vec2f) -> vec3f {
 
   // Glint: broken light on the water under the moon.
   let wave = noise(vec2f(at.x * 95., at.y * 330. - t * 1.7)) * noise(vec2f(at.x * 41. + t * .5, at.y * 190. + t * .9));
-  let road = exp(-pow(spot.x / (.07 + .36 * near), 2.)) * smoothstep(.015, .07, spot.y);
+  let road = exp(-square(spot.x / (.07 + .36 * near))) * smoothstep(.015, .07, spot.y);
   c += look.moon * road * smoothstep(.34, .72, wave) * look.glint * vec3f(.3, .4, .56);
 
   c = c / (1. + .16 * c);
