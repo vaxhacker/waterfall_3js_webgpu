@@ -81,4 +81,5 @@ test('stylesheets use the drawn pointers and give way to the hourglass', () => {
   assert.match(String(base), /button,\s*select\s*{[^}]*cursor:\s*var\(--busy,var\(--cursor-pointer,pointer\)\)/)
   assert.match(String(splitter), /var\(--cursor-ew-resize,ew-resize\)/)
   assert.doesNotMatch(String(base), /cursor:\s*pointer/)
+  assert.match(String(base), /:where\(label,[^{]*{cursor:var\(--busy,var\(--cursor-default,default\)\)}/, 'the browser has its own pointer for labels')
 })

@@ -10,9 +10,9 @@ const plain = '@media (forced-colors:none){:focus-visible{outline:none!important
 // and gives way to the hourglass while a scene gets ready.
 const pointer = (kind) => `cursor:var(--busy,var(--cursor-${kind},${kind}))`
 const pointers = /(?<![\w.#-])cursor:\s*(default|pointer|text|move|grab|grabbing|crosshair|not-allowed|(?:ew|ns|nwse|nesw)-resize)(?=\s*[;}!])/g
-// The browser gives links and text boxes a pointer of their own.
+// The browser gives links, text boxes and labels a pointer of their own.
 const own = `:where(:any-link){${pointer('pointer')}}:where(input,textarea){${pointer('text')}}` +
-  `:where(input:is([type=range],[type=checkbox],[type=radio],[type=color],[type=file])){${pointer('default')}}`
+  `:where(label,button,select,input:is([type=range],[type=checkbox],[type=radio],[type=color],[type=file])){${pointer('default')}}`
 
 // Each local CSS file becomes one reusable Lit stylesheet. Keep the sheets in
 // the bundle so shadow roots work identically in hosted and file:// builds.
