@@ -270,10 +270,15 @@ fn mossLay(p:vec3f,n:vec3f,crack:f32,share:f32,hard:f32,bare:f32,high:f32,soaked
   return Mossy(clip(raised),raised,n,vec4f(lift,clear,crack,share),hard,low,soaked);
 }
 fn mossHide()->Mossy{return Mossy(vec4f(0.,0.,-2.,1.),vec3f(0.),vec3f(0.,1.,0.),vec4f(0.),0.,1.,0.);}
+// Whether moss lies on banks of this kind at all: on stone and masonry, and
+// not on the boat, carvings and moving parts.
+fn mossBears(kind:f32)->bool{
+  let whole=i32(kind+.5);
+  return whole==0||whole==4||(whole==6&&kind>=6.&&(kind<=6.011||kind>=6.106));
+}
 fn mossBank(v:Geometry,lining:bool)->Mossy{
   let kind=i32(v.kind.x+.5);
-  if(kind!=0&&kind!=4&&kind!=6){return mossHide();}
-  if(kind==6&&(g.style.w==12.||(v.kind.x>6.011&&v.kind.x<6.106))){return mossHide();}
+  if(!mossBears(v.kind.x)||(kind==6&&g.style.w==12.)){return mossHide();}
   var speed=0.;
   let p=displace(v,&speed);
   var n=v.n;

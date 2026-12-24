@@ -78,12 +78,28 @@ export class PressDrag {
     this.stop()
     return true
   }
+  /** What was in the hand is gone, so there is nothing to put back. */
+  drop() {
+    const { grab } = this
+    this.grab = undefined
+    if (grab?.moved) grab.gesture.end?.()
+  }
   private stop() {
     const { grab } = this
     this.grab = undefined
     if (!grab?.moved) return
     grab.gesture.undo?.()
     grab.gesture.end?.()
+  }
+}
+
+/** Travel along one axis, right or up, for a control that takes both. The
+ * first movement decides, so a drag near the diagonal never jumps. */
+export function oneWay() {
+  let flat: boolean | undefined
+  return (across: number, down: number) => {
+    if (across || down) flat ??= Math.abs(across) >= Math.abs(down)
+    return flat ? across : -down
   }
 }
 
@@ -103,4 +119,10 @@ export function arrowStep(event: KeyboardEvent): readonly [across: number, up: n
   if (!step) return
   const size = event.shiftKey ? 10 : 1
   return [step[0] * size, step[1] * size]
+}
+/** One step up or down for a notch of the wheel, ten with Shift. Browsers
+ * report a wheel turned with Shift as a sideways one. */
+export function wheelStep(event: WheelEvent) {
+  const turned = event.ctrlKey ? 0 : event.deltaY || (event.shiftKey ? event.deltaX : 0)
+  return turned && (turned < 0 ? 1 : -1) * (event.shiftKey ? 10 : 1)
 }

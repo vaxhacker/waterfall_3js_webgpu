@@ -25,7 +25,8 @@ function indexed(entry: Entry): Indexed {
   if (kept) return kept
   const made = {
     title: fold(entry.title),
-    names: fold(isFall(entry) ? `${entry.names ?? ''} ${entry.river}` : ''),
+    // Links name a topic by its id, such as hydropower, and its title need not.
+    names: fold(isFall(entry) ? `${entry.names ?? ''} ${entry.river}` : entry.id),
     place: fold(isFall(entry) ? `${entry.place} ${regions[entry.region]}` : subjects[entry.subject].title),
     body: fold([entry.summary, ...(isFall(entry) ? [entry.kind, entry.rock ?? ''] : []), ...[...entry.text, ...(entry.technical ?? [])].flatMap(({ title, text }) => [title, ...text.map(plainText)])].join(' ')),
   }

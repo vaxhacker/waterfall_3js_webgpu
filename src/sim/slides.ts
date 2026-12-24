@@ -50,8 +50,11 @@ export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, i
 // ridges and threads in the water, of its bright patches, and of the bubbles in
 // syrup. They are drawn as far down as the water has fallen since the scene
 // began, in units of this scale. Moving it would move all of them past in a rush,
-// faster the longer the scene was open.
-const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble'])
+// faster the longer the scene was open. The sky, the planet, its clouds and its
+// moon have turned by their rates times that same time, and so has the clock of
+// the orrery.
+const travelling = new Set<Parameter>(['fallScale', 'frothSize', 'syrupBubble', 'skyDrift', 'orbitSpeed', 'moonSpeed', 'rotation',
+  'cloudSpeed', 'orreryRate', 'orrerySpin'])
 const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
 const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)

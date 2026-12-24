@@ -15,6 +15,7 @@ export type AppNeed =
   | 'readTransit'
   | 'readTerrain'
   | 'rig'
+  | 'scene'
   | 'sceneName'
   | 'watchVideo'
 

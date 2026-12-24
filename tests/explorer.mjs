@@ -27,11 +27,12 @@ const bundle = async () => (await build({
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
       import {applyPatch} from './src/sim/recipe'
+      import {unlinkRiver} from './src/sim/river-link'
       import {macros} from './src/sim/macros'
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
+      window.model={SettingTree,folderPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,unlinkRiver,editMapping,defaults,preset,presets}
       Object.assign(window,{ringJump,spotlight});Object.assign(model,{settingPlace,settingEntry})
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
@@ -506,7 +507,50 @@ async function foldersAlone(page) {
   assert.equal(await f.evaluate((el) => el.reveal('vibrance')), true)
   // This scene has no use for sugar. It is still there for someone who asks.
   assert.equal(await f.evaluate((el) => el.reveal('sugar')), true)
-  await f.getByText('This scene does not use it right now.').waitFor()
+  const apart = f.getByText('This scene does not use it right now.')
+  await apart.waitFor()
+  // It stays there while it is moved, and until the folder shows it again.
+  const sugar = f.getByRole('slider', { name: 'Sugar concentration', exact: true })
+  await sugar.press('ArrowRight')
+  await page.waitForTimeout(100)
+  assert.equal(await apart.count(), 1)
+  await f.evaluate((el) => el.dispatchEvent(new CustomEvent('tune', { detail: { liquid: 'Kool-Aid' } })))
+  await apart.waitFor({ state: 'detached' })
+  assert.equal(await sugar.count(), 1)
+  await sugar.and(f.locator(':focus')).waitFor()
+  // The falls use turbulence with any river, so nothing says otherwise.
+  await f.evaluate((el) => {
+    el.folder = new model.SettingTree(model.folderPieces).nodes(model.defaults).find(({ id }) => id === 'Fluid').children.find(({ label }) => label === 'Upstream river')
+    return el.updateComplete
+  })
+  assert.equal(await f.evaluate((el) => el.reveal('turbulence')), true)
+  assert.equal(await apart.count(), 0)
+  await f.locator('.stray').getByText('Hydrodynamics').first().waitFor()
+  await f.evaluate((el) => el.dispatchEvent(new CustomEvent('tune', { detail: { riverEnabled: true, riverLinked: true } })))
+  await f.locator('.stray').waitFor({ state: 'detached' })
+  // Another scene, or taking the river off its link, brings the control back with a new value.
+  const show = (name, folder) => f.evaluate((el, { name, folder }) => {
+    el.base = el.settings = name ? model.preset(model.presets.findIndex((scene) => scene.name === name)) : { ...model.defaults }
+    const fluid = new model.SettingTree(model.folderPieces).nodes(el.base).find(({ id }) => id === 'Fluid')
+    el.folder = folder ? fluid.children.find(({ label }) => label === folder) : fluid
+    return el.updateComplete
+  }, { name, folder })
+  await show()
+  assert.equal(await f.evaluate((el) => el.reveal('sugar')), true)
+  await apart.waitFor()
+  await show('Cherry Rush')
+  await apart.waitFor({ state: 'detached' })
+  assert.equal(await sugar.count(), 1)
+  await show('Foxglove Reach', 'Upstream river')
+  assert.equal(await f.evaluate((el) => el.reveal('riverVelocity')), true)
+  await apart.waitFor()
+  const [was, now] = await f.evaluate((el) => {
+    const was = el.base.riverVelocity
+    el.dispatchEvent(new CustomEvent('tune', { detail: model.unlinkRiver(el.base, { riverLinked: false }) }))
+    return [was, el.base.riverVelocity]
+  })
+  assert.notEqual(was, now, 'the river keeps its speed in its own setting')
+  await apart.waitFor({ state: 'detached' })
 }
 
 /** Every folder on its own, compared with the same place in Explorer, wide and
@@ -1780,6 +1824,7 @@ export async function checkExplorer(browser) {
   await views(page)
   await tagRecovery(page)
   await focusStays(page)
+  await resetKeepsFocus(page)
   await keepsItsPlace(page)
   await noKeyIsLost(page)
   await usableControls(page)

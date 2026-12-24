@@ -3,6 +3,7 @@ import type { DesignTransit } from '../sim/designer-flow'
 import type { Family } from '../sim/mote-air'
 import type { Parameter, Settings } from '../sim/settings'
 import type { Quench } from '../sim/steam'
+import type { MoteClocks } from '../sim/mote-clocks'
 import './brass-gauge'
 import './brass-regulator'
 import { ChamberAir, type LayerReading, type Readings } from './dryft-air'
@@ -30,7 +31,7 @@ export class DryftStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
-    readTime: { attribute: false }, readTransit: { attribute: false }, readQuench: { attribute: false },
+    readTime: { attribute: false }, readTransit: { attribute: false }, readQuench: { attribute: false }, readMotes: { attribute: false },
     view: { state: true }, active: { state: true }, noted: { state: true }, phone: { state: true },
   }
   declare live?: Settings
@@ -39,6 +40,7 @@ export class DryftStudio extends SettingsPanel {
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit
   declare readQuench?: () => Quench
+  declare readMotes?: () => MoteClocks
   declare private view: DeskView
   declare private active: Parameter | undefined
   /** The layer of the handle under the pointer. */
@@ -47,7 +49,7 @@ export class DryftStudio extends SettingsPanel {
   private drawn = -1
   private width = 0
   private readonly air = new ChamberAir(() => ({
-    settings: this.settings, live: this.live ?? this.settings, seconds: this.readTime?.() ?? 0, quench: this.readQuench?.(), transit: this.readTransit?.(),
+    settings: this.settings, live: this.live ?? this.settings, seconds: this.readTime?.() ?? 0, quench: this.readQuench?.(), transit: this.readTransit?.(), clocks: this.readMotes?.(),
   }))
   private readonly resize = new ResizeObserver(entries => {
     const width = entries.at(-1)?.contentRect.width ?? 0

@@ -112,6 +112,21 @@ test('the drawing shows the phase, eclipse and horizon of the shared sky', () =>
   ]) assert.equal(m.moonName(own), name)
 })
 
+test('an orbiting moon waxes while its lit part grows, wherever it is seen from', () => {
+  const named = new Set()
+  for (const patch of [program('Earth clock'), { ...program('Earth clock'), orreryLatitude: -34 }, program('Twin arcs'), program('Totality')]) {
+    for (let day = 0; day < 60; day += .7) {
+      const at = orreryDay => scene({ ...patch, orreryDay, orreryRate: .001 }), s = at(day), own = m.moonState(s, 40)
+      const [word, part] = m.moonName(own, s, 40).split(' ')
+      const waxing = { Waxing: true, First: true, Waning: false, Last: false }[word]
+      if (waxing === undefined) continue
+      assert.equal(waxing, m.moonState(at(day + .05), 40).phase > own.phase, `${word} ${part} on day ${day}`)
+      named.add(`${word} ${part}`)
+    }
+  }
+  assert.ok(named.size >= 4, [...named].join())
+})
+
 test('each effect says why it cannot appear, and the drawing leaves it out', () => {
   const all = { moonShafts: 100, moonBeamMist: 2, moonCorona: 1, moonRing: 1, bowMoon: 3, bowGain: 1 }
   const reasons = (patch, view) => {

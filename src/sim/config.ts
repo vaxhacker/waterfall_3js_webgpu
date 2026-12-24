@@ -44,7 +44,7 @@ import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
-import { assignable, snapshotLfo } from './modulation'
+import { assignable, liveSettings, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
@@ -685,6 +685,13 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.spheres.restore(spheres,dripPhase)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
+  // The first step tells the waves and the particles how fast they go, so that
+  // they go on from there when a speed moves. A paused scene waits for that step.
+  if (sim.paused) {
+    const live = liveSettings(settings, sim)
+    sim.swell.follow(live, sim.time)
+    sim.motes.follow(live, sim.time)
+  }
   sim.restoreBodies(bodies)
   if (rings) sim.restoreWakes(cursor, rings)
   Object.assign(sim.hearth, hearth)

@@ -1729,7 +1729,8 @@ export class Renderer {
     const birdLevel = this.birdLevel(s, !!film)
     if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
       this.assets.upload(data, GPUBufferUsage.STORAGE | (data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX)))
-    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
+    // They stay where they grow when someone places rocks, but stand on the rock of a slide.
+    this.treeRoots?.update(s, this.ground, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
@@ -2295,6 +2296,7 @@ export class Renderer {
         ...places,
         ...pool,
         ...sim.swell.turns(s, camera.pictureTime),
+        ...sim.motes.uniforms(s, camera.pictureTime),
         ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
@@ -2730,7 +2732,7 @@ export class Renderer {
       }
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
-        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+        for (const [count, first] of lavaFireDraws(s, flowing, q, !!slide)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2811,7 +2813,8 @@ export class Renderer {
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
-        if (spheres?.capture && falls){
+        if (spheres?.capture && falls && slide) slide.drawWater(pass, p.slideSheet(stain))
+        else if (spheres?.capture && falls){
           pass.setPipeline(p.falls('Curtain', rock, look, stain))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
@@ -3143,7 +3146,7 @@ export class Renderer {
         pass.end()
         const view = this.view(rt.depth)
         pass = overlay({ view, depthReadOnly: true })
-        if (flowing) {
+        if (flowing && !slide) {
           pass.setPipeline(primary(p.lavaStrands))
           pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
         }

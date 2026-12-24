@@ -16,6 +16,16 @@ async function drag(page, target, dx, dy) {
   await page.mouse.up()
 }
 
+/** To the right, and then down past the diagonal. */
+async function bend(page, target) {
+  const [x, y] = await center(target)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 40, y + 10, { steps: 4 })
+  await page.mouse.move(x + 40, y + 60, { steps: 10 })
+  await page.mouse.up()
+}
+
 /** The small parts on their own, with no instrument around them. */
 async function checkParts(page) {
   await page.evaluate(() => {
@@ -84,6 +94,26 @@ async function checkParts(page) {
     assert.ok(moved.length && moved.every(([name, d]) => name === 'adjust' && d.id === 'a') && moved.at(-1)[1].value > 5)
     await key('One').press('ArrowDown')
     assert.deepEqual(await drain(), [['adjust', { id: 'a', value: 4 }]])
+    // One notch is a step, or ten with Shift, which turns the wheel sideways.
+    await box.locator('trim-wheel').evaluate(el => { el.value = 1; return el.updateComplete })
+    const notch = async (target, x, y) => {
+      await target.hover()
+      await page.mouse.wheel(x, y)
+      await page.waitForTimeout(120)
+      return (await drain()).at(-1)?.[1]
+    }
+    assert.deepEqual([await notch(grip, 0, -100), await notch(wheel, 0, 100), await notch(key('One'), 0, -100)], [{ across: 0, up: 1 }, .9, { id: 'a', value: 6 }])
+    assert.deepEqual([await notch(grip, -100, 0), await notch(wheel, -100, 0), await notch(key('One'), -100, 0)], [undefined, undefined, undefined], 'sideways without Shift')
+    await page.keyboard.down('Shift')
+    assert.deepEqual([await notch(grip, -100, 0), await notch(wheel, -100, 0), await notch(key('One'), 100, 0)], [{ across: 0, up: 10 }, 1.9, { id: 'a', value: 0 }])
+    await page.keyboard.up('Shift')
+    // The first movement chooses the direction, so the diagonal is no jump.
+    await box.locator('trim-wheel').evaluate(el => { el.value = 2; return el.updateComplete })
+    for (const [target, from] of [[wheel, 2], [key('One'), 5]]) {
+      await bend(page, target)
+      const values = (await drain()).map(([, detail]) => detail.value ?? detail)
+      assert.ok(values.length && values.every(value => value > from), `${from} → ${values}`)
+    }
 
     const print = name => box.getByRole('button', { name: name + ' preset' })
     assert.deepEqual([await print('Same').getAttribute('aria-pressed'), await print('Other').getAttribute('aria-pressed')], ['true', 'false'])
@@ -201,6 +231,12 @@ export async function checkMoonbeamz(page) {
       assert.equal(await strip(), 'rest', 'a drag leaves the strip alone')
       await slider(name).press('ArrowDown')
       assert.equal((await drain()).length, 1)
+    }
+    for (const [id, level] of [['mist', 'moonBeamMist'], ['bow', 'bowMoon'], ['glint', 'moonGlint']]) {
+      const from = await read(level)
+      await bend(page, grip(id))
+      const values = (await drain()).filter(([type]) => type === 'tune').map(([, patch]) => patch[level])
+      assert.ok(values.length && values.every(value => value > from), `${level} ${from} → ${values}`)
     }
     const spread = await read('moonBeamWidth'), [x0] = await center(grip('beams').first())
     await drag(page, grip('beams').first(), -40, 0)
@@ -321,6 +357,23 @@ export async function checkMoonbeamz(page) {
     assert.ok(await mark())
     await key('Moon from Orrery').click()
     assert.equal(await strip(), 'rest')
+
+    // A print shows the light its preset gives, whatever Moonlight is now.
+    const prints = async moonLight => {
+      await apply({ moonLight })
+      await app.locator('.presets').click()
+      const drawn = await app.locator('preset-strip').evaluate(async el => {
+        await el.updateComplete
+        return [...el.shadowRoot.querySelectorAll('canvas')].map(canvas => [...canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data])
+      })
+      await app.locator('.presets').click()
+      return drawn
+    }
+    const level = await read('moonLight'), usual = await prints(8)
+    for (const moonLight of [0, 1, 12]) for (const [i, drawn] of (await prints(moonLight)).entries())
+      assert.ok(differs(drawn, usual[i]) < drawn.length * .1, `print ${i + 1} at Moonlight ${moonLight}`)
+    await apply({ moonLight: level })
+    await drain()
 
     // Presets write this app's keys only.
     await app.locator('.presets').click()

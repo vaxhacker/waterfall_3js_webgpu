@@ -7,7 +7,7 @@ import { placeInSky, turnTo } from '../sim/orrery-plan'
 import { exactValue } from '../sim/recipe'
 import { fallsAt, wholeScene } from '../sim/scene-crop'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
-import { cruise, findEvent, moonWaxing, phaseName, searchDays, setClock, type SkyEvent, type SkyEventKind } from '../sim/sky-clock'
+import { cruise, dayAt, findEvent, moonWaxing, phaseName, searchDays, setClock, type SkyEvent, type SkyEventKind } from '../sim/sky-clock'
 import { heights, moveBody, type SkyEdit } from '../sim/sky-edit'
 import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
 import { settingScale, valueScale } from '../sim/value-scale'
@@ -152,6 +152,9 @@ export class OrreryStudio extends SettingsPanel {
   private pace = cruise
   /** What a drag has changed so far, to give back when it is cancelled. */
   private saved: Partial<Settings> | undefined
+  /** Days that left the count during a drag, because it began again. The hand
+   * still counts from where it took hold. */
+  private dropped = 0
   /** Puts a held body back under the hand while time carries it on. */
   private hold: (() => void) | undefined
   private readonly sizes: Partial<Record<Parameter, number>> = {}
@@ -231,10 +234,13 @@ export class OrreryStudio extends SettingsPanel {
     this.tune(edit)
   }
   private readonly start = () => { this.saved = {} }
-  private readonly end = () => { this.saved = this.hold = undefined }
+  private readonly end = () => {
+    this.saved = this.hold = undefined
+    this.dropped = 0
+  }
   private readonly cancel = () => {
     const saved = this.saved
-    this.saved = this.hold = undefined
+    this.end()
     if (saved && Object.keys(saved).length) this.tune(saved)
   }
   private turn(id: Body, azimuth: number) {
@@ -279,7 +285,9 @@ export class OrreryStudio extends SettingsPanel {
     const s = this.settings, seconds = this.seconds
     if (!s.orreryEnabled) return
     if (s.orreryRate) this.pace = s.orreryRate
-    this.apply(setClock(s, seconds, day ?? skyAt(s, seconds).frame.day, rate ?? s.orreryRate))
+    const to = day === undefined ? skyAt(s, seconds).frame.day : day - this.dropped, edit = setClock(s, seconds, to, rate ?? s.orreryRate)
+    if (this.saved && 'orrerySeason' in edit) this.dropped += to - dayAt({ ...s, ...edit }, seconds)
+    this.apply(edit)
   }
   /** Switch a body on or off. Its size or light comes back as it was. */
   private see(id: Body, on: boolean) {

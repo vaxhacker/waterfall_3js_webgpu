@@ -18,6 +18,8 @@ import { VisibleMeter } from './visible-meter'
 /** One path for each body, so no two centers meet in a conjunction. The
  * distances mean nothing. */
 const tracks: Readonly<Record<Body, number>> = { moon: 105, B: 128, sun: 151, C: 176, planet: 201, lunar: 224 }
+/** Where the glass over the horizon view ends and its metal rim begins. */
+const glassEdge = 279
 export type Reading = 'azimuth' | 'altitude' | 'time'
 type Kind = 'turn' | 'place' | 'lift' | 'wind'
 type Grab = {
@@ -33,6 +35,8 @@ type Grab = {
   moved: boolean
   /** Pressed on the open face, not on a body or a grip. */
   open: boolean
+  /** Pressed on the rim around the sky, where no body can be. */
+  rim: boolean
 }
 
 /** The face of the clock around the live falls. It draws the sky and reports
@@ -113,7 +117,7 @@ export class OrreryDial extends LitElement {
     const spot = toDisc(place.azimuth, place.altitude)
     this.grab = {
       id: e.pointerId, kind, body, start: { x: e.clientX, y: e.clientY }, last: Math.atan2(at.x, -at.y) * 180 / Math.PI,
-      goal: kind === 'wind' ? sky.frame.day : place.azimuth, altitude: place.altitude, moved: false, open: !on,
+      goal: kind === 'wind' ? sky.frame.day : place.azimuth, altitude: place.altitude, moved: false, open: !on, rim: !on && kind === 'place' && radius > glassEdge,
       offset: on ? { x: spot.x - at.x, y: spot.y - at.y } : { x: 0, y: 0 },
     }
     window.addEventListener('keydown', this.escape, true)
@@ -125,7 +129,7 @@ export class OrreryDial extends LitElement {
     if (g.id !== e.pointerId) return
     if (!g.moved) {
       if (Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < (e.pointerType === 'touch' ? 9 : 6)) return
-      if (g.kind === 'place' && !this.placing || g.kind === 'wind' && !this.winding) return
+      if (g.kind === 'place' && (g.rim || !this.placing) || g.kind === 'wind' && !this.winding) return
       g.moved = true
       if (!g.open && g.kind !== 'lift') emit(this, 'pick-body', { id: g.body, dragging: true })
       emit(this, 'use-reading', g.kind === 'wind' ? 'time' : g.kind === 'lift' ? 'altitude' : 'azimuth')
@@ -161,7 +165,7 @@ export class OrreryDial extends LitElement {
     if (g.moved) return emit(this, 'drag-end', undefined)
     if (!g.open) {
       if (g.kind !== 'lift') emit(this, 'pick-body', { id: g.body })
-    } else if (g.kind === 'place' && this.placing) emit(this, 'press-face', { id: g.body, ...fromDisc(this.at(e).x, this.at(e).y) })
+    } else if (g.kind === 'place' && this.placing && !g.rim) emit(this, 'press-face', { id: g.body, ...fromDisc(this.at(e).x, this.at(e).y) })
     else emit(this, 'press-face', undefined)
   }
   private release() {
@@ -185,7 +189,7 @@ export class OrreryDial extends LitElement {
   /** Bring up the guides as the hand comes near them. */
   private approach(e: PointerEvent) {
     const { x, y } = this.at(e), r = Math.hypot(x, y)
-    const near = e.pointerType !== 'touch' && (this.view === 'observatory' ? r < 279 : this.view === 'clock' ? this.winding && r > 225 && r < 345 : Math.abs(r - tracks[this.selected]) < 67)
+    const near = e.pointerType !== 'touch' && (this.view === 'observatory' ? r < glassEdge : this.view === 'clock' ? this.winding && r > 225 && r < 345 : Math.abs(r - tracks[this.selected]) < 67)
     this.toggleAttribute('near', near)
   }
   private key(e: KeyboardEvent, body = this.selected) {

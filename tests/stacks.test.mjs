@@ -30,6 +30,7 @@ const { outputFiles } = await build({
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { settingPlace } from './src/ui/setting-place'
       export { findApps } from './src/ui/app-directory'
+      export { StacksStudio } from './src/ui/stacks-studio'
     `,
     resolveDir: process.cwd(),
   },
@@ -211,6 +212,33 @@ test('a real fall is a whole mix, and its name shows while the scene is like it'
     assert.equal(m.likeWhich({ ...next, surgeSize: .5 }), '')
   }
   assert.equal(m.likeWhich(plain), '')
+})
+
+test('a named fall keeps the width that was set in another window, and still widens again after a thin one', () => {
+  const open = lip => {
+    const app = new m.StacksStudio(), change = patch => { app.settings = { ...app.settings, ...patch } }
+    app.requestUpdate = () => {}
+    app.settings = { ...tall, lip }
+    app.addEventListener('tune', ({ detail }) => change(detail))
+    return { change, choose: name => { app.make({ detail: name }); return app.settings.lip } }
+  }
+  const { change, choose } = open(.74)
+  assert.equal(choose('Skógafoss'), .74)
+  change({ lip: 1.3 })
+  assert.equal(choose('Victoria Falls'), 1.3)
+  assert.equal(choose('Upper Yosemite Fall'), .65)
+  change({ surgeSize: .5 })
+  assert.equal(choose('Skógafoss'), 1.3, 'like no fall by name in between')
+  choose('Upper Yosemite Fall')
+  change({ lip: 1 })
+  assert.equal(choose('Victoria Falls'), 1, 'set by hand while a thin fall was there')
+  change({ lip: .65 })
+  assert.equal(choose('Victoria Falls'), 1.3, 'undone back to the thin fall')
+  // A window opened over a thin fall knows it by its name.
+  const again = open(.37)
+  again.change(m.fallPatch(tall, 'Upper Yosemite Fall', tall, .74))
+  assert.equal(again.choose('Skógafoss'), .74)
+  assert.equal(again.choose('Victoria Falls'), .74)
 })
 
 /** The most of it in percent, with room for what else adds to it. */
