@@ -279,7 +279,7 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   // little water in it, so white lies over the color, more of it further down.
   // They stand closest where the sheet holds most air, and join there. Clay
   // stays in them, so muddy water has fewer that are white.
-  let airs=1.2*log2(fold)+.8*log2(clamp(gas/max(.05,g.realBody.y),.1,4.))+1.6*smoothstep(.05,.8,t)-1.55-.7*clear;
+  let airs=1.2*log2(fold)+.8*log2(clamp(gas/max(.05,.65*sqrt(g.realBody.y)),.1,4.))+1.6*smoothstep(.05,.8,t)-1.55-.7*clear;
   let torn=g.stainForm.z*smoothstep(.05,.3,t)*.88*smoothstep(-.5,1.3,airs)/(1.+.15*g.stain.w);
   let back=mix(share*layer.back*(1.+fine)/max(.0001,fine),.78*mix(.72,1.1,smoothstep(.65,1.5,fold))*stainThin(3.,.03),torn);
   // What leaks through from behind slips between the threads on a short way. In
