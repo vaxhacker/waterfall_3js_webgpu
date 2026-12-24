@@ -39,8 +39,9 @@ export class LandscapeWorker {
     if (this.pending || this.failed || typeof Worker === 'undefined') return
     if (!hasScans()) {
       // Missing scans are no fault of the worker. The next landscape tries again.
+      // Of several that waited, the first has the worker, as always.
       const { released } = this
-      if (!await scansLoaded() || released !== this.released) return
+      if (!await scansLoaded() || released !== this.released || this.pending || this.failed) return
     }
     try {
       if (!this.worker) {

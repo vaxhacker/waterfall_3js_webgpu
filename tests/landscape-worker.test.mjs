@@ -76,6 +76,20 @@ test('a landscape asked for before the scans arrive waits for them, and the work
   worker.release()
 })
 
+test('of two landscapes asked for before the scans arrive, the worker builds the first and both get an answer', async (t) => {
+  let arrive
+  const { workers } = browser(t, () => new Promise((resolve) => { arrive = () => resolve(landed()) }))
+  const { LandscapeWorker, preset } = await page()
+  const worker = new LandscapeWorker()
+  const both = Promise.all([worker.build(preset(0), false), worker.build(preset(1), false)])
+  arrive()
+  const [first, second] = await both
+  assert.ok(first)
+  assert.equal(second, undefined)
+  assert.equal(workers.length, 1)
+  worker.release()
+})
+
 test('a failed or endless download gives the landscape back, and a later one still uses the worker', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const answers = [() => Promise.reject(Error('offline')), () => new Promise(() => {})]
