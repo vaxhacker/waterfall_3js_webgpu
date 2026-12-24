@@ -1,4 +1,4 @@
-import { landOf } from '../gpu/deer-sites'
+import { landKey, landOf } from '../gpu/deer-sites'
 import type { ChristmasTree } from '../gpu/christmas/shape'
 import { shapeKeys, treesOf, treeSpot } from '../gpu/christmas/sites'
 import { readTrees, treeRange, writeTrees, type PlacedTree, type PlacedTrees } from '../sim/placed-trees'
@@ -29,11 +29,11 @@ export class Planting extends Placing<PlacedTree, ChristmasTree> {
   }
 }
 
-const groundKeys = [...shapeKeys, 'opening', 'freeze', 'lip', 'fire', 'foliage', 'palms', 'pines', 'mangroves'] as const satisfies readonly (keyof Settings)[]
+const groundKeys = [...shapeKeys, 'opening'] as const satisfies readonly (keyof Settings)[]
 let last: { key: string, terrain: Terrain, planting: Planting } | undefined
 /** The map, the window around it and the marks in the scene all ask for the same one. */
 export function plantingOf(s: Settings, terrain: Terrain) {
-  const key = groundKeys.map((key) => s[key]).join()
+  const key = [landKey(s, terrain), ...groundKeys.map((key) => s[key])].join()
   if (last?.key !== key || last.terrain !== terrain) last = { key, terrain, planting: new Planting(s, terrain) }
   return last.planting
 }

@@ -3,6 +3,7 @@ import { treeLimit } from '../../sim/placed-trees'
 import { xmas, xmasChoices } from '../../sim/christmas'
 import { authoredSettings, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
+import { landKey } from '../deer-sites'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
 import { baubles } from './baubles'
 import { fir } from './fir'
@@ -136,8 +137,7 @@ export class ChristmasTrees {
   /** Stand the trees of a scene. `area` names its ground. */
   plant(s: Settings, terrain: Terrain, area: string) {
     // The ground follows the scene as it was made, not a slider in the middle of an LFO.
-    const { fire, freeze, lip, opening, foliage, palms, pines, mangroves } = authoredSettings(s)
-    const place = [area, +!!fire, freeze > 0 && lip, opening, foliage, Math.round(palms), pines > 0, Math.round(mangroves), s.xmasTrees].join()
+    const place = [area, landKey(s, terrain), authoredSettings(s).opening, s.xmasTrees].join()
     if (this.place !== place || this.terrain !== terrain) {
       if (this.terrain !== terrain || !this.place.startsWith(`${area},`)) this.grounds++
       this.place = place
