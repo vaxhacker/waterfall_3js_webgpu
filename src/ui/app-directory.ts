@@ -2,7 +2,7 @@ import { savedChoices } from '../sim/library-choices'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
 import { definedApps, definedEntries } from './apps'
-import { toolGlyphs } from './tool-catalog'
+import { toolGlyphs } from './tool-glyphs'
 import { instruments } from './instrument-catalog'
 
 export const appDirectory = {

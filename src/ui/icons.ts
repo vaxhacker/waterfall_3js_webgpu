@@ -1,4 +1,4 @@
-import { toolGlyphs } from './tool-catalog'
+import { toolGlyphs } from './tool-glyphs'
 import { html, svg } from 'lit'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 
