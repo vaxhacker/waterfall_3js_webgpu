@@ -64,8 +64,29 @@ fn frontPixel(p:vec3f)->f32{
 
 // The face -------------------------------------------------------------------
 
-// How far the ice stands out from its line. x is metres, y the same without the
-// small blocks, 0 in a cleft and 1 on a pillar.
+// Slabs that broke along upright cracks, each at a depth of its own from 0 to 1,
+// and broken across at heights of its own. y says how near a crack is.
+fn frontSlabs(p:vec2f,soft:f32)->vec2f{
+  let i=floor(p.x);
+  let f=p.x-i;
+  // No two are of the same width.
+  let split=.25+.5*hash(i*1.31+7.);
+  let left=f<split;
+  let id=select(i,i-1.,left);
+  let gap=abs(f-split);
+  let mine=frontSlab(id,p.y);
+  let other=frontSlab(select(i-1.,i,left),p.y);
+  let joint=smoothstep(0.,soft,gap);
+  return vec2f(mix(.5*(mine+other),mine,joint),1.-smoothstep(0.,max(.07,soft),gap));
+}
+fn frontSlab(id:f32,y:f32)->f32{
+  let v=y+7.*hash(id*2.7+3.);
+  let row=floor(v);
+  let k=id*17.3+row*5.1;
+  return mix(hash(k),hash(k+5.1),smoothstep(.9,1.,v-row));
+}
+// How far the ice stands out from its line. x is metres, y is 0 in a cleft and 1
+// on a pillar.
 fn frontOut(c:FrontColumn,y:f32)->vec2f{
   let h=front.size.x;
   let q=c.along/h+front.mesh.w;
@@ -73,19 +94,17 @@ fn frontOut(c:FrontColumn,y:f32)->vec2f{
   let cell=c.cell/h;
   let broken=front.look.x;
   let massif=frontNoise(vec2f(q*.62,v*.5+3.));
-  let lean=(frontNoise(vec2f(q*.9+7.,v*1.3))-.5)*.5;
-  let pillar=frontNoise(vec2f((q+.18*lean)*2.7+31.,v*.8+massif*2.))*frontSeen(.37,cell)+.5*(1.-frontSeen(.37,cell));
-  let block=(frontNoise(vec2f(q*8.3+3.*lean,v*4.7+11.))-.5)*frontSeen(.12,cell);
-  // Pillars are rounded, the clefts between them are sharp.
-  let cleft=1.-pow(abs(2.*pillar-1.),.7);
-  let stand=mix(pillar,1.-.9*cleft*cleft,.45);
+  let lean=(frontNoise(vec2f(q*1.3+7.,v*1.3))-.5)*.09;
+  let buttress=frontNoise(vec2f((q+lean)*2.7+31.,v*.8+massif*2.))*frontSeen(.37,cell)+.5*(1.-frontSeen(.37,cell));
+  let large=(frontSlabs(vec2f((q+lean)*7.,v*1.7),.12).x-.5)*frontSeen(.14,cell);
+  let small=(frontSlabs(vec2f((q+.5*lean)*19.+5.,v*5.3),.3).x-.5)*frontSeen(.053,cell);
   // The edge crumbles first and leans back in steps.
-  let crumble=smoothstep(.55,1.,y/max(1.,c.edge))*broken;
+  let crumble=smoothstep(.6,1.,y/max(1.,c.edge))*broken;
   // Fallen ice lies along the foot, and spray freezes under the falls.
-  let rubble=(.03+.13*frontNoise(vec2f(q*1.9+5.,2.)))*exp(-max(0.,v)/.07);
-  let out=.34*(massif-.5)+mix(.05,.2,broken)*(stand-.5)+mix(.012,.07,broken)*block-.05*crumble*(1.-stand)+
-    rubble-c.gully*(.085*smoothstep(.0,.25,v)-.05*exp(-max(0.,v)/.06));
-  return vec2f(out*h,sat(stand+.5*block-.35*c.gully));
+  let rubble=(.02+.1*frontNoise(vec2f(q*3.9+5.,2.)))*exp(-max(0.,v)/.05);
+  let out=.34*(massif-.5)+mix(.04,.13,broken)*(buttress-.5)+mix(.02,.085,broken)*large+mix(.006,.034,broken)*small-
+    .045*crumble*(.6-large-small)+rubble-c.gully*(.05*smoothstep(.0,.25,v)-.04*exp(-max(0.,v)/.05));
+  return vec2f(out*h,sat(.55+.5*(buttress-.5)+.55*large+.45*small-.3*c.gully));
 }
 
 struct FrontIce {
@@ -94,6 +113,11 @@ struct FrontIce {
   @location(1) n:vec3f,
   @location(2) wall:vec4f, // along, height, cleft to pillar, shadow
   @location(3) more:vec4f, // gully, metres behind the edge, height of the edge, spray
+}
+// How far behind the edge a row of the land lies. The last one is at the horizon.
+fn frontInland(row:f32)->f32{
+  let first=.05*front.size.x;
+  return first*(pow(1.+30.*front.size.y/first,row/front.mesh.y)-1.);
 }
 fn frontPoint(i:i32,j:i32)->vec3f{
   let rows=i32(front.mesh.x);
@@ -104,14 +128,14 @@ fn frontPoint(i:i32,j:i32)->vec3f{
   let out=frontOut(c,y).x;
   if(j<=rows){return vec3f(c.at.x+c.facing.x*out,y,c.at.y+c.facing.y*out);}
   // The land on top rises slowly inland. Rivers wind through it to the falls.
-  let back=front.size.x*.05*(pow(1.55,f32(j-rows))-1.);
+  let back=frontInland(f32(j-rows));
   let h=front.size.x;
   let q=c.along/h+front.mesh.w;
   let wind=h*.35*(frontNoise(vec2f(q*.7,back/h*.9+20.))-.5)*smoothstep(.0,1.,back/h);
   let side=vec2f(c.facing.y,-c.facing.x);
   let swell=.06*(frontNoise(vec2f(q*1.3,back/h*1.1+50.))-.5)*front.look.x*h*smoothstep(0.,.3,back/h);
   let at=c.at+c.facing*(out-back)+side*wind;
-  return vec3f(at.x,c.edge+.035*back+swell+.03*h*(1.-exp(-back/(.08*h))),at.y);
+  return vec3f(at.x,c.edge+.05*back/(1.+back/(5.*h))+swell+.03*h*(1.-exp(-back/(.08*h))),at.y);
 }
 @vertex fn frontIceVS(@builtin(vertex_index) id:u32)->FrontIce{
   let n=i32(front.size.z);
@@ -123,7 +147,7 @@ fn frontPoint(i:i32,j:i32)->vec3f{
   let across=frontPoint(min(n-1,i+1),j)-frontPoint(max(0,i-1),j);
   let up=frontPoint(i,min(top,j+1))-frontPoint(i,max(0,j-1));
   let c=frontColumnAt(i);
-  let back=select(0.,front.size.x*.05*(pow(1.55,f32(j-rows))-1.),j>rows);
+  let back=frontInland(f32(max(0,j-rows)));
   let shape=frontOut(c,min(p.y,c.edge));
   return FrontIce(frontClip(p,0.),p,normalize(cross(across,up)+vec3f(0.,1e-6,0.)),vec4f(c.along,p.y,shape.y,c.shade),vec4f(c.gully,back,c.edge,c.spray));
 }
@@ -141,9 +165,9 @@ fn frontAir(p:vec3f,color:vec3f)->vec3f{
   return mix(color,frontSky(v),amount);
 }
 fn frontSky(v:vec3f)->vec3f{
-  let dir=normalize(vec3f(v.x,.075*length(v.xz)+max(0.,v.y),v.z));
+  let dir=normalize(vec3f(v.x,.05*length(v.xz)+max(0.,v.y),v.z));
   let forward=pow(sat(dot(normalize(v),g.sun.xyz)),6.);
-  return environment(dir,.42)+lightColor()*(.004+.05*forward);
+  return environment(dir,.42)+lightColor()*(.003+.035*forward);
 }
 // Daylight on the front, as on the rest of the scene: the sky from above, and a
 // little that comes back up from the sea.
@@ -157,30 +181,36 @@ fn frontSun(shade:f32,y:f32)->f32{
   let h=front.size.x;
   return smoothstep(shade-.05*h,shade+.07*h,y);
 }
-// Cracks and blocks finer than the mesh. x is the height of the surface, y how
-// deep a crack is.
+// Cracks and slabs finer than the mesh, all upright, as ice breaks. x is the
+// height of the surface, y how deep a crack is.
 fn frontChips(q:vec2f,pixel:f32)->vec2f{
-  let bend=.6*(noise(q*vec2f(7.,5.))-.5);
-  let a=frontNoise(vec2f(q.x*23.+bend*2.,q.y*13.+bend));
-  let b=frontNoise(vec2f(q.x*61.+bend*5.,q.y*37.-bend*3.));
-  let c=frontNoise(vec2f(q.x*157.+a*4.,q.y*96.));
-  let seen=vec3f(frontSeen(.043,pixel),frontSeen(.016,pixel),frontSeen(.0064,pixel));
-  let crack=(1.-smoothstep(0.,.2,abs(a-.47)))*seen.x+.6*(1.-smoothstep(0.,.17,abs(b-.5)))*seen.y;
-  return vec2f(.55*(a-.5)*seen.x+.3*(b-.5)*seen.y+.16*(c-.5)*seen.z-.22*crack,crack);
+  let lean=(noise(q*vec2f(1.3,1.7))-.5)*.1;
+  let x=q.x+lean;
+  let seen=vec4f(frontSeen(.14,pixel),frontSeen(.024,pixel),frontSeen(.009,pixel),frontSeen(.005,pixel));
+  let wide=frontSlabs(vec2f(x*7.+.13*(noise(q*vec2f(2.,23.))-.5),q.y*1.7),.03+7.*pixel);
+  let slabs=frontSlabs(vec2f(x*43.+.5*(noise(q*vec2f(3.,37.))-.5),q.y*12.),.12+43.*pixel);
+  let flutes=noise(vec2f(x*110.,q.y*7.));
+  let grain=noise(q*vec2f(210.,120.));
+  // Only some of the cracks go deep, and none all the way down.
+  let deep=wide.y*smoothstep(.5,.72,noise(vec2f(x*3.1+3.,q.y*2.9)))*seen.x;
+  let fine=slabs.y*smoothstep(.45,.75,noise(vec2f(x*19.,q.y*8.)))*seen.y;
+  return vec2f(.5*(slabs.x-.5)*seen.y+.3*(flutes-.5)*seen.z+.2*(grain-.5)*seen.w-.3*deep-.16*fine,sat(deep+.5*fine));
 }
 struct FrontLook { base:vec3f, glow:f32, rough:f32 }
-// Old ice is white on the outside and blue wherever we see into it.
+// Old ice is gray and blue, with bands of dust from the years it fell in. Where
+// we see deep into it only the blue is left.
 fn frontPaint(q:vec2f,cleft:f32,crack:f32,snow:f32,gully:f32,pixel:f32)->FrontLook{
-  let patchy=noise(q*vec2f(1.7,2.3)+9.)*.65+.35*noise(q*vec2f(5.1,6.7));
-  // Where a block has just fallen the ice is clear, blue and smooth.
-  let fresh=smoothstep(.56,.72,patchy)*(1.-snow);
-  let depth=sat(1.15*(1.-cleft)-.12)+.55*crack+.75*fresh+.4*gully;
-  let layers=noise(vec2f(q.x*.7,q.y*31.+2.*noise(q*1.9)))*frontSeen(.032,pixel);
+  let patchy=noise(q*vec2f(1.7,2.3)+9.)*.6+.4*noise(q*vec2f(7.1,3.7));
+  // Where a slab has just fallen the ice is clear, blue and smooth.
+  let fresh=smoothstep(.64,.8,patchy)*(1.-snow);
+  let depth=.8*sat(1.1*(1.-cleft)-.1)+.7*crack+.45*fresh+.55*gully;
+  let sway=.05*(noise(q*vec2f(.8,1.))-.5);
+  let bands=noise(vec2f(q.x*.35,(q.y+sway)*27.))*.6*frontSeen(.037,pixel)+.4*noise(vec2f(q.x*.9+5.,(q.y+sway)*71.))*frontSeen(.014,pixel);
   let runs=noise(vec2f(q.x*47.,q.y*2.3))*frontSeen(.021,pixel)+.5*(1.-frontSeen(.021,pixel));
-  var base=mix(vec3f(.60,.66,.70),vec3f(.80,.85,.88),patchy)*exp(-vec3f(1.75,.62,.26)*depth);
-  base*=(1.-.2*smoothstep(.55,.9,layers))*(.82+.36*runs);
-  base=mix(base,vec3f(.86,.9,.93),snow);
-  return FrontLook(base,(.35+.65*fresh)*(1.-snow),mix(.42,.2,fresh)+.35*snow);
+  var base=mix(vec3f(.43,.50,.56),vec3f(.60,.67,.72),patchy)*exp(-vec3f(1.45,.62,.22)*depth);
+  base*=mix(vec3f(1.),vec3f(.68,.66,.64),smoothstep(.42,.72,bands))*(.8+.4*runs)*(1.-.18*gully);
+  base=mix(base,vec3f(.84,.88,.91),snow);
+  return FrontLook(base,(.25+.4*fresh)*(1.-snow),mix(.62,.38,fresh)+.25*snow);
 }
 fn frontShade(p:vec3f,n:vec3f,look:FrontLook,lit:f32,open:f32)->vec3f{
   let view=normalize(scenePoint(g.eye.xyz)-p);
@@ -190,7 +220,7 @@ fn frontShade(p:vec3f,n:vec3f,look:FrontLook,lit:f32,open:f32)->vec3f{
   let inside=vec3f(.16,.42,.62)*look.glow*(.05*sat(.6+.4*ndl)+.09*pow(sat(dot(-view,g.sun.xyz)),3.));
   var color=look.base*(frontDay(n)*open+sun*(.30*sat(.1+.9*ndl)+.012))+lightColor()*mix(.35,1.,lit)*inside*open;
   let mu=sat(dot(n,view));
-  color+=(environment(reflect(-view,n),look.rough)*schlick(.018,mu)*.8+sun*ggx(n,view,max(.3,look.rough),.018)*.35)*open;
+  color+=(environment(reflect(-view,n),look.rough)*schlick(.018,mu)*.45+sun*ggx(n,view,max(.4,look.rough),.018)*.14)*open;
   return moonlit(color,n,view,look.base,look.rough);
 }
 fn moonlit(color:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f{
@@ -205,7 +235,7 @@ fn moonlit(color:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f{
   let on=smoothstep(.45,.8,face.y);
   // The wall is measured along itself, the land on top along and inland.
   let q=vec2f(v.wall.x,mix(v.wall.y,v.more.y,step(.001,v.more.y)))/h+front.mesh.w;
-  let e=.0016+.7*pixel;
+  let e=.001+.7*pixel;
   let chips=frontChips(q,pixel);
   let lean=vec2f(frontChips(q+vec2f(e,0.),pixel).x-chips.x,frontChips(q+vec2f(0.,e),pixel).x-chips.x)/e*.013*mix(.35,1.,front.look.x);
   let along=normalize(vec3f(face.z,0.,-face.x)+vec3f(1e-5,0.,0.));
@@ -213,7 +243,9 @@ fn moonlit(color:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f{
   let n=normalize(face-along*lean.x-up*lean.y*sign(up.y+1e-6));
   // Snow lies on ledges and on the land behind the edge. Water runs through it.
   let river=smoothstep(.62,.9,v.more.x)*step(.001,v.more.y);
-  let snow=smoothstep(.35,.75,face.y+.4*(noise(q*9.)-.5))*(1.-river);
+  // The last years of snow are still white below the edge.
+  let cap=smoothstep(.075,.02,(v.more.z-v.p.y)/h+.05*(noise(q*vec2f(6.,1.))-.5)+.02*(noise(q*vec2f(31.,3.))-.5));
+  let snow=max(smoothstep(.35,.75,face.y+.4*(noise(q*9.)-.5)),.85*cap)*(1.-river);
   var look=frontPaint(q,mix(v.wall.z,1.,on),chips.y,snow,v.more.x*(1.-on),pixel);
   look.base=mix(look.base,vec3f(.05,.23,.33),.85*river);
   look.rough=mix(look.rough,.12,river);
@@ -315,7 +347,9 @@ fn frontFloe(q:vec2f)->Floe{
   let mu=max(.05,dot(n,view));
   let water=vec3f(.006,.03,.042)*(frontDay(vec3f(0.,1.,0.))*2.+lightColor()*.05);
   var color=mix(water,mix(sky,mirrored.rgb,mirrored.w),schlick(.02,mu));
-  let shade=frontSun(mix(-.2*front.size.x,c.shade,exp(-max(0.,before.y)/(1.5*front.size.x))),0.);
+  // The wall's shadow has no hard ends out here.
+  let shades=.4*c.shade+.3*(frontColumnAt(i32(before.x)-9).shade+frontColumnAt(i32(before.x)+9).shade);
+  let shade=frontSun(mix(-.2*front.size.x,min(shades,front.size.x),exp(-max(0.,before.y)/(.8*front.size.x))),0.);
   color+=lightColor()*shade*ggx(n,view,.24,.02)*.3;
 
   // Floes: thick along the wall, thinner toward us, in drifts and leads.
@@ -327,15 +361,20 @@ fn frontFloe(q:vec2f)->Floe{
   let small=frontFloe(drift/2.1+40.);
   let fine=frontSeen(7.3,.6*deep);
   let finer=frontSeen(2.1,.6*deep);
-  let plate=smoothstep(.0,.05+.1*sat(deep/7.3),big.rim-.09)*step(big.id,.95*share);
+  let vast=frontFloe(drift/23.+70.);
+  let ragged=.22*(noise(drift*.7)-.5)+.12*(noise(drift*2.3)-.5)*frontSeen(.45,deep);
+  // Some have lost half of themselves, some still touch.
+  let plate=max(smoothstep(.0,.05+.1*sat(deep/7.3),big.rim-.05-.4*fract(big.id*7.7)+ragged)*step(big.id,.8*share),
+    smoothstep(.0,.03+.1*sat(deep/23.),vast.rim-.04-.3*fract(vast.id*7.7)+.4*ragged)*step(vast.id,.7*share-.12));
   let bits=smoothstep(.0,.08+.12*sat(deep/2.1),small.rim-.14)*step(small.id,.7*share);
   let mean=.62*share;
   let cover=mix(mean,max(plate,mix(.35*share,bits,finer)),fine);
-  let tone=mix(.5,big.id,fine);
-  let snow=mix(vec3f(.55,.66,.72),vec3f(.84,.88,.9),tone)*(.86+.28*noise(drift*2.7)*frontSeen(.4,deep)+.0);
+  let tone=mix(.5,fract(big.id*3.1+vast.id),fine);
+  let drifts=.55*noise(drift*.31)+.45*mix(.5,noise(drift*1.9),frontSeen(.5,deep));
+  let snow=mix(vec3f(.42,.53,.60),vec3f(.70,.76,.80),.35*tone+.65*smoothstep(.25,.7,drifts));
   let lying=snow*(frontDay(vec3f(0.,1.,0.))+lightColor()*shade*(.26*sat(g.sun.y)+.03));
   // The wet edge of a plate shows the ice below the water.
-  let wet=(1.-smoothstep(.09,.16,big.rim))*fine*step(big.id,share);
+  let wet=(1.-smoothstep(.05,.3,big.rim-ragged))*fine*step(big.id,.8*share);
   color=mix(color,color*.6+vec3f(.01,.09,.11)*(frontDay(vec3f(0.,1.,0.))*2.+lightColor()*.04),.6*wet);
   color=mix(color,lying,sat(cover));
   color=frontAir(p,moonlit(color,n,view,vec3f(.4)*cover,.4));
@@ -468,8 +507,8 @@ fn frontFlight(drop:f32)->vec2f{
   let view=normalize(scenePoint(g.eye.xyz)-v.p);
   let through=pow(sat(dot(-view,g.sun.xyz)),4.);
   // White where it is thick, gray and blue where the ice shows through.
-  let white=mix(vec3f(.52,.62,.68),vec3f(.92,.94,.95),lump);
-  var color=white*(1.15*frontDay(vec3f(0.,.35,0.))+paleLight(lightColor())*lit*(.2*sat(.35+.65*dot(n,g.sun.xyz))+.35*through+.02));
+  let white=mix(vec3f(.62,.71,.77),vec3f(.95,.97,.98),lump);
+  var color=white*(1.5*frontDay(vec3f(0.,.35,0.))+paleLight(lightColor())*lit*(.27*sat(.4+.6*dot(n,g.sun.xyz))+.35*through+.02));
   color=waterPaint(moonlit(color,n,view,white,.8));
   return gradeSample(vec4f(frontAir(v.p,color),cover),Z_SPRAY,v.p.y,1.,v.look.w,v.pos.xy);
 }
