@@ -1,4 +1,5 @@
-import { audioModule } from './audio-module'
+import { audioModule, sceneFailure } from './audio-module'
+import { glideLead } from './audio-nodes'
 import { logger } from './event-log'
 import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'
@@ -13,6 +14,7 @@ const install = audioModule(tapeSource)
 // contributes only the processed signal. Failure leaves the original path.
 export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
   const ctx = source.context
+  const lead = glideLead(ctx)
   let opening: Promise<void> | undefined
   let node: AudioWorkletNode | undefined
   let frame: TapeDesign | undefined
@@ -21,6 +23,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
   let closed = false
   const params = headKeys.map((name) => ({ name, key: tapeKey(id, name) }))
   const previous: Partial<TapeFrame> = {}
+  const failure = sceneFailure(ctx)
   const meter: TapeReading = {
     state: 'loading',
     inputL: 0,
@@ -45,6 +48,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
 
   function unavailable(cause?: unknown) {
     if (!closed && meter.state !== 'unavailable') logger('Sound').warn('The tape effect stopped. The sound goes on without it', cause)
+    failure.note()
     meter.state = 'unavailable'
     retire()
   }
@@ -59,7 +63,9 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
       node.parameters.get(name)!.setValueAtTime(value, now)
       previous[name] = value
     }
-    if (initial || mix !== previous.Mix) node.parameters.get('Mix')!.setValueAtTime(mix, now)
+    // The tape of a return crosses with the wire it replaces, which has the lead.
+    const from = initial && id === 'Tape' ? now : now + lead
+    if (initial || mix !== previous.Mix) node.parameters.get('Mix')!.setValueAtTime(mix, from)
     previous.Mix = mix
   }
 
@@ -96,9 +102,9 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
   function update(s: TapeDesign, amount: number) {
     if (closed) return
     frame = s
-    if (!amount && mix) release = ctx.currentTime + 0.18
+    if (!amount && mix) release = ctx.currentTime + lead + 0.18
     mix = amount
-    if (meter.state === 'unavailable') return
+    if (failure.lasts) return
     if (!mix && (!node || ctx.currentTime >= release)) return retire()
     if (node) apply()
     else if (!opening) {

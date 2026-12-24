@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { toolPointer } from './src/ui/tool-pointer'
     export { waitPointer } from './src/ui/wait-pointer'
+    export { windowTokens } from './src/ui/window-theme'
+    export { default as base } from './src/ui/styles/base.css'
+    export { LitElement } from 'lit'
+    export { foundation } from './src/ui/foundation'
+    export { default as splitter } from './src/ui/styles/column-splitter.css'
     export { desktopNames, desktops } from './src/sim/desktops'
     export { applyPatch } from './src/sim/recipe'
     export { defaults, tools } from './src/sim/settings'
   ` },
-  loader: { '.svg': 'text', '.bin': 'empty', '.wgsl': 'text', '.css': 'text' },
+  plugins: [litStyles], loader: { '.svg': 'text', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['node:*'],
 })
-const { toolPointer, waitPointer, desktopNames, desktops, applyPatch, defaults, tools } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { toolPointer, waitPointer, windowTokens, base, splitter, LitElement, foundation, desktopNames, desktops, applyPatch, defaults, tools } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 test('every tool has its own mouse pointer, at rest and pressed', () => {
   const seen = new Set()
@@ -49,4 +55,46 @@ test('the hourglass follows the chosen interface and its colors', () => {
   assert.notEqual(draw({ theme: 'Windows 95' }), draw({ theme: 'Windows 3.11 Hot Dog' }))
   for (const theme of [defaults.theme, 'Windows 95', 'Mac OS X Aqua'])
     assert.notEqual(draw({ theme }), draw({ theme, accentHue: 10 }), theme + ' with its accent changed')
+})
+
+test('every interface draws all of its mouse pointers', () => {
+  const draw = (patch) => {
+    const pointers = Object.entries(windowTokens(applyPatch(defaults, patch))).filter(([key]) => key.startsWith('cursor-'))
+    assert.equal(pointers.length, 12)
+    return pointers.map(([key, value]) => {
+      const [, art, x, y, kind] = value.match(/^url\("data:image\/svg\+xml,([^"]+)"\) (\d+) (\d+), ([a-z-]+)$/)
+      assert.equal('cursor-' + kind, key, 'the plain pointer of the same kind stands behind it')
+      assert.ok(+x < 32 && +y < 32)
+      const svg = decodeURIComponent(art)
+      assert.doesNotMatch(svg, /var\(|undefined|NaN/, JSON.stringify(patch))
+      // Chrome drops a pointer that leaves its 32 pixels.
+      for (const [, px, py, w] of svg.matchAll(/M(\d+) (\d+)h(\d+)v/g))
+        assert.ok(+px + +w <= 32 && +py + +w <= 32, `${JSON.stringify(patch)} ${kind} fits`)
+      return svg
+    }).join()
+  }
+  for (const theme of desktopNames) draw({ theme })
+  const looks = [{}, ...['Windows 95', 'Windows 7', 'Mac System 7', 'Mac OS X Aqua', 'Amiga Workbench', 'DOS ASCII', 'SGI IRIX'].map(theme => ({ theme }))]
+  assert.equal(new Set(looks.map(draw)).size, looks.length)
+  assert.notEqual(draw({}), draw({ accentHue: 10 }), 'the glass look follows its accent')
+})
+
+test('stylesheets use the drawn pointers and give way to the hourglass', () => {
+  assert.match(String(base), /button,\s*select\s*{[^}]*cursor:\s*var\(--busy,var\(--cursor-pointer,pointer\)\)/)
+  assert.match(String(splitter), /var\(--cursor-ew-resize,ew-resize\)/)
+  assert.doesNotMatch(String(base), /cursor:\s*pointer/)
+  assert.match(String(base), /:where\(label,[^{]*{cursor:var\(--busy,var\(--cursor-default,default\)\)}/, 'the browser has its own pointer for labels')
+})
+
+test('an element takes the shared pointer rules once', () => {
+  const shared = base[0], sheets = LitElement.finalizeStyles([...foundation, splitter])
+  assert.ok(foundation.every(([first]) => first === shared) && splitter[0] === shared)
+  assert.equal(sheets.filter((sheet) => sheet === shared).length, 1)
+  assert.equal(sheets.length, foundation.length + 2)
+})
+
+test('high contrast keeps the pointers of the system', () => {
+  const [, rules] = String(base[0]).match(/@media \(forced-colors:active\)\{:host,\.amount\{([^}]*)\}\}/)
+  const drawn = Object.keys(windowTokens(defaults)).filter((key) => key.startsWith('cursor-'))
+  assert.deepEqual(rules.split(';').sort(), drawn.map((key) => `--${key}:initial!important`).sort())
 })

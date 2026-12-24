@@ -41,7 +41,7 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     // A quick resume can restore the same future strike. Fade only
     // sounding buffers, and cancel queued ones before their first frame.
     const now = ctx.currentTime
-    for (const [source, at] of active) source.stop(at >= now ? now : now + 0.024)
+    for (const [source, at] of active) source.stop(at >= now ? now : now + nodes.lead + 0.024)
     history.length = 0
   }
   function update(s: AudioDesign) {

@@ -18,7 +18,7 @@ const { outputFiles } = await build({
       export { missingInsert, searchRows } from './src/ui/setting-availability'
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
-      export { simulationPieces } from './src/ui/simulation-folders'
+      export { folderPieces } from './src/ui/scene-folders'
       export { namesMix } from './src/ui/mix-controls'
       export { mixerAddress } from './src/ui/mixer-address'
       export { settingLocations } from './src/ui/setting-locations'
@@ -26,7 +26,7 @@ const { outputFiles } = await build({
       export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
       export { LoadedScenes } from './src/ui/loaded-scenes'
       export { KeepFocus } from './src/ui/keep-focus'
-      export { openBodies, treeTrail } from './src/ui/tree-view'
+      export { keptRows, openBodies, treeTrail } from './src/ui/tree-view'
       export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
       export { settingLabel } from './src/ui/catalog'
     `,
@@ -40,14 +40,14 @@ const { outputFiles } = await build({
   target: 'es2022',
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
-const { applyPatch, defaults, preset, presets, simulationPieces, SettingTags } = m
+const { applyPatch, defaults, preset, presets, folderPieces, SettingTags } = m
 const settings = Object.keys(defaults).filter((key) =>
   typeof defaults[key] !== 'object' && defaults[key] !== undefined && !m.legacyColorKey(key))
-const simulation = ['Fluid', 'World', 'Motion', 'Render']
-const tree = () => new m.SettingTree(simulationPieces)
+const places = ['Fluid', 'World', 'Motion', 'Render']
+const tree = () => new m.SettingTree(folderPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])
 
-test('every setting has one place in the tree, and Simulation settings keep their folder', () => {
+test('every setting has one place in the tree, and those of the scene keep their folder', () => {
   // Populate all twelve slots and every insert. The inventory still has to
   // contain every setting exactly once when all of them have a destination.
   const targets = m.macros(defaults).flatMap((slot) => slot.targets)
@@ -60,12 +60,12 @@ test('every setting has one place in the tree, and Simulation settings keep thei
       full = { ...full, ...m.editRack(full, track, { add: effect }) }
     }
   const nodes = tree().nodes(full)
-  assert.deepEqual(nodes.map((top) => top.label), [...simulation, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
+  assert.deepEqual(nodes.map((top) => top.label), [...places, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   const all = flat(nodes)
   assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'Two folders share an id')
   assert.equal(all.filter((node) => node.unused).length, 0)
   const seen = new Map()
-  for (const node of all) for (const key of simulation.includes(node.id.split(' › ')[0]) ? [] : node.fields) {
+  for (const node of all) for (const key of places.includes(node.id.split(' › ')[0]) ? [] : node.fields) {
     assert.ok(!seen.has(key), `${key} is in ${seen.get(key)} and ${node.id}`)
     seen.set(key, node.id)
   }
@@ -73,14 +73,14 @@ test('every setting has one place in the tree, and Simulation settings keep thei
     const trail = m.folderTrail(nodes, key)
     const home = trail.at(-1)
     assert.ok(home, `No folder for ${key}`)
-    if (simulation.includes(trail[0].id)) {
+    if (places.includes(trail[0].id)) {
       assert.ok(!seen.has(key), key)
       assert.ok(home.named.includes(key), `${home.id} does not name ${key}`)
       // A section inside a folder is a list. The folder above draws it too.
       assert.ok(home.pieces.length || (home.inner && home.fields.includes(key)), `${home.id} has no controls for ${key}`)
     } else assert.equal(seen.get(key), home.id, key)
   }
-  assert.equal(seen.size + settings.filter((key) => simulation.includes(m.placeOf(key).split(' › ')[0])).length, settings.length)
+  assert.equal(seen.size + settings.filter((key) => places.includes(m.placeOf(key).split(' › ')[0])).length, settings.length)
   for (const top of nodes) assert.equal(top.count, settings.filter((key) => m.placeOf(key).split(' › ')[0] === top.id).length, top.id)
 })
 
@@ -107,10 +107,10 @@ test('every preset exposes exactly its assigned macros, including after scene ch
   assert.deepEqual(folder(s).fields.slice(0, 2), ['macro1', 'macro2'])
 })
 
-test('the tree has the folders of the Simulation panel, in its order', () => {
+test('the tree has the folders of the scene, in their order', () => {
   const nodes = tree().nodes(defaults)
-  for (const place of simulation) {
-    const titles = simulationPieces.get(place).map(({ folder }) => folder).filter(Boolean)
+  for (const place of places) {
+    const titles = folderPieces.get(place).map(({ folder }) => folder).filter(Boolean)
     assert.deepEqual(nodes.find((top) => top.id === place).children.map((node) => node.label), titles)
     // A generated location that names no folder would be unreachable.
     const known = new Set(titles)
@@ -121,11 +121,11 @@ test('the tree has the folders of the Simulation panel, in its order', () => {
   }
 })
 
-test('a Simulation folder lists every control it draws, also those that belong to an app', () => {
+test('a scene folder lists every control it draws, also those that belong to an app', () => {
   const nodes = new Map(flat(tree().nodes(defaults)).map((node) => [node.id, node]))
   const missing = []
   for (const [path, keys] of Object.entries(m.settingLocations)) {
-    if (!simulation.includes(path.split(' › ')[0])) continue
+    if (!places.includes(path.split(' › ')[0])) continue
     // A material in a path, such as Kool-Aid, is a condition and no folder.
     const node = nodes.get(path) ?? nodes.get(path.split(' › ')[0])
     missing.push(...keys.split(' ').filter((key) => settings.includes(key) && !node.named.includes(key)).map((key) => `${path}: ${key}`))
@@ -172,7 +172,7 @@ test('search offers exactly one preview per missing insert across every strip, t
   assert.deepEqual(m.searchRows(removed, matches), [matches[0]])
 })
 
-const explore = (base, more = {}) => ({ base, scene: [], changed: [], favorites: [], tags: [], whole: false, ...more })
+const explore = (base, more = {}) => ({ base, scene: [], changed: [], favorites: [], tags: [], single: false, ...more })
 const every = (nodes) => nodes.flatMap((node) => [node, ...every(node.children ?? [])])
 
 test('one tree holds the branches and every folder, down to each setting', () => {
@@ -182,7 +182,7 @@ test('one tree holds the branches and every folder, down to each setting', () =>
     scene: ['flow', 'whirlSpeed'], changed: ['whirlSpeed'], favorites: ['bloom', 'whirlSpeed'],
     tags: [{ name: 'Night › shoot #1', keys: ['whirlSpeed', 'wind'] }, { name: 'night', keys: ['flow'] }],
   }))
-  assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...simulation, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
+  assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...places, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   assert.deepEqual(nodes.slice(0, 4).map((node) => node.count), [2, 1, 2, 2])
   const held = new m.ExplorerTree().nodes(explore(base, { changed: ['whirlSpeed', 'flow'], restored: new Set(['whirlSpeed']) }))[1]
   assert.deepEqual([held.count, m.fieldsIn(held).length], [1, 2], 'a row that waits to go is not counted')
@@ -211,11 +211,37 @@ test('a branch keeps its rows until its settings change', () => {
   assert.equal(model.inside(defaults, ['whirlSpeed', 'whirlRadius', 'bloom']).get('Fluid'), 2)
 })
 
-test('one column offers the tools of a folder that are no setting', () => {
-  const whole = every(new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true }))).filter((node) => node.whole)
-  const wide = every(new m.ExplorerTree().nodes(explore({ ...defaults }))).filter((node) => node.whole)
-  assert.equal(wide.length, 0)
-  assert.equal(whole.length, new Set([...simulationPieces].flatMap(([top, pieces]) => pieces.map(({ folder }) => `${top}/${top === 'Input' || top === 'Mixer' ? '' : folder}`))).size)
+test('in one column the controls are under the rows of the folders', () => {
+  const model = new m.ExplorerTree()
+  const base = { ...defaults }
+  const nodes = model.nodes(explore(base, { single: true, scene: ['flow'], changed: ['wind', 'flow'], restored: new Set(['wind']),
+    favorites: ['bloom'], tags: [{ name: 'night', keys: ['flow', 'wind'] }, { name: 'day', keys: ['wind'] }] }))
+  const all = every(nodes)
+  assert.deepEqual(all.filter((node) => node.field), [], 'no row for a single setting')
+  assert.deepEqual(nodes.slice(0, 4).map(({ filled, count }) => [filled, count]), [[true, 1], [true, 1], [true, 1], [true, 2]])
+  assert.deepEqual([nodes[1], nodes[3]].map((node) => m.fieldsIn(node)), [['wind', 'flow'], ['flow', 'wind']])
+  assert.deepEqual(nodes[3].children.map(({ label, every }) => [label, every.length]), [['night', 2], ['day', 1]])
+  // Whatever a folder draws has an open place, and so has every setting.
+  const filled = new Set(all.filter((node) => node.filled).map(({ id }) => id))
+  for (const [top, pieces] of folderPieces) for (const { place, folder } of pieces)
+    assert.ok(filled.has(folder && place !== 'Sound' ? `${top} › ${folder}` : top), `${top} › ${folder}`)
+  const lost = settings.filter((key) => {
+    const home = model.home(base, key, true)
+    return !home?.unused && !filled.has(home?.id) && !m.macroKeys.includes(key)
+  })
+  assert.deepEqual(lost, [])
+  // The controls between the folders stay before them or after them.
+  assert.deepEqual(all.filter((node) => node.trailing).map(({ id }) => id), ['Render'])
+})
+
+test('rows that stay leave room for the open one', () => {
+  const nodes = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id }))
+  const stays = new Set(['a', 'c', 'd'])
+  const room = (...open) => m.keptRows(nodes, new Set(open), stays)
+  assert.deepEqual(room(), { above: 0, below: 0 })
+  assert.deepEqual(room('a'), { above: 1, below: 2 })
+  assert.deepEqual(room('b'), { above: 2, below: 2 }, 'the open row stays as well')
+  assert.deepEqual(room('e'), { above: 4, below: 0 })
 })
 
 test('a search leaves the folders that hold matches, with their numbers', () => {
@@ -232,8 +258,8 @@ test('the A/B folder has the controls of the mix besides its settings', () => {
   assert.equal(folder.filled, true)
   assert.equal(folder.count, 12, 'they are no scene settings, so no number includes them')
   assert.equal(folder.children[0].fields.length, 12)
-  const [row] = new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true })).at(-1).children
-  assert.deepEqual([row.id, row.label], ['A/B#', 'Mix controls'])
+  const row = new m.ExplorerTree().nodes(explore({ ...defaults }, { single: true })).at(-1)
+  assert.deepEqual([row.id, row.filled], ['A/B', true])
 })
 
 test('only a search for the mix finds it', () => {

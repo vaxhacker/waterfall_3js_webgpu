@@ -3,6 +3,7 @@ import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
+import { logger } from './sim/event-log'
 import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
@@ -15,6 +16,7 @@ import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
+import { PalmMonitor } from './gpu/palm-monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -50,7 +52,9 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { presets, preset, type Settings, type Tool } from './sim/settings'
+import { presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+
+const log = logger('Sound')
 
 export class Lab {
   private spatial?: SpatialDisplay
@@ -123,7 +127,7 @@ export class Lab {
       fit.suspend()
       return
     }
-    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle)
+    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle,this.besideEffect)
     if(update==='resize') this.budgetFor(fit.limits)
     if(update==='remember') {
       this.limitsSaved=saveFitHint(fit.level) && this.limitsSaved
@@ -405,12 +409,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const scene = view && ('cut' in view || 'poppies' in view) ? view : undefined
-    const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : new PoppyMonitor(canvas, scene)
+    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view) ? view : undefined
+    const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : 'palms' in scene ? new PalmMonitor(canvas, scene)
+      : new PoppyMonitor(canvas, scene)
       : view && 'view' in view ? new LoupeMonitor(canvas, view) : new VideoMonitor(canvas)
     let visible = false
     let attached = true
@@ -1033,6 +1038,56 @@ export class Lab {
     return !!this.waitingForScene
   }
   private lastPrefetch = -1
+  private ahead: {
+    slow: number[]
+    quick: number[]
+    /** The effect that compiles, and the frames finished meanwhile. */
+    job?: { frames: number; last: number; longest: number } | undefined
+    /** Frames have been seen to go on while an effect compiled. */
+    smooth: boolean
+    mixed: boolean
+    from: number
+  } | undefined
+  /** An effect compiled during this report, behind a scene that held its pace until then. */
+  private get besideEffect() {
+    return !!this.ahead?.mixed && this.ahead.from === this.index
+  }
+  /** While a scene plays, compile the effects of all the others, one at a time.
+   * Some take seconds, and picking their scene would hold the last picture that
+   * long. Phones save their battery, and a software adapter needs the time.
+   * Firefox draws nothing while an effect compiles. So a quick one goes first,
+   * and only once frames kept coming do the slow ones follow. */
+  private lookAhead() {
+    const { renderer, fit } = this
+    // The first measurements of a device should see nothing but the scene.
+    if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
+    this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, mixed: false, from: -1 }
+    const { ahead } = this
+    const start = performance.now()
+    while (!ahead.job && performance.now() - start < 1) {
+      const scenes = ahead.smooth && ahead.slow.length ? ahead.slow : ahead.quick
+      const [scene] = scenes
+      if (scene === undefined) return
+      const compiled = renderer.compileAhead(this.budget.render(preset(scene)))
+      if (compiled) {
+        const begun = performance.now(), job = { frames: 0, last: begun, longest: 0 }
+        ahead.job = job
+        ahead.mixed = true
+        ahead.from = this.index
+        void compiled.then(() => {
+          ahead.job = undefined
+          const now = performance.now(), longest = Math.max(job.longest, now - job.last)
+          if (job.frames > 1 && longest < (now - begun) / 2) ahead.smooth = true
+          // Whatever held the picture still that long must not happen again.
+          if (longest > 300 && longest > 0.8 * (now - begun) && this.drawing) ahead.slow = ahead.quick = []
+        })
+      } else scenes.shift()
+    }
+  }
+  /** Frames should be coming, one after the other. */
+  private get drawing() {
+    return this.measuringFrame && !this.waitingForScene && !this.photoOpen && !this.exposure && !this.obscured()
+  }
   private waitedFrom = 0
   private waitShown = false
   private reportWait(waiting: boolean, now = 0) {
@@ -1044,8 +1099,14 @@ export class Lab {
   }
   private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
     const submitted = this.pacer.submit(now)
+    const beside = this.ahead?.job
     void device.queue.onSubmittedWorkDone().then(() => {
       const completed = performance.now()
+      if (beside) {
+        beside.frames++
+        beside.longest = Math.max(beside.longest, completed - beside.last)
+        beside.last = completed
+      }
       this.pacer.complete(submitted, completed)
       if (sample) sample.completionMs = completed - sample.atMs
       if (this.disposed || this.failed) return
@@ -1077,6 +1138,7 @@ export class Lab {
   private get audioLevel() {
     return (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
+  private soundFailed = false
   private heard: { settings: Settings; play: (paused: boolean, settings: Settings) => void } | undefined
   private tended: { paused: boolean; level: number } | undefined
   /** The last scene plays on while its picture waits for the next one. A pause
@@ -1270,6 +1332,7 @@ export class Lab {
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
+          else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
@@ -1323,22 +1386,33 @@ export class Lab {
       this.heard = undefined
       if (this.audio.enabled) {
         const { audio, crossfader, camera: { radius, dive }, chain: { area }, sim: { time, forge } } = this
-        const play = (paused: boolean, settings: Settings) => audio.update(
-          riverFlow(settings) * (1 - settings.freeze / 100),
-          radius,
-          paused,
-          settings,
-          time,
-          area,
-          crossfader,
-          forge.sound(settings, time),
-          diveAudio(settings, dive),
-        )
+        const play = (paused: boolean, settings: Settings) => {
+          // A fault in the sound does not stop the picture, nor the next try.
+          try {
+            audio.update(
+              riverFlow(settings) * (1 - settings.freeze / 100),
+              radius,
+              paused,
+              settings,
+              time,
+              area,
+              crossfader,
+              forge.sound(settings, time),
+              diveAudio(settings, dive),
+            )
+            this.soundFailed = false
+          } catch (error) {
+            if (!this.soundFailed) log.error('The sound failed. The picture goes on', error)
+            this.soundFailed = true
+          }
+        }
         play(this.sim.paused, audible)
         this.heard = { settings: audible, play }
       }
       if (now - this.report >= 400) {
-        if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
+        const settled = this.ready && !this.stage.preparing
+        const looked = this.lastPrefetch === this.index
+        if (settled && !looked) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
           if (next) {
@@ -1349,7 +1423,10 @@ export class Lab {
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
-          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle, this.besideEffect)
+        // Measure the scene alone for a while between two effects.
+        if (this.ahead?.mixed) this.ahead.mixed = !!this.ahead.job
+        else if (settled && looked && !this.stage.blending && this.governor.calm > 1) this.lookAhead()
         this.frames = 0
         this.report = now
 

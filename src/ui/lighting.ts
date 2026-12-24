@@ -151,7 +151,7 @@ export const fluorescentBank = {
 export const mistKeys = ['lampMist', 'lampReach', 'lampScatter', 'lampTexture', 'lampFlare'] as const
 export const waterKeys = ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs'] as const
 
-// Keep historical inspector sections searchable even after changing owners.
+// Keep the names of earlier sections searchable even after changing owners.
 export const beamAliases = new Map<Field, string>()
 for (const bank of lampBanks) {
   const title = `World studio fixtures ${bank.title}`

@@ -10,16 +10,15 @@ import focus from './styles/focus.css'
 import styles from './styles/setting-jump.css'
 
 const placeIcon = ({ app, window }: Partial<SettingPlace>) =>
-  !window ? icon('explorer', 14) : app ? appIcon(app, 14) : icon(window === 'mix' ? 'swap' : 'sliders', 14)
+  !window || window === 'explorer' ? icon('explorer', 14) : app ? appIcon(app, 14) : icon(window === 'mix' ? 'swap' : 'sliders', 14)
 
 /** Opens a setting where it lives, with a ring around its control. As a
  * button it names the window, `compact` is an icon for a row, and `trail` is
  * the whole path as a link. The path of a folder leads to that folder. With
  * `explorer` it opens the setting in its Explorer folder instead.
  *
- * @fires open-apps, open-color, open-input, open-macros, open-mix, open-mixer
- *   or open-simulation the field
- * @fires open-explorer the field, with `explorer`
+ * @fires open-apps, open-color, open-explorer, open-input, open-macros,
+ *   open-mix or open-mixer the field
  * @fires open-section the field, from the path of a folder
  */
 export class SettingJump extends LitElement {

@@ -41,7 +41,7 @@ test('every control has a useful hint and can be found by its visible name and s
     assert.doesNotMatch(hint, /\b(?:undefined|NaN)\b|\[object Object\]/, key)
     assert.ok(searchSettings(label).slice(0, 20).includes(key), label)
     for (const path of searchPaths(key)) {
-      assert.notEqual(path, 'Simulation', `Missing location for ${key}. Regenerate with --interface --write-paths.`)
+      assert.notEqual(path, 'Explorer', `Missing location for ${key}. Regenerate with --interface --write-paths.`)
       const name = path + ' › ' + label
       assert.ok(!destinations.has(name), `${name} labels both ${destinations.get(name)} and ${key}`)
       destinations.set(name, key)

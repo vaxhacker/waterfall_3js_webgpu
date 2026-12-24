@@ -26,7 +26,6 @@ function missing(s: Settings): Partial<Settings> {
  * moves is not stuck where it stands, and its swing can pass through nothing. */
 export function surgeStop(s: Settings, live = s): SurgeStop | undefined {
   const stop = (text: string, label: string, patch: Partial<Settings> = {}): SurgeStop => ({ text, label, patch: { ...missing(s), ...patch } })
-  if (s.region === 'Power station') return stop('The power station stands in the way.', 'Open the gorge', { region: defaults.region })
   if (s.fallDirection <= 0) return stop('The water isn’t falling.', 'Let it fall', { fallDirection: 1 })
   if (riverFlow(s.routes.flow ? s : live) <= 0) return stop('The falls are dry.', 'Turn on the water', { flow: s.flow || defaults.flow, ...worksRunning(s) && { worksEnabled: false } })
   if (s.freeze > 25) return stop('The falls are frozen.', 'Thaw them', { freeze: 0 })

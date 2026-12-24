@@ -218,7 +218,7 @@ export class Stage {
    * modulation and captured parameter values stay at shutter release. */
   private expose(s: Settings, motion: NonNullable<Exposure['offset']['motion']>) {
     if (motion.first || !this.shutter) this.shutter = this.sim.forkForPhoto()
-    const steps = this.shutter.advance(motion.elapsed, Object.assign(draftFrame(s), { timeScale: 1 }))
+    const steps = this.shutter.advance(motion.elapsed, s, 1)
     return { sim:this.shutter, steps }
   }
   releasePhoto() {

@@ -347,7 +347,7 @@ async function stableCamera(page, panel, el) {
   }
   await page.setViewportSize({width:1320,height:840})
   await frame()
-  console.log('Camera move kept window, timeline and inspector geometry through preset selection and Undo on glass, Atari ST and Amiga Workbench')
+  console.log('Camera move kept window, timeline and window geometry through preset selection and Undo on glass, Atari ST and Amiga Workbench')
 }
 
 async function phone(browser, bundle) {
@@ -358,7 +358,7 @@ async function phone(browser, bundle) {
   page.on('pageerror',e => errors.push(e.message))
   try {
     const url = 'https://cascade.test/'
-    await page.route(url, route => route.fulfill({ contentType:'text/html', body:'<flow-inspector hidden></flow-inspector>' }))
+    await page.route(url, route => route.fulfill({ contentType:'text/html', body:'' }))
     await page.goto(url)
     await page.addScriptTag({content:bundle})
     const el = await mount(page, draft)

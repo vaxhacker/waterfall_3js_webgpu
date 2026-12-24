@@ -1,16 +1,10 @@
 import { designSurface } from './designer-flow'
-import { readRocks, rocksPlaced, type Boulders, type RockPose } from './placed-rocks'
+import { readRocks, rocksPlaced, type RockPose } from './placed-rocks'
 import { outlet, steady } from './rock-contact'
-import { stand } from './rock-places'
+import { layPile } from './rock-places'
 import { authoredSettings, type Settings } from './settings'
 
 const lanes = 17
-
-let held: { text: string; rocks: Boulders } = { text: '', rocks: [] }
-function parsed(text: string) {
-  if (held.text !== text) held = { text, rocks: readRocks(text) }
-  return held.rocks
-}
 
 /** The mean path of the falls with nothing in the way, from the author's own
  * values. Rocks stay where they are while the wind swings the water on and
@@ -28,11 +22,17 @@ export function openFalls(s: Settings) {
   }
 }
 
-/** Every boulder on its spot, in the order of the places. */
-export function seatRocks(s: Settings): RockPose[] {
+/** The pile of each scene. An edit makes a new scene, so what is laid stays. */
+const piles = new WeakMap<Settings, { text: string; poses: readonly RockPose[] }>()
+/** Every boulder on its spot, in the order of the places. The renderer asks in
+ * every frame, so a pile is only laid once. */
+export function seatRocks(s: Settings): readonly RockPose[] {
   if (!rocksPlaced(s)) return []
-  const falls = openFalls(s)
-  return parsed(s.rocks).flatMap((rock, place) => rock ? [stand(falls, place, rock)] : [])
+  const scene = authoredSettings(s), had = piles.get(scene)
+  if (had?.text === s.rocks) return had.poses
+  const poses = layPile(openFalls(s), readRocks(s.rocks)).filter(pose => pose !== null)
+  piles.set(scene, { text: s.rocks, poses })
+  return poses
 }
 
 /** Changes whenever a rock has to be moved. Empty without rocks. */

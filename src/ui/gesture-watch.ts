@@ -1,7 +1,7 @@
 import type { Origin } from '../sim/edit-history'
 
 const places: Readonly<Record<string, string>> = {
-  'flow-inspector': 'Simulation', 'scene-crossfader': 'A/B mix', 'live-math': 'Live math', 'volume-panel': 'Volume',
+  'scene-crossfader': 'A/B mix', 'live-math': 'Live math', 'volume-panel': 'Volume',
   'preset-browser': 'Scene library', 'tour-library': 'Tours', 'scene-studio': 'Scene tools', 'scene-sharing': 'Share or open',
   'scene-probe': 'Probe', canvas: 'Waterfall', header: 'Toolbar',
 }

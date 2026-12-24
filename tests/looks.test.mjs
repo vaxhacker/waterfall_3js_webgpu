@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { setup } from './gpu-commands.mjs'
+import { m, setup } from './gpu-commands.mjs'
 
 /** A running scene that keeps a list of the passes built inside its frames. */
 async function running(base) {
@@ -83,6 +83,29 @@ test('a slider that leaves 0 keeps the old picture until its passes are compiled
   assert.deepEqual(scene.frame({ realPlume: 1.2, poppies: 60 }), { ...bare, mist: true, poppies: true })
   assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
   scene.end()
+})
+
+test('mist waits for its spray where Rock spray is on but the falls touch no rock', async () => {
+  for (const name of ['Lantern Hollow', 'Silver Meadow']) {
+    const scene = await running({ ...m.preset(m.presets.findIndex((preset) => preset.name === name)), rockSpray: 1, realPlume: 0 })
+    const { device } = scene
+    assert.deepEqual([scene.frame().water, scene.frame().mist], ['plain clear', false], name)
+    // The settings ask for the spray of struck rock, the frame for the plain one. That one comes last.
+    const compile = device.createRenderPipelineAsync
+    let slow = true
+    device.createRenderPipelineAsync = async (spec) => {
+      if (slow && spec.fragment?.entryPoint === 'mistSprayFS') {
+        slow = false
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
+      return compile(spec)
+    }
+    assert.equal(scene.frame({ realPlume: 1.2 }).mist, false, name)
+    assert.equal(slow, false)
+    assert.equal((await scene.ready()).mist, true, name)
+    assert.deepEqual(scene.late, [], name)
+    scene.end()
+  }
 })
 
 test('every slider at once, and more quality, hold up no frame either', async () => {

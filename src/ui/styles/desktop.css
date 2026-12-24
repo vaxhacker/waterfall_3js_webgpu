@@ -1,5 +1,5 @@
 /* The sample in Display uses a real studio-window. Keep the caption
-   treatment here so it also reaches Simulation and the other dialogs. */
+   treatment here so it also reaches the other dialogs. */
 .glass > header:has(> h2) {
   background: var(--desk-bar, var(--stack-bar, transparent));
   color: var(--desk-head-ink, inherit);
@@ -29,7 +29,6 @@
 
 /* Restrict period field details to stock editors. Independent instruments
    keep their own tracks, dropdown arrows and thumb geometry. */
-:host(flow-inspector) .glass,
 :host(studio-window:not(.instrument)) .glass { --control-chrome: var(--desk-chrome); --control-scheme: var(--desk-style); }
 
 /* The visual gadgets can be small. The hit targets remain full size.
@@ -171,6 +170,8 @@
   .glass > header button.square:not([aria-expanded]):is(:hover, :focus-visible) svg { visibility: visible; }
 }
 @container style(--desk-chrome: workbench) {
+  /* These buttons are white, so the white lettering of the panel vanishes. */
+  .glass button.square { color: #0055aa; }
   .glass > header:has(h2) {
     --gadget-inset: 5px 1px;
     --gadget: #fff;

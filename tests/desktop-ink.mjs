@@ -1,3 +1,4 @@
+import { explorerRows } from './explorer-rows.mjs'
 import assert from 'node:assert/strict'
 import { launcher } from './app-launcher.mjs'
 
@@ -86,7 +87,7 @@ export async function inspectDesktopInk(fixture, page) {
   const theme = panel.getByLabel('Window theme', { exact: true })
   const original = await theme.inputValue()
   const close = panel.getByRole('button', { name: 'Close UI Settings', exact: true })
-  const nav = fixture.locator('flow-inspector nav')
+  const explorer = explorerRows(fixture)
   const keys = new Map()
   const read = async (title, targets) => {
     const readings = await contrast(page, targets)
@@ -94,7 +95,7 @@ export async function inspectDesktopInk(fixture, page) {
     console.log(title, JSON.stringify(readings))
   }
   const restore = panel.getByRole('button', { name: 'Restore palette', exact: true })
-  const studios = ['explorer', 'macros', 'simulation'].map((key) => [
+  const studios = ['explorer', 'macros'].map((key) => [
     key,
     fixture.locator('studio-launch[kind=' + key + '] button:visible'),
   ])
@@ -102,13 +103,10 @@ export async function inspectDesktopInk(fixture, page) {
     label,
     fixture.getByRole('button', { name: label, exact: true }),
   ])
-  const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'Sound', 'Render'].map((name) => [
-    name,
-    nav.getByRole('button', { name, exact: true }),
-  ])
+  const rows = ['~scene', 'Fluid', 'World', 'Motion', 'Render'].map((id) => [id, explorer.row(id).locator('> .row')])
   const targets = [
     ...studios,
-    ...tabs,
+    ...rows,
     ...dock,
     ['tour', fixture.locator('.tour-options')],
     ['scene', fixture.locator('button.scene')],
@@ -151,7 +149,7 @@ export async function inspectDesktopInk(fixture, page) {
   const selected = fixture.locator('.dock [data-editor][aria-pressed="true"]')
   const priorTool = await selected.getAttribute('data-editor')
   const skip = fixture.locator('studio-window#skip')
-  for (const [label, control] of [studios[0], tabs[1], dock[3], targets.at(-3), targets.at(-1)]) {
+  for (const [label, control] of [studios[0], rows[1], dock[3], targets.at(-3), targets.at(-1)]) {
     await control.hover()
     await read('Hover', [[label, control]])
     await page.mouse.down()

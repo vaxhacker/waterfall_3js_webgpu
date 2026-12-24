@@ -40,7 +40,7 @@ function curve(param: AudioParam, start: number, duration: number, sample: (t: n
 }
 
 function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, start: number) {
-  const { ctx, set, filter, gain, pan } = nodes
+  const { ctx, lead, set, filter, gain, pan } = nodes
   const clock = streetClock(start)
   const sources = new Set<AudioScheduledSourceNode>()
   const events = new Set<Car>()
@@ -281,7 +281,7 @@ function openStreet(nodes: VoiceNodes, destination: AudioNode, settings: Mix, st
       return { time, cars, siren, pitches }
     },
     release() {
-      const end = ctx.currentTime + 0.065
+      const end = ctx.currentTime + lead + 0.065
       set(output.gain, 0, 0.005)
       for (const source of sources) source.stop(end)
       atAudioTime(ctx, end, () => output.disconnect())

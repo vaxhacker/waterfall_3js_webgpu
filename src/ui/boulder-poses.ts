@@ -1,34 +1,44 @@
 import type { BoulderShape } from '../sim/boulder-shapes'
 import type { Boulder } from '../sim/placed-rocks'
-import { places, stand } from '../sim/rock-places'
+import { layPile } from '../sim/rock-places'
 import { outline, type Pose } from './boulder-painter'
+import { sights, type Sight } from './boulder-sight'
 import { world, type View } from './boulder-view'
 
-/** Where the hand aims for each place: the middle of what can be seen of a
- * boulder there with the others standing, in meters from the middle of the
- * falls and up from the pool. */
-export const grips: readonly (readonly [number, number])[] =
-  [[-.62, .68], [1.10, .44], [-1.98, .30], [1.98, .27], [.52, 1.44], [-1.58, 1.16], [-.46, 2.36], [1.72, .98]]
 /** What a screen reader calls each place. */
 export const placeNames = ['front, left of the middle', 'front, right of the middle', 'far left', 'far right',
   'second row, middle', 'second row, left', 'back, the tall one', 'second row, right'] as const
 
-/** The falls that the places were drawn for, 5.4 m wide. */
+/** The falls that the drawing shows, 5.4 m wide. */
 const falls = (y: number) => Array.from({ length: 17 }, (_, i) => ({ x: -2.7 + i * 5.4 / 16, z: -1.04 - .16 * y }))
-const known = new Map<string, Pose>()
-/** A boulder standing in a place of the drawing. */
-export function seated(place: number, { shape, turn }: Pick<Boulder, 'shape' | 'turn'>): Pose {
-  const key = `${place} ${shape} ${turn}`, had = known.get(key)
-  if (had) return had
-  const p = stand(falls, place, { shape, turn, material: 'Slate' }), [across, up, deep] = p.form
-  const pose: Pose = { shape, cut: p.shape.startsWith('tall') ? 1 : 0, yaw: p.yaw, at: [p.x, p.y, p.z], by: [across * p.size, up * p.size, deep * p.size] }
-  known.set(key, pose)
-  return pose
+
+/** What stands in each place, whatever stone it is cut from. */
+export type Standing = readonly (Pick<Boulder, 'shape' | 'turn'> | null)[]
+/** A whole pile as it stands in the drawing, one entry for each place. */
+export interface Laid { poses: readonly (Pose | null)[]; sights: readonly (Sight | null)[] }
+const known = new Map<string, Laid>()
+/** Where every boulder of a pile stands, and what can be seen of it. Each pile
+ * is laid once, so this is free for one that is already there. */
+export function laid(pile: Standing): Laid {
+  const key = pile.map(b => b ? b.shape + b.turn : '').join()
+  let made = known.get(key)
+  if (made) return made
+  const poses = layPile(falls, pile.map(b => b && { shape: b.shape, turn: b.turn, material: 'Slate' })).map((p): Pose | null => p && {
+    shape: p.shape.slice(p.shape.indexOf(' ') + 1) as BoulderShape, cut: p.shape.startsWith('tall') ? 1 : 0, yaw: p.yaw,
+    at: [p.x, p.y, p.z], by: [p.form[0] * p.size, p.form[1] * p.size, p.form[2] * p.size],
+  })
+  made = { poses, sights: sights(poses) }
+  known.set(key, made)
+  // The oldest leaves. A drag needs eight, and a few more around it.
+  if (known.size > 256) known.delete(known.keys().next().value!)
+  return made
 }
+
+const alone = (place: number) => laid(Array.from({ length: placeNames.length }, (_, i) => i === place ? { shape: 'Round', turn: 0 } : null)).poses[place]!
 /** How far one place is from another, to find the nearest free one. */
 export function apart(a: number, b: number) {
-  const p = places[a]!, q = places[b]!
-  return Math.hypot(p.x - q.x, (p.top - q.top) * .8, (p.out - q.out) * .6)
+  const { at: p, by: r } = alone(a), { at: q, by: s } = alone(b)
+  return Math.hypot(p[0] - q[0], (p[1] + r[1] - q[1] - s[1]) * .8, (p[2] - q[2]) * .6)
 }
 
 /** The boulders on the ledge: half sizes in meters at its distance, and which way they face. */
