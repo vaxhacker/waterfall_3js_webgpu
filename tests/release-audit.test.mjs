@@ -109,6 +109,7 @@ const { outputFiles } = await build({
       export { fieldKey } from './src/gpu/field'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
       export { InstrumentMenu } from './src/ui/instrument-menu'
+      export { HistoryStore } from './src/ui/history-store'
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
       export { AudioFader } from './src/ui/audio-fader'
@@ -147,7 +148,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, StripTone, HistoryStore } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1584,7 +1585,8 @@ test('the die opens another scene each time, and Undo brings back the one before
   assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
 })
 
-/** A shell that looks at the achievements after every step, with the most that counted as work by hand. */
+/** A shell that looks at the achievements after every step, with the most that counted as work by hand.
+ * All shells share their progress, so only the last one made is counted. */
 function counting() {
   const it = watching(), { shell } = it
   const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
@@ -1628,6 +1630,97 @@ test('Cancel of the A/B mix does not count a sound preset that was tried in it',
     change({ warmth: 3000 })
     assert.equal(most.changes, 2, 'work by hand still counts')
   }
+})
+
+test('what a sound preset set stays apart from work by hand after a reload and after an update', async () => {
+  const { shell, lab, most, settle, change, preset } = counting()
+  // Someone else's scene, far from its own preset.
+  const theirs = { ...m.preset(20) }
+  const keys = Object.keys(theirs).filter((key) => /^(eq\d|zone)\w*(Shift|Brightness|Saturation|Vibrance)$/.test(key))
+  for (const key of keys.slice(0, 60)) theirs[key]++
+  shell.applyShared(JSON.stringify({ ...JSON.parse(lab.json()), settings: theirs }))
+  settle()
+  change({ flow: 5.5 })
+  preset()
+  change({ mist: 44 })
+  assert.deepEqual(most, { changes: 2, strips: 0 })
+
+  const text = shell.session()
+  /** Stands for the browser's database. */
+  const disk = (session, steps = []) => {
+    const rows = new Map(steps.map((step) => [step.id, step]))
+    return {
+      save: async (saved, put) => { session = structuredClone(saved); for (const step of structuredClone(put)) rows.set(step.id, step) },
+      get kept() { return { session, steps: [...rows.values()] } },
+    }
+  }
+  const first = disk()
+  shell.edits.store = first
+  shell.edits.save()
+  const { open } = HistoryStore
+  const again = async ({ session, steps }, text) => {
+    const { shell, most, settle, change } = counting(), store = disk(session, steps)
+    if (text) shell.restoreSession(text)
+    HistoryStore.open = async () => ({ store, kept: store.kept })
+    await shell.edits.recover((found) => {
+      if (text) return
+      shell.arrive(found)
+      shell.edits.recovered()
+    })
+    const now = () => { most.changes = most.strips = 0; settle(); return most.changes + most.strips }
+    const step = (way) => { shell.edits[way](); return now() }
+    const counts = [now(), ...['undo', 'undo', 'undo', 'redo', 'redo', 'redo'].map(step), (change({ warmth: 3000 }), now())]
+    shell.edits.save()
+    return { counts: counts.join(' '), kept: store.kept }
+  }
+  try {
+    const { kept } = first
+    // An earlier version did not say what was done by hand, so nothing was.
+    const older = { ...kept, steps: kept.steps.map(({ given, ...step }) => step) }
+    const { byHand, ...before } = JSON.parse(text)
+    for (const [name, stored, written, counts, later] of [
+      ['reload', kept, undefined, '2 1 1 0 1 1 2 3', '3 2 1 1 1 2 3 3'],
+      ['update', kept, text, '2 1 1 0 1 1 2 3', '3 2 1 1 1 2 3 3'],
+      ['reload from an earlier version', older, undefined, '0 0 0 0 0 0 0 1', '1 0 0 0 0 0 1 1'],
+      ['update from an earlier version', older, JSON.stringify(before), '0 0 0 0 0 0 0 1', '1 0 0 0 0 0 1 1'],
+    ]) {
+      const next = await again(stored, written)
+      assert.equal(next.counts, counts, name)
+      assert.equal((await again(next.kept)).counts, later, `${name}, and another reload`)
+    }
+  } finally {
+    HistoryStore.open = open
+  }
+})
+test('an open A/B mix keeps apart what presets set through an update and the way back', () => {
+  const two = { changes: 2, strips: 0 }
+  const made = counting(), { shell } = made
+  made.lab.stage.scrub = () => {}
+  made.change({ flow: 5.5 })
+  made.preset()
+  shell.openMix(); made.settle()
+  made.change({ mist: 44 })
+  made.change(soundPrograms.find(({ group }) => group === 'Channel balances only').patch)
+  made.lab.crossfader.seek(1); made.settle()
+  made.preset()
+  assert.deepEqual(made.most, two)
+  const text = shell.session(), back = shell.sharingHost.session()
+
+  shell.sharingHost.openScene(made.lab.json())
+  assert.ok(back())
+  shell.finishMix('cancel'); made.settle()
+  assert.deepEqual(made.most, two, 'the way back, and Cancel')
+
+  const updated = counting()
+  updated.lab.stage.scrub = () => {}
+  updated.shell.restoreSession(text); updated.settle()
+  updated.change({ mist: 50 })
+  updated.shell.edits.undo(); updated.settle()
+  assert.deepEqual(updated.most, { changes: 1, strips: 0 }, 'side B')
+  updated.lab.crossfader.seek(0); updated.settle()
+  assert.deepEqual(updated.most, two, 'side A')
+  updated.shell.finishMix('cancel'); updated.settle()
+  assert.deepEqual(updated.most, two, 'Cancel after an update')
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {

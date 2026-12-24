@@ -1207,7 +1207,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       // What recipes did to its deck is gone with the mix.
       const deck = [mix.slot('A'), mix.slot('B')].find((slot) => this.loadedScenes.known(slot) === loaded)
       const back = deck ? difference(deck.settings, lab.settings).after as Partial<Settings> : lab.settings
-      this.achievements.returned(loaded, originalGiven, back)
+      if (loaded) this.achievements.returned(loaded, originalGiven, back)
+      // After an update nobody knows any more how it loaded.
+      else this.countFrom(original, lab.settings)
     } else {
       this.edits.paused = action === 'cancel'
       const { active } = mix, { before } = active, hurried = action === 'apply' && mix.hurry()
@@ -1739,7 +1741,26 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
-  private session = () => JSON.stringify({ ...this.snapshot(), loaded: undefined })
+  /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
+  private session = () => JSON.stringify({
+    ...this.snapshot(), loaded: undefined, originalGiven: undefined,
+    byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
+  })
+  /** The scene, or both sides of a mix, as edited now. */
+  private get scenes(): [owner: SceneOwner, now: Settings][] {
+    const mix = this.lab.crossfader
+    return mix ? [mix.slot('A'), mix.slot('B')].map((slot) => [slot, slot.settings]) : [[this.inputScene, this.lab.settings]]
+  }
+  /** The settings someone changed by hand, as they were before. */
+  private byHand(owner: SceneOwner, now: Settings) {
+    const loaded = this.loadedScenes.known(owner)
+    return loaded && difference(now, { ...loaded, ...this.given(owner) }).after
+  }
+  /** Only what differs from this start is work by hand. */
+  private countFrom(owner: SceneOwner, start: Settings) {
+    const loaded = this.loadedScenes.known(owner)
+    if (loaded) this.achievements.returned(loaded, difference(loaded, start).after as Partial<Settings>)
+  }
   /** What Reset all compares with, for the scene and both sides of a mix. */
   private get sceneOwners() {
     const mix = this.lab.crossfader
@@ -1793,6 +1814,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.loadedScenes.usePresetIfMissing(slot, slot.index, slot.settings)
       }
     } else this.loadedScenes.usePresetIfMissing(this.inputScene, this.index, this.editable)
+    // Text of an earlier version does not say what was done by hand. Then nothing was.
+    if (updated) for (const [i, [owner, now]] of this.scenes.entries()) this.countFrom(owner, { ...now, ...state.byHand?.[i] })
     if (state.options) this.options = state.options
     // Updating from older previews keeps the live scene, but never resumes a
     // retired automatic show. Explicitly chosen named tours can continue.
