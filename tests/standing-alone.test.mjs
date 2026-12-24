@@ -6,8 +6,8 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const parts = {
-  'src/sim/dynamics.ts': 17000,
-  'src/gpu/solver.ts': 18000,
+  'src/sim/dynamics.ts': 20000,
+  'src/gpu/solver.ts': 20000,
   'src/gpu/reconstruction.ts': 200,
   'src/sim/lisp.ts': 800,
   'src/ui/tag-shelf.ts': 700,

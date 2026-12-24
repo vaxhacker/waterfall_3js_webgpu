@@ -34,12 +34,6 @@ import { earlierScenes } from './earlier-scenes'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
-import { readDeer } from './placed-deer'
-import { lichenKinds, mossKinds } from './moss'
-import { deerKinds } from './deer'
-import { redwoodKinds, redwoodLogs, redwoodPlaces } from './redwoods'
-import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from './christmas'
-import { readTrees } from './placed-trees'
 import { stoneColors, stoneDefaults, stoneShapes } from './stone'
 import { assignable, snapshotLfo } from './modulation'
 import type { CameraRig } from './camera'
@@ -83,18 +77,6 @@ const choices = {
   plantLayout: plantLayouts,
   hempForm: hempForms,
   ...groupOptions,
-  mossKind: mossKinds,
-  lichenKind: lichenKinds,
-  deerKind: deerKinds,
-  redwoodKind: redwoodKinds,
-  redwoodPlace: redwoodPlaces,
-  redwoodLog: redwoodLogs,
-  xmasKind: xmasKinds,
-  xmasLightColor: xmasLightColors,
-  xmasLightShow: xmasLightShows,
-  xmasTheme: xmasThemes,
-  xmasTopper: xmasToppers,
-  xmasGarland: xmasGarlands,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -256,10 +238,6 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     const read = groupReaders.get(key)
     if (read) {
       read(value)
-      result[key] = value
-    } else if (key === 'deer' || key === 'xmasTrees') {
-      if (key === 'deer') readDeer(value)
-      else readTrees(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
