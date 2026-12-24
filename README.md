@@ -5,7 +5,7 @@
 > [!IMPORTANT]
 > **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
 
-**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 519 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
@@ -80,7 +80,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [76 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse [77 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
