@@ -5,6 +5,8 @@ import { logger } from './event-log'
 import type { SoundMixer } from './sound-morph'
 
 const log = logger('Sound')
+// Chrome never frees an analyser that has had an input, so each start uses the same one.
+const probes = new WeakMap<BaseAudioContext, AnalyserNode>()
 
 /** Only an already enabled, playing output owns this listener. Never call
  * FallsAudio.resume here. It can create a graph and change the mute switch. */
@@ -20,7 +22,8 @@ export function watchPlayback(studio: Pick<SoundMixer<AudioContext>, 'ctx' | 'ou
   let answered = true, waited = 0
   let cancelRefill: (() => void) | undefined
   const countDropouts = watchDropouts(ctx)
-  const probe = ctx.createAnalyser()
+  const probe = probes.get(ctx) ?? ctx.createAnalyser()
+  probes.set(ctx, probe)
   probe.fftSize = 2048
   studio.output.connect(probe)
   const recent = new Float32Array(probe.fftSize)

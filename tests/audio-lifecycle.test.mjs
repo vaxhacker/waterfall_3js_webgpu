@@ -24,7 +24,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 // Headless Chrome cannot produce an iOS interruption or a frozen output driver.
 function fixture() {
   const events = new EventTarget(), doc = new EventTarget(), ctx = new EventTarget()
-  const counts = { refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
+  const counts = { analysers: 0, refill: 0, suspend: 0, resume: 0, retired: 0, settled: 0 }
   const timers = new Set(), markers = new Set(), soon = new Set()
   // The end of the graph. Analysers that hang from it read its last value.
   const output = {
@@ -62,7 +62,10 @@ function fixture() {
     state: 'running', currentTime: 17, destination: {},
     async suspend() { counts.suspend++; state('suspended') },
     async resume() { counts.resume++; state('running') },
-    createAnalyser: () => ({ fftSize: 0, getFloatTimeDomainData: (data) => data.fill(0).fill(output.value, -1) }),
+    createAnalyser() {
+      counts.analysers++
+      return { fftSize: 0, getFloatTimeDomainData: (data) => data.fill(0).fill(output.value, -1) }
+    },
     createConstantSource() {
       return {
         offset: { value: 1 },
@@ -80,11 +83,12 @@ function fixture() {
     window: events, document: doc, AbortController, clearInterval: id => timers.delete(id),
     clearTimeout: id => soon.delete(id),
   })
-  const stop = watchPlayback({
+  const start = () => watchPlayback({
     ctx, output, schedule: time => { assert.equal(time, ctx.currentTime); counts.refill++ }, retire: () => counts.retired++,
     settleBlend: () => counts.settled++,
   })
-  return { ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
+  const stop = start()
+  return { start, ctx, counts, timers, markers, output, soon, state, signal, hide, poll, wait, stop, events, doc }
 }
 
 test('a pull-only graph retires silent markers on the audio clock, including cancelled stops', () => {
@@ -126,7 +130,7 @@ test('a pull-only graph retires silent markers on the audio clock, including can
 })
 
 test('new decks replace a sound that is no longer a number, once it has been seen twice', () => {
-  const { ctx, counts, output, soon, hide, poll: check, wait, stop, state } = fixture()
+  const { start, ctx, counts, output, soon, hide, poll: check, wait, stop, state } = fixture()
   const poll = () => {
     ctx.currentTime += 2
     check()
@@ -158,8 +162,11 @@ test('new decks replace a sound that is no longer a number, once it has been see
   assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 1, 1])
   stop()
   stop()
+  assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 0, 0], 'a muted sound reads nothing')
+  start()()
+  assert.equal(counts.analysers, 1, 'Chrome would keep each new one for good')
   state('closed')
-  assert.deepEqual([counts.retired, soon.size, output.probes.size], [2, 0, 0], 'a muted sound keeps no analyser')
+  assert.equal(counts.retired, 2)
 })
 
 test('a blocked resume waits for a real lifecycle change and leaves frozen or closed pages alone', async () => {
