@@ -1,20 +1,17 @@
 import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
-import { sceneFailure } from './audio-module'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
 import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { voiceGuard } from './voice-guard'
-import { createVoiceRack, voiceBuilders } from './voice-rack'
+import { createVoiceRack } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
-import { afterFade, audioNodes, noiseBuffer } from './audio-nodes'
+import { audioNodes } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
-import { fieldLibrary } from './field-library'
-import type { FieldClip } from './field-monitor'
 import { createFieldPlayer } from './field-player'
 import { createGrains } from './grain-player'
 export { grainPitch, grainShape } from './grain-player'
@@ -38,137 +35,14 @@ import { metalCenter, metalDials } from './metal-design'
 import { createSoundscape, createTrails, type SoundScene } from './soundscape'
 import type { AreaResponse } from './environmental-acoustics'
 import { audioDefaults, type AudioDesign } from './audio-design'
-
-// A short overlap removes the field recording's loop seam. Playback starts
-// just after the head that was folded into the tail, including on wraparound.
-export function joinLoop(buffer: AudioBuffer) {
-  const n = Math.min(Math.floor(buffer.sampleRate * 0.35), Math.floor(buffer.length / 4))
-  for (let c = 0; c < buffer.numberOfChannels; c++) {
-    const samples = buffer.getChannelData(c)
-    for (let i = 0; i < n; i++) {
-      const theta = (i * Math.PI) / (2 * n)
-      const j = samples.length - n + i
-      samples[j] = samples[j]! * Math.cos(theta) + samples[i]! * Math.sin(theta)
-    }
-  }
-  return n / buffer.sampleRate
-}
-
-let embedded: Record<string, string> | undefined
-async function readSound(ctx: BaseAudioContext, file: string, signal: AbortSignal) {
-  // In the single-file edition this map contains several MB of encoded audio.
-  if (!embedded) {
-    const data = document.getElementById('cascade-audio')?.textContent
-    if (data) embedded = JSON.parse(data)
-  }
-  const url = embedded ? embedded[file] : file
-  if (!url) throw Error('Missing audio file')
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw Error(file)
-  return ctx.decodeAudioData(await response.arrayBuffer())
-}
-
-function reverseSample(ctx: BaseAudioContext, sample: AudioBuffer) {
-  const copy = ctx.createBuffer(sample.numberOfChannels, sample.length, sample.sampleRate)
-  for (let c = 0; c < sample.numberOfChannels; c++) {
-    const track = copy.getChannelData(c)
-    track.set(sample.getChannelData(c))
-    track.reverse()
-  }
-  return copy
-}
-
-// All overlapping cues share immutable material. The room cache is keyed
-// by space, with size and processing still local to each reverb.
-export function soundLibrary(ctx: BaseAudioContext) {
-  const pending = new AbortController()
-  const read = (file: string) => readSound(ctx, file, pending.signal)
-  const gorge = noiseBuffer(ctx, true)
-  const noise = noiseBuffer(ctx)
-  const start = joinLoop(noise)
-  // Filtered noise plays in place of a recording that did not load. The next
-  // scene asks for it again.
-  const failure = sceneFailure(ctx)
-  let water: Promise<FieldClip | undefined> | undefined
-  let lost = false
-  function recording() {
-    if (lost && !failure.lasts) water = undefined
-    if (water) return water
-    lost = false
-    water = read('audio/water.wav')
-      .then((buffer) => ({ buffer, start: joinLoop(buffer) }))
-      .catch(() => {
-        failure.note()
-        lost = true
-        return undefined
-      })
-    return water
-  }
-  const fields = fieldLibrary(ctx, recording, joinLoop)
-  const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
-  function backwards(source: AudioBuffer) {
-    let result = reversed.get(source)
-    if (!result) {
-      result = reverseSample(ctx, source)
-      reversed.set(source, result)
-    }
-    return result
-  }
-  const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, gorge, noise, start, get recording() { return recording() }, fields, rooms, backwards, voices: voiceBuilders(),
-    close() { fields.close(); pending.abort() } }
-}
-
-type Sources = ReturnType<typeof audioNodes>
-type Bank = { tune(s: AudioDesign, set: Sources['set']): void; detach(): void }
-
-// A channel mute leaves the part running. Only zero source level can
-// retire its oscillators. Keep the fader and clock outside the bank, and
-// give short rests and automation crossings time to resume in phase.
-function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) {
-  let live: { nodes: Sources; bank: Bank } | undefined
-  let cold = true
-  let cancel: (() => void) | undefined
-  function release() {
-    cancel = undefined
-    live?.bank.detach()
-    live?.nodes.stop()
-    live = undefined
-  }
-  return {
-    update(s: AudioDesign, level: number) {
-      const initial = cold
-      cold = false
-      if (!level) {
-        if (live) {
-          live.bank.tune(s, live.nodes.set)
-          cancel ??= afterFade(ctx, 0.5, release)
-        }
-        return
-      }
-      cancel?.()
-      cancel = undefined
-      const fresh = !live
-      if (!live) {
-        const nodes = audioNodes(ctx)
-        nodes.begin()
-        live = { nodes, bank: build(nodes) }
-      }
-      // At a cold re-entry take the current tuning immediately. Preserve
-      // the original opening glide on the first render of a cue.
-      live.bank.tune(s, fresh && !initial ? live.nodes.initialize : live.nodes.set)
-    },
-    close() {
-      cancel?.()
-      release()
-    },
-  }
-}
+import { oscillatorBank } from './oscillator-bank'
+import { soundLibrary, type SoundLibrary } from './sound-library'
+export { joinLoop, soundLibrary } from './sound-library'
 
 export function createStudio(
   ctx: AudioContext | OfflineAudioContext,
   destination: AudioNode = ctx.destination,
-  shared?: ReturnType<typeof soundLibrary>,
+  shared?: SoundLibrary,
   edge?: EdgeReader,
   readKey?: KeyReader,
   ceiling?: () => number | undefined,
