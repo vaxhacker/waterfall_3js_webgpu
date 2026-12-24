@@ -1,7 +1,12 @@
+/**
+ * Water on the campfire: how wet the logs are, whether the fire is out, and
+ * the steam that rises from it. The stick beside it is in hearth.ts.
+ */
 import type { Ray, Vector3 } from 'three'
 import type { Settings } from './settings'
 import type { Simulation } from './dynamics'
 import { PIT, type Hearth } from './hearth'
+import type { SavedPart } from './state-part'
 import { quenchEnergy } from './thermal'
 import { fireBend } from './fire'
 
@@ -64,7 +69,8 @@ export function pickHearth(ray: Ray, s: Settings, sim: Simulation, pickStick = t
 }
 
 const initial = { wet: 0, out: false, steam: 0, age: 0 }
-export function readQuench(value: unknown) {
+
+function readQuench(value: unknown) {
   if (value === undefined) return { ...initial }
   if (!value || typeof value !== 'object') throw Error('Invalid quench state')
   const { wet, out, steam, age } = value as typeof initial
@@ -86,7 +92,7 @@ export function readQuench(value: unknown) {
 
 // A partial soak can dry out. Crossing the heat reserve latches combustion
 // off, even when the timber later dries or a flame slider is moved.
-export class Quench {
+export class Quench implements SavedPart<typeof initial> {
   wet = 0
   out = false
   steam = 0
@@ -98,12 +104,24 @@ export class Quench {
     return this.out ? 0 : 1 - this.wet
   }
 
+  clear() {
+    Object.assign(this, initial)
+  }
+
+  copy(from: Quench) {
+    this.restore(from.snapshot())
+  }
+
   snapshot() {
     return { wet: this.wet, out: this.out, steam: this.steam, age: this.age }
   }
 
-  restore(state = initial) {
-    Object.assign(this, state)
+  read(value: unknown) {
+    return readQuench(value)
+  }
+
+  restore(saved = initial) {
+    Object.assign(this, saved)
   }
 
   relight() {
@@ -130,7 +148,7 @@ export class Quench {
 
   tick(dt: number, s: Settings) {
     if (!s.fire) {
-      if (this.out || this.wet || this.steam) this.restore()
+      if (this.out || this.wet || this.steam) this.clear()
       return
     }
     if (this.wet > 0) this.wet *= 2 ** (-dt / s.fireDrying)

@@ -19,14 +19,14 @@ export interface SavedPart<Saved = unknown> extends StatePart {
   /** Whether these settings use it. Otherwise a file does not keep it, and
    * what a file holds of it is dropped. Leave this out if they always do. */
   inUse?(s: Settings): boolean
-  /** What a file keeps, at this time of the scene. Everything that the scene
-   * can reach has to pass `read` again, so a clock is saved `capped`. */
-  snapshot(s: Settings, time: number): Saved | null | undefined
+  /** What goes into the JSON of a file, at this time of the scene. Whatever
+   * the scene can reach has to pass `read` again. Undefined writes nothing. */
+  snapshot(s: Settings, time: number): unknown
   /** Check what a file holds, and change nothing yet. Throws if it is wrong.
    * An old file may not know this part at all. */
-  read(value: unknown, s: Settings): Saved | null | undefined
+  read(value: unknown, s: Settings): Saved | undefined
   /** Go on from what `read` let through. Without it, start anew. */
-  restore(saved?: Saved | null): void
+  restore(saved?: Saved): void
 }
 
 /** Parts under the names that callers know them by. The two only name the

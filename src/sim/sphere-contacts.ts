@@ -1,7 +1,12 @@
+/**
+ * Lenses of liquid that hang in the air: what hits them, how they swing and
+ * drip. Their orbits and the numbers for the shaders are in suspended.ts.
+ */
 import { type Ray, Vector3 } from 'three'
 import { RibbonProfile } from './liquid-forms'
-import type { Body } from './dynamics'
+import type { Body } from './bodies'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 import { headerLength, sphereLimit, sphereStride, SuspendedField } from './suspended'
 
 export interface OrbResponse {
@@ -75,7 +80,7 @@ export function readOrbImpacts(data: unknown) {
 /** Contact with moving liquid lenses. The GPU and solver share the same
  * axes, pulse, travel and satellite orbits. The soft optical neck between
  * two touching drops is approximated by their two ellipsoids. */
-export class SphereContacts {
+export class SphereContacts implements SavedPart<SphereContacts['responses']> {
   readonly responses: (OrbResponse | undefined)[] = []
   private readonly start = new SuspendedField()
   private readonly end = new SuspendedField()
@@ -90,6 +95,19 @@ export class SphereContacts {
   private upper = -Infinity
   private sprayBudget = 0
 
+  clear() {
+    this.restore()
+  }
+
+  copy(from: SphereContacts) {
+    const responses = from.responses.map(
+      (r) =>
+        r && { ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone() },
+    )
+    this.restore(responses, from.dripPhase)
+  }
+
+  /** The disturbed ones. The phase of the drips has an entry of its own in a file. */
   snapshot() {
     const rows: number[][] = []
     this.responses.forEach((r, i) => {
@@ -106,6 +124,10 @@ export class SphereContacts {
         ])
     })
     return rows.length ? rows : undefined
+  }
+
+  read(value: unknown) {
+    return readOrbImpacts(value)
   }
 
   restore(saved: (OrbResponse | undefined)[] = [], dripPhase=0) {
@@ -128,7 +150,7 @@ export class SphereContacts {
     emit: Spray,
   ) {
     if (s.orbCount < 0.5 || (!s.orbContact && !s.orbDrip)) {
-      if (this.end.count || this.responses.length || this.dripPhase) this.restore()
+      if (this.end.count || this.responses.length || this.dripPhase) this.clear()
       return false
     }
     if (!s.orbContact && this.responses.length)this.restore([],this.dripPhase)

@@ -1,6 +1,12 @@
+/**
+ * The water between the lip and the pool: how much falls at each height, and
+ * the clocks that its streaks and the splash below keep time with.
+ */
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
+import { number, record, within } from './checks'
 import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 
 export const cascadeDefaults = {
   fallDirection: 1,
@@ -47,16 +53,36 @@ export const tallTime = (s: Settings) => (s.realHeight / 6.4) ** (.5 * s.realPac
 /** Pace is there only for water that falls, or has fallen, slower than drawn:
  * the lead of the splash in seconds and flights, stretch and last slowness. */
 export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[]; mist?: number[]
-  pace?: number[] }
+  pace?: Pace }
+type Pace = [seconds: number, flights: number, stretch: number, slowness: number]
 /** Mist outlives the water that made it, by up to twelve seconds. It keeps
  * that feed in half-second steps, so a tap turned off leaves a clean end. */
-export const mistStations = 24
+const mistStations = 24
 const mistStep = .5
 export const MAX_WAVE_STEPS = maxWaveSteps
 
+/** How far from zero a file may have the clocks of the falls. */
+const most = { seconds: 2e6, cycles: 1e8 }
+
+/** What passes at each height, in m³/s. */
+function readFlows(value: unknown, length: number, complaint: string) {
+  if (!Array.isArray(value) || value.length !== length) throw Error(complaint)
+  return value.map((flow) => number(flow, 0, 24))
+}
+
+function readPace(value: unknown): Pace {
+  if (!Array.isArray(value) || value.length !== 4) throw Error('Invalid pace of the falls')
+  return [
+    number(value[0], -most.seconds, most.seconds),
+    number(value[1], -most.cycles, most.cycles),
+    number(value[2], 1, 9),
+    number(value[3], 1, 9),
+  ]
+}
+
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
  * the signed velocity and stays bounded even at extreme fall speeds. */
-export class CascadeTransit {
+export class CascadeTransit implements SavedPart<TransitSnapshot> {
   readonly profile = new Float32Array(stations)
   // A second flight at the same pitch for water slowed by a ledge.
   // Keep the original open boundary at station 15 for the main sheet.
@@ -181,7 +207,22 @@ export class CascadeTransit {
       (delay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * delay > 1e-6)))
     )
   }
+  copy(from: CascadeTransit) {
+    this.restore(from.running())
+  }
+  /** After weeks the clocks are saved at the most that a file may hold. */
   snapshot(): TransitSnapshot | null {
+    const saved = this.running()
+    if (!saved) return null
+    saved.seconds = within(saved.seconds, most.seconds)
+    saved.cycles = within(saved.cycles, most.cycles)
+    if (saved.pace) {
+      const [seconds, cycles, stretch, tall] = saved.pace
+      saved.pace = [within(seconds, most.seconds), within(cycles, most.cycles), stretch, tall]
+    }
+    return saved
+  }
+  private running(): TransitSnapshot | null {
     return this.initialized
       ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
           ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}),
@@ -190,7 +231,20 @@ export class CascadeTransit {
             ? { pace: [this.leadSeconds, this.leadCycles, this.stretch, this.tall] } : {}) }
       : null
   }
-  restore(value: TransitSnapshot | null) {
+  read(value: unknown): TransitSnapshot | undefined {
+    if (value == null) return
+    const { seconds, cycles, profile: flows, runoff, mist, pace } = record(value)
+    const profile = readFlows(flows, stations, 'Invalid discharge history')
+    return {
+      seconds: number(seconds, -most.seconds, most.seconds),
+      cycles: number(cycles, -most.cycles, most.cycles),
+      profile,
+      ...(runoff !== undefined && { runoff: readFlows(runoff, stations, 'Invalid runoff history') }),
+      ...(mist !== undefined && { mist: readFlows(mist, mistStations, 'Invalid mist history') }),
+      ...(pace !== undefined && { pace: readPace(pace) }),
+    }
+  }
+  restore(value?: TransitSnapshot | null) {
     this.clear()
     if (value) {
       this.profile.set(value.profile)
@@ -201,7 +255,7 @@ export class CascadeTransit {
       else this.mist.fill(this.profile[15]!)
       this.seconds = value.seconds
       this.cycles = value.cycles
-      if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace as [number, number, number, number]
+      if (value.pace) [this.leadSeconds, this.leadCycles, this.stretch, this.tall] = value.pace
       this.initialized = true
     }
   }

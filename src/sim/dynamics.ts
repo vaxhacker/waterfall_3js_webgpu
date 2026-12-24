@@ -305,10 +305,10 @@ export class Simulation {
   }
   readonly forge = new ForgeDrive()
   readonly airMotion = new AirMotion()
-  readonly floodMemory = new FloodMemory()
   readonly transit = new CascadeTransit()
   readonly surges = new Surges()
-  readonly works = new Headworks()
+  readonly works = new Headworks(this.transit.profile)
+  readonly floodMemory = new FloodMemory(this.works)
   readonly dye = new DyeFlow()
   riverTravel = 0
   skips = 0
@@ -363,21 +363,18 @@ export class Simulation {
     out.ventData.set(this.ventData)
     out.wakes.copy(this.wakes)
     out.riverWakes.copy(this.riverWakes)
-    out.skipSchedule.restore(this.skipSchedule.snapshot())
-    out.transit.restore(this.transit.snapshot())
+    out.skipSchedule.copy(this.skipSchedule)
+    out.transit.copy(this.transit)
     out.surges.copy(this.surges)
-    out.works.restore(this.works.snapshot(), out.transit.profile)
+    out.works.copy(this.works)
     out.dye.copy(this.dye)
-    out.forge.phase = this.forge.phase
-    out.forge.age = this.forge.age
-    out.airMotion.restore(this.airMotion.snapshot())
+    out.forge.copy(this.forge)
+    out.airMotion.copy(this.airMotion)
     out.floodMemory.copy(this.floodMemory)
     out.hearth.copy(this.hearth)
-    out.quench.restore(this.quench.snapshot())
-    out.drumFires.restore(this.drumFires.snapshot())
-    out.spheres.restore(this.spheres.responses.map(r => r && ({
-      ...r, offset: r.offset.clone(), velocity: r.velocity.clone(), normal: r.normal.clone(),
-    })),this.spheres.dripPhase)
+    out.quench.copy(this.quench)
+    out.drumFires.copy(this.drumFires)
+    out.spheres.copy(this.spheres)
     for (const impact of this.impacts) out.impacts.push({ ...impact })
     out.restoreBodies(this.bodies.map(copyBody))
     return out
@@ -401,13 +398,13 @@ export class Simulation {
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
-    this.spheres.restore()
+    this.spheres.clear()
     this.patterns.reset()
     this.wakes.clear()
-    this.drumFires.restore()
-    this.hearth.reset()
-    this.quench.restore()
-    this.skipSchedule.restore()
+    this.drumFires.clear()
+    this.hearth.clear()
+    this.quench.clear()
+    this.skipSchedule.clear()
   }
 
   restoreBodies(bodies: Body[]) {
@@ -1090,7 +1087,7 @@ export class Simulation {
         (!river && outsidePool(p, basin) && !(lenses && this.spheres.inReach(p)))
       ) {
         if (b === stick) {
-          this.hearth.reset()
+          this.hearth.clear()
           continue
         }
         const last = this.bodies.pop()!

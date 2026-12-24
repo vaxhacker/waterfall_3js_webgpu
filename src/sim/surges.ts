@@ -1,5 +1,10 @@
+/**
+ * Pushes of water that go over the lip, sent by hand or by a repeating pattern,
+ * and where each of them is on its way down.
+ */
 import { airTime } from './nappe'
 import type { Settings } from './settings'
+import type { StatePart } from './state-part'
 import { calmRepeat, pushesApart } from './surge-pattern'
 import { calmSurges, surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
@@ -86,7 +91,7 @@ function nextOne(beat: Beat, now: number, carried: Carried) {
 /** Heavy pushes of water sent over the lip by hand. Each remembers when it
  * left on the water's own clock, in flights, so pause holds it and reverse
  * lifts it back. Like drops in the air, they are not saved with a scene. */
-export class Surges {
+export class Surges implements StatePart {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
   /** Seconds on screen between two at one place. */

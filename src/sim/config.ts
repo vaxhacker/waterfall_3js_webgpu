@@ -11,7 +11,6 @@ import { analog } from './analog-design'
 import { readEffectChains } from './effect-chains'
 import { brand } from '../brand'
 import { HardFloor } from './hard-floor'
-import { readOrbImpacts } from './sphere-contacts'
 import { migrateRoom, needsRoomMigration } from './room-migration'
 import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
@@ -20,32 +19,25 @@ import { readLibrary } from './macro-library'
 import { readMacroLook } from './macro-look'
 import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
-import { readAirMotion } from './air-motion'
-import { readWorksSnapshot } from './headworks'
-import { floodActive, readFlood } from './flood-memory'
-import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
 import { hempForms, horizonStyles, plantLayouts } from './scenery'
-import { mistStations } from './cascade'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
-import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
-import { skipPatterns, readSkipSchedule } from './skipping'
+import { skipPatterns } from './skipping'
 import { laterDefaults } from './later-settings'
 import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
 import { stoneColors, stoneDefaults, stoneShapes } from './stone'
-import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
 import type { CameraRig } from './camera'
-import { capped, count, flag, number, record, within, xyz } from './checks'
+import { capped, count, flag, number, record, xyz } from './checks'
 import { readBodies, savedBody } from './bodies'
 import { STEP, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
@@ -362,25 +354,9 @@ function changes(settings: Settings, keys: (keyof Settings)[], original: Readonl
   return { $mix: 1, ...returnPower(values, settings), ...values }
 }
 
-// A mapped fall direction can open the sluice while the authored
-// direction is zero or negative. Save the wet bands of the running gate.
-function keepFlood(settings: Settings, sim: Simulation) {
-  return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
-}
-
 const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
-/** A scene left running for weeks still has to open again. */
-function savedTransit(sim: Simulation) {
-  const transit = sim.transit.snapshot()
-  if (!transit) return transit
-  const { seconds, cycles, pace } = transit
-  return {
-    ...transit, seconds: within(seconds, 2e6), cycles: within(cycles, 1e8),
-    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2)] } : {}),
-  }
-}
 function saveValue(this: object, key: string, value: unknown) {
   if (clocks.has(key) && typeof value === 'number') return capped(value)
   if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
@@ -395,7 +371,6 @@ export function sceneJSON(
   index: number,
   crossfader?: CrossfaderState,
 ) {
-  const h = sim.hearth
   return JSON.stringify({
     version: 1,
     crossfader,
@@ -417,13 +392,13 @@ export function sceneJSON(
       signalTime: sim.signalTime,
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
-      transit: savedTransit(sim),
-      headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
+      transit: sim.transit.snapshot(),
+      headworks: sim.works.inUse(settings) ? sim.works.snapshot() : undefined,
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
-      dye: sim.dye.snapshot(settings.dyeLead > 0),
+      dye: sim.dye.snapshot(settings),
       airMotion: sim.airMotion.snapshot(),
-      floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
-      forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
+      floodMemory: sim.floodMemory.inUse(settings) ? sim.floodMemory.snapshot() : undefined,
+      forge: sim.forge.snapshot(),
       paused: sim.paused,
       skips: sim.skips,
       skipSchedule: sim.skipSchedule.snapshot(),
@@ -433,20 +408,7 @@ export function sceneJSON(
       drumFires: sim.drumFires.snapshot(),
       wakes: sim.wakes.snapshot(settings, sim.time),
       bodies: sim.bodies.map(savedBody),
-      hearth: {
-        state: h.state,
-        tip: h.tip.toArray(),
-        velocity: h.velocity.toArray(),
-        age: h.wood.age || undefined,
-        overBrink: h.wood.overBrink,
-        remaining: h.remaining,
-        destination: h.destination,
-        steamAt: h.steamAt.toArray(),
-        heat: h.heat,
-        steam: h.steam,
-        steamAge: h.steamAge,
-        wet: h.wet,
-      },
+      hearth: sim.hearth.snapshot(),
     },
   }, saveValue)
 }
@@ -455,8 +417,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   if (data.version !== 1) throw Error(`Unsupported ${brand.name} scene version`)
 
   const c = record(data.camera),
-    physics = record(data.physics),
-    h = record(physics.hearth)
+    physics = record(data.physics)
   const settings = validateSettings({
     timeScale: number(physics.speed, 0.05, 2),
     ...record(data.settings),
@@ -485,48 +446,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     paused: flag(physics.paused),
     skips: count(physics.skips),
   }
-  if (
-    typeof h.state !== 'string' ||
-    typeof h.destination !== 'string' ||
-    !['Ready', 'Heating', 'Held', 'Airborne', 'Floating', 'Resting'].includes(h.state) ||
-    !['Fire', 'Pool'].includes(h.destination)
-  )
-    throw Error('Invalid stick state')
-  const tip = xyz(h.tip)
-  const velocity = xyz(h.velocity)
-  const age = number(h.age ?? 0, 0)
-  const overBrink = h.overBrink !== undefined ? flag(h.overBrink) : undefined
-  const hearth = {
-    state: h.state,
-    destination: h.destination,
-    remaining: number(h.remaining, 0, 12),
-    steamAt: xyz(h.steamAt),
-    heat: number(h.heat, 0, 1),
-    steam: number(h.steam, 0, 1),
-    steamAge: number(h.steamAge === undefined ? 0 : h.steamAge, 0),
-    wet: number(h.wet === undefined ? +(h.state === 'Floating') : h.wet, 0, 1),
-  }
-  const transit = physics.transit == null ? null : record(physics.transit)
-  if (transit && (!Array.isArray(transit.profile) || transit.profile.length !== 16))
-    throw Error('Invalid discharge history')
-  const runoff = transit?.runoff
-  if (runoff !== undefined && (!Array.isArray(runoff) || runoff.length !== 16))
-    throw Error('Invalid runoff history')
-  const mist = transit?.mist
-  if (mist !== undefined && (!Array.isArray(mist) || mist.length !== mistStations))
-    throw Error('Invalid mist history')
-  const pace = transit?.pace
-  if (pace !== undefined && (!Array.isArray(pace) || pace.length !== 4)) throw Error('Invalid pace of the falls')
-  const profile = transit
-    ? {
-        seconds: number(transit.seconds, -2e6, 2e6),
-        cycles: number(transit.cycles, -1e8, 1e8),
-        profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
-        ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
-        ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
-        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], 1, 9), number(pace[3], 1, 9)] } : {}),
-      }
-    : null
+  const hearth = sim.hearth.read(physics.hearth)
+  const profile = sim.transit.read(physics.transit)
   const remainder = number(physics.remainder ?? 0, 0, STEP)
   const wet = physics.floor == null ? null : record(physics.floor)
   const floor = wet && {
@@ -537,17 +458,16 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     pour: number(wet.pour, 0, 1),
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
-  const airMotion = readAirMotion(physics.airMotion)
-  const headworks = readWorksSnapshot(physics.headworks)
+  const airMotion = sim.airMotion.read(physics.airMotion)
+  const headworks = sim.works.read(physics.headworks)
   if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
-  const floodMemory = readFlood(physics.floodMemory)
-  const dye = readDye(physics.dye)
-  const forge = physics.forge == null ? undefined : record(physics.forge)
-  const drive = forge && { phase: number(forge.phase, 0, 2 * Math.PI), age: number(forge.age, 0, 10) }
-  const schedule = readSkipSchedule(physics.skipSchedule)
-  const drums = readDrums(physics.drumFires)
-  const quench = readQuench(physics.quench)
-  const spheres=readOrbImpacts(physics.sphereImpacts)
+  const floodMemory = sim.floodMemory.read(physics.floodMemory)
+  const dye = sim.dye.read(physics.dye)
+  const drive = sim.forge.read(physics.forge)
+  const schedule = sim.skipSchedule.read(physics.skipSchedule)
+  const drums = sim.drumFires.read(physics.drumFires)
+  const quench = sim.quench.read(physics.quench)
+  const spheres = sim.spheres.read(physics.sphereImpacts)
   const dripPhase=number(physics.dripPhase??0,0,Number.MAX_SAFE_INTEGER-8)
   const wakes = sim.wakes.read(physics.wakes)
   // Validate the entire snapshot before mutating the live simulation.
@@ -561,15 +481,15 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
-  sim.works.restore(settings.worksEnabled ? headworks : undefined, sim.transit.profile)
+  sim.works.restore(sim.works.inUse(settings) ? headworks : undefined)
   sim.airMotion.restore(airMotion)
   if (floor && settings.hardFloor) {
     floor.field.configure(settings)
     sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)
   }
   sim.dye.restore(dye)
-  sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
-  if (drive) Object.assign(sim.forge, drive)
+  sim.floodMemory.restore(sim.floodMemory.inUse(settings) ? floodMemory : undefined)
+  sim.forge.restore(drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)
   sim.spheres.restore(spheres,dripPhase)
@@ -577,11 +497,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   Object.assign(sim, state)
   sim.restoreBodies(bodies)
   sim.wakes.restore(wakes)
-  Object.assign(sim.hearth, hearth)
-  sim.hearth.tip.copy(tip)
-  sim.hearth.velocity.copy(velocity)
-  sim.hearth.wood.age = age
-  if (overBrink !== undefined) sim.hearth.wood.overBrink = overBrink
+  sim.hearth.restore(hearth)
   return {
     index: Math.max(0, presetIndex(data.preset)),
     settings,

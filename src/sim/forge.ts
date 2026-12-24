@@ -1,6 +1,12 @@
+/**
+ * The forge at the pool: its sliders, the water wheel with its hammer, and the
+ * numbers that the shaders draw both with.
+ */
+import { number, record } from './checks'
 import type { HammerBlow } from './forge-bell'
 import { wheelHub, wheelYaw } from './waterfront'
 import type { Settings } from './settings'
+import type { SavedPart } from './state-part'
 
 export const forgeDials = {
   forgeHeat: [
@@ -142,15 +148,33 @@ export function hammerTilt(phase: number) {
 // A live speed edit must not recompute a hundred previous turns. Keep
 // phase and impact age on the simulation clock, including through a pause.
 // A legacy scene, thumbnail or scrub can also start at any elapsed time.
-export class ForgeDrive {
+export class ForgeDrive implements SavedPart<ReturnType<ForgeDrive['motion']>> {
   phase: number | undefined
   age = 10
   clear() {
     this.phase = undefined
     this.age = 10
   }
+  copy(from: ForgeDrive) {
+    this.phase = from.phase
+    this.age = from.age
+  }
+  snapshot() {
+    return this.phase === undefined ? undefined : { phase: this.phase, age: this.age }
+  }
 
-  read(s: Settings, seconds: number) {
+  read(value: unknown) {
+    if (value == null) return
+    const { phase, age } = record(value)
+    return { phase: number(phase, 0, 2 * Math.PI), age: number(age, 0, 10) }
+  }
+  restore(saved?: { phase: number; age: number }) {
+    this.clear()
+    Object.assign(this, saved)
+  }
+
+  /** How far round the wheel is, and the seconds since the hammer fell. */
+  motion(s: Settings, seconds: number) {
     const omega = s.tideDrive * rpm
     const phase = this.phase ?? wrap(seconds * omega + drop, 2 * Math.PI)
     const age =
@@ -160,7 +184,7 @@ export class ForgeDrive {
 
   sound(s: Settings, seconds: number): HammerBlow | undefined {
     if (!s.oreForge || !s.tideWheel || !s.tideDrive) return
-    const { age } = this.read(s, seconds)
+    const { age } = this.motion(s, seconds)
     if (age > 0.24) return
     const yaw = wheelYaw(s)
     const x = s.tideX + s.tideWheel * (helve.die * Math.cos(yaw) + helve.z * Math.sin(yaw))
@@ -172,7 +196,7 @@ export class ForgeDrive {
       if (this.phase != null) this.clear()
       return
     }
-    const { phase, age } = this.read(s, seconds)
+    const { phase, age } = this.motion(s, seconds)
     const omega = s.tideDrive * rpm
     const turn = phase + dt * omega
     const count = strokes(turn, omega)
@@ -186,7 +210,7 @@ const off = new Float32Array(28)
 export function forgeUniforms(s: Settings, drive: ForgeDrive, seconds: number) {
   const k = s.oreForge
   if (!k) return off
-  const { phase, age } = drive.read(s, seconds)
+  const { phase, age } = drive.motion(s, seconds)
   const [x, y, z] = wheelHub(s)
   const a = wheelYaw(s)
   const [cx, cz] = furnaceBase(k)
