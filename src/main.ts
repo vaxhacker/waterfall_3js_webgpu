@@ -856,7 +856,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (plan?.cue !== next || plan.sound !== sound ||
         plan.settings.quality !== quality || plan.settings.hdr !== hdr || plan.settings.size !== size)
       this.upcoming = { cue: next, settings: this.tourSound(next), sound }
-    else if (sound && plan.settings.audioLevel !== audioLevel) {
+    else if ((sound || next.keepVolume) && plan.settings.audioLevel !== audioLevel) {
       // The world that is ready can stay. Only its volume is new.
       plan.settings = { ...plan.settings, audioLevel }
       lab.stage.retarget(plan.settings)

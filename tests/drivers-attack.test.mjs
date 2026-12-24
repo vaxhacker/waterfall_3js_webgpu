@@ -317,3 +317,55 @@ test('a worker that cannot build does not stop the tour', () => {
   app.dwell(5.8); app.rock()
   assert.ok(app.lands() < 7)
 })
+
+/** The same tour with stops that keep the volume in use, or bring their own. */
+const kept = (tour, keepVolume = true, more = {}) => ({ ...tour, ...more, cues: tour.cues.map((cue) => ({ ...cue, keepVolume })) })
+
+// Probed: 12, then 55 at the next stop. All built-in tours keep the volume.
+test('a volume that is set while the sound is off stays for the whole tour', () => {
+  for (const mode of ['Soft morph', 'Fade', 'Cut']) for (const seconds of [0.2, 1, 3.9, 4.5]) {
+    const cut = mode === 'Cut' && { out: 0, back: 0 }, app = launch(m, { tour: kept(trial(m, { mode, ...cut, own: { audioLevel: [55, 70, 90] } })) })
+    app.run(seconds)
+    app.tune({ audioLevel: 12 })
+    app.run(20)
+    assert.equal(app.base.audioLevel, 12, `${mode}, set after ${seconds} s`)
+    app.lab.audio.enabled = true
+    app.run(10)
+    assert.equal(app.base.audioLevel, 12, 'and with the sound on again')
+  }
+  // While the tour waits for rock the next stop is planned already.
+  const app = launch(m, { worker: {}, tour: kept(trial(m, { hold: 6 })) })
+  while (app.tour.elapsedHold < 5.8) app.frame()
+  app.grab('rockHeight').move(1.33).release()
+  for (let i = 0; i < 20 && !app.shell.waitingForMorph; i++) app.frame()
+  assert.deepEqual([!!app.shell.waitingForMorph, app.track.active], [true, false], 'it waits')
+  app.tune({ audioLevel: 12 })
+  app.run(6)
+  assert.deepEqual([app.tour.position, app.base.audioLevel], [1, 12])
+})
+
+test('a stop that is set to use the volume of its scene does so while the sound is off', () => {
+  const app = launch(m, { tour: kept(trial(m, { own: { audioLevel: [55, 70, 90] } }), false) })
+  app.run(1)
+  app.tune({ audioLevel: 12 })
+  app.run(8)
+  assert.deepEqual([app.tour.position, app.base.audioLevel], [1, 70])
+})
+
+test('a shared tour cannot get louder than the listener, whatever was set while the sound was off', () => {
+  for (const keepVolume of [true, false]) for (const own of [undefined, 12, 45]) {
+    const app = launch(m), { audio } = app.lab
+    app.tune({ audioLevel: 30 })
+    app.shell.openTour(kept(trial(m, { own: { audioLevel: [100, 90, 80] } }), keepVolume, { shared: true }))
+    app.run(1)
+    if (own) app.tune({ audioLevel: own })
+    app.run(8)
+    assert.equal(app.tour.position, 1)
+    audio.enabled = true
+    app.lab.holdVolume()
+    for (let i = 0; i < 20; i++) {
+      app.run(1)
+      assert.equal(app.base.audioLevel, own ?? 30, `${keepVolume ? 'stops that keep the volume' : 'stops with their own'}, set to ${own}`)
+    }
+  }
+})

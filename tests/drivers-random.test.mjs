@@ -66,7 +66,7 @@ function newer(d) {
 function plan(d, i) {
   if (i === 0 || d.chance(0.02)) {
     const hold = d.pick([[4], [1], [0, 3], [2, 0, 1]]), [out, back] = d.pick([[2, 2], [0.6, 0.9], [0, 0], [0.05, 0], [1, 3]])
-    return { do: 'tour', kind: d.chance(0.12) ? 'macros' : 'trial', shared: d.chance(0.15), flow: i > 0 && d.chance(0.5), loop: d.chance(0.8), hold, out, back, ...(d.chance(0.25) ? { after: d.pick([{}, { tour: 'Macro Sessions' }]) } : {}),
+    return { do: 'tour', kind: d.chance(0.12) ? 'macros' : 'trial', shared: d.chance(0.15), keep: d.chance(0.7), flow: i > 0 && d.chance(0.5), loop: d.chance(0.8), hold, out, back, ...(d.chance(0.25) ? { after: d.pick([{}, { tour: 'Macro Sessions' }]) } : {}),
       mode: [d.pick(modes), d.pick(modes), d.pick(modes)], scenes: [d.whole(presets.length), d.whole(presets.length), d.whole(presets.length)],
       routes: d.pick([{}, {}, { mist: 1 }, { mist: 1, flow: 2, bloom: 1 }, { macro1: 1, mist: 2 }, { rateA: 2, mist: 1 }]) }
   }
@@ -103,7 +103,8 @@ const plans = (seed, steps) => { const d = dice(seed); return Array.from({ lengt
 function tourOf(m, step, name = 'Trial') {
   if (step.kind === 'macros') return { ...m.macroTour, loop: step.loop, ...(step.after && { after: step.after }), cues: m.macroTour.cues.slice(0, 3).map((c) => ({ ...c, settings: c.settings, hold: Math.max(c.hold / 4, 1), out: step.out, in: step.back, mode: step.mode[0] })) }
   const tour = trial(m, { mode: step.mode, hold: step.hold ?? 3, out: step.out ?? 1, back: step.back ?? 1, loop: step.loop ?? false, scenes: step.scenes,
-    more: { routes: step.routes ?? {}, depthA: 20, depthB: 15, rateA: 0.4, rateB: 0.15 } })
+    more: { routes: step.routes ?? {}, depthA: 20, depthB: 15, rateA: 0.4, rateB: 0.15 }, own: { audioLevel: [55, 20, 90] } })
+  if (step.keep) for (const cue of tour.cues) cue.keepVolume = true
   return { ...tour, name, ...(step.after && { after: step.after }), ...(step.shared ? { shared: true } : {}) }
 }
 
@@ -204,6 +205,13 @@ function play(steps) {
       for (const key of every) if (state[key] !== base[key] && !aside.has(key) && differ(key, state, base)) check('history', false, `the step says ${key} ${JSON.stringify(state[key])?.slice(0, 80)}, the screen ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
     }
   }
+  /** The volume is the listener's. Only a stop with a volume of its own brings that, and only while the sound is off. */
+  function listening(f) {
+    const { tour, lab: { audio }, base: { audioLevel } } = a, free = a.track.active || a.tour?.entering
+    f()
+    if (!tour || a.tour !== tour || tour.tour.cues.some((cue) => !cue.keepVolume) && (free || !audio.enabled)) return
+    check('volume stays', a.base.audioLevel === audioLevel, () => `the volume goes from ${audioLevel} to ${a.base.audioLevel} with the sound ${audio.enabled ? 'on' : 'off'}, at stop ${tour.position}`)
+  }
   function took(before, after) {
     const pass = a.track.passage
     rebuilt ||= !!a.tour && m.fieldKey(before) !== m.fieldKey(after)
@@ -241,7 +249,7 @@ function play(steps) {
     const hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
     // While it is paused nothing goes anywhere, not even what is held.
     const still = a.lab.sim.paused
-    a.picture(dt); b.frame(dt)
+    listening(() => a.picture(dt)); b.frame(dt)
     if (!a.tour) {
       if (tour) ended(tour, hand)
       return
@@ -423,7 +431,7 @@ function play(steps) {
   }
   function jump(f) {
     const scene = a.shell.inputScene, before = a.base, hand = holding(), held = [...new Set([...(hand ? [hand] : []), ...glides()])]
-    f()
+    listening(f)
     // A cut to a stop starts fresh, apart from what is held.
     if (a.shell.inputScene === scene) return
     taken.clear(); rebuilt = false
