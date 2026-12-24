@@ -8,6 +8,12 @@
 - A slow change is one step in History, however long it takes.
 - Encascada has 142 articles, with six more waterfalls and more on how water falls.
 - Moonbeamz shows a waterfall of its own under the moon, whatever scene is on. Without a moon in the sky its disc is gray.
+- Four new sliders for more depth and glow: Sun against shade and Contact shade in SunO))), Local contrast in Darkroom and Bloom reach under Render. The Only Warm Thing, River Glass and The Sunken Forum use them.
+- Six scenes look better: Under the Ice Shelf, Nine Tons on the One, A Quorum of Frogs, Magnetic Coast, Temple of Tides and Sandstone Oasis. Three of them flickered too much on phones.
+- Boulders, ice and lake cliffs stay in place after an A/B mix, and the sky no longer whirls while one scene flows into another.
+- Lava on a rock slope burns only where it runs, and no moss hangs in the air over the pool.
+- PAN•FORD's knobs go back to their default with two taps again. Orrery turns smoothly past day 365.
+- More than fifty small faults are gone from the apps, tours, Explorer, WaterfallLISP and Encascada.
 
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
