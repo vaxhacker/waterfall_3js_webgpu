@@ -60,7 +60,9 @@ export function dice(seed: number) {
 
 const most = 24
 /** Trunks that fill the wood behind and between the giants. */
-const fillers = 26
+const fillers = 64
+/** Of these, the ones that come up close by are young. */
+const saplings = 22
 
 /** The order in which trunks come up at one place. No setting but the place
  * and the grove decides it, so a slider never moves a tree that stands. */
@@ -123,8 +125,8 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       if (cost < best) [best, x, z] = [cost, u, v]
     }
     if (best > 40) return
-    const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * (young ? .16 + .5 * random() ** 1.7 : 1))
-    const height = s.redwoodHeight * spot.tall * (young ? .5 + .4 * random() : 1)
+    const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * (!young ? 1 : order < most + saplings ? .16 + .5 * random() ** 1.7 : .34 + .62 * random()))
+    const height = s.redwoodHeight * spot.tall * (!young ? 1 : order < most + saplings ? .5 + .4 * random() : .7 + .3 * random())
     const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
     const y = land(x, z)
     // A trunk rises straight from ground that is not. Its foot follows the slope.
