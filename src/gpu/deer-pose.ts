@@ -12,8 +12,8 @@ export interface DeerPose {
   x: number; y: number; z: number; heading: number
   /** The trunk: above its natural height, chest up, leaning to the left, bent to the left. */
   rise: number; pitch: number; roll: number; bend: number
-  /** Neck up and to the left, from where it was modelled. */
-  neck: readonly [up: number, left: number]
+  /** Neck up and to the left, from where it was modelled, and how much longer it reaches. */
+  neck: readonly [up: number, left: number, stretch?: number]
   /** The skull against the horizon: nose up, turned to the left of the body, tilted. */
   head: readonly [up: number, left: number, tilt: number]
   jaw: number
@@ -27,12 +27,44 @@ export interface DeerPose {
   breath: number
   /** Left fore, right fore, left hind, right hind. */
   feet: readonly [Foot, Foot, Foot, Foot]
+  /** The legs lie folded under the body, and no hoof carries it. */
+  folded?: boolean
 }
 
 export const feetOf = ({ at }: Rig) => (['hoofL', 'hoofR', 'clawL', 'clawR'] as const).map((name): Point3 => {
   const [x, , z] = at[name]
   return [x, 0, z + .4 * at[name][1]]
 })
+
+/** How much of the neck's bend each of its joints has taken. Raised, it bends
+ * most in the middle; lowered, at the withers. */
+const bends = (up: number) => up > 0 ? [.4, .8, 1] as const : [.66, .92, 1] as const
+
+/** How far to lower the neck so that the mouth comes to a height, for a chest
+ * that sank and tipped and a nose held at an angle. */
+export function neckTo({ at, skull }: Rig, mouth: number, { rise, pitch, nose, stretch }: { rise: number; pitch: number; nose: number; stretch: number }) {
+  const chain = (['neck1', 'neck2', 'neck3', 'head'] as const).map((name) => at[name]), [, y, z] = chain[0]!, middle = at.loin[1]
+  // Up is a turn from +Z to +Y, as for the pose.
+  const lift = (dy: number, dz: number, up: number) => dy * Math.cos(up) + dz * Math.sin(up)
+  const base = middle + rise + lift(y - middle, z, pitch), chin = skull * lift(-.16, .86, nose)
+  // The last joint turns part of the way with the skull, as in solvePose.
+  const turned = (up: number, i: number) => i < 2 ? pitch + up * bends(up)[i]! : .7 * (pitch + up) + .3 * nose
+  const height = (up: number) => chain.slice(1).reduce((sum, [, b, c], i) => sum + stretch * lift(b - chain[i]![1], c - chain[i]![2], turned(up, i)), base) + chin
+  let low = -2.7, high = 0
+  for (let i = 0; i < 18; i++) {
+    const half = (low + high) / 2
+    if (height(half) > mouth) high = half
+    else low = half
+  }
+  return (low + high) / 2
+}
+
+/** Which way each bone of a folded leg points, and how far the leg turns out.
+ * The hind quarters lie on one side, as those of every resting deer do. */
+const folds = {
+  fore: [[-.72, -.69], [-.1, .99], [-.12, -.99], [-.1, -.99], [.15, -.99]],
+  hind: [[-.86, .5], [-.2, -.98], [-.08, .99], [-.1, .99], [-.35, .94]],
+} as const
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1)
 const turn = (axis: Vector3, angle: number) => new Quaternion().setFromAxisAngle(axis, angle)
@@ -66,18 +98,37 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
   set('pelvis', 'loin', body.clone().multiply(turn(Y, -half)), v(at.loin))
   set('chest', 'loin', body.clone().multiply(turn(Y, half)), v(at.loin))
   // The neck shares its turn between three joints, most of it low down.
-  const [up, left] = pose.neck
-  const lift = (share: number, base: Quaternion) => base.clone().multiply(turn(Y, left * share)).multiply(turn(X, -up * share))
-  set('neck1', 'chest', lift(.4, spin.chest))
-  set('neck2', 'neck1', lift(.8, spin.chest))
+  const [up, left, stretch = 1] = pose.neck, [low, middling, top] = bends(up)
+  const lift = (share: number, turned: number) => spin.chest.clone().multiply(turn(Y, left * turned)).multiply(turn(X, -up * share))
+  const longer = (name: Joint, from: Joint) => {
+    const p = spot[name], q = spot[from]
+    p.sub(q).multiplyScalar(stretch).add(q)
+  }
+  set('neck1', 'chest', lift(low, .4))
+  set('neck2', 'neck1', lift(middling, .8))
+  longer('neck2', 'neck1')
   const skull = facing.clone().multiply(turn(Y, pose.head[1])).multiply(turn(X, -pose.head[0])).multiply(turn(Z, pose.head[2]))
-  set('neck3', 'neck2', lift(1, spin.chest).slerp(skull, .3))
+  set('neck3', 'neck2', lift(top, 1).slerp(skull, .3))
+  longer('neck3', 'neck2')
   set('head', 'neck3', skull)
+  longer('head', 'neck3')
   const [raise, swing] = pose.tail
   const wag = (share: number) => spin.pelvis.clone().multiply(turn(Y, -swing * share)).multiply(turn(X, raise * share))
   set('tail1', 'pelvis', wag(.75))
   set('tail2', 'tail1', wag(1))
-  for (const [i, foot] of pose.feet.entries()) {
+  if (pose.folded) for (const side of ['L', 'R'] as const) for (const part of ['fore', 'hind'] as const) {
+    const parent = part === 'fore' ? 'chest' : 'pelvis', sign = side === 'L' ? 1 : -1
+    const chain = part === 'fore' ? [`arm${side}`, `forearm${side}`, `cannon${side}`, `pastern${side}`, `hoof${side}`] as const
+      : [`thigh${side}`, `gaskin${side}`, `shank${side}`, `fetlock${side}`, `claw${side}`] as const
+    if (part === 'fore') set(`blade${side}`, 'chest', spin.chest.clone())
+    chain.forEach((name, k) => {
+      const next = chain[k + 1], rest = next ? v(at[next]).sub(v(at[name])) : new Vector3(0, -1, .3), [y, z] = folds[part][k]!
+      const out = part === 'fore' ? sign * [.1, .06, -.10, -.1, -.1][k]! : [.5, .42, .30, .3, .3][k]! * (side === 'L' ? 1 : .15)
+      // The hips roll toward the left, so both hind legs come out on that side.
+      set(name, k ? chain[k - 1]! : part === 'fore' ? `blade${side}` as const : parent,
+        spin[parent].clone().multiply(turn(Z, out)).multiply(turn(X, near(angle(y, z) - angle(rest.y, rest.z)))))
+    })
+  } else for (const [i, foot] of pose.feet.entries()) {
     const side = i % 2 ? 'R' : 'L', fore = i < 2
     const hoof = fore ? `hoof${side}` as const : `claw${side}` as const, joint = fore ? `pastern${side}` as const : `fetlock${side}` as const
     const sole = feetOf(rig)[i]!, flat = facing.clone().multiply(turn(X, foot.tip))
