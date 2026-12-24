@@ -589,7 +589,21 @@ const knickpoint: Entry = {
       title: 'A river catching up',
       text: [
         'A knickpoint is any place where the bed of a river suddenly steepens. A waterfall is the sharpest kind. One can form when the level a river runs down to drops, because the sea falls or the land shifts along a fault.',
-        'The step then travels up the river. Downstream of it the river has settled to its new level. Upstream nothing has changed yet. The hills on either side feel it only once the step has gone by.',
+        'The step then travels up the river. Downstream of it the river has settled to its new level. Upstream nothing has changed yet. The hills on either side feel it only once the step has gone by. If you stand at such a fall you have the present on one side and the past on the other.',
+      ],
+    },
+    {
+      title: '236 waterfalls from one cause',
+      text: [
+        'On the North Island of New Zealand the Waipaoa began to cut down about 18,000 years ago, when the climate changed. It went 50 to 100 m deeper. Every stream that ran into it was left with a step at its mouth, and the steps set off uphill.',
+        'Benjamin Crosby and Kelin Whipple went to look for them and counted 236. They are strung through the branches like people who have been walking since the same morning. In the big streams they have got far. Seven in ten are up in the smallest valleys, where less than a square kilometer drains to them. There a brook has too little water to push on, and some may have stopped for good.',
+      ],
+    },
+    {
+      title: 'The canyon under Cairo',
+      text: [
+        'The greatest case is out of sight. Nearly six million years ago the Mediterranean was cut off from the Atlantic, and its level fell. The rivers around it found their mouths hanging in the air. The Nile cut its way down and back into Africa. When the ocean came in again, the canyon filled with sea and then with mud. Its floor lies about 1,500 m below the streets of Cairo and 3,000 m below the coast.',
+        'How far inland it got is disputed. In a buried channel near Aswan, 1,000 km farther south, there were the shells of tiny crustaceans that seemed to show the sea had once reached that place. On a second look they may only have been washed out of older rock. A study of 2022 also doubts the size of the drop. It makes it 600 m and not two kilometers or more.',
       ],
     },
     {
@@ -602,6 +616,21 @@ const knickpoint: Entry = {
       title: 'Steps out of nothing',
       text: [
         'In another tank the water level at the outlet was lowered at a steady pace. The river did not follow smoothly. It made one step after another, at regular intervals. A stair of falls on a river need not mean a string of separate events.',
+        'In 2019 Joel Scheingross and his colleagues went further and changed nothing at all. They tilted a flume more than 7 m long, lined it with hard foam and let water and gravel run down at a constant rate. The bed wore into humps and hollows. Then one hollow caught gravel, which protected its floor, and the next one below went on getting deeper. After about two hours the slope between them was so steep that the water left the bed and fell. No earthquake, no glacier and no hard layer had been needed.',
+        'That is awkward. Geologists read waterfalls as the marks of something that happened. Some of them may be marks of nothing. The authors suspect the small falls on Bridalveil Creek, above [the famous one](bridalveil).',
+      ],
+    },
+    {
+      title: 'How to tell whether it moves',
+      text: [
+        'Some steps stay put. They sit on a hard band, on a fault or on boulders that a side stream keeps bringing. The rapids of the Colorado in the Grand Canyon are of that sort.',
+        'A step that has traveled leaves tracks. Look downstream for old riverbeds, now dry terraces, that run level with the lip. Look at the side streams. If each of them has a fall of about the same height, something has gone by. [Niagara](retreat) is a traveler. [How long a fall lives](how-long-a-fall-lives) follows some others to the end.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Gullfoss](scene:Gullfoss) and [Dettifoss](scene:Dettifoss) both stand at the head of a canyon that they made. In the diagram of [retreat](retreat) you can send a step upstream yourself.',
       ],
     },
   ],
@@ -614,15 +643,27 @@ const knickpoint: Entry = {
       ],
     },
     {
+      title: 'Why the steps pile up in small valleys',
+      text: [
+        'Take m = 0.5 and let a step go 1 m a year where 100 km² drain to it. At 1 km² it does √(1 / 100) = 0.1 m a year. At a tenth of a square kilometer it does 3 cm, and needs 30,000 years for the last kilometer. Steps that started together will bunch in the headwaters.',
+        'Crosby and Whipple tried this rule on their 236. They also tried another, by which a step simply stops where the stream gets too small to cut. Both put about seven in ten of the falls where they are. The map alone cannot say which one is right.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
-        'Both experiments used even, artificial material with no joints in it. Most of the falls in this book break along joints or lie on layers of different strength.',
+        'All these experiments used even, artificial material with no joints in it. Most of the falls in this book break along joints or lie on layers of different strength.',
       ],
     },
   ],
   scenes: ['Gullfoss', 'Dettifoss'],
-  see: ['retreat', 'hanging-valley', 'dettifoss', 'gullfoss', 'plunge-pool'],
+  see: ['retreat', 'how-long-a-fall-lives', 'hanging-valley', 'megafloods', 'dettifoss', 'gullfoss', 'plunge-pool'],
   sources: [
+    { title: 'B. T. Crosby and K. X. Whipple, The role of knickpoints in the Waipaoa River (2004)', publisher: 'Geological Society of America', url: 'https://gsa.confex.com/gsa/2004AM/webprogram/Paper80106.html' },
+    { title: 'River knickpoints: distinguishing between mobile and fixed steps', publisher: 'Carleton College', url: 'https://serc.carleton.edu/vignettes/collection/25558.html' },
+    { title: 'Limited Mediterranean sea-level drop during the Messinian salinity crisis inferred from the buried Nile canyon (2022)', publisher: 'Communications Earth & Environment', url: 'https://www.nature.com/articles/s43247-022-00540-4' },
+    { title: 'Some waterfalls may be self-made', publisher: 'Eos, American Geophysical Union', url: 'https://eos.org/articles/some-waterfalls-may-be-self-made' },
+    { title: 'Self-formed bedrock waterfalls (Nature, 2019)', publisher: 'Copy at Oregon State University', url: 'https://wpg.forestry.oregonstate.edu/sites/default/files/seminars/scheingross_etal_2019_self-formed_waterfalls.pdf' },
     { title: 'River self-organisation inhibits discharge control on waterfall migration', publisher: 'Scientific Reports', url: 'https://www.nature.com/articles/s41598-018-20767-6' },
     { title: 'Experimental migration of knickpoints', publisher: 'Earth Surface Dynamics', url: 'https://esurf.copernicus.org/articles/4/11/2016/' },
     { title: 'Deglaciation and formation of a knickpoint: Niagara Falls', publisher: 'Carleton College', url: 'https://serc.carleton.edu/vignettes/collection/25474.html' },
