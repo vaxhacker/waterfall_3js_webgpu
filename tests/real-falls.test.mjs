@@ -214,7 +214,7 @@ test('the slower fall changes nothing the shaders get but the clocks of the fall
   try {
     const frames = [plain, slow].map(({ sim, s, data }) => { run(sim, 200, s); return data() })
     const changed = fields.filter((name) => String(readGlobal(frames[0], name)) !== String(readGlobal(frames[1], name)))
-    assert.deepEqual(changed, ['cascadePhase', 'fallPace', 'surgeForm', 'surgeBeat'])
+    assert.deepEqual(changed, ['cascadePhase', 'metalClock', 'fallPace', 'surgeForm', 'surgeBeat'])
     const [a, b] = frames.map((data) => vectors(data))
     assert.equal(a.cascadePhase.x, b.cascadePhase.x, 'the tap keeps its time')
     near(b.cascadePhase.y, a.cascadePhase.y / 2)
@@ -239,7 +239,7 @@ test('slower water is as thick, lands as hard and keeps its folds, and the splas
       for (const t of [.1, .6, 1]) assert.equal(speed(b, { reach: 2, t }), speed(a, { reach: 2, t }))
       assert.equal(incoming(b, { s: { z: LIP }, rebound: 1 }), incoming(a, { s: { z: LIP }, rebound: 1 }))
       // As many folds between the lip and the pool, in the vertices and in the pixels.
-      const release = (g, laneTime) => clock(g, { laneTime }), folds = (g, laneTime) => advected(g, { laneTime, clock: release(g, laneTime) })
+      const release = (g, laneTime) => clock(g, { laneTime }), folds = (g, laneTime) => advected(g, { laneTime, beadTime: laneTime })
       for (const g of [a, b]) for (const t of [0, .3, 1]) near(fold(g, release(g, t)), folds(g, t))
       near(folds(b, 1) - folds(b, 0), folds(a, 1) - folds(a, 0))
       // The pulse that lands now left when the water did.
@@ -397,7 +397,7 @@ test('a push sent by hand falls with the water, and reverse lifts it back', () =
   run(sim, 40)
   const [[across, flown, size, seed]] = pushes(sim)
   assert.deepEqual([across, size], [-.4, 1.5])
-  assert.equal(flown, sim.transit.cycles - launch)
+  assert.ok(Math.abs(flown - sim.transit.cycles + launch) < 1e-9)
   assert.ok(flown > 0 && flown < 1)
   // Pause runs no ticks, so the same frame comes out again.
   assert.deepEqual(pushes(sim), [[across, flown, size, seed]])
@@ -563,20 +563,69 @@ test('the noise of each kind meets itself when its clock starts again', () => {
 })
 
 test('a push falls at the pace of its kind', () => {
-  const sim = new m.Simulation()
-  run(sim, 10)
-  sim.sendSurge(0, 1)
-  run(sim, 30)
-  const [[, water1]] = pushes(sim)
-  for (const kind of surgeKinds.slice(1)) {
-    const s = { ...water, surgeKind: kind }, [[, flown]] = pushes(sim, s)
-    assert.ok(Math.abs(flown - water1 * fallTime(s) / surgeLooks[kind].seconds) < 1e-9, kind)
-    // Water that falls slower than the kind would takes the pushes along.
-    const slow = { ...s, gravity: .3 }
-    assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
-    assert.ok(Math.abs(pushes(sim, slow)[0][1] - water1) < 1e-9, kind)
-    assert.ok(Math.abs(new Surges().uniforms(slow, 0, 1.25 * airTime(slow))[2] - 1.25) < 1e-9)
+  /** Seconds in the air, and the flights in that time. */
+  const fall = (s) => {
+    const sim = new m.Simulation()
+    run(sim, 10, s)
+    const left = sim.transit.seconds
+    sim.sendSurge(0, 1, s)
+    run(sim, 30, s)
+    return { sim, seconds: sim.transit.seconds - left, flown: pushes(sim, s)[0][1] }
   }
+  for (const kind of surgeKinds.slice(1)) {
+    const s = { ...water, surgeKind: kind }, { sim, seconds, flown } = fall(s)
+    assert.ok(Math.abs(flown - seconds / surgeLooks[kind].seconds) < 1e-9, kind)
+    // Water that falls slower than the kind would takes the pushes along.
+    const slow = { ...s, gravity: .3 }, slower = fall(slow)
+    assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
+    assert.ok(Math.abs(slower.flown - slower.seconds / airTime(slow)) < 1e-9, kind)
+    assert.ok(Math.abs(new Surges().uniforms(slow, 0, 1.25 * airTime(slow))[2] - 1.25) < 1e-9)
+    // One in the air stays where it is when the falls change.
+    for (const other of [slow, water]) assert.ok(Math.abs(pushes(sim, other)[0][1] - flown) < 1e-9, kind)
+  }
+})
+
+test('pushes sent by hand keep their way when the falls get faster, slower or taller', () => {
+  const { sin, cos, PI, abs, max } = Math
+  const changes = {
+    'the time from 1 to 2': (t) => ({ timeScale: t < 3 ? 1 : 2 }),
+    'the time from .05 to 2 at .3 Hz': (t) => ({ timeScale: 1.02 + .97 * sin(.6 * PI * t) }),
+    'direction from 2 to -2 at .5 Hz': (t) => ({ fallDirection: 2 * cos(PI * t) }),
+    'the height from 20 to 200 m at .2 Hz': (t) => ({ realHeight: 110 + 90 * sin(.4 * PI * t) }),
+    'another kind': (t) => ({ surgeKind: surgeKinds[Math.floor(t) % surgeKinds.length] }),
+  }
+  for (const surgeKind of ['Rolls', 'Billows', 'Tongues']) for (const [name, at] of Object.entries(changes)) {
+    const sim = new m.Simulation(), text = `${surgeKind}, ${name}`
+    let before = new Map(), clock = 0, seen = 0
+    for (let i = 0; i < 60 * 12; i++) {
+      const s = Object.assign(Object.create(water), { realHeight: 60, realPace: 1, surgeKind }, at(i / 60))
+      if (i % 40 === 0) sim.sendSurge(-.8 + .2 * (i / 40 % 8), 1, s)
+      sim.advance(1 / 60, s)
+      const step = (sim.transit.seconds - clock) / surgeSeconds(s), now = new Map(pushes(sim, s).map((push) => [push[3], push[1]]))
+      clock = sim.transit.seconds
+      for (const [seed, flown] of now) {
+        const from = before.get(seed) ?? max(0, flown - step)
+        assert.ok(abs(flown - from - step) < 1e-9 || !before.has(seed) && flown < abs(step) + 1e-9, `${text}: one jumps from ${from.toFixed(3)} to ${flown.toFixed(3)} at ${(i / 60).toFixed(2)} s`)
+      }
+      seen = max(seen, now.size)
+      before = now
+    }
+    assert.ok(seen > 1, text)
+  }
+})
+
+test('a push sent before the first step of an opened scene comes down', () => {
+  const s = { ...water, surgeKind: 'Rolls' }, sim = new m.Simulation(), rig = new m.CameraRig(), opened = new m.Simulation()
+  run(sim, 4000, s)
+  rig.frame(s)
+  m.restoreScene(m.sceneJSON(s, rig, sim, 0), rig, opened)
+  const from = opened.transit.seconds
+  assert.ok(from > 10)
+  opened.sendSurge(.2, 1, s)
+  run(opened, 20, s)
+  const [[across, flown]] = pushes(opened, s)
+  assert.equal(across, .2)
+  assert.ok(Math.abs(flown - (opened.transit.seconds - from) / surgeSeconds(s)) < 1e-9)
 })
 
 test('separate jets with surges take the shader that keeps the gaps open', () => {
@@ -755,6 +804,85 @@ test('pushes keep their way when Fall direction or the time swings through rever
       before = now
     }
     for (const times of passes) for (const [i, t] of times.entries()) assert.ok(!(times[i + 3] - t < 1), `${text}: four fronts at one height within a second, from ${t.toFixed(2)} s`)
+  }
+})
+
+test('in reverse the oldest push changes its size bit by bit, whatever swings', () => {
+  const { sin, PI, abs } = Math
+  const eight = writePattern(Array.from({ length: 8 }, (_, i) => ({ across: 20 * i - 70, moment: 12 * i })))
+  const swings = {
+    'the round from 3 to 12': (x) => ({ surgeRound: 7.5 + 4.5 * x }), 'the time from .05 to 2': (x) => ({ timeScale: 1.02 + .97 * x }),
+    'the height from 36 to 84 m': (x) => ({ realHeight: 60 + 24 * x }), 'the direction from -2 to -.5': (x) => ({ fallDirection: -1.25 + .75 * x }),
+  }
+  for (const surgePattern of [eight, '-60:0 60:4 -20:8 20:12 0:50']) for (const [name, at] of Object.entries(swings)) for (const hertz of [.1, .5, 2]) {
+    const surges = new Surges()
+    let clock = 600, before, faint = 0
+    for (let i = 0; i <= 60 * 40; i++) {
+      const s = Object.assign(Object.create(water), { surgeKind: 'Rolls', realPace: 1, surgePattern, surgeRound: 6, timeScale: 1, fallDirection: -1 }, at(sin(2 * PI * hertz * i / 60)))
+      const passed = i ? s.fallDirection * s.timeScale / 60 : 0
+      clock += passed
+      surges.advance(s, clock)
+      const step = abs(passed / surgeSeconds(s)), now = new Map(pushesOf(surges.uniforms(s, 0, clock)).map((push) => [`${push[0]} ${push[3]}`, push]))
+      for (const [key, [, flown, size]] of before ?? []) {
+        const next = now.get(key)?.[2] ?? 0
+        if (flown > step && flown < 1.5) assert.ok(abs(next - size) < .1 + 3 * step / .35, `${name} at ${hertz} Hz, ${surgePattern}: one goes from ${size.toFixed(2)} to ${next.toFixed(2)} at ${(i / 60).toFixed(2)} s`)
+        if (size < .5) faint++
+      }
+      before = now
+    }
+    if (surgePattern === eight) assert.ok(faint > 20, `${name}: there is one that dwindles`)
+  }
+})
+
+test('when several pushes leave together, all those they replace dwindle first', () => {
+  const together = writePattern([0, 50].flatMap((moment) => [-80, -27, 27, 80].map((across) => ({ across, moment }))))
+  const uneven = '-80:0 -80:30 -27:30 27:30 80:30 -40:50 40:50', { abs } = Math
+  for (const [surgeKind, realHeight] of [['Tongues', 400], ['Rolls', 60]]) for (const surgePattern of [together, uneven]) for (const fallDirection of [1, -1]) for (const taps of [0, 1]) {
+    const sim = new m.Simulation(), s = { ...water, surgeKind, realHeight, realPace: 1, surgePattern, surgeRound: 3, surgeSize: 1, timeScale: 1, fallDirection: 1 }
+    for (let i = 0; i < 600; i++) sim.advance(1 / 60, s)
+    const now = { ...s, fallDirection }, text = `${surgeKind} at ${realHeight} m, ${surgePattern}, direction ${fallDirection}, ${taps ? 'with' : 'without'} taps`
+    let before = [], dwindled = 0
+    for (let i = 0; i < 60 * 12; i++) {
+      const tap = taps && i % 100 === 40
+      if (tap) sim.sendSurge(.1, 1, now)
+      const from = sim.transit.seconds
+      sim.advance(1 / 60, now)
+      const step = (sim.transit.seconds - from) / surgeSeconds(now), next = pushesOf(sim.surges.uniforms(now, sim.transit.cycles, sim.transit.seconds))
+      const same = ([across, flown], [place, later]) => place === across && abs(later - flown - step) < 1e-6
+      const inSight = ([, flown]) => flown > abs(step) + 1e-6 && flown < 2.5 - abs(step) - 1e-6
+      // One sent by hand comes at once, and the oldest makes room for it.
+      let room = tap ? 1 : 0
+      if (i) for (const [some, others, way] of [[before, next, 1], [next, before, -1]]) for (const push of some) if (inSight(push)) {
+        const size = others.find((other) => way > 0 ? same(push, other) : same(other, push))?.[2] ?? 0
+        if (!size && way > 0 && room-- > 0) continue
+        assert.ok(abs(size - push[2]) < .1, `${text}: one goes ${way > 0 ? 'from' : 'to'} ${push[2].toFixed(2)} ${way > 0 ? 'to' : 'from'} ${size.toFixed(2)} at ${(i / 60).toFixed(2)} s, ${push[1].toFixed(2)} flights down`)
+      }
+      if (next.filter(([, , size]) => size < .9).length > 1) dwindled++
+      before = next
+    }
+    if (surgePattern === together) assert.ok(dwindled > 20, `${text}: ${dwindled}`)
+  }
+})
+
+test('pushes that reverse has lifted over the lip together come down together', () => {
+  const surgePattern = writePattern([0, 50].flatMap((moment) => [-80, -27, 27, 80].map((across) => ({ across, moment }))))
+  const s = { ...water, surgeKind: 'Rolls', realHeight: 60, realPace: 1, surgePattern, surgeRound: 6, timeScale: 1, fallDirection: 1 }, back = { ...s, fallDirection: -1 }
+  for (const change of [{}, { timeScale: 1.5 }, { realHeight: 80 }, { surgeRound: 7 }, { fallDirection: 1.5 }]) {
+    const surges = new Surges(), run = (s, from, seconds) => {
+      let clock = from
+      for (let i = 0; i < 60 * seconds; i++) {
+        clock += s.fallDirection * s.timeScale / 60
+        surges.advance(s, clock)
+      }
+      return clock
+    }
+    // Four have left at 606 s. Reverse lifts them, and a change comes while they wait over the lip.
+    let clock = run(back, run(s, 600, 7), 1.5)
+    const later = { ...s, ...change }
+    clock = run({ ...later, fallDirection: -later.fallDirection }, clock, .2)
+    clock = run(later, clock, 2)
+    const young = pushesOf(surges.uniforms(later, 0, clock)).filter(([, flown]) => flown < .7).map(([across]) => across).sort((a, b) => a - b)
+    assert.deepEqual(young, [-.8, -.27, .27, .8], JSON.stringify(change))
   }
 })
 

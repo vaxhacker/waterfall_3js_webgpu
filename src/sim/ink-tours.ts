@@ -626,6 +626,7 @@ export const blackIndex = [
       jetty: 6,
       jettyX: -2.35,
       jettyZ: 2.31,
+      jettyYaw: 8,
       skyPower: 0.65,
       monoMix: 0.96,
       monoGamma: 0.84,
