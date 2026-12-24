@@ -240,7 +240,7 @@ const plungePool: Entry = {
     {
       title: 'Air that goes under',
       text: [
-        'Water needs some speed before it takes any air down with it. In a tank a glass-smooth sheet pulled its first bubbles under at about 3.5 m/s, and a rough one at 0.8, a speed that water has after falling 3 cm. After a longer drop the surface is all folds, and the pool swallows the air that lies in them. Near Grenoble jets up to 21 cm thick were let fall as much as 9 m. At most such a jet takes down about three times its own volume of air. The bubbles measured 3 to 4 mm on average.',
+        'Water needs some speed before it takes any air down with it. In laboratories very smooth jets pulled their first bubbles under at about 3.5 m/s, and rough ones at 0.8, a speed that water has after falling 3 cm. After a longer drop the surface is all folds, and the pool swallows the air that lies in them. Near Grenoble jets up to 21 cm thick were let fall as much as 9 m. At most such a jet takes down about three times its own volume of air. The bubbles measured 3 to 4 mm on average.',
         'A higher fall does not always send its bubbles deeper. Of two thin laboratory jets that struck with the same push, the one with the longer drop carried in more air, and all that air lifted the cloud back up. We found no such measurements from under a great fall.',
       ],
     },
@@ -291,7 +291,7 @@ const plungePool: Entry = {
     {
       title: 'What the tanks showed',
       text: [
-        'The sheet that gave 3.5 and 0.8 m/s was 12 mm thick and 27 cm wide. The authors warn that the first bubble has no sharp limit. By v² / 2g the two speeds belong to falls of 62 and 3 cm.',
+        'The limits of 3.5 and 0.8 m/s come from several laboratories, most of them with round jets. By v² / 2g they belong to falls of 62 and 3 cm. A sheet 12 mm thick and 27 cm wide took its first air between 1.1 and 2.0 m/s. The authors warn that the first bubble has no sharp limit.',
         'The three volumes of air are for a jet with a deeply folded surface that is still in one piece. For one with air already inside it the limit is about two. Jets that had broken up were left out, and most natural falls would be among those. Just under the surface as much as 69 percent of the mixture was air.',
         'The jets with the same push were 3 to 10 mm thick, and their clouds of bubbles at most 45 cm deep. Bubbles larger than 1 mm rise at about 22 cm/s, so they escape where the water going down has slowed to that.',
       ],
@@ -1099,7 +1099,7 @@ const surges: Entry = {
         'Falling water speeds up, so what is ahead keeps running away from what is behind. The sheet has to stretch, and it gets thinner until it tears. Cornish thought this mattered more than the rubbing of the air. The air then does the trimming. It holds back the edges and the small drops and leaves the heavy middle in front, and that draws the point.',
         'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. Close to the crest more of it gets in from underneath than from above. By 18 times, half of what comes down is air. Past 33 there is no part of the sheet left that is as much as half water.',
         'For the summer daytime flow over the [Horseshoe](niagara) that first limit would lie about 26 m down, half the height. The weirs were far smaller than Niagara, so take it as a hint.',
-        'What is torn stays torn. Surface tension pulls the ragged edges back, so a hole in a thin sheet does not close. It grows.',
+        'What is torn stays torn. Surface tension pulls the ragged edges back. A small hole can still close, but one that is wide compared with the thickness of the sheet only grows.',
       ],
     },
     {

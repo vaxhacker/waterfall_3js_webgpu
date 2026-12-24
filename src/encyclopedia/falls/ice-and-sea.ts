@@ -15,7 +15,7 @@ const bloodFalls: Fall = {
     {
       title: 'Not blood, and not algae',
       text: [
-        'The geologist Griffith Taylor saw it first, in 1911, at the end of Taylor Glacier. He put the red down to algae. Fifty years later chemists went to look and found iron. A study of 1979 added the odd part. The brine comes out of the ice without color. It is full of dissolved iron, and only in the air does the iron rust and turn the ice below it red. The stain deepens with time, as more iron settles and rusts and the ice around it wastes away.',
+        'The geologist Griffith Taylor saw it first, in 1911, at the end of Taylor Glacier. He put the red down to algae. Fifty years later chemists went to look and found iron. A study of 1979 added the odd part. The brine comes out of the ice without color. It is full of dissolved iron, and only in the air does the iron rust and turn the ice below it red. The stain seems to deepen over the summer, though nobody has followed that closely.',
         'Even the rust was not what people thought. In 2022 a team put the red under an electron microscope and found tiny beads, rich in iron and chlorine, and too disorderly inside to be crystals. An instrument that knows minerals by their crystals, like the one on a Mars rover, can say little about such beads.',
       ],
     },

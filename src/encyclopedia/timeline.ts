@@ -51,7 +51,7 @@ export const written: readonly Dated[] = [
   { entry: 'turning-lava', when: '23 Jan. 1973', at: 1973.1, title: 'Heimaey splits open' },
   { entry: 'mardalsfossen', when: '1975', at: 1975, title: 'Mardalsfossen goes into a tunnel' },
   { entry: 'guaira', when: '13 Oct. 1982', at: 1982.8, title: 'Itaipu starts to flood Guaíra' },
-  { entry: 'baatara', when: '19 March 1985', at: 1985.2, title: 'Dye finds the way out of Baatara' },
+  { entry: 'baatara', when: '19 March 1985', at: 1985.2, title: 'Dye is poured into Baatara' },
   { entry: 'lava-under-ice', when: '30 Sept. 1996', at: 1996.7, title: 'Lava under Vatnajökull' },
   { entry: 'epupa', when: '1997', at: 1997, title: 'A dam is planned at Epupa Falls' },
   { entry: 'gocta', when: 'March 2006', at: 2006.2, title: 'Gocta is announced' },

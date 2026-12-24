@@ -1747,7 +1747,7 @@ const eternalFlame: Fall = {
     {
       title: 'A light behind the water',
       text: [
-        'Shale Creek comes down some ten meters of thin gray and black layers in two steps, a short one and a long one. Behind the water is a hollow in the rock, and in the hollow burns a flame, 8 to 20 cm high. The water in front of it flickers and spreads the light like a lampshade. On a calm day you can smell the gas.',
+        'Shale Creek comes down some ten meters of thin gray and black layers in two steps, a short one and a long one. Behind the water is a hollow in the rock, and in the hollow burns a flame, 8 to 20 cm high. The water in front of it scatters the light. On a calm day you can smell the gas.',
         'It is less eternal than its name. A good splash puts it out. A geologist who wanted clean gas for his bottles did so himself, more than once, and found it hard to light again without a soaking. The guide to a geologists’ field trip in 2021 promised that if the flame was out, the leaders would light it and tell nobody.',
       ],
     },
@@ -1778,8 +1778,8 @@ const eternalFlame: Fall = {
       title: 'The flame against the fall',
       formula: 'power',
       text: [
-        'The seep gives off about 1 kg of methane a day. Burning a kilogram of methane yields about 50 MJ, so the methane alone is worth 50,000,000 / 86,400 = 580 W, a small electric heater. The ethane and propane come on top.',
-        'Give the creek 10 liters a second, which is a guess, and 10 m to fall. That is 1,000 × 9.81 × 0.010 × 10 = 980 W. So on such a day the fall is the stronger of the two, and nobody has ever warmed their hands at it.',
+        'The seep gives off about 1 kg of methane a day. Burning a kilogram of methane yields about 50 MJ, so the methane alone is worth 50,000,000 / 86,400 = 580 W, a small electric heater. If 35 of every 100 molecules are ethane or propane, which give two to three times the heat of methane each, they add 550 to 790 W. Together that is 1,130 to 1,370 W.',
+        'Give the creek 10 liters a second, which is a guess, and 10 m to fall. That is 1,000 × 9.81 × 0.010 × 10 = 980 W. So on such a day the flame is the stronger of the two. At 12 to 14 liters a second they would be even.',
       ],
     },
   ],

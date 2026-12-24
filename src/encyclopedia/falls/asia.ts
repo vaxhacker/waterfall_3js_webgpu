@@ -577,7 +577,7 @@ const kuangSi: Fall = {
     {
       title: 'Three heights',
       text: [
-        'Above the drop are three pools. Then comes the fall, and then more pools behind low rims. In the dry season they are blue, the way limestone water is. In the rains they turn a deep green, and you hear the fall long before you see it. National Geographic gives the drop 50 m, the local tourist office over 70 for all its steps. Kevin Kiernan, a karst geologist who described the caves and rocks of Laos in 2009, calls the whole thing a waterfall 140 m high. He may be counting the entire front of the tufa. No survey was found that settles it.',
+        'Above the drop are three pools. Then comes the fall, and then more pools behind low rims. In the dry season they are blue, the way limestone water is. In the rainy season they are green, and the fall is loud. National Geographic gives the drop 50 m, the local tourist office over 70 for all its steps. Kevin Kiernan, a karst geologist who described the caves and rocks of Laos in 2009, calls the whole thing a waterfall 140 m high. He may be counting the entire front of the tufa. No survey was found that settles it.',
       ],
     },
     {
@@ -886,13 +886,7 @@ const tumpakSewu: Fall = {
       title: 'The mountain behind it',
       text: [
         'Semeru, 3,676 m high, is the highest mountain on Java and hardly ever quiet. Avalanches of hot ash and rock run down its side every five years on average. What they leave lies loose on the slopes until it rains. Then the rivers take it along as lahars, floods as thick as wet concrete, and the Glidik and its branches carry them 20 km south to the sea. This waterfall is on the way.',
-        'On 31 January 2024 the sky over the falls was clear and people were standing at the foot. Then mud began to splash down among the white threads, and the whole river came over the edge brown. Twenty guides brought everybody out unhurt. The next day the tourism office asked for the way down to be shut whenever it rains. The rain that counts is the rain on the mountain, and from down there you cannot see it.',
-      ],
-    },
-    {
-      title: 'Whose waterfall',
-      text: [
-        'The falls are on the border of two regencies. Lumajang has the lookout and calls the falls Tumpak Sewu. Malang has a way in from the other side and calls them Coban Sewu. In 2017 Lumajang entered them for a national prize, Malang protested, and the judging was called off. In 2018 Lumajang won a prize of the province. Malang protested again, and the province found a way out: the prize was for the view. The waterfall, it explained, is in Malang.',
+        'On 31 January 2024 the sky over the falls was clear and people were standing at the foot. Then mud began to splash down among the white threads, and the whole river came over the edge brown. Twenty guides brought everybody out unhurt. The next day the tourism office asked for the way down to be shut when it rains and the conditions are worrying. The rain that counts is the rain on the mountain, and from down there you cannot see it.',
       ],
     },
     {
@@ -907,7 +901,7 @@ const tumpakSewu: Fall = {
       title: 'Forty minutes',
       formula: 'discharge',
       text: [
-        'On 19 January 2002 a camera beside another river of Semeru, 9.5 km from the crater, filmed a lahar. Its front came at 5.7 m/s, and at the peak 490 m³/s went by. Flow is area times speed, so the front filled 490 / 5.7 = 86 m² of the channel, as much as a wall 17 m wide and 5 m high.',
+        'On 19 January 2002 a camera beside another river of Semeru, 9.5 km from the crater, filmed a lahar. Its front came at 5.7 m/s, and at the peak 490 m³/s went by, or 571. The paper prints both. Flow is area times speed, so the front filled 490 / 5.7 = 86 m² of the channel, as much as a wall 17 m wide and 5 m high. With the larger number it is 100 m².',
         'From the summit to these falls is about 14 km in a straight line. At 5.7 m/s that takes 14,000 / 5.7 = 2,460 s, or 41 minutes, and more by the bends of the river. So a cloud can empty itself over the crater, move off and be forgotten before the water gets here.',
       ],
     },
@@ -950,7 +944,7 @@ const asikAsik: Fall = {
       title: 'Who took the curtain away',
       text: [
         'The mayor of Alamada told it like this. The cliff used to be covered with thick forest, and you could not see the water. A fire burned much of the green away. In 2008 Typhoon Frank pulled out big trees, a large piece of the cliff came down with them, and water burst from the cracks.',
-        'The date of the discovery depends on whom you ask. The town says March 2012. A former mayor says that a village councilor came on the falls by accident late in 2010. The people of Sitio Dulao had always known that there was water in the wall. They had not known that it was a sight. The site was opened in Holy Week of 2012, and soon a thousand people came on a weekend.',
+        'The date of the discovery depends on whom you ask. The town says March 2012. The same mayor, by then out of office, said later that a village councilor came on the falls by accident late in 2010. The people of Sitio Dulao had always known that there was water in the wall. They had not known that it was a sight. The site was opened in Holy Week of 2012, and soon a thousand people came on a weekend.',
         'The name is Hiligaynon. Asik means to sprinkle.',
       ],
     },

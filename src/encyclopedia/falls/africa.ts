@@ -725,7 +725,7 @@ const kalandula: Fall = {
       title: 'Combed water',
       text: [
         'The Lucala is the chief tributary of the Kwanza, the largest river in Angola. In the north of the country it comes to the edge of a wide horseshoe and goes over it in pieces. Boulders and notches break up the rim. So there is no sheet, as at [Niagara](niagara), but strand beside strand, some thick and some thin, with dark rock showing between them. Now and then a boulder comes down with the water.',
-        'From February to April, late in the rains, the strands grow together. The front is then up to 580 m wide, and the mist is seen from far away. The spray keeps a patch of rainforest green at the foot. On a sunny day the [bow](spray-bow) in it hardly ever goes out.',
+        'From February to April, late in the rains, the strands grow together. The front is then up to 580 m wide, and the mist is seen from far away. The spray keeps a patch of rainforest green at the foot. On a sunny day the [bow](spray-bow) in it hardly ever goes out. The path to the foot is steep and takes about half an hour.',
       ],
     },
     {
@@ -734,13 +734,6 @@ const kalandula: Fall = {
         'Newspapers give 105 m, or 100. A database of waterfalls prints 105 too, and adds that it is skeptical. Another list puts a question mark behind it, because in photographs the falls look lower.',
         'There is an older figure. On 29 March 1879 the Portuguese explorers Hermenegildo Capelo and Roberto Ivens visited a great cataract on the Lucala, close to the house of a chief called Calandula and a day or so from the fort of Duque de Bragança. They write its name as Lianzundo. It can hardly be another. They describe a sheet of foam falling 30 m, steep slopes in spring green, and a wood of orange trees at the bottom. Perhaps they meant one part of the drop. No survey was found that would settle it. See [How falls are measured](measuring).',
         'The falls are also called the second largest in Africa, after [Victoria Falls](victoria). The reports that say so do not say what was measured.',
-      ],
-    },
-    {
-      title: 'The duke and the chief',
-      text: [
-        'Under Portuguese rule the falls bore the name of the Duke of Bragança. Since independence in 1975 they have the local name back. The district’s director of tourism told a reporter what the elders say: the place was sacred, and people held rites here to ask for health and good fortune.',
-        'The guesthouse with a view of the water, built in the 1950s, stood empty for decades because of the civil war. It opened again in 2017. The path to the foot of the falls is steep and takes about half an hour.',
       ],
     },
   ],

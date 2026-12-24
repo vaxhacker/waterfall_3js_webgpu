@@ -331,7 +331,7 @@ const milfordSound: Fall = {
   at: [-44.665, 167.926],
   river: 'Bowen River, and whatever the rain brings',
   height: [151, 162],
-  notes: { height: 'Stirling Falls, 151 to 155 m, and Bowen Falls, 161 or 162. These are the figures of boat companies and databases. The rain-fed falls have none.' },
+  notes: { height: 'Stirling Falls, 151 to 155 m, and Bowen Falls, 162. These are the figures of boat companies and databases. The rain-fed falls have none.' },
   kind: 'Falls from hanging valleys, and rain-fed falls',
   rock: 'Gneiss, diorite and granite',
   names: 'Piopiotahi, with Bowen Falls (Hineteawa) and Stirling Falls (Waimānu)',
@@ -353,14 +353,8 @@ const milfordSound: Fall = {
     {
       title: 'The two that stay',
       text: [
-        'Bowen Falls comes down beside the village and gives it water and electricity. Stirling Falls is farther out, between two mountains called the Elephant and the Lion, and the boats go in under its spray. Both start from [hanging valleys](hanging-valley). The big glacier in the sound cut deeper than the small ones at its sides, and their streams have been left with a jump of 150 or 160 m.',
+        'Bowen Falls comes down beside the village and gives it water and electricity. Stirling Falls is farther out, between two mountains called the Elephant and the Lion, and the boats go in under its spray. Both start from [hanging valleys](hanging-valley). The big glacier in the sound cut deeper than the small ones at its sides, and their streams have been left with a jump of 150 or 160 m. [Sutherland Falls](sutherland) is a short way inland.',
         'The names belong to one visit. In 1871 the governor, Sir George Bowen, toured the coast with his wife Diamantina in the warship Clio. She got one fall and the ship’s commander, Stirling, got the other.',
-      ],
-    },
-    {
-      title: 'Piopiotahi',
-      text: [
-        'A piopio was a songbird, and it is extinct. Tahi is one. Some say that the explorer Māui named the place for his pet bird. Others say that Piopiotahi was a canoe that came for greenstone. In the account of Kāi Tahu, Tū Te Rakiwhānoa carved this whole coast from south to north. This was his last fiord, and he thought it his best. [Sutherland Falls](sutherland) is a short way inland.',
       ],
     },
   ],
