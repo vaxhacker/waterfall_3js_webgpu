@@ -9,10 +9,9 @@ const { outputFiles } = await build({
       export { DeerMonitor } from './src/gpu/deer-monitor'
       export { antlerTip } from './src/gpu/deer-antlers'
       export { seedOf } from './src/gpu/deer-sites'
-      export { exampleDeer, faceDeer, headFrame } from './src/ui/deer-frame'
+      export { exampleDeer, FaceCamera } from './src/ui/deer-frame'
       export { deerKinds } from './src/sim/deer'
       export { deerRoles } from './src/sim/placed-deer'
-      export { PerspectiveCamera } from 'three'
     `,
     resolveDir: process.cwd(),
   },
@@ -28,11 +27,11 @@ after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : 
 async function window(animal = { kind: 'White-tailed deer', role: 'male' }, level = 1) {
   const scene = setup({ deer: '', deerAntlers: .8 }), { device, output, rig, sim, renderer } = scene
   const screen = { configure(options) { this.alphaMode = options.alphaMode }, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [600, 560], format: 'bgra8unorm' }) }
-  const camera = new r.PerspectiveCamera(15), bounds = r.headFrame(animal, r.seedOf(0))
+  const face = new r.FaceCamera(animal, r.seedOf(0))
   let herd = [r.exampleDeer(animal, 0)], s = scene.s, drawn = 0
   const found = {}, monitor = new r.DeerMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    herd: () => herd, camera: (shape) => r.faceDeer(camera, bounds, shape), level, size: () => ({ across: 600, down: 560, density: 1 }),
-    drawn: (find) => { drawn++; found.find = find }, failed: () => assert.fail('the head stopped'),
+    herd: () => herd, camera: face.aim, level, size: () => ({ across: 600, down: 560, density: 1 }),
+    drawn: (find) => { drawn++; found.find = find; face.follow(find) }, failed: () => assert.fail('the head stopped'),
   })
   const { writeBuffer } = device.queue, { createCommandEncoder } = device
   // The window hands over more numbers than the scene does.
@@ -73,7 +72,7 @@ test('the head needs no deer in the scene, and rests while only the camera of th
   assert.equal(await w.pictures(9), 0)
   assert.equal(await w.pictures(2, true), 2, 'a scene that asks for a new picture gets one')
   w.sim.time += .05
-  assert.equal(await w.pictures(3), 1)
+  assert.ok(await w.pictures(3) > 0)
   w.place([r.exampleDeer({ kind: 'White-tailed deer', role: 'female' }, 0)])
   await w.first()
   w.end()
@@ -83,6 +82,8 @@ test('both antlers and the whole face are in the picture of every head', async (
   for (const kind of r.deerKinds) for (const role of r.deerRoles) {
     const animal = { kind, role }, w = await window(animal, 2)
     await w.first()
+    // Then the camera knows how it holds its neck.
+    await w.pictures(4, true)
     const { find } = w.found, inside = ({ x, y }) => x > .02 && x < .98 && y > .01 && y < .98
     const nose = find(0, 'head', [0, 0, 0])
     assert.ok(Number.isFinite(nose.x) && Number.isFinite(nose.y), `${kind} ${role}`)

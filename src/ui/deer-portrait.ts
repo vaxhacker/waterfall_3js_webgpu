@@ -1,5 +1,4 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { PerspectiveCamera } from 'three'
 import { antlerTip } from '../gpu/deer-antlers'
 import type { DeerFinder } from '../gpu/deer-monitor'
 import type { Animal } from '../gpu/deer-rig'
@@ -7,7 +6,7 @@ import { seedOf, type Deer } from '../gpu/deer-sites'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { DeerKind } from '../sim/deer'
 import { roleNames, type DeerRole } from '../sim/placed-deer'
-import { antlerSides, exampleDeer, faceDeer, headFrame } from './deer-frame'
+import { antlerSides, exampleDeer, FaceCamera } from './deer-frame'
 import './deer-glass'
 import type { Pull } from './drag-target'
 import './drag-target'
@@ -32,8 +31,7 @@ export class DeerPortrait extends LitElement {
   declare age: number
   declare drawnAge: number
   private herd: readonly Deer[] = []
-  private bounds = headFrame({ kind: 'White-tailed deer', role: 'male' }, 0)
-  private readonly camera = new PerspectiveCamera(15)
+  private face = new FaceCamera({ kind: 'White-tailed deer', role: 'male' }, 0)
   /** Pixels from the first spikes to the full head, and the age when the pull began. */
   private rise = 1
   private from = 0
@@ -47,11 +45,11 @@ export class DeerPortrait extends LitElement {
   }
   private get animal(): Animal { return { kind: this.kind, role: this.role } }
 
-  private readonly frame = (shape: number) => faceDeer(this.camera, this.bounds, shape)
   /** The handles stay on the tips while the head turns. */
   private readonly follow = (find: DeerFinder) => {
     const { animal, clientWidth: w, clientHeight: h } = this, seed = seedOf(this.number)
     const at = (age: number, side: 1 | -1) => find(0, 'head', antlerTip(animal, age, seed, side))
+    this.face.follow(find)
     this.rise = Math.max(40, h * (at(0, 1).y - at(1, 1).y))
     for (const grip of this.renderRoot.querySelectorAll<HTMLElement>('drag-target')) {
       const { x, y } = at(this.drawnAge, grip.dataset.side === '1' ? 1 : -1)
@@ -66,12 +64,12 @@ export class DeerPortrait extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('kind') && !changed.has('role') && !changed.has('number')) return
-    this.bounds = headFrame(this.animal, seedOf(this.number))
+    this.face = new FaceCamera(this.animal, seedOf(this.number))
     this.herd = [exampleDeer(this.animal, this.number)]
   }
   protected override render() {
     const name = roleNames[this.kind][this.role]
-    return html`<deer-glass .watchVideo=${this.watchVideo} .herd=${this.herd} .camera=${this.frame} .follow=${this.follow}
+    return html`<deer-glass .watchVideo=${this.watchVideo} .herd=${this.herd} .camera=${this.face.aim} .follow=${this.follow}
         label=${`An example of the ${name.toLowerCase()}, up close`}></deer-glass>
       ${this.role === 'male' ? antlerSides.map((side) => html`<drag-target quiet data-side=${side} title="Pull for longer antlers"
         @pull-start=${() => { this.from = this.age }} @pull=${(e: CustomEvent<Pull>) => this.pull(e.detail)}

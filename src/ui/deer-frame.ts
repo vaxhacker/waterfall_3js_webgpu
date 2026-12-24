@@ -1,5 +1,6 @@
-import type { PerspectiveCamera } from 'three'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { antlerTip } from '../gpu/deer-antlers'
+import type { DeerFinder } from '../gpu/deer-monitor'
 import { rigOf, type Animal } from '../gpu/deer-rig'
 import { seedOf, type Deer } from '../gpu/deer-sites'
 import { aloft } from '../gpu/window-stage'
@@ -23,15 +24,35 @@ export function headFrame(animal: Animal, seed: number): HeadFrame {
     wide: Math.max(1.7 * skull, ...tips.map((tip) => 2 * tip.x + .28)), z: z + .3 * skull,
   }
 }
-/** Looks a deer in the face from a little above. `shape` is width over height. */
-export function faceDeer(camera: PerspectiveCamera, { low, high, wide, z }: HeadFrame, shape: number) {
-  const middle = aloft + (low + high) / 2, tall = Math.max(high - low, wide / shape), back = tall / 2 / Math.tan(camera.fov * Math.PI / 360)
-  camera.aspect = shape
-  camera.near = back / 4
-  camera.far = back * 4
-  camera.position.set(0, middle + .06 * back, z + back)
-  camera.lookAt(0, middle, z)
-  return camera
+/** Looks a deer in the face from a little above, and goes along when it lowers
+ * or lifts its neck. A little of that movement still shows. */
+export class FaceCamera {
+  private readonly camera = new PerspectiveCamera(15)
+  private readonly rest = new Vector3()
+  /** Meters that the picture shows from top to bottom, and how far the head is below its place at rest. */
+  private tall = 1
+  private sunk = 0
+  constructor(private readonly animal: Animal, seed: number, readonly frame = headFrame(animal, seed)) {}
+
+  /** `shape` is width over height. */
+  readonly aim = (shape: number) => {
+    const { camera, sunk, frame: { low, high, wide, z } } = this, middle = aloft + (low + high) / 2 - .85 * sunk
+    this.tall = Math.max(high - low, wide / shape)
+    const back = this.tall / 2 / Math.tan(camera.fov * Math.PI / 360)
+    camera.aspect = shape
+    camera.near = back / 4
+    camera.far = back * 4
+    camera.position.set(0, middle + .06 * back, z + back)
+    camera.lookAt(0, middle, z)
+    return camera
+  }
+  /** Learns from the last picture where the head is. */
+  follow(find: DeerFinder) {
+    const place = rigOf(this.animal).at.head, [x, y, z] = place
+    const sunk = (find(0, 'head', place).y - .5 + .5 * this.rest.set(x, aloft + y, z).project(this.camera).y) * this.tall
+    // Under a few millimetres it holds still, so that a resting deer is drawn once.
+    if (Math.abs(sunk - this.sunk) > .004) this.sunk = sunk
+  }
 }
 /** One deer that stands on nothing and looks at the camera. */
 export const exampleDeer = (animal: Animal, slot: number): Deer =>
