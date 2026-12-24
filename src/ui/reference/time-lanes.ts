@@ -29,7 +29,10 @@ export function spread(moments: readonly Placed[], length: number, { card, rows 
   }
   const places: number[] = []
   let x = (moments[0]?.at ?? 0) * length
-  moments.forEach((_, i) => places.push(i ? (x += gaps[i - 1]!) : x))
+  moments.forEach((_, i) => {
+    if (i) x += gaps[i - 1]!
+    places.push(x)
+  })
   const ends: number[] = []
   const lanes = places.map((place) => {
     // Sums of fractions can miss a full card by a hair.

@@ -74,6 +74,13 @@ const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** The angle beside `b` in a triangle whose far side is `c`. */
 const corner = (a: number, b: number, c: number) => Math.acos(Math.min(1, Math.max(-1, (a * a + b * b - c * c) / (2 * a * b))))
 
+/** How long a leg is when it is quite straight, down to the joint above its hoof. */
+const straight = ({ at }: Rig, fore: boolean) => {
+  const [a, b, c, d] = (fore ? ['armL', 'forearmL', 'forearmL', 'pasternL'] as const : ['thighL', 'gaskinL', 'shankL', 'fetlockL'] as const).map((name) => at[name]) as [Point3, Point3, Point3, Point3]
+  const long = ([, y, z]: Point3, [, v, w]: Point3) => Math.hypot(v - y, w - z)
+  return fore ? long(a, b) + long(c, d) : Math.hypot(b[1] - a[1] + d[1] - c[1], b[2] - a[2] + d[2] - c[2]) + long(b, c)
+}
+
 /** Numbers for one animal in the shader: a 3 by 4 matrix for each joint. */
 export const poseFloats = joints.length * 12
 
@@ -97,6 +104,42 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
   const half = pose.bend / 2
   set('pelvis', 'loin', body.clone().multiply(turn(Y, -half)), v(at.loin))
   set('chest', 'loin', body.clone().multiply(turn(Y, half)), v(at.loin))
+  /** One leg down to the joint above its hoof: from where it hangs, and how far. */
+  const leg = (foot: Foot, i: number, more = 0) => {
+    const side = i % 2 ? 'R' as const : 'L' as const, fore = i < 2, parent = fore ? 'chest' as const : 'pelvis' as const
+    const hoof = fore ? `hoof${side}` as const : `claw${side}` as const, joint = fore ? `pastern${side}` as const : `fetlock${side}` as const
+    const sole = v(feetOf(rig)[i]!), flat = facing.clone().multiply(turn(X, foot.tip))
+    // It rolls over its toe, which keeps its place on the ground.
+    const toe = new Vector3(0, 0, .77 * at[hoof][1]), h = new Vector3(foot.x, foot.y, foot.z).sub(root).divideScalar(size).add(toe.clone().applyQuaternion(flat))
+    flat.multiply(turn(X, more))
+    h.add(v(at[hoof]).sub(sole).sub(toe).applyQuaternion(flat))
+    // The fetlock sinks under weight and folds back behind a lifted hoof.
+    const slack = facing.clone().multiply(turn(X, .55 * (foot.tip + more) - .22 * (foot.load - .5)))
+    const f = v(at[joint]).sub(v(at[hoof])).applyQuaternion(slack).add(h)
+    const goal = f.sub(spot[parent]).applyQuaternion(spin[parent].clone().invert()).add(v(at[parent]))
+    let slide = 0, from = v(at[`thigh${side}`])
+    if (fore) {
+      const top = v(at[`blade${side}`]), rest = v(at[joint]).sub(top), reach = goal.clone().sub(top)
+      slide = .3 * near(angle(reach.y, reach.z) - angle(rest.y, rest.z))
+      from = v(at[`arm${side}`]).sub(top).applyQuaternion(turn(X, slide)).add(top)
+    }
+    const d = goal.sub(from), [lean, y] = lateral(d, at[joint][0] - at[fore ? `arm${side}` as const : `thigh${side}` as const][0])
+    return { side, fore, hoof, joint, flat, slack, slide, lean, y, z: d.z, short: Math.hypot(y, d.z) - .9995 * straight(rig, fore) }
+  }
+  /** The same leg. A hoof behind the body that it would lift off the ground too early rolls on over its toe instead, as far as it has to and no farther than a hoof does. */
+  const roll = (foot: Foot, i: number) => {
+    let now = leg(foot, i)
+    if (now.short <= 0 || now.z > 0) return now
+    // In the air it lets go of that again as the knee folds.
+    let low = 0, high = .6 * Math.max(0, 1 - 1.5 * foot.fold)
+    for (let n = 0; n < 9; n++) {
+      const half = (low + high) / 2
+      now = leg(foot, i, half)
+      if (now.short > 0) low = half
+      else high = half
+    }
+    return now
+  }
   // The neck shares its turn between three joints, most of it low down.
   const [up, left, stretch = 1] = pose.neck, [low, middling, top] = bends(up)
   const lift = (share: number, turned: number) => spin.chest.clone().multiply(turn(Y, left * turned)).multiply(turn(X, -up * share))
@@ -129,26 +172,14 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
         spin[parent].clone().multiply(turn(Z, out)).multiply(turn(X, near(angle(y, z) - angle(rest.y, rest.z)))))
     })
   } else for (const [i, foot] of pose.feet.entries()) {
-    const side = i % 2 ? 'R' : 'L', fore = i < 2
-    const hoof = fore ? `hoof${side}` as const : `claw${side}` as const, joint = fore ? `pastern${side}` as const : `fetlock${side}` as const
-    const sole = feetOf(rig)[i]!, flat = facing.clone().multiply(turn(X, foot.tip))
-    const h = new Vector3(foot.x, foot.y, foot.z).sub(root).divideScalar(size).add(v(at[hoof]).sub(v(sole)).applyQuaternion(flat))
-    // The fetlock sinks under weight and folds back behind a lifted hoof.
-    const slack = facing.clone().multiply(turn(X, .55 * foot.tip - .22 * (foot.load - .5)))
-    const f = v(at[joint]).sub(v(at[hoof])).applyQuaternion(slack).add(h)
-    const parent = fore ? 'chest' as const : 'pelvis' as const, inverse = spin[parent].clone().invert()
-    const goal = f.clone().sub(spot[parent]).applyQuaternion(inverse).add(v(at[parent]))
+    const { side, fore, hoof, joint, flat, slack, slide, lean, y, z } = roll(foot, i)
     if (fore) {
       const blade = `blade${side}` as const, arm = `arm${side}` as const, forearm = `forearm${side}` as const, cannon = `cannon${side}` as const
-      const top = v(at[blade]), rest = v(at[joint]).sub(top)
-      const reach = goal.clone().sub(top), slide = .3 * near(angle(reach.y, reach.z) - angle(rest.y, rest.z))
-      const s = v(at[arm]).sub(top).applyQuaternion(turn(X, slide)).add(top), d = goal.clone().sub(s)
-      const [lean, y] = lateral(d, at[joint][0] - at[arm][0])
       const a = v(at[forearm]).sub(v(at[arm])), c = v(at[cannon]).sub(v(at[forearm]))
         .add(v(at[joint]).sub(v(at[cannon])).applyQuaternion(turn(X, foot.fold)))
-      const la = Math.hypot(a.y, a.z), lc = Math.hypot(c.y, c.z), far = Math.min(Math.hypot(y, d.z), .9995 * (la + lc))
-      const to = angle(y, d.z) + corner(la, far, lc), first = near(to - angle(a.y, a.z))
-      const end = angle(y, d.z), ey = far * Math.cos(end) - la * Math.cos(to), ez = far * Math.sin(end) - la * Math.sin(to)
+      const la = Math.hypot(a.y, a.z), lc = Math.hypot(c.y, c.z), far = Math.min(Math.hypot(y, z), .9995 * (la + lc))
+      const to = angle(y, z) + corner(la, far, lc), first = near(to - angle(a.y, a.z))
+      const end = angle(y, z), ey = far * Math.cos(end) - la * Math.cos(to), ez = far * Math.sin(end) - la * Math.sin(to)
       const second = near(angle(ey, ez) - angle(c.y, c.z)), base = spin.chest.clone().multiply(turn(Z, lean))
       set(blade, 'chest', spin.chest.clone().multiply(turn(X, slide)))
       set(arm, blade, base.clone().multiply(turn(X, first)))
@@ -157,13 +188,12 @@ export function solvePose(rig: Rig, pose: DeerPose, out: Float32Array, start = 0
       set(joint, cannon, slack)
     } else {
       const thigh = `thigh${side}` as const, gaskin = `gaskin${side}` as const, shank = `shank${side}` as const
-      const d = goal.clone().sub(v(at[thigh])), [lean, y] = lateral(d, at[joint][0] - at[thigh][0])
       // Tendons tie the hock to the stifle: thigh and shank swing as one, and
       // the gaskin between them closes the triangle.
       const c = v(at[joint]).sub(v(at[shank])).applyQuaternion(turn(X, -foot.fold))
       const m = v(at[gaskin]).sub(v(at[thigh])).add(c), b = v(at[shank]).sub(v(at[gaskin]))
-      const lm = Math.hypot(m.y, m.z), lb = Math.hypot(b.y, b.z), far = Math.min(Math.hypot(y, d.z), .9995 * (lm + lb))
-      const end = angle(y, d.z), to = end - corner(lm, far, lb), first = near(to - angle(m.y, m.z))
+      const lm = Math.hypot(m.y, m.z), lb = Math.hypot(b.y, b.z), far = Math.min(Math.hypot(y, z), .9995 * (lm + lb))
+      const end = angle(y, z), to = end - corner(lm, far, lb), first = near(to - angle(m.y, m.z))
       const ey = far * Math.cos(end) - lm * Math.cos(to), ez = far * Math.sin(end) - lm * Math.sin(to)
       const second = near(angle(ey, ez) - angle(b.y, b.z)), base = spin.pelvis.clone().multiply(turn(Z, lean))
       set(thigh, 'pelvis', base.clone().multiply(turn(X, first)))

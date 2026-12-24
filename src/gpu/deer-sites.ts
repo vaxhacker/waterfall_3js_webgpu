@@ -179,7 +179,7 @@ function isEasy(land: Land, body: Body, way: Path, others: readonly Deer[]) {
     // No leg has to reach far below the others, nor much farther from its shoulder or hip than the 1.05 of level ground.
     if (feet.some((foot, i) => {
       const fore = (foot.x - x) * sin + (foot.z - z) * cos, side = (foot.x - x) * cos - (foot.z - z) * sin, joint = square[i]![1], down = y + side * roll - foot.y
-      return !foot.fold && (down + fore * pitch > .07 * tall || Math.hypot(tall + down + joint * pitch, fore - joint) > (i < 2 ? 1.08 : 1.13) * tall)
+      return !foot.fold && (down + fore * pitch > .07 * tall || Math.hypot(tall + down + joint * pitch, fore - joint) > (i < 2 ? 1.12 : 1.2) * tall)
     })) return false
     if (Math.abs(pitch) > .38 || Math.abs(roll) > .22 || (before !== undefined && Math.abs(y - before) > .036 * tall)) return false
     before = y

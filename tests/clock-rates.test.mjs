@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
-import { settingsInClocks } from './shader-clocks.mjs'
+import { clocksHanded, settingsInClocks } from './shader-clocks.mjs'
 
 const folder = 'src/gpu/'
 const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
   .map(async (name) => [name, (await readFile(folder + name, 'utf8')).replace(/\/\/[^\n]*/g, '')])))
+const handed = clocksHanded(Object.values(shaders))
 const found = (clock) => Object.fromEntries(Object.entries(shaders).flatMap(([file, text]) => {
-  const settings = [...new Set(settingsInClocks(text).filter((place) => place.clock === clock).map(({ setting }) => setting))].sort()
+  const settings = [...new Set(settingsInClocks(text, handed).filter((place) => place.clock === clock).map(({ setting }) => setting))].sort()
   return settings.length ? [[file, settings.join(' ')]] : []
 }))
 
@@ -89,4 +90,14 @@ test('those checks see a setting through names, brackets and vectors', () => {
     ['let a=g.eye.w*2.+g.waves.y;'],
     ['let a=clockScaled(fallFlight(t),6.*g.cell.x,FOLDS);'],
   ]) assert.deepEqual(settings(line), wanted, line)
+})
+
+test('those checks follow the time of the scene into the functions that get it', () => {
+  const text = `
+fn ring(at:f32,t:f32)->f32{return sin(at-t*g.waves.y);}
+fn wave(at:vec2f,now:f32)->f32{return ring(at.x*g.wind.x,now);}
+fn a()->f32{let t=g.eye.w;return wave(vec2f(1.),t);}
+fn b(t:f32)->f32{return t*g.waves.z;}
+fn c()->f32{return b(.5);}`
+  assert.deepEqual(settingsInClocks(text).map(({ line, clock, setting }) => `${line} ${clock} ${setting}`), ['2 scene waves.y'])
 })

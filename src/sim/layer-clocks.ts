@@ -69,6 +69,7 @@ export function waterLayers(s: Settings, photoreal: boolean) {
     marks: { flights: clumpMarks ** clumps },
     pool,
     current: times(pool, .49 + 3.9 * s.current),
+    plunge: { scene: 6.5 * s.travel * s.rippleRate / s.rippleBands },
   } satisfies Record<string, Rates>
   return { shader, pixels, clumps }
 }
@@ -137,8 +138,9 @@ export class LayerClocks {
   /** What the shaders get, for the layers and for the patterns. A layer has two
    * numbers: what the shader has to add to the place it works out, over whole
    * blocks of 512, and those blocks. It has already taken off what the clocks and
-   * the layer before it are over their own blocks. A pattern has its place. */
-  follow({ shader, pixels, clumps }: WaterLayers, clocks: FallClocks) {
+   * the layer before it are over their own blocks. A pattern has its place. `kept`
+   * has the sum of a layer that is made elsewhere. */
+  follow({ shader, pixels, clumps }: WaterLayers, clocks: FallClocks, kept: { coils?: number } = {}) {
     const { before, apart: past } = this
     const rates: Record<string, Rates> = {}, apart: Record<string, number> = {}, over: Record<string, number> = {}
     const keep = (name: string, now: Rates) => {
@@ -155,7 +157,7 @@ export class LayerClocks {
       let whole = 0
       for (const clock of names) if (own[clock]) whole += own[clock] * clockBlock * inBlocks(clocks[clock])[1]
       const taken = within ? by * over[within]! : 0
-      const [rest, blocks] = inBlocks(keep(name, own) + whole - taken)
+      const sum = keep(name, own), [rest, blocks] = inBlocks((name === 'coils' && kept.coils !== undefined ? kept.coils : sum) + whole - taken)
       over[name] = taken + rest
       return up ? [rest, blocks] : [-rest, -blocks]
     })
@@ -172,8 +174,8 @@ export class LayerClocks {
     const pool = Object.values(poolPatterns).flatMap((pattern) => pattern.map(([water, current]) => withoutRounds(water * come.pool! + current * come.current!)))
     this.before = { rates, clocks }
     this.apart = apart
-    // Where the bends of the current start over, twice in a unit of its water.
-    return { shifts, places: [...places, clumps, 0], pool: [...pool, .5 * come.pool! % 1, 0] }
+    // Where the bends of the current start over, twice in a unit of its water, and the turn of the waves around the foot.
+    return { shifts, places: [...places, clumps, 0], pool: [...pool, .5 * come.pool! % 1, come.plunge! % (2 * Math.PI)] }
   }
   fork() {
     return Object.assign(new LayerClocks(), this)
