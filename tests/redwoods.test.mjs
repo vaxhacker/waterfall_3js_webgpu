@@ -186,6 +186,17 @@ test('foam keeps clear of the dark in crevices behind it, with redwoods too', as
   assert.deepEqual([at(34, 1, .9), at(34, 1, 0)], [1, 0])
 })
 
+test('images on the redwoods are as fine as the pixels of a large photo, not as those of one pass', async () => {
+  const plain = []
+  for (const part of ['trunk', 'crown', 'foot', 'floor']) {
+    const source = await readFile(`src/gpu/redwoods/${part}.wgsl`, 'utf8')
+    for (const body of source.split(/\n(?:@\w+ )?fn /).slice(1))
+      if (/textureSample\(|textureSampleGrad\([^;]*dpd|=max\(length\(dpd|\*max\(length\(dpd/.test(body)) plain.push(body.match(/\w+/)[0])
+  }
+  // Two passes for the sun's map, and a function that is told which it serves.
+  assert.deepEqual(plain, ['redFernCut', 'redNeedles', 'redYoungGap'])
+})
+
 test('a photo in several passes reads the fog where its pixels lie', async () => {
   const haze = await readFile('src/gpu/redwoods/haze.wgsl', 'utf8')
   assert.match(haze, /windowUV\(at\.xy\)/)

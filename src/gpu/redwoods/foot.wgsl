@@ -184,10 +184,10 @@ fn redFootMatter(q:RedPoint,bark:RedMatter,plain:bool)->RedMatter{
   var m=bark;
   let t=q.t;
   let R=t.foot.w;
-  let pixel=.7*max(length(dpdx(q.p)),length(dpdy(q.p)));
+  let pixel=.7*max(length(redDx(q.p)),length(redDy(q.p)));
   // The litter lies the way the ground does, on whichever face.
-  let dx=dpdx(q.p.xz+q.p.y*vec2f(.6,.4));
-  let dy=dpdy(q.p.xz+q.p.y*vec2f(.6,.4));
+  let dx=redDx2(q.p.xz+q.p.y*vec2f(.6,.4));
+  let dy=redDy2(q.p.xz+q.p.y*vec2f(.6,.4));
   if(t.wood.x==2.){
     m.open*=mix(.55,1.,smoothstep(-.15,.8,q.above));
     return m;
@@ -392,11 +392,11 @@ fn redCoal(at:vec2f,left:f32,checked:f32,pixel:f32,salt:f32)->RedCoal{
   let e=vec2f(.012,.0);
   let f1=noise(q*vec2f(9.,.8)+salt);
   let f2=noise(q*vec2f(29.,1.7)-salt);
-  let fine=textureSample(redBark,redSampler,q*vec2f(1.,.55)/RED_FIBER+salt,2);
+  let fine=textureSampleBias(redBark,redSampler,q*vec2f(1.,.55)/RED_FIBER+salt,2,redPass());
   let f3=fine.x;
   let g1=noise((q+e)*vec2f(9.,.8)+salt)-f1;
   let g2=noise((q+.4*e)*vec2f(29.,1.7)-salt)-f2;
-  let strand=textureSample(redBark,redSampler,q/vec2f(.85,1.9)+salt,1);
+  let strand=textureSampleBias(redBark,redSampler,q/vec2f(.85,1.9)+salt,1,redPass());
   let checks=redChar(q,vec2f(.030,.058),salt+5.);
   // It holds on longest in the ridges.
   let kept=left*smoothstep(.16,.60,strand.x+.30*left);
@@ -420,7 +420,7 @@ fn redCaveSky(t:RedTree,deep:f32,up:f32)->f32{
 }
 @fragment fn redCaveFS(v:RedCaveOut)->ZonePixel{
   let t=red.trees[v.tree];
-  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let pixel=.7*max(length(redDx(v.p)),length(redDy(v.p)));
   let salt=t.own.x*41.;
   let view=redView(v.p);
   var face=normalize(v.n);
@@ -521,7 +521,7 @@ struct RedSillOut {
 }
 @fragment fn redSillFS(v:RedSillOut)->ZonePixel{
   let t=red.trees[v.tree];
-  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let pixel=.7*max(length(redDx(v.p)),length(redDy(v.p)));
   let salt=t.own.x*41.;
   var face=normalize(v.n);
   if(dot(face,redView(v.p))<0.){face=-face;}
@@ -530,7 +530,7 @@ struct RedSillOut {
   let around=cross(face,up);
   let patchy=noise(v.p.xz*4.3+salt);
   let c=redCoal(v.at.xy,saturate(.25+1.2*(patchy-.5)),.5,pixel,salt);
-  let litter=redLitter(v.p.xz,dpdx(v.p.xz),dpdy(v.p.xz));
+  let litter=redLitter(v.p.xz,redDx2(v.p.xz),redDy2(v.p.xz));
   // Needles blow in over the sill. Farther back lie ash and bits of coal.
   let flat_=smoothstep(.45,.75,face.y+.25*(patchy-.5));
   let ash=smoothstep(.15,.55,v.at.z/t.foot.w+.6*(patchy-.5));
@@ -603,16 +603,16 @@ struct RedRootOut {
 }
 // Thinner bark than the trunk has, worn on the back, with needles and moss on it.
 @fragment fn redRootFS(v:RedRootOut)->ZonePixel{
-  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let pixel=.7*max(length(redDx(v.p)),length(redDy(v.p)));
   let salt=v.seed*170.;
-  let dx=dpdx(v.p.xz);
-  let dy=dpdy(v.p.xz);
+  let dx=redDx2(v.p.xz);
+  let dy=redDy2(v.p.xz);
   // The bark of the trunk at half its size, whole around so that no seam shows.
   let uv=vec2f((v.at.x+.03*sin(1.1*v.at.y+salt))*v.tiles,v.at.y*mix(.55,.30,step(1.5,v.tiles)))+v.seed*vec2f(7.,3.);
-  let bark=textureSample(redBark,redSampler,uv,1);
-  let fine=textureSample(redBark,redSampler,uv*vec2f(4.,3.),2);
+  let bark=textureSampleBias(redBark,redSampler,uv,1,redPass());
+  let fine=textureSampleBias(redBark,redSampler,uv*vec2f(4.,3.),2,redPass());
   let texels=f32(textureDimensions(redBark).x);
-  let broad=textureSampleLevel(redBark,redSampler,uv,1,max(log2(texels/20.),log2(texels*max(length(dpdx(uv)),length(dpdy(uv))))+1.)).x;
+  let broad=textureSampleLevel(redBark,redSampler,uv,1,max(log2(texels/20.),log2(texels*max(length(redDx2(uv)),length(redDy2(uv))))+1.)).x;
   let hollow=bark.x-broad;
   // The shape as it is drawn, with its ridges.
   var face=normalize(v.n);
@@ -705,7 +705,7 @@ struct RedBedOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location
 }
 @fragment fn redBedFS(v:RedBedOut)->ZonePixel{
   let q=v.p.xz;
-  let high=redLitterAt(q,dpdx(q),dpdy(q)).a;
+  let high=redLitterAt(q,redDx2(q),redDy2(q)).a;
   // It thins out in tufts and single needles as redDuffFS does, and slides off steep rock.
   let cover=1.25-1.1*v.at.y-smoothstep(.55,1.15,v.at.z)-.9*redShore(v.p,high);
   if(cover+1.15*(high-.5)+.75*(redSoft(q*3.1)-.5)+.45*(redSoft(q*11.)-.5)<.52){discard;}
@@ -770,7 +770,7 @@ fn redShootLine(s:RedShoot,v:f32)->vec3f{
   // Two flat rows of needles, slanted forward, longest below the middle.
   let count=v.uv.z/.0042;
   let phase=(v.uv.y-.42*abs(v.uv.x)*RED_NEEDLE/v.uv.z)*count+select(0.,.5,v.uv.x>0.);
-  let blur=max(length(dpdx(v.uv.xy)*vec2f(.42*RED_NEEDLE/v.uv.z,1.)),length(dpdy(v.uv.xy)*vec2f(.42*RED_NEEDLE/v.uv.z,1.)))*count;
+  let blur=max(length(redDx2(v.uv.xy)*vec2f(.42*RED_NEEDLE/v.uv.z,1.)),length(redDy2(v.uv.xy)*vec2f(.42*RED_NEEDLE/v.uv.z,1.)))*count;
   let row=abs(fract(phase)-.5)*2.;
   if(v.look.x>.5){
     return redPixel(RedMatter(mix(vec3f(.120,.060,.034),vec3f(.110,.130,.040),v.uv.y),n,.7,.3,.75,1.,0.),v.p,n,v.pos);
@@ -834,9 +834,9 @@ fn redShedSkin(s:RedShed,id:u32)->RedShedSkin{
 }
 @fragment fn redShedFS(v:RedShedOut)->ZonePixel{
   let stick=v.look.x;
-  let fine=textureSample(redBark,redSampler,v.uv.zw/RED_FIBER+v.look.y*7.,2);
-  let bark=textureSample(redBark,redSampler,v.uv.zw/vec2f(1.3,2.6)+v.look.y*3.,1);
-  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
+  let fine=textureSampleBias(redBark,redSampler,v.uv.zw/RED_FIBER+v.look.y*7.,2,redPass());
+  let bark=textureSampleBias(redBark,redSampler,v.uv.zw/vec2f(1.3,2.6)+v.look.y*3.,1,redPass());
+  let pixel=.7*max(length(redDx(v.p)),length(redDy(v.p)));
   // The ends and edges are torn along the fibre.
   let rim=min(1.-abs(v.uv.x),4.*min(v.uv.y,1.-v.uv.y));
   if(stick<.5&&fine.x*.55+.25*bark.x>.16+2.6*rim){discard;}

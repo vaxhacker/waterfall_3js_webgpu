@@ -361,8 +361,8 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let wraps=grained.wraps;
   // What a pixel covers. Seen from below it is long and narrow, and since the bark
   // runs lengthwise it keeps its detail: only its width across the grain counts.
-  let px=dpdx(q.p);
-  let py=dpdy(q.p);
+  let px=redDx(q.p);
+  let py=redDy(q.p);
   let pixel=.7*max(length(px),length(py));
   let slim=max(.7*max(abs(dot(px,q.around)),abs(dot(py,q.around))),pixel/6.);
   let bare=t.foot.w*redTaper(t,h);
@@ -381,8 +381,8 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   var lod:array<f32,2>;
   for(var k=0;k<2;k++){
     let w=wraps[k];
-    dx[k]=dpdx(w.uv);
-    dy[k]=dpdy(w.uv);
+    dx[k]=redDx2(w.uv);
+    dy[k]=redDy2(w.uv);
     lod[k]=max(0.,log2(texels*max(max(abs(dx[k].x),abs(dy[k].x)),.3*max(abs(dx[k].y),abs(dy[k].y)))));
   }
   var texel:array<vec4f,2>;
@@ -618,7 +618,7 @@ fn redTrunkPoint(v:RedWood)->RedPoint{
 // Patches that reach into the mouth of a burnt hollow.
 @fragment fn redMouthFS(v:RedWood)->ZonePixel{
   let q=redTrunkPoint(v);
-  let gone=redFootGone(q,.7*max(length(dpdx(v.p)),length(dpdy(v.p))));
+  let gone=redFootGone(q,.7*max(length(redDx(v.p)),length(redDy(v.p))));
   let matter=redFootMatter(q,redBarkMatter(q,v.part,v.tree.y==1u),v.tree.y==1u);
   if(gone){discard;}
   return redPixel(matter,v.p,q.n,v.pos);
@@ -720,11 +720,11 @@ struct RedLooseOut {
   return RedLooseOut(clip(p),p,normalize(mix(n,s.n,.35)),vec4f(x*wide+dice,u*long,u,x),skin,vec4f(fresh,(.74+.4*c4)*tone,moss,fibre));
 }
 @fragment fn redLooseFS(v:RedLooseOut)->ZonePixel{
-  let fine=textureSample(redBark,redSampler,v.uv.xy/RED_FIBER,2);
-  let bark=textureSample(redBark,redSampler,v.skin,1);
+  let fine=textureSampleBias(redBark,redSampler,v.uv.xy/RED_FIBER,2,redPass());
+  let bark=textureSampleBias(redBark,redSampler,v.skin,1,redPass());
   // The end frays into its fibres, and the sides are torn, as far as a pixel can
   // show it. On a narrower one that would leave single dots.
-  let few=smoothstep(.12,.40,fwidth(v.uv.w));
+  let few=smoothstep(.12,.40,g.sampling.x*fwidth(v.uv.w));
   if(v.look.w<.5&&fine.x<.75*(1.-few)*max(smoothstep(.50,1.,v.uv.z),smoothstep(.62,1.,2.*abs(v.uv.w)))-.02){discard;}
   var paint=redBarkPaint(saturate(v.look.x+.6*(bark.w-.5)));
   paint*=v.look.y*mix(mix(.55,1.,smoothstep(0.,.3,v.uv.z))*(.45+.9*fine.x)*(.55+.7*bark.x),1.,v.look.w);

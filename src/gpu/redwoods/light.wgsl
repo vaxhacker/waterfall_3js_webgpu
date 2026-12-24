@@ -41,6 +41,14 @@ fn redSnow(n:vec3f,hold:f32)->f32{
 fn redAbove(p:vec3f)->f32{return p.y-poolStage()+red.more.z;}
 // Water that the pool leaves on whatever stands in it.
 fn redShore(p:vec3f,rag:f32)->f32{return 1.-smoothstep(.03,.30,redAbove(p)+.12*(rag-.5));}
+// Large photos are drawn in several passes, and there a pixel covers more than one
+// of the picture. Steps and copies of an image are for a pixel of the picture. Not
+// for the sun's map, which is the same in every pass.
+fn redDx(v:vec3f)->vec3f{return dpdx(v)*g.sampling.x;}
+fn redDy(v:vec3f)->vec3f{return dpdy(v)*g.sampling.x;}
+fn redDx2(v:vec2f)->vec2f{return dpdx(v)*g.sampling.x;}
+fn redDy2(v:vec2f)->vec2f{return dpdy(v)*g.sampling.x;}
+fn redPass()->f32{return log2(g.sampling.x);}
 fn redView(p:vec3f)->vec3f{return normalize(scenePoint(g.eye.xyz)-p);}
 // Sky that reaches a face under the crowns. They shut most of it out, so a
 // trunk is dark but for the side toward the opening over the water.

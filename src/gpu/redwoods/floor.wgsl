@@ -225,10 +225,10 @@ fn redSoak(p:vec3f,rag:f32)->RedSoak{
   let k=RedTimber(v.wood.x,v.wood.y,v.wood.z,v.wood.w,v.run.w);
   let m=redLogFrame(v.run.xyz);
   let uv=vec2f(v.at.x/(2.*PI)*k.tiles+.03*v.at.y,v.at.y/RED_ROTTEN.y);
-  let dx=dpdx(uv);
-  let dy=dpdy(uv);
-  let px=dpdx(v.p);
-  let py=dpdy(v.p);
+  let dx=redDx2(uv);
+  let dy=redDy2(uv);
+  let px=redDx(v.p);
+  let py=redDy(v.p);
   let pixel=max(length(px),length(py));
   let broad=redSoft(vec2f(v.at.x*k.radius*.9,v.at.y*.7)+k.seed*20.);
   let soak=redSoak(v.p,broad);
@@ -251,7 +251,7 @@ fn redSoak(p:vec3f,rag:f32)->RedSoak{
   // The bark of the standing trees, older.
   // What is left has shrunk and split, so its furrows are closer.
   let buv=vec2f(a/(2.*PI)*max(1.,round(2.*PI*k.radius/RED_TILE.x*1.25)),h/RED_TILE.y*1.15);
-  let bark=textureSampleGrad(redBark,redSampler,buv,0,dpdx(buv),dpdy(buv));
+  let bark=textureSampleGrad(redBark,redSampler,buv,0,redDx2(buv),redDy2(buv));
   let deep=(1.-husk)*smoothstep(0.,.05,redCheck(k,a,h));
   var slope=clamp(lean/e,vec2f(-2.4),vec2f(2.4))+mix((wood.yz-.5)*5.,(bark.yz-.5)*RED_SLOPE*.9,husk);
   let up=out.y;
@@ -312,7 +312,7 @@ fn redSoak(p:vec3f,rag:f32)->RedSoak{
   let face=select(-facet,facet,dot(facet,view)>0.);
   let across=dot(v.p,m[0])*.8+dot(v.p,m[2]);
   let fuv=vec2f(across/.5,v.at.y/1.3);
-  let fine=textureSample(redFloor,redSampler,fuv,4);
+  let fine=textureSampleBias(redFloor,redSampler,fuv,4,redPass());
   let steep=1.-abs(dot(face,m[1]));
   let heart=smoothstep(.35,.95,v.at.z);
   let hidden=smoothstep(.35,1.25,v.at.w);
@@ -368,7 +368,7 @@ struct RedShardOut {
   return RedShardOut(clip(w),w,n,vec3f(x*wide+c1*7.,long*y+c2*5.,y),c5);
 }
 @fragment fn redShardFS(v:RedShardOut)->ZonePixel{
-  let fine=textureSample(redFloor,redSampler,v.uv.xy/vec2f(.5,1.3),4);
+  let fine=textureSampleBias(redFloor,redSampler,v.uv.xy/vec2f(.5,1.3),4,redPass());
   let view=redView(v.p);
   let face=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
   let soak=redSoak(v.p,.5);
@@ -428,8 +428,8 @@ struct RedDuffOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locatio
 // How litter looks: also under the example tree of a window.
 fn redDuff(p:vec3f,face:vec3f,cover:f32,open:f32,lush:f32,sun:f32,at:vec4f)->ZonePixel{
   let q=p.xz;
-  let dx=dpdx(q);
-  let dy=dpdy(q);
+  let dx=redDx2(q);
+  let dy=redDy2(q);
   let pixel=max(length(dx),length(dy));
   let litter=redLitterAt(q,dx,dy);
   let e=max(.0030,.9*pixel);
@@ -457,7 +457,7 @@ fn redDuff(p:vec3f,face:vec3f,cover:f32,open:f32,lush:f32,sun:f32,at:vec4f)->Zon
 @fragment fn redDuffFS(v:RedDuffOut)->ZonePixel{
   let q=v.p.xz;
   // It thins out toward its rim: first the bare spots grow, then only tufts and single needles are left.
-  let high=textureSampleGrad(redFloor,redSampler,q/RED_LITTER,3,dpdx(q)/RED_LITTER,dpdy(q)/RED_LITTER).a;
+  let high=textureSampleGrad(redFloor,redSampler,q/RED_LITTER,3,redDx2(q)/RED_LITTER,redDy2(q)/RED_LITTER).a;
   if(v.at.x+1.15*(high-.5)+.75*(redSoft(q*3.1)-.5)+.45*(redSoft(q*11.)-.5)<.47){discard;}
   return redDuff(v.p,normalize(v.n),v.at.x,v.at.y,v.at.z,1.,v.pos);
 }
@@ -567,7 +567,7 @@ const RED_GONE=vec4f(0.,0.,-1.,1.);
   // Its cell among the small things.
   var cells=array<vec2f,5>(vec2f(select(0.,1.,v.look.y>.6),1.),vec2f(0.,2.),vec2f(1.,2.),vec2f(0.,3.),vec2f(0.,3.));
   let uv=(cells[kind]+mix(vec2f(.015),vec2f(.985),vec2f(v.uv.x,1.-v.uv.y)))/vec2f(2.,4.);
-  var leaf=textureSample(redFloor,redSampler,uv,2);
+  var leaf=textureSampleBias(redFloor,redSampler,uv,2,redPass());
   let face=normalize(v.n);
   let view=redView(v.p);
   let n0=select(-face,face,dot(face,view)>0.);
@@ -645,7 +645,7 @@ struct RedSorrelOut {
 }
 @fragment fn redSorrelFS(v:RedSorrelOut)->ZonePixel{
   let inside=clamp(v.uv,vec2f(.01),vec2f(.99));
-  let leaf=textureSample(redFloor,redSampler,(vec2f(v.look.w,0.)+inside)/vec2f(2.,4.),2);
+  let leaf=textureSampleBias(redFloor,redSampler,(vec2f(v.look.w,0.)+inside)/vec2f(2.,4.),2,redPass());
   if(leaf.a<.42||any(inside!=v.uv)){discard;}
   let view=redView(v.p);
   let face=normalize(v.n);
@@ -734,7 +734,7 @@ struct RedCutOutline { @builtin(position) pos:vec4f, @location(0) uv:vec2f }
 }
 @fragment fn redFernCut(v:RedCutOutline){if(textureSample(redFloor,redSampler,v.uv,0).a<.5){discard;}}
 @fragment fn redFernFS(v:RedFernOut)->ZonePixel{
-  let leaf=textureSample(redFloor,redSampler,v.uv,0);
+  let leaf=textureSampleBias(redFloor,redSampler,v.uv,0,redPass());
   if(leaf.a<.47){discard;}
   let view=redView(v.p);
   let face=normalize(v.n);
@@ -832,19 +832,19 @@ struct RedYoungCut { @builtin(position) pos:vec4f, @location(0) uv:vec3f }
   return RedYoungCut(redSunPlace(warp(o.p)),vec3f(o.uv,o.look.y));
 }
 // Far away a branch is a haze of needles. It keeps its cover when less is asked of each spot.
-fn redNeedles(uv:vec2f)->f32{
-  let texels=max(length(dpdx(uv)),length(dpdy(uv)))*f32(textureDimensions(redFloor).y);
+fn redNeedles(uv:vec2f,part:f32)->f32{
+  let texels=part*max(length(dpdx(uv)),length(dpdy(uv)))*f32(textureDimensions(redFloor).y);
   return mix(.42,.25,saturate(.36*log2(max(1.,texels))));
 }
 @fragment fn redYoungGap(v:RedYoungCut){
   let leaf=textureSample(redFloor,redSampler,v.uv.xy,1);
-  let least=redNeedles(v.uv.xy);
+  let least=redNeedles(v.uv.xy,1.);
   if(v.uv.z<.5&&leaf.a<least){discard;}
 }
 @fragment fn redYoungFS(v:RedYoungOut)->ZonePixel{
-  let leaf=textureSample(redFloor,redSampler,v.uv,1);
+  let leaf=textureSampleBias(redFloor,redSampler,v.uv,1,redPass());
   let stem=v.look.y>.5;
-  let least=redNeedles(v.uv);
+  let least=redNeedles(v.uv,g.sampling.x);
   if(!stem&&leaf.a<least){discard;}
   let view=redView(v.p);
   let face=normalize(v.n);
@@ -912,11 +912,11 @@ struct RedCutOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location
   return redSunPlace(warp(redCutSkin(cut,id).p));
 }
 @fragment fn redCutFS(v:RedCutOut)->ZonePixel{
-  let px=dpdx(v.p);
-  let py=dpdy(v.p);
+  let px=redDx(v.p);
+  let py=redDy(v.p);
   let pixel=max(length(px),length(py));
   let facet=normalize(cross(py,px));
-  let fine=textureSample(redFloor,redSampler,vec2f(v.p.x+.7*v.p.z,v.p.y)/vec2f(.6,1.4),4);
+  let fine=textureSampleBias(redFloor,redSampler,vec2f(v.p.x+.7*v.p.z,v.p.y)/vec2f(.6,1.4),4,redPass());
   let litter=redLitterAt(v.p.xz,px.xz,py.xz);
   let face=normalize(mix(select(-facet,facet,dot(facet,redView(v.p))>0.),normalize(v.n),.35));
   let old=v.at.w;
