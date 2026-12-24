@@ -1666,7 +1666,9 @@ test('an update and Back keep whose scene and tour it is', async () => {
 test('Turn on pressed twice while the sound starts leaves it on', async () => {
   const { shell, lab: { audio } } = controller()
   let started
-  const ctx = { state: 'suspended', currentTime: 0, resume: () => new Promise(done => { started = done }) }
+  const ctx = Object.assign(new EventTarget(), {
+    state: 'suspended', currentTime: 0, resume: () => new Promise(done => { started = done }),
+  })
   audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {} }
   const presses = [1, 2].map(() => shell.wakeVoice({ detail: 'PanFord' }))
   assert.equal(audio.state, 'starting')
