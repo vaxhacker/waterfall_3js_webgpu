@@ -53,7 +53,8 @@ class Plot {
     const at = i + (last + 1) * j, known = heights[at]!
     if (!Number.isNaN(known)) return known
     this.measured++
-    return heights[at] = land(tree.x + (i - half) * cell, tree.z + (j - half) * cell)
+    heights[at] = land(tree.x + (i - half) * cell, tree.z + (j - half) * cell)
+    return heights[at]!
   }
   readonly at: Land = (x, z) => {
     const u = (x - this.tree.x) / cell + this.half, v = (z - this.tree.z) / cell + this.half, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
@@ -86,6 +87,7 @@ function rootsOf(tree: Redwood, flare: number, land: Land, taken: (x: number, z:
       next.y = land(next.x, next.z)
       // Into a steep bank, before an edge or below a log it dives.
       const edge = at.y - next.y > .85 * step
+      if (edge && j < 2) return
       if (edge || best > 9 || next.y - at.y > 1.1 * step) {
         const on = edge ? .25 * step : step
         under += edge ? step : .6 * step

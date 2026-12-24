@@ -132,78 +132,14 @@ fn redFootShape(t:RedTree,a:f32,h:f32,trunk:RedShape)->RedShape{
   return s;
 }
 
-// Fallen needles, twigs and flakes, seen from above. p in metres.
+// The litter of the forest floor where it lies on wood. dx and dy say how p
+// changes from one pixel to the next.
 struct RedLitter { paint:vec3f, tilt:vec2f, top:f32 } // top: 1 on a needle, 0 on what lies under it
-fn redLitter(p:vec2f,pixel:f32,salt:f32)->RedLitter{
-  let lump=noise(p*4.3+salt);
-  let fine=.5+1.25*(.42*(noise(p*27.+salt*3.)-.5)*(1.-smoothstep(.010,.035,pixel))+.36*(noise(p*71.-salt)-.5)*(1.-smoothstep(.005,.014,pixel))
-    +.30*(noise(p.yx*163.+salt)-.5)*(1.-smoothstep(.0025,.0065,pixel)));
-  var o=RedLitter(mix(vec3f(.036,.023,.016),vec3f(.138,.086,.054),saturate(.10+.55*lump+.75*(fine-.3))),
-    vec2f(noise(p*4.3+vec2f(.31,0.)+salt)-lump,noise(p*4.3+vec2f(0.,.31)+salt)-lump)*.8,0.);
-  // Flakes of bark, as long as a finger.
-  let chips=1.-smoothstep(.006,.020,pixel);
-  if(chips>0.){
-    let q=p/.082+salt;
-    let base=floor(q-.5);
-    for(var j=0u;j<4u;j++){
-      let c=base+vec2f(f32(j&1u),f32(j>>1u));
-      let one=hash(dot(c,vec2f(17.31,59.73))+salt+3.3);
-      if(one>.46){continue;}
-      let two=hash(one*91.7+3.1);
-      let d=q-c-.5-.5*(vec2f(two,fract(one*7.3))-.5);
-      let way=6.2832*fract(one*13.7+two);
-      let e=abs(vec2f(d.x*cos(way)+d.y*sin(way),d.y*cos(way)-d.x*sin(way)))-vec2f(.30+.25*two,.09+.12*fract(one*31.));
-      let on=(1.-smoothstep(-.5*pixel/.082,.7*pixel/.082+.02,max(e.x,e.y)))*chips;
-      let tone=mix(vec3f(.070,.052,.042),vec3f(.205,.120,.078),fract(two*7.7));
-      o.paint=mix(o.paint*(1.-.45*(1.-smoothstep(0.,.10,max(e.x,e.y)))*chips),tone,on);
-      o.tilt=mix(o.tilt,.7*(vec2f(two,fract(one*19.))-.5),on);
-      o.top=max(o.top,.7*on);
-    }
-  }
-  let seen=1.-smoothstep(.0012,.0042,pixel);
-  if(seen<=0.){return o;}
-  let plain=o.paint;
-  o.paint*=.62;
-  for(var k=0u;k<7u;k++){
-    // The last layer is a few twigs that still carry their needles.
-    let twig=k==6u;
-    let cell=select(.022,.085,twig);
-    let turn=1.13*f32(k)+salt;
-    let r=vec2f(cos(turn),sin(turn));
-    let q=vec2f(p.x*r.x+p.y*r.y,p.y*r.x-p.x*r.y)/cell+17.3*f32(k);
-    let base=floor(q-.5);
-    for(var j=0u;j<4u;j++){
-      let c=base+vec2f(f32(j&1u),f32(j>>1u));
-      let one=hash(dot(c,vec2f(17.31,59.73))+7.7*f32(k)+salt);
-      let two=hash(one*91.7+3.1);
-      if(twig&&one>.45){continue;}
-      let d=q-c-.5-.45*(vec2f(two,fract(one*7.3))-.5);
-      let way=6.2832*fract(one*13.7+two);
-      let e=vec2f(d.x*cos(way)+d.y*sin(way),d.y*cos(way)-d.x*sin(way));
-      let long=.48+.27*two;
-      let u=e.x/long;
-      if(abs(u)>=1.){continue;}
-      let off=abs(e.y-.28*(two-.5)*(u*u-.3))*cell;
-      var wide=.0012*sqrt(1.-u*u);
-      if(twig){
-        // Two rows of needles on a thin stem.
-        let comb=abs(fract((e.x+.5*abs(e.y))*cell/.0042)-.5);
-        wide=select(.0011,.0105*(1.-.75*u*u),comb<.24);
-      }
-      let on=(1.-smoothstep(wide-.5*pixel,wide+.6*pixel,off))*seen;
-      if(on<=0.){continue;}
-      let tone=fract(one*29.3+two*5.1);
-      var color=mix(vec3f(.085,.046,.027),vec3f(.215,.128,.074),tone);
-      color=mix(color,vec3f(.235,.180,.120),step(.88,fract(two*17.9)));
-      if(twig){color=mix(vec3f(.190,.092,.045),vec3f(.120,.068,.040),two);}
-      color*=.55+.45*saturate(.35+f32(k)*.16+.5*(1.-off/max(.0004,wide)));
-      o.paint=mix(o.paint,color,on);
-      o.tilt=mix(o.tilt,vec2f(-sin(way+turn),cos(way+turn))*sign(e.y)*.5*off/max(.0004,wide)+.3*(vec2f(one,two)-.5),on);
-      o.top=max(o.top,on);
-    }
-  }
-  o.paint=mix(plain,o.paint,seen);
-  return o;
+fn redLitter(p:vec2f,dx:vec2f,dy:vec2f)->RedLitter{
+  let one=redLitterAt(p,dx,dy);
+  let e=max(.0030,.9*max(length(dx),length(dy)));
+  let lean=redLitterLean(p,one.a,e,dx,dy)*.026/e;
+  return RedLitter(one.rgb,-lean*min(1.,.0045/max(length(dx),length(dy))+.25),smoothstep(.15,.75,one.a));
 }
 // Moss that is cheap enough for every small thing: colour in rgb, cover in a.
 fn redFuzz(p:vec3f,n:vec3f,damp:f32,pixel:f32)->vec4f{
@@ -220,6 +156,9 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   let t=q.t;
   let R=t.foot.w;
   let pixel=.7*max(length(dpdx(q.p)),length(dpdy(q.p)));
+  // The litter lies the way the ground does, on whichever face.
+  let dx=dpdx(q.p.xz+q.p.y*vec2f(.6,.4));
+  let dy=dpdy(q.p.xz+q.p.y*vec2f(.6,.4));
   if(redLying(t)||t.wood.x==3.){
     m.open*=mix(.55,1.,smoothstep(-.15,.8,q.above));
     return m;
@@ -228,6 +167,7 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   let x=q.above/R;
   let salt=t.own.x*91.;
   let patchy=redPatch(t,q.a,q.h,2.1);
+  let lay=select(vec2f(redTurn(q.a-t.own.z-2.4)*q.shape.r,q.h),q.p.xz,q.n.y>.42);
   if(redBurnt(t)){
     let side=redTurn(q.a-t.own.z-redMouthLean(t,q.above));
     let mouth=redArch(t,q.a,q.above)+redRag(t,q.a,q.above,pixel);
@@ -237,7 +177,7 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
     let flame=abs(side)/redMouthWide(t,1.,1.)*(.42+.55*v)+v+.95*(noise(vec2f(side*R*4.3+salt,q.above*.42))-.5)+.35*(noise(vec2f(side*R*15.-salt,q.above*1.5))-.5);
     let soot=saturate(max(1.-smoothstep(.45,1.02,flame),1.-smoothstep(1.02,1.34,mouth)));
     // Ridges of the bark are rubbed clean of it.
-    m.paint=mix(m.paint,vec3f(.030,.027,.026)*(.6+.8*patchy),soot*mix(.95,.60,smoothstep(.55,.95,m.open)));
+    m.paint=mix(m.paint,vec3f(.044,.040,.038)*(.6+.8*patchy),soot*mix(.95,.60,smoothstep(.55,.95,m.open)));
     m.rough=mix(m.rough,.58,soot);
     m.gloss=mix(m.gloss,.55,soot);
     m.thin*=1.-soot;
@@ -273,11 +213,10 @@ fn redFootMatter(q:RedPoint,bark:RedMatter)->RedMatter{
   // Needles come to rest in the folds and on whatever lies flat enough.
   let needles=smoothstep(.72,.94,q.n.y+.48*crease*low+.20*(patchy-.5))*(1.-smoothstep(.6,3.2,x));
   if(needles>.02){
-    let at=select(vec2f(redTurn(q.a-t.own.z-2.4)*q.shape.r,q.h),q.p.xz,q.n.y>.42);
-    let litter=redLitter(at,pixel,salt);
+    let litter=redLitter(lay,dx,dy);
     let on=smoothstep(.30,.55,needles+.45*(litter.top-.5)*(1.-needles)+.25*(patchy-.5));
     m.paint=mix(m.paint,litter.paint,on);
-    m.n=normalize(mix(m.n,q.n+.5*(q.around*litter.tilt.x+q.up*litter.tilt.y),.8*on));
+    m.n=normalize(mix(m.n,q.n+.7*(q.around*litter.tilt.x+q.up*litter.tilt.y),.8*on));
     m.rough=mix(m.rough,.85,on);
     m.gloss*=1.-.7*on;
     m.open=mix(m.open,max(m.open,.6),on);
@@ -406,7 +345,7 @@ fn redCoal(at:vec2f,left:f32,pixel:f32,salt:f32)->RedCoal{
   let burnt=1.-left;
   let deep=mix(.5,f1,sa)*.38+mix(.5,f2,sb)*.30+mix(.5,f3,sc)*.32;
   let crack=mix(.82,checks.block,sb*burnt*.8*smoothstep(.2,.7,burnt));
-  let coal=mix(vec3f(.022,.020,.0195),vec3f(.098,.091,.088),saturate(1.7*(deep-.22)+.35*(checks.tone-.5)*sb));
+  let coal=mix(vec3f(.030,.028,.027),vec3f(.135,.126,.122),saturate(1.7*(deep-.22)+.35*(checks.tone-.5)*sb));
   let wood=mix(vec3f(.062,.032,.021),vec3f(.235,.112,.056),saturate(1.9*(deep-.24)));
   var o:RedCoal;
   o.paint=mix(coal,wood,left)*mix(.34,1.,crack);
@@ -418,7 +357,7 @@ fn redCoal(at:vec2f,left:f32,pixel:f32,salt:f32)->RedCoal{
 fn redCaveSky(t:RedTree,deep:f32,up:f32)->f32{
   let wide=.42*(mix(.21,.60,t.own.w)*t.foot.w+.5*redMouthTall(t));
   let reach=max(0.,deep)/wide;
-  return mix(.42,1.,1./(1.+reach*reach))*mix(1.,.22,smoothstep(.70,1.4,up/redMouthTall(t)));
+  return mix(.55,1.,1./(1.+reach*reach))*mix(1.,.22,smoothstep(.70,1.4,up/redMouthTall(t)));
 }
 @fragment fn redCaveFS(v:RedCaveOut)->ZonePixel{
   let t=red.trees[v.tree];
@@ -509,7 +448,7 @@ struct RedSillOut {
   let around=cross(face,up);
   let patchy=noise(v.p.xz*4.3+salt);
   let c=redCoal(v.at.xy,saturate(.25+1.2*(patchy-.5)),pixel,salt);
-  let litter=redLitter(v.p.xz,pixel,salt);
+  let litter=redLitter(v.p.xz,dpdx(v.p.xz),dpdy(v.p.xz));
   // Needles blow in over the sill. Farther back lie ash and bits of coal.
   let flat_=smoothstep(.45,.75,face.y+.25*(patchy-.5));
   let ash=smoothstep(.15,.55,v.at.z/t.foot.w+.6*(patchy-.5));
@@ -583,6 +522,8 @@ struct RedRootOut {
 @fragment fn redRootFS(v:RedRootOut)->ZonePixel{
   let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
   let salt=v.seed*170.;
+  let dx=dpdx(v.p.xz);
+  let dy=dpdy(v.p.xz);
   // The bark of the trunk at half its size, whole around so that no seam shows.
   let uv=vec2f((v.at.x+.03*sin(1.1*v.at.y+salt))*v.tiles,v.at.y*mix(.55,.30,step(1.5,v.tiles)))+v.seed*vec2f(7.,3.);
   let bark=textureSample(redBark,redSampler,uv,1);
@@ -607,7 +548,7 @@ struct RedRootOut {
   let bank=1.-smoothstep(.0,.10,v.at.z+.14*(patchy-.5));
   let rest=max(bank,.62*smoothstep(.55,.95,face.y)*smoothstep(.45,.70,patchy+.15*(1.-bark.x)));
   if(rest>.02){
-    let litter=redLitter(v.p.xz,pixel,salt);
+    let litter=redLitter(v.p.xz,dx,dy);
     let on=smoothstep(.32,.58,rest+.5*(litter.top-.5)*(1.-bank));
     paint=mix(paint,litter.paint,on);
     n=normalize(mix(n,normalize(face+vec3f(litter.tilt.x,0.,litter.tilt.y)*.6),on));
@@ -653,10 +594,13 @@ fn redBedAt(bed:RedBed,uv:vec2f)->RedBedAt{
   let ground=redBedGround(bed,vec2f(uv.x,v));
   let next=redBedGround(bed,vec2f(uv.x,v+.25/deep));
   let beside=redBedGround(bed,vec2f(uv.x+select(.25,-.25,uv.x>.5),v));
+  // It keeps to the ground that the trunk stands in, not to boulders or the foot of a bank.
+  let level=redBedGround(bed,vec2f(uv.x,saturate((max(shape.r,.95*t.foot.w)-bed.area.z)/deep)));
+  let off=smoothstep(.25,.60,abs(ground-level));
   // Deep in the creases, thin on the backs of the folds.
   let bank=(.07+.24*(1.-shape.fold))*exp(-max(0.,gap)/.30)+.045+.07*(noise(at*2.7)-.4);
   let edge=saturate(max(0.,gap)/wide);
-  return RedBedAt(vec3f(at.x,t.foot.y+ground+bank*(1.-edge*edge)-.05*edge*edge,at.y),gap,edge,max(abs(next-ground)/.25,abs(beside-ground)/max(.1,.25*far*(bed.area.y-bed.area.x))));
+  return RedBedAt(vec3f(at.x,t.foot.y+ground+bank*(1.-edge*edge)-.05*edge*edge,at.y),gap,edge,max(abs(next-ground)/.25,abs(beside-ground)/max(.1,.25*far*(bed.area.y-bed.area.x)))+1.2*off);
 }
 struct RedBedOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) at:vec3f } // gap, edge, steep
 @vertex fn redBedVS(bed:RedBed,@builtin(vertex_index) id:u32)->RedBedOut{
@@ -671,21 +615,12 @@ struct RedBedOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location
   return RedBedOut(clip(p),p,n,vec3f(s.gap,s.edge,s.steep));
 }
 @fragment fn redBedFS(v:RedBedOut)->ZonePixel{
-  let pixel=.7*max(length(dpdx(v.p)),length(dpdy(v.p)));
-  let litter=redLitter(v.p.xz,pixel,3.);
-  let clump=noise(v.p.xz*3.7);
-  let bits=mix(.5,noise(v.p.xz*19.),1.-smoothstep(.015,.045,pixel));
-  // It thins out in tufts and single needles, and slides off steep rock.
-  let lies=1.25-1.1*v.at.y-smoothstep(.55,1.15,v.at.z)-.9*redShore(v.p,clump)+.75*(clump-.5)+.45*(bits-.5)+.35*(litter.top-.5);
-  if(lies<.5){discard;}
-  let face=normalize(v.n);
-  let n=normalize(face+vec3f(litter.tilt.x,0.,litter.tilt.y)*.7);
-  var paint=litter.paint;
-  let fuzz=redFuzz(v.p,face,.62*redDamp(v.p,face,.2,1.),pixel);
-  paint=mix(paint,fuzz.rgb,.8*fuzz.a);
-  paint=mix(paint,RED_SNOW,redSnow(n,bits));
-  let open=(1.-.45*exp(-max(0.,v.at.x)/.20))*mix(.7,1.,litter.top);
-  return redPixel(RedMatter(paint,n,.85,.15,open,1.,0.),v.p,face,v.pos);
+  let q=v.p.xz;
+  let high=redLitterAt(q,dpdx(q),dpdy(q)).a;
+  // It thins out in tufts and single needles as redDuffFS does, and slides off steep rock.
+  let cover=1.25-1.1*v.at.y-smoothstep(.55,1.15,v.at.z)-.9*redShore(v.p,high);
+  if(cover+1.15*(high-.5)+.75*(redSoft(q*3.1)-.5)+.45*(redSoft(q*11.)-.5)<.52){discard;}
+  return redDuff(v.p,normalize(v.n),saturate(cover),1.-.45*exp(-max(0.,v.at.x)/.20),0.,1.,v.pos);
 }
 
 // ---- Young shoots that come up in rings around an old foot.
