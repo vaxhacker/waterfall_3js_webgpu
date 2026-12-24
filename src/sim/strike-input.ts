@@ -4,7 +4,7 @@ import type { EdgeReader } from './scene-sensors'
 import type { Settings } from './settings'
 import type { SoundScene } from './soundscape'
 import { strikeHigh, strikeLow } from './strike-design'
-import type { InstrumentVoice, VoiceId } from './voice'
+import type { SoundPart, VoiceId } from './voice'
 
 // A held level is never a timer. A long Input release can keep the bed
 // above the normal reset point between beats, so require a substantial
@@ -53,7 +53,7 @@ export function strikeListener(id: VoiceId, edge?: EdgeReader) {
   let count = 0
   let next = 0
 
-  return (s: Frame, voice: InstrumentVoice | undefined, now: number, restart: boolean) => {
+  return (s: Frame, voice: SoundPart | undefined, now: number, restart: boolean) => {
     let signal = s[key]
     if (!Number.isFinite(signal)) return
     const routes = s.routes?.[key] ?? 0

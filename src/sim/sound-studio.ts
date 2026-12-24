@@ -3,7 +3,7 @@ import { analogStage } from './analog'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
 import { scheduleAhead } from './audio-playback'
-import type { MonitoredVoice, VoiceReading } from './voice'
+import type { MonitoredVoice, SceneSound, VoiceReading } from './voice'
 import { voiceGuard } from './voice-guard'
 import { createVoiceRack } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
@@ -378,6 +378,8 @@ export function createStudio(
     origin?: number,
   ) {
     design = s
+    const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
+    const scene: SceneSound = { intensity, impact }
     if (timer === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     mixer.update(s, timing, area)
     dryBus.update(s)
@@ -388,7 +390,7 @@ export function createStudio(
     parts.run('Rings', () => percussion.update(s))
     parts.run('Synth', () => sequencer.update(s))
     parts.run('Infinity', () => infinity.update(s))
-    instruments.update(s, sceneTime)
+    instruments.update(s, sceneTime, scene)
     if (s.audioCarrier) {
       carrierPair ??= parts.build('Carrier', () => createCarrier(nodes, inputs.Carrier, s))
       parts.run('Carrier', () => carrierPair?.update(s))
@@ -413,7 +415,6 @@ export function createStudio(
       fire ??= parts.build('Fire', () => createFire(nodes, noise, wind, inputs.Fire))
     parts.run('Fire', () => fire?.update(s))
     const follow = s.audioResponse / 100
-    const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
