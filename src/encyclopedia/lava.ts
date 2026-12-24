@@ -415,7 +415,7 @@ const rivers: Entry = {
     { title: 'How fast does lava flow?', publisher: 'Volcano World, Oregon State University', url: 'https://volcano.oregonstate.edu/faq/how-fast-does-lava-flow' },
     { title: 'Mount Nyiragongo just erupted. Here’s why it’s one of Africa’s most dangerous volcanoes', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/mount-nyiragongo-just-erupted-why-its-one-of-africas-most-dangerous-volcanoes' },
     { title: 'Can lava flow like water? Assessing applications of critical flow theory to channelized basaltic lava flows', publisher: 'Journal of Geophysical Research (copy at the Forest Service)', url: 'https://research.fs.usda.gov/download/treesearch/65445.pdf' },
-    { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-hawaiian-volcano' },
+    { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-a-hawaiian-volcano' },
     { title: 'Longest lava cave', publisher: 'Guinness World Records', url: 'https://www.guinnessworldrecords.com/world-records/66733-longest-lava-cave' },
   ],
 }
@@ -487,7 +487,7 @@ const cooling: Entry = {
   scenes: ['Fault Line', 'The Bell Foundry', 'Caldera'],
   see: ['basalt-columns', 'pahoehoe-and-aa', 'turning-lava', 'lava-lakes'],
   sources: [
-    { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-hawaiian-volcano' },
+    { title: 'How hot is a Hawaiian volcano?', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/faqs/how-hot-a-hawaiian-volcano' },
     { title: 'Remotely measuring the temperature of Kīlauea lava', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-remotely-measuring-temperature-kilauea-lava' },
     { title: 'Kīlauea Iki’s lava lake has finally crystallized', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-kilauea-ikis-lava-lake-has-finally-crystallized' },
     { title: 'Lava-cooling operations during the 1973 eruption of Eldfell volcano (Open-File Report 97-724)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/of/1997/0724/report.pdf' },
@@ -497,6 +497,165 @@ const cooling: Entry = {
   ],
 }
 
+const lakes: Entry = {
+  id: 'lava-lakes',
+  title: 'Lava lakes',
+  subject: 'lava',
+  summary: 'Open rock at the top of a volcano that stays liquid for years, because it never stands still.',
+  text: [
+    {
+      title: 'Two kinds of lake',
+      text: [
+        'Lava can run into a hole and stay there. That is a pool, and it sets from the top down like [Kīlauea Iki](lava-cooling). A true lava lake sits on its own vent. Fresh lava comes up in one place, spreads out, and sinks again in another, and the traffic keeps the whole thing liquid.',
+        'Few volcanoes manage it. A survey published in 2019 counted seven such lakes on the whole planet. Erebus in Antarctica has had one since at least 1972, and perhaps since 1841. Erta Ale in Ethiopia has had one since at least 1967. Others were at Masaya in Nicaragua, Villarrica in Chile, Marum in Vanuatu, Nyiragongo in the Congo and Kīlauea.',
+      ],
+    },
+    {
+      title: 'What keeps it going',
+      text: [
+        'Gas does. Magma full of bubbles is light and rises. At the surface the bubbles escape, the lava cools a little, grows heavier and goes back down the same pipe. The crust rides on the current in black plates, with glowing lines between them where they part.',
+        'The lake of Mauna Ulu did this so neatly in 1971 that Wendell Duffield filmed it and wrote it up as a working model of plate tectonics. There were plates a few meters across and a few centimeters thick. They spread from each other, slid along each other and dived under each other, all within an afternoon. Geologists had been arguing about the same movements on the scale of oceans.',
+      ],
+    },
+    {
+      title: 'Breathing',
+      text: [
+        'Some lakes rise and fall. At Kīlauea bubbles collected under the crust, and the surface went up by as much as 20 m in silence. Then it broke, the gas came out with a great deal of spatter, and the lake dropped back. This is called gas pistoning.',
+        'Where a lake spatters all the time, one would look for the spring. It is usually the drain. For a quarter of a century a small fountain called Old Faithful played in Halemaʻumaʻu, 9 to 15 m high and every 40 seconds or so. Thomas Jaggar suspected as early as the 1910s that it stood over a sinkhole, and observations of the later lake have borne this out.',
+      ],
+    },
+    {
+      title: 'A hundred years in Halemaʻumaʻu',
+      text: [
+        'From 1823 to 1924 there was nearly always a lake at the summit of Kīlauea. Jaggar mapped its coves, bays and inlets, and drew crags of old crust that stood 30 m out of the surface. Guests at the hotel on the rim could hear it splash. Tourists scorched postcards at a hot crack that went by the name of Postal Rift, until lava came out of the crack in 1919.',
+        'The lake returned in March 2008 and stayed for ten years. By 2018 it measured 280 by 200 m and was one of the two largest on Earth. In early May of that year the magma found a way out through the flank of the mountain. Within days the lake had sunk out of sight, and then [the floor followed it](under-the-volcano).',
+      ],
+    },
+    {
+      title: 'The friar and the gold',
+      text: [
+        'The Spaniards in Nicaragua thought that the lake in Masaya might be molten gold. In April 1538 Fray Blas del Castillo had himself let down into the crater in a basket, with an iron helmet, a hammer, a wooden cross and a flask of wine. At the end of the month, with seven men and the governor watching, he got an iron pot into the melt on a chain. It came up full of slag. On a later try the pot stuck fast and the chain broke, and the governor forbade any more of it.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator has no lava lake. The pool below the fall is the nearest thing to one, and its [crust](control:crust) drifts away from the point where the fall comes in, as it would from a rising current. [Furnace of Stars](scene:Furnace of Stars) shows it well.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The price of staying open',
+      formula: 'glow',
+      text: [
+        'Suppose the crust of the Kīlauea lake had 300 °C on average. Then every square meter sent out 5.8 kW, and the 42,000 m² together some 240 megawatts, day and night.',
+        'Lava gives up about 1,200 joules per kilogram for each degree. If it cooled by 50 degrees on its way through the lake, 4 tonnes had to pass every second, or 1.6 m³. All of Kīlauea receives about 0.1 km³ of magma a year, which makes 3.2 m³ a second. So a lake the size of six football fields would have used up half the supply of the volcano and would soon have filled the crater. It did not, and that is the proof that the lava goes back down.',
+      ],
+    },
+    {
+      title: 'What is guessed here',
+      text: [
+        'The 300 and the 50 degrees are round figures for the sum and not measurements. Wind takes heat away as well, and crystals that form in the lava give some back.',
+      ],
+    },
+  ],
+  scenes: ['Furnace of Stars', 'Caldera'],
+  see: ['fire-fountains', 'lava-cooling', 'under-the-volcano', 'pahoehoe-and-aa'],
+  sources: [
+    { title: 'Earth has just a handful of long-lived lava lakes', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-earth-has-just-a-handful-long-lived-lava-lakes' },
+    { title: 'A global synthesis of lava lake dynamics', publisher: 'Journal of Volcanology and Geothermal Research', url: 'https://www.usgs.gov/publications/a-global-synthesis-lava-lake-dynamics' },
+    { title: 'Eruptions of Hawaiian volcanoes: lava lakes', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/gip/hawaii/page33.html' },
+    { title: 'The notion of mantle plumes', publisher: 'Earth Magazine', url: 'https://www.earthmagazine.org/article/geologic-column-notion-mantle-plumes/' },
+    { title: 'Chronology of Kīlauea’s summit eruption, 2008–2018', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/volcanoes/kilauea/science/chronology-kilaueas-summit-eruption-2008-2018' },
+    { title: 'Kīlauea’s 2008–2018 summit lava lake: chronology and eruption insights', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/kilaueas-2008-2018-summit-lava-lake-chronology-and-eruption-insights' },
+    { title: 'Kīlauea volcano’s Old Faithful, a thing of the past', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-kilauea-volcanos-old-faithful-a-thing-past' },
+    { title: 'Halemaʻumaʻu lava lake of old', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-halemaumau-lava-lake-old' },
+    { title: 'The overflows of Halemaʻumaʻu crater', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-overflows-halemaumau-crater' },
+    { title: 'Masaya volcano, the mouth of hell', publisher: 'Volcano Café', url: 'https://www.volcanocafe.org/masaya-volcano-the-mouth-of-hell/' },
+  ],
+}
+
+const fountains: Entry = {
+  id: 'fire-fountains',
+  title: 'Fire fountains',
+  subject: 'lava',
+  summary: 'Lava thrown hundreds of meters up by its own gas, and the hair, tears and foam that come down.',
+  text: [
+    {
+      title: 'A shaken bottle',
+      text: [
+        'Deep down, water, carbon dioxide and sulfur are dissolved in the melt. On the way up the pressure drops and they come out as bubbles, as they do when a bottle of soda is opened. The bubbles grow, the foam takes up more and more room, and it can only go upward. When about three quarters of it is gas it tears into clots, and out of the ground comes a fountain.',
+        'It comes down to speed. If the magma rises slowly the bubbles escape ahead of it and the lava just runs out. If it rises fast they have to travel together. The same volcano does both, sometimes in the same week.',
+      ],
+    },
+    {
+      title: 'Curtains',
+      text: [
+        'An eruption in Hawaiʻi often begins with a crack, and lava plays from it along its whole length in a row of low fountains. That is a curtain of fire. The ones at the summit of Kīlauea in 1971 stood 15 to 30 m high. Most of the crack soon falls silent. In 1969 a line of fissures 4 km long came down to one vent, and a new mountain, Mauna Ulu, grew over it.',
+      ],
+    },
+    {
+      title: 'How high',
+      text: [
+        'In December 1959 a fountain at Kīlauea Iki went from 15 m to 580 m in 12 minutes. The observers called it awesome and terrifying, and the rangers wondered whether to move out of their houses.',
+        'A booklet of the United States Geological Survey calls it the highest ever seen anywhere. Other volcanoes object. Izu-Oshima in Japan is credited with 1,600 m in 1986, and Boris Behncke of the observatory on Etna reported 2,000 m there in 1999. Vesuvius is supposed to have reached 3 km in 1779. Where a fountain ends and a cloud of cinders begins is a matter of opinion, so the record has several holders.',
+      ],
+    },
+    {
+      title: 'By appointment',
+      text: [
+        'Since 23 December 2024 Kīlauea has put on fountains at intervals. An episode lasts from a few hours to a day or two, then nothing happens for one to three weeks while the magma chamber fills up again. The swelling of the ground gives the next one away, so the observatory can publish a forecast. In the first year they reached 480 m. The 58th ended before dawn on 14 December 2026.',
+        'On 6 December 2025 one of the vents changed shape during a fountain, and the jet leaned over to the south. A camera 630 m off went on filming until it was hit. It now lies under 10 m of cinders.',
+      ],
+    },
+    {
+      title: 'Hair, tears and lace',
+      text: [
+        'Small drops of lava that set in flight are called Pele’s tears, after [Pelehonuamea](pelehonuamea). If two clots pull apart and the lava between them has just the right stiffness, it draws out into a thread of glass, and that is Pele’s hair. The threads can be longer than a meter and thinner than a tenth of a millimeter. The wind takes them for kilometers, and they get into skin and eyes. The museum in Hawaiʻi Volcanoes National Park has a bird’s nest built of them.',
+        'The highest fountains make reticulite, a froth in which the walls of the bubbles have burst and only the edges are left. James Dana, who saw it on Kīlauea in 1887, called it thread-lace scoria. A sample can be 97 percent nothing.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator’s lava comes over a lip and falls. It does not fountain. The nearest thing to it is [Lava fire](control:magmaFire), which puts flames along the fall. [Flame height](control:magmaFlame) goes up to 2.5 m, and the [sparks](control:magmaSparks) go with the wind. All the lava scenes come with the fire turned off. Real basalt hardly burns, and the glow is only heat, so call it a stage effect.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How fast it left',
+      formula: 'free-fall',
+      text: [
+        'A clot heavy enough to ignore the air goes up as it comes down. To reach 580 m it has to leave the vent at √(2 × 9.81 × 580) = 107 m/s, or 384 km/h. It needs 11 seconds to the top and 11 back. For 1,600 m it takes 177 m/s, about half the speed of sound.',
+        'Small and frothy pieces are stopped by the air much sooner. They are carried up by the gas and the heat, and come down where the wind likes.',
+      ],
+    },
+    {
+      title: 'The room that bubbles need',
+      text: [
+        'If a liter of melt becomes foam that is 75 percent gas, the foam fills 1 / (1 − 0.75) = 4 liters. At 97 percent it fills 33. A piece of reticulite the size of a liter carton holds 30 milliliters of glass, two tablespoons.',
+      ],
+    },
+  ],
+  scenes: ['Bass Fissure', 'Caldera', 'Hotline 2400'],
+  see: ['lava-lakes', 'pelehonuamea', 'where-magma-comes-from', 'near-lava'],
+  sources: [
+    { title: 'The dynamics of Hawaiian-style eruptions: a century of study (Professional Paper 1801, chapter 8)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap8_Mangan.pdf' },
+    { title: 'When have lava fountains formed at Kīlauea and what are their hazards?', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-when-have-lava-fountains-formed-kilauea-and-what-are-their' },
+    { title: 'Eruptions of Hawaiian volcanoes: fountains', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/gip/hawaii/page28.html' },
+    { title: '1969–1974 Maunaulu eruption', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/volcanoes/kilauea/science/1969-1974-maunaulu-eruption' },
+    { title: 'Highest lava fountain during eruption of Kīlauea Iki', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/highest-lava-fountain-during-eruption-kilauea-iki-kilauea' },
+    { title: 'Stunning lava fountains from Italy’s Etna', publisher: 'Discover Magazine', url: 'https://www.discovermagazine.com/stunning-lava-fountains-from-italys-etna-7222' },
+    { title: 'One year of Kīlauea’s episodic summit fountaining', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-one-year-kilaueas-episodic-summit-fountaining-highlighting' },
+    { title: 'Kīlauea summit eruption, episode 58', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/photo-video-chronology-kilauea-summit-eruption-episode-58' },
+    { title: 'Hauʻoli Makahiki Hou: a round-up of fireworks from Kīlauea’s fountains', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-hauoli-makahiki-hou-a-round-fireworks-kilaueas-fountains' },
+    { title: 'Pele’s hairs, a beautiful hazard on the Island of Hawaiʻi', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-peles-hairs-a-beautiful-hazard-island-hawaii' },
+    { title: 'Pele’s hair', publisher: 'Hawaiʻi Volcanoes National Park', url: 'https://www.nps.gov/havo/learn/nature/peles-hair.htm' },
+  ],
+}
+
 export const lava: readonly Entry[] = [
-  viscosity, pahoehoe, rivers, lavaFalls, cooling, turning,
+  viscosity, pahoehoe, rivers, lavaFalls, lakes, fountains, cooling, turning,
 ]
