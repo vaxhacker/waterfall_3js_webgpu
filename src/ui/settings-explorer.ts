@@ -45,6 +45,7 @@ import './search-field'
 import './setting-about'
 import './setting-brief'
 import './setting-folder'
+import './setting-frame'
 import './setting-list'
 import './setting-marks'
 import './setting-row'
@@ -90,8 +91,8 @@ function settingAt(event: Event) {
  * elements and turns their events into edits. The controls themselves come
  * from the scene folders and from setting-list.
  *
- * With room for it, the settings of the chosen folder are beside the tree. In
- * one column, the control of a setting opens under its row.
+ * With room for it, the settings of the chosen folder are beside the tree, with
+ * a box around the one whose details show. In one column, the control of a setting opens under its row.
  *
  * @fires tune, map-lfo, route-amount and the open events of its controls
  */
@@ -763,7 +764,8 @@ export class SettingsExplorer extends SettingsPanel {
     const { shape, treeless, crumbs } = this
     const trail = html`<crumb-trail label="Folder path" .crumbs=${crumbs} @choose-crumb=${this.visit}></crumb-trail>`
     const settings = () => html`<section class="settings" role="region" tabindex="0" aria-label=${crumbs.at(-1)?.label ?? 'Settings'}
-      @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}</div></section>`
+      @focusin=${this.follow} @keyup=${this.follow} @input=${this.follow} @click=${this.follow}><div class="view">${cache(this.content())}
+        <setting-frame .field=${this.detailed} .view=${this.list ?? this.trail.at(-1)?.id}></setting-frame></div></section>`
     if (shape === 'one') return html`${trail}${treeless ? settings() : this.navigation()}${this.details()}`
     const { tree, mostTree, about, mostAbout } = this.sizes
     const three = shape === 'three'

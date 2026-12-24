@@ -1686,7 +1686,37 @@ async function details(browser, code, errors) {
   await about.locator('.back').click()
   await page.waitForFunction(() => explorer().base.flow === explorer().origin.flow)
   assert.equal(await about.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
+  // A still box is on the setting the pane is about, and only there.
+  const framed = async (field) => {
+    await page.waitForFunction((field) => {
+      const root = explorer().shadowRoot, frame = root.querySelector('.settings setting-frame')
+      const control = frame?.control
+      if (!field) return frame && !frame.checkVisibility()
+      if (!control || !frame.checkVisibility()) return false
+      const [a, b] = [frame, control].map((el) => el.getBoundingClientRect())
+      return [control.param, control.field, control.dataset.setting].includes(field) && root.querySelector('aside setting-about')?.field === field
+        && ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(a[side] - b[side]) < 1)
+    }, field)
+  }
+  await framed('flow')
   await shoot(page, 'wide')
+  await x.locator('.settings flow-slider').nth(2).locator('label').click()
+  const third = await x.locator('.settings flow-slider').nth(2).evaluate((el) => el.param)
+  await framed(third)
+  await page.waitForTimeout(5600)
+  await framed(third)
+  assert.equal(await page.locator('setting-spotlight').count(), 0, 'the ring of a jump stays out of Explorer')
+  assert.equal(await x.locator('.settings setting-frame').evaluate((el) => getComputedStyle(el).animationName), 'none')
+  // It moves with its control, and goes with it.
+  await x.locator('.settings').evaluate((el) => el.scrollBy(0, 40))
+  await framed(third)
+  await x.evaluate((el) => (el.style.width = '820px'))
+  await framed(third)
+  await x.evaluate((el) => (el.style.width = '900px'))
+  await page.evaluate(() => place(explorer(), 'World › Lightning', ['World']))
+  await framed(undefined)
+  await x.evaluate((el) => el.reveal('flow'))
+  await framed('flow')
   // A neighbor becomes the subject and gets the keyboard.
   const near = about.locator('.near').last().getByRole('button').first()
   const name = await near.getAttribute('aria-label')
@@ -1723,8 +1753,10 @@ async function details(browser, code, errors) {
   await page.mouse.move(1, 1)
   await slider.locator('input[type=range]').press('ArrowRight')
   assert.equal(await pane.count(), 0, 'moving a slider leaves the layout alone')
+  await framed(undefined)
   await slider.locator('label').click()
   await about.waitFor()
+  await framed(await slider.evaluate((el) => el.param))
   assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
   await shoot(page, 'narrow')
   // The details stay with their setting while another one is in use.
