@@ -65,6 +65,6 @@ app-caption {
   filter: brightness(1.12);
 }
 @media (max-height: 700px) {
-  :host { grid-template-rows: minmax(0, 1fr) auto 78px; }
+  :host { grid-template-rows: minmax(0, 1fr) auto 92px; }
   .title { margin-top: 8px; font-size: 17px; }
 }

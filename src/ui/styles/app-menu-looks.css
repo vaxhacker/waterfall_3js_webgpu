@@ -3,7 +3,7 @@
      menu      #launcher .cap .box .side .foot
      finder    .find .bar .pins .pin .tree .row (.folder .part .app)
      showcase  .title .frame .about .open
-   Layout stays in their own sheets. Glass themes need nothing from here. */
+   Layout stays in their own sheets. The glass themes are at the end. */
 :host {
   --folder-yellow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M1 3h5l1 2h7v9H1z' fill='%23808000'/%3E%3Cpath d='M2 4h3l1 2h7v7H2z' fill='%23ffff80'/%3E%3Cpath d='M2 7h11v1H3v5H2z' fill='%23fff'/%3E%3Cpath d='M14 5h1v10H2v-1h12z' fill='%23000'/%3E%3C/svg%3E");
   --folder-group: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 16' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h20v16H0z' fill='%23000'/%3E%3Cpath d='M1 4h18v11H1z' fill='%23fff'/%3E%3Cpath d='M1 1h18v2H1z' fill='%23000080'/%3E%3Cpath d='M3 6h3v3H3z' fill='%23f00'/%3E%3Cpath d='M8 6h3v3H8zM3 11h3v3H3z' fill='%23008080'/%3E%3Cpath d='M13 6h3v3h-3zM8 11h3v3H8z' fill='%23e0b000'/%3E%3C/svg%3E");
@@ -315,7 +315,7 @@
   .pin:where(:enabled):hover { background: linear-gradient(#e9f4fe, #cde6fb); box-shadow: inset 0 0 0 1px #84acdd; }
   .pins { padding-bottom: 8px; border-bottom: 1px solid #d6e5f5; }
   .bar { color: #1e395b; font-weight: 400; }
-  :host(app-showcase) { padding: 6px 8px 4px 16px; color: #fff; --desk-face: #fff; --desk-text: #c5dbef; --desk-panel: #ffffff1c; }
+  :host(app-showcase) { padding: 6px 8px 4px 16px; color: #fff; --desk-face: #fff; --desk-text: #c5dbef; --desk-mid: #c5dbef; --desk-panel: #ffffff1c; }
   .title { font-size: 21px; font-weight: 400; text-shadow: 0 1px 3px #000; }
   .frame { border-radius: 4px; box-shadow: 0 0 0 1px #0b1723, 0 0 0 2px #ffffff5c; }
   .open { border-radius: 3px; color: #fff; background: linear-gradient(#6f8ba6, #41607e 49%, #223f5c 51%, #3d6286); box-shadow: 0 0 0 1px #0b1723, inset 0 0 0 1px #ffffff73; font-weight: 400; }
@@ -329,7 +329,7 @@
 /* ---- Windows 8: solid tiles on a colored field ---- */
 @container style(--desk-chrome: metro) {
   #launcher { background: #1a1452; box-shadow: 0 0 0 1px #0006, 0 12px 40px #0008; border-radius: 0; }
-  :host(app-finder), :host(app-showcase) { color: #fff; --desk-face: #fff; --desk-text: #cfcaf5; --desk-panel: #ffffff1c; --soft: #bdb7ea; }
+  :host(app-finder), :host(app-showcase) { color: #fff; --desk-face: #fff; --desk-text: #cfcaf5; --desk-mid: #cfcaf5; --desk-panel: #ffffff1c; --soft: #bdb7ea; }
   :host(app-finder) { --row-on: #fff; --row-on-ink: #1a1452; padding: 16px; }
   :host(app-showcase) { padding: 16px 16px 14px 4px; }
   .find { color: #000; background: #fff; border: 0; border-radius: 0; }
@@ -884,4 +884,216 @@
   .frame app-preview { inset: 2px; }
   .open { border-radius: 3px; color: #151024; background: linear-gradient(#eae7f5, #bebad1); box-shadow: var(--desk-bevel); font-style: italic; }
   .open:where(:enabled):hover { color: #151024; background: linear-gradient(#fff, #d5d0ea); }
+}
+
+/* ---- The glass themes: one build, eleven materials ----
+   A picture lies on the panel behind everything (::before), so the tint and
+   the opacity of the theme stay what the scene and the owner made them. */
+#launcher::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--material, none);
+}
+/* Aero glass: polished plates with a bright upper half. */
+@container style(--glass-name: Aero glass) {
+  #launcher {
+    --material: linear-gradient(112deg, transparent 12%, #ffffff17 12.2% 26%, transparent 26.2% 31%, #ffffff0f 31.2% 37%, transparent 37.2%), linear-gradient(#ffffff24, transparent 90px);
+    box-shadow: 0 0 0 1px #04121b, inset 0 0 0 1px #ffffff66, inset 0 1px 0 1px #ffffff59, 0 18px 60px #010b10b3;
+  }
+  .find { border-radius: 20px; box-shadow: inset 0 2px 5px #0009, 0 1px #ffffff38; }
+  .pin, .open, .row[aria-selected='true'] { background-image: linear-gradient(#ffffff57, #ffffff1c 49%, #0000001f 51%, #ffffff17); }
+  .pin { --pin: #ffffff12; box-shadow: 0 0 0 1px #0006, inset 0 0 0 1px #ffffff40; }
+  .row[aria-selected='true'], .open { box-shadow: 0 0 0 1px #0007, inset 0 0 0 1px #ffffff8c, 0 0 14px color-mix(in srgb, var(--aqua) 45%, transparent); }
+  .frame { box-shadow: 0 0 0 1px #000a, 0 0 0 2px #ffffff47; }
+  .title { font-weight: 400; text-shadow: 0 1px 3px #000; }
+}
+/* Amber: warm resin with bubbles in it. Favorites are polished drops. */
+@container style(--glass-name: Amber) {
+  #launcher {
+    --material:
+      radial-gradient(circle at 23% 92%, #ffd58a30 0 5px, transparent 6px),
+      radial-gradient(circle at 27% 96%, #ffd58a26 0 9px, transparent 10px),
+      radial-gradient(circle at 18% 95.5%, #ffd58a21 0 3px, transparent 4px),
+      radial-gradient(circle at 62% 94%, #ffd58a21 0 7px, transparent 8px),
+      radial-gradient(circle at 88% 90%, #ffd58a1c 0 13px, transparent 14px),
+      radial-gradient(120% 70% at 20% 108%, #e8860f75, transparent 70%),
+      radial-gradient(90% 50% at 90% -8%, #ffb84a30, transparent 70%);
+  }
+  .find { border-radius: 20px; }
+  .pin { background: radial-gradient(75% 60% at 34% 18%, #ffe3a659, transparent 70%), radial-gradient(110% 100% at 50% 110%, #e98a1473, #7a3d0a59); border-radius: 22px; box-shadow: inset 0 -5px 9px #00000040; }
+  .pin:where(:enabled):hover { background: radial-gradient(75% 60% at 34% 18%, #ffedc47a, transparent 70%), radial-gradient(110% 100% at 50% 110%, #f39d2aa6, #8f4a0f80); }
+  .row, .pin { --icon: #ffcf82; }
+  .row { border-radius: 15px; }
+  .row[aria-selected='true'], .open { background: linear-gradient(#ffdf9c, #f0a02f 60%, #dc8416); color: #2b1400; box-shadow: inset 0 1px 2px #fff8, 0 3px 12px #ff9d1f47; }
+  .open { border-radius: 20px; }
+  .frame { border-radius: 16px; }
+}
+/* Arcade phosphor: one color of light, scan lines and a key bar. */
+@container style(--glass-name: Arcade phosphor) {
+  #launcher {
+    --material: repeating-linear-gradient(transparent 0 2px, #0000004d 2px 3px), radial-gradient(90% 75% at 50% 45%, color-mix(in srgb, var(--aqua) 15%, transparent), transparent), linear-gradient(#000d, #000d);
+    border-radius: 6px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  :host(app-finder), :host(app-showcase) { color: color-mix(in srgb, var(--aqua) 78%, white); --soft: color-mix(in srgb, var(--aqua) 72%, #7a8a80); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .row, .pin { --icon: var(--aqua); border-radius: 0; }
+  .row { font-size: 13px; }
+  .folder { text-transform: uppercase; }
+  .find, .frame, .open { border-radius: 0; }
+  .find { border-color: var(--aqua); background: #000; }
+  .bar { display: flex; align-items: center; gap: 8px; margin-inline: 0; color: var(--aqua); font-family: inherit; text-transform: uppercase; text-shadow: 0 0 9px var(--aqua); }
+  .bar::after { content: ''; flex: 1; border-top: 1px dashed color-mix(in srgb, var(--aqua) 55%, transparent); }
+  .pin { background: #000; border: 1px solid color-mix(in srgb, var(--aqua) 45%, transparent); font-family: inherit; font-size: 11px; }
+  .pin:where(:enabled):hover { color: #001a05; background: var(--aqua); --icon: #001a05; }
+  .row[aria-selected='true'] { box-shadow: 0 0 16px color-mix(in srgb, var(--aqua) 60%, transparent); }
+  .title { font-family: inherit; text-transform: uppercase; color: var(--aqua); text-shadow: 0 0 12px var(--aqua); }
+  .frame { background: #000; box-shadow: 0 0 0 1px color-mix(in srgb, var(--aqua) 45%, transparent); }
+  .foot { display: flex; padding: 6px 14px; color: #001a05; background: var(--aqua); }
+}
+/* Canopy: light through leaves. The folders hang from a stem. */
+@container style(--glass-name: Canopy) {
+  #launcher {
+    --material:
+      radial-gradient(70px 38px at 12% 4%, #dcff8c2e, transparent), radial-gradient(110px 60px at 31% 11%, #dcff8c1f, transparent),
+      radial-gradient(60px 90px at 4% 40%, #dcff8c1c, transparent), radial-gradient(130px 60px at 24% 93%, #dcff8c24, transparent),
+      radial-gradient(90px 44px at 58% 97%, #dcff8c1f, transparent), radial-gradient(150px 70px at 92% 90%, #dcff8c1c, transparent),
+      linear-gradient(200deg, #6fae3d38, transparent 45%, #0d2a0f66);
+  }
+  .find { border-radius: 4px 20px; }
+  .pin { border-radius: 4px 24px; background: linear-gradient(150deg, #a9dc5a3d, #2b6b2f4d); box-shadow: inset 0 0 0 1px #c8f08724; }
+  .pin:where(:enabled):hover { background: linear-gradient(150deg, #bfee6e61, #3c8a4070); }
+  .row { border-radius: 3px 14px; }
+  .part::after, .app::after { content: ''; position: absolute; inset-block: 0; inset-inline-start: 17px; border-inline-start: 2px solid #9ccf6052; }
+  .app::before { content: ''; position: absolute; inset-block-start: 50%; inset-inline-start: 17px; width: 24px; height: 10px; margin-top: -10px; border: solid #9ccf6052; border-width: 0 0 2px 2px; border-end-start-radius: 10px; }
+  .row[aria-level='2'].app { padding-inline-start: 46px; }
+  .row[aria-selected='true'], .open { background: linear-gradient(100deg, #d6f58a, #8fd14f); color: #10260a; }
+  .open { border-radius: 4px 20px; }
+  .frame { border-radius: 4px 26px; }
+}
+/* Graphite: a drafting sheet. Hairlines do the work of boxes. */
+@container style(--glass-name: Graphite) {
+  #launcher {
+    --material: repeating-linear-gradient(#ffffff0d 0 1px, transparent 1px 80px), repeating-linear-gradient(90deg, #ffffff0d 0 1px, transparent 1px 80px), repeating-linear-gradient(#ffffff08 0 1px, transparent 1px 16px), repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 16px);
+    border-radius: 2px;
+  }
+  .row, .pin { --icon: #d8dee2; border-radius: 0; }
+  .find { border: 0; border-bottom: 1px solid #ffffff80; border-radius: 0; background: none; padding-inline: 4px; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-inline: 0; }
+  .bar::after { content: ''; flex: 1; height: 5px; border: solid #ffffff59; border-width: 0 1px 1px; }
+  .pins { gap: 0; border: solid #ffffff38; border-width: 1px 0 0 1px; }
+  .pin { background: none; border: solid #ffffff38; border-width: 0 1px 1px 0; }
+  .folder { border-bottom: 1px solid #ffffff21; }
+  .row[aria-selected='true'] { --row-on: linear-gradient(90deg, color-mix(in srgb, var(--aqua) 26%, transparent), transparent); --row-on-ink: #fff; --icon: var(--aqua); box-shadow: inset 3px 0 var(--aqua); }
+  .title { font-weight: 300; font-size: 24px; }
+  .frame { border-radius: 0; box-shadow: 0 0 0 1px #ffffff47; }
+  .open { border-radius: 0; color: var(--aqua); background: none; box-shadow: inset 0 0 0 1px var(--aqua); }
+  .open:where(:enabled):hover { color: #0a1214; background: var(--aqua); filter: none; }
+}
+/* Lagoon: ripples on shallow water, favorites in bubbles. */
+@container style(--glass-name: Lagoon) {
+  #launcher {
+    --material:
+      repeating-radial-gradient(ellipse 210px 74px at 16% 101%, #9dfff024 0 2px, transparent 3px 26px),
+      repeating-radial-gradient(ellipse 260px 80px at 84% 104%, #9dfff01c 0 2px, transparent 3px 30px),
+      linear-gradient(#0fd3c321, transparent 38%, #00638a4d);
+  }
+  .find, .row, .open { border-radius: 20px; }
+  .pin { background: none; border-radius: 16px; }
+  .pin .app-icon { box-sizing: content-box; width: 18px; height: 18px; padding: 4px; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #ffffffb8 0 2px, #ffffff3b 4px, transparent 9px), radial-gradient(circle at 50% 120%, #59ffe670, #0a7f8a42 70%); box-shadow: inset 0 0 0 1px #b6fff254; }
+  .row, .pin { --icon: oklch(from var(--hue) .88 .09 200); }
+  .row[aria-selected='true'], .open { background: linear-gradient(#c3fff3, #45e0cf 55%, #23bdb9); box-shadow: inset 0 1px 2px #fffc; }
+  .frame { border-radius: 22px 22px 22px 6px; }
+}
+/* Liquid neon: tubes of light on a dark wall. */
+@container style(--glass-name: Liquid neon) {
+  #launcher {
+    --material: radial-gradient(60% 40% at 0 0, #ff2fa32e, transparent), radial-gradient(60% 50% at 100% 100%, #1ec8ff2e, transparent), linear-gradient(#05031199, #05031199);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--aqua) 85%, white), 0 0 26px var(--aqua), inset 0 0 22px color-mix(in srgb, var(--aqua) 32%, transparent);
+  }
+  .row, .pin { --icon: oklch(from var(--hue) .84 .17 h); }
+  .app-icon { filter: drop-shadow(0 0 4px var(--icon)); }
+  .find { border-radius: 20px; border: 1.5px solid #4fd8ff; background: #0007; box-shadow: 0 0 10px #1ec8ff73, inset 0 0 8px #1ec8ff40; }
+  .bar { color: #7fe3ff; text-shadow: 0 0 9px #1ec8ff; }
+  .pin { background: #0006; border-radius: 13px; --tube: #4fd8ff; box-shadow: inset 0 0 0 1.5px var(--tube), 0 0 9px color-mix(in srgb, var(--tube) 50%, transparent); }
+  .pin:nth-child(even) { --tube: #ff6fc4; }
+  .pin:where(:enabled):hover { background: color-mix(in srgb, var(--tube) 34%, #000a); }
+  .row { border-radius: 15px; }
+  .row[aria-selected='true'] { --row-on: #ff2fa324; --row-on-ink: #fff; box-shadow: inset 0 0 0 1.5px var(--aqua), 0 0 14px var(--aqua); text-shadow: 0 0 8px var(--aqua); }
+  .title { color: #fff; text-shadow: 0 0 5px var(--aqua), 0 0 18px var(--aqua); }
+  .frame { box-shadow: 0 0 0 1.5px #4fd8ff, 0 0 16px #1ec8ff80; }
+  .open { border-radius: 20px; color: #fff; background: #ff2fa324; box-shadow: inset 0 0 0 1.5px var(--aqua), 0 0 14px var(--aqua); }
+  .open:where(:enabled):hover { color: #fff; background: #ff2fa370; }
+}
+/* Lunar dust: gray ground under stars. Favorites sit in craters. */
+@container style(--glass-name: Lunar dust) {
+  #launcher {
+    --material:
+      radial-gradient(1.2px 1.2px at 37px 61px, #fff 99%, transparent), radial-gradient(1px 1px at 148px 23px, #fffa 99%, transparent), radial-gradient(1.5px 1.5px at 211px 129px, #fffc 99%, transparent), radial-gradient(1px 1px at 91px 172px, #fff9 99%, transparent), radial-gradient(1px 1px at 263px 211px, #fffb 99%, transparent), radial-gradient(1px 1px at 19px 239px, #fff8 99%, transparent),
+      radial-gradient(#0000, #0000);
+  }
+  #launcher::before { background-size: 283px 257px; }
+  #launcher::after { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 26%; pointer-events: none; background: radial-gradient(130% 170% at 50% 172%, #c3ccd96e 0 50%, #dfe7f28f 51%, transparent 52%); }
+  .row, .pin { --icon: #dfe6f2; }
+  .pin { border-radius: 50% / 46%; background: radial-gradient(ellipse at 50% 62%, #8d98a83d, #5a64733d 62%, #aab4c33b 78%); box-shadow: inset 0 6px 9px #0008, 0 1px #ffffff47; }
+  .pin:where(:enabled):hover { background: radial-gradient(ellipse at 50% 62%, #aab6c866, #6c778a66 62%, #c6d0df5c 78%); }
+  .pin span { padding-inline: 9px; }
+  .row[aria-selected='true'], .open { --row-on-ink: #111722; color: #111722; background: linear-gradient(#f3f6fb, #bcc6d6); box-shadow: inset 0 -2px 4px #56617452; }
+  .bar { color: #cfd8e8; }
+}
+/* Orchid: petals, a script-like heading and a soft blush. */
+@container style(--glass-name: Orchid) {
+  #launcher {
+    --material:
+      radial-gradient(150px 250px at 1% 101%, #ff86d847, transparent 70%), radial-gradient(260px 130px at 9% 104%, #d06bff47, transparent 70%),
+      radial-gradient(230px 300px at 101% 0, #ff86d833, transparent 70%), radial-gradient(330px 130px at 88% -3%, #a566ff40, transparent 70%);
+  }
+  .bar, .title { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-weight: 400; color: #ffc9ee; }
+  .bar { font-size: 15px; line-height: 20px; }
+  .title { font-size: 25px; }
+  .find { border-radius: 20px; }
+  .pin { border-radius: 30px 30px 30px 5px; background: radial-gradient(90% 90% at 8% 100%, #ff7ccf75, #9a52d83d 75%); }
+  .pin:nth-child(even) { border-radius: 30px 30px 5px; background: radial-gradient(90% 90% at 92% 100%, #ff7ccf75, #9a52d83d 75%); }
+  .pin:where(:enabled):hover { background: radial-gradient(90% 90% at 50% 100%, #ff9bdca6, #ab63e870 75%); }
+  .row, .pin { --icon: #ffc4ea; }
+  .row { border-radius: 15px 15px 15px 3px; }
+  .row[aria-selected='true'], .open { background: linear-gradient(100deg, #ffc2ea, #ee7fd3 60%, #c58bff); color: #2c0629; }
+  .open { border-radius: 20px 20px 20px 4px; }
+  .frame { border-radius: 26px 26px 26px 5px; }
+}
+/* Polar: cut ice under a northern light. */
+@container style(--glass-name: Polar) {
+  #launcher {
+    --material:
+      linear-gradient(100deg, transparent 6%, #5dffb938 22%, #58d8ff2e 44%, #a77dff3d 68%, transparent 92%) top / 100% 150px no-repeat,
+      linear-gradient(#0000, #e4f6ff1f) bottom / 100% 40% no-repeat;
+  }
+  .find, .pin, .row, .open { --cut: 9px; border-radius: 0; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+  .row { --cut: 6px; }
+  .find { border: 0; background: #e6f6ff29; }
+  .pin { background: linear-gradient(135deg, #f2fbff66, #a6d9f52e 45%, #d6efff45); }
+  .pin:where(:enabled):hover { background: linear-gradient(135deg, #fff9, #bfe6fb5c 45%, #e4f5ff75); }
+  .row, .pin { --icon: #d7f1ff; }
+  .row[aria-selected='true'], .open { --row-on-ink: #06263a; color: #06263a; background: linear-gradient(115deg, #fff, #a9e0fb 48%, #dcf4ff 49%, #8fd2f5); }
+  .frame { border-radius: 0; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
+  .title { font-weight: 300; font-size: 24px; }
+}
+/* Volcanic glass: chipped obsidian with heat below. */
+@container style(--glass-name: Volcanic glass) {
+  #launcher {
+    --material:
+      radial-gradient(75% 24% at 28% 106%, #ff5a1494, transparent), radial-gradient(50% 18% at 82% 105%, #ff7a1f6b, transparent),
+      linear-gradient(153deg, #ffffff1f 0 13%, transparent 13.2%), linear-gradient(207deg, #ffffff17 0 17%, transparent 17.2%), linear-gradient(24deg, #0000004d 0 27%, transparent 27.2%), linear-gradient(118deg, transparent 44%, #ffffff0d 44.2% 61%, transparent 61.2%),
+      linear-gradient(#0b0605b3, #0b0605b3);
+  }
+  .find { border-radius: 2px; background: #0009; }
+  .pin { border-radius: 0; clip-path: polygon(11px 0, 100% 0, 100% 68%, calc(100% - 13px) 100%, 0 100%, 0 26%); background: linear-gradient(140deg, #ffffff38, transparent 38%), linear-gradient(#17100e, #3a160a 78%, #b8420f); }
+  .pin:where(:enabled):hover { background: linear-gradient(140deg, #ffffff4d, transparent 38%), linear-gradient(#2a1813, #6a260e 70%, #e8611c); }
+  .row { border-radius: 2px; }
+  .row, .pin { --icon: #ffb491; }
+  .row[aria-selected='true'], .open { background: linear-gradient(90deg, #ffc27a, #ff8a3c 45%, #f0602a); color: #230a02; box-shadow: 0 0 18px #ff5a1473; }
+  .frame { border-radius: 0; clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 24px) 100%, 0 100%, 0 20px); }
+  .open { border-radius: 0; clip-path: polygon(9px 0, 100% 0, 100% 70%, calc(100% - 11px) 100%, 0 100%, 0 28%); }
 }

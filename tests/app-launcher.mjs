@@ -76,7 +76,7 @@ const frames = (page, count = 2) => page.evaluate(async (count) => {
 async function checkFolders(root, page, names) {
   const { dialog, search } = launcher(root)
   const folders = dialog.locator('.folder'), parts = dialog.locator('.part')
-  const apps = () => dialog.locator('[data-app]').evaluateAll((rows) => rows.map((el) => el.dataset.app))
+  const apps = () => dialog.locator('.row[data-app]').evaluateAll((rows) => rows.map((el) => el.dataset.app))
   const unfold = async (row) => {
     if (await row.getAttribute('aria-expanded') !== 'true') await row.click()
     assert.equal(await row.getAttribute('aria-expanded'), 'true')
@@ -280,7 +280,7 @@ async function checkLooks(root, page) {
   await row.waitFor()
   await dialog.locator('app-preview rhythm-studio').waitFor()
   const looks = new Set()
-  for (const theme of ['Lagoon', 'Windows 1.0', 'Windows 3.11', 'Windows 95', 'Windows 98', 'Windows XP', 'Windows 7', 'Windows 8',
+  for (const theme of ['Lagoon', 'Aero glass', 'Amber', 'Orchid', 'Polar', 'Graphite', 'Canopy', 'Arcade phosphor', 'Liquid neon', 'Volcanic glass', 'Lunar dust', 'Windows 1.0', 'Windows 3.11', 'Windows 95', 'Windows 98', 'Windows XP', 'Windows 7', 'Windows 8',
     'Windows 10', 'Windows 11', 'Mac System 6', 'Mac System 7', 'Mac OS 9 Platinum', 'Mac OS X Aqua', 'macOS Dark', 'Amiga Workbench',
     'Atari ST', 'DOS ASCII', 'CDE', 'Solaris OpenWindows', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp'])
     await inTheme(root, theme, async () => {
@@ -288,22 +288,25 @@ async function checkLooks(root, page) {
       const { contrast, look } = await dialog.evaluate((el) => {
         const finder = el.querySelector('app-finder').shadowRoot
         const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })
-        const light = (color) => {
+        // A shine you can see through is measured over the color under it.
+        const light = (...coats) => {
           canvas.clearRect(0, 0, 1, 1)
-          canvas.fillStyle = color
-          canvas.fillRect(0, 0, 1, 1)
-          const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+          for (const coat of coats) {
+            canvas.fillStyle = coat
+            canvas.fillRect(0, 0, 1, 1)
+          }
+          const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
           return .2126 * r + .7152 * g + .0722 * b
         }
         const row = finder.querySelector('.row[aria-selected="true"]')
         for (const fade of row.getAnimations()) fade.finish()
         const { color, backgroundColor, backgroundImage, borderRadius } = getComputedStyle(row)
-        const papers = backgroundImage === 'none' ? [backgroundColor] : backgroundImage.match(/rgba?\([^)]*\)/g)
+        const papers = backgroundImage === 'none' ? [backgroundColor] : backgroundImage.match(/rgba?\([^)]*\)/g) ?? [backgroundColor]
         const shown = (name) => getComputedStyle(el.querySelector(name)).display !== 'none'
         const { boxShadow, backgroundColor: paper } = getComputedStyle(el)
         return {
           contrast: Math.min(...papers.map((paper) => {
-            const [a, b] = [light(color), light(paper)].sort((a, b) => b - a)
+            const [a, b] = [light(color), light(backgroundColor, paper)].sort((a, b) => b - a)
             return (a + .05) / (b + .05)
           })),
           look: JSON.stringify([color, papers, borderRadius, shown('.cap'), shown('.side'), shown('.foot'), boxShadow, paper,
@@ -311,19 +314,19 @@ async function checkLooks(root, page) {
         }
       })
       // A selection you can see through is measured by eye. All others by number.
-      if (theme !== 'Windows 11') assert.ok(contrast >= 4, `${theme}: selected row ${contrast.toFixed(1)}`)
+      if (!['Windows 11', 'Graphite', 'Liquid neon'].includes(theme)) assert.ok(contrast >= 4, `${theme}: selected row ${contrast.toFixed(1)}`)
       looks.add(look)
     })
-  assert.equal(looks.size, 23, 'Each desktop has a look of its own')
+  assert.equal(looks.size, 33, 'Each desktop has a look of its own')
   await search.fill('')
-  console.log('Apps looks on 23 desktops: distinct, with a readable selection passed')
+  console.log('Apps looks on 33 desktops: distinct, with a readable selection passed')
 }
 
 /** The preview keeps its place and size, fills its frame and belongs to the marked row. */
 async function checkPreviewPane(root, page, names) {
   const { dialog, search, trigger, show } = launcher(root)
   const preview = dialog.locator('app-showcase .frame > app-preview')
-  const title = dialog.locator('app-showcase .title')
+  const title = dialog.locator('app-showcase h3.title')
   const active = () => search.getAttribute('aria-activedescendant')
   const box = (target) => target.evaluate((el) => {
     const { left, top, bottom, width, height } = el.getBoundingClientRect()
@@ -435,7 +438,7 @@ async function checkAppFavorites(root, page) {
   const results = () => dialog.getByRole('option').evaluateAll((rows) => rows.map((el) => el.dataset.app))
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('waterfallsim.app-stars.v1')))
   const sceneBefore = await page.evaluate(() => localStorage.getItem('cascade.scene-stars.v1'))
-  const caption = dialog.locator('app-caption'), title = dialog.locator('app-showcase .title')
+  const caption = dialog.locator('app-caption'), title = dialog.locator('app-showcase h3.title')
   const initial = await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled])
   const frame = await dialog.boundingBox()
   // Eight good places to start, until the first star.

@@ -61,7 +61,8 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
           sides: [bounds.left - room.left, room.right - bounds.right],
           above: bounds.top - room.top,
           below: room.bottom - bounds.bottom,
-          paper: getComputedStyle(el).backgroundColor,
+          // A see-through face shows the paper of its frame.
+          paper: [el, el.parentElement].map((part) => getComputedStyle(part).backgroundColor).find((color) => color !== 'rgba(0, 0, 0, 0)'),
           frame: css.boxShadow !== 'none' || css.backgroundColor !== 'rgba(0, 0, 0, 0)',
           inert: fit.inert,
         }
@@ -94,8 +95,9 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         assert.ok(data.sides.every((n) => Math.abs(n) < 1) && data.ui.every((n) => n > 40), JSON.stringify(data))
         assert.ok(data.below >= 0 ? Math.abs(data.above - data.below) < 1.5 : Math.abs(data.above) < 1, JSON.stringify(data))
         // Its own color fills what a short face leaves free.
-        assert.ok(data.below < 1 || data.paper !== 'rgba(0, 0, 0, 0)', JSON.stringify(data))
-        assert.deepEqual(data.area, frame ??= data.area, id)
+        assert.ok(data.below < 1 || data.paper, JSON.stringify(data))
+        frame ??= data.area
+        assert.deepEqual(data.area, frame, id)
         assert.ok(data.inert && !data.frame && drift <= 1, JSON.stringify(data))
       }
     }
