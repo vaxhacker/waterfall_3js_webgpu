@@ -279,6 +279,20 @@ test('LFOs wait on a held setting and start again around the value it was left a
   assert.ok(Math.min(...seen) < 45 && Math.max(...seen) > 55, `around 50, from ${Math.min(...seen)} to ${Math.max(...seen)}`)
 })
 
+test('a setting in two hands is free when both let go', () => {
+  const app = start(stops('Soft morph', { routes: { mist: 1 }, depthA: 20 }))
+  app.run(1)
+  const one = app.grab('mist')
+  one.move(50)
+  const two = app.grab('mist')
+  two.release()
+  app.run(0.3)
+  assert.equal(app.live.mist, 50, 'the first still holds it')
+  one.release()
+  app.run(0.3)
+  assert.notEqual(app.live.mist, 50)
+})
+
 test('what is saved is what is on screen while a slider is held', () => {
   const app = start(stops('Soft morph', { routes: { mist: 1, flow: 1 }, depthA: 20, audioFieldIn: 10, audioFieldOut: 40 }))
   app.run(1)

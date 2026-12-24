@@ -37,22 +37,23 @@ export interface Held {
   valueIn(scene: Settings): number
 }
 
-/** The settings that are held at this moment. */
+/** The settings that are held at this moment. Two controls can hold the same
+ * one. It is free when both let go. */
 export class Drivers {
-  private readonly holds = new Map<Parameter, { by: Driver; hold: Hold; held: Held }>()
+  private readonly holds = new Map<Hold, { by: Driver; key: Parameter; held: Held }>()
 
   /** `base` is the scene now, and `live` the same with its LFOs, as on screen. */
   take(by: Driver, { key, hold }: SettingHold, base: Settings, live: Settings) {
     const from = base[key], at = live[key]
     const valueIn = (scene: Settings) => (hold.moved || scene[key] !== from ? scene[key] : at)
-    this.holds.set(key, { by, hold, held: { valueIn } })
+    this.holds.set(hold, { by, key, held: { valueIn } })
   }
   /** What someone stronger holds. */
   above(driver: Driver): ReadonlyMap<Parameter, Held> | undefined {
     if (!this.holds.size) return
     const above = new Map<Parameter, Held>()
-    for (const [key, { by, hold, held }] of this.holds) {
-      if (hold.value === undefined) this.holds.delete(key)
+    for (const [hold, { by, key, held }] of this.holds) {
+      if (hold.value === undefined) this.holds.delete(hold)
       else if (drivers.indexOf(by) < drivers.indexOf(driver)) above.set(key, held)
     }
     return above.size ? above : undefined
