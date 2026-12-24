@@ -169,3 +169,27 @@ test('a rock rises under a hand at once, and the worker brings its land later', 
     w.end()
   }
 })
+
+test('moss covers the stone beside the water of a slide and leaves the water as it is', when, async () => {
+  const w = await studio('Through the Ferns', { ...steps, sun: 140, elevation: 42, foliage: false, mossCover: 2, mossHang: .5, mossStalks: 1 })
+  try {
+    // Dry moss leaves out the flat paint too, so all that differs is the coat.
+    const bare = await w.draw({ mossCover: 0 })
+    let grown
+    do grown = await w.draw({ mossKind: 'Wild mix', mossDry: 1 })
+    while (w.renderer.moss.growing)
+    const changed = new Set(differs(grown, bare)), p = w.camera.camera.position.clone(), { mesh: { vertices } } = w.renderer.slide
+    const share = (from, to) => {
+      const seen = new Set()
+      for (let k = 0; k < vertices.length; k += 8) {
+        if (vertices[k + 7] < from || vertices[k + 7] > to || vertices[k + 1] < .3 || vertices[k + 5] < .5) continue
+        p.set(...vertices.subarray(k, k + 3)).project(w.camera.camera)
+        if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1) seen.add(Math.floor((1 - p.y) / 2 * height) * width + Math.floor((p.x + 1) / 2 * width))
+      }
+      assert.ok(seen.size > 300, `${seen.size} pixels`)
+      return [...seen].filter((i) => changed.has(i)).length / seen.size
+    }
+    const wet = share(0, 0), dry = share(.5, 1.2)
+    assert.ok(wet < .02 && dry > .6, `${wet.toFixed(3)} of the water and ${dry.toFixed(3)} of the stone beside it changed`)
+  } finally { w.end() }
+})

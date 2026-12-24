@@ -98,7 +98,7 @@ export class MossStrands {
   private surveyed = ''
   /** What picks for each view. It reads the rock of a slide, if there is one. */
   private picks: readonly GPUBindGroup[] = []
-  private slide: GPUBuffer | undefined
+  private slide: GPUBuffer
   constructor(
     private readonly device: GPUDevice, private readonly plan: StrandPlan, drawing: GPUBindGroupLayout,
     looks: readonly GPUBuffer[], tiles: GPUTextureView,
@@ -122,6 +122,8 @@ export class MossStrands {
       return { items: lists, order, draw, pick: (slide) => device.createBindGroup({ layout: plan.pick, entries:
         [look, this.sites, this.tally, lists, order, this.marks, this.crowd, slide].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
     })
+    this.slide = this.unused
+    this.picks = this.views.map(({ pick }) => pick(this.slide))
   }
   /** Search the stone again when it is no longer the one of `key`. */
   survey(cmd: GPUCommandEncoder, key: string, supports: () => readonly Support[], scene: GPUBindGroup) {
