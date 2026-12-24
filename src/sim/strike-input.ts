@@ -3,7 +3,7 @@ import { isTrigger } from './scene-detectors'
 import type { EdgeReader } from './scene-sensors'
 import type { Settings } from './settings'
 import type { SoundScene } from './soundscape'
-import { strikeHigh, strikeLow } from './strike-design'
+import { strikeHigh, strikeLow, strikes } from './strike-design'
 import type { SoundPart, VoiceId } from './voice'
 
 // A held level is never a timer. A long Input release can keep the bed
@@ -41,11 +41,15 @@ function risingEdge() {
 
 type Frame = SoundScene & Partial<Pick<Settings, 'routeRanges'>>
 
+type StrikeKey = Extract<keyof typeof strikes.defaults, `audio${VoiceId}Strike`>
+/** A voice can be struck when strike-design.ts has a Strike for it. */
+const isStrike = (key: string): key is StrikeKey => Object.hasOwn(strikes.defaults, key)
+
 /** One listener per playable voice per deck. All windows, the shared
  * strip and manual play use the same voice. No additional audio path. */
 export function strikeListener(id: VoiceId, edge?: EdgeReader) {
-  if (id !== 'Didgeridoo' && id !== 'Steel' && id !== 'Sankyoku' && id !== 'PanFord') return
-  const key = `audio${id}Strike` as const
+  const key = `audio${id}Strike`
+  if (!isStrike(key)) return
   const rise = risingEdge()
   let mask = 0
   let lane = 0
