@@ -4,7 +4,7 @@
 
 [![Earth hangs above a dark ridge beside a pale waterfall. The lower fringes whiten as the water cools.](../studio/lunar.webp)](../studio/lunar.webp)
 
-**Try changing the air without moving Earth.** Open **Simulation → Fluid → Pressure & flight**. Pick **Sea level**, then **Lunar spray**. The former restores ordinary air drag. The latter lets water cool enough for a crust to form on the way down. Drag **Exposed film** to see the white edge advance or retreat. Restore **Lunar Falls** to return to the original, thicker film.
+**Try changing the air without moving Earth.** Open **Explorer → Fluid → Pressure & flight**. Pick **Sea level**, then **Lunar spray**. The former restores ordinary air drag. The latter lets water cool enough for a crust to form on the way down. Drag **Exposed film** to see the white edge advance or retreat. Restore **Lunar Falls** to return to the original, thicker film.
 
 ## What to watch
 

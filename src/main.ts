@@ -484,7 +484,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pickDestination = ''
   private lastRamp: readonly string[] | undefined
   private lastColor: string | undefined
-  private foreground: StudioId | InstrumentId = 'macros'
+  private foreground: StudioId | InstrumentId = this.explorerOpen ? 'explorer' : 'macros'
   private apps = new Set<InstrumentId>()
   private readonly readSignalTime = () => this.lab.sim.signalTime
   private readonly readSimTime = () => this.lab.sim.time
@@ -1964,7 +1964,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private get closable() {
     const docked = this.explorerDocked
     if (!this.inputOpen && !this.macrosOpen && !this.mixerOpen && !this.colorOpen && !this.timelineOpen && !this.apps.size && (docked || !this.explorerOpen)) return undefined
-    return docked && this.foreground === 'explorer' ? this.remainingWindow() : this.foreground
+    const { foreground: front } = this
+    const open = isInstrument(front) ? this.apps.has(front) : this[`${front}Open`]
+    return !open || (docked && front === 'explorer') ? this.remainingWindow() : front
   }
   /** On a small screen Explorer covers the falls. Step aside for what happens
    * there, without a note that someone closed it. */
@@ -3121,7 +3123,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .narrow=${this.explorerNarrow} @resize-explorer=${this.resizeExplorer} .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader} .ready=${lab.ready}
+          <settings-explorer .narrow=${this.explorerNarrow} @resize-explorer=${this.resizeExplorer} .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}

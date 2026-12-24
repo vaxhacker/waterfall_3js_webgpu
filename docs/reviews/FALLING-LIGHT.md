@@ -6,7 +6,7 @@
 
 ## Put light behind the water
 
-1. Load **The Two Operators** and pause with **Space**. Open **Simulation → Fluid → Whitewater → Backlit water**.
+1. Load **The Two Operators** and pause with **Space**. Open **Explorer → Fluid → Whitewater → Backlit water**.
 2. Drag **Waterfall backlight** to zero. The rock face still receives light. Increase it again to see which part of the curtain transmits the lamps’ colors.
 3. Under **World → Key light** move the lamp horizontally, then along its depth axis. Repeat with **Rim light**. Keep the two colors distinct while placing the lamps.
 4. Increase **Forward light bias** and orbit. The angle between each world-space lamp and the camera controls which glints brighten. **Light diffusion in water** broadens that response.
@@ -32,7 +32,7 @@ The probe has one point of view. A surface hidden behind a bank cannot be recove
 
 ![A fan of gold and pink water over a perspective grid, with palms and a sliced sun](../studio/coast.webp)
 
-Load [Coast Road FM](https://thewaterfall.co/#p=i6d1ui). **Simulation → Render → Neon contours** controls the distant peaks, banks, sun, falling water, pool and palms separately. The falling lines use the moving sheet coordinates, so changing the waterfall shape bends the drawing. The final two cues in **Neon Current** trade the wire landscape for a moonlit cascade and low sunlight. **Motion → Heat shimmer** controls the wavering air in [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0).
+Load [Coast Road FM](https://thewaterfall.co/#p=i6d1ui). **Explorer → Render → Neon contours** controls the distant peaks, banks, sun, falling water, pool and palms separately. The falling lines use the moving sheet coordinates, so changing the waterfall shape bends the drawing. The final two cues in **Neon Current** trade the wire landscape for a moonlit cascade and low sunlight. **Motion → Heat shimmer** controls the wavering air in [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0).
 
 | [A Slower Signal](https://thewaterfall.co/#p=18mvck6) | [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) |
 | --- | --- |
