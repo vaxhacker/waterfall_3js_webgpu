@@ -213,6 +213,26 @@ test('a fast run lets the oldest steel note go each time, also where a fade has 
   }
 })
 
+/** PAN•FORD on a loop of four bars, a sixteenth long `step`. */
+function ford(t, echo) {
+  browser(t, ['cancelAndHoldAtTime'])
+  const { ctx, node } = stage(), ford = m.createPanFord(audioNodes(ctx), node()), gate = wire()
+  ford.echo.offset = gate
+  const s = { ...m.audioDefaults, audioPanFord: 80, audioPanFordEcho: echo, audioPanFordBars: 4 }
+  ford.update(s, 0)
+  return { ctx, ford, gate, s, step: 15 / 96 }
+}
+
+test('Echo left of PAN•FORD counts on until the echo of a loop note begins', t => {
+  const { ctx, ford: voice, s, step } = ford(t, 100), readings = []
+  for (let i = 0, next = 0; i < 1000; i++, ctx.currentTime += .04) {
+    while (6 + next * step < ctx.currentTime + .22) voice.pulse(s, next, 6 + next++ * step, step)
+    const { sent, points } = voice.read()
+    if (points) readings.push(sent === points[0][1])
+  }
+  assert.ok(readings.length > 500 && readings.every(Boolean), `${readings.filter(ok => !ok).length} of ${readings.length} readings without the last note`)
+})
+
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
 function desk(t, sample) {
   browser(t, ['cancelAndHoldAtTime'])
