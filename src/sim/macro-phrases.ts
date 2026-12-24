@@ -418,4 +418,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   footlights: [36, ['House dark', 'turn the lamps down and drop them to the floor'], ['Full house', 'turn the lamps up and aim them at the lip']],
   inkwell: [37, ['Black ink', 'keep the line as dark as it goes'], ['Blue ink', 'water the ink until its color shows']],
   skypaint: [36, ['Mustard sky', 'turn the sky past green to mustard'], ['Pink sky', 'turn the sky past violet to pink']],
+  stance: [35, ['Knees together', 'bring the streams in on the way down'], ['Feet apart', 'set the streams down wide']],
 }

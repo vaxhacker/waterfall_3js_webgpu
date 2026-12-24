@@ -553,4 +553,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'Zebra, Very Close': ['One stripe back', 1, 2, -5, 3, 4, 6, -7, 8],
   'The House Lights Go Down': ['Second act', 1, 2, -6, 3, 5, 4, -7, 8],
   'The Long Way Down': ['Longer way down', 1, 2, -5, 3, 4, 6, -7, 8],
+  'Something Is Standing in the Cave': ['One step forward', 2, 1, -6, 3, 5, 4, -7, 8],
 }

@@ -2141,4 +2141,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wave', 'gaps', 'falltime', 'twist', 'stars', 'dusk', 'horizon', 'glow'],
     'breath', { wave: 'hall', gaps: 'surge', twist: 'bubbles' },
   ),
+  'Something Is Standing in the Cave': cast(
+    ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
+    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', twist: 'hall' },
+  ),
 }
