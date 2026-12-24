@@ -1,14 +1,14 @@
 # Encascada
 
-Open **Apps → Educational → Encascada**. The book covers waterfalls on every continent, and one under the sea. Other articles tell how falls work and how they form, what lives in them and what people have done with them. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book covers waterfalls on every continent, and one under the sea. Other articles tell how falls work and how they form. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
 ## Look something up
 
-**Contents** opens first. Pick a subject such as **How falls work**, **How falls form**, **Life in the spray** or **People and falls**, or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
+**Contents** opens first. Pick **How falls work**, **How falls form** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
 
-Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls, or **moss** to find out what grows behind the water. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
+Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
 
 **All media** can narrow the list to articles with diagrams or simulator scenes. The **Diagrams** tab takes you straight to the eight models.
 
@@ -16,7 +16,7 @@ Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya*
 | --- | --- |
 | **Atlas** | Pick a fall on a map of the world. Drag the map, scroll to zoom or choose a continent. |
 | **To scale** | Line the falls up by height, width or flow. Pale rock at the top of a column marks what sources disagree about. |
-| **Timeline** | Follow the falls, and the people who tried to explain them, from the 1540s on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
+| **Timeline** | Follow the falls from the 1540s on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
 | **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
 
 Links in the text lead to another article, a scene, an app or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
@@ -62,7 +62,6 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 Every article lists its sources, with links. Most are parks, geological surveys, water agencies, heritage registers and journals. Two or more publishers stand behind each article.
 
 - A range means that sources disagree or measure different things. A note beside the figure says which.
-- Where a well-known story does not agree with an older account, the article says so.
 - A figure is left out when no good source gives one. **Blood Falls** has no height, and **Kaieteur** has no mean flow.
 - A story about a place is told as a story, with the people it comes from where a source names them.
 - The figures under **Worked for this fall** are sums made by the app from the height and flow in the same article.
@@ -77,7 +76,7 @@ The mark is an **E** made of three rock ledges with one river stepping down them
 
 The words live apart from the parts that show them.
 
-1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for the other subjects, beside it in `water.ts`, `rock.ts`, `life.ts` or `people.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
+1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form, beside it in `water.ts` or `rock.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
 2. Another article has to lead to the new one, in its text or under **See also**. Keep a title that begins with “Falls” for a real fall, or a search for *Horseshoe Falls* will find the wrong page first.
 3. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
 4. Run `node --test tests/encyclopedia.test.mjs`. It follows every link and checks sources, ranges, coordinates and dates.

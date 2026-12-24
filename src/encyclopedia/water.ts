@@ -10,15 +10,14 @@ const falling: Entry = {
       title: 'Faster all the way down',
       text: [
         'Every second a falling thing gains another 9.8 m/s. With no air in the way, water off the 51 m [Horseshoe Falls](niagara) would land after 3.2 seconds at 114 km/h. Off [Kaieteur](kaieteur), 226 m high, it would take 6.8 seconds and land at 240. Weight makes no difference. A stone and a river would come down side by side.',
-        'With air it is another matter, and people argued about that for two thousand years because both sides had seen something true.',
+        'With air it is another matter.',
       ],
     },
     {
-      title: 'Clay balls in Bologna',
+      title: 'Clay balls from a tower',
       text: [
-        'Among the first to measure it with care were two Jesuits. In the 1640s Giovanni Battista Riccioli expected to show that Galileo was wrong. He and his helpers sat up for three nights to count the swings of a pendulum against the stars, until they knew how long one beat took. Then his friend Francesco Maria Grimaldi climbed the Asinelli Tower with balls of clay, and Riccioli stood below with a second pendulum.',
-        'A ball fell 10 Roman feet in five beats, 40 in ten and 90 in fifteen. The distance grew as the square of the time, just as Galileo had said. Riccioli went straight to a former pupil of Galileo, who was in bed with gout, and told him. The man was beside himself with joy. Their figure for gravity was 5 to 9 percent off, depending on how long a Roman foot is taken to be.',
-        'Then they dropped pairs: a solid ball and one of the same size with a hollow inside, half as heavy. The solid one burst on the pavement while the other was still at least 15 feet up. So much for a stone and a river. As soon as there is air, size and weight count, and for water that is the part that matters.',
+        'In the 1640s Giovanni Battista Riccioli timed balls of clay from the Asinelli Tower in Bologna with a pendulum. A ball fell 10 Roman feet in five beats, 40 in ten and 90 in fifteen. The distance grew as the square of the time, just as Galileo had said. The figure for gravity came out 5 to 9 percent off, depending on how long a Roman foot is taken to be.',
+        'Then pairs were dropped: a solid ball and one of the same size with a hollow inside, half as heavy. The solid one burst on the pavement while the other was still at least 15 feet up. So much for a stone and a river. As soon as there is air, size and weight count, and for water that is the part that matters.',
       ],
     },
     {
@@ -39,8 +38,8 @@ const falling: Entry = {
     {
       title: 'Joule’s cascade',
       text: [
-        'Falling water has to give up its energy at the foot. It goes into churning, a little sound, and in the end heat. In 1845 James Joule had just measured with a paddle wheel in a can of water how much heat a given amount of work makes. Readers who lived among the cascades of Wales or Scotland, he wrote, could check him with a thermometer. The Niagara River should come out about a fifth of a degree Fahrenheit warmer at the foot.',
-        'He was right about the sum and too hopeful about the thermometer. The air at the foot of a fall is a little warmer anyway, and the spray cools as it evaporates, by more than the effect that he was after. Physics books like to tell that he tried it himself on his honeymoon in the Alps. The story goes back to his friend William Thomson, later Lord Kelvin. A physicist who went through Joule’s writings for a result found none.',
+        'Falling water has to give up its energy at the foot. It goes into churning, a little sound, and in the end heat. In 1845 James Joule had just measured how much heat a given amount of work makes. By his sum the Niagara River should come out about a fifth of a degree Fahrenheit warmer at the foot.',
+        'He was right about the sum. A thermometer will hardly show it, though. The air at the foot of a fall is a little warmer anyway, and the spray cools as it evaporates, by more than the effect itself.',
         'A turbine gets in first and takes the energy as [electricity](hydropower).',
       ],
     },
@@ -117,10 +116,10 @@ const discharge: Entry = {
       ],
     },
     {
-      title: 'A monk works it out',
+      title: 'The third number',
       text: [
-        'For most of history nobody could have told you the flow of a river, because people looked at the width and the depth and forgot the third number. Benedetto Castelli, a Benedictine and a pupil of Galileo, put it in order in a book of 1628. Along one river the cross-section times the speed is the same everywhere. Where the bed is narrow the water has to run faster. It sounds obvious. Engineers had been building aqueducts and turning rivers for centuries without it.',
-        'Then somebody had to measure the speed, and not only at the surface where a float goes by. In 1732 Henri Pitot pushed a bent glass tube into the Seine with its mouth upstream. The water stood higher in the tube than in the river, and the difference gave the speed at the mouth of the tube, at any depth he liked. Airplanes still measure their speed with his tube.',
+        'Width and depth are easy to see, and for most of history people forgot the speed. Benedetto Castelli, a pupil of Galileo, put it in order in a book of 1628. Along one river the cross-section times the speed is the same everywhere. Where the bed is narrow the water has to run faster.',
+        'The speed has to be measured below the surface too, and not only where a float goes by. A bent tube with its mouth upstream will do it. The water stands higher in the tube than in the river, and the difference gives the speed at the mouth of the tube, at any depth. Henri Pitot first pushed one into the Seine in 1732.',
       ],
     },
     {
@@ -190,7 +189,7 @@ const discharge: Entry = {
   ],
   diagram: 'channel',
   scenes: ['Rhine Falls', 'Clear Over the Lip', 'Flood Stage'],
-  see: ['seasons', 'hydropower', 'plunge-pool', 'white-water', 'hunting-for-falls', 'inga'],
+  see: ['seasons', 'hydropower', 'plunge-pool', 'white-water', 'measuring', 'inga'],
   sources: [
     { title: 'Benedetto Castelli, scientist of the day', publisher: 'Linda Hall Library', url: 'https://www.lindahall.org/about/news/scientist-of-the-day/benedetto-castelli' },
     { title: 'Pitot, Henri', publisher: 'Complete Dictionary of Scientific Biography, Encyclopedia.com', url: 'https://encyclopedia.com/science/dictionaries-thesauruses-pictures-and-press-releases/pitot-henri' },
@@ -224,28 +223,28 @@ const plungePool: Entry = {
       title: 'The hole at Kariba',
       text: [
         'For a pool with a birthday, go to the Zambezi below [Victoria Falls](victoria). When Lake Kariba is too full, six gates in the dam let the flood out in free jets, which fall some 90 m. The long spills of the first decades made a hole with steep sides, its floor 70 m below the old river bed. The rock is hard, sound gneiss.',
-        'The hole was also eating its way back toward the dam. So the pool was made larger on purpose, mostly downstream, to give the water more room to tire itself out. The excavation was finished in 2024. The European Union, which paid a part of it, calls it the first work of its kind in the world.',
+        'The hole was also eating its way back toward the dam. So the pool was made larger on purpose, mostly downstream, to give the water more room to tire itself out. The excavation was finished in 2024.',
       ],
     },
     {
       title: 'Down, along and up again',
       text: [
         'The sheet dives in, drags the pool water along with it and slows. It turns along the bed and rises away from the cliff in a boil. Some of the water runs back along the surface toward the fall and goes round again.',
-        'The rising water is thick with bubbles. It looks solid and white and is lighter than the calm water beyond. A swimmer [floats lower in it](waterfall-safety) and is carried back to the fall by the return current.',
+        'The rising water is thick with bubbles. It looks solid and white and is lighter than the calm water beyond. Whatever floats lies lower in it, and the return current carries it back to the fall.',
       ],
     },
     {
       title: 'A waterfall over plastic foam',
       text: [
-        'Rock is too slow for a laboratory. So three people at Caltech let a small waterfall with gravel in it drop onto a block of hard foam and stopped the pump now and then to measure the hole. It went down about ten times as fast as it went sideways. Then it was so deep that the jet could no longer lift the gravel out. A layer of stones settled on the floor and shielded it.',
+        'Rock is too slow for a laboratory. So at Caltech a small waterfall with gravel in it was let fall onto a block of hard foam, and the pump was stopped now and then to measure the hole. It went down about ten times as fast as it went sideways. Then it was so deep that the jet could no longer lift the gravel out. A layer of stones settled on the floor and shielded it.',
         'Gilbert had taught everybody that a fall undercuts the wall behind it until the top breaks off. In this uniform “rock” the back wall was not undercut at all. The authors think that many falls without a [hard cap on soft layers](retreat) move upstream in another way: they drill a pool, abandon it, and start the next one a little higher.',
       ],
     },
     {
       title: 'Full one year, empty the next',
       text: [
-        'A pool is not always deep. Two of the same people drew up a rule from 75 falls they had surveyed. After a wildfire the slopes let go of their sand, and the pools can fill to the brim with it. A modest flood brings in more than the jet can throw out. Only a big one, of a kind that comes less than once in ten years, sweeps the floor clean, and only then is the rock hit again.',
-        'So a fall that wears its bed does it in fits and starts. Between two big floods the pool is a refuge. When the river above gets shallow and warm in summer, the [fish](fish-that-climb) move down to where it is deep and cold.',
+        'A pool is not always deep. A rule drawn from a survey of 75 falls describes it. After a wildfire the slopes let go of their sand, and the pools can fill to the brim with it. A modest flood brings in more than the jet can throw out. Only a big one, of a kind that comes less than once in ten years, sweeps the floor clean, and only then is the rock hit again.',
+        'So a fall that wears its bed does it in fits and starts.',
       ],
     },
     {
@@ -288,7 +287,7 @@ const plungePool: Entry = {
   ],
   diagram: 'pool',
   scenes: ['In the White Room', 'The Downstream Side'],
-  see: ['retreat', 'torrent-life', 'fish-that-climb', 'waterfall-safety', 'behind-the-fall', 'falling'],
+  see: ['retreat', 'behind-the-fall', 'falling', 'white-water', 'knickpoint'],
   sources: [
     { title: 'Self-formed waterfall plunge pools in homogeneous rock (2017)', publisher: 'Geophysical Research Letters, copy at Caltech', url: 'https://lamb.caltech.edu/documents/19674/Scheingross_et_al-2017-GRL.pdf' },
     { title: 'What causes pools below waterfalls to periodically fill with sediment? (2021)', publisher: 'Geological Society of America, on ScienceDaily', url: 'https://sciencedaily.com/releases/2021/05/210519163612.htm' },
@@ -321,7 +320,7 @@ const sprayBow: Entry = {
       title: 'Low sun, high bow',
       text: [
         'The top of the bow stands at 42 degrees less the height of the sun. In the morning or late afternoon it arches high over the pool. With the sun more than 42 degrees up it drops below the level of your eyes. Someone on the rim of a gorge can still look down on it.',
-        'David Livingstone did, in November 1855. He looked over the edge of [Victoria Falls](victoria) at noon with the sun straight overhead, when no rainbow can stand in the sky. Below him on the white cloud were two bright ones. When it is seen in the heavens, he wrote, the people there call the bow motse oa barimo, the pestle of the gods. Here they could walk up to it. He thought that this might be why the chiefs [came to this place to pray](names-and-neighbors).',
+        'David Livingstone did, in November 1855. He looked over the edge of [Victoria Falls](victoria) at noon with the sun straight overhead, when no rainbow can stand in the sky. Below him on the white cloud were two bright ones.',
         'Rain makes a bow for a few minutes. A waterfall can make one on any sunny day, at hours that shift slowly with the season. [Skógafoss](skogafoss) and [Gullfoss](gullfoss) are known for theirs.',
       ],
     },
@@ -332,18 +331,17 @@ const sprayBow: Entry = {
       ],
     },
     {
-      title: 'Two thousand years of nearly',
+      title: 'Why the light piles up',
       text: [
-        'Aristotle knew that a rainbow is sunlight sent back. He thought the clouds did it, like bad mirrors. Around 1300 Qutb al-Din in Persia and Theodoric in Freiberg, a long way apart, both came to the right place: the light goes into the single drop, is reflected inside and comes out again. Neither could say why it should be so bright at one angle.',
-        'Descartes could, in 1637. He worked out ray after ray through one round drop and saw them crowd together near 42 degrees. The sum under this article is still his. Newton added the colors. That left the faint extra stripes that sometimes stand inside the bow, which none of this allows. In 1803 Thomas Young showed that they come from light being a wave, and more than thirty years after that George Airy finished the mathematics. For a thing that every child can draw, it took a while.',
+        'The light goes into the single drop, is reflected inside and comes out again. In 1637 Descartes worked out ray after ray through one round drop and saw them crowd together near 42 degrees. The sum under this article is still his. The faint extra stripes that sometimes stand inside the bow are not in it. They come from light being a wave, as Thomas Young showed in 1803.',
       ],
     },
     {
       title: 'By moonlight',
       text: [
-        'A bright moon can do the same, as it does at [Cumberland Falls](cumberland) and Victoria Falls. John Muir spent nights beside the Upper [Yosemite](yosemite) Fall to watch. He gave the bow a span of 500 feet, saw the second one as well, and wrote that you could have it on any night with plenty of moonlight and spray.',
-        'Donald Olson, an astronomer in Texas, read that and wanted to know where Muir had stood. It takes more, he found: a clear sky, true darkness, a moon that has cleared the cliffs, and the right angle. In 2005 his group went and measured the cliffs against the stars, and wrote a program that gives the hours in advance.',
-        'If you go, expect gray. At that light the eye hardly sees color. Muir swore to the colors, and a camera on a long exposure takes his side.',
+        'A bright moon can do the same, as it does at [Cumberland Falls](cumberland) and Victoria Falls. John Muir saw it on the Upper [Yosemite](yosemite) Fall. He gave the bow a span of 500 feet and saw the second one as well.',
+        'It takes a clear sky, true darkness, a moon that has cleared the cliffs, and the right angle. In 2005 astronomers measured the cliffs of Yosemite against the stars and wrote a program that gives the hours in advance.',
+        'Expect gray. At that light the eye hardly sees color. A camera on a long exposure does.',
       ],
     },
     {
@@ -384,7 +382,7 @@ const sprayBow: Entry = {
   ],
   diagram: 'bow',
   scenes: ['The Sun at Your Back', 'Double Rainbow All the Way', 'The White Bow'],
-  see: ['spray', 'fire-falls', 'painters-and-cameras', 'skogafoss', 'gullfoss', 'cumberland'],
+  see: ['spray', 'fire-falls', 'skogafoss', 'gullfoss', 'cumberland', 'victoria'],
   sources: [
     { title: 'How do rainbows form?', publisher: 'United States National Weather Service', url: 'https://www.weather.gov/fgz/Rainbow' },
     { title: 'International Cloud Atlas: primary rainbow', publisher: 'World Meteorological Organization', url: 'https://cloudatlas.wmo.int/en/primary-rainbow.html' },
@@ -415,33 +413,25 @@ const spray: Entry = {
       ],
     },
     {
-      title: 'A lamp, a bathtub and ten waterfalls',
+      title: 'Where the charge comes from',
       text: [
-        'The air near a waterfall is charged with negative electricity. That had long been known when two observers on a mountain in Austria reported in 1890 that they could pick it up 500 m above the falls below them. They thought the electric field of the Earth was doing it.',
-        'Philipp Lenard, a young physicist in Bonn, was about to travel through the Alps and took an electroscope along, with a small oil lamp on an ebonite stick to collect the charge. He went to ten big falls and many small ones. At the noisy ones he could leave out the lamp. A bit of wire was enough, and the leaves of the instrument flew apart until they hit the case. Smooth water did nothing.',
-        'Then he went into gorges such as the Liechtensteinklamm, 200 m deep, with walls that nearly touch overhead, where the field of the Earth cannot reach. The effect was just as strong. So the water was doing it by itself, and in that case it had to work indoors. Back in Heidelberg he turned on a shower over a zinc bathtub, and it did.',
-        'His paper of 1892 fills 53 pages and says where it happens. Falling through the air does nothing. Rubbing on the rock does next to nothing. The charge appears at the foot, where drops hit water or wet stone. The water keeps the positive part and carries it into the ground, and the air goes off with the negative.',
-      ],
-    },
-    {
-      title: 'Is it good for you?',
-      text: [
-        'People have been told so for more than eighty years, and machines are sold on the strength of it. A study of five falls in the Austrian Alps, one of them man-made, counted up to 60,000 negative ions in a cubic centimeter of air at the Gartl fall. That was 120 times the level away from the water.',
-        'In 2017 the results of a careful trial came out. Stressed people went hiking in the mountains for a week. Half of them also spent an hour a day in the spray of a fall. Lungs and pulse got better in both groups. The spray group answered a vaccine a little more strongly and felt less stressed. It was a small group, though, and nobody can be given a dummy waterfall without noticing.',
-        'A review of 33 experiments with ions in rooms, up to 2012, found no steady effect on mood, sleep or anxiety. For depression there was something, at doses far above those beside any waterfall. So go for the walk.',
+        'The air near a waterfall is charged with negative electricity. At the Gartl fall in the Austrian Alps up to 60,000 negative ions were counted in a cubic centimeter of air, 120 times the level away from the water.',
+        'Philipp Lenard took an electroscope to ten big falls in the Alps and many small ones. At the noisy ones the leaves of the instrument flew apart until they hit the case. Smooth water did nothing.',
+        'In gorges such as the Liechtensteinklamm, 200 m deep, with walls that nearly touch overhead, the electric field of the Earth cannot reach. The effect was just as strong. So the water was doing it by itself.',
+        'His paper of 1892 says where it happens. Falling through the air does nothing. Rubbing on the rock does next to nothing. The charge appears at the foot, where drops hit water or wet stone. The water keeps the positive part and carries it into the ground, and the air goes off with the negative.',
       ],
     },
     {
       title: 'The mystery of the Niagara mist',
       text: [
-        'Around 2004 visitors to [Niagara](niagara) complained that they paid to see a waterfall and saw fog. The blame fell on the new hotel towers on the Canadian side, and a test in a wind tunnel seemed to prove it.',
-        'Marcus Bursik in Buffalo could see the plume from his building, 20 miles off, and had wondered why it was tall on some days and short on others. He studies volcanoes. He treated the mist as he would an eruption: warm, wet air that rises as long as it is lighter than the air around it. His students measured it against a lookout tower on different days. What counted was how much warmer the river was than the air. In late autumn, with water at 15 °C and air near freezing, it goes up highest. The hotels were probably innocent.',
+        'Around 2004 visitors to [Niagara](niagara) complained that they saw fog and no waterfall. The blame fell on the new hotel towers on the Canadian side, and a test in a wind tunnel seemed to prove it.',
+        'Marcus Bursik in Buffalo studies volcanoes, and he treated the mist as he would an eruption: warm, wet air that rises as long as it is lighter than the air around it. The plume was measured against a lookout tower on different days. What counted was how much warmer the river was than the air. In late autumn, with water at 15 °C and air near freezing, it goes up highest. The hotels were probably innocent.',
       ],
     },
     {
       title: 'What it does to the ground',
       text: [
-        'Spray waters a strip of land that may be far wetter than the country around it. At Victoria Falls it keeps a [narrow rainforest](spray-garden) alive. In Norway the wind and the frozen drops keep the forest out and leave a meadow. [Moss](moss-and-lichen) takes the rock, and in one gorge in Tanzania a [toad](spray-toad) had nothing else to live on. In frost the same drops build [cones of ice](freezing).',
+        'Spray waters a strip of land that may be far wetter than the country around it. At Victoria Falls it keeps a narrow rainforest alive. In Norway the wind and the frozen drops keep the forest out and leave a meadow. In frost the same drops build [cones of ice](freezing).',
       ],
     },
     {
@@ -468,12 +458,10 @@ const spray: Entry = {
     },
   ],
   scenes: ['Inside the Plume', 'Yosemite Falls', 'Seljalandsfoss'],
-  see: ['spray-garden', 'moss-and-lichen', 'spray-toad', 'spray-bow', 'krimml', 'freezing'],
+  see: ['spray-bow', 'white-water', 'krimml', 'freezing', 'victoria', 'bridalveil'],
   sources: [
     { title: 'P. Lenard, Ueber die Electricität der Wasserfälle (1892)', publisher: 'Annalen der Physik, copy at Zenodo', url: 'https://zenodo.org/records/1587780' },
     { title: 'Characterization of ions at Alpine waterfalls', publisher: 'Atmospheric Chemistry and Physics', url: 'https://acp.copernicus.org/articles/12/3687/2012/acp-12-3687-2012.pdf' },
-    { title: 'Does waterfall aerosol influence mucosal immunity and chronic stress? (2017)', publisher: 'Journal of Physiological Anthropology', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5237191/' },
-    { title: 'Air ions and mood outcomes: a review and meta-analysis (2013)', publisher: 'BMC Psychiatry', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3598548/' },
     { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist (2006)', publisher: 'University at Buffalo, on ScienceDaily', url: 'https://www.sciencedaily.com/releases/2006/04/060415110854.htm' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
@@ -525,7 +513,7 @@ const seasons: Entry = {
     {
       title: 'Falls on a switch',
       text: [
-        'At some falls a timetable matters more than the weather. The water of [Marmore](marmore) is let out of its pipes at set hours, after a sound signal. [Rjukanfossen](rjukanfossen) is let loose only now and then. At [Niagara](niagara) a treaty sets one flow for summer days and another for the rest. The whole story of that is in [switched off and given back](dams-and-returns).',
+        'At some falls a timetable matters more than the weather. The water of [Marmore](marmore) is let out of its pipes at set hours, after a sound signal. [Rjukanfossen](rjukanfossen) is let loose only now and then. At [Niagara](niagara) a treaty sets one flow for summer days and another for the rest. What the turbines take is in [power from a fall](hydropower).',
       ],
     },
     {
@@ -559,7 +547,7 @@ const seasons: Entry = {
   ],
   diagram: 'year',
   scenes: ['Yosemite Falls', 'Jog Falls', 'Flood Stage'],
-  see: ['warming-climate', 'discharge', 'dams-and-returns', 'freezing', 'yosemite', 'rhine'],
+  see: ['warming-climate', 'discharge', 'hydropower', 'freezing', 'yosemite', 'rhine'],
   sources: [
     { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
     { title: 'Discharge of the Rhine at Neuhausen, yearbook table', publisher: 'Swiss Federal Office for the Environment', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
@@ -591,8 +579,8 @@ const sound: Entry = {
     {
       title: 'C major with an F in it',
       text: [
-        'In 1874 the Swiss geologist Albert Heim took trained musicians to waterfalls in the Alps and had them write down what they heard. At one fall after another it was the same: the chord of C, E and G, and with it an F that does not belong. The tones were clearest where the water crashed freely into a pool. A stream that only rushed along had none. Heim noticed that the last movement of Beethoven’s Pastoral Symphony, just after the storm, opens on that very mixture. Beethoven, he thought, had it from the water, whether he knew it or not.',
-        'It may be true, or a steady roar may be a place where an ear hears what it brought along. An acoustics expert who went through the old notes in recent years took the musicians at their word. We found nobody who has gone back with a microphone. If you have a musical friend, stand them in front of a fall and don’t tell them about the F.',
+        'In 1874 the Swiss geologist Albert Heim had trained musicians write down what they heard at waterfalls in the Alps. At one fall after another it was the same: the chord of C, E and G, and with it an F that does not belong. The tones were clearest where the water crashed freely into a pool. A stream that only rushed along had none.',
+        'It may be true, or a steady roar may be a place where an ear hears what it brought along. We found nobody who has gone back with a microphone.',
       ],
     },
     {
@@ -607,15 +595,8 @@ const sound: Entry = {
       text: [
         'Large falls make infrasound, waves too slow for the ear. In the 1960s John Rinehart measured how the ground trembles beside falls of different height. The taller the fall, the slower the tremble. It fits a simple idea: the noise of the landing runs up to the lip, nudges the water there, and that water brings the nudge down again. The Lower Falls of the [Yellowstone](yellowstone-lower) are felt by instruments at about 2 beats a second, up to 6 km off, and the strength follows the flow of the river closely.',
         'Researchers recorded the San Rafael, a fall of 144 to 150 m in Ecuador that [stopped flowing in 2020](how-long-a-fall-lives). Between 0.5 and 4.5 cycles a second, most of what they picked up was the fall. The sound grew stronger at times, which they took for high water. Its pitch stayed where it was. [Shoshone Falls](shoshone) has been recorded too.',
-        'On 16 June 2009 instruments stood 500 m from [Niagara](niagara) for four minutes. The pressure went up and down by more than 100 pascals, 5 to 20 times a second. In the range that we can hear, that would be past the threshold of pain. The author of the study thinks that a pigeon could hear it 400 km away, and that migrating birds may steer by the big falls. Nobody has tested that.',
+        'On 16 June 2009 instruments stood 500 m from [Niagara](niagara) for four minutes. The pressure went up and down by more than 100 pascals, 5 to 20 times a second. In the range that we can hear, that would be past the threshold of pain. By the sums below, a trace of it would be left 400 km away.',
         'People who stand near [Dettifoss](dettifoss) report feeling it in the rock.',
-      ],
-    },
-    {
-      title: 'Living with the noise',
-      text: [
-        'To learn what a loud river does to animals, biologists from Boise State University carried tons of loudspeakers into quiet mountains in Idaho and played whitewater for two summers. Birds and bats moved out. The birds whose songs lay in the same pitch as the water went first. Those that stayed found fewer caterpillars, though the caterpillars, being made of clay, had not made a sound.',
-        'Animals that belong there have found ways round it. Some [frogs of the torrents](torrent-life) call above the noise, and one waves its feet. The [dipper](birds-behind-falls) flashes its white eyelids at the other birds instead of singing louder.',
       ],
     },
     {
@@ -654,7 +635,7 @@ const sound: Entry = {
     },
   ],
   scenes: ['In the White Room', 'Dettifoss'],
-  see: ['plunge-pool', 'torrent-life', 'birds-behind-falls', 'white-water', 'dettifoss', 'shoshone'],
+  see: ['plunge-pool', 'white-water', 'how-long-a-fall-lives', 'dettifoss', 'shoshone', 'yellowstone-lower'],
   sources: [
     { title: 'The sound produced by a dripping tap is driven by resonant oscillations of an entrapped air bubble', publisher: 'Scientific Reports', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6014985/' },
     { title: 'A. J. Bedard, Waterfall low-frequency vibrations and infrasound: implications for avian migration and hazard detection', publisher: 'NOAA Institutional Repository', url: 'https://repository.library.noaa.gov/view/noaa/44367/noaa_44367_DS1.pdf' },
@@ -664,8 +645,6 @@ const sound: Entry = {
     { title: 'Infrasound from Shoshone Falls, Idaho', publisher: 'Boise State University', url: 'https://scholarworks.boisestate.edu/fluvial_data/9' },
     { title: 'Waterfall phenomena (on Heim’s tones, 1874)', publisher: 'Science Frontiers', url: 'https://www.science-frontiers.com/sf119/sf119p12.htm' },
     { title: 'Musical tones of waterfalls', publisher: 'Weird Universe', url: 'https://www.weirduniverse.net/blog/comments/musical_tones_of_waterfalls' },
-    { title: 'Experimental broadcast of whitewater river noise drives bats and birds away (2021)', publisher: 'California Polytechnic State University, on ScienceDaily', url: 'https://www.sciencedaily.com/releases/2021/05/210524091954.htm' },
-    { title: 'In the blink of an eye: how river noise shapes the dipper’s silent signals', publisher: 'Max Planck Society', url: 'https://www.mpg.de/25216643/0814-psy-in-the-blink-of-an-eye-how-river-noise-shapes-the-dipper-s-silent-signals-155111-x' },
     { title: 'The Diamond Circle in North Iceland', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/diamond-circle/' },
   ],
 }
@@ -686,7 +665,7 @@ const whiteWater: Entry = {
     {
       title: 'A dinner plate in the sea',
       text: [
-        'In December 1870 the physicist John Tyndall crossed the sea to Spain and wondered why it was blue one day and green the next. He had a white dinner plate weighted with lead and thrown overboard on a line. As it sank it turned green, and greener the deeper it got, even in water that looked like ink. He leaned over the ship’s screw, and the churned water down there was green as well. So were the bellies of porpoises.',
+        'In December 1870 the physicist John Tyndall had a white dinner plate weighted with lead and thrown overboard on a line. As it sank it turned green, and greener the deeper it got, even in water that looked like ink.',
         'That is how colored water works. The water takes the red out of the light. Something white has to send the rest back, or you see only darkness. In a wave it is the foam at the crest that lights the green glass underneath it.',
         'Two years later he stood at [Niagara](niagara). On the thin American side the river burst into foam at the ledge. At the Horseshoe it was deep, bent over in one piece and fell as a layer “of the most vivid green”.',
       ],
@@ -758,9 +737,9 @@ const measuring: Entry = {
     {
       title: 'They shrink when you get closer',
       text: [
-        'Father Hennepin printed the height of [Niagara](niagara) as 600 feet. Pehr Kalm, a Swedish botanist, went to look in 1750 and wrote home that the Canadians called Hennepin the great liar. The fall, he said, “has grown less and less” in every account since. People with instruments had found it to be exactly 137 feet. Those were French feet and make 44.5 m. Today’s sources say 51 to 54.',
-        'In 1880 Donald Sutherland came out of the bush in New Zealand and claimed a waterfall of 4,000 to 5,000 feet. Nobody believed it. The chief surveyor went in 1888 and brought back 1,904 feet, or 580 m, for all three leaps, and that has stood ever since. It is still one of the [highest falls](sutherland) there are.',
-        'Livingstone got [Victoria Falls](victoria) wrong the other way. In 1855 he crept to the edge and judged the drop to be about 100 feet. He came back five years later with a line, tied a few bullets and a foot of white cloth to the end, and let it down. It went 310 feet and stuck on a ledge, some 50 above the water. He had been out by more than three times.',
+        'An early book gave the height of [Niagara](niagara) as 600 feet. By 1750 people with instruments had found it to be exactly 137. Those were French feet and make 44.5 m. Today’s sources say 51 to 54.',
+        'In 1880 a waterfall of 4,000 to 5,000 feet was reported from the bush in New Zealand. The chief surveyor went in 1888 and brought back 1,904 feet, or 580 m, for all three leaps, and that has stood ever since. It is still one of the [highest falls](sutherland) there are.',
+        '[Victoria Falls](victoria) went wrong the other way. In 1855 David Livingstone judged the drop to be about 100 feet. He came back five years later and let down a line with a few bullets on the end. It went 310 feet and stuck on a ledge, some 50 above the water. He had been out by more than three times.',
       ],
     },
     {
@@ -775,7 +754,7 @@ const measuring: Entry = {
       text: [
         'You can let down a line, as Livingstone did. You can carry a barometer from the foot to the top, because the air presses less the higher you are. Or you can measure angles from a known distance and work out the rest.',
         'The barometer is light and tells small lies. In August 1810 the geologist Jens Esmark took one to [Rjukanfossen](rjukanfossen), with a sextant and a telescope four feet long. He made the fall 271 m high. It is 104. The place he had picked for his readings lay 100 m too low, which explains most of it, and for years Norway had the highest waterfall in the world.',
-        'Angles are heavier work. The party that went to Angel Falls in 1949 went up the river in dugout canoes with an engineer and a theodolite. Aleksandrs Laime, a Latvian who lived there, and a group of Pemón had gone ahead and cut a line of sight through the forest. On 12 May the engineer, Perry Lowrey, measured, and then sat for hours over angles and slopes. The two numbers above are his. Hardly anyone has checked them.',
+        'Angles are heavier work. [Angel Falls](angel) was measured with a theodolite on 12 May 1949, along a line of sight that a group of Pemón had helped to cut through the forest. The two numbers above come from the engineer, Perry Lowrey. Hardly anyone has checked them.',
         'In 2016 Czech surveyors measured Tugela and announced 35 m more than the books give. That would put it 4 m ahead of Angel. By their account the older figures came from altimeters, read above and below and subtracted.',
       ],
     },
@@ -789,7 +768,7 @@ const measuring: Entry = {
       title: 'How this book does it',
       text: [
         'Height runs from the lip to the foot, all steps together. The longest single drop is given apart where a fall has more than one. When good sources differ, you see both ends of the range and a note. When none could be found, the figure is left out.',
-        'No ranks are given. A ranking is only as good as the worst number in it. For the same reason the bars on the To scale page show ranges. The people who care most about first place are in [hunting for falls](hunting-for-falls).',
+        'No ranks are given. A ranking is only as good as the worst number in it. For the same reason the bars on the To scale page show ranges.',
       ],
     },
     {
@@ -817,7 +796,7 @@ const measuring: Entry = {
     },
   ],
   scenes: ['Angel Falls', 'Tugela Falls', 'Sutherland Falls', 'Skógafoss'],
-  see: ['hunting-for-falls', 'angel', 'tugela', 'sutherland', 'rjukanfossen', 'kinds'],
+  see: ['angel', 'tugela', 'sutherland', 'rjukanfossen', 'kinds', 'falling'],
   sources: [
     { title: 'Peter Kalm on Niagara (1750), in Historical accounts', publisher: 'Niagara Frontier', url: 'https://www.niagarafrontier.com/accounts.html' },
     { title: 'Donald Sutherland and the falls, item details', publisher: 'Museum of New Zealand Te Papa Tongarewa', url: 'https://collections.tepapa.govt.nz/object/23968' },
@@ -889,7 +868,7 @@ const kinds: Entry = {
     },
   ],
   scenes: ['Skógafoss', 'Iguazú Falls', 'Yosemite Falls', 'Plitvice Lakes'],
-  see: ['measuring', 'hunting-for-falls', 'retreat', 'hanging-valley', 'travertine', 'names-and-neighbors'],
+  see: ['measuring', 'retreat', 'hanging-valley', 'travertine', 'falls-out-of-sight', 'other-worlds'],
   sources: [
     { title: 'Waterfall', publisher: 'National Geographic Education', url: 'https://education.nationalgeographic.org/resource/waterfall/' },
     { title: 'A. S. Goudie, Waterfalls: forms, distribution, processes and rates of recession (2020)', publisher: 'Quaestiones Geographicae', url: 'https://sciendo.com/pdf/10.2478/quageo-2020-0005' },
@@ -921,29 +900,29 @@ const hydropower: Entry = {
       title: 'Around the fall, not over it',
       text: [
         'A power plant needs the drop and not the view. Water is taken from the river above the lip and led down through a pipe or a tunnel. Whatever goes that way no longer goes over the edge.',
-        '[Churchill Falls](churchill) shrank to a trickle in 1971. The mean flow over the [Blue Nile Falls](blue-nile) went from about 128 m³/s to about 41 when a second plant opened. At [Marmore](marmore) the river is let back over the edge at set hours. Which falls were lost, and which came back, is in [switched off and given back](dams-and-returns).',
+        '[Churchill Falls](churchill) shrank to a trickle in 1971. The mean flow over the [Blue Nile Falls](blue-nile) went from about 128 m³/s to about 41 when a second plant opened. At [Marmore](marmore) the river is let back over the edge at set hours.',
       ],
     },
     {
       title: 'A wheel the size of a plate',
       text: [
-        'The old wooden wheels could use a drop of a few meters. A mill at the foot of a high fall stood beside more power than it could touch. In the 1820s a French society offered a prize for something better, and Benoît Fourneyron, a young engineer from the mining school at Saint-Étienne, set to work with an idea of his teacher Claude Burdin. Water would be let in at the middle of a small closed wheel and thrown out through curved blades at the rim.',
-        'He won. In 1837 he put one under a head of 108 m at a works in the Black Forest. The wheel was 33 cm across, no larger than a big dinner plate. It ran at 2,300 turns a minute and gave 30 horsepower by one account and 60 by another. The bearings could not stand it for long, and it was replaced. By 1843 there were 129 of his turbines at work in Europe all the same, and the first big machines at [Niagara](niagara) in 1895 were of his kind.',
+        'The old wooden wheels could use a drop of a few meters. A mill at the foot of a high fall stood beside more power than it could touch. Benoît Fourneyron let the water in at the middle of a small closed wheel and threw it out through curved blades at the rim.',
+        'In 1837 one was put under a head of 108 m in the Black Forest. The wheel was 33 cm across, no larger than a big dinner plate. It ran at 2,300 turns a minute and gave 30 horsepower by one account and 60 by another. The bearings could not stand it for long. The first big machines at [Niagara](niagara) in 1895 were of the same kind.',
       ],
     },
     {
       title: 'Three wheels',
       text: [
-        'James Francis came to America at 18 and became chief engineer at the mill town of Lowell in Massachusetts. He turned Fourneyron’s idea outside in. In the Francis turbine of 1849 water comes in around the rim, pushes past fixed blades and leaves by the middle. It is still one of the commonest.',
+        'The Francis turbine of 1849 works from the outside in. Water comes in around the rim, pushes past fixed blades and leaves by the middle. It is still one of the commonest.',
         'Pelton’s wheel of the 1870s came out of the American gold mines and is for great heights. Jets of water strike a ring of buckets in the open air. The three at Bieudron make 400 megawatts each.',
         'Kaplan’s wheel of 1919 looks like the propeller of a ship with blades that turn on their own roots. It suits a big river and a small drop.',
       ],
     },
     {
-      title: 'The river that went to the fair',
+      title: 'A waterfall by wire',
       text: [
-        'Power from a fall was good for whatever stood next to the fall. How it was first [turned into light](mills-and-light) is another story. In 1891 the city of Frankfurt held an exhibition of electricity, and its makers led a wire on poles from the Neckar at Lauffen, 175 km away. Three quarters of the power came out at the other end.',
-        'At the gate it lit 1,000 lamps and ran a pump, and the pump ran a waterfall. So water that had fallen at Lauffen fell again in Frankfurt, by wire. After that a factory no longer had to stand beside its waterfall, and a waterfall far from anywhere was suddenly worth a pipe.',
+        'At first the power of a fall was good only for whatever stood next to it. In 1891 a wire on poles carried it from the Neckar at Lauffen to an exhibition in Frankfurt, 175 km away. Three quarters came out at the other end.',
+        'There it ran a pump, and the pump ran a waterfall. So water that had fallen at Lauffen fell again in Frankfurt, by wire. After that a waterfall far from anywhere was suddenly worth a pipe.',
       ],
     },
     {
@@ -990,7 +969,7 @@ const hydropower: Entry = {
   ],
   diagram: 'power',
   scenes: ['Turbine House', 'Flood Control Room', 'The All-Night Substation'],
-  see: ['mills-and-light', 'dams-and-returns', 'churchill', 'niagara', 'marmore', 'inga'],
+  see: ['discharge', 'seasons', 'churchill', 'niagara', 'marmore', 'inga'],
   sources: [
     { title: 'P.-L. Viollet, From the water wheel to turbines and hydroelectricity (2017)', publisher: 'Comptes Rendus Mécanique, Académie des sciences', url: 'https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.05.016.pdf' },
     { title: 'Centenary of the water turbine (1927)', publisher: 'Grace’s Guide', url: 'https://www.gracesguide.co.uk/Centenary_of_the_Water_Turbine_(1927)' },
@@ -1027,9 +1006,9 @@ const surges: Entry = {
       ],
     },
     {
-      title: 'The man who watched waves',
+      title: 'Cones and bands',
       text: [
-        'Vaughan Cornish was an English geographer who studied waves in water, sand and snow, and called his subject kumatology. In the summers of 1904 and 1905 he took his notebook to the falls of the Bernese Oberland. On the Tschingelbach he found the cones very perfect. A year later the same fall came down in bands right across, because the water above it was sliding over a steep rock face in waves.',
+        'The geographer Vaughan Cornish took his notebook to the falls of the Bernese Oberland in the summers of 1904 and 1905. On the Tschingelbach he found the cones very perfect. A year later the same fall came down in bands right across, because the water above it was sliding over a steep rock face in waves.',
         'At Isetwald, on the Lake of Brienz, he saw that the cones left the top close together and were far apart lower down. He saw the same cones in the snow of avalanches that jumped the cliffs of the Eiger. At Niagara they were plain in the thin American Falls, while the thick green water of the Horseshoe held together much better.',
         'He also put his hand into a small cascade. It felt “a succession of sharp buffets”.',
       ],
@@ -1163,13 +1142,13 @@ const warming: Entry = {
     {
       title: 'Thin ice',
       text: [
-        'Ice climbers keep better records of [frozen falls](freezing) than anyone else, because their lives depend on it. In New Hampshire twenty winters of weekly condition reports were compared with the temperature. The season for one classic route lasted 97 days on average. If emissions stay very high, the models leave 30 of them by the end of the century. If they come down, 64.',
+        'The best records of [frozen falls](freezing) are the ones that ice climbers keep. In New Hampshire twenty winters of weekly condition reports were compared with the temperature. The season for one classic route lasted 97 days on average. If emissions stay very high, the models leave 30 of them by the end of the century. If they come down, 64.',
       ],
     },
     {
       title: 'What is not known',
       text: [
-        'We found no survey of how the world’s waterfalls as a group have changed. There is good work on snow, glaciers and rivers, and careful work at a few famous falls. The [creatures](spray-toad) and [mosses](moss-and-lichen) beside them are studied even less, and they feel a dry month sooner than a river does.',
+        'We found no survey of how the world’s waterfalls as a group have changed. There is good work on snow, glaciers and rivers, and careful work at a few famous falls.',
       ],
     },
     {
@@ -1189,7 +1168,7 @@ const warming: Entry = {
   ],
   diagram: 'year',
   scenes: ['Yosemite Falls', 'The Melt Line', 'First Snow'],
-  see: ['seasons', 'freezing', 'victoria', 'yosemite', 'trummelbach', 'dams-and-returns'],
+  see: ['seasons', 'freezing', 'victoria', 'yosemite', 'trummelbach', 'iguazu'],
   sources: [
     { title: 'Climate Change: Snowpack and Waterfalls', publisher: 'Yosemite National Park, U.S. National Park Service', url: 'https://www.nps.gov/yose/learn/nature/ccsnowpack.htm' },
     { title: 'Declining glaciers may affect water availability this century (2018)', publisher: 'University of Alaska Fairbanks', url: 'https://uaf.edu/news/archives/news-archives-2010-2021/declining-glaciers-may-affect-water-availability-this-century.php' },
@@ -1206,21 +1185,14 @@ const warming: Entry = {
 
 const lightTricks: Entry = {
   id: 'fire-falls',
-  title: 'Tricks of light, falls of fire',
+  title: 'Tricks of light',
   subject: 'water',
-  summary: 'Embers over a cliff, water like lava, rocks that rise and a river dyed by nothing.',
+  summary: 'Water like lava, rocks that rise and a river dyed by nothing.',
   text: [
     {
-      title: 'Let the fire fall',
+      title: 'Water like lava',
       text: [
-        'For most of a century the best-known fall in Yosemite on a summer night was made of bark. James McCauley ran a hotel at Glacier Point, 980 m above the valley. Around 1872 he pushed the embers of a fire over the edge in the dark. His sons later charged tourists for it. The hotel men who followed made it a nightly ritual: a heap of burning red fir bark, long rakes, and a glowing stream down the cliff at nine o’clock.',
-        'It never set the forest alight. It did something worse to the meadows, which were trampled and parked on every evening by people looking for a good view. The last fire fell on 25 January 1968. The hotel burned down the year after, with the pile of bark beside it.',
-      ],
-    },
-    {
-      title: 'The other one is real',
-      text: [
-        'Five years later the climber and photographer Galen Rowell took a picture of [Horsetail Fall](horsetail-yosemite), across the same valley, glowing like lava. Ansel Adams had photographed the fall in 1940, but hardly anybody took notice before Rowell’s picture, in color, was printed.',
+        'On a few evenings in February [Horsetail Fall](horsetail-yosemite) in Yosemite can glow like lava. A color photograph by Galen Rowell made it famous in 1973.',
         'Three things have to be right. In the second half of February the sun sets in just the direction from which it can graze the east shoulder of El Capitan. The wall behind has to be in shadow already, because the glow is mostly contrast. And there has to be water, which comes from a tiny patch of snow above. In some years it all fits on one or two evenings.',
         'The sun passes through the same place again around 20 October. The light is right then too. As a rule the fall is dry.',
       ],
@@ -1228,9 +1200,8 @@ const lightTricks: Entry = {
     {
       title: 'Rocks that climb',
       text: [
-        'Look hard at one spot in a fall for half a minute, then at the rock beside it. The rock rises. Robert Addams, a traveling lecturer, noticed it at the Falls of Foyers on Loch Ness and published it in 1834. Aristotle had seen the same thing with pebbles beside a stream, which makes it one of the oldest illusions on record.',
-        'Addams thought that his eyes went on sliding down after the water. In 1875 the physicist Ernst Mach pointed out what is wrong with that: then the whole view would have to move, and not only the part where the fall had been. The cause is further in. The nerve cells that report downward motion tire of it, and for some seconds the ones that report upward motion outvote them.',
-        'It has been called the waterfall illusion ever since, and it works in the laboratory with a striped cloth.',
+        'Look hard at one spot in a fall for half a minute, then at the rock beside it. The rock rises. Robert Addams noticed it at the Falls of Foyers on Loch Ness and published it in 1834, and it has been called the waterfall illusion ever since.',
+        'The cause lies behind the eye. The nerve cells that report downward motion tire of it, and for some seconds the ones that report upward motion outvote them.',
       ],
     },
     {
@@ -1271,9 +1242,8 @@ const lightTricks: Entry = {
   ],
   diagram: 'bow',
   scenes: ['Golden Hour', 'Angel Falls'],
-  see: ['horsetail-yosemite', 'spray-bow', 'blood-falls', 'painters-and-cameras', 'white-water'],
+  see: ['horsetail-yosemite', 'spray-bow', 'blood-falls', 'white-water', 'yosemite'],
   sources: [
-    { title: 'Benchmarks: January 25, 1968: The last firefall', publisher: 'EARTH Magazine, American Geosciences Institute', url: 'https://www.earthmagazine.org/article/benchmarks-january-25-1968-last-firefall-yosemite-tradition-flames-out/' },
     { title: 'Horsetail Fall', publisher: 'U.S. National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/horsetailfall.htm' },
     { title: 'Horsetail Fall (park blog, 2013)', publisher: 'U.S. National Park Service', url: 'https://www.nps.gov/yose/blogs/horsetail-fall.htm' },
     { title: 'Yosemite’s sunlit waterfall looks like glowing lava (2016)', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/photography/article/160219-yosemite-firefall-waterfall-sunset-pictures-nature' },

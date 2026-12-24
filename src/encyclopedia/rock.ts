@@ -13,11 +13,11 @@ const retreat: Entry = {
       ],
     },
     {
-      title: 'Who noticed',
+      title: 'A foot or a yard',
       text: [
-        'Louis Hennepin, a priest, saw Niagara in 1678, and the plate in his book shows three falls. The third was small and shot out sideways past a jutting rock. Pehr Kalm, a Swedish botanist, had a letter about the falls printed in 1751. He marked the same spot and wrote that a rock had stood there and turned the water. It was gone. In 73 years the edge had changed, and there were two pictures to prove it.',
-        'In 1827 Captain Basil Hall met a man who had lived there for 36 years and had seen the Horseshoe go back forty or fifty yards. Robert Bakewell worked out about a yard a year. Then came Charles Lyell, the most famous geologist of his day, who visited in 1841. He thought a foot a year “a much more probable conjecture” and arrived at 35,000 years for the gorge.',
-        'The yard was nearer. The map that settled it was begun in 1841 by James Hall, the state geologist, who had stone markers set so that later surveyors could start from the same points. G. K. Gilbert compared it with a map of 1905 and found 1.5 m a year, give or take 0.3. Over the whole gorge, 11 km in 12,000 years comes to 92 cm a year. That is Bakewell’s yard.',
+        'Louis Hennepin saw Niagara in 1678, and the plate in his book shows a third, small fall that shot out sideways past a jutting rock. In a letter printed in 1751 Pehr Kalm marked the same spot. The rock was gone. In 73 years the edge had changed, and there were two pictures to prove it.',
+        'How fast it went was a matter of guessing. Robert Bakewell worked out about a yard a year. The geologist Charles Lyell, who came in 1841, thought a foot “a much more probable conjecture” and arrived at 35,000 years for the gorge.',
+        'The yard was nearer. A map was begun in 1841, with stone markers set so that later surveyors could start from the same points. G. K. Gilbert compared it with a map of 1905 and found 1.5 m a year, give or take 0.3. Over the whole gorge, 11 km in 12,000 years comes to 92 cm a year. That is Bakewell’s yard.',
       ],
     },
     {
@@ -42,9 +42,9 @@ const retreat: Entry = {
       ],
     },
     {
-      title: 'A painter as a witness',
+      title: 'Five centuries of one fall',
       text: [
-        'In 1476 the ink painter Sesshū drew the Chinda falls on the island of Kyushu. A geographer used a copy of the picture, together with old maps and surveys, to follow the larger fall through 500 years. Up to 1799 it went back less than 70 cm a year. From then until 1952 it made 0.6 to 1.6 m. Over 90,000 years the mean was 36 cm. Nothing in the record of floods explained the change.',
+        'The Chinda falls on the island of Kyushu were drawn in ink in 1476. With a copy of that picture, old maps and surveys, the larger fall can be followed through 500 years. Up to 1799 it went back less than 70 cm a year. From then until 1952 it made 0.6 to 1.6 m. Over 90,000 years the mean was 36 cm. Nothing in the record of floods explained the change.',
       ],
     },
     {
@@ -124,10 +124,10 @@ const columns: Entry = {
       ],
     },
     {
-      title: 'Giants, chisels, salt water',
+      title: 'Lava, and not mud',
       text: [
-        'The Giant’s Causeway in Ireland has about 40,000 columns. People there say that Fionn mac Cumhaill laid it to walk over to Scotland and settle a quarrel. The first letter about it reached the Royal Society in London in 1693, from somebody who had not been there himself. A year later the physician Thomas Molyneux insisted that it was no work of people at all, and blamed the name for the confusion.',
-        'What nature had made it from was the next question. For most of the 18th century learned opinion held that basalt was laid down in water, like chalk or salt. Then Nicolas Desmarest began in 1763 to map the hills of the Auvergne in France, where nobody had ever recorded an eruption. He found columns everywhere and followed the flows back to old craters. In 1771 he put his map before the Academy in Paris. Basalt is lava, and so there had been volcanoes in the middle of quiet France.',
+        'The Giant’s Causeway in Ireland has about 40,000 columns. For most of the 18th century learned opinion held that basalt was laid down in water, like chalk or salt.',
+        'Nicolas Desmarest began in 1763 to map the hills of the Auvergne in France, where nobody had ever recorded an eruption. He found columns everywhere and followed the flows back to old craters. In 1771 he put his map before the Academy in Paris. Basalt is lava.',
       ],
     },
     {
@@ -208,19 +208,18 @@ const hangingValley: Entry = {
       title: 'Two glaciers, two depths',
       text: [
         'Glaciers join one another as rivers do. Their surfaces meet at one level, and their floors do not. A thick glacier in the main valley cuts deeper than a thin one coming in from the side. When the ice melts, the floor of the side valley is left high on the wall of the main one. Its stream has to jump.',
-        'In 1802 John Playfair of Edinburgh pointed out how well the branches of a river fit together. None of them joins the main valley too high or too low. That would be “infinitely improbable”, he wrote, unless every stream had cut its own valley. It was a fine argument, and the mountains were full of places where it failed. For the next 30 or 40 years the people who did not believe in rivers held those hanging valleys against it.',
+        'The branches of a river usually fit together well. None of them joins the main valley too high or too low, as John Playfair pointed out in 1802. The mountains are full of places where that fails.',
       ],
     },
     {
-      title: 'The professor and the shepherd',
+      title: 'Ice in Yosemite',
       text: [
-        'In the 1860s Josiah Whitney, the state geologist of California, asked himself how a valley like Yosemite could have such upright walls and so little rubble. His answer was that the bottom had dropped out. It “sank down to an unknown depth”, he wrote, when the support under it was withdrawn.',
-        'John Muir had come to the mountains as a shepherd. He found scratches in the granite, and said that ice had filled the valley nearly to the brim. Whitney called it a theory based on entire ignorance and said that one more absurd had never been advanced. Muir went and looked for the evidence, and found the remains of moraines under the trees.',
-        'He was right about the ice. But in those years geologists were still fighting over whether a glacier could cut much rock at all. W. J. McGee explained in 1883 how ice makes a hanging valley, and hardly anybody took notice. The idea became common property only when William Morris Davis and Grove Karl Gilbert took it up around 1900.',
+        'A valley like Yosemite has upright walls and little rubble at the foot. In the 1860s Josiah Whitney, the state geologist of California, thought that its floor had simply dropped. John Muir found scratches in the granite and the remains of moraines under the trees, and said that ice had filled the valley nearly to the brim.',
+        'Muir was right about the ice. How ice makes a hanging valley was explained in 1883 by W. J. McGee, and became common property around 1900.',
       ],
     },
     {
-      title: 'Both of them were partly wrong',
+      title: 'How much was the river',
       text: [
         'François Matthes mapped Yosemite for the Geological Survey and published in 1930 what he had found. The side valleys hang at three different heights. Only the lowest set, with the last gulch of [Bridalveil Creek](bridalveil), was left behind by the glaciers. The other two are older. The range had been lifted twice, each time the Merced had cut down fast, and the small streams could not keep up. The valley of [Yosemite Creek](yosemite) belongs to the highest set. So by his account that stream was already coming down a steep step before there was any ice. The park still tells it the short way, with glaciers for all of them.',
         'How old all that is stayed an open question. In 2022 a group from Berkeley worked out from helium in the granite when it had come near the surface. Most of the depth is younger than ten million years, and probably younger than five. Rivers began it and glaciers, from about two and a half million years ago, finished it. The rock floor lies as much as 600 m below the meadows, under sediment. If you could dig it out, every fall in the valley would be that much higher.',
@@ -268,7 +267,6 @@ const hangingValley: Entry = {
     { title: 'J. Playfair, Illustrations of the Huttonian Theory (1802), excerpt', publisher: 'Today in Science History', url: 'https://todayinsci.com/P/Playfair_John/PlayfairJohn-IllustrationsOfTheHuttonianTheory.htm' },
     { title: 'Valley erosion: how rivers and glaciers were argued over', publisher: 'SHiPS Resource Center', url: 'https://www.shipseducation.net/glaciers/ValleyErosion.htm' },
     { title: 'The scientist and the shepherd', publisher: 'H. W. Brands, A User’s Guide to History', url: 'https://hwbrands.substack.com/p/the-scientist-and-the-shepherd' },
-    { title: 'Josiah D. Whitney, scientist of the day', publisher: 'Linda Hall Library', url: 'https://www.lindahall.org/about/news/scientist-of-the-day/josiah-d-whitney/' },
     { title: 'How old is Yosemite Valley? (2022)', publisher: 'University of California, Berkeley', url: 'https://news.berkeley.edu/2022/10/20/how-old-is-yosemite-valley/' },
     { title: 'Early discoverers XXXVI: W. J. McGee on glacial erosion laws', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://resolve.cambridge.org/core/product/603BF053C039AAB2AE4203B9146412CE/core-reader' },
     { title: 'Geology, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
@@ -297,23 +295,23 @@ const travertine: Entry = {
       ],
     },
     {
-      title: 'Pliny’s wood and Davy’s stick',
+      title: 'A stick in a warm lake',
       text: [
-        'The Romans knew that it happened. Pliny wrote that wood thrown into Lake Velinus gets a crust of stone. The lake lay behind the edge where the [Marmore](marmore) now comes down, and that edge is a plate of travertine.',
-        'Humphry Davy, the chemist, worked out why. He fell ill in 1826 and went to Italy. He gave a traveler in his last book the explanation that is still used: carbonic acid has dissolved the lime underground, it goes off into the air, and marble is thrown down. The same book tells of a stick that was fixed in a warm lake below Tivoli one May. In the April after the crust on it was several inches thick, and it took a pointed hammer to break it. The top of the crust was light tufa mixed with water weed. Farther down it was solid stone, with holes where the weed had rotted out.',
+        'The Romans knew that wood thrown into Lake Velinus gets a crust of stone. The lake lay behind the edge where the [Marmore](marmore) now comes down, and that edge is a plate of travertine.',
+        'A book by the chemist Humphry Davy tells of a stick that was fixed in a warm lake below Tivoli one May. In the April after, the crust on it was several inches thick, and it took a pointed hammer to break it. The top of the crust was light tufa mixed with water weed. Farther down it was solid stone, with holes where the weed had rotted out.',
       ],
     },
     {
       title: 'Why it grows at the edge',
       text: [
         'Splashing lets the gas out fastest, so a small step in the bed gathers stone and becomes a bigger one. Hydrologists followed a creek in Virginia from its spring. Its water was ready to drop stone for a long way and did not. The stone began to form at the crest of a 20 m fall, and it formed fastest at the fall itself.',
-        'That fall has had a hard life. Thomas Jefferson described it in 1781 and put it at 200 feet, or 61 m. From 1914 people ground its travertine into fertilizer, and to get at the stone they moved the waterfall. It is 24 m high now.',
+        'In 1781 that fall was put at 200 feet, or 61 m. From 1914 its travertine was dug away for fertilizer, and the fall was moved to get at the stone. It is 24 m high now.',
       ],
     },
     {
       title: 'Drowned from below',
       text: [
-        'At [Plitvice](plitvice) [moss](moss-and-lichen), algae and bacteria help. Crystals stick to the slime that the algae and bacteria make. The moss goes on growing at the top and is stone at the bottom. The barriers there are 6,000 to 7,000 years old, have grown by around a centimeter a year and hold back a stair of lakes.',
+        'At [Plitvice](plitvice) moss, algae and bacteria help. Crystals stick to the slime that the algae and bacteria make. The moss goes on growing at the top and is stone at the bottom. The barriers there are 6,000 to 7,000 years old, have grown by around a centimeter a year and hold back a stair of lakes.',
         'They do not all grow at one speed. If a barrier downstream is quicker than the next one up, its lake rises until it covers the other fall altogether. On the bottom of the Kozjak, the largest lake, stands a wall that used to have a waterfall about 40 m high. The park says it went under some 400 years ago. Before that there were two lakes.',
       ],
     },
@@ -371,7 +369,7 @@ const travertine: Entry = {
     },
   ],
   scenes: ['Plitvice Lakes', 'Havasu Falls'],
-  see: ['plitvice', 'havasu', 'kuang-si', 'ouzoud', 'marmore', 'moss-and-lichen', 'white-water'],
+  see: ['plitvice', 'havasu', 'kuang-si', 'ouzoud', 'marmore', 'white-water', 'kinds'],
   sources: [
     { title: 'The chemical evolution of a travertine-depositing stream', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/chemical-evolution-a-travertine-depositing-stream-geochemical-processes-and-mass' },
     { title: 'B. M. Fuller and others, Regrowth of travertine step-pool morphology after dam decommissioning, Fossil Creek, Arizona', publisher: 'Geomorphology, copy at Northern Arizona University', url: 'https://ecoss.nau.edu/wp-content/uploads/2016/04/Fuller-et-al-2011-Geomorphology.pdf' },
@@ -405,7 +403,7 @@ const freezing: Entry = {
     {
       title: 'Cones',
       text: [
-        'Spray that freezes in the air piles up at the foot. At [Montmorency](montmorency) the cone is often 30 m high, and people used to slide down it. Under the Upper Fall at [Yosemite](yosemite) it can pass 90 m. [Helmcken Falls](helmcken) builds one too. Climbers have graded the ice on the wall beside it far harder than most.',
+        'Spray that freezes in the air piles up at the foot. At [Montmorency](montmorency) the cone is often 30 m high. Under the Upper Fall at [Yosemite](yosemite) it can pass 90 m. [Helmcken Falls](helmcken) builds one too.',
         'Yosemite has another trick. On cold spring mornings the mist freezes and drops into the creek, and the creek fills with a slush of fine crystals called frazil.',
       ],
     },
@@ -413,15 +411,13 @@ const freezing: Entry = {
       title: 'When Niagara stopped',
       text: [
         'In late March 1848 wind and ice from Lake Erie jammed the head of the [Niagara River](niagara). For about 30 hours almost no water went over the falls. Cold did not freeze the river there. Ice blocked it.',
-        'The mills stopped, and the churches filled with people who took it for the end of the world. Thomas Clark Street, who sat in parliament for the county, walked out along the dry lip on the Canadian side, almost a third of the way to Goat Island. The captain of the Maid of the Mist offered a reward to anyone who would go down and clear the rocks out of his boat’s way, and all day on the 31st there was blasting. At Chippawa villagers found muskets, bayonets and swords in the bed of the river. They were probably left from the battle of Lundy’s Lane, 34 years before.',
-        'That night the wind turned and the river came back. The Reverend Thomas Brock Fuller collected signed statements from people who had seen it, because he expected that nobody would believe them later.',
+        'On the night of the 31st the wind turned and the river came back.',
       ],
     },
     {
-      title: 'Climbers and thermometers',
+      title: 'Cold can break it',
       text: [
-        'You would think that the colder it is, the safer the ice. Three climbing falls in the Alps say otherwise. Glaciologists and mountain guides froze pressure sensors into them and pointed cameras at them for two winters. One free-standing pillar collapsed after the air had gone from 1 °C to −13 within 24 hours. Ice shrinks when it is chilled, and a pillar that is fast at both ends cannot shrink. It cracks across.',
-        'Will Gadd climbed the frozen edge of the great fall at Niagara on 26 January 2015, beside water that was not frozen at all. In Ouray, Colorado, climbers found their falls below an old pipeline that leaked. In 1994 the gorge became a park. It pays an ice farmer, whose crop is frozen waterfalls.',
+        'You would think that the colder it is, the safer the ice. Three falls in the Alps say otherwise. Pressure sensors were frozen into them and cameras pointed at them for two winters. One free-standing pillar collapsed after the air had gone from 1 °C to −13 within 24 hours. Ice shrinks when it is chilled, and a pillar that is fast at both ends cannot shrink. It cracks across.',
       ],
     },
     {
@@ -456,7 +452,7 @@ const freezing: Entry = {
     {
       title: 'What snaps a pillar',
       text: [
-        'A pillar 15 m high that hangs from its top pulls on the ice there with about 45 kPa, and a climber adds next to nothing. Ice can take around 1,000. Weight is not what breaks it. If the ends are held, a chill of 10 °C could put it under some 5,000 kPa. That figure supposes the cold goes through it at once, which it never does. It is still clear which of the two to be afraid of.',
+        'A pillar 15 m high that hangs from its top pulls on the ice there with about 45 kPa. Ice can take around 1,000. Weight is not what breaks it. If the ends are held, a chill of 10 °C could put it under some 5,000 kPa. That figure supposes the cold goes through it at once, which it never does. It is still clear which of the two does the breaking.',
       ],
     },
   ],
@@ -466,15 +462,12 @@ const freezing: Entry = {
     { title: 'Ice cascade growth and decay: a thermodynamic approach (2013)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://www.cambridge.org/core/product/271F447D2A799666FAE9A272ECC3D58F/core-reader' },
     { title: 'Waterfall ice: mechanical stability of vertical structures (2011)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://resolve.cambridge.org/core/product/BA97B8E2B265C97A5EE9531506CE4F58/core-reader' },
     { title: 'Throwback Thursday: the day Niagara Falls ran dry', publisher: 'Canadian Geographic', url: 'https://canadiangeographic.ca/article/throwback-thursday-day-niagara-falls-ran-dry' },
-    { title: 'Will Gadd ice climbs the first ascent of Niagara', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/2015/feb/05/will-gadd-ice-climbs-the-first-ascent-of-niagara' },
-    { title: 'The history of the Ouray Ice Park', publisher: 'Ouray Ice Park', url: 'https://ourayicepark.com/history' },
     { title: 'Impacts of hydro-climatically varying years on ice growth and decay in a subarctic river', publisher: 'Water', url: 'https://www.mdpi.com/2073-4441/11/10/2058' },
     { title: 'Specific heat and heat of fusion of ice', publisher: 'National Bureau of Standards', url: 'https://nvlpubs.nist.gov/nistpubs/bulletin/12/nbsbulletinv12n1p49_A2b.pdf' },
     { title: 'Chute Montmorency', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/chute-montmorency' },
     { title: 'Lower Yosemite Fall Viewing Area', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/yosemite-falls.htm' },
     { title: 'Frazil Ice', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/frazilice.htm' },
     { title: 'Helmcken Falls in its Winter Majesty', publisher: 'Wells Gray (local tourism organisation, wellsgray.ca)', url: 'https://wellsgray.ca/things-to-do/ski-snow-ice/winter-waterfalls/' },
-    { title: 'Climbing Spray Ice Helmcken Falls', publisher: 'Will Gadd (climber\'s own site)', url: 'https://willgadd.com/climbing-spray-ice-helmcken-falls/' },
     { title: 'Kegon no taki Falls', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/H30-00337.html' },
     { title: 'GLYNN: Ice bridge tragedy claimed 3 lives in 1912', publisher: 'Niagara Gazette', url: 'https://www.niagara-gazette.com/news/local_news/glynn-ice-bridge-tragedy-claimed-lives-in/article_e217c71b-8cc4-580f-a377-646b64eccab9.html' },
     { title: 'History of Niagara Falls', publisher: 'City of Niagara Falls, Ontario', url: 'https://niagarafalls.ca/recreation-culture-and-community/history-and-heritage/history-of-niagara-falls/' },
@@ -487,7 +480,7 @@ const behind: Entry = {
   id: 'behind-the-fall',
   title: 'Behind the fall',
   subject: 'rock',
-  summary: 'Why there is sometimes a room behind the water, and who has been in it.',
+  summary: 'Why there is sometimes a room behind the water, and why it may fall in.',
   text: [
     {
       title: 'Why there is a space',
@@ -498,41 +491,23 @@ const behind: Entry = {
     {
       title: 'What it is like',
       text: [
-        'Captain Basil Hall of the Royal Navy went behind the Horseshoe at [Niagara](niagara) three times in July 1827. The second time he took a barometer. People had told him that it was hard to breathe in there, and they disagreed about the reason. Some said that the falling water left too little air, others that it pressed in too much.',
-        'He found a green light and a wind that blew first one way and then the other and threw the water about in spirals, up to the roof 30 m overhead. The mercury stood within a millimeter of where it stood outside. The trouble, he wrote, was “too much water; not too much air”. Nobody could breathe in comfort with half a dozen fire engines playing in his face.',
-        'John Tyndall, the physicist, went in under the same fall from the other side in 1872, with a guide named Thomas Conroy. A side stream knocked Tyndall over on the way. The noise at the foot was like whips cracking without end, he said, with a deep roar under it. But if you stood in the lee of a big man and looked straight up, you could see the green edge of the river bending over.',
+        'In July 1827 Captain Basil Hall took a barometer behind the Horseshoe at [Niagara](niagara). Some people said that the falling water left too little air in there, others that it pressed in too much.',
+        'He found a green light and a wind that blew first one way and then the other and threw the water about in spirals, up to the roof 30 m overhead. The mercury stood within a millimeter of where it stood outside. The trouble, he wrote, was “too much water; not too much air”.',
+        'John Tyndall went in under the same fall from the other side in 1872. The noise at the foot was like whips cracking without end, he said, with a deep roar under it. Straight up he could see the green edge of the river bending over.',
       ],
     },
     {
-      title: 'The falls seen from behind',
-      text: [
-        'Near Nikkō in Japan is a fall whose name says what to do. Urami means to see from behind. The poet Bashō climbed up to it in 1689 and wrote that he had been shut in for a while at the waterfall, as summer began. Monks shut themselves in with their books at just that season. A storm in September 1902 brought down the rock above the fall, and the path has been closed since. The name has stayed. The word can also mean a grudge.',
-      ],
-    },
-    {
-      title: 'Places you can walk',
+      title: 'Rooms that stand',
       text: [
         'The path at Seljalandsfoss goes in on one side and comes out on the other. At [Huangguoshu](huangguoshu) in China a cave 134 m long runs behind the fall, with openings that look out through the water. The river did not dig that one. Dripping water full of lime built curtains of [stone](travertine) out in front of the cliff, and the cave is what was left between.',
-        'The roof is the danger. In September 2017 rocks of 100 kg or more came down beside the path at Seljalandsfoss, and in winter it may be closed because of ice.',
+        'The roof is the weak part. In September 2017 rocks of 100 kg or more came down beside the path at Seljalandsfoss, and in winter it may be closed because of ice.',
       ],
     },
     {
-      title: 'The Cave of the Winds',
+      title: 'Rooms that fell in',
       text: [
-        'On 15 July 1834 George Sims and Berry White got in behind the Bridal Veil, the smallest of the falls at Niagara, and named the place Aeolus’s Cave, after the Greek keeper of the winds. As the Cave of the Winds it was 40 m high and 30 m wide, and by 1879 people paid a dollar to go through. In September 1920 part of the ceiling fell and killed three visitors.',
-        'More rock came down in 1954, and the rest was blown up as too dangerous. The attraction is still open and still has the name. You now walk on wooden decks in front of the fall. There is no cave.',
-      ],
-    },
-    {
-      title: 'The seat at Tis Issat',
-      text: [
-        'Jerónimo Lobo, a Jesuit in Ethiopia in the 1620s, wrote that he had sat under the arch of the [Blue Nile Falls](blue-nile) and looked out through the water at rainbows. James Bruce went there in 1770, found a deep pool right up to the rock, and called the story “a downright falsehood”. Bruce saw the river swollen with rain. How much water Lobo met is not known.',
-      ],
-    },
-    {
-      title: 'Who lives there',
-      text: [
-        'For [swifts](birds-behind-falls) the room behind the water is a nursery. Rick Hill, a Tuscarora elder, tells a story that he had from the Seneca chief Corbett Sundown, in which the Thunder Beings live behind Niagara and save a young woman who has gone over in her canoe.',
+        'Near Nikkō in Japan is a fall named Urami, which means to see from behind. A storm in September 1902 brought down the rock above it, and the path has been closed since.',
+        'Behind the Bridal Veil, the smallest of the falls at Niagara, was a room 40 m high and 30 m wide, the Cave of the Winds. Part of the ceiling fell in September 1920. More rock came down in 1954, and the rest was blown up as too dangerous. The name is still in use for the decks in front of the fall. There is no cave.',
       ],
     },
     {
@@ -558,13 +533,11 @@ const behind: Entry = {
     },
   ],
   scenes: ['Seljalandsfoss', 'Under the Overhang', 'In the White Room'],
-  see: ['birds-behind-falls', 'seljalandsfoss', 'latourell', 'huangguoshu', 'blue-nile', 'retreat'],
+  see: ['seljalandsfoss', 'latourell', 'huangguoshu', 'retreat', 'discharge', 'plunge-pool'],
   sources: [
     { title: 'Basil Hall, Travels in North America, volume 1 (1829)', publisher: 'Internet Archive', url: 'https://archive.org/details/travelsinnortham01hall' },
     { title: 'John Tyndall, Fragments of Science, volume 1 (1879)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/ebooks/24527' },
-    { title: 'Unmapped: Niagara Falls history (with Rick Hill)', publisher: 'CBC Radio', url: 'https://www.cbc.ca/radio/unreserved/unmapped-niagara-falls-history-1.7175230' },
     { title: 'Urami Falls', publisher: 'Tochigi travel guide, MyTabi', url: 'https://tochigi-en.mytabi.net/uramitaki-waterfall.php' },
-    { title: 'Notes on Bashō’s Oku no Hosomichi', publisher: 'Terebess Asia Online', url: 'https://terebess.hu/english/haiku/notes.html' },
     { title: 'Cave of the Winds', publisher: 'Showcaves.com', url: 'https://showcaves.com/english/usa/showcaves/CaveOfTheWinds.html' },
     { title: 'Cave of the Winds', publisher: 'Niagara Frontier', url: 'https://niagarafrontier.com/winds.html' },
     { title: '黄果树瀑布 (the cave of lime curtains, 2023)', publisher: 'China Daily', url: 'https://cn.chinadaily.com.cn/a/202304/03/WS642a7d47a3102ada8b236939.html' },
@@ -576,7 +549,6 @@ const behind: Entry = {
     { title: 'National Historic Landmark nomination: Columbia River Highway', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/51ba64ac-e576-44cf-b3a4-11ce51588267' },
     { title: 'Huangguoshu Waterfall', publisher: 'Institute of Geographic Sciences and Natural Resources Research, Chinese Academy of Sciences', url: 'http://english.igsnrr.cas.cn/ecg/naturalscenery/waterfalls/202011/t20201119_251631.html' },
     { title: '文化和旅游部数据服务栏目: 安顺市黄果树大瀑布景区', publisher: 'Ministry of Culture and Tourism of China', url: 'https://sjfw.mct.gov.cn/site/dataservice/culdetails?id=35064&curId=10' },
-    { title: 'Travels to Discover the Source of the Nile, Volume III (1790), Project Gutenberg eBook 54531', publisher: 'James Bruce (primary account)', url: 'https://www.gutenberg.org/files/54531/54531-h/54531-h.htm' },
   ],
 }
 
@@ -675,21 +647,20 @@ const megafloods: Entry = {
   id: 'megafloods',
   title: 'Megafloods and the greatest falls',
   subject: 'rock',
-  summary: 'The largest falls there ever were lasted for days, and one man was laughed at for saying so.',
+  summary: 'The largest falls there ever were lasted for days and left dry cliffs behind.',
   text: [
     {
-      title: 'A map in Seattle',
+      title: 'A waterfall without a river',
       text: [
-        'In 1909 a high school teacher of science looked at a new map of eastern Washington and saw a waterfall on it. It was bigger than Niagara, and no river led to it. He asked the geologists at the university. They had no answer. The teacher, Harley Bretz, went off to become a geologist himself, and came back in 1922 under the name of J Harlen Bretz.',
-        'What he found covers 30,000 km². There are canyons that nothing flows through, holes drilled into basalt, bars of gravel tens of meters high, and hundreds of dry cliffs with a plunge pool at the foot. In 1923 he wrote that only one thing could have done it: a flood across the whole country, over in days.',
+        'Eastern Washington has a waterfall on the map that is bigger than Niagara, and no river leads to it. Around it lie 30,000 km² of the same sort: canyons that nothing flows through, holes drilled into basalt, bars of gravel tens of meters high, and hundreds of dry cliffs with a plunge pool at the foot.',
+        'In 1923 the geologist J Harlen Bretz wrote that only one thing could have done it: a flood across the whole country, over in days.',
       ],
     },
     {
-      title: 'Forty years of no',
+      title: 'Where the water came from',
       text: [
-        'Geology had spent a century getting rid of sudden catastrophes. In 1927 Bretz was invited to Washington, D.C., to explain himself in front of the leading men of the field, none of whom had been there. They called the idea preposterous and incompetent. His weak point was a fair question: where did the water come from?',
-        'Joseph Pardee of the Geological Survey could have told them. He had known since 1910 of the shorelines of a huge ice age lake above Missoula in Montana. In the early 1940s he described ripple marks on its floor. They look like the ripples on a beach and are 10 to 15 m high. The lake had held 2,500 km³ behind a dam of ice, and the ice had failed.',
-        'The last doubters gave up in the 1970s, when satellites showed the channels in one picture. In 1979, two years before his death, Bretz was given the Penrose Medal of the Geological Society of America.',
+        'For decades hardly any geologist would have it. The weak point was a fair question: where did the water come from? The last doubters gave up in the 1970s, when satellites showed the channels in one picture.',
+        'It came from Montana. Above Missoula are the shorelines of a huge ice age lake. On its floor are ripple marks like those on a beach, except that they are 10 to 15 m high. Joseph Pardee described them in the early 1940s. The lake had held 2,500 km³ behind a dam of ice, and the ice had failed.',
       ],
     },
     {
@@ -773,10 +744,9 @@ const outOfSight: Entry = {
   summary: 'In caves, through ice sheets and on the sea floor, where nobody stands at the rail.',
   text: [
     {
-      title: 'By telephone into the cascade',
+      title: 'A hole in a moor',
       text: [
-        'On 1 August 1895 Édouard-Alfred Martel sat on a wooden bar at the edge of a hole in a Yorkshire moor with a telephone, some candles and a flask of rum. A stream called Fell Beck drops into the hole, which is named Gaping Gill. He had come from France to be the first at the bottom. His wife was at the other end of the line, because nobody else there knew how to work a telephone.',
-        'A trench had led most of the beck away. What was left came down on his head, and twice the men above stopped the rope while he hung in the middle of it. At 70 m the walls vanished. He hung from the ceiling of a hall and saw daylight on a floor of sand and pebbles, 25 m further down.',
+        'A stream called Fell Beck drops into a hole in a Yorkshire moor, which is named Gaping Gill. For 70 m it falls down a shaft. Then the walls vanish. The shaft comes out in the ceiling of a hall, and the floor of sand and pebbles is 25 m further down.',
         'It is about 98 m from the moor to that floor, and the beck falls it in one jump. It is often called the highest unbroken waterfall in Britain. Hardly anyone would guess it from above.',
       ],
     },
@@ -784,7 +754,7 @@ const outOfSight: Entry = {
       title: 'Why caves have so many',
       text: [
         'Limestone dissolves. Rain that seeps along a crack widens it into a shaft, and a stream on the surface sooner or later finds the shaft. Inside the mountain the water drops wherever a vertical crack takes over from a level bed, so a deep cave is a staircase. Nothing has to be hard or soft for that, which is what a fall in the open [usually needs](retreat).',
-        'The falls of [Trümmelbach](trummelbach) are on the way from one kind to the other: ten of them in a slot so narrow that they are nearly a cave. In Tennessee Leo Lambert found a 44 m fall in 1928 while he was digging a lift shaft to another cave. He named it after his wife Ruby and sold tickets. A higher one, 77 m, is shown at the Grotte aux Fées in Switzerland.',
+        'The falls of [Trümmelbach](trummelbach) are on the way from one kind to the other: ten of them in a slot so narrow that they are nearly a cave. Ruby Falls in Tennessee, 44 m high, came to light in 1928 during the digging of a lift shaft to another cave. A higher one, 77 m, is shown at the Grotte aux Fées in Switzerland.',
       ],
     },
     {
@@ -821,7 +791,7 @@ const outOfSight: Entry = {
       title: 'Ten seconds',
       formula: 'drop-speed',
       text: [
-        'A stone would fall the 98 m of Gaping Gill in 4.5 s in empty space and arrive at 44 m/s. Drops of 5 mm need about 11 s and arrive at 9 m/s. Martel took 23 minutes, stops included.',
+        'A stone would fall the 98 m of Gaping Gill in 4.5 s in empty space and arrive at 44 m/s. Drops of 5 mm need about 11 s and arrive at 9 m/s. The first man down, Édouard-Alfred Martel in 1895, took 23 minutes on a rope.',
       ],
     },
     {
@@ -957,7 +927,7 @@ const lifeOfAFall: Entry = {
       title: 'Ways to die',
       text: [
         'Falls wear down. If the rock is weak all through, the edge is rounded off and the step becomes a rapid. They run out of rock: a hard layer that slopes down upstream gets thinner in the face with every meter, until there is no cap left. They fill up from below. The heap of blocks at the foot of the [American Falls](niagara) reaches halfway up in places, and in the 1960s people feared that it would end as a rapid. The river was turned off in 1969 to look into it. The commission’s verdict was to leave the rocks where they are, because they probably hold the cliff up.',
-        'They are robbed, when a neighboring river cuts back faster and takes the water. Niagara did that to itself: since the island split the river, the Horseshoe has gone ahead and the smaller fall is left at the side. Or people [switch them off or drown them](dams-and-returns), as at [Guaíra](guaira), which is the quickest way and the only one with a date.',
+        'They are robbed, when a neighboring river cuts back faster and takes the water. Niagara did that to itself: since the island split the river, the Horseshoe has gone ahead and the smaller fall is left at the side. Or people switch them off or drown them, as at [Guaíra](guaira), which is the quickest way and the only one with a date.',
       ],
     },
     {
@@ -991,7 +961,7 @@ const lifeOfAFall: Entry = {
   ],
   diagram: 'retreat',
   scenes: ['Dettifoss', 'Rhine Falls', 'Niagara · Horseshoe Falls'],
-  see: ['retreat', 'knickpoint', 'megafloods', 'hanging-valley', 'dams-and-returns', 'guaira'],
+  see: ['retreat', 'knickpoint', 'megafloods', 'hanging-valley', 'guaira', 'dettifoss'],
   sources: [
     { title: 'Decadal changes in fault-scarp knickpoints following the 1999 Chi-Chi earthquake (2010)', publisher: 'European Geosciences Union', url: 'https://meetingorganizer.copernicus.org/EGU2010/EGU2010-3063-1.pdf' },
     { title: 'Gorges are eradicated by downstream sweep erosion (2014)', publisher: 'GFZ German Research Centre for Geosciences', url: 'https://www.gfz.de/en/press/news/details/gorges-are-eradicated-by-downstream-sweep-erosion' },
