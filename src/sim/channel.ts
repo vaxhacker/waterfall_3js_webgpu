@@ -3,6 +3,7 @@ import { riverFlow, riverVelocity } from './discharge'
 import { backwater } from './headworks'
 import { riverSupply } from './inflow'
 import { jetSection } from './nappe'
+import { riverSection as section } from './river-line'
 import type { Settings } from './settings'
 
 // Keep the mean surface registered to channel.wgsl and falls.wgsl. Geometry
@@ -16,27 +17,6 @@ const smooth = (n: number) => {
   return u * u * (3 - 2 * u)
 }
 const lerp = (a: number, b: number, t: number) => a + t * (b - a)
-
-function center(s: Settings, d: number) {
-  const t = saturate(d / s.riverLength)
-  const head = smooth((t - 0.71) / 0.29)
-  return x0 + s.meander * Math.min(1, s.riverLength / 12) * (Math.sin(5 * t) * smooth(t / 0.3) - 0.41 * head)
-}
-
-function section(s: Settings, d: number) {
-  const head = smooth((d / s.riverLength - 0.71) / 0.29)
-  const taper = smooth(d / Math.min(4.5, s.riverLength * 0.51))
-  const width = lerp(
-    3.9 * s.lip,
-    s.riverWidth * (1 + 0.052 * Math.sin(d * 1.45) + 0.033 * Math.sin(d * 2.7)),
-    taper,
-  )
-  return {
-    x: center(s, d),
-    half: width * (0.5 - 0.21 * head),
-    y: y0 + (s.riverGrade * d + 0.11) * smooth(d / 1.35),
-  }
-}
 
 function sill(x: number, d: number) {
   return z0 - d + (0.115 * Math.sin(x * 2.11) + 0.053 * Math.sin(x * 5.18)) * (1 - smooth(d / 1.45))

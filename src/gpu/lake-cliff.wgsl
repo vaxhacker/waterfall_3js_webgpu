@@ -229,7 +229,7 @@ fn lakeHorizon(dir:vec3f,sky:vec3f)->vec3f{
   let forward=pow(sat(dot(dir,g.sun.xyz)),5.);
   let haze=skyTint()*.46+lightColor()*(forward*.092+.004);
   let density=(.002+.010*g.optics.w+select(0.,g.storm.y*.021,g.storm.x==6.))*(1.+.95*forward);
-  let away=mix(lakeAway(dir),haze,1.-exp(-139.*density*g.air.w));
+  let away=mix(lakeAway(dir),haze,1.-exp(-(clamp(g.eye.y/max(.0001,-dir.y),90.,260.)-7.)*density*g.air.w));
   return mix(sky,away,1.-smoothstep(-.0012,.0004,dir.y));
 }
 

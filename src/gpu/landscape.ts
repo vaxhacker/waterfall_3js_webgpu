@@ -808,11 +808,14 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     const edge = lake ? half / 2 : half
     const row = (j: number) => {
       const d = (26 * j) / steps
+      // The ground of the lake cliff goes in under the banks. They reach far
+      // enough over it to cover its edge wherever the river winds.
+      const reach = lake ? 1 + 0.4 * Math.min(1, Math.max(0, (d - 1) / 4)) : 1
       const strip: Vertex[] = []
       for (let i = -edge; i <= edge; i++) {
         const u = Math.abs(i) / half
         const r = u < 0.5 ? u * 10 : 5 + (u - 0.5) * 32
-        const x = riverX + Math.sign(i) * r
+        const x = riverX + Math.sign(i) * r * reach
         const z = riverZ - d
         const y = riverGround(x, z)
         strip.push([x, y, z])

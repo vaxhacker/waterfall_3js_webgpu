@@ -7,7 +7,15 @@ const { outputFiles } = await build({
     contents: `
       export { prepare } from './src/gpu/preparation'
       export { bedKey, fieldKey } from './src/gpu/field'
-      export { overhangs, lakeCliffMesh } from './src/gpu/lake-cliff'
+      export { landSettings, overhangs, lakeCliffMesh } from './src/gpu/lake-cliff'
+      export { riverSection } from './src/sim/river-line'
+      export { besideFalls, sideSprings } from './src/sim/side-springs'
+      export { rootedPatches } from './src/gpu/planting'
+      export { poppyRoots } from './src/gpu/poppy-bed'
+      export { simulationEntry } from './src/ui/simulation-entry'
+      export { instrumentEntry } from './src/ui/instrument-catalog'
+      export { pairedMorph } from './src/sim/slides'
+      export { liveSettings } from './src/sim/modulation'
       export { cliffForm, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
       export { slideFront } from './src/sim/rock-slide'
@@ -139,6 +147,79 @@ test('beside the stream it is the shared front, so water laid on that lies on th
   for (const y of [6.2, 6]) assert.ok(Math.abs(form.out(0, y) - (m.rockOut(front, -0.72, y) + 3.26)) < 0.05)
 })
 
+test('the land is built once while the falls and the river move over it', () => {
+  const river = { ...lake, riverEnabled: true, rateA: 0.5, depthA: 100, routes: { lip: 1, reach: 1, meander: 1, riverWidth: 1 } }
+  const keys = new Set([m.fieldKey(river)]), lips = new Set()
+  let moved
+  for (let t = 0; t < 4; t += 1 / 30) {
+    const live = m.liveSettings(river, { signalTime: t, time: t })
+    keys.add(m.fieldKey(live))
+    lips.add(live.lip)
+    if (live.lip !== river.lip) moved = live
+  }
+  assert.ok(lips.size > 20 && moved, 'the falls do move')
+  assert.equal(keys.size, 1)
+  // A worker gets a plain copy, which has no memory of the scene.
+  const land = m.prepare(structuredClone(m.landSettings(moved)), true).vertices, own = m.prepare(river, true).vertices
+  assert.deepEqual(land, own)
+  const other = m.preset(m.presets.findIndex((p) => p.name === 'Golden Hour')), pair = m.pairedMorph(river, { ...other, lip: 1.6 })
+  const built = [new Set(), new Set()]
+  for (let i = 1; i < 240; i++) pair.at(i / 240, true, 0.36).forEach((s, deck) => built[deck].add(m.fieldKey(s)))
+  assert.deepEqual(built.map((set) => set.size), [1, 1])
+  // Someone who sets the width in the scene gets a cliff to match.
+  assert.notEqual(m.fieldKey({ ...river, lip: river.lip + 0.2 }), m.fieldKey(river))
+})
+
+test('a river has ground on both sides, wherever it winds', () => {
+  for (const cliffShore of [-100, -62, 0, 100]) for (const river of [{}, { meander: 3, riverWidth: 8, riverLength: 20 }, { meander: -3, riverWidth: 6, riverLength: 8 }]) {
+    const s = { ...lake, riverEnabled: true, cliffShore, ...river }, form = m.cliffForm(s)
+    const shore = []
+    for (let along = -60; along <= 60; along += 0.5) shore.push(form.spot(along))
+    for (let d = 1; d <= s.riverLength; d += 0.5) {
+      const { x, half, y } = m.riverSection(s, d), z = -3.26 - d
+      assert.ok(form.top(x, z) < y - s.riverDepth || d > s.riverLength - 1.5, 'the bed is free')
+      for (const side of [-1, 1]) {
+        // The banks reach 2 metres out at the brink and 4 from 5 metres upstream.
+        for (const edge of [2, 3, 4, 6]) assert.ok(form.top(x + side * (half + edge), z) > y - 0.4, `a gap beside the river at ${d}`)
+        const bank = x + side * (half + 2)
+        for (const p of shore) if (Math.abs(p.z - z) < 0.4 && side * (p.x + 0.72) > 0) assert.ok(side * (p.x - bank) > 0, `the river leaves the land at ${d}`)
+      }
+    }
+  }
+})
+
+test('nobody looks through the meadow from above', () => {
+  for (const cliffShore of [-100, -62, -40, 0, 100]) for (const terrainSeed of [0, 3]) {
+    const s = { ...lake, cliffShore, terrainSeed }, form = m.cliffForm(s), covered = new Set()
+    m.lakeCliffMesh(s, (a, b, c, material) => {
+      if (!m.overhangs([material].flat()[0]) || Math.min(a[1], b[1], c[1]) < 5.8) return
+      const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+      if (Math.abs(area) < 1e-9) return
+      const at = [a, b, c].map((p) => [p[0], p[2]])
+      const [x0, x1, z0, z1] = [Math.min(...at.map((p) => p[0])), Math.max(...at.map((p) => p[0])), Math.min(...at.map((p) => p[1])), Math.max(...at.map((p) => p[1]))]
+      for (let x = Math.ceil(x0); x <= x1; x++) for (let z = Math.ceil(z0); z <= z1; z++) {
+        const u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / area, v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / area
+        if (u >= -1e-9 && v >= -1e-9 && u + v <= 1 + 1e-9) covered.add(x + '/' + z)
+      }
+    })
+    const land = []
+    for (let along = -form.reach; along <= form.reach; along += 1) land.push(form.spot(along))
+    land.push({ x: land.at(-1).x, z: -90 }, { x: land[0].x, z: -90 })
+    const holes = []
+    for (let x = -100; x <= 100; x++) for (let z = -88; z <= 14; z++) {
+      let inside = false, near = false
+      for (let i = 0, j = land.length - 1; i < land.length; j = i++) {
+        const a = land[j], b = land[i]
+        if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside
+        near ||= Math.hypot(b.x - x, b.z - z) < 1.6
+      }
+      const sideways = Math.min(x - land[0].x, land.at(-3).x - x)
+      if (inside && !near && sideways > 6 && !covered.has(x + '/' + z)) holes.push(`${x}, ${z}`)
+    }
+    assert.deepEqual(holes.slice(0, 5), [], `shoreline ${cliffShore}, seed ${terrainSeed}: ${holes.length} holes`)
+  }
+})
+
 test('random scenes leave the cliff and its settings alone', () => {
   for (const wild of [false, true]) for (let i = 0; i < 60; i++) {
     const { settings } = m.randomScene(m.preset(0), { ...m.shuffleDefaults, wild, seed: `lake ${i}` })
@@ -180,5 +261,47 @@ test('the rock of a slide stands in front of the cliff, and meets it on both sid
       for (let along = -1.95 * s.lip; along <= 1.95 * s.lip; along += 0.2) assert.ok(ahead(along, y) > 0.05, `${name}, ${slideRun} m: cliff in the water at ${along.toFixed(1)}, ${y.toFixed(1)}`)
       for (const side of [-1, 1]) assert.ok(ahead(side * (rock.half + rock.fade), y) < 0, `${name}, ${slideRun} m: a gap at ${side}, ${y.toFixed(1)}`)
     }
+  }
+})
+
+test('no spring comes out of the bare wall, and elsewhere they run as before', () => {
+  for (const sideJets of [0, 0.6, 1]) {
+    assert.equal(m.besideFalls({ ...lake, sideJets }), 0)
+    assert.equal(m.sideSprings({ ...lake, sideJets }), 0)
+    for (const region of m.regions.slice(0, -1)) for (const riverEnabled of [false, true]) {
+      const s = { ...lake, region, riverEnabled, sideJets }
+      assert.equal(m.besideFalls(s), sideJets)
+      assert.equal(m.sideSprings(s), riverEnabled || region === 'Power station' ? 0 : sideJets)
+    }
+  }
+})
+
+test('trees, mushrooms and poppies stand on top, beside the falls', () => {
+  for (const [name, s] of [...cliffs, ['a river', { ...lake, riverEnabled: true, meander: 1 }]]) {
+    const form = m.cliffForm(m.landSettings(s)), { terrain } = m.prepare(s)
+    const stands = (x, y, z, what) => {
+      assert.ok(Math.abs(y - form.top(x, z)) < 0.25, `${name}: ${what} at ${x}, ${y}, ${z}`)
+      assert.ok(form.bankEdge(x, z) > 0.3, `${name}: ${what} in the water`)
+    }
+    const roots = new Float32Array(128)
+    m.rootedPatches(s, terrain, roots)
+    for (let i = 0; i < 32; i++) stands(roots[4 * i], roots[4 * i + 1], roots[4 * i + 2], i < 16 ? 'a tree' : 'a mushroom')
+    const poppies = m.poppyRoots(s, terrain).flat()
+    assert.ok(poppies.length > 300, `${name}: ${poppies.length} poppies`)
+    for (const { x, y, z } of poppies) stands(x, y, z, 'a poppy')
+  }
+})
+
+test('a plant without a place here says so', () => {
+  const elsewhere = m.preset(0)
+  for (const key of ['hemp', 'shrubs', 'grass', 'hempWidth']) {
+    assert.match(m.instrumentEntry(key, lake).hint, /lake cliff.*another landscape/i, key)
+    assert.doesNotMatch(m.instrumentEntry(key, elsewhere).hint ?? '', /lake cliff/i, key)
+  }
+  for (const key of ['vineDensity', 'branchCover']) {
+    const { focus, hint } = m.simulationEntry(key, { ...lake, foliage: true })
+    assert.equal(focus, 'region', key)
+    assert.match(hint, /lake cliff/i, key)
+    assert.notEqual(m.simulationEntry(key, { ...elsewhere, foliage: true }).focus, 'region', key)
   }
 })

@@ -1,5 +1,6 @@
-import { bedHeight, cliffForm, cliffVeer, shelfTop, type CliffForm } from '../sim/lake-cliff'
-import type { Settings } from '../sim/settings'
+import { bedHeight, cliffForm, cliffVeer, hasLakeCliff, shelfTop, type CliffForm } from '../sim/lake-cliff'
+import { machineExcavated } from '../sim/machines'
+import { authoredSettings, copySettings, type Settings } from '../sim/settings'
 import type { Finish } from './architecture'
 
 type Point = [number, number, number]
@@ -11,6 +12,26 @@ export const OVERHANG = 0.25
 const veering = (metres: number) => OVERHANG + 0.07 * metres
 export const overhangs = (kind: number) => kind > 0.03 && kind < 0.47
 const { sin, cos, PI } = Math
+
+// The notch, the hollow behind the falls and the bed of the river are cut for
+// these. They can all move while the scene runs.
+const cutFor = ['lip', 'reach', 'riverWidth', 'riverDepth', 'riverLength', 'riverGrade', 'meander'] as const
+/** The settings to build the land from. A lake cliff is built once, for the
+ * scene as it was made: a modulator or a morph moves the water and not the rock. */
+export function landSettings(s: Settings): Settings {
+  if (!hasLakeCliff(s)) return s
+  const own = authoredSettings(s)
+  if (cutFor.every((key) => s[key] === own[key])) return s
+  const land = copySettings(s)
+  for (const key of cutFor) land[key] = own[key]
+  return land
+}
+/** False where a city or a machine has taken the land away. */
+export const lakeLand = (s: Settings) => hasLakeCliff(s) && !(s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s))
+export function cliffKey(s: Settings) {
+  const own = authoredSettings(s)
+  return cutFor.slice(0, s.riverEnabled ? undefined : 2).map((key) => own[key])
+}
 
 /** Where a place lies along the shore, carried in the shade of each vertex. */
 const code = (along: number) => 1 + along / 128
@@ -60,9 +81,9 @@ function heights(form: CliffForm, along: number, depth: number, preview: boolean
   return list.sort((a, b) => a - b)
 }
 
-export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
-  const form = cliffForm(s), veer = cliffVeer(form), across = columns(form, preview)
-  const back = [0.08, 0.3, 0.7, 1.4, 2.5, 4.2, 7, 11, 17, 26, 38]
+export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
+  const s = landSettings(scene), form = cliffForm(s), veer = cliffVeer(form), across = columns(form, preview)
+  const back = [0.08, 0.3, 0.7, 1.4, 2.5, 4.2, 7]
   let rim = 0
   // One column of the visible face, then the ground on top of it.
   const face = across.map((along) => {
@@ -73,10 +94,11 @@ export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
       return [x + nx * d, h, z + nz * d]
     })
     rim = column.length - 1
-    const edge = column[rim]!, ix = -0.45 * nx, iz = -0.45 * nz - 1, n = Math.hypot(ix, iz)
+    const edge = column[rim]!, ix = -0.8 * nx, iz = -0.8 * nz - 0.35, n = Math.hypot(ix, iz)
     for (const d of back) {
       const px = edge[0] + (ix / n) * d, pz = edge[2] + (iz / n) * d
-      column.push([px, form.top(px, pz), pz])
+      // The last row goes under the meadow.
+      column.push([px, form.top(px, pz) - (d === 7 ? 0.15 : 0), pz])
     }
     const end = column.at(-1)!
     column.push([end[0], -s.depth - 0.3, end[2]])
@@ -85,7 +107,7 @@ export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
   // Rounded along the shore, with a crisp edge above and below every ledge.
   const normals = face.map((column, i) => {
     const l = face[Math.max(0, i - 1)]!, r = face[Math.min(face.length - 1, i + 1)]!
-    return column.slice(1).map((_, j) => facing(l[j]!, r[j]!, r[j + 1]!, l[j + 1]!))
+    return column.slice(1).map((p, j) => j >= rim && j < rim + back.length ? level(form, p[0], p[2]) : facing(l[j]!, r[j]!, r[j + 1]!, l[j + 1]!))
   })
   const same = (p: Point, q: Point) => p[0] === q[0] && p[1] === q[1] && p[2] === q[2]
   let before: number[] = []
@@ -110,9 +132,74 @@ export function lakeCliffMesh(s: Settings, tri: Triangle, preview = false) {
       else tri(foot, p, q, OVERHANG, shade)
     }
   }
+  meadow(s, form, tri, preview)
   core(s, form, tri)
   shelf(s, form, tri, preview)
   blocks(s, form, tri, preview)
+}
+
+/** Which way the ground on top faces. */
+function level(form: CliffForm, x: number, z: number): Point {
+  const d = 0.12, nx = form.top(x - d, z) - form.top(x + d, z), nz = form.top(x, z - d) - form.top(x, z + d), n = Math.hypot(nx, 2 * d, nz)
+  return [nx / n, (2 * d) / n, nz / n]
+}
+
+/** The ground behind the edge, as far back as a raised camera sees. It is one
+ * sheet for the whole shore, so no bend leaves a gap in it. */
+function meadow(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
+  const far = -118, rim: { x: number, z: number }[] = []
+  for (let along = -form.reach; along <= form.reach; along += 1) rim.push(form.spot(along))
+  const land = [...rim, { x: rim.at(-1)!.x, z: far }, { x: rim[0]!.x, z: far }]
+  // Metres from the shoreline, or -1 for a place outside.
+  const inland = (x: number, z: number) => {
+    let inside = false, best = Infinity
+    for (let i = 0, j = land.length - 1; i < land.length; j = i++) {
+      const a = land[j]!, b = land[i]!
+      if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / (b.z - a.z)) * (b.x - a.x)) inside = !inside
+      if (i && i < rim.length) {
+        const ux = b.x - a.x, uz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz)))
+        best = Math.min(best, (x - a.x - t * ux) ** 2 + (z - a.z - t * uz) ** 2)
+      }
+    }
+    return inside ? Math.sqrt(best) : -1
+  }
+  // Close together around the falls and the river.
+  const walk = (from: number, to: number, fine: number, spread: number) => {
+    const list = [from], way = Math.sign(to - from), step = preview ? 2 : 1
+    while ((to - list.at(-1)!) * way > 0) {
+      const at = list.at(-1)!, off = Math.max(0, Math.abs(at - from) - fine)
+      list.push(at + way * Math.min(4, step * (0.8 + spread * off)))
+    }
+    return list
+  }
+  const right = walk(-0.72, 112, 13, 0.07), left = walk(-0.72, -112, 13, 0.07), across = [...left.slice(1).reverse(), ...right]
+  const down = walk(16, far, 40, 0.09).reverse()
+  const spots = down.map((z) => across.map((x) => {
+    const deep = inland(x, z)
+    if (deep < 0.7) return
+    // Near the edge it lies inside the rock.
+    const under = 0.07 * (1 - Math.min(1, Math.max(0, (deep - 4.2) / 1.6))) + 0.35 * Math.max(0, 2.6 - deep)
+    const point: Point = [x, form.top(x, z) - under, z]
+    return { point, normal: level(form, x, z) }
+  }))
+  const cell = (i: number, j: number) => {
+    const a = spots[j]?.[i], b = spots[j]?.[i + 1], c = spots[j + 1]?.[i + 1], d = spots[j + 1]?.[i]
+    return a && b && c && d && [a, b, c, d] as const
+  }
+  const foot = ([x, , z]: Point): Point => [x, -s.depth - 0.3, z], shade = (p: Point) => code(Math.max(-109, Math.min(109, p[0] + 0.72)))
+  for (let j = 0; j < down.length - 1; j++) for (let i = 0; i < across.length - 1; i++) {
+    const found = cell(i, j)
+    if (!found) continue
+    const [a, b, c, d] = found, tones = found.map(({ point }) => shade(point))
+    tri(a.point, d.point, c.point, OVERHANG, [tones[0]!, tones[3]!, tones[2]!], a.normal, d.normal, c.normal)
+    tri(a.point, c.point, b.point, OVERHANG, [tones[0]!, tones[2]!, tones[1]!], a.normal, c.normal, b.normal)
+    // Where it ends it goes down into the rock.
+    for (const [p, q, beyond] of [[a, b, cell(i, j - 1)], [b, c, cell(i + 1, j)], [c, d, cell(i, j + 1)], [d, a, cell(i - 1, j)]] as const) {
+      if (beyond) continue
+      tri(p.point, q.point, foot(q.point), OVERHANG, [shade(p.point), shade(q.point), shade(q.point)])
+      tri(p.point, foot(q.point), foot(p.point), OVERHANG, [shade(p.point), shade(q.point), shade(p.point)])
+    }
+  }
 }
 
 /** Solid ground for the water and everything thrown: the part of the cliff
@@ -272,9 +359,30 @@ type Species = keyof typeof species
 /** Shade in steps of 1/32. The bits below hold the species and one of six tones of green. */
 const tint = (shade: number, kind: Species, tone = 2) => Math.round(Math.max(0.1, shade) * 32) / 32 + (species[kind] + 5 * tone) / 1024
 
+/** A place on top, `d` metres behind the edge. */
+const behind = (form: CliffForm) => (along: number, d: number) => {
+  const { x, z, nx, nz } = form.spot(along), rim = form.out(along, form.top(x, z) - 0.1)
+  return { x: x + nx * (rim - 0.45 * d), z: z + nz * rim - (0.45 * nz + 0.9) * d, nx, nz }
+}
+
+/** Where plants with sites of their own stand. The falls keep their edge free. */
+export function cliffSites(scene: Settings) {
+  const form = cliffForm(landSettings(scene)), at = behind(form)
+  return (along: number, d: number) => {
+    let found = at(along, d)
+    for (let i = 0; i < 12 && form.bankEdge(found.x, found.z) < 0.7; i++) {
+      along += 0.5 * Math.sign(along)
+      found = at(along, d)
+    }
+    const { x, z } = found, slope = (dx: number, dz: number) => (form.top(x + dx, z + dz) - form.top(x - dx, z - dz)) / 0.3
+    return { x, y: form.top(x, z), z, dx: slope(0.15, 0), dz: slope(0, 0.15) }
+  }
+}
+
 /** The forest on top. It ends in single trees at the edge, some of them leaning out. */
-export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
-  if (s.cliffTrees <= 0) return
+export function lakeCliffTrees(scene: Settings, tri: Triangle, preview = false) {
+  if (scene.cliffTrees <= 0) return
+  const s = landSettings(scene)
   const form = cliffForm(s), share = s.cliffTrees / 100, dense = preview ? 0.3 : 1
   let seed = 1, sprays = dense, tone = 2
   const r = () => {
@@ -356,13 +464,10 @@ export function lakeCliffTrees(s: Settings, tri: Triangle, preview = false) {
       }
     }
   }
-  /** A place on the edge, moved `d` metres back from it. */
-  const back = (along: number, d: number) => {
-    const { x, z, nx, nz } = form.spot(along), rim = form.out(along, form.top(x, z) - 0.1)
-    return { x: x + nx * (rim - 0.45 * d), z: z + nz * rim - (0.45 * nz + 0.9) * d, nx, nz }
-  }
-  const inStream = (x: number, z: number, room: number) =>
-    Math.abs(x + 0.72) < (s.riverEnabled && z < -3.6 ? 3 : 1.95 * s.lip) + room && (s.riverEnabled || z > -8)
+  const back = behind(form)
+  const inStream = (x: number, z: number, room: number) => s.riverEnabled
+    ? form.bankEdge(x, z) < (z < -3.6 ? 0.9 : 0) + room && z > -s.riverLength - 4
+    : form.bankEdge(x, z) < room && z > -8
   // Every tree keeps its place. The setting only adds more between them.
   for (let i = 0; i < 760; i++) {
     start(i)

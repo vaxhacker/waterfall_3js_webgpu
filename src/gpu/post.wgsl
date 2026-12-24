@@ -79,7 +79,9 @@ fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32)->f32{
 fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
   let distance=length(delta);
   if(distance>=1.45){return 0.;}
-  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625;
+  // Open water shows where the light stops, so it fades out over the lake.
+  let fade=select(1.,1.-smoothstep(.85,1.45,distance),g.style.w==14.);
+  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625*fade;
 }
 // Density of the air and light along the ray, for one point of the picture.
 fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{

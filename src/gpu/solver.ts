@@ -17,8 +17,8 @@ import { whirlField } from '../sim/whirlpool'
 import waveShader from './waves.wgsl'
 import silver from './silver.wgsl'
 import landingShader from './landing.wgsl'
+import { sideSprings } from '../sim/side-springs'
 import { landingShape } from '../sim/whitewater'
-import { slides } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 const code = landingShader + foamState + silver + waveShader
 
@@ -149,7 +149,7 @@ export class WaveGrid {
       s.foamCurl,
       s.impactSurge,
       ...landingShape(s, shape),
-      s.riverEnabled || s.region === 'Power station' || slides(s) ? 0 : s.sideJets * shareOf(s, 'Water'),
+      sideSprings(s) * shareOf(s, 'Water'),
       shape[0],
       shape[1],
       shape[11],

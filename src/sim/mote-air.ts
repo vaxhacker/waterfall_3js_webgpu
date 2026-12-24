@@ -2,6 +2,7 @@ import { outfallContacts, sluice } from './foundry'
 import { PIT } from './hearth'
 import { moteCounts, sinceDousing } from './motes'
 import type { Settings } from './settings'
+import { besideFalls } from './side-springs'
 import type { Quench } from './steam'
 import { primaryOnly } from './whitewater'
 
@@ -159,7 +160,7 @@ export class MoteAir {
     const life = s.mistLife * (0.68 + 0.62 * d)
     const u = fract(a + t / life)
     const age = u * life
-    const lane = this.lanes && d < 0.34 * s.sideJets ? i % 5 : 0
+    const lane = this.lanes && d < 0.34 * besideFalls(s) ? i % 5 : 0
     const spread = b - 0.5
     const site = this.landing(lane, spread, age)
     let { x, z } = site

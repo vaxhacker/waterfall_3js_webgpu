@@ -8,6 +8,7 @@ import { riverFlow } from './discharge'
 import { fallTime, jetReach, jetSection, LIP } from './nappe'
 import { clearCore, sprayDirection } from './nozzle'
 import type { Settings } from './settings'
+import { sideSprings } from './side-springs'
 
 export type DesignTransit = Pick<CascadeTransit, 'seconds' | 'cycles' | 'profile'> & Partial<Pick<CascadeTransit, 'stretch'>>
 const tau = 2 * Math.PI
@@ -70,8 +71,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
   const ice = s.freeze / 100
   const reach = jetReach(s, discharge) * (1 - 0.48 * Math.sqrt(ice))
   const wind = 0.19 + 0.38 * sheetWind(s)
-  const side =
-    s.riverEnabled || s.region === 'Power station' || slides(s) ? 0 : s.sideJets * (1 - smooth(0.32, 0.87, strength * gather))
+  const side = sideSprings(s) * (1 - smooth(0.32, 0.87, strength * gather))
   const landing = jetSection(s, 1, discharge)
   const lip = jetSection(s, 0, discharge)
   const rock = slides(s) ? slidePath(s) : undefined

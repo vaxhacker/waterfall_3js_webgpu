@@ -1123,6 +1123,12 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     color=stone.base;n=stone.normal;rough=clamp(stone.rough+g.finish.w,.06,1.);
   }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
+  // The cliff and its trees take their colors last, and snow lies on them.
+  if(atLake()&&snow>0.&&g.scene.x==0.){
+    // It slides off the wall and stays on the ledges and on top.
+    if(cliff){snow*=smoothstep(.62,.88,normalize(v.normal).y+.4*(blotch-.5)+.25*(fine-.5));}
+    color=mix(color,vec3f(.79,.89,1.),snow);rough=mix(rough,.9,snow);
+  }
   var film=0.;
   var flooded=vec3f(0.);
   if(!plant){

@@ -756,7 +756,6 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     color+=g.resortLamps.rgb*water*fade*(.061+.31*fade)*(1.-g.ice.x);
   }
   color*=1.-.17*contact;
-  if(atLake()){color=mix(color,lakeAway(-view),smoothstep(70.,140.,length(g.eye.xyz-p)));}
   let raw=landing(p.xz,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
   let lane=impactLane(raw,radius,g.impactAxis,g.fallRibbons,g.fallShape.x,g.fallNotches);
   let delta=vec2f(raw.x,lane.x);
@@ -1105,6 +1104,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       color=mix(color,glass,glaze);
     }
   }
+  // Far out only the open lake is left, without foam or any detail.
+  if(atLake()){color=mix(color,lakeAway(-view),smoothstep(70.,140.,length(g.eye.xyz-p)));}
   // Keep the visible submerged object ID through refraction.
   var paintedPool=waterPaint(color);
   if(g.neon.w>0.){paintedPool=neonPool(paintedPool,p,pixel);}
