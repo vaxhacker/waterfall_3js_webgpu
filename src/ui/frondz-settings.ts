@@ -5,7 +5,7 @@ import type { Field } from './fields'
 /** Each group of sliders with the names they have in this window. */
 export const palmGroups = {
   Grove: { palmSide: 'Side', palmDistance: 'Distance', palmSpread: 'Spread', palmSeed: 'Arrangement' },
-  Mix: { palmShare: 'Share of second', palmUnder: 'Undergrowth' },
+  Mix: { palmShare: 'Second share', palmUnder: 'Undergrowth' },
   Trunk: {
     palmHeight: 'Trunk height', palmGirth: 'Trunk width', palmTaper: 'Trunk taper', palmCurve: 'Trunk curve', palmLean: 'Lean toward pool',
     palmBark: 'Bark ridges', palmRoots: 'Roots',
@@ -53,7 +53,7 @@ export const palmLooks: Readonly<Record<string, LookPatch>> = {
     palmShade: 1, palmWind: 28, elevation: 64,
   }),
   'Hurricane season': look({
-    palms: 14, palmLean: .5, palmDroop: 1.2, palmSplits: 1.7, palmDry: .3, palmSkirt: .35, palmFruit: 2, palmUnder: 60, palmShade: .5,
+    palms: 14, palmPlace: 'Framing the falls', palmLean: .5, palmDroop: 1.2, palmSplits: 1.7, palmDry: .3, palmSkirt: .35, palmFruit: 2, palmUnder: 60, palmShade: .5,
     palmWind: 96, elevation: 22,
   }),
   'Three dry years': look({

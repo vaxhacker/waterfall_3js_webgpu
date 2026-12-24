@@ -31,6 +31,7 @@ test('FRONDZ holds every palm setting once', () => {
   const world = Object.entries(settingLocations).filter(([path]) => path.startsWith('World › Palm trees')).flatMap(([, keys]) => keys.split(' '))
   assert.deepEqual(world.sort(), all)
   assert.deepEqual(Object.keys(otherLocations).filter(key => otherLocations[key].includes('Apps › FRONDZ')).sort(), all)
+  assert.equal(palmGroups.Mix.palmShare, controls.palmShare[0], 'one name for the share, wherever it is')
 })
 
 test('every look sets every palm setting but the arrangement, each within its range', () => {

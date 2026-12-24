@@ -92,8 +92,8 @@ program-bar {
   background: linear-gradient(#123137, #2f5f60 calc(.45 * var(--sky)), #b98a5f calc(.78 * var(--sky)), #f0b56c var(--sky), var(--deep) 0)
     0 0 / 100% calc(var(--sky) + var(--names));
 }
-palm-horizon { flex: 600 1 361px; overflow-y: clip; }
-wind-fronds { flex: 330 1 199px; }
+palm-horizon { flex: 555 1 361px; overflow-y: clip; }
+wind-fronds { flex: 375 1 199px; }
 /* The kinds have no label, so their pin has a corner of the sky. */
 .mark { position: absolute; z-index: 1; top: 6px; left: 8px; border-radius: 50%; background: #0b1a1c99; }
 

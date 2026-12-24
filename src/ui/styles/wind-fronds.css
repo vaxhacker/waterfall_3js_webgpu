@@ -1,8 +1,9 @@
 :host {
   display: block;
   min-width: 0;
-  /* A frond bends far to the right of its foot in a storm. */
-  --room: 0 17% 0 6%;
+  /* A frond bends far to the right of its foot in a storm, and the crown of
+     a palm beside it reaches in from the left. */
+  --room: 0 15% 0 16%;
 }
 .row {
   display: flex;

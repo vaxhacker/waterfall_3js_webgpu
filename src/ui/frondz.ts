@@ -96,7 +96,7 @@ export class FrondzStudio extends InstrumentPanel {
           ${this.level('palms', 'Palms')}
           ${this.pick<PalmPlace>('palmPlace', 'Where they stand', s.palmPlace, places, id => this.tune({ palmPlace: id }))}
           ${this.levels('Grove')}
-          ${this.pick<Second>('palmOther', 'Mixed with', mixed ? s.palmOther : none, others, id => this.mix(id))}
+          ${this.pick<Second>('palmOther', 'Second palm', mixed ? s.palmOther : none, others, id => this.mix(id))}
           ${this.levels('Mix')}
         </section>
         <section aria-label="Trunk"><h3>Trunk</h3>${this.levels('Trunk')}</section>

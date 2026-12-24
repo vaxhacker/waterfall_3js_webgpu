@@ -61,12 +61,12 @@ export async function checkFrondz(page) {
     assert.equal(await panel.getByRole('radio', { checked: true }).count(), 1)
 
     // A second kind starts with a third of the palms. Choosing it as the first makes the two change places.
-    await pick('Mixed with', 'Fan')
+    await pick('Second palm', 'Fan')
     assert.deepEqual(await asked(), [{ palmOther: 'Fan', palmShare: 30 }])
     await kind('Fan').click()
     assert.deepEqual(await asked(), [{ palmKind: 'Fan', palmOther: 'Jungle' }])
     await host.evaluate(el => { el.settings = el.base = { ...el.base, routes: { palmShare: 1, mist: 2 } } })
-    await pick('Mixed with', 'None')
+    await pick('Second palm', 'None')
     assert.deepEqual(await asked(), [{ palmShare: 0, routes: { mist: 2 } }], 'None also takes off what moves the share')
 
     // The fronds set the same wind as the slider. A drag that is taken back leaves it alone.

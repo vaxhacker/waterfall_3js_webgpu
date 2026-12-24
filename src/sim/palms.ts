@@ -15,8 +15,8 @@ export const palmChoices = {
 
 /** Everything here starts neutral, so a scene keeps the palms it has until one is moved. */
 export const palmDials = defineDials({
-  palmShare: [0, 'Second kind', 0, 100, 1, '%',
-    'Set how many of the palms are the second kind.'],
+  palmShare: [0, 'Second share', 0, 100, 1, '%',
+    'Set how many of the palms are the second palm.'],
   palmUnder: [0, 'Undergrowth', 0, 100, 1, '%',
     'Grow big-leaved plants around the feet of the palms.'],
   palmSkirt: [0, 'Old fronds', 0, 1, .01, '×',
