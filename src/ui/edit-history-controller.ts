@@ -77,6 +77,8 @@ export class EditHistoryController implements ReactiveController {
   private moved: 'morph' | 'tour' | undefined
   /** The last edit made in the tour that plays. */
   private tourEdit: number | undefined
+  /** What the steps add up to, while a drag leaves out what the tour moves. */
+  private told: Settings | undefined
   /** The step a morph is on its way to, with its settings. */
   private toward: { id: number; settings: Settings } | undefined
   /** Such a morph was stopped, so the screen shows no step at all. */
@@ -204,18 +206,22 @@ export class EditHistoryController implements ReactiveController {
   }
 
   /** A setting was changed and the tour plays on. What the tour did until then
-   * is a step before it. What it moves during one drag is no part of the edit. */
+   * is a step before it. What it moves during one drag is no part of the edit,
+   * and makes a step when the tour ends or something else is changed. */
   duringTour(before: Settings, after: Settings) {
     const { history, place } = this
     if (!history || !place) return
-    const { index, owner, heldVolume } = this.shell.edited
-    if (this.stays(place) && this.continues()) place.line.seen = before
+    const { line } = place, { index, owner, heldVolume } = this.shell.edited
+    const drag = this.stays(place) && this.continues()
+    if (drag && line.seen !== this.told) this.told = { ...line.seen }
+    if (drag) line.seen = before
     else {
       this.moved = 'tour'
       this.compare(history, place, { index, settings: before }, owner)
     }
     this.moved = undefined
     this.compare(history, place, { index, settings: after }, owner)
+    if (drag && this.told) line.seen = Object.assign(this.told, difference(before, after).after)
     this.moved = 'tour'
     this.tourEdit = history.line.at
     this.volume = heldVolume

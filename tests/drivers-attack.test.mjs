@@ -206,9 +206,9 @@ test('the next scene of a blend has the value that a slider was let go at', () =
   }
 })
 
-// Found in 428ef782. What the tour moved between two moves of one drag is in neither step, so Redo and a reload
-// bring back another picture than the one that was left.
-test('the last step is the scene on screen after a drag, a pause and Stop in a blend', { todo: 'the step misses what the blend moved during the drag' }, () => {
+// What the tour moved between two moves of one drag was in neither step, so Redo and a reload brought back
+// another picture than the one that was left.
+test('the last step is the scene on screen after a drag, a pause and Stop in a blend', () => {
   const app = launch(m, { tour: trial(m, { hold: 1 }) })
   app.run(1.5)
   const hand = app.grab('bloom').move(0.5)
