@@ -520,27 +520,60 @@ const turns = [
   ['everything in one step', {}, { ...slide, ...flood, ...stained, ...mist }, { ...level, ...ebb, ...clean, ...clear }, { ...slide, ...flood, ...stained, ...mist }],
 ]
 
-test('nothing about a slide is compiled inside a frame, whatever changes over it', async () => {
-  for (const land of [{}, cliff]) for (const [name, opening, ...steps] of turns) {
-    const scene = await running({ ...land, ...opening }), { renderer, output, rig, sim, device, late } = scene
-    let s = scene.s
-    const frame = () => {
-      device.log.draws.length = 0
-      scene.during(() => renderer.render(output, rig, sim, s, 0))
-      return device.log.draws.some((entry) => entry.includes('slideStoneVS'))
-    }
-    assert.equal(frame(), !!opening.slideRun, name)
-    for (const patch of steps) {
+/** Takes a scene through these steps, each by hand, and settles after every one. */
+async function through(opening, steps, name, look = () => {}) {
+  const scene = await running(opening), { renderer, output, rig, sim, device, late } = scene
+  let s = scene.s
+  const frame = () => {
+    device.log.draws.length = 0
+    scene.during(() => renderer.render(output, rig, sim, s, 0))
+    return device.log.draws
+  }
+  look(frame(), s, name)
+  for (const step of steps) {
+    // Two edits in one step: the second comes while the first still compiles.
+    for (const patch of [step].flat()) {
       s = m.validateSettings({ ...s, ...patch })
-      frame()
-      while (renderer.growing) {
-        await renderer.looks.pending
-        frame()
+      // The Boulder window prepares a rock before anyone can place it.
+      if (patch.rocks) {
+        renderer.prepareRocks(s)
+        await renderer.p.settled()
       }
-      assert.equal(frame(), s.slideRun > 0, `${name}: ${JSON.stringify(patch)}`)
-      assert.deepEqual(late, [], `${land.region ?? 'banks'}, ${name}: ${JSON.stringify(patch)}`)
+      frame()
     }
-    scene.end()
+    while (renderer.growing) {
+      await renderer.looks.pending
+      frame()
+    }
+    const what = `${name}: ${JSON.stringify(step)}`
+    look(frame(), s, what)
+    assert.deepEqual(late, [], what)
+  }
+  scene.end()
+}
+
+test('nothing about a slide is compiled inside a frame, whatever changes over it', async () => {
+  for (const land of [{}, cliff]) for (const [name, opening, ...steps] of turns)
+    await through({ ...land, ...opening }, steps, `${land.region ?? 'banks'}, ${name}`, (draws, s, what) =>
+      assert.equal(draws.some((entry) => entry.includes('slideStoneVS')), s.slideRun > 0, what))
+})
+
+test('no water is compiled inside a frame, whatever the scene opens with', async () => {
+  const dry = { flow: 0 }, wet = { flow: 8 }, real = { realLight: 1 }
+  const rocks = { rocks: m.writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }]), rockSpray: 1 }
+  const looks = { plain: {}, real, mist, stain: stained, rocks, all: { ...real, ...mist, ...stained, ...rocks } }
+  const falls = (draws, s, what) => assert.equal(draws.some((entry) => entry.includes('fallsVS')), s.flow > 0 || s.freeze > 0 || s.riverEnabled, what)
+  for (const [look, patch] of Object.entries(looks)) {
+    const go = (name, opening, ...steps) => through({ riverEnabled: false, ...patch, ...opening }, steps, `${look}, ${name}`, falls)
+    await go('Flow from 0', dry, wet, dry, wet)
+    await go('Flow and Spray from 0', { ...dry, spray: 0 }, { spray: 40 }, wet, { spray: 0 }, { spray: 40 })
+    await go('Flood', dry, flood, wet, ebb, flood)
+    await go('a river', dry, { riverEnabled: true }, wet, { riverEnabled: false })
+    await go('ice', { ...dry, freeze: 100 }, { freeze: 0 }, wet, { freeze: 60 })
+    // One run through all liquids with the least a scene can have, and one with the most.
+    if (look === 'plain' || look === 'all') for (const liquid of Object.keys(m.liquids)) if (liquid !== 'Water') await go(liquid, { ...dry, liquid }, wet, { liquid: 'Water' }, { liquid })
+    for (const [other, edit] of Object.entries(looks)) if (other !== look) await go(`then ${other}`, dry, edit, wet)
+    await go('new land under it all', { ...dry, ...clean, ...clear }, [{ ...wet, ...real, ...mist, ...stained, ...flood }, { rockHeight: 1.4 }])
   }
 })
 

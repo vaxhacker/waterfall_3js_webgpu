@@ -753,7 +753,8 @@ export class Renderer {
       for (const key of ['slideSheet', 'slideOver', 'slideSpray'] as const) p.warm(key, shaped)
       if (photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
-    const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
+    // Placed rocks are drawn with their water even before any comes down.
+    const rock = this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : falling ? 'struck' : 'clear'
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
     // Once a scene runs, its falls can turn plain again, and the sheet in use stays until then.
@@ -768,10 +769,10 @@ export class Renderer {
       if (rock === 'parted') {
         p.warm('rockWater', shaped)
         p.warm('rockSheet', shaped)
-        if (s.spray) p.warm('rockSplash', shaped)
-        if (s.spray && misty) p.warm('mistRockSplash', shaped)
+        p.warm('rockSplash', shaped)
+        if (misty) p.warm('mistRockSplash', shaped)
       }
-      if (s.spray) p.warm(`${rock}Spray`, shaped)
+      p.warm(`${rock}Spray`, shaped)
     }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) for (const sheet of sheets) {
@@ -1245,7 +1246,9 @@ export class Renderer {
 
   // Picking, automatic throws and acoustic reflections all need the same
   // height field before the first physics step of a new scene.
-  syncTerrain(s: Settings, sim: Simulation, prepared?: LandscapeData) {
+  // An edit changes the land of the scene on screen, so whatever still
+  // compiles goes on waiting. Any other new land opens another scene.
+  syncTerrain(s: Settings, sim: Simulation, prepared?: LandscapeData, edited = false) {
     const area = fieldKey(s)
     if (area !== (s.foliage ? this.area : this.bareArea) && (prepared || !(this.keepsLand && this.carries(s)))) {
       this.uploadQueue = undefined
@@ -1284,7 +1287,8 @@ export class Renderer {
         this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
         // A slide that comes or goes is no other scene. The pool keeps its
         // waves, and the frame goes on without what still compiles.
-        if (!sameScene) this.clear()
+        if (edited && !sameScene) this.reset = true
+        else if (!sameScene) this.clear()
       }
     }
     this.raiseSlide(s)
@@ -1344,7 +1348,7 @@ export class Renderer {
     const { device, p } = this
     const w = layer?.source ? layer.width : output.width,
       h = layer?.source ? layer.height : output.height
-    this.syncTerrain(s, sim)
+    this.syncTerrain(s, sim, undefined, true)
     // Upload one shared contact field before drawing the opaque floor,
     // film, spray and objects. A paused edit has no integration step.
     const floor = sim.syncFloor(s)
