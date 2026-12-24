@@ -5,16 +5,6 @@ import { bankBounds } from './bank-visibility'
 import { populate } from './field'
 import { landscape, groundPlants } from './landscape'
 import { plantSpots } from './plant-spots'
-import { hasLakeCliff } from '../sim/lake-cliff'
-import type { LandPart } from './shader-source'
-
-const objects: ReadonlySet<Settings['region']> = new Set(['Power station', 'Pyramids', 'Bamboo grove'])
-/** The parts of the shaders that this land is drawn with and most land is not.
- * Whatever decides here belongs to fieldKey, so a mesh has one answer. */
-export const landParts = (s: Settings): readonly LandPart[] => [
-  ...(hasLakeCliff(s) ? ['lake'] as const : []),
-  ...(s.altar || objects.has(s.region) ? ['objects'] as const : []),
-]
 
 export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
   const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch, compact)

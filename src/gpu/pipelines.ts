@@ -43,7 +43,8 @@ import { CoveragePipelines } from './coverage'
 import hue from './hue.wgsl'
 import zonesShader from './zones.wgsl'
 import type { SceneProp } from './props'
-import { ShaderSource, withPart, type LandPart, type Part as ShaderPart } from './shader-source'
+import { ShaderSource, withPart, type Part as ShaderPart } from './shader-source'
+import type { LandPart } from '../sim/land-parts'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
@@ -173,6 +174,7 @@ export type LandPass = BankPass | 'pool' | 'stained pool'
 /** What the stone is usually compiled without, and what a pass with that part is called. */
 const landNames: Record<LandPart, string> = { lake: 'at a lake', objects: 'with objects' }
 const everyPart: readonly LandPart[] = ['lake', 'objects']
+const landForms: readonly (readonly LandPart[])[] = [['lake'], ['objects'], everyPart]
 const rockFiles = {
   clear: [],
   struck: [rockSprayShader],
@@ -1124,7 +1126,18 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       if (lake) return optional(`lake ${stain ? 'stained pool' : 'pool'}`, landSpec(stain ? 'stained pool' : 'pool', ['lake']))
       return stain ? stained('pool') : built.pool
     },
-    warmLand: (pass: LandPass, own: readonly LandPart[], shaped?: boolean) => warm([...own, pass].join(' '), landSpec(pass, own), shaped),
+    warmLand(pass: LandPass, own: readonly LandPart[], shaped?: boolean) {
+      if (own.length || (pass !== 'rocks' && pass !== 'pool')) warm([...own, pass].join(' '), landSpec(pass, own), shaped)
+      else if (shaped !== undefined) variants.warm(built[pass], shaped)
+    },
+    /** A land with parts was drawn with its own form of this pass, and the plain one is missing. */
+    displaced(pass: LandPass, shaped?: boolean) {
+      const plain = pass === 'rocks' || pass === 'pool' ? built[pass] : cache.get(pass)
+      return landForms.some((own) => {
+        const form = cache.get([...own, pass].join(' '))
+        return !!form && (!plain || (shaped !== undefined && variants.has(form, shaped) && !variants.has(plain, shaped)))
+      })
+    },
     /** Compile what a land is drawn with that others are not, and give nothing
      * once it is there. What failed is built when it is drawn. */
     land(key: string, hints: () => void) {

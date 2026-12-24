@@ -26,6 +26,7 @@ const { outputFiles } = await build({
       'gpu/mobile-start',
       'gpu/first-device',
       'gpu/preparation',
+      'sim/land-parts',
       'gpu/materials',
       'gpu/reliefs',
       'sim/reliefs',

@@ -468,6 +468,8 @@ const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
 const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
+/** How much slower than drawn the water falls: under 1 on some rock slopes, over 100 down a tall one. */
+const slowest = 1000, fastest = .01
 /** A scene left running for weeks still has to open again. */
 function savedTransit(sim: Simulation, settings: Settings) {
   const transit = sim.transit.snapshot(settings)
@@ -475,7 +477,7 @@ function savedTransit(sim: Simulation, settings: Settings) {
   const { seconds, cycles, pace } = transit
   return {
     ...transit, seconds: within(seconds, 2e6), cycles: within(cycles, 1e8),
-    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2)] } : {}),
+    ...(pace ? { pace: [within(pace[0]!, 2e6), within(pace[1]!, 1e8), ...pace.slice(2).map(slow => Math.min(slowest, Math.max(fastest, slow)))] } : {}),
   }
 }
 /** Each wake holds the time it began, and keeps its age when the clock is capped. */
@@ -668,7 +670,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
         ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
-        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], 1, 9), number(pace[3], 1, 9)] } : {}),
+        ...(pace ? { pace: [number(pace[0], -2e6, 2e6), number(pace[1], -1e8, 1e8), number(pace[2], fastest, slowest), number(pace[3], fastest, slowest)] } : {}),
         ...(coils ? { coils: [number(coils[0], -1, 1), number(coils[1], 0, 9)] } : {}),
       }
     : null
