@@ -8,6 +8,8 @@ import styles from './styles/height-scale.css'
 const [, low, high] = controls.realHeight
 /** Every doubling takes the same room. */
 const scale = valueScale(low, high, 1, 'log')
+/** How far up the scale a height stands, from 0 to 1. */
+export const heightAt = (height: number) => scale.to(height)
 const marks = [500, 200, 100, 50, 20, 10], fewer = [500, 100, 20]
 
 /** The height the water suggests, as a scale to stand beside the falls. */

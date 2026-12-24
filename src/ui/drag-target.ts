@@ -67,7 +67,7 @@ export class DragTarget extends LitElement {
     this.renderRoot.querySelector<HTMLElement>('div')?.focus(options)
   }
   protected override render() {
-    return html`<div part="target" role=${this.quiet ? nothing : 'slider'} tabindex=${this.quiet ? nothing : 0} aria-hidden=${this.quiet || nothing}
+    return html`<div part="target" ?data-entry=${!this.quiet} role=${this.quiet ? nothing : 'slider'} tabindex=${this.quiet ? nothing : 0} aria-hidden=${this.quiet || nothing}
       aria-label=${this.label} aria-valuenow=${this.value} aria-valuemin=${this.min} aria-valuemax=${this.max}
       aria-valuetext=${this.text} aria-description=${this.hint || nothing} aria-expanded=${this.expanded} data-tip=${this.hint || nothing}
       @click=${(e: MouseEvent) => { if (!e.detail) this.press() }} @keydown=${this.key} @wheel=${this.wheel}

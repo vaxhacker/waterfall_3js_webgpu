@@ -1,6 +1,6 @@
 :host { position: relative; display: block; background: var(--stack-face); }
-h3 { margin: 0; padding-top: 11px; font: 700 13px/18px var(--desk-font); text-align: center; }
-drawn-slider { position: absolute; inset: 54px 0 24px; --reach: 18px 0; }
+h3 { margin: 0; padding-top: 13px; font: 700 13px/18px var(--desk-font); text-align: center; }
+drawn-slider { position: absolute; inset: var(--scale, 54px 0 24px); --reach: -18px 0; }
 drawn-slider::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: var(--stack-ink); }
 b {
   position: absolute;
@@ -19,7 +19,8 @@ p {
   position: absolute;
   left: -10px;
   right: 0;
-  top: calc((1 - var(--value)) * 100%);
+  /* Whole pixels, so that a name beside it makes one bar with it. */
+  top: round((1 - var(--value)) * 100%, 1px);
   height: 32px;
   margin: -16px 0 0;
   padding-left: 10px;

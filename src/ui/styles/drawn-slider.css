@@ -3,6 +3,6 @@ drag-target { position: absolute; inset: 0; }
 drag-target::part(target) { position: relative; cursor: ew-resize; touch-action: pan-y; }
 :host([upright]) drag-target::part(target) { cursor: ns-resize; touch-action: none; }
 /* A thin drawing is still easy to hit. */
-drag-target::part(target)::before { content: ""; position: absolute; inset: calc(-1 * var(--reach, 0px)); }
+drag-target::part(target)::before { content: ""; position: absolute; inset: var(--reach, 0); }
 /* The number lets a drag through, except while it is typed. */
 ::slotted([slot='value']) { pointer-events: none; }

@@ -17,7 +17,7 @@ import styles from './styles/drawn-slider.css'
  * moves the setting like anywhere else.
  * @fires tune with the new value
  * @attr keyed while the keyboard is on it
- * @cssprop --reach how far outside its box it still takes a finger */
+ * @cssprop --reach the inset of the part that takes a finger, below zero to go outside its box */
 export class DrawnSlider extends LitElement {
   static override styles = styles
   static override properties = {
