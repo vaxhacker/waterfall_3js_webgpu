@@ -4,7 +4,7 @@ const skogafoss: Fall = {
   id: 'skogafoss',
   title: 'Skógafoss',
   subject: 'falls',
-  summary: 'A straight curtain over an old sea cliff, with a legend of gold behind it.',
+  summary: 'A straight curtain of water, 60 m high, over a cliff that used to be the coast.',
   place: 'Skógar, South Iceland',
   region: 'europe',
   at: [63.532, -19.511],
@@ -39,25 +39,10 @@ const skogafoss: Fall = {
       ],
     },
     {
-      title: 'Fulmars and a small forest',
+      title: 'Forest and gold',
       text: [
-        'Fulmars nest on the cliffs on both sides. They are protected now, and on the European red list. In Mýrdalur, the next district east, people lived on them: in 1900 they took 28,000 chicks. The down kept the smell of the bird’s stomach oil. One cure was to leave it for years in a cave.',
-        'Oystercatchers nest along the river below, golden plovers on the heath above. Salmon and trout run up from the sea. The forest in the name is harder to find. The only wood in the district stands at Skógar, and it is neither large nor tall. Pupils of the old school planted part of it.',
-      ],
-    },
-    {
-      title: 'The chest behind the fall',
-      text: [
-        'Þrasi Þórólfsson settled at Skógar. The medieval Book of Settlements makes him a sorcerer, and his neighbor Loðmundur another. When the glacier river between them flooded, each of the two sent it over onto the other’s land, until they agreed on a course. The museum at Skógar takes the story for the memory of an eruption under Mýrdalsjökull, soon after the first people came.',
-        'Jón Árnason’s folk tales of the 1860s add the gold. Þrasi hid a chest of it under the fall. Around 1600 three men went after it and turned back, because their farmhouse seemed to be on fire. It was not. They tried again and got a hook through the ring on the side of the chest. Only the ring came away.',
-        'A ring said to be that one hung on the church door at Skógar until the church was given up in 1890, and then at Eyvindarhólar until 1961. It is now in the museum, and in the museum’s logo.',
-      ],
-    },
-    {
-      title: 'Half a million pairs of feet',
-      text: [
-        'About 147,000 foreign visitors came in 2008 and 555,000 in 2015. The grass in front of the fall turned to mud and had to be fenced off to recover. In 2018 the heath above it went onto the agency’s red list of damaged land. A new path has taken it off again. The car park and the campsite are to move farther away.',
-        'The fall and a strip of river some 7 km long have been a protected natural monument since 1987. The river has moved since then and left the area that was drawn for it. The plan is to move the line.',
+        'The name means the forest waterfall, though there is little forest left to see. A folk tale has a chest of gold behind the water, hidden by Þrasi, the first settler. The fall and a strip of river some 7 km long have been a protected natural monument since 1987.',
+        'Some 555,000 foreign visitors came in 2015, and the grass in front of the fall turned to mud and had to be fenced off to recover.',
       ],
     },
     {
@@ -94,7 +79,6 @@ const skogafoss: Fall = {
     { title: 'The 2010 eruption of Eyjafjallajökull (Fimmvörðuháls sign)', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/eyjafjallajoekull-viewpoint-history-walk/myndaskilti-2/' },
     { title: 'Þrasi\'s Ring', publisher: 'Skógar Museum (Skógasafn)', url: 'https://www.skogasafn.is/skogar-museum/artifacts/%C3%BErasis-ring' },
     { title: 'Möguleg krapastífla í Skógá – hætta á flóði (14 February 2020)', publisher: 'Government of Iceland (Ísland.is)', url: 'https://island.is/frett/moguleg-krapastifla-i-skoga-haetta-a-flodi' },
-    { title: 'Arctic Fulmar', publisher: 'Matarauður Íslands (Icelandic food heritage project)', url: 'https://mataraudur.is/en/material/arctic-fulmar/' },
     { title: 'Waterfalls of the South Coast', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/travel-info/newsblog/explore-the-waterfalls-of-the-south-coast-of-iceland' },
     { title: 'Your Guide to Iceland\'s Waterfalls', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
     { title: 'Skógafoss, Iceland', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Skogafoss-14730' },
@@ -141,9 +125,7 @@ const dettifoss: Fall = {
     {
       title: 'Left alone',
       text: [
-        'The poet Einar Benediktsson wanted the fall harnessed and said so in verse. Þorsteinn Erlingsson was so much against it that he answered with a poem of his own, “Við fossinn”, By the Waterfall. The geology was on his side. The lava here leaks too much to hold a reservoir, and the plans for the canyon were given up.',
-        'Plans for the highland above it lived longer. On 10 August 2019 the minister signed an order at Ásbyrgi that closed the river to power schemes, the first of its kind in the country.',
-        'It is bare ground. Snow buntings and wheatears live among the stones, and sometimes a falcon comes by. The road on the east side is shut until late May.',
+        'The lava here leaks too much to hold a reservoir, and plans to harness the canyon were given up. On 10 August 2019 the minister signed an order that closed the river to power schemes, the first of its kind in the country. The road on the east side is shut until late May.',
       ],
     },
     {
@@ -222,13 +204,13 @@ const seljalandsfoss: Fall = {
     {
       title: 'The hidden neighbor',
       text: [
-        'A few minutes’ walk away is Gljúfrabúi, the one who lives in the gorge. It falls 40 m into a cleft behind a rock called Franskanef, and to see more than the top of it you take off your shoes and wade in between the walls. Its river is another kind, smaller and fed by springs in a marsh on the heath. The geopark records that people held the rock and the cliffs around it to be homes of the huldufólk, the hidden people. A little cave there is called Ömpuhellir, after a woman who lived in it as a hermit. The farm on the land, Hamragarðar, is empty now.',
+        'A few minutes’ walk away is Gljúfrabúi, the one who lives in the gorge. It falls 40 m into a cleft behind a rock, and to see more than the top of it you take off your shoes and wade in between the walls. Its river is another kind, smaller and fed by springs in a marsh on the heath.',
       ],
     },
     {
       title: 'Falling rock',
       text: [
-        'A cliff that is hollow at the bottom sheds stone at the top. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. In spring 2023 it happened again, and the council approved repairs. In winter the spray freezes on the roof of the hollow, and in a thaw the ice comes down in slabs, so the round is often closed. Since July 2017 the parking costs money, which is meant for paths and toilets.',
+        'A cliff that is hollow at the bottom sheds stone at the top. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. In spring 2023 it happened again. In winter the spray freezes on the roof of the hollow, and in a thaw the ice comes down in slabs, so the round is often closed.',
       ],
     },
     {
@@ -265,7 +247,7 @@ const gullfoss: Fall = {
   id: 'gullfoss',
   title: 'Gullfoss',
   subject: 'falls',
-  summary: 'Two great steps on the Hvítá. A plan to harness them was fought for years, and lapsed.',
+  summary: 'Two great steps on the Hvítá, set at an angle, into a canyon that may be older than the river in it.',
   place: 'Árnessýsla, South Iceland',
   region: 'europe',
   at: [64.326, -20.121],
@@ -293,18 +275,16 @@ const gullfoss: Fall = {
       ],
     },
     {
-      title: 'Sigríður of Brattholt',
+      title: 'Not harnessed',
       text: [
-        'Early in 1907 an Englishman offered 50,000 krónur for the falls. That was fifty times what the farm at Brattholt was insured for. “I will not sell my friend,” said the farmer, Tómas Tómasson. But later he leased them, and men who stood for foreign companies got hold of the lease.',
-        'His daughter Sigríður Tómasdóttir was 36. She had never been to school, read a great deal, drew flowers, and had built the first path to the falls with her sisters. She set out to have the lease declared void. For years she went to Reykjavík and back on her own case, over mountain roads and through rivers, in every season. She lost. Her lawyer, Sveinn Björnsson, later the first president of Iceland, wrote that she then threatened to throw herself into the falls on the day the digging began, and to see if they thought that would bring them luck.',
-        'No digging began. The investors lost interest, in 1928 the rent stopped coming, and the lease was void after all. The state bought the falls in 1945. In 1979 they became a nature reserve, partly on land that Einar Guðmundsson, who had grown up at Brattholt as a foster child, gave for nothing. Her memorial stands beside them.',
+        'From 1907 on foreign investors wanted the falls for power, and got hold of a lease. Sigríður Tómasdóttir, daughter of the farmer who owned them, fought the lease for years. She lost, but the investors lost interest and in 1928 the lease was void. The state bought the falls in 1945, and in 1979 they became a nature reserve.',
       ],
     },
     {
       title: 'The gold in the name',
       text: [
         'The name may come from the way the water can gleam like gold, or from the [bow](spray-bow) that often stands over it. Nobody is sure. The summer river is milky with rock flour, 130 m³/s of it against 109 in the mean of the year. The largest floods on record had about 2,000.',
-        'The spray is good to plants. Berry heath, moss and scrub grow where it falls. It is less good to people. In frost it glazes the lower path, and then the path is shut.',
+        'In frost the spray glazes the lower path, and then the path is shut.',
       ],
     },
     {
@@ -370,7 +350,7 @@ const plitvice: Fall = {
     {
       title: 'Dams that grow',
       text: [
-        'The water has been through limestone and is loaded with it. Where it splashes over an edge it loses carbon dioxide, and some of the stone has to come out. Moss, algae and bacteria do the rest. Freshwater moss lives on the bicarbonate in the water, and when it takes the carbon for itself, crystals of calcite are left on its stem. The moss turns to stone at the bottom while it goes on growing at the top. A survey in 2016 to 2019 counted 44 kinds of moss on the dams and cascades. Palustriella commutata is the commonest. This is [travertine](travertine), or tufa.',
+        'The water has been through limestone and is loaded with it. Where it splashes over an edge it loses carbon dioxide, and some of the stone has to come out. Moss, algae and bacteria do the rest. Freshwater moss lives on the bicarbonate in the water, and when it takes the carbon for itself, crystals of calcite are left on its stem. The moss turns to stone at the bottom while it goes on growing at the top. This is [travertine](travertine), or tufa.',
         'The park gives the dams about 13.5 mm a year. Mud settles in the lakes 17 times more slowly, so the lakes get deeper. The dams growing today began 6,000 to 7,000 years ago. Older ones stand dry above the water, up to 300,000 years old, from earlier warm times between the ice ages.',
       ],
     },
@@ -382,11 +362,9 @@ const plitvice: Fall = {
       ],
     },
     {
-      title: 'A queen, a sawmill, a war',
+      title: 'A park',
       text: [
-        'In a legend that the park retells, the land had dried up, the people prayed for days, and the Black Queen sent rain until the lakes were full. Prošćansko, the first of them, is said to have its name from prositi, to beg.',
-        'In 1890 a merchant from Senj built a sawmill at the upper lakes and moved the water around to suit it. Six years later a professor bought the place, pulled the sheds down and opened an inn. By then there was a society in Zagreb, founded in 1893, to look after the lakes. Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979.',
-        'On Easter Sunday, 31 March 1991, Croatian police and police of the Serb Krajina fought here. A Croatian and a Serb policeman were killed, and the war had its first dead. From 1992 to 1997 the park was on the list of World Heritage in Danger, for its broken buildings and drains. The dams had gone on growing all the time.',
+        'Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979. From 1992 to 1997, during and after the war, it was on the list of World Heritage in Danger, for its broken buildings and drains. The dams had gone on growing all the time.',
       ],
     },
     {
@@ -425,7 +403,6 @@ const plitvice: Fall = {
     { title: 'Plitvice Lakes National Park (World Heritage datasheet)', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/plitvice-lakes-national-park/' },
     { title: 'The wonderful world of freshwater mosses', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/the-wonderful-world-of-freshwater-mosses/' },
     { title: 'Povijest', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/prirodna-i-kulturna-bastina/kulturno-povijesna-bastina/povijest/' },
-    { title: 'Prosecutor v. Milan Martić, judgment of 12 June 2007', publisher: 'International Criminal Tribunal for the former Yugoslavia', url: 'https://www.icty.org/x/cases/martic/tjug/en/070612.pdf' },
   ],
 }
 
@@ -457,27 +434,20 @@ const rhine: Fall = {
       title: 'Snow sets the pace',
       text: [
         'The mean flow is 366 m³/s. February averages about 250 and June about 560, when the high snow melts. From 1959 to 2020 the gauge saw a peak of 1,173 in May 1999 and a daily low of 115 in February 1963. Older books give 95 for the year 1921. The whole pattern is drawn in [A year of water](diagram:year).',
-        'Some years the snow does not come. In April 2025 there was about half the usual water, and the mossy rocks under the fall stood in the sun. Botanists wait for that. In November 2011 one of them walked out at low water and found Fissidens grandifrons, a moss of warm countries that had been looked for here in vain five years before.',
+        'Some years the snow does not come. In April 2025 there was about half the usual water, and the mossy rocks under the fall stood in the sun.',
       ],
     },
     {
       title: 'Rocks in a coat',
       text: [
-        'Two teeth of limestone stand in the middle, the last of the old wall. The big one has stairs, and boats go there. They are not as natural as they look. The small one was given a wall for protection at the end of the 19th century. In 1979 people began to fear that the big one was shaking in high water, and in the winter of 1984 a footbridge 130 m long was built out to it, the rock was laid dry, and it got a skin of sprayed concrete. In 2024 a geologist set a seismometer the size of a small pot on top of it to measure how it hums. There is no cause for worry, say the two cantons that own it. If the note ever changes, they will know that something inside has given way.',
+        'Two teeth of limestone stand in the middle, the last of the old wall. The big one has stairs, and boats go there. They are not as natural as they look. The small one was given a wall for protection at the end of the 19th century. In 1979 people began to fear that the big one was shaking in high water, and in the winter of 1984 it got a skin of sprayed concrete. In 2024 a geologist set a seismometer on top of it to measure how it hums. If the note ever changes, something inside has given way.',
       ],
     },
     {
-      title: 'Work and argument',
+      title: 'Water for power',
       text: [
-        'The falls stopped every boat between Lake Constance and Basel. Goods went around by road, and the little castle of Wörth below the falls was the place where they changed from one to the other. Salmon came as far as the basin and were caught there, until power stations lower down shut them out. Young eels still get past, crawling up the wet rock at the side. Mills used the water from the 12th century, iron forges from 1404.',
-        'In 1887 the ironworks asked for up to 75 m³/s to make aluminum. The geologist Albert Heim gave a lecture against it, sums included. In 1888 Europe’s first factory to make aluminum with electricity started all the same, on [power](hydropower) from the falls. A committee to protect them was formed in 1951, when the present power station was finished. In May 2014 voters in Schaffhausen turned down a law that would have let more plants onto the Rhine, 59 percent against. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
-      ],
-    },
-    {
-      title: 'People who looked',
-      text: [
-        'The oldest report is from May 1416. Poggio Bracciolini, a papal secretary on the way to the baths at Baden, had to get off his boat and walk around. He heard a sound that “seemed to express the indignation of the river at being thus impeded”, and it carried half a mile. The oldest picture is a woodcut of 1544.',
-        'Goethe set out at half past six in the morning on 18 September 1797, in fog, and took notes like a physicist: which parts look green, which purple, how a rainbow stands still in foam that tries to tear it apart. He went back at ten, and in the afternoon. J. M. W. Turner drew the falls in 1802. In April 1857, when the railway over them was opened, they were lit up with fireworks. These days the fireworks are on 31 July.',
+        'The falls stopped every boat between Lake Constance and Basel. Salmon came as far as the basin, until power stations lower down shut them out.',
+        'In 1887 the ironworks beside the falls asked for up to 75 m³/s to make aluminum, a good part of the river in winter. In 1888 Europe’s first factory to make aluminum with electricity started, on power from the falls. The present [power station](hydropower) was finished in 1951. In 2014 the voters of Schaffhausen turned down a law that would have let more plants onto the Rhine. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
       ],
     },
     {
@@ -499,7 +469,7 @@ const rhine: Fall = {
       title: 'What was asked for in 1887',
       formula: 'power',
       text: [
-        '75 m³/s over 23 m is 17 MW. In a normal June that would have been one part in seven of the river. On the lowest day of 1963, with 115 m³/s, it would have been two thirds. Heim came to much the same with the figures of his time: a quarter or a fifth at ordinary levels, half or more in a bad winter. He thought that the falls need 400 to look their best.',
+        '75 m³/s over 23 m is 17 MW. In a normal June that would have been one part in seven of the river. On the lowest day of 1963, with 115 m³/s, it would have been two thirds. The geologist Albert Heim came to much the same with the figures of his time: a quarter or a fifth at ordinary levels, half or more in a bad winter. He thought that the falls need 400 to look their best.',
       ],
     },
   ],
@@ -516,12 +486,8 @@ const rhine: Fall = {
     { title: 'Schweizerische Metallurgische Gesellschaft', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/043004/2011-10-27/' },
     { title: 'Schaffhausen: Der Rheinfall soll weiter sprudeln', publisher: 'SRF (Swiss public broadcaster)', url: 'https://www.srf.ch/news/schweiz/abstimmungen-sh-schaffhausen-der-rheinfall-soll-weiter-sprudeln' },
     { title: 'Die Rückkehr des Lachses in der Schweiz – Potential und Perspektiven (expert report, 2016)', publisher: 'Fischwerk for the Bundesamt für Umwelt', url: 'https://www.bafu.admin.ch/dam/en/sd-web/pcdBvk2GtgKN/rueckkehr-lachs.pdf' },
-    { title: 'Tagebücher 1797, September (3. Reise in die Schweiz)', publisher: 'J. W. von Goethe\'s diary, Zeno.org edition', url: 'http://www.zeno.org/Literatur/M/Goethe,+Johann+Wolfgang/Tageb%C3%BCcher/1797/September+(3.+Reise+in+die+Schweiz)' },
-    { title: 'J.M.W. Turner, \'Schaffhausen: Looking across the Rhinefall to Laufen Castle\' 1802', publisher: 'Tate', url: 'https://www.tate.org.uk/art/research-publications/jmw-turner/joseph-mallord-william-turner-schaffhausen-looking-across-the-rhinefall-to-laufen-castle-r1148451' },
     { title: 'So wird die Standfestigkeit des Rheinfallfelsens gemessen', publisher: 'SRF (Swiss public broadcaster), 28 July 2024', url: 'https://www.srf.ch/news/schweiz/beobachtung-mit-neuer-methode-so-wird-die-standfestigkeit-des-rheinfallfelsens-gemessen' },
     { title: 'Swiss geotope no. 039: Rheinfall', publisher: 'swisstopo and the Swiss Academy of Sciences', url: 'https://data.geo.admin.ch/ch.swisstopo.geologie-geotope/PDF/geotope-CH_039.pdf' },
-    { title: 'Life of Poggio Bracciolini, chapter 2 (William Shepherd, with the letter of 1416)', publisher: 'Elfinspell', url: 'https://elfinspell.com/PoggioLifeCh2.html' },
-    { title: 'Fissidens grandifrons Brid. im Rheinfall bei Schaffhausen (Lüth, Meylania 48, 2012)', publisher: 'Bryolich, Swiss association of bryology and lichenology', url: 'http://www.bryolich.ch/pdfs/meylania/Meylania_48_7_8_Lueth.pdf' },
     { title: 'Vortrag über die Rheinfallfrage, gehalten am 1. April 1887 (Albert Heim)', publisher: 'Badische Landesbibliothek Karlsruhe', url: 'https://digital.blb-karlsruhe.de/download/pdf/6821929.pdf' },
     { title: 'Moos-Felsen statt tosende Wassermassen', publisher: 'Stuttgarter Nachrichten (dpa), 10 April 2025', url: 'https://www.stuttgarter-nachrichten.de/inhalt.rheinfall-bei-schaffhausen-moos-felsen-statt-tosende-wassermassen-zu-sehen.912c1f77-88ed-4213-93e1-f7efb44347d3.html' },
   ],
@@ -545,7 +511,7 @@ const gavarnie: Fall = {
     {
       title: 'In the wall of the cirque',
       text: [
-        'Hugo asked what this thing could be, as high as a mountain and shaped like a wall, and settled on “the colosseum of nature”. The cirque of Gavarnie is a bowl of cliffs in three tiers at the head of the valley, and the fall hangs on the left of it. The ice that cut it was one of five sources of a glacier that reached past Lourdes, 55 km down the valley.',
+        'Victor Hugo asked what this thing could be, as high as a mountain and shaped like a wall, and settled on “the colosseum of nature”. The cirque of Gavarnie is a bowl of cliffs in three tiers at the head of the valley, and the fall hangs on the left of it. The ice that cut it was one of five sources of a glacier that reached past Lourdes, 55 km down the valley.',
         'What is left of that ice sits on the ledges above the fall like steps. The strips were still joined up around 1800. Since then they have drawn back and broken into pieces. Avalanches pile snow at the foot of the wall, and the falling water eats tunnels through the piles and leaves snow bridges standing.',
       ],
     },
@@ -559,14 +525,8 @@ const gavarnie: Fall = {
     {
       title: 'A slow veil',
       text: [
-        'Hippolyte Taine, in his book on the Pyrenees, counted a dozen brooks coming off the last tier and called this one the thirteenth cascade on the left. He saw that it does not look as if it were falling. It comes down “slowly, like a dropping cloud, or the unfolding of a muslin veil”. He was right about the physics, too. After the first few dozen meters the water is spray, the air holds it, and it sinks at the speed of [rain](falling).',
-        'Nobody had an easy time with the height. The first estimates were 1,200 feet, then 529 toises, which would be a kilometer, then 1,493 feet. Taine has 1,266. The jumps did the fame of the place no harm. Today it is 422 or 423 m. The geological survey says the water dives that far directly. The World Waterfall Database sees a ledge on the way, and a longest drop of 280.',
-      ],
-    },
-    {
-      title: 'Who came',
-      text: [
-        'Shepherds first, from both sides, who shared the pastures over the border. There was a hospice for travelers before the climb to Aragon. Then came the scholars. Ramond de Carbonnières climbed Mont Perdu above the cirque in 1802, wrote the book that made these mountains fashionable, and was the first to complain of what visitors do to them. In 1828 the Duchess of Berry had herself carried up to the gap in the ridge, the Brèche de Roland, in a chair. Victor Hugo came in 1843. France and Spain have shared the massif as a World Heritage site since 1997.',
+        'It does not look as if it were falling. It comes down “slowly, like a dropping cloud, or the unfolding of a muslin veil”, Hippolyte Taine wrote. He was right about the physics, too. After the first few dozen meters the water is spray, the air holds it, and it sinks at the speed of [rain](falling).',
+        'The first estimates of its height were 1,200 feet, then 529 toises, which would be a kilometer, then 1,493 feet. Taine has 1,266. Today it is 422 or 423 m. The geological survey says the water dives that far directly. The World Waterfall Database sees a ledge on the way, and a longest drop of 280.',
       ],
     },
   ],
@@ -620,23 +580,16 @@ const krimml: Fall = {
       ],
     },
     {
-      title: '327 mosses',
+      title: 'Rings of moss',
       text: [
-        'The spray keeps the air damp and takes the edge off summer and winter. Botanists have found 327 kinds of moss around the falls: 221 true mosses, 88 liverworts, 17 peat mosses and one lantern moss. They grow in rings. The one that dares closest is Blindia acuta, which covers rock in the thick of the spray and has it almost to itself. Mosses of the forest floor come next, and lime-loving kinds that have no business on this rock, and a few of the Atlantic kind that are rare in the middle of the Alps. Away from the spray hardly any moss grows on the trees.',
-        'Dippers and grey wagtails hunt in the river. Sixty-two kinds of birds have been counted near the falls.',
+        'The spray keeps the air damp and takes the edge off summer and winter. Botanists have found 327 kinds of moss around the falls, and they grow in rings. The one that dares closest covers rock in the thick of the spray and has it almost to itself. Away from the spray hardly any moss grows on the trees.',
       ],
     },
     {
-      title: 'A path, a painter’s hut, a factory',
+      title: 'The path',
       text: [
-        'About 1835 a local official, Ignaz von Kürsinger, had steps built up to the lip of the lowest fall and a hut put there for painters, since there were no cameras. Somebody burned the hut down and the path went to ruin. In 1899 the falls were to be handed over to a factory. The plan was turned down with two arguments: it would hurt the tourist trade, and a river that nearly stops in winter is not much use to a factory. In August 1901 the path of today was opened. The Alpine Club still mends it every spring after the avalanches, and every five or six years the railings are worn out and replaced.',
-        'Salzburg made the falls a natural monument in 1961. In 1967 they got the nature diploma of the Council of Europe, and since 1983 they have been part of the national park. The busiest day in the club’s book is 28 July 1992, with 10,090 people.',
-      ],
-    },
-    {
-      title: 'Breathing the spray',
-      text: [
-        'People have been sent to Krimml for their lungs for a long time. Somebody finally tested it. A trial published in 2012 took 54 children with allergic asthma to a three-week camp here. Half of them spent an hour a day in the [spray](spray). Symptoms eased in both halves. Only the spray group improved on every measure of the lungs, and only that group still showed the benefit two months later. It is one small study by one team.',
+        'In 1899 the falls were to be handed over to a factory. The plan was turned down, partly because a river that nearly stops in winter is not much use to one. The path beside them was opened in August 1901. The Alpine Club mends it every spring after the avalanches.',
+        'Salzburg made the falls a natural monument in 1961, and since 1983 they have been part of the national park.',
       ],
     },
   ],
@@ -655,8 +608,6 @@ const krimml: Fall = {
     { title: 'Krimml Waterfalls', publisher: 'Nationalpark Hohe Tauern', url: 'https://hohetauern.at/en/?catid=44&id=874&view=article' },
     { title: 'Die Krimmler Wasserfälle', publisher: 'Österreichischer Alpenverein, Sektion Warnsdorf/Krimml', url: 'https://www.wasserfaelle-krimml.at/staunen/die-krimmler-wasserfaelle' },
     { title: 'Krimmler Wasserfälle (AEIOU, Austrian encyclopedia)', publisher: 'Austria-Forum, AEIOU', url: 'https://austria-forum.org/af/AEIOU/Krimmler_Wasserf%C3%A4lle' },
-    { title: 'ISRCTN04002573: Effects of waterfall aerosol on paediatric allergic asthma', publisher: 'ISRCTN registry', url: 'https://www.isrctn.com/ISRCTN04002573' },
-    { title: 'Effects of ionized waterfall aerosol on pediatric allergic asthma (Gaisberger et al., J Asthma 2012; abstract)', publisher: 'Journal of Asthma, abstract served by Europe PMC', url: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:10.3109/02770903.2012.705408&resultType=core&format=json' },
     { title: '100 Jahre Krimmler Wasserfallweg, 1901–2001', publisher: 'Österreichischer Alpenverein, Sektion Warnsdorf/Krimml', url: 'https://www.wasserfaelle-krimml.at/images/downloads/prospekte/100_Jahre_Wasserfallweg_DE.pdf' },
     { title: 'Allgemeine Texte Wasserfall (flow, mosses, birds)', publisher: 'Krimmler Wasserfälle', url: 'https://www.wasserfaelle-krimml.at/images/downloads/presse/Allgemeine_Texte_Wasserfall.pdf' },
   ],
@@ -692,28 +643,12 @@ const highForce: Fall = {
     {
       title: 'Two falls in a flood',
       text: [
-        'As a rule there is one stream. In a great flood the river finds a second channel through the rocks and there are two. Phillips saw them and thought it “a very grand scene”. He also tried to wade the Tees in flood one evening to save himself a few miles of walking, tried again, and put it in his book as a foolish experiment.',
-        'Two falls are rarer now. In the early 1970s a dam at Cow Green, farther up, began to even out the river.',
+        'As a rule there is one stream. In a great flood the river finds a second channel through the rocks and there are two, “a very grand scene”, as Phillips put it. Two falls are rarer now. In the early 1970s a dam at Cow Green, farther up, began to even out the river.',
       ],
     },
     {
-      title: 'The fight over Cow Green',
+      title: 'The name',
       text: [
-        'The dam was for Imperial Chemical Industries, which wanted more water for its works on the lower Tees, first of all to make fertilizer. The ground to be flooded held arctic and alpine plants left over from the ice age, on the sugar limestone. The Botanical Society of the British Isles took the case to Parliament in 1966. A scientist at Kew was quoted there calling the plan “an act of scientific vandalism”. The other side answered that only 17 acres out of 300 with rare plants would go under. The Commons let the bill go on, by 112 votes to 82.',
-        'The lake has since changed the weather beside it. A study found fewer ground frosts near the shore than before.',
-      ],
-    },
-    {
-      title: 'What grows on the way',
-      text: [
-        'The Pennine Way comes up to the fall through the largest juniper wood in England, a remnant of what grew here after the ice. The berries feed fieldfares and flavor gin. In 2011 bushes dying on Holwick Moor, close by, turned out to have Phytophthora austrocedri, a microbe that attacks the roots. Until then it was known only from Argentina.',
-        'The verges below the fall have over 200 kinds of plants, among them globeflower, shrubby cinquefoil and melancholy thistle. Ring ouzels, black grouse and golden plovers breed on the reserve.',
-      ],
-    },
-    {
-      title: 'Wine in the spring',
-      text: [
-        'George Lambert made the first known painting in 1746. In 1776 the traveler William Hutchinson looked down on a party of gentlemen and ladies at lunch on the rocks, with a servant catching spring water to mix with their wine. By 1834 there was a path, a flight of rude steps and an inn, which is still open. J. M. W. Turner had come in 1816.',
         'Force is foss, brought by Norse settlers over a thousand years ago. The Icelanders at [Skógafoss](skogafoss) use the same word.',
       ],
     },
@@ -721,17 +656,11 @@ const highForce: Fall = {
   see: ['retreat', 'niagara', 'skogafoss', 'rhine'],
   sources: [
     { title: 'High Force geosite', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-geosite/' },
-    { title: 'High Force and Bowlees Geotrail: Whinstone, waders & wild flowers', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/wp-content/uploads/2024/10/High-Force-Walk.2024.pdf' },
     { title: 'High Force Waterfall: History and Geology', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/high-force/waterfall/history/' },
     { title: 'Upper Teesdale (100 Great Geosites)', publisher: 'The Geological Society of London', url: 'https://www.geolsoc.org.uk/GeositesUpperTeesdale' },
     { title: 'John Phillips, The Rivers, Mountains, and Sea-Coast of Yorkshire (1855), page on High Force', publisher: '19th Century Geology (scanned book)', url: 'https://geology.19thcenturyscience.org/books/1855-Phillips-Yorkshire/PDFpages/1855-Phillips-Yorkshire-0046.pdf' },
-    { title: 'Tees Valley and Cleveland Water Bill, House of Commons, 28 July 1966', publisher: 'Hansard, UK Parliament', url: 'https://api.parliament.uk/historic-hansard/commons/1966/jul/28/tees-valley-and-cleveland-water-bill-by' },
-    { title: 'Water in the Wilderness (25 June 1965)', publisher: 'The Spectator', url: 'https://archive.spectator.co.uk/article/25th-june-1965/12/water-in-the-wilderness' },
     { title: 'An investigation into the impact of environmental change upon the vegetation of Widdybank Fell, Upper Teesdale (thesis)', publisher: 'Durham University', url: 'https://etheses.durham.ac.uk/id/eprint/4407/' },
-    { title: 'Phytophthora austrocedrae emerges as a serious threat to juniper in Britain (2014)', publisher: 'Forest Research (Plant Pathology)', url: 'https://cdn.forestresearch.gov.uk/2022/02/ppa12253_1.pdf' },
-    { title: 'Durham’s National Nature Reserves', publisher: 'Natural England (GOV.UK)', url: 'https://www.gov.uk/government/publications/durhams-national-nature-reserves/durhams-national-nature-reserves' },
     { title: 'High Force', publisher: 'Bridges on the Tyne (also covers the Tees)', url: 'https://bridgesonthetyne.co.uk/highforc.html' },
-    { title: '\'High Force\', Joseph Mallord William Turner, 1816', publisher: 'Tate', url: 'https://www.tate.org.uk/art/artworks/turner-high-force-d11202' },
   ],
 }
 
@@ -758,7 +687,7 @@ const staubbach: Fall = {
     {
       title: 'Seventy-two of them',
       text: [
-        'Ice carved the Lauterbrunnen valley into a trough with walls up to 600 m high. Glaciologists like to show it as the textbook U and add that a U this true is rare. The side streams were left at the top. The valley counts 72 falls. The village has lived with them for a while: in 1240 its name was written down in Latin as “in claro fonte”, at the clear spring.',
+        'Ice carved the Lauterbrunnen valley into a trough with walls up to 600 m high. Glaciologists like to show it as the textbook U and add that a U this true is rare. The side streams were left at the top. The valley counts 72 falls.',
       ],
     },
     {
@@ -769,10 +698,9 @@ const staubbach: Fall = {
       ],
     },
     {
-      title: 'Two poets and a horse',
+      title: 'A horse’s tail',
       text: [
-        'Caspar Wolf painted the fall in the 1770s. Goethe stood here in October 1779, and by the 14th he had sent Charlotte von Stein his “Song of the Spirits over the Waters”, in which the soul of man is like water: it comes from heaven, goes up to heaven, and must come down again.',
-        'Byron arrived on 22 September 1816 in a thunderstorm and lodged with the curate across the road. He saw something less soothing. To him the fall was the tail of a white horse streaming in the wind, the pale horse that Death rides in the Apocalypse. “It is neither mist nor water, but a something between both.” At seven the next morning he went back, stood in the sun and moved about to see the [bow](spray-bow) move with him.',
+        'Byron saw the fall in September 1816 as the tail of a white horse streaming in the wind. “It is neither mist nor water, but a something between both.” At seven the next morning he went back, stood in the sun and moved about to see the [bow](spray-bow) move with him.',
       ],
     },
     {
@@ -794,10 +722,8 @@ const staubbach: Fall = {
   diagram: 'falling',
   see: ['falling', 'trummelbach', 'hanging-valley', 'bridalveil', 'spray'],
   sources: [
-    { title: 'Der Staubbach im Lauterbrunnental', publisher: 'Freies Deutsches Hochstift / Frankfurter Goethe-Museum, on museum-digital', url: 'https://hessen.museum-digital.de/object/73063?navlang=de' },
     { title: 'Staubbachfall Waterfall', publisher: 'Lauterbrunnen Tourismus', url: 'https://lauterbrunnen.swiss/en/map/detail/staubbachfall-waterfall-72e97e9f-26fb-4ec2-ba72-c035d9d03e75.html' },
     { title: 'Staubbach Falls', publisher: 'Switzerland Tourism', url: 'https://www.myswitzerland.com/en-us/experiences/staubbach-falls-free-falling-waters-with-a-mist-of-spray/' },
-    { title: 'Lauterbrunnen', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/articles/000338/2010-08-18/' },
     { title: 'World Heritage datasheet: Swiss Alps Jungfrau-Aletsch', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/swiss-alps-jungfrau-aletsch/' },
     { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
     { title: 'Waterfalls fall from their heights', publisher: 'SWI swissinfo.ch', url: 'https://www.swissinfo.ch/eng/waterfalls-fall-from-their-heights/7747844' },
@@ -844,8 +770,7 @@ const trummelbach: Fall = {
     {
       title: 'A drum with stairs',
       text: [
-        'The name is said to come from Trommelbach, a stream that sounds like a drum. The writer Friederike Brun was told so in 1799. Until 1877 people could reach only the lowest fall. Stairs and bridges followed by 1886, and in 1913 a lift in a sloping tunnel, 100 m up in a minute. The cabin of today is the third.',
-        'One family has looked after the falls since the first stairs. One winter a grandson of the founder climbed beside the frozen water with a friend and found caves above that nobody had seen, and his father drilled on toward them. There are few lamps, on purpose. “It makes you more attentive because subconsciously you are a little afraid because of the dark,” the grandson told a reporter in 2002. He was 76 then and still scraped chewing gum off the path with his pocket knife.',
+        'The name is said to come from Trommelbach, a stream that sounds like a drum. Until 1877 people could reach only the lowest fall. Stairs and bridges followed by 1886, and in 1913 a lift in a sloping tunnel, 100 m up in a minute. There are few lamps, on purpose.',
       ],
     },
   ],
@@ -890,11 +815,9 @@ const marmore: Fall = {
       ],
     },
     {
-      title: 'The first flood case in court',
+      title: 'Every remedy a new cut',
       text: [
-        'Dry fields for Rieti meant floods for Terni, just below. In 54 BC the people of Terni went to court and asked for the channel to be shut. Cicero spoke for Rieti. Geologists writing for the Italian survey call it the first lawsuit in history about the risk from a hydraulic work. Nothing was decided, and the quarrel went on for some 1,800 years, now and then with weapons.',
-        'Every remedy was a new cut. The one of 1422, made over the furious objections of Terni, nearly started a war. Pope Paul III had another dug in the 1540s, and around 1600 the Roman channel was cleared again for Clement VIII, whose name is still on the top step. In 1787 the architect Andrea Vici was sent to cut slantwise across the second step. That gave the fall the shape it has now.',
-        'A drawing by the young Leonardo da Vinci, dated 1473, shows a fall in a landscape a little like this one. Some scholars see the Marmore in it. There is no proof that he was here.',
+        'Dry fields for Rieti meant floods for Terni, just below. The two towns quarreled over the channel for some 1,800 years, from a lawsuit in 54 BC on, and every remedy was a new cut. There was one in 1422, another in the 1540s, and around 1600 the Roman channel was cleared again for Pope Clement VIII, whose name is still on the top step. In 1787 the architect Andrea Vici was sent to cut slantwise across the second step. That gave the fall the shape it has now.',
       ],
     },
     {
@@ -907,7 +830,7 @@ const marmore: Fall = {
     {
       title: 'An endless April',
       text: [
-        'Byron gave the Marmore several stanzas of Childe Harold. The famous line is “the hell of waters”. The exact one comes just after: the spray falls back as a rain without end, he says, and is “an eternal April to the ground”, and makes it all one emerald. The travertine around the fall is soft, wet and green, and it slides. After heavy rain in November 2012 the paths had to be made safe against falling rock.',
+        'The spray falls back as a rain without end, “an eternal April to the ground”, as Byron has it. The travertine around the fall is soft, wet and green, and it slides. After heavy rain in November 2012 the paths had to be made safe against falling rock.',
       ],
     },
     {
@@ -943,7 +866,7 @@ const mardalsfossen: Fall = {
   id: 'mardalsfossen',
   title: 'Mardalsfossen',
   subject: 'falls',
-  summary: 'A great Norwegian fall that now runs for two months a year, and the protest that tried to stop that.',
+  summary: 'One of the highest falls in Norway, which now runs for two months a year.',
   place: 'Eikesdal, Møre og Romsdal, Norway',
   region: 'europe',
   at: [62.47, 8.12],
@@ -958,21 +881,19 @@ const mardalsfossen: Fall = {
       title: 'Two months of water',
       text: [
         'On 20 June somebody opens a valve on the mountain, and one of the great falls of Europe begins. On 20 August it is closed again. For the rest of the year the Mardøla goes through a tunnel to the Grytten power station, and what comes over the edge is whatever the slope below the intake collects, which can be next to nothing.',
-        'The longest free drop is 297 m. Add up all the steps and you get 655 or 705, depending on which article of the same encyclopedia you read. The rules for the water date from 1990: 2.5 m³/s until the end of July, 2.0 in August, and never more than the river would bring by itself. The radio called it tourist water in 1970, before there was any. In the valley the fall is known as the ghost.',
+        'The longest free drop is 297 m. Add up all the steps and you get 655 or 705, depending on which article of the same encyclopedia you read. The rules for the water date from 1990: 2.5 m³/s until the end of July, 2.0 in August, and never more than the river would bring by itself.',
       ],
     },
     {
       title: 'The camp of 1970',
       text: [
-        'Eikesdalen had already given water to one power scheme and had been promised that it would not be asked again. In June 1970 the parliament voted to take the Mardøla as well. On 25 July protesters stopped the road works up on the plateau, with tents and chains, and sat down in front of the machines. Some were students of philosophy from Oslo, around Sigmund Kvaløy. Others were farmers from the two villages below. One of them, Olav Utigard, 70 years old, had forged the chains. Around the tenth day forty young people came up from the jazz festival in Molde, which some of the farmers liked less.',
-        'On 6 August several hundred people from the other side of the mountain, where the power station was to stand, marched up against the camp. One of their signs said “Hippies go home (if you have one)”. The police cleared the site that day, and a second camp on the 27th. The picture that everybody knows is from that last day: the philosopher Arne Næss, carried off by policemen and smiling. Ingrid Fadnes, who wrote the history of the campaign, points out that he was not one of its organizers and that the farmers are missing from the picture.',
-        'It was the first civil disobedience for nature in Norway. It failed. The station has run since 1975. But in 1973 the country got its first plan for rivers that must be left alone, and the camp had a good part in that.',
+        'In June 1970 the parliament voted to take the Mardøla for power. On 25 July protesters stopped the road works, and in August the police carried them off. It was the first civil disobedience for nature in Norway. It failed, and the station has run since 1975. But in 1973 the country got its first plan for rivers that must be left alone.',
       ],
     },
     {
-      title: 'What it could be worth',
+      title: 'More water?',
       text: [
-        'After fifty years a license can be reviewed, and the villages have asked for that. An economist’s thesis of 2015 weighed the electricity against the visitors. The best of the cases it looked at gave the fall more water in the daytime and less at night in the high season. The power company would lose 18 percent more than under the plan of the energy directorate, and society would gain about twice as much. We found no decision.',
+        'After fifty years a license can be reviewed, and the villages below the fall have asked for that. We found no decision.',
       ],
     },
     {
@@ -998,7 +919,6 @@ const mardalsfossen: Fall = {
     { title: 'Grytten kraftverk', publisher: 'Store norske leksikon', url: 'https://snl.no/Grytten_kraftverk' },
     { title: 'Grytten kraftverk', publisher: 'Statkraft', url: 'https://www.statkraft.no/kraftproduksjon/kraftverk/grytten-vannkraftverk/' },
     { title: 'Mardøla-aksjonen', publisher: 'Store norske leksikon', url: 'https://snl.no/Mard%C3%B8la-aksjonen' },
-    { title: '40 år siden Mardøla-aksjonen', publisher: 'NRK', url: 'https://www.nrk.no/mr/40-ar-siden-mardola-aksjonen-1.7171984' },
     { title: 'Mardøla-aksjonen (Ingrid Fadnes), Mediehistorisk tidsskrift 2020 nr. 34', publisher: 'Mediehistorisk tidsskrift (journal)', url: 'https://medietidsskrift.no/wp-content/uploads/2020/12/MHT-2020-34-Fadnes-Mardola-IDO.pdf' },
     { title: 'Electricity or the environment? Better economic use of the water resources in the Grytten power plant (thesis, 2015)', publisher: 'Norwegian University of Life Sciences, record in FAO AGRIS', url: 'https://agris.fao.org/search/en/records/647480fb79cbb2c2c1b90d82' },
   ],
@@ -1027,23 +947,22 @@ const voringsfossen: Fall = {
       ],
     },
     {
-      title: 'The almanac man',
+      title: 'Three church spires',
       text: [
-        'At four in the morning on 6 July 1821 the astronomer Christopher Hansteen left Maurset on the plateau with local guides to take bearings for the almanac. They had a surprise for him. They came out of the scrub on the edge of a vertical cleft, so narrow, he thought, that he could throw a stone across, and so deep that everything at the bottom looked blue. He had one of them hold him by the arm while he leaned out, “and he did not let go”, he reported, with an exclamation mark.',
-        'To give readers an idea of the depth he took the spire of the Church of Our Lady in Copenhagen, 380 feet, times three, and arrived at about 1,200 feet, twice the real height. The learned world called him the discoverer of Vøringsfossen. The people who showed it to him had a way down past it, a staircase of loose stones with 124 bends and some 1,500 steps, and used it with packhorses.',
+        'The astronomer Christopher Hansteen was led here by local guides on 6 July 1821. He stood at the edge of a vertical cleft so deep that everything at the bottom looked blue. To give readers an idea of it he took a church spire in Copenhagen, 380 feet, times three, and arrived at about 1,200 feet, twice the real height.',
       ],
     },
     {
       title: 'Water by license',
       text: [
-        'Most of the river now goes to the power stations at Sima. When the license was given in 1973, the sight of the fall counted for more than anything else in the bargain, and it got 12 m³/s from 1 June to 15 September. For the rest of the year there was no such rule. Then the salmon below went down in the 1990s. In some winters 30 to 40 percent of their nests in the gravel lay dry, and the eggs froze.',
-        'Since 2004 temporary rules have moved a little water from summer to winter. A royal decree of June 2025 settled it: 10.5 m³/s in summer, 1 in winter and 1.5 in between. It was a trade between people who come to look and fish that do not. The spray zone by the fall is listed as a valuable habitat, too, and lives on the summer water.',
+        'Most of the river now goes to the power stations at Sima. When the license was given in 1973 the fall got 12 m³/s from 1 June to 15 September, for the sight of it. For the rest of the year there was no such rule. Then the salmon below went down in the 1990s, as their nests in the gravel fell dry in winter.',
+        'Since 2004 temporary rules have moved a little water from summer to winter. A royal decree of June 2025 settled it: 10.5 m³/s in summer, 1 in winter and 1.5 in between. The spray zone by the fall is listed as a valuable habitat, too, and lives on the summer water.',
       ],
     },
     {
       title: 'The edge',
       text: [
-        'Three people fell to their deaths here between 2009 and 2014. Until then nothing was fenced off. Platforms with railings opened from 2016 on, and in 2020 a steel bridge with 99 steps, 47 m long and 16 m higher on one side than on the other, was hung across the river right at the lip. You can now stand where Hansteen had himself held by the arm.',
+        'Until 2014 nothing here was fenced off, and people fell to their deaths. Platforms with railings opened from 2016 on. In 2020 a steel bridge with 99 steps, 47 m long and 16 m higher on one side than on the other, was hung across the river right at the lip.',
       ],
     },
   ],
@@ -1109,14 +1028,13 @@ const svartifoss: Fall = {
     {
       title: 'The walk',
       text: [
-        'The trail climbs through birch woods, 1.5 km to a viewpoint, passing two smaller falls. Hundafoss, the dogs’ fall, is named for farm dogs that were washed over it in high water. At Magnúsarfoss stands a turf hut with a generator in it, which gave the farm of Bölti its electricity from 1925 to 1973. The path crosses a footbridge in the ravine and leaves it by steps that are themselves pieces of basalt. Higher up are the turf farmhouse of Sel and, on both sides of the heath, the tongues of the glaciers.',
-        'Skaftafell became a national park in 1967. Since 2008 it has been a corner of the much larger Vatnajökull National Park.',
+        'The trail climbs through birch woods, 1.5 km to a viewpoint, passing two smaller falls, Hundafoss and Magnúsarfoss. The path crosses a footbridge in the ravine and leaves it by steps that are themselves pieces of basalt. Skaftafell became a national park in 1967. Since 2008 it has been a corner of the much larger Vatnajökull National Park.',
       ],
     },
     {
       title: 'Columns in Reykjavík',
       text: [
-        'It is often said that this fall gave the architect Guðjón Samúelsson the idea for the church Hallgrímskirkja and for the ceiling of the National Theatre. He did like basalt. He called the style of the theater the cliff style, and gave it imitation columns outside and in. The church parish says that its building recalls columnar basalt, mountains and glaciers. Neither names a particular waterfall, and we found no word of his that does.',
+        'It is often said that this fall gave the architect Guðjón Samúelsson the idea for the church Hallgrímskirkja. The parish says that its building recalls columnar basalt, but names no waterfall, and we found no word of his that does.',
       ],
     },
   ],
@@ -1137,9 +1055,7 @@ const svartifoss: Fall = {
     { title: 'Svartifoss Waterfall', publisher: 'Visit South Iceland (regional tourist board)', url: 'https://www.south.is/en/place/svartifoss-waterfall' },
     { title: 'Húsið og sagan (the building and its history)', publisher: 'Hallgrímskirkja', url: 'https://www.hallgrimskirkja.is/husi%C3%B0-og-sagan' },
     { title: 'Iceland\'s waterfalls', publisher: 'Visit Iceland (national tourist office)', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
-    { title: 'Svartifoss and other attractions in Skaftafell', publisher: 'Guide to Iceland', url: 'https://guidetoiceland.is/connect-with-locals/regina/svartifoss-waterfall-in-skaftafell-national-park' },
     { title: 'Surface Morphology of Basalt Columns at Svartifoss (Tanner, 2013), abstract', publisher: 'Journal of Geological Research, record in e-Marefa', url: 'https://search.emarefa.net/en/detail/BIM-475065-surface-morphology-of-basalt-columns-at-svartifoss-vatnajöku' },
-    { title: 'Þjóðleikhúsið (the National Theatre building)', publisher: 'Leikminjasafn Íslands, Icelandic theater museum', url: 'https://leikminjasafn.is/safnkostur/leiklistarsaga/islensk-leikhus/thjodleikhusid/' },
   ],
 }
 
@@ -1159,29 +1075,21 @@ const rjukanfossen: Fall = {
     {
       title: 'A record by mistake',
       text: [
-        'In August 1810 the geologist Jens Esmark was in Telemark on his own account, looking for copper. The state silver mine at Kongsberg had nearly closed, and he had mines of his own. He had heard of a very high fall and brought a mercury barometer he had built himself. An old woman called Marlene led him up through the gorge to the edge, for a fee, and watched him read it.',
-        'The reading at the top was right. But nobody could get down to the foot of the fall, so he took the lower one at a farm called Våer, some way down the valley, and supposed that the river between was nearly flat. It is not. He came out at about 270 m and wrote to Copenhagen that this was “the highest waterfall not only in Europe, but in the whole known world”. The vertical drop is 104 m. It is not even near the top of the Norwegian list.',
-        'Two hundred years later his biographer Geir Hestmark and the county geologist went back to find out how he had gone wrong. In August 2010 the town celebrated the mistake for three days, with the fall turned on for an hour.',
+        'In August 1810 the geologist Jens Esmark measured this fall with a mercury barometer he had built himself. The reading at the top was right. But nobody could get down to the foot, so he took the lower one at a farm some way down the valley, and supposed that the river between was nearly flat. It is not. He came out at about 270 m and wrote to Copenhagen that this was “the highest waterfall not only in Europe, but in the whole known world”. The vertical drop is 104 m. It is not even near the top of the Norwegian list.',
       ],
     },
     {
-      title: 'What the mistake was good for',
+      title: 'A step cut by ice',
       text: [
-        'The highest fall in the world had to be painted. Johannes Flintoe and Johan Christian Dahl did it, prints went around Europe, and people with money came to see for themselves. A hut for them at Krokan above the fall counts as one of the first tourist lodges in Norway. The flow of visitors lasted a century. Jules Verne came in the 1860s and later set the most dramatic scene of a novel on the edge of it.',
-        'Esmark has a better claim to fame. He was the first to see that glaciers had once covered Norway. Norway’s national encyclopedia uses Rjukan as its example of a step that glaciers cut into a valley floor, so the man who mismeasured the fall also understood how it got there.',
+        'For a century people came to see the highest fall in the world, and a hut for them above it counts as one of the first tourist lodges in Norway.',
+        'Norway’s national encyclopedia uses Rjukan as its example of a step that glaciers cut into a valley floor. Esmark, as it happens, was the first to see that glaciers had once covered Norway.',
       ],
     },
     {
       title: 'Into the pipes',
       text: [
-        'The name comes from the Old Norse for the smoking one. In 1911 the smoke stopped. The water went to a new power station at Vemork, then the largest in the world, which made fertilizer out of air. One winter day in 1943 Norwegian saboteurs got into it and blew up part of the heavy-water works. The town and the works have been World Heritage since 2015.',
+        'The name comes from the Old Norse for the smoking one. In 1911 the smoke stopped. The water went to a new [power station](hydropower) at Vemork, then the largest in the world.',
         'On most days now the rock is dry. Now and then the fall is let loose, and the hillside shakes. In the wet summer of 2007 a big block came down and has been lying in the riverbed since, a few meters from the lip.',
-      ],
-    },
-    {
-      title: 'Mari’s path',
-      text: [
-        'The path beside the fall is Maristien, Mari’s path. As the national encyclopedia tells the story, she was a poor herd girl who met a rich farmer’s son there in secret. One stormy night he fell, and she grieved at the spot until it took her as well. The tourist office prints a version from a newspaper of 1921 in which he has a name, Øystein. There are others.',
       ],
     },
   ],
@@ -1198,7 +1106,6 @@ const rjukanfossen: Fall = {
     { title: 'Rjukanfossen (Tinn)', publisher: 'Store norske leksikon', url: 'https://snl.no/Rjukanfossen_-_Tinn' },
     { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
     { title: 'kraftutbyggingen i Rjukan', publisher: 'Store norske leksikon', url: 'https://snl.no/kraftutbyggingen_i_Rjukan' },
-    { title: 'Maristigen', publisher: 'Store norske leksikon', url: 'https://snl.no/Maristigen' },
     { title: 'Kraftverk: Vemork', publisher: 'Norwegian Water Resources and Energy Directorate (NVE)', url: 'https://www.nve.no/om-nve/nves-listefoerte-kulturminner/kraftverk/vemork/' },
     { title: 'Vemork gamle kraftstasjon', publisher: 'Riksantikvaren (Directorate for Cultural Heritage)', url: 'https://riksantikvaren.no/fredninger/vemork-gamle-kraftstasjon/' },
     { title: 'Apollon 2/2023 (research magazine)', publisher: 'University of Oslo', url: 'https://www.uio.no/forskning/forskningsnytt/apollon/om/utgaver/pdf/apollon-2023-utgave2.pdf' },
@@ -1206,7 +1113,6 @@ const rjukanfossen: Fall = {
     { title: 'Natur og friluftsliv (leksikon)', publisher: 'University of Oslo, Department of Biosciences', url: 'https://www.mn.uio.no/ibv/tjenester/kunnskap/plantefys/leksikon/n/natur-og-friluftsliv.html' },
     { title: 'En verdensarv blir til', publisher: 'Verdensarven i Telemark (Rjukan–Notodden industriarv)', url: 'https://www.industriarven.no/en/en-verdensarv-blir-til/' },
     { title: 'Rjukanfossen', publisher: 'Visit Telemark (county tourist board)', url: 'https://www.visittelemark.no/produkter/rjukanfossen' },
-    { title: 'The legend about Mari', publisher: 'Visit Rjukan (local tourist office)', url: 'https://visitrjukan.com/en/p/the-legend-about-mari/' },
     { title: 'Målefeilen som skapte en næring', publisher: 'GEO (geo365.no), 3 July 2014', url: 'https://geo365.no/?p=5540' },
   ],
 }
@@ -1234,15 +1140,14 @@ const trollhattan: Fall = {
     {
       title: 'What was here',
       text: [
-        'The Göta drains Vänern, the largest lake in Sweden, and that lake collects the water of an area a tenth the size of the country. On average it carries 550 m³/s, more than any other Swedish river. At Trollhättan all of that went down a staircase of rock, and the biggest step was called Hell Fall. Ships had no way past. In 1064 the Norwegian king Harald Hardrada is said to have dragged sixty of them around on land. In the 1700s it took up to 900 horses to haul the goods past.',
-        'Christopher Polhem, the great engineer of the time, tried to build locks and had to give up. In 1800 they were ready at last, blasted out of the rock beside the falls. Hans Christian Andersen came through on a steamer and had three hours to look while it climbed. In his book of 1851 he tried the sea, he tried “effervescing champagne” and “boiling milk”, and then he gave up on words. The local boys who had offered themselves as guides, he noted with satisfaction, had also gone quiet.',
+        'The Göta drains Vänern, the largest lake in Sweden, and that lake collects the water of an area a tenth the size of the country. On average it carries 550 m³/s, more than any other Swedish river. At Trollhättan all of that went down a staircase of rock, and the biggest step was called Hell Fall. No ship could pass until 1800, when locks were blasted out of the rock beside the falls.',
       ],
     },
     {
       title: 'The first state power station',
       text: [
-        'In 1910 the Swedish state opened its first hydroelectric plant here, Olidan. The board set up to build it took the name of the thing it was using up. It is the energy company Vattenfall today, and that means waterfall. By 1921 Olidan had 13 turbines. By the end of the 1930s so much of the river ran through turbines that the bed got water only on some Sundays, when nobody needed the power.',
-        'In the spring of 1959 there was more water in the lake than the stations could use. The town’s tourist association had an idea. On 15 June the company let the falls run for three times two hours, and 40,000 people came in 10,000 cars, to a town of 30,000. They have been doing it every year since. A historian who has studied the day points out that dams were becoming unpopular just then, and that it did the company no harm to be the one who gives you back the waterfall.',
+        'In 1910 the Swedish state opened its first hydroelectric plant here, Olidan. The board set up to build it became the energy company Vattenfall, and that means waterfall. By the end of the 1930s so much of the river ran through turbines that the bed got water only on some Sundays, when nobody needed the power.',
+        'In the spring of 1959 there was more water in the lake than the stations could use. On 15 June the company let the falls run for three times two hours, and 40,000 people came. They have been doing it every year since.',
       ],
     },
   ],
@@ -1261,7 +1166,6 @@ const trollhattan: Fall = {
     { title: 'Trollhättan waterfalls', publisher: 'West Sweden Tourist Board', url: 'https://www.vastsverige.com/en/trollhattan-vanersborg/produkter/trollhattan-waterfalls/' },
     { title: 'Power plants: Olidan', publisher: 'Vattenfall', url: 'https://powerplants.vattenfall.com/olidan' },
     { title: 'Slussarnas historia (history of the locks, in Swedish)', publisher: 'Swedish Transport Administration', url: 'https://bransch.trafikverket.se/contentassets/d67d6580c3484b2d894e506481c139dd/slussarnas-historia.pdf' },
-    { title: 'H. C. Andersen, Pictures of Sweden (1851)', publisher: 'Project Runeberg', url: 'https://runeberg.org/pictswed/02.html' },
   ],
 }
 
@@ -1269,7 +1173,7 @@ const venta: Fall = {
   id: 'venta',
   title: 'Venta Rapid (Ventas Rumba)',
   subject: 'falls',
-  summary: 'Two meters high, 249 wide, and famous for fish caught in the air.',
+  summary: 'Two meters high and 249 wide, a step of dolomite right across the river.',
   place: 'Kuldīga, Latvia',
   region: 'europe',
   at: [56.9683, 21.9794],
@@ -1290,22 +1194,13 @@ const venta: Fall = {
     {
       title: 'Fish out of the air',
       text: [
-        'In April the vimba come up from the Baltic to spawn. They are a kind of bream. If the river is high, they swim over the step. If not, they jump. Hundreds are in the air on a good day, and many of them fall back. In earlier times there were salmon too.',
-        'Nobody needed a net. People here hung baskets along the lip and let the fish that jumped short fall in. The first papers about it are from the end of the 17th century, and German encyclopedias passed it on as a wonder: a town in Courland where fish are caught in the air. Tourist guides say that Duke Jacob invented the baskets. The historian Mārīte Jakovļeva of the national museum cites an ethnographer who thought the custom medieval at least.',
-      ],
-    },
-    {
-      title: 'Who got the catch',
-      text: [
-        'She has also found out how it was run. Around 1720 there were some 70 peasant farms on the duke’s estate, and each had to set up one basket. The fish of the first day went to the poor of the town, Latvian and German. The second day was the pastor’s, the third belonged to the duke’s officials. From the fourth day on everything went to the court.',
-        'Every trade had its oath, and the watchman at the falls had one as well. The one of 11 June 1761 is kept in the national archive, and it is in Latvian, where most are in German. He swore to look after the fish baskets so that there would be no thieving and no harm to his gracious lord.',
-        'Photographs from the 1920s and 30s show the falls still full of baskets, by then in private stretches. Today it is forbidden to catch the vimba that jump. Farther off people may fish for them, but there was a rule that nobody does it on a Tuesday. That is the fish’s day off, said the radio.',
+        'In April the vimba, a kind of bream, come up from the Baltic to spawn. If the river is high, they swim over the step. If not, they jump. Hundreds are in the air on a good day, and many of them fall back. Until the 1930s people hung baskets along the lip and let the fish that jumped short fall in.',
       ],
     },
     {
       title: 'Boats',
       text: [
-        'No boat got over the step. Goods had to be unloaded, carried through Kuldīga and loaded again, and the town lived well on that. A canal around the falls was begun in the 17th century and given up, since the dolomite was too hard, and blasting it broke the houses nearby. The ditch is still there. In 2023 the old town became a World Heritage site. In the same year reeds and weeds were cleared from three kilometers of river, several thousand cubic meters of them, so that the fish have clean gravel to spawn on.',
+        'No boat got over the step. A canal around the falls was begun in the 17th century and given up, since the dolomite was too hard. The ditch is still there. In 2023 Kuldīga, the old town beside the falls, became a World Heritage site.',
       ],
     },
   ],
@@ -1322,7 +1217,6 @@ const venta: Fall = {
   sources: [
     { title: 'Ventas rumbā sākusies vimbu lēkšana (the vimba start to jump, 24 April 2023)', publisher: 'Latvian Public Media (LSM)', url: 'https://www.lsm.lv/raksts/dzive--stils/vide-un-dzivnieki/24.04.2023-ventas-rumba-sakusies-vimbu-leksana.a506121/' },
     { title: 'Kuldīgā atjauno Ventas straujteces (rapids restored, 5 October 2023)', publisher: 'Latvian Public Media (LSM)', url: 'https://www.lsm.lv/raksts/zinas/latvija/05.10.2023-kuldiga-ar-aizauguma-likvidesanu-atjauno-ventas-straujteces.a526640/' },
-    { title: 'Divas nelegāli noķertas vimbas (two illegal vimba)', publisher: 'Latvian Radio (LSM)', url: 'https://www.lsm.lv/raksts/dzive--stils/vide-un-dzivnieki/divas-nelegali-nokertas-vimbas-makskerniekam-izmaksajusas-290-eiro.a177666/' },
     { title: 'Ventas Rumba (Venta Rapids)', publisher: 'Wondermondo', url: 'https://wondermondo.com/ventas-rumba-venta-rapids' },
     { title: 'Kuldīga', publisher: 'Hanseatic League', url: 'https://www.hanse.org/en/hanse/kuldiga' },
     { title: 'The Venta waterfall', publisher: 'Latvian Country Tourism Association', url: 'https://www.celotajs.lv/en/e/ventasrumba' },
@@ -1355,14 +1249,14 @@ const morsarfoss: Fall = {
     {
       title: 'Hard to look at',
       text: [
-        'It is a thin thing, a strand of meltwater on a dark wall, with others beside it. There is ice above it and ice below. The nearest good view on foot is from the ridge of Kristínartindar, 6 km away, and you should bring binoculars. A trail of 19.5 km goes up the valley to the lake in front of the glacier. There you can hear ice falling in summer. Photographers go by helicopter. One collector of waterfalls looked at the pictures, saw “a rather tiny stream” and stayed home. A record alone does not make a [Skógafoss](skogafoss).',
+        'It is a thin thing, a strand of meltwater on a dark wall, with others beside it. There is ice above it and ice below. The nearest good view on foot is from the ridge of Kristínartindar, 6 km away, and you should bring binoculars. A trail of 19.5 km goes up the valley to the lake in front of the glacier. There you can hear ice falling in summer.',
       ],
     },
     {
       title: 'The glacier that comes apart',
       text: [
         'Morsárjökull is 3.5 km long and has two arms. The eastern one lost its link with the ice cap around 1940. Ice still falls down to it over the cliff. The western one hangs on, but only in part.',
-        'In the same year in which the fall was noticed, on 20 March 2007, a piece of the mountain came down as well. The scar is 330 m high. Rock spread over a fifth of the glacier, 720,000 m², and in April there was more. It has been riding down the valley on the ice ever since. Walls that ice has leaned on for a long time become loose when it goes. When the geologists who mapped the slide gave a talk about it, they ended with a question: do we have to be concerned about more of them? Their answer was one word, yes.',
+        'In the same year in which the fall was noticed, on 20 March 2007, a piece of the mountain came down as well. The scar is 330 m high. Rock spread over a fifth of the glacier, 720,000 m², and in April there was more. It has been riding down the valley on the ice ever since. Walls that ice has leaned on for a long time become loose when it goes.',
       ],
     },
     {

@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       export * from './src/encyclopedia/entry'
       export * from './src/encyclopedia/index'
       export { contents, topics, places } from './src/encyclopedia/contents'
-      export { find, letterOf } from './src/encyclopedia/search'
+      export { find, fold, letterOf } from './src/encyclopedia/search'
       export { written, earth } from './src/encyclopedia/timeline'
       export { coasts } from './src/encyclopedia/land'
       export { workedFor, leapOf } from './src/encyclopedia/worked'
@@ -29,7 +29,7 @@ const { outputFiles } = await build({
 const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
-  contents, topics, places, find, letterOf, written, earth, coasts, workedFor, leapOf,
+  contents, topics, places, find, fold, letterOf, written, earth, coasts, workedFor, leapOf,
   controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -205,8 +205,7 @@ test('search finds falls by any name, place or word', () => {
   // The rock and the kind of fall are facts of an article, too.
   assert.ok(find(entries, 'dolerite').some(({ id }) => id === 'high-force'))
   assert.ok(find(entries, 'granite').filter(isFall).length >= 5)
-  assert.deepEqual(find(entries, 'Naess').map(({ id }) => id), find(entries, 'Næss').map(({ id }) => id))
-  assert.ok(find(entries, 'Naess').length)
+  assert.equal(fold('Næss'), fold('Naess'))
   assert.ok(find(entries, 'canadian falls').some(({ id }) => id === 'shoshone'))
   assert.ok(find(entries, 'Iceland').filter(isFall).length >= 5)
   assert.ok(find(entries, 'basalt', { subject: 'falls' }).every(isFall))

@@ -10,13 +10,9 @@ export interface Dated {
 export const written: readonly Dated[] = [
   { entry: 'iguazu', when: '1541', at: 1541, title: 'Cabeza de Vaca reaches Iguazú' },
   { entry: 'huangguoshu', when: '1638', at: 1638, title: 'Xu Xiake writes of Huangguoshu' },
-  { entry: 'high-force', when: '1746', at: 1746, title: 'Lambert paints High Force' },
-  { entry: 'venta', when: '11 June 1761', at: 1761.4, title: 'A watchman swears to guard the baskets' },
   { entry: 'blue-nile', when: 'May 1770', at: 1770.4, title: 'James Bruce at the Blue Nile falls' },
-  { entry: 'staubbach', when: '1779', at: 1779, title: 'Goethe sees the Staubbach' },
   { entry: 'marmore', when: '1787', at: 1787, title: 'Vici recuts the Marmore' },
   { entry: 'voringsfossen', when: '1821', at: 1821, title: 'Hansteen comes on Vøringsfossen' },
-  { entry: 'jim-jim', when: 'Nov. 1845', at: 1845.9, title: 'Leichhardt climbs down to Kakadu' },
   { entry: 'niagara', when: 'March 1848', at: 1848.2, title: 'Ice stops Niagara for 30 hours' },
   { entry: 'victoria', when: '16 Nov. 1855', at: 1855.9, title: 'Livingstone at Mosi-oa-Tunya' },
   { entry: 'kaieteur', when: '24 April 1870', at: 1870.3, title: 'Brown comes to Kaieteur' },
@@ -37,8 +33,8 @@ export const written: readonly Dated[] = [
   { entry: 'trollhattan', when: '15 June 1959', at: 1959.5, title: 'Trollhättan gets a day of its falls' },
   { entry: 'denmark-strait', when: '1967', at: 1967.1, title: 'Meters set in the Denmark Strait' },
   { entry: 'niagara', when: '1969', at: 1969.5, title: 'Engineers dry the American Falls' },
-  { entry: 'mardalsfossen', when: '25 July 1970', at: 1970.6, title: 'Protest camp at Mardalsfossen' },
   { entry: 'churchill', when: 'Dec. 1971', at: 1971.9, title: 'First power at Churchill Falls' },
+  { entry: 'mardalsfossen', when: '1975', at: 1975, title: 'Mardalsfossen goes into a tunnel' },
   { entry: 'guaira', when: '13 Oct. 1982', at: 1982.8, title: 'Itaipu starts to flood Guaíra' },
   { entry: 'epupa', when: '1997', at: 1997, title: 'A dam is planned at Epupa Falls' },
   { entry: 'gocta', when: 'March 2006', at: 2006.2, title: 'Gocta is announced' },
@@ -49,7 +45,6 @@ export const written: readonly Dated[] = [
   { entry: 'darbat', when: 'May 2018', at: 2018.4, title: 'A cyclone wakes Darbat Falls' },
   { entry: 'iguazu', when: 'April 2020', at: 2020.3, title: 'Drought at Iguazú' },
   { entry: 'voringsfossen', when: 'June 2025', at: 2025.5, title: 'Less water for Vøringsfossen' },
-  { entry: 'horizontal-falls', when: 'April 2026', at: 2026.3, title: 'Last seasons for the tide boats' },
 ]
 export const earth: readonly Dated[] = [
   { entry: 'jog', when: 'Over 2.5 billion years ago', at: 2.5e9, title: 'Rock of Jog Falls' },
