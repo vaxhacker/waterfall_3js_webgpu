@@ -296,6 +296,24 @@ test('a slider for rock, framing, a seed or a count lets go when the next scene 
   }
 })
 
+// Probed: the next scene had the new rate without the new connection, so its own LFO ran at the wrong speed.
+test('an LFO that is changed in a blend stays in its scene as a whole', () => {
+  const lfo = ({ routes, rateA, depthA, phaseA }) => ({ routes, rateA, depthA, phaseA })
+  for (const mode of ['Soft morph', 'Cascade morph']) {
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, more: { routes: { mist: 1 }, rateA: 0.25, depthA: 12, phaseA: 0 } }) })
+    while (!app.track.active) app.frame()
+    app.run(0.3)
+    const hand = app.grab('rateA').move(3)
+    assert.equal(app.base.rateA, 3, `${mode}: the scene on screen has it`)
+    hand.release()
+    app.grab('depthA').move(40).release()
+    app.shell.mapLFO(new CustomEvent('map', { detail: { key: 'flow', bit: 1 } }))
+    while (app.track.active) app.frame()
+    assert.equal(app.tour.position, 1)
+    assert.deepEqual(lfo(app.base), { routes: { mist: 1 }, rateA: 0.25, depthA: 12, phaseA: 0 }, mode)
+  }
+})
+
 // Vines come in with the second scene, so the way there needs a landscape that neither of the two has.
 const vines = { foliage: [true], vineDensity: [0, 40, 0], vineDrop: [0, 30, 0], branchCover: [0, 30, 0] }
 const phone = { compact: true, limit: 48e6, mesh: 30e6 }

@@ -9,7 +9,7 @@ import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
-import { lettering } from './setting-options'
+import { channels, lettering, lfoDials } from './setting-options'
 import { turnIce } from './ice-cone'
 import { patternPicks } from './pattern-picks'
 import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
@@ -58,8 +58,10 @@ const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
 /** What goes along into the next scene of a blend once someone moved it: every
  * slider, and the look of the windows. Rock, framing and patterns belong to
- * their scene. */
-const lasting = new Set<string>([...keys.filter(assignable), ...appearanceKeys])
+ * their scene. So do the dials of an LFO, because its shape and what it moves
+ * stay there too. */
+const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials).map(dial => dial + id)))
+const lasting = new Set<string>([...keys.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
 /** A scene that is changed in a blend. A lake cliff is cut for its falls, and a
