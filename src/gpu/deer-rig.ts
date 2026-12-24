@@ -129,7 +129,10 @@ const rigs = new Map<string, Rig>()
 export function rigOf(animal: Animal): Rig {
   const key = `${animal.kind} ${animal.role}`
   let rig = rigs.get(key)
-  if (!rig) rigs.set(key, rig = makeRig(animal, builds[animal.kind][animal.role]))
+  if (!rig) {
+    rig = makeRig(animal, builds[animal.kind][animal.role])
+    rigs.set(key, rig)
+  }
   return rig
 }
 

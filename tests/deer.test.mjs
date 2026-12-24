@@ -62,7 +62,7 @@ test('ready arrangements find ground that carries them in very different scenes'
     const found = r.herdOf(s, terrain), ground = r.groundUnder(terrain)
     assert.equal(found.length, herd.length, `${group} in ${name}`)
     for (const { x, z, size } of found) assert.ok(ground(x, z) > -.3 * size, `${group} in ${name} stands in deep water`)
-    found.forEach((a, i) => found.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .5, 'two deer share a place')))
+    for (const [i, a] of found.entries()) for (const b of found.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .5, 'two deer share a place')
     assert.deepEqual(r.herdOf(s, terrain).map(({ x, z }) => [x, z]), found.map(({ x, z }) => [x, z]))
   }
 })
@@ -113,7 +113,7 @@ test('a walking hoof on the ground stays where it is and never hurries, and ever
         assert.ok(miss < .02, `${name} ${k} is drawn ${miss} m from where it stands at step ${i}`)
       })
     })
-    steps[0].feet.forEach((foot, k) => assert.ok(Math.abs(steps.at(-1).feet[k].z - foot.z - length) < 1e-9, `${name} ${k} does not end square`))
+    for (const [k, foot] of steps[0].feet.entries()) assert.ok(Math.abs(steps.at(-1).feet[k].z - foot.z - length) < 1e-9, `${name} ${k} does not end square`)
   }
 })
 

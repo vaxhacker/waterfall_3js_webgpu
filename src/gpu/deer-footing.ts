@@ -18,7 +18,10 @@ const known = new WeakMap<Ground, Map<number, Hold>>()
  * place alone, so a hoof that stands never moves. */
 export function holdAt(ground: Ground, x: number, z: number, size: number): Hold {
   let holds = known.get(ground)
-  if (!holds || holds.size > 4000) known.set(ground, holds = new Map())
+  if (!holds || holds.size > 4000) {
+    holds = new Map()
+    known.set(ground, holds)
+  }
   // To the tenth of a millimetre, within 400 m.
   const key = (Math.round(1e4 * x) + 4e6) * 8e6 + Math.round(1e4 * z) + 4e6, old = holds.get(key)
   if (old) return old
