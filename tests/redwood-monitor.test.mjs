@@ -112,6 +112,15 @@ test('the limbs keep clear of the scale beside the whole tree, and a new width g
   wood.renderer.destroy()
 })
 
+test('no leaf of the example waits for a soft edge that a window never blends', async () => {
+  for (const redwood of ['foot', 'whole']) for (const down of [840, 1130]) {
+    const w = window(redwood, {}, { down })
+    await first(w)
+    assert.equal(w.monitor.grove.blends, false, `${redwood}, ${down} high`)
+    w.end()
+  }
+})
+
 test('the example is one tree of its own, the same whatever grows in the scene', async () => {
   const seen = []
   for (const patch of [{ redwoods: 0 }, { redwoods: 12, redwoodSeed: 5, redwoodPlace: 'Along the banks' }, { space: 'Klein bottle' }, { mist: 100 }]) {

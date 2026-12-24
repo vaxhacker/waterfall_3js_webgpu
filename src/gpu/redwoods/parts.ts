@@ -58,6 +58,10 @@ export interface Grove {
   /** Radius of the ground that is drawn around the first tree, in metres. A scene has its own ground. */
   soil: number
 }
+/** How leaves end. `soft` ones are finished with `blend`, over all that is solid.
+ * A window never does that, so its leaves are `hard`. Those of a whole tree from
+ * afar are `plain` as well: a sharp screen shows no finer leaves than any other. */
+export type LeafEdges = 'soft' | 'hard' | 'plain'
 /** One look at the grove. */
 export interface Sight {
   view: RedwoodView
@@ -66,6 +70,7 @@ export interface Sight {
   pixels: number
   /** 0 for small previews, 1 for Low, 2 for High, 3 for Ultra. */
   level: number
+  edges?: LeafEdges
   /** Whether a ball can be in the picture. */
   sees(x: number, y: number, z: number, radius: number): boolean
   /** How many times the work of an ordinary frame this look may take. */

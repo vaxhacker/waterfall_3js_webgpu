@@ -273,7 +273,7 @@ fn redBranchLine(l:RedLimb,b:RedBranch,s:f32)->vec3f{
   return b.at+b.dir*b.long*s-vec3f(0.,sag*b.long*s*s,0.)+redWind(b.at,l.seed-.45+.12*b.dice.x,.20*b.long*s);
 }
 
-struct RedSpray { p:vec3f, n:vec3f, uv:vec2f, look:vec4f, light:vec3f } // look: layer, brown, hue, softness. light: sky, sun, and how far out on the limb
+struct RedSpray { p:vec3f, n:vec3f, uv:vec2f, look:vec4f, light:vec3f } // look: layer, brown, hue, softness, or -1 for a plain one. light: sky, sun, and how far out on the limb
 fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
   let quad=id/4u;
   let l=redLimb(s,quad%RED_LIMBS);
@@ -392,7 +392,7 @@ fn redLeafMass(v:RedSprayOut,size:f32)->f32{
 // `size` is a pixel in metres.
 fn redLeafBias(v:RedSprayOut,size:f32,mass:f32)->f32{
   let layer=v.look.x;
-  let edge=v.look.w;
+  let edge=max(0.,v.look.w);
   let low=f32(textureDimensions(redLeaves).x<=256u);
   let bough=mix(.55+.25*low,.45,redSequoia())+1.25*smoothstep(.045,.070,size)*(1.-edge)+.80*mass*edge;
   return select(select(0.,bough,layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
@@ -425,7 +425,7 @@ fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
 // Where soft edges follow, the solid part of a thin spray is narrower. Drawn looks
 // have none.
 fn redLeafCut(v:RedSprayOut,bias:f32,mass:f32)->f32{
-  let thin=mix(.12,-.02,mass)*v.look.w*(1.-redSequoia());
+  let thin=mix(.12,-.02,mass)*max(0.,v.look.w)*(1.-redSequoia());
   return redLeafEdge(v.uv,v.look.x,bias)+select(thin,0.,redDrawn());
 }
 // A leaf seen along its flat side would show as a row of dashes. It fades out before.
@@ -486,9 +486,13 @@ fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
   return normalize(mix(view,normalize(cross(view,vec3f(.31,.9,.27))),rib*close*some));
 }
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
-  let size=redPixelSize(v.p,false);
+  let pixel=redPixelSize(v.p,false);
+  // A plain tree is as leafy on a sharp screen as on any other. Its boughs are
+  // read as if a pixel were 7 cm, because needles without soft edges leave it
+  // bare. The tufts of a sequoia are thicker, so theirs are 3.5.
+  let size=select(pixel,max(pixel,mix(.07,.035,redSequoia())),v.look.w<0.);
   let mass=redLeafMass(v,size);
-  let bias=redLeafBias(v,size,mass);
+  let bias=redLeafBias(v,size,mass)+log2(size/pixel);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   if(leaf.a<redLeafCut(v,bias,mass)+.7*(1.-redSprayFacing(v))){discard;}
   let m=redLeafMatter(v,leaf);

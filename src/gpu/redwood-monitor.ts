@@ -83,7 +83,7 @@ function exampleTree(s: Settings, sequoia: boolean): Redwood[] {
   const radius = s.redwoodGirth / 2, height = s.redwoodHeight, top = redwoodTop(1, true), tilt = .045 * s.redwoodLean * (sequoia ? .5 : 1)
   const norm = Math.hypot(tilt, 1)
   const tree: Redwood = { wood: 'tree', ...field, axis: [tilt / norm, 1 / norm, 0], radius, height, length: height * top.share, broken: top.broken,
-    column: sequoia, seed: .42, folds: Math.max(4, Math.min(9, Math.round(4.4 + 1.5 * radius))), scar: facing - .45, hollow: s.redwoodHollow,
+    column: sequoia, seed: .69, folds: Math.max(4, Math.min(9, Math.round(4.4 + 1.5 * radius))), scar: facing - .45, hollow: s.redwoodHollow,
     bend: .45 * s.redwoodLean, ground: Array(8).fill(0), deep: 1.9 }
   return [tree, ...crownWood(s, [tree], () => field.y)]
 }
@@ -159,7 +159,7 @@ export class RedwoodMonitor {
       stage.light(frame, camera, width, height, { ...foot ? filtered : raking, still: !foot || !s.redwoodSway })
       this.key = key
       const color = stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => {
-        grove.aim('camera', s, stage.vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2)
+        grove.aim('camera', s, stage.vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 2, foot ? 'hard' : 'plain')
         grove.draw(pass, 'camera', frame.pipeline)
       }, undefined, foot ? (cmd, numbers, images) => this.layFog(device, cmd, numbers, images.color, images.depth, s.redwoodFog) : undefined)
       this.display.draw(device, color, across, down, true)

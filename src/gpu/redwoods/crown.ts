@@ -126,7 +126,7 @@ export const crown: RedwoodPart = {
           ].map((storey) => ({ ...storey, beside: beside(storey) }))
         })
       },
-      aim({ view, eye, pixels, level, sees }: Sight, draw) {
+      aim({ view, eye, pixels, level, edges = 'soft', sees }: Sight, draw) {
         const sun = view === 'sun', around = view === 'around'
         for (const { x, y, z, radius, row } of arms) {
           if (!sees(x, y, z, radius)) continue
@@ -137,13 +137,13 @@ export const crown: RedwoodPart = {
         const shown = all.filter(({ x, y, z, radius }) => sees(x, y, z, radius))
           .map((storey) => ({ storey, far: Math.max(1.5, Math.hypot(storey.x - eye.x, storey.y - eye.y, storey.z - eye.z) - .6 * storey.long) }))
           .sort((a, b) => a.far - b.far)
-        const soft = view === 'camera' && level > 1
+        const soft = view === 'camera' && level > 1 && edges === 'soft', plain = edges === 'plain'
         // Leaves are cut out of their cards, wood is solid. Going back and forth
         // between the two can stall a graphics card, so all the wood comes first.
         const leafy: Parameters<typeof draw>[] = []
         for (const { storey: { kind, long, part, crown: base, beside }, far } of shown) {
           // Pixels that a metre of branch covers.
-          const fine = sun ? 14 : pixels / far * [.45, .6, 1, 1.3][level]!
+          const fine = sun ? 14 : Math.min(plain ? round ? 28 : 14 : Infinity, pixels / far * [.45, .6, 1, 1.3][level]!)
           // Soft edges close the pinholes of a crown against the sky, and keep far
           // sprays thin. Dead wood has too few leaves to need them far away. A small
           // picture needs them as far out as a large one, for its pinholes are larger.
@@ -158,7 +158,7 @@ export const crown: RedwoodPart = {
           } else if (fine < 7) continue
           const leaves = (detail: number, cards: number, mesh: number, branches: number, size: number, share = 1) => {
             // The smaller part of a mixture goes without soft edges.
-            const rim = edge * Math.min(1, Math.max(0, (share - .35) / .3))
+            const rim = plain ? -1 : edge * Math.min(1, Math.max(0, (share - .35) / .3))
             const quads = { quads: together * (detail > 1 && !round ? 2 : 1) * cards * mesh }, row = [...part, detail, cards, branches, rim, long, base, kind + beside, size * Math.sqrt(share)]
             leafy.push(['spray', quads, row])
             if (rim > 0) leafy.push(['sprayEdge', quads, row])

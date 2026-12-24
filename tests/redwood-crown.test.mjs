@@ -135,6 +135,16 @@ test('single sprays take over from boughs without a jump', () => {
   }
 })
 
+test('a plain tree has the same leaves on every screen, and only soft ones are finished later', () => {
+  for (const redwoodKind of ['Coast redwood', 'Giant sequoia']) {
+    const { look } = grown({ redwoodKind }), eye = { x: 0, y: 40, z: 900 }
+    const leaves = (sight) => look({ eye, ...sight }).filter(({ pass }) => pass.startsWith('spray'))
+    assert.deepEqual(leaves({ pixels: 28 * 900, edges: 'plain' }), leaves({ pixels: 60 * 900, edges: 'plain' }), redwoodKind)
+    for (const edges of ['hard', 'plain']) assert.ok(leaves({ pixels: 28 * 900, edges }).every(({ pass }) => pass === 'spray'), edges)
+    assert.ok(leaves({ pixels: 28 * 900 }).some(({ pass }) => pass === 'sprayEdge'))
+  }
+})
+
 test('no view draws more than 4500 instances of the densest crowns', () => {
   const { look } = grown({ redwoodCrown: 1.5 }), ball = new Sphere()
   // The sun and the small pictures around see every tree at once.

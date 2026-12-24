@@ -10,7 +10,7 @@ import { fallenGiant, floor } from './floor'
 import { foot } from './foot'
 import { Lens } from './lens'
 import { takeMaterials, type RedwoodBake } from './materials'
-import { redwoodViews, type Grove, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
+import { redwoodViews, type Grove, type GrownPart, type LeafEdges, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView, type Sight } from './parts'
 import { farLand } from './shore'
 import { floorBelow, landHeight, redwoodStand, surveyed, type Land, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
@@ -90,7 +90,7 @@ interface Drawn {
   batches: readonly Batch[]
   /** Pixels to a metre, whatever else it was chosen for, and what it covers. */
   pixels: number
-  look: readonly number[]
+  look: readonly (number | string)[]
   lens: Lens
 }
 const nothingDrawn = (): Drawn => ({ buffer: undefined, known: new Map(Object.keys(parts).map((name) => [name, new Map()])), batches: [], pixels: 0, look: [], lens: new Lens() })
@@ -228,17 +228,18 @@ export class RedwoodGrove {
     return [x, y, z, radius, ...axis, height, seed, folds, scar, hollow, kinds.indexOf(wood), around, bend, length, ...ground]
   }
 
-  /** Choose what the camera or the pool's mirror sees, and how finely to draw it. */
-  aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, level: number) {
+  /** Choose what the camera or the pool's mirror sees, and how finely to draw it.
+   * Without a `blend` after it the `edges` must not be soft. */
+  aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, level: number, edges: LeafEdges = 'soft') {
     if (this.growth) return
     const slack = view === 'mirror' ? mirrorExtent(s) : 0, linear = linearProjection(s), target = this.drawn[view], { lens } = target
-    const look = [this.revision, level, slack, +linear]
+    const look = [this.revision, level, slack, +linear, edges]
     // A bent picture shows everything, wherever the camera points.
     if (look.every((value, i) => value === target.look[i]) && Math.abs(pixels / target.pixels - 1) < .03 && (linear ? lens.covers(vp, eye) : lens.reaches(eye))) return
     target.look = look
     target.pixels = pixels
     lens.set(vp, eye, this.nearest(eye), view === 'mirror', slack)
-    this.collect(view, eye, pixels, level, linear ? (x, y, z, radius) => lens.sees(x, y, z, radius) : () => true)
+    this.collect(view, eye, pixels, level, linear ? (x, y, z, radius) => lens.sees(x, y, z, radius) : () => true, edges)
   }
   /** Metres from the eye to the nearest trunk. */
   private nearest({ x, y, z }: Vector3) {
@@ -270,10 +271,10 @@ export class RedwoodGrove {
     around.look = [this.revision]
     this.collect('around', this.middle.set(0, 2, 0), 200, 1, (x, _y, z, radius) => Math.hypot(x, z) < 40 + radius)
   }
-  private collect(view: RedwoodView, eye: Vector3, pixels: number, level: number, sees: (x: number, y: number, z: number, radius: number) => boolean) {
+  private collect(view: RedwoodView, eye: Vector3, pixels: number, level: number, sees: Sight['sees'], edges: LeafEdges = 'soft') {
     if (this.growth) return
     const target = this.drawn[view], batches: Batch[] = []
-    const sight: Sight = { view, eye, pixels, level, sees, patience: this.patience, unfinished: () => { this.settling = true } }
+    const sight: Sight = { view, eye, pixels, level, edges, sees, patience: this.patience, unfinished: () => { this.settling = true } }
     for (const batch of target.batches) batch.clear()
     for (const [name, part] of this.grown) {
       const passes = target.known.get(name)!
