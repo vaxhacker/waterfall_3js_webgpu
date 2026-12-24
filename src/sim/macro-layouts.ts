@@ -2115,4 +2115,30 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
+
+  // The Night the Sun Went Missing
+  'All the Gold Ran Out': cast(
+    ['cords', 'mirror', 'glitter', 'pinch', 'flow', 'rim', 'night', 'glow'],
+    'nocturne', { cords: 'bells', mirror: 'hall', glitter: 'choir', flow: 'surge' },
+  ),
+  'The Night Has a Plug': cast(
+    ['whirl', 'shoal', 'reef', 'glitter', 'key', 'mist', 'stars', 'glow'],
+    'orbit', { whirl: 'trails', shoal: 'keys', reef: 'choir', mist: 'distance' },
+  ),
+  'The Ice Won’t Give It Back': cast(
+    ['key', 'gloworb', 'ice', 'icesignal', 'frost', 'focus', 'shade', 'glow'],
+    'breath', { key: 'rings', gloworb: 'choir', ice: 'bells', icesignal: 'bubbles', shade: 'hall' },
+  ),
+  'Down Is Only a Habit': cast(
+    ['earth', 'limb', 'planet', 'flow', 'pinch', 'cosmic', 'stars', 'glow'],
+    'breath', { earth: 'choir', planet: 'drone', flow: 'surge', cosmic: 'hall' },
+  ),
+  'The Sun, According to Jellyfish': cast(
+    ['reef', 'shoal', 'see', 'sun', 'flow', 'mist', 'dusk', 'glow'],
+    'duet', { reef: 'choir', shoal: 'keys', see: 'bubbles', flow: 'surge' },
+  ),
+  'Flowers for the Blue One': cast(
+    ['planet', 'rings', 'wind', 'pollen', 'flow', 'limb', 'grass', 'glow'],
+    'duet', { planet: 'choir', rings: 'rings', wind: 'birds', flow: 'surge' },
+  ),
 }
