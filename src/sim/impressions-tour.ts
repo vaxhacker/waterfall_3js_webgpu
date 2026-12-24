@@ -97,8 +97,8 @@ export const scenes = [
   ),
   act(
     'Zebra, Very Close',
-    'Open highlands · Noon on black rock',
-    'White water, black rock, and you are standing right underneath. It has not noticed you yet.',
+    'Open highlands · Seven streams on black rock',
+    'White water, black rock, a yellow afternoon. You are standing much too close, and it has not noticed you yet.',
     'Falls',
     {
       theme: 'Polar',
@@ -127,7 +127,7 @@ export const scenes = [
       tempo: 92,
     },
     cascade(12, 3),
-    ['noon', 'stripes', 'blue sky', 'surges'],
+    ['stripes', 'black and white', 'yellow sky', 'surges'],
   ),
   act(
     'The House Lights Go Down',

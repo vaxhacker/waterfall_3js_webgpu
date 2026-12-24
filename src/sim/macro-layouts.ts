@@ -2206,8 +2206,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'nocturne', { coat: 'hall', gaps: 'crickets', closeflow: 'surge', twist: 'bubbles' },
   ),
   'Zebra, Very Close': cast(
-    ['gaps', 'skypaint', 'closeflow', 'channels', 'whiteair', 'twist', 'falltime', 'contrast'],
-    'syncopation', { gaps: 'accent', falltime: 'rings', closeflow: 'surge', whiteair: 'hall' },
+    ['thinstripes', 'skypaint', 'bend', 'lean', 'chalk', 'falltime', 'closeflow', 'dusk'],
+    'syncopation', { thinstripes: 'accent', falltime: 'rings', closeflow: 'surge', bend: 'hall' },
   ),
   'The House Lights Go Down': cast(
     ['drape', 'part', 'followspot', 'houselights', 'draft', 'floorcloth', 'falltime', 'film'],
