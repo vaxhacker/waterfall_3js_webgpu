@@ -201,5 +201,5 @@ test('the map of each list names every eddy that reaches a place, in order', () 
 test('the shader reads every eddy without growing the shared uniforms', () => {
   assert.ok(readFileSync('src/gpu/dye.wgsl', 'utf8').includes(`i>${m.dyeEddyLimit}`))
   assert.ok(m.dyeEddyLimit < 256 && m.dyeGridSide ** 2 < 192 * 1.5, 'the rows fit the smallest atlas')
-  assert.ok(globalsLength <= m.frameRoom)
+  assert.ok(globalsLength <= m.globalsRoom)
 })

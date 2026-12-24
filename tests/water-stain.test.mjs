@@ -134,8 +134,7 @@ test('Random takes the water of the scene it draws, and only Remix and a lock ke
 })
 
 test('the shaders get the stain, and nothing else changes but the pigment of water', async () => {
-  const text = (await readFile('src/gpu/common.wgsl', 'utf8')).split('struct Globals {')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')
-  const fields = Array.from(text.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
+  const fields = m.globalFields.map(({ name }) => name)
   assert.equal(fields[fields.indexOf('stain') + 1], 'stainForm')
   const frame = (patch) => {
     const { renderer, device, output, maps, rig, sim, s } = setup(patch)

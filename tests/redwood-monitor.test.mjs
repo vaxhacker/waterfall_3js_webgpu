@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { build } from 'esbuild'
-import { setup } from './gpu-commands.mjs'
+import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: { contents: `export { RedwoodMonitor } from './src/gpu/redwood-monitor'; export { renderSettings } from './src/sim/modulation'`, resolveDir: process.cwd() },
@@ -131,8 +131,8 @@ test('the example is one tree of its own, the same whatever grows in the scene',
     assert.notEqual(grove, renderer.redwoods)
     assert.ok(tree.wood.every(({ x, z }) => Math.hypot(x - 200, z) < 40), 'far from the scene')
     assert.equal(grove.land(200, 0), 2, 'on ground of its own, so it has its roots and bark in every scene')
-    const { canopy } = renderer.latest
-    assert.deepEqual([...w.views[0].subarray(canopy, canopy + 4)], [Math.fround(.9), 0, 0, 0], 'in a shade of its own, whatever grows in the scene')
+    const { redwoods } = m.at
+    assert.deepEqual([...w.views[0].subarray(redwoods, redwoods + 4)], [Math.fround(.9), 0, 0, 0], 'in a shade of its own, whatever grows in the scene')
     seen.push(JSON.stringify([tree, [...w.views[0].subarray(0, 32)], [...w.views[0].subarray(48, 51), ...w.views[0].subarray(52, 55)]]))
     w.end()
   }
@@ -149,8 +149,8 @@ test('a scene with automation shows its example too, and no haze lies before a w
   assert.equal(w.monitor.stopped, false)
   assert.equal(w.monitor.tree.wood.filter(({ wood }) => wood === 'tree').length, 1)
   assert.equal(w.monitor.grove.wood.length, w.monitor.tree.wood.length)
-  assert.ok(w.renderer.frameData[271] > 0, 'the scene has haze')
-  assert.equal(w.views[0][271], 0)
+  assert.ok(w.renderer.frameData[m.at.air + 3] > 0, 'the scene has haze')
+  assert.equal(w.views[0][m.at.air + 3], 0)
   w.end()
 })
 

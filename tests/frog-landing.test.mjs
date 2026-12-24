@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { globalsLength, globalSpan } from './gpu-commands.mjs'
+import { globalsLength, globalSpan, m } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
 // Optional native WebGPU check. Measure the production shader at one
@@ -16,7 +16,7 @@ if (process.env.CASCADE_DAWN)
       const waterline = readFileSync('src/gpu/waterline.wgsl', 'utf8')
       const module = device.createShaderModule({
         code: [
-          base.match(/struct Globals \{[\s\S]*?\n\}/)[0],
+          m.globalsCode,
           base.match(/fn hash\([\s\S]*?\n\}/)[0],
           '@group(0) @binding(0) var<uniform> g:Globals;',
           waterline.slice(waterline.indexOf('fn frogLanding'), waterline.indexOf('fn pondHue')),

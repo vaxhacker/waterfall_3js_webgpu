@@ -50,6 +50,7 @@ import type { LandPart } from '../sim/land-parts'
 import { DEPTH, FLOAT, geo, instanceLayout } from './vertex-layouts'
 import dyeShader from './dye.wgsl'
 import common from './common.wgsl'
+import { globalsCode } from './globals'
 import fallClock from './fall-clock.wgsl'
 import stainShader from './stain.wgsl'
 import neonShader from './neon.wgsl'
@@ -269,7 +270,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
-    new ShaderSource(device, label, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
+    new ShaderSource(device, label, globalsCode, common, fallClock, stainShader, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       pyramidShader,

@@ -1,3 +1,7 @@
+/**
+ * The settings of falls that look and land like tall, heavy water, and which
+ * version of the sheet they need. The kinds of surges are in surge-kinds.ts.
+ */
 import { fallsParted } from './designer'
 import { defineDials } from './dials'
 import { settingGroup } from './setting-group'
@@ -53,13 +57,4 @@ export function fallsLook(s: Settings): FallsLook {
   if (s.realSurges > 0 && s.realHeight > LIP) return surgesArePlain(s) && !fallsParted(s) ? 'Surge' : 'Kinds'
   return s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
     ? 'Real' : ''
-}
-
-export function realFallsUniforms(s: Settings) {
-  return [
-    s.realFootLine, s.realHeight, s.realVeil, s.realPlume,
-    s.realPuffs, s.realGlow, 0, 0,
-    s.realLight, s.realAir, s.realShade, s.realCoarsen,
-    s.realGaps, s.realClumps, s.realClumpSize, s.realSurges,
-  ]
 }

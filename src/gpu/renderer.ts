@@ -2,18 +2,15 @@
  * Draws one scene. It owns the buffers and images of that scene, shares the
  * passes and meshes of its device, and never changes a setting.
  */
-import { altarUniforms } from '../sim/altar'
 import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
 import { SpherePass } from './suspended'
-import { macroAmount } from '../sim/close-focus'
-import { activeFilter, activeProfile, glassUniforms, lensExposure } from '../sim/lens'
+import { activeFilter, activeProfile } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
-import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { RenderTimer } from './timer'
-import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
+import { orreryAt, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
@@ -24,72 +21,41 @@ import type { DeerMonitor } from './deer-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
 import type { RedwoodMonitor } from './redwood-monitor'
 import type { WindowFrame } from './window-stage'
-import { nightUniforms } from '../sim/night-effects'
-import { saverUniforms } from '../sim/saver'
-import { moteUniforms, moteBatches } from '../sim/motes'
-import { oilUniforms } from '../sim/oil'
-import { skyUniforms } from '../sim/sky'
-import { lifeUniforms } from '../sim/life'
+import { moteBatches } from '../sim/motes'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
 import { plantsSway } from '../sim/airjet'
-import { poolStage, rippleUniforms } from '../sim/ripples'
+import { poolStage } from '../sim/ripples'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
-import { coverageForEdit, coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
-import { inkUniforms } from '../sim/paint-cycle'
-import { printUniforms } from '../sim/print-curve'
-import { gradeUniforms, type GradePreview } from '../sim/zones'
-import { colorUniforms } from '../sim/color'
+import { coverageForEdit, coverageUniforms, type Reveal } from '../sim/zone-effects'
+import type { GradePreview } from '../sim/zones'
 import { filmGrain, OpticalClock } from '../sim/optics'
 import { ColorScope } from './color-scope'
 import { PixelProbe } from './probe'
 import type { ProbeRequest } from '../sim/eyedropper'
-import { textureUniforms } from '../sim/textures'
-import { designerUniforms, dividerUniforms } from '../sim/designer'
+import { designerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
-import { precipitationCount, surfaceWater } from '../sim/weather-input'
-import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
-import { fixtureData, galleryData } from '../sim/ballast'
+import { precipitationCount } from '../sim/weather-input'
+import { riverFlow, weatherFrame } from '../sim/environment'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan, type LandPass } from './pipelines'
-import { DEPTH, FLOAT, frameRoom } from './vertex-layouts'
+import { at, globalsLength } from './globals'
+import { PackedGlobals } from './globals-packing'
+import { writers } from './globals-writers'
+import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
 import { bambooRun } from './bamboo'
 import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
-import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
-import {
-  demos,
-  plumageLevels,
-  horizons,
-  planetTypes,
-  boltTypes,
-  stocks,
-  distortions,
-  filters,
-} from '../sim/settings'
+import { boiling, vents, flash } from '../sim/thermal'
+import { plumageLevels } from '../sim/settings'
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { CameraRig } from '../sim/camera'
 import { fallTime, MAX_BODIES, type Simulation } from '../sim/dynamics'
-import { PIT } from '../sim/hearth'
-import {
-  textureIds,
-  regions,
-  authoredSettings,
-  draftFrame,
-  weatherTypes,
-  beds,
-  detail,
-  liquids,
-  models,
-  skies,
-  spaces,
-  type Settings,
-} from '../sim/settings'
+import { draftFrame, detail, type Settings } from '../sim/settings'
 import { landscapes } from './cache'
-import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import { landParts } from '../sim/land-parts'
 import type { Terrain } from '../sim/terrain'
@@ -99,11 +65,10 @@ import { seatKey, seatRocks } from '../sim/rock-seat'
 import { placeRocks, type Placement } from './placed-rocks'
 import { RockSlide } from './rock-slide'
 import { slideDrops, slides, slideShape } from '../sim/rock-slide'
-import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
-import { hasLakeCliff, lakeCliffUniforms } from '../sim/lake-cliff'
-import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
+import { hasLakeCliff } from '../sim/lake-cliff'
+import { FireMap, lavaBurning, lavaFireDraws, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { objectsMove, passesOf, SceneObjects, sceneObjects } from './scene-objects'
@@ -117,69 +82,33 @@ import { redwoodsGrow } from '../sim/redwoods'
 import { MossCoat, coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { DeerHerd } from './deer-herd'
 import { deerLimit } from '../sim/placed-deer'
-import { canopyDusk, canopyRays, canopyUniforms, RedwoodAir } from './redwoods/air'
+import { RedwoodAir } from './redwoods/air'
 import { patience, RedwoodGrove } from './redwoods/grove'
 import { wooded } from './redwoods/sites'
 import { ChristmasTrees } from './christmas/trees'
 import type { TreeMonitor } from './christmas/monitor'
 import { WaveGrid } from './solver'
-import { DyeAtlas, dyeUniforms } from './dye-atlas'
-import { neonUniforms } from '../sim/neon'
+import { DyeAtlas } from './dye-atlas'
 import { bareBranches, BranchDraw } from './branch-draw'
-import { whirlUniforms } from '../sim/whirlpool'
-import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
-import { phaseUniforms } from './liquid-phases'
-import { sandUniforms } from '../sim/sand'
-import { metalPace, metalUniforms } from '../sim/calm-metal'
-import { inBlocks } from '../sim/long-clock'
-import { pulsePlaces } from '../sim/cascade'
-import { streaksKept } from '../sim/calm-streaks'
-import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
-import { veilUniforms } from '../sim/veil'
-import { foundryUniforms, skyService } from '../sim/foundry'
-import { effluentUniforms } from '../sim/effluent'
-import { liminalUniforms } from '../sim/liminal'
-import { resortUniforms } from '../sim/resort'
-import { backwater } from '../sim/headworks'
-import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
-import { palaceUniforms } from '../sim/palace'
-import { machinePresent, machinesUniforms } from '../sim/machines'
-import { sunsUniforms } from '../sim/suns'
+import { shareOf } from '../sim/liquid-mix'
+import { metalPace } from '../sim/calm-metal'
+import { landingShape, localSheet, sheetGrid, traceCurtain, primaryOnly } from '../sim/whitewater'
+import { skyService } from '../sim/foundry'
+import { floodActive, floodLevel } from '../sim/flood-memory'
+import { machinePresent } from '../sim/machines'
 import { drawingLooks } from '../sim/drawing'
-import { printmakingUniforms } from '../sim/printmaking'
-import { maskUniforms } from '../sim/mask'
-import { fangUniforms } from './mask-bones'
-import { drawingUniforms } from '../sim/drawing'
-import { syrupUniforms, syrupShare } from '../sim/syrup'
-import { evergreenUniforms } from '../sim/evergreen'
-import { airjetUniforms } from '../sim/airjet'
-import { orbitUniforms } from '../sim/orbits'
-import { checkerUniforms } from '../sim/checker'
-import { industrialUniforms } from '../sim/industrial'
-import { webWorldUniforms } from '../sim/vr-world'
-import { idleUniforms } from '../sim/idle'
-import { waterLightUniforms } from '../sim/water-light'
-import { liquidTint, stainActive, stainUniforms } from '../sim/water-stain'
+import { syrupShare } from '../sim/syrup'
+import { stainActive } from '../sim/water-stain'
 import { lipDraft } from '../sim/channel'
-import { flightUniforms, sheetWind } from '../sim/decompression'
-import { jetReach, nappeUniforms } from '../sim/nappe'
-import { fallsLook, type FallsLook, realFallsUniforms } from '../sim/real-falls'
-import { plainSurges } from '../sim/surge-kinds'
+import { sheetWind } from '../sim/decompression'
+import { fallsLook, type FallsLook } from '../sim/real-falls'
 import { MistVolume, mistActive } from './mist'
-import { planetariumUniforms } from '../sim/planetarium'
-import { patternSide, patternUniforms } from '../sim/wet-patterns'
+import { patternSide } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
-import { growthUniforms } from '../sim/growth'
 import { lichenGrows, mossGrows } from '../sim/moss'
 import { coatReturns } from '../sim/moss-growth'
-import { sceneryUniforms } from '../sim/scenery'
-import {shapeUniforms} from '../sim/drop-profile'
-import { fireUniforms } from '../sim/fire'
-import { stationUniforms } from '../sim/station'
 import { forgeUniforms } from '../sim/forge'
-import { waterfrontUniforms } from '../sim/waterfront'
-import { illuminationUniforms, lunarGain } from '../sim/illumination'
-import { moonlightUniforms } from '../sim/moonlight'
+import { lunarGain } from '../sim/illumination'
 
 // A grid has (n + 1)^2 vertices. The 256-cell wave grid already
 // exceeds 16 bits even though the regular 152-cell Ultra sheet fits.
@@ -409,7 +338,8 @@ export class Renderer {
   private readonly light = new Matrix4()
   private readonly sun = new Vector3()
   private readonly sunScreen = new Vector3()
-  private readonly frameData = new Float32Array(frameRoom)
+  private readonly packed = new PackedGlobals(writers)
+  private readonly frameData = this.packed.numbers
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   private slide?: RockSlide
@@ -1686,10 +1616,8 @@ export class Renderer {
       this.dyeAtlas.update(cmd, sim.dye, s)
       this.dyeAtlas.roll(cmd, sim.dye, s, sim.transit, sim.time)
     }
-    const rad = Math.PI / 180,
-      lightning = flash(s, sim.time),
-      heat = boiling(s)
-    const capillarity = filmCoefficients(s)
+    const lightning = flash(s, sim.time)
+    const heat = boiling(s)
     if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain)
     const stream = streamedMaps(this.maps)
     stream?.request(s)
@@ -1813,8 +1741,6 @@ export class Renderer {
       this.spheres = undefined
     }
     const spheres = this.spheres
-    let uniformLength = 0
-    let photoOffset = 0, mistOffset = 0, canopyOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
@@ -1858,540 +1784,101 @@ export class Renderer {
     if (planted) this.branches ??= new BranchDraw()
     const branches = planted ? this.branches : undefined
     branches?.update(s, sim, plantShadowRate(s, this.miniature))
-    {
-      const values = [
-        ...camera.vp.elements,
-        ...camera.inverse.elements,
-        ...light.elements,
-        ...camera.camera.position.toArray(),
-        sim.time + exposureStep,
-        ...sun.toArray(),
-        lensExposure(s),
-        discharge,
-        Math.log10(1 + s.viscosity),
-        s.tension,
-        s.ior,
-        s.ripple / 100,
-        s.travel,
-        s.normal / 100,
-        s.reflection / 100,
-        ...liquidTint(inked, s.liquid),
-        s.absorption,
-        beds.indexOf(s.bed),
-        skies.indexOf(s.sky),
-        spaces.indexOf(s.space),
-        Object.keys(liquids).indexOf(s.liquid),
-        s.vibrance / 100,
-        s.bloom / 100,
-        s.shafts / 100 * (redwoods ? canopyRays(s, photoreal) : 1),
-        s.mist / 100,
-        s.gravity,
-        s.wind,
-        fallTime(s),
-        s.warp,
-        grid.n,
-        meshSize,
-        0,
-        +s.shadows,
-        s.wetness / 100,
-        s.foam / 100,
-        s.spray / 100,
-        +s.trace,
-        +s.aa,
-        +s.ao,
-        models.indexOf(s.model),
-        q,
-        fullWidth,
-        fullHeight,
-        sunScreen.z > 1 ? 9 : (sunScreen.x * 0.5 + 0.5 - dx) / scaleX,
-        (0.5 - sunScreen.y * 0.5 - dy) / scaleY,
-        textureIds.indexOf(s.look),
-        (s.grain / 100) * filmWet,
-        s.textureScale,
-        regions.indexOf(s.region),
-        s.fluidity,
-        s.lip,
-        jetReach(s, discharge),
-        s.breakup,
-        s.attack,
-        s.hold,
-        s.decay,
-        s.pulse / 100,
-        s.beads,
-        s.stretch,
-        s.variance / 100,
-        orbit?.sunlight ?? s.sunlight,
-        s.freeze / 100,
-        s.icicles,
-        s.frost / 100,
-        s.translucency / 100,
-        weatherTypes.indexOf(s.weather),
-        s.rain / 100,
-        s.slant,
-        s.fallSpeed,
-        s.flakes,
-        s.fluff / 100,
-        surfaceWater(s, sim.airMotion.moisture),
-        s.leafFall / 100,
-        s.shrubs / 100,
-        s.grass / 100,
-        s.hemp / 100,
-        s.sway,
-        s.hempHeight,
-        s.hempLeaf,
-        s.autumn / 100,
-        +s.foliage,
-        s.waveK,
-        s.phase,
-        s.harmonic,
-        s.chaos,
-        s.fire ? sim.quench.burn * s.firePower : 0,
-        s.flame,
-        s.warmth,
-        s.flicker / 100,
-        s.embers / 100,
-        s.smoke / 100,
-        s.steam / 100,
-        s.fire ? sim.quench.burn : 0,
-        sim.hearth.tip.x + dt * sim.hearth.velocity.x,
-        sim.hearth.tip.y + dt * sim.hearth.velocity.y,
-        sim.hearth.tip.z + dt * sim.hearth.velocity.z,
-        sim.hearth.heat,
-        ...sim.hearth.steamAt.toArray(),
-        sim.hearth.steam,
-        focusDistance(s, sim.time, s.followFocus ? camera.targetDistance : undefined),
-        s.aperture / 100,
-        +s.bars,
-        +s.inverted,
-        ...PIT.toArray(),
-        +(s.fire || sim.hearth.state !== 'Ready'),
-        +(sim.hearth.state === 'Floating'),
-        s.roll,
-        +(displayFormat === FLOAT),
-        s.highlights,
-        s.breeze,
-        (s.bearing * Math.PI) / 180,
-        s.gust,
-        s.gustPeriod,
-        s.flutter,
-        s.windScale,
-        s.fernFlex,
-        s.grassFlex,
-        s.hempFlex,
-        s.leafSpeed,
-        s.twirl,
-        s.swirl,
-        s.pi / Math.PI,
-        s.folds,
-        s.rate,
-        s.amplitude,
-        distortions.indexOf(s.pattern),
-        s.frequency,
-        s.mistDrift,
-        s.eddies,
-        s.philterBypass ? 0 : filters.indexOf(s.filter),
-        s.filterMix,
-        s.pixel,
-        s.bokeh,
-        s.basin,
-        (s.basin - 24) / 2,
-        s.depth,
-        s.foreground,
-        s.shoreFoam,
-        s.clearWater,
-        s.swell,
-        s.glass,
-        s.current,
-        s.caustics,
-        s.magmaHeat,
-        s.crust,
-        ...camera.target.toArray(),
-        s.sugar,
-        s.birds,
-        s.flight,
-        s.altitude,
-        s.wingbeat,
-        s.spacing,
-        s.flockWidth,
-        s.macawSize,
-        s.plumage,
-        s.birdGlow,
-        s.wake,
-        s.crown,
-        s.skipMist,
-        s.detailGain,
-        s.detailScale,
-        s.detailDrift,
-        s.detailLayers,
-        ...sim.rings,
-        (orbit?.planet.radius ?? s.planet) * rad,
-        (orbit?.planet.azimuth ?? s.longitude + sim.time * s.orbitSpeed) * rad,
-        (orbit?.planet.altitude ?? s.latitude) * rad,
-        planetTypes.indexOf(s.planetType),
-        (orbit?.moon.radius ?? s.moon) * rad,
-        (orbit?.moon.azimuth ?? s.moonX + sim.time * s.moonSpeed) * rad,
-        (orbit?.moon.altitude ?? s.moonY) * rad,
-        planetTypes.indexOf(s.moonType),
-        s.rotation * rad * sim.time,
-        s.rings,
-        s.ringTilt * rad,
-        s.planetPhase * rad,
-        s.moonPhase * rad,
-        s.stars,
-        s.craters,
-        s.mineral,
-        s.clay,
-        s.vapor,
-        s.ventCount,
-        s.haze,
-        boltTypes.indexOf(s.boltType),
-        s.branches,
-        s.boltWidth,
-        s.boltReach,
-        lightning.x,
-        s.chainLinks,
-        s.boltColor,
-        lightning.id,
-        lightning.power,
-        lightning.age,
-        s.flashDuration,
-        s.sheetGlow,
-        filmWet ? stocks.indexOf(s.stock) : 0,
-        s.iso,
-        s.grainSize,
-        s.grainColor,
-        s.filmRate,
-        printContrast,
-        halation,
-        stockAmount,
-        s.bashBypass ? 0 : s.glitch,
-        s.tear,
-        s.split,
-        s.blockLoss,
-        s.scramble,
-        s.glitchSeed,
-        s.dither,
-        mix?.progress ?? 0,
-        s.rasterLines,
-        s.vertexSnap,
-        s.gilding,
-        s.veil,
-        s.leafSize,
-        s.leafCurl,
-        s.leafSpread,
-        s.leafGold,
-        s.leafDepth,
-        s.leafLift,
-        s.leafClusters,
-        0,
-        heat.heat,
-        heat.rise,
-        capillarity.cohesion,
-        capillarity.diffusivity,
-        ...sim.ventData,
-        s.palms,
-        s.palmHeight,
-        s.palmLean,
-        s.strata,
-        s.fungi,
-        s.fungusSize,
-        s.alienHue * rad,
-        s.bioGlow,
-        s.riverWidth,
-        s.riverDepth,
-        riverVelocity(s),
-        s.meander,
-        s.riverEnabled ? s.riverLength : 0,
-        s.rapids,
-        lipDraft(s),
-        backwater(s),
-        s.demoBypass ? 0 : demos.indexOf(s.demo),
-        s.demoMix,
-        s.demoRate,
-        s.demoScale,
-        s.demoFolds,
-        s.earthClouds,
-        s.earthLongitude * rad,
-        s.earthTilt * rad,
-        s.fStop,
-        s.blades,
-        s.irisAngle * rad,
-        birdLevel,
-        s.roundIris,
-        s.stretchLens,
-        s.tiltFocus,
-        focalLength(s),
-        s.iceRidge,
-        s.iceVeins,
-        s.iceDrip,
-        s.sensor,
-        s.flameRadius,
-        s.flameSpeed,
-        s.fireCurl,
-        s.fireDensity,
-        s.sparkSpeed,
-        s.sparkDrag,
-        s.smokeLift,
-        s.coalGlow,
-        horizons.indexOf(s.backdrop),
-        rad * (s.skyYaw + s.skyDrift * sim.time),
-        s.skyRise,
-        s.skyPower,
-        s.turbulence,
-        s.plunge * slideBlow(s),
-        s.chop,
-        s.foamLife,
-        s.filmNm,
-        s.oilShine,
-        s.necking,
-        s.resinBubbles,
-        s.dropMin * 0.001,
-        s.dropMax * 0.001,
-        s.dropBias,
-        s.windows,
-        s.ink,
-        s.hatching,
-        s.inkLevels,
-        s.blockSize,
-        s.ambient * (redwoods ? canopyDusk(s) : 1),
-        s.shadowFloor,
-        orbit ? orbit.star.radius * rad / 0.015 : s.sunRadius,
-        s.starlight * s.stars,
-        moonBounce,
-        orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
-        moonBeam,
-        0,
-        ...fixtureData(s,clock,camera.reducedMotion),
-        s.batSpeed,
-        s.batSize,
-        s.sigil,
-        +s.altar,
-        ...riverSurface(s),
-        sim.riverTravel + dt * riverVelocity(s),
-        ...this.roots,
-        stream?.mask ?? 0xffffff,
-        (mix?.shape.feather ?? 0) / 100,
-        (mix?.shape.warp ?? 0) / 100,
-        (mix?.shape.swirl ?? 0) / 100,
-        s.relief,
-        s.microDetail,
-        s.penumbra,
-        0,
-        s.courseHeight,
-        s.ruinWear,
-        s.monumentGold,
-        s.terracePaint,
-        s.skyContrast,
-        s.skySaturation,
-        s.skyBlur,
-        0,
-        s.juliaBypass ? 0 : s.julia,
-        s.juliaX,
-        s.juliaY,
-        s.juliaZoom,
-        s.skipGlow,
-        s.skipHue / 360,
-        s.skipCycle,
-        s.skipBands,
-        s.riverGrade,
-        s.riverRiffles,
-        s.riverShear,
-        s.riverSilt,
-        s.palmGirth,
-        s.palmTaper,
-        s.palmCurve,
-        s.palmBark,
-        s.palmFronds,
-        s.palmReach,
-        s.palmWidth,
-        s.palmDroop,
-        s.palmSplits,
-        s.palmRibs,
-        s.palmSway,
-        s.palmTempo,
-        s.palmTint * rad,
-        s.palmDry,
-        s.palmLight,
-        s.palmTwist * rad,
-        effect?.mode === 'Bitshift'
-          ? 1
-          : effect?.mode === 'Ring mod'
-            ? 2
-            : effect?.mode === 'Cut'
-              ? 3
-              : effect?.mode === 'Fade'
-                ? 4
-                : 0,
-        effect?.visibility ?? 1,
-        effect?.progress ?? (mix?.shape.prism ?? 0) / 100,
-        effect?.mode === 'Fade' ? effect.shape.fadeBlur * (1 - effect.visibility) : (mix?.shape.edgeLight ?? 0) / 100,
-        ...shape,
-        ...textureUniforms(s),
-        ...optics,
-        ...colorUniforms(s),
-        ...lifeUniforms(s),
-        ...rippleUniforms(s),
-        ...sim.quench.uniforms(s),
-        ...skyUniforms(s),
-        ...oilUniforms(s),
-        ...moteUniforms(s, sim),
-        ...saverUniforms(s),
-        ...nightUniforms(s),
-        s.iceGrain,
-        s.iceFissure,
-        s.iceScatter,
-        s.iceGlaze,
-        ...transitionUniforms(mix?.shape ?? effect?.shape, effect?.mode),
-        ...sceneryUniforms(s, !!fans),
-        ...sim.riverWakes.data,
-        ...whirlUniforms(s),
-        ...sandUniforms(s),
-        ...mixtureUniforms(inked),
-        inBlocks(transit[0]!)[0], inBlocks(transit[1]!)[0], ...transit.slice(2),
-        ...sprayUniforms(s, shape),
-        ...veilUniforms(s,orbit),
-        ...growthUniforms(s, sim.time, { moss: coated.includes('moss'), lichen: coated.includes('lichen') }, this.moss?.cover),
-        ...(branches?.frame ?? bareBranches),
-        ...illuminationUniforms(s),
-        ...fireUniforms(s),
-        ...waterfrontUniforms(s),
-        ...forgeData,
-        ...stationUniforms(s, sim.roofAge + exposureStep, sim.roofShift),
-        ...foundryUniforms(s, sim.drumFires.heat),
-        ...sim.drumFires.uniforms(),
-        ...effluentUniforms(s),
-        ...liminalUniforms(s),
-        ...galleryData(s,clock,camera.reducedMotion),
-        ...machinesUniforms(s),
-        ...sunsUniforms(s, orbit),
-        ...printmakingUniforms(s),
-        ...maskUniforms(s),
-        ...fangUniforms(s, this.terrain),
-        ...drawingUniforms(s),
-        ...syrupUniforms(s),
-        ...sheetUniforms(s, this.miniature, clock.keepStreaks(streaksKept(camera.camera, s), sim.paused)),
-        ...evergreenUniforms(s),
-        ...airjetUniforms(s, sim.time),
-        ...orbitUniforms(s),
-        ...checkerUniforms(s, checker, dt, checker ? sim.poolLevel(s, checker.p.x, checker.p.z) : 0),
-        ...industrialUniforms(s),
-        ...webWorldUniforms(s,clock.sailTurns),
-        ...sim.airMotion.uniforms(s, sim.time, sim.quench.burn, sim.hearth.heat),
-        ...idleUniforms(s),
-        ...planetariumUniforms(s),
-        ...nappeUniforms(s),
-        ...cityService,
-        ...waterLightUniforms(s, orbit?.star),
-        ...metalUniforms(transit[1]!, fallPace[0]!, metal),
-        ...inBlocks(camera.pictureTime),
-        ...shifts,
-        ...places,
-        ...pool,
-        ...sim.swell.turns(s, camera.pictureTime),
-        ...pulsePlaces(s, transit[0]!),
-        macroAmount(s),
-        s.macroStack / 2000,
-        s.macroVignette,
-        0,
-        ...sphereCasts,
-        s.syrupBubble * .001,
-        s.syrupScatter,
-        s.syrupPearls,
-        s.syrupLens,
-        ...patternUniforms(s, this.patterns?.side ?? 0),
-        ...gradeUniforms(s, inspecting),
-        ...printUniforms(s, inspecting || s.gradeBypass ? 0 : s.gradeMix / 100),
-        ...inkUniforms(s, clock.inkTurns),
-        ...revealUniforms(s, layer?.source === false ? layer : undefined),
-        ...sends,
-        ...dyeUniforms(s, sim.dye, !!this.dyeAtlas),
-        ...dividerUniforms(s),
-        ...this.impact.land,
-        ...this.impact.trace,
-        ...sim.transit.runoff,
-        ...strikes,
-        ...hempUniforms(s),
-        ...shapeUniforms(s),
-        ...orreryUniforms(s,orbit),
-        origin?.x ?? 0, origin?.y ?? 0, origin?.z ?? 0, origin ? s.sheetLocal : 0,
-        s.sheetBlur, s.sheetRipple, s.sheetHaze, s.sheetLuster,
-        s.sheetBeam, s.beamFog, s.beamFocus, s.beamRibs,
-        ...neonUniforms(s),
-        s.bashHeight, s.bashWidth, Math.round(s.bashBits), Math.round(s.bashFlip * 255),
-        s.bashJitter, s.bashTrail, 0, 0,
-        ...flightUniforms(s,fallTime(s)),
-        s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine,
-        ...habitat,
-        ...palaceUniforms(s, sim.time + exposureStep, this.terrain),
-        ...resortUniforms(s),
-        floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
-        +floodActive(s),
-        ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0,
-        ...sim.floodMemory.bands,
-        +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
-        camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
-        s.laminar / 100, s.laminarReach / 100, s.laminarRipple / 100, s.jetSpray / 100,
-        s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100,
-        Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
-        Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
-        s.relicBlue, s.relicAmber, s.relicPatina / 100, s.relicGilding / 100,
-        s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
-        ...altarUniforms(s),
-        ...glassUniforms(s, camera.camera, camera.inspectingMask),
-        s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
-        ...lavaFireUniforms(s),
-        ...moonlightUniforms(s, moonGain),
-        scaleX,
-        scaleY,
-        dx,
-        dy,
-        1 / stride,
-        film?.plan.samples ?? 1,
-        // 1 scanned leaves, -1 bamboo, 2 both.
-        bambooEdges ? (leafEdges ? 2 : -1) : +leafEdges,
-        batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
-        s.sprayFilter,
-        s.foliageFilter,
-        s.glintFilter,
-        s.contactFilter,
-      ]
-      const u = this.frameData
-      // Mirror cameras replace photoUV and sampling. Keep that offset
-      // independent of any fields appended after the stability vector.
-      photoOffset = values.length - 12
-      const phases = phaseUniforms(inked)
-      const real = realFallsUniforms(s)
-      // Shed mist and rising plume, the third and fourth of these. Counted from
-      // the front, because more numbers are appended behind them.
-      mistOffset = values.length + phases.length + 2
-      // Without the new mist the earlier banks keep their full strength.
-      if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
-      else real.fill(0, 2, 4)
-      const [own, splash, ...pace] = fallPace
-      const clocks = [transit[0]!, transit[1]!, own!, splash!].map(inBlocks)
-      real.splice(8, 0, clocks[2]![0], clocks[3]![0], ...pace, ...clocks.map(([, blocks]) => blocks))
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
-        ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
-      canopyOffset = values.length + phases.length + real.length
-      real.push(...redwoods ? canopyUniforms(s) : [0, 0, 0, 0], ...christmas?.lamps(s) ?? noTreeLamps)
-      uniformLength = values.length + phases.length + real.length
-      u.set(values)
-      u.set(phases, values.length)
-      u.set(real, values.length + phases.length)
-      device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
-      if (mirrorPass) {
-        // writeBuffer snapshots its input before we prepare the second camera.
-        if (batch && film) {
-          u.set(film.reference.vp.elements,0)
-          u.set(film.reference.inverse.elements,16)
-          // This reference view has one sample per texel and no film shift.
-          u.set([1,1,0,0,1,1,+leafEdges,0],photoOffset)
-        }
-        const detailOffset = 3 * 16 + 8 * 4
-        u[detailOffset + 1] = subdivisions[1]!
-        u[detailOffset + 2] = 1
-        device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)
+    this.packed.write({
+      s,
+      inked,
+      sim,
+      camera,
+      clock,
+      terrain: this.terrain,
+      dt,
+
+      fullWidth,
+      fullHeight,
+      scaleX,
+      scaleY,
+      dx,
+      dy,
+      stride,
+      samples: film?.plan.samples ?? 1,
+      q,
+      miniature: this.miniature,
+      extended: displayFormat === FLOAT,
+      mirrorMode: batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
+      inspecting,
+
+      waveCells: grid.n,
+      meshSize,
+      birdLevel,
+      foliagePass: bambooEdges ? (leafEdges ? 2 : -1) : +leafEdges,
+      loadedMaps: stream?.mask ?? 0xffffff,
+      reliefLayers,
+      patternSide: this.patterns?.side ?? 0,
+      scannedHemp: !!fans,
+      coated,
+      mossCover: this.moss?.cover,
+
+      light,
+      sun,
+      sunScreen,
+      orbit,
+      moonBounce,
+      moonBeam,
+      moonGain,
+      lightning,
+
+      discharge,
+      shape,
+      transit,
+      fallPace,
+      metal,
+      layerShifts: shifts,
+      patterns: places,
+      poolPlaces: pool,
+      impact: this.impact,
+      strikes,
+      pond: habitat,
+      misty,
+      surging: look === 'Surge',
+
+      underRedwoods: !!redwoods,
+      foggy: photoreal,
+      waders: deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs,
+      treeLamps: christmas?.lamps(s) ?? noTreeLamps,
+      roots: this.roots,
+      shoots: branches?.frame ?? bareBranches,
+      heat,
+      forge: forgeData,
+      skyPort: cityService,
+      checker,
+      spheres: sphereCasts,
+      capture: origin,
+
+      filmWet,
+      printContrast,
+      halation,
+      stockAmount,
+      optics,
+      sends,
+      dyed: !!this.dyeAtlas,
+
+      mix,
+      effect,
+      reveal: layer?.source === false ? layer : undefined,
+    })
+    const u = this.frameData
+    device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
+    if (mirrorPass) {
+      // writeBuffer snapshots its input before we prepare the second camera.
+      if (batch && film) {
+        u.set(film.reference.vp.elements, at.vp)
+        u.set(film.reference.inverse.elements, at.inv)
+        // This reference view has one sample per texel and no film shift.
+        u.set([1, 1, 0, 0, 1, 1, +leafEdges, 0], at.photoUV)
       }
+      u[at.detail + 1] = subdivisions[1]!
+      u[at.detail + 2] = 1 // a mirrored camera
+      device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, globalsLength)
     }
     const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
     const { solidCount, bodyCount, burningDrums } = instances
@@ -2740,7 +2227,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, canopy: canopyOffset, mesh: meshSize, bind: bindShaded }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, mesh: meshSize, bind: bindShaded }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool
@@ -2751,7 +2238,7 @@ export class Renderer {
     } else {
       const m = subdivisions[1]!
       redwoods?.surround()
-      local.capture(cmd, bindView, this.frameData, uniformLength, photoOffset, m, (pass, vp, face) => {
+      local.capture(cmd, bindView, this.frameData, m, (pass, vp, face) => {
         pass.setVertexBuffer(0, this.stone)
         // Leave the two camera caches intact while the probe rotates.
         const slot = 2 + face
