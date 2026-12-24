@@ -3,7 +3,7 @@
 // follow from the settings and the ice clock alone.
 import { designSurface } from './designer-flow'
 import { riverFlow } from './discharge'
-import { iceAge } from './ice-cone'
+import { iceAge, poolCover } from './ice-cone'
 import { rockNoise } from './rock-profile'
 import type { Settings } from './settings'
 
@@ -250,7 +250,7 @@ export function frozenGround(s: Settings, path: WaterPath, age = iceAge(s)): Fro
   return {
     x, z, along: [dx / long, dz / long], half: .42 * long, height, radius,
     // Rock icicles alone leave the pool as it is.
-    cover: s.iceGlaze * smooth(.12, .9, age) * clamp(4 * Math.max(s.iceColumn, s.iceCone)), lead,
+    cover: poolCover(s, age), lead,
     hole: { x: x + .22 * radius, z: z + 1.05 * radius, radius: height > .3 ? .13 + .38 * lead : 0 },
     crater: 1 - .75 * smooth(.6, 1, age),
   }

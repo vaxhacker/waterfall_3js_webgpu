@@ -454,11 +454,12 @@ fn frozenGround(p:vec2f)->Frozen{
   if(edge<=0.){y=level-.34;}
   // A skin of ice reaches out over the water, thinner and more ragged with every step.
   let skin=shut*min(.55*open,ice.pool.y*(.12+.75*noise(p*1.3+41.)+.2*noise(p*4.1)));
-  let inHole=(1.-toHole)*ice.hole.z;
-  var reachOut=select(edge,-inHole,pit>0.&&edge>0.);
+  // Hole and stream are one opening, so their outlines run into each other.
+  let hole=select(9.,(toHole-1.)*ice.hole.z+2.*max(0.,below-max(0.,-stream)),ice.hole.z>0.);
+  let reachOut=min(edge,hole);
   var clear=pit;
   // The mesh carries it on across the water, and each pixel finds where it ends.
-  if(shut>0.){y=max(y,level+.018);clear=0.;}
+  if(shut>0.){y=max(y,level+.025);clear=0.;}
   // The rim over the water is bare, and so is the skin above the hole.
   let lip=(1.-smoothstep(0.,.13,edge))*.8;
   let beside=(p.x-ice.hole.x+.3*(noise(p*1.9)-.5)+.16*(noise(vec2f(p.x*9.,p.y*2.))-.5))/(.2+.4*ice.hole.z);
@@ -527,7 +528,7 @@ fn groundAt(id:u32)->vec2f{
   let e=.012;
   let knob=iceKnobs(q*7.3);
   let g3=vec2f(knob-iceKnobs((q+vec2f(e,0.))*7.3),knob-iceKnobs((q+vec2f(0.,e))*7.3))/e*.045*
-    smoothstep(.04,.5,v.look.x)*(1.-smoothstep(.02,.09,pixel));
+    smoothstep(.04,.5,v.look.x)*(1.-smoothstep(.02,.09,pixel))*smoothstep(-.05,.6,v.look.y);
   let bump=(g1*.42*fine+g2*.3)*mix(.55,1.,icy)+g3;
   let n=normalize(face+vec3f(bump.x,0.,bump.y));
   let l=shadow(p+face*.03);

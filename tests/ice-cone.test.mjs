@@ -99,6 +99,20 @@ test('the water inside stays liquid, and reading a frame twice changes nothing',
   assert.equal(cold.freeze, 40)
 })
 
+test('ice calms the pool, once, and warmth gives its waves back', () => {
+  const waves = (freeze, s = cold) => m.applyAir(m.draftFrame({ ...s, freeze }), 0)
+  assert.equal(waves(0).ripple, cold.ripple)
+  assert.ok(waves(50).ripple < cold.ripple && waves(95).ripple < waves(50).ripple)
+  const frame = waves(60), once = frame.ripple
+  assert.equal(m.applyAir(frame, 0).ripple, once)
+  assert.equal(m.applyAir(m.copySettings(frame), 0).ripple, once)
+  frame.freeze = 0
+  m.thawFrame(frame)
+  assert.equal(frame.ripple, cold.ripple)
+  const open = { iceColumn: 0, iceCone: 0 }
+  assert.equal(waves(95, { ...cold, ...open }).ripple, cold.ripple, 'scenes without a cone keep their waves')
+})
+
 test('a saved scene gives the same ice every time', () => {
   const again = JSON.parse(JSON.stringify(cold))
   assert.deepEqual(m.packIcicles(ice(.7)), m.packIcicles([

@@ -20,25 +20,34 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n))
 
 // How far the ice around the water has come, for frames whose water runs on
 // inside it. The frame's own frozen fraction is then what the water itself
-// has lost, so everything that reads it keeps the falls moving.
-const grown = new WeakMap<Settings, number>()
+// has lost, so everything that reads it keeps the falls moving. The waves of
+// the pool are kept beside it, because ice calms them.
+const grown = new WeakMap<Settings, { age: number, ripple: number }>()
 export function carryIce(source: Settings, copy: Settings) {
-  const age = grown.get(source)
-  if (age !== undefined) grown.set(copy, age)
+  const kept = grown.get(source)
+  if (kept) grown.set(copy, kept)
 }
 /** Before the clock is read: what the ice clock itself left in this frame. */
 export function thawFrame(s: Settings) {
-  const age = grown.get(s)
-  if (age !== undefined) s.freeze = 100 * age
+  const kept = grown.get(s)
+  if (kept) Object.assign(s, { freeze: 100 * kept.age, ripple: kept.ripple })
 }
-/** After it: the column takes the ice, and the water inside stays liquid.
+/** The share of the pool that has frozen over, 0 to 1. */
+export const poolCover = (s: Settings, age: number) => {
+  const q = clamp((age - .12) / .78)
+  return s.iceGlaze * q * q * (3 - 2 * q) * clamp(4 * Math.max(s.iceColumn, s.iceCone))
+}
+/** After it: the column takes the ice, and the water inside stays liquid. What
+ * is left open on the pool lies calm between its banks.
  * Only call on a private frame copy. */
 export function shelterWater(s: Settings) {
-  if (!(s.iceColumn > 0)) return void grown.delete(s)
-  grown.set(s, s.freeze / 100)
+  if (!(s.iceColumn > 0 || s.iceCone > 0)) return void grown.delete(s)
+  const age = s.freeze / 100
+  grown.set(s, { age, ripple: s.ripple })
+  s.ripple *= 1 - .97 * clamp(1.1 * poolCover(s, age))
   s.freeze *= 1 - s.iceColumn
 }
 /** How much of the daylight the column keeps from the water inside, 0 to 1. */
 export const iceShelter = (s: Settings) => s.iceColumn > 0 ? s.iceColumn * clamp((iceAge(s) - .2) / .6) : 0
 /** The ice clock, 0 to 1. */
-export const iceAge = (s: Settings) => clamp(grown.get(s) ?? s.freeze / 100)
+export const iceAge = (s: Settings) => clamp(grown.get(s)?.age ?? s.freeze / 100)
