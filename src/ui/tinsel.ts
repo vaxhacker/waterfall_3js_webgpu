@@ -8,6 +8,7 @@ import { advice } from './advice'
 import type { Place } from './chosen'
 import { ChosenTree } from './chosen-tree'
 import type { Field } from './fields'
+import { screenBeside } from './herd-view'
 import { pageColor } from './page-color'
 import { InstrumentPanel } from './instrument-panel'
 import './look-pill'
@@ -21,6 +22,7 @@ import { colorOptions, garlandOptions, kindOptions, showOptions, themeOptions, t
 import { baubleDials, firstPlace, firstHeight, footDials, garlandDials, lightDials, lookLike, looksAround, nextHeight, tinselIdle, tinselKeys, topperDials, treeDials } from './tinsel-settings'
 import './tree-glass'
 import './tree-map'
+import { TrainGround } from './train-ground'
 import { treesInView } from './trees-in-view'
 import { VisibleMeter } from './visible-meter'
 
@@ -53,12 +55,16 @@ export class TinselStudio extends InstrumentPanel {
    * change to them or their land makes a new list, and then this is over. */
   declare private refused: Planting | undefined
   private readonly ring = new ChosenTree(this)
+  private readonly train = new TrainGround()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
   constructor() {
     super()
     this.height = firstHeight
-    new VisibleMeter(this, 400, () => true, () => this.look())
+    new VisibleMeter(this, 400, () => true, () => {
+      this.look()
+      if (this.train.look(this.planting, Math.round(this.settings.xmasGifts))) this.requestUpdate()
+    })
   }
   /** Another scene brings other land. */
   private look() {
@@ -82,7 +88,7 @@ export class TinselStudio extends InstrumentPanel {
   }
   /** Brings trees to where the picture shows them. The old ones stay if no ground carries any. */
   private bring(patch: Partial<Settings>, land: Terrain) {
-    const dressed = { ...this.settings, ...patch }, trees = treesInView(dressed, land, innerWidth < innerHeight), found = plantingOf({ ...dressed, xmasTrees: trees }, land).count > 0
+    const dressed = { ...this.settings, ...patch }, trees = treesInView(dressed, land, screenBeside(this.getBoundingClientRect(), innerWidth, innerHeight)), found = plantingOf({ ...dressed, xmasTrees: trees }, land).count > 0
     this.refused = found ? undefined : this.planting
     if (!found) return this.settings.xmasTrees
     this.ring.slot = 0
@@ -110,7 +116,8 @@ export class TinselStudio extends InstrumentPanel {
   }
 
   private levels(dials: Partial<Record<Parameter, string>>) {
-    return (Object.entries(dials) as [Parameter, string][]).map(([key, name]) => this.liveLevel(key, { name, live: this.live, idle: tinselIdle(key, this.settings), inPlace: true }))
+    const level = this.train.level || !this.planting?.count
+    return (Object.entries(dials) as [Parameter, string][]).map(([key, name]) => this.liveLevel(key, { name, live: this.live, idle: tinselIdle(key, this.settings, level), inPlace: true }))
   }
   private choice<K extends Field>(key: K, label: string, options: readonly PictureOption[]) {
     return html`<div class="pick"><picture-choice class=${key} label=${label} setting=${key} .hint=${advice[key]} .value=${this.settings[key]} .options=${options}
@@ -122,7 +129,7 @@ export class TinselStudio extends InstrumentPanel {
     const height = tree?.height ?? this.height, refused = !!planting && this.refused === planting
     return html`<article aria-label="TINSEL" ?inert=${this.preview} style="--ball:${pageColor(themeColors[s.xmasTheme][0], 1.15)}">
       <div class="picture">${word}
-        <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>
+        <tree-glass .watchVideo=${this.watchVideo} .slotted=${Math.max(0, slot)} .height=${height} .crown=${52} .floor=${74} .side=${14} ?still=${this.reduced.matches} label="A Christmas tree as these settings make it"></tree-glass>
         <div class="frame" aria-hidden="true"></div>
         <look-pill label="Ready-made look" .looks=${looksAround(s)} .settings=${s} @tune=${this.dress}></look-pill>
       </div>

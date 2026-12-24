@@ -12,12 +12,17 @@ const { outputFiles } = await build({
       export { validateSettings } from './src/sim/config'
       export { landOf } from './src/gpu/deer-sites'
       export { placeTree } from './src/gpu/christmas/monitor'
-      export { habits } from './src/gpu/christmas/shape'
+      export { boughPoint, habits } from './src/gpu/christmas/shape'
+      export { dress } from './src/gpu/christmas/baubles'
+      export { fieldOf } from './src/gpu/christmas/heap'
+      export { carriesTrain } from './src/gpu/christmas/gifts'
+      export { tracksOf } from './src/gpu/christmas/train'
       export { Planting } from './src/ui/planting'
-      export { openingShots } from './src/ui/opening-view'
+      export { openingShot, screens } from './src/ui/herd-view'
+      export { TrainGround } from './src/ui/train-ground'
       export * from './src/ui/tinsel-settings'
       export * from './src/ui/trees-in-view'
-      export { treeSpot } from './src/gpu/christmas/sites'
+      export { growTree, treeSpot } from './src/gpu/christmas/sites'
       export { otherLocations } from './src/ui/setting-locations'
     `,
   },
@@ -66,14 +71,25 @@ test('every look stands in the opening picture, on a phone held upright and on a
   }
   for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Four Stacks', 'Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']) {
     const { s, terrain } = scene(at)
-    for (const [name, look] of Object.entries(h.tinselLooks)) for (const upright of [true, false]) {
-      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain, upright) }), { all } = new h.Planting(there, terrain)
+    for (const [name, look] of Object.entries(h.tinselLooks)) for (const [device, screen] of Object.entries(h.screens)) {
+      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain, screen) }), { all } = new h.Planting(there, terrain)
       assert.equal(all.length, h.readTrees(look.xmasTrees).filter(Boolean).length, `${name}: a tree is missing in ${at}`)
-      const shot = h.openingShots(there, terrain)[upright ? 0 : 1], land = h.landOf(there, terrain), where = `on ${upright ? 'a phone' : 'a computer'} in ${at}`
+      const shot = h.openingShot(there, terrain, screen.aspect), land = h.landOf(there, terrain), where = `on a ${device} in ${at}`
       if (all.some((tree) => h.isWhole(shot, tree, land))) continue
-      assert.ok(upright, `${name}: no whole tree ${where}`)
+      assert.equal(device, 'phone', `${name}: no whole tree ${where}`)
       assert.ok(nowhere(shot, land, look, h.isWhole), `${name}: no whole tree ${where}, and there is ground for one`)
       if (!all.some((tree) => h.glimpse(shot, tree, land))) assert.ok(nowhere(shot, land, look, h.glimpse), `${name}: no tree ${where}, and there is ground for one`)
+    }
+  }
+})
+
+test('with the toy train on, the first tree stands where it can run', () => {
+  for (const at of ['Golden Hour', 'The Drowned Arcade', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'First Snow']) {
+    const { s, terrain } = scene(at)
+    for (const look of ['Grandmother’s parlor', 'Candy shop']) {
+      const dressed = { ...s, ...h.tinselLooks[look] }, there = { ...dressed, xmasTrees: h.treesInView(dressed, terrain) }, [first] = new h.Planting(there, terrain).all
+      assert.ok(h.carriesTrain(first, there.xmasGifts), `${look}: no train in ${at}`)
+      assert.ok(h.isWhole(h.openingShot(there, terrain, h.screens.computer.aspect), first, h.landOf(there, terrain)), `${look}: cut off in ${at}`)
     }
   }
 })
@@ -117,12 +133,21 @@ test('a tree goes where the hand puts it, turns on the spot and grows', () => {
 })
 
 test('the picture keeps the middle of every topper between the two halves of the word', () => {
-  const frame = { topper: .11, foot: .84 }
-  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasTopper of h.xmasToppers) for (const xmasTopperSize of [.5, 1, 2]) for (const shape of [.6, .95]) {
-    const { tip, foot } = h.placeTree({ xmasKind, xmasWidth, xmasTopper, xmasTopperSize }, frame, shape), tall = foot - tip, what = `${xmasKind} ${xmasWidth} ${xmasTopper} ${xmasTopperSize} in ${shape}`
+  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasTopper of h.xmasToppers) for (const xmasTopperSize of [.5, 1, 2]) for (const wide of [.55, .9]) {
+    const frame = { topper: .11, foot: .84, wide }, { tip, foot } = h.placeTree({ xmasKind, xmasWidth, xmasTopper, xmasTopperSize, xmasBaubleSize: 1 }, frame), tall = foot - tip, what = `${xmasKind} ${xmasWidth} ${xmasTopper} ${xmasTopperSize} in ${wide}`
     assert.ok(tall > .3 && foot <= frame.foot + 1e-9, what)
-    assert.ok(2 * h.habits[xmasKind].wide * xmasWidth * tall <= shape + 1e-9, `${what}: too wide`)
     assert.ok(tip >= frame.topper - .05 && tip - frame.topper < .16, `${what}: the tip is at ${tip}`)
+  }
+})
+
+test('nothing on a tree is cut off at the side of the picture', () => {
+  const frame = { topper: .11, foot: .84, wide: .55 }, level = () => 0
+  for (const xmasKind of h.xmasKinds) for (const xmasWidth of [.6, 1, 1.5]) for (const xmasBaubleSize of [.5, 1, 2]) for (const height of [1.2, 2.6, 9]) {
+    const s = { ...base, ...h.tinselLooks['Candy shop'], xmasKind, xmasWidth, xmasBaubleSize, xmasBaubles: 160 }, { tip, foot } = h.placeTree(s, frame), tree = h.growTree(s, 0, { height, turn: 0 }, 0, 0, 0, level)
+    const [{ radius, wide }] = h.tracksOf(tree, h.fieldOf(2.2 * tree.radius + 1, .1, level)), out = ([x, , z], more = 0) => Math.hypot(x, z) + more
+    // Sleepers are 1.2 cars wide.
+    const far = Math.max(radius + .6 * wide, ...tree.boughs.map((bough) => out(h.boughPoint(bough, 1))), ...h.dress(tree, s).map((one) => out(one.at, one.wide)))
+    assert.ok(2 * far / height * (foot - tip) <= frame.wide + 1e-9, `${xmasKind} ${xmasWidth}, baubles of ${xmasBaubleSize}, ${height} m`)
   }
 })
 
@@ -135,4 +160,17 @@ test('a slider that does nothing says why', () => {
   assert.equal(h.tinselIdle('xmasGlow', { ...still, routes: { xmasLights: 1 } }), undefined)
   assert.match(h.tinselIdle('xmasTempo', { ...still, xmasLights: 100, xmasLightShow: 'Steady' }), /Steady/)
   for (const key of h.tinselKeys) assert.equal(h.tinselIdle(key, { ...base, ...h.xmas.defaults, ...h.xmasChoices, routes: {} }), undefined, key)
+  assert.match(h.tinselIdle('xmasTrain', base, false), /level ground/)
+})
+
+test('the window finds out once whether a train has room, a tree at a time and only while they rest', () => {
+  const { s, terrain } = scene('Golden Hour'), look = h.tinselLooks['Candy shop'], ground = new h.TrainGround()
+  const at = (xmasTrees) => new h.Planting({ ...s, ...look, xmasTrees }, terrain), level = at(h.treesInView({ ...s, ...look }, terrain))
+  // On the ledges beside the falls there is no room for a track.
+  const steep = at(h.writeTrees([{ x: 3.4, z: -1.6, height: 5, turn: 0 }, { x: 5.2, z: -.4, height: 5, turn: 0 }]))
+  assert.equal(steep.count, 2)
+  assert.ok(steep.all.every((tree) => !h.carriesTrain(tree, 14)))
+  assert.deepEqual([1, 2, 3, 4].map(() => [ground.look(steep, 14), ground.level]), [[false, true], [false, true], [true, false], [false, false]])
+  assert.deepEqual([1, 2, 3].map(() => [ground.look(level, 14), ground.level]), [[false, false], [true, true], [false, true]])
+  assert.equal(ground.look(undefined, 14), false)
 })

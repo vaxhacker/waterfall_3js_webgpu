@@ -19,7 +19,7 @@ export function screenBeside({ left, right }: Pick<DOMRect, 'left' | 'right'>, w
   const before = left / width, after = 1 - right / width
   return { aspect: width / height, free: Math.max(before, after) < .2 ? [-1, 1] : before > after ? [-1, 2 * before - 1] : [1 - 2 * after, 1] }
 }
-/** How close to the edge of the picture a whole deer comes. */
+/** How close to the edge of the picture a whole deer or tree comes. */
 const edge = .95
 /** `bend` moves a point as scenes that bend space do. */
 export interface Shot extends Pick<CameraRig, 'vp' | 'camera'> { bend: (point: Point) => Point }
@@ -34,11 +34,12 @@ export function openingShot(s: Settings, terrain: Terrain, aspect: number): Shot
   return { vp: rig.vp, camera: rig.camera, bend: (point) => bendSpace(s, point) }
 }
 /** Where a point is in the picture, from -1 to 1 across and up. */
-function inPicture({ vp: { elements: e }, bend }: Shot, point: Point) {
+export function inPicture({ vp: { elements: e }, bend }: Shot, point: Point) {
   const [x, y, z] = bend(point), w = e[3] * x + e[7] * y + e[11] * z + e[15]
   return { x: (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, y: (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, ahead: w > 0 }
 }
-const inside = (shot: Shot, point: Point) => {
+/** Whether a point is in the picture. */
+export const inside = (shot: Shot, point: Point) => {
   const { x, y, ahead } = inPicture(shot, point)
   return ahead && Math.abs(x) < edge && Math.abs(y) < edge
 }
@@ -68,6 +69,17 @@ export function coverOf(s: Settings, terrain: Terrain, { splash: { left, right, 
     x > left - drift && x < right + drift && z < front + drift ? spray : -Infinity)
 }
 
+/** Whether no more than a leaf or a little spray is in front of a point. */
+export function bare({ camera: { position: eye } }: Shot, [x, y, z]: Point, cover: ReturnType<typeof coverOf>) {
+  const far = Math.hypot(eye.x - x, eye.z - z), step = .1
+  let hidden = 0
+  for (let gone = .3; gone < far && hidden < .15; gone += step) {
+    const t = gone / far
+    if (cover(x + (eye.x - x) * t, z + (eye.z - z) * t) > y + (eye.y - y) * t) hidden += step
+  }
+  return hidden < .15
+}
+
 type Standing = Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading' | 'stance'>
 /** How high the head comes, in heights at the withers: a male with its antlers, and the others with their ears up. */
 const topOf = ({ animal: { role }, stance }: Pick<Deer, 'animal' | 'stance'>) =>
@@ -91,17 +103,9 @@ export const seenIn = (shot: Shot, deer: Standing, land: Land) => shownOf(deer, 
 /** Whether a picture has all of a deer in it, from head to hoof. Water may cover its legs. */
 export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every(([x, y, z]) => inside(shot, [x, y, z]) && open(shot, [x, Math.max(.05, y), z], land))
 /** How much of its head, back and trunk is clear of leaves and spray, from 0 to 1. */
-export function clearIn({ camera: { position: eye } }: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
+export function clearIn(shot: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
   const points = pointsOf(deer, [[.85, 1.35], [.6, topOf(deer)], [.35, .9], [0, .75], [-.4, .85]])
-  return points.filter(([x, y, z]) => {
-    const far = Math.hypot(eye.x - x, eye.z - z), step = .1
-    let hidden = 0
-    for (let gone = .3; gone < far && hidden < .15; gone += step) {
-      const t = gone / far
-      if (cover(x + (eye.x - x) * t, z + (eye.z - z) * t) > y + (eye.y - y) * t) hidden += step
-    }
-    return hidden < .15
-  }).length / points.length
+  return points.filter((point) => bare(shot, point, cover)).length / points.length
 }
 /** The part of the picture a deer takes, from the water or the ground up. */
 export function frameOf(shot: Shot, deer: Standing) {
