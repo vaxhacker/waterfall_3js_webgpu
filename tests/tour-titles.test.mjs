@@ -108,7 +108,7 @@ test('a title from a stranger or another version opens with what makes sense', (
 
 /** The controller with a clock and an app that the test moves by hand. */
 function stage(start = {}) {
-  const app = { ready: true, start: undefined, intro: undefined, moving: false, calm: false, ...start }
+  const app = { ready: true, start: undefined, intro: undefined, moving: false, paused: false, calm: false, ...start }
   let now = 5000
   const titles = new m.TourTitles({ addController() {} }, () => app, () => now)
   const wait = seconds => { now += seconds * 1000 }
@@ -221,6 +221,24 @@ test('a first scene that turns out to be loading keeps the title waiting', () =>
   assert.equal(text(), 'Night Bus')
   wait(20)
   update()
+  assert.equal(text(), undefined)
+})
+
+test('a tour that is set to its beginning while it is paused keeps its title until it runs', () => {
+  const { wait, update, text } = stage({ paused: true, ...tour('Night Bus') })
+  update()
+  wait(9)
+  update()
+  assert.equal(text(), undefined)
+  update({ paused: false })
+  wait(1)
+  assert.equal(text(), 'Night Bus')
+  // Paused in the middle, it stays for its time and does not come again.
+  update({ paused: true })
+  assert.equal(text(), 'Night Bus')
+  wait(30)
+  update({ paused: false })
+  wait(1)
   assert.equal(text(), undefined)
 })
 

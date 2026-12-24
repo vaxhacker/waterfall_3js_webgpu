@@ -36,8 +36,17 @@ export class TourIntro extends LitElement {
     super()
     this.open = false
   }
+  /** Show now, or the text while there is none to show. */
+  override focus(options?: FocusOptions) {
+    const { renderRoot } = this;
+    (renderRoot.querySelector('button') ?? renderRoot.querySelector('input'))?.focus(options)
+  }
   protected override willUpdate(changes: PropertyValues<this>) {
-    if (changes.has('tour') && this.tour.intro) this.look = this.tour.intro
+    if (!changes.has('tour')) return
+    const { intro, cues } = this.tour
+    if (intro) this.look = intro
+    // Other scenes are another tour, which does not take the look of the last one.
+    else if (changes.get('tour')?.cues !== cues) this.look = plainLook
   }
   private change(change: Partial<Intro>) {
     const intro: Intro = { text: '', ...this.look, ...change }
@@ -73,7 +82,7 @@ export class TourIntro extends LitElement {
           @blur=${() => emit(this, 'intro-typed', null)}></label>
       ${intro ? html`<button type="button" @click=${() => emit(this, 'show-intro', intro)}>${icon('eye', 15)}Show now</button>
         <details ?open=${this.open} @toggle=${(e: Event) => { this.open = (e.currentTarget as HTMLDetailsElement).open }}>
-          <summary>${titleStyles[intro.style].name}</summary>
+          <summary aria-label=${`Title style: ${titleStyles[intro.style].name}`}>${titleStyles[intro.style].name}</summary>
           ${this.open ? this.looks(intro) : nothing}
         </details>` : nothing}`
   }

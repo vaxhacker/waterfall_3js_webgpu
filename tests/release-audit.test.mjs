@@ -96,7 +96,9 @@ const { outputFiles } = await build({
     contents: `
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
-      export { TourEditor } from './src/ui/tours'
+      export { findTour, TourEditor } from './src/ui/tours'
+      export { TourIntro } from './src/ui/tour-intro'
+      export { TourLibrary } from './src/ui/tour-library'
       export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
       export { SceneSharing } from './src/ui/scene-sharing'
@@ -131,7 +133,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, TourEditor, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1279,6 +1281,12 @@ test('the title belongs to the start of a tour, and goes from one tour to the ne
     return !!look()
   }
   assert.deepEqual([play(0, 0), play(0, 0.4), play(1, 0)], [true, false, false])
+  // Dragged there while the scene is paused, it waits until the tour runs.
+  shell.playFromMarker({ detail: { tour: second, index: 0, offset: 0, paused: true } })
+  assert.deepEqual([!!look(), shell.titles.read().paused], [true, true])
+  shell.pause()
+  assert.equal(shell.titles.read().paused, false)
+  seen.length = 0
   // A tour in the middle goes on without one after a reload. One that waits still has its title to come.
   const again = watching()
   again.shell.restoreSession(shell.snapshot())
@@ -1300,6 +1308,86 @@ test('a built-in tour with another title keeps the follow action chosen for it',
   assert.equal(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name].loop, false)
   const [own] = m.tourShelf(kept.get('cascade.tours.v1')).tours
   assert.deepEqual([own.loop, own.intro], [false, undefined], 'the saved one keeps its own title, which is none')
+})
+
+test('a built-in tour saved with another title has a row of its own in Tours', (t) => {
+  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const { kept } = shelf(t, own)
+  const [saved] = m.tourShelf(kept.get('cascade.tours.v1')).tours
+  assert.equal(findTour(own).intro.text, 'Mine')
+  assert.deepEqual([findTour(own, [saved]), findTour(first, [saved])], [saved, first])
+  // With a follow action or title that nobody saved, it is still found.
+  assert.equal(findTour({ ...own, loop: false }, [saved]).name, first.name)
+  const list = new TourLibrary(), picked = []
+  list.dispatchEvent = ({ type, detail }) => picked.push([type, detail.intro.text])
+  list.activeTour = saved
+  list.willUpdate(new Map([['activeTour', undefined]]))
+  assert.ok(list.saved.includes(list.source), 'the row of the saved one is marked')
+  list.select({ detail: first })
+  assert.deepEqual([list.source, picked], [first, [['cue-tour', first.intro.text]]], 'and the other one can be picked')
+})
+
+test('another title is work of your own until it is saved, and another follow action is not', (t) => {
+  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const { save } = shelf(t)
+  const { shell } = watching()
+  const worked = (tour) => {
+    shell.tour = new m.TourPlayer(tour)
+    return shell.sharingHost.worked()
+  }
+  assert.deepEqual([worked(first), worked({ ...first, loop: !first.loop }), worked(own), worked({ ...own, shared: true })], [false, false, true, false])
+  save(own)
+  assert.deepEqual([worked(own), worked({ ...own, loop: !own.loop })], [false, false])
+})
+
+test('choosing the title or follow action that is there already is no step', () => {
+  const [first] = library, editor = new TourEditor()
+  editor.willUpdate(new Map())
+  editor.replace(m.withIntro(first, undefined), true)
+  editor.follow({ loop: !first.loop })
+  editor.history(true)
+  const steps = () => [editor.past.length, editor.future.length, editor.draft === editor.source, !!editor.gesture]
+  const before = steps()
+  assert.equal(before[1], 1, 'there is a step to redo')
+  editor.introduce({ detail: null })
+  editor.follow({ loop: first.loop, after: undefined })
+  assert.deepEqual(steps(), before)
+  editor.replace(first, true)
+  const opened = steps()
+  editor.introduce({ detail: { ...first.intro } })
+  editor.introduce({ detail: { place: undefined, ...first.intro } })
+  editor.follow({ loop: first.loop })
+  assert.deepEqual(steps(), opened)
+  const plain = { ...m.plainLook, text: 'Plain' }
+  editor.introduce({ detail: plain })
+  editor.finish()
+  const { length } = editor.past
+  editor.introduce({ detail: { ...plain, place: undefined } })
+  assert.equal(editor.past.length, length)
+  // Morph settings are part of a follow action.
+  editor.follow({ loop: false, after: {} })
+  editor.follow({ loop: false, after: { morph: undefined } })
+  assert.equal(editor.past.length, length + 1)
+  editor.follow({ loop: false, after: { morph: { mode: 'Fade', out: 2, in: 2 } } })
+  assert.equal(editor.past.length, length + 2)
+})
+
+test('a new tour does not take the look of the title before it', () => {
+  const fields = new TourIntro(), sent = []
+  fields.dispatchEvent = ({ detail }) => sent.push(detail)
+  const open = (tour) => {
+    const before = fields.tour
+    fields.tour = tour
+    fields.willUpdate(new Map([['tour', before]]))
+  }
+  const large = m.withIntro(short, { text: 'Large', style: 'motel', place: 'Top', size: 'Large', hold: 4 })
+  open(large)
+  open(m.withIntro(large, undefined))
+  open({ ...fields.tour, name: 'Renamed' })
+  fields.change({ text: 'Again' })
+  open(structuredClone(m.withIntro(long, undefined)))
+  fields.change({ text: 'New' })
+  assert.deepEqual(sent, [{ ...large.intro, text: 'Again' }, { ...m.plainLook, text: 'New' }])
 })
 
 test('a built-in tour saved under its own name keeps one follow action for both', (t) => {

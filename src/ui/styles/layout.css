@@ -309,6 +309,10 @@ studio-window#mixer:has(> sound-mixer[short]) {
 :host {
   --mix-space: calc(var(--mix-height, 151px) + var(--edge) + 10px);
 }
+/* They stand aside while a title is tried out. Both set their own display. */
+:is(flow-inspector, live-math)[hidden] {
+  display: none;
+}
 /* Titles over the scene have room for the usual bars in title-overlay.css. The
    strip is higher, Present keeps the toolbar, and a stream keeps its sign. */
 title-overlay:has(~ scene-crossfader) {

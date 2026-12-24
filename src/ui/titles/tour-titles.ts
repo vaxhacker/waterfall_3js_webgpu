@@ -13,6 +13,8 @@ export interface TitledTour {
   readonly intro: Intro | undefined
   /** A transition runs, or the next scene is still loading. */
   readonly moving: boolean
+  /** The water stands still. */
+  readonly paused: boolean
   /** The person asked for less motion. */
   readonly calm: boolean
 }
@@ -42,7 +44,7 @@ export class TourTitles extends EventTarget implements ReactiveController {
     host.addController(this)
   }
   hostUpdated() {
-    const { ready, start, intro, moving } = this.read(), { shown, landing } = this
+    const { ready, start, intro, moving, paused } = this.read(), { shown, landing } = this
     if (!ready) return
     // A title stays through the stops of its tour and goes when that ends.
     if (shown && shown.start !== start) this.leave(shown)
@@ -54,7 +56,8 @@ export class TourTitles extends EventTarget implements ReactiveController {
       }
       return
     }
-    if (start === this.greeted) return
+    // A tour can be set to its beginning while it is paused. It starts later.
+    if (paused || start === this.greeted) return
     this.greeted = start
     // A fast tour leaves its first stop at once, so do not wait for that.
     if (intro) this.show(intro, landing ? 0 : pauseBefore)
@@ -67,6 +70,10 @@ export class TourTitles extends EventTarget implements ReactiveController {
   /** Play a title at once, whatever is on. */
   show(intro: Intro, delay = 0) {
     this.set({ intro, start: this.read().start, from: this.clock() + delay, hold: intro.hold })
+  }
+  /** Send away the title that is on. */
+  dismiss() {
+    if (this.shown) this.leave(this.shown)
   }
   private leave(shown: Shown) {
     const cut = this.clock()

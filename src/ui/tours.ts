@@ -100,9 +100,14 @@ export function savedTours(): Tour[] {
     return []
   }
 }
-/** The same tour as Tours lists it, whatever its title and follow action. */
-export const findTour = (tour: Tour, saved: readonly Tour[] = savedTours()) =>
-  [...tours, ...saved].find(known => sameStops(known, tour))
+/** The same tour as Tours lists it. One with another title or follow action
+ * will do, unless exactly this one is there as well. */
+export function findTour(tour: Tour, saved: readonly Tour[] = savedTours()) {
+  const known = [...tours, ...saved]
+  return known.find(one => sameTour(one, tour)) ?? known.find(one => sameStops(one, tour))
+}
+/** Whether Tours has it as it is. Only its follow action may be another one. */
+export const isListed = (tour: Tour) => [...tours, ...savedTours()].some(known => sameTour(withFollow(known, tour), tour))
 /** The follow actions that someone chose for built-in tours, by name. */
 function keptFollows(): Record<string, Follow> {
   try {
@@ -412,12 +417,16 @@ export class TourEditor extends LitElement {
   }
   /** Take a follow action, also from the list of tours. */
   follow({ loop, after }: Follow) {
-    this.updateDraft({ loop, after })
+    const tour = { ...this.draft, loop, after }
+    // The one that is set already is no edit.
+    if (!sameTour(tour, this.draft)) this.revise(tour)
   }
   private introduce({ detail }: CustomEvent<Intro | null>) {
+    const tour = withIntro(this.draft, detail ?? undefined)
+    if (sameTour(tour, this.draft)) return
     // Typing is one step until the field is left, as for the name.
     if (detail?.text !== this.draft.intro?.text) this.begin()
-    this.revise(withIntro(this.draft, detail ?? undefined))
+    this.revise(tour)
   }
   private replace(tour: Tour, opened = false) {
     this.finish()
@@ -464,6 +473,9 @@ export class TourEditor extends LitElement {
     const cues = [...this.draft.cues]
     cues[this.activeCue] = next
     this.updateDraft({ cues }, place)
+  }
+  focusIntro() {
+    void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('tour-intro')?.focus({ preventScroll: true }))
   }
   focusFollow() {
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('follow-action')?.focus({ preventScroll: true }))

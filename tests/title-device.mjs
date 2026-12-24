@@ -255,3 +255,156 @@ export async function checkTitleRoom(fixture, page) {
   })
   assert.deepEqual(covered, [])
 }
+
+/** Show now in the app itself, on a desk and on a phone. The windows stand
+ * aside for the title and come back. Without a GPU the scene stays black. */
+export async function checkShowNow(browser, script) {
+  for (const phone of [false, true]) {
+    const page = await browser.newPage({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 }, hasTouch: phone, isMobile: phone })
+    page.setDefaultTimeout(8000)
+    const errors = [], url = 'https://cascade.test/', where = phone ? 'phone' : 'desk'
+    page.on('pageerror', error => errors.push(error.stack || error.message))
+    await page.route(url, route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><toolbar-fixture></toolbar-fixture>',
+    }))
+    await page.goto(url)
+    await page.addScriptTag({ content: script })
+    const app = page.locator('toolbar-fixture'), editor = app.locator('tour-editor'), show = editor.getByRole('button', { name: 'Show now' })
+    await app.evaluate(async (el, phone) => {
+      el.full = true
+      el.panel = el.math = el.macrosOpen = !phone
+      await el.setTour('tour')
+      const sheet = document.createElement('style')
+      sheet.textContent = '.loading{display:none}'
+      el.shadowRoot.append(sheet)
+      el.canvas = el.shadowRoot.querySelector('canvas')
+      // The test can move the clock of the titles on.
+      el.skew = 0
+      el.titles.clock = () => performance.now() + el.skew
+      el.touched = []
+      el.canvas.addEventListener('pointerdown', () => el.touched.push('scene'))
+      el.openApp({ detail: 'timeline' })
+    }, phone)
+    await show.waitFor()
+    await editor.evaluate(el => {
+      el.addEventListener('click', () => el.getRootNode().host.touched.push('editor'))
+      // A step to undo and one to redo, so that a change to either would show.
+      el.follow({ loop: false })
+      el.follow({ loop: false, after: {} })
+      el.history(true)
+    })
+    const press = target => phone ? target.tap() : target.click()
+    const pressAt = (x, y) => phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)
+    /** What lies over the scene, and what the editor holds. */
+    const read = () => app.evaluate(el => {
+      const windows = [...el.shadowRoot.querySelectorAll('studio-window, flow-inspector, live-math')]
+      const { draft, past, future } = el.shadowRoot.querySelector('tour-editor') ?? {}
+      let at = document.activeElement
+      while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
+      return {
+        shown: windows.filter(one => one.checkVisibility()).map(({ id, localName }) => id || localName),
+        steps: [past?.length, future?.length], draft: JSON.stringify(draft), title: el.titles.picture?.intro.text,
+        focus: at?.textContent.trim(), touched: el.touched.splice(0), scrolled: el.shadowRoot.querySelector('#timeline')?.shadowRoot.querySelector('#content').scrollTop,
+      }
+    })
+    // The size at which a phone does not zoom in, and controls for a finger.
+    if (phone) {
+      const [summary] = await editor.locator('tour-intro').evaluate(el => [el.renderRoot.querySelector('summary').ariaLabel])
+      assert.equal(summary, 'Title style: Wide Release')
+      await editor.locator('tour-intro summary').tap()
+      const sizes = await editor.locator('tour-intro').evaluate(el => ({
+        low: [...el.renderRoot.querySelectorAll('input, select, button, summary')].filter(one => one.getBoundingClientRect().height < 40).map(one => one.localName),
+        letters: getComputedStyle(el.renderRoot.querySelector('input')).fontSize,
+      }))
+      assert.deepEqual(sizes, { low: [], letters: '16px' })
+      await app.evaluate(el => { el.shadowRoot.querySelector('#timeline').shadowRoot.querySelector('#content').scrollTop = 60 })
+    }
+    await app.evaluate(el => { el.touched.length = 0 })
+    const before = await read()
+    assert.ok(before.shown.includes('timeline') && (phone || before.shown.length === 4), `${where}: ${before.shown}`)
+    assert.ok(!phone || before.scrolled > 0, 'the phone is scrolled')
+    const spot = await show.boundingBox(), centre = [spot.x + spot.width / 2, spot.y + spot.height / 2]
+    const play = async () => {
+      await press(show)
+      await page.waitForFunction(() => { const el = document.querySelector('toolbar-fixture'); return el.titles.picture && el.titlePreview.on })
+      await painted(page)
+      await app.evaluate(el => { el.touched.length = 0 })
+    }
+    const back = async what => {
+      await page.waitForFunction(() => !document.querySelector('toolbar-fixture').titlePreview.on)
+      // A click that comes late would land by now.
+      await page.waitForTimeout(phone ? 400 : 60)
+      const { title, ...now } = await read(), { title: none, ...old } = before
+      assert.deepEqual(now, { ...old, focus: 'Show now' }, `${where}, ${what}`)
+    }
+
+    // All of the title is over the bare scene.
+    await play()
+    const lies = await app.evaluate(el => {
+      el.skew += 3000
+      return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const canvas = el.shadowRoot.querySelector('title-overlay').shadowRoot.querySelector('canvas'), { width, height } = canvas
+        const { data } = canvas.getContext('2d').getImageData(0, 0, width, height), over = new Set(), scale = width / innerWidth
+        for (let y = 0; y < height; y += 6) for (let x = 0; x < width; x += 6) {
+          const at = 4 * (y * width + x)
+          // Letters, and not the bars of the film or the shade behind them.
+          if (data[at + 3] > 200 && data[at] > 200) over.add(el.shadowRoot.elementFromPoint(x / scale, y / scale) === el.canvas ? 'scene' : el.shadowRoot.elementFromPoint(x / scale, y / scale)?.localName)
+        }
+        done([...over])
+      })))
+    })
+    assert.deepEqual(lies, ['scene'], where)
+    assert.deepEqual((await read()).shown, [], `${where}: nothing covers it`)
+
+    // It ends by itself.
+    await app.evaluate(el => { el.skew += 60000 })
+    await page.waitForTimeout(200)
+    await app.evaluate(el => el.titles.dispatchEvent(new Event('change')))
+    await back('at the end')
+
+    // A press on the scene brings the windows back, and that is all it does. The button lies right there again.
+    await play()
+    await pressAt(...centre)
+    await back('a press on the scene')
+    // The next press is a normal one, also after a press that was dragged away and had no click.
+    await play()
+    if (!phone) {
+      await page.mouse.move(...centre)
+      await page.mouse.down()
+      await page.mouse.move(centre[0] + 90, centre[1] + 40, { steps: 4 })
+      await page.mouse.up()
+      await back('a drag over the scene')
+      await page.keyboard.press('Enter')
+      await page.waitForFunction(() => document.querySelector('toolbar-fixture').titlePreview.on)
+      assert.deepEqual((await read()).touched, ['editor'], 'only the button itself')
+    }
+    await page.keyboard.press('Escape')
+    await back('Escape')
+
+    // Another title, and none.
+    await play()
+    await app.evaluate(el => el.titles.show({ text: 'Another', style: 'tape', size: 'Medium', hold: 4 }))
+    await back('another title')
+    await play()
+    await app.evaluate(el => el.titles.set(undefined))
+    await back('no title')
+
+    // The toolbar works as ever.
+    await play()
+    await press(app.getByRole('button', { name: 'Apps', exact: true }).first())
+    await app.getByRole('dialog', { name: 'Apps' }).waitFor()
+    assert.ok(!await app.evaluate(el => el.titlePreview.on))
+    await page.keyboard.press('Escape')
+
+    // Closed in the meantime, the editor stays closed and the others return.
+    await play()
+    await app.evaluate(el => { el.timelineOpen = false; el.requestUpdate() })
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(60)
+    assert.deepEqual((await read()).shown, before.shown.filter(id => id !== 'timeline'), where)
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+  console.log('Show now · the windows stand aside and come back, on a desk and on a phone, passed')
+}

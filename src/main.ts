@@ -56,6 +56,7 @@ import { difference } from './sim/edit-history'
 import { eventLog, type Level } from './sim/event-log'
 import { EventWatch } from './ui/event-watch'
 import { streamTitles } from './ui/titles/stream-titles'
+import { TitlePreview } from './ui/titles/title-preview'
 import { TourTitles } from './ui/titles/tour-titles'
 import './ui/title-overlay'
 import { JumpLine } from './ui/jump-line'
@@ -105,7 +106,7 @@ import {
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { cueChooser, findTour, keepFollow, tourAfter, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
+import { cueChooser, isListed, keepFollow, tourAfter, tourHold, withKeptFollow, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
@@ -284,7 +285,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     worked: () => {
       const { onScreen, tour: player } = this
       return onScreen.some(({ edited }) => edited) || (this.blended && !onScreen.every(({ shared }) => shared)) ||
-        (!!player && !player.tour.shared && !findTour(player.tour))
+        (!!player && !player.tour.shared && !isListed(player.tour))
     },
     session: () => {
       const state = this.snapshot()
@@ -468,9 +469,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     return {
       ready: lab.ready, start: tour?.cued ? undefined : tour?.start, intro: tour?.tour.intro,
       moving: lab.switching || this.track.active || this.destination !== null || !!tour?.departing || this.blended,
-      calm: this.calm.matches,
+      paused: lab.sim.paused, calm: this.calm.matches,
     }
   })
+  private readonly titlePreview = new TitlePreview(this, this.titles, () => this.canvas)
   private colorOpen = false
   private timelineOpen = false
   private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
@@ -2076,6 +2078,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (tour) panel?.querySelector<TourEditor>('tour-editor')?.open(tour)
     })
   }
+  private showIntro = ({ detail, currentTarget }: CustomEvent<Intro>) => {
+    const editor = currentTarget as TourEditor
+    this.titlePreview.show(detail, () => editor.focusIntro())
+  }
   private draftScene = (event: CustomEvent<{ index: number; scene: string }>) => {
     const editor = event.currentTarget as TourEditor
     const { index, scene } = event.detail
@@ -2980,8 +2986,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
     const clearView = this.probing && (!!this.colorPicking || small())
-    // Only full-screen pickers and Help need to hide the other windows.
-    const cover = this.popup === 'presets' || this.popup === 'tours' || this.popup === 'help'
+    // Only full-screen pickers, Help and Show now hide the other windows. A
+    // title needs the panels at the sides out of its way as well.
+    const aside = this.titlePreview.on
+    const cover = aside || this.popup === 'presets' || this.popup === 'tours' || this.popup === 'help'
     // A/B panels edit the selected side. Share its sampled settings only
     // within this render. Liquid editors need the pre-mixture values too.
     let sampled: Settings | undefined
@@ -3118,7 +3126,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
           <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused} .cued=${!!this.tour?.cued}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
-            @show-intro=${({ detail }: CustomEvent<Intro>) => this.titles.show(detail)}
+            @show-intro=${this.showIntro}
             @pick-next=${({ currentTarget }: Event) => { const editor = currentTarget as TourEditor; this.pickNext(editor.draft, editor) }}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
@@ -3182,7 +3190,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                 }
                 ${cache(
                   this.panel
-                    ? html`<flow-inspector id="simulation" .floodMonitor=${sim} ?front=${this.panelFront}
+                    ? html`<flow-inspector id="simulation" .floodMonitor=${sim} ?front=${this.panelFront} ?hidden=${aside}
                         @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                         @open-color=${this.openColor}
                         @open-apps=${this.instrumentFromSearch}
@@ -3327,7 +3335,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     </instrument-view>
                   </studio-window>`)}
                 <aside class="info">
-                  ${this.math ? html`<live-math .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
+                  ${this.math ? html`<live-math ?hidden=${aside} .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : this.editable} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
                     <button
                       class="glass math-button"

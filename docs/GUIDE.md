@@ -316,7 +316,7 @@ A tour can show a title once, when its first scene has arrived. Later stops and 
 | Change the look | Click the name of the style beside it, then pick one of eight. Point at one to see it arrive |
 | Move it | **Position**. Every style has a place it was designed for |
 | Change how large it is, or how long it stays | **Size** and **Time** |
-| See it over the scene | **Show now** |
+| See it over the scene | **Show now**. The windows step aside until it is gone, or until you press anywhere or **Escape** |
 
 | Style | Looks like |
 | --- | --- |
