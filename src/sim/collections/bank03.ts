@@ -29,8 +29,8 @@ export const bank03 = {
     audioEcho: 13,
   },
   'Cherry Rush': {
-    mist: 21, spray: 45, leafFall: 18, frameX: -0.99, frameYaw: -8.5, altitude: 4.1, bloom: 18,
-    autumn: 49,
+    mist: 10, spray: 45, leafFall: 18, frameX: -0.99, frameYaw: -8.5, altitude: 4.1, bloom: 18,
+    autumn: 49, shadowFloor: 0.5, normal: 60, waterfallFoam: 0.2,
     audioTempo: 100, audioSteel: 62, audioSteelMallet: 56, audioSteelRing: 1.12, audioSteelReach: 9,
     audioSteelBloom: 79, audioRoar: 48, audioField: 25, audioMacawChance: 56, audioSwing: 17,
     audioSwell: 32, audioSpray: 23, audioTapeBLevel: -4.6,
