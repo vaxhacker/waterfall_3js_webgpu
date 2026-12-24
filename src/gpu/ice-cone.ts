@@ -1,5 +1,5 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
-import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
+import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, openShare, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type FrozenGround, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
 import { cliffEdges, slideEdges } from '../sim/ice-ledges'
 import { slideFront, slideKeys, slides } from '../sim/rock-slide'
 import { faceHeight, type Terrain } from '../sim/terrain'
@@ -8,6 +8,7 @@ import { jetReach } from '../sim/nappe'
 import { riverFlow } from '../sim/discharge'
 import { authoredSettings, type Settings } from '../sim/settings'
 import { lakeLand, landSettings } from './lake-cliff'
+import { thinPond } from './pond'
 
 /** One closed icicle for every size: a point at either end and rings between.
  * The shader gives each point its place, so growing never touches the mesh. */
@@ -70,6 +71,7 @@ export class IceConeDraw {
   private room = 0
   private count = 0
   private spread = false
+  private ground: FrozenGround | undefined
   private column = false
   private left = 1
   private melt = 24
@@ -111,6 +113,7 @@ export class IceConeDraw {
     const size = levels[quality] ?? levels[1], age = full * left, path = this.path
     if (this.meshes?.level !== quality) this.build(quality)
     const ground = frozenGround(ice, path, age)
+    this.ground = ground
     this.spread = ground.height > .001 || ground.cover > .001
     const { around, pillars, brow } = columnShell(ice, path, age)
     this.column = brow > 0
@@ -174,6 +177,11 @@ export class IceConeDraw {
     const icicle = icicleIndices(sides, rings), shell = shellIndices(around, down)
     this.meshes = { level, icicle: upload('Icicle faces', icicle), count: icicle.length, ground: upload('Frozen ground', groundIndices(cells)), cells,
       shell: upload('Ice column faces', shell), faces: shell.length }
+  }
+  /** Plants of the pond that the ice covers would stick out of its snow. */
+  thin(pond: Float32Array<ArrayBuffer>) {
+    const ground = this.ground
+    return ground?.cover ? thinPond(pond, (x, z, radius) => openShare(ground, x, z, radius)) : pond
   }
   get active() {
     return this.left > 0 && (this.count > 0 || this.spread || this.column)

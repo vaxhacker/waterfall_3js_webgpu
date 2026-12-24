@@ -591,5 +591,5 @@ fn snowGrain(q:vec2f)->vec2f{
   color*=mix(1.,.16,v.look.w);
   let base=mix(vec3f(.84,.89,.94),vec3f(.8,.85,.88)*tint,icy);
   color+=rig(p,n,view,base,rough)+strike(p,n,view,base)+fireLight(p,n,view,base,rough);
-  return gradeSample(vec4f(atmospheric(p,color),1.),Z_STONE,p.y,0.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(p,color),117.),Z_STONE,p.y,0.,0.,v.pos.xy);
 }

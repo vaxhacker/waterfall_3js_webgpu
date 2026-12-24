@@ -97,7 +97,8 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     // Thin outer skins are full of air and hold too little water to show color.
     // They tear off below the lip, and not where the water still runs clear.
     if(veil){return WhiteBody(whiteFoam,share*side.y*(1.-.9*max(roll*g.stainForm.z,tongue)));}
-    let sheet=stainSheet(body,depth,water*side.x*exp2(.5*level),tongue,roll,t,FOAM*front,FOAM*rear,stainGlow(light));
+    let column=realColumn(v.source.y,run,realDrift(v.source.y,run)).x;
+    let sheet=stainSheet(body,depth,column,water*side.x*exp2(.5*level),tongue,roll,t,FOAM*front,FOAM*rear,stainGlow(light));
     // The small streams beside the main one lie on it, and lines would show where
     // they cut through it. Only their torn skins stay.
     if(v.source.x>.5){side.y*=1.-g.stainForm.z;}
