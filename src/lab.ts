@@ -55,7 +55,7 @@ import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
-import { presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
+import { copySettings, keepBlend, presets, preset, scenesToPrepare, type Settings, type Tool } from './sim/settings'
 
 const log = logger('Sound')
 
@@ -908,6 +908,15 @@ export class Lab {
     this.rock.edit(this.settings)
     if (this.following) this.following.edited = this.settings
     else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
+  }
+  /** A morph stops between two scenes, and the blend is a scene of its own from
+   * now on. A lake cliff is cut anew for its falls, by the worker. Until then
+   * the frame keeps the land that the blend stood on. */
+  settle() {
+    const { settings } = this, shown = copySettings(settings)
+    keepBlend(settings)
+    if (this.renderer && this.following?.edited !== settings && !this.renderer.matches(settings)) this.following = { edited: settings, shown }
+    return settings
   }
   private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
