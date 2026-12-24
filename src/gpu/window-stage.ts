@@ -54,8 +54,10 @@ fn sampled(uv:vec2f,i:u32)->vec4f {
 export const fastest = 24
 /** Far above the scene, clear of its shadows and its air. */
 export const aloft = 60
-// Where the shaders keep each number that a second picture changes.
-const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, hazeAt = 271, blendAt = 299, softAt = 573, blurAt = 782, smoothAt = 3875
+// Where the shaders keep each number that a second picture changes. Those near
+// the end move with every number that is put in before them, so they count from the print.
+const lightAt = 32, eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, hazeAt = 271, blendAt = 299, softAt = 573, blurAt = 782
+const smoothFrom = 11
 
 /** Draws a few things of a scene for a window, with the passes of the scene
  * and a camera of its own, always in the same light. It never reads a picture back. */
@@ -109,7 +111,7 @@ export class WindowStage {
     this.shade = shade
     if (shade) {
       values.set(shade.view.elements, lightAt)
-      values[detailAt + 3] = values[blurAt] = values[smoothAt] = 1
+      values[detailAt + 3] = values[blurAt] = values[frame.photo + smoothFrom] = 1
       values[softAt] = 0
     }
     return this.bound?.from !== frame.bind || !values.every((value, i) => value === this.shown[i])

@@ -15,6 +15,12 @@ import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
 import { groveLayout } from './palm-mesh'
+import mossSkin from './moss-skin.wgsl'
+import mossShader from './moss.wgsl'
+import lichenShader from './lichen.wgsl'
+import strandShader from './moss-strands.wgsl'
+import { strandPlan, type StrandPlan } from './moss-strands'
+import { warmMossTiles } from './moss-tiles'
 import { redwoodPasses, redwoodShaders, rowLayout } from './redwoods/grove'
 import { redwoodBake } from './redwoods/materials'
 import { airPlan } from './redwoods/air'
@@ -192,7 +198,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const fireMapInput = layoutFor(device, [texture(0)])
   const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
   const curtainInputs = layoutFor(device, [
-    texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } },
+    texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } }, texture(2, true),
   ])
   const sphereInputs = layoutFor(device, [
     texture(0), { binding: 1, visibility: F | V, buffer: {} },
@@ -202,6 +208,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
+  const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
   // One grove of redwoods: its trees, its bark and its leaves.
   const redwoodEntries: GPUBindGroupLayoutEntry[] = [
     { binding: 0, visibility: F | V, buffer: {} },
@@ -282,6 +290,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function groveModule() {
     grove ??= shader('Palm grove', airjetShader, scene, groveShader)
     return grove
+  }
+  let mosses: ShaderSource | undefined
+  function mossModule() {
+    mosses ??= shader('Moss and lichen', ...landscape, mossSkin, mossShader, lichenShader, strandShader)
+    return mosses
+  }
+  let strands: StrandPlan | undefined
+  const strandSteps = () => (strands ??= strandPlan(device, mossModule()))
+  function mossCoat(plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') {
+    const scanned = support === 'Scan'
+    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
   let redwoods: ShaderSource | undefined
   function redwoodModule() {
@@ -505,6 +524,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: groveModule().module('groveSun'), entryPoint: 'groveSun', buffers: [groveLayout] },
     }),
+    mossBank: () => mossCoat('moss', 'Bank'),
+    mossScan: () => mossCoat('moss', 'Scan'),
+    mossRoot: () => mossCoat('moss', 'Root'),
+    lichenBank: () => mossCoat('lichen', 'Bank'),
+    lichenScan: () => mossCoat('lichen', 'Scan'),
+    lichenRoot: () => mossCoat('lichen', 'Root'),
+    mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -690,6 +716,19 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get groveShadow() {
       return effect('groveShadow')
     },
+    mossFrame,
+    strandFrame,
+    strandSteps,
+    /** What moss draws and computes before its first frame, and before it stands up. */
+    warmMossWork(stands: boolean) {
+      this.warmOwn('moss tiles', (inTurn) => warmMossTiles(device, inTurn))
+      if (stands) this.warmOwn('moss strand steps', (inTurn) => strandSteps().warm(inTurn))
+    },
+    get mossStrands() {
+      return effect('mossStrands')
+    },
+    /** One plant over one kind of support. */
+    coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
     /** What a grove needs to bind its trees. */
     get redwoodLayouts() {
       return { frame: redwoodFrame, haze: redwoodHaze, shapes: redwoodShapes, bake: redwoodBark() }

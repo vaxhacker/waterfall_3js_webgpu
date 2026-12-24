@@ -36,6 +36,7 @@ export const apps = {
   growroom: 'growroom-studio',
   opium: 'opium-studio',
   frondz: 'frondz-studio',
+  pelt: 'pelt-studio',
   oldgrowth: 'old-growth-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',

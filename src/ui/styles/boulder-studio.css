@@ -1,4 +1,4 @@
-:host { display: block; min-width: 0; }
+:host { display: block; position: relative; min-width: 0; }
 .boulder {
   --aqua: #a9d4e6;
   --ui-muted: #9aa8af;
@@ -30,3 +30,10 @@ maker-mark { display: flex; justify-content: flex-end; padding: 0 20px 14px; --m
 .side stone-chips { --stones-pad: 14px; overflow: visible; }
 .side say-line { margin-top: auto; }
 .side .why { left: auto; right: 0; top: 22px; width: var(--right); box-sizing: border-box; z-index: 2; }
+
+/* A computer's screen is rarely high enough for the sliders below the falls. They stand beside them, on the same wall. */
+.banked::after { content: ""; position: absolute; top: 0; bottom: 84px; right: 0; width: calc(var(--right) + 40px); background: linear-gradient(90deg, #080b0d00, #080b0dd9 48px); mask: linear-gradient(#000 calc(100% - 56px), #0000); pointer-events: none; }
+.banked .lower { z-index: 1; }
+.banked .why { right: var(--right); }
+.banked ~ rock-formation-controls { position: absolute; top: 0; right: 0; bottom: 142px; width: 236px; box-sizing: border-box; grid-template-columns: minmax(0, 1fr); align-content: space-between; row-gap: 0; padding: 14px 18px 4px 6px; }
+.banked ~ maker-mark { position: absolute; right: 0; bottom: 116px; padding: 0 18px 0 0; }

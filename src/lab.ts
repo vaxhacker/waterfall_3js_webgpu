@@ -17,6 +17,7 @@ import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
+import { MossMonitor } from './gpu/moss-monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
 import { RedwoodMonitor } from './gpu/redwood-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
@@ -410,13 +411,14 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | RedwoodMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor | RedwoodMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view || 'redwood' in view) ? view : undefined
+    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view || 'moss' in view || 'redwood' in view) ? view : undefined
     const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : 'palms' in scene ? new PalmMonitor(canvas, scene)
-      : 'redwood' in scene ? new RedwoodMonitor(canvas, scene) : new PoppyMonitor(canvas, scene)
+      : 'moss' in scene ? new MossMonitor(canvas, scene)
+        : 'redwood' in scene ? new RedwoodMonitor(canvas, scene) : new PoppyMonitor(canvas, scene)
       : view && 'view' in view ? new LoupeMonitor(canvas, view) : new VideoMonitor(canvas)
     let visible = false
     let attached = true
@@ -1332,6 +1334,7 @@ export class Lab {
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
+          else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else if (monitor instanceof RedwoodMonitor) renderer.paintRedwood(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }

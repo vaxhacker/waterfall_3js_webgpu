@@ -238,6 +238,7 @@ export function deviceForAudit() {
       draw,
       drawIndexed: draw,
       setViewport: noop,
+      drawIndirect: draw,
       dispatchWorkgroups(...args) {
         log.dispatches.push([current.compute.entryPoint, ...args])
       },

@@ -1,4 +1,5 @@
-import { html, LitElement, type PropertyDeclarations } from 'lit'
+import { type CSSResultGroup, html, LitElement, type PropertyDeclarations } from 'lit'
+import type { MossShot } from '../gpu/moss-monitor'
 import type { PalmShot } from '../gpu/palm-monitor'
 import type { PoppyShot } from '../gpu/poppy-monitor'
 import type { RedwoodShot } from '../gpu/redwood-monitor'
@@ -21,7 +22,7 @@ export class SceneGlass extends LitElement {
   static override properties: PropertyDeclarations = {
     watchVideo: { attribute: false }, cut: { attribute: false }, rate: { type: Number }, label: {}, failed: { state: true },
   }
-  static override styles = styles
+  static override styles: CSSResultGroup = styles
   /** The scene's own feed. Every studio already receives it. */
   declare watchVideo?: VideoFeed | undefined
   declare cut: SceneCrop | ((shape: number) => SceneCrop)
@@ -38,7 +39,7 @@ export class SceneGlass extends LitElement {
     this.size = { across: Math.round(box.width * density), down: Math.round(box.height * density) }
     if (across !== this.size.across || down !== this.size.down) this.view.refresh?.()
   })
-  private readonly view: SceneView | PoppyShot | PalmShot | RedwoodShot
+  protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | RedwoodShot
   constructor() {
     super()
     this.cut = wholeScene
@@ -48,7 +49,7 @@ export class SceneGlass extends LitElement {
     this.view = this.look()
   }
   /** What the scene draws behind this glass. */
-  protected look(): SceneView | PoppyShot | PalmShot | RedwoodShot {
+  protected look(): SceneView | PoppyShot | PalmShot | MossShot | RedwoodShot {
     const host = this
     return {
       cut: () => ({ ...(typeof host.cut === 'function' ? host.cut(host.size.across / (host.size.down || 1)) : host.cut), ...host.size }),
