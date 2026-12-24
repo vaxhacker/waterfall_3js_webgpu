@@ -37,7 +37,9 @@ const favourites = ['mist', 'flow', 'mist', 'bloom', 'exposure', 'gravity', 'len
   .filter((key) => key in controls)
 /** Looked at after every single frame. The rest of the settings now and then. */
 const watched = [...new Set([...favourites, 'look', 'theme', 'liquid', 'path', 'routes', 'macroMap', 'macro3', 'fov', 'spray'])].filter((key) => every.includes(key))
-const someNumber = (d) => (d.chance(0.75) ? d.pick(favourites) : d.pick(numbers))
+/** What the LFOs and macros of these tours move. Two drivers have to meet for most rules to show. */
+const moved = ['mist', 'flow', 'bloom', 'rateA', 'macro1']
+const someNumber = (d) => (d.chance(0.35) ? d.pick(moved) : d.chance(0.75) ? d.pick(favourites) : d.pick(numbers))
 function value(d, key) {
   const [, min, max, step] = controls[key]
   return Number(Math.min(max, Math.max(min, min + Math.round(d.next() * (max - min) / step) * step)).toFixed(6))
@@ -68,7 +70,7 @@ function plan(d, i) {
   if (d.chance(0.14)) return newer(d)
   const roll = d.next()
   if (roll < 0.34) return { do: 'run', seconds: d.pick([0.05, 0.3, 1, 2, 5]), dt: d.pick([0, 0.001, 0.016, 0.05, 0.05, 0.2, 0.7]) }
-  if (roll < 0.44) return { do: 'press', key: someNumber(d), id: 1 }
+  if (roll < 0.44) return { do: 'press', key: someNumber(d), id: 1, ...(d.chance(0.25) && { target: true }) }
   if (roll < 0.58) return { do: 'drag', to: d.next() }
   if (roll < 0.66) return { do: d.pick(['release', 'release', 'release', 'lose', 'remove']) }
   if (roll < 0.72) { const key = someNumber(d); return { do: 'tune', patch: { [key]: value(d, key) } } }
@@ -278,7 +280,9 @@ function play(steps) {
       const n = Math.min(80, Math.max(1, Math.round(seconds / dt)))
       for (let i = 0; i < n; i++) { frame(dt); invariants(`frame ${i + 1} of ${n} at ${dt} s`, i === n - 1 || i % 12 === 3) }
     },
-    press({ key }) {
+    press({ key: some, target }) {
+      // A setting that the first macro of this scene moves.
+      const key = (target && macros(a.base).flatMap(({ targets }) => targets).find((it) => it.key in controls)?.key) || some
       if (slider) slider.remove()
       const before = modulated(a)[key], clock = clone(modulated(a))
       slider = a.slider(key)
@@ -302,6 +306,8 @@ function play(steps) {
     map({ key, bit }) { a.click(); edit(() => { a.shell.mapLFO({ detail: { key, bit } }); a.update() }) },
     own({ patch }) { both((app) => { app.shell.change({ detail: patch }) }); if (!a.tour) mirrored = false
       owned = a.shell.sceneOwner
+      // The volume and the quality are steps of their own, so Undo takes them first.
+      lastEdit = undefined
       // A bank that an LFO plays is written down with the first edit.
       if (taken.size && a.tour) taken.set('macroMap', { value: a.base.macroMap, until: 'next' })
     },
