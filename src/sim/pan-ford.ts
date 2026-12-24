@@ -43,7 +43,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const history: { at: number; note: number; semitone: number }[] = []
   let clock: { at: number; step: number; seconds: number } | undefined
   /** What each note does to the echo: the ones still ahead, and the last that went in. */
-  let sends: { at: number; escaping: boolean }[] = []
+  let sends: { at: number; end: number; escaping: boolean }[] = []
   const sent = (time: number) => sends.findLast(note => note.escaping && note.at <= time)
   let byHand = 0, open = false
   /** The sixteenth of the scene on which the phrase began. */
@@ -60,13 +60,17 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
 
   function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean) {
     const { end } = notes.strike(s, at, semitone, velocity, length)
-    const now = ctx.currentTime, last = sent(now)
-    sends = [...sends.filter(note => note === last || note.at > now), { at, escaping }]
+    const now = ctx.currentTime, last = sent(now), later = sends.filter(note => note.at > at)
+    const from = { at, end, escaping }
+    sends = [...sends.filter(note => note === last || note.at > now && note.at <= at), from, ...later]
     // With every echo on, the way in stays open.
     if (open) return
-    echo.offset.cancelScheduledValues(at)
-    echo.offset.setTargetAtTime(escaping ? 1 : 0, at, 0.016)
-    if (escaping) echo.offset.setTargetAtTime(0, end, 0.1)
+    // A note played by hand comes before those the loop has already queued.
+    for (const note of [from, ...later]) {
+      echo.offset.cancelScheduledValues(note.at)
+      echo.offset.setTargetAtTime(note.escaping ? 1 : 0, note.at, 0.016)
+      if (note.escaping) echo.offset.setTargetAtTime(0, note.end, 0.1)
+    }
   }
   function remember(at: number, note: number, semitone: number) {
     history.push({ at, note, semitone })

@@ -233,6 +233,28 @@ test('Echo left of PAN•FORD counts on until the echo of a loop note begins', t
   assert.ok(readings.length > 500 && readings.every(Boolean), `${readings.filter(ok => !ok).length} of ${readings.length} readings without the last note`)
 })
 
+test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
+  let checked = 0
+  for (const byHand of [false, true]) {
+    const { ctx, ford: voice, gate, s, step } = ford(t, 50)
+    const open = at => gate.events.findLast(e => e.at <= at)?.value ?? 0
+    for (let i = 0; i < 256; i++) {
+      // The loop is written a fifth of a second ahead.
+      const when = 6 + i * step
+      ctx.currentTime = when - .2
+      voice.pulse(s, i, when, step)
+      const note = gate.events.find(e => e.at > ctx.currentTime && e.value)
+      if (!note) continue
+      ctx.currentTime += .05
+      if (byHand) voice.play(0, .8)
+      if (note.at < ctx.currentTime) continue
+      checked++
+      assert.equal(open(note.at + .05), 1, `${byHand ? 'after a note by hand' : 'alone'}, step ${i}`)
+    }
+  }
+  assert.ok(checked > 8, `${checked}`)
+})
+
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
 function desk(t, sample) {
   browser(t, ['cancelAndHoldAtTime'])
