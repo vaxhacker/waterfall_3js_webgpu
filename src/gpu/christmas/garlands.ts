@@ -9,11 +9,11 @@ const gold: Color = [1, .7, .3], silver: Color = [.78, .82, .88]
  * matte the beads are, the color of the ribbon, whether it is velvet or satin,
  * and the metal of its edges and its back. */
 const dress: Readonly<Record<XmasTheme, { string: Color; matte: number; ribbon: Color; velvet: number; trim: Color }>> = {
-  'Red and gold': { string: gold, matte: .16, ribbon: themeColors['Red and gold'][0], velvet: 1, trim: gold },
-  'Silver and blue': { string: silver, matte: .12, ribbon: themeColors['Silver and blue'][1], velvet: 0, trim: silver },
+  'Red and gold': { string: gold, matte: .09, ribbon: themeColors['Red and gold'][0], velvet: 1, trim: gold },
+  'Silver and blue': { string: silver, matte: .08, ribbon: themeColors['Silver and blue'][1], velvet: 0, trim: silver },
   Nordic: { string: themeColors.Nordic[0], matte: .4, ribbon: themeColors.Nordic[0], velvet: 1, trim: themeColors.Nordic[1] },
-  Jewels: { string: gold, matte: .12, ribbon: themeColors.Jewels[1], velvet: 0, trim: gold },
-  Candy: { string: themeColors.Candy[2], matte: .2, ribbon: themeColors.Candy[0], velvet: 0, trim: silver },
+  Jewels: { string: gold, matte: .09, ribbon: themeColors.Jewels[1], velvet: 0, trim: gold },
+  Candy: { string: themeColors.Candy[2], matte: .16, ribbon: themeColors.Candy[0], velvet: 0, trim: silver },
   Woodland: { string: themeColors.Woodland[2], matte: .34, ribbon: themeColors.Woodland[3], velvet: 1, trim: gold },
 }
 
