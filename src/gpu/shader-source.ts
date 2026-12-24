@@ -35,10 +35,14 @@ function declarations(file: string) {
 /** Every question whether the water is stained, for a pool or a part of it too. */
 const hook = /if\(stained\w*\(\)\)\{/
 const withoutStain = new WeakMap<Declaration, Declaration>()
+/** The switch itself. Fixed, so that no pipeline has to set one that its
+ * shader may not reach any more. */
+const noStain = declaration('\nconst stainedWater=false;')
 
 /** Clean water gets the text it had before water could be stained. Code that a
  * constant turns off can still change how a driver rounds the rest. */
 function clean(item: Declaration) {
+  if (item.name === 'stainedWater') return noStain
   if (!hook.test(item.text)) return item
   let plain = withoutStain.get(item)
   if (plain) return plain

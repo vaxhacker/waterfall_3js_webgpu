@@ -361,7 +361,6 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
           ...(opts.drawing ? { drawing: 1 } : {}),
           ...(opts.flooding ? { flooding: 1 } : {}),
           ...(opts.falls === undefined ? {} : fallsWithout[opts.falls]),
-          ...(opts.clean ? { stainedWater: 0 } : {}),
         },
         targets: [
           {
