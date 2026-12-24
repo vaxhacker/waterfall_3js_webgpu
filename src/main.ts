@@ -2093,6 +2093,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
    * that back. */
   private takeFromTour(settings: Settings) {
     const { lab, track } = this
+    // The step this makes keeps the blend, with what is shared in it.
+    if (track.active && this.fromOthers) this.sceneOwner.shared = true
     this.edits.duringTour(this.settled(lab.settings), this.settled(settings))
     if (track.active) {
       track.take(Object.fromEntries((Object.keys(settings) as (keyof Settings)[])

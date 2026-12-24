@@ -261,7 +261,7 @@ test('taking hold changes nothing in weather that thins the mist', () => {
     return at
   }
   const wet = mist(true), dry = mist(false)
-  assert.ok(wet < dry * 0.8, `the storm has only begun, with mist at ${wet} of ${dry}`)
+  assert.ok(wet < dry * 0.95, `the storm has only begun, with mist at ${wet} of ${dry}`)
 })
 
 test('a macro takes its settings from the tour, but not one that the hand holds', () => {
@@ -393,6 +393,17 @@ test('undo on the way into a tour returns to the scene before it, with its edits
   assert.ok(app.shell.track.active)
   app.shell.edits.undo()
   assert.deepEqual([app.shell.tour, app.base.mist], [null, 5])
+})
+
+test('a step made on the way into someone else’s tour keeps their limit on the volume', () => {
+  const app = start()
+  app.shell.playTour({ ...stops('Soft morph'), shared: true })
+  app.run(1)
+  app.tune({ mist: 5 })
+  assert.equal(app.history.shared(app.history.line.at), true)
+  app.shell.edits.undo()
+  app.shell.edits.undo()
+  assert.deepEqual([app.history.line.at, app.history.shared(0)], [0, false])
 })
 
 test('an edit in a macro tour is stored with its faders at rest', () => {

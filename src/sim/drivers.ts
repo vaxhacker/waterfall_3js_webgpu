@@ -38,11 +38,12 @@ export class Drivers {
   }
   /** What someone stronger holds, with the values it is held at. */
   above(driver: Driver): ReadonlyMap<Parameter, number> | undefined {
-    let held: Map<Parameter, number> | undefined
+    if (!this.holds.size) return
+    const held = new Map<Parameter, number>()
     for (const [key, { by, hold: { value }, from, at }] of this.holds) {
       if (value === undefined) this.holds.delete(key)
-      else if (drivers.indexOf(by) < drivers.indexOf(driver)) (held ??= new Map()).set(key, value === from ? at : value)
+      else if (drivers.indexOf(by) < drivers.indexOf(driver)) held.set(key, value === from ? at : value)
     }
-    return held
+    return held.size ? held : undefined
   }
 }

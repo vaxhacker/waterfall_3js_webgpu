@@ -318,7 +318,7 @@ export class EditHistoryController implements ReactiveController {
     return { undo: back && stepWords(back).name, redo: ahead && stepWords(ahead).name }
   }
   undo(held = false) {
-    if (!this.settle() || !this.history) return
+    if (!this.settle(true) || !this.history) return
     const { history } = this
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
@@ -381,7 +381,7 @@ export class EditHistoryController implements ReactiveController {
   }
 
   /** Finish what is under way, so Undo never skips an edit. */
-  private settle() {
+  private settle(undoing = false) {
     const { shell, history } = this
     const { moving, heading, settings } = shell.edited
     if (!history || !this.place || this.gesture.held || moving === 'score') return false
@@ -394,7 +394,7 @@ export class EditHistoryController implements ReactiveController {
       this.adrift = true
     } else if (heading === undefined) {
       // What the tour moved since an edit of this scene goes back with it.
-      this.paused = this.stays(this.place) && this.tourEdit === history.line.at
+      this.paused = undoing && this.stays(this.place) && this.tourEdit === history.line.at
       shell.halt()
       this.paused = false
       this.moved = this.tourEdit = undefined
