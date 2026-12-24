@@ -221,6 +221,6 @@ fn xmasRibbonPoint(v:XmasPiece)->XmasRibbonPoint{
   m.open=xmasFree(n,v.local)*(1.-.45*sat(v.uv.z)*(.5+.5*cos(8.6*v.uv.x)));
   let fill=xmasFill(v.local,v.id)+xmasTopLight()*bow*.55;
   let shine=select(0.,.75*xmasSheen(m.n,along,view),satin)*(1.-metal);
-  m.glow=fill*m.open*(m.paint*(.1+.8*metal*xmasRoom(reflect(-view,m.n)))+mix(vec3f(.5),m.paint,.75)*shine);
+  m.glow=fill*m.open*(m.paint*(.1+.8*metal*xmasRoom(reflect(-view,m.n)))+mix(vec3f(.4),m.paint,.88)*shine);
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }

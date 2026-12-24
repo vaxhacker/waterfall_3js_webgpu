@@ -4,6 +4,8 @@
 fn xmasTopLight()->vec3f{return xmasOwn(XMAS_TOPPER,1u).rgb*xmasOwn(XMAS_TOPPER,0u).x;}
 /** How dark the scene is: a lamp that fills the air at night is lost in the sun. */
 fn xmasTopNight()->f32{return 1.-smoothstep(.9,4.4,dot(lightColor(),vec3f(.2126,.7152,.0722)));}
+/** The lamps shine up at it from all the boughs below, lit or not. */
+fn xmasTopFill(local:vec3f,id:u32)->vec3f{return 1.6*xmasFill(vec3f(local.x,.95*xmas.trees[id].place.w,local.z),id);}
 fn xmasTopPlace(id:u32,q:vec3f)->vec3f{return q+vec3f(0.,xmas.trees[id].place.w,0.);}
 /** Each piece is turned a little of its own, as a hand leaves it. */
 fn xmasTopTurned(q:vec3f,id:u32)->vec3f{
@@ -15,7 +17,7 @@ fn xmasTopTurned(q:vec3f,id:u32)->vec3f{
 // function of k alone, so each half of an arm is made of flat faces: the inner
 // star, a cut line that lets the light out, and the bevel of the frame.
 const XMAS_STAR_K=array<f32,7>(0.,.5,.525,.59,.615,.93,1.);
-const XMAS_STAR_Z=array<f32,7>(.25,.12,.055,.055,.135,.07,.032);
+const XMAS_STAR_Z=array<f32,7>(.32,.12,.06,.06,.2,.06,.032);
 const XMAS_STAR_LIFT=.6; // its middle above the tip
 const XMAS_STAR_NOTCH=.42; // the inner corners
 fn xmasStarHigh(k:f32)->f32{
@@ -76,9 +78,9 @@ fn xmasStarLocal(q:vec3f,id:u32,size:f32)->vec3f{return xmasTopPlace(id,xmasTopT
   let open=max(cut,ridge);
   m.paint*=1.-.7*open;
   // Light in the cuts, and what of it spills over the faces beside them.
-  let spill=.2*exp(-abs(k-.557)*13.)+.1*exp(-abs(f.x)*26.)*smoothstep(.62,.2,k)+.035;
+  let spill=.2*exp(-abs(k-.557)*13.)+.1*exp(-abs(f.x)*26.)*smoothstep(.62,.2,k)+.012;
   m.glow=light*(open*mix(vec3f(2.6),vec3f(4.6,3.9,3.1),cut)+spill*gold*2.2)
-    +gold*(xmasFill(v.local,id)*.7+light*.3)*xmasRoom(reflect(-xmasView(v.p),m.n))*(1.-open);
+    +gold*(xmasTopFill(v.local,id)+light*.45)*pow(xmasRoom(reflect(-xmasView(v.p),m.n)),1.5)*(1.-open);
   return xmasPixel(m,v.p,v.local,id,41.,v.pos);
 }
 
@@ -141,7 +143,7 @@ fn xmasFormAt(v:XmasForm,u:f32,t:f32)->vec3f{
       let frame=xmasFrame(normalize(2.*(v.a.xyz-v.at.xyz)*s+2.*(v.b.xyz-v.a.xyz)*t));
       let ring=frame*vec3f(cos(a),0.,sin(a));
       let r=mix(.037,.027,t)*mix(.86,1.,smoothstep(0.,.3,t))*(1.+.06*cos(7.*a+9.*t)*t);
-      return c+ring*r+vec3f(0.,-.075*t*t*smoothstep(.1,-1.,ring.y),0.);
+      return c+ring*r+vec3f(0.,-.05*t*t*smoothstep(.1,-1.,ring.y),0.);
     }
     case XMAS_BALL:{
       let b=3.14159*t;
@@ -251,8 +253,8 @@ fn xmasFormUv(v:XmasForm)->vec2f{
       // It mirrors the lights of the tree below it and glows a little from inside.
       let clear=1.-sat(frost);
       let to=reflect(-view,m.n);
-      let below=xmasFill(v.local,id)*smoothstep(.15,-.7,to.y)*1.4;
-      m.glow=m.paint*((below+(xmasFill(v.local,id)+light*.4)*.5*xmasRoom(to))*clear+light*(.05+.75*pow(1.-nv,3.)+.35*point*smoothstep(1.05,.5,y)))
+      let below=xmasTopFill(v.local,id)*smoothstep(.15,-.7,to.y)*1.4;
+      m.glow=m.paint*((below*.8+(xmasTopFill(v.local,id)*.6+light*.4)*.5*xmasRoom(to))*clear+light*(.05+.75*pow(1.-nv,3.)+.35*point*smoothstep(1.05,.5,y)))
         +mix(vec3f(1.),m.paint,.4)*(light*.7+below)*2.4*xmasSpark(v.local,m.n,view,.61,90.)*clear;
     }
     case XMAS_GOWN:{
@@ -325,6 +327,7 @@ fn xmasFormUv(v:XmasForm)->vec2f{
     case XMAS_RING:{m.glow=light*vec3f(3.4,3.,2.4)*(.4+.6*nv);}
     default:{m.glow=light*metal*.12*smoothstep(-.3,.1,v.q.y);}
   }
+  if(kind!=XMAS_SPIRE){m.glow+=xmasTopFill(v.local,id)*m.paint*m.open*(.08+mix(.16,.7,m.metal)*xmasRoom(reflect(-view,m.n)));}
   return xmasPixel(m,v.p,v.local,id,41.,v.pos);
 }
 
