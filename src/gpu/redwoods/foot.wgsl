@@ -41,8 +41,8 @@ fn redRag(t:RedTree,a:f32,up:f32,pixel:f32)->f32{
     +.10*(noise(vec2f(x*61.-s,up*4.))-.5)*(1.-smoothstep(.005,.016,pixel)))*(.7+.6*saturate(up/redMouthTall(t)));
 }
 
-// Knobs that press against each other, 0 to about 1. q counts knobs.
-fn redKnobs(q:vec2f,salt:f32)->f32{
+// Lumps that press against each other, 0 to about 1. q counts lumps.
+fn redLumps(q:vec2f,salt:f32)->f32{
   let c=floor(q);
   var top=0.;
   for(var i=0u;i<9u;i++){
@@ -64,7 +64,7 @@ fn redKnobs(q:vec2f,salt:f32)->f32{
 fn redBurlSkin(q:vec2f,seed:f32)->f32{
   let sway=vec2f(noise(q*.9+seed*90.),noise(q*.9+seed*90.+7.7))-.5;
   let at=q*vec2f(1.,.86)+.8*sway;
-  return 1.15*redKnobs(at,seed*431.)+.34*redKnobs(at*2.7+3.3,seed*211.)-.14;
+  return 1.15*redLumps(at,seed*431.)+.34*redLumps(at*2.7+3.3,seed*211.)-.14;
 }
 // Where a skirt of burls hangs on the foot: 0 beside it, 1 within.
 struct RedSkirt { near:f32, at:vec2f }
@@ -185,7 +185,6 @@ fn redLitter(p:vec2f,pixel:f32,salt:f32)->RedLitter{
   o.paint=mix(plain,o.paint,seen);
   return o;
 }
-const RED_SNOW=vec3f(.76,.85,.92);
 // Moss that is cheap enough for every small thing: colour in rgb, cover in a.
 fn redFuzz(p:vec3f,n:vec3f,damp:f32,pixel:f32)->vec4f{
   let broad=faceNoise(p,n,2.1,0.);
