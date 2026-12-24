@@ -428,6 +428,7 @@ export const bank05 = {
   },
   'Lissajous Falls': {
     stars: 0.47,
+    elevation: 30,
     zoneStoneBrightness: 0.34,
     sideJets: 0.56,
     zoneSheetBrightness: 0.27,
