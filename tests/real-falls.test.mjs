@@ -80,7 +80,7 @@ test('the panel, Explorer and presets cover the same settings', () => {
 test('the shaders read each setting from the place it is written to', async () => {
   const files = ['common', 'real-foot', 'real-shape', 'surge', 'white-water', 'mist', 'falls', 'nappe']
   const text = (await Promise.all(files.map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))).join('\n')
-  const words = ['realLand', 'realMist', 'realBody', 'realClump', 'surgeForm'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
+  const words = ['realLand', 'realMist', 'realBody', 'realClump'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
   // Give every setting a value of its own, then look for it by position.
   const s = m.preset(0)
   keys.forEach((key, i) => { s[key] = i + 1 })
@@ -91,16 +91,34 @@ test('the shaders read each setting from the place it is written to', async () =
     realPuffs: 'g.realMist.x', realGlow: 'g.realMist.y',
     realLight: 'g.realBody.x', realAir: 'g.realBody.y', realShade: 'g.realBody.z', realCoarsen: 'g.realBody.w',
     realGaps: 'g.realClump.x', realClumps: 'g.realClump.y', realClumpSize: 'g.realClump.z', realSurges: 'g.realClump.w',
-    surgeSize: 'g.surgeForm.x', surgeRate: 'g.surgeForm.y',
   })) {
     assert.equal(sent[words.indexOf(word)], s[key], key)
     assert.ok(text.includes(word), `${key} is never read`)
+  }
+  // Size and pace travel with the clock of the surges.
+  assert.deepEqual(new Surges().uniforms(s, 0).slice(0, 2), [s.surgeSize, s.surgeRate])
+  for (const word of ['g.surgeForm.x', 'g.surgeForm.y', 'g.surgeForm.z', 'g.surgeBeat.xy', 'g.surgeBeat.zw']) assert.ok(text.includes(word), word)
+})
+
+test('the clock of the surges stays short however long the water has run', async () => {
+  const surge = await readFile('src/gpu/surge.wgsl', 'utf8')
+  for (const spacing of Surges.spacing) assert.ok(surge.includes(`vec4f(${String(spacing).slice(1)},`), `spacing ${spacing}`)
+  const s = m.preset(0)
+  for (const cycles of [0, 6.87, 511.99, 512.25, 30417.3137, -3.2]) {
+    const [, , short, , ...beats] = new Surges().uniforms(s, cycles)
+    assert.ok(short >= 0 && short < 512)
+    assert.ok(Math.abs((cycles - short) / 512 - Math.round((cycles - short) / 512)) < 1e-9)
+    Surges.spacing.forEach((spacing, i) => {
+      const [whole, rest] = beats.slice(2 * i, 2 * i + 2)
+      assert.ok(Number.isInteger(whole) && rest >= 0 && rest < 1)
+      assert.ok(Math.abs((whole + rest) * spacing - cycles) < 1e-6)
+    })
   }
 })
 
 /** The pushes in the air as the shader gets them. */
 const pushes = (sim) => {
-  const data = sim.surges.uniforms(sim.transit.cycles)
+  const data = sim.surges.uniforms(water, sim.transit.cycles).slice(8)
   assert.equal(data.length, 4 * Surges.most)
   return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter((row) => row[2] > 0)
 }

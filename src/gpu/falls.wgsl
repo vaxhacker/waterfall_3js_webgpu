@@ -1065,7 +1065,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         }
         if(surging>0.){
           if(inSheet){
-            let surge=surgeWater(track,t+r.ledge.x-g.cascadePhase.y,t,waterPixel,surging);
+            let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
             let cover=surge.cover*edge;
             let pale=mix(.9*milk,1.05*whiteFoam,airy);
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
@@ -1073,7 +1073,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
             alpha=max(alpha,cover);
           }else{
             // Thin outer skins would lay a haze over the fronts.
-            alpha*=1.-.4*surgeShare(surging,t);
+            alpha*=1.-.4*(1.-bank)*surgeShare(surging,t);
           }
         }
         // The main sheet writes depth. A clear part would hide the skins

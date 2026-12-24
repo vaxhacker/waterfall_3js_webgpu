@@ -53,6 +53,5 @@ export function realFallsUniforms(s: Settings) {
     s.realPuffs, s.realGlow, 0, 0,
     s.realLight, s.realAir, s.realShade, s.realCoarsen,
     s.realGaps, s.realClumps, s.realClumpSize, s.realSurges,
-    s.surgeSize, s.surgeRate, 0, 0,
   ]
 }
