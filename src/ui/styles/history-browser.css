@@ -9,6 +9,10 @@
   box-sizing: border-box;
   container-type: inline-size;
 }
+/* The Apps menu gives no height of its own, and the sheet would close up. */
+:host([preview]) {
+  height: 480px;
+}
 header {
   display: flex;
   flex: none;
