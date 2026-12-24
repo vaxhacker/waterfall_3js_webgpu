@@ -15,12 +15,14 @@ export const foot: RedwoodPart = {
         roots = grove.wood.flatMap((tree, i) => {
           if (tree.wood !== 'tree' || !next.s.redwoodFlare) return []
           const random = dice(Math.round(tree.seed * 1e6) + 31)
-          return Array.from({ length: tree.folds }, (_, k) => {
+          return Array.from({ length: tree.folds }, (_, k) => k).flatMap((k) => {
             const bearing = (k + .5 * random()) * 2 * Math.PI / tree.folds, long = tree.radius * (1 + 1.4 * random())
             const level = [0, 1, 2, 3, 4].map((j) => {
               const far = tree.radius * 1.3 + long * j / 4
               return next.land(tree.x + Math.cos(bearing) * far, tree.z + Math.sin(bearing) * far) - tree.y
             })
+            // Not where the ground falls away.
+            if (level.some((h, j) => j && Math.abs(h - level[j - 1]!) > .5)) return []
             return { x: tree.x, y: tree.y, z: tree.z, long: long + 2 * tree.radius,
               row: [i, bearing, long, tree.radius * (.10 + .08 * random()) * next.s.redwoodFlare, ...level, random()] }
           })
