@@ -81,6 +81,52 @@ test('shutting off the feed drains the curtain instead of erasing it', () => {
   assert.equal(device.log.live, 0)
 })
 
+test('slow motion moves the water in every frame, and a pause leaves it where it is', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup({ timeScale: 0.1, riverEnabled: true, vrSails: 0.7 })
+  const plan = m.photoPlan(127, 121, { edge: 0, samples: 4, budget: 'Normal' },
+    { maxTextureDimension2D: 64, maxStorageBufferBindingSize: 64 * 64 * 16, maxBufferSize: 1 << 20 })
+  const print = device.createTexture({ size: [plan.passWidth, plan.passHeight], format: 'rgba16float' })
+  try {
+    const draw = (steps, image = output, camera = rig) => {
+      device.log.uniforms.length = 0
+      renderer.render(image, camera, sim, s, steps, undefined, 'rgba8unorm')
+      const main = device.log.uniforms.find((u) => u.length === globalsLength && readGlobal(u, 'detail')[2] === 0)
+      const falling = -renderer.bodyData[1]
+      return [readGlobal(main, 'eye')[3], readGlobal(main, 'cascadePhase')[0], readGlobal(main, 'upstream')[3], falling]
+    }
+    sim.float(new Vector3(0, 4, 1), s)
+    sim.tick(s)
+    // Five frames of a 60 Hz screen share each step of the simulation.
+    let last = draw(0)
+    const rates = last.map(() => [])
+    for (let frame = 1; frame <= 23; frame++) {
+      const next = draw(sim.advance(1 / 60, s))
+      for (const [i, value] of next.entries()) rates[i].push(value - last[i])
+      last = next
+    }
+    for (const [i, name] of ['clock', 'falls', 'river', 'falling ball'].entries())
+      assert.ok(Math.min(...rates[i]) > 0, `the ${name} stands still or steps back`)
+    for (const i of [0, 1, 2]) assert.ok(Math.max(...rates[i]) < 1.01 * Math.min(...rates[i]), 'uneven speed')
+    sim.paused = true
+    assert.deepEqual(draw(0), last)
+    // A photo shows the moment on the screen and leaves the shared clock alone.
+    for (const paused of [true, false]) {
+      sim.paused = paused
+      const clock = { ...renderer.optics }
+      assert.ok(sim.remainder > 0 && clock.sailTurns > 0)
+      assert.deepEqual(draw(0, print, rig.exposure(plan, m.photoSample(plan, 0, 0))), last)
+      assert.deepEqual({ ...renderer.optics }, clock)
+      assert.deepEqual(draw(0), last)
+    }
+    assert.equal(sim.forkForPhoto().remainder, sim.remainder)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    print.destroy()
+    maps.destroy()
+  }
+})
+
 test('spray shares four corners across six indices and keeps its winding in both views', () => {
   const device = deviceForAudit()
   const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })

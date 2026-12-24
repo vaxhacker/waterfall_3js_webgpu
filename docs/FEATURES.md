@@ -14,7 +14,10 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 70 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
 
+- [x] [Undo with versions](HISTORY.md). Take back any change in any window, load a scene without losing your edits, and return to what you undid in **Apps → History**.
+
 - [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
+- [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 

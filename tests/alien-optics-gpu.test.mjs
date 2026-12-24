@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const samples = 4096
 const row = (values, index) => values.subarray(index * samples * 4, (index + 1) * samples * 4)
@@ -17,9 +16,8 @@ const near = (v, expected, tolerance = 0.00001) =>
 // Read back actual shader results at known angular coordinates. Use the
 // command audit only to supply the app's actual pipeline sources and uniforms.
 async function sweep(passName, body, rows, examine, { grain = false, time = 0 } = {}) {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   const { GPUBufferUsage: B, GPUMapMode: MapMode } = globals
-  const gpu = create([])
   const device = await (await gpu.requestAdapter()).requestDevice()
   const { renderer, device: audit, rig, sim, maps, output } = setup(m.defaults)
   try {
@@ -116,7 +114,7 @@ const iceScan = `
 
 if (process.env.CASCADE_DAWN)
   test('GPU locates six separate parhelia at the elevation of each star, fades at grazing and respects eclipses', () =>
-    sweep('output', iceScan, 6, async (measure) => {
+    sweep('sky', iceScan, 6, async (measure) => {
       const clear = {
         sun: -22,
         elevation: 18,
@@ -280,7 +278,7 @@ if (process.env.CASCADE_DAWN)
   for (const mist of [true, false])
     test(`GPU ${mist ? 'mist' : 'droplet'} bows respond to methane, a second sun, two coincident suns, arc trim and darkness`, () =>
       sweep(
-        mist ? 'output' : 'curtain',
+        mist ? 'output' : 'spray',
         cone +
           (mist
             ? 'result[index] = companionPrisms(view,.0001);'

@@ -276,6 +276,8 @@ export async function checkTabInput() {
     )
     state = await status()
     assert.equal(state.mode, 'Water')
+    assert.equal(await page.evaluate(() => [...window.panel.renderRoot.querySelector('#targets').childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data.trim()).join('')), '')
     assert.equal(state.live, 0)
     assert.equal((await report()).mic.length, 0)
     await button('Disconnect input').click()

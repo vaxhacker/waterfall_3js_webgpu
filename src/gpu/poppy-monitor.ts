@@ -76,8 +76,11 @@ export class PoppyMonitor {
   private readonly inverse = new Matrix4()
   private readonly target = new Vector3()
   private readonly values = new Float32Array(4096)
-  private held?: Images & { device: GPUDevice; uniform: GPUBuffer }
-  private bound?: { bind: PoppyFrame['bind']; group: GPUBindGroup }
+  /** What the last close view was drawn from. */
+  private readonly shown = new Float32Array(4096)
+  private revision = 0
+  private held?: Images & { device: GPUDevice; uniform: GPUBuffer; whole: GPUBuffer }
+  private bound?: { bind: PoppyFrame['bind']; world: GPUBindGroup; whole: GPUBindGroup }
   private row: PoppyBed | undefined
   private rowKey = ''
   private subject: { terrain: Terrain; x: number; z: number } | undefined
@@ -107,14 +110,15 @@ export class PoppyMonitor {
       if (!(across > 0 && down > 0)) return
       const scale = Math.min(close ? 2 / density : 2, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const images = this.targets(device, width, height, frame.format), { color, depth, uniform } = images
+      const images = this.targets(device, width, height, frame.format), { color, depth, uniform, whole } = images
       this.values.set(frame.globals)
       const bed = close ? frame.bed : this.ages(device, frame, across, down, inset, key)
       if (!bed?.stems.length) return
       if (close) this.closeUp(bed.stems, frame, across / down)
       const { camera, values, vp } = this, { near } = camera
       // The shaders and the finish read depth as the scene's camera writes it,
-      // from 7 cm. Only the pass itself begins farther out, past the nearest leaves.
+      // from 7 cm. Only the leaves and the rock begin farther out. The poppies
+      // are drawn whole or not at all.
       camera.near = nearest
       camera.far = farthest
       camera.updateProjectionMatrix()
@@ -122,9 +126,6 @@ export class PoppyMonitor {
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       values.set(this.inverse.copy(vp).invert().elements, 16)
       if (close) this.aimLight(vp)
-      camera.near = near
-      camera.updateProjectionMatrix()
-      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       values.set(vp.elements)
       values.set(camera.position.toArray(), eyeAt)
       values[detailAt + 1] = frame.mesh
@@ -137,22 +138,31 @@ export class PoppyMonitor {
       values.fill(0, frame.mist, frame.mist + 2)
       values[barsAt] = 0
       values[blendAt] = 0
+      // The scene's camera may move on while all that is in this picture rests.
+      if (close && !force && this.bound?.bind === frame.bind && this.revision === bed.revision && values.every((value, i) => value === this.shown[i])) return
+      this.shown.set(values)
+      this.revision = bed.revision
+      device.queue.writeBuffer(whole, 0, values)
+      camera.near = near
+      camera.updateProjectionMatrix()
+      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      values.set(vp.elements)
       device.queue.writeBuffer(uniform, 0, values)
-      if (this.bound?.bind !== frame.bind) this.bound = { bind: frame.bind, group: frame.bind(uniform) }
+      if (this.bound?.bind !== frame.bind) this.bound = { bind: frame.bind, world: frame.bind(uniform), whole: frame.bind(whole) }
 
       const cmd = device.createCommandEncoder({ label: 'Poppies in a window' })
       const pass = cmd.beginRenderPass({
         colorAttachments: [{ view: color.createView(), loadOp: 'clear', storeOp: 'store', clearValue: backdrop }],
         depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: close ? 'store' : 'discard' },
       })
-      const from = farthest / (farthest - nearest) * (1 - nearest / near)
-      pass.setViewport(0, 0, width, height, close ? from : 0, 1)
-      pass.setBindGroup(0, this.bound.group)
+      pass.setBindGroup(0, close ? this.bound.whole : this.bound.world)
       pass.setPipeline(frame.pipeline)
       if (close) {
         // The scene aims the same list again before its next frame.
         bed.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 3, near)
         bed.draw(pass, 'camera', frame.s.poppyDew > 0)
+        pass.setBindGroup(0, this.bound.world)
+        pass.setViewport(0, 0, width, height, farthest / (farthest - nearest) * (1 - nearest / near), 1)
         frame.world(pass, vp)
       } else bed.draw(pass, 'all', frame.s.poppyDew > 0, 2)
       pass.end()
@@ -189,7 +199,7 @@ export class PoppyMonitor {
     camera.position.set(target.x + size * Math.sin(away), y + .25 * size, target.z + size * Math.cos(away))
     camera.fov = 26
     camera.aspect = aspect
-    // What grows between the eye and the flower is cut away.
+    // Leaves between the eye and the flower are cut away here, and poppies left out.
     camera.near = .66 * size
     camera.lookAt(target.x, y - .02, target.z)
     // The lens of the scene, focused on this flower. So close it would melt all the rest.
@@ -240,13 +250,16 @@ export class PoppyMonitor {
       label, format, size: [Math.ceil(width / part), Math.ceil(height / part)],
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
+    const camera = (label: string) =>
+      device.createBuffer({ label, size: this.values.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.held = {
       device,
       color: image('Poppies', FLOAT),
       depth: image('Depth of the poppies', DEPTH),
       glow: image('Glow of the poppies', FLOAT, 4),
       print: image('Print of the poppies', screen),
-      uniform: device.createBuffer({ label: 'Camera on the poppies', size: this.values.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
+      uniform: camera('Camera behind the poppies'),
+      whole: camera('Camera on the poppies'),
     }
     return this.held
   }
@@ -257,6 +270,7 @@ export class PoppyMonitor {
     held?.glow.destroy()
     held?.print.destroy()
     held?.uniform.destroy()
+    held?.whole.destroy()
     this.row?.destroy()
     delete this.held
     delete this.bound

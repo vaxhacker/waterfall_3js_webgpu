@@ -27,6 +27,11 @@ export class FramePacer {
   get interval() {
     return Math.max(this.pressure, this.cost * 1.035)
   }
+  /** The GPU could draw twice the target rate and has nothing waiting. A low
+   * rate then comes from the display or the processor. */
+  idle(target: number) {
+    return this.cost > 0 && this.interval * 2 < 1000 / (target || 60) && this.pending < 2
+  }
   // Late promises need a longer window even on very fast adapters.
   // Keep actual outstanding work bounded if a device stops responding.
   get limit() {

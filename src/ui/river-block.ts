@@ -135,6 +135,7 @@ export class RiverBlock extends LivePicture {
     new VisibleMeter(this, 40, () => !still.matches && !!this.block && !!this.pace, this.shine, () => this.clear())
   }
   private get water() { return this.live ?? this.settings }
+  protected override get blank() { return !this.hasAttribute('painted') }
   private get narrow() { return this.clientWidth < 524 }
   /** How fast the glints run. Negative while the river is reversed. */
   private get pace() {

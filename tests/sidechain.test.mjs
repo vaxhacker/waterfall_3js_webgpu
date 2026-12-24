@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/sidechain'
       export * from './src/sim/sidechain-presets'
+      export { InputCheck } from './src/sim/input-detector'
       export * from './src/sim/music-motion'
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
@@ -37,6 +38,7 @@ const {
   CameraRig,
   controls,
   ChainFollower,
+  InputCheck,
   Sidechain,
   Simulation,
   addChainRoutes,
@@ -843,9 +845,9 @@ test('music buttons switch detector and destinations together without rewriting 
 })
 
 test('music responses reach every scene, survive save and keep low-level noise out', () => {
-  for (const recipe of musicResponses) {
-    for (let index = 0; index < presets.length; index++) {
-      const s = preset(index)
+  for (let index = 0; index < presets.length; index++) {
+    const s = preset(index)
+    for (const recipe of musicResponses) {
       const row = new MusicAudition().apply(s, recipe)
       const next = { ...s, ...row }
       const idle = modulate(next, 0.4, 0),
@@ -853,6 +855,8 @@ test('music responses reach every scene, survive save and keep low-level noise o
       const moves = Object.keys(recipe.suggestions).filter((k) => Math.abs(idle[k] - active[k]) > 0.001)
       assert.ok(moves.length >= 1, recipe.name + ' → ' + presets[index].name)
     }
+  }
+  for (const recipe of musicResponses) {
     const patch = new MusicAudition().apply(defaults, recipe)
     const s = { ...defaults, ...patch, ball: 'Stick' }
     assert.deepEqual(validateSettings(s), s)
@@ -933,4 +937,21 @@ test('split EQ settings and routes survive saves without capturing a live monito
   assert.equal(legacy.audioEqAGain, 2)
   assert.equal(legacy.chainEqCHz, 1100)
   assert.equal(legacy.audioEqMode + legacy.chainEqMode + legacy.chainEqGOn + legacy.audioEqHOn, 0)
+})
+
+test('the test boost keeps a reading in a scene drawn through a frame', () => {
+  const scene = { ...defaults, chainGain: 6 }
+  const read = (settings) => {
+    const check = new InputCheck(undefined, settings, false)
+    check.boost = 18
+    const boosted = check.calibrated(settings)
+    for (let i = 0; i < 30; i++) check.follower.sample(boosted, 0.05, 0.1, 1 / 60)
+    return [boosted.chainGain, check.level, check.input]
+  }
+  const flat = read(scene)
+  assert.equal(flat[0], 24)
+  assert.ok(flat[1] > 0 && Number.isFinite(flat[2]), String(flat))
+  // Routes, weather and ice hand over a frame, a preset may be frozen.
+  for (const settings of [draftFrame(scene), Object.freeze({ ...scene })]) assert.deepEqual(read(settings), flat)
+  assert.equal(scene.chainGain, 6)
 })

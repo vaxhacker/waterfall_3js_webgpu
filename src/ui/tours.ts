@@ -24,7 +24,9 @@ import {
   sceneIndex,
   parseTour,
   plainTour,
+  readTourEntry,
   sameTour,
+  tourEntry,
   tourShelf,
   addTours,
   saveTour,
@@ -39,6 +41,7 @@ import { fadeChannels, transitionDefaults } from '../sim/transition'
 import { fadeVisibility, minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
+const draftKey = 'cascade:tour-draft'
 
 export function cueChooser(player: TourPlayer, jump: (position: number) => void) {
   const { position, held, departing, current, exit, remaining, progress, tour } = player
@@ -116,6 +119,13 @@ export function keepTours(incoming: readonly Tour[]) {
   const { added, text } = addTours(localStorage.getItem(storageKey), incoming)
   if (added.length) localStorage.setItem(storageKey, text)
   return added.length
+}
+/** Saving replaces a tour of the same name, so a new one needs a free name. */
+function newName() {
+  const taken = new Set(savedTours().map(tour => tour.name))
+  let name = 'My tour'
+  for (let n = 2; taken.has(name); n++) name = `My tour (${n})`
+  return name
 }
 type Run = 'play-tour' | 'present-tour'
 export type PlayTourAt = TourPosition & { paused?: boolean }
@@ -214,6 +224,7 @@ export class TourEditor extends LitElement {
         this.activeCue = this.player.position
         this.offset = this.player.elapsedHold
       }
+      if (!this.preview) this.restoreDraft()
     }
     const previous = changes.get('draft') as Tour | undefined
     if (!this.timing || (changes.has('draft') && (previous?.cues !== this.draft.cues || previous.loop !== this.draft.loop)))
@@ -227,6 +238,34 @@ export class TourEditor extends LitElement {
         this.linkedDraft = active && (this.draft === this.source || this.draft === this.linkedDraft)
           && sameTour(this.draft, active) ? this.draft : undefined
       }
+    }
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    // A closed window keeps its editor, so go on listening.
+    if (!this.preview) window.addEventListener('pagehide', this.keepDraft)
+  }
+  /** An update reloads the page by itself. Leave unsaved work for the next editor. */
+  private readonly keepDraft = () => {
+    try {
+      if (this.draft === this.source || this.draft === this.saved) sessionStorage.removeItem(draftKey)
+      // A name may be blank while it is retyped, and no reader takes that.
+      else sessionStorage.setItem(draftKey, JSON.stringify(tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })))
+    } catch {
+      // Private windows and full disks refuse.
+    }
+  }
+  private restoreDraft() {
+    try {
+      const kept = sessionStorage.getItem(draftKey)
+      if (!kept) return
+      this.draft = readTourEntry(JSON.parse(kept))
+      // It is not the tour the editor opened with, so Edit can open that one.
+      this.source = undefined
+      this.activeCue = this.offset = 0
+      this.message = 'Restored your unsaved tour.'
+    } catch {
+      // Start from the first tour.
     }
   }
   override disconnectedCallback() {
@@ -625,7 +664,7 @@ export class TourEditor extends LitElement {
             this.updateDraft({ name: (e.currentTarget as HTMLInputElement).value })
           }}/>
         <div class="file">
-          <button @click=${() => this.replace({ name:'My tour', loop:true, cues:[{...this.currentScene(),keepVolume:true}] })}>New</button>
+          <button @click=${() => this.replace({ name:newName(), loop:true, cues:[{...this.currentScene(),keepVolume:true}] })}>New</button>
           <button @click=${() => this.run('save')} data-tip="Save by name in this browser. Replaces a saved tour of the same name.">Save</button>
           <button aria-expanded=${this.json !== null}
             @click=${() => {

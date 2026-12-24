@@ -801,6 +801,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | WASD, Q / E, Shift | Fly, descend / ascend, boost |
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
+| Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |
 | Space / period | Play or pause / one physics tick |
 | B / R | Freeze and orbit / recenter |
 | [ / ] | Previous / next preset |
@@ -917,6 +918,8 @@ npm run catalog -- --check
 npm run build
 npm run test:browser
 ```
+
+`npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs).
 
 Run `npm run play -- --test --tab-audio` to exercise the browser picker with simulated streams, including a quiet sine wave, switching sources, missing audio and cancellation. It never opens a real sharing prompt.
 

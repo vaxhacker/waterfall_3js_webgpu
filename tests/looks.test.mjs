@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setup } from './gpu-commands.mjs'
+
+/** A running scene that keeps a list of the passes built inside its frames. */
+async function running(base) {
+  const scene = setup(base), { device, output, rig, sim, renderer } = scene
+  const late = []
+  let inside = false
+  for (const kind of ['Render', 'Compute']) {
+    const make = device[`create${kind}Pipeline`]
+    device[`create${kind}Pipeline`] = (spec) => {
+      if (inside) late.push(spec.fragment?.entryPoint ?? spec.compute?.entryPoint ?? spec.vertex.entryPoint)
+      return make(spec)
+    }
+    device[`create${kind}PipelineAsync`] = async (spec) => make(spec)
+  }
+  let sheets = [], s = scene.s, shadows = 0
+  const { falls } = renderer.p
+  renderer.p.falls = (part, rock, real) => {
+    sheets.push(`${real ? 'real' : 'plain'} ${rock}`)
+    return falls(part, rock, real)
+  }
+  const during = (work) => {
+    inside = true
+    try { return work() } finally { inside = false }
+  }
+  /** One live frame: its sheet of water, and what else it draws. */
+  const frame = (patch = {}) => {
+    s = { ...s, ...patch }
+    sheets = []
+    device.log.draws.length = device.log.dispatches.length = 0
+    during(() => renderer.render(output, rig, sim, s, 0))
+    const drawn = (list, name) => list.some((entry) => entry.includes(name))
+    assert.equal(new Set(sheets).size, 1, 'every view of a frame shows the same water')
+    if (drawn(device.log.draws, 'poppySun')) shadows++
+    return { water: sheets[0], mist: drawn(device.log.dispatches, 'mistMarch'), poppies: drawn(device.log.draws, 'poppyFS'),
+      leaves: drawn(device.log.draws, 'leafEdgesFS') }
+  }
+  // As the stage does before a scene is shown.
+  renderer.warm(s, false)
+  await renderer.p.settled()
+  return { ...scene, late, frame, during, shadows: () => shadows, async ready() {
+    assert.equal(renderer.growing, true, 'a paused scene draws again once its passes are there')
+    while (renderer.growing) {
+      await renderer.looks.pending
+      frame()
+    }
+    return frame()
+  }, end() {
+    renderer.destroy()
+    output.destroy()
+    scene.maps.destroy()
+  } }
+}
+
+const bare = { water: 'plain clear', mist: false, poppies: false, leaves: true }
+const steps = [
+  ['White water', { realLight: 1 }, { water: 'real clear' }],
+  ['Rising plume', { realPlume: 1.2 }, { mist: true }],
+  ['Poppies', { poppies: 60 }, { poppies: true }],
+  ['Rock spray', { rockSpray: 1 }, { water: 'real struck' }],
+]
+
+test('a slider that leaves 0 keeps the old picture until its passes are compiled', async () => {
+  const scene = await running()
+  let before = scene.frame()
+  assert.deepEqual(before, bare)
+  for (const [name, patch, change] of steps) {
+    assert.deepEqual(scene.frame(patch), before, `${name} waits`)
+    assert.equal(scene.shadows() > 0, before.poppies)
+    before = { ...before, ...change }
+    assert.deepEqual(await scene.ready(), before, name)
+    assert.equal(scene.shadows() > 0, before.poppies)
+  }
+  // Compiled passes stay, on the way down and up again.
+  const off = { realLight: 0, realPlume: 0, poppies: 0, rockSpray: 0 }
+  scene.frame(off)
+  assert.deepEqual(scene.renderer.growing ? await scene.ready() : scene.frame(), bare)
+  assert.deepEqual(scene.frame({ realPlume: 1.2, poppies: 60 }), { ...bare, mist: true, poppies: true })
+  assert.deepEqual(scene.late, [], 'nothing is compiled inside a frame')
+  scene.end()
+})
+
+test('every slider at once, and more quality, hold up no frame either', async () => {
+  const scene = await running({ quality: 'Low' }), all = Object.assign({}, ...steps.map(([, patch]) => patch))
+  assert.deepEqual(scene.frame(), { ...bare, leaves: false })
+  assert.deepEqual(scene.frame(all), { ...bare, leaves: false })
+  const full = { water: 'real struck', mist: true, poppies: true, leaves: false }
+  assert.deepEqual(await scene.ready(), full)
+  assert.deepEqual(scene.frame({ quality: 'High' }), full, 'the edges of the leaves wait')
+  assert.deepEqual(await scene.ready(), { ...full, leaves: true })
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('a scene that opens with them draws them in its first frame, and can let them go', async () => {
+  const all = Object.assign({}, ...steps.map(([, patch]) => patch)), scene = await running(all)
+  const full = { water: 'real struck', mist: true, poppies: true, leaves: true }
+  assert.deepEqual(scene.frame(), full)
+  assert.equal(scene.renderer.growing, false)
+  assert.equal(scene.frame({ realLight: 0 }).water, 'real struck', 'the new sheet at 0 stands in for the plain one')
+  assert.equal((await scene.ready()).water, 'plain struck')
+  assert.equal(scene.frame({ realPlume: 0 }).mist, false)
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('a slider that goes back to 0 before its passes are compiled holds up no frame', async () => {
+  const scene = await running()
+  scene.frame()
+  // An LFO crosses 0 many times while the first compile still runs.
+  for (const realLight of [1, 0, .4, .2, 0, 0, .3]) assert.equal(scene.frame({ realLight }).water, 'plain clear', `White water ${realLight}`)
+  assert.equal((await scene.ready()).water, 'real clear')
+  assert.equal(scene.frame({ realLight: 0 }).water, 'real clear', 'the new sheet at 0 stands in for the plain one')
+  assert.equal((await scene.ready()).water, 'plain clear')
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})
+
+test('another scene opens with its own look', async () => {
+  const scene = await running(), all = Object.assign({}, ...steps.map(([, patch]) => patch))
+  scene.frame()
+  scene.renderer.clear()
+  assert.deepEqual(scene.frame(all), { water: 'real struck', mist: true, poppies: true, leaves: true })
+  assert.equal(scene.renderer.growing, false)
+  scene.end()
+})
+
+test('a saved picture and a photo draw the right look at once', async () => {
+  const scene = await running(), { looks } = scene.renderer
+  scene.frame()
+  assert.equal(scene.frame({ realLight: 1 }).water, 'plain clear')
+  scene.renderer.finishTrees = true
+  assert.equal(scene.frame().water, 'real clear', 'a PNG of a scene that is still waiting')
+  scene.renderer.finishTrees = false
+  assert.equal(looks.shows('mist', true, 'clear', true, () => assert.fail('a photo waits for nothing')), true)
+  assert.equal(looks.shows('mist', true, 'clear', false, async () => {}), false)
+  scene.end()
+})
+
+test('the OPIUM window waits for the poppies, and the scene does not', async () => {
+  const scene = await running(), { renderer } = scene
+  scene.frame()
+  let painted = 0
+  const screen = { deferred: false, paint: () => { painted++ } }
+  const paint = () => scene.during(() => renderer.paintPoppies(screen, true))
+  paint()
+  assert.deepEqual([painted, screen.deferred], [0, true])
+  await renderer.looks.pending
+  paint()
+  assert.deepEqual([painted, screen.deferred], [1, false])
+  // The first poppies on the banks then find their passes.
+  scene.frame({ poppies: 60 })
+  assert.equal((await scene.ready()).poppies, true)
+  assert.deepEqual(scene.late, [])
+  scene.end()
+})

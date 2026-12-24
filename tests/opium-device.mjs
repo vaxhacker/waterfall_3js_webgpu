@@ -85,6 +85,11 @@ export async function checkOpium(page) {
     assert.deepEqual(await asked(), [{ poppyOther: 'Corn poppy', poppyShare: 30 }])
     await pick('Second poppy', 'None')
     assert.deepEqual(await asked(), [{ poppyShare: 0 }])
+    // None also takes off an LFO that would bring the second kind back.
+    await host.evaluate(el => { el.settings = el.base = { ...el.base, poppyOther: 'Corn poppy', poppyShare: 30, routes: { poppyShare: 1, mist: 2 } } })
+    await pick('Second poppy', 'None')
+    assert.deepEqual(await asked(), [{ poppyShare: 0, routes: { mist: 2 } }])
+    assert.match(await picker('Second poppy').textContent(), /None/)
 
     // A slider that would do nothing cannot be moved.
     assert.equal(await panel.locator('flow-slider').count(), 18)

@@ -100,6 +100,8 @@ export class SceneStills {
       if (!stage.renderer) stage.attach(parent.preview(this.format, settings, prepared))
       else stage.renderer.clear()
       stage.renderer!.syncTerrain(settings, sim, prepared)
+      await stage.renderer?.compileScene(settings)
+      if (this.stopped || signal.aborted) return
       warmSkipPreview(sim, settings)
       const steps = advanceLive(sim, 1 / 60, base, settings)
       camera.frame(settings)

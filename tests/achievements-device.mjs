@@ -163,6 +163,20 @@ async function resting(page, view) {
   await work.detach()
 }
 
+/** The icons are painted with the page, not as a layer each. The light follows
+ * the pointer on the header, and nothing else is told where the pointer is. */
+async function lightly(page, view, still) {
+  assert.equal(await view.evaluate((el) => [...el.renderRoot.querySelector('record-list').renderRoot.querySelectorAll('pixel-icon')]
+    .every((icon) => icon.renderRoot.querySelector('canvas').getContext('2d').getContextAttributes().willReadFrequently)), true, 'every icon is a layer')
+  const light = (name) => view.evaluate((el, name) => getComputedStyle(el.renderRoot.querySelector(name)).getPropertyValue('--light-x'), name)
+  const { x, y, width } = await view.boundingBox()
+  await page.mouse.move(x + width / 4, y + 200)
+  if (!still) await page.waitForFunction(() => document.querySelector('achievements-browser').renderRoot.querySelector('header').style.length)
+  assert.deepEqual([await light('header'), await light('record-list')], [still ? '' : '25.0%', ''])
+  await page.mouse.move(0, 0)
+  assert.equal(await light('header'), '')
+}
+
 /** The foreman: what he says, what he stands beside, what he points at, and
  * that he stays in his place. */
 async function foreman(page, view, still) {
@@ -374,6 +388,7 @@ async function browsing(page, still) {
   await over.click()
   await view.getByText(`0 of ${total} unlocked`).waitFor()
 
+  await lightly(page, view, still)
   await foreman(page, view, still)
 
   // The usual window, one on a small laptop, a very low one, and narrow ones

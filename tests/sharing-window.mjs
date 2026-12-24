@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
+import { noShaderPictures } from './shader-pictures.mjs'
+import { runParts } from './side-by-side.mjs'
 
 const origin = 'https://cascade.test/'
 const id = '0123456789abcdef0123456789abcdef'
@@ -13,7 +14,7 @@ const api = 'https://api.github.com/gists/' + id
  * request to anywhere else fails the test. */
 export async function sharingFixture() {
   const { outputFiles } = await build({
-    plugins: [litStyles],
+    plugins: [litStyles, noShaderPictures],
     stdin: {
       resolveDir: process.cwd(),
       contents: `
@@ -97,7 +98,9 @@ const custom = (name, scene, cues = 2) => ({
   name, loop: true, cues: Array.from({ length: cues }, () => ({ scene, hold: 6, mode: 'Cut', out: 0, in: 0 })),
 })
 
-export async function checkSharing(browser, script) {
+const sceneNames = page => page.evaluate(() => window.catalog.names)
+
+async function checkSharing(browser, script) {
   await mkdir('.cache/sharing', { recursive: true })
   const gist = {}
   const t = await openSharing(browser, script, wide, url => gist[url])
@@ -105,7 +108,7 @@ export async function checkSharing(browser, script) {
   const shot = name => page.screenshot({ path: `.cache/sharing/${name}.png` })
   const dialog = page.locator('scene-sharing dialog')
   const status = page.locator('scene-sharing [role=status]')
-  const names = await page.evaluate(() => window.catalog.names)
+  const names = await sceneNames(page)
 
   // Share the scene as a link: today's link, byte for byte.
   await button('Share or open').first().click()
@@ -378,16 +381,15 @@ export async function checkSharing(browser, script) {
   }
   assert.deepEqual(small.errors, [])
   await small.context.close()
-  await checkWayBack(browser, script, names)
-  await checkSteps(browser, script, names)
   console.log('Sharing window, gist answers, packs, short links and phone sizes passed')
 }
 
 /** Opening one shared thing after another, with sound on or mid-transition,
  * must always lead back to exactly what the person had. */
-async function checkWayBack(browser, script, names) {
+async function checkWayBack(browser, script) {
   const t = await openSharing(browser, script, wide)
   const { app, button, page } = t
+  const names = await sceneNames(page)
   const read = () => app.evaluate(el => ({
     scene: el.lab.index, flow: el.lab.settings.flow, level: el.lab.settings.audioLevel,
     sides: el.lab.crossfader && ['A', 'B'].map(side => el.lab.crossfader.slot(side).settings.audioLevel),
@@ -574,13 +576,12 @@ async function checkWayBack(browser, script, names) {
   await t.context.close()
 }
 
-/** Links, long sessions, repeated scenes and mapped volume on the way back.
- * Each check runs on its own page. Name some to run only those. */
-export async function checkSteps(browser, script, names, only = []) {
+/** Links, long sessions, repeated scenes and mapped volume on the way back. */
+const steps = (names) => {
   const mapped = { routes: { audioLevel: 1 }, routeRanges: { audioLevel: { 1: { min: 100, max: 100, scale: 1, curve: 1 } } } }
   const stop = (index, settings, more) => ({ scene: names[index], hold: 6, mode: 'Cut', out: 0, in: 0, ...more, ...(settings ? { settings } : {}) })
   const gistOf = content => ({ files: { 'a.json': { truncated: false, content } } })
-  const checks = {
+  return {
     async 'a direct link'({ open, follow, back, edit, flow, page, shared, link }) {
       await edit({ flow: 3.21 })
       await open(shared(4, { flow: 5 }))
@@ -998,42 +999,38 @@ export async function checkSteps(browser, script, names, only = []) {
       assert.ok(longest < 1e6, `going back wrote ${longest} characters at once`)
     },
   }
-  const failed = []
-  for (const [name, check] of Object.entries(checks)) {
-    if (only.length && !only.includes(name)) continue
-    const gist = {}
-    const t = await openSharing(browser, script, wide, url => (url === api && gist.body ? { body: gist.body } : undefined))
-    const { app, page, button } = t
-    const base = JSON.parse(await app.evaluate(el => el.lab.json()))
-    const tools = {
-      ...t, base, gist,
-      edit: patch => app.evaluate((el, patch) => el.setEdited({ ...el.editable, ...patch }), patch),
-      flow: () => app.evaluate(el => [el.lab.index, el.lab.settings.flow]),
-      back: name => button(name).click(),
-      shared: (index, settings = {}, more = {}) => JSON.stringify({ ...base, preset: names[index], settings: { ...base.settings, ...settings }, ...more }),
-      link: text => app.evaluate(async (el, text) => new URL(await window.catalog.shareURL(text, location.href)).hash, text),
-      follow: hash => app.evaluate(async (el, hash) => {
-        history.replaceState(null, '', hash)
-        await el.readLink(new HashChangeEvent('hashchange'))
-      }, hash),
-      async open(text) {
-        await button('Share or open').first().click()
-        await page.getByRole('tab', { name: 'Open', exact: true }).click()
-        await t.look(text)
-        await button('Open', page.locator('open-panel')).click()
-        await page.locator('scene-sharing dialog').waitFor({ state: 'hidden' })
-      },
-    }
-    page.setDefaultTimeout(8000)
-    try {
-      await check(tools)
-      assert.deepEqual(t.errors, [])
-    } catch (error) {
-      failed.push(`${name}: ${String(error.message).slice(0, 400)}`)
-    }
-    await t.context.close()
+}
+
+/** One of the steps, on a page of its own. */
+async function checkStep(browser, script, name) {
+  const gist = {}
+  const t = await openSharing(browser, script, wide, url => (url === api && gist.body ? { body: gist.body } : undefined))
+  const { app, page, button } = t
+  const names = await sceneNames(page)
+  const base = JSON.parse(await app.evaluate(el => el.lab.json()))
+  const tools = {
+    ...t, base, gist,
+    edit: patch => app.evaluate((el, patch) => el.setEdited({ ...el.editable, ...patch }), patch),
+    flow: () => app.evaluate(el => [el.lab.index, el.lab.settings.flow]),
+    back: name => button(name).click(),
+    shared: (index, settings = {}, more = {}) => JSON.stringify({ ...base, preset: names[index], settings: { ...base.settings, ...settings }, ...more }),
+    link: text => app.evaluate(async (el, text) => new URL(await window.catalog.shareURL(text, location.href)).hash, text),
+    follow: hash => app.evaluate(async (el, hash) => {
+      history.replaceState(null, '', hash)
+      await el.readLink(new HashChangeEvent('hashchange'))
+    }, hash),
+    async open(text) {
+      await button('Share or open').first().click()
+      await page.getByRole('tab', { name: 'Open', exact: true }).click()
+      await t.look(text)
+      await button('Open', page.locator('open-panel')).click()
+      await page.locator('scene-sharing dialog').waitFor({ state: 'hidden' })
+    },
   }
-  assert.deepEqual(failed, [])
+  page.setDefaultTimeout(8000)
+  await steps(names)[name](tools)
+  assert.deepEqual(t.errors, [])
+  await t.context.close()
 }
 
 /** The touch plan: 44 px targets, 16 px fields, nothing cut off sideways. */
@@ -1061,18 +1058,26 @@ async function checkTargets(page, label) {
   assert.deepEqual(problems, [], label)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
-  try {
-    const script = await sharingFixture()
-    if (process.argv.includes('--steps')) {
-      const t = await openSharing(browser, script, wide)
-      const names = await t.page.evaluate(() => window.catalog.names)
-      await t.context.close()
-      await checkSteps(browser, script, names, process.argv.slice(process.argv.indexOf('--steps') + 1))
-      console.log('Steps back passed')
-    } else await checkSharing(browser, script)
-  } finally {
-    await browser.close()
+/** The checks of sharing. None needs another, but nothing may run beside the
+ * `sound`: it listens to the volume as it plays. */
+export async function sharingChecks() {
+  const script = await sharingFixture()
+  const { 'the volume at every entrance': sound, ...others } = Object.fromEntries(Object.keys(steps([]))
+    .map(name => [name, browser => checkStep(browser, script, name)]))
+  return {
+    sound: { 'the volume at every entrance': sound },
+    others: {
+      'the sharing window': browser => checkSharing(browser, script),
+      'the way back': browser => checkWayBack(browser, script),
+      ...others,
+    },
   }
+}
+
+// Name some checks to run only those.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const wanted = process.argv.slice(2)
+  const only = checks => Object.fromEntries(Object.entries(checks).filter(([name]) => !wanted.length || wanted.includes(name)))
+  const { sound, others } = await sharingChecks()
+  await runParts({ alone: only(sound), sideBySide: only(others) })
 }

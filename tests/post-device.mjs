@@ -49,7 +49,7 @@ export async function checkPost(page) {
   })
   const settled = async () => {
     await frame()
-    await page.waitForFunction(el => !!(el.frame || el.fine) && !el.pending, await scope.elementHandle())
+    await page.waitForFunction(el => !!(el.frame || el.rough) && !el.pending, await scope.elementHandle())
   }
   const sample = () => face.locator('canvas.sample, orbit-display canvas').evaluate(el => el.toDataURL())
   const edit = async (label, value) => {
@@ -196,8 +196,20 @@ export async function checkPost(page) {
       await host.evaluate(el => { el.time += 10 })
       await page.waitForFunction(({ el, field }) => el.shadowRoot.querySelector('canvas').toDataURL() !== field,
         { el: await scope.elementHandle(), field })
+      const pictures = await scope.evaluate(async el => {
+        const host = document.querySelector('#post-test'), read = host.readTime
+        const pen = el.shadowRoot.querySelector('canvas').getContext('2d'), put = pen.putImageData
+        let count = 0
+        pen.putImageData = function (...args) { count++; put.apply(this, args) }
+        host.readTime = () => host.time + performance.now() / 1000
+        await new Promise(done => setTimeout(done, 700))
+        host.readTime = read
+        pen.putImageData = put
+        return count
+      })
+      assert.ok(pictures >= 2, 'the plane stopped turning')
       await host.evaluate(el => { el.style.display = 'none' })
-      await page.waitForFunction(el => !el.visible && !el.tick && !el.pending, await scope.elementHandle())
+      await page.waitForFunction(el => !el.visible && !el.tick && !el.pending && !el.painter.worker, await scope.elementHandle())
       await host.evaluate(el => { el.style.display = 'block'; el.watchVideo = undefined })
     } else {
       await stream(1, 0)

@@ -19,7 +19,7 @@ type IndexedMesh = { vertices?: Float32Array; indices: Uint32Array }
 type Geometry =
   | { generate: (level: number) => Float32Array | Required<IndexedMesh> }
   | { indices: (level: number) => Uint32Array }
-  | { vertices: number }
+  | { vertices: number | ((s: Settings) => number) }
 
 export type SceneProp = {
   id: string
@@ -109,11 +109,20 @@ const propCatalog: readonly SceneProp[] = [
     geometry: { vertices: 6 * (8 * 8 + 8 * 84) },
   },
   {
+    id: 'palms',
+    module: 'cascade',
+    vertex: 'palmVS',
+    fragment: 'palmFS',
+    instances: (s) => s.palms,
+    // A trunk, then a midrib and pairs of leaflets for every frond.
+    geometry: { vertices: (s) => 1152 + Math.floor(s.palmFronds) * (144 + 24 * Math.floor(s.palmRibs)) },
+  },
+  {
     id: 'grove',
     module: 'cascade',
     vertex: 'floraVS',
     fragment: 'floraFS',
-    instances: (s) => (s.palmFronds + 1) * s.palms + s.fungi + s.tendrils,
+    instances: (s) => s.fungi + s.tendrils,
     geometry: { vertices: 6 * 20 * 10 },
   },
   {
@@ -265,9 +274,10 @@ export class PropPass {
     private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer,
     private readonly catalog = sceneProps,
   ) {}
-  private mesh(item: SceneProp, level: number) {
+  private mesh(item: SceneProp, settings: Settings, level: number) {
     const geometry = item.geometry
-    if ('vertices' in geometry) return geometry.vertices
+    if ('vertices' in geometry)
+      return typeof geometry.vertices === 'number' ? geometry.vertices : geometry.vertices(settings)
     const key = `${item.id}:${level}`
     let mesh = this.meshes.get(key)
     if (!mesh) {
@@ -290,7 +300,7 @@ export class PropPass {
     for (const item of this.catalog) {
       if (item.instances(settings) <= 0) continue
       compile(item)
-      this.mesh(item, item.meshLevel?.(settings, level) ?? 0)
+      this.mesh(item, settings, item.meshLevel?.(settings, level) ?? 0)
     }
   }
   draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation) {
@@ -300,7 +310,7 @@ export class PropPass {
       if (count <= 0) continue
       const pipeline = this.pipeline(item)
       pass.setPipeline(variant ? variant(pipeline) : pipeline)
-      const mesh = this.mesh(item, item.meshLevel?.(settings,level) ?? 0)
+      const mesh = this.mesh(item, settings, item.meshLevel?.(settings,level) ?? 0)
       if (typeof mesh === 'number') pass.draw(mesh, count)
       else {
         if (mesh.vertices) pass.setVertexBuffer(0, mesh.vertices)

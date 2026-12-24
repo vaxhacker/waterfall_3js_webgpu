@@ -37,8 +37,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { fire: 'fire', chute: 'surge', smoke: 'distance' },
   ),
   'First Snow': cast(
-    ['ice', 'threads', 'lacefall', 'snow', 'pool', 'frost', 'shade', 'cobalt'],
-    'breath', { ice: 'pluck', snow: 'scatter', pool: 'ebb' },
+    ['ice', 'threads', 'lacefall', 'snow', 'stone', 'frost', 'shade', 'cobalt'],
+    'breath', { ice: 'pluck', snow: 'scatter', stone: 'ebb' },
   ),
   'Jade Monsoon': cast(
     ['rain', 'head', 'shred', 'froth', 'wind', 'rainpool', 'lightning', 'shade'],
@@ -764,7 +764,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { river: 'hall', head: 'surge', shred: 'bubbles' },
   ),
   'Skógafoss': cast(
-    ['spillway', 'channels', 'shred', 'crest', 'froth', 'splinter', 'flare', 'cobalt'],
+    ['spillway', 'channels', 'shred', 'crest', 'froth', 'splinter', 'bow', 'cobalt'],
     'surge', { spillway: 'surge', shred: 'bubbles', crest: 'hall' },
   ),
   'Dettifoss': cast(

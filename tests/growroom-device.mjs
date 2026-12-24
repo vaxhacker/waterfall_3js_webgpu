@@ -215,6 +215,7 @@ export async function checkGrowroom(page) {
     const popup = await menu.evaluate(el => el.getRootNode().querySelector('#picker').getBoundingClientRect().toJSON())
     assert.ok(popup.left >= 0 && popup.right <= 256 && popup.top >= 0 && popup.bottom <= 815)
     await menu.press('Escape')
+    await checkClosing(shell)
     console.log('Growroom · 16 illustrated controls', results.deltas)
   } finally {
     await shell.evaluate(el => el.remove())
@@ -313,4 +314,29 @@ async function checkSway(host) {
   assert.ok(jumps.lean > 0.001, 'the bank leans in the wind')
   assert.ok(jumps.speed.every(jump => jump < 1e-4), `a new wind speed jumps by ${jumps.speed}`)
   assert.ok(jumps.pause < 1e-4, `a pause snaps by ${jumps.pause}`)
+}
+
+/** The browser keeps an endless animation, and everything it moves, until somebody cancels it. */
+async function checkClosing(shell) {
+  const seen = await shell.evaluate(async el => {
+    const view = el.querySelector('instrument-view'), page = el.parentNode
+    const bank = view.shadowRoot.querySelector('growroom-studio').shadowRoot.querySelector('growroom-view')
+    const saved = [view.settings, view.playing]
+    const gusts = async () => {
+      for (let i = 0; i < 40; i++) await new Promise(requestAnimationFrame)
+      return window.pictureLayers(bank).flatMap(layer => layer.getAnimations())
+    }
+    const states = moves => [...new Set(moves.map(move => move.playState))]
+    view.playing = true
+    view.settings = { ...saved[0], foliage: true, hemp: 80, sway: 2, hempFlex: 3, breeze: 0.6 }
+    const moves = await gusts(), open = states(moves)
+    el.remove()
+    const closed = states(moves)
+    page.append(el)
+    const again = states(await gusts())
+    view.settings = saved[0]
+    view.playing = saved[1]
+    return { open, closed, again }
+  })
+  assert.deepEqual(seen, { open: ['running'], closed: ['idle'], again: ['running'] }, 'the sway outlives its window')
 }

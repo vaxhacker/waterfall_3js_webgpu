@@ -1,0 +1,27 @@
+:host {
+  display: block;
+  height: 100%;
+  color-scheme: dark;
+  font: 14px/1.45 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  color: #fff;
+  text-align: left;
+  --command-accent: #ffbd70;
+  --command-soft: #c4dcfa;
+  --command-wrong: #ffd9a8;
+  --command-hover: #003f86;
+}
+.screen {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 14px 14px;
+  background: #0055aa;
+  scrollbar-color: #fff #0055aa;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+p { margin: 12px 0 0; }
+command-prompt { margin-top: 8px; scroll-margin-bottom: 14px; }
+/* Phones zoom in on a field with smaller text. */
+@media (pointer: coarse) { :host { font-size: 16px; } }

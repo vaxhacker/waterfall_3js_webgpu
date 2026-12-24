@@ -3,7 +3,8 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { tourFlashes } from '../sim/flashes'
 import { sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
-import { searchTours } from '../sim/tour-search'
+import { indexNextShot, searchTours } from '../sim/tour-search'
+import { inSpareMoments } from './spare-moments'
 import { emit } from './fields'
 import { icon } from './icons'
 import { foundation } from './foundation'
@@ -165,6 +166,7 @@ export class TourPicker extends LitElement {
             placeholder="Tours, scenes, #tags"
             .value=${this.query}
             aria-description="Combine names, effects and #tags. Press Down to browse or Enter to select a tour."
+            @focus=${() => inSpareMoments(indexNextShot)}
             @input=${(e: InputEvent) => {
               this.query = (e.target as HTMLInputElement).value
               this.clear()
