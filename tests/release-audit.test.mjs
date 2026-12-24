@@ -111,6 +111,7 @@ const { outputFiles } = await build({
       export { InstrumentMenu } from './src/ui/instrument-menu'
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
+      export { PhraseGlass } from './src/ui/phrase-glass'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -134,12 +135,13 @@ const { outputFiles } = await build({
         }
         unobserve(target) { delete target.intersect }
       }
+      class ResizeObserver { observe() {} disconnect() {} }
       const customElements = {define() {}}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3088,6 +3090,14 @@ test('Live math drags the side of an A/B mix that takes the edit', () => {
   const base = find(shell.render())
   assert.equal(base, lab.crossfader.active.settings)
   assert.notEqual(base.warmth, lab.settings.warmth)
+})
+
+test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {
+  const s = { ...m.preset(0), audioTempo: 96, audioPanFordTail: 1, audioPanFordSync: 1, audioPanFordBeats: 16, audioPanFordTailDecay: 30, audioPanFordSpace: 50 }
+  const marks = [], pen = { save() {}, restore() {}, fillRect(x, _y, width) { if (width === 1.5) marks.push(Math.round(x + 0.75)) } }
+  PhraseGlass.prototype.tailLine.call({ settings: s }, pen, 0, 60, (share) => 60 * share, 100)
+  // A repeat never takes longer than eight seconds.
+  assert.deepEqual(marks, [8, 16, 24])
 })
 
 test('the sound of a side of a parked A/B mix moves at the speed of its own LFO', () => {
