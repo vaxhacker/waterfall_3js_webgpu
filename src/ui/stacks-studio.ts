@@ -6,7 +6,7 @@ import type { Settings } from '../sim/settings'
 import { surgeKinds, surgesArePlain } from '../sim/surge-kinds'
 import './company-seal'
 import './falls-names'
-import { emit, SettingsPanel } from './fields'
+import { emit, type Field, SettingsPanel } from './fields'
 import './height-scale'
 import './ink-button'
 import './kind-list'
@@ -15,8 +15,8 @@ import { layPattern, type PatternName } from './push-pattern'
 import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
-import { leastFallTime, surgeKeys } from './surge-drawings'
-import { calmPatch, fallPatch, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
+import { leastFallTime, type SurgeKey, surgeKeys } from './surge-drawings'
+import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
 
@@ -49,6 +49,8 @@ export class StacksStudio extends SettingsPanel {
   private original: Partial<Settings> = {}
   /** Set while the falls keep a slower pace than the one pulled here. */
   private held?: HeldPace | undefined
+  /** The same for a tail and a size that would flicker. */
+  private heldShape?: HeldShape | undefined
   /** The pushes as they were laid, and as a shorter round moved them. */
   private laid = { placed: '', moved: '' }
   /** What Repeat brings back after it was off. */
@@ -62,13 +64,16 @@ export class StacksStudio extends SettingsPanel {
     this.addEventListener('tune', event => this.edit(event as CustomEvent<Partial<Settings>>))
   }
   /** Every edit of this window passes here on its way out. One that would make
-   * the surges flicker goes on with the fastest calm pace, in the same step. */
+   * the surges flicker goes on with the nearest calm pace, tail and size, in the
+   * same step. */
   private edit(event: CustomEvent<Partial<Settings>>) {
     const { detail: patch } = event, { settings: s } = this
     if (patch !== this.passed) {
       const calm = calmPatch(s, patch, this.asked())
       if ('surgeRate' in calm.patch) this.held = calm.held
-      if (calm.patch !== patch) return this.instead(event, calm.patch)
+      const shape = shapePatch(s, calm.patch, this.heldShape)
+      this.heldShape = shape.held
+      if (shape.patch !== patch) return this.instead(event, shape.patch)
       if (s.surgePattern && patch.surgeRound !== undefined && patch.surgePattern === undefined) {
         const placed = this.laid.moved === s.surgePattern ? this.laid.placed : s.surgePattern, next = roundPatch(placed, patch.surgeRound)
         this.laid = { placed, moved: next.surgePattern }
@@ -111,9 +116,19 @@ export class StacksStudio extends SettingsPanel {
     if (ready && ready !== this.ready) emit(this, 'prepare-surges', stop ? stop.patch : { surgeKind: surgeKinds.find(kind => kind !== s.surgeKind) })
     this.ready = ready
   }
+  /** Called by a jump that wants the control of a setting on show. A small
+   * window keeps most of them folded away. */
+  openSetting(field: Field) {
+    const always = field === 'surgeSize' || field === 'surgeRate', bar = field === 'realPace' || surgeKeys.includes(field as SurgeKey)
+    if (field === 'surgeRound') this.placing = true
+    else if (bar) this.fold = always && !this.repeating ? this.fold : 'shape'
+    // Shape covers the word, and the names cover Repeat.
+    else if (field === 'realSurges' || field === 'surgePattern') this.fold = undefined
+  }
   private readonly open = (fold: Fold) => { this.fold = this.fold === fold ? undefined : fold }
-  /** The width of the falls without the thin ones among the real falls. */
-  private get lip() { return this.original.lip ?? this.settings.lip }
+  /** The width of the falls without the thin ones among the real falls. A
+   * window that was closed in between does not remember it. */
+  private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
   private get repeating() { return this.placing || !!this.settings.surgePattern }
   /** Off takes the pushes away, and on brings them back. It begins with a zigzag. */
   private readonly repeat = () => {
@@ -130,7 +145,7 @@ export class StacksStudio extends SettingsPanel {
   }
   private readonly startOver = () => {
     const back = this.original
-    this.held = undefined
+    this.held = this.heldShape = undefined
     // Back exactly as it was, whatever pace that is.
     this.passed = back
     if (Object.keys(back).length) this.tune(back)

@@ -252,7 +252,7 @@ export class InstrumentView extends AudioPanel {
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
     if (this.app === 'opium') return html`<opium-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} .rig=${this.rig} .watchVideo=${this.watchVideo}
+      .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></opium-studio>`
     if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
       .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}

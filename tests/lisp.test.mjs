@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { Lisp, read, show, words } from './src/sim/lisp'
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
+      export { LoadedScenes, sceneToken } from './src/ui/loaded-scenes'
       export { known } from './src/ui/setting-finder'
       export { isText } from './src/ui/catalog'
       export { defaults, preset, presets } from './src/sim/settings'
@@ -211,6 +212,40 @@ test('a function remembers the (let) around it, also after a reload', () => {
   assert.match(run('(let ((me nil)) (setq me (lambda (n) (me n))) (defun around () (me 1)))'), /can’t be saved/)
   assert.ok(!lisp.sources.has('defun around'))
 })
+test('functions from one (let) share it, also after a reload', () => {
+  const run = (line, on) => first(on.run(line, m.defaults))
+  let lisp = new m.SceneLisp()
+  run('(let ((n 0) (by 1)) (defun inc () (setq n (+ n by))) (defun get () n) (defun set-by (by) by))', lisp)
+  assert.deepEqual([run('(inc)', lisp), run('(get)', lisp)], ['1', '1'])
+  for (const n of ['2', '3']) {
+    const again = new m.SceneLisp()
+    again.restore(lisp.sources.values())
+    assert.deepEqual([run('(inc)', again), run('(get)', again), run('(set-by 8)', again)], [n, n, '8'])
+    lisp = again
+  }
+  run("(forget 'get)", lisp)
+  assert.deepEqual([...lisp.sources.keys()], ['defun inc', 'defun set-by'])
+  assert.ok(![...lisp.sources.values()].join().includes('defun get'))
+})
+test('what can’t be saved fails its line, and the prompt goes on', () => {
+  const lisp = new m.SceneLisp()
+  const events = Array.from({ length: 324 }, (_, id) => ({ id, level: 'Information', source: 'Scene', message: 'Opened', detail: '', at: 0, since: 0, count: 1 }))
+  const run = (line) => lisp.run(line, m.defaults, { events }).lines.at(-1)
+  run('(let ((all nil)) (defun keep () (setq all (append all (events))) (length all)))')
+  let said
+  for (let i = 0; i < 20 && !said?.wrong; i++) said = run('(keep)')
+  assert.match(said.text, /too long to write out/)
+  assert.ok(lisp.sources.has('defun keep'))
+  assert.equal(run('(+ 1 2)').text, '3')
+})
+test('an owner that takes over a scene has its token', () => {
+  const scenes = new m.LoadedScenes(() => true)
+  const [scene, side] = [{}, {}]
+  const token = m.sceneToken(scene)
+  scenes.carry(scene, side)
+  assert.equal(m.sceneToken(side), token)
+  assert.notEqual(m.sceneToken({}), token)
+})
 test('no short line holds the page for long', () => {
   const lisp = new m.SceneLisp()
   lisp.run('(setq l nil) (dotimes (i 1000) (setq l (cons i l)))', m.defaults)
@@ -221,6 +256,16 @@ test('no short line holds the page for long', () => {
     assert.match(first(lisp.run(line, m.defaults)), /300,000 steps/, line)
     const { user, system } = process.cpuUsage(start)
     assert.ok(user + system < 10e6, `${line} took ${Math.round((user + system) / 1000)} ms`)
+  }
+})
+test('each event and step of the history counts', () => {
+  const lisp = new m.SceneLisp()
+  const events = Array.from({ length: 1000 }, (_, id) => ({ id, level: 'Information', source: 'Scene', message: 'Opened', detail: '', at: 0, since: 0, count: 1 }))
+  const history = new m.EditHistory(0, m.defaults)
+  for (let i = 0; i < 1000; i++) history.edit(history.line, { ...m.defaults, flow: 1 + i % 9 })
+  for (const name of ['events', 'history']) for (const line of [`(${name})`, `(${name} "zzqq")`]) {
+    assert.ok(!lisp.run(line, m.defaults, { events, history }).lines[0].wrong, line)
+    assert.match(first(lisp.run(`(dotimes (i 60) ${line})`, m.defaults, { events, history })), /300,000 steps/, line)
   }
 })
 test('a line that fails keeps functions as they were', () => {

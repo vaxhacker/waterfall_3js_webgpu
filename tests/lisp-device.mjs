@@ -87,10 +87,13 @@ async function checkCompletion(page, lisp, input, events) {
   await matches.filter({ hasText: 'High Water on Lamp Street' }).click()
   assert.equal(await input.inputValue(), '(scene "High Water on Lamp Street") (flow 2)')
   assert.deepEqual(await input.evaluate((el) => [el.getRootNode().activeElement === el, el.selectionStart]), [true, 33])
-  // Where nothing fits, Tab leaves the prompt.
-  await input.fill('(flow ')
-  await input.press('Tab')
-  assert.ok(await input.evaluate((el) => el.getRootNode().activeElement !== el), 'the keyboard gets out')
+  // Where nothing fits, and at an empty prompt, Tab leaves it.
+  for (const line of ['(flow ', '', ' ']) {
+    await input.fill(line)
+    await input.press('Tab')
+    assert.ok(await input.evaluate((el) => el.getRootNode().activeElement !== el), `the keyboard gets out of “${line}”`)
+    assert.equal(await matches.count(), 0)
+  }
 
   await page.evaluate(() => {
     const { matchMedia } = window
@@ -252,6 +255,28 @@ export async function checkLisp(page) {
     }, key)
   }
   console.log('WaterfallLISP · commands, gradual moves, several lines, copying, recall, two tabs and 320 px width passed')
+}
+
+/** In the app: names of the scene stay through a mix and a restart, and go
+ * when another one loads. */
+export async function checkLispScene(page) {
+  const app = page.locator('cascade-lab')
+  await app.evaluate((el) => el.openInstrument('lisp'))
+  const lisp = page.locator('studio-window#lisp lisp-listener')
+  const input = lisp.getByLabel('Lisp', { exact: true })
+  const say = async (text) => {
+    await input.fill(text)
+    await input.press('Enter')
+    return lisp.locator('command-log .entry').last().locator('.line').last().textContent()
+  }
+  await say('(setq brief 5)')
+  for (const act of ['openMix', 'finishMix cancel', 'openMix', 'finishMix apply', 'restartRecipe']) {
+    await app.evaluate(async (el, [name, detail]) => { el[name](detail); await el.updateComplete }, act.split(' '))
+    assert.match(await say('(list brief)'), /\(5\)/, act)
+  }
+  await app.evaluate(async (el) => { el.load(el.lab.index + 1); await el.updateComplete })
+  assert.match(await say('(list brief)'), /belonged to the last scene/)
+  await app.evaluate((el) => { el.load(el.lab.index - 1); el.toggleStudio('lisp') })
 }
 
 /** Its window at the smallest size and wider again: the text wraps to the

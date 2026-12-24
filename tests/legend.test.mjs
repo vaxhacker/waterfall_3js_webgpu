@@ -302,6 +302,21 @@ test('with Every scene a tour adds its name when it starts and at every stop', (
   assert.equal(words(), undefined, 'and is not announced')
 })
 
+test('with Every scene a stop with no name does not bring back the name of the tour', () => {
+  // The stop before it was read, or it left during its entrance.
+  for (const rest of [6, 1.5]) {
+    const show = stage({ tours: 'Every scene', silent: ['Red Maple'] }), { update, words } = show
+    update()
+    go(show, { tour: 'Night Bus', scene: 'First Snow' }, 20)
+    go(show, { scene: 'After Midnight' }, rest)
+    assert.equal(words(), 'After Midnight / Night Bus')
+    go(show, { scene: 'Red Maple' })
+    assert.equal(words(), undefined, `after ${rest} s`)
+    go(show, { scene: 'After Midnight' })
+    assert.equal(words(), 'After Midnight / Night Bus')
+  }
+})
+
 test('Every scene, chosen on the way to the next stop, waits for that stop', () => {
   const show = stage(), { titles, update, wait, words } = show
   update()

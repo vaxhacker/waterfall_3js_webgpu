@@ -423,6 +423,27 @@ test('several pushes fly at once, and the newest takes the place of the oldest',
   assert.equal(new Set(flying.map((row) => row[3])).size, flying.length, 'each has a shape of its own')
 })
 
+test('quick taps at one place come apart, and a drag lays its pushes at once', () => {
+  const s = { ...water, realPace: 1 }, sim = new m.Simulation()
+  run(sim, 5, s)
+  // On every tick, faster than any finger.
+  const landed = new Set()
+  for (let i = 0; i < 240; i++) {
+    sim.sendSurge(.2, 1, s)
+    run(sim, 1, s)
+    for (const [, flown] of pushes(sim, s)) landed.add(Math.round((sim.transit.cycles - flown) * airTime(s) * 1000))
+  }
+  const left = [...landed].sort((a, b) => a - b), gaps = left.slice(1).map((at, i) => at - left[i])
+  assert.ok(left.length >= 4, 'they do come down')
+  assert.ok(gaps.every((gap) => gap > 440), `${gaps} ms apart`)
+  const laid = new m.Simulation()
+  run(laid, 5, s)
+  for (const across of [-.6, -.2, .2, .6]) laid.sendSurge(across, .5, s)
+  run(laid, 2, s)
+  assert.deepEqual(pushes(laid, s).map(([across]) => across), [-.6, -.2, .2, .6])
+  assert.equal(new Set(pushes(laid, s).map(([, flown]) => flown)).size, 1, 'none of them waits')
+})
+
 test('a push keeps to the lip and to the sizes on offer', () => {
   const sim = new m.Simulation()
   run(sim, 5)
@@ -552,7 +573,7 @@ test('a push falls at the pace of its kind', () => {
     const slow = { ...s, gravity: .3 }
     assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
     assert.ok(Math.abs(pushes(sim, slow)[0][1] - water1) < 1e-9, kind)
-    assert.equal(new Surges().uniforms(slow, 1.25, 99)[2], 1.25)
+    assert.ok(Math.abs(new Surges().uniforms(slow, 0, 1.25 * airTime(slow))[2] - 1.25) < 1e-9)
   }
 })
 
@@ -571,6 +592,62 @@ test('rockets settle at the speed of the real ones when the falls take their tru
   assert.equal(new Surges().uniforms(s, 1.25, surgeLooks.Rockets.seconds * 3)[2], 3)
   const tall = new Surges().uniforms({ ...s, realPace: 1 }, 1.25, 436 / surgeLooks.Rockets.steady * 3)[2]
   assert.ok(Math.abs(tall - 3) < 1e-9)
+})
+
+test('surges stay in place while the time of a fall changes, however long a scene has run', () => {
+  const s = { ...water, surgeKind: 'Rockets', realPace: 1, realHeight: 300 }
+  const surges = new Surges(), at = (settings, seconds) => surges.uniforms(settings, 0, seconds)[2]
+  surges.advance(s, 600)
+  const before = at(s, 600)
+  // Higher, then so low that the kind's least time takes over, then slower than the kind.
+  for (const change of [{ realHeight: 301 }, { realHeight: 436 }, { realHeight: 20 }, { gravity: .3 }])
+    assert.ok(Math.abs(at({ ...s, ...change }, 600) - before) < 1e-9, JSON.stringify(change))
+  const copy = new Surges()
+  copy.copy(surges)
+  assert.equal(copy.uniforms(s, 0, 600)[2], before, 'a photo too')
+  surges.clear()
+  assert.equal(at(s, 0), 0)
+})
+
+test('repeating pushes move between two steps, and a saved scene that opens paused shows its own', () => {
+  const s = { ...water, surgeKind: 'Rolls', surgePattern: '-50:0 0:30 50:50', surgeRound: 6 }, own = surgeLooks.Rolls.seconds
+  const at = (surges, seconds) => {
+    const data = surges.uniforms(s, 0, seconds).slice(8, 8 + 4 * Surges.most)
+    return Array.from({ length: Surges.most }, (_, i) => data.slice(4 * i, 4 * i + 4)).filter(([, , size]) => size > 0)
+  }
+  const surges = new Surges()
+  surges.advance(s, 604.5)
+  const before = at(surges, 604.5), after = at(surges, 604.51)
+  assert.ok(before.length > 2)
+  for (const [i, [, flown]] of before.entries()) assert.ok(Math.abs(after[i][1] - flown - .01 / own) < 1e-9, 'they fall with the water')
+  // It has taken no step yet, only its clock is there.
+  const opened = at(new Surges(), 604.5)
+  assert.equal(opened.length, before.length)
+  for (const [i, push] of opened.entries()) for (const [part, value] of push.entries()) assert.ok(Math.abs(value - before[i][part]) < 1e-6)
+})
+
+test('no repeating push goes from one picture to the next while it is still in sight', () => {
+  const surges = new Surges()
+  const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))
+  const s = { ...water, surgeKind: 'Rockets', realPace: 1, realHeight: 436, surgePattern: pattern, surgeRound: 6, surgeSize: 1.5 }
+  let before = new Map(), gone = 0
+  for (let i = 0; i < 1200; i++) {
+    surges.advance(s, 30 + i / 60)
+    const data = surges.uniforms(s, 0, 30 + i / 60).slice(8, 8 + 4 * Surges.most), now = new Map()
+    for (let p = 0; p < Surges.most; p++) {
+      const [, flown, size, seed] = data.slice(4 * p)
+      assert.ok(size > 0, 'a size of 0 would end the list')
+      now.set(seed, [flown, size])
+      if (before.has(seed)) assert.ok(Math.abs(before.get(seed)[1] - size) < .15, `size jumps from ${before.get(seed)[1]} to ${size}`)
+    }
+    for (const [seed, [flown, size]] of before) if (!now.has(seed)) {
+      gone++
+      assert.ok(flown < 1, 'they are high up when they lose their place')
+      assert.ok(size < .15, `gone at size ${size}`)
+    }
+    before = now
+  }
+  assert.ok(gone > 20)
 })
 
 test('the calm pace keeps three fronts a second and stays on the slider', () => {

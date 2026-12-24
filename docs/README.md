@@ -14,6 +14,7 @@
 | Animate a setting | [Modulation](GUIDE.md#move-a-slider-automatically) · [Impact and audio routing](GUIDE.md#route-audio-and-water-impacts) |
 | Find a setting or reset an edit | [Explorer](PARAMETERS.md#explorer) · [Try the rainbow example](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene) |
 | Type commands or write your own | [WaterfallLISP](LISP.md) |
+| Let an AI agent in the browser work the simulator | [WebMCP](WEBMCP.md) |
 | Undo, or go back to an earlier version | [History](HISTORY.md) |
 | See what you have unlocked | [Achievements](ACHIEVEMENTS.md) |
 | Read about waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |

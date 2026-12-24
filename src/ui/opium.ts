@@ -1,5 +1,4 @@
 import { html, type PropertyValues } from 'lit'
-import type { CameraRig } from '../sim/camera'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { PoppyKind } from '../sim/poppies'
@@ -21,10 +20,9 @@ const second: readonly FaceChoice<PoppyKind | typeof none>[] = [{ id: none, labe
 
 export class OpiumStudio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
-  static override properties = { live: { attribute: false }, watchVideo: { attribute: false }, rig: { attribute: false } }
+  static override properties = { live: { attribute: false }, watchVideo: { attribute: false } }
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
-  declare rig?: CameraRig | undefined
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
     const previous = changes.get('live'), { live } = this
@@ -71,7 +69,7 @@ export class OpiumStudio extends InstrumentPanel {
           @choose=${(e: CustomEvent<PoppyKind>) => this.tune({ poppyKind: e.detail })}></face-picker>
         ${this.pin('poppyKind', 'Kind of poppy')}
       </header>
-      <opium-picture .watchVideo=${this.watchVideo} .rig=${this.rig} .planted=${!!s.poppies || !!s.routes.poppies}
+      <opium-picture .watchVideo=${this.watchVideo} .planted=${!!s.poppies || !!s.routes.poppies}
         @plant=${this.plant}></opium-picture>
       <section class="life" aria-label="Life of the poppy" @focusin=${this.showFocus} @focusout=${this.showFocus}>
         ${this.level('poppyStage')}${this.level('poppyAges')}

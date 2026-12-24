@@ -1369,6 +1369,56 @@ const equations = bench(async (page) => {
     for (const frames of positions) assert.deepEqual(frames, positions[0])
     if (name === 'Waterfall') assert.ok(positions[0][0] > 0)
   }
+  await math.evaluate((panel) => {
+    window.tuned = []
+    panel.addEventListener('tune', (event) => window.tuned.push(event.detail))
+  })
+  const tuned = () => page.evaluate(() => window.tuned.splice(0))
+  /** The middle of a figure's canvas, once it is scrolled into view. */
+  const middle = async (topic, id) => {
+    await tab(topic).click()
+    const canvas = math.locator('live-plot canvas').nth(id)
+    await canvas.scrollIntoViewIfNeeded()
+    const box = await canvas.boundingBox()
+    return { canvas, x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const touch = await page.context().newCDPSession(page)
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  /** A finger that moves up step by step, until the browser scrolls with it. */
+  const swipe = async (x, y) => {
+    const finger = (type, up) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - up }] })
+    await finger('touchStart', 0)
+    for (let up = 5; up <= 90; up += 5) {
+      await finger('touchMove', up)
+      await page.waitForTimeout(16)
+    }
+    await finger('touchEnd', 90)
+  }
+  for (const topic of ['Waves', 'Combustion']) {
+    const { canvas, x, y } = await middle(topic, 0)
+    await page.mouse.click(x, y)
+    await touch.send('Input.synthesizeTapGesture', { x, y, gestureSourceType: 'touch' })
+    assert.deepEqual(await tuned(), [], topic + ': a press or a tap changes nothing')
+    await swipe(x, y)
+    await page.waitForFunction(() => document.querySelector('live-math').shadowRoot.querySelector('[role=tabpanel]').scrollTop > 40)
+    assert.deepEqual(await tuned(), [], topic + ': a swipe that scrolls changes nothing')
+    await math.getByRole('tabpanel').evaluate((pane) => { pane.scrollTop = 0 })
+    const start = await math.evaluate((panel) => ({ phase: panel.base.phase, warmth: panel.base.warmth }))
+    const key = topic === 'Waves' ? 'phase' : 'warmth'
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y, { steps: 6 })
+    assert.notEqual((await tuned()).at(-1)[key], start[key], topic + ' follows a drag')
+    await canvas.dispatchEvent('pointercancel', { pointerId: 1, isPrimary: true })
+    assert.deepEqual(await tuned(), [{ [key]: start[key] }], topic + ': a drag that is taken away puts the value back')
+    await page.mouse.up()
+    assert.deepEqual(await tuned(), [])
+  }
+  await touch.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+  const map = await middle('Space', 1)
+  await page.mouse.click(map.x, map.y)
+  assert.deepEqual((await tuned()).map((patch) => Object.keys(patch)), [['juliaX', 'juliaY']], 'A press on the map chooses a point')
+  await tab('Waterfall').click()
   await tab('Waterfall').press('Home')
   await tab('Overview').press('ArrowRight')
   assert.equal(await tab('Waves').getAttribute('aria-selected'), 'true')
@@ -1377,6 +1427,18 @@ const equations = bench(async (page) => {
   assert.equal(await math.locator('flow-slider').count(), 7)
   await math.locator('summary').click()
   await math.screenshot({ path: '.cache/waves.png' })
+  // A saved wide view keeps three topics to a row where there is no room for it.
+  await math.evaluate((panel) => { panel.wide = true })
+  for (const [width, across, below] of [[1200, 7, 'Combustion'], [811, 7, 'Combustion'], [810, 3, 'Optics'], [768, 3, 'Optics']]) {
+    await page.setViewportSize({ width, height: 1024 })
+    assert.equal(await math.getByRole('tablist').evaluate((nav) => getComputedStyle(nav).gridTemplateColumns.split(' ').length), across, `${width} px`)
+    await tab('Waves').click()
+    await tab('Waves').press('Home')
+    await tab('Overview').press('ArrowDown')
+    assert.equal(await tab(below).getAttribute('aria-selected'), 'true', `${width} px`)
+  }
+  await math.evaluate((panel) => { panel.wide = false })
+  await tab('Waves').click()
   await page.setViewportSize({ width: 320, height: 600 })
   await tab('Waves').press('End')
   assert.ok(await tab('Modulation').evaluate((b) => b.getBoundingClientRect().right <= innerWidth))

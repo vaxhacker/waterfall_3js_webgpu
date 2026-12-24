@@ -335,26 +335,32 @@ export class Lisp {
     for (const [name, value] of this.globals.values) try { all.set(`setq ${name}`, `(defvar ${name} ${this.again(value)})`) } catch { /* It can't be written down. */ }
     return all
   }
+  /** Functions from one (let) share what it holds, so each is written down
+   * with the others. */
   private source(name: string, made: Lambda) {
-    return this.remembering(made, `(defun ${name} (${made.params.join(' ')}) ${made.body.map(show).join(' ')})`)
+    const all = made.scope === this.locals ? [[name, made] as const]
+      : [...new Map(this.functions).set(name, made)].filter(([, { scope }]) => scope === made.scope)
+    return this.remembering(all.map(([, one]) => one), all.map(([own, { params, body }]) => `(defun ${own} (${params.join(' ')}) ${body.map(show).join(' ')})`).join(' '))
   }
   private again(value: Value, inside: readonly Lambda[] = []): string {
-    if (isLambda(value)) return this.remembering(value, show(value), inside)
+    if (isLambda(value)) return this.remembering([value], show(value), inside)
     return (value && typeof value === 'object' ? "'" : '') + show(value)
   }
-  /** Puts the text of a function into a (let) with the values it remembers. */
-  private remembering(made: Lambda, text: string, inside: readonly Lambda[] = []): string {
-    if (inside.includes(made)) throw Error('That function remembers itself, so it can’t be saved. Use (defun).')
+  /** Puts the text of functions from one place into a (let) with the values
+   * they remember. */
+  private remembering(made: readonly Lambda[], text: string, inside: readonly Lambda[] = []): string {
+    if (made.some((one) => inside.includes(one))) throw Error('That function remembers itself, so it can’t be saved. Use (defun).')
     const used = new Set<string>()
-    const look = (value: Value) => {
-      if (isName(value)) used.add(value.text)
-      else if (isList(value)) value.forEach(look)
+    for (const { params, body } of made) {
+      const look = (value: Value) => {
+        if (isName(value)) { if (!params.includes(value.text)) used.add(value.text) }
+        else if (isList(value)) value.forEach(look)
+      }
+      body.forEach(look)
     }
-    made.body.forEach(look)
-    for (const name of made.params) used.delete(name)
     const kept: string[] = []
-    for (let at = made.scope; at && at !== this.locals; at = at.above)
-      for (const [name, value] of at.values) if (used.delete(name)) kept.push(`(${name} ${this.again(value, [...inside, made])})`)
+    for (let at = made[0]?.scope; at && at !== this.locals; at = at.above)
+      for (const [name, value] of at.values) if (used.delete(name)) kept.push(`(${name} ${this.again(value, [...inside, ...made])})`)
     return kept.length ? `(let (${kept.join(' ')}) ${text})` : text
   }
   private readonly spend: Spend = (count) => {

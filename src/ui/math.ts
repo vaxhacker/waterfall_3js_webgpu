@@ -131,7 +131,7 @@ export class LiveMath extends LitElement {
   }
   private navigate(e: KeyboardEvent) {
     const i = tabs.indexOf(this.topic)
-    const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide ? 7 : 3
+    const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide && matchMedia('(min-width:811px)').matches ? 7 : 3
     const targets: Record<string, number> = {
       Home: 0,
       End: tabs.length - 1,
@@ -190,7 +190,7 @@ export class LiveMath extends LitElement {
       <header>
         <h2>${icon('math', 18)}Live equations</h2>
         <b>${this.seconds.toFixed(3)} s</b>
-        <button class="square wide" title=${this.wide ? 'Narrow view' : 'Wide view'} aria-label="Wide view" aria-pressed=${this.wide} @click=${this.toggleWide}>
+        <button class="square wide" title=${this.wide ? 'Narrow view' : 'Wide view'} aria-label="Wide view" aria-expanded=${this.wide} @click=${this.toggleWide}>
           ${icon(this.wide ? 'collapse' : 'expand', 16)}
         </button>
       </header>

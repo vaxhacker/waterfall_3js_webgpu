@@ -137,3 +137,38 @@ test('Falls that suggest a greater height take their real time in the figures', 
   const note = fall.note({ s, base: s, t: 0, signal: 0 })
   assert.ok(note.includes(`in ${real.toFixed(2)} s`), note)
 })
+test('The sky shows only the bodies that the scene has', () => {
+  const sky = m.mathFigures.Lighting.find(({ id }) => id === 'sky')
+  const bodies = (patch) => {
+    const s = { ...m.defaults, orreryEnabled: false, sunBPower: 0, sunCPower: 0, ...patch }, log = []
+    sky.draw(new m.PlotPen(sheet(log), 320, sky.height, '#62eed8'), { s, base: s, t: 0, signal: 0 })
+    return ['Sun', 'Moon', 'Planet'].filter((name) => log.includes(name)).join()
+  }
+  assert.equal(bodies({ moon: 0, planet: 0 }), 'Sun')
+  assert.equal(bodies({ moon: 2, planet: 0 }), 'Sun,Moon')
+  assert.equal(bodies({ moon: 0, planet: 5 }), 'Sun,Planet')
+  assert.equal(bodies({ orreryEnabled: true, moon: 3, planet: 3, orreryMoonRadius: 0, orreryPlanetRadius: 0 }), 'Sun')
+  assert.equal(bodies({ orreryEnabled: true, moon: 0, planet: 0, orreryMoonRadius: 1, orreryPlanetRadius: 1 }), 'Sun,Moon,Planet')
+})
+test('Wave lengths follow the π of the scene', () => {
+  const figure = m.mathFigures.Waves.find(({ id }) => id === 'speed')
+  const lengths = [34, 37, 262, 0].map((i) => {
+    const s = { ...m.preset(i), chaos: 0 }, length = m.swellLength(s, s.waveK)
+    // One length along its way, the main swell has turned once.
+    const size = Math.hypot(0.48, 0.88), turn = (far) => m.swellTerms(s, 2, (far * 0.48) / size, (far * 0.88) / size)[0].angle
+    close((turn(length) - turn(0)) / size, 2 * Math.PI, 1e-9)
+    close(m.equations(s, 0).Waves.find(({ label }) => label === 'Wavelength before distortion').value, length)
+    const words = length.toFixed(2) + ' m'
+    assert.ok(figure.note({ s, base: s, t: 0, signal: 0 }).includes(words))
+    return words
+  })
+  assert.deepEqual(lengths.slice(0, 3), ['1.94 m', '1.33 m', '2.10 m'])
+  const flat = { ...m.defaults, pi: 0 }
+  assert.equal(figure.when({ s: flat }), false)
+  assert.ok(m.equations(flat, 0).Waves.every(({ value }) => Number.isFinite(value)))
+})
+test('Drops of one size need no chart of their sizes', () => {
+  const figure = m.mathFigures.Waterfall.find(({ id }) => id === 'drops')
+  assert.equal(figure.when({ s: { ...m.defaults, dropMin: 10, dropMax: 10 } }), false)
+  assert.equal(figure.when({ s: m.defaults }), true)
+})

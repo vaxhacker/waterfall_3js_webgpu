@@ -9,6 +9,7 @@ import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
 import { checkSteadyBar } from './steady-bar.mjs'
 import { checkHistory } from './history-window.mjs'
+import { checkLispScene } from './lisp-device.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -47,6 +48,7 @@ export async function checkStudioWindows(page) {
   await checkMixThemes(page)
   await checkAchievementsWindow(page)
   await checkHistory(page)
+  await checkLispScene(page)
   await checkColorWindow(page)
   await checkSteadyBar(page)
   const startFlow = await current('flow')

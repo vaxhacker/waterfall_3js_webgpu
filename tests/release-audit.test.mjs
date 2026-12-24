@@ -97,6 +97,7 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
       export { TourEditor } from './src/ui/tours'
+      export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
       export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
@@ -130,7 +131,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, TourEditor, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
+const { CascadeLab, landscapes, TourEditor, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1214,6 +1215,56 @@ test('a tour keeps its follow action where it is kept itself', (t) => {
   assert.deepEqual([m.followAction(random.shell.tour.tour), now()], ['Stop', before])
   random.shell.advanceTour(0)
   assert.equal(random.shell.tour.follow, undefined)
+})
+
+test('a target saved while the tour plays counts at once', (t) => {
+  const { save } = shelf(t, long)
+  const { shell } = watching(leading(short, 'Long'))
+  const next = () => { shell.advanceTour(0); return shell.tour.follow?.tour }
+  assert.equal(m.followAction(next()), 'Loop')
+  save(leading(long, 'Short'))
+  shell.tourSaved(leading(long, 'Short'))
+  assert.equal(next().after.tour, 'Short')
+  shell.followTour(leading(shell.tour.tour, 'Later'))
+  assert.equal(next(), undefined)
+  save(briefly('Later', 8, 10))
+  shell.tourSaved(briefly('Later', 8, 10))
+  assert.equal(next().name, 'Later')
+})
+
+test('a built-in tour started from another window keeps the follow action chosen for it', (t) => {
+  shelf(t)
+  const macros = library.find((tour) => tour.openMacros)
+  const { shell } = watching()
+  shell.followTour({ ...macros, loop: false })
+  shell.startTour({ detail: macros })
+  assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [macros.name, 'Stop'])
+  shell.stopTour()
+  // The button in Explorer and Input holds the tour as written, not the one in the list.
+  shell.followTour({ ...library.find(({ name }) => name === m.musicTour.name), loop: false, after: {} })
+  shell.startTour({ detail: m.musicTour })
+  assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [m.musicTour.name, 'Random'])
+})
+
+test('a built-in tour saved under its own name keeps one follow action for both', (t) => {
+  const [first] = m.tours
+  const { kept } = shelf(t, briefly('Above', 0, 2), { ...first, loop: false }, briefly('Below', 0, 2))
+  const { shell } = watching()
+  shell.followTour({ ...first, loop: false, after: {} })
+  const names = m.tourShelf(kept.get('cascade.tours.v1')).tours
+  assert.deepEqual(names.map((tour) => [tour.name, m.followAction(tour)]), [['Below', 'Loop'], [first.name, 'Random'], ['Above', 'Loop']], 'in its place')
+  assert.deepEqual(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name], { loop: false, after: {} })
+})
+
+test('shared tours that lead to each other still do when their names are taken', () => {
+  const mine = m.saveTour(null, briefly('Long', 8, 10))
+  const pair = [leading(short, 'Long'), leading(long, 'Short')]
+  const once = m.addTours(mine, pair)
+  assert.deepEqual(once.added.map(({ name, after }) => [name, after.tour]), [['Short', 'Long (2)'], ['Long (2)', 'Short']])
+  assert.equal(m.addTours(once.text, pair).added.length, 0, 'nothing new the second time')
+  assert.deepEqual(m.addTours(once.text, [leading(short, 'Elsewhere')]).added.map(({ name }) => name), ['Short (2)'], 'another tour follows')
+  const builtIn = { ...short, loop: false, after: { tour: 'Moonfall' } }
+  assert.equal(m.addTours(m.saveTour(null, briefly('Moonfall', 8, 10)), [builtIn, briefly('Moonfall', 0, 2)]).added[0].after.tour, 'Moonfall', 'the built-in one')
 })
 
 test('the change into the next tour is what someone set, unless it would flash', () => {
@@ -2498,4 +2549,24 @@ test('A slow map cannot commit an earlier hover, trigger redraws while pending o
   pending.shift()()
   await Promise.resolve()
   assert.deepEqual(readings, [ramp])
+})
+
+test('Live math drags the side of an A/B mix that takes the edit', () => {
+  const { shell, lab } = controller()
+  shell.math = true
+  lab.crossfader = new m.Crossfader({ index: 0, settings: { ...m.preset(0), warmth: 1200 } })
+  lab.crossfader.choose('B', 2)
+  const far = lab.crossfader.slot('B')
+  far.settings = { ...far.settings, warmth: 3000 }
+  lab.crossfader.seek(0.3)
+  lab.settings = lab.crossfader.frame().settings
+  const find = (part) => {
+    if (Array.isArray(part)) return part.map(find).find(Boolean)
+    if (!part?.strings) return
+    const at = part.strings.findIndex((text) => text.endsWith('.base='))
+    return part.strings[0].includes('<live-math') ? part.values[at] : find(part.values)
+  }
+  const base = find(shell.render())
+  assert.equal(base, lab.crossfader.active.settings)
+  assert.notEqual(base.warmth, lab.settings.warmth)
 })

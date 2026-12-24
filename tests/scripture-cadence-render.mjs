@@ -275,6 +275,29 @@ async function checkHandover(page) {
     }
     return report
   })
+  const turns = await page.evaluate(async () => {
+    const { markWords, scriptureLine } = window.speech, last = scriptureLine(0).words.length - 1, bar = 2.4, report = {}
+    const rested = { scriptureWords: markWords('', 0, { states: Array.from({ length: last + 1 }, (_, i) => i === last ? 2 : 0) }) }
+    for (const [name, patch] of [['last word', {}], ['last word at rest', rested]]) {
+      const base = { audioScriptureMode: 0, ...patch }
+      const once = await window.perform({ patch: { ...patch, audioScriptureMode: 1 }, seconds: 12 })
+      const end = Math.max(...once.slices.map(q => q.until)), late = q => q.at > end + .05
+      const play = async (from, to) => (await window.perform({ patch: { ...base, audioScriptureMode: from }, seconds: end + 14,
+        events: [[end - .3, { set: { audioScriptureMode: to } }]] })).slices.filter(late).length
+      const pair = await window.perform({ patch: base, seconds: end + 14, decks: 2, events: [[end - .1, { deck: 1, start: true }]] })
+      const [old, next] = [0, 1].map(deck => pair.slices.find(q => q.deck === deck && late(q)))
+      report[name] = { continues: await play(1, 0), once: await play(0, 1), cue: await play(0, 2), pause: (old.at - end) / bar, apart: (next.at - old.at) / bar,
+        same: next.offset === old.offset, early: pair.slices.filter(q => q.deck === 1 && !late(q)).length }
+    }
+    return report
+  })
+  console.log('SCRIPTURE · Playback changed, and a second deck started, in the last word', turns)
+  for (const [name, turn] of Object.entries(turns)) {
+    assert.ok(turn.continues > 0, `${name}: Continuous reads on`)
+    assert.deepEqual([turn.once, turn.cue], [0, 0], `${name}: Once and On cue stop after the line`)
+    // The new deck has its own bars, so it can come in up to one bar later.
+    assert.ok(turn.same && !turn.early && turn.pause > 1 && turn.apart > -.05 && turn.apart < 1.05, `${name}: ${JSON.stringify(turn)}`)
+  }
   console.log('SCRIPTURE · slices on the old and the new deck when a scene changes', said)
   for (const [name, [old, next]] of Object.entries(said)) {
     assert.ok(old > 0, name)

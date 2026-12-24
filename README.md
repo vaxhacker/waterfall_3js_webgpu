@@ -18,7 +18,7 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-[**1.5 · Preview 1**](docs/release/CHANGES.md) · **Surges** send stacked pushes of water down tall falls, as at Skógafoss, and tall falls can take as long to land as real ones. The scene and tour libraries open with every picture in place.
+[**WaterfallSim 1.5**](docs/release/CHANGES.md) · **Stacks** sends surges down the falls, in seven kinds. **Live math** draws every topic with moving figures you can drag. Every tour can lead on to another one, or to a random one. **SCRIPTURE** reads in time with the scene, and **LEGEND** shows scene names in your stream.
 
 [**WaterfallSim 1.4**](docs/release/CHANGES.md) · Eleven new instruments, among them **OPIUM**, **Boulder** and **PAN•FORD**. Undo any change and go back to earlier versions in **History**. Play the scene from a prompt in **WaterfallLISP**. **Real falls** makes the water white, thick and lumpy.
 

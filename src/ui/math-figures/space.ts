@@ -104,6 +104,7 @@ const map: MathFigure = {
     const hold = (value: number, most: number) => Number(Math.min(most, Math.max(-most, value)).toFixed(3))
     return { juliaX: hold(p.x, 1.6), juliaY: hold(p.y, 1.2) }
   },
+  undo: ({ base }) => ({ juliaX: base.juliaX, juliaY: base.juliaY }),
 }
 const kepler: MathFigure = {
   id: 'kepler', name: 'The moon’s orbit', height: 180,

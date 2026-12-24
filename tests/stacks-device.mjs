@@ -94,6 +94,10 @@ export async function checkStacks(page) {
     await place.press('ArrowRight')
     await place.press(' ')
     assert.deepEqual((await sent()).map(({ across }) => across), [-1, -.95])
+    await page.keyboard.down('Enter')
+    for (let i = 0; i < 5; i++) await page.keyboard.down('Enter')
+    await page.keyboard.up('Enter')
+    assert.equal((await sent()).length, 1, 'a held key is one push')
     assert.equal(await view.evaluate(el => el.edits.length), 0, 'taps change no setting')
 
     // The letters are a slider, whose value hangs from the edge of the water.
@@ -126,9 +130,11 @@ export async function checkStacks(page) {
     assert.ok(higher.y < tall.y)
     await drag([higher.x + 30, higher.y + 16], [higher.x + 30, higher.y + 76])
     assert.ok(await base('realHeight') < 100)
+    await role('slider', 'Height').press('Home')
+    assert.equal(await base('realHeight'), 10, 'the lowest falls that do not flicker')
     assert.equal(await role('slider', 'Height').getAttribute('aria-valuetext'), `${await base('realHeight')} m`)
 
-    // Under 9 m a line of words takes room from the scale. The hand never slips.
+    // The scale stops at ten metres, and the hand never slips.
     await patch({ realHeight: 16 })
     const { x, y } = await box(height), seen = []
     await page.mouse.move(x + 30, y + 16)
@@ -138,7 +144,7 @@ export async function checkStacks(page) {
       seen.push(await base('realHeight'))
     }
     await page.mouse.up()
-    assert.ok(Math.min(...seen) < 9, `down to ${Math.min(...seen)} m`)
+    assert.equal(Math.min(...seen), 10)
     assert.ok(seen.every((m, i) => !i || Math.abs(m - seen[i - 1]) <= 1), seen.join(' '))
     assert.ok(Math.abs(seen.at(-1) - 16) <= 1, `back at ${seen.at(-1)} m`)
     await patch({ realHeight: 60 })
@@ -214,6 +220,19 @@ export async function checkStacks(page) {
     assert.equal(await cover.isVisible(), false)
     await role('slider', 'Sway').press('Shift+ArrowRight')
     assert.equal(await base('surgeSway'), .1)
+
+    // Billows keep a calm tail. It follows the size, in the same step.
+    await patch({ surgeKind: 'Billows', surgeSize: 1, surgeTail: 1 })
+    await edits()
+    await role('slider', 'Surge tail').press('End')
+    const calmTail = await base('surgeTail')
+    assert.ok(calmTail < 3, `a calm tail: ${calmTail}`)
+    await role('slider', 'Surge size').press('End')
+    assert.ok(await base('surgeTail') < calmTail)
+    assert.equal((await edits()).length, 2, 'one step each')
+    await role('slider', 'Surge size').press('Home')
+    assert.ok(await base('surgeTail') > calmTail, 'and it comes back')
+    await patch({ surgeKind: 'Tongues', surgeSize: 1, surgeTail: 1 })
 
     // Fall time reads and takes seconds.
     const time = role('slider', 'True fall time')
@@ -337,6 +356,34 @@ export async function checkStacks(page) {
     })
     assert.deepEqual(narrow, [true, true], 'nothing hangs over at phone width')
 
+    // A jump from search or Explorer shows the control, whatever is folded away,
+    // and gives it the keyboard. It changes nothing in the scene.
+    const jumps = ['surgeSway', 'realSurges', 'realPace', 'surgeRound', 'surgeSize', 'surgePattern', 'surgeRate', 'realHeight', 'surgeKind', 'surgeWidth']
+    const land = key => view.evaluate(async (el, key) => {
+      const landed = await window.model.revealSetting(el, key)
+      await el.updateComplete
+      let on = document.activeElement
+      while (on?.shadowRoot?.activeElement) on = on.shadowRoot.activeElement
+      const { width, height, left, top } = on.getBoundingClientRect(), room = el.getBoundingClientRect()
+      const inside = left + width / 2 > room.left && left + width / 2 < room.right && top + height / 2 > room.top && top + height / 2 < room.bottom
+      return [landed, width > 8 && height > 8 && inside && on.checkVisibility({ visibilityProperty: true })]
+    }, key)
+    const jumpTo = async (key) => {
+      await edits()
+      assert.deepEqual(await land(key), [true, true], key)
+      assert.equal((await edits()).length, 0, `${key}: a jump changes nothing`)
+      if (key === 'surgePattern' || key === 'surgeKind') return
+      const before = await base(key)
+      await page.keyboard.press('ArrowRight')
+      assert.notEqual(await base(key), before, `${key} takes the arrow keys`)
+    }
+    await patch({ realSurges: .5, realHeight: 60, realPace: .8 })
+    for (const key of jumps) await jumpTo(key)
+    await role('button', 'Falls').click().catch(() => {})
+    for (const key of jumps.toReversed()) await jumpTo(key)
+    await again.click()
+    assert.equal(await board.count(), 0)
+
     // With room for all of it nothing is folded away, and nothing overlaps.
     await page.setViewportSize({ width: 1300, height: 860 })
     await view.evaluate(el => { el.style.cssText += ';width:1262px;height:757px' })
@@ -352,10 +399,23 @@ export async function checkStacks(page) {
     await names.getByRole('button', { name: /^Victoria/ }).click()
     const held = await box(view.locator('height-scale p')), like = await box(names.locator('[aria-pressed=true]'))
     assert.ok(Math.abs(held.y - like.y) < .6 && Math.abs(held.bottom - like.bottom) < .6 && Math.abs(held.right - like.x) < 1.5, JSON.stringify([held, like]))
+    // In a window that was closed in between, a thin fall is no thinner than the first time.
+    const thin = names.getByRole('button', { name: /^Upper Yosemite/ }), full = await base('lip')
+    await thin.click()
+    const width = await base('lip')
+    assert.ok(width < .6 * full)
+    await view.evaluate(async el => {
+      el.app = 'foam'
+      await el.updateComplete
+      el.app = 'stacks'
+      await el.updateComplete
+    })
+    await thin.click()
+    assert.equal(await base('lip'), width)
     await view.evaluate(el => el.remove())
   } finally {
     await page.evaluate(() => document.querySelector('#stacks-test')?.remove())
     await page.setViewportSize(viewport)
   }
-  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, pushes that come round, reasons and sizes passed')
+  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, pushes that come round, reasons, jumps and sizes passed')
 }

@@ -298,13 +298,30 @@ studio-window#mixer:has(> sound-mixer[short]) {
 :host {
   --mix-space: calc(var(--mix-height, 151px) + var(--edge) + 10px);
 }
+/* Names over the scene have room for the usual bars in title-overlay.css. The
+   strip is higher, Present keeps the toolbar, and a stream keeps its sign. */
+title-overlay:has(~ scene-crossfader) {
+  padding-bottom: var(--mix-space);
+}
+title-overlay:has(~ .presenting) {
+  padding-top: 100px;
+}
+on-air-badge[active]:not([hidden]) ~ title-overlay {
+  padding-bottom: 124px;
+}
 @media (min-width: 811px) and (min-height: 551px) {
+  title-overlay:has(~ scene-crossfader) {
+    padding-bottom: max(190px, var(--mix-space));
+  }
   #explorer:has(~ scene-crossfader) {
     --explorer-height: calc(100dvh - var(--mix-space) - 113px);
   }
   @media (max-width: 1439px) {
     .info:has(~ scene-crossfader) {
       bottom: var(--mix-space);
+    }
+    title-overlay:has(~ scene-crossfader) {
+      padding-bottom: calc(var(--mix-space) + 90px);
     }
     .info:has(~ scene-crossfader) live-math {
       max-height: calc(100dvh - var(--mix-space) - 202px);

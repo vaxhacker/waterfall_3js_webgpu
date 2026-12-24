@@ -5,7 +5,8 @@
 | To | Do this |
 | --- | --- |
 | Hide a level | Click its count at the top left |
-| See one part of the app | Choose it under **All sources** |
+| See one part of the app | Choose it under **All sources**. Every category is always there |
+| See your achievements | Choose **Achievements** under **All sources**. It lists everything you have unlocked, also on earlier visits |
 | Find an event | Type a word from it, or from its details |
 | Read the details | Click the event. The arrow keys go to the next one |
 | Sort | Click a heading |

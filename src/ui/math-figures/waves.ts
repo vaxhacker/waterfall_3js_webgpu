@@ -1,6 +1,6 @@
 import { bubbleNumbers } from '../../sim/thermal'
 import { jetSection } from '../../sim/nappe'
-import { crestSpeed, swellField, swellRates, swellSum, swellTerms } from '../../sim/math-figures'
+import { crestSpeed, swellField, swellLength, swellRates, swellSum, swellTerms } from '../../sim/math-figures'
 import { riverVelocity } from '../../sim/environment'
 import { plotInk, type PlotPen, type Point } from '../plot-pen'
 import { show, steps, type MathFigure, type MathFrame } from './frame'
@@ -38,6 +38,7 @@ const pool: MathFigure = {
     const phase = base.phase - turn
     return { phase: Number((phase - 2 * Math.PI * Math.round(phase / (2 * Math.PI))).toFixed(2)) }
   },
+  undo: ({ base }) => ({ phase: base.phase }),
 }
 
 const section: MathFigure = {
@@ -92,13 +93,14 @@ const arrows: MathFigure = {
 
 const speed: MathFigure = {
   id: 'speed', name: 'Long waves run faster',
-  note: ({ s }) => `The main swell is ${show((2 * Math.PI) / s.waveK, 2)} m long`,
+  when: ({ s }) => s.pi > 0,
+  note: ({ s }) => `The main swell is ${show(swellLength(s, s.waveK), 2)} m long`,
   draw(pen, { s }) {
-    const chart = pen.chart({ from: 0.2, to: 20, log: true }, { from: 0, to: crestSpeed(s, 2 * Math.PI / 20, 1.04) || 1 },
+    const chart = pen.chart({ from: 0.2, to: 20, log: true }, { from: 0, to: crestSpeed(s, swellLength(s, 20), 1.04) || 1 },
       { x: 'm long', y: 'm/s', ticksX: [0.2, 0.5, 1, 2, 5, 10], formatX: String })
-    const at = (rate: number) => (length: number) => crestSpeed(s, (2 * Math.PI) / length, rate)
+    const at = (rate: number) => (length: number) => crestSpeed(s, swellLength(s, length), rate)
     chart.curve(at(swellRates[0]), plotInk.quiet, { width: 1.5 })
-    const lengths = swellTerms(s, 0).map(({ k }) => (2 * Math.PI) / k)
+    const lengths = swellTerms(s, 0).map(({ k }) => swellLength(s, k))
     lengths.forEach((length, i) => { chart.spot(length, at(swellRates[i]!)(length), plotInk.series[i]!) })
     pen.legend(names.map((name, i) => [name, plotInk.series[i]!] as const))
     chart.read([[plotInk.quiet, at(swellRates[0]), (v) => show(v, 2, 'm/s')]], (x) => show(x, 2, 'm'))

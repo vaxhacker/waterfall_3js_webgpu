@@ -70,6 +70,7 @@ button { appearance:none; border:0; margin:0; padding:0; background:none; color:
 .edit button:hover { background:#46412a }
 .edit button[aria-pressed=true] { background:var(--gold); color:var(--desk-pick-text) }
 .edit button:focus-visible { text-decoration:underline; text-underline-offset:2px }
+.edit button:disabled { cursor:default }
 .edit .reset { margin-left:auto; background:none; color:var(--ui-muted) }
 .states { display:flex; gap:1px }
 [data-idle] .count,[data-idle] .sheet { opacity:.52 }
