@@ -2251,4 +2251,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['lantern', 'lampdye', 'coldsnap', 'cedar', 'ice', 'snow', 'moon', 'glow'],
     'nocturne', { lantern: 'drone', lampdye: 'bells', coldsnap: 'hall', snow: 'scatter' },
   ),
+  'Munising Falls': cast(
+    ['sunhour', 'thinveil', 'riverrise', 'overhang', 'polish', 'wind', 'mist', 'glow'],
+    'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'birds', mist: 'hall' },
+  ),
 }
