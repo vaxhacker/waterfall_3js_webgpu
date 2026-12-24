@@ -1945,22 +1945,47 @@ test('an A/B mix with a shared scene in it has the limit of what is kept', async
   }
 })
 
-test('an applied A/B mix is what stays on screen at the next edit', () => {
+/** Two scenes with the same boulders, whose falls seat them differently, mixed at `position`. */
+function boulderMix(position) {
   const { shell, lab } = controller()
-  lab.stage.scrub = () => {}
-  const boulders = () => seatKey(seatRocks(lab.settings))
-  for (const position of [0.4, 0.7]) {
-    lab.settings = { ...m.preset(0), rocks: '2BACAAAAAFAAADA' }
-    shell.openMix(m.sceneIndex('Red Maple Pass'))
-    const far = lab.crossfader.slot('B')
-    far.settings = { ...far.settings, rocks: lab.settings.rocks }
-    lab.crossfader.seek(position)
-    shell.syncMix()
-    shell.finishMix('apply')
-    const applied = boulders()
-    assert.ok(applied)
-    shell.change({ detail: { exposure: lab.settings.exposure + 0.01 } })
-    assert.equal(boulders(), applied, `${position}`)
+  lab.stage.scrub = lab.stage.transition = lab.stage.prepare = () => {}
+  shell.canvas.focus = () => {}
+  lab.settings = { ...m.preset(0), rocks: '2BACAAAAAFAAADA' }
+  shell.openMix(m.sceneIndex('Red Maple Pass'))
+  const far = lab.crossfader.slot('B')
+  far.settings = { ...far.settings, rocks: lab.settings.rocks }
+  lab.crossfader.seek(position)
+  shell.syncMix()
+  return { shell, lab, boulders: () => seatKey(seatRocks(shell.editable)), onScreen: () => seatKey(seatRocks(lab.settings)) }
+}
+
+test('an applied A/B mix is what stays on screen at the next edit', () => {
+  const ways = {
+    'applied': (shell) => shell.finishMix('apply'),
+    'mixed with another scene': (shell) => shell.openMix(5),
+  }
+  for (const position of [0.4, 0.7]) for (const [name, leave] of Object.entries(ways)) {
+    const { shell, boulders } = boulderMix(position)
+    leave(shell)
+    const kept = boulders()
+    assert.ok(kept)
+    shell.change({ detail: { exposure: shell.editable.exposure + 0.01 } })
+    assert.equal(boulders(), kept, `${name} at ${position}`)
+  }
+})
+
+test('what flows out of an A/B mix starts from what is on screen', () => {
+  const ways = {
+    'a morph': (shell) => shell.morphTo(5),
+    'the die': (shell) => shell.randomScene(),
+    'a tour': (shell) => shell.playTour(m.tours.find(({ name }) => name === 'Water study')),
+  }
+  for (const position of [0.4, 0.7]) for (const [name, leave] of Object.entries(ways)) {
+    const { shell, lab, onScreen } = boulderMix(position)
+    const seen = onScreen()
+    leave(shell)
+    assert.ok(!lab.crossfader && (shell.tour || shell.destination !== null))
+    assert.equal(onScreen(), seen, `${name} at ${position}`)
   }
 })
 

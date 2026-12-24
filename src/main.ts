@@ -958,7 +958,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const { lab } = this
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
-      this.resetTrack()
+      this.keepMix()
       this.originalScene = lab.json()
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
@@ -1003,7 +1003,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.edits.paused = action === 'cancel'
       const { active } = mix, hurried = action === 'apply' && mix.hurry()
       if (hurried) ({ index: lab.index, settings: lab.settings } = mix.frame())
-      this.resetTrack()
+      if (action === 'apply') this.keepMix()
+      else this.resetTrack()
       // The deck that goes on has not been on screen yet, so it opens like any other scene.
       if (hurried && mix.active !== active) lab.clear()
       if (action === 'cancel') {
@@ -1020,6 +1021,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.requestUpdate()
     this.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
+  }
+  /** The mix ends and its blend goes on as a scene of its own. Not for a morph
+   * or a tour: those start from the picture that is on screen. */
+  private keepMix() {
+    const { blended, lab } = this, covered = !!lab.crossfader?.coverage
+    this.resetTrack()
+    if (blended && !covered) lab.settle()
   }
   private chooseEndpoint = (e: CustomEvent<Side>) => {
     this.mixPicker = e.detail
@@ -1171,7 +1179,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
     if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settle())
-    else if (blended && !mix?.coverage) this.lab.settle()
     if (shared) this.inputScene.shared = true
     this.limitVolume()
     if (this.track.active || this.lab.stage.preparing) {
