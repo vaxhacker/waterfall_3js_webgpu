@@ -141,6 +141,7 @@ function wordCount(text: unknown) {
   const n = readWords(text).size
   return n ? `${n} ${n === 1 ? 'reading' : 'readings'} changed` : 'as written'
 }
+
 const deerCount = (text: unknown) => `${readDeer(text).filter(Boolean).length || 'no'} deer`
 
 export function displayValue(key: Field, value: unknown) {
