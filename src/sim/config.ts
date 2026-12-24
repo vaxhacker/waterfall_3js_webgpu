@@ -456,8 +456,8 @@ const within = (value: number, most: number) => Math.max(-most, Math.min(most, v
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
 /** A scene left running for weeks still has to open again. */
-function savedTransit(sim: Simulation) {
-  const transit = sim.transit.snapshot()
+function savedTransit(sim: Simulation, settings: Settings) {
+  const transit = sim.transit.snapshot(settings)
   if (!transit) return transit
   const { seconds, cycles, pace } = transit
   return {
@@ -508,7 +508,7 @@ export function sceneJSON(
       signalTime: sim.signalTime,
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
-      transit: savedTransit(sim),
+      transit: savedTransit(sim, settings),
       headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),

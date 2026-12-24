@@ -1580,7 +1580,7 @@ export class Renderer {
         this.patterns.advance(cmd, grid, s, sim, steps, opening)
       } else this.patterns?.silence(sim)
     }
-    if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain)
+    if (!film && s.dyeEnabled && s.dyeLead) sim.dye.prime(s,sim.time,sim.terrain,false,sim.transit.coilLead(s))
     // A dry manual dropper needs no map. Retain it between automatic
     // pulses to avoid allocation churn. A blank paper or mask can stand alone.
     const pigment = s.dyeEnabled && s.riverEnabled && (s.dyeMask || s.dyePaper ||

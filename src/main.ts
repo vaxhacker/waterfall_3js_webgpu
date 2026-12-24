@@ -563,7 +563,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     if (event.detail === 'fill') {
       const live = modulate(this.editable, lab.sim.signalTime, lab.chain)
-      this.hint(lab.sim.dye.prime(live,lab.sim.time,lab.sim.terrain,true)
+      this.hint(lab.sim.dye.prime(live,lab.sim.time,lab.sim.terrain,true,lab.sim.transit.coilLead(live))
         ? 'Dye filled · Undo clear restores the previous trace'
         : 'Choose a continuous or pulsed feed and a dye lead-in')
     } else if (event.detail === 'clear') {

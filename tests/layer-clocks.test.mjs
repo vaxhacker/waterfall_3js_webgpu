@@ -346,15 +346,29 @@ test('a syrup cord and the dye that comes down it coil together while Turns move
       const still = dye(sim, s), wide = { ...s, syrupCoils: s.syrupCoils + .3 }
       together(sim, wide, 'with a new setting before the next step')
       assert.ok(Math.abs(turned(still, dye(sim, wide))) < 1e-6)
-      const text = m.sceneJSON(s, rig, sim, 0), opened = new m.Simulation(), photo = sim.forkForPhoto()
-      const { settings } = m.restoreScene(text, new m.CameraRig(), opened)
-      // Each in a picture of its own, which has not seen Turns move.
-      for (const [each, view] of [[opened, views[1]], [photo, views[2]]]) {
-        assert.ok(Math.abs(turned(dye(sim, s), dye(each, settings))) < 1e-6, 'a copy has the same coils')
-        together(each, settings, 'in a copy', view)
-        for (let k = 0; k < 5; k++) each.tick(settings)
-        together(each, settings, 'in a copy that went on', view)
+      const text = m.sceneJSON(s, rig, sim, 0)
+      const copies = (from, now) => {
+        const opened = new m.Simulation(), photo = from.forkForPhoto(), { settings } = m.restoreScene(m.sceneJSON(now, rig, from, 0), new m.CameraRig(), opened)
+        // Each in a picture of its own, which has not seen Turns move.
+        for (const [each, view] of [[opened, views[1]], [photo, views[2]]]) {
+          assert.ok(Math.abs(turned(dye(from, now), dye(each, settings))) < 1e-6, 'a copy has the same coils')
+          together(each, settings, 'in a copy', view)
+          for (let k = 0; k < 5; k++) each.tick(settings)
+          together(each, settings, 'in a copy that went on', view)
+        }
       }
+      copies(sim, s)
+      copies(sim, wide)
+      // Turns moves for the first time while the scene is paused.
+      const fresh = new m.Simulation(), first = { ...s, syrupCoils: usual }
+      fresh.time = age
+      for (let k = 0; k < 5; k++) fresh.tick(first)
+      assert.equal(JSON.parse(m.sceneJSON(first, rig, fresh, 0)).physics.transit.coils, undefined, 'a file has them only if Turns has moved')
+      copies(fresh, wide)
+      // Dye laid before its time ends where the cord is.
+      assert.ok(sim.dye.prime({ ...s, dyeLead: 2 }, sim.time, undefined, true, sim.transit.coilLead(s)))
+      const filled = turned(dye(sim, s), sim.dye.landing[7])
+      assert.ok(Math.abs(filled) < 2e-3, `dye that fills the pool ends ${filled} rad from the cord`)
       for (const coils of [[1], 'long', [3, 1], [0, null]]) {
         const data = JSON.parse(text)
         data.physics.transit.coils = coils
