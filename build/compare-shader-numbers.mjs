@@ -326,7 +326,15 @@ function dressedScenes({ m, extra: { writeDeer } }) {
   const herd = [1.5, 3, 5].flatMap((z) =>
     [-5, -3.5, -2].map((x) => ({ role: 'female', stance: 'Standing', x, z, heading: 90 })),
   )
+  // Every slider stands away from its default, for the numbers that no scene moves.
+  const sliders = Object.entries(m.controls).map(([key, [, low, high, step]]) => [
+    key,
+    low + step * Math.round((0.37 * (high - low)) / step),
+  ])
+  const switches = { altar: true, resortEnabled: true, opticalFilter: 'Graduated ND' }
+  const styles = { surgeKind: 'Rockets', paletteWeave: 'Hatch' }
   const dressings = [
+    { ...Object.fromEntries(sliders), ...switches, ...styles },
     { redwoods: 12, redwoodFog: 0.6, haze: 1 },
     { redwoods: 9, redwoodKind: 'Giant sequoia', redwoodLog: 'In the pool', shafts: 60 },
     { stainTannin: 0.7, stainSilt: 0.4, stainStreaks: 0.5, mossKind: 'Cushion', lichenKind: 'Map' },
