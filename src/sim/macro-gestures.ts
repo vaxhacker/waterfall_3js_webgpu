@@ -470,6 +470,7 @@ export const gestures = {
   lampdye: ['Color the lamp', ['rimHue', 175, 0.78], ['keyHue', 175, 0.9], ['fillHue', 175, 1.06], ['rimColor', -0.2, 1.2]],
   coldsnap: ['Cold snap', ['freeze', 36, 0.95], ['icicles', 0.9, 1.08], ['iceConeWidth', 0.22, 1.18]],
   cedar: ['Cedar water', ['stainTannin', 0.42, 0.94], ['stainStreaks', 0.44, 1.08], ['zoneSheetSaturation', 18, 1.18]],
+  rootbeer: ['Draw a root beer', ['stainTannin', 0.5, 0.94], ['realAir', -0.34, 1.08], ['zoneSheetSaturation', 38, 1.18]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

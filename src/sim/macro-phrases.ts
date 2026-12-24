@@ -444,4 +444,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   lampdye: [37, ['Red lamp', 'turn the light in the ice to red'], ['Blue lamp', 'turn the light in the ice through green to blue']],
   coldsnap: [36, ['January thaw', 'let the ice break up around the water'], ['Deep winter', 'freeze the fall until it closes']],
   cedar: [36, ['Clear water', 'rinse the brown out of the water'], ['Cedar tea', 'steep the water until it turns amber']],
+  rootbeer: [37, ['Cream soda', 'shake the falls until they come down pale'], ['Root beer', 'stain the falls dark and let the bubbles out']],
 }

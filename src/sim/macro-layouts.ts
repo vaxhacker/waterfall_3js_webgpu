@@ -2251,4 +2251,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['lantern', 'lampdye', 'coldsnap', 'cedar', 'ice', 'snow', 'moon', 'glow'],
     'nocturne', { lantern: 'drone', lampdye: 'bells', coldsnap: 'hall', snow: 'scatter' },
   ),
+
+  // Grand Marais · the woods
+  'Tahquamenon Falls': cast(
+    ['rootbeer', 'riverrise', 'softplume', 'autumn', 'drift', 'sun', 'horizon', 'film'],
+    'breath', { rootbeer: 'hall', riverrise: 'surge', softplume: 'bubbles', autumn: 'crickets' },
+  ),
 }
