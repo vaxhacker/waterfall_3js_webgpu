@@ -59,7 +59,7 @@ export interface LoggedEvent {
   readonly detail: string
   /** The last time it happened. */
   readonly at: number
-  /** The first time, for an event that came several times in a row. */
+  /** The first time, for an event that came several times. */
   readonly since: number
   readonly count: number
 }
@@ -68,6 +68,9 @@ export interface LoggedEvent {
 const together = 60_000
 const longest = 4000
 const clip = (text: string) => (text.length > longest ? `${text.slice(0, longest)}…` : text)
+/** The details of a repeated event, each once. */
+const joined = (known: string, more: string) =>
+  !known || !more || `\n${known}\n`.includes(`\n${more}\n`) ? known || more : clip(`${known}\n${more}`)
 
 /** Any value as text. It never throws, whatever it is given. */
 export function asText(value: unknown): string {
@@ -92,7 +95,8 @@ function valid(event: unknown): event is LoggedEvent {
     [id, at, since, count].every(Number.isFinite)
 }
 
-/** Keeps events, oldest first. Those who notice something add it.
+/** Keeps events, oldest first. Those who notice something add it. An event
+ * that repeats moves to the end, so errors that take turns stay a line each.
  *
  * @fires change after events were added or cleared. Read `events` then. An
  * event that is logged by a listener is kept, but fires no change of its own,
@@ -111,9 +115,10 @@ export class EventLog extends EventTarget {
   }
   add({ level, source, message, detail, at = Date.now() }: NewEvent) {
     const name = clip(asText(message)), more = clip(asText(detail))
-    const last = this.list.at(-1)
-    if (last && last.level === level && last.source === source && last.message === name && at - last.at < together)
-      this.list = [...this.list.slice(0, -1), { ...last, at, count: last.count + 1, detail: more || last.detail }]
+    const same = this.list.findLast((event) =>
+      event.level === level && event.source === source && event.message === name && at - event.at < together)
+    if (same)
+      this.list = [...this.list.filter((event) => event !== same), { ...same, at, count: same.count + 1, detail: joined(same.detail, more) }]
     else
       this.list = [...this.list.slice(1 - this.capacity), { id: ++this.serial, level, source, message: name, detail: more, at, since: at, count: 1 }]
     this.tell()

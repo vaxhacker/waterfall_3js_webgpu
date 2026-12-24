@@ -56,8 +56,27 @@ function watchConsole() {
       print(...values)
       const message = values.map(inWords).join(' ')
       // Whoever logged an event themselves may print it as well.
-      if (message !== eventLog.events.at(-1)?.message) eventLog.add({ level, source: 'Console', message, detail: stackOf(values) })
+      const last = eventLog.events.at(-1)
+      if (last && last.source !== 'Console' && last.level === level && last.message === message) return
+      eventLog.add({ level, source: 'Console', message, detail: stackOf(values) })
     }
+  }
+}
+
+/** A picture, script or style that did not load. */
+function noteFile({ target }: Event) {
+  const { src, href } = target as { readonly src?: string; readonly href?: string | SVGAnimatedString }
+  const address = src || (typeof href === 'string' ? href : href?.baseVal)
+  if (address) network.warn('A file did not load', address)
+}
+/** Such an event does not bubble and never leaves its shadow root, so listen
+ * in every root. */
+function watchShadowRoots() {
+  const attach = Element.prototype.attachShadow
+  Element.prototype.attachShadow = function (init) {
+    const root = attach.call(this, init)
+    root.addEventListener('error', noteFile, true)
+    return root
   }
 }
 
@@ -69,11 +88,9 @@ function watchFailures() {
       const place = event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : ''
       return app.error(event.message, stackOf([event.error]) || place)
     }
-    // A picture, script or style that did not load. These do not bubble.
-    const target = event.target as Partial<HTMLImageElement & HTMLLinkElement> | null
-    const address = target?.src || target?.href
-    if (address) network.warn('A file did not load', address)
+    noteFile(event)
   }, true)
+  watchShadowRoots()
   window.addEventListener('unhandledrejection', ({ reason }) =>
     app.error(inWords(reason), stackOf([reason])))
   window.addEventListener('offline', () => network.warn('The connection was lost'))
@@ -81,8 +98,14 @@ function watchFailures() {
 }
 
 interface LongFrame extends PerformanceEntry {
+  /** What each task in it took beyond its first 50 ms. A `longtask` has none. */
+  readonly blockingDuration?: number
   readonly scripts?: readonly { readonly duration: number; readonly invoker: string; readonly sourceURL: string; readonly sourceFunctionName: string }[]
 }
+/** How long the page was too busy to draw. A frame can also be long because
+ * the page waited: in the background, or while the computer slept. */
+const busyMs = ({ duration, blockingDuration = duration }: LongFrame) => Math.min(duration, blockingDuration && blockingDuration + 50)
+
 /** Chrome and Edge report how long the page stood still. Others do not. */
 function watchStalls() {
   const types = globalThis.PerformanceObserver?.supportedEntryTypes ?? []
@@ -90,17 +113,18 @@ function watchStalls() {
   if (!type) return
   let stalls: LongFrame[] = []
   const tell = () => {
-    const worst = stalls.reduce((a, b) => (b.duration > a.duration ? b : a))
+    const worst = stalls.reduce((a, b) => (busyMs(b) > busyMs(a) ? b : a))
     const script = [...(worst.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0]
     const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
-    const total = stalls.reduce((sum, { duration }) => sum + duration, 0)
-    performanceLog.warn(
-      stalls.length > 1 ? `The page stood still ${stalls.length} times, ${seconds(total)} in all` : `The page stood still for ${seconds(total)}`,
-      script ? `Longest part: ${script.sourceFunctionName || script.invoker}, ${seconds(script.duration)}\n${script.sourceURL}` : '')
+    const total = seconds(stalls.reduce((sum, stall) => sum + busyMs(stall), 0))
+    performanceLog.warn('The page stood still', [
+      stalls.length > 1 ? `${stalls.length} times, ${total} in all` : `For ${total}`,
+      ...(script ? [`Longest part: ${script.sourceFunctionName || script.invoker}, ${seconds(script.duration)}`, script.sourceURL] : []),
+    ].join('\n'))
     stalls = []
   }
   new PerformanceObserver((list) => {
-    const long = (list.getEntries() as LongFrame[]).filter(({ duration }) => duration >= stallMs)
+    const long = (list.getEntries() as LongFrame[]).filter((frame) => busyMs(frame) >= stallMs)
     if (!long.length) return
     // A slow scene change stands still several times. Tell it as one event.
     if (!stalls.length) window.setTimeout(tell, 3000)
