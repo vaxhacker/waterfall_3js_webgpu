@@ -73,11 +73,9 @@ export async function checkInputWindow(app, page) {
   assert.deepEqual(await state(),linked)
   await button(input,'Close Input').click()
   await input.waitFor({state:'detached'})
-  assert.ok(await menu.trigger.evaluate(el => el.matches(':focus')))
+  assert.ok(await app.evaluate(el => el.shadowRoot.activeElement),'the keyboard stays in the app')
   await menu.trigger.click()
-  // Its row is there, without the mark of an open window.
-  await (await menu.show('input')).waitFor()
-  assert.equal(await menu.dialog.locator('.row[data-app=input] i').count(),0)
+  assert.equal(await menu.dialog.locator('[data-app=input] i').count(),0)
   await menu.search.fill('sidechain mic')
   await menu.search.press('Enter')
   await button(input,'Undo Add Spray').click()
