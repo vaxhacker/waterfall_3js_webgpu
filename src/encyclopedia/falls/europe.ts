@@ -545,14 +545,36 @@ const gavarnie: Fall = {
     {
       title: 'In the wall of the cirque',
       text: [
-        'Glaciers carved the cirque, a bowl of cliffs at the head of the valley. The fall hangs on its wall. In the height of the thaw many others run beside it.',
-        'Much of its water starts at the Lac Glacé, the “frozen lake”, on the Spanish side. It sinks underground there and comes out at the top of the fall.',
+        'Hugo asked what this thing could be, too high for a wall and too straight for a mountain, and settled on “the colosseum of nature”. The cirque of Gavarnie is a bowl of cliffs in three tiers at the head of the valley, and the fall hangs on the left of it. The ice that cut it was one of five sources of a glacier that reached past Lourdes, 55 km down the valley.',
+        'What is left of that ice sits on the ledges above the fall like steps. The strips were still joined up around 1800. Since then they have drawn back and broken into pieces. Avalanches pile snow at the foot of the wall, and the falling water eats tunnels through the piles and leaves snow bridges standing.',
       ],
     },
     {
-      title: 'A sea floor on end',
+      title: 'Water from the other side',
       text: [
-        'The limestone was laid down under the sea, then piled up in sheets as Iberia pushed into Europe. Victor Hugo came in 1843 and called the place the colosseum of nature. Since 1997 the massif has been a World Heritage site that France and Spain share.',
+        'Much of the water starts at the Lac Glacé, the frozen lake, on the Spanish side of the ridge. It lies on the far slope, but the massif is limestone and full of holes. The water sinks, passes under the border inside the mountain, and comes out at the top of the fall in France, where it is the beginning of the Gave de Pau. In the height of the thaw many other falls run down the tiers beside it.',
+        'The limestone was laid down under the sea, then piled up in sheets as Iberia pushed into Europe. Water dissolves it from within while ice and frost work from outside.',
+      ],
+    },
+    {
+      title: 'A slow veil',
+      text: [
+        'Hippolyte Taine, in his book on the Pyrenees, counted a dozen brooks coming off the last tier and called this one the thirteenth cascade on the left. He saw that it does not look as if it were falling. It comes down “slowly, like a dropping cloud, or the unfolding of a muslin veil”. He was right about the physics, too. After the first few dozen meters the water is spray, the air holds it, and it sinks at the speed of [rain](falling).',
+        'Nobody had an easy time with the height. The first estimates were 1,200 feet, then 529 toises, which would be a kilometer, then 1,493 feet. Taine has 1,266. The jumps did the fame of the place no harm. Today it is 422 or 423 m. The geological survey says the water dives that far directly. The World Waterfall Database sees a ledge on the way, and a longest drop of 280.',
+      ],
+    },
+    {
+      title: 'Who came',
+      text: [
+        'Shepherds first, from both sides, who shared the pastures over the border. There was a hospice for travelers before the climb to Aragon. Then came the scholars. Ramond de Carbonnières climbed Mont Perdu above the cirque in 1802, wrote the book that made these mountains fashionable, and was the first to complain of what visitors do to them. In 1828 the Duchess of Berry had herself carried up to the gap in the ridge, the Brèche de Roland, in a chair. Victor Hugo came in 1843. France and Spain have shared the massif as a World Heritage site since 1997.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Toises and feet',
+      text: [
+        'The old French toise is 1.949 m, the old foot a sixth of that, 0.325 m. So 1,200 feet are 390 m, 529 toises are 1,031 m, and 1,493 feet are 485 m. The first guess was the best, 8 percent too low, and Taine’s 1,266 feet, if they are French ones, are 411 m. See [Measuring a waterfall](measuring).',
       ],
     },
   ],
@@ -564,6 +586,8 @@ const gavarnie: Fall = {
     { title: 'UNESCO open data, World Heritage List record 773: Pyrénées - Mont Perdu', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D773&limit=1' },
     { title: 'Notice de la carte géologique à 1/50 000: Gavarnie (1082N)', publisher: 'BRGM, French geological survey', url: 'http://ficheinfoterre.brgm.fr/Notices/1082N.pdf' },
     { title: 'Gavarnie, Grande Cascade de, France', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Gavarnie-Grande-Cascade-de-56' },
+    { title: 'Paysage du cirque de Gavarnie (Mérimée record IA65001003)', publisher: 'French Ministry of Culture', url: 'https://pop.culture.gouv.fr/notice/merimee/IA65001003' },
+    { title: 'A Tour Through the Pyrenees (Hippolyte Taine)', publisher: 'Project Gutenberg eBook 44429', url: 'https://gutenberg.org/cache/epub/44429/pg44429-images.html' },
   ],
 }
 
@@ -578,19 +602,51 @@ const krimml: Fall = {
   river: 'Krimmler Ache',
   height: 380,
   drop: 140,
-  notes: { drop: 'The upper and lower steps are about 140 m each.' },
+  flow: [0.36, 57],
+  notes: { drop: 'The upper and lower steps are about 140 m each.', flow: 'The mean of the lowest and the highest flows of each year. The mean of all is 5.6 m³/s.' },
   kind: 'Tiered, three steps',
   text: [
     {
-      title: 'Three steps',
+      title: 'A valley that lagged behind',
       text: [
-        'The Krimmler Ache leaves its high valley in steps of about 140, 100 and 140 m. It runs strongest in late June and July. A path of about 4 km has climbed beside it for more than a century.',
+        'The Alps have been rising for about 30 million years, but not all at once. The upper Salzach valley came up more slowly than the high country next to it, and then an Ice Age glacier dug it deeper still. The side valley of the Krimmler Ache was left [hanging](hanging-valley). Its river comes down in three steps of about 140, 100 and 140 m. A band of very hard rock crosses here, and it has kept the steps where they are.',
+      ],
+    },
+    {
+      title: 'Loudest at night',
+      text: [
+        'This is glacier water. An eighth of the 110 km² above the falls was ice when the Alpine Club counted it. June and July bring 30 to 40 times as much water as February. And each summer day has a tide of its own. The sun melts the ice around noon, the water needs 9 to 12 hours for the 18 km down the valley, and the falls are at their fullest between nine in the evening and midnight, when the visitors are at dinner.',
+        'The biggest flood on record came on 25 August 1987. At its peak it would have filled the 65 million liter basin of the local power company in six minutes. At mean flow the river needs more than three hours for that, and at low water a hundred.',
+      ],
+    },
+    {
+      title: '327 mosses',
+      text: [
+        'The spray keeps the air damp and takes the edge off summer and winter. Botanists have found 327 kinds of moss around the falls: 221 true mosses, 88 liverworts, 17 peat mosses and one lantern moss. They grow in rings. The one that dares closest is Blindia acuta, which covers rock in the thick of the spray and has it almost to itself. Mosses of the forest floor come next, and lime-loving kinds that have no business on this rock, and a few of the Atlantic kind that are rare in the middle of the Alps. Away from the spray hardly any moss grows on the trees.',
+        'Dippers and grey wagtails hunt in the river. Sixty-two kinds of birds have been counted near the falls.',
+      ],
+    },
+    {
+      title: 'A path, a painter’s hut, a factory',
+      text: [
+        'About 1835 a local official, Ignaz von Kürsinger, had steps built up to the lip of the lowest fall and a hut put there for painters, since there were no cameras. Somebody burned the hut down and the path went to ruin. In 1899 the falls were to be handed over to a factory. The plan was turned down with two arguments: it would hurt the tourist trade, and a river that nearly stops in winter is not much use to a factory. In August 1901 the path of today was opened. The Alpine Club still mends it every spring after the avalanches, and every five or six years the railings are worn out and replaced.',
+        'Salzburg made the falls a natural monument in 1961. In 1967 they got the nature diploma of the Council of Europe, and since 1983 they have been part of the national park. The busiest day in the club’s book is 28 July 1992, with 10,090 people.',
       ],
     },
     {
       title: 'Breathing the spray',
       text: [
-        'A trial published in 2012 took 54 children with allergic asthma to a three-week camp at Krimml. Half of them spent an hour a day in the [spray](spray). Symptoms eased in both halves. Only the spray group improved on every measure of the lungs, and only that group still showed the benefit two months later. It is one small study by one team.',
+        'People have been sent to Krimml for their lungs for a long time. Somebody finally tested it. A trial published in 2012 took 54 children with allergic asthma to a three-week camp here. Half of them spent an hour a day in the [spray](spray). Symptoms eased in both halves. Only the spray group improved on every measure of the lungs, and only that group still showed the benefit two months later. It is one small study by one team.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the basin tells',
+      formula: 'discharge',
+      text: [
+        '65,000 m³ in 6 minutes is 65,000 / 360 = 180 m³/s. That is 32 times the mean flow. At 5.6 m³/s the basin takes 3 hours and 13 minutes. The hundred hours of low water mean 0.18 m³/s, half the lowest flow of an ordinary year and a thousandth of the flood.',
+        'Over 380 m the mean flow would give 1,000 × 9.81 × 5.6 × 380 = 21 MW. At the winter low there would be 1.3.',
       ],
     },
   ],
@@ -601,6 +657,8 @@ const krimml: Fall = {
     { title: 'Krimmler Wasserfälle (AEIOU, Austrian encyclopedia)', publisher: 'Austria-Forum, AEIOU', url: 'https://austria-forum.org/af/AEIOU/Krimmler_Wasserf%C3%A4lle' },
     { title: 'ISRCTN04002573: Effects of waterfall aerosol on paediatric allergic asthma', publisher: 'ISRCTN registry', url: 'https://www.isrctn.com/ISRCTN04002573' },
     { title: 'Effects of ionized waterfall aerosol on pediatric allergic asthma (Gaisberger et al., J Asthma 2012; abstract)', publisher: 'Journal of Asthma, abstract served by Europe PMC', url: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:10.3109/02770903.2012.705408&resultType=core&format=json' },
+    { title: '100 Jahre Krimmler Wasserfallweg, 1901–2001', publisher: 'Österreichischer Alpenverein, Sektion Warnsdorf/Krimml', url: 'https://www.wasserfaelle-krimml.at/images/downloads/prospekte/100_Jahre_Wasserfallweg_DE.pdf' },
+    { title: 'Allgemeine Texte Wasserfall (flow, mosses, birds)', publisher: 'Krimmler Wasserfälle', url: 'https://www.wasserfaelle-krimml.at/images/downloads/presse/Allgemeine_Texte_Wasserfall.pdf' },
   ],
 }
 
@@ -693,14 +751,43 @@ const staubbach: Fall = {
     {
       title: 'Water to dust',
       text: [
-        'The stream leaves the rim of a valley that ice carved into a deep U, and falls 297 m free. By the bottom it is mostly fine spray, which is what the name says. See [Falling water](falling) for why.',
-        'It is strongest in spring and early summer, when snow melts above.',
+        'A small stream comes to the edge of the Mürrenfluh and steps off. For the first moments it is water. Then the [air](falling) gets into it, and by the time it arrives, 297 m lower, it is mostly dust, which is what the name says. The wind along the cliff plays with it all the way down. In a gust the lower half leaves for a walk along the wall and comes back.',
+        'It is strongest in spring and early summer, when snow melts above. In winter it is often a column of ice.',
       ],
     },
     {
-      title: 'A poem about water',
+      title: 'Seventy-two of them',
       text: [
-        'Caspar Wolf painted the fall in the 1770s. Goethe saw it on his Swiss journey of 1779 and wrote “Song of the Spirits over the Waters” from it.',
+        'Ice carved the Lauterbrunnen valley into a trough with walls up to 600 m high. Glaciologists like to show it as the textbook U and add that a U this true is rare. The side streams were left at the top. The valley counts 72 falls. The village has lived with them for a while: in 1240 its name was written down in Latin as “in claro fonte”, at the clear spring.',
+      ],
+    },
+    {
+      title: 'No longer the highest',
+      text: [
+        'Swiss children used to learn that the Staubbach is the country’s highest fall. Then two geographers, Florian Spichtig and Christian Schwick, went around and measured. In 2006 they let themselves down on ropes at the Seerenbach falls above Lake Walen and found a step of 305 m, eight more than here. Later they looked again at the Mürrenbach, in this same valley. They had written it off as a staircase. It turned out to have no landing anywhere, and three measurements gave 417 m.',
+        'What the Staubbach keeps is the free fall. Some of its water really does come all the way down without touching rock. It is a matter of definitions, as Spichtig told a reporter.',
+      ],
+    },
+    {
+      title: 'Two poets and a horse',
+      text: [
+        'Caspar Wolf painted the fall in the 1770s. Goethe stood here in October 1779, and by the 14th he had sent Charlotte von Stein his “Song of the Spirits over the Waters”, in which the soul of man is like water: it comes from heaven, goes up to heaven, and must come down again.',
+        'Byron arrived on 22 September 1816 in a thunderstorm and lodged with the curate across the road. He saw something less soothing. To him the fall was the tail of a white horse streaming in the wind, the pale horse that Death rides in the Apocalypse. “It is neither mist nor water, but a something between both.” At seven the next morning he went back, stood in the sun and moved about to see the [bow](spray-bow) move with him.',
+      ],
+    },
+    {
+      title: 'Try it',
+      text: [
+        'No scene here is called Staubbach, but you can make one. Take a thin fall such as [Seljalandsfoss](scene:Seljalandsfoss), turn [Flow](control:flow) far down and [Gust](control:gust) up, and watch the lower half go.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Why it bends at the bottom',
+      formula: 'drop-speed',
+      text: [
+        'A drop of 1 mm sinks at about 4 m/s. In a light breeze of 3 m/s it drifts 0.75 m sideways for each meter it falls. Over the last 100 m that makes 75 m. The top 20 m take only 2 seconds, and there the stream is still whole and the wind can hardly get hold of it. The two together draw the curve of Byron’s horse’s tail.',
       ],
     },
   ],
@@ -713,6 +800,9 @@ const staubbach: Fall = {
     { title: 'Lauterbrunnen', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/articles/000338/2010-08-18/' },
     { title: 'World Heritage datasheet: Swiss Alps Jungfrau-Aletsch', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/swiss-alps-jungfrau-aletsch/' },
     { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
+    { title: 'Waterfalls fall from their heights', publisher: 'SWI swissinfo.ch', url: 'https://www.swissinfo.ch/eng/waterfalls-fall-from-their-heights/7747844' },
+    { title: 'Byron’s Swiss Tour (1816), from Moore’s Letters and Journals', publisher: 'University of Alberta', url: 'https://sites.ualberta.ca/~dmiall/Travel/Byron_Oberland.htm' },
+    { title: 'Lauterbrunnental (Glaciers online)', publisher: 'SwissEduc', url: 'https://www.swisseduc.ch/glaciers/earth_icy_planet/glaciers10-en.html?id=9' },
   ],
 }
 
@@ -726,6 +816,7 @@ const trummelbach: Fall = {
   at: [46.569, 7.915],
   river: 'Trümmelbach',
   height: 140,
+  flow: 20,
   notes: { height: 'From the lowest of the ten falls to the highest' },
   kind: 'Falls in a slot',
   rock: 'Limestone about 140 million years old',
@@ -733,14 +824,36 @@ const trummelbach: Fall = {
     {
       title: 'Inside the rock',
       text: [
-        'The stream drains the great walls of the Eiger, Mönch and Jungfrau. It has cut a narrow slot into the limestone and drops through it in ten falls. Meltwater began the slot while ice still filled the valley, some 15,000 to 20,000 years ago.',
-        'In a thaw or a storm up to 20 m³/s comes through. From December to March there is only a trickle under ice. The water also brings down about 20,000 tonnes of debris a year, from clay to boulders, which grinds at the limestone.',
+        'You hear it before you see it, and then you still do not see it. The falls are inside the mountain. One stream drains the walls of the Eiger, Mönch and Jungfrau, 24 km² of them, half under ice and snow. It has sawn itself so deep into the limestone that in places no daylight reaches it. Down there it drops through ten falls, 140 m from the first to the last, around corners and through [kettles](plunge-pool) of its own making.',
+        'Up to 20 m³/s come through in a thaw or a storm. In summer the water is white with rock flour, in autumn it clears. From December to March there is only a trickle under ice.',
       ],
     },
     {
-      title: 'A drum in the mountain',
+      title: 'A mill in the glacier',
       text: [
-        'The name is said to come from Trommelbach, a stream that sounds like a drum. People heard the falls long before they saw them. Until 1877 only the lowest could be reached. Stairs, bridges and, from 1913, a lift in a tunnel opened the rest.',
+        'Lukas Hottinger, a geologist from Basel, explained the slot like this. During the last ice age the valley was full of ice to the rim. Meltwater ran along the edge of the glacier and found a shaft down through it, a glacier mill, and at the bottom it bored into the rock. When the ice went, 15,000 to 20,000 years ago, the river simply went on in the same hole. The other streams of the valley, like the [Staubbach](staubbach), were left at the rim and fall over it in the open.',
+        'The limestone began as lime mud in a shallow sea, about 140 million years ago. Later strata from farther south were pushed over it. The polished walls show the folds.',
+      ],
+    },
+    {
+      title: '20,200 tonnes a year',
+      text: [
+        'Hydraulic engineers at ETH Zürich worked out how much rock the stream carries through: about 20,200 tonnes a year, from clay to boulders. Limestone is soft next to that, and every stone that passes takes a little of it along. Most of the load ends up on the bottom of Lake Brienz.',
+      ],
+    },
+    {
+      title: 'A drum with stairs',
+      text: [
+        'The name is said to come from Trommelbach, a stream that sounds like a drum. The writer Friederike Brun was told so in 1799. Until 1877 people could reach only the lowest fall. Stairs and bridges followed by 1886, and in 1913 a lift in a sloping tunnel, 100 m up in a minute. The cabin of today is the third.',
+        'One family has looked after the falls since the first stairs. One winter a grandson of the founder climbed beside the frozen water with a friend and found caves above that nobody had seen, and his father drilled on toward them. There are few lamps, on purpose. “It makes you more attentive because subconsciously you are a little afraid because of the dark,” the grandson told a reporter in 2002. He was 76 then and still scraped chewing gum off the path with his pocket knife.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A load of 20,200 tonnes',
+      text: [
+        'Limestone weighs about 2.7 tonnes a cubic meter, so the load is 20,200 / 2.7 = 7,500 m³. Spread over the 24 km² that is 0.31 mm a year, or 31 cm in a thousand years, taken off the Eiger, Mönch and Jungfrau. On average it is 55 tonnes a day, though a river like this does most of its carrying in the few weeks when it is high.',
       ],
     },
   ],
@@ -749,6 +862,8 @@ const trummelbach: Fall = {
     { title: 'Trümmelbach-Waterfalls (leaflet: general, drainage area, geology, development, literature)', publisher: 'Trümmelbachfälle (operator of the falls)', url: 'https://www.truemmelbachfaelle.ch/downloads/truemmelbach-waterfalls_english.pdf' },
     { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
     { title: 'Grindelwald–Lauterbrunnen: Über die Passhöhe der Kleinen Scheidegg (excursion leaflet)', publisher: 'swisstopo, Swiss Federal Office of Topography', url: 'https://www.swisstopo.admin.ch/dam/de/sd-web/eaHy-FjVyaAm/02-Grindelwald-Lauterbrunnen.pdf' },
+    { title: 'Geology of the Trümmelbach Falls (L. Hottinger, University of Basel)', publisher: 'Trümmelbachfälle', url: 'https://truemmelbachfaelle.ch/e/geologie.html' },
+    { title: 'Life springs from Trümmelbach Falls', publisher: 'SWI swissinfo.ch', url: 'https://www.swissinfo.ch/eng/life-springs-from-truemmelbach-falls/1288100' },
   ],
 }
 
@@ -770,15 +885,44 @@ const marmore: Fall = {
     {
       title: 'A drain with a view',
       text: [
-        'The Velino used to lose itself in marshes on the plain of Rieti. In 271 BC the Roman statesman Manius Curius Dentatus is said to have had a channel cut to drain them, over the edge and into the Nera. Pope Paul III had another channel dug in 1547, and in 1601 the old one was recut. In 1787 the architect Andrea Vici made a slanting cut on the second step, which gave the fall its present shape.',
-        'The water leaves crusts of [travertine](travertine) all over the sides of the fall, and the name comes from them.',
+        'The Velino built its own dam. Its water is so full of lime that it leaves crusts of [travertine](travertine) wherever it goes, and at the edge above the Nera valley the crusts grew over thousands of years to a plate more than 100 m thick. Behind it the river lost itself in lakes and marshes on the plain of Rieti.',
+        'In 271 BC the Roman statesman Manius Curius Dentatus is said to have had a channel cut through the plate. The marsh ran out over the edge, and there was the waterfall, 165 m in three steps. It works as a drain to this day. It also goes on clogging itself, since the water still leaves its crusts in every channel anyone digs.',
+      ],
+    },
+    {
+      title: 'The first flood case in court',
+      text: [
+        'Dry fields for Rieti meant floods for Terni, just below. In 54 BC the people of Terni went to court and asked for the channel to be shut. Cicero spoke for Rieti. Geologists writing for the Italian survey call it the first lawsuit in history about the risk from a hydraulic work. Nothing was decided, and the quarrel went on for some 1,800 years, now and then with weapons.',
+        'Every remedy was a new cut. The one of 1422, made over the furious objections of Terni, nearly started a war. Pope Paul III had another dug in the 1540s, and around 1600 the Roman channel was cleared again for Clement VIII, whose name is still on the top step. In 1787 the architect Andrea Vici was sent to cut slantwise across the second step. That gave the fall the shape it has now.',
+        'A drawing by the young Leonardo da Vinci, dated 1473, shows a fall in a landscape a little like this one. Some scholars see the Marmore in it. There is no proof that he was here.',
       ],
     },
     {
       title: 'On at a signal',
       text: [
-        'Most of the time the river goes through [turbines](hydropower). At set hours a signal sounds, the gates open, and within minutes the fall is at full strength. In December 2026 the operators promised water on every day of 2027, under a trial calendar.',
-        'Byron called it a “hell of waters” in Childe Harold.',
+        'The steelworks of Terni took their first 5 m³/s in 1890, others followed, and in the 1920s the whole river was led into a tunnel. Since then the fall has been a matter of timetable. At set hours a signal sounds, the gates open, and within minutes a dry cliff turns into a river at full strength. Then it is shut off, and the water goes back to the [turbines](hydropower). In December 2026 the operators promised water on every day of 2027, winter weekdays included, for the first time.',
+        'Before all that, the Velino brought 60 m³/s to the edge on average and up to 285 in a flood.',
+      ],
+    },
+    {
+      title: 'An endless April',
+      text: [
+        'Byron gave the Marmore several stanzas of Childe Harold. The famous line is “the hell of waters”. The exact one comes just after: the spray falls back as a rain without end, he says, and is “an eternal April to the ground”, and makes it all one emerald. The travertine around the fall is soft, wet and green, and it slides. After heavy rain in November 2012 the paths had to be made safe against falling rock.',
+      ],
+    },
+    {
+      title: 'Try it',
+      text: [
+        'The [Headworks](app:headworks) is the simulator’s own gatehouse. Close the gates, wait until the rock is dry, and open them again. That is the whole job at Terni.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Why nobody lets it run',
+      formula: 'power',
+      text: [
+        '1,000 × 9.81 × 60 m³/s × 165 m = 97 MW. That is what the old mean flow is worth in pipes, less a tenth for the machines. The choice is the same every day: a waterfall or a power station.',
       ],
     },
   ],
@@ -790,6 +934,8 @@ const marmore: Fall = {
     { title: 'Orari e aperture (Cascata delle Marmore, official site)', publisher: 'Cascata delle Marmore official site (Comune di Terni concession)', url: 'https://cascatadellemarmore.info/orari-e-aperture/' },
     { title: 'Cascata delle Marmore, svolta storica nel 2027: per la prima volta il rilascio dell\'acqua 365 giorni l\'anno', publisher: 'Cascata delle Marmore official site (Comune di Terni concession)', url: 'https://cascatadellemarmore.info/cascata-delle-marmore-svolta-storica-nel-2027-per-la-prima-volta-il-rilascio-dellacqua-365-giorni-lanno/' },
     { title: 'Childe Harold\'s Pilgrimage, Canto IV (Project Gutenberg eBook 5131)', publisher: 'Lord Byron (primary text)', url: 'https://www.gutenberg.org/files/5131/5131-h/5131-h.htm' },
+    { title: 'La cascata delle Marmore: uno straordinario scenario per artisti di ogni tempo (Mem. Descr. Carta Geol. d’It. 108, 2021)', publisher: 'ISPRA, Geological Survey of Italy', url: 'https://development.isprambiente.gov.it/resolveuid/4bac408f243544b58c689a277084a8fb' },
+    { title: 'The Marmore travertine barrier (Carrara, 1995)', publisher: 'ENEA Open Archive', url: 'https://iris.enea.it/handle/20.500.12079/1348' },
   ],
 }
 
@@ -811,13 +957,37 @@ const mardalsfossen: Fall = {
     {
       title: 'Two months of water',
       text: [
-        'The longest free drop is 297 m. The river goes to the Grytten power station, which has run since 1975. From 20 June to 20 August 2.0 to 2.5 m³/s is let down the face for visitors. The rest of the year it can be nearly dry.',
+        'On 20 June somebody opens a valve on the mountain, and one of the great falls of Europe begins. On 20 August it is closed again. For the rest of the year the Mardøla goes through a tunnel to the Grytten power station, and what comes over the edge is whatever the slope below the intake collects, which can be next to nothing.',
+        'The longest free drop is 297 m. Add up all the steps and you get 655 or 705, depending on which article of the same encyclopedia you read. The rules for the water date from 1990: 2.5 m³/s until the end of July, 2.0 in August, and never more than the river would bring by itself. The radio called it tourist water in 1970, before there was any. In the valley the fall is known as the ghost.',
       ],
     },
     {
       title: 'The camp of 1970',
       text: [
-        'On 25 July 1970 protesters stopped the work. In August the police carried them away, the philosopher Arne Næss among the last. It was the first use of civil disobedience to defend nature in Norway. The station was built all the same, but the protest helped bring about the country’s first protection plan for rivers in 1973.',
+        'Eikesdalen had already given water to one power scheme and had been promised that it would not be asked again. In June 1970 the parliament voted to take the Mardøla as well. On 25 July protesters stopped the road works up on the plateau, with tents and chains, and sat down in front of the machines. Some were students of philosophy from Oslo, around Sigmund Kvaløy. Others were farmers from the two villages below. One of them, Olav Utigard, 70 years old, had forged the chains. Around the tenth day forty young people came up from the jazz festival in Molde, which some of the farmers liked less.',
+        'On 6 August several hundred people from the other side of the mountain, where the power station was to stand, marched up against the camp. One of their signs said “Hippies go home (if you have one)”. The police cleared the site that day, and a second camp on the 27th. The picture that everybody knows is from that last day: the philosopher Arne Næss, carried off by policemen and smiling. Ingrid Fadnes, who wrote the history of the campaign, points out that he was not one of its organizers and that the farmers are missing from the picture.',
+        'It was the first civil disobedience for nature in Norway. It failed. The station has run since 1975. But in 1973 the country got its first plan for rivers that must be left alone, and the camp had a good part in that.',
+      ],
+    },
+    {
+      title: 'What it could be worth',
+      text: [
+        'After fifty years a license can be reviewed, and the villages have asked for that. An economist’s thesis of 2015 weighed the electricity against the visitors. The best of the cases it looked at gave the fall more water in the daytime and less at night in the high season. The power company would lose 18 percent more than under the plan of the energy directorate, and society would gain about twice as much. We found no decision.',
+      ],
+    },
+    {
+      title: 'Try it',
+      text: [
+        'The [Headworks](app:headworks) let you work the valve. For the kind of water that comes down here, thin and long, see [Staubbach](staubbach).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The price of a summer',
+      formula: 'power',
+      text: [
+        'From the reservoir to the station the water would fall some 900 m. 2.3 m³/s over 62 days are 12.3 million m³. 12.3 × 10⁹ kg × 9.81 × 900 m = 1.1 × 10¹⁴ J, or 30 GWh, of which the turbines would get about nine tenths. The station makes 548 GWh in a mean year. So the two months cost it about one twentieth.',
       ],
     },
   ],
@@ -830,6 +1000,7 @@ const mardalsfossen: Fall = {
     { title: 'Mardøla-aksjonen', publisher: 'Store norske leksikon', url: 'https://snl.no/Mard%C3%B8la-aksjonen' },
     { title: '40 år siden Mardøla-aksjonen', publisher: 'NRK', url: 'https://www.nrk.no/mr/40-ar-siden-mardola-aksjonen-1.7171984' },
     { title: 'Mardøla-aksjonen (Ingrid Fadnes), Mediehistorisk tidsskrift 2020 nr. 34', publisher: 'Mediehistorisk tidsskrift (journal)', url: 'https://medietidsskrift.no/wp-content/uploads/2020/12/MHT-2020-34-Fadnes-Mardola-IDO.pdf' },
+    { title: 'Electricity or the environment? Better economic use of the water resources in the Grytten power plant (thesis, 2015)', publisher: 'Norwegian University of Life Sciences, record in FAO AGRIS', url: 'https://agris.fao.org/search/en/records/647480fb79cbb2c2c1b90d82' },
   ],
 }
 
@@ -849,17 +1020,45 @@ const voringsfossen: Fall = {
   kind: 'Tiered, with a long last drop',
   text: [
     {
-      title: 'Off the plateau',
+      title: 'A valley that took a wrong turn',
       text: [
-        'The Bjoreio drops 182 m from the Hardangervidda into the valley of Måbødalen, most of it in one last leap. The astronomer Christopher Hansteen came on it while crossing the plateau in 1821 and wrote about it. People of the district knew it already.',
-        'To give readers an idea of the depth he compared it with a church spire and arrived at about 1,200 feet, twice the real height.',
+        'Up on the Hardangervidda the Bjoreio runs through a wide, open valley. Then the ground stops. Below lies Måbødalen, narrow, steep and much younger, and the river drops 182 m into it, most of that in one last leap. The new valley has been gnawing its way back into the old one through several ice ages.',
+        'It did not do it neatly. The fall does not come down at the end of the canyon but over the side of it. The geologist Inge Aarseth explains why. A river under a glacier is squeezed by the weight of the ice and need not follow the lowest line. This one was pushed up against the north flank of the old valley, found cracks there, and cut its canyon askew. A river in the open air would never have done that.',
       ],
     },
     {
-      title: 'Summer water',
+      title: 'The almanac man',
       text: [
-        'Most of the river goes to [power stations](hydropower). The license keeps some for the fall in summer. Under the rules of 1973 that was 12 m³/s. Since 2004 temporary rules have moved a little of it to the rest of the year, to help the fish in the river below. Those of 2018 left 11, and since June 2025 it has been 10.5.',
-        'Since 2020 a steel footbridge with 99 steps has crossed at the lip.',
+        'At four in the morning on 6 July 1821 the astronomer Christopher Hansteen left Maurset on the plateau with local guides to take bearings for the almanac. They had a surprise for him. They came out of the scrub on the edge of a vertical cleft, so narrow, he thought, that he could throw a stone across, and so deep that everything at the bottom looked blue. He had one of them hold him by the arm while he leaned out, “and he did not let go”, he reported, with an exclamation mark.',
+        'To give readers an idea of the depth he took the spire of the Church of Our Lady in Copenhagen, 380 feet, times three, and arrived at about 1,200 feet, twice the real height. The learned world called him the discoverer of Vøringsfossen. The people who showed it to him had a way down past it, a staircase of loose stones with 124 bends and some 1,500 steps, and used it with packhorses.',
+      ],
+    },
+    {
+      title: 'Water by license',
+      text: [
+        'Most of the river now goes to the power stations at Sima. When the license was given in 1973, the sight of the fall counted for more than anything else in the bargain, and it got 12 m³/s from 1 June to 15 September. For the rest of the year there was no such rule. Then the salmon below went down in the 1990s. In some winters 30 to 40 percent of their nests in the gravel lay dry, and the eggs froze.',
+        'Since 2004 temporary rules have moved a little water from summer to winter. A royal decree of June 2025 settled it: 10.5 m³/s in summer, 1 in winter and 1.5 in between. It was a trade between people who come to look and fish that do not. The spray zone by the fall is listed as a valuable habitat, too, and lives on the summer water.',
+      ],
+    },
+    {
+      title: 'The edge',
+      text: [
+        'Three people fell to their deaths here between 2009 and 2014. Until then nothing was fenced off. Platforms with railings opened from 2016 on, and in 2020 a steel bridge with 99 steps, 47 m long and 16 m higher on one side than on the other, was hung across the river right at the lip. You can now stand where Hansteen had himself held by the arm.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Hansteen’s church towers',
+      text: [
+        'A Danish foot was 0.314 m. Three spires of 380 feet make 1,140, which he rounded up to 1,200, or 377 m. The fall has 182. A stone dropped from the lip would have helped him: it takes 5.4 seconds for the last 145 m, and √(2 × 377 / 9.81) = 8.8 seconds would be needed for his. See [Measuring a waterfall](measuring).',
+      ],
+    },
+    {
+      title: 'A trade in water',
+      formula: 'discharge',
+      text: [
+        'The step from 12 to 10.5 m³/s saves 1.5 m³/s for 107 days, 13.9 million m³. Spread over the other 258 days that is 0.6 m³/s, half or more of what must now run in winter.',
       ],
     },
   ],
@@ -874,6 +1073,8 @@ const voringsfossen: Fall = {
     { title: 'Hansteen og Vøringsfossen (museum story DF.943)', publisher: 'DigitaltMuseum', url: 'https://digitaltmuseum.no/011085439727/hansteen-og-voringsfossen' },
     { title: 'Natur og friluftsliv (leksikon, Institutt for biovitenskap)', publisher: 'University of Oslo', url: 'https://www.mn.uio.no/ibv/tjenester/kunnskap/plantefys/leksikon/n/natur-og-friluftsliv.html' },
     { title: 'Spektakulær trappebru ved Vøringsfossen', publisher: 'Statens vegvesen', url: 'https://www.vegvesen.no/om-oss/presse/aktuelt/nasjonalt/spektakulaer-trappebru-ved-voringsfossen/' },
+    { title: 'Måbødalen – geology (Inge Aarseth)', publisher: 'Kringom, University of Bergen and partners', url: 'https://kringom.no/en/hardanger-og-voss/eidfjord/mabodalen-geology' },
+    { title: 'Denne utkikksplattformen skal redde liv', publisher: 'NRK, 6 July 2017', url: 'https://www.nrk.no/vestland/denne-utkikksplattformen-skal-redde-liv-1.13590537' },
   ],
 }
 
@@ -894,20 +1095,37 @@ const svartifoss: Fall = {
     {
       title: 'A wall of columns',
       text: [
-        'The water is slight and the drop is only 20 m. People come for the rock. It hangs around the fall in thick six-sided [columns](basalt-columns), unusually regular. The name means black fall.',
-        'About 300,000 years ago lava ran over the Skaftafell heath and filled an old riverbed. It cooled slowly, shrank and split. The cracks ran in at right angles to the cooling surface, so the columns stand on end.',
+        'The water is slight and the drop is only 20 m. People climb 140 m from the visitor center for the rock. It hangs around the fall in thick six-sided columns, dark and unusually regular, like the pipes of an organ. The name means black fall.',
+        'About 300,000 years ago lava ran over the Skaftafell heath and filled an old riverbed. It cooled slowly, shrank and split. The cracks grew in at right angles to the surfaces where the heat was leaving, and since that was mostly the top and the bottom of the flow, the [columns](basalt-columns) stand on end. A river has since found its way back into the same place and is taking the lava out again.',
+      ],
+    },
+    {
+      title: 'Reading a column',
+      text: [
+        'In 2013 the geologist Lawrence Tanner published a paper on nothing but the surfaces of these columns. The sides carry stripes across, a few centimeters to a few decimeters apart. Each stripe is one step of the crack. It jumped that far, stopped, waited until the rock behind it had cooled, and jumped again. In each stripe there is a pattern like a feather, and the feather shows which way the crack ran.',
+        'Where a column has parted straight across, the end shows something else, a ring inside the polygon, almost as wide as the column. Tanner puts that down to the last melt, squeezed about under the weight of the rock above. Under a microscope the crystals lie across the column, not along it.',
       ],
     },
     {
       title: 'The walk',
       text: [
-        'The trail climbs about 140 m in 1.5 km from the visitor center to a viewpoint, crosses a footbridge in the ravine and leaves it by steps of basalt.',
+        'The trail climbs through birch woods, 1.5 km to a viewpoint, passing two smaller falls. Hundafoss, the dogs’ fall, is named for farm dogs that were washed over it in high water. At Magnúsarfoss stands a turf hut with a generator in it, which gave the farm of Bölti its electricity from 1925 to 1973. The path crosses a footbridge in the ravine and leaves it by steps that are themselves pieces of basalt. Higher up are the turf farmhouse of Sel and, on both sides of the heath, the tongues of the glaciers.',
+        'Skaftafell became a national park in 1967. Since 2008 it has been a corner of the much larger Vatnajökull National Park.',
       ],
     },
     {
       title: 'Columns in Reykjavík',
       text: [
-        'It is often said that this fall gave the architect Guðjón Samúelsson the idea for the church Hallgrímskirkja. The church itself speaks of basalt columns in general and names no fall.',
+        'It is often said that this fall gave the architect Guðjón Samúelsson the idea for the church Hallgrímskirkja and for the ceiling of the National Theatre. He did like basalt. He called the style of the theater the cliff style, and gave it imitation columns outside and in. The church parish says that its building recalls columnar basalt, mountains and glaciers. Neither names a particular waterfall, and we found no word of his that does.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A hanging column',
+      formula: 'overhang',
+      text: [
+        'Take a column 0.5 m across that hangs free for 2 m. As a cylinder it has 0.39 m³, and at 2,900 kg/m³ it weighs 1.1 tonnes. All of that hangs on one joint of 0.2 m², a pull of about 57 kPa. Sound basalt holds a hundred times as much. A joint that frost has been working at does not. The sizes are ours, chosen for the sum.',
       ],
     },
   ],
@@ -920,6 +1138,8 @@ const svartifoss: Fall = {
     { title: 'Húsið og sagan (the building and its history)', publisher: 'Hallgrímskirkja', url: 'https://www.hallgrimskirkja.is/husi%C3%B0-og-sagan' },
     { title: 'Iceland\'s waterfalls', publisher: 'Visit Iceland (national tourist office)', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
     { title: 'Svartifoss and other attractions in Skaftafell', publisher: 'Guide to Iceland', url: 'https://guidetoiceland.is/connect-with-locals/regina/svartifoss-waterfall-in-skaftafell-national-park' },
+    { title: 'Surface Morphology of Basalt Columns at Svartifoss (Tanner, 2013), abstract', publisher: 'Journal of Geological Research, record in e-Marefa', url: 'https://search.emarefa.net/en/detail/BIM-475065-surface-morphology-of-basalt-columns-at-svartifoss-vatnajöku' },
+    { title: 'Þjóðleikhúsið (the National Theatre building)', publisher: 'Leikminjasafn Íslands, Icelandic theater museum', url: 'https://leikminjasafn.is/safnkostur/leiklistarsaga/islensk-leikhus/thjodleikhusid/' },
   ],
 }
 
@@ -939,27 +1159,37 @@ const rjukanfossen: Fall = {
     {
       title: 'A record by mistake',
       text: [
-        'The geologist Jens Esmark measured the fall in 1810. Two modern accounts give his result as 452 or 532 alen, the old Norwegian ell. Even the smaller is more than twice the truth. It made Rjukanfossen the highest waterfall in the world, on paper, and it brought some of the first tourists to Norway. [Measuring a waterfall](measuring) is harder than it looks. The real drop is 104 m.',
-        'Travelers came all through the 19th century, Jules Verne among them.',
+        'In August 1810 the geologist Jens Esmark was in Telemark on his own account, looking for copper. The state silver mine at Kongsberg had nearly closed, and he had mines of his own. He had heard of a very high fall and brought a mercury barometer he had built himself. An old woman called Marlene led him up through the gorge to the edge, for a fee, and watched him read it.',
+        'The reading at the top was right. But nobody could get down to the foot of the fall, so he took the lower one at a farm called Våer, some way down the valley, and supposed that the river between was nearly flat. It is not. He came out at about 270 m and wrote to Copenhagen that this was “the highest waterfall not only in Europe, but in the whole known world”. The vertical drop is 104 m. It is not even near the top of the Norwegian list.',
+        'Two hundred years later his biographer Geir Hestmark and the county geologist went back to find out how he had gone wrong. In August 2010 the town celebrated the mistake for three days, with the fall turned on for an hour.',
       ],
     },
     {
-      title: 'A step cut by ice',
+      title: 'What the mistake was good for',
       text: [
-        'Norway’s national encyclopedia uses this fall to show how glaciers of the Ice Age cut a steep step into the floor of a [valley](hanging-valley). The river Måna goes over the step in one drop.',
+        'The highest fall in the world had to be painted. Johannes Flintoe and Johan Christian Dahl did it, prints went around Europe, and people with money came to see for themselves. A hut for them at Krokan above the fall counts as one of the first tourist lodges in Norway. The flow of visitors lasted a century. Jules Verne came in the 1860s and later set the most dramatic scene of a novel on the edge of it.',
+        'Esmark has a better claim to fame. He was the first to see that glaciers had once covered Norway. Norway’s national encyclopedia uses Rjukan as its example of a step that glaciers cut into a valley floor, so the man who mismeasured the fall also understood how it got there.',
       ],
     },
     {
       title: 'Into the pipes',
       text: [
-        'In 1911 the water went to a new [power station](hydropower) at Vemork, then the largest in the world. The electricity made fertilizer. On most days now the rock is dry. The river runs in pipes and tunnels, and the fall is let loose only now and then.',
+        'The name comes from the Old Norse for the smoking one. In 1911 the smoke stopped. The water went to a new power station at Vemork, then the largest in the world, which made fertilizer out of air. One winter day in 1943 Norwegian saboteurs got into it and blew up part of the heavy-water works. The town and the works have been World Heritage since 2015.',
+        'On most days now the rock is dry. Now and then the fall is let loose, and the hillside shakes. In the wet summer of 2007 a big block came down and has been lying in the riverbed since, a few meters from the lip.',
       ],
     },
     {
-      title: 'A name and a legend',
+      title: 'Mari’s path',
       text: [
-        'Rjukan comes from the Old Norse for the smoking one.',
-        'A path beside the fall is named for Mari, a herd girl. Legend has it that she met a rich farmer’s son there in secret. One stormy night he fell, and she grieved at the spot until it took her as well. The story is told in several versions.',
+        'The path beside the fall is Maristien, Mari’s path. As the national encyclopedia tells the story, she was a poor herd girl who met a rich farmer’s son there in secret. One stormy night he fell, and she grieved at the spot until it took her as well. The tourist office prints a version from a newspaper of 1921 in which he has a name, Øystein. There are others.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Esmark’s barometer',
+      text: [
+        'Near the ground the mercury drops about 1 mm for every 11 m you climb. For a fall of 104 m that makes 9 mm, and for the 270 m that Esmark reported 25. His instrument was good enough. The 166 m he had too many were real, too, only they belonged to the river below the fall. See [Measuring a waterfall](measuring).',
       ],
     },
   ],
@@ -977,6 +1207,7 @@ const rjukanfossen: Fall = {
     { title: 'En verdensarv blir til', publisher: 'Verdensarven i Telemark (Rjukan–Notodden industriarv)', url: 'https://www.industriarven.no/en/en-verdensarv-blir-til/' },
     { title: 'Rjukanfossen', publisher: 'Visit Telemark (county tourist board)', url: 'https://www.visittelemark.no/produkter/rjukanfossen' },
     { title: 'The legend about Mari', publisher: 'Visit Rjukan (local tourist office)', url: 'https://visitrjukan.com/en/p/the-legend-about-mari/' },
+    { title: 'Målefeilen som skapte en næring', publisher: 'GEO (geo365.no), 3 July 2014', url: 'https://geo365.no/?p=5540' },
   ],
 }
 
