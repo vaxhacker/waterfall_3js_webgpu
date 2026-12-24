@@ -217,16 +217,13 @@ async function checkFinger(page) {
       assert.ok(next > values.at(-1) && next < values.at(-1) + 1, `${tag}: ${next} after ${values.at(-1)}`)
       if (tag !== 'setting-face') continue
       // Two taps put the default back, like a double-click. One of them does not.
-      const tap = async () => {
-        await send('touchStart', { x, y })
-        await send('touchEnd')
-      }
+      // Sent without waiting in between, or a slow page would hold the taps apart.
+      const tap = () => [send('touchStart', { x, y }), send('touchEnd')]
       const tuned = async () => (await p.heard()).filter(([name]) => name === 'tune').map(([, to]) => to.flow)
-      await tap()
+      await Promise.all(tap())
       await page.waitForTimeout(500)
       assert.deepEqual(await tuned(), [])
-      await tap()
-      await tap()
+      await Promise.all([...tap(), ...tap()])
       await page.waitForTimeout(100)
       assert.deepEqual(await tuned(), [await page.evaluate(() => window.model.defaults.flow)])
     }
