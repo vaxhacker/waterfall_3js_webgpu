@@ -69,7 +69,7 @@ const { outputFiles } = await build({
    import './src/ui/scene-macros'
    import './src/ui/probe'
    import probeLayout from './src/ui/styles/layout.css'
-   window.probeLayout = probeLayout.cssText
+   window.probeLayout = probeLayout.at(-1).cssText
    import './src/ui/math'
    import './src/ui/tour-library'
    import './src/ui/route-list'

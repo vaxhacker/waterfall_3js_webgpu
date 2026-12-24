@@ -9,6 +9,8 @@ const { outputFiles } = await build({
     export { waitPointer } from './src/ui/wait-pointer'
     export { windowTokens } from './src/ui/window-theme'
     export { default as base } from './src/ui/styles/base.css'
+    export { LitElement } from 'lit'
+    export { foundation } from './src/ui/foundation'
     export { default as splitter } from './src/ui/styles/column-splitter.css'
     export { desktopNames, desktops } from './src/sim/desktops'
     export { applyPatch } from './src/sim/recipe'
@@ -17,7 +19,7 @@ const { outputFiles } = await build({
   plugins: [litStyles], loader: { '.svg': 'text', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, format: 'esm', platform: 'node', external: ['node:*'],
 })
-const { toolPointer, waitPointer, windowTokens, base, splitter, desktopNames, desktops, applyPatch, defaults, tools } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
+const { toolPointer, waitPointer, windowTokens, base, splitter, LitElement, foundation, desktopNames, desktops, applyPatch, defaults, tools } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 
 test('every tool has its own mouse pointer, at rest and pressed', () => {
   const seen = new Set()
@@ -82,4 +84,17 @@ test('stylesheets use the drawn pointers and give way to the hourglass', () => {
   assert.match(String(splitter), /var\(--cursor-ew-resize,ew-resize\)/)
   assert.doesNotMatch(String(base), /cursor:\s*pointer/)
   assert.match(String(base), /:where\(label,[^{]*{cursor:var\(--busy,var\(--cursor-default,default\)\)}/, 'the browser has its own pointer for labels')
+})
+
+test('an element takes the shared pointer rules once', () => {
+  const shared = base[0], sheets = LitElement.finalizeStyles([...foundation, splitter])
+  assert.ok(foundation.every(([first]) => first === shared) && splitter[0] === shared)
+  assert.equal(sheets.filter((sheet) => sheet === shared).length, 1)
+  assert.equal(sheets.length, foundation.length + 2)
+})
+
+test('high contrast keeps the pointers of the system', () => {
+  const [, rules] = String(base[0]).match(/@media \(forced-colors:active\)\{:host,\.amount\{([^}]*)\}\}/)
+  const drawn = Object.keys(windowTokens(defaults)).filter((key) => key.startsWith('cursor-'))
+  assert.deepEqual(rules.split(';').sort(), drawn.map((key) => `--${key}:initial!important`).sort())
 })
