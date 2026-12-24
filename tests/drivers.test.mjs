@@ -166,10 +166,12 @@ test('a setting changed while a scene holds stays until the tour moves on, with 
 
 test('the first scene of a tour that follows takes a setting back too', (t) => {
   const { cues } = stops('Soft morph')
-  m.tours.push({ name: 'Next', loop: true, cues: [cues[2], cues[1]] })
-  t.after(() => m.tours.pop())
+  // Random takes the first tour of the list.
+  t.mock.method(Math, 'random', () => 0)
+  m.tours.unshift({ name: 'Next', loop: true, cues: [cues[2], cues[1]] })
+  t.after(() => m.tours.shift())
   const tours = () => {
-    const app = start({ name: 'First', loop: false, after: { tour: 'Next' }, cues: cues.slice(0, 1) })
+    const app = start({ name: 'First', loop: false, after: {}, cues: cues.slice(0, 1) })
     app.run(3)
     return app
   }

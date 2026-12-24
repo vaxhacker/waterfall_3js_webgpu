@@ -48,7 +48,7 @@ function value(d, key) {
   return Number(Math.min(max, Math.max(min, min + Math.round(d.next() * (max - min) / step) * step)).toFixed(6))
 }
 
-const follows = [{ loop: false }, { loop: true }, { loop: false, after: {} }, { loop: false, after: { tour: 'Macro Sessions' } }, { loop: false, after: { tour: 'Nobody has this one' } }]
+const follows = [{ loop: false }, { loop: true }, { loop: false, after: {} }]
 const wrong = [['mist', 'much'], ['mist', null], ['mist', 1e9], ['mist', -1e9], ['flow', true], ['look', 'Nothing'], ['constructor', 1], ['routes', {}]]
 /** What came with 1.5: follow actions, the die, glides and an agent in the browser. */
 function newer(d) {
@@ -66,7 +66,7 @@ function newer(d) {
 function plan(d, i) {
   if (i === 0 || d.chance(0.02)) {
     const hold = d.pick([[4], [1], [0, 3], [2, 0, 1]]), [out, back] = d.pick([[2, 2], [0.6, 0.9], [0, 0], [0.05, 0], [1, 3]])
-    return { do: 'tour', kind: d.chance(0.12) ? 'macros' : 'trial', shared: d.chance(0.15), keep: d.chance(0.7), flow: i > 0 && d.chance(0.5), loop: d.chance(0.8), hold, out, back, ...(d.chance(0.25) ? { after: d.pick([{}, { tour: 'Macro Sessions' }]) } : {}),
+    return { do: 'tour', kind: d.chance(0.12) ? 'macros' : 'trial', shared: d.chance(0.15), keep: d.chance(0.7), flow: i > 0 && d.chance(0.5), loop: d.chance(0.8), hold, out, back, ...(d.chance(0.25) ? { after: {} } : {}),
       mode: [d.pick(modes), d.pick(modes), d.pick(modes)], scenes: [d.whole(presets.length), d.whole(presets.length), d.whole(presets.length)],
       routes: d.pick([{}, {}, { mist: 1 }, { mist: 1, flow: 2, bloom: 1 }, { macro1: 1, mist: 2 }, { rateA: 2, mist: 1 }]) }
   }
