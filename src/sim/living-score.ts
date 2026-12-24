@@ -277,6 +277,8 @@ export const livingScore: ReelScene[] = [
       ...reverse.patch,
       ...keys,
       ...frame(-0.19, 4.97, -1.93, -19, 11, 7.65, 48),
+      // Slower than its relatives. At full speed its streaks flickered.
+      fallDirection: 0.7,
       theme: 'Canopy',
       dyeDuration: 1.56,
       sceneGain: -3.4,
