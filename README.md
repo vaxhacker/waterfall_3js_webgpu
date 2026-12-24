@@ -13,7 +13,7 @@ A waterfall you can play with in the browser. Throw a stone, freeze the splash a
 
 The loop is recorded from the running simulation.
 
-You need a browser with WebGPU and hardware acceleration. [Phones and tablets](docs/GUIDE.md#play-on-a-phone-or-tablet) work too, with lighter textures. There is nothing to install and no sign-in. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+You need a browser with WebGPU and hardware acceleration. Recent [phones and tablets](docs/GUIDE.md#play-on-a-phone-or-tablet) work too, with lighter textures. There is nothing to install and no sign-in. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
 On a smaller graphics card, start with [Detail 30](https://thewaterfall.co/?lite=detail), [Laptop](https://thewaterfall.co/?lite=1) or [Ultra light](https://thewaterfall.co/?lite=ultra). [Device limits](docs/GUIDE.md#device-limits) explains the difference.
 
