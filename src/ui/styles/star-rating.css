@@ -1,9 +1,9 @@
 :host { display: block; --star: var(--desk-color, #ffd86b); }
 fieldset { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
 /* A legend only takes part in the row once it floats. */
-legend { float: left; padding: 0; font-weight: 550; }
+legend { float: left; padding: 0; font-size: 13px; font-weight: 550; }
 div { display: flex; }
-label { position: relative; display: grid; place-items: center; width: 24px; height: 28px; cursor: var(--busy, pointer); }
+label { position: relative; display: grid; place-items: center; width: 22px; height: 28px; cursor: var(--busy, pointer); }
 input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 svg { fill: transparent; stroke: currentColor; opacity: 0.45; pointer-events: none; transition: scale 0.12s; }
 label[data-on] svg { fill: var(--star); stroke: var(--star); opacity: 1; }

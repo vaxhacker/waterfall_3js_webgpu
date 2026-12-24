@@ -1,6 +1,6 @@
 /* The button looks like the tags beside it. */
 :host { display: inline-flex; flex: none; }
-button { gap: 5px; padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--aqua) 32%, transparent); border-radius: var(--desk-corner, 8px); font-size: 12px; white-space: nowrap; color: var(--aqua); }
+button { gap: 5px; padding: 5px 10px; border: 1px solid #ffffff1e; border-radius: var(--desk-corner, 8px); font-size: 12px; white-space: nowrap; color: var(--aqua); }
 /* For screen readers. The button itself shows the same. */
 output { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 dialog { width: min(520px, 92vw); padding: 18px; border: var(--ui-stroke); border-radius: var(--desk-corner, 14px); color: var(--desk-text, #f3fbfc); background: var(--desk-paper, #0c2228); }

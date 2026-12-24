@@ -124,7 +124,8 @@ footer {
   bottom: calc(-1 * var(--space));
   margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
   padding: 12px var(--space);
-  background: var(--desk-paper, hsl(var(--tint) 7%));
+  /* The panel's own shade, over something solid. */
+  background: linear-gradient(#0610134d, #0610134d), var(--desk-paper, hsl(var(--tint) 7%));
   justify-content: space-between;
   gap: 10px;
   color: #bdd1d2;

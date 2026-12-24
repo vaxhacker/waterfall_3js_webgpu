@@ -780,7 +780,7 @@ export class PresetBrowser extends LitElement {
               !count
                 ? html`<div class="empty">
                     <h4>${this.starred && !this.stars.size ? 'No favorites yet' : this.rated && !this.ratings.size ? 'No ratings yet' : 'No matching presets'}</h4>
-                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratings.size ? 'Show all scenes, point at one and give it stars.' : 'Remove a tag or try a different category.'}</p>
+                    <p>${this.starred && !this.stars.size ? 'Use the star on a scene to save it on this device.' : this.rated && !this.ratings.size ? 'Give a preset stars and it is listed here.' : 'Remove a tag or try a different category.'}</p>
                     <button class="reset" @click=${this.reset}>Show all scenes</button>
                   </div>`
                 : nothing
