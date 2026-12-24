@@ -60,11 +60,11 @@ const kept = (key: Parameter) => patternPicks.has(key) || travelling.has(key)
 const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
+const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials).map(dial => dial + id)))
 /** What goes along into the next scene of a blend once someone moved it: every
  * slider, and the look of the windows. Rock, framing and patterns belong to
  * their scene. So do the dials of an LFO, because its shape and what it moves
  * stay there too. */
-const oscillators = new Set<string>(channels.flatMap(id => Object.keys(lfoDials).map(dial => dial + id)))
 const lasting = new Set<string>([...keys.filter(key => assignable(key) && !oscillators.has(key)), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
@@ -341,14 +341,18 @@ export class SlideTrack {
     if (!p) return
     if (p.swapped) this.put(p, {}, change)
     else {
-      this.stay(p, Object.keys(change))
+      this.stay(p, change)
       this.put(p, change, Object.fromEntries(Object.entries(change)
         .filter(([key]) => personal.has(key) || (p.blend && lasting.has(key) && along(key as keyof Settings)))))
     }
     return p.blend ? undefined : p.swapped ? p.to : p.from
   }
-  private stay(p: Passage, taken: Iterable<string>) {
-    if (p.blend) for (const key of taken) if (oscillators.has(key)) p.stays.add(key as Parameter)
+  /** What of this belongs to an LFO stops blending. Returns that, if it is new. */
+  private stay(p: Passage, taken: Partial<Settings>) {
+    if (!p.blend) return
+    const own = Object.entries(taken).filter(([key]) => oscillators.has(key) && !p.stays.has(key as Parameter))
+    for (const [key] of own) p.stays.add(key as Parameter)
+    return own.length ? Object.fromEntries(own) as Partial<Settings> : undefined
   }
   private put(p: Passage, from: Partial<Settings>, to: Partial<Settings>) {
     // An edit that moved the oscillators' clock starts their feedback again.
@@ -395,7 +399,7 @@ export class SlideTrack {
     destination?: number,
     arrival?: Settings,
     /** Settings that someone holds. They keep their value in the next scene. */
-    held?: Iterable<Parameter>,
+    held?: readonly Parameter[],
   ): SlideFrame | undefined {
     this.elapsed += this.paced(dt, options.hold + options.out + options.in - this.elapsed)
     if (this.elapsed < options.hold) return
@@ -417,7 +421,9 @@ export class SlideTrack {
     const swap = (blending ? complete : incoming) && !pass.swapped
     const keep = held && !pass.swapped && (blending || swap) ? carried(held, settings, pass.from, pass.to) : undefined
     if (keep) this.put(pass, keep, keep)
-    if (held && !pass.swapped) this.stay(pass, held)
+    // It stands where the blend had it when the hand came.
+    const still = held && !pass.swapped ? this.stay(pass, Object.fromEntries(held.map(key => [key, settings[key]]))) : undefined
+    if (still) this.put(pass, still, {})
     if (swap) pass.swapped = true
     if (blending && mode !== 'Match' && t >= 0.5) pass.wearing ??= { scene: presets[next]!.name, settings: pass.to }
     const visibility = mode === 'Fade' ? fadeVisibility(pass.shape, incoming, phase)

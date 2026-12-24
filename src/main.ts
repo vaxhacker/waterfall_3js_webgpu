@@ -1644,7 +1644,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
       arrival,
-      this.tour ? this.drivers.above('tour')?.keys() : undefined,
+      this.tour ? [...this.drivers.above('tour')?.keys() ?? []] : undefined,
     )
     if (!frame) return
     this.lab.index = frame.index

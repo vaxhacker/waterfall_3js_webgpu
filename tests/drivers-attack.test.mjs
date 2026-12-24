@@ -319,6 +319,24 @@ test('an LFO that is changed in a blend stays in its scene as a whole', () => {
   }
 })
 
+test('an LFO’s rate that is held in a blend stands still until the next scene, also when it is not moved', () => {
+  for (const mode of ['Soft morph', 'Cascade morph']) for (const early of [false, true]) {
+    const app = launch(m, { tour: trial(m, { mode, hold: 2, out: 2, back: 2, own: { rateA: [1, 5] } }) })
+    let hand = early && app.grab('rateA')
+    while (!app.track.active) app.frame()
+    app.run(2)
+    const at = app.base.rateA
+    assert.ok(early ? at === 1 : at > 1 && at < 5, `${mode}: ${at}`)
+    hand ||= app.grab('rateA')
+    while (app.tour.position === 0) {
+      near(app.base.rateA, at, `${mode}, ${early ? 'held before' : 'pressed on the way'}`)
+      app.frame()
+    }
+    app.run(0.1)
+    assert.deepEqual([app.base.rateA, hand.held], [5, false], mode)
+  }
+})
+
 // Vines come in with the second scene, so the way there needs a landscape that neither of the two has.
 const vines = { foliage: [true], vineDensity: [0, 40, 0], vineDrop: [0, 30, 0], branchCover: [0, 30, 0] }
 const phone = { compact: true, limit: 48e6, mesh: 30e6 }
