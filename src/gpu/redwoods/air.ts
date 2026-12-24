@@ -7,7 +7,7 @@ import type { ShaderSource } from '../shader-source'
 const grids = [[96, 56, 36], [168, 96, 60], [208, 120, 72]] as const
 
 /** How much of the sun the crowns keep off the ground. A few trees leave the scene open. */
-const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 6))
+const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 4.5))
 /** Redwoods in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
 export const canopyUniforms = (s: Settings) => [canopy(s), 0.052 * s.redwoodFog ** 1.5, s.redwoodSway, s.redwoodSeed]
 /** Share of the sky's light that is left under the crowns. */
