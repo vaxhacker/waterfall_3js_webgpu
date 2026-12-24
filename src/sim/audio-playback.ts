@@ -97,21 +97,26 @@ export function watchDropouts(ctx: Parameters<typeof playbackStats>[0]) {
 /** Says when two scenes at once are too much for this computer. Call it with
  * every frame, and with `both` while a blend plays two. A fifth of a second
  * lost in one blend is enough, which is three of the longest buffers. It is
- * tried again after five minutes, then after twenty, and so on. */
+ * tried again after five minutes, then after twenty, and so on. Every full
+ * blend that plays well halves that wait again, for a computer that was only
+ * busy for a while. */
 export function watchBlends(ctx: Parameters<typeof playbackStats>[0]) {
   let before: number | undefined, wall: number | undefined, clock = 0, behind = 0
-  let until = -Infinity, rest = 300_000
+  let until = -Infinity, rest = 300_000, from = 0
   return (both: boolean, now = performance.now()) => {
     if (now < until) return true
+    const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
+    const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
     if (!both) {
+      if (wall !== undefined && wall - from > 1000 && gone < 0.05) rest = Math.max(300_000, rest / 2)
       wall = undefined
       return false
     }
-    const lost = playbackStats(ctx)?.underrunDuration, time = ctx.currentTime
     // Losses from before the blend, or while the page was away, don't count.
     if (wall === undefined || now - wall > 5000) {
       before = lost
       behind = 0
+      from = now
     } else if (now - wall < 250) {
       // Where the browser doesn't count, its audio clock falls behind.
       behind += (now - wall) / 1000 - (time - clock)

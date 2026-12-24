@@ -75,8 +75,15 @@ export function playbackTests({
       now += 6 * minute
       assert.equal(play(5, true) || play(1, false), false)
       assert.equal(play(5, true, 0.3), true)
-      assert.equal(check(false, now + 18 * minute), true)
-      assert.equal(check(false, now + 21 * minute), false)
+      // Twenty minutes now, halved by the good blend.
+      assert.equal(check(false, now + 9 * minute), true)
+      assert.equal(check(false, now + 11 * minute), false)
+      // The next wait would be 40 minutes. Four good blends bring it to five.
+      now += 11 * minute
+      for (let i = 0; i < 4; i++) assert.equal(play(3, true) || play(1, false), false)
+      assert.equal(play(5, true, 0.3), true)
+      assert.equal(check(false, now + 4 * minute), true)
+      assert.equal(check(false, now + 5 * minute), false)
     }
     // Chrome counts whole buffers, here of 80 ms.
     const ctx = { currentTime: 0, playbackStats: { totalDuration: 5, underrunEvents: 1, underrunDuration: 1 } }
