@@ -429,6 +429,18 @@ test('a morph that stops over a lake cliff keeps its rock until the worker has c
       assert.equal(renderer.matches(mixed.settings), !cut)
       mixed.follow(last)
       draw(mixed)
+      // The fader moves on before the land has come, and changes sides.
+      mixed.stage = { scrub() {} }
+      for (const position of [.1, .25]) {
+        mix.seek(position)
+        mixed.fade(mix.frame())
+        assert.equal(draw(mixed) === mixed.settings, !cut)
+      }
+      mixed.stage = { scrub() { mixed.renderer = {} } }
+      mixed.fade(mix.frame())
+      assert.equal(mixed.following?.edited === mixed.settings, false, 'the far side does not wait for this land')
+      mixed.renderer = renderer
+      if (cut) mixed.following.edited = mixed.settings
       assert.equal(built, 0, 'no land is built in a frame')
       busy = false
       landscapes.request = () => undefined

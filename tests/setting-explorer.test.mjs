@@ -26,7 +26,7 @@ const { outputFiles } = await build({
       export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
       export { LoadedScenes } from './src/ui/loaded-scenes'
       export { KeepFocus } from './src/ui/keep-focus'
-      export { keptRows, openBodies, treeTrail } from './src/ui/tree-view'
+      export { openBodies, treeTrail } from './src/ui/tree-view'
       export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
       export { settingLabel } from './src/ui/catalog'
     `,
@@ -172,7 +172,7 @@ test('search offers exactly one preview per missing insert across every strip, t
   assert.deepEqual(m.searchRows(removed, matches), [matches[0]])
 })
 
-const explore = (base, more = {}) => ({ base, scene: [], changed: [], favorites: [], tags: [], single: false, ...more })
+const explore = (base, more = {}) => ({ base, scene: [], changed: [], favorites: [], tags: [], whole: false, ...more })
 const every = (nodes) => nodes.flatMap((node) => [node, ...every(node.children ?? [])])
 
 test('one tree holds the branches and every folder, down to each setting', () => {
@@ -211,37 +211,11 @@ test('a branch keeps its rows until its settings change', () => {
   assert.equal(model.inside(defaults, ['whirlSpeed', 'whirlRadius', 'bloom']).get('Fluid'), 2)
 })
 
-test('in one column the controls are under the rows of the folders', () => {
-  const model = new m.ExplorerTree()
-  const base = { ...defaults }
-  const nodes = model.nodes(explore(base, { single: true, scene: ['flow'], changed: ['wind', 'flow'], restored: new Set(['wind']),
-    favorites: ['bloom'], tags: [{ name: 'night', keys: ['flow', 'wind'] }, { name: 'day', keys: ['wind'] }] }))
-  const all = every(nodes)
-  assert.deepEqual(all.filter((node) => node.field), [], 'no row for a single setting')
-  assert.deepEqual(nodes.slice(0, 4).map(({ filled, count }) => [filled, count]), [[true, 1], [true, 1], [true, 1], [true, 2]])
-  assert.deepEqual([nodes[1], nodes[3]].map((node) => m.fieldsIn(node)), [['wind', 'flow'], ['flow', 'wind']])
-  assert.deepEqual(nodes[3].children.map(({ label, every }) => [label, every.length]), [['night', 2], ['day', 1]])
-  // Whatever a folder draws has an open place, and so has every setting.
-  const filled = new Set(all.filter((node) => node.filled).map(({ id }) => id))
-  for (const [top, pieces] of folderPieces) for (const { place, folder } of pieces)
-    assert.ok(filled.has(folder && place !== 'Sound' ? `${top} › ${folder}` : top), `${top} › ${folder}`)
-  const lost = settings.filter((key) => {
-    const home = model.home(base, key, true)
-    return !home?.unused && !filled.has(home?.id) && !m.macroKeys.includes(key)
-  })
-  assert.deepEqual(lost, [])
-  // The controls between the folders stay before them or after them.
-  assert.deepEqual(all.filter((node) => node.trailing).map(({ id }) => id), ['Render'])
-})
-
-test('rows that stay leave room for the open one', () => {
-  const nodes = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id }))
-  const stays = new Set(['a', 'c', 'd'])
-  const room = (...open) => m.keptRows(nodes, new Set(open), stays)
-  assert.deepEqual(room(), { above: 0, below: 0 })
-  assert.deepEqual(room('a'), { above: 1, below: 2 })
-  assert.deepEqual(room('b'), { above: 2, below: 2 }, 'the open row stays as well')
-  assert.deepEqual(room('e'), { above: 4, below: 0 })
+test('one column offers the tools of a folder that are no setting', () => {
+  const whole = every(new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true }))).filter((node) => node.whole)
+  const wide = every(new m.ExplorerTree().nodes(explore({ ...defaults }))).filter((node) => node.whole)
+  assert.equal(wide.length, 0)
+  assert.equal(whole.length, new Set([...folderPieces].flatMap(([top, pieces]) => pieces.map(({ folder }) => `${top}/${top === 'Input' || top === 'Mixer' ? '' : folder}`))).size)
 })
 
 test('a search leaves the folders that hold matches, with their numbers', () => {
@@ -258,8 +232,8 @@ test('the A/B folder has the controls of the mix besides its settings', () => {
   assert.equal(folder.filled, true)
   assert.equal(folder.count, 12, 'they are no scene settings, so no number includes them')
   assert.equal(folder.children[0].fields.length, 12)
-  const row = new m.ExplorerTree().nodes(explore({ ...defaults }, { single: true })).at(-1)
-  assert.deepEqual([row.id, row.filled], ['A/B', true])
+  const [row] = new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true })).at(-1).children
+  assert.deepEqual([row.id, row.label], ['A/B#', 'Mix controls'])
 })
 
 test('only a search for the mix finds it', () => {

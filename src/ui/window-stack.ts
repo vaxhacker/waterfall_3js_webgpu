@@ -35,8 +35,6 @@ function exposed(box: DOMRect, above: Layer[], pad: number) {
 
 // CSS puts the front window above the others. Preserve DOM order for ties.
 const level = (el: HTMLElement) => el.hasAttribute('front') ? 1 : 0
-/** One column beside the falls, which is open most of the time. */
-const isColumn = (el: HTMLElement) => el.hasAttribute('narrow')
 
 function desk(root: ShadowRoot) {
   const windows = new Set<HTMLElement>()
@@ -68,9 +66,7 @@ function desk(root: ShadowRoot) {
         const width = innerWidth, height = innerHeight
         if (share) {
           const open = layers.filter(({ el }) => !el.hasAttribute('folded'))
-          // A column alone keeps native glass. When another window already
-          // samples the scene, extend the same pass to the column.
-          if (open.some(({ el }) => !isColumn(el))) {
+          if (open.length) {
             softness = blur
             corner = radius
             for (const { box } of open) boxes.push(box)
@@ -125,18 +121,12 @@ function desk(root: ShadowRoot) {
   }
   const queue = () => { frame ||= requestAnimationFrame(update) }
   const resize = new ResizeObserver(queue)
-  const change = new MutationObserver((changes) => {
-    // A column that becomes a wide window joins the scene sample.
-    if (changes.some(({ attributeName }) => attributeName === 'narrow')) observe()
-    else queue()
-  })
+  const change = new MutationObserver(queue)
   function observe() {
     resize.disconnect()
     change.disconnect()
     window.removeEventListener('resize', queue)
-    const [only] = windows
-    if (!only || (windows.size < 2 && (!frost || isColumn(only)))) {
-      if (only) change.observe(only, { attributes: true, attributeFilter: ['narrow'] })
+    if (!windows.size || (windows.size < 2 && !frost)) {
       cancelAnimationFrame(frame)
       update()
       if (!windows.size && !frost) desks.delete(root)
@@ -148,7 +138,7 @@ function desk(root: ShadowRoot) {
     change.observe(root.host, { attributes: true, attributeFilter: ['style'] })
     for (const el of windows) {
       resize.observe(el)
-      change.observe(el, { attributes: true, attributeFilter: ['front', 'hidden', 'folded', 'narrow', 'style'] })
+      change.observe(el, { attributes: true, attributeFilter: ['front', 'hidden', 'folded', 'style'] })
     }
     queue()
   }

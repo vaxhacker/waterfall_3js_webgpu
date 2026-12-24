@@ -13,6 +13,7 @@ export async function checkExplorerWindow(page) {
   const click = (id) => row(id).click()
   const twist = (id) => row(id).locator('.twist').click()
   const changed = (n) => row('~changed').locator('.count').getByText(String(n), { exact: true }).waitFor()
+  // On a wide screen the tree, the settings and the details are side by side.
   const index = () => app.evaluate((el) => el.lab.index)
   const scene = () => app.evaluate((el) => JSON.stringify(el.editable))
   const edit = (patch) => app.evaluate((el, detail) => el.change(new CustomEvent('tune', { detail })), patch)
@@ -33,18 +34,6 @@ export async function checkExplorerWindow(page) {
   assert.equal(await launcher.getAttribute('aria-expanded'), 'true')
   assert.equal(await launcher.getAttribute('aria-label'), 'Explorer')
   assert.equal(await w.getByRole('region', { name: 'Explorer', exact: true }).isVisible(), true)
-  // One column at the right, with the falls in sight. The button makes it wide,
-  // with the tree, the settings and the details side by side.
-  const place = () => w.evaluate((el) => { const { left, right, width } = el.getBoundingClientRect(); return { left, right: innerWidth - right, width } })
-  const [shape, size] = [x.locator('.panes'), page.viewportSize()]
-  assert.equal(await shape.getAttribute('data-shape'), 'one')
-  const narrow = await place()
-  assert.ok(narrow.right < 40 && narrow.width < 330 && narrow.left > size.width / 2, JSON.stringify(narrow))
-  await x.locator('[slot="~scene"] scene-recipe').waitFor()
-  await x.getByRole('button', { name: 'Make Explorer wide' }).click()
-  await x.locator('.panes[data-shape=three]').waitFor()
-  assert.ok((await place()).left < 40)
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage['cascade.explorer.v1']).narrow), false)
   for (const key of ['ArrowRight', 'ArrowLeft']) {
     await x.getByRole('button', { name: /^Expand all below / }).press(key)
     assert.equal(await index(), start, 'a button must not switch scenes')
@@ -150,7 +139,7 @@ export async function checkExplorerWindow(page) {
   // Hiding the interface with H and showing it again changes nothing here.
   await click('Fluid')
   await twist('Fluid')
-  const spot = () => x.evaluate(async (el) => {
+  const place = () => x.evaluate(async (el) => {
     await el.updateComplete
     // Scroll events come with a frame, and a software adapter has few.
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
@@ -165,7 +154,7 @@ export async function checkExplorerWindow(page) {
     el.shadowRoot.querySelector('.scroll').scrollTop = 60
     el.shadowRoot.querySelector('.settings').scrollTop = 90
   })
-  const shown = await spot()
+  const shown = await place()
   assert.ok(shown.tree > 0 && shown.settings > 0, JSON.stringify(shown))
   // A letter on a row of the tree finds a name. Elsewhere H is the app's.
   await launcher.focus()
@@ -173,7 +162,7 @@ export async function checkExplorerWindow(page) {
   await x.waitFor({ state: 'hidden' })
   await page.keyboard.press('h')
   await x.waitFor()
-  assert.deepEqual(await spot(), shown)
+  assert.deepEqual(await place(), shown)
 
   // Each A/B side is compared with its own scene, and Cancel brings back the
   // scene from before the mix together with its changes.
@@ -252,6 +241,5 @@ export async function checkExplorerWindow(page) {
   await page.keyboard.press('Escape')
   await w.waitFor({ state: 'detached' })
   assert.equal(await launcher.evaluate((el) => el.matches(':focus')), true)
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage['cascade.explorer.v1']).closed), true, 'it stays closed the next time')
   await app.evaluate((el, [index, paused]) => { el.load(index); el.lab.sim.paused = paused }, [start, paused])
 }
