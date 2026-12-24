@@ -1,7 +1,7 @@
 import type { XmasLightColor, XmasLightShow } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import type { XmasPart } from './parts'
-import { boughPoint, dice, habits, skinAt, type ChristmasTree, type Point3 } from './shape'
+import { boughPoint, dice, habits, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'
 import shader from './lights.wgsl'
 
 type Color = readonly [number, number, number]
@@ -17,7 +17,7 @@ const shows: readonly XmasLightShow[] = ['Steady', 'Twinkle', 'Breathe', 'Chase'
 
 /** How bright all lamps of a tree are together: the mean of xmasLampShow. */
 export function showLevel(show: XmasLightShow, beat: number) {
-  return show === 'Twinkle' ? .78 : show === 'Breathe' ? .74 + .26 * Math.sin(.6 * beat - 1.1) : show === 'Chase' ? .56 : 1
+  return show === 'Twinkle' ? .75 : show === 'Breathe' ? .74 + .21 * Math.sin(.6 * beat - 1.1) : show === 'Chase' ? .49 : 1
 }
 function meanColor(s: Settings, beat: number) {
   const colors = lampColors[s.xmasLightColor], level = showLevel(s.xmasLightShow, beat) / colors.length
@@ -44,31 +44,42 @@ function stray(order: number) {
 
 /** A lamp: where its socket meets the wire, and which way it points. */
 export interface Lamp { at: Point3; along: Point3 }
+const bands = 40
+const known = new WeakMap<ChristmasTree, readonly (readonly Point3[])[]>()
+/** Places on boughs and twigs that a wire can lie on, in bands from the foot
+ * up. Only twigs that no tree is without, however open. */
+function perchesOf(tree: ChristmasTree) {
+  const before = known.get(tree)
+  if (before) return before
+  const perches: Point3[][] = Array.from({ length: bands }, () => [])
+  const add = (at: Point3) => perches[Math.min(bands - 1, Math.max(0, Math.floor(bands * at[1] / tree.height)))]!.push(at)
+  for (const bough of tree.boughs) for (let t = .25; t < 1; t += .09) add(boughPoint(bough, t))
+  for (const twig of twigsOf(tree)) if (twig.dice < .5) for (const t of [.25, .45, .65, .85]) add(twigPoint(twig, t))
+  known.set(tree, perches)
+  return perches
+}
 /** The lamps of a tree in their order on the wire, from the bottom up. */
 export function lampsOf(tree: ChristmasTree, s: Settings): Lamp[] {
-  const many = Math.round(s.xmasLights), { turns, belly } = winding(s), { height, boughs, seed } = tree, power = 1 + belly
-  const low = tree.skirt / height, whole = (1 - low) ** power, span = whole - (1 - stringEnd) ** power, roll = dice(seed + .23)
-  // skinAt looks a tenth of the height up and down. Only boughs in reach of each twentieth are asked.
-  const levels = boughs.map((bough) => 20 * boughPoint(bough, .8)[1] / height)
-  const floors = Array.from({ length: 21 }, (_, i) => ({ ...tree, boughs: boughs.filter((_, k) => Math.abs(levels[k]! - i - .5) < 2.6) }))
+  const many = Math.round(s.xmasLights), { turns, belly, spacing } = winding(s), { height, seed } = tree, power = 1 + belly, perches = perchesOf(tree)
+  const low = tree.skirt / height, whole = (1 - low) ** power, span = whole - (1 - stringEnd) ** power, roll = dice(seed + .23), apart = (.4 * spacing * height) ** 2
+  let last: Point3 = [0, 0, 0]
   return Array.from({ length: many }, (_, order) => {
     const h = 1 - (whole - span * (order + .5) / many) ** (1 / power), turn = 2 * Math.PI * (turns * (h - low) + seed), { deep, off } = stray(order)
-    const cos = Math.cos(turn), sin = Math.sin(turn)
-    let y = Math.max(tree.skirt, (h + off / turns) * height)
-    const near = floors[Math.min(20, Math.floor(20 * y / height))]!, r = skinAt(near, y, turn) * (.97 - deep)
-    // Lay it on the nearest bough that has twigs here.
-    let lift = .3 * height / turns, found = false
-    for (const bough of near.boughs) {
-      const c = Math.cos(bough.azimuth), n = Math.sin(bough.azimuth), t = r * (c * cos + n * sin) / bough.length
-      if (t < .1 || t > 1.05 || Math.abs(r * (c * sin - n * cos)) > .32 * bough.length * (1.15 - t)) continue
-      const up = boughPoint(bough, t)[1] + .014 - y
-      if (Math.abs(up) < Math.abs(lift)) { lift = up; found = true }
+    const cos = Math.cos(turn), sin = Math.sin(turn), y = Math.max(tree.skirt, (h + off / turns) * height), r = skinAt(tree, y, turn) * (1 - deep)
+    let at: Point3 = [r * cos, y, r * sin], nearest = .2 ** 2
+    // Lay it over the nearest twig, on top of the needles. Farther in or out
+    // counts half: the light in xmasLampLight follows it there.
+    const band = Math.floor(bands * y / height), target = at
+    for (let i = Math.max(0, band - 1); i <= Math.min(bands - 1, band + 1); i++) for (const perch of perches[i]!) {
+      const x = perch[0] - target[0], z = perch[2] - target[2], far = x * x + (perch[1] - target[1]) ** 2 + z * z - .9 * (x * cos + z * sin) ** 2
+      // Never where the lamp before is.
+      if (far < nearest && (perch[0] - last[0]) ** 2 + (perch[1] - last[1]) ** 2 + (perch[2] - last[2]) ** 2 > apart) { nearest = far; at = [perch[0] + .012 * cos, perch[1] + .02, perch[2] + .012 * sin] }
     }
-    if (found) y += lift
+    last = at
     // Sockets point every way, more often out and up than into the tree.
     const a = 2 * Math.PI * roll(), b = 2 * roll() - 1, flat = Math.sqrt(1 - b * b)
     const x = flat * Math.cos(a) + .45 * cos, up = b + .25, z = flat * Math.sin(a) + .45 * sin, l = Math.hypot(x, up, z) || 1
-    return { at: [r * cos, y, r * sin], along: [x / l, up / l, z / l] }
+    return { at, along: [x / l, up / l, z / l] }
   })
 }
 

@@ -48,14 +48,36 @@ test('a garland lies on the foliage and goes around as often as it is told', () 
   assert.deepEqual(r.garlandLine(tree(), 6, 'None'), [])
 })
 
-test('a swag hangs below the two tips it rests on', () => {
-  const line = r.garlandLine(tree(), 4, 'Beads'), swags = line.at(-1).swag
-  let low = 0
-  for (let swag = 0; swag < swags; swag++) {
-    const heights = line.filter((mark) => mark.swag === swag).map(({ at }) => at[1]), next = line.find((mark) => mark.swag === swag + 1).at[1]
-    low += Math.min(...heights) < Math.min(heights[0], next) - .01
+test('every swag sinks between its ends, and falls in steeper lines near the top', () => {
+  for (const height of [1.2, 4.2, 9]) for (const kind of kinds) {
+    const one = tree(height), line = r.garlandLine(one, 6, kind), swags = line.at(-1).swag, slopes = []
+    let low = 0, level = 0
+    for (let swag = 1; swag < swags; swag++) {
+      const marks = line.filter((mark) => mark.swag === swag).map(({ at }) => at), first = marks[0], next = line.find((mark) => mark.swag === swag + 1).at
+      const far = r.lengthOf([{ at: first }, { at: next }]), middle = marks[Math.floor(marks.length / 2)]
+      assert.ok(middle[1] < .5 * (first[1] + next[1]) - .03 * far, `${height} ${kind} ${swag} of ${swags}`)
+      slopes.push((next[1] - first[1]) / far)
+      if (first[1] > .5 * height) continue
+      level++
+      low += Math.min(...marks.map(([, y]) => y)) < Math.min(first[1], next[1]) - .002 * height
+    }
+    assert.ok(low > .85 * level, `${height} ${kind}: ${low} of ${level}`)
+    const mean = (list) => list.reduce((sum, value) => sum + value, 0) / list.length, half = Math.floor(slopes.length / 2)
+    assert.ok(mean(slopes.slice(half)) > 1.4 * mean(slopes.slice(0, half)))
   }
-  assert.ok(low > .7 * swags, `${low} of ${swags}`)
+})
+
+test('the rounds are even: no sharp corners and no sudden climbs', () => {
+  for (const xmasKind of r.xmasKinds) for (const height of [1.2, 4.2, 9]) {
+    const line = r.garlandLine(tree(height, { xmasKind }), 6, 'Beads').slice(1, -1).map(({ at }) => at), bends = [], climbs = []
+    for (let i = 1; i < line.length - 1; i++) {
+      const [a, b, c] = [line[i - 1], line[i], line[i + 1]], p = b.map((v, k) => v - a[k]), q = c.map((v, k) => v - b[k])
+      bends.push(Math.acos(Math.min(1, (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / Math.hypot(...p) / Math.hypot(...q))) * 180 / Math.PI)
+      if (b[1] < .6 * height) climbs.push(Math.abs(q[1]) / Math.hypot(...q))
+    }
+    assert.ok(Math.max(...bends) < 50, `${xmasKind} ${height}: a corner of ${Math.max(...bends)} degrees`)
+    assert.ok(Math.max(...climbs) < .75, `${xmasKind} ${height}: a climb of ${Math.max(...climbs)}`)
+  }
 })
 
 test('pieces are of one length and stay within the budget', () => {

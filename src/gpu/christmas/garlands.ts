@@ -1,7 +1,7 @@
 import type { XmasGarland, XmasTheme } from '../../sim/christmas'
 import { themeColors, type Color } from './baubles'
 import type { Sight, XmasPart } from './parts'
-import { boughPoint, dice, skinAt, type ChristmasTree, type Point3 } from './shape'
+import { boughPoint, dice, outline, skinAt, twigPoint, twigsOf, type ChristmasTree, type Point3 } from './shape'
 import shader from './garlands.wgsl'
 
 const gold: Color = [1, .7, .3], silver: Color = [.78, .82, .88]
@@ -9,11 +9,11 @@ const gold: Color = [1, .7, .3], silver: Color = [.78, .82, .88]
  * matte the beads are, the color of the ribbon, whether it is velvet or satin,
  * and the metal of its edges and its back. */
 const dress: Readonly<Record<XmasTheme, { string: Color; matte: number; ribbon: Color; velvet: number; trim: Color }>> = {
-  'Red and gold': { string: gold, matte: .16, ribbon: themeColors['Red and gold'][0], velvet: 1, trim: gold },
-  'Silver and blue': { string: silver, matte: .12, ribbon: themeColors['Silver and blue'][1], velvet: 0, trim: silver },
+  'Red and gold': { string: gold, matte: .09, ribbon: themeColors['Red and gold'][0], velvet: 1, trim: gold },
+  'Silver and blue': { string: silver, matte: .08, ribbon: themeColors['Silver and blue'][1], velvet: 0, trim: silver },
   Nordic: { string: themeColors.Nordic[0], matte: .4, ribbon: themeColors.Nordic[0], velvet: 1, trim: themeColors.Nordic[1] },
-  Jewels: { string: gold, matte: .12, ribbon: themeColors.Jewels[1], velvet: 0, trim: gold },
-  Candy: { string: themeColors.Candy[2], matte: .2, ribbon: themeColors.Candy[0], velvet: 0, trim: silver },
+  Jewels: { string: gold, matte: .09, ribbon: themeColors.Jewels[1], velvet: 0, trim: gold },
+  Candy: { string: themeColors.Candy[2], matte: .16, ribbon: themeColors.Candy[0], velvet: 0, trim: silver },
   Woodland: { string: themeColors.Woodland[2], matte: .34, ribbon: themeColors.Woodland[3], velvet: 1, trim: gold },
 }
 
@@ -27,55 +27,77 @@ export interface Mark {
 }
 /** A place on a garland: which swag, and how far along it from 0 to 1. */
 export interface SwagMark extends Mark { swag: number; t: number }
-/** 0 where a garland rests on a bough, 1 in the middle of a swag. */
-const hangAt = (t: number) => 4 * t * (1 - t)
+/** 0 where a garland rests on a bough, 1 in the middle of a swag. It bends softly
+ * over the twig that carries it. */
+const hangAt = (t: number) => 2 * t * (1 - t) + .5 * Math.sin(Math.PI * t) ** 2
 
 /** How far a swag sinks, in lengths of the swag. */
-const slack: Readonly<Record<XmasGarland, number>> = { Tinsel: .2, Beads: .27, Ribbon: .15, None: 0 }
+const slack: Readonly<Record<XmasGarland, number>> = { Tinsel: .18, Beads: .21, Ribbon: .165, None: 0 }
 /** Marks from one place of rest to the next. */
-const steps = 6
+const steps = 8
 
-/** The line of a garland, from its lowest end up. It goes from bough to bough,
- * rests on the tips and hangs between them close to the skin of the foliage. */
+/** Take the corners out of a row of numbers. Its ends stay. */
+function soften(list: number[], times: number) {
+  for (let k = 0; k < times; k++) {
+    let before = list[0]!
+    for (let i = 1; i < list.length - 1; i++) {
+      const own = list[i]!
+      list[i] = .25 * before + .5 * own + .25 * list[i + 1]!
+      before = own
+    }
+  }
+}
+
+/** The line of a garland, from its lowest end up: even rounds that lie on the
+ * dense foliage, with soft swags from one twig to the next. */
 export function garlandLine(tree: ChristmasTree, turns: number, kind: XmasGarland): SwagMark[] {
   if (turns < 1 || kind === 'None') return []
-  const { height, radius, skirt, boughs } = tree, roll = dice(tree.seed * .37 + .17), way = 2 * Math.PI * turns
-  const low = skirt + .035 * height, high = .925 * height, start = 2 * Math.PI * roll()
-  const tips = boughs.map((bough) => {
-    const [x, y, z] = boughPoint(bough, .93)
-    return { y: y + .004 * height, angle: bough.azimuth, r: Math.hypot(x, z) }
+  const { height, radius, skirt } = tree, roll = dice(tree.seed * .37 + .17), way = 2 * Math.PI * turns
+  const low = skirt + .045 * height, high = .915 * height, climb = high - low, start = 2 * Math.PI * roll()
+  // It passes by single tips that stand far out of the outline.
+  const bed = (y: number, angle: number) => Math.min(skinAt(tree, y, angle), 1.13 * radius * outline(tree.kind, y / height))
+  const twigs = [...tree.boughs.map((bough) => boughPoint(bough, .9)), ...twigsOf(tree).map((twig) => twigPoint(twig, .8))].flatMap(([x, y, z]) => {
+    const angle = Math.atan2(z, x)
+    return Math.abs(Math.hypot(x, z) - bed(y, angle)) < .09 * radius ? [{ y, angle }] : []
   })
-  const rests: { angle: number; y: number; r: number }[] = []
+  const rests: { angle: number; y: number }[] = []
   for (let u = 0; ;) {
-    const angle = start + way * u, y = low + (high - low) * u, r = skinAt(tree, y, angle)
-    const span = (.13 + .115 * height) * (.4 + .6 * r / radius) * (.85 + .3 * roll()), step = Math.min(.85 / way, span / Math.hypot(way * r, high - low))
-    let near: typeof tips[number] | undefined, turn = 0, least = 1
-    for (const tip of tips) {
-      const up = (tip.y - y) / Math.min(.3 * (high - low) / turns, .3 * span)
+    const angle = start + way * u, y = low + climb * u, r = bed(y, angle)
+    const span = (.13 + .115 * height) * (.4 + .6 * r / radius) * (.92 + .16 * roll()), step = Math.min(.85 / way, span / Math.hypot(way * r, climb))
+    // A twig close by carries it. The rounds stay even: it moves aside for one, and up or down only a little.
+    const reach = Math.min(.12 * climb / turns, .09 * span)
+    let shift = 0, turn = 0, least = 1
+    for (const twig of twigs) {
+      const up = (twig.y - y) / reach
       if (Math.abs(up) > 1) continue
-      const da = Math.atan2(Math.sin(tip.angle - angle), Math.cos(tip.angle - angle)), far = up * up + (da / (.36 * step * way)) ** 2
-      if (far < least) { least = far; near = tip; turn = da }
+      const da = Math.atan2(Math.sin(twig.angle - angle), Math.cos(twig.angle - angle)), far = up * up + (da / (.2 * step * way)) ** 2
+      if (far < least) { least = far; shift = twig.y - y; turn = da }
     }
-    const restY = near?.y ?? y, restAngle = angle + turn, reach = near?.r ?? r
-    const skin = skinAt(tree, restY, restAngle)
-    rests.push({ angle: restAngle, y: restY, r: Math.max(skin - .05 * radius, Math.min(skin + .05 * radius, reach)) })
+    rests.push({ angle: angle + turn, y: y + shift })
     if (u >= 1) break
     u = u + 1.5 * step > 1 ? 1 : u + step
   }
-  const marks: SwagMark[] = []
-  for (let swag = 0; swag + 1 < rests.length; swag++) {
-    const a = rests[swag]!, b = rests[swag + 1]!, turn = b.angle - a.angle, level = turn * .5 * (a.r + b.r)
-    // A steep piece hangs nearly straight. All go over the needles in front of them.
-    const sag = slack[kind] * (.65 + .7 * roll()) * level * level / Math.hypot(level, b.y - a.y), out = height ** .5 * (.01 + .014 * roll())
-    const middle = skinAt(tree, .5 * (a.y + b.y) - sag, a.angle + .5 * turn) - .5 * (a.r + b.r)
-    for (let i = 0; i < steps + (swag + 2 === rests.length ? 1 : 0); i++) {
-      const t = i / steps, hang = hangAt(t), angle = a.angle + t * (b.angle - a.angle), y = a.y + t * (b.y - a.y) - sag * hang
-      // Both ends are tucked into the tree.
-      const tuck = (!swag && !i) || i === steps ? .8 : 1, r = tuck * (a.r + t * (b.r - a.r) + (middle + out) * hang)
-      marks.push({ at: [r * Math.cos(angle), y, r * Math.sin(angle)], out: [.94 * Math.cos(angle), .34, .94 * Math.sin(angle)], wide: 1, swag, t })
+  const angles: number[] = [], ys: number[] = [], out: number[] = []
+  for (const [swag, b] of rests.entries()) {
+    const a = rests[swag - 1]
+    if (!a) continue
+    const level = (b.angle - a.angle) * bed(.5 * (a.y + b.y), .5 * (a.angle + b.angle)), sag = slack[kind] * (.85 + .3 * roll()) * level * level / Math.hypot(level, b.y - a.y)
+    for (let i = swag > 1 ? 1 : 0; i <= steps; i++) {
+      const t = i / steps, hang = hangAt(t)
+      angles.push(a.angle + t * (b.angle - a.angle))
+      ys.push(a.y + t * (b.y - a.y) - sag * hang)
+      out.push(height ** .5 * (.004 + .01 * hang))
     }
   }
-  return marks
+  soften(ys, 2)
+  const rs = ys.map((y, i) => bed(y, angles[i]!) + out[i]!)
+  // It is too stiff to follow every dip between the twigs.
+  soften(rs, 10)
+  return ys.map((y, i) => {
+    // Both ends are tucked into the tree.
+    const angle = angles[i]!, r = rs[i]! * (i && i < ys.length - 1 ? 1 : .8), swag = Math.min(rests.length - 2, Math.floor(i / steps))
+    return { at: [r * Math.cos(angle), y, r * Math.sin(angle)], out: [.94 * Math.cos(angle), .34, .94 * Math.sin(angle)], wide: 1, swag, t: i / steps - swag }
+  })
 }
 
 /** A place where a line is cut, with its direction times the length of a piece. */
@@ -151,7 +173,7 @@ export function drape(line: readonly SwagMark[], full: number, seed: number): Ma
 
 /** Sizes for a tree of this height, in meters. */
 export const garlandSize = (kind: XmasGarland, height: number) =>
-  kind === 'Tinsel' ? .02 + .0058 * height : kind === 'Beads' ? .011 + .0026 * height : .034 + .0105 * height
+  kind === 'Tinsel' ? .02 + .0058 * height : kind === 'Beads' ? .0095 + .0021 * height : .034 + .0105 * height
 /** A group of beads is one large and three small ones. Keep in step with xmasBead. */
 const beadGroup = 6.1
 

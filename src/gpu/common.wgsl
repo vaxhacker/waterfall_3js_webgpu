@@ -670,7 +670,8 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
     let image=exp(-2.5*miss*miss)*smoothstep(-.35,.05,up)*smoothstep(1.3,.7,up);
     sum+=lamp.rgb*(paint*near*(.1+.9*sat(.25+.75*dot(n,d)/max(.001,far)))+mirror*image*2.4/foot.w);
   }
-  return sum;
+  // The brighter the day, the less of it the eye sees.
+  return sum/(1.+.16*max(0.,solarColor().g*g.droplet.w-1.3));
 }
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(dot(g.treeLamps[1].rgb,vec3f(1.))<=0.){return hearthLight(p,n,view,albedo,rough);}

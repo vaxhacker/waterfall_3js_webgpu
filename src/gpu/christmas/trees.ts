@@ -98,7 +98,7 @@ export class ChristmasTrees {
       const rate = part.rate?.(s) ?? 0
       // A long pause of the picture is no reason to run through all of it.
       beats[i] = before === undefined ? time * rate : beats[i]! + Math.min(.1, Math.max(0, time - before)) * rate
-      const key = `${part.grows.map((name) => s[name]).join()}|`
+      const key = `${part.grows.map((own) => typeof own === 'function' ? own(s) : s[own]).join()}|`
       if (this.keys[i] !== key) {
         this.keys[i] = key
         this.grown[i]!.grow(this.trees, s)
