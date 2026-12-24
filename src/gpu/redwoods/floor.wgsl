@@ -416,13 +416,13 @@ fn redEarthUp(plot:RedPlot,at:vec2f)->vec3f{
   return normalize(vec3f(-dx,1.,-dz));
 }
 // Litter and what is small sink in as the snow settles, the lowest first.
-const RED_DEEP=.15;
+const RED_BURIED=.15;
 struct RedDuffOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) at:vec3f } // litter, open, sorrel
 @vertex fn redDuffVS(plot:RedPlot,@builtin(vertex_index) id:u32)->RedDuffOut{
   let at=vec2f(f32(id%7u),f32(id/7u));
   let e=redEarthAt(plot,at);
   let q=plot.head.xy+at*plot.head.z;
-  let p=warp(vec3f(q.x,e.y+mix(-.05,.035,smoothstep(.1,.75,e.cover))-RED_DEEP*red.place.z,q.y));
+  let p=warp(vec3f(q.x,e.y+mix(-.05,.035,smoothstep(.1,.75,e.cover))-RED_BURIED*red.place.z,q.y));
   return RedDuffOut(clip(p),p,redEarthUp(plot,at),vec3f(e.cover,e.open,e.lush));
 }
 // How litter looks: also under the example tree of a window.
@@ -522,7 +522,7 @@ const RED_GONE=vec4f(0.,0.,-1.,1.);
   let kind=dot(step(shares,vec4f(roll)),vec4f(1.));
   let q=plot.head.xy+at*plot.head.z;
   let up=redEarthUp(plot,at);
-  let ground=vec3f(q.x,e.y+.035-RED_DEEP*red.place.z,q.y);
+  let ground=vec3f(q.x,e.y+.035-RED_BURIED*red.place.z,q.y);
   let far=distance(ground,scenePoint(g.eye.xyz));
   let pixel=plot.o.z*far;
   let turn=6.2832*c4;
@@ -611,7 +611,7 @@ struct RedSorrelOut {
   let q=plot.head.xy+at*plot.head.z;
   // The carpet is highest in its middle.
   let high=mix(.035,.13,c4)*mix(.45,1.15,e.lush);
-  let deep=RED_DEEP*red.place.z;
+  let deep=RED_BURIED*red.place.z;
   if(high+.03<deep){return none;}
   let joint=vec3f(q.x,e.y+.02+high-deep,q.y)+redWind(vec3f(q.x,e.y,q.y),c5,.05*high/.1);
   let pixel=plot.o.z*distance(joint,scenePoint(g.eye.xyz));
