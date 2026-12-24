@@ -1263,10 +1263,11 @@ export class Renderer {
     }
     const clock = darkroom?.clock ?? this.optics
     if (this.reset && !motion) clock.reset()
-    // The screen also shows the time since the last step, or slow motion would
-    // stand still between steps. A pause keeps it. A still is taken on the step.
-    const dt = film ? sim.fractionalTime : sim.remainder
-    const exposureStep = film && !motion ? 0 : dt
+    // Include the time since the last step, or slow motion would stand still
+    // between steps. A pause keeps it. A photo has to use the same time: both
+    // share the clock of the sails, inks and tubes, and going back resets it.
+    const dt = sim.remainder
+    const exposureStep = dt
     camera.pictureTime = sim.time + exposureStep
     const optics = clock.tick(camera.pictureTime, s)
     if (!film && !inspecting && s.shutter && !layer?.source) {

@@ -381,7 +381,7 @@ export class Simulation {
     const out = new Simulation()
     if (this.terrain) out.terrain = this.terrain
     out.floor = this.floor?.fork()
-    out.budget = this.fractionalTime
+    out.budget = this.remainder
     out.seed = this.seed
     out.time = this.time
     out.roofAge = this.roofAge

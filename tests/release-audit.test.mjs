@@ -771,6 +771,11 @@ test('a landscape slider builds in the worker, shows each landscape that arrives
     // Another scene ends the drag at once.
     drag(6)
     assert.ok(lab.following)
+    // A snapshot carries the newest settings, so it shows that landscape.
+    const { following } = lab
+    lab.capture = { cancel() {} }
+    assert.equal(lab.settingsToDraw(), lab.settings)
+    Object.assign(lab, { capture: undefined, following })
     lab.settings = { ...lab.settings, basin }
     frame()
     assert.equal(lab.following, undefined)
@@ -2097,6 +2102,8 @@ test('a scene that keeps the last picture for a while says so until it is over',
     assert.deepEqual(told, [], 'a short wait passes without a word')
     for (const now of [200, 220, 2000]) lab.animate(now)
     assert.deepEqual(told, [true])
+    // A wait is not a slow frame, so it must not lower the resolution.
+    assert.deepEqual([lab.frames, lab.report], [0, 2000])
     if (ending === 'lost device') lab.fail('The graphics device was lost.')
     else if (ending === 'menu') lab.obscured = () => true
     else {
