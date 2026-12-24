@@ -134,3 +134,38 @@ test('liquid metal on a slide mirrors smoothly', when, async () => {
     assert.ok(down > 20000 && across < .62 * down, `${(across / down).toFixed(2)}`)
   } finally { w.end() }
 })
+
+test('a rock rises under a hand at once, and the worker brings its land later', when, async () => {
+  const w = await studio('Through the Ferns'), { renderer } = w, { landscapes } = m, { read, request } = landscapes
+  const scene = (patch) => m.validateSettings({ ...m.preset(m.presets.findIndex((p) => p.name === 'Through the Ferns')), quality: 'High', ...patch })
+  let built = 0, busy = true
+  try {
+    const free = await w.draw()
+    landscapes.read = (...given) => { built++; return read.apply(landscapes, given) }
+    landscapes.request = () => () => busy
+    // The part of the lab that chooses what to draw, over a real renderer.
+    const parts = { ready: true, renderer, rock: new m.SlideDrag(), settings: scene({}), onStats() {}, waitingForScene: undefined, capture: undefined, following: undefined, dirty: false }
+    const lab = Object.create(m.Lab.prototype, Object.fromEntries(Object.entries(parts).map(([key, value]) => [key, { value, writable: true }])))
+    const turn = (patch) => { const before = lab.settings; lab.settings = scene(patch); lab.follow(before); return lab.settingsToDraw() }
+    assert.equal(turn(steps), lab.settings, 'the new rock, not the scene before it')
+    assert.ok(renderer.keepsLand)
+    const early = await w.draw(steps)
+    assert.equal(built, 0, 'no land is built in this frame')
+    assert.ok(differs(early, free).length > .05 * pixels.length)
+    busy = false
+    landscapes.request = () => undefined
+    assert.equal(lab.settingsToDraw(), lab.settings)
+    assert.ok(!renderer.keepsLand)
+    await w.draw(steps)
+    assert.equal(built, 1, 'then the land with its stones at rest comes in')
+    // Any other land still waits, and the scene before it stays.
+    busy = true
+    landscapes.request = () => () => busy
+    const stands = lab.settings
+    assert.equal(turn({ ...steps, terrainSeed: 5 }), stands)
+    assert.ok(!renderer.keepsLand)
+  } finally {
+    Object.assign(landscapes, { read, request })
+    w.end()
+  }
+})

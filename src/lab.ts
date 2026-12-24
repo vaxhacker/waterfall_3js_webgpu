@@ -905,20 +905,29 @@ export class Lab {
   private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
   /** The settings to draw now. The newest edit is built next, not every step. */
   private settingsToDraw() {
-    const { settings, following } = this
+    const { settings, following } = this, renderer = this.renderer!
+    renderer.keepsLand = false
     // A picture carries the newest settings, so it has to show them.
     if (following?.edited === settings && !this.capture) {
-      if (following.waiting?.()) return following.shown
+      if (following.waiting?.()) return this.meanwhile(following.shown)
       const { asked } = following
       this.dirty = true
       if (asked && landscapes.has(asked)) following.shown = asked
       following.asked = settings
       following.waiting = asked === settings ? undefined : landscapes.request(settings)
-      if (following.waiting) return following.shown
+      if (following.waiting) return this.meanwhile(following.shown)
     }
     // Its landscape is ready, or without a worker the page has to build it.
     this.following = undefined
-    if (this.capture) return settings
+    return this.capture ? settings : this.withRock(settings)
+  }
+  /** While the worker builds: the old scene, or the new one if only its slide needs other land. */
+  private meanwhile(shown: Settings) {
+    const { settings } = this, renderer = this.renderer!
+    renderer.keepsLand = renderer.carries(settings)
+    return renderer.keepsLand ? this.withRock(settings) : shown
+  }
+  private withRock(settings: Settings) {
     const held = this.rock.view(settings) !== settings, drawn = this.rock.next(settings, performance.now() / 1000)
     // A paused scene draws until the last rock stands, and the windows hear of it.
     if (drawn !== settings) this.dirty = true

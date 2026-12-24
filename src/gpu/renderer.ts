@@ -49,7 +49,7 @@ import { clearFalls, pipelinePlan, startPlan } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
-import { bedKey, Field, fieldKey, uploadScans } from './field'
+import { bedKey, Field, fieldKey, plainKey, uploadScans } from './field'
 import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
 import {
   demos,
@@ -484,6 +484,7 @@ export class Renderer {
     this.area = fieldKey(settings)
     this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
     this.bedArea = bedKey(settings)
+    this.plainArea = plainKey(settings)
     const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
       prepared ?? landscapes.read(settings, this.miniature)
     if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
@@ -543,6 +544,13 @@ export class Renderer {
   }
   matches(s: Settings) {
     return (s.foliage ? this.area : this.bareArea) === fieldKey(s)
+  }
+  private plainArea: string
+  /** Go on with the land that stands, while a worker builds the one that differs in its slide alone. */
+  keepsLand = false
+  /** Whether a slide can rise or go on the land that stands. */
+  carries(s: Settings) {
+    return this.plainArea === plainKey(s)
   }
   prefetch(s: Settings, compile = true) {
     streamedMaps(this.maps)?.request(s)
@@ -1162,7 +1170,7 @@ export class Renderer {
   // height field before the first physics step of a new scene.
   syncTerrain(s: Settings, sim: Simulation, prepared?: LandscapeData) {
     const area = fieldKey(s)
-    if (area !== (s.foliage ? this.area : this.bareArea)) {
+    if (area !== (s.foliage ? this.area : this.bareArea) && (prepared || !(this.keepsLand && this.carries(s)))) {
       this.uploadQueue = undefined
       const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
         prepared ?? landscapes.read(s, this.miniature, this.previewVertices)
@@ -1173,6 +1181,7 @@ export class Renderer {
       const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
       this.area = area
       this.bareArea = bareArea
+      this.plainArea = plainKey(s)
       this.bedArea = bedArea
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
