@@ -86,8 +86,9 @@ export class SceneTitles extends EventTarget implements ReactiveController {
       this.landing = true
       if (age < Infinity && (this.passing || age < 0)) {
         this.leave()
-        // Nobody could read it yet, so it is still news when the scene stands again.
-        if (age < this.pace.enter * 1000) this.known = undefined
+        // Nobody could read it yet, so it is still news when the scene stands
+        // again. The tour of a scene is no news for that.
+        if (age < this.pace.enter * 1000) this.known = shown.of === 'tour' ? undefined : { scene: undefined, tour: known?.tour }
       }
       return
     }
