@@ -184,3 +184,26 @@ test('the whole look of Tall and heavy by hand holds up no frame', async () => {
   assert.deepEqual(scene.late, [])
   scene.end()
 })
+
+test('rock and another sheet of water in one step compile nothing inside a frame', async () => {
+  const tall = { realHeight: 60 }
+  for (const [first, then] of [[{ realSurges: 1 }, { realLight: 1 }], [{ realLight: 1 }, { realSurges: 1 }]]) {
+    const scene = await running(tall), none = { realSurges: 0, realLight: 0 }
+    const go = async (patch) => {
+      scene.frame(patch)
+      while (scene.renderer.growing) {
+        await scene.renderer.looks.pending
+        scene.frame()
+      }
+    }
+    scene.frame()
+    await go(first)
+    await go({ rockSpray: 1 })
+    await go({ ...none, rockSpray: 0 })
+    await go(then)
+    // The passes for this water on rock are there. For the one still in use they are not.
+    await go({ ...none, ...first, rockSpray: 1 })
+    assert.deepEqual(scene.late, [])
+    scene.end()
+  }
+})
