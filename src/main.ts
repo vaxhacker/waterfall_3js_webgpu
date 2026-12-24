@@ -7,7 +7,7 @@ import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, finitePatch, isolatedAudioEdit } from './sim/recipe'
 import { riverView } from './sim/river-view'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
-import { Drivers, type SettingHold } from './sim/drivers'
+import { Drivers, type Held, type SettingHold } from './sim/drivers'
 
 import { focusPatch } from './sim/close-focus'
 import { ShotPath } from './sim/shot'
@@ -1191,12 +1191,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private settled(settings: Settings) {
     if (!this.macrosPlay) return settings
     const next = settleTourMacros(settings, this.lab.sim.signalTime, this.lab.chain)
-    this.spareHeld(settings, next)
+    this.spareHeld(this.drivers.above('tour'), settings, next)
     return next
   }
-  /** Macros leave alone what the hand holds, both when they move and when they settle. */
-  private spareHeld(base: Settings, next: Settings, patch: Partial<Settings> = {}) {
-    for (const [key, held] of this.inHand ?? [])
+  /** Macros leave alone what someone stronger holds: the hand, and for those of
+   * the tour a glide as well. */
+  private spareHeld(stronger: ReadonlyMap<Parameter, Held> | undefined, base: Settings, next: Settings, patch: Partial<Settings> = {}) {
+    for (const [key, held] of stronger ?? [])
       if (patch[key] === undefined && next[key] !== base[key]) next[key] = held.valueIn(base)
   }
   /** What the history compares after every update. */
@@ -2323,7 +2324,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The tour plays these faders with LFOs. They stop for one that is taken.
     const performed = this.macrosPlay ? performMacros(base, patch, this.lab.sim.signalTime, this.lab.chain) : undefined
     const next = performed ?? applyPatch(base, patch)
-    this.spareHeld(base, next, patch)
+    this.spareHeld(this.inHand, base, next, patch)
     if (performed) return this.setEdited(next)
     this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
     this.applyEdit(base, next, patch)

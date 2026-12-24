@@ -191,6 +191,19 @@ test('a glide that starts during a tour reaches its end, also if the tour ends b
   }
 })
 
+// Stop brings the macros of the tour to rest, with the settings where they have them. A glide is stronger.
+test('a glide goes on after Stop where the macros of the tour moved its setting', () => {
+  const app = launch(m, { tour: m.macroTour })
+  app.run(2)
+  const [{ key }] = m.macros(app.base)[0].targets, [, low, high, step] = m.controls[key], to = m.snap((low + 3 * high) / 4, low, high, step)
+  app.shell.glides.start(new Map([[key, { to, seconds: 4 }]]))
+  app.run(1.5)
+  assert.notEqual(app.live[key], app.base[key], 'a macro of the tour moves it as well')
+  app.shell.stopTour()
+  app.run(4)
+  assert.deepEqual([app.tour, app.base[key]], [null, to], key)
+})
+
 // These three came out at 30, where the slider was one picture before it was let go.
 test('the next scene of a blend has the value that a slider was let go at', () => {
   for (const key of ['accentHue', 'patternSeed', 'macro2']) {
