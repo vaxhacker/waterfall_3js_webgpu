@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+// The real shell and the real prompt. Only the page, the graphics card and the
+// worker that builds landscapes are stand-ins.
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      import './src/ui/lisp-listener'
+      export { CascadeLab } from './src/main'
+      export { landscapes } from './src/gpu/cache'
+      export { sceneToken } from './src/ui/loaded-scenes'
+      export { preset, presets } from './src/sim/settings'
+      export const elements = $elements
+    `,
+  },
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+  target: 'es2022',
+  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
+  banner: {
+    js: `
+      const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+      const requestAnimationFrame = () => 1
+      const matchMedia = () => ({ matches: false })
+      const document = Object.assign(new EventTarget(), { hidden: false, querySelector: () => null })
+      class IntersectionObserver { observe() {} unobserve() {} }
+      class ResizeObserver { observe() {} disconnect() {} }
+      const $elements = new Map
+      const customElements = { define: (name, element) => $elements.set(name, element) }
+      const location = { protocol: 'file:', hash: '' }
+    `,
+  },
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(`${outputFiles[0].text}\n//# sourceURL=lisp-scope-app.mjs`).toString('base64')}`)
+Object.assign(m.landscapes, { has: () => true, request: () => undefined, prefetch() {}, shaders: () => undefined })
+
+const [home, away] = [7, 8]
+/** Every stop rests for a second, and so does every change. None has lightning. */
+const tour = (more) => ({
+  name: 'Short', loop: true, ...more,
+  cues: [0, 1].map((index) => ({ scene: m.presets[index].name, mode: 'Soft morph', hold: 1, out: 0.5, in: 0.5, settings: { ...m.preset(index), lightning: 0 } })),
+})
+const other = { ...tour(), name: 'Other' }
+
+/** The app with one scene open. A window that is `watching` hears of every
+ * change. One that is not was closed, and opens again for the next line. */
+function launch(watching) {
+  const shell = new m.CascadeLab(), { lab } = shell
+  shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+  shell.style = { setProperty() {}, getPropertyValue() {} }
+  shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {}, focus() {} }
+  lab.ready = true
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, matches: () => true, carries: () => false, syncTerrain() {} }
+  lab.stage.transition = lab.stage.prepare = lab.stage.scrub = () => {}
+  const tuned = []
+  const open = () => {
+    const prompt = new (m.elements.get('lisp-listener'))
+    prompt.renderRoot = { querySelector: () => null }
+    prompt.readOpened = shell.readOpened
+    prompt.settings = shell.editable
+    prompt.addEventListener('visit-scene', shell.visitScene)
+    prompt.addEventListener('tune', ({ detail }) => tuned.push(detail))
+    return prompt
+  }
+  let prompt = open()
+  const app = {
+    shell, lab,
+    /** What the page does after a change. */
+    update() {
+      shell.edits.look()
+      if (watching) prompt.willUpdate()
+    },
+    say(line) {
+      if (!watching) prompt = open()
+      prompt.settings = shell.editable
+      prompt.willUpdate()
+      void prompt.enter(line)
+      app.update()
+    },
+    get names() {
+      tuned.length = 0
+      app.say('(flow calm)')
+      return tuned.length ? 'kept' : 'gone'
+    },
+    run(seconds) {
+      for (let i = 0; i < seconds * 20; i++) {
+        shell.advanceTour(0.05)
+        app.update()
+      }
+    },
+    until(done) {
+      for (let i = 0; !done(); i++) {
+        assert.ok(i < 400, `still waiting for ${done}`)
+        app.run(0.05)
+      }
+    },
+    fader(position) {
+      lab.crossfader.seek(position)
+      shell.syncMix()
+      app.update()
+    },
+    tune(patch) {
+      shell.change({ detail: patch })
+      app.update()
+    },
+    load(index) {
+      shell.load(index)
+      app.update()
+    },
+    /** Undo or redo, which has to lead somewhere. */
+    step(way) {
+      const { line } = shell.edits.history, { at } = line
+      shell.edits[way]()
+      assert.notEqual(line.at, at, way)
+      app.update()
+    },
+  }
+  app.load(home)
+  app.say('(setq calm 4)')
+  return app
+}
+/** Each way to get there keeps or drops the names, whether the window was open meanwhile or not. */
+function check(ways, expected, prepare = () => {}) {
+  for (const [way, act] of Object.entries(ways)) for (const watching of [true, false]) {
+    const app = launch(watching)
+    prepare(app)
+    act(app)
+    app.update()
+    assert.equal(app.names, expected, `${way}, window ${watching ? 'open' : 'closed'}`)
+  }
+}
+
+test('names stay as long as nothing else is opened', () => {
+  check({
+    'a setting changes': ({ tune }) => tune({ flow: 9 }),
+    'undo and redo': ({ step, tune }) => { tune({ flow: 9 }); step('undo'); step('redo') },
+    'a morph to an earlier step of the scene': ({ shell, tune, until }) => {
+      tune({ flow: 9 })
+      const { at } = shell.edits.history.line
+      tune({ mist: 70 })
+      shell.edits.morph(at)
+      until(() => shell.destination === null)
+      assert.equal(shell.edits.history.line.at, at)
+    },
+    'the scene starts over': ({ shell }) => shell.restartRecipe(),
+  }, 'kept')
+})
+test('names stay through an A/B mix and what is left of it', () => {
+  check({
+    'to B': ({ fader }) => fader(1),
+    'to B and back': ({ fader }) => { fader(1); fader(0) },
+    'swapped': ({ shell, lab, fader }) => { lab.crossfader.swap(); shell.syncMix(); fader(1) },
+    'another scene on the side in use': ({ shell }) => { shell.mixPicker = shell.lab.crossfader.side; shell.choosePreset(12) },
+    'applied on B': ({ shell, fader }) => { fader(1); shell.finishMix('apply') },
+    'cancelled on B': ({ shell, fader }) => { fader(1); shell.finishMix('cancel') },
+  }, 'kept', ({ shell, update }) => { shell.openMix(); update() })
+})
+test('names go when something else is opened', () => {
+  check({
+    'a scene': ({ load }) => load(away),
+    'the same scene again': ({ load }) => load(home),
+    'another scene and back': ({ load }) => { load(away); load(home) },
+    'the next scene': ({ shell }) => shell.stepScene(1),
+    'the die': ({ shell, until }) => { shell.randomScene(); until(() => shell.destination === null) },
+    'a morph': ({ shell, until }) => { shell.morphTo(away); until(() => shell.destination === null) },
+    'a morph that stops halfway': ({ shell, run, tune }) => { shell.morphTo(away); run(0.5); assert.ok(shell.track.active); tune({ flow: 9 }) },
+    'a remix': ({ shell }) => shell.shuffle({ detail: { seed: 'a', remix: true, wild: false, strength: 0.5, shape: 1, tilt: 0, locks: [], recipe: 'Any scene', motion: 'Scene', includeAudio: false } }),
+    'a link': ({ shell, lab }) => shell.applyShared(lab.json()),
+    'what was there before a link': ({ shell, lab, say }) => {
+      const back = shell.sharingHost.session()
+      shell.applyShared(lab.json())
+      say('(setq calm 4)')
+      assert.ok(back())
+    },
+    'a tour': ({ shell }) => shell.playTour(tour()),
+    'a tour while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.cueTour({ detail: tour() }) },
+    'a tour from a link': ({ shell }) => shell.openTour(tour()),
+    'a tour in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: tour(), index: 1, offset: 0 } }),
+  }, 'gone')
+  check({
+    'undo into the scene before': ({ step }) => step('undo'),
+    'a step of the history in another scene': ({ shell }) => shell.edits.go(0),
+  }, 'gone', ({ load, say }) => { load(away); say('(setq calm 4)') })
+})
+test('names set on the way into a tour last through its stops', () => {
+  const start = ({ shell, say, update }) => {
+    shell.playTour(tour())
+    update()
+    say('(setq calm 4)')
+  }
+  const stop = ({ shell, until }, position) => until(() => !shell.tour.entering && shell.tour.position === position)
+  check({
+    'the first stop': (app) => stop(app, 0),
+    'round and round': (app) => { for (const position of [0, 1, 0, 1, 0]) stop(app, position) },
+    'Next and Previous': (app) => { stop(app, 0); app.shell.stepCue(1); app.run(2); app.shell.stepCue(-1); app.run(2) },
+    'Next while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.stepCue(1) },
+    'Hold': (app) => { stop(app, 0); app.shell.holdTour(); app.run(3); app.shell.holdTour(); app.run(3) },
+    'another marker in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: shell.tour.tour, index: 1, offset: 0.5 } }),
+    'a stop edited in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: { ...tour(), loop: false }, index: 1, offset: 0 } }),
+    'Stop on the way in': ({ shell, run }) => { run(0.2); assert.ok(shell.tour.entering); shell.stopTour() },
+    'Stop': (app) => { stop(app, 1); app.shell.stopTour() },
+    'a setting changed': (app) => { stop(app, 1); app.tune({ flow: 9 }); app.run(1) },
+    'the end': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour) },
+  }, 'kept', start)
+  check({
+    'the scene after the end': ({ shell, until, load }) => { shell.followTour({ ...shell.tour.tour, loop: false }); until(() => !shell.tour); load(away) },
+    'another tour': ({ shell }) => shell.playTour(other),
+    'another tour in the editor': ({ shell }) => shell.playFromMarker({ detail: { tour: other, index: 0, offset: 0 } }),
+    'a random tour that follows': ({ shell, until }) => { shell.followTour({ ...shell.tour.tour, loop: false, after: {} }); until(() => shell.tour.atRandom) },
+    'Next into a random tour while paused': ({ shell, lab, run }) => {
+      shell.followTour({ ...shell.tour.tour, loop: false, after: {} })
+      run(0.05)
+      lab.sim.paused = true
+      for (let i = 0; i < 3 && !shell.tour.atRandom; i++) shell.stepCue(1)
+      assert.ok(shell.tour.atRandom)
+    },
+    'a scene': ({ load }) => load(away),
+    'a morph to the scene it shows': (app) => { stop(app, 1); app.shell.morphTo(1); app.until(() => app.shell.destination === null) },
+  }, 'gone', start)
+})
+test('names set on the way into a random tour stay in it', () => {
+  check({
+    'its first stop': ({ shell, until }) => until(() => !shell.tour.entering),
+  }, 'kept', ({ shell, update, until, say }) => {
+    shell.playTour(tour({ loop: false, after: {} }))
+    update()
+    until(() => shell.tour.atRandom)
+    say('(setq calm 4)')
+  })
+})
+test('a line that loads a scene keeps what it sets after that', () => {
+  const line = ({ say }) => say('(scene "lamp street") (setq calm 4) (bye)')
+  check({ 'nothing else': () => {}, 'a change': ({ tune }) => tune({ flow: 9 }) }, 'kept', line)
+  check({ 'the next scene': ({ load }) => load(away), 'two scenes': ({ load }) => { load(away); load(home) } }, 'gone', line)
+  check({ 'only the scene': ({ say }) => say('(scene "lamp street")'), 'names, then the scene': ({ say }) => say('(setq calm 4) (scene "lamp street")') }, 'gone')
+})
+test('Stacks still hears of every scene', () => {
+  const { shell, lab, until, fader } = launch(true)
+  const look = () => [m.sceneToken(shell.sceneOwner), shell.readOpened()]
+  shell.openMix()
+  const a = look()
+  fader(1)
+  const b = look()
+  assert.deepEqual([a[0] === b[0], a[1] === b[1]], [false, true], 'the other side of a mix')
+  assert.ok(lab.crossfader)
+  shell.openTour(tour())
+  const first = look()
+  until(() => shell.tour.position === 1)
+  const second = look()
+  assert.deepEqual([first[0] === second[0], first[1] === second[1]], [false, true], 'the next stop of a tour')
+})

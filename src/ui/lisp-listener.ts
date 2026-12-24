@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
@@ -44,10 +44,8 @@ function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, s
 let lisp: SceneLisp | undefined
 let entries: readonly Entry[] = []
 let typed: readonly string[] = []
-/** The scene the local names belong to. A line that loads one has already
- * changed them, so the next scene to arrive is its own. */
-let scene: object | undefined
-let arriving = false
+/** The scene or tour that the local names belong to. */
+let opened: object | undefined
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp()
@@ -65,12 +63,12 @@ function language() {
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, scene: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    settings: { attribute: false }, readOpened: { attribute: false }, history: { attribute: false }, moving: {}, readOpenApps: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
-  /** Stands for that scene. Another one takes its place when it loads. */
-  declare scene: object | undefined
+  /** Stands for the scene or tour that was opened last. */
+  declare readOpened: (() => object) | undefined
   declare history: EditHistory | undefined
   declare moving: AppView['moving']
   declare readOpenApps: (() => ReadonlySet<AppId>) | undefined
@@ -105,14 +103,20 @@ class LispListener extends LitElement {
     })
   }
 
-  protected override willUpdate(changed: PropertyValues<this>) {
-    if (this.preview || !changed.has('scene') || !this.scene || this.scene === scene) return
-    if (scene && !arriving) language().leave()
-    scene = this.scene
-    arriving = false
+  protected override willUpdate() {
+    this.catchUp()
+  }
+  /** Local names go when something else was opened, also while this window was
+   * closed. So look before every use, and don't wait to be told. */
+  private catchUp() {
+    const now = this.readOpened?.()
+    if (now === opened || !now) return
+    language().leave()
+    opened = now
   }
 
   private async enter(input: string) {
+    this.catchUp()
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
     const before = running.sources
@@ -127,8 +131,9 @@ class LispListener extends LitElement {
   }
   private carryOut({ visit, patch, glides, windows, travel, bye }: Answer) {
     if (visit !== undefined) {
-      arriving = true
       emit<SceneVisit>(this, 'visit-scene', { index: visit })
+      // The line left the old names behind itself. Those it has now are for this scene.
+      opened = this.readOpened?.()
     }
     const keys = Object.keys(patch)
     if (keys.length) {
