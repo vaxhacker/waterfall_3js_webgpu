@@ -50,7 +50,7 @@ export const treeLooks: Readonly<Record<string, LookPatch>> = {
   }),
   'Sequoias in snow': look({
     redwoods: 8, redwoodKind: 'Giant sequoia', redwoodHeight: 78, redwoodGirth: 8.4, redwoodLimbs: 44, redwoodColor: .95,
-    redwoodMoss: .05, redwoodFog: .25, redwoodFerns: 0, frost: 70,
+    redwoodHollow: 0, redwoodMoss: .05, redwoodFog: .25, redwoodFerns: 0, frost: 70,
   }),
   'After the fire': look({
     redwoods: 11, redwoodHeight: 82, redwoodGirth: 5.8, redwoodLimbs: 62, redwoodCrown: .35, redwoodHollow: 1, redwoodBark: 1.6,
