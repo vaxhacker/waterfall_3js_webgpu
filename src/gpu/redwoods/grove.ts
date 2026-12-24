@@ -115,9 +115,11 @@ export class RedwoodGrove {
       this.key = key
       this.ground = terrain
       this.given = given
-      this.wood = (given ?? redwoodSites(s, terrain)).slice(0, room)
+      // Trees of the kind this grove has bark for, also while the other kind is still being compiled.
+      const own: Settings = { ...s, redwoodKind: sequoia ? 'Giant sequoia' : 'Coast redwood' }
+      this.wood = (given ?? redwoodSites(own, terrain)).slice(0, room)
       for (const [i, tree] of this.wood.entries()) this.data.set(this.record(tree), headFloats + i * treeFloats)
-      const grove = { s, wood: this.wood, sequoia, land: landHeight(s, terrain) }
+      const grove = { s: own, wood: this.wood, sequoia, land: landHeight(s, terrain) }
       for (const [, part] of this.grown) part.grow(grove)
       this.revision++
     }

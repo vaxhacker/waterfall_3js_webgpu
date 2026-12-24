@@ -5,8 +5,11 @@ const RED_DEPTH=.15;           // metres from the ridges to the furrows
 const RED_SLOPE=6.;            // slopes run from half of this down to half up
 
 // Radius at a height as a share of the radius above the flare.
+// A standing sequoia is a column. The same curve as taper in sites.ts.
 fn redTaper(t:RedTree,h:f32)->f32{
-  return pow(max(.0004,1.-max(0.,h)/t.rise.w),mix(.78,.62,redSequoia()));
+  let s=clamp(h/t.rise.w,0.,1.);
+  if(redSequoia()==1.&&t.wood.x==0.){return pow(max(.0004,1.-s*s*s),.7);}
+  return pow(max(.0004,1.-s),.78);
 }
 // Radius with the long shallow flutes and the burls.
 fn redBurls(t:RedTree,a:f32,h:f32,bare:f32)->f32{

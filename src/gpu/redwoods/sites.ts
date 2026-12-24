@@ -18,6 +18,8 @@ export interface Redwood {
   height: number
   /** The far end is broken off. */
   broken: boolean
+  /** Holds its girth far up, as a giant sequoia does. */
+  column?: boolean
   seed: number
   /** Folds around the foot. */
   folds: number
@@ -69,6 +71,14 @@ const fillers = 64
 /** Of these, the ones that come up close by are young. */
 const saplings = 22
 
+/** Girth and height of a tree between the giants, as shares of theirs, from two
+ * rolls. Coast redwoods stand close, in every size. */
+const amongCoast = (near: boolean, one: number, two: number) =>
+  near ? [.16 + .5 * one ** 1.7, .5 + .4 * two] as const : [.34 + .62 * one, .7 + .3 * two] as const
+/** Sequoias stand apart: far off a few more giants, and between them only slim trees. */
+const amongSequoias = (near: boolean, one: number, two: number) =>
+  !near && one > .72 ? [.55 + .4 * one, .85 + .15 * two] as const : [.07 + .22 * one, .3 + .35 * two] as const
+
 /** The order in which trunks come up at one place. No setting but the place
  * and the grove decides it, so a slider never moves a tree that stands. */
 function spots(s: Settings) {
@@ -115,7 +125,7 @@ const compass = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), 
 export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   const count = Math.round(s.redwoods)
   if (!count) return []
-  const land = landHeight(s, terrain)
+  const land = landHeight(s, terrain), sequoia = s.redwoodKind === 'Giant sequoia'
   const wood: Redwood[] = []
   const stand = (spot: Spot, order: number, young: boolean): Redwood | undefined => {
     const random = dice(5381 + 6007 * order + 104729 * s.redwoodSeed)
@@ -130,13 +140,13 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
       if (cost < best) [best, x, z] = [cost, u, v]
     }
     if (best > 40) return
-    const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * (!young ? 1 : order < most + saplings ? .16 + .5 * random() ** 1.7 : .34 + .62 * random()))
-    const height = s.redwoodHeight * spot.tall * (!young ? 1 : order < most + saplings ? .5 + .4 * random() : .7 + .3 * random())
+    const [thick, tall] = !young ? [1, 1] : (sequoia ? amongSequoias : amongCoast)(order < most + saplings, random(), random())
+    const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * thick), height = s.redwoodHeight * spot.tall * tall
     const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
     const y = land(x, z)
     // A trunk rises straight from ground that is not. Its foot follows the slope.
     const level = Math.min(y, ring.reduce((sum, h) => sum + Math.max(h, y - 1.6), 0) / 8)
-    const tilt = s.redwoodLean * (young ? .10 : .055) * (.4 + random()), way = 2 * Math.PI * random()
+    const tilt = s.redwoodLean * (young ? .10 : .055) * (sequoia ? .5 : 1) * (.4 + random()), way = 2 * Math.PI * random()
     // Lean toward the open sky over the water.
     const over = .035 * s.redwoodLean, dx = Math.sin(way) * tilt - over * Math.sign(x + .7), dz = Math.cos(way) * tilt
     const norm = Math.hypot(dx, 1, dz)
@@ -146,7 +156,7 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const top = redwoodTop(random(), young || order < 2)
     return {
       wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
-      length: height * top.share, broken: top.broken, seed: random(),
+      length: height * top.share, broken: top.broken, column: sequoia, seed: random(),
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
       scar, hollow: burnt ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
@@ -163,9 +173,18 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   return [...wood, ...crownWood(s, wood, land), ...fallenWood(s, wood, land)]
 }
 
+/** Radius at a height, as a share of the radius above the flare. The same curve
+ * as redTaper in trunk.wgsl. A sequoia is still .8 as thick at 55 m as at 18 m,
+ * as the National Park Service measured on the General Sherman. */
+export function taper({ height, column }: Pick<Redwood, 'height' | 'column'>, h: number) {
+  const s = Math.max(0, Math.min(1, h / height))
+  return column ? Math.max(.0004, 1 - s ** 3) ** .7 : Math.max(.0004, 1 - s) ** .78
+}
+
 /** The middle of a trunk and its radius above the flare, at rest. The same
  * line as redAxis in shape.wgsl. */
-export function trunkAt({ x, y, z, axis: [ax, ay, az], bend, height, seed, radius }: Redwood, h: number) {
+export function trunkAt(tree: Redwood, h: number) {
+  const { x, y, z, axis: [ax, ay, az], bend, height, seed, radius } = tree
   const norm = Math.hypot(1 - ax * ax, ax * ay, ax * az) || 1
   const side = [(1 - ax * ax) / norm, -ax * ay / norm, -ax * az / norm] as const
   const other = [side[1] * az - side[2] * ay, side[2] * ax - side[0] * az, side[0] * ay - side[1] * ax] as const
@@ -173,6 +192,6 @@ export function trunkAt({ x, y, z, axis: [ax, ay, az], bend, height, seed, radiu
   const u = bend * (Math.sin(2.4 * s + seed * 5) - Math.sin(seed * 5)), v = bend * (Math.sin(1.7 * s + seed * 11) - Math.sin(seed * 11))
   return {
     x: x + ax * h + side[0] * u + other[0] * v, y: y + ay * h + side[1] * u + other[1] * v, z: z + az * h + side[2] * u + other[2] * v,
-    radius: radius * Math.max(.02, 1 - s) ** .75,
+    radius: radius * taper(tree, h),
   }
 }
