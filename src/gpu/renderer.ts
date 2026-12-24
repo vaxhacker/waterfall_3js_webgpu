@@ -1453,11 +1453,11 @@ export class Renderer {
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering), rock, () => {
+      (flowing || sim.transit.lingering), rock, () => p.ready(() => {
       // The settings alone do not say whether the falls strike any rock.
       p.warmMist(rock, shaped)
-      return this.compile(s, shaped)
-    })
+      void this.compile(s, shaped)
+    }))
     if (this.mist && !mistActive(s)) {
       this.mist.destroy()
       this.mist = undefined
