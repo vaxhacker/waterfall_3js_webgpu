@@ -348,6 +348,27 @@ test('particles go on from where they are when a speed or a lifetime moves, in t
   assert.ok(fell[fell.length >> 1] > .8 && fell[fell.length >> 1] < 2.2, String(fell[fell.length >> 1]))
 })
 
+test('particles of a scene that opens paused stay where they are when a speed moves', () => {
+  // An oscillator on the wind has put them where the file shows them.
+  const s = applyPatch(quiet, { ash: 200, fireflies: 200, wind: 1, routes: { wind: 1 } })
+  const old = new Simulation()
+  old.time = old.signalTime = 600.3
+  old.paused = true
+  const sim = new Simulation(), { settings } = m.restoreScene(m.sceneJSON(s, new m.CameraRig(), old, 0), new m.CameraRig(), sim)
+  assert.ok(sim.paused && sim.time === 600.3)
+  const live = m.liveSettings(settings, sim)
+  assert.notEqual(live.wind, settings.wind)
+  assert.deepEqual(sim.motes.uniforms(live, sim.time), Array(16).fill(0), 'it opens as it was saved')
+  const b = bench(live, sim), now = () => { b.read(); return { ash: b.places('ash'), flies: b.places('flies') } }
+  for (const [key, id] of [['ashFall', 'ash'], ['flySpeed', 'flies']]) {
+    const before = now()[id], was = b.settings[key]
+    b.set({ [key]: was + m.controls[key][3] })
+    const far = now()[id].map((p, i) => Math.hypot(...p.map((x, k) => x - before[i][k]))).sort((a, b) => a - b)[before.length >> 1]
+    assert.ok(far < .06, `one step of ${key} throws ${id} ${far.toFixed(2)} m`)
+    b.set({ [key]: was })
+  }
+})
+
 test('a new scene is unchanged by the instrument', () => {
   const s = m.preset(0), before = JSON.stringify(s)
   bench(s).read()

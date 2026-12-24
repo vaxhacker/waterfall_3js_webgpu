@@ -118,6 +118,20 @@ test('a moved speed hands the shader what to add to its own layer, and a scene a
   }
 })
 
+test('a scene drawn after another one has its particles and the waves of its pool where it has them alone', () => {
+  const still = (sim, s) => {
+    sim.clear()
+    sim.time = sim.signalTime = 3.17
+    sim.advance(1 / 60, s)
+    return [sim.motes.uniforms(s, sim.time), sim.swell.turns(s, sim.time)]
+  }
+  const a = { ...defaults, wind: .3, travel: 1 }, b = { ...defaults, wind: 2, ashFall: 1.5, travel: 1.6 }
+  const alone = still(new Simulation(), b), sim = new Simulation()
+  still(sim, a)
+  assert.deepEqual(still(sim, b), alone)
+  assert.deepEqual(alone[0], Array(16).fill(0))
+})
+
 test('localized fog remains when flow stops or the waterfall freezes', () => {
   const sim = new Simulation()
   const s = { ...defaults, groundFog: 64, impactMist: 120 }

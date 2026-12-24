@@ -447,6 +447,8 @@ export class Simulation {
     this.surges.clear()
     this.works.clear()
     this.dye.clear()
+    this.swell = new SwellClock()
+    this.motes = new MoteClocks()
     this.forge.clear()
     this.airMotion.clear()
     this.floodMemory.clear()
