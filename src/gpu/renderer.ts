@@ -2724,7 +2724,7 @@ export class Renderer {
       }
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
-        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+        for (const [count, first] of lavaFireDraws(s, flowing, q, !!slide)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -3138,7 +3138,7 @@ export class Renderer {
         pass.end()
         const view = this.view(rt.depth)
         pass = overlay({ view, depthReadOnly: true })
-        if (flowing) {
+        if (flowing && !slide) {
           pass.setPipeline(primary(p.lavaStrands))
           pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
         }
