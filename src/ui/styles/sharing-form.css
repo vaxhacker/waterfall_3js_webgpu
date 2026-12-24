@@ -81,6 +81,9 @@ textarea {
   margin: 0 0 6px 35px;
   padding: 0 8px;
 }
+.choices tour-intro {
+  margin: 0 0 6px 35px;
+}
 .choice span {
   min-width: 0;
 }

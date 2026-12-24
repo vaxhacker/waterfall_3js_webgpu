@@ -9,7 +9,8 @@ const { outputFiles } = await build({
       export * from './src/sim/tour-intro'
       export { addTours, compactTour, parseTour, readTourEntry, sameStops, sameTour, saveFollow, saveTour, tourEntry, TourPlayer, tours, tourShelf, withFollow, withIntro } from './src/sim/tours'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
-      export { readTour, tourURL } from './src/sim/share'
+      export { cardURL, readTour, tourURL } from './src/sim/share'
+      export { openText, recognise } from './src/sim/incoming'
       export { presets } from './src/sim/settings'
       export { tourFlashes } from './src/sim/flashes'
       export { fitName, piecesOf, safeArea, spacedWidth } from './src/ui/titles/layout'
@@ -57,6 +58,21 @@ test('a title is saved with its tour and travels in links, files and packs', asy
   assert.match(await m.tourURL(builtIn, site), /#t=/)
   assert.match(await m.tourURL(m.withIntro(builtIn, intro), site), /#tour=/)
   assert.deepEqual((await byLink(m.withIntro(builtIn, intro))).intro, intro)
+})
+
+test('a greeting card holds the whole tour and its message in the link', async () => {
+  const [builtIn] = m.tours
+  for (const tour of [titled, m.withIntro(builtIn, { ...intro, text: 'Merry Christmas, Mom' })]) {
+    const url = new URL(await m.cardURL(tour, site)), read = await m.readTour(url.hash)
+    assert.match(url.hash, /^#card=1\.[\w-]+$/)
+    assert.equal(url.href, site + url.hash, 'nothing outside the link')
+    assert.deepEqual(read.intro, tour.intro)
+    assert.ok(m.sameTour(read, tour))
+    // Pasted into Open it is an ordinary tour, also from the middle of a sentence.
+    assert.deepEqual(m.recognise(`Look (${url.href}).`), { kind: 'link', hash: url.hash })
+    assert.deepEqual((await m.openText(url.href)).tours.map(({ name, intro }) => [name, intro]), [[tour.name, tour.intro]])
+  }
+  for (const hash of ['#card=1.', '#card=1.zzzzzz', '#card=2.abcdef', '#card=1.' + 'F'.repeat(32770)]) await assert.rejects(m.readTour(hash))
 })
 
 test('another title makes an edited tour, but still the same one in the list', () => {
