@@ -919,7 +919,7 @@ npm run build
 npm run test:browser
 ```
 
-`npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs).
+`npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs). One test [plays four scenes in Chrome](../tests/sound-output.test.mjs) without a sound device, and is skipped where Chrome is not installed.
 
 Run `npm run play -- --test --tab-audio` to exercise the browser picker with simulated streams, including a quiet sine wave, switching sources, missing audio and cancellation. It never opens a real sharing prompt.
 
