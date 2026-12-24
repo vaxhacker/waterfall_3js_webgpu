@@ -11,7 +11,7 @@ const skogafoss: Fall = {
   river: 'Skógá',
   height: [60, 62],
   width: [15, 30],
-  notes: { height: 'The Environment Agency gives 60 m and the regional tourist board 62.', width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan. A waterfall database gives over 100 ft.' },
+  notes: { height: 'The Environment Agency gives 60 m, the regional tourist board and the geopark 62.', width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan. A waterfall database gives over 100 ft.' },
   kind: 'Curtain',
   rock: 'Basalt and palagonite tuff',
   names: 'Translated as “the forest waterfall”',
@@ -19,28 +19,66 @@ const skogafoss: Fall = {
     {
       title: 'Off the old coast',
       text: [
-        'The cliff was once the shore. At the end of the ice age the flat land in front of it lay under the sea. The river still drops 60 m off the edge, but the sea has gone.',
-        'The Skógá rises on the pass between the Eyjafjallajökull and Mýrdalsjökull glaciers. It has many more falls on the way down, over 20 by one count and over 30 by another. A path follows them up from the top of Skógafoss.',
-        'Fulmars nest on the cliffs on both sides. The fall has been a protected natural monument since 1987.',
+        'This cliff was once the shore. At the end of the ice age the flat land in front of it lay under the sea, and waves worked at the foot of the Eyjafjöll hills. Then the sea drew back. The edge stayed where it was, and the river still drops 60 m off it.',
+        'The hills are basalt and palagonite tuff. The plain is far younger. East of the river lies Skógasandur, a sheet of sand brought down by glacier rivers and above all by floods from under the ice. It was probably laid between the years 600 and 900.',
+      ],
+    },
+    {
+      title: 'More than twenty above it',
+      text: [
+        'The Skógá rises on Fimmvörðuháls, the pass between the Eyjafjallajökull and Mýrdalsjökull glaciers. The pass reaches 1,132 m and used to lie under ice. Springs feed the river as well as rain. On the way down it goes over more than 20 falls by the management plan’s count, over 30 by the geopark’s. The topmost looks like Skógafoss and has the same name.',
+        'A path climbs beside the fall, follows the river up and crosses the pass to Þórsmörk, about 24 km in all. In March 2010 a crack 300 m long opened up there. Lava ran into a gorge and made a fall of its own, up to 50 m high. Two new cones, Magni and Móði, mark the place. The pass went quiet on 13 April. The next day the summit of Eyjafjallajökull erupted instead, and went on until 23 May.',
+      ],
+    },
+    {
+      title: 'Spray, wind and ice',
+      text: [
+        'The spray never stops. In winter it freezes in front of the fall, and ice breaks from the walls of the gorge. The district is known for mild weather and for violent storms. In a gale some of the lighter falls along these hills are blown back up into the air.',
+        'On 14 February 2020 the river all but stopped. People who knew it suspected a dam of slush somewhere upstream, which could give way at any moment. Police and rescue teams moved the visitors back. The weather was too bad for anyone to go up and look.',
+        'On sunny days the spray often carries a [bow](spray-bow). The old sea cliff faces south, so toward midday the sun stands behind you as you look at the water. That is what a bow needs.',
+      ],
+    },
+    {
+      title: 'Fulmars and a small forest',
+      text: [
+        'Fulmars nest on the cliffs on both sides. They are protected now, and on the European red list. In Mýrdalur, the next district east, people lived on them: in 1900 they took 28,000 chicks. The down kept the smell of the bird’s stomach oil. One cure was to leave it for years in a cave.',
+        'Oystercatchers nest along the river below, golden plovers on the heath above. Salmon and trout run up from the sea. The forest in the name is harder to find. The only wood in the district stands at Skógar, and it is neither large nor tall. Pupils of the old school planted part of it.',
       ],
     },
     {
       title: 'The chest behind the fall',
       text: [
-        'A folk tale in Jón Árnason’s collection of the 1860s says that the settler Þrasi Þórólfsson hid a chest of gold under the fall. Around 1600, the tale goes on, men got a hook through the ring on its side. Only the ring came away.',
-        'A ring said to be that one hung for years on the church door at Skógar. It is now in the museum there.',
+        'Þrasi Þórólfsson settled at Skógar. The medieval Book of Settlements makes him a sorcerer, and his neighbor Loðmundur another. When the glacier river between them flooded, each of the two sent it over onto the other’s land, until they agreed on a course. The museum at Skógar takes the story for the memory of an eruption under Mýrdalsjökull, soon after the first people came.',
+        'Jón Árnason’s folk tales of the 1860s add the gold. Þrasi hid a chest of it under the fall. Around 1600 three men went after it and turned back, because their farmhouse seemed to be on fire. It was not. They tried again and got a hook through the ring on the side of the chest. Only the ring came away.',
+        'A ring said to be that one hung on the church door at Skógar until the church was given up in 1890, and then at Eyvindarhólar until 1961. It is now in the museum, and in the museum’s logo.',
       ],
     },
     {
-      title: 'Spray and ice',
+      title: 'Half a million pairs of feet',
       text: [
-        'On sunny days the spray in front often carries a [bow](spray-bow). In winter the same spray builds ice at the foot and on the walls.',
+        'About 147,000 foreign visitors came in 2008 and 555,000 in 2015. The grass in front of the fall turned to mud and had to be fenced off to recover. In 2018 the heath above it went onto the agency’s red list of damaged land. A new path has taken it off again. The car park and the campsite are to move farther away.',
+        'The fall and a strip of river some 7 km long have been a protected natural monument since 1987. The river has moved since then and left the area that was drawn for it. The plan is to move the line.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Skógafoss](scene:Skógafoss) is an interpretation. It has the dense, even curtain and a green cliff, with the sun low on the spray.',
+        '[Skógafoss](scene:Skógafoss) is an interpretation, 6.5 m high, or about a ninth of the real drop. It keeps the dense, even curtain, the green cliff and the low sun behind you. It leaves out the plain, the steps and the crowd.',
+        'The scene opens with the [sun](control:elevation) 20 degrees up. Raise it and the bow sinks toward the pool. [Spray rainbow](control:bowGain) sets how strong it is. For the lava fall on the pass, open [Caldera](app:caldera).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Where to stand for the bow',
+      text: [
+        'The top of a bow stands 42 degrees up, less the height of the sun. With the sun at 20 degrees that leaves 22. To see it level with a lip 60 m up, stand 60 / tan 22° = 149 m back. At half that distance it crosses the water about 30 m up.',
+      ],
+    },
+    {
+      title: 'When noon is too high',
+      text: [
+        'The fall lies at 63.5° north. The noon sun there climbs from 90 − 63.5 − 23.4 = 3 degrees at midwinter to 50 at midsummer. Seen from flat ground, a bow needs less than 42. By this sum noon is too high from early May to about 9 August. In those months come in the morning or the evening.',
       ],
     },
   ],
@@ -48,15 +86,16 @@ const skogafoss: Fall = {
   scenes: ['Skógafoss'],
   see: ['seljalandsfoss', 'spray-bow', 'gullfoss', 'dettifoss'],
   sources: [
+    { title: 'Stjórnunar- og verndaráætlun Skógafoss 2019–2028', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/Stj%c3%b3rnunar-%20og%20verndar%c3%a1%c3%a6tlun-Sk%c3%b3gafoss.pdf' },
     { title: 'About the area (Skógafoss)', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss/about-the-area/' },
-    { title: 'Stjórnunar- og verndaráætlun Skógafoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/Stj%c3%b3rnunar-%20og%20verndar%c3%a1%c3%a6tlun-Sk%c3%b3gafoss.pdf' },
-    { title: 'Waterfalls of the South Coast', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/travel-info/newsblog/explore-the-waterfalls-of-the-south-coast-of-iceland' },
+    { title: 'Auglýsing um náttúruvætti, Stjórnartíðindi B nr. 477/1987', publisher: 'Ministry of Education (Iceland), official gazette', url: 'https://www.ust.is/library/Skrar/Einstaklingar/Fridlyst-svaedi/Auglysingar/skogafoss_477_1987.pdf' },
     { title: 'Skogafoss Waterfall in South Iceland (geosite)', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/geology-culture/skogafoss/' },
     { title: 'Best Waterfalls to Visit in Katla UNESCO Global Geopark', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/blog/best-waterfalls-to-visit-in-katla-unesco-global-geopark/' },
+    { title: 'The 2010 eruption of Eyjafjallajökull (Fimmvörðuháls sign)', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/eyjafjallajoekull-viewpoint-history-walk/myndaskilti-2/' },
     { title: 'Þrasi\'s Ring', publisher: 'Skógar Museum (Skógasafn)', url: 'https://www.skogasafn.is/skogar-museum/artifacts/%C3%BErasis-ring' },
-    { title: 'Culture and history (Skógafoss)', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss/culture-and-history' },
-    { title: 'Auglýsing um náttúruvætti, Stjórnartíðindi B nr. 477/1987', publisher: 'Ministry of Education (Iceland), official gazette', url: 'https://www.ust.is/library/Skrar/Einstaklingar/Fridlyst-svaedi/Auglysingar/skogafoss_477_1987.pdf' },
-    { title: 'Skógafoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss' },
+    { title: 'Möguleg krapastífla í Skógá – hætta á flóði (14 February 2020)', publisher: 'Government of Iceland (Ísland.is)', url: 'https://island.is/frett/moguleg-krapastifla-i-skoga-haetta-a-flodi' },
+    { title: 'Arctic Fulmar', publisher: 'Matarauður Íslands (Icelandic food heritage project)', url: 'https://mataraudur.is/en/material/arctic-fulmar/' },
+    { title: 'Waterfalls of the South Coast', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/travel-info/newsblog/explore-the-waterfalls-of-the-south-coast-of-iceland' },
     { title: 'Your Guide to Iceland\'s Waterfalls', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
     { title: 'Skógafoss, Iceland', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Skogafoss-14730' },
   ],
@@ -480,24 +519,58 @@ const highForce: Fall = {
     {
       title: 'Molten rock, sideways',
       text: [
-        'About 295 million years ago molten rock squeezed between older beds underground and set hard as a flat sheet, the Whin Sill. The Tees now runs over its edge. Below it are sandstone and limestone about 330 million years old. They wear away first, blocks of the sill break off, and the fall [creeps upstream](retreat).',
+        'About 330 million years ago this was a warm shallow sea near the equator. Its ooze became limestone, and sand from a river delta lay down on top. Some 35 million years later molten rock at over 1,000 °C pushed up from below, found no way out and spread sideways between the beds. It set as a flat sheet of dolerite, up to 70 m thick in Teesdale. Quarrymen called hard dark rock whin and a flat layer a sill, so this one is the Whin Sill.',
+        'The heat cooked whatever it touched. Limestone turned into a marble that Teesdale calls sugar limestone. The shale under the fall was baked into small columns, as the geologist John Phillips noted here in 1855.',
       ],
     },
     {
-      title: 'Painters',
+      title: 'Hard over soft',
       text: [
-        'George Lambert painted the fall in 1746. J. M. W. Turner came in 1816.',
+        'The Tees runs over the edge of the sheet and drops about 21 m. You can read the whole story in the cliff: dark dolerite on top, sandstone in the middle, gray limestone below, sometimes with a fossil in it. The lower beds wear away first. Then blocks of the sill break off, and the fall [moves upstream](retreat). Meltwater began the gorge some 15,000 years ago, at the end of the ice age.',
+      ],
+    },
+    {
+      title: 'Two falls in a flood',
+      text: [
+        'As a rule there is one stream. In a great flood the river finds a second channel through the rocks and there are two. Phillips saw them and thought it “a very grand scene”. He also tried to wade the Tees in flood one evening to save himself a few miles of walking, tried again, and put it in his book as a foolish experiment.',
+        'Two falls are rarer now. In the early 1970s a dam at Cow Green, farther up, began to even out the river.',
+      ],
+    },
+    {
+      title: 'The fight over Cow Green',
+      text: [
+        'The dam was for Imperial Chemical Industries, which wanted more water for its works on the lower Tees, first of all to make fertilizer. The ground to be flooded held arctic and alpine plants left over from the ice age, on the sugar limestone. The Botanical Society of the British Isles took the case to Parliament in 1966. A scientist at Kew was quoted there calling the plan “an act of scientific vandalism”. The other side answered that only 17 acres out of 300 with rare plants would go under. The bill went through by 112 votes to 82.',
+        'The lake has since changed the weather beside it. A study found fewer ground frosts near the shore than before.',
+      ],
+    },
+    {
+      title: 'What grows on the way',
+      text: [
+        'The Pennine Way comes up to the fall through the largest juniper wood in England, a remnant of what grew here after the ice. The berries feed fieldfares and flavor gin. In 2011 bushes dying on Holwick Moor, close by, turned out to have Phytophthora austrocedri, a microbe that attacks the roots. Until then it was known only from Argentina.',
+        'The verges below the fall have over 200 kinds of plants, among them globeflower, shrubby cinquefoil and melancholy thistle. Ring ouzels, black grouse and golden plovers breed on the reserve.',
+      ],
+    },
+    {
+      title: 'Wine in the spring',
+      text: [
+        'George Lambert made the first known painting in 1746. In 1776 the traveler William Hutchinson looked down on a party of gentlemen and ladies at lunch on the rocks, with a servant catching spring water to mix with their wine. By 1834 there was a path, a flight of rude steps and an inn, which is still open. J. M. W. Turner had come in 1816.',
+        'Force is foss, brought by Norse settlers over a thousand years ago. The Icelanders at [Skógafoss](skogafoss) use the same word.',
       ],
     },
   ],
-  see: ['retreat', 'niagara', 'rhine'],
+  see: ['retreat', 'niagara', 'skogafoss', 'rhine'],
   sources: [
-    { title: 'High Force Waterfall', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-waterfall/' },
     { title: 'High Force geosite', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-geosite/' },
     { title: 'High Force and Bowlees Geotrail: Whinstone, waders & wild flowers', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/wp-content/uploads/2024/10/High-Force-Walk.2024.pdf' },
     { title: 'High Force Waterfall: History and Geology', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/high-force/waterfall/history/' },
-    { title: 'Discover the Waterfalls of Upper Teesdale', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/blog/2019/03/28/discover-the-waterfalls-of-upper-teesdale/' },
-    { title: 'Upper Teesdale (100 Great Geosites)', publisher: 'The Geological Society of London', url: 'https://www.geolsoc.org.uk/science-and-policy/100-great-geosites/landscape/upper-teesdale/' },
+    { title: 'Upper Teesdale (100 Great Geosites)', publisher: 'The Geological Society of London', url: 'https://www.geolsoc.org.uk/GeositesUpperTeesdale' },
+    { title: 'John Phillips, The Rivers, Mountains, and Sea-Coast of Yorkshire (1855), page on High Force', publisher: '19th Century Geology (scanned book)', url: 'https://geology.19thcenturyscience.org/books/1855-Phillips-Yorkshire/PDFpages/1855-Phillips-Yorkshire-0046.pdf' },
+    { title: 'Tees Valley and Cleveland Water Bill, House of Commons, 28 July 1966', publisher: 'Hansard, UK Parliament', url: 'https://api.parliament.uk/historic-hansard/commons/1966/jul/28/tees-valley-and-cleveland-water-bill-by' },
+    { title: 'Water in the Wilderness (25 June 1965)', publisher: 'The Spectator', url: 'https://archive.spectator.co.uk/article/25th-june-1965/12/water-in-the-wilderness' },
+    { title: 'An investigation into the impact of environmental change upon the vegetation of Widdybank Fell, Upper Teesdale (thesis)', publisher: 'Durham University', url: 'https://etheses.durham.ac.uk/id/eprint/4407/' },
+    { title: 'Phytophthora austrocedrae emerges as a serious threat to juniper in Britain (2014)', publisher: 'Forest Research (Plant Pathology)', url: 'https://cdn.forestresearch.gov.uk/2022/02/ppa12253_1.pdf' },
+    { title: 'Durham’s National Nature Reserves', publisher: 'Natural England (GOV.UK)', url: 'https://www.gov.uk/government/publications/durhams-national-nature-reserves/durhams-national-nature-reserves' },
+    { title: 'High Force', publisher: 'Bridges on the Tyne (also covers the Tees)', url: 'https://bridgesonthetyne.co.uk/highforc.html' },
     { title: '\'High Force\', Joseph Mallord William Turner, 1816', publisher: 'Tate', url: 'https://www.tate.org.uk/art/artworks/turner-high-force-d11202' },
   ],
 }

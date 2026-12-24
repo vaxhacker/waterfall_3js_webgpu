@@ -177,7 +177,7 @@ const blueNile: Fall = {
   id: 'blue-nile',
   title: 'Blue Nile Falls',
   subject: 'falls',
-  summary: 'Tis Issat, “smoking water”, now shared with two power stations.',
+  summary: 'Tis Issat, “smoking water”: a Jesuit, a Scot and two power stations have disagreed over it.',
   place: 'Near Bahir Dar, Amhara, Ethiopia',
   region: 'africa',
   at: [11.491, 37.588],
@@ -185,32 +185,85 @@ const blueNile: Fall = {
   height: [40, 46],
   width: 400,
   flow: [41, 128],
-  notes: { height: 'Sources give 40, 45 and 46 m.', width: 'At the peak of the season', flow: 'About 128 before the second power station, about 41 in the years after it' },
+  notes: { height: 'Sources give 40, 45 and 46 m. The last is the head used by the power station.', width: 'At the peak of the season', flow: 'About 128 as a mean of 1964 to 2000, about 41 as a mean of 2001 to 2006, after the second power station' },
   kind: 'Curtain',
-  names: 'Tis Issat, “smoking water” (Amharic)',
+  rock: 'Basalt',
+  names: 'Tis Issat, “smoking water” (Amharic). Also Tis Abay',
   text: [
+    {
+      title: 'Out of a drowned volcano',
+      text: [
+        'The river the world calls the Blue Nile, and Ethiopia the Abay, leaves Lake Tana at Bahir Dar. For 30 to 35 km it runs through papyrus and fields. Then it goes over a cliff of basalt some 45 m high and, in a good month, 400 m wide. Below, it enters a gorge that farther on is up to 1,400 m deep.',
+        'The lake fills the wreck of a volcano. Some 31 million years ago eruptions of the largest kind emptied the ground here, and it fell in along a ring 60 to 80 km across. The last word was a small one. The youngest lava dated in the basin is about 33,000 years old. A review holds that a lava flow at the southern end, younger still, dammed the lake into the shape it has now.',
+      ],
+    },
+    {
+      title: 'Lobo went under it',
+      text: [
+        'Jerónimo Lobo, a Jesuit from Lisbon, spent nine years in Ethiopia from the mid-1620s. “I passed under it without being wet,” he wrote, and he rested there in the cool and looked out at “a thousand delightful rainbows”. He noted that the noise carried a long way and that the neighbors were not deaf: “I conversed with several, and was as easily heard by them as I heard them.”',
+        'His book came out in English in 1735. The translator was Samuel Johnson, then 26 and short of prospects. He praised Lobo for a traveler whose “cataracts fall from the rock without deafening the neighbouring inhabitants”.',
+      ],
+    },
+    {
+      title: 'Bruce called him a liar',
+      text: [
+        'James Bruce came in May 1770, with the river swollen by rain. He called the fall “the most magnificent sight that ever I beheld”, and it left him dizzy. Then he remembered Lobo. The seat behind the water was “a downright falsehood” and the priest a “groveling, fanatic peasant”. A deep pool reached to the foot of the rock, he said, and no swimmer could have crossed it. Neither man says what the other would have found in a dry month. See [Behind the fall](behind-the-fall).',
+        'Bruce also measured. He stood poles of different lengths against the rock and made the drop “nearer forty feet than any other measure”, and he thought the missionaries’ 50 feet a little high. The real figure is above 130. At [Rjukanfossen](rjukanfossen) and [Vøringsfossen](voringsfossen) the first figures were about twice too high. Here they were three times too low. See [Measuring a waterfall](measuring).',
+      ],
+    },
+    {
+      title: 'The first bridge over the Nile here',
+      text: [
+        'Just below, the whole river squeezes between rocks. Lobo saw an army cross there on beams. Then the emperor Susenyos sent for masons from India and had a stone arch built, in 1626 according to another Jesuit. Tradition in Ethiopia gives the bridge to his son Fasilides, and the historian Richard Pankhurst took that side.',
+        'It stands on the way to the falls, eight arches and 64 m long, and has been restored.',
+      ],
+    },
     {
       title: 'Less smoke',
       text: [
-        'The river leaves Lake Tana and reaches the falls some 32 to 35 km on. In the wet months the curtain is about 400 m wide.',
-        'A [power station](hydropower) beside the falls opened in 1964. A second, much larger one followed in 2001. The mean flow over the edge dropped from about 128 m³/s to about 41. The fall is fuller from about June to January, and at weekends when less water is taken.',
+        'A [power station](hydropower) of 11 MW opened beside the falls in 1964 and made little difference. The second, of 72 MW, followed in 2001. A gated weir now held back the lake, and most of the river went through pipes. The mean over the edge fell from about 128 m³/s to 41. In 2004 it was less than 5.',
+        'The engineers who worked that out also asked what the river needs to stay alive. Their answer was 22 percent of its natural flow. In May 2010 the water found another way out altogether. A tunnel on the far side of the lake now takes 77 or 92 m³/s on average, depending on the account, to a plant of 460 MW on the Beles River.',
+        'The falls are fullest from about June to January, and better at weekends, when less water is taken. From 2014 to 2019 some 43,000 people came in a year, most of them in November and the fewest from March to May.',
       ],
     },
     {
-      title: 'Two travelers',
+      title: 'A wall for fish',
       text: [
-        'The Jesuit Jerónimo Lobo, who was in Ethiopia in the 1620s, wrote that he had sat under the arch of the falling water. James Bruce came in May 1770, called it the most magnificent sight he had ever beheld, and said Lobo’s seat was impossible. See [Behind the fall](behind-the-fall).',
+        'No fish climbs 40 m. The falls have shut the lake off from the rest of the Nile, and that is thought to be why around 20 kinds of its fish live nowhere else.',
+        'The spray feeds a small rainforest at the foot. Yellow-fronted parrots, black-winged lovebirds, white-cheeked turacos and vervet monkeys live in it. A forest like that needs the smoke.',
       ],
     },
   ],
-  see: ['hydropower', 'behind-the-fall', 'murchison'],
+  technical: [
+    {
+      title: 'Turbines larger than the river',
+      formula: 'power',
+      text: [
+        'One cubic meter a second falling 46 m carries 1,000 × 9.81 × 46 = 0.45 MW. The two stations are built for 83 MW together. At an efficiency of 90 percent they can swallow 83.4 / (0.451 × 0.9) = 205 m³/s. The old mean over the falls was 128. Whenever the machines ran flat out, there was nothing left to look at.',
+      ],
+    },
+    {
+      title: 'How thin is a curtain?',
+      formula: 'critical-depth',
+      text: [
+        'Spread 128 m³/s evenly over 400 m, and each meter of edge gets 0.32 m³/s. The critical depth is (0.32² / 9.81)^⅓ = 0.22 m, and the water at the edge is about 16 cm deep. The mean of 2004, 4.7 m³/s, gives less than 2 cm. In truth it shrank to a few threads.',
+      ],
+    },
+  ],
+  see: ['hydropower', 'behind-the-fall', 'murchison', 'measuring'],
   sources: [
-    { title: 'A Synthesis Report on Socio-Economic Profile of Abbay-Blue Nile, Baro-Akobo-Sobat-White Nile, Tekeze-Setit-Atbara and Main Nile Basins (draft, April 2007)', publisher: 'Eastern Nile Technical Regional Office (Nile Basin Initiative)', url: 'https://nilebasin.org/sites/default/files/2023-09/OSI_SocioEconomic_EN_Synthesis.pdf' },
-    { title: 'Estimating the recreational use value of Tis-Abay Waterfall in the upstream of the Blue Nile River, North-West Ethiopia', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9834712/' },
+    { title: 'A Voyage to Abyssinia, translated by Samuel Johnson (1735), Project Gutenberg eBook 1436', publisher: 'Jerónimo Lobo (primary account)', url: 'https://www.gutenberg.org/cache/epub/1436/pg1436.txt' },
+    { title: 'Travels to Discover the Source of the Nile, Volume III (1790), Project Gutenberg eBook 54531', publisher: 'James Bruce (primary account)', url: 'https://www.gutenberg.org/files/54531/54531-h/54531-h.htm' },
     { title: 'Evaluation of Current and Future Water Resources Development in the Lake Tana Basin, Ethiopia (IWMI Research Report 134)', publisher: 'International Water Management Institute', url: 'https://assets.publishing.service.gov.uk/media/57a08b3340f0b64974000a20/RR134.pdf' },
     { title: 'Long-term effects of Abay River flow regulation at Lake Tana on the downstream river channels (2024; open copy at PubMed Central)', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11585872/' },
-    { title: 'Travels to Discover the Source of the Nile, Volume III (1790), Project Gutenberg eBook 54531', publisher: 'James Bruce (primary account)', url: 'https://www.gutenberg.org/files/54531/54531-h/54531-h.htm' },
-    { title: 'Bruce Explores Ethiopia', publisher: 'EBSCO Research Starters', url: 'https://www.ebsco.com/research-starters/history/bruce-explores-ethiopia/' },
+    { title: 'Estimating the recreational use value of Tis-Abay Waterfall in the upstream of the Blue Nile River, North-West Ethiopia', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9834712/' },
+    { title: 'Geology and geochronology of the Tana Basin, Ethiopia: LIP volcanism, super eruptions and Eocene–Oligocene environmental change (Prave et al., 2016)', publisher: 'Earth and Planetary Science Letters, via the NERC Open Research Archive', url: 'https://nora.nerc.ac.uk/id/eprint/514082/' },
+    { title: 'Water Resources Studies in Headwaters of the Blue Nile Basin: A Review (2021)', publisher: 'Water (MDPI)', url: 'https://www.mdpi.com/2073-4441/13/11/1469' },
+    { title: 'Den blå Nilen', publisher: 'Store norske leksikon', url: 'https://snl.no/Den_bl%C3%A5_Nilen' },
+    { title: 'The old bridge over the Abbay river (The Indigenous and the Foreign in the Jesuit Ethiopian Heritage)', publisher: 'ISCTE, University Institute of Lisbon', url: 'https://home.iscte-iul.pt/~mjsr/html/expo_jesuits/architecture/tis_abbay_bridge.htm' },
+    { title: 'Abandoned historical bridges', publisher: 'The Reporter (Ethiopia)', url: 'https://www.thereporterethiopia.com/1166/' },
+    { title: 'Tis Issat Falls', publisher: 'Lake Tana Biosphere Reserve', url: 'https://www.laketana-biosphere.com/visit/tis-issat-falls/' },
+    { title: 'A Synthesis Report on Socio-Economic Profile of Abbay-Blue Nile, Baro-Akobo-Sobat-White Nile, Tekeze-Setit-Atbara and Main Nile Basins (draft, April 2007)', publisher: 'Eastern Nile Technical Regional Office (Nile Basin Initiative)', url: 'https://nilebasin.org/sites/default/files/2023-09/OSI_SocioEconomic_EN_Synthesis.pdf' },
   ],
 }
 
