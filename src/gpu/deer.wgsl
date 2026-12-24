@@ -28,6 +28,8 @@ var<private> deer:DeerPose;
 fn deerChoose(id:u32){deer=herd.heads[id];}
 /** The film of water that rain leaves on the rocks wets the fur as well. */
 fn deerWet(id:u32)->f32{return max(herd.looks[id].state.x,.8*g.weather.z);}
+/** Legs that stand in the pool are wet to a hand above the water. */
+fn deerSoaked(id:u32,y:f32)->f32{return max(deerWet(id),.9*(1.-smoothstep(.02,.11,y-poolStage())));}
 /** 0 at the ring where the neck begins, 1 where the face is all its own. */
 fn deerFace(id:u32,p:vec3f)->f32{
   let look=herd.looks[id];

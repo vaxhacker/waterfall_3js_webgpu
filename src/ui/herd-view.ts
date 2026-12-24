@@ -1,34 +1,47 @@
 import { herdOf, landOf, seedOf, standsAt, strollFrom, type Deer, type Land } from '../gpu/deer-sites'
 import { rigOf } from '../gpu/deer-rig'
 import { CameraRig } from '../sim/camera'
-import { readDeer, writeDeer, type PlacedDeer, type PlacedHerd } from '../sim/placed-deer'
+import { PIT } from '../sim/hearth'
+import { readDeer, writeDeer, type PlacedDeer } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
-/** Width over height: a phone held upright, and a computer. */
-export const pictureShapes = [390 / 844, 1440 / 900] as const
+/** The picture somebody looks at: width over height, and the part of its width
+ * that no window covers, from -1 at the left to 1 at the right. */
+export interface Screen { aspect: number; free: readonly [from: number, to: number] }
+/** A phone held upright, and a computer with HUSH open on the right. */
+export const screens = { phone: { aspect: 390 / 844, free: [-1, 1] }, computer: { aspect: 1440 / 900, free: [-1, -1 / 3] } } as const satisfies Record<string, Screen>
+/** The screen of now, with a window somewhere on it. One that leaves less than
+ * a fifth free at either side is closed or folded to see the picture. */
+export function screenBeside({ left, right }: Pick<DOMRect, 'left' | 'right'>, width: number, height: number): Screen {
+  const before = left / width, after = 1 - right / width
+  return { aspect: width / height, free: Math.max(before, after) < .2 ? [-1, 1] : before > after ? [-1, 2 * before - 1] : [1 - 2 * after, 1] }
+}
 /** How close to the edge of the picture a whole deer comes. */
 const edge = .95
 type Point = readonly [x: number, y: number, z: number]
-type Shot = Pick<CameraRig, 'vp' | 'camera'>
+export type Shot = Pick<CameraRig, 'vp' | 'camera'>
 
-/** The picture a scene opens with, in each shape. */
-export function openingShots(s: Settings, terrain: Terrain): Shot[] {
-  return pictureShapes.map((aspect) => {
-    const rig = new CameraRig()
-    rig.frame(s)
-    rig.arrival = s.settle
-    rig.reducedMotion = true
-    rig.update(aspect, s.fov, 0, s, terrain)
-    return rig
-  })
+/** The picture a scene opens with. */
+export function openingShot(s: Settings, terrain: Terrain, aspect: number): Shot {
+  const rig = new CameraRig()
+  rig.frame(s)
+  rig.arrival = s.settle
+  rig.reducedMotion = true
+  rig.update(aspect, s.fov, 0, s, terrain)
+  return rig
 }
-const inside = ({ vp: { elements: e } }: Shot, [x, y, z]: Point) => {
-  const w = edge * (e[3] * x + e[7] * y + e[11] * z + e[15])
-  return Math.abs(e[0] * x + e[4] * y + e[8] * z + e[12]) < w && Math.abs(e[1] * x + e[5] * y + e[9] * z + e[13]) < w
+/** Where a point is in the picture, from -1 to 1 across and up. */
+function inPicture({ vp: { elements: e } }: Shot, [x, y, z]: Point) {
+  const w = e[3] * x + e[7] * y + e[11] * z + e[15]
+  return { x: (e[0] * x + e[4] * y + e[8] * z + e[12]) / w, y: (e[1] * x + e[5] * y + e[9] * z + e[13]) / w, ahead: w > 0 }
+}
+const inside = (shot: Shot, point: Point) => {
+  const { x, y, ahead } = inPicture(shot, point)
+  return ahead && Math.abs(x) < edge && Math.abs(y) < edge
 }
 /** Nothing of the ground, nothing solid on it and no falling water is in between. */
-function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { ground, clear, splash }: Land) {
+export function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { ground, clear, splash }: Land) {
   const far = Math.hypot(eye.x - x, eye.z - z)
   for (let gone = .5; gone < far; gone += .2) {
     const t = gone / far, px = x + (eye.x - x) * t, pz = z + (eye.z - z) * t, over = y + (eye.y - y) * t - ground(px, pz)
@@ -36,11 +49,6 @@ function open({ camera: { position: eye } }: Shot, [x, y, z]: Point, { ground, c
     if (pz < splash.front && px > splash.left - .3 && px < splash.right + .3) return false
   }
   return true
-}
-/** From rump to nose and from the hooves to the tips of the antlers. */
-function outline({ x, y, z, size, animal, heading }: Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading'>): Point[] {
-  const tall = size * rigOf(animal).at.bladeL[1], sin = Math.sin(heading), cos = Math.cos(heading), top = animal.role === 'male' ? 2.1 : 1.55
-  return [[-.55, .1], [.4, .1], [-.55, 1.1], [.85, top]].map(([fore, up]) => [x + fore! * tall * sin, y + up! * tall, z + fore! * tall * cos])
 }
 /** How far the spray drifts from the foot of the falls, in meters. */
 const drift = .9
@@ -58,13 +66,31 @@ export function coverOf(s: Settings, terrain: Terrain, { splash: { left, right, 
     x > left - drift && x < right + drift && z < front + drift ? spray : -Infinity)
 }
 
-type Standing = Parameters<typeof outline>[0]
-/** Whether a picture has all of a deer in it, from head to hoof. */
-export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every((point) => inside(shot, point) && open(shot, point, land))
+type Standing = Pick<Deer, 'x' | 'y' | 'z' | 'size' | 'animal' | 'heading' | 'stance'>
+/** How high the head comes, in heights at the withers: a male with its antlers, and the others with their ears up. */
+const topOf = ({ animal: { role }, stance }: Pick<Deer, 'animal' | 'stance'>) =>
+  stance === 'Lying down' ? .95 : stance === 'Grazing' || stance === 'Drinking' ? 1.05 : role === 'male' ? 1.65 : 1.4
+/** Points of a deer, from [fore, up] in heights at the withers. */
+function pointsOf({ x, y, z, size, animal, heading }: Standing, at: readonly (readonly [fore: number, up: number])[]): Point[] {
+  const tall = size * rigOf(animal).at.bladeL[1], sin = Math.sin(heading), cos = Math.cos(heading)
+  return at.map(([fore, up]) => [x + fore * tall * sin, y + up * tall, z + fore * tall * cos])
+}
+/** From rump to nose and from the hooves to the tips of the antlers. */
+const outline = (deer: Standing) => pointsOf(deer, [[-.55, .1], [.4, .1], [-.55, 1.05], [.85, topOf(deer) + .1]])
+/** Rump, belly, back, shoulder and the legs down to the hocks. */
+const trunk = [[-.55, .8], [-.55, .4], [-.2, .9], [.1, .7], [.35, .9], [.4, .4]] as const
+/** How much of a deer shows. Nothing without its head and the tips of its antlers. */
+function shownOf(deer: Standing, shows: (point: Point) => boolean) {
+  const water = ([x, y, z]: Point): Point => [x, Math.max(.05, y), z], head = pointsOf(deer, [[.85, 1.35], [.6, 1.15], [.6, topOf(deer)]])
+  return head.every((point) => shows(water(point))) ? pointsOf(deer, trunk).filter((point) => shows(water(point))).length / trunk.length : 0
+}
+/** How much of a deer a picture shows, from 0 to 1. */
+export const seenIn = (shot: Shot, deer: Standing, land: Land) => shownOf(deer, (point) => inside(shot, point) && open(shot, point, land))
+/** Whether a picture has all of a deer in it, from head to hoof. Water may cover its legs. */
+export const isWhole = (shot: Shot, deer: Standing, land: Land) => outline(deer).every(([x, y, z]) => inside(shot, [x, y, z]) && open(shot, [x, Math.max(.05, y), z], land))
 /** Whether no more than a few leaves or a little spray are in front of its trunk and head. */
 export function isPlain({ camera: { position: eye } }: Shot, deer: Standing, cover: ReturnType<typeof coverOf>) {
-  const [, , , nose] = outline(deer), trunk: Point = [deer.x, deer.y + .75 * deer.size * rigOf(deer.animal).at.bladeL[1], deer.z]
-  return [nose!, trunk].every(([x, y, z]) => {
+  return pointsOf(deer, [[.85, topOf(deer)], [0, .75]]).every(([x, y, z]) => {
     const far = Math.hypot(eye.x - x, eye.z - z), step = .1
     let hidden = 0
     for (let gone = .3; gone < far && hidden < .25; gone += step) {
@@ -74,64 +100,129 @@ export function isPlain({ camera: { position: eye } }: Shot, deer: Standing, cov
     return hidden < .25
   })
 }
-/** What the pictures show of a deer: one for each that has all of it, and one
- * more where no plant and no spray is in the way. Nought unless that is more than `least`. */
-function worth(shots: readonly Shot[], deer: Standing, land: Land, cover: ReturnType<typeof coverOf>, least: number) {
-  const points = outline(deer), framed = shots.filter((shot) => points.every((point) => inside(shot, point)))
-  if (2 * framed.length <= least) return 0
-  const sum = framed.reduce((sum, shot) => sum + (points.every((point) => open(shot, point, land)) ? isPlain(shot, deer, cover) ? 2 : 1 : 0), 0)
-  return sum > least ? sum : 0
+/** The part of the picture a deer takes, from the water or the ground up. */
+export function frameOf(shot: Shot, deer: Standing) {
+  const [rump, chest, back, head] = outline(deer), tall = deer.size * rigOf(deer.animal).at.bladeL[1], top = deer.y + topOf(deer) * tall
+  const xs = [rump!, chest!, back!, head!].map((point) => inPicture(shot, point).x), foot = Math.max(deer.y, deer.y < 0 ? 0 : -Infinity)
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.max(-1, inPicture(shot, [deer.x, foot, deer.z]).y), top: inPicture(shot, [deer.x, top, deer.z]).y }
+}
+type Frame = ReturnType<typeof frameOf>
+/** How much of the height of the picture a deer has. */
+export const heightIn = (shot: Shot, deer: Standing) => { const { top, bottom } = frameOf(shot, deer); return (top - bottom) / 2 }
+
+/** The middle of the falls in a picture, where no deer belongs. */
+function fallsIn(shot: Shot, { splash: { left, right, front } }: Land, lip: number): Frame {
+  const [a, b] = [left, right].map((x) => inPicture(shot, [x, 0, front]).x).sort((a, b) => a - b) as [number, number], quarter = (b - a) / 4
+  return { left: a + quarter, right: b - quarter, bottom: inPicture(shot, [(left + right) / 2, 0, front]).y, top: inPicture(shot, [(left + right) / 2, lip, front]).y }
+}
+const meets = (a: Frame, b: Frame) => a.left < b.right && a.right > b.left && a.bottom < b.top && a.top > b.bottom
+
+/** The ways to the sun and to whatever lights a place by night. */
+function lightOf(s: Settings, { ground }: Land) {
+  const up = s.elevation * Math.PI / 180, turn = (180 - s.sun) * Math.PI / 180, sun: Point = [Math.cos(up) * Math.sin(turn), Math.sin(up), Math.cos(up) * Math.cos(turn)]
+  return ([x, y, z]: Point) => {
+    if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 4) return true
+    if (s.elevation <= 1) return false
+    for (let gone = .3; gone < 16; gone += .3) {
+      const h = y + sun[1] * gone
+      if (h > 9) return true
+      if (h < ground(x + sun[0] * gone, z + sun[2] * gone)) return false
+    }
+    return true
+  }
+}
+/** How well a deer stands out, from 0 to 1. Falls, spray and sky are lighter
+ * than its coat, and the water usually is. Before rock the sun must be on it. */
+function contrastOf({ camera: { position: eye } }: Shot, deer: Standing, { ground, splash }: Land, lit: (point: Point) => boolean) {
+  const points = pointsOf(deer, [[-.4, .8], [0, .75], [.35, .85], [.6, 1.1], [.75, topOf(deer) - .2]]), sunny = lit(points[1]!)
+  const behind = ([x, y, z]: Point) => {
+    const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z), [dx, dy, dz] = [(x - eye.x) / far, (y - eye.y) / far, (z - eye.z) / far]
+    for (let gone = .5; gone < 30; gone += .25) {
+      const px = x + dx * gone, py = y + dy * gone, pz = z + dz * gone, floor = ground(px, pz)
+      if (py < 5 && pz < splash.front + .5 && pz > splash.front - 1.5 && px > splash.left - .3 && px < splash.right + .3) return sunny ? .9 : 1
+      if (py < Math.max(0, floor)) return floor < 0 ? sunny ? .9 : .65 : sunny ? .75 : .3
+      if (py > 9 || Math.abs(px) > 12 || pz < -11) break
+    }
+    return sunny ? .9 : 1
+  }
+  return points.reduce((sum, point) => sum + behind(point), 0) / points.length
 }
 
-/** Around the middle of the falls, where a herd changes sides. */
-const middle = -.7
-/** Whoever is this near to the deer in the picture goes with it. */
-const company = 3.4
+/** From the side, and a little toward the viewer. */
+const turns = [1.45, -1.45, 1.05, -1.05, .8, -.8] as const
 /** Nobody climbs a cliff to be in the picture. */
 const highest = 2.6
-/** A place for every 40 cm of the ground that a scene opens with. */
-const places = Array.from({ length: 31 * 31 }, (_, i) => ({ x: -6.7 + .4 * (i % 31), z: -3.6 + .4 * Math.floor(i / 31) }))
+/** A place for every 30 cm of the ground that scenes open with. */
+const places = Array.from({ length: 74 * 61 }, (_, i) => ({ x: -11 + .3 * (i % 74), z: -4 + .3 * Math.floor(i / 74) }))
+/** How large the first deer of a look should be in the picture, and what is large enough. */
+const goal = 1 / 8, plenty = 1 / 4
+const grows = (height: number) => height < goal ? (height / goal) ** 1.5 : 1 + .35 * Math.min(1, (height - goal) / (plenty - goal)) - 2 * Math.max(0, height - .42)
+/** What a place for the first deer gains at most because the other screen shows it too. */
+const both = .15
 
-/** The place nearest to its own where the pictures show the most of a deer, and
- * more than `least`. Its side of the falls comes first, then its own direction. */
-function bestPlace(s: Settings, land: Land, cover: ReturnType<typeof coverOf>, shots: readonly Shot[], deer: PlacedDeer, slot: number, least: number) {
-  const body = { animal: { kind: s.deerKind, role: deer.role }, size: s.deerSize * (.96 + .08 * seedOf(slot)) }, right = deer.x > middle
-  // Most places are out of the picture, whoever could stand there.
-  const wishes = places.filter(({ x, z }) => {
-    const y = Math.max(0, land.ground(x, z))
-    return y < highest && 2 * shots.filter((shot) => inside(shot, [x, y + .4 * body.size, z])).length > least
-  }).flatMap(({ x, z }) => {
-    // Closer to the viewer it is larger, so a step that way counts for less than one back.
-    const across = x > middle !== right, heading = across ? -deer.heading : deer.heading, near = z - deer.z
-    const away = Math.hypot(x - (across ? 2 * middle - deer.x : deer.x), near > 0 ? near / 3 : 2 * near) + (across ? 1 : 0) + Math.max(0, land.ground(x, z) - .8)
-    return [1, .4].map((turn, i) => ({ across, away: away + i, placed: { ...deer, x, z, heading: turn * heading } }))
-  }).sort((a, b) => a.away - b.away)
-  let best: { across: boolean, placed: PlacedDeer } | undefined, count = least
-  for (const { across, placed } of wishes) {
-    if (!worth(shots, { ...body, ...placed, y: Math.max(-.2, land.ground(placed.x, placed.z)), heading: placed.heading * Math.PI / 180 }, land, cover, count)) continue
-    const now = standsAt(s, land, placed, slot), more = now ? worth(shots, now, land, cover, count) : 0
-    if (!now || !more) continue
-    best = { across, placed: { ...placed, x: now.x, z: now.z } }
-    count = more
-    if (count === 2 * shots.length) break
+/** What a picture asks of a place, for one scene. */
+class Lookout {
+  readonly shot: Shot
+  private readonly falls: Frame
+  constructor(private readonly s: Settings, private readonly land: Land, private readonly cover: ReturnType<typeof coverOf>, private readonly lit: (point: Point) => boolean, terrain: Terrain, private readonly screen: Screen) {
+    this.shot = openingShot(s, terrain, screen.aspect)
+    this.falls = fallsIn(this.shot, land, 5)
   }
-  return best
+  /** What a deer is worth at most, by its size and its place in the picture alone. */
+  private most(deer: Standing) {
+    const { shot, screen: { free: [from, to] } } = this, share = shownOf(deer, (point) => inside(shot, point))
+    if (!share) return 0
+    const frame = frameOf(shot, deer), middle = (frame.left + frame.right) / 2, wide = frame.right - frame.left
+    // Behind the window nobody sees it, and before the falls it is in the way.
+    const behind = Math.min(1, (Math.max(0, frame.right - to) + Math.max(0, from - frame.left)) / wide)
+    return grows((frame.top - frame.bottom) / 2) * share ** 2 * this.side(deer) * (1 - .6 * behind) * (meets(frame, this.falls) ? .3 : 1) * (1 - Math.max(0, Math.abs(middle) - .75))
+  }
+  /** From the side a deer is a deer. A little toward the viewer is as good, and away from the viewer is not. */
+  private side({ x, z, heading }: Standing) {
+    const { position: eye } = this.shot.camera, toward = Math.cos(heading - Math.atan2(eye.x - x, eye.z - z))
+    return toward > 0 ? 1 - .7 * Math.max(0, toward - .5) : 1 + .9 * toward
+  }
+  /** What a deer is worth here: large, from the side, in the open and against another tone. */
+  worth(deer: Standing) {
+    const { shot, land, cover, lit } = this, most = this.most(deer), framed = most && shownOf(deer, (point) => inside(shot, point))
+    const share = framed && shownOf(deer, (point) => inside(shot, point) && open(shot, point, land))
+    return share && most * (share / framed) ** 2 * contrastOf(shot, deer, land, lit) * (isPlain(shot, deer, cover) ? 1 : .35)
+  }
+  /** The best place for a deer in this picture. `also` adds what else speaks for one, up to `both`. */
+  find(placed: PlacedDeer, slot: number, others: readonly Standing[] = [], also: (deer: Standing) => number = () => 0) {
+    const { s, land, shot: { camera: { position: eye } } } = this, body = { animal: { kind: s.deerKind, role: placed.role }, stance: placed.stance, size: s.deerSize * (.96 + .08 * seedOf(slot)) }
+    const tall = body.size * rigOf(body.animal).at.bladeL[1]
+    const wishes = places.flatMap(({ x, z }) => {
+      const y = land.ground(x, z), view = Math.atan2(eye.x - x, eye.z - z)
+      if (y > highest || y < (land.wades ? -land.wades * tall : .03)) return []
+      return turns.map((turn) => {
+        const deer = { ...body, x, y, z, heading: view + turn }
+        return { deer, most: this.most(deer) }
+      })
+    }).filter(({ most }) => most > .05).sort((a, b) => b.most - a.most)
+    let best: { placed: PlacedDeer, deer: Deer } | undefined, count = 0
+    for (const { deer, most } of wishes) {
+      if (most + both <= count) break
+      if (others.some((other) => Math.hypot(other.x - deer.x, other.z - deer.z) < 1.2 * tall) || this.worth(deer) + both <= count) continue
+      const wish = { ...placed, x: deer.x, z: deer.z, heading: deer.heading * 180 / Math.PI }, there = standsAt(s, land, wish, slot), worth = there ? this.worth(there) + both * Math.min(1, also(there)) : 0
+      if (!there || worth <= count) continue
+      best = { placed: { ...wish, x: there.x, z: there.z }, deer: there }
+      count = worth
+    }
+    return best
+  }
+  /** Whether the outline of another one runs into that of a deer. */
+  touches(other: Standing, deer: Standing) {
+    const { left, right, bottom, top } = frameOf(this.shot, deer), gap = .15 * (right - left)
+    return meets(frameOf(this.shot, other), { left: left - gap, right: right + gap, bottom, top })
+  }
 }
+/** Whoever is this near to the first deer of a look stays with it. */
+const company = 3.4
 
-/** A herd as one: on the other side of the falls if its deer in the picture
- * is there, and with whoever stood near that one still beside it. */
-function follow({ ground }: Land, herd: PlacedHerd, slot: number, { across, placed }: { across: boolean, placed: PlacedDeer }, near: number) {
-  const sides = herd.map((deer) => deer && across ? { ...deer, x: 2 * middle - deer.x, heading: -deer.heading } : deer), { x, z } = sides[slot]!
-  return writeDeer(sides.map((deer, i) => {
-    if (i === slot || !deer || Math.hypot(deer.x - x, deer.z - z) > near) return i === slot ? placed : deer
-    const beside = { ...deer, x: deer.x + placed.x - x, z: deer.z + placed.z - z }, y = ground(beside.x, beside.z)
-    return y > -.4 && y < highest ? beside : deer
-  }))
-}
-
-/** Whoever is to walk and has no room for it goes to the nearest place in the wide picture that has. */
-function letWalk(s: Settings, land: Land, terrain: Terrain, wide: Shot) {
-  const fits = (x: number, z: number) => land.ground(x, z) < highest && inside(wide, [x, land.ground(x, z) + .6, z])
+/** Whoever is to walk and has no room for it goes to the nearest place in the picture that has. */
+function letWalk(s: Settings, land: Land, terrain: Terrain, shot: Shot) {
+  const fits = (x: number, z: number) => land.ground(x, z) < highest && inside(shot, [x, land.ground(x, z) + .6, z])
   const slots = readDeer(s.deer), herd = herdOf(s, terrain)
   for (const [slot, deer] of slots.entries()) if (deer?.stance === 'Walking' && !herd.find((one) => one.slot === slot)?.route.length) {
     slots[slot] = strollFrom(s, land, deer, slot, herd.filter((one) => one.slot !== slot), fits) ?? deer
@@ -139,31 +230,47 @@ function letWalk(s: Settings, land: Land, terrain: Terrain, wide: Shot) {
   return writeDeer(slots)
 }
 
-/** The herd of these settings, brought to where the opening picture of the
- * scene shows one of its deer whole on both shapes, or on one if no ground
- * is in the other. The first deer comes first. */
-export function herdInView(s: Settings, terrain: Terrain) {
-  const land = landOf(s, terrain), cover = coverOf(s, terrain, land), shots = openingShots(s, terrain)
-  /** The best that each picture shows. */
-  const shown = (deer: string) => {
-    const there = herdOf({ ...s, deer }, terrain)
-    return shots.map((shot) => Math.max(0, ...there.map((one) => worth([shot], one, land, cover, 0))))
+/** Places for whoever comes along: the one asked for, and then all around it. */
+const around = [0, .7, 1.4, 2.2, 3].flatMap((far) => Array.from({ length: far ? 10 : 1 }, (_, i) => [far * Math.sin(i * Math.PI / 5), far * Math.cos(i * Math.PI / 5)] as const))
+
+/** The herd of a look, brought to where the opening picture of the scene shows
+ * it on this screen. The first deer gets the best place there is, and takes
+ * along whoever stands near it. The next one that is grown comes into the picture
+ * of the other screen, if that has none. No other deer touches the outline of
+ * the first, and beyond that they stay where they are. */
+export function herdInView(s: Settings, terrain: Terrain, screen: Screen = screens.computer) {
+  const land = landOf(s, terrain), cover = coverOf(s, terrain, land), lit = lightOf(s, land), herd = readDeer(s.deer)
+  const [here, there] = [screen, screen.aspect < 1 ? screens.computer : screens.phone].map((screen) => new Lookout(s, land, cover, lit, terrain, screen)) as [Lookout, Lookout]
+  const lead = herd.findIndex(Boolean), first = herd[lead], main = first && here.find(first, lead, undefined, (deer) => there.worth(deer))
+  if (!main) return s.deer
+  const turn = main.placed.heading - first.heading, sin = Math.sin(turn * Math.PI / 180), cos = Math.cos(turn * Math.PI / 180)
+  const placed = [...herd], standing: Deer[] = [main.deer]
+  placed[lead] = main.placed
+  const put = (slot: number, wish: PlacedDeer, deer: Deer) => {
+    placed[slot] = { ...wish, x: deer.x, z: deer.z }
+    standing.push(deer)
   }
-  const total = (views: readonly number[]) => views.reduce((sum, view) => sum + view, 0)
-  let best = s.deer, views = shown(best)
-  for (const slot of readDeer(s.deer).keys()) {
-    // One deer can be in one picture and another in the other.
-    const herd = readDeer(best), deer = herd[slot], empty = shots.filter((_, i) => views[i]! < 2)
-    if (!deer || deer.stance === 'Walking' || !empty.length) continue
-    const place = bestPlace(s, land, cover, empty, deer, slot, 0)
-    // Its company can be in its way there.
-    if (place) for (const near of [company, 0]) {
-      const text = follow(land, herd, slot, place, near), now = shown(text)
-      if (total(now) > total(views)) { best = text; views = now }
+  const free = (deer: Deer) => !here.touches(deer, main.deer) && standing.every((other) => Math.hypot(other.x - deer.x, other.z - deer.z) > .8 * (deer.size + other.size))
+  let seen = there.worth(main.deer) > .4
+  for (const [slot, deer] of herd.entries()) if (deer && slot !== lead) {
+    const dx = deer.x - first.x, dz = deer.z - first.z, near = Math.hypot(dx, dz) < company
+    if (!near && !seen && deer.role !== 'fawn' && (deer.stance === 'Standing' || deer.stance === 'Grazing')) {
+      const other = there.find(deer, slot, standing)
+      if (other && free(other.deer)) {
+        put(slot, other.placed, other.deer)
+        seen = true
+        continue
+      }
+    }
+    const beside = near ? { ...deer, x: main.deer.x + dx * cos + dz * sin, z: main.deer.z + dz * cos - dx * sin, heading: deer.heading + turn } : deer
+    for (const [x, z] of around) {
+      const wish = { ...beside, x: beside.x + x, z: beside.z + z }, own = land.ground(wish.x, wish.z) < highest ? standsAt(s, land, wish, slot) : undefined
+      if (!own || !free(own)) continue
+      put(slot, wish, own)
+      break
     }
   }
-  const walking = letWalk({ ...s, deer: best }, land, terrain, shots.at(-1)!)
-  return total(shown(walking)) < total(views) ? best : walking
+  return letWalk({ ...s, deer: writeDeer(placed) }, land, terrain, here.shot)
 }
 
 const sameDeer = (a: string, b: string) => {

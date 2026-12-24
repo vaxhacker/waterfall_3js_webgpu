@@ -9,7 +9,7 @@ import { ChosenDeer } from './chosen-deer'
 import './deer-map'
 import './deer-portrait'
 import { deerHead, deerPose } from './deer-samples'
-import { herdInView, looksOf } from './herd-view'
+import { herdInView, looksOf, screenBeside } from './herd-view'
 import { herdingOf, type DeerWish, type Herding } from './herding'
 import { antlers, coat, deerKinds, hushIdle, hushKeys, hushLooks, kindNames, watching } from './hush-settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -91,7 +91,8 @@ export class HushStudio extends InstrumentPanel {
   private arrange(e: CustomEvent<Partial<Settings>>) {
     if (!this.land || !e.detail.deer) return
     e.stopPropagation()
-    this.tune({ ...e.detail, deer: herdInView({ ...this.settings, ...e.detail }, this.land) })
+    const screen = screenBeside(this.getBoundingClientRect(), innerWidth, innerHeight)
+    this.tune({ ...e.detail, deer: herdInView({ ...this.settings, ...e.detail }, this.land, screen) })
   }
 
   private level(key: Parameter, help?: string) {

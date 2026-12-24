@@ -27,7 +27,7 @@ import { skyUniforms } from '../sim/sky'
 import { lifeUniforms } from '../sim/life'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
-import { rippleUniforms } from '../sim/ripples'
+import { poolStage, rippleUniforms } from '../sim/ripples'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
 import { coverageForEdit, coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
@@ -101,6 +101,7 @@ import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { MossCoat, coatPlants, strandsGrow } from './moss-coat'
 import { DeerHerd } from './deer-herd'
+import { deerLimit } from '../sim/placed-deer'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -369,6 +370,7 @@ class RenderAssets {
   }
 }
 
+const noLegs = new Float32Array(4 * deerLimit)
 const waters = { '': 'plain falls', Real: 'real falls', Surge: 'surging falls', Kinds: 'kinds of surges' } as const satisfies Record<FallsLook, Look>
 export class Renderer {
   private readonly p: ReturnType<typeof makePipelines>
@@ -2138,6 +2140,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...fallPace)
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
+      real.push(...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
