@@ -75,10 +75,12 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
     return sample
   }
 
+  /** The first moment from then on when a pluck that rings can start to fade. */
+  const fadeFrom = (time: number) => Math.max(time, ctx.currentTime + lead)
   function damp(hit: Strike, now: number) {
-    if (hit.end <= now) return
-    // A pluck still to come never sounds. One that rings needs time to fade.
-    const waits = hit.at >= now, start = waits ? now : Math.max(now, ctx.currentTime + lead)
+    // A pluck still to come never sounds.
+    const waits = hit.at >= now, start = waits ? now : fadeFrom(now)
+    if (hit.end <= start) return
     if (!waits) hit.choke.gain.setTargetAtTime(0, start, 0.0026)
     hit.end = start
     for (const source of hit.sources) source.stop(waits ? start : start + 0.021)
@@ -99,7 +101,7 @@ export const createSankyoku: VoiceBuilder = ({ ctx, lead, set, gain, pan, filter
     if (!channel || !s[partKey(id, 'Mix')]) return
     let count = 0, oldest: Strike | undefined, reattack = Infinity
     for (const hit of strikes) {
-      if (hit.player !== id || hit.end <= at) continue
+      if (hit.player !== id || hit.end <= fadeFrom(at)) continue
       // A new pluck stops the vibrating string. Its unison on a different
       // bridge can keep ringing, including the re-entrant first string.
       if (id === 'Koto' && hit.string === string) {

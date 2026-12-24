@@ -110,18 +110,24 @@ test('a part is taken away after its fade, with the lead', t => {
   assert.ok(Math.abs(source.end - 3.3) < .01, `${source.end}`)
 })
 
+/** Stands in for the browser and keeps when each fade and each source ends. */
+function stage() {
+  const fades = [], starts = [], stops = [], sources = []
+  const param = () => new Proxy({ value: 0, setTargetAtTime: (value, at, slope) => { if (!value) { starts.push(at); fades.push(at + 4 * slope) } } },
+    { get: (target, key) => target[key] ?? (() => {}) })
+  const node = () => new Proxy({
+    connect: to => to, disconnect() {}, start() { sources.push(this) }, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
+    stop(at) { this.end = at; stops.push(at) }, getChannelData: () => new Float32Array(64),
+  }, { get: (target, key) => target[key] ??= param() })
+  const ctx = new Proxy({ currentTime: 5, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } },
+    { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
+  return { ctx, node, fades, starts, stops, sources }
+}
+
 test('instruments stop after their fade, also where the fade has to wait', async t => {
   for (const names of [['cancelAndHoldAtTime'], []]) {
     browser(t, names)
-    const fades = [], starts = [], stops = []
-    const param = () => new Proxy({ value: 0, setTargetAtTime: (value, at, slope) => { if (!value) { starts.push(at); fades.push(at + 4 * slope) } } },
-      { get: (target, key) => target[key] ?? (() => {}) })
-    const node = () => new Proxy({
-      connect: to => to, disconnect() {}, start() {}, addEventListener() {}, setPeriodicWave() {}, copyToChannel() {},
-      stop: at => stops.push(at), getChannelData: () => new Float32Array(64),
-    }, { get: (target, key) => target[key] ??= param() })
-    const ctx = new Proxy({ currentTime: 5, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } },
-      { get: (target, key) => target[key] ?? (String(key).startsWith('create') ? node : undefined), has: (target, key) => key in target })
+    const { ctx, node, fades, starts, stops } = stage()
     const nodes = audioNodes(ctx), s = { ...m.audioDefaults }
     const voices = {
       audioDidgeridoo: m.createDidgeridoo, audioPanFord: m.createPanFord, audioSpirit: m.createSpirit, audioTekher: m.createTekher,
@@ -165,6 +171,22 @@ test('instruments stop after their fade, also where the fade has to wait', async
       ctx.currentTime += .01
     }
     assert.ok(gone[0] >= Math.max(...fades), 'grains turned off are cut off')
+  }
+})
+
+test('a fast run lets the oldest steel note go each time, also where a fade has to wait', t => {
+  for (const names of [['cancelAndHoldAtTime'], []]) {
+    browser(t, names)
+    const { ctx, node, sources } = stage()
+    const steel = m.createSteelPan(audioNodes(ctx), node())
+    steel.update({ ...m.audioDefaults, audioSteel: 80, audioSteelRing: 4 })
+    for (let i = 0; i < 60; i++) {
+      steel.play(i % 12, .8)
+      ctx.currentTime += .035
+    }
+    const ringing = sources.filter(({ end }) => !(typeof end === 'number' && end <= ctx.currentTime)).length
+    assert.equal(sources.length, 60)
+    assert.ok(ringing <= 14, `${ringing} notes still ring`)
   }
 })
 
