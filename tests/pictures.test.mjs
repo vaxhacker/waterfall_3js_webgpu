@@ -213,14 +213,14 @@ test('a stalled download gives way to a drawing', async (t) => {
   const { fetch } = globalThis
   t.after(() => { globalThis.fetch = fetch })
   globalThis.fetch = () => new Promise(() => {})
-  for (const shipped of [async () => 'gallery/a.webp', () => new Promise(() => {})]) {
-    const queue = new ScenePictures(new PictureCache('stalled', shipped, 30))
+  for (const [name, shipped] of [['stalled picture', async () => 'gallery/a.webp'], ['stalled list', () => new Promise(() => {})]]) {
+    const queue = new ScenePictures(new PictureCache(name, shipped, 30))
     let draws = 0
     queue.start(async () => { draws++; return image }, () => true)
     const { arrival, stop } = request(queue, 1)
     try {
       await arrival
-      assert.equal(draws, 1)
+      assert.equal(draws, 1, name)
     } finally {
       stop()
       queue.dispose()
