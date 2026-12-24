@@ -1,5 +1,5 @@
 import { defineDials } from './dials'
-import { LIP } from './nappe'
+import { fallTime, LIP } from './nappe'
 import type { Settings } from './settings'
 
 /** What a heavy push of water looks like on its way down. The first is the
@@ -52,8 +52,8 @@ interface Look {
   slide?: number
   /** How far it comes apart by itself. */
   dust?: number
-  /** Time a push takes from lip to pool. Without one it falls with the water.
-   * A front may pass one spot no more than three times a second, or it flickers. */
+  /** Least time a push takes from lip to pool. Without one it always falls with
+   * the water. More than about three clear fronts a second past one spot flicker. */
   seconds?: number
 }
 const tongues: Look = {
@@ -67,15 +67,15 @@ export const surgeLooks: Record<SurgeKind, Look> = {
     life: [.12, 1, .1, .35], between: .25, seconds: 3.6,
   },
   Billows: {
-    small: [.08, 1.9, 6, .5], large: [.16, .95, 4, .55], least: [-.45, -.5], front: [1, .55, .16], tail: [3, .2],
+    small: [.08, 1.9, 6, .5], large: [.16, .95, 4, .55], least: [-.45, -.5], front: [1, .4, .12], tail: [3, .2],
     life: [-.2, 9, .04, .22], between: 1, seconds: 3.6,
   },
   Beats: {
     ...tongues, small: [.08, .4, 3, .2], tail: [.5, 0], life: [.12, 9, .08, .3], between: .2, slide: .6, seconds: 4.4,
   },
   Rolls: {
-    small: [.11, .8, 5, .5], large: [.24, .42, 4, .5], least: [-.2, -.3], front: [1, .1, .05], tail: [1.7, .1],
-    life: [.12, 9, .06, .25], between: .3, slide: 1, seconds: 4,
+    small: [.08, 2.2, 7, .45], large: [.17, 1.1, 6, .45], least: [-.35, -.35], front: [1, .2, .08], tail: [1.5, .2],
+    life: [.02, 9, .04, .2], between: .4, slide: 1, seconds: 4.6,
   },
   Tears: { ...tongues, small: [.125, 5.5, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .6, seconds: 3.6 },
   Smoke: {
@@ -84,6 +84,9 @@ export const surgeLooks: Record<SurgeKind, Look> = {
   },
   Beads: { ...tongues, small: [.035, 8, 3, .4], large: [.07, 1.3, 3, .4], tail: [1, 0], life: [.05, 9, .02, .14], between: .12, seconds: 3.6 },
 }
+
+/** Seconds a push takes from lip to pool. Slower water takes it along. */
+export const surgeSeconds = (s: Settings) => Math.max(fallTime(s), surgeLooks[s.surgeKind].seconds ?? 0)
 
 const dials = Object.keys(surgeShape.defaults) as (keyof typeof surgeShape.defaults)[]
 /** Whether a scene has the surges it had before there were kinds. */

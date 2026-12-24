@@ -97,12 +97,12 @@ fn surgeHeaps(p:vec2f)->f32{
   let sun=vec2f(.35*sign(g.sun.x),.8);
   var at=vec2f(3.,2.6)*p+.9*(realGrain(2.3*p+9.).xy-.5);
   var light=0.;
-  var part=.6;
+  var part=.75;
   for(var j=0;j<3;j++){
     let lump=surgeLump(at);
     light+=part*(dot(lump.xy,sun)+.35*sqrt(sat(lump.z))-.2);
     at=2.2*at+.5*lump.xy+17.;
-    part*=.62;
+    part*=.55;
   }
   return light;
 }
@@ -154,9 +154,9 @@ fn surgeBow(deep:f32,round:f32,side:f32)->f32{
 }
 // Light on the kinds other than Tongues. Up is in spacings from the front.
 fn surgeLight(kind:f32,p:SurgePoint,up:f32,near:f32)->f32{
-  // A white roller leads a smooth, dark back.
-  if(kind==BILLOWS){return .62+.3*smoothstep(0.,.5,up);}
-  if(kind==ROLLS){return .4+.6*exp(-9.*up)+.35*near*p.knots+.25*(p.streak.x-.5);}
+  if(kind==BILLOWS){return .72+.22*smoothstep(0.,.5,up);}
+  // A white roller leads a thin, combed back.
+  if(kind==ROLLS){return .5+.5*exp(-5.*up)+.55*near*p.knots+.3*(p.streak.x-.5);}
   if(kind==SMOKE){return .8+.15*exp(-3.*up)+.1*(p.streak.z-.5);}
   return .55+.45*exp(-1.3*up)+(.12+.35*near)*p.knots+.25*p.relief+.35*(p.streak.z-.5);
 }
@@ -295,10 +295,12 @@ fn surgeRags(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec2f{
   let slit=realGrain(vec2f(x*lanes+5.,long*release+3.)).x;
   let split=realGrain(vec2f(2.3*x*lanes+9.,2.1*long*release+7.)).y;
   let wear=surgeTear(vec2f(6.1*x*lanes+2.,7.*long*release+1.)).x;
-  let water=.56*slit+.3*split+k.need.w*.14*wear+.07*(1.-k.need.w);
+  // Some strings never let go. They join what hangs to the foot.
+  let string=realGrain(vec2f(2.9*x*lanes+4.,.22*long*release+11.)).z;
+  let water=max(.56*slit+.3*split+k.need.w*.14*wear+.07*(1.-k.need.w),.72*smoothstep(.6,.74,string));
   // Each push holds together longer than the water round it.
   let push=realGrain(vec2f(k.large.y/g.surgeForm.x*track+31.,release/k.large.x+17.)).z;
-  let open=.04+.62*smoothstep(k.life.x,.8,age+.8*(.5-push)*smoothstep(.05,.3,age));
+  let open=.04+.53*smoothstep(k.life.x,.8,age+.8*(.5-push)*smoothstep(.05,.3,age));
   let soft=.012+.5*pixel*lanes;
   let left=smoothstep(open-soft,open+soft,water);
   return vec2f(left,left*exp(-max(0.,water-open)/.05)*smoothstep(k.life.x,k.life.x+.2,age));
@@ -431,7 +433,7 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   // Between surges the falls run thinner than before.
   s=surgeSent(k,Surge(share*s.cover,s.light,mix(1.,.85*s.shade,share),surgeBetween(k,amount,age)*(1.-.9*dust),s.at),p);
   if(!surgeKinds){return s;}
-  if(k.kind.x==BILLOWS){s.light=s.light*(1.+.75*surgeHeaps(s.at))+.12*p.knots;}
+  if(k.kind.x==BILLOWS){s.light=s.light*(1.02+.8*surgeHeaps(s.at))+.1*p.knots;}
   return surgeDrift(s,x,release,share*dust);
 }
 // Metres along the lip, release phase but for the clock, age in flights, pixel

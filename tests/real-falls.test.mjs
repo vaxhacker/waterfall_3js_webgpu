@@ -284,5 +284,10 @@ test('a push falls at the pace of its kind', () => {
   for (const kind of surgeKinds.slice(1)) {
     const s = { ...water, surgeKind: kind }, [[, flown]] = pushes(sim, s)
     assert.ok(Math.abs(flown - water1 * fallTime(s) / surgeLooks[kind].seconds) < 1e-9, kind)
+    // Water that falls slower than the kind would takes the pushes along.
+    const slow = { ...s, gravity: .5 }
+    assert.ok(fallTime(slow) > surgeLooks[kind].seconds)
+    assert.ok(Math.abs(pushes(sim, slow)[0][1] - water1) < 1e-9, kind)
+    assert.equal(new Surges().uniforms(slow, 1.25, 99)[2], 1.25)
   }
 })

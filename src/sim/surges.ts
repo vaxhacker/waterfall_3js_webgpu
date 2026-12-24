@@ -1,6 +1,6 @@
 import { fallTime } from './nappe'
 import type { Settings } from './settings'
-import { surgeLook, surgeLooks } from './surge-kinds'
+import { surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
 type Push = { across: number; size: number; launch: number }
 
@@ -27,13 +27,14 @@ export class Surges {
    * size of 0 ends the list. The numbers of the chosen kind come last. The
    * shader counts in short floats, which step visibly after hours, so it gets
    * the clock without its long whole part. The noise repeats every 512, and so
-   * may the clock. A kind with a time of its own counts in that. */
+   * may the clock. A kind that falls slower than the water counts in its own time. */
   uniforms(s: Settings, cycles: number, seconds: number) {
     const { data } = this
-    const { small, large, seconds: own } = surgeLooks[s.surgeKind]
-    const clock = own ? seconds / own : cycles
+    const { small, large } = surgeLooks[s.surgeKind]
+    const own = surgeSeconds(s), water = fallTime(s)
+    const clock = own > water ? seconds / own : cycles
     // Flights of the water in flights of the kind.
-    const pace = own ? fallTime(s) / own : 1
+    const pace = water / own
     const whole = (x: number) => [Math.floor(x), x - Math.floor(x)]
     const head = [s.surgeSize, s.surgeRate, clock - 512 * Math.floor(clock / 512), 0,
       ...[small, large].flatMap(([spacing]) => whole(clock / spacing))]
