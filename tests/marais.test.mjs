@@ -61,13 +61,14 @@ test('a morph between any two of the four builds each land and each rock once', 
   }
 })
 
-test('a modulator on the width and the throw of the falls leaves a lake cliff standing', () => {
+test('a modulator moves the falls and builds no land, and rests where rock is made for the width', () => {
   const swing = { routes: { lip: 1, reach: 1 }, depthA: 100, rateA: .25 }
-  for (const [name, built] of [['free falls', false], ['stained water', false], ['lake cliff', true], ['slide on the cliff', true]]) {
+  for (const [name, holds] of [['free falls', false], ['stained water', false], ['lake cliff', false], ['slide on the cliff', true]]) {
     const own = scenes[name], times = [.2, .7, 1.1, 1.9]
     const live = times.map((signalTime) => m.liveSettings({ ...own, ...swing }, { signalTime, time: signalTime }))
-    if (built) assert.deepEqual([...new Set(live.map(m.fieldKey))], [m.fieldKey(own)], name)
-    else assert.ok(new Set(live.map((s) => s.lip)).size > 1, `${name}: the modulator moves these falls`)
+    assert.equal(new Set(live.map((s) => s.lip)).size > 1, !holds, `${name}: width`)
+    assert.ok(new Set(live.map((s) => s.reach)).size > 1, `${name}: throw`)
+    if (own.region === 'Lake cliff') assert.deepEqual([...new Set(live.map(m.fieldKey))], [m.fieldKey(own)], name)
   }
 })
 

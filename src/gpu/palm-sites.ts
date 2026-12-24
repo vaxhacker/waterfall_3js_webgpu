@@ -197,11 +197,16 @@ function trunkOf(i: number, toward: Spot, palmKind: PalmKind, palmLean: number):
 const open = (terrain: Terrain, { x, y, z }: Ground, trunk: Trunk, room: number) => trunk.every((at) =>
   around.every(([dx, dz]) => terrain.at(x + at.x + room * at.near * dx, z + at.z + room * at.near * dz) < y + at.up))
 
+/** Where the palms stood before they could be placed. */
+const plainPlaces = (roots: Float32Array) => Array.from({ length: 16 }, (_, i): Stand => {
+  const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
+  return { x, y, z, toward: [-side, 0] }
+})
 /** The ground of every palm, with a gap for one that finds none. What the palms
  * look like never moves them. `roots` are the places palms always had on the banks. */
 export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): readonly (Stand | undefined)[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
-  if (lakeLand(s) && !palmsUnmoved(s)) return cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
+  if (lakeLand(s)) return palmsUnmoved(s) ? plainPlaces(roots).slice(0, count) : cliffPalms(s, count, hash).map((at) => ({ ...at, y: at.y - root }))
   const falls = fallsPlan(s), view = openingView(s)
   const stand = (want: Wish, i: number): Stand | undefined => {
     // Judge a place by the trunks of every kind, or a palm would step aside while a slider moves.
@@ -228,10 +233,7 @@ export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): 
   }
   /** Only a palm that would stand in the falls or grow into rock gives up the place it had. */
   const asBefore = () => {
-    const places = Array.from({ length: 16 }, (_, i): Stand => {
-      const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
-      return { x, y, z, toward: [-side, 0] }
-    })
+    const places = plainPlaces(roots)
     const kept = places.map((at, i) => at.y > -50 && !falls.under(at.x, at.z, 0) &&
       open(terrain, { ...at, y: at.y + root }, trunkOf(i, at.toward, 'Coconut', .3), 0))
     taken.push(...places.filter((_, i) => kept[i]))

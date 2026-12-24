@@ -1,5 +1,6 @@
 import { bindWorks } from './headworks'
 import { worksRunning } from './headworks-design'
+import { slideHolds } from './rock-slide'
 import { weatherActive } from './forecast-cycle'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
@@ -25,7 +26,6 @@ import {
 } from './settings'
 export { channels, type Channel }
 
-import { builtFor, landHolds } from './destinations'
 export { assignable } from './destinations'
 
 const internal = new Set(['tempo', ...channels.flatMap((id) => Object.keys(lfoDials).map((key) => key + id))])
@@ -301,7 +301,7 @@ function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal
   const signals = channels.map((id) => (oscillator(out, id, t) * out[`depth${id}`]) / 100)
   out.lfoClock.signals = signals
   route(signals, false)
-  for (const key of builtFor) if (landHolds(key, base)) out[key] = base[key]
+  if (slideHolds('lip', base)) out.lip = base.lip
   return out
 }
 
