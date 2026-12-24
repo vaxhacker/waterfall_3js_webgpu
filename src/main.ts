@@ -1141,7 +1141,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
     this.manualOptions = options
-    this.waitingForMorph = landscapes.request(settings)
+    this.waitingForMorph = landscapes.requestBeside(settings, this.lab.settings)
     this.destination = index
     this.lab.sim.paused = false
     this.menu(null)

@@ -62,6 +62,7 @@ const scene = (name) => {
   return index
 }
 const [station, cliff, slide, plain, snow] = ['Overtime at the Outfall', 'Spray Falls', 'Bridalveil Falls', 'Golden Hour', 'First Snow'].map(scene)
+const zoned = scene('We Interrupt This River')
 
 /** The app with a plain scene. Nothing compiles beside the frames until `finish`. */
 function opened(patch = {}) {
@@ -401,4 +402,35 @@ test('what is turned while a chosen scene is on its way belongs to that scene', 
     assert.deepEqual(made.held(), [], name)
     made.end()
   }
+})
+
+test('a zone that is being pointed at is prepared for both decks', async () => {
+  for (const index of [station, cliff]) {
+    const made = await mixing(.5), { shell, lab } = made
+    made.choose('B', index)
+    await made.finish()
+    made.frames()
+    lab.prepareZones('sendBloomSky')
+    await made.finish()
+    shell.change({ detail: { bloom: 10, sendBloomSky: 0 } })
+    made.frames()
+    assert.deepEqual(made.held(), [], presets[index].name)
+    made.end()
+  }
+})
+
+test('a morph to a scene with zones waits for the stone of both lands', async () => {
+  const made = opened({ altar: true }), { shell, lab } = made
+  made.begin()
+  made.frames()
+  await made.finish()
+  made.late.length = 0
+  shell.morphTo(zoned)
+  for (let i = 0; i < 8; i++) {
+    made.frames(8)
+    await made.finish()
+  }
+  assert.ok(lab.index === zoned || lab.stage.arriving, 'the morph has begun')
+  assert.ok(!made.held().includes('rockFS'))
+  made.end()
 })

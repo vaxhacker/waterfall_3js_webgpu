@@ -502,6 +502,9 @@ export class Lab {
   prepareZones(key: string) {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
+    // The other deck of a mix takes the zones too, on stone of its own.
+    const { arriving, arrivingSettings } = this.stage
+    if (arrivingSettings) arriving?.renderer?.prepareZones(this.budget.render(arrivingSettings), key)
   }
   prepareRocks() {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
