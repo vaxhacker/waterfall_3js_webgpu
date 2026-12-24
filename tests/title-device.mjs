@@ -288,7 +288,7 @@ export async function checkShowNow(browser, script) {
     }, phone)
     // No tour of the app has a title until someone writes one.
     await editor.getByLabel('Intro text').fill('Night bus')
-    await editor.getByLabel('Intro text').press('Enter')
+    await editor.getByLabel('Intro text').blur()
     await show.waitFor()
     await editor.evaluate(el => {
       el.addEventListener('click', () => el.getRootNode().host.touched.push('editor'))
