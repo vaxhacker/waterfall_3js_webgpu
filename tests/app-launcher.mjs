@@ -531,9 +531,13 @@ async function checkAppOrders(root, page) {
     await el.updateComplete
     el.open = open
     await el.updateComplete
+    el.widgetOpen = true
+    await el.updateComplete
+    el.widgetOpen = false
+    await el.updateComplete
   })
   await key('Recent first').click()
-  assert.deepEqual((await order()).slice(0, 2), ['boulder', 'lens'])
+  assert.deepEqual((await order()).slice(0, 3), ['widget', 'boulder', 'lens'])
   assert.equal(await host.evaluate((el) => document.createElement(el.localName).order), 'Recent first')
   await key('Groups').click()
   assert.deepEqual(await order(), ids)
@@ -543,8 +547,29 @@ async function checkAppOrders(root, page) {
   const star = dialog.getByRole('button', { name: 'Favorite Agate', exact: true })
   await star.click()
   const shortcut = shortcuts.getByRole('button', { name: 'Open Agate', exact: true })
+  const caption = dialog.locator('app-caption')
+  await search.fill('volcano')
+  await caption.getByText('Caldera', { exact: true }).waitFor()
   await shortcut.hover()
-  await dialog.locator('app-caption').getByText('Agate', { exact: true }).waitFor()
+  await caption.getByText('Agate', { exact: true }).waitFor()
+  await search.fill('')
+  await caption.getByText('Waterfall Designer', { exact: true }).waitFor()
+
+  // Taking a star away never leaves the cursor on a dimmed app.
+  const favorite = (name) => dialog.getByRole('button', { name: 'Favorite ' + name, exact: true })
+  for (const name of ['Orbit', 'Skip', 'Boulder']) await favorite(name).click()
+  await dialog.getByRole('button', { name: 'Favorites only' }).click()
+  await key('Tools').click()
+  await favorite('Skip').click()
+  assert.equal(await active(), 'app-orbit')
+  await favorite('Orbit').click()
+  assert.equal(await active(), null)
+  await dialog.getByRole('button', { name: 'Favorites only' }).click()
+  await key('All').click()
+  await favorite('Boulder').click()
+
+  await shortcut.hover()
+  await caption.getByText('Agate', { exact: true }).waitFor()
   await root.evaluate((el) => {
     el.openedFromShortcut = []
     el.renderRoot.querySelector('.utilities instrument-menu').addEventListener('open-instrument', (event) => {
@@ -556,6 +581,9 @@ async function checkAppOrders(root, page) {
   await dialog.waitFor({ state: 'hidden' })
   assert.deepEqual(await root.evaluate((el) => el.openedFromShortcut), ['agate'])
   await trigger.click()
+  await key('Recent first').click()
+  assert.equal((await order())[0], 'agate', 'An app brought forward counts as recent')
+  await key('Groups').click()
   await star.click()
   assert.equal(await shortcuts.getByRole('button').count(), 0)
   console.log('Apps categories, orders, latest apps and favorites beside the list passed')
@@ -596,9 +624,24 @@ export async function checkTouchLauncher(browser, script) {
     await saved.tap()
     await dialog.locator('choice-keys').getByRole('button', { name: 'Music', exact: true }).tap()
     await keyboardClosed()
-    const [list, first] = await Promise.all([dialog.locator('.directory').boundingBox(), dialog.locator('[data-app="lfo"]').boundingBox()])
-    assert.ok(first.y >= list.y && first.y < list.y + 60, JSON.stringify({ list, first }))
+    const inSight = async () => {
+      const [list, first] = await Promise.all([dialog.locator('.directory').boundingBox(), dialog.locator('[data-app="lfo"]').boundingBox()])
+      assert.ok(first.y >= list.y && first.y < list.y + 60, JSON.stringify({ list, first }))
+    }
+    await inSight()
+    await saved.tap()
+    await saved.tap()
+    await host.evaluate((el) => el.updateComplete)
+    await inSight()
     await dialog.locator('choice-keys').getByRole('button', { name: 'All', exact: true }).tap()
+    // On a tablet the sorted list reads down each column in turn.
+    await page.setViewportSize({ width: 1024, height: 768 })
+    await dialog.locator('choice-keys').getByRole('button', { name: 'A–Z', exact: true }).tap()
+    const spots = await dialog.getByRole('option').evaluateAll((els) => els.map((el) => { const { x, y } = el.getBoundingClientRect(); return [Math.round(x), y] }))
+    assert.equal(new Set(spots.map(([x]) => x)).size, 3)
+    assert.ok(spots.every(([x, y], i) => !i || x > spots[i - 1][0] || (x === spots[i - 1][0] && y > spots[i - 1][1])))
+    await dialog.locator('choice-keys').getByRole('button', { name: 'Groups', exact: true }).tap()
+    await page.setViewportSize({ width: 390, height: 844 })
     await saved.tap()
     for (const [width, height] of [[320, 680], [844, 390], [390, 844]]) {
       await page.setViewportSize({ width, height })

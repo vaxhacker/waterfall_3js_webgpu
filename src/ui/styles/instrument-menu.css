@@ -413,12 +413,21 @@ app-caption {
     }
     .browser:has(.preview) .directory { grid-area: 2 / 1; }
     .browser:has(.preview) :is(app-shortcuts, .preview) { grid-column: 1; }
-    .preview { grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+    .preview { grid-template-rows: auto minmax(0, 1fr); gap: 6px; margin-block-start: 8px; }
   }
 }
 @media (hover: none), (max-height: 410px) {
   .preview {
     display: none;
+  }
+  /* One list in order flows on through as many columns as fit. */
+  .groups[data-flat] { display: block; columns: 3; column-gap: 10px; }
+  .groups[data-flat] .column { display: contents; }
+  @container (max-width: 650px) {
+    .groups[data-flat] { columns: 2; }
+  }
+  @container (max-width: 430px) {
+    .groups[data-flat] { columns: 1; }
   }
 }
 

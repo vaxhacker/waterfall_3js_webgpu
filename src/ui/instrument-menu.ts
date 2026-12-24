@@ -50,7 +50,7 @@ const orderKey = 'waterfallsim.app-order.v1'
 const recentKey = 'waterfallsim.app-recent.v1'
 
 /** Apps that open in a place of their own, and not in the list of windows. */
-const drawers = ['color', 'timeline', 'mixer', 'input'] as const
+const drawers = ['color', 'timeline', 'mixer', 'input', 'widget'] as const
 
 const everything = 'All'
 const familyKeys = [{ id: everything }, ...Object.entries(families).map(([id, tint]) => ({ id, tint }))]
@@ -131,8 +131,13 @@ export class InstrumentMenu extends LitElement {
     }
     if (this.shown !== id)
       this.previewDelay = window.setTimeout(() => {
-        if (this.expanded && this.results.ids.includes(id)) this.shown = id
+        if (this.expanded && this.offers(id)) this.shown = id
       }, 135)
+  }
+
+  /** Favorites stay beside the list, also while a search hides them there. */
+  private offers(id: AppId) {
+    return this.results.ids.includes(id) || this.stars.has(id)
   }
 
   constructor() {
@@ -158,8 +163,10 @@ export class InstrumentMenu extends LitElement {
     this.wasOpen = now
     if (!before) return
     const opened = [...now].filter((id) => !before.has(id))
-    if (!opened.length) return
-    this.recent = new Set([...opened, ...this.recent])
+    if (opened.length) this.opened(...opened)
+  }
+  private opened(...ids: AppId[]) {
+    this.recent = new Set([...ids, ...this.recent])
     save(recentKey, JSON.stringify([...this.recent]))
   }
   protected override shouldUpdate(changes: PropertyValues) {
@@ -254,6 +261,8 @@ export class InstrumentMenu extends LitElement {
   }
   private choose(id: AppId) {
     this.dismiss()
+    // An app that was open already only comes forward, and counts too.
+    this.opened(id)
     emit(this, 'open-instrument', id)
   }
   private focusSearch(event?: MouseEvent | CustomEvent<string>) {
@@ -274,6 +283,8 @@ export class InstrumentMenu extends LitElement {
       const position = this.results.ids.indexOf(id)
       this.results = this.find()
       this.current = Math.min(position, this.results.ids.length - 1)
+      const next = this.results.ids[this.current]
+      if (next && !this.lit(next)) this.current = this.step(1)
       this.peek(this.results.ids[this.current])
     }
     this.focusSearch(event)
@@ -327,8 +338,10 @@ export class InstrumentMenu extends LitElement {
     this.current = -1
     const first = this.step(1)
     if (value.trim()) this.current = first
-    this.peek(this.results.ids[first])
+    const id = this.results.ids[first]
+    this.peek(id)
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
+    if (id && this.family) void this.updateComplete.then(() => this.bringUp(id))
   }
   private key(e: KeyboardEvent) {
     e.stopPropagation()
@@ -467,7 +480,7 @@ export class InstrumentMenu extends LitElement {
       <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
       <div class="browser" data-view=${this.view}>
-      <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups">
+      <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups" ?data-flat=${this.order !== 'Groups'}>
         ${groups.map(
           (column) => html`<div class="column">
           ${column.map(
@@ -492,9 +505,9 @@ export class InstrumentMenu extends LitElement {
           ? html`<div class="preview" @pointerenter=${() => {
             // Crossing the last row on the way to a tag must not change
             // the label under the pointer. Let the first preview finish.
-            if (this.shown && ids.includes(this.shown)) clearTimeout(this.previewDelay)
+            if (this.shown && this.offers(this.shown)) clearTimeout(this.previewDelay)
           }}>
-        ${this.shown && ids.includes(this.shown) ? html`
+        ${this.shown && this.offers(this.shown) ? html`
           <app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>
           <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}
             @mousedown=${(event: MouseEvent) => event.preventDefault()}
