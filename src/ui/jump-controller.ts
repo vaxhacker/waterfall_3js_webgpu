@@ -30,15 +30,6 @@ import type { InputDestination, SideChain } from './sidechain'
 import { smallScreen } from './small-screen'
 import { studiosReady } from './studio-loader'
 import type { StudioWindow } from './studio-window'
-import type { WrldsStudio } from './wrlds-studio'
-import type { WhitewaterStudio } from './whitewater-studio'
-import type { SpheresStudio } from './spheres-studio'
-import type { OrreryStudio } from './orrery'
-import type { GripHand } from './grip-hand'
-import type { ChromaFlow } from './dye'
-import type { DryftStudio } from './dryft'
-import type { WaterfallDesigner } from './designer'
-import type { Beamz } from './beamz'
 import type { StudioId, WindowController } from './window-controller'
 
 /** What a jump needs from the app around it. */
@@ -61,6 +52,15 @@ export interface JumpShell extends ReactiveControllerHost {
 /** Says if no later jump has been asked for. */
 type Current = () => boolean
 type Reveal = (panel: StudioWindow | null, field: Field) => Promise<Landing> | undefined
+
+/** Turns its own pages to a setting. */
+interface Turning extends HTMLElement {
+  reveal(field: Field): Promise<Landing>
+}
+/** Apps that turn themselves. The first four say why a control is idle. */
+const outspoken = 'sensor-studio, orrery-studio, wrlds-studio, dryft-studio'
+const quiet =
+  'waterfall-designer, chroma-flow, grip-hand, spheres-studio, whitewater-studio, beamz-studio'
 
 export class JumpController implements ReactiveController {
   private readonly line = new JumpLine() // in the order they were asked for
@@ -209,28 +209,9 @@ export class JumpController implements ReactiveController {
     await view.updateComplete
     if (!current()) return
     const root = view.shadowRoot
-    const sensor = root?.querySelector<SensorStudio>('sensor-studio')
-    const sensed = await sensor?.reveal(field)
-    if (sensed) return this.landed(field, sensed)
-    const motor = root?.querySelector<OrreryStudio>('orrery-studio')
-    const turned = await motor?.reveal(field)
-    if (turned) return this.landed(field, turned)
-    const designer = root?.querySelector<WaterfallDesigner>('waterfall-designer')
-    if (await designer?.reveal(field)) return
-    const falls = root?.querySelector<WhitewaterStudio>('whitewater-studio')
-    if (await falls?.reveal(field)) return
-    const device = root?.querySelector<ChromaFlow | GripHand | SpheresStudio>(
-      'chroma-flow, grip-hand, spheres-studio',
-    )
-    if (await device?.reveal(field)) return
-    const worlds = root?.querySelector<WrldsStudio>('wrlds-studio')
-    const placed = await worlds?.reveal(field)
-    if (placed) return this.landed(field, placed)
-    const beam = root?.querySelector<Beamz>('beamz-studio')
-    if (await beam?.reveal(field)) return
-    const drift = root?.querySelector<DryftStudio>('dryft-studio')
-    const drifted = await drift?.reveal(field)
-    if (drifted) return this.landed(field, drifted)
+    const app = root?.querySelector<Turning>(`${outspoken}, ${quiet}`)
+    const shown = await app?.reveal(field)
+    if (shown) return app?.matches(quiet) ? undefined : this.landed(field, shown)
 
     // The windows edit the active A/B side, so its own switches decide
     // which control stands in for a setting that is out of play.
