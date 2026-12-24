@@ -206,7 +206,7 @@ fn bakeLitterTile(uv:vec2f)->BakeLitter{
       let r=bakeTurned(d,6.2832*a.z);
       let long=.0045+.0055*b.x;
       let near=max(abs(r.x-14.*r.y*r.y*(b.y-.5))-.00085*sqrt(max(0.,1.-pow(r.y/long,2.))),abs(r.y)-long);
-      top=bakeLay(top,bakeBrown(1.-deep*b.z,b.y)*(.45+.65*deep),.16+.62*deep+.04*b.x,near,.0011);
+      top=bakeLay(top,bakeBrown(1.-deep*b.z,b.y)*(.80+.55*deep),.16+.62*deep+.04*b.x,near,.0011);
     }}
     // Twigs with their needles.
     let many=vec2i(8,16);
@@ -223,7 +223,7 @@ fn bakeLitterTile(uv:vec2f)->BakeLitter{
       r.x+=5.*(b.y-.5)*r.y*r.y;
       if(abs(r.x)>.020||r.y<-.004||r.y>long+.012){continue;}
       let comb=bakeComb(r,long,.0056,.0165,.00080,.55,.10+.45*(1.-deep)*b.y,560u+u32(at.x+9)*3u+layer);
-      let paint=mix(bakeBrown(1.15-1.0*deep*b.z,comb.y),vec3f(.085,.040,.022),comb.w)*(.42+.68*deep)*(.80+.40*comb.y);
+      let paint=mix(bakeBrown(1.15-1.0*deep*b.z,comb.y),vec3f(.085,.040,.022),comb.w)*(.75+.60*deep)*(.80+.40*comb.y);
       top=bakeLay(top,paint,.20+.64*deep+.10*comb.w-.05*comb.z,comb.x,.0012);
     }}
   }
@@ -257,18 +257,22 @@ fn bakeRotten(at:vec2f)->vec2f{
   let rot=smoothstep(.46,.64,.62*bakeNoise(uv,vec2i(4,3),606u)+.38*bakeNoise(uv,vec2i(11,8),607u));
   // Where a slab has gone, the wood lies a finger lower.
   let gone=smoothstep(.42,.50,bakeNoise(uv+vec2f(0.,.31*floor(slab.x*2.)),vec2i(7,3),608u)+.10*(fibre-.5));
-  var h=.70-.26*gone+.10*smoothstep(0.,.5,bakeRidge(flake))*smoothstep(.02,.2,flake.y)+.17*(fibre-.5);
+  var h=.70-.20*gone+.12*smoothstep(0.,.5,bakeRidge(flake))*smoothstep(.02,.2,flake.y)+.42*(fibre-.5);
   // Checks: narrow, deep, and as long as a hand or an arm.
   let line=bakeStripes(uv+vec2f(.013,0.),11.,vec2i(8,3),1.1,630u);
   let open=smoothstep(.44,.72,bakeNoise(uv,vec2i(9,4),609u))*smoothstep(.05,.25,line.y);
   h-=.58*open*(1.-smoothstep(.02,.17,bakeRidge(line)));
-  // Blocks.
-  let across=uv.y*26.+1.4*bakeNoise(uv,vec2i(14,6),640u)+floor(uv.x*13.+.6*bakeNoise(uv,vec2i(6,9),641u))*.37;
-  let cut=1.-abs(2.*fract(across)-1.);
-  let beside=1.-abs(2.*fract(uv.x*13.+.6*bakeNoise(uv,vec2i(6,9),641u))-1.);
-  let joint=1.-smoothstep(.04,.24,min(cut,.8*beside));
-  h-=rot*(.12+.30*joint);
-  let tone=.30+.42*rot+.26*gone+.34*(fibre-.5)+.24*(bakeNoise(uv,vec2i(5,2),642u)-.5);
+  // Blocks: each column cracks across at heights and distances of its own, and some cracks never opened.
+  let column=uv.x*13.+.6*bakeNoise(uv,vec2i(6,9),641u);
+  let own=bakeCell(vec2i(i32(floor(column)),0),vec2i(13,1),643u);
+  let rows=round(mix(9.,21.,own.x));
+  let across=uv.y*rows+own.y+1.9*bakeNoise(uv,vec2i(14,6),640u)+.5*bakeNoise(uv,vec2i(31,17),644u);
+  let rung=bakeCell(vec2i(i32(floor(column)),i32(floor(across+.5))),vec2i(13,i32(rows)),645u);
+  let cut=abs(fract(across+.5)-.5)*2.;
+  let beside=1.-abs(2.*fract(column)-1.);
+  let joint=max((1.-smoothstep(.03,.20,cut))*smoothstep(.30,.55,rung.x),.8*(1.-smoothstep(.04,.22,beside)));
+  h-=rot*(.07+.24*joint);
+  let tone=.34+.32*rot+.07*gone+.40*(fibre-.5)+.20*(bakeNoise(uv,vec2i(5,2),642u)-.5);
   return vec2f(saturate(h),saturate(tone));
 }
 
