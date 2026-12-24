@@ -191,37 +191,69 @@ export async function checkLegend(browser) {
 /** Names keep clear of the bars and buttons of the real page, wherever they
  * stand. `fixture` is the app without its graphics. */
 export async function checkNameRoom(fixture, page) {
-  await fixture.evaluate(async el => {
-    el.panel = false
-    el.titles.choose({ on: true, style: 'bulletin', hold: 0 })
-    el.requestUpdate()
-    await el.updateComplete
-  })
   const covered = []
-  for (const [width, height] of [[1600, 900], [1440, 900], [1280, 800], [1000, 700], [820, 560], [844, 390], [390, 844], [320, 568]]) {
-    await page.setViewportSize({ width, height })
-    for (const place of ['Top left', 'Top', 'Top right', 'Bottom left', 'Bottom', 'Bottom right']) {
-      // Another place shows at once, with no entrance.
-      await fixture.evaluate((el, place) => el.titles.choose({ place }), place)
+  const look = async (view, change) => {
+    await fixture.evaluate(change)
+    await fixture.evaluate(async el => {
+      el.titles.choose({ on: true, style: 'bulletin', hold: 0 })
+      el.requestUpdate()
+      await el.updateComplete
+    })
+    for (const [width, height] of [[1600, 900], [1440, 900], [1280, 800], [1000, 700], [820, 560], [844, 390], [390, 844], [320, 568]]) {
+      await page.setViewportSize({ width, height })
       await painted(page)
-      const found = await fixture.evaluate(el => {
-        const canvas = el.shadowRoot.querySelector('title-overlay').shadowRoot.querySelector('canvas'), paper = canvas.getContext('2d')
-        const solid = (x, y, width, height) => {
-          const { data } = paper.getImageData(x, y, Math.max(1, width), Math.max(1, height))
-          let count = 0
-          for (let i = 3; i < data.length; i += 4) if (data[i] > 128) count++
-          return count
-        }
-        if (solid(0, 0, canvas.width, canvas.height) < 400) return ['no name']
-        const density = canvas.width / innerWidth
-        return ['.chooser', '.tour-actions', '.utilities', '.readouts', '.stats', '.dock', '.corner'].filter(name => {
-          const box = el.shadowRoot.querySelector(name)?.getBoundingClientRect()
-          // A little air between them, too.
-          return box?.width && solid((box.x - 4) * density, (box.y - 4) * density, (box.width + 8) * density, (box.height + 8) * density)
+      for (const place of ['Top left', 'Top', 'Top right', 'Bottom left', 'Bottom', 'Bottom right']) {
+        // Another place shows at once, with no entrance.
+        await fixture.evaluate((el, place) => el.titles.choose({ place }), place)
+        await painted(page)
+        const found = await fixture.evaluate(el => {
+          const canvas = el.shadowRoot.querySelector('title-overlay').shadowRoot.querySelector('canvas'), paper = canvas.getContext('2d')
+          const solid = (x, y, width, height) => {
+            const { data } = paper.getImageData(x, y, Math.max(1, width), Math.max(1, height))
+            let count = 0
+            for (let i = 3; i < data.length; i += 4) if (data[i] > 128) count++
+            return count
+          }
+          if (!canvas.width || solid(0, 0, canvas.width, canvas.height) < 400) return ['no name']
+          const density = canvas.width / innerWidth, find = name => el.shadowRoot.querySelector(name)
+          const parts = ['.chooser', '.tour-actions', '.utilities', '.readouts', '.stats', '.dock', '.corner', 'scene-crossfader'].map(name => [name, find(name)])
+          return [...parts, ['the sign of the stream', find('on-air-badge').shadowRoot.querySelector('div')]].filter(([, part]) => {
+            const box = part?.getBoundingClientRect()
+            // A little air between them, too.
+            return box?.width && solid((box.x - 4) * density, (box.y - 4) * density, (box.width + 8) * density, (box.height + 8) * density)
+          }).map(([name]) => name)
         })
-      })
-      if (found.length) covered.push(`${width} x ${height}, ${place}: ${found}`)
+        if (found.length) covered.push(`${view}, ${width} x ${height}, ${place}: ${found}`)
+      }
     }
   }
+  const shows = selector => fixture.evaluate((el, selector) => !!el.shadowRoot.querySelector(selector)?.getClientRects().length, selector)
+  const sign = () => fixture.evaluate(el => !!el.shadowRoot.querySelector('on-air-badge').shadowRoot.querySelector('div')?.getClientRects().length)
+  await look('controls', el => { el.panel = false })
+  // No device here, so the mixer is opened as if there were one.
+  await look('A/B mixer', el => {
+    el.lab.ready = true
+    el.openMix(1)
+    el.lab.ready = false
+  })
+  assert.ok(await shows('scene-crossfader'))
+  await look('Present', el => { el.resetTrack(); return el.setTour('manual') })
+  assert.ok(await shows('.presenting') && !await sign())
+  // A stand-in for a stream: the page only asks for its state.
+  await look('Present on the air', ({ broadcast }) => {
+    broadcast.state = 'retrying'
+    broadcast.dispatchEvent(new Event('change'))
+  })
+  assert.ok(await shows('.presenting') && await sign())
+  await look('hidden controls on the air', async el => {
+    await el.setTour('idle')
+    el.hide()
+  })
+  assert.ok(!await shows('.top') && await sign())
+  await fixture.evaluate(el => {
+    el.hide()
+    el.broadcast.state = 'idle'
+    el.broadcast.dispatchEvent(new Event('change'))
+  })
   assert.deepEqual(covered, [])
 }
