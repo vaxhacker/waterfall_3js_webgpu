@@ -1,4 +1,5 @@
 import { type OrthographicCamera, type PerspectiveCamera, WebGPUCoordinateSystem } from 'three'
+import type { Settings } from '../sim/settings'
 import { DeerHerd, type DeerPipes } from './deer-herd'
 import type { Joint, Point3 } from './deer-rig'
 import type { Deer } from './deer-sites'
@@ -18,7 +19,8 @@ export interface DeerShot {
   camera(shape: number): PerspectiveCamera | OrthographicCamera
   /** From 0, the finest skin, to 3. */
   readonly level: number
-  /** With a pale edge and a small shadow, to stand out from a map. */
+  /** With a pale edge and a small shadow, to stand out from a map. Others
+   * fade out at the foot of their picture. */
   readonly outlined?: boolean
   /** The most pictures in a second while the deer stay where they are. */
   readonly rate?: number
@@ -47,14 +49,16 @@ fn animals(uv:vec2f)->vec4f {
   return sum*.25;
 }
 `
-const plain = `${animals}
-@fragment fn fragment(p:Point)->@location(0) vec4f { return animals(p.uv); }
+// Masks and filters of the page would do the same as these two, but they cost
+// the page a layer of their own over a canvas that keeps moving.
+/** The neck goes into the mist. */
+const fading = `${animals}
+@fragment fn fragment(p:Point)->@location(0) vec4f { return animals(p.uv)*saturate((.995-p.uv.y)/.115); }
 `
-// The picture has two pixels for each of the page. A filter of the page would
-// do the same, but it halves the frame rate over a canvas that keeps moving.
 const outlined = `${animals}
 fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).a/41.,1.); }
 @fragment fn fragment(p:Point)->@location(0) vec4f {
+  // The picture has two pixels for each of the page.
   let pixel=2./vec2f(textureDimensions(picture));
   let own=animals(p.uv);
   var edge=0.;
@@ -69,6 +73,7 @@ fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).
   return own+under*(1.-own.a);
 }
 `
+const sameSettings = (a: Settings, b: Settings) => a === b || (Object.keys(a) as (keyof Settings)[]).every((key) => a[key] === b[key])
 const lifted = (deer: Deer): Deer => ({ ...deer, y: aloft, ground: (x, z) => aloft + deer.ground(x, z) - deer.y })
 
 /** Deer drawn for a window by the pipelines of the scene, on their own and in
@@ -82,8 +87,10 @@ export class DeerMonitor {
   /** Their first skins are there. Until then the last picture stays. */
   private dressed = false
   private awaiting = false
-  /** They changed since the last picture. */
+  /** They changed since the last picture, or got a finer skin. */
   private stale = false
+  /** What the last picture was drawn from, besides the deer. */
+  private shown: { s: Settings, bind: DeerFrame['bind'], view: string } | undefined
   private last = -Infinity
   /** Frames of the scene since the last picture. */
   private waited = 3
@@ -91,7 +98,7 @@ export class DeerMonitor {
   deferred = false
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: DeerShot) {
-    this.display = new InstrumentDisplay(canvas, 'Deer', shot.outlined ? outlined : plain, true)
+    this.display = new InstrumentDisplay(canvas, 'Deer', shot.outlined ? outlined : fading, true)
   }
 
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {
@@ -114,9 +121,12 @@ export class DeerMonitor {
       camera.coordinateSystem = WebGPUCoordinateSystem
       camera.updateProjectionMatrix()
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const relit = this.stage.light(frame, camera, width, height)
-      if (!force && !this.stale && (!relit || !this.standing?.length)) return
-      herd.move(frame.s, frame.time)
+      this.stage.light(frame, camera, width, height)
+      const view = [...camera.projectionMatrix.elements, ...camera.matrixWorld.elements, width, height].join()
+      const moved = herd.move(frame.s, frame.time) && !!this.standing?.length, { shown } = this
+      // The clock of the scene goes on, but a picture of deer that hold still would be the same.
+      if (!force && !this.stale && !moved && view === shown?.view && frame.bind === shown.bind && sameSettings(frame.s, shown.s)) return
+      this.shown = { s: frame.s, bind: frame.bind, view }
       const color = this.stage.draw(device, frame, width, height, [0, 0, 0, 0], (pass) => herd.draw(pass, frame.pipes, false, () => this.shot.level))
       this.display.draw(device, color, across, down, true)
       this.last = performance.now()
@@ -154,6 +164,7 @@ export class DeerMonitor {
     this.awaiting = true
     void building.then(() => {
       this.awaiting = false
+      this.stale = true
       this.shot.refresh?.()
     })
   }
@@ -161,7 +172,7 @@ export class DeerMonitor {
   private release() {
     this.stage.release()
     this.herd?.destroy()
-    this.herd = this.standing = undefined
+    this.herd = this.standing = this.shown = undefined
     this.dressed = false
   }
   close() {

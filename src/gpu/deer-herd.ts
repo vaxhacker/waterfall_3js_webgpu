@@ -40,6 +40,8 @@ export class DeerHerd {
   deer: readonly Deer[] = []
   private readonly buffer: GPUBuffer
   private readonly data = new Float32Array(floats)
+  /** What the shader has. */
+  private readonly sent = new Float32Array(floats)
   private readonly skins: DeerSkins
   private key = ''
   private terrain: Terrain | undefined
@@ -69,7 +71,8 @@ export class DeerHerd {
     this.deer = deer.slice(0, deerLimit)
     this.revision++
   }
-  /** Pose every deer for this moment and hand their looks to the shader. */
+  /** Pose every deer for this moment and hand their looks to the shader. False
+   * when all of them are just as they were. */
   move(s: Settings, time: number, poses?: readonly DeerPose[]) {
     this.antlers = Math.round(20 * s.deerAntlers) / 20
     for (const [i, deer] of this.deer.entries()) {
@@ -96,7 +99,10 @@ export class DeerHerd {
       }), headsAt + headFloats * i)
       this.data.set(shadeUnder(deer, pose), groundsAt + groundFloats * i)
     }
+    if (this.data.every((value, i) => value === this.sent[i])) return false
+    this.sent.set(this.data)
     this.device.queue.writeBuffer(this.buffer, 0, this.data)
+    return true
   }
   /** Settles when a first skin of every deer is there. */
   dress() {
