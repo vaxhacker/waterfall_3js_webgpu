@@ -1996,7 +1996,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if(id === 'widget') return this.score.widgetPreview()
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
-    if (id === 'mixer') return html`<sound-mixer .base=${this.editable} .settings=${lab.live} .audioState=${lab.audio.state}
+    if (id === 'mixer') return html`<sound-mixer preview .base=${this.editable} .settings=${lab.live} .audioState=${lab.audio.state}
       .reader=${lab.audio.enabled ? lab.audio.meterLevels : undefined}
       .paused=${lab.sim.paused} .sampleRate=${lab.audio.sampleRate}></sound-mixer>`
     if (id === 'input') return html`<side-chain .preview=${lab.chain} .settings=${lab.live}

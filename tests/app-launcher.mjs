@@ -101,6 +101,10 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await solar.locator('suno-mark .echo path').count(), 3)
   await preview.locator('suno-studio suno-mark[faceplate]').waitFor({ state: 'visible' })
   await search.clear()
+  // The mixer's picture is the desk alone. The chain belongs to the open window.
+  await dialog.locator('[data-app="mixer"]').hover()
+  await preview.locator('sound-mixer .console').waitFor({ state: 'visible' })
+  assert.equal(await preview.locator('sound-mixer :is(.rack, #devices)').count(), 0)
   await dialog.locator('[data-app="agate"]').hover()
   await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
   assert.equal(await previewGlass.evaluate(e => e.inert), true)
