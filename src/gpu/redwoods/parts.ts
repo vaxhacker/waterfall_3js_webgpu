@@ -22,7 +22,8 @@ export interface RedwoodPass {
   sunCut?: string
   /** Rows of four numbers in one instance, at @location(0) and on. */
   rows: number
-  /** Blend over the picture and leave its depth alone. */
+  /** Blend over the finished picture and leave its depth alone. Pool and fog are down
+   * by then, so the shader lets its alpha fade with the fog before it. Only the camera draws it. */
   blend?: boolean
   /** Only a tree that is shown on its own needs this pass. */
   alone?: boolean
