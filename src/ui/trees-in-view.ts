@@ -24,8 +24,10 @@ const share = (shot: Shot, tree: Body, points: readonly Point[]) => points.filte
 const highest = 2.4
 /** The part of a wide picture that an open window leaves free, from -1 at the left. */
 const free = -.06
-/** A place for every 40 cm of the ground that a scene opens with. */
-const places = Array.from({ length: 31 * 31 }, (_, i) => ({ x: -6.7 + .4 * (i % 31), z: -3.6 + .4 * Math.floor(i / 31) }))
+/** A place for every 20 cm of the ground that a scene opens with. Some banks are no deeper. */
+const places = Array.from({ length: 61 * 61 }, (_, i) => ({ x: -6.7 + .2 * (i % 61), z: -3.6 + .2 * Math.floor(i / 61) }))
+/** This far up, every tree that a picture shows whole is in it, the least and the tallest. */
+const always = .08 * treeHeights[1]
 
 /** What the picture in use counts for. All that the other one adds is less. */
 const main = 10
@@ -44,19 +46,22 @@ export function treesInView(s: Settings, terrain: Terrain, upright: boolean) {
   const slots = readTrees(s.xmasTrees).map((wish, slot) => {
     if (!wish) return null
     const sizes = smaller(wish.height).map((height) => growTree(s, slot, { height, turn: wish.turn }, 0, 0, 0, () => 0)), near = around(wish, land)
-    /** The nearest of the places that show the most, up to `most`. A tree gets smaller only for a whole `step` more. */
-    const search = (value: (tree: Body) => number, most: number, step: number) => {
+    const visible = near.filter(({ x, z }) => [shown, other].some((shot) => inside(shot, [x, land.ground(x, z) + always, z])))
+    /** The nearest of these places that show the most, up to `most`. A tree gets smaller only for a whole `step` more. */
+    const search = (places: typeof near, value: (tree: Body) => number, most: number, step: number) => {
       let best: { placed: PlacedTree, tree: ChristmasTree, count: number } | undefined
       for (const size of sizes) {
         let least = best ? step * (Math.floor(best.count / step) + 1) : Number.MIN_VALUE
-        for (const { x, z } of near) {
+        for (const { x, z } of places) {
           if (value({ ...size, x, y: land.ground(x, z), z }) < least) continue
-          const { height } = size, spot = treeSpot(land, { ...wish, height, x, z }, trees, .3)
+          const near = treeSpot(land, { ...wish, height: size.height, x, z }, trees, .3)
+          if (!near) continue
+          // Firm ground can be a step away, and a saved place is rounded. What counts is where the tree then stands.
+          const [placed] = readTrees(writeTrees([{ ...wish, height: size.height, ...near }])), spot = placed && treeSpot(land, placed, trees)
           if (!spot) continue
-          // Firm ground can be a step away, where the picture shows less.
           const tree = { ...size, ...spot, y: land.ground(spot.x, spot.z) }, count = value(tree)
           if (count < least) continue
-          best = { placed: { ...wish, height, ...spot }, tree, count }
+          best = { placed, tree, count }
           if (count >= most) return best
           least = count + .1
         }
@@ -68,9 +73,9 @@ export function treesInView(s: Settings, terrain: Terrain, upright: boolean) {
       const points = outline(tree), clear = !slot && shot === wide && points.every((point) => left(shot, point) < free)
       return 1 + (clear ? 1 : 0) + ([points[0]!, points[1]!].every((point) => bare(shot, point, cover)) ? .5 : 0)
     }
-    const whole = search((tree) => main * worth(shown, tree) + worth(other, tree), (main + 1) * 1.5 + (slot ? 0 : upright ? 1 : main), main)
+    const whole = search(visible, (tree) => main * worth(shown, tree) + worth(other, tree), (main + 1) * 1.5 + (slot ? 0 : upright ? 1 : main), main)
     const best = whole && (slot || whole.count >= main) ? whole
-      : search((tree) => crowds(shown, tree, falls, trees, .35) ? 0 : glimpse(shown, tree, land), 5, 1) ?? whole
+      : search(near, (tree) => crowds(shown, tree, falls, trees, .35) ? 0 : glimpse(shown, tree, land), 5, 1) ?? whole
     if (best) trees.push(best.tree)
     return best?.placed ?? wish
   })
