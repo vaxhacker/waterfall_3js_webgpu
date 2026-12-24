@@ -5,8 +5,10 @@ import type { Settings } from './settings'
 import { syrupDrag } from './syrup'
 
 export const LIP = 6.4
+/** How many times longer the water falls than from the lip it has here. */
+export const tallTime = (s: Settings) => (s.realHeight / LIP) ** (.5 * s.realPace)
 export function fallTime(s: Settings) {
-  return (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * .12) * syrupDrag(s)) / s.fluidity
+  return tallTime(s) * (Math.sqrt((2 * LIP) / s.gravity) * (1 + Math.log10(1 + s.viscosity) * .12) * syrupDrag(s)) / s.fluidity
 }
 
 export const nappe = defineDials({

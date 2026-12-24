@@ -27,7 +27,7 @@ import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
 import { dyeDiffusion } from './dye-flow'
 import { lipDraft, stationVelocity } from './channel'
-import { jetReach, jetSection } from './nappe'
+import { jetReach, jetSection, tallTime } from './nappe'
 import {
   riverVelocity,
   riverFlow,
@@ -243,7 +243,8 @@ export function equations(
     falls('Landing turns', 'f = d N / τ', (s.syrupCoils * s.fallDirection) / fallTime(s), 'Hz')
     if (shareOf(s, 'Maple syrup')) falls('Maple transmission', 'T₅₆₀ at 10 mm', s.syrupTransmission, '%')
   }
-  falls('Flight time', drag > 1 ? 'τ = √(2H/g) VD / F' : 'τ = √(2H/g) V / F', fallTime(s), 's')
+  if (tallTime(s) > 1) falls('Time from the suggested height', 'T = (h / H)^½', tallTime(s), '×')
+  falls('Flight time', `τ = √(2H/g) V${drag > 1 ? 'D' : ''}${tallTime(s) > 1 ? 'T' : ''} / F`, fallTime(s), 's')
   falls('Vertical speed at impact', '2H / τ', (2 * LIP) / fallTime(s), 'm/s')
   const returnSpeed = Math.min(
     Math.sqrt(6.8 * s.gravity),

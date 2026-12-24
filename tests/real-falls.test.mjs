@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
+      export { fallTime, LIP } from './src/sim/nappe'
       export { realFallsBank } from './src/ui/real-falls'
       export { settingLocations } from './src/ui/setting-locations'
     `,
@@ -17,7 +18,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges } = await import(
+const { realFalls, realFallsBank, realFallsUniforms, settingLocations, Surges, fallTime, LIP } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(realFalls.defaults)
 const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
@@ -54,7 +55,7 @@ test('files and links made earlier open and save with the same bytes', async () 
 test('a scene keeps the real falls it was saved with', async () => {
   const changed = {
     ...m.preset(0), realHeight: 60, realLight: .9, realAir: 1.4, realShade: .7, realCoarsen: .3, realGaps: .45, realClumps: .6, realClumpSize: .8, realSurges: .5,
-    surgeSize: 1.4, surgeRate: .6,
+    surgeSize: 1.4, surgeRate: .6, realPace: .8,
     realFootLine: .6, realPlume: 1.2, realVeil: .4, realGlow: .8,
   }
   const text = saved(changed, 0)
@@ -124,6 +125,20 @@ const pushes = (sim) => {
 }
 const water = { ...m.preset(0), realHeight: 60, realSurges: 1 }
 const run = (sim, ticks, s = water) => { for (let i = 0; i < ticks; i++) sim.tick(s) }
+
+test('tall falls take their time only when asked to', () => {
+  const s = { ...m.preset(0), realHeight: LIP }
+  const short = fallTime(s)
+  assert.equal(fallTime({ ...s, realHeight: 60 }), short, 'height alone changes no saved scene')
+  assert.equal(fallTime({ ...s, realPace: 1 }), short)
+  const tall = { ...s, realHeight: 4 * LIP, realPace: 1 }
+  assert.ok(Math.abs(fallTime(tall) - 2 * short) < 1e-12)
+  // The landing, the pool and the drops all count in flights.
+  const [quick, slow] = [new m.Simulation(), new m.Simulation()]
+  run(quick, 60, s)
+  run(slow, 120, tall)
+  assert.ok(Math.abs(quick.transit.cycles - slow.transit.cycles) < 1e-9)
+})
 
 test('a push sent by hand falls with the water, and reverse lifts it back', () => {
   const sim = new m.Simulation()

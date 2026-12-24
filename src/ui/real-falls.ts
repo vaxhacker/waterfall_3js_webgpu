@@ -12,7 +12,7 @@ export const realFallsBank: ParameterBankSpec = {
     'Long and thin': { realHeight: 436, realLight: 1, realAir: 1.5, realCoarsen: 1, realGaps: .3, realClumps: 1, realPlume: .8, realVeil: .7 },
   },
   base: realFalls.defaults,
-  fields: ['realHeight', 'realLight', 'realFootLine'],
+  fields: ['realHeight', 'realPace', 'realLight', 'realFootLine'],
   groups: [
     { title: 'Falling water', open: true, fields: ['realAir', 'realShade', 'realCoarsen', 'realGaps', 'realClumps', 'realClumpSize', 'realSurges', 'surgeSize', 'surgeRate'] },
     { title: 'Mist', open: true, fields: ['realPlume', 'realVeil', 'realPuffs', 'realGlow'] },
