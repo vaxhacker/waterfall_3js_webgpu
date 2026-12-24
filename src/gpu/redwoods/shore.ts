@@ -3,9 +3,15 @@ import type { Settings } from '../../sim/settings'
 import { hillHeights } from '../foothills'
 import { lakeLand, landSettings } from '../lake-cliff'
 
+/** The streets on both sides of the basin in sluice.ts. Behind the falls they lie a hand lower. */
+const streets = .16
+
 interface Place { x: number; z: number }
-/** Heights where the map of the ground ends: the hills, or at a lake cliff its wooded top and the open lake. */
+/** Heights where the map of the ground ends: the hills, the streets around a sluice, or at a lake cliff its
+ * wooded top and the open lake. */
 export function farLand(s: Settings) {
+  // landscape.ts builds no hills around the basin of a city, and the streets end where banks in sluice.ts does.
+  if (s.citySluice > 0) return (_x: number, z: number) => z < s.basin - 10 ? streets : -s.depth
   if (!lakeLand(s)) return hillHeights(s)
   const form = cliffForm(landSettings(s)), rim = Array.from({ length: form.reach + 1 }, (_, i) => form.spot(2 * i - form.reach))
   // The land lies behind the shoreline, as far back as anyone sees. Each metre of z knows the edges that cross it.

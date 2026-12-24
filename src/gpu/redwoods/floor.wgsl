@@ -381,7 +381,7 @@ struct RedShardOut {
 
 // ---- The ground. A plot is 6 by 6 cells of it with what lies and grows there.
 struct RedPlot {
-  @location(0) head:vec4f, // least x and z, metres of a cell, seed
+  @location(0) head:vec4f, // least x and z, metres of a cell, the whole metres that its heights count from and the seed
   @location(1) a:vec4f, @location(2) b:vec4f, @location(3) c:vec4f, @location(4) d:vec4f, @location(5) e:vec4f, @location(6) f:vec4f,
   @location(7) i:vec4f, @location(8) j:vec4f, @location(9) k:vec4f, @location(10) l:vec4f, @location(11) m:vec4f, @location(12) n:vec4f,
   @location(13) o:vec4f, // the last corner, things to draw, metres a pixel covers from a metre away, sorrel leaves with folds
@@ -406,7 +406,7 @@ fn redEarthAt(plot:RedPlot,at:vec2f)->RedEarth{
     let w=mix(1.-f.x,f.x,f32(o.x))*mix(1.-f.y,f.y,f32(o.y));
     sum+=w*redUnpack(rows[n/4u][n&3u]);
   }
-  return RedEarth(sum.x,sum.y,sum.z,sum.w);
+  return RedEarth(floor(plot.head.w)+sum.x,sum.y,sum.z,sum.w);
 }
 fn redEarthUp(plot:RedPlot,at:vec2f)->vec3f{
   let lo=max(at-.5,vec2f(0.));
@@ -509,7 +509,7 @@ struct RedBitOut {
 const RED_GONE=vec4f(0.,0.,-1.,1.);
 @vertex fn redBitVS(plot:RedPlot,@builtin(vertex_index) id:u32)->RedBitOut{
   let i=f32(id/4u);
-  let d=plot.head.w*173.+i*3.71;
+  let d=fract(plot.head.w)*173.+i*3.71;
   let c1=hash(d); let c2=hash(d+2.9); let c3=hash(d+6.1); let c4=hash(d+11.7); let c5=hash(d+17.3);
   let none=RedBitOut(RED_GONE,vec3f(0.),vec3f(0.,1.,0.),vec2f(0.),vec4f(0.));
   let at=6.*vec2f(c1,c2);
@@ -602,7 +602,7 @@ struct RedSorrelOut {
   let near=plot.o.w>0.;
   let quad=id/4u;
   let i=f32(select(quad,quad/3u,near));
-  let d=plot.head.w*311.+i*1.931+.5;
+  let d=fract(plot.head.w)*311.+i*1.931+.5;
   let c1=hash(d); let c2=hash(d+5.3); let c3=hash(d+11.9); let c4=hash(d+23.1); let c5=hash(d+31.7);
   let none=RedSorrelOut(RED_GONE,vec3f(0.),vec3f(0.,1.,0.),vec2f(0.),vec4f(0.));
   let at=6.*vec2f(c1,c2);

@@ -89,6 +89,15 @@ interface Floor { ferns: Plant[]; young: Plant[] }
 const pack = (y: number, cover: number, open: number, lush: number) =>
   Math.round(clamp((y + 1) * 500, 0, 4095)) * 2048 + Math.round(15 * clamp(cover)) * 128 + Math.round(7 * clamp(open)) * 16 + Math.round(15 * clamp(lush))
 
+/** A corner of a plot: height, litter, open sky and sorrel. */
+type Corner = Parameters<typeof pack>
+/** The numbers of a plot. They hold 7 metres of height, so on higher ground they count from a whole metre
+ * below it, which stands before the seed: 9.3 is seed .3 above 9 metres. */
+function plotRow(x: number, z: number, seed: number, corners: readonly Corner[]) {
+  const ys = corners.map(([y]) => y), from = Math.max(...ys) > 7.1 ? Math.floor(Math.min(...ys)) : 0
+  return [x, z, cell, from + seed, ...corners.map(([y, ...rest]) => pack(y - from, ...rest)), 0, 0, 0]
+}
+
 /** The ground under the grove in cells, and slow noise over it. None of it depends on the trees. */
 interface Ground {
   /** Plots along one side, and corners of cells. */
@@ -249,7 +258,7 @@ function layCarpet(giant: Giant, much: number, sequoia: boolean): Plant[] {
     return { y: at.y + .05, lies, patch }
   }
   for (let v = 0; v < down; v++) for (let u = 0; u < across; u++) {
-    const px = west + u * wide, pz = north + v * wide, row = [px, pz, cell, salt()]
+    const px = west + u * wide, pz = north + v * wide, seed = salt(), corners: Corner[] = []
     let most = 0, green = 0, low = Infinity, high = -Infinity
     for (let j = 0; j <= side; j++) for (let i = 0; i <= side; i++) {
       const { y, lies, patch } = top(px + i * cell, pz + j * cell)
@@ -258,12 +267,10 @@ function layCarpet(giant: Giant, much: number, sequoia: boolean): Plant[] {
       green = Math.max(green, lush)
       low = Math.min(low, y)
       high = Math.max(high, y)
-      row.push(pack(y, .66 * lies, 1, lush))
+      corners.push([y, .66 * lies, 1, lush])
     }
-    // The numbers of a plot reach up to 7.19 m.
-    if (most < .2 || high > 7.1) continue
-    row.push(0, 0, 0)
-    plots.push(plant(px + wide / 2, (low + high) / 2, pz + wide / 2, Math.hypot(wide / 2, wide / 2, (high - low) / 2) + .15, row, +(green > .1)))
+    if (most < .2) continue
+    plots.push(plant(px + wide / 2, (low + high) / 2, pz + wide / 2, Math.hypot(wide / 2, wide / 2, (high - low) / 2) + .15, plotRow(px, pz, seed, corners), +(green > .1)))
   }
   return plots
 }
@@ -303,7 +310,7 @@ function layPlots(ground: Ground, { shelter, open, taken }: Shade, much: number,
     if (!sequoia && !taken[k]) lush[k] = dry * (1 - smooth(.7, 1.3, fall)) * Math.min(1, 4 * much) * smooth(0, .22, wish[k]! + .16 * near - 1.02 + .62 * much)
   }
   for (let v = 0; v < across; v++) for (let u = 0; u < across; u++) {
-    const x = west + u * side * cell, z = north + v * side * cell, first = side * (u + n * v), row = [x, z, cell, salt()]
+    const x = west + u * side * cell, z = north + v * side * cell, first = side * (u + n * v), seed = salt(), corners: Corner[] = []
     let litter = 0, green = 0, low = Infinity, high = -Infinity
     for (let j = 0; j <= side; j++) for (let i = 0; i <= side; i++) {
       const k = first + i + n * j, y = level[k]!
@@ -311,12 +318,11 @@ function layPlots(ground: Ground, { shelter, open, taken }: Shade, much: number,
       green = Math.max(green, lush[k]!)
       low = Math.min(low, y)
       high = Math.max(high, y)
-      row.push(pack(y, cover[k]!, open[k]!, lush[k]!))
+      corners.push([y, cover[k]!, open[k]!, lush[k]!])
     }
     if (Math.max(litter, green) < .15) continue
     const half = .5 * side * cell
-    row.push(0, 0, 0)
-    plots.push(plant(x + half, (low + high) / 2, z + half, Math.hypot(half, half, (high - low) / 2) + .15, row, +(green > .1)))
+    plots.push(plant(x + half, (low + high) / 2, z + half, Math.hypot(half, half, (high - low) / 2) + .15, plotRow(x, z, seed, corners), +(green > .1)))
   }
   return plots
 }
