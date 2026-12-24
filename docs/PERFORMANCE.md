@@ -320,22 +320,22 @@ The launch clip is visible while the software device works. The delay between su
 
 The [desktop test](../tests/performance-trace.mjs) measures from clicking **Live tiles** to observing the attached preview canvas and to its first queue notification. The first number includes the 360 ms debounce, setup and browser scheduling. The second includes raster work and notification delay. In the 1.1 desktop run the preview was attached after **546 ms** and the queue notification arrived after **2,976 ms**. That run used SwiftShader and a fresh profile. A previous gallery hover measurement timed only Lit and layout.
 
-### Scene library pictures
+### Library pictures
 
-The [scene pictures](../src/sim/shipped-pictures.ts) come with the app, 6.4 MB for all 513, and load as their cards scroll into view. Before, each visitor's graphics card drew them one at a time, and again after every update. A scene edited since the last `npm run pictures` has no picture that matches it, so the page still draws that one. So does the offline edition.
+The pictures of the scene and tour libraries [come with the app](../src/sim/shipped-pictures.ts), 6.4 MB for 513 scenes. A tour shows its first scene. Before, each visitor's graphics card drew them one at a time, and again after every update. A card downloads its picture when it scrolls into view and stops if it leaves. Start downloads none of them.
 
-The library builds the cards around the current scene first and [the others between frames](../src/ui/browser.ts). They hold their place, so nothing moves.
+[`npm run pictures`](../build/scene-pictures.mjs) builds the app and draws what is outdated: new and edited scenes, or all of them after a change to [what draws a scene](../build/picture-source.mjs). A picture that still looks the same keeps its file. A [test](../tests/pictures.test.mjs) fails while a scene or tour has no current picture. If one is missing anyway, and in the offline edition, the page draws it.
 
-Chrome with an RTX 4090 at 1280 × 720 on a busy computer (load 22 to 45), a fresh profile each time:
+The scene library builds the cards around the current scene first and [the others between frames](../src/ui/browser.ts). Later collections hold their place, so the list keeps its length. Scrolling further than the cards reach builds the ones in view at once.
 
-| | Before | After |
+Chrome with an RTX 4090 at 1440 × 900 on a busy computer (load 29 to 42), first visit, one run each. From the click until every picture in view is there:
+
+| | 1.4.0 | With pictures |
 | --- | ---: | ---: |
-| First opening, until all nine cards in view have a picture | 2.5 and 8.7 s | 0.08 s |
-| Opening again, the same | 0.43 to 0.90 s | 0.01 s |
-| Drag the scrollbar to the end right after opening, until the cards there have pictures | 3.6 and over 6 s | 0.04 to 0.09 s |
-| Longest gap between frames in that drag | 495 and 544 ms | 73 to 219 ms |
+| Scene library, 10 pictures | 3.4 s | 0.33 s |
+| Tour library, 11 pictures | 3.7 s | 0.24 s |
 
-These times start when the library is on screen, 0.04 to 0.13 s after the click. How long a scene takes to load is unchanged.
+On a 1.6 Mbit/s line, scrolling through the whole scene library finished 41 downloads, and the last cards had their pictures 0.6 s after the scroll ended.
 
 ### Scene library in 1.2
 
