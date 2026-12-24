@@ -6,13 +6,19 @@ import { dice, type Land, type Redwood } from './sites'
 const knots = 8
 /** Patches of litter around one trunk, and the places in each where the ground is measured. */
 const sectors = 16, across = 4, outward = 8
+/** Metres between the places where the ground is measured. */
+const cell = .2
 
 interface Root { reach: number; tiles: number; row: readonly number[] }
 /** A strip of bark or a stick. */
 interface Shed { x: number; y: number; z: number; long: number; row: readonly number[] }
 interface Shoot { x: number; y: number; z: number; tall: number; row: readonly number[] }
-/** The foot of one tree. The litter is measured when it first comes near. */
-interface Foot { tree: Redwood; index: number; floor: number; roots: readonly Root[]; shoots: readonly Shoot[]; beds?: readonly Bed[]; shed?: readonly Shed[] }
+/** What lies and grows around a trunk. It takes a thousand looks at the ground. */
+interface Ground { roots: readonly Root[]; shoots: readonly Shoot[]; beds: readonly Bed[]; shed: readonly Shed[] }
+/** The foot of one tree. Its ground is worked out when it first comes in sight, and until then the ground it had before serves. */
+interface Foot { tree: Redwood; index: number; floor: number; ground?: Ground; settled: boolean }
+/** Heights measured in one look at the grove, when it has just come up and after that. */
+const manyHeights = 12000, someHeights = 1600
 interface Bed { x: number; y: number; z: number; reach: number; tail: readonly number[] }
 
 /** How far a buttress stands out, 0 in a crease, and how strong it is: redFolds and redStrong in foot.wgsl. */
@@ -32,13 +38,33 @@ function crests(tree: Redwood) {
 }
 const between = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
 
-/** The ground without its smallest stones. */
-const smooth = (land: Land): Land => (x, z) => (2 * land(x, z) + land(x + .11, z) + land(x - .11, z) + land(x, z + .11) + land(x, z - .11)) / 6
+/** The ground around one tree without its smallest stones. Each place is measured once, when it is first asked for. */
+class Plot {
+  /** Places measured so far. */
+  measured = 0
+  private readonly half: number
+  private readonly heights: Float32Array
+  constructor(private readonly tree: Redwood, private readonly land: Land) {
+    this.half = Math.ceil((1.7 * tree.radius + 5.4 * tree.radius ** .7) / cell)
+    this.heights = new Float32Array((2 * this.half + 1) ** 2).fill(NaN)
+  }
+  private readonly corner = (across: number, along: number) => {
+    const { half, heights, tree, land } = this, last = 2 * half, i = Math.max(0, Math.min(last, across)), j = Math.max(0, Math.min(last, along))
+    const at = i + (last + 1) * j, known = heights[at]!
+    if (!Number.isNaN(known)) return known
+    this.measured++
+    return heights[at] = land(tree.x + (i - half) * cell, tree.z + (j - half) * cell)
+  }
+  readonly at: Land = (x, z) => {
+    const u = (x - this.tree.x) / cell + this.half, v = (z - this.tree.z) / cell + this.half, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j
+    return (this.corner(i, j) * (1 - f) + this.corner(i + 1, j) * f) * (1 - g) + (this.corner(i, j + 1) * (1 - f) + this.corner(i + 1, j + 1) * f) * g
+  }
+}
 
 /** Roots that carry the buttresses on over the ground. Each looks for its way: along
  * the slope rather than up it, over low rocks, down the face of a bank. It forks,
  * grows thin and goes under. */
-function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken: (x: number, z: number) => boolean): Root[] {
+function rootsOf(tree: Redwood, flare: number, land: Land, taken: (x: number, z: number) => boolean): Root[] {
   const { seed, radius, scar, hollow, column } = tree, random = dice(Math.round(seed * 1e6) + 31), list: Root[] = []
   const grow = (x: number, y: number, z: number, way: number, long: number, wide: number, forks: number) => {
     const points: number[][] = [], step = long / (knots - 1)
@@ -46,17 +72,18 @@ function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken:
     for (let j = 0; j < knots; j++) {
       const s = j / (knots - 1)
       points.push([at.x - tree.x, at.y - tree.y - under - .30 * Math.max(0, s - .72) / .28, at.z - tree.z, wide * (1 - .84 * s ** .8)])
-      let best = Infinity, next = at
+      let best = Infinity, next = at, course = heading
       for (const turn of [-.8, -.4, 0, .4, .8]) {
-        const to = heading + turn, look = land(at.x + Math.cos(to) * step, at.z + Math.sin(to) * step)
+        const to: number = heading + turn, look = land(at.x + Math.cos(to) * step, at.z + Math.sin(to) * step)
         // Down a bank it takes a shorter stride, so that it keeps to the face.
         const slope = (look - at.y) / step, stride = step / Math.hypot(1, slope)
-        const spot = { x: at.x + Math.cos(to) * stride, y: 0, z: at.z + Math.sin(to) * stride }
-        spot.y = land(spot.x, spot.z)
+        const spot = { x: at.x + Math.cos(to) * stride, y: at.y + slope * stride, z: at.z + Math.sin(to) * stride }
         const cost = 1.1 * Math.max(0, slope) + .55 * Math.max(0, -slope) + .30 * Math.abs(turn) + .30 * between(to, way) + .75 * random()
           + (taken(spot.x, spot.z) ? 9 : 0)
-        if (cost < best) [best, next, heading] = [cost, spot, to]
+        if (cost < best) [best, next, course] = [cost, spot, to]
       }
+      heading = course
+      next.y = land(next.x, next.z)
       // Into a steep bank, before an edge or below a log it dives.
       const edge = at.y - next.y > .85 * step
       if (edge || best > 9 || next.y - at.y > 1.1 * step) {
@@ -66,7 +93,7 @@ function rootsOf(tree: Redwood, index: number, flare: number, land: Land, taken:
       }
       at = next
     }
-    list.push({ reach: Math.hypot(x - tree.x, z - tree.z) + long, tiles: Math.max(1, Math.round(4.2 * wide)), row: [index, random(), long, +(forks === 2), ...points.flat()] })
+    list.push({ reach: Math.hypot(x - tree.x, z - tree.z) + long, tiles: Math.max(1, Math.round(4.2 * wide)), row: [random(), long, +(forks === 2), ...points.flat()] })
     if (!forks) return
     for (let i = 0; i < forks; i++) {
       const [px = 0, py = 0, pz = 0, width = 0] = points[1 + Math.floor(3.4 * random())]!, side = i ? -1 : 1
@@ -159,61 +186,84 @@ export const foot: RedwoodPart = {
     shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2 },
   },
   create() {
-    let feet: Foot[] = [], ground: Land = () => 0, flare = 0
+    let feet: Foot[] = [], settle: (tree: Redwood) => { ground: Ground; measured: number }, first = true
     return {
       grow({ s, wood, giant, land, sequoia }: Grove) {
-        ground = smooth(land)
-        flare = s.redwoodFlare
+        const flare = s.redwoodFlare, last = new Map(feet.map(({ tree, ground }) => [tree.seed, ground]))
         const taken = (x: number, z: number) => {
           if (!giant) return false
           const { x: fx, z: fz, along: [ax, , az], long, radius } = giant, flat = Math.hypot(ax, az) || 1
           const along = ((x - fx) * ax + (z - fz) * az) / flat, beside = ((x - fx) * az - (z - fz) * ax) / flat
           return along > -1 && along < long * flat + 1 && Math.abs(beside) < radius + .4
         }
-        // Roots leave the ground beside another trunk to that one.
-        const crowded = (own: Redwood) => {
-          const beside = wood.filter((one) => one !== own && (one.wood === 'tree' || one.wood === 'stump') && Math.hypot(one.x - own.x, one.z - own.z) < 9 + 2 * own.radius)
-          return (x: number, z: number) => taken(x, z) || beside.some((one) => Math.hypot(one.x - x, one.z - z) < one.radius * (1.1 + .3 * flare))
+        settle = (tree) => {
+          const plot = new Plot(tree, land), { at } = plot
+          // Roots leave the ground beside another trunk to that one.
+          const beside = wood.filter((one) => one !== tree && (one.wood === 'tree' || one.wood === 'stump') && Math.hypot(one.x - tree.x, one.z - tree.z) < 9 + 2 * tree.radius)
+          const crowded = (x: number, z: number) => taken(x, z) || beside.some((one) => Math.hypot(one.x - x, one.z - z) < one.radius * (1.1 + .3 * flare))
+          const ground = {
+            roots: flare && tree.radius > .35 ? rootsOf(tree, flare, at, crowded) : [],
+            shoots: sequoia || !s.redwoodFerns ? [] : shootsOf(tree, s.redwoodFerns, flare, at),
+            beds: bedsOf(tree, flare, at), shed: shedOf(tree, flare, at),
+          }
+          return { ground, measured: plot.measured }
         }
-        feet = wood.flatMap((tree, index): Foot[] => tree.wood === 'log' || tree.wood === 'leader' ? [] : [{ tree, index, floor: tree.hollow && floorOf(tree, land),
-          roots: flare && tree.radius > .35 ? rootsOf(tree, index, flare, ground, crowded(tree)) : [],
-          shoots: sequoia || !s.redwoodFerns ? [] : shootsOf(tree, s.redwoodFerns, flare, ground) }])
+        first = !feet.length
+        feet = wood.flatMap((tree, index): Foot[] => {
+          if (tree.wood === 'log' || tree.wood === 'leader') return []
+          const ground = last.get(tree.seed)
+          return [{ tree, index, floor: tree.hollow && floorOf(tree, land), settled: false, ...ground && { ground } }]
+        })
       },
-      aim({ view, eye, pixels, level, sees }, draw) {
+      aim({ view, eye, pixels, level, sees, unfinished }, draw) {
         const near = feet.map((foot) => ({ foot, far: Math.max(.6, Math.hypot(foot.tree.x - eye.x, foot.tree.y - eye.y, foot.tree.z - eye.z) - 1.8 * foot.tree.radius) }))
           .sort((a, b) => a.far - b.far)
+        // The pool shows the large roots alone.
+        const least = view === 'camera' ? 40 : view === 'mirror' ? 160 : 100
+        let heights = view === 'mirror' ? 0 : first ? manyHeights : someHeights
         for (const { foot, far } of near) {
-          const { tree, index, roots } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
+          const { tree, index, floor } = foot, { x, y, z, radius } = tree, metre = pixels / far, size = metre * radius
           // The bark leaves out the mouth of a cave, so its walls are drawn at any distance.
           if (view !== 'sun' && tree.hollow && sees(x, y + 1.4 * radius, z, 3.2 * radius)) {
             const mesh = view === 'around' || size < 40 ? [16, 10] as const : size < 220 || level < 2 ? [36, 24] as const : [72, 56] as const
             draw('cave', { grid: mesh }, [index, ...mesh, 0])
             const flat = size < 60 ? [8, 10] as const : [20, 30] as const
-            draw('sill', { grid: flat }, [index, ...flat, foot.floor])
+            draw('sill', { grid: flat }, [index, ...flat, floor])
           }
-          for (const { reach, tiles, row } of roots) {
+          // The widest that anything on this ground reaches.
+          const wide = 2 * radius + 4 * radius ** .7
+          if (metre * wide < least || !sees(x, y, z, wide)) continue
+          if (!foot.settled && heights > 0) {
+            const { ground, measured } = settle(tree)
+            foot.ground = ground
+            foot.settled = true
+            heights -= measured
+          }
+          const { ground } = foot
+          if (!foot.settled) unfinished()
+          if (!ground) continue
+          for (const { reach, tiles, row } of ground.roots) {
             const shown = metre * reach
-            if (shown < 24 || !sees(x, y, z, reach)) continue
+            if (shown < least || !sees(x, y, z, reach)) continue
             const mesh = view === 'sun' ? [8, 14] as const : level > 1 && shown > 900 ? [28, 72] as const : shown > 220 ? [16, 36] as const : [8, 14] as const
-            draw('root', { grid: mesh }, [...row, ...mesh, tiles, 0])
+            draw('root', { grid: mesh }, [index, ...row, ...mesh, tiles, 0])
           }
-          if (view === 'sun' || view === 'around' || metre < 16) continue
-          foot.beds ??= bedsOf(tree, flare, ground)
-          foot.shed ??= shedOf(tree, flare, ground)
-          for (const { x, y, z, long, row } of foot.shed) {
+          if (view !== 'camera' || metre < 16) continue
+          for (const { x, y, z, long, row } of ground.shed) {
             const shown = pixels * long / Math.max(.4, Math.hypot(x - eye.x, y - eye.y, z - eye.z))
             if (shown < 12 || !sees(x, y, z, long)) continue
             const mesh = shown > 120 ? [8, 12] as const : [4, 5] as const
             draw('shed', { grid: mesh }, [...row, ...mesh])
           }
-          for (const bed of foot.beds) {
+          for (const bed of ground.beds) {
             if (!sees(bed.x, bed.y, bed.z, bed.reach + .8)) continue
             const mesh = metre > 120 ? [10, 14] as const : [5, 7] as const
             draw('bed', { grid: mesh }, [index, .45 + .32 * radius, ...mesh, ...bed.tail])
           }
         }
-        if (view === 'sun' || view === 'around') return
-        for (const { foot } of near) for (const { x, y, z, tall, row } of foot.shoots) {
+        if (view !== 'camera') return
+        first = false
+        for (const { foot: { ground } } of near) for (const { x, y, z, tall, row } of ground?.shoots ?? []) {
           const shown = pixels * tall / Math.max(.4, Math.hypot(x - eye.x, y - eye.y, z - eye.z))
           if (shown > 9 && sees(x, y + tall / 2, z, tall)) draw('shoot', { quads: 3 + 2 * row[7]! }, row)
         }
