@@ -475,7 +475,7 @@ small {
   left: clamp(8px, 1vw, 18px);
 }
 :host(#events) section:has(#content:not([hidden])) {
-  height: min(var(--own-height, 520px), var(--window-height));
+  height: min(520px, var(--window-height));
 }
 :is(:host(#encascada), :host(#achievements), :host(#lisp)) section:has(#content:not([hidden])) {
   height: min(780px, var(--window-height));
@@ -600,4 +600,8 @@ small {
 }
 @media (height < 380px) {
   :host(#timeline) { top: 8px; --window-height: calc(100dvh - 16px); }
+}
+/* A size that someone chose goes before the usual one of any window. */
+:host([sized]) section:has(#content:not([hidden])) {
+  height: min(var(--own-height), var(--window-height)) !important;
 }

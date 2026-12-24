@@ -3,12 +3,12 @@ import type { CornerMove } from './size-grip'
 
 const storageKey = 'cascade.window-sizes.v1'
 type Size = readonly [width: number, height: number]
-const smallest: Size = [320, 240]
+const smallest: Size = [320, 320]
 /** The space that windows keep to the edge of the screen. */
 const space = 8
 
 const isSize = (value: unknown): value is Size =>
-  Array.isArray(value) && value.length === 2 && value.every((side) => Number.isFinite(side) && side > 0)
+  Array.isArray(value) && value.length === 2 && value.every((side, i) => Number.isFinite(side) && side >= (smallest[i] ?? 0))
 
 function saved(): Record<string, unknown> {
   try {
@@ -21,7 +21,7 @@ function saved(): Record<string, unknown> {
 
 /** Lets a `size-grip` inside a window resize it, and keeps the size in this
  * browser under the window's id. CSS owns the usual size, and holds any other
- * to the screen: `--window-width`, `--window-height` and `--own-height`. */
+ * to the screen: `sized`, `--window-width`, `--window-height` and `--own-height`. */
 export class WindowSize implements ReactiveController {
   private size: Size | undefined
 
@@ -42,6 +42,7 @@ export class WindowSize implements ReactiveController {
   }
   private set(size: Size | undefined) {
     this.size = size
+    this.host.toggleAttribute('sized', !!size)
     const { style } = this.host
     const put = (name: string, value: string) => size ? style.setProperty(name, value) : style.removeProperty(name)
     put('--window-width', `${size?.[0]}px`)
