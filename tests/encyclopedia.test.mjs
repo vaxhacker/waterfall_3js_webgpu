@@ -246,6 +246,12 @@ test('search finds falls by any name, place or word', () => {
   assert.deepEqual(letters, letters.toSorted(), 'the list and its letters are in one order')
 })
 
+test('two articles give the same account of the ledge at Kegon Falls', () => {
+  const told = (id) => paragraphs(entryOf(id)).map(plainText).join(' ')
+  for (const id of ['retreat', 'kegon']) assert.match(told(id), /Since then it has struck a ledge (about )?halfway down/, id)
+  assert.doesNotMatch(told('kegon'), /97 m in one/)
+})
+
 test('sums are worked for falls that drop, and only for them', () => {
   const text = (id) => workedFor(entryOf(id))?.text.join(' ')
   assert.match(text('niagara'), /51–54 m in 3\.2–3\.3 seconds and land at 32–33 m\/s/)

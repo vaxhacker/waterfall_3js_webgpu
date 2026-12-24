@@ -389,7 +389,7 @@ const kegon: Fall = {
   id: 'kegon',
   title: 'Kegon Falls',
   subject: 'falls',
-  summary: 'The outlet of a lake made by lava, 97 m in one drop.',
+  summary: 'The outlet of a lake made by lava, 97 m in all.',
   place: 'Nikkō, Tochigi, Japan',
   region: 'asia',
   at: [36.738, 139.502],
@@ -403,14 +403,14 @@ const kegon: Fall = {
     {
       title: 'Over the dam that lava built',
       text: [
-        'About 20,000 years ago Mount Nantai poured lava across the valley of the Daiya and shut it. The river filled up behind the dam and became Lake Chūzenji, 163 m deep. Where the lake runs over the edge of the lava is Kegon, 97 m in one leap. So the lake goes down farther than the fall does. The old valley must lie to one side, under the mountain.',
+        'About 20,000 years ago Mount Nantai poured lava across the valley of the Daiya and shut it. The river filled up behind the dam and became Lake Chūzenji, 163 m deep. Where the lake runs over the edge of the lava is Kegon, 97 m in all. So the lake goes down farther than the fall does. The old valley must lie to one side, under the mountain.',
         'The cliff has two stories. Below is granite porphyry, above it broken volcanic rock and andesite. Groundwater comes out from under the andesite, halfway down, in a row of small falls as thin as a bamboo blind. They are called Jūni-daki, the twelve falls.',
       ],
     },
     {
       title: 'A cliff on bolts',
       text: [
-        'The fall eats its own foot. Behind the pool is a hollow 50 m wide and 26 m deep, where spray and springs take out the loose rock. Then the wall above comes down. In January 1976 a piece 74 m wide fell away beside the viewing platform. In October 1986 it was the lip itself, a slab 30 m wide and 20 m high. The valley below shows several old plunge pools, one after another. That is how the fall got here.',
+        'The fall eats its own foot. Behind the pool is a hollow 50 m wide and 26 m deep, where spray and springs take out the loose rock. Then the wall above comes down. In January 1976 a piece 74 m wide fell away beside the viewing platform. In October 1986 it was the lip itself, a slab 30 m wide and 20 m high. Until then the water fell clear to the bottom. Since then it has struck a ledge about halfway down. The valley below shows several old plunge pools, one after another. That is how the fall got here.',
         'With 800,000 visitors a year on platforms under such a cliff, the prefecture decided to stop it. From 1990 to 2007 engineers put in 373 rock anchors, a shaft and 2,000 m² of rope net. Since then came the great earthquake of March 2011 and, in the same year, a typhoon with 282 mm of rain in a day. The slopes held. [Retreat](retreat) is paused, by order.',
       ],
     },
