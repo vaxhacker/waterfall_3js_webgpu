@@ -1891,6 +1891,48 @@ test('an edit made while a slider is held stays in History when a mix is opened 
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, m.preset(20).flow, 77])
 })
 
+/** Moves settings as WaterfallLISP does, in pictures of 1/60 s. */
+function gliding(t, made = recorded()) {
+  const { edits, glides } = made.shell
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  t.mock.method(Date, 'now', () => 1e12 + now)
+  labDocument.nextFrame = undefined
+  return Object.assign(made, {
+    glide(to, seconds) { glides.start(new Map(Object.entries(to).map(([key, value]) => [key, { to: value, seconds }]))) },
+    /** Until everything has arrived, or for some seconds. */
+    frames(seconds = Infinity, during = () => {}) {
+      for (const end = now + seconds * 1000; now < end && labDocument.nextFrame;) {
+        const draw = labDocument.nextFrame
+        labDocument.nextFrame = undefined
+        now += 1000 / 60
+        draw(now)
+        during(now)
+        if (!edits.gesture.held) edits.look()
+      }
+    },
+  })
+}
+test('a glide makes way for a morph or a random scene that is still being built', (t) => {
+  for (const [way, go] of Object.entries({ 'Morph to': (shell) => shell.edits.morph(0), Random: (shell) => shell.randomScene() })) {
+    const made = gliding(t)
+    made.tune({ flow: 9 })
+    made.glide({ mist: 90 }, 5)
+    made.frames(1)
+    made.press(go)
+    const { destination } = made.shell
+    assert.notEqual(destination, null)
+    const { mist } = made.lab.settings
+    made.frames(1)
+    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [destination, mist], way)
+    // A glide that is started on the way takes over, like any other edit.
+    made.glide({ mist: 90 }, 1)
+    made.frames()
+    assert.deepEqual([made.shell.destination, made.lab.settings.mist], [null, 90], way)
+    t.mock.restoreAll()
+  }
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.

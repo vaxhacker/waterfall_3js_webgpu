@@ -846,7 +846,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // A macro among them leaves alone what has a move of its own.
     tune: (detail) => this.change(new CustomEvent('tune', { detail }), undefined, this.heldAbove('scene')),
     // A tour that goes on to its next scene leaves a move alone, like the hand.
-    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active],
+    // A morph that waits for its scene to be built has a destination already.
+    owners: () => this.tour ? [this.tour] : [this.sceneOwner, this.track.active, this.destination],
     hold: (held) => this.drivers.take('move', held, this.editable, this.lab.live),
     goOn: (first, keys) => this.edits.goOn(first, keys),
     held: () => this.photo.busy,
