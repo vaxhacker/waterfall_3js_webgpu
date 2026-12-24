@@ -61,6 +61,9 @@ export class ProbeController implements ReactiveController {
   lastColor: string | undefined
   lastRamp: readonly string[] | undefined
 
+  /** Answers an agent that asked what is at a point. */
+  private looked: ((reading?: Reading) => void) | undefined
+
   // To go back to afterwards
   private previousTool: Lab['tool'] | undefined
   private returnTo: HTMLElement | undefined
@@ -86,6 +89,7 @@ export class ProbeController implements ReactiveController {
   }
 
   readonly toggle = () => {
+    this.looked?.()
     const { shell } = this
     const { lab } = shell
     const returnToColor = this.purpose?.kind === 'color'
@@ -167,6 +171,26 @@ export class ProbeController implements ReactiveController {
     this.shell.requestUpdate()
   }
 
+  /** What is at this point of the picture, for an agent. Nothing if the scene
+   * changes meanwhile, or if someone opens the probe. */
+  look(x: number, y: number) {
+    if (this.on)
+      return Promise.reject(Error('The person is using Probe. Try again when it is closed.'))
+    this.looked?.()
+    const { lab } = this.shell
+    return new Promise<Reading | undefined>((resolve) => {
+      const late = setTimeout(() => this.looked?.(), 8000)
+      this.looked = (reading) => {
+        clearTimeout(late)
+        this.looked = undefined
+        lab.probe = undefined
+        resolve(reading)
+      }
+      lab.probe = { x, y, commit: true }
+      lab.invalidate()
+    })
+  }
+
   // Asking for a sample
   /** The next point that is picked goes there. */
   private ask(purpose: Purpose, prompt: string) {
@@ -203,6 +227,7 @@ export class ProbeController implements ReactiveController {
 
   // What the picture answers
   private readonly receive = (reading: Reading) => {
+    if (this.looked) return this.looked(reading)
     if (this.pinned) return
     const { box } = this
     if (this.pinning) {
@@ -222,6 +247,7 @@ export class ProbeController implements ReactiveController {
 
   /** The scene or the size of the picture changed under the aim. */
   private readonly lose = (reason: Parameters<Lab['onProbeReset']>[0]) => {
+    this.looked?.()
     if (!this.on) return
     const point = this.box?.reset()
     if (reason === 'scene' && this.pinned) this.shell.lab.probe = point

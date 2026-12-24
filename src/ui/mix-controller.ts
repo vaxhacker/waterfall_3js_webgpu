@@ -48,6 +48,8 @@ export class MixController {
   private asked: HTMLElement | undefined // what in Explorer asked for it
 
   private setAside: Crossfader | undefined // by a performance score
+  /** An agent asked for a sweep, from a place that the mix has yet to reach. */
+  private lateSweep: { mix: Crossfader; position: number; seconds: number } | undefined
 
   constructor(private readonly shell: MixShell) {}
 
@@ -116,6 +118,7 @@ export class MixController {
     lab.crossfader = undefined
     this.original = undefined
     this.picking = this.shown = undefined
+    this.lateSweep = undefined
     this.folded = false
   }
 
@@ -156,6 +159,7 @@ export class MixController {
   /** Before every picture. */
   advance(mix: Crossfader, dt: number) {
     const { lab } = this.shell
+    if (this.lateSweep && !lab.stage.waitingForPartner) this.startLateSweep(mix, this.lateSweep)
     if (!lab.stage.scrubbing) {
       mix.display(lab.settings)
       this.sync()
@@ -169,6 +173,61 @@ export class MixController {
       mix.advance(Math.min(dt, 0.2))
     )
       this.sync()
+  }
+
+  // What an agent asks for. The other scene may still be loading.
+  /** 0 is all A and 1 is all B. */
+  moveTo(position: number) {
+    const { lab } = this.shell
+    const mix = lab.crossfader
+    this.lateSweep = undefined
+    // The page would stand still to build the other scene itself.
+    if (lab.stage.waitingForPartner) {
+      mix?.follow(position)
+      return this.shell.requestUpdate()
+    }
+    mix?.seek(position)
+    this.sync()
+  }
+
+  /** Cross to the other side, at the speed of a full pass in this time. */
+  sweep(seconds: number) {
+    const { lab } = this.shell
+    const mix = lab.crossfader
+    if (!mix) return
+    // Playing now would forget the place it is on its way to.
+    const waits = lab.stage.waitingForPartner && mix.moving
+    this.lateSweep = waits ? { mix, position: mix.dial, seconds } : undefined
+    if (!waits) this.play(mix, seconds)
+  }
+
+  /** Finish, and make one scene of the place that was asked for, also before
+   * the mix has reached it. */
+  finishAsAsked(action: MixAction) {
+    const { lab } = this.shell
+    const mix = lab.crossfader
+    this.lateSweep = undefined
+    if (mix && action === 'apply' && lab.stage.waitingForPartner && mix.moving) {
+      mix.seek(mix.dial)
+      this.sync()
+    }
+    this.finish(action)
+  }
+
+  /** The place is reached, unless someone has moved or closed the mix meanwhile. */
+  private startLateSweep(mix: Crossfader, late: NonNullable<MixController['lateSweep']>) {
+    this.lateSweep = undefined
+    if (mix !== late.mix || !mix.moving || mix.dial !== late.position) return
+    mix.seek(late.position)
+    this.play(mix, late.seconds)
+  }
+
+  /** Once across. */
+  private play(mix: Crossfader, seconds: number) {
+    mix.loop = false
+    mix.seconds = seconds
+    mix.play()
+    this.sync()
   }
 
   // Choosing a scene in the library

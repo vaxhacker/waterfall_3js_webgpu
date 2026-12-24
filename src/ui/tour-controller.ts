@@ -24,6 +24,7 @@ import { positionShot } from '../sim/tour-scrub'
 import {
   type Cue,
   cueSettings,
+  type Follow,
   sameStops,
   sameTour,
   sceneIndex,
@@ -284,6 +285,12 @@ export class TourController {
     if (live) player.setFollow(tour)
     // Whoever changes a tour that came at random means this one time.
     if (!live || !player.atRandom) keepFollow(tour)
+    this.lookAgain()
+  }
+
+  /** For this time only. The choice that the person made for this tour stays. */
+  followOnce(follow: Follow) {
+    this.player?.setFollow(follow)
     this.lookAgain()
   }
 

@@ -1,7 +1,12 @@
+/**
+ * Color that the water itself carries, from bogs and from clay, and what it
+ * does to the look of each liquid.
+ */
 import { defineDials } from './dials'
 import { hasLakeCliff } from './lake-cliff'
 import { shareOf } from './liquid-mix'
 import { liquids, type Liquid } from './liquids'
+import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
 /** Color that the water itself carries. Both amounts start at zero, so a scene keeps its present look until one is raised. */
@@ -15,6 +20,7 @@ export const waterStain = defineDials({
   stainStreaks: [.5, 'Clear streaks', 0, 1, .01, '×',
     'Let tongues of clear water run down from the lip, where the stain shows between the foam. Needs Tannin or Silt.'],
 })
+export const stainSettings = settingGroup({ lock: 'Falls & river', dials: waterStain })
 
 type Rgb = readonly [red: number, green: number, blue: number]
 const map = (f: (channel: 0 | 1 | 2) => number): Rgb => [f(0), f(1), f(2)]
