@@ -156,14 +156,15 @@ export const foot: RedwoodPart = {
   create() {
     let feet: Foot[] = [], ground: Land = () => 0, flare = 0
     return {
-      grow({ s, wood, land, sequoia }: Grove) {
+      grow({ s, wood, giant, land, sequoia }: Grove) {
         ground = smooth(land)
         flare = s.redwoodFlare
-        const logs = wood.filter((one) => one.wood === 'log')
-        const taken = (x: number, z: number) => logs.some(({ x: fx, z: fz, axis: [ax, , az], length, radius }) => {
-          const flat = Math.hypot(ax, az) || 1, along = ((x - fx) * ax + (z - fz) * az) / flat, beside = ((x - fx) * az - (z - fz) * ax) / flat
-          return along > -1 && along < length * flat + 1 && Math.abs(beside) < radius + .4
-        })
+        const taken = (x: number, z: number) => {
+          if (!giant) return false
+          const { x: fx, z: fz, along: [ax, , az], long, radius } = giant, flat = Math.hypot(ax, az) || 1
+          const along = ((x - fx) * ax + (z - fz) * az) / flat, beside = ((x - fx) * az - (z - fz) * ax) / flat
+          return along > -1 && along < long * flat + 1 && Math.abs(beside) < radius + .4
+        }
         // Roots leave the ground beside another trunk to that one.
         const crowded = (own: Redwood) => {
           const beside = wood.filter((one) => one !== own && (one.wood === 'tree' || one.wood === 'stump') && Math.hypot(one.x - own.x, one.z - own.z) < 9 + 2 * own.radius)

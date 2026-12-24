@@ -41,8 +41,8 @@ fn redRag(t:RedTree,a:f32,up:f32,pixel:f32)->f32{
     +.10*(noise(vec2f(x*61.-s,up*4.))-.5)*(1.-smoothstep(.005,.016,pixel)))*(.7+.6*saturate(up/redMouthTall(t)));
 }
 
-// Knobs that press against each other, 0 to about 1. q counts knobs.
-fn redKnobs(q:vec2f,salt:f32)->f32{
+// Lumps that press against each other, 0 to about 1. q counts lumps.
+fn redLumps(q:vec2f,salt:f32)->f32{
   let c=floor(q);
   var top=0.;
   for(var i=0u;i<9u;i++){
@@ -110,7 +110,7 @@ fn redFootShape(t:RedTree,a:f32,h:f32,trunk:RedShape)->RedShape{
   let near=skirt.near*smoothstep(1.2,1.8,mouth);
   if(near>.003){
     let size=.30+.13*R;
-    s.r+=near*size*(1.05*redKnobs(skirt.at/size,seed*431.)+.30*redKnobs(skirt.at/(.36*size)+3.3,seed*211.)-.12);
+    s.r+=near*size*(1.05*redLumps(skirt.at/size,seed*431.)+.30*redLumps(skirt.at/(.36*size)+3.3,seed*211.)-.12);
     s.fold=max(s.fold,near);
   }
   if(mouth<2.2){
@@ -177,7 +177,6 @@ fn redLitter(p:vec2f,pixel:f32,salt:f32)->RedLitter{
   o.paint=mix(plain,o.paint,seen);
   return o;
 }
-const RED_SNOW=vec3f(.76,.85,.92);
 // Moss that is cheap enough for every small thing: colour in rgb, cover in a.
 fn redFuzz(p:vec3f,n:vec3f,damp:f32,pixel:f32)->vec4f{
   let broad=faceNoise(p,n,2.1,0.);

@@ -3,7 +3,6 @@
 // of stumps and tops. floor-bake.wgsl draws the textures.
 const RED_LITTER=vec2f(1.,2.);  // metres in a tile of litter
 const RED_ROTTEN=vec2f(.8,1.6); // metres in a tile of rotten wood
-const RED_SNOW=vec3f(.76,.85,.92);
 
 // The scene's noise without the creases between its points.
 fn redSoft(p:vec2f)->f32{
