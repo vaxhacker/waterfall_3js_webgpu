@@ -96,12 +96,15 @@ test('presents stay out of the pool', () => {
 
 test('the track is gentle, clear of the ground, and presents leave it free', () => {
   for (const { name, tree, floor, skirt } of cases) {
-    const crest = r.crests(floor), track = r.layTrack(tree, crest), at = (k) => 2 * Math.PI * k / 180
+    const crest = r.crests(floor), [track] = r.tracksOf(tree, crest), at = (k) => 2 * Math.PI * k / 180
+    if (name.startsWith('flat')) assert.ok(track, `${name} carries a train`)
+    if (!track) continue
     let before = r.trackHeight(track, 0)
     for (let k = 1; k <= 180; k++) {
       const y = r.trackHeight(track, at(k))
       assert.ok(y > r.underTrack(crest, track, at(k)) - .02, `${name}: the track dips into the ground`)
       assert.ok(Math.abs(y - before) < .4 * track.radius * at(1), `${name}: too steep`)
+      assert.ok(y - r.underTrack(crest, track, at(k)) < .6 * tree.radius, `${name}: too tall a trestle`)
       before = y
     }
     // Every train is back where it began when its clock starts again.
@@ -111,7 +114,7 @@ test('the track is gentle, clear of the ground, and presents leave it free', () 
     assert.ok(gifts.length >= 5, `${name}: ${gifts.length} presents beside the track`)
     for (const gift of gifts) {
       const front = r.cross(gift.side, gift.up), out = []
-      for (const a of [-.5, 0, .5]) for (const b of [-.5, 0, .5]) for (const c of [0, 1]) out.push(Math.hypot(...[0, 2].map((k) => gift.at[k] + gift.side[k] * gift.wide * a + front[k] * gift.deep * b + gift.up[k] * gift.tall * c)))
+      for (const a of [-.5, 0, .5]) for (const b of [-.5, 0, .5]) for (const c of [0, 1]) out.push(Math.hypot(...[0, 2].map((k) => gift.at[k] + gift.side[k] * gift.wide * a + front[k] * gift.deep * b + gift.up[k] * gift.tall * c - track[k ? 'z' : 'x'])))
       assert.ok(Math.max(...out) < track.radius - .6 * track.wide || Math.min(...out) > track.radius + .6 * track.wide, `${name}: a present stands on the track`)
     }
   }
