@@ -24,7 +24,7 @@ const niagara: Fall = {
     {
       title: 'Two falls, one river',
       text: [
-        'The Niagara River carries the water of Lake Erie north to Lake Ontario, 58 km in all. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest.',
+        'The Niagara River carries the water of Lake Erie north to Lake Ontario, 58 km in all. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest. Little Luna Island cuts a strip off their side, and that is a waterfall with a name of its own, Bridal Veil Falls.',
         'The American Falls stand 59 m high, but fallen blocks are piled at their foot, so the clear drop is only 21 to 34 m. At Horseshoe Falls the water lands in a [plunge pool](plunge-pool) at least as deep as the falls are high.',
         'The name is Indigenous, probably Iroquoian, and nobody is sure what it meant. “Thundering waters” and “neck” are the usual readings.',
       ],
@@ -108,6 +108,7 @@ const niagara: Fall = {
     { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist', publisher: 'University at Buffalo (EurekAlert)', url: 'https://www.eurekalert.org/news-releases/846512' },
     { title: 'Niagara Falls: a winter wonderland', publisher: 'Toronto Public Library', url: 'https://tpl.ca/blogs/post/niagara-falls-a-winter-wonderland/' },
     { title: 'Niagara Falls, Ontario, Canada', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Niagara-Falls-106' },
+    { title: 'American, Horseshoe and Bridal Veil Falls: A Primer', publisher: 'Destination Niagara USA', url: 'https://www.niagarafallsusa.com/the-source/american-horseshoe-and-bridal-veil-falls-a-primer/' },
     { title: 'History of Niagara Falls', publisher: 'City of Niagara Falls, Ontario', url: 'https://niagarafalls.ca/recreation-culture-and-community/history-and-heritage/history-of-niagara-falls/' },
     { title: 'Niagara Falls is rich with Indigenous history — a legacy these Haudenosaunee people want recognized', publisher: 'CBC Radio', url: 'https://www.cbc.ca/radio/unreserved/unmapped-niagara-falls-history-1.7175230' },
     { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
@@ -330,7 +331,7 @@ const havasu: Fall = {
       text: [
         'Rain and snow on the plateau above sink into limestone, travel south through the tilted rock and come out at Havasu Springs, the largest spring south of the Colorado in these parts. Upstream of it the canyon is a dry wash. Below it runs a creek of about 2 m³/s, winter and summer, loaded with calcium, magnesium and bicarbonate.',
         'Where the water is stirred it loses carbon dioxide and lays the stone down again as [travertine](travertine). Bacteria help. It does so on twigs and fallen leaves, on the small dams, and above all at the falls, where the stirring is best, so every fall on this creek stands on a thick plug that it made itself. In a section cut through old travertine here, geologists could count the years, fourteen bands, and in each year up to four thin lines of mud. Those were the floods of that summer.',
-        'The dissolved minerals and the pale floor together send back a strong blue-green.',
+        'The dissolved minerals and the pale floor together send back a strong blue-green. Red canyon walls make it look stronger still. They are red only on the outside. The Redwall Limestone is gray, and the color is clay, washed down over it from the red beds above.',
       ],
     },
     {
@@ -359,6 +360,7 @@ const havasu: Fall = {
   scenes: ['Havasu Falls'],
   see: ['travertine', 'hierve-el-agua', 'plitvice', 'kuang-si', 'seasons'],
   sources: [
+    { title: 'Phantom Ranch Tour: the Redwall Limestone', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/media/images/phantom-ranch-tour-redwall-limestone' },
     { title: 'Travels in Geology: Havasu Canyon: Land of blue-green water', publisher: 'EARTH Magazine (American Geosciences Institute)', url: 'https://www.earthmagazine.org/article/travels-geology-havasu-canyon-land-blue-green-water/' },
     { title: 'Havasupai Places (Indigenous Voices of the Colorado Plateau)', publisher: 'Northern Arizona University, Cline Library', url: 'https://library.nau.edu/speccoll/exhibits/indigenous_voices/havasupai/places.html' },
     { title: 'When the Blue-Green Waters Turn Red: Historical Flooding in Havasu Creek, Arizona (WRIR 96-4059)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/wri/1996/wri96-4059/pdf/WRIR96-4059.pdf' },

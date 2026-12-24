@@ -35,7 +35,7 @@ const banGiocDetian: Fall = {
       title: 'Limestone that grows',
       text: [
         'All around stand the steep green cones of a karst country, land shaped by rock that dissolves. What the river dissolves upstream it lays down again here. The steps of the fall have rims of tufa, built by the lime in the water, as at [Plitvice](plitvice) and [Kuang Si](kuang-si). A fault runs through the valley below.',
-        'After heavy rain upstream the river carries silt and the fall turns brown-gold. From October to May it is clearer and calmer. Rice along the river ripens in September and October.',
+        'After heavy rain upstream the river carries silt and the fall turns brown-gold. From October to May it is calmer, and clear enough to look turquoise. Rice along the river ripens in September and October.',
       ],
     },
     {
@@ -577,7 +577,7 @@ const kuangSi: Fall = {
     {
       title: 'Three heights',
       text: [
-        'Above the drop are three pools. Then comes the fall, and then more pools behind low rims, blue the way limestone water is. National Geographic gives the drop 50 m, the local tourist office over 70 for all its steps. Kevin Kiernan, a karst geologist who described the caves and rocks of Laos in 2009, calls the whole thing a waterfall 140 m high. He may be counting the entire front of the tufa. No survey was found that settles it.',
+        'Above the drop are three pools. Then comes the fall, and then more pools behind low rims. In the dry season they are blue, the way limestone water is. In the rains they turn a deep green, and you hear the fall long before you see it. National Geographic gives the drop 50 m, the local tourist office over 70 for all its steps. Kevin Kiernan, a karst geologist who described the caves and rocks of Laos in 2009, calls the whole thing a waterfall 140 m high. He may be counting the entire front of the tufa. No survey was found that settles it.',
       ],
     },
     {
@@ -601,6 +601,7 @@ const kuangSi: Fall = {
     { title: 'Distribution and Character of Karst in the Lao PDR (Acta Carsologica 38/1, 2009)', publisher: 'Acta Carsologica (Kevin Kiernan)', url: 'https://ojs.zrc-sazu.si/carsologica/article/download/137/127/266' },
     { title: 'A guide to Louangphrabang, Laos', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/louangphrabang-world-heritage-site' },
     { title: 'The Way to Kuangsi Water Fall Park', publisher: 'Tourism Luang Prabang (official tourism site)', url: 'https://tourismluangprabang.org/recommended-trips/day-trips/the-way-to-kuangsi-water-fall-park/' },
+    { title: 'Kuang Si Waterfall', publisher: 'Tourism Luang Prabang (official tourism site)', url: 'https://tourismluangprabang.org/things-to-do/nature/kuang-si-waterfall/' },
     { title: 'Kuang Si Falls', publisher: 'Showcaves', url: 'https://www.showcaves.com/english/la/karst/KuangSi.html' },
   ],
 }
