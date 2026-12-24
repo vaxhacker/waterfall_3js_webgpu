@@ -6,6 +6,7 @@ import type { Crossfader } from '../sim/crossfader'
 import { unassignedMacro } from '../sim/macros'
 import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
+import type { Passing } from '../sim/slides'
 import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
@@ -99,6 +100,7 @@ export class SettingsExplorer extends SettingsPanel {
   static override properties: PropertyDeclarations = {
     base: { attribute: false },
     origin: { attribute: false },
+    passing: {},
     scene: {},
     floodMonitor: { attribute: false },
     mix: { attribute: false },
@@ -120,6 +122,9 @@ export class SettingsExplorer extends SettingsPanel {
   declare base: Settings
   /** The same scene as it was loaded. Changed compares against it. */
   declare origin: Settings
+  /** The transition between two scenes that runs now. A blend moves every
+   * setting of the scene, and none of that is an edit. */
+  declare passing: Passing | undefined
   declare scene?: string
   declare floodMonitor?: FloodMonitor
   /** The open A/B mix. */
@@ -174,6 +179,10 @@ export class SettingsExplorer extends SettingsPanel {
   private list: readonly Field[] | undefined
   /** Counts loaded scenes, so that each one starts with rows of its own. */
   private loads = 0
+  /** The loaded scene that the rows are for. */
+  private loaded: Settings | undefined
+  /** The scene that the rows were last arranged for. */
+  private arranged: Settings | undefined
   /** Where the tree was before a search took its rows. */
   private place: { readonly anchor: TreeAnchor | undefined; readonly current: string } | undefined
   private drawnShape: Shape | undefined
@@ -233,16 +242,23 @@ export class SettingsExplorer extends SettingsPanel {
     return undefined
   }
 
-  // A storage event can arrive in the same update as a frame of live values.
+  /** Nothing is new but values on their way: a frame of automation, or one of
+   * a blend, which moves the settings of the scene as well. */
   private frameOnly(changed: PropertyValues<this>) {
-    return changed.size === 1 && changed.has('settings') && this.drawnTags === this.tagged.tags.entries
+    // A storage event can arrive in the same update.
+    if (!changed.has('settings') || this.drawnTags !== this.tagged.tags.entries) return false
+    if (changed.size === 1) return true
+    // A blend keeps the effects and the macros of the scene it leaves.
+    const { base, arranged } = this
+    return this.passing === 'leaving' && [...changed.keys()].every((key) => key === 'settings' || key === 'base' || key === 'origin')
+      && base.effectChains === arranged?.effectChains && base.macroMap === arranged.macroMap
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
     if (!super.shouldUpdate(changed)) return false
     if (!this.frameOnly(changed)) return true
     // Readouts in the tree look after themselves.
-    this.feed.publish({ settings: this.settings })
-    return this.live || !!this.detailed
+    this.feed.publish({ settings: this.settings, base: this.base })
+    return this.live || !!this.detailed || changed.has('base')
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (this.frameOnly(changed)) return
@@ -254,14 +270,26 @@ export class SettingsExplorer extends SettingsPanel {
       if (kept.length !== this.picked.size) this.picked = new Set(kept)
     }
     if (changed.has('base') || changed.has('origin')) this.compare()
-    const before = changed.get('origin')
-    // A display that refuses HDR also replaces the origin. Rows stay for that.
-    if (before && differs({ ...before, hdr: this.origin.hdr }, this.origin)) {
-      this.loads++
-      if (this.editing && !this.mixing) this.holdFocus()
-    }
+    if (changed.has('origin') || changed.has('passing')) this.countLoad(changed.has('passing') ? changed.get('passing') : this.passing)
     this.keepTree()
     this.arrange(changed)
+  }
+  private countLoad(before: Passing | undefined) {
+    const { base, origin, passing, loaded } = this
+    // The scene that a blend leads to counts once, when it is there.
+    if (passing === 'leaving') return
+    this.loaded = origin
+    // A scene that still fades in takes edits, and has been counted.
+    if (!loaded || (before === 'arriving' && (passing || !differs(loaded, base)))) return
+    // A display that refuses HDR also replaces the origin. Rows stay for that.
+    if (!differs({ ...loaded, hdr: origin.hdr }, origin)) return
+    if (this.editing && !this.mixing) {
+      // A blend brings the rows along, so the keyboard stays in the one it is
+      // in. An arrow key there ends the blend, and is the first of many.
+      if (before) return
+      this.holdFocus()
+    }
+    this.loads++
   }
   /** Rows held for a control go once it is let go. A pointer that is still
    * down would miss what it presses if the rows moved now. */
@@ -312,6 +340,7 @@ export class SettingsExplorer extends SettingsPanel {
       changed: this.kept(held.changed, [...this.changes.keys()]),
     }
     const tags = this.ownTags()
+    this.arranged = base
     this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
       favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
