@@ -227,6 +227,13 @@ function reflections(device: GPUDevice, width: number, height: number) {
   return { mirror: make('Reflection', FLOAT), mirrorZ: make('Reflection depth', DEPTH) }
 }
 
+/** The depth of the solid scene alone, for falls that test their skins against it. */
+const solidDepth = (device: GPUDevice, width: number, height: number) => device.createTexture({
+  label: 'Depth behind the falls', format: DEPTH, size: [width, height],
+  usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+})
+
+type Targets = ReturnType<typeof targets> & { solid?: GPUTexture }
 function targets(device: GPUDevice, w: number, h: number, quality: number, mw: number, mh: number) {
   function make(label: string, format: GPUTextureFormat, divisor = 1, extra = 0) {
     return device.createTexture({
@@ -246,7 +253,7 @@ function targets(device: GPUDevice, w: number, h: number, quality: number, mw: n
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     }),
     opaque: make('Bed', FLOAT, 1, GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST),
-    depth: make('Depth', DEPTH),
+    depth: make('Depth', DEPTH, 1, GPUTextureUsage.COPY_SRC),
     color: make('Pool', FLOAT, 1, GPUTextureUsage.COPY_DST | GPUTextureUsage.COPY_SRC),
     ...reflections(device, mw, mh),
     glow: make('Bloom', FLOAT, 4),
@@ -267,6 +274,9 @@ class RenderAssets {
   private fanMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
+  private readonly noDepth: GPUTexture
+  /** One texel: the shader takes it for no picture of the solid scene. */
+  readonly fallbackDepth: GPUTextureView
   /** What Looks has compiled on this device. */
   readonly looks = new Set<string>()
   halfReflections = false
@@ -279,6 +289,8 @@ class RenderAssets {
     this.bankFlags = [0, 1].map((v) => this.upload(new Uint32Array([v]), GPUBufferUsage.UNIFORM))
     this.blackCube=emptyCube(device)
     this.fallbackCube=this.blackCube.createView({dimension:'cube'})
+    this.noDepth = solidDepth(device, 1, 1)
+    this.fallbackDepth = this.noDepth.createView()
     this.scans = uploadScans(device)
     this.noise = randomTexture(device)
     // corner() repeats two corners. Preserve both triangles and their
@@ -343,6 +355,7 @@ class RenderAssets {
     this.noise.destroy()
     this.sprite.destroy()
     this.blackCube.destroy()
+    this.noDepth.destroy()
     for (const grid of this.grids.values()) grid.destroy()
   }
 }
@@ -404,7 +417,7 @@ export class Renderer {
   private historyPolarization = 0
   private sunMap: GPUTexture | undefined
   private rayField: GPUBuffer | undefined
-  private images?: ReturnType<typeof targets>
+  private images?: Targets
   private indices?: GPUBuffer
   private grid?: WaveGrid
   private patterns?: WetFilm
@@ -743,7 +756,7 @@ export class Renderer {
   // transition changes the destination. Within each set, waves ping-pong
   // between two buffers while all other resources keep their identities.
   private makeBindings(
-    rt: ReturnType<typeof targets>,
+    rt: Targets,
     atlas: GPUTextureView,
     destination: GPUTexture,
     galaxy: GPUTextureView,
@@ -851,8 +864,9 @@ export class Renderer {
       }) : undefined,
       lens: this.group(p.lens, [opaque]),
       // A camera rendering the reflection must never read the target it fills.
-      curtain: this.group(p.curtainInputs, [color, this.assets.fallbackCube]),
+      curtain: this.group(p.curtainInputs, [color, this.assets.fallbackCube, this.assets.fallbackDepth]),
       reflections: new WeakMap<GPUTextureView, GPUBindGroup>(),
+      traced: new WeakMap<GPUTextureView, GPUBindGroup>(),
       bright: this.device.createBindGroup({
         layout:p.bright,entries:[{binding:0,resource:color},{binding:1,resource:depth},
           {binding:5,resource:dry},{binding:6,resource:wet},{binding:7,resource:matte}],
@@ -1513,15 +1527,16 @@ export class Renderer {
     const local = spheres?.capture ?? this.curtainProbe?.prepare(s, sim.riverTravel, sim.time,
       stream?.mask ?? 0, batch, true)
     const origin = mirrorSheet ? local?.position : undefined
-    let curtain = bindings.curtain
-    if (local && origin) {
-      const cube = local.view
-      const prior = bindings.reflections.get(cube)
-      if (prior) curtain = prior
-      else {
-        curtain = this.group(p.curtainInputs, [this.view(rt.color), cube])
-        bindings.reflections.set(cube, curtain)
-      }
+    const cube = local && origin ? local.view : this.assets.fallbackCube
+    const traced = traceCurtain(s, this.miniature)
+    if (traced) rt.solid ??= solidDepth(device, w, h)
+    const solid = traced ? rt.solid : undefined
+    const kept = solid ? bindings.traced : bindings.reflections
+    let curtain = kept.get(cube)
+    if (!curtain) {
+      const behind = solid ? this.view(solid) : this.assets.fallbackDepth
+      curtain = this.group(p.curtainInputs, [this.view(rt.color), cube, behind])
+      kept.set(cube, curtain)
     }
     let habitat = emptyPond
     if (pondActive(s)) {
@@ -2530,11 +2545,12 @@ export class Renderer {
       }
       if (flowing || s.freeze > 0 || s.riverEnabled) {
         const m = subdivisions[i]!
-        if (!i && traceCurtain(s, this.miniature)) {
+        if (!i && solid) {
           // The final target is free until we shade the pool. Reuse it as
           // the image behind the sheet. No extra full-resolution allocation.
           pass.end()
           cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
+          cmd.copyTextureToTexture({ texture: rt.depth }, { texture: solid }, [w, h])
           pass = cmd.beginRenderPass({
             label: 'Refracting waterfall',
             colorAttachments: sceneColors(rt.opaque),
