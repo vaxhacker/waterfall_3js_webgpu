@@ -6,10 +6,13 @@ import type { ShaderSource } from '../shader-source'
  * Columns and rows fill whole 8 by 8 workgroups. */
 const grids = [[96, 56, 36], [168, 96, 60], [208, 120, 72]] as const
 
-/** How much of the sun the crowns keep off the ground. A few trees leave the scene open. */
-const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 4.5))
+/** How much of the sun the crowns keep off the ground. A few trees leave the scene open.
+ * More of the moon gets in, or its light would not show the wood at all. */
+const canopy = (s: Settings) => Math.min(1, 0.95 * s.redwoodCrown) * (1 - Math.exp(-s.redwoods / 4.5)) * (s.sky === 'Moonlight' ? .8 : 1)
+/** Fog per metre. It gathers under the crowns, so a few trees in the open hold less of it. */
+const fog = (s: Settings) => 0.076 * s.redwoodFog ** 2 * (0.35 + 0.65 * Math.min(1, canopy(s) / 0.7))
 /** Redwoods in common.wgsl: shade under the crowns, fog per metre, sway and which grove. */
-export const canopyUniforms = (s: Settings) => [canopy(s), 0.052 * s.redwoodFog ** 1.5, s.redwoodSway, s.redwoodSeed]
+export const canopyUniforms = (s: Settings) => [canopy(s), fog(s), s.redwoodSway, s.redwoodSeed]
 /** Share of the sky's light that is left under the crowns. */
 export const canopyDusk = (s: Settings) => 1 - 0.26 * canopy(s)
 
