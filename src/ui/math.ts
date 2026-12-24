@@ -190,7 +190,7 @@ export class LiveMath extends LitElement {
       <header>
         <h2>${icon('math', 18)}Live equations</h2>
         <b>${this.seconds.toFixed(3)} s</b>
-        <button class="square wide" title=${this.wide ? 'Narrow view' : 'Wide view'} aria-label="Wide view" aria-pressed=${this.wide} @click=${this.toggleWide}>
+        <button class="square wide" title=${this.wide ? 'Narrow view' : 'Wide view'} aria-label="Wide view" aria-expanded=${this.wide} @click=${this.toggleWide}>
           ${icon(this.wide ? 'collapse' : 'expand', 16)}
         </button>
       </header>
