@@ -218,7 +218,9 @@ export class Lab {
     const { crossfader } = this
     const apply = (settings: Settings) => {
       const audioLevel = change(settings.audioLevel)
-      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, { ...settings, audioLevel })
+      // In a morph this runs with every picture. A copy knows the scene it came
+      // from, and the land and the boulders stay where that one has them.
+      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, Object.assign(copySettings(settings), { audioLevel }))
     }
     this.settings = apply(this.settings)
     for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)

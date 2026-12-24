@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
     export {Crossfader} from './src/sim/crossfader'
-    export {frequency, liveSettings, retune, snapshotLfo} from './src/sim/modulation'
+    export {advanceLive, frequency, liveSettings, renderSettings, retune, snapshotLfo} from './src/sim/modulation'
     export {channels, preset, presets} from './src/sim/settings'
     export {keepBlend} from './src/sim/settings'
     export {SlideTrack} from './src/sim/slides'
@@ -16,7 +16,7 @@ const { outputFiles } = await build({
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', loader: { '.bin': 'binary' },
 })
-const { Crossfader, frequency, liveSettings, retune, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
+const { Crossfader, advanceLive, frequency, liveSettings, renderSettings, retune, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const day = 86400, dt = 1 / 60
@@ -111,4 +111,34 @@ test('the rainbow no longer spins between Prism Motor and Moon Crossing the Spra
   const [from, to] = [4, 5].map((i) => cueSettings(tour.cues[i], base))
   assert.ok(from.routes.bowTurn && Math.abs(to.rateB - from.rateB) > .05)
   even(change(from, to, tour.cues[4].hold))
+})
+
+/** Pictures as the page draws them: the clock of the screen, cut to a tenth of a
+ * millisecond, and the water on its own grid between two of them. */
+const screen = (start, hertz = 59.97) => {
+  const stamp = (k) => Math.round(k / hertz * 1e4) / 1e4
+  const sim = { paused: false, time: start, signalTime: start, advance(seconds) { this.time += seconds; this.signalTime += seconds; return 0 } }
+  let k = 0
+  return { sim, draw(frame) {
+    const seconds = stamp(k + 1) - stamp(k++), first = renderSettings(frame, sim)
+    advanceLive(sim, seconds, frame, first)
+    return { seconds, cycles: renderSettings(frame, sim).lfoClock.cycles }
+  } }
+}
+
+test('an LFO keeps its round on a real screen too, where the water is a little behind the picture', () => {
+  const from = scene(0, .05), to = scene(away, .25), options = { mode: 'Soft morph', hold: 0, out: 1.5, in: 1.5 }
+  for (const hertz of [59.97, 143.9]) {
+    const track = new SlideTrack(), { sim, draw } = screen(600.0031, hertz)
+    let before = rounds(from, sim.signalTime), speeds = channels.map((id) => frequency(from, id))
+    for (let k = 0; k < 170; k++) {
+      const { settings: frame } = track.advance(dt, 0, from, options, away, to), { seconds, cycles } = draw(frame)
+      const now = channels.map((id) => frequency(frame, id))
+      cycles.forEach((cycle, i) => {
+        const most = Math.max(now[i], speeds[i]) * seconds + 1e-6
+        assert.ok(cycle > before[i] && cycle - before[i] < most, `${hertz} Hz, picture ${k}: ${cycle - before[i]} rounds, at most ${most}`)
+      })
+      ;[before, speeds] = [cycles, now]
+    }
+  }
 })
