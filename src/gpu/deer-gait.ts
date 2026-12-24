@@ -31,7 +31,7 @@ function step(beat: number, gone: number, length: number, stride: number) {
 /** The deer after some way along its path: hooves, trunk and head of a walk.
  * With nothing gone it stands square. */
 export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' | 'y' | 'z' | 'heading' | 'rise' | 'pitch' | 'roll' | 'bend' | 'feet'> & { nod: number } {
-  const { size, seed, ground } = deer, stride = strideOf(deer), rests = feetOf(rigOf(deer.animal))
+  const { size, seed, ground } = deer, stride = strideOf(deer), rests = feetOf(rigOf(deer.animal)), tall = stride / size
   const { x, z, heading } = path.at(gone)
   /** A spot beside the path, in the modelled animal's own measures. */
   const spot = (along: number, [a, , b]: readonly number[], shift = 0) => {
@@ -40,7 +40,7 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
   }
   const feet = rests.map((rest, i): Foot => {
     // No animal stands perfectly square.
-    const shift = .045 * Math.sin(40 * seed + 2.4 * i), { along, to, swing, stance, reach } = step(beats[i]!, gone, path.length, stride)
+    const shift = .05 * tall * Math.sin(40 * seed + 2.4 * i), { along, to, swing, stance, reach } = step(beats[i]!, gone, path.length, stride)
     const from = spot(along, rest, shift), low = ground(from.x, from.z)
     if (!swing || to === undefined) {
       const leaving = reach || path.length ? smooth(clamp((stance - .82) / .18)) : 0
@@ -50,7 +50,7 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
     const arc = Math.sin(Math.PI * swing) ** 1.2 * reach, hind = i > 1
     return {
       x: from.x + t * (goal.x - from.x), z: from.z + t * (goal.z - from.z),
-      y: low + t * (high - low) + size * arc * (hind ? .06 : .085) + .5 * Math.abs(high - low) * arc,
+      y: low + t * (high - low) + stride * arc * (hind ? .067 : .095) + .5 * Math.abs(high - low) * arc,
       // The toe leaves last, trails through the swing and is level again before it lands.
       tip: reach * (.35 * (1 - smooth(clamp(swing / .2))) + (hind ? .7 : 1.05) * Math.sin(Math.PI * clamp(swing / .85)) ** 1.5),
       fold: reach * (hind ? .25 : 1) * Math.sin(Math.PI * clamp(swing / .9)) ** 1.4, load: .15,
@@ -61,7 +61,7 @@ export function walk(deer: Deer, path: Path, gone: number): Pick<DeerPose, 'x' |
   const pace = clamp(Math.min(gone, path.length - gone) / (.4 * stride)), turn = 2 * Math.PI * gone / stride
   return {
     x, z, y: (front + rear) / 2 - .25 * Math.abs(front - rear), heading, feet,
-    rise: -.012 + pace * .007 * Math.cos(2 * turn), pitch: .7 * Math.atan((front - rear) / (.62 * size)) + pace * .012 * Math.sin(2 * turn),
-    roll: .5 * Math.atan((left - right) / (.17 * size)) * .4 + pace * .02 * Math.sin(turn), bend: pace * .05 * Math.sin(turn + .6), nod: pace * .045 * Math.sin(2 * turn - .9),
+    rise: tall * (-.013 + pace * .008 * Math.cos(2 * turn)), pitch: .7 * Math.atan((front - rear) / (.7 * stride)) + pace * .012 * Math.sin(2 * turn),
+    roll: .2 * Math.atan((left - right) / (.19 * stride)) + pace * .02 * Math.sin(turn), bend: pace * .05 * Math.sin(turn + .6), nod: pace * .045 * Math.sin(2 * turn - .9),
   }
 }

@@ -45,8 +45,11 @@ export interface Build {
   trunk: readonly Barrel[]
   /** Half sizes of the neck at its three joints: width, up to the nape, down to the throat. */
   neck: readonly [Point3, Point3, Point3]
-  /** Thickness of bones and joints, and of the muscles, against the doe's. */
+  /** Against the doe: thickness of bones and joints, and of the muscles. */
   bone: number; muscle: number
+  /** Against the doe, across, up and along: the trunk with its upper legs, and
+   * the legs below knee and hock. */
+  upper: Point3; lower: Point3
 }
 export type Barrel = readonly [z: number, y: number, wide: number, above: number, below: number]
 
@@ -61,25 +64,58 @@ const doe: Build = {
     [.17, .71, .138, .172, .202], [.29, .705, .112, .186, .192], [.385, .70, .08, .145, .152], [.45, .70, .042, .08, .09],
   ],
   neck: [[.072, .095, .125], [.057, .073, .097], [.052, .064, .088]],
-  bone: 1, muscle: 1,
+  bone: 1, muscle: 1, upper: [1, 1, 1], lower: [1, 1, 1],
 }
 
-/** A stand-in for the builds that are still to be measured. */
-const grow = (b: Build, k: number, girth: number, skull: number): Build => {
-  const all = (points: readonly Point3[]) => points.map(([x, y, z]): Point3 => [x * k * girth, y * k, z * k])
+/** How another animal is built, against the doe. A fawn has long legs under a
+ * short trunk, a stag a deep breast and a heavy neck: no two are one shape. */
+interface Proportions {
+  /** Length of the legs below elbow and knee cap, and depth, length and width of the trunk. */
+  leg: number; deep: number; long: number; wide: number
+  /** Length of the neck, radians that it is carried higher, and its girth from the breast to the head. */
+  neck: { long: number; up: number; girth: Point3 }
+  /** From the back of the skull to the nose, in metres. */
+  skull: number
+  bone: number; muscle: number
+}
+const elbow = doe.fore[2][1]
+function built({ leg, deep, long, wide, neck, skull, bone, muscle }: Proportions): Build {
+  const high = (y: number) => y < elbow ? y * leg : elbow * leg + (y - elbow) * deep
+  const point = ([x, y, z]: Point3): Point3 => [x * wide, high(y), z * long]
+  const all = (points: readonly Point3[]) => points.map(point)
+  // The neck swings up and grows about the place where it leaves the breast.
+  const [pelvis, loin, chest, ...rest] = doe.spine, [, by, bz] = doe.spine[3], [, ny, nz] = point(doe.spine[3])
+  const necks = rest.map(([, y, z]): Point3 => {
+    const up = neck.long * (y - by), out = neck.long * (z - bz), sin = Math.sin(neck.up), cos = Math.cos(neck.up)
+    return [0, ny + up * cos + out * sin, nz + out * cos - up * sin]
+  })
+  const size = skull / doe.skull
   return {
-    spine: all(b.spine) as unknown as Build['spine'], tail: all(b.tail) as unknown as Build['tail'],
-    fore: all(b.fore) as unknown as Build['fore'], hind: all(b.hind) as unknown as Build['hind'],
-    skull, ring: b.ring.map((r) => r * skull / b.skull) as unknown as Build['ring'],
-    trunk: b.trunk.map(([z, y, w, u, d]) => [z * k, y * k, w * k * girth, u * k, d * k]),
-    neck: b.neck.map((p) => p.map((x) => x * k * girth)) as unknown as Build['neck'],
-    bone: k * girth, muscle: k * girth,
+    spine: [...all([pelvis, loin, chest]), ...necks] as unknown as Build['spine'], tail: all(doe.tail) as unknown as Build['tail'],
+    fore: all(doe.fore) as unknown as Build['fore'], hind: all(doe.hind) as unknown as Build['hind'],
+    // The heavier the neck, the more of it reaches the head.
+    skull, ring: doe.ring.map((r) => r * size * (1 + .3 * (neck.girth[2] / size - 1))) as unknown as Build['ring'],
+    trunk: doe.trunk.map(([z, y, w, above, below]) => [z * long, high(y), w * wide, above * deep, below * deep]),
+    neck: doe.neck.map((sizes, i) => sizes.map((r) => r * neck.girth[i]!)) as unknown as Build['neck'],
+    bone, muscle, upper: [wide, deep, long], lower: [bone, leg, bone],
   }
 }
 const builds: Record<DeerKind, Record<DeerRole, Build>> = {
-  'White-tailed deer': { male: grow(doe, 1.1, 1.14, .325), female: doe, fawn: grow(doe, .55, 1, .185) },
-  'Red deer': { male: grow(doe, 1.36, 1.2, .45), female: grow(doe, 1.2, 1.05, .39), fawn: grow(doe, .72, 1, .24) },
-  'Fallow deer': { male: grow(doe, 1.01, 1.12, .295), female: grow(doe, .87, 1, .265), fawn: grow(doe, .5, 1, .175) },
+  'White-tailed deer': {
+    male: built({ leg: 1.1, deep: 1.14, long: 1.12, wide: 1.14, neck: { long: 1.05, up: -.1, girth: [1.35, 1.5, 1.35] }, skull: .325, bone: 1.12, muscle: 1.16 }),
+    female: doe,
+    fawn: built({ leg: .66, deep: .47, long: .5, wide: .52, neck: { long: .52, up: .05, girth: [.5, .52, .56] }, skull: .19, bone: .62, muscle: .5 }),
+  },
+  'Red deer': {
+    male: built({ leg: 1.34, deep: 1.42, long: 1.36, wide: 1.38, neck: { long: 1.3, up: -.12, girth: [1.9, 2, 1.65] }, skull: .45, bone: 1.42, muscle: 1.42 }),
+    female: built({ leg: 1.24, deep: 1.22, long: 1.22, wide: 1.15, neck: { long: 1.28, up: .04, girth: [1.12, 1.15, 1.15] }, skull: .39, bone: 1.2, muscle: 1.14 }),
+    fawn: built({ leg: .9, deep: .66, long: .68, wide: .66, neck: { long: .72, up: .04, girth: [.68, .7, .74] }, skull: .25, bone: .8, muscle: .66 }),
+  },
+  'Fallow deer': {
+    male: built({ leg: .96, deep: 1.06, long: 1.02, wide: 1.08, neck: { long: .95, up: -.06, girth: [1.25, 1.35, 1.2] }, skull: .285, bone: .98, muscle: 1.1 }),
+    female: built({ leg: .86, deep: .92, long: .9, wide: .92, neck: { long: .92, up: 0, girth: [.9, .92, .92] }, skull: .255, bone: .86, muscle: .92 }),
+    fawn: built({ leg: .58, deep: .43, long: .46, wide: .46, neck: { long: .48, up: .05, girth: [.46, .48, .5] }, skull: .17, bone: .54, muscle: .45 }),
+  },
 }
 
 const rigs = new Map<string, Rig>()

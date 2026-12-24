@@ -2,6 +2,7 @@ import type { DeerStance } from '../sim/placed-deer'
 import type { Settings } from '../sim/settings'
 import { strideOf, walk, type Path } from './deer-gait'
 import type { DeerPose } from './deer-pose'
+import { rigOf } from './deer-rig'
 import type { Deer } from './deer-sites'
 
 const { PI, cos, floor, max, min, sin } = Math
@@ -60,7 +61,7 @@ const flick = (seed: number, time: number, every: number, lasts: number) => {
  * must depend on its arguments alone, so that pause, reverse, photos and tours
  * agree. At Movement 0 it holds perfectly still. */
 export function deerMotion(deer: Deer, s: Settings, time: number): DeerPose {
-  const { seed, stance } = deer, busy = s.deerMovement, base = stances[stance], stride = strideOf(deer)
+  const { seed, stance } = deer, busy = s.deerMovement, base = stances[stance], stride = strideOf(deer), tall = rigOf(deer.animal).at.bladeL[1] / .865
   const { path, gone } = busy > 0 ? progress(deer, time, stride) : progress({ ...deer, route: [] }, 0, stride)
   const { nod, ...body } = walk(deer, path, gone), walks = gone > 0 && gone < path.length ? 1 : 0
   const watch = watching(seed, time, s.deerAlert), alert = watch.up * min(1, 2 * busy) * (1 - .6 * walks), left = watch.left * min(1, 2 * busy) * (1 - .6 * walks)
@@ -74,7 +75,7 @@ export function deerMotion(deer: Deer, s: Settings, time: number): DeerPose {
   }
   const wander = busy * (1 - alert) * .12 * wave(.23, 60)
   return {
-    ...body, rise: body.rise + base.rise + .003 * breath, pitch: body.pitch + base.pitch,
+    ...body, rise: body.rise + tall * base.rise + .003 * breath, pitch: body.pitch + base.pitch,
     // Standing, the weight goes slowly from side to side.
     roll: body.roll + (1 - walks) * busy * .025 * wave(.31, 30) * wave(.13, 11),
     neck: [base.neck * down + .16 * alert + nod + .03 * bite - .06 * seed, .55 * left + wander + .2 * (seed - .5) * (1 - alert)],

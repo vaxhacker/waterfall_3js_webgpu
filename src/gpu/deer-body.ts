@@ -7,19 +7,18 @@ const down: Point3 = [0, -1, -.12], back: Point3 = [0, -.12, -1]
 /** Trunk, neck, legs and tail as they stand in the rig, down to where the horn
  * of the hooves begins. */
 export function bodyForms(animal: Animal): Tube[] {
-  const { at, ring, build: { trunk, neck, bone, muscle } } = rigOf(animal)
+  const { at, ring, build: { trunk, neck, bone, muscle, upper, lower } } = rigOf(animal), [across, deep, long] = upper
   // Offsets from a joint are measured on the white-tail doe and grow with the leg or trunk they lie on.
-  const k = at.bladeL[1] / .865
   const by = (joint: Joint, x: number, y: number, z: number): Point3 => {
-    const p = at[joint]
-    return [p[0] + k * x, p[1] + k * y, p[2] + k * z]
+    const p = at[joint], k = /^(cannon|pastern|hoof|shank|fetlock|claw)/.test(joint) ? lower : upper
+    return [p[0] + k[0] * x, p[1] + k[1] * y, p[2] + k[2] * z]
   }
   const flesh = ([x, y, z]: Point3, wide: number, above = wide, below = above): Station => [x, y, z, muscle * wide, muscle * above, muscle * below]
   const hard = ([x, y, z]: Point3, wide: number, above = wide, below = above): Station => [x, y, z, bone * wide, bone * above, bone * below]
   const oval = ([x, y, z]: Point3, [wide, above, below]: Point3): Station => [x, y, z, wide, above, below]
 
   const [mx, my, mz] = ring.middle, neckEnd: Point3 = [at.head[0] + mx, at.head[1] + my, at.head[2] + mz]
-  const beyond: Point3 = [0, neckEnd[1] + .05 * k * ring.axis[1], neckEnd[2] + .05 * k * ring.axis[2]], under = .93
+  const beyond: Point3 = [0, neckEnd[1] + .05 * bone * ring.axis[1], neckEnd[2] + .05 * bone * ring.axis[2]], under = .93
   /** A point on the side of the barrel: 0 at the flank, 1 at the spine, -1 below. */
   const side = (z: number, turn: number, sunk: number): Point3 => {
     const j = Math.min(trunk.length - 2, Math.max(0, trunk.findIndex(([at]) => at > z) - 1))
@@ -42,15 +41,15 @@ export function bodyForms(animal: Animal): Tube[] {
     ] },
     // The ridge of the back stands out a little over withers and loin.
     { joint: ['pelvis', 'loin', 'loin', 'chest', 'chest'], relief: true, blend: .04, stations: [-.32, -.18, .0, .16, .29].map((z) => {
-      const [, y] = side(k * z, 1, .012 * k)
-      return hard([0, y, k * z], .012)
+      const [, y] = side(long * z, 1, .012 * bone)
+      return hard([0, y, long * z], .012)
     }) },
   ]
   // Nine ribs, each a shallow wave under the skin.
   const ribs = Array.from({ length: 9 }, (_, i): Tube => {
-    const z = (.205 - .036 * i) * k
+    const z = (.205 - .036 * i) * long
     return { pair: true, joint: 'chest', relief: true, blend: .016, stations: [.62, .3, -.05, -.38 + .03 * i].map((turn, j) =>
-      hard(side(z - (.012 * j + .003 * i) * j * k * .55, turn, .0065 * k), .0052, .0068)) }
+      hard(side(z - (.0066 * j + .00165 * i) * j * long, turn, .0065 * bone), .0052, .0068)) }
   })
   const shoulder: Tube[] = [
     // The flat of the blade before and behind its spine.
@@ -74,7 +73,7 @@ export function bodyForms(animal: Animal): Tube[] {
     { pair: true, joint: 'forearmL', blend: .012, soft: .02, flow: down, stations: [hard(by('forearmL', -.002, .032, -.034), .0125, .013, .012), hard(by('forearmL', -.004, .004, -.03), .012, .012, .011)] },
     // The breast, with a groove down its middle.
     { pair: true, joint: ['chest', 'chest', 'chest'], blend: .035, flow: down, stations: [
-      flesh([.03 * k, at.armL[1] + .02 * k, at.armL[2] + .018 * k], .03, .034, .034), flesh([.038 * k, at.armL[1] - .065 * k, at.armL[2] - .02 * k], .034, .036, .034), flesh([.04 * k, at.forearmL[1] - .008 * k, at.forearmL[2] + .02 * k], .028, .03, .03),
+      flesh([.03 * across, at.armL[1] + .02 * deep, at.armL[2] + .018 * long], .03, .034, .034), flesh([.038 * across, at.armL[1] - .065 * deep, at.armL[2] - .02 * long], .034, .036, .034), flesh([.04 * across, at.forearmL[1] - .008 * deep, at.forearmL[2] + .02 * long], .028, .03, .03),
     ] },
   ]
   const rump: Tube[] = [
