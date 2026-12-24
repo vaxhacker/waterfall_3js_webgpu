@@ -10,6 +10,11 @@ const act = shoot(
     panArc: 1.4,
     tiltArc: 0.4,
     audioResponse: 18,
+    // No lamp shows its housing. A tube that belongs to one scene would fly
+    // through the picture on the way to the next.
+    keyHousing: 0,
+    fillHousing: 0,
+    rimHousing: 0,
   },
   ['Opus 5.6', 'The Water Does Impressions'],
 )
