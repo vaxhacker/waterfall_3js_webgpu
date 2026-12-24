@@ -81,7 +81,7 @@ export const crown: RedwoodPart = {
     elder: { vertex: 'redElderVS', fragment: 'redLimbFS', sun: 'redElderSun', rows: 3 },
     twig: { vertex: 'redTwigVS', fragment: 'redLimbFS', rows: 3 },
     spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3, cut: true },
-    sprayEdge: { vertex: 'redSprayVS', fragment: 'redSprayEdgeFS', rows: 3, cut: true, blend: true },
+    sprayEdge: { vertex: 'redSprayEdgeVS', fragment: 'redSprayEdgeFS', rows: 3, cut: true, blend: true },
   },
   create() {
     let all: Grown[] = []
