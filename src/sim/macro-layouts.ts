@@ -2214,8 +2214,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { drape: 'hall', part: 'surge', houselights: 'drone' },
   ),
   'Something Is Standing in the Cave': cast(
-    ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
-    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', twist: 'hall' },
+    ['stance', 'crosslegs', 'knees', 'lamplift', 'channels', 'closeflow', 'falltime', 'mono'],
+    'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', crosslegs: 'hall' },
   ),
   'One Wing, Folded': cast(
     ['gaps', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'glow'],

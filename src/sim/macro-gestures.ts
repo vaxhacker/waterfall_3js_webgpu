@@ -454,7 +454,7 @@ export const gestures = {
   draft: ['Let a draft in', ['fallWave', 0.46, 0.96], ['fallBend', -0.26, 1.08], ['fallTwist', 9, 1.18]],
   inkwell: ['Thin the ink', ['dyeALightness', 34, 1.18], ['dyeBLightness', 34, 1.18], ['dyeCLightness', 34, 1.18]],
   skypaint: ['Repaint the sky', ['zoneSkyShift', 130, 0.96], ['zoneSkyCrayonLightness', 12, 1.18]],
-  stance: ['Change its stance', ['fallWaist', 0.46, 0.96], ['fallGather', -44, 1.08], ['fallSpread', 0.42, 1.18]],
+  stance: ['Change its stance', ['fallWaist', 0.26, 0.96], ['fallGather', -21, 1.08], ['fallSpread', 0.16, 1.18]],
   yarn: ['Dye the wool', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 46, 1.08]],
   // The rock of the lake cliff is built for the width and the throw of its falls, so this leaves both alone.
   thread: ['Pull the thread', ['flow', 7.7, 0.9], ['fallWaist', 0.62, 0.96], ['fallFlare', 0.74, 1.08], ['fallThickness', 0.071, 1.18]],
@@ -467,6 +467,9 @@ export const gestures = {
   bend: ['Straighten the coat', ['fallWave', -1.1, 0.96], ['fallBend', 0.42, 1.08]],
   lean: ['Tip it on its side', ['roll', 23, 0.96], ['fallTwist', 21, 1.08], ['crestRoll', 0.55, 1.18], ['jetBulk', 0.24, 0.94]],
   chalk: ['Chalk the stripes', ['zoneSheetBrightness', 1.1, 0.96], ['zoneSprayBrightness', 0.8, 1.08]],
+  crosslegs: ['Cross its legs', ['fallTwist', 104, 0.96], ['fallRoll', 0.35, 1.08]],
+  knees: ['Bend its knees', ['fallWave', 0.62, 0.96], ['fallArch', 0.24, 1.08]],
+  lamplift: ['Lift the lamp', ['keyTilt', 26, 0.96], ['fillTilt', 24, 1.08], ['keyPower', 9, 1.18]],
   noon: ['Move the sun', ['keyX', 3.1, 0.96], ['keyZ', 1.1, 1.08]],
   canyon: ['Repaint the canyon', ['zoneStoneShift', 30, 0.96], ['zoneStoneSaturation', 26, 1.08]],
   overtime: ['One more minute', ['lampMist', 1.6, 0.96], ['keyCone', 4, 1.04], ['sunlight', 0.1, 1.18]],
