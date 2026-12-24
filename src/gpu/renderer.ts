@@ -126,6 +126,7 @@ import { industrialUniforms } from '../sim/industrial'
 import { webWorldUniforms } from '../sim/vr-world'
 import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
+import { liquidTint, stainUniforms } from '../sim/water-stain'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
@@ -1502,7 +1503,7 @@ export class Renderer {
         s.travel,
         s.normal / 100,
         s.reflection / 100,
-        ...liquids[s.liquid].tint,
+        ...liquidTint(s, s.liquid),
         s.absorption,
         beds.indexOf(s.bed),
         skies.indexOf(s.sky),
@@ -1984,7 +1985,7 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
-      real.push(...sim.surges.uniforms(s, transit[1]!))
+      real.push(...sim.surges.uniforms(s, transit[1]!), ...stainUniforms(s))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)

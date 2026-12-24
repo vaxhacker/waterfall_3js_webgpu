@@ -53,6 +53,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
 import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -594,6 +595,7 @@ export const motionDefaults = {
   amplitude: 0.85,
   frequency: 1,
   pattern: 'None' as const,
+  ...waterStain.defaults,
 }
 export const controls = {
   ...moteControls,
@@ -1048,6 +1050,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
+  ...waterStain.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }

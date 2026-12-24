@@ -244,7 +244,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
    let behind=transmittedSheet(v.world,view,n,d,base,pigment)*(1.-fres);
    let far=1.-mip;
    let fine=dot(vec3f(pocket,clump,eddy)-.5,vec3f(.9,1.3,1.5))+far*dot(vec3f(filament,cells,granules)-.5,vec3f(3.7,3.8,2.4))+4.*detail*(beads.x+beads.y-1.);
-   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),smoothstep(.25,.85,scattered));
+   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),smoothstep(.25,.85,scattered),d);
    color=mix(color,body.color,airy);
    white=body.cover;
  }

@@ -90,7 +90,8 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   let density=g.tint.w/max(.05,g.surface.y);
   let absorption=vec3f(1.17,.495,.458)-min(pigment,vec3f(.72))*.52;
   let rayLight=vec3f(.045,.063,.065);
-  let trans=exp(-path*(absorption*density+rayLight));
+  var trans=exp(-path*(absorption*density+rayLight));
+  if(stained()){trans*=stainClear(path);}
   let head=sat(dot(direction,g.sun.xyz));
   let level=whirlSurface(g.eye.xz).x;
   let floor=exp(-.22*max(0.,level-g.eye.y));

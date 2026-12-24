@@ -69,6 +69,7 @@ import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
 import { placedDefaults } from './placed-rocks'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
@@ -204,6 +205,7 @@ export const lockGroups = {
     'foamLife',
     'spray',
     'foam',
+    ...keys(waterStain.defaults),
   ],
   Liquid: [
     ...keys(syrup.defaults),

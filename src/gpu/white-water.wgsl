@@ -25,8 +25,8 @@ fn whiteCrease(open:f32)->f32{
 // behind: the scene seen through clear water. gloss: light off its surface.
 // strands: strands and air cells, centred on zero. tall: thickness from the
 // pattern of a tall fall, in doublings. light: share of the sun that arrives.
-// bulge: the roll of the mesh here, from waterRidge.
-fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32)->WhiteBody{
+// bulge: the roll of the mesh here, from waterRidge. water: metres of it here.
+fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,tall:f32,gas:f32,light:f32,water:f32)->WhiteBody{
   let t=v.coords.z;
   let release=t+v.ledge.x-g.cascadePhase.y;
   let velocity=vec2f(1.9*g.cascade.z,2.*g.jetSection.y*t); // metres per flight, out and down
@@ -57,7 +57,9 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   let cliff=realTallness(g.realLand.y);
   let even=mean*exp2(level);
   let fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
-  let depth=even*exp2(.6*fine)*select(1.,.5,veil);
+  var tongue=0.;
+  if(stained()){tongue=stainTongue(v.source.y,release,t,fine);}
+  let depth=even*exp2(.6*fine)*select(1.,.5,veil)*(1.-.45*tongue);
   let share=depth/(2.+depth);       // comes back out of the front
   let straight=exp(-3.*depth);      // passes without being turned aside
   let through=1.-share-straight;    // leaks out of the far side
@@ -78,6 +80,17 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   let rear=open*(direct*sat(-nl)+.1*sky*fill);
   const FOAM=vec3f(.9,.92,.93);
   whiteFoam=FOAM*front;
+  if(stained()){
+    whiteFoam*=stainFroth(260.);
+    let sheet=stainSheet(depth,water*exp2(.5*level),tongue,FOAM*front,FOAM*rear);
+    if(veil){return WhiteBody(sheet.body/(1.-straight+.001),share);}
+    let lit=sheet.body+straight*gloss;
+    if(g.brinkLight.z<=0.||g.detail.z>0.){
+      let cover=1.-dot(sheet.clear,vec3f(.3,.6,.1))*smoothstep(.05,.3,t);
+      return WhiteBody((lit+behind*max(vec3f(0.),sheet.clear-1.+cover))/max(.05,cover),cover);
+    }
+    return WhiteBody(lit+sheet.clear*behind,1.);
+  }
   // A veil lets the water behind it glow through. The main sheet carries
   // its own picture of the rock behind, or fades on screens without one.
   if(veil){return WhiteBody(whiteFoam,share);}

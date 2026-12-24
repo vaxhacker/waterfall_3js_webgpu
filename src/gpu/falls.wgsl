@@ -592,6 +592,10 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let tint=phaseTint(phases.weights);
   let sediment=mix(tint*.47,vec3f(.228,.14,.065),g.streamBed.w*.87);
   var body=mix(sediment,gravel*gravel*.68,transmit)*(.68+.32*s);
+  if(stained()){
+    let clean=stainWater(gravel*gravel*.68*transmit,sediment*(1.-transmit),depth*(1.+1./max(.34,abs(dot(n,v)))),s);
+    body=clean.bed*(.68+.32*s)+clean.body;
+  }
   if(g.reveal.x==1.){
     let zone=select(Z_SHEET,Z_POOL,r.feed>=0.);
     let strength=zoneStrength(zone,r.world.y,1.,abs(g.inlet.z));
@@ -610,7 +614,8 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let rapid=g.channel.y*(wake*1.22+sill*.69)*(.14+1.72*boil);
   let foam=sat(g.upstream.z*current*(
     (shore*(.36+drag*.5)+turbulence*.36)*boil+rapid+crest*(.074+boil*.36+detail*.32)));
-  let milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
+  var milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
+  if(stained()){milk*=stainFroth(mix(60.,300.,froth));}
   var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
   let sand=phaseShare(12.,phases.weights);
   if(sand>0.){
@@ -692,7 +697,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let glint=g.brinkLight.w*min(vec3f(1.4),spec);
   let streak=base*max(.12,.77+.38*wave+.48*ripple+.47*cells+.22*frost);
   let film=mix(streak,min(vec3f(2.1),skyLight),sat(g.brinkLight.w*fres*.78));
-  let milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
+  var milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
+  if(stained()){milk*=stainFroth(mix(60.,300.,frost+.5));}
   return mix(base,mix(film+glint,milk,white),cover);
 }
 @fragment fn fallsFS(r:Ribbon)->ZonePixel {
@@ -949,7 +955,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     s=mix(s,.55+.32*foam+.16*(swirl-.5),scatter);
   }
   let light=0.88+0.48*s+0.26*dot(n,g.sun.xyz);
-  let milk=skyTint()*vec3f(0.92,1.,1.04)+lightColor()*s*0.09;
+  var milk=skyTint()*vec3f(0.92,1.,1.04)+lightColor()*s*0.09;
+  if(stained()){milk*=stainFroth(200.);}
   // The sheet traps more air as it breaks up. Vary the transition with
   // the same moving clumps that shape its strands.
   let aeration=select(1.,mix(.33,1.,entrained),photoWater);

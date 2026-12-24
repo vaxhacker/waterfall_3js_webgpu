@@ -7,6 +7,7 @@ import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { treeRoots } from './tree-roots'
+import { waterStain } from './water-stain'
 import { wf2080 } from './wf2080-design'
 
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
@@ -30,4 +31,5 @@ export const laterDefaults = {
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),
+  ...waterStain.defaults,
 }

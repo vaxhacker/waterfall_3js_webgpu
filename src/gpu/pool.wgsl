@@ -635,7 +635,13 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   }
   let bed=textureSampleLevel(opaque,linear,through,0.).rgb;
   let l=shadow(p);
-  let volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
+  var volume=tint*(0.24+0.35*l+0.12*exp(-dist*0.5));
+  if(stained()){
+    // Light also crosses the water on its way down to the bottom.
+    let water=stainWater(trans,volume,dist+max(0.,p.y-end.y),l);
+    trans=water.bed;
+    volume=water.body;
+  }
   // Combine the local flow-map speed (four units per metre) with the
   // actual vertical wave velocity. The curtain already has its own grade.
   let drift=(current-turning)*g.waves.y*g.pattern.w/(4.*(1.+g.fluid.y*.57));
@@ -827,6 +833,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Foam takes the same pale light as the falls that feed it.
   let pale=whiteLight()*water;
   if(pale>0.){white=mix(white,paleLight(white),pale);}
+  if(stained()){white*=stainFroth(mix(70.,420.,sat(.55*turbulence+.6*cells)));}
   let line=footLine();
   if(line>0.){
     let foot=footPool(white,foam,line,delta*vec2f(1.,g.impactAxis.z),v.roller.xy,lane.y,churn,.62*turbulence+.38*grainFoam,n,l);
@@ -1174,7 +1181,8 @@ fn sampleBeam(p:vec2f,unit:f32)->vec3f{
   let glint=reflect(-view,n);
   let visibility=shadow(v.world);
   let metal=ingredientShare(2.);
-  let water=pouredTint();
+  var water=pouredTint();
+  if(stained()){water=stainDeep();}
   let spec=mix(schlick(.021,mu),.82,metal);
   let sky=environment(glint,.17);
   let direct=lightColor()*visibility;
