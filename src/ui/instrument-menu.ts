@@ -3,11 +3,13 @@ import { ifDefined } from 'lit/directives/if-defined.js'
 import type { AppPreviewRenderer } from './app-preview'
 import './app-preview'
 import { launcherFinish } from './waterfall-orb'
-import { appDirectory, findApps, savedApps, type AppId } from './app-directory'
+import { appDirectory, appOrders, families, familyOf, findApps, savedApps, type AppId, type AppOrder, type Family } from './app-directory'
 import { toggleTag } from '../sim/library-search'
 import { appNotes } from './app-notes'
 import { favoriteButton, favoritesOnly, loadStars, toggleStar } from './library-controls'
 import './app-caption'
+import './app-shortcuts'
+import './choice-keys'
 import type { ScopeReader } from '../gpu/color-scope'
 import './kolors-mark'
 import './suno-mark'
@@ -44,6 +46,32 @@ const falls = html`<pre class="ascii">
 
 const storageKey = 'waterfallsim.app-stars.v1'
 const viewKey = 'waterfallsim.app-view.v1'
+const orderKey = 'waterfallsim.app-order.v1'
+const recentKey = 'waterfallsim.app-recent.v1'
+
+/** Apps that open in a place of their own, and not in the list of windows. */
+const drawers = ['color', 'timeline', 'mixer', 'input'] as const
+
+const everything = 'All'
+const familyKeys = [{ id: everything }, ...Object.entries(families).map(([id, tint]) => ({ id, tint }))]
+const orderKeys = appOrders.map((id) => ({ id }))
+
+/** The order last chosen in this browser. */
+function loadOrder(): AppOrder {
+  try {
+    const saved = localStorage.getItem(orderKey)
+    return appOrders.find((order) => order === saved) ?? 'Groups'
+  } catch {
+    return 'Groups'
+  }
+}
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // The choice still holds until the page closes.
+  }
+}
 
 export class InstrumentMenu extends LitElement {
   static override properties = {
@@ -64,6 +92,8 @@ export class InstrumentMenu extends LitElement {
     starred: { state: true },
     query: { state: true },
     view: { state: true },
+    order: { state: true },
+    family: { state: true },
   }
   static override styles = [...foundation, meterStyles, styles]
   declare settings?: Settings
@@ -81,11 +111,17 @@ export class InstrumentMenu extends LitElement {
   declare private current: number
   declare private query: string
   declare private view: View
+  declare private order: AppOrder
+  /** The lit family. The other apps stay in place, dimmed. */
+  declare private family: Family | undefined
   declare preview?: AppPreviewRenderer
   declare private shown: AppId | undefined
   private previewDelay = 0
   private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
   private results = findApps()
+  /** The latest app first. */
+  private recent: ReadonlySet<AppId> = loadStars(recentKey, savedApps)
+  private wasOpen?: ReadonlySet<AppId>
 
   private peek(id?: AppId) {
     clearTimeout(this.previewDelay)
@@ -108,6 +144,23 @@ export class InstrumentMenu extends LitElement {
     this.current = -1
     this.query = ''
     this.view = loadView(viewKey)
+    this.order = loadOrder()
+    this.family = undefined
+  }
+  protected override willUpdate() {
+    this.remember()
+  }
+  /** Apps also open from Explorer, the toolbar and shortcuts. */
+  private remember() {
+    const now = new Set(this.open)
+    for (const id of drawers) if (this[`${id}Open`]) now.add(id)
+    const before = this.wasOpen
+    this.wasOpen = now
+    if (!before) return
+    const opened = [...now].filter((id) => !before.has(id))
+    if (!opened.length) return
+    this.recent = new Set([...opened, ...this.recent])
+    save(recentKey, JSON.stringify([...this.recent]))
   }
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
@@ -175,6 +228,7 @@ export class InstrumentMenu extends LitElement {
       return
     }
     this.starred = false
+    this.family = undefined
     this.filter('')
     this.expanded = true
     this.drawer.showPopover()
@@ -202,7 +256,7 @@ export class InstrumentMenu extends LitElement {
     this.dismiss()
     emit(this, 'open-instrument', id)
   }
-  private focusSearch(event?: MouseEvent) {
+  private focusSearch(event?: MouseEvent | CustomEvent<string>) {
     // Tapping the orb or a star must not summon the phone keyboard.
     // Keyboard users can type straight away, including on a tablet.
     const touch = event?.detail && matchMedia('(hover: none) and (pointer: coarse)').matches
@@ -218,7 +272,7 @@ export class InstrumentMenu extends LitElement {
     this.stars = toggleStar(storageKey, this.stars, id, savedApps)
     if (this.starred) {
       const position = this.results.ids.indexOf(id)
-      this.results = findApps(this.query, this.stars)
+      this.results = this.find()
       this.current = Math.min(position, this.results.ids.length - 1)
       this.peek(this.results.ids[this.current])
     }
@@ -231,15 +285,36 @@ export class InstrumentMenu extends LitElement {
     const id = this.results.ids[this.current]
     if (id) void this.updateComplete.then(() => this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' }))
   }
+  private changeOrder(event: CustomEvent<AppOrder>) {
+    this.order = event.detail
+    save(orderKey, this.order)
+    this.filter(this.query)
+    this.focusSearch(event)
+  }
+  private changeFamily(event: CustomEvent<Family | typeof everything>) {
+    this.family = event.detail === everything ? undefined : event.detail
+    this.current = -1
+    if (this.query.trim()) this.current = this.step(1)
+    this.peek(this.results.ids[this.current < 0 ? this.step(1) : this.current])
+    this.focusSearch(event)
+  }
+  private lit(id: AppId) {
+    return !this.family || familyOf(id) === this.family
+  }
+  private find() {
+    return findApps(this.query, this.starred ? this.stars : undefined, this.order, this.recent)
+  }
   private keyword(event: CustomEvent<string>) {
     this.filter(toggleTag(this.query, event.detail))
     this.focusSearch()
   }
   private filter(value: string) {
     this.query = value
-    this.results = findApps(value, this.starred ? this.stars : undefined)
-    this.current = value.trim() && this.results.ids.length ? 0 : -1
-    this.peek(this.results.ids[Math.max(0, this.current)])
+    this.results = this.find()
+    this.current = -1
+    const first = this.step(1)
+    if (value.trim()) this.current = first
+    this.peek(this.results.ids[first])
     this.renderRoot.querySelector('.directory')?.scrollTo(0, 0)
   }
   private key(e: KeyboardEvent) {
@@ -252,6 +327,10 @@ export class InstrumentMenu extends LitElement {
         this.filter('')
         this.focusSearch()
       } else if (this.starred) this.filterFavorites()
+      else if (this.family) {
+        this.family = undefined
+        this.focusSearch()
+      }
       else this.dismiss()
       return
     }
@@ -280,7 +359,18 @@ export class InstrumentMenu extends LitElement {
     const up = e.key === 'ArrowUp'
     if (!up && e.key !== 'ArrowDown') return
     e.preventDefault()
-    this.select(this.current < 0 ? (up ? ids.length - 1 : 0) : (this.current + (up ? -1 : 1) + ids.length) % ids.length)
+    this.select(this.step(up ? -1 : 1))
+  }
+  /** The next lit app up or down the list, or -1 if there is none. */
+  private step(direction: 1 | -1) {
+    const { ids } = this.results
+    let next = this.current < 0 && direction < 0 ? ids.length : this.current
+    for (let tried = 0; tried < ids.length; tried++) {
+      next = (next + direction + ids.length) % ids.length
+      const id = ids[next]
+      if (id && this.lit(id)) return next
+    }
+    return -1
   }
   private select(position: number) {
     const id = this.results.ids[position]
@@ -293,11 +383,11 @@ export class InstrumentMenu extends LitElement {
   private beside(direction: 1 | -1) {
     const place = (id: AppId | undefined) => this.renderRoot.querySelector(`#app-${id}`)?.getBoundingClientRect()
     const from = place(this.results.ids[this.current])
-    if (!from) return 0
+    if (!from) return this.step(1)
     let next = this.current
     let nearest = [Infinity, Infinity] as const
     for (const [i, id] of this.results.ids.entries()) {
-      const box = place(id)
+      const box = this.lit(id) ? place(id) : undefined
       if (!box) continue
       const across = Math.round((box.left - from.left) * direction)
       const down = Math.abs(box.top - from.top)
@@ -321,7 +411,7 @@ export class InstrumentMenu extends LitElement {
     const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
       : effect ? effect + ' active.' : ''
     const hint = [action, detail].filter(Boolean).join(' ')
-    return html`<div class="entry" @pointerenter=${(e: PointerEvent) => {
+    return html`<div class="entry" style=${`--family:${families[familyOf(id)]}`} ?data-dim=${!this.lit(id)} @pointerenter=${(e: PointerEvent) => {
         if (e.pointerType !== 'touch') this.peek(id)
       }}>
       <div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
@@ -342,6 +432,7 @@ export class InstrumentMenu extends LitElement {
   private directory() {
     const { ids, groups } = this.results
     const id = ids[this.current]
+    const count = ids.filter((id) => this.lit(id)).length
     return html`
       <div class="find">
       <label data-no-tips>
@@ -353,8 +444,12 @@ export class InstrumentMenu extends LitElement {
           aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
         ${this.query ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
-        <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>
+        <small aria-live="polite">${count} ${count === 1 ? 'app' : 'apps'}</small>
       </label>
+      <div class="sift">
+        <choice-keys name="Category" .keys=${familyKeys} .chosen=${this.family ?? everything} @choice=${this.changeFamily}></choice-keys>
+        <choice-keys name="Order" .keys=${orderKeys} .chosen=${this.order} @choice=${this.changeOrder}></choice-keys>
+      </div>
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
       <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
@@ -363,15 +458,22 @@ export class InstrumentMenu extends LitElement {
         ${groups.map(
           (column) => html`<div class="column">
           ${column.map(
-            ({ label, ids }) => html`<div role="group" aria-label=${label}>
-            <h3>${label}</h3>${ids.map((id) => this.row(id))}
-          </div>`,
+            ({ label, ids }) => {
+              if (!label) return ids.map((id) => this.row(id))
+              const family = ids[0] && familyOf(ids[0])
+              return html`<div role="group" aria-label=${label} style=${ifDefined(family && `--family:${families[family]}`)}>
+            <h3 ?data-dim=${this.family && family !== this.family}>${label}</h3>${ids.map((id) => this.row(id))}
+          </div>`
+            },
           )}
         </div>`,
         )}
       </div>
         ${ids.length ? nothing : html`<p role="status">${this.starred && !this.query ? 'No favorite apps yet' : 'No matching apps'}</p>`}
       </div>
+      ${this.preview || this.stars.size ? html`<app-shortcuts .apps=${this.stars}
+          @peek-app=${(event: CustomEvent<AppId>) => this.peek(event.detail)}
+          @open-app=${(event: CustomEvent<AppId>) => this.choose(event.detail)}></app-shortcuts>` : nothing}
       ${
         this.preview
           ? html`<div class="preview" @pointerenter=${() => {

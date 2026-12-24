@@ -131,6 +131,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await state(),before)
   await checkAppFavorites(root, page)
   await checkAppList(root, page)
+  await checkAppOrders(root, page)
   await search.fill('antikythera')
   await search.fill('eclipse')
   await search.fill('')
@@ -483,6 +484,81 @@ async function checkAppList(root, page) {
   assert.equal(await about.count(), 0)
   await search.focus()
   console.log('Apps list with descriptions passed')
+}
+
+/** A category lights its apps and dims the others in place. The orders, the
+ * latest apps and the favorites beside the list belong to this browser. */
+async function checkAppOrders(root, page) {
+  const { host, dialog, search, trigger } = launcher(root)
+  const rows = dialog.getByRole('option')
+  const order = () => rows.evaluateAll((els) => els.map((el) => el.dataset.app))
+  const lit = () => rows.evaluateAll((els) => els.filter((el) => !el.closest('[data-dim]')).map((el) => el.dataset.app))
+  const places = () => rows.evaluateAll((els) => els.map((el) => { const { x, y } = el.getBoundingClientRect(); return [x, y] }))
+  const key = (name) => dialog.locator('choice-keys').getByRole('button', { name, exact: true })
+  const active = () => search.getAttribute('aria-activedescendant')
+  const ids = await order()
+
+  const before = await places()
+  await key('Tools').click()
+  const tools = await lit()
+  assert.ok(tools.includes('orbit') && tools.includes('timeline') && !tools.includes('boulder'))
+  assert.deepEqual(await order(), ids)
+  assert.deepEqual(await places(), before, 'Nothing moves while a category is lit')
+  assert.equal(await dialog.getByText(`${tools.length} apps`, { exact: true }).count(), 1)
+  assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
+  await search.press('ArrowDown')
+  assert.equal(await active(), 'app-' + tools[0])
+  await search.press('ArrowUp')
+  assert.equal(await active(), 'app-' + tools.at(-1))
+  await search.press('Escape')
+  assert.deepEqual(await lit(), ids, 'Escape lights everything again')
+
+  await key('A–Z').click()
+  const sorted = await order()
+  assert.notDeepEqual(sorted, ids)
+  assert.deepEqual([...sorted].sort(), [...ids].sort())
+  assert.equal(await dialog.locator('.directory h3').count(), 0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  await page.setViewportSize({ width: 1420, height: 810 })
+
+  await host.evaluate(async (el) => {
+    const open = el.open
+    el.open = new Set([...open, 'lens'])
+    await el.updateComplete
+    el.open = new Set([...open, 'boulder'])
+    await el.updateComplete
+    el.open = open
+    await el.updateComplete
+  })
+  await key('Recent first').click()
+  assert.deepEqual((await order()).slice(0, 2), ['boulder', 'lens'])
+  assert.equal(await host.evaluate((el) => document.createElement(el.localName).order), 'Recent first')
+  await key('Groups').click()
+  assert.deepEqual(await order(), ids)
+
+  const shortcuts = dialog.locator('app-shortcuts')
+  assert.match(await shortcuts.textContent(), /Click the star/)
+  const star = dialog.getByRole('button', { name: 'Favorite Agate', exact: true })
+  await star.click()
+  const shortcut = shortcuts.getByRole('button', { name: 'Open Agate', exact: true })
+  await shortcut.hover()
+  await dialog.locator('app-caption').getByText('Agate', { exact: true }).waitFor()
+  await root.evaluate((el) => {
+    el.openedFromShortcut = []
+    el.renderRoot.querySelector('.utilities instrument-menu').addEventListener('open-instrument', (event) => {
+      event.stopImmediatePropagation()
+      el.openedFromShortcut.push(event.detail)
+    }, { capture: true, once: true })
+  })
+  await shortcut.click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(await root.evaluate((el) => el.openedFromShortcut), ['agate'])
+  await trigger.click()
+  await star.click()
+  assert.equal(await shortcuts.getByRole('button').count(), 0)
+  console.log('Apps categories, orders, latest apps and favorites beside the list passed')
 }
 
 export async function checkTouchLauncher(browser, script) {

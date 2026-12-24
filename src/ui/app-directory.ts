@@ -323,6 +323,49 @@ const columns = [
   ],
 ] satisfies [string, AppId[]][][]
 
+/** Six families over the smaller groups, with the color of their icons and headings. */
+export const families = {
+  Water: '#7fe3c4',
+  Scene: '#f7c385',
+  Picture: '#f7a69a',
+  Music: '#c4bdff',
+  Sound: '#8fcdf9',
+  Tools: '#b1f072',
+} as const
+export type Family = keyof typeof families
+
+const groupFamilies: Readonly<Record<string, Family>> = {
+  Water: 'Water',
+  Scene: 'Scene',
+  Image: 'Picture',
+  Video: 'Picture',
+  Rhythm: 'Music',
+  Instruments: 'Music',
+  'Voices & drones': 'Music',
+  Soundscape: 'Sound',
+  'Sound design': 'Sound',
+}
+// Every other group is a tool of some kind.
+const appFamilies = new Map(columns.flat().flatMap(([group, ids]) =>
+  ids.map((id) => [id, groupFamilies[group] ?? 'Tools'] as const)))
+export const familyOf = (id: AppId): Family => appFamilies.get(id) ?? 'Tools'
+
+export const appOrders = ['Groups', 'A–Z', 'Recent first'] as const
+export type AppOrder = (typeof appOrders)[number]
+
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+// Орбита is filed under the letter it sounds like.
+const filedAs = (id: AppId) => (id === 'orbita' ? 'Orbita' : appDirectory[id].title)
+const byName = [...appIds].sort((a, b) => collator.compare(filedAs(a), filedAs(b)))
+
+/** One run of names, down each of the four columns in turn. */
+function inOneList(ids: readonly AppId[]) {
+  const rows = Math.ceil(ids.length / columns.length)
+  return columns
+    .map((_, i) => [{ label: '', ids: ids.slice(i * rows, (i + 1) * rows) }])
+    .filter(([list]) => list?.ids.length)
+}
+
 export const appGlyph = (id: AppId) => entries[id][1]
 export function savedApps(data: string | null) {
   return savedChoices(data, new Set(appIds))
@@ -337,7 +380,7 @@ const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
     return [id, searchEntry(title, [family, group, ...tags], [id, entries[id][0], use].join(' '))] as const
   }))))
 
-export function findApps(query = '', favorites?: ReadonlySet<AppId>) {
+export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppOrder = 'Groups', recent: ReadonlySet<AppId> = new Set()) {
   const { words, matches } = searchQuery(query)
   const exact = words && appIds.some(id => index.get(id)?.title === words)
   const groups = columns
@@ -354,5 +397,10 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>) {
         .filter((group) => group.ids.length),
     )
     .filter((column) => column.length)
-  return { groups, ids: groups.flatMap((column) => column.flatMap((group) => group.ids)) }
+  const ids: AppId[] = groups.flatMap((column) => column.flatMap((group) => group.ids))
+  if (order === 'Groups') return { groups, ids }
+  const found = new Set(ids)
+  const first = order === 'Recent first' ? recent : new Set<AppId>()
+  const sorted = [...first, ...byName.filter((id) => !first.has(id))].filter((id) => found.has(id))
+  return { groups: inOneList(sorted), ids: sorted }
 }
