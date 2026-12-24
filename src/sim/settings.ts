@@ -57,6 +57,7 @@ import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
+import { rockSlide } from './rock-slide'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -598,6 +599,7 @@ export const motionDefaults = {
   amplitude: 0.85,
   frequency: 1,
   pattern: 'None' as const,
+  ...rockSlide.defaults,
 }
 export const controls = {
   ...moteControls,
@@ -1054,6 +1056,7 @@ export const controls = {
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...surgeShape.controls,
   ...surgeRepeat.controls,
+  ...rockSlide.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }

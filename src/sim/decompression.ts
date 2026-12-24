@@ -1,5 +1,6 @@
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
+import { slides, type SlideWorld } from './rock-slide'
 import type { Settings } from './settings'
 
 export const seaPressure = 101_325
@@ -56,8 +57,9 @@ type Atmosphere = Pick<Settings, 'gasPressure'>
 export function airLoad(s: Atmosphere) {
   return s.gasPressure / seaPressure
 }
-export function sheetWind(s: Atmosphere & Pick<Settings, 'wind'>) {
-  return s.wind * airLoad(s)
+export function sheetWind(s: Atmosphere & Pick<Settings, 'wind'> & SlideWorld) {
+  // Wind doesn't carry water that runs down rock.
+  return slides(s) ? 0 : s.wind * airLoad(s)
 }
 export function dragTravel(beta: number, seconds: number) {
   return beta > 0 ? -Math.expm1(-beta * seconds) / beta : seconds

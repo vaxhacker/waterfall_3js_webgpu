@@ -73,6 +73,7 @@ import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
+import { rockSlide } from './rock-slide'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -186,6 +187,7 @@ export const lockGroups = {
     ...keys(surgeShape.defaults),
     ...keys(repeatDefaults),
     ...keys(placedDefaults),
+    ...keys(rockSlide.defaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -928,6 +930,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
   ...keys(placedDefaults),
+  ...keys(rockSlide.defaults),
   ...keys(lavaFire.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),

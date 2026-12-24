@@ -6,6 +6,7 @@ import { mixerDefaults } from './mixer'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
+import { rockSlide } from './rock-slide'
 import { rockSpray } from './rock-spray'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
@@ -41,4 +42,5 @@ export const laterDefaults = {
   ...repeatDefaults,
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
+  ...rockSlide.defaults,
 }

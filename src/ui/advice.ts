@@ -50,6 +50,7 @@ import { nappe } from '../sim/nappe'
 import { realFalls } from '../sim/real-falls'
 import { surgeAdvice } from '../sim/surge-kinds'
 import { repeatAdvice } from '../sim/surge-pattern'
+import { rockSlide } from '../sim/rock-slide'
 import { rockSpray } from '../sim/rock-spray'
 import { placedAdvice } from '../sim/placed-rocks'
 import { scriptureWordsAdvice } from '../sim/scripture-words'
@@ -179,6 +180,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...repeatAdvice,
   ...placedAdvice,
   ...scriptureWordsAdvice,
+  ...rockSlide.advice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,

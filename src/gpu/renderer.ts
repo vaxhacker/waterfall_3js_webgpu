@@ -85,6 +85,9 @@ import { RockImpact } from '../sim/rock-impact'
 import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
+import { RockSlide } from './rock-slide'
+import { slides, slideShape } from '../sim/rock-slide'
+import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
@@ -353,6 +356,8 @@ export class Renderer {
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  private slide?: RockSlide
+  private slideKey: string | undefined
   private fireMap?: FireMap
   private treeRoots?: TreeRootDraw
   /** The poppies on the banks, while a scene grows any. */
@@ -378,6 +383,7 @@ export class Renderer {
   /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
   private land: Terrain
+  private ground: Terrain
   private rockKey: string | undefined
   private stones: PlacedStones | undefined
   private bed: GPUBuffer
@@ -473,7 +479,7 @@ export class Renderer {
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
-    this.land = this.terrain = terrain
+    this.land = this.ground = this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
     if (staged) {
@@ -669,6 +675,12 @@ export class Renderer {
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
+    if (slides(s)) {
+      p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
+      if (falling) p.warm('slideSheet', shaped)
+      if (falling && s.spray) p.warm('slideSpray', shaped)
+      if (falling && s.spray && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+    }
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
@@ -823,7 +835,7 @@ export class Renderer {
       sunMap,
       rayView: sunMap ? this.device.createBindGroup({
         layout: p.rayGrid.getBindGroupLayout(0),
-        entries: [...camera, { binding: 13, resource: { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed } }],
+        entries: [...camera, { binding: 13, resource: { buffer: this.contact } }],
       }) : undefined,
       rays: sunMap ? this.device.createBindGroup({
         layout: p.rays,
@@ -864,7 +876,7 @@ export class Renderer {
                 world ? this.view(world) : galaxy,
                 patterns?.view ?? galaxy,
                 dye,
-                { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed },
+                { buffer: this.contact },
               ])
           groups = {
             bindView,
@@ -891,6 +903,10 @@ export class Renderer {
         return groups
       },
     }
+  }
+  /** What the falls touch: a hard floor, the rock they run down, or rock in their way. */
+  private get contact() {
+    return this.floor ?? (this.slideKey ? this.slide!.table : this.rockSpray?.buffer ?? this.bed)
   }
   private releaseFixedShadow() {
     if (this.fixedShadow) this.assets.releaseDepth()
@@ -962,6 +978,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
+    this.slide?.destroy()
     this.fireMap?.destroy()
     this.mist?.destroy()
     this.treeRoots?.destroy()
@@ -1109,8 +1126,8 @@ export class Renderer {
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
-      this.land = this.terrain = terrain
-      this.rockKey = undefined
+      this.land = this.ground = this.terrain = terrain
+      this.rockKey = this.slideKey = undefined
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)
       // Queue writes follow previously submitted draws. Old tail vertices
@@ -1128,8 +1145,26 @@ export class Renderer {
         this.clear()
       }
     }
+    this.raiseSlide(s)
     this.placeRocks(s)
     sim.terrain = this.terrain
+  }
+
+  // The rock the falls run down. Its water waits for the frame, see render.
+  private raiseSlide(s: Settings) {
+    const key = slideShape(s), before = this.slideKey ?? ''
+    if (key === before) return
+    this.slideKey = key
+    if (!key !== !before) delete this.bindings
+    if (key) {
+      if (this.slide) this.slide.shape(s)
+      else this.slide = new RockSlide(this.device, s)
+    }
+    this.ground = this.terrain = key ? this.slide!.ground(this.land) : this.land
+    this.rockKey = undefined
+    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.shadowKey = ''
+    this.releaseFixedShadow()
   }
 
   // A few milliseconds for each move, once a frame. The banks, their plants
@@ -1139,8 +1174,8 @@ export class Renderer {
     if (key === this.rockKey) return
     this.rockKey = key
     if (!key && !this.stones?.any) return
-    const placed = key ? placeRocks(poses, this.land) : undefined
-    this.terrain = placed?.terrain ?? this.land
+    const placed = key ? placeRocks(poses, this.ground) : undefined
+    this.terrain = placed?.terrain ?? this.ground
     if (placed) this.stones ??= new PlacedStones(this.device)
     this.stones?.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
     this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
@@ -1219,6 +1254,13 @@ export class Renderer {
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
+    slide?.update(riverFlow(s))
+    const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
+      if (!slide) return
+      pass.setBindGroup(1, this.assets.bankPasses[0]!)
+      slide.drawStone(pass, variant(this.flooded ? p.floodSlideStone : p.slideStone))
+    }
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
@@ -1772,7 +1814,7 @@ export class Renderer {
         s.skyRise,
         s.skyPower,
         s.turbulence,
-        s.plunge,
+        s.plunge * slideBlow(s),
         s.chop,
         s.foamLife,
         s.filmNm,
@@ -2150,6 +2192,10 @@ export class Renderer {
         { texture: fixed.texture }, { texture: this.shadow }, [this.shadow.width, this.shadow.height],
       )
       const pass = beginDepth(this.shadow, fixed ? 'load' : 'clear')
+      if (slide) {
+        slide.drawStone(pass, p.shadow)
+        pass.setVertexBuffer(0, this.stone)
+      }
       let start = this.drawGaps(pass, fixed?.spans)
       // Keep all the rocks on the depth-only pipeline. Switch only at the
       // first fan. Any vines or shoots after the fans remain opaque.
@@ -2241,11 +2287,12 @@ export class Renderer {
     const drips =
       flowing && s.freeze < 100 && s.maskScale > 0 && s.maskDrips > 0 &&
       Math.round(s.maskFangs) > 0 && s.wetness > 0 && shareOf(s, 'Water') > 0
-    const sprayCount = s.freeze < 100 && s.spray > 0 && flowing ? [2600, 8500, 24000][q]! : 0
+    const sprayCount = s.freeze < 100 && s.spray > 0 && flowing && !slide ? [2600, 8500, 24000][q]! : 0
     const jets = flowing && s.freeze < 100 ? Math.round([720, 2450, 7200][q]! * s.jetSpray / 100) : 0
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
+    const slideSpray = !!slide && flowing && s.spray > 0 && s.freeze < 100
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
       const veiled = !!mistPlan && !mirror && !window
       if (parted && sprayCount) {
@@ -2254,6 +2301,11 @@ export class Renderer {
         const rocks = this.stones!.any
         // Several small bursts need fewer drops each than one big one.
         pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
+      }
+      if (slideSpray) {
+        if (veiled) this.mist!.veil(pass, mistPlan)
+        pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
+        pass.draw(6, Math.round([900, 2800, 6500][q]! * (mirror ? .4 : 1)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       if (veiled) this.mist!.veil(pass, mistPlan)
@@ -2313,6 +2365,7 @@ export class Renderer {
       }
     }
     const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
+      if (slide) return slide.drawWater(pass, variant(p.slideSheet))
       pass.setPipeline(variant(p.falls('Curtain', rock, look)))
       pass.setBindGroup(1, behind)
       pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
@@ -2362,6 +2415,7 @@ export class Renderer {
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         if (this.stones?.any) this.stones.draw(pass, stone())
+        drawSlide(pass, ordinary)
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
         if (poppies) {
           pass.setPipeline(p.poppies)
@@ -2404,7 +2458,7 @@ export class Renderer {
     const stepMist = () => {
       this.mist ??= new MistVolume(device)
       this.mist.encode(cmd, mistPlan!, {
-        uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
+        uniforms: this.uniforms, shared: this.shared, floor: this.contact,
       }, q, mirrorPass && !formsOnly)
     }
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
@@ -2447,6 +2501,7 @@ export class Renderer {
         this.stones.draw(pass, variant(stone()))
         if (parted) this.stones.draw(pass, variant(p.rockWater))
       }
+      drawSlide(pass, variant)
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
       if (poppies) {
         const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
@@ -2597,7 +2652,7 @@ export class Renderer {
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
-    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || jets || air || clouds.length) {
+    if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || slideSpray || drips || jets || air || clouds.length) {
       const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
         const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
         pass.setBindGroup(0, globals[0]!)
