@@ -255,7 +255,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'negative', { moon: 'drone', lava: 'fire', crust: 'scatter' },
   ),
   'Gravity Rose': cast(
-    ['twist', 'pattern', 'warp', 'plasma', 'notches', 'chute', 'glitter', 'chroma'],
+    ['twist', 'pattern', 'warp', 'wave', 'notches', 'chute', 'glitter', 'chroma'],
     'orbit', { twist: 'trails', pattern: 'drone', glitter: 'scatter' },
   ),
   'Terminal Velocity': cast(

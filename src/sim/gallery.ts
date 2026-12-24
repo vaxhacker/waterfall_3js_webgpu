@@ -917,6 +917,7 @@ const prior: (Preset & Caption)[] = [
       bed: 'Chrome',
       stars: 1.8,
       mist: 7,
+      wetness: 10,
       shafts: 0,
       ...plasma,
       terrainSeed: 908,
