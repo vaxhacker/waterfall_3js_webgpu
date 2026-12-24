@@ -1443,7 +1443,6 @@ export class Renderer {
     }
     const spheres = this.spheres
     let uniformLength = 0
-    let mistAt = 0
     let photoOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
@@ -1988,7 +1987,6 @@ export class Renderer {
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
       uniformLength = values.length + phases.length + real.length
-      mistAt = uniformLength - real.length + 2 // shed mist and rising plume
       u.set(values)
       u.set(phases, values.length)
       u.set(real, values.length + phases.length)
@@ -2336,7 +2334,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistAt, mesh: meshSize, bind: bindView, world: (pass, vp) => {
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
       const projected = this.field.project(s, vp, false)
       this.field.draw(pass, scanned, s.foliage, projected)
       if (this.stones?.any) {
