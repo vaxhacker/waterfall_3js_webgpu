@@ -7,6 +7,8 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/gpu/christmas/heap'
       export * from './src/gpu/christmas/skirt'
+      export * from './src/gpu/christmas/train'
+      export { ChristmasTrees } from './src/gpu/christmas/trees'
       export { growTree } from './src/gpu/christmas/sites'
       export { defaults } from './src/sim/settings'
     `,
@@ -90,4 +92,38 @@ test('the skirt lies on the ground, and steep ground has none', () => {
 test('presents stay out of the pool', () => {
   const { gifts, tree } = footOf((x, z) => -.5 * z, 4.2)
   for (const { at } of gifts) assert.ok(tree.y + at[1] > 0)
+})
+
+test('the track is gentle, clear of the ground, and presents leave it free', () => {
+  for (const { name, tree, floor, skirt } of cases) {
+    const crest = r.crests(floor), track = r.layTrack(tree, crest), at = (k) => 2 * Math.PI * k / 180
+    let before = r.trackHeight(track, 0)
+    for (let k = 1; k <= 180; k++) {
+      const y = r.trackHeight(track, at(k))
+      assert.ok(y > r.underTrack(crest, track, at(k)) - .02, `${name}: the track dips into the ground`)
+      assert.ok(Math.abs(y - before) < .4 * track.radius * at(1), `${name}: too steep`)
+      before = y
+    }
+    // Every train is back where it began when its clock starts again.
+    const laps = r.lap * track.wide / (2 * Math.PI * track.radius)
+    assert.ok(Math.abs(laps - Math.round(laps)) < 1e-6, name)
+    const gifts = r.layGifts(tree, { floor, air: -.96, stand: r.standReach(tree) * (skirt ? .6 : 1), track })
+    assert.ok(gifts.length >= 5, `${name}: ${gifts.length} presents beside the track`)
+    for (const gift of gifts) {
+      const front = r.cross(gift.side, gift.up), out = []
+      for (const a of [-.5, 0, .5]) for (const b of [-.5, 0, .5]) for (const c of [0, 1]) out.push(Math.hypot(...[0, 2].map((k) => gift.at[k] + gift.side[k] * gift.wide * a + front[k] * gift.deep * b + gift.up[k] * gift.tall * c)))
+      assert.ok(Math.max(...out) < track.radius - .6 * track.wide || Math.min(...out) > track.radius + .6 * track.wide, `${name}: a present stands on the track`)
+    }
+  }
+})
+
+test('the heap grows again when the train goes on or off, not when it goes faster', () => {
+  globalThis.GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8, VERTEX: 32, INDEX: 16 }
+  const device = { createBuffer: () => ({ destroy() {} }), createBindGroup: () => ({}), queue: { writeBuffer() {} } }
+  const trees = new r.ChristmasTrees(device, {}), run = (xmasTrain, time) => { trees.update({ ...r.defaults, xmasTrain }, time); return trees.revision }
+  trees.stand([r.growTree({ ...r.defaults }, 0, { height: 2.4, turn: 0 }, 0, 1, 0, grounds.flat)])
+  const still = run(0, 0), on = run(.1, .02)
+  assert.ok(on > still)
+  for (const [i, speed] of [.2, .5, 1, .01].entries()) assert.equal(run(speed, .1 * i + .1), on, `at ${speed}`)
+  assert.ok(run(0, 1) > on)
 })

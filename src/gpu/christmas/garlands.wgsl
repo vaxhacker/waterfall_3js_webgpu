@@ -123,7 +123,7 @@ struct XmasBeadOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   let b=3.14159*f32(row%rings)/f32(rings-1u);
   let n=frame*vec3f(cos(a)*sin(b),-cos(b),sin(a)*sin(b));
   // From afar they close up into one clear line.
-  let size=max(select(.57,1.,bead==0u)*large,1.3*xmasPixelSize(xmas.trees[id].place.xyz+line[0]));
+  let size=max(select(.57,1.,bead==0u)*large,1.05*xmasPixelSize(xmas.trees[id].place.xyz+line[0]));
   // At its poles a bead is as thin as the thread, which goes on to the next one.
   let local=line[0]+n*size+(n-line[1]*dot(n,line[1]))*.1*large*(1.-sin(b));
   let p=xmasPlace(local,id);
