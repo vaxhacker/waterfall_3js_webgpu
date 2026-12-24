@@ -160,52 +160,63 @@ const multnomah: Fall = {
     {
       title: 'Two steps',
       text: [
-        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m. Benson Bridge crosses the creek between the two. In 1916 the U.S. Geological Survey measured 620 ft in all. Old photographs had claimed over 800.',
-        'Springs on Larch Mountain feed the creek. It is usually fullest in winter and spring.',
+        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m, and Benson Bridge crosses the creek between the two. Old photographs were sold with a height of over 800 ft printed on them. In 1916 the U.S. Geological Survey measured 620 ft in all.',
+        'Most falls in this book live on snow or storms. This one has springs on Larch Mountain behind it, so it never stops. It is fullest in winter and spring.',
       ],
     },
     {
-      title: 'Built from lava',
+      title: 'Six floors of lava',
       text: [
-        'The cliff is a stack of lava flows. The Forest Service counts six of them in the face. Lava filled this country again and again between 6 and 17 million years ago.',
-        'Then came water. [Ice Age floods](dry-falls) from Montana tore down the Columbia and left the gorge with steep walls. Side streams that once sloped down to the river now fall off the edge.',
-        'Spray does the fine work. It freezes in the cracks of the [basalt](basalt-columns) and breaks off blocks, so the fall stands at the back of a rounded alcove.',
+        'The cliff is a stack of lava flows. Six are exposed between the river and the lip, and the creek crosses five more above. Lava filled this country again and again between 6 and 17 million years ago, and the six in the face alone span more than 400,000 years. Near the lip is a layer of pillows, the round lumps that [lava](basalt-columns) makes when it runs into water.',
+        'Then came the [Ice Age floods](dry-falls) from Montana. They tore down the Columbia and left the gorge with steep walls. Side streams that once sloped down to the river now fall off the edge.',
+        'A geologist who compared the falls of the gorge in 1978 saw what they have in common. They stand where the flows lie flat or tilt a little upstream. A cracked block then has nowhere to slide, and stays put until the softer layer under it is gone. The alcove behind the water is the work of spray, which gets into the cracks, freezes and pushes.',
       ],
     },
     {
       title: 'The rock that fell',
       text: [
-        'On 4 September 1995 a block about 12 m long broke from the upper fall and burst in the pool. Splinters hurt 20 people on the bridge. The upper pool has been closed ever since.',
+        'On Labor Day, 4 September 1995, people heard a crack, and a block 12 m long left the face behind the upper fall. It fell 69 m into the pool. About sixty people were near, thirty of them a wedding party having pictures taken on the bridge. Water and splinters flew up over the bridge from below and hurt twenty people. Thirteen went to hospital. The day was cool, which was lucky. On a hot one there would have been swimmers in the pool. The upper pool has been closed ever since.',
+        'In January 2014 another rock came down in the night and went straight through the deck of the bridge. Nobody was on it. The bridge was shut for four months.',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'Multnomah is the name of a Chinookan people who lived on Sauvie Island. Nobody knows who first gave it to the falls.',
-        'Simon Benson, who had made his money in timber, paid for the bridge of 1914. In 1915 he gave the falls to the city of Portland.',
+        'Multnomah is the name of a Chinookan people who lived on Sauvie Island, down the river. Nobody knows who first gave it to the falls.',
+        'Simon Benson had made his money in timber, and in rafts of logs fit to go to sea. He paid for the concrete arch of 1914, 14 m long, that replaced a wooden bridge, and in 1915 he gave the falls to the city of Portland. The lodge followed in 1925. More than two million people come each year, and the railway used to stop here.',
+        'In September 2017 the Eagle Creek fire came close. Crews from several parts of the state stayed at the foot of the falls to keep the lodge from burning, and it did not burn. “It’s still green,” one of the fire officers told the radio.',
+      ],
+    },
+    {
+      title: 'What lives in the rubble',
+      text: [
+        'The Larch Mountain salamander is named for the mountain that feeds the falls. It has no lungs and breathes through its skin, which must therefore stay damp. It lives in the heaps of broken basalt at the foot of slopes in and near the gorge, under moss, and nowhere outside Oregon and Washington. A cliff that drops a rock now and then is what it needs.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Multnomah Falls](scene:Multnomah Falls) is an interpretation. The bridge, the shelf and the shorter second drop are there. The two real falls are far less alike in height than the two you see.',
+        '[Multnomah Falls](scene:Multnomah Falls) is an interpretation. The bridge, the shelf and the shorter second drop are there. The two real falls are far less alike in height than the two you see: 165 m and 21 m.',
+        'For a winter one, lower the [air temperature](control:airTemp) and turn up the [ice glaze](control:iceGlaze).',
       ],
     },
   ],
   scenes: ['Multnomah Falls'],
-  see: ['latourell', 'basalt-columns', 'celilo', 'dry-falls', 'freezing'],
+  see: ['latourell', 'basalt-columns', 'celilo', 'dry-falls', 'freezing', 'retreat'],
   sources: [
     { title: 'Multnomah Falls (historical record)', publisher: 'Oregon History Project (Oregon Historical Society)', url: 'https://www.oregonhistoryproject.org/articles/historical-records/multnomah-falls/' },
+    { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
+    { title: 'Multnomah Falls Area', publisher: 'U.S. Forest Service', url: 'https://www.fs.usda.gov/r06/columbiarivergorge/recreation/multnomah-falls-area' },
     { title: 'Multnomah Falls', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/multnomah-falls/' },
     { title: 'Multnomah Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Multnomah-Falls-4051' },
-    { title: 'HAER No. OR-36-I, Historic Columbia River Highway, Multnomah Falls Footbridge', publisher: 'Historic American Engineering Record (Library of Congress)', url: 'https://tile.loc.gov/storage-services/master/pnp/habshaer/or/or0300/or0369/data/or0369data.pdf' },
-    { title: 'Multnomah Falls Area', publisher: 'U.S. Forest Service', url: 'https://www.fs.usda.gov/r06/columbiarivergorge/recreation/multnomah-falls-area' },
-    { title: 'Multnomah Falls (recreation site)', publisher: 'U.S. Forest Service', url: 'https://www.fs.usda.gov/r06/columbiarivergorge/recreation/multnomah-falls' },
-    { title: 'Wonders of the Columbia Gorge', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/wonders-of-the-columbia-gorge/' },
-    { title: 'First Peoples in the Portland Basin', publisher: 'Oregon History Project (Oregon Historical Society)', url: 'https://www.oregonhistoryproject.org/narratives/commerce-climate-and-community-a-history-of-portland-and-its-people/introduction-3/first-peoples-in-the-portland-basin/' },
+    { title: 'National Historic Landmark nomination: Columbia River Highway', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/51ba64ac-e576-44cf-b3a4-11ce51588267' },
     { title: 'National Register nomination: Multnomah Falls Lodge and Footpath', publisher: 'National Park Service (National Register of Historic Places)', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NRHP/81000512_text' },
-    { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
+    { title: 'HAER No. OR-36-I, Historic Columbia River Highway, Multnomah Falls Footbridge', publisher: 'Historic American Engineering Record (Library of Congress)', url: 'https://tile.loc.gov/storage-services/master/pnp/habshaer/or/or0300/or0369/data/or0369data.pdf' },
+    { title: 'First Peoples in the Portland Basin', publisher: 'Oregon History Project (Oregon Historical Society)', url: 'https://www.oregonhistoryproject.org/narratives/commerce-climate-and-community-a-history-of-portland-and-its-people/introduction-3/first-peoples-in-the-portland-basin/' },
     { title: 'Slide injures 20 people at Multnomah Falls (5 September 1995)', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/1995/sep/05/slide-injures-20-people-at-multnomah-falls/' },
+    { title: 'Historic Multnomah Falls footbridge reopens after repairs (20 May 2014)', publisher: 'The Columbian', url: 'https://www.columbian.com/news/2014/may/20/multnomah-falls-footbridge-reopens-repairs/' },
+    { title: 'Fire Crews Fight To Preserve Multnomah Falls (6 September 2017)', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/news/series/wildfires/oregon-wildfire-multnomah-falls-safe-green-lodge/' },
+    { title: 'Larch Mountain salamander', publisher: 'Oregon Department of Fish and Wildlife', url: 'https://myodfw.com/wildlife-viewing/species/larch-mountain-salamander' },
   ],
 }
 
@@ -227,44 +238,48 @@ const latourell: Fall = {
       title: 'Clear of the wall',
       text: [
         'Latourell drops 68 m without touching the rock. The lava behind it is cut back into a deep recess, so there is open air [behind the water](behind-the-fall).',
-        'Coming from Portland on the old Columbia River Highway, it is the first of the gorge’s high falls. The road crosses the creek on a concrete bridge of 1914, and the path to the foot goes under it.',
+        'It was long said to be 249 ft high, and the National Park Service’s papers on the highway say so too. In 2009 somebody from the Northwest Waterfall Survey, who thought that it looked shorter, stood below it with a rangefinder and read 224 ft. An early survey had given the same figure.',
+        'Coming from Portland on the old Columbia River Highway, it is the first of the gorge’s high falls. The creek is small. What makes it a sight is a thin stream in front of a very large wall.',
       ],
     },
     {
-      title: 'Columns',
+      title: 'Columns that keep it straight',
       text: [
-        'The cliff is split into tall [columns](basalt-columns). They formed as a thick flow of lava cooled and cracked. Oregon’s geological survey thinks this flow filled an old stream valley. It lacks the blocky joints that most flows of its kind have.',
+        'The cliff is split into tall [columns](basalt-columns). They formed as a thick flow of lava cooled and cracked. Oregon’s geological survey thinks that this flow filled an old stream valley. Cooling in a canyon would explain why its joints are not those of its kind: most such flows break into blocks, and this one has a thick upper part of small crooked columns.',
+        'In 1923 the geologist Ira Williams explained the shape. The columns stand upright, so when one breaks away it does so along its own side, and the cliff stays as straight as before. Near the foot they are thicker and lie at all angles, and they rest on a platy layer that gives way under the pounding of the water. So the wall is eaten from below and drops its columns one at a time. The cove around the fall is the ground that it has crossed.',
       ],
     },
     {
       title: 'The yellow patch',
       text: [
-        'Beside the water the rock is a strong yellow-green. The color is a crust of lichen, and it can look as if it were lit from behind.',
+        'Beside the water the rock is a strong yellow-green. The color is a crust of lichen, and it can look as if it were lit from behind. It grows on the wall to the right of the fall, and the Northwest Waterfall Survey says that it is what most people remember.',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'The falls are named for the Latourell family. The Talbot family gave the land to the state in 1929.',
+        'The falls and the village below are named for the Latourell family. The Talbots of Portland had their summer place here and gave it to the state in 1929.',
+        'The highway crosses the creek on a concrete bridge of 1914, three arches of 24 m each. Its engineer, K. P. Billner, drew several of the bridges on this road, the footbridge at [Multnomah](multnomah) among them. The path to the foot of the fall goes under it.',
       ],
     },
     {
       title: 'On the set',
       text: [
         '[Latourell Falls](scene:Latourell Falls) is an interpretation. It has the columns, the narrow jet and raking light. The lichen is missing, and the drop is a tenth of the real one.',
+        'Lower the [sun](control:elevation) and watch the edges of the columns. Side light is what makes them stand out, here as on the real wall. The [Set Designer](app:designer) can change how far the wall leans and how wide it is.',
       ],
     },
   ],
   diagram: 'columns',
   scenes: ['Latourell Falls'],
-  see: ['basalt-columns', 'multnomah', 'behind-the-fall', 'svartifoss'],
+  see: ['basalt-columns', 'multnomah', 'behind-the-fall', 'svartifoss', 'retreat'],
   sources: [
-    { title: 'Latourell Falls Trailhead (Guy W. Talbot)', publisher: 'Oregon State Parks', url: 'https://stateparks.oregon.gov/index.cfm?do=park.profile&parkId=112' },
-    { title: 'Latourell Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Latourell-Falls-4061' },
     { title: 'National Historic Landmark nomination: Columbia River Highway', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/51ba64ac-e576-44cf-b3a4-11ce51588267' },
-    { title: 'Latourell Falls Loop', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/latourell-falls-loop/' },
-    { title: 'Columnar jointing in the basalt cliffs at Latourell Falls', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/media/images/columnar-jointing-basalt-cliffs-latourell-falls-or' },
+    { title: 'Latourell Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Latourell-Falls-4061' },
     { title: 'Oregon Geology, vol. 46, no. 9 (field trip guide)', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/og/OGv46n09.pdf' },
+    { title: 'Latourell Falls Loop', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/latourell-falls-loop/' },
+    { title: 'Latourell Falls Trailhead (Guy W. Talbot)', publisher: 'Oregon State Parks', url: 'https://stateparks.oregon.gov/index.cfm?do=park.profile&parkId=112' },
+    { title: 'Columnar jointing in the basalt cliffs at Latourell Falls', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/media/images/columnar-jointing-basalt-cliffs-latourell-falls-or' },
     { title: 'Latourell Falls', publisher: 'Travel Oregon', url: 'https://traveloregon.com/things-to-do/destinations/waterfalls/latourell-falls/' },
   ],
 }
@@ -444,36 +459,55 @@ const snoqualmie: Fall = {
   names: 'šəqaʔłdəł (Lushootseed)',
   text: [
     {
-      title: 'The fall',
+      title: 'A fall with a timetable',
       text: [
         'A rock on the rim parts the river into two plumes. They join on the way down and land 82 m below.',
+        'How much there is to part has been settled by a court. Left alone, the river would send more than 28 m³/s over the edge on four days out of five. Two power plants take most of it. Under the license fought over in the years after 2004, the falls get 28 m³/s through May and June. For most of the rest of the year they get 2.8 by day and 0.7 by night, when nobody is looking. Summer weekends earn a little more. Floods keep no timetable. On 24 November 1990 the gauge near the falls read 2,230 m³/s.',
       ],
     },
     {
       title: 'A sacred place',
       text: [
-        'The Snoqualmie Tribe holds the falls to be the birthplace of its people. In the tribe’s teaching, Moon the Transformer turned a wooden fish weir into the waterfall. In September 2009 the falls were listed on the National Register as a Traditional Cultural Property. In 2019 the tribe bought the lodge at the brink and about 45 acres around it.',
-        'In Lushootseed the fall is šəqaʔłdəł, which the tribe’s lessons gloss as “upper lip”. The plunge pool has a name of its own, sqʷəd.',
+        'The Snoqualmie call themselves the People of the Moon. In their teaching, Moon the Transformer remade the world for human beings to live in, and here he turned a wooden fish weir into the waterfall. He meant the salmon to go up it. They could not, and there are none above it to this day.',
+        'The tribe holds that the mist from the falls joins the earth to the heavens, and that a powerful spirit lives in the pool. People still come to fast, bathe and pray. That is why the minimum flow went to court. Less water means less mist. The judges upheld the plants’ license in 2008, and with it the full flow of May and June, which the regulator had raised partly for the sake of the tribe’s rites.',
+        'In Lushootseed the fall is šəqaʔłdəł, which the tribe’s lessons gloss as “upper lip”. The pool has a name of its own, sqʷəd. In 2009 the place was listed on the National Register as a Traditional Cultural Property. In 2019 the tribe bought the lodge at the brink and some 45 acres around it, for 125 million dollars, from the Muckleshoot.',
       ],
     },
     {
       title: 'Power in a cave',
       text: [
-        'Engineers cut a chamber in the rock under the falls and put the generators there. They started on 31 July 1899. It was the first power plant built wholly underground. With a second plant of 1910 downstream, the site is rated at about 54 MW. See [Power from a fall](hydropower).',
+        'Charles Baker used to pass the falls as a railway engineer. When the crash of 1893 cost him that job, he persuaded his father to pay for a power plant. The crew sank a shaft 82 m through the rock beside the river, cut a hall at the bottom and put the generators there. It was the first power plant in the world built wholly underground. On 31 July 1899 Baker’s daughter Dorothy, eighteen months old, threw the switch, and Seattle had light from 50 km away.',
+        'It ended badly for Baker. There was a fire in 1903, which he took for arson, and the same year his father died. Everything had been put in the father’s name to keep it from the son’s creditors. The lawyers now took the papers at their word, and Baker was out. Much of his machinery was still running a hundred years later. With a second plant of 1910 downstream, the site is rated at about 54 MW. See [Power from a fall](hydropower).',
+      ],
+    },
+    {
+      title: 'Visitors',
+      text: [
+        'The first party of sightseers came through the forest in 1855, fifteen of them. The railway arrived in 1889 and brought John Muir, who called it the most interesting fall he had seen. In 1893 a man jumped from the top with a parachute before a large crowd. The updraft caught him and threw him against the rock, and he did not live to see the hospital.',
+        'The big rock on the brink used to be bigger. It was called Seattle Rock and caught so many logs that it was dynamited in 1900. One account has two men, one of them said to be Chief Seattle, guiding a raiding party down the river in canoes. At the rock the two jumped, and the raiders went over. What is left of it is what splits the fall.',
       ],
     },
   ],
-  see: ['hydropower', 'churchill', 'palouse'],
+  technical: [
+    {
+      title: 'What the mist costs',
+      formula: 'power',
+      text: [
+        'Every cubic meter a second that goes over the edge carries 9.81 × 81.7 = 801 kW past the machines. In May and June that is 28.3 × 0.801 = 22.7 MW, about four tenths of what both plants can make. By day in winter it is 2.3 MW, and by night 0.6 MW. The court papers say that the plants made about 273,000 MWh in an average year, or 31 MW without a break.',
+      ],
+    },
+  ],
+  see: ['hydropower', 'churchill', 'palouse', 'celilo'],
   sources: [
     { title: 'National Register of Historic Places Registration Form, Snoqualmie Falls', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/88f12c2b-db08-4c31-9c59-36acf64e305e' },
-    { title: 'First Twin Peaks Festival commences in North Bend on August 14, 1992.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/11182' },
-    { title: 'Snoqualmie Falls', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/281' },
-    { title: 'Snoqualmie Tribe Concerned with Unregulated Air Traffic at Snoqualmie Falls', publisher: 'Snoqualmie Indian Tribe', url: 'https://snoqualmietribe.us/snoqualmie-tribe-concerned-with-unregulated-air-traffic-at-snoqualmie-falls/' },
+    { title: 'Snoqualmie Indian Tribe v. FERC (Ninth Circuit, 2008)', publisher: 'National Indian Law Library', url: 'https://nill.narf.org/bulletins/federal/documents/snoqualmie.pdf' },
     { title: 'Lesson Plan: Stories of the Land (Grades 3-5)', publisher: 'Snoqualmie Indian Tribe', url: 'https://curriculum.snoqualmietribe.us/wp-content/uploads/2026/01/Lesson-Plan_Stories-of-the-Land.pdf' },
     { title: 'Snoqualmie, Muckleshoot Tribes Close Historic Deal to Transfer Salish Lodge and Land', publisher: 'Snoqualmie Indian Tribe', url: 'https://snoqualmietribe.us/snoqualmie-muckleshoot-tribes-close-historic-deal-to-transfer-salish-lodge-and-land/' },
+    { title: 'Snoqualmie Falls', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/281' },
     { title: 'Snoqualmie Falls generators begin producing electricity on July 31, 1899.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/3533' },
     { title: 'About Snoqualmie Falls', publisher: 'Puget Sound Energy', url: 'https://www.pse.com/en/pages/facilities/snoqualmie-falls' },
     { title: 'Snoqualmie Falls Cavity Generating Station', publisher: 'American Society of Civil Engineers', url: 'https://www.asce.org/about-civil-engineering/history-and-heritage/historic-landmarks/snoqualmie-falls-cavity-generating-station' },
+    { title: 'Snoqualmie River near Snoqualmie (record flow)', publisher: 'NOAA Northwest River Forecast Center', url: 'https://www.nwrfc.noaa.gov/river/station/flowplot/flowplot.cgi?id=SQUW1' },
     { title: 'Geologic map of the Snoqualmie 7.5-minute quadrangle, King County, Washington (abstract, 2009 Portland GSA Annual Meeting)', publisher: 'Geological Society of America', url: 'https://gsa.confex.com/gsa/2009AM/webprogram/Paper164349.html' },
   ],
 }
@@ -496,29 +530,50 @@ const dryFalls: Fall = {
     {
       title: 'A waterfall with no water',
       text: [
-        'The cliffs run for about 5 km. During the last ice age a lobe of ice dammed the Clark Fork in northern Idaho and held back Glacial Lake Missoula in Montana. The dam failed again and again, perhaps as often as 100 times. The largest of the channels that the floods cut runs through here.',
-        'At full flood the cliff would hardly have shown. The water over it was so deep that the drop made little more than a dip in the surface.',
+        'Dry Falls is a row of scalloped cliffs 5 km long and over 100 m high, with small dark lakes at the foot. Those are the plunge pools. There is no river. People have tried to say how it compares with [Niagara](niagara): four times the size, ten times, twice as high and five times as wide. The last can be checked.',
+        'During the last ice age a tongue of ice blocked the Clark Fork in northern Idaho and held back a lake in Montana with some 2,200 km³ of water, up to 600 m deep. Ice is a poor dam. When the lake was deep enough the ice floated and broke, and the lake emptied in two or three days. Then the ice crept back and it began again. The deposits speak of a hundred floods or more, one about every 35 to 55 years. The last was about 13,000 years ago.',
       ],
     },
     {
       title: 'How it moved',
       text: [
-        'The flood plucked blocks of jointed basalt from the foot of the cliff until the lip caved in. The falls [ate their way upstream](retreat) for about 32 km and left the Lower Grand Coulee behind them.',
+        'The Grand Coulee was there first. The ice had pushed the Columbia out of its bed, and the river had begun a new one 80 km long across the lava. The floods made a drain of it.',
+        'They did not wear the basalt down so much as take it apart. Water moving at that speed pulls whole [columns](basalt-columns) out of their sockets, like teeth. The falls [ate their way upstream](retreat) for about 32 km, leaving the Lower Grand Coulee behind them. When the ice melted, the Columbia went home to its old valley. The falls stopped where they were.',
+        'At full flood there was not much to see. The water over the lip was so deep that the cliff made only a wrinkle in the surface. It was a proper waterfall just at the end of each flood, for a little while, with nobody there to look at it.',
       ],
     },
     {
       title: 'An idea too big',
       text: [
-        'J Harlen Bretz proposed in 1923 that one huge flood had carved this country. Few geologists believed it. Joseph Pardee had already found the old shorelines of the lake near Missoula, which gave the flood its source. By the 1970s the idea was accepted.',
+        'J Harlen Bretz, once a high school teacher in Seattle, proposed in 1923 that one enormous flood had carved this country. Geology had spent a century getting rid of floods that explained everything, and was not pleased to be offered a new one. He was asked where the water had come from and could not say.',
+        'Joseph Pardee of the Geological Survey could. In 1910 he had found the old shorelines of the lake above Missoula. Some thirty years later he described ripples of gravel 9 to 15 m high on its floor, which only a lake leaving in a hurry could have made. Satellite pictures finished the argument in the 1970s. In 1979 Bretz, at 96, received the highest medal of American geology. All his enemies were dead, he told his son, and he had nobody left to gloat over.',
+      ],
+    },
+    {
+      title: 'Coyote’s dry river',
+      text: [
+        'The peoples of the Columbia say that the river once ran here. Clara Moore, a Sanpoil storyteller who had lived all her life near the site of Grand Coulee Dam, told in 1950 how it stopped. Coyote was bringing the salmon up from [Celilo](celilo) and made camp by a family at the place where Dry Falls are now. He fed the old people and asked to marry their two daughters. They said that they would rather be free for a while. So he took the river away and made it run where it runs now, and left them hungry.',
+        'He told the old man that a smart man would run it through here again one day. Moore said that with a chuckle, because it was just then happening. The upper coulee is now Banks Lake, a reservoir of Columbia water for the fields of the basin.',
       ],
     },
   ],
-  see: ['retreat', 'palouse', 'dettifoss', 'celilo'],
+  technical: [
+    {
+      title: 'How deep was it?',
+      formula: 'critical-depth',
+      text: [
+        'Estimates of the speed run from 45 miles an hour to 80, or 20 to 36 m/s. Water that tips over a lip crosses it at about √(9.81 × depth). For 20 m/s it has to be 20² / 9.81 = 41 m deep, and for 36 m/s 36² / 9.81 = 132 m. That is more than the height of the cliff. With the water as deep above as the drop is high, and the coulee below filled as well, the cliff could make no more than a dip.',
+      ],
+    },
+  ],
+  see: ['retreat', 'palouse', 'dettifoss', 'celilo', 'niagara'],
   sources: [
-    { title: 'Sun Lakes-Dry Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/sun-lakes-dry-falls-state-park.htm' },
-    { title: 'The Channeled Scablands of Eastern Washington: The Geologic Story of the Spokane Flood', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/gip/70007447/report.pdf' },
-    { title: 'Ice Age Floods', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/ice-age-floods.htm' },
     { title: 'Ice Age Floods in Washington', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/file/8449' },
+    { title: 'The Channeled Scablands of Eastern Washington: The Geologic Story of the Spokane Flood', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/gip/70007447/report.pdf' },
+    { title: 'Formed by Megafloods, This Place Fooled Scientists for Decades', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/history/article/channeled-scablands' },
+    { title: 'Upper Columbia River Book of Legends (story 40, told by Clara Moore, 1950)', publisher: 'Confederated Tribes of the Colville Reservation', url: 'https://www.bpa.gov/-/media/Aep/environmental-initiatives/cultural-resources/book-of-legends-2024.pdf' },
+    { title: 'Sun Lakes-Dry Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/sun-lakes-dry-falls-state-park.htm' },
+    { title: 'Ice Age Floods', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/ice-age-floods.htm' },
     { title: 'People - Ice Age Floods National Geologic Trail', publisher: 'National Park Service', url: 'https://www.nps.gov/iafl/learn/historyculture/people.htm' },
   ],
 }
@@ -539,32 +594,53 @@ const palouse: Fall = {
   names: 'Aputaput (Palus) and Ipeluut tikem are both recorded',
   text: [
     {
-      title: 'A river that changed its mind',
+      title: 'A river in shoes too big for it',
       text: [
-        'The Palouse River used to turn west. [Ice Age floods](dry-falls) broke over the divide and cut a shorter way down to the Snake. The new fall then retreated upstream to where it stands, some miles short of the Snake. Few falls on the floods’ path still run.',
+        'The bowl under Palouse Falls is far too large for the stream that drops into it. So is the canyon below. Neither is the river’s work.',
+        'The Palouse used to turn west and reach the Columbia another way. [Ice Age floods](dry-falls) broke over the divide and cut a shorter road straight down to the Snake, through solid basalt. The river took it. The new fall then worked its way back upstream for some 8 km, a few days at a time, while the floods lasted. The river of today is too weak to go on with it. Of all the falls that the floods made, it is one of the last with water in it.',
+        'The path from the rim to the canyon floor goes down through twelve million years.',
       ],
     },
     {
-      title: 'Names and tradition',
+      title: 'Drip and torrent',
       text: [
-        'This is the homeland of the Palus. In their tradition Beaver tore the canyon open as he fled down the river from giant hunters, and his claw marks are still pointed out on the walls. The number of hunters changes with the teller.',
+        'The river drains wheat fields, not mountains. Its average is 17 m³/s at the gauge upstream, but three quarters of the year’s water comes from January to April. August averages just under 1. In 1968 the gauge read nothing at all for the first half of that month, and nothing again at the end of it.',
+        'The other end of the scale was 4 February 1963, with 950 m³/s, more than fifty times the average.',
       ],
     },
     {
-      title: 'State waterfall',
+      title: 'Beaver',
       text: [
-        'In 2014 it became Washington’s official state waterfall. Schoolchildren from the area had written the bill. Five years before, on 21 April 2009, Tyler Bradt took a kayak over the edge, a world record then for a kayak descent.',
+        'This is the homeland of the Palus. In their tradition the canyon was torn open by Beaver as he fled down the river from giant brothers who wanted the oil from his tail for their hair. His claw marks are still on the walls. He died where the river meets the Snake, and his heart turned into the big rock there, for which the people are named: Palus is “big rock in the river”. It is under water now.',
+        'Some tellers have four brothers and some five, and some say that the brothers were wolves. The fall is Aputaput, “falling water”. Another page of the tribes gives it as Ipeluut tikem.',
+      ],
+    },
+    {
+      title: 'Over the edge',
+      text: [
+        'On 21 April 2009 Tyler Bradt, who had come many times to look, paddled a kayak off the lip along a smooth green tongue of water. He fell for 3.7 seconds, was under for six, and came up with a broken paddle and a sprained wrist. It was the highest drop anyone had run. The friends on the bank had been asked to be ready for a broken back. “I wanted to do it, I guess, because I can,” he said.',
+        'In 2014 the falls became Washington’s official state waterfall. Schoolchildren from the area had written the bill.',
       ],
     },
   ],
-  see: ['dry-falls', 'basalt-columns', 'retreat'],
+  technical: [
+    {
+      title: 'Checking the 3.7 seconds',
+      formula: 'free-fall',
+      text: [
+        'A free fall of 3.7 seconds covers ½ × 9.81 × 3.7² = 67 m. The drop was given as 186 ft, or 57 m, which takes only 3.4 seconds in empty air. The difference is what one would expect of a boat that started down the sloping tongue at the lip, still partly held up by the water, and met air on the way. He landed at about 33 m/s, or 120 km/h, in water full of bubbles, which gives.',
+      ],
+    },
+  ],
+  see: ['dry-falls', 'basalt-columns', 'retreat', 'seasons'],
   sources: [
-    { title: 'Washington State Waterfall', publisher: 'Washington State Legislature', url: 'https://leg.wa.gov/learn-and-participate/educational-resources/state-symbols/waterfall' },
-    { title: 'Palouse Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/palouse-falls-state-park.htm' },
-    { title: 'Palouse Falls', publisher: 'Spokane Historical (Eastern Washington University)', url: 'https://spokanehistorical.org/items/show/428' },
-    { title: 'Cultural Landscapes: People of the Land', publisher: 'Confederated Tribes of the Colville Reservation', url: 'https://www.bpa.gov/-/media/Aep/environmental-initiatives/cultural-resources/cct-landscape-people-of-the-land-brochure-2013.pdf' },
     { title: 'Ice Age Floods in Washington', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/file/8449' },
     { title: 'An Exquisite Scar', publisher: 'Washington State Magazine, Washington State University', url: 'https://magazine.wsu.edu/2004/08/01/an-exquisite-scar/' },
+    { title: 'Palouse River at Hooper, Water Resources Data 2002', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/wdr/WDR-WA-02-1/data/13351000.2002.sw.pdf' },
+    { title: 'Cultural Landscapes: People of the Land', publisher: 'Confederated Tribes of the Colville Reservation', url: 'https://www.bpa.gov/-/media/Aep/environmental-initiatives/cultural-resources/cct-landscape-people-of-the-land-brochure-2013.pdf' },
+    { title: 'Palouse Falls', publisher: 'Spokane Historical (Eastern Washington University)', url: 'https://spokanehistorical.org/items/show/428' },
+    { title: 'Palouse Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/palouse-falls-state-park.htm' },
+    { title: 'Washington State Waterfall', publisher: 'Washington State Legislature', url: 'https://leg.wa.gov/learn-and-participate/educational-resources/state-symbols/waterfall' },
     { title: 'Waterfall Kayaking Video, Ultimate Adventure Bucket List', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/adventure/article/waterfall-kayaking-video' },
   ],
 }
@@ -651,8 +727,8 @@ const bridalveil: Fall = {
     {
       title: 'A valley cut off',
       text: [
-        'The creek comes some 16 km down from Ostrander Lake, the one small lake at its head. Ice cut the main valley much deeper than the creek could cut its own. The creek’s gulch now ends in the air, a clear case of a [hanging valley](hanging-valley).',
-        'The last glacier in the valley, about 20,000 years ago, ended close to here. The foot of the fall and the edge of the ice were neighbors.',
+        'The creek comes some 16 km down from Ostrander Lake, the one small lake at its head. Ice cut the main valley much deeper than the creek could cut its own. The creek’s gulch now ends in the air, a clear case of a [hanging valley](hanging-valley). The edge itself is one massive sheet of fine-grained granite.',
+        'The last glacier in the valley ended a little below here, some 20,000 years ago, and was still 120 to 150 m thick as it passed. François Matthes, in the big survey report of 1930, worked out what that did to the fall. It leaped from the same edge as now and dropped out of sight, into a shaft that the water had melted for itself in the side of the glacier.',
       ],
     },
     {
@@ -831,21 +907,31 @@ const celilo: Fall = {
     {
       title: 'Ten thousand years of fishing',
       text: [
-        'People fished salmon at Wyam and along the narrows below it for more than 10,000 years. Families kept their own places on wooden platforms over the water and worked long dip nets. As many as 5,000 people gathered here to fish and trade.',
-        'Wyam is said to mean “echo of falling water”.',
+        'A river as large as the Columbia should not fit through a gap 45 m wide. Below Celilo it did. It came over the falls in a wide arc and went straight into a slot in the basalt. Every salmon bound for the upper river had to come up through that and then up the falls, close to the rock.',
+        'So people stood on the rock. They fished here and along the narrows below for more than 10,000 years. Families kept their own places, handed down, on wooden platforms over the water, and worked dip nets on poles 6 m long. Many wore a rope, because to fall in without one was usually the end. Nobody fished before the First Salmon rite, and those who could not fish took what they needed from the catch.',
+        'As many as 5,000 people came at the height of the season, some of them traders from the Midwest and southern California. Lewis and Clark, who passed in October 1805, called it the “great mart” of the country. Wyam is said to mean “echo of falling water”.',
+      ],
+    },
+    {
+      title: 'The falls that vanished every spring',
+      text: [
+        'Clark’s men carried the canoes around the first drop of 6 m and let them down the next, of 2.4 m, on ropes of elk skin. One rope broke, and the people below caught the canoe and gave it back. Patrick Gass measured 37 ft 8 in for the whole. They also noticed the marks of high water on the walls and understood what they meant. In the spring flood the narrows below could not pass the river, the water backed up, and the falls nearly disappeared. That, they wrote, was how the salmon got past.',
+        'In such a flood ten times as much water came through as goes over [Niagara](niagara).',
       ],
     },
     {
       title: '10 March 1957',
       text: [
-        'On that morning The Dalles Dam closed its gates. About four and a half hours later the falls were under water, with at least 10,000 people watching. The year before, Chief Tommy Thompson had led the last First Salmon rite at Celilo while the falls still ran.',
-        'The government paid about 26.8 million dollars to the Yakama, Warm Springs, Umatilla and Nez Perce for the flooded fishing places. It did not buy their treaty right to fish.',
+        'The dam at The Dalles was one of a row that made the river a staircase of lakes. In April 1956 Chief Tommy Thompson, said to be more than a hundred years old, led the last First Salmon rite while the falls still ran, and wept as he spoke. Three years earlier a federal fisheries man had advised that the tribes should not be told in advance when the river would be held low, or they would fish the harder.',
+        'The gates closed at ten in the morning on 10 March 1957, a Sunday. At least 10,000 people watched from the hills, some to celebrate. Four and a half hours later it was a lake.',
+        'The government paid 26.9 million dollars to the Yakama, Warm Springs, Umatilla and Nez Perce for the drowned fishing places. It did not buy their treaty right to fish, which they still have and use.',
       ],
     },
     {
       title: 'Still there',
       text: [
-        'People living near the falls had heard blasting, and many came to believe that the falls had been blown up. Sonar maps released in 2008 show the basalt largely whole on the bed of the lake.',
+        'People in the village had heard blasting for the dam, and many believed ever after that the falls had been blown up, so that nobody would fight to have them back. The Army’s engineers looked in their files and found nothing, and in 2007 sent a boat with sonar. The pictures, released the next year, show the whole arc of the falls on the floor of the lake. “I actually cried, I was so relieved,” said the writer Elizabeth Woody, of the Warm Springs tribes.',
+        'The village of Celilo is still there too, with a longhouse on the bank, facing smooth water.',
       ],
     },
   ],
