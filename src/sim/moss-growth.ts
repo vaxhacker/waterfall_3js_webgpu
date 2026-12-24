@@ -18,8 +18,10 @@ export function keepGrown(s: Settings, patch: Partial<Settings>, cover: number):
   return { mossSpread: Math.round(100 * cover), ...patch }
 }
 
-/** Growth ends at full cover and at bare stone. */
-const within = (s: Settings, added: number) => Math.min(100 - s.mossSpread, Math.max(-s.mossSpread, added))
+/** Growth ends at full cover and at bare stone. Automation takes Spread there only
+ * for a while, so what has grown on top of it stays. */
+const within = (s: Settings, added: number) => automated(s, 'mossSpread')
+  ? Math.min(100, Math.max(-100, added)) : Math.min(100 - s.mossSpread, Math.max(-s.mossSpread, added))
 
 /** How far moss and lichen have come. Growth speed counts from the moment that
  * it or Spread was set, or that the first kind was put on. Automation of either

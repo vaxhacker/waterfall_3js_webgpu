@@ -198,6 +198,20 @@ test('moss after a long jump in a tour can be saved, grown full or gone', () => 
   }
 })
 
+test('automation that lifts Spread to its peak takes nothing away from the growth', () => {
+  const s = { ...young, mossSpread: 40, mossSpeed: 1, routes: { mossSpread: 1 } }
+  const { cover } = running(s, 0)
+  near(cover(s, 30), .7)
+  near(cover({ ...s, mossSpread: 100 }, 5), 1)
+  near(cover(s, 1), .76)
+  near(cover(s, 24), 1)
+  // Growth in reverse passes through bare stone the same way.
+  const back = { ...s, mossSpread: 80, mossSpeed: -1 }, thinning = running(back, 0).cover
+  near(thinning(back, 30), .5)
+  near(thinning({ ...back, mossSpread: 0 }, 5), 0)
+  near(thinning(back, 1), .44)
+})
+
 test('a new kind takes the place of the flat growth, and leaves the other alone', () => {
   const s = { ...m.preset(0), mossCover: 1, lichen: .6 }
   const [cover, stain] = [4, 8]
