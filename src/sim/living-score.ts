@@ -378,6 +378,10 @@ export const livingScore: ReelScene[] = [
       ...night.patch,
       ...bells.patch,
       ...frame(1.47, 1.23, -0.16, -30, 0.12, 6.5, 46),
+      // Weaker streaks than its relatives. So close up they flickered.
+      fallChunks: 0.83,
+      fallGrain: 0.63,
+      fallBells: 0.67,
       terrainSeed: 104,
       region: 'Sea arch',
       sky: 'Moonlight',
