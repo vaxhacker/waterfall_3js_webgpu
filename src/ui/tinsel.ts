@@ -8,6 +8,7 @@ import { advice } from './advice'
 import type { Place } from './chosen'
 import { ChosenTree } from './chosen-tree'
 import type { Field } from './fields'
+import { screenBeside } from './herd-view'
 import { pageColor } from './page-color'
 import { InstrumentPanel } from './instrument-panel'
 import './look-pill'
@@ -82,7 +83,7 @@ export class TinselStudio extends InstrumentPanel {
   }
   /** Brings trees to where the picture shows them. The old ones stay if no ground carries any. */
   private bring(patch: Partial<Settings>, land: Terrain) {
-    const dressed = { ...this.settings, ...patch }, trees = treesInView(dressed, land, innerWidth < innerHeight), found = plantingOf({ ...dressed, xmasTrees: trees }, land).count > 0
+    const dressed = { ...this.settings, ...patch }, trees = treesInView(dressed, land, screenBeside(this.getBoundingClientRect(), innerWidth, innerHeight)), found = plantingOf({ ...dressed, xmasTrees: trees }, land).count > 0
     this.refused = found ? undefined : this.planting
     if (!found) return this.settings.xmasTrees
     this.ring.slot = 0

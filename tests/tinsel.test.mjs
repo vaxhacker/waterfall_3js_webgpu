@@ -14,7 +14,7 @@ const { outputFiles } = await build({
       export { placeTree } from './src/gpu/christmas/monitor'
       export { habits } from './src/gpu/christmas/shape'
       export { Planting } from './src/ui/planting'
-      export { openingShots } from './src/ui/opening-view'
+      export { openingShot, screens } from './src/ui/herd-view'
       export * from './src/ui/tinsel-settings'
       export * from './src/ui/trees-in-view'
       export { treeSpot } from './src/gpu/christmas/sites'
@@ -66,12 +66,12 @@ test('every look stands in the opening picture, on a phone held upright and on a
   }
   for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Four Stacks', 'Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']) {
     const { s, terrain } = scene(at)
-    for (const [name, look] of Object.entries(h.tinselLooks)) for (const upright of [true, false]) {
-      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain, upright) }), { all } = new h.Planting(there, terrain)
+    for (const [name, look] of Object.entries(h.tinselLooks)) for (const [device, screen] of Object.entries(h.screens)) {
+      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain, screen) }), { all } = new h.Planting(there, terrain)
       assert.equal(all.length, h.readTrees(look.xmasTrees).filter(Boolean).length, `${name}: a tree is missing in ${at}`)
-      const shot = h.openingShots(there, terrain)[upright ? 0 : 1], land = h.landOf(there, terrain), where = `on ${upright ? 'a phone' : 'a computer'} in ${at}`
+      const shot = h.openingShot(there, terrain, screen.aspect), land = h.landOf(there, terrain), where = `on a ${device} in ${at}`
       if (all.some((tree) => h.isWhole(shot, tree, land))) continue
-      assert.ok(upright, `${name}: no whole tree ${where}`)
+      assert.equal(device, 'phone', `${name}: no whole tree ${where}`)
       assert.ok(nowhere(shot, land, look, h.isWhole), `${name}: no whole tree ${where}, and there is ground for one`)
       if (!all.some((tree) => h.glimpse(shot, tree, land))) assert.ok(nowhere(shot, land, look, h.glimpse), `${name}: no tree ${where}, and there is ground for one`)
     }
