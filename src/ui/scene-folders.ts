@@ -49,6 +49,7 @@ import './parameter-bank'
 import './pour'
 import './preset-picker'
 import './rock-formation-controls'
+import { iceFrontBank } from './ice-front'
 import { lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
@@ -162,6 +163,7 @@ export class SceneFolder extends SettingsPanel {
         <button class="replay" @click=${() => emit(p, 'open-instrument', 'dryft')}
           aria-description="Place fog and mist and mix ash, embers, pollen, fireflies and glitter.">Open DRYFT ↗</button>` },
       { title: 'Distant terrain', body: (p) => html`${p.control('horizonStyle')}${p.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}` },
+      { title: 'Ice front', body: (p) => p.bank(iceFrontBank) },
       { body: (p) => html`${p.control('bed')}${p.control('space')}` },
       { body: (p) => ['Gorge', 'Orbit'].includes(p.settings.space) ? nothing : p.sliders('warp') },
       { body: (p) => p.slider('gravity') },

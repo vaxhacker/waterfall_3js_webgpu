@@ -59,6 +59,7 @@ import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
 import iceConeShader from './ice-cone.wgsl'
+import iceFrontShader from './ice-front.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import whiteWater from './white-water.wgsl'
@@ -363,6 +364,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     frozen ??= shader('Ice column', snowLight, iceConeShader)
     return frozen
   }
+  let edge: ShaderSource | undefined
+  function frontModule() {
+    edge ??= shader('Ice front', iceFrontShader)
+    return edge
+  }
   let mosses: ShaderSource | undefined
   function mossModule() {
     mosses ??= shader('Moss and lichen', ...landscape, slideWaterShader, mossSkin, mossShader, lichenShader, strandShader)
@@ -632,6 +638,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
     }),
+    frontIce: () => descriptor(frontModule(), 'frontIceVS', 'frontIceFS', { depth: 'write', extra: poppyFrame }),
+    frontSea: () => descriptor(frontModule(), 'frontSeaVS', 'frontSeaFS', { depth: 'write', extra: poppyFrame }),
+    frontBerg: () => descriptor(frontModule(), 'frontBergVS', 'frontBergFS', { depth: 'write', extra: poppyFrame }),
+    frontFall: () => descriptor(frontModule(), 'frontFallVS', 'frontFallFS', { depth: 'read', transparent: true, extra: poppyFrame }),
+    frontMist: () => descriptor(frontModule(), 'frontMistVS', 'frontMistFS', { depth: 'read', transparent: true, extra: poppyFrame }),
     grove: () => descriptor(groveModule(), 'groveVS', 'groveFS', { vertices: groveLayout, depth: 'write', extra: poppyFrame }),
     groveShadow: (): GPURenderPipelineDescriptor => ({
       ...shadowDescriptor(false),
@@ -882,6 +893,21 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get iceShell() {
       return effect('iceShell')
+    },
+    get frontIce() {
+      return effect('frontIce')
+    },
+    get frontSea() {
+      return effect('frontSea')
+    },
+    get frontBerg() {
+      return effect('frontBerg')
+    },
+    get frontFall() {
+      return effect('frontFall')
+    },
+    get frontMist() {
+      return effect('frontMist')
     },
     get iceShellShadow() {
       return effect('iceShellShadow')
