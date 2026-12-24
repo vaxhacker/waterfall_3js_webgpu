@@ -19,17 +19,17 @@
   }
 }
 tool-trace { height: clamp(103px, 17dvh, 148px); }
-/* A mouse needs less room between two sliders than a finger. */
-@media (pointer: fine) {
-  :host(:not([inline])) {
-    --popup-gap: 6px;
-    --detail-gap: var(--popup-gap);
-  }
-  :host(:not([inline])) flow-slider:not([rotary])::part(track) { height: 16px; margin-top: 0; }
+/* A mouse needs less room between two sliders than a finger. The LFO button
+   and the pin reach 2.5 pixels past their row, so a gap of 3 keeps every
+   track clear of the buttons above and below it. */
+@media (pointer: fine) and (height < 1000px) {
+  :host(:not([inline])) { --popup-gap: 4px; --detail-gap: var(--popup-gap); }
   tool-trace { height: clamp(103px, 14dvh, 148px); }
 }
-@media (pointer: fine) and (height < 820px) {
-  :host(:not([inline])) { --popup-gap: 4px; --popup-pad: 9px; }
+@media (pointer: fine) and (height < 880px) {
+  :host(:not([inline])) { --popup-gap: 3px; --popup-pad: 8px; }
+  :host(:not([inline])) flow-slider:not([rotary])::part(track) { height: 16px; }
+  :host(:not([inline])) flow-select::part(input) { margin-top: 3px; }
 }
 .tool-bank {
   display: grid;

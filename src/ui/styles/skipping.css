@@ -11,9 +11,35 @@ tool-face {
 }
 :host(:not([inline])) .group > settings-details:first-child { border-top: 0; }
 .group > small { color: var(--ui-muted); }
+/* At its usual width a window sets short rows side by side for a mouse, so
+   that all of it stands above the readouts of a low screen. */
+@media (pointer: fine) {
+  :host(:not([inline])) small { line-height: 1.25; }
+  @container (594px <= width < 860px) {
+    :host(:not([inline])) tool-face { --tool-rest: repeat(2, minmax(0, 1fr)); }
+    :host(:not([inline])) .group { display: contents; }
+    .group > * { grid-column: 1 / -1; }
+    /* The closed groups stand two to a row below everything else. */
+    .group > settings-details { order: 1; }
+    .group > settings-details:not([open]) { grid-column: auto; }
+    preset-picker, flow-select {
+      display: grid;
+      align-items: center;
+      gap: 8px;
+    }
+    preset-picker { grid-template-columns: minmax(0, 1fr) auto; }
+    preset-picker > button { margin: 0; }
+    flow-select { grid-template-columns: auto minmax(0, 1fr); }
+    flow-select::part(input) { margin: 0; }
+    skip-stone-picker { --stones: row; }
+  }
+  @media (height < 880px) {
+    :host(:not([inline])) tool-trace { height: clamp(76px, 80dvh - 500px, 14dvh); }
+  }
+}
 /* A mouse needs less room between the colors than a finger. */
 @media (pointer: fine) {
-  :host(:not([inline])) skip-stone-picker::part(hint) { margin: 4px 0 8px; }
+  :host(:not([inline])) skip-stone-picker::part(hint) { margin: 3px 0 5px; }
   :host(:not([inline])) skip-stone-picker::part(colors) { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0; }
   :host(:not([inline])) skip-stone-picker::part(color) { border-color: transparent; }
 }

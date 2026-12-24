@@ -88,7 +88,7 @@ slot { display: contents; }
     align-items: start;
     gap: 0 15px;
   }
-  .controls { grid-area: 1 / 2 / span 2; align-self: center; }
+  .controls { grid-area: 1 / 2 / span 2; align-self: center; grid-template-columns: var(--tool-rest, minmax(0, 1fr)); }
   ::slotted(.tool-bank) { margin-top: var(--popup-gap); }
 }
 /* The first sliders move from under the dials to the head of the others. */

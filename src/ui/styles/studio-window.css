@@ -177,15 +177,25 @@ small {
   --tool-room: calc(100vw - 32px - var(--tool-slot, 0) * 14px);
   --window-width: min(var(--tool-room), max(656px, min(var(--tool-width, 0px), var(--tool-room) - var(--desk-reserve, 0px))));
   --tool-top: calc(clamp(72px, 12vh, 96px) + var(--tool-slot, 0) * 34px);
-  /* As tall as its controls. It scrolls only where they would reach the dock. */
-  --window-height: calc(100dvh - var(--tool-top) - 104px);
+  /* As tall as its controls. It scrolls where they would reach the readouts
+     and the buttons in the corner, or on a very low screen the dock. */
+  --readouts: calc(var(--edge, 26px) + 89px);
+  --window-height: max(100dvh - var(--tool-top) - var(--readouts), min(424px, 100dvh - var(--tool-top) - 104px));
   top: var(--tool-top);
   left: calc(clamp(8px, 1vw, 20px) + var(--tool-slot, 0) * 14px);
 }
-/* A low screen has more room beside a long tool than below it. */
-@media (width >= 1220px) {
-  :host(#skip) { --tool-width: 1090px; }
-  @media (height < 880px) { :host(:is(#pour, #splash)) { --tool-width: 920px; } }
+/* The dock lifts the readouts here. layout.css has the same limits. */
+@media (width <= 1490px) {
+  :host(.instrument[tool]) { --readouts: calc(var(--edge, 26px) + 175px); }
+}
+/* A low screen has more room beside a long tool than below it. Next to
+   Explorer the tool keeps its ordinary width. */
+@media (width >= 1220px) and (height < 900px) {
+  :host(:is(#pour, #splash):not([beside])) { --tool-width: 920px; }
+}
+/* Every group of Skip side by side, where half of the falls stays in view. */
+@media (width >= 1800px) and (height >= 1000px) and (pointer: fine) {
+  :host(#skip:not([beside])) { --tool-width: min(1090px, 50vw - 18px); }
 }
 @media (max-width: 810px), (max-height: 550px) {
   :host(.instrument[tool]) {
@@ -250,7 +260,7 @@ small {
   top: var(--works-top);
 }
 /* The picture follows the width, and the sliders under it stay in view. */
-:host(#river) { --window-width: min(46vw, 700px, max(100dvh - 264px, 420px)); }
+:host(#river) { --window-width: min(46vw, 700px, max(100dvh - 264px, 540px)); }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#headworks), :host(#river) {
     --window-width: 100vw;

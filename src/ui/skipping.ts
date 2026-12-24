@@ -4,6 +4,7 @@ import { skipDefaults, skipPatterns, skipRecipes } from '../sim/skipping'
 import { emit } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
+import type { SettingsDetails } from './settings-details'
 import './settings-details'
 import './skip-stone'
 import { ToolControls } from './tool-face'
@@ -20,11 +21,34 @@ const directions = [
 export class SkipControls extends ToolControls {
   static override styles = [...super.styles, controlStack, skipStyles]
 
-  /** The window shows every group at once where the screen has room for all
-   * of them. Elsewhere they start folded, as in the Simulation panel. */
-  private readonly roomy = matchMedia('(width >= 1220px) and (height >= 800px) and (pointer: fine)').matches
-  private get unfolded() {
-    return !this.inline && this.roomy
+  /** In a window wide enough for a column to each group, all of them are open. */
+  private wide = false
+  /** The groups that the visitor opened or closed, which stay that way. */
+  private readonly chosen = new Map<string, boolean>()
+  private readonly size = new ResizeObserver(() => {
+    // A folded or hidden window has no width and changes nothing.
+    const width = this.clientWidth, wide = width >= 860
+    if (!width || this.inline || wide === this.wide) return
+    this.wide = wide
+    this.requestUpdate()
+  })
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    this.size.disconnect()
+  }
+
+  private fold(heading: string, ...content: unknown[]) {
+    const open = () => this.chosen.get(heading) ?? this.wide
+    return html`<settings-details .heading=${heading} ?open=${open()}
+      @toggle=${({ currentTarget }: Event) => {
+        const now = (currentTarget as SettingsDetails).open
+        if (now !== open()) this.chosen.set(heading, now)
+      }}>${content}</settings-details>`
   }
 
   private reset() {
@@ -73,10 +97,9 @@ export class SkipControls extends ToolControls {
           </button>
           <small>Or drag across the water to aim.</small>
         </div>
-        <settings-details heading="Release &amp; spray" ?open=${this.unfolded}>
-          <small>Throw speed also affects balls and splashes. Gravity applies across the scene.</small>
-          ${this.sliders('force', 'skipHeight', 'wake', 'skipMist', 'gravity')}
-        </settings-details>
+        ${this.fold('Release & spray',
+          html`<small>Throw speed also affects balls and splashes. Gravity applies across the scene.</small>`,
+          this.sliders('force', 'skipHeight', 'wake', 'skipMist', 'gravity'))}
       </div>
       <div class="group">
         ${this.toggle('Auto-skip stones', 'autoSkip', { icon: 'Skip', text: true })}
@@ -93,18 +116,13 @@ export class SkipControls extends ToolControls {
         </preset-picker>
         ${active ? html`<small>${active.description}</small>` : nothing}
         ${this.select('Throw pattern', 'skipPattern', skipPatterns)}
-        <settings-details heading="Timing" ?open=${this.unfolded}>
-          ${this.sliders('skipInterval', 'skipJitter', 'skipBurst', 'skipGap')}
-        </settings-details>
+        ${this.fold('Timing', this.sliders('skipInterval', 'skipJitter', 'skipBurst', 'skipGap'))}
       </div>
       <div class="group">
-        <settings-details heading="Automatic throws" ?open=${this.unfolded}>
-          ${this.sliders('skipSpeed', 'skipVariation', 'skipWidth', 'skipReach', 'skipAim', 'skipSpread')}
-        </settings-details>
-        <settings-details heading="Ripple light show" ?open=${this.unfolded}>
-          <small>Raise the glow to light up impacts, even when throwing by hand.</small>
-          ${this.sliders('skipGlow', 'skipHue', 'skipCycle', 'skipBands')}
-        </settings-details>
+        ${this.fold('Automatic throws', this.sliders('skipSpeed', 'skipVariation', 'skipWidth', 'skipReach', 'skipAim', 'skipSpread'))}
+        ${this.fold('Ripple light show',
+          html`<small>Raise the glow to light up impacts, even when throwing by hand.</small>`,
+          this.sliders('skipGlow', 'skipHue', 'skipCycle', 'skipBands'))}
       </div>
     </tool-face>`
   }
