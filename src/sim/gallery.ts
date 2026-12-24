@@ -57,7 +57,7 @@ const originals = {
   Liquids: {
     'White Ribbon': 'Thick glue stretches into long white threads as it drops.',
     'Amber Thread': 'Honey draws out into glossy threads against the dark basalt.',
-    'Cherry Rush': 'Red punch spills into the meadow as four birds fly past.',
+    'Cherry Rush': 'Red punch spills into the gorge as four birds fly past.',
     'Alien Spring': 'Fast ripples run through a slick of green oil beneath floating rocks.',
   },
   Geothermal: {
