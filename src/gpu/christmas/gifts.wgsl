@@ -367,9 +367,10 @@ fn xmasRibbonLine(t:f32,kind:f32,form:vec4f,more:vec4f)->vec4f{
 // The cloth around the foot.
 struct XmasSkirtIn {
   @location(0) a:vec4f, @location(1) b:vec4f, @location(2) c:vec4f, @location(3) d:vec4f, @location(4) e:vec4f, @location(5) f:vec4f, @location(6) h:vec4f, @location(7) i:vec4f,
-  @location(8) place:vec4f, @location(9) loose:vec4f, @builtin(vertex_index) index:u32,
+  @location(8) place:vec4f, // column and ring, tree, size: below 0 under a toy train
+  @location(9) loose:vec4f, @builtin(vertex_index) index:u32,
 }
-struct XmasSkirtOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) uv:vec4f, @location(4) @interpolate(flat) id:u32 }
+struct XmasSkirtOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) uv:vec4f, @location(4) @interpolate(flat) id:u32, @location(5) @interpolate(flat) sewn:f32 }
 fn xmasSkirtBlend(t:f32)->vec4f{
   let s=t*t;
   let c=s*t;
@@ -390,7 +391,7 @@ fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec4f{
   let broad=sin(a*11.+1.7*sin(a*4.+own)+own)*.62+.38*sin(a*19.+2.2*sin(a*3.-own)+3.*s);
   let small=sin(a*31.+1.4*sin(a*5.+own));
   let fold=mix(small,broad,smoothstep(.12,.45,s))*mix(.35,1.,free);
-  let tall=v.place.w*(.036*pow(s,1.4)*free+.008*smoothstep(0.,.08,s)*(1.-smoothstep(.2,.55,s)));
+  let tall=abs(v.place.w)*(.036*pow(s,1.4)*free+.008*smoothstep(0.,.08,s)*(1.-smoothstep(.2,.55,s)));
   let r=q.x+tall*.45*fold;
   return vec4f(r*cos(a),q.y+tall*(.8+fold),r*sin(a),fold*smoothstep(0.,.1,s));
 }
@@ -401,7 +402,7 @@ fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec4f{
   let local=here.xyz;
   let n=normalize(cross(xmasSkirtPoint(v,t+vec2f(0.,.08)).xyz-local,local-xmasSkirtPoint(v,t+vec2f(.08,0.)).xyz));
   let p=xmasLie(local,id);
-  return XmasSkirtOut(xmasLain(p),p,local,n,vec4f((v.place.xy+t)/XMAS_SKIRT,v.place.w,here.w),id);
+  return XmasSkirtOut(xmasLain(p),p,local,n,vec4f((v.place.xy+t)/XMAS_SKIRT,abs(v.place.w),here.w),id,step(0.,v.place.w));
 }
 @fragment fn xmasSkirtFS(v:XmasSkirtOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -428,10 +429,10 @@ fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec4f{
   let patch0=mix(xmasGiftInk(sewn,px),.25*step(abs(at.y),.3*cell),xmasGiftFar(px,.2*cell));
   let seam=min(abs(long-.8*v.uv.z-.55*cell),abs(long-.8*v.uv.z+.55*cell));
   let stitch=xmasGiftInk(seam-.0022,px)*smoothstep(.2,.35,abs(fract(v.uv.x*many*6.)-.5))*min(1.,.0044/px);
-  // The track covers the sewn row, so it stays plain between the sleepers.
-  let motif=max(patch0,stitch)*(1.-xmasOwn(XMAS_GIFTS,5u).y);
+  // Under a track the sewn row would show in pieces between the sleepers.
+  let motif=max(patch0,stitch)*v.sewn;
   paint=mix(paint,xmasGiftPaint(own.z),motif);
-  let raised=(1.-xmasOwn(XMAS_GIFTS,5u).y)*(1.-motif)*exp(-abs(sewn)/max(.004,px))*.3;
+  let raised=v.sewn*(1.-motif)*exp(-abs(sewn)/max(.004,px))*.3;
   // A plush edge
   let trim=smoothstep(-.6*px,.6*px,long-.925*v.uv.z);
   let tuft=.75+.5*noise(v.local.xz*70.);

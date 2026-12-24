@@ -4,7 +4,7 @@ import { cross, giftUnit, heightIn, layGifts, standReach, type Field, type Gift 
 import type { XmasPart } from './parts'
 import { dice, type ChristmasTree, type Point3 } from './shape'
 import { collarOf, crests, floorOf, groundOf, groundTiles, laySkirt, press, skirtTiles, tileCells, type Skirt } from './skirt'
-import { airRow, bedRows, cars, lap, layTrack, railRows, trainRows, type Track } from './train'
+import { airRow, bedRows, cars, lap, railRows, trackHeight, tracksOf, trainRows, type Track } from './train'
 import giftShader from './gifts.wgsl'
 import trainShader from './train.wgsl'
 
@@ -94,16 +94,33 @@ interface Heap { most: number; gifts: readonly Gift[]; track: Track | undefined 
 interface Foot { ground: Field; skirt: Skirt | undefined; floor: Field; tiles: number[][]; heaps: [plain?: Heap, train?: Heap] }
 /** Meters over the still pool that everything keeps. */
 const dry = .04
+/** Every other car of a red train is green, so that it stands out from the cloth. Other themes have a color for it. */
+const pine = [.012, .13, .05] as const
+/** The number of presents that a track is chosen for. */
+const usual = 14
 function footOf(tree: ChristmasTree): Foot {
   const air = dry - tree.y, ground = groundOf(tree), skirt = laySkirt(tree, ground, air), floor = floorOf(ground, skirt)
   return { ground, skirt, floor, tiles: groundTiles(tree, floor, air), heaps: [] }
 }
 /** At least so many presents. Only as many as asked for are laid at first, and all of them once more are wanted. */
-function heapOf(tree: ChristmasTree, { floor, skirt, heaps }: Foot, many: number, train: boolean): Heap {
-  const at = train ? 1 : 0, known = heaps[at]
+function heapOf(tree: ChristmasTree, foot: Foot, many: number, train: boolean): Heap {
+  const { floor, skirt, heaps } = foot, at = train ? 1 : 0, known = heaps[at]
   if (known && known.most >= many) return known
-  const track = train ? known?.track ?? layTrack(tree, crests(floor)) : undefined, most = known ? Infinity : many
-  const heap = { most, track, gifts: layGifts(tree, { floor, air: dry - tree.y, stand: standReach(tree) * (skirt ? .6 : 1), track }, most) }
+  const lay = (most: number, track?: Track): Heap => ({ most, track, gifts: layGifts(tree, { floor, air: dry - tree.y, stand: standReach(tree) * (skirt ? .6 : 1), track: track && { ...track, rails: (azimuth) => trackHeight(track, azimuth) } }, most) })
+  let heap: Heap | undefined
+  if (!train) heap = lay(known ? Infinity : many)
+  else if (known?.track) heap = lay(Infinity, known.track)
+  else {
+    // A train runs only where the presents have room beside it.
+    const wish = Math.min(many, usual)
+    let tries = 3
+    if (!known) for (const track of tracksOf(tree, crests(floor))) {
+      const one = lay(Math.max(many, usual), track), count = one.gifts.length
+      if (count >= .6 * wish || count >= .6 * Math.min(wish, heapOf(tree, foot, many, false).gifts.length)) { heap = one; break }
+      if (!--tries) break
+    }
+    heap ??= heapOf(tree, foot, many, false)
+  }
   heaps[at] = heap
   return heap
 }
@@ -147,10 +164,10 @@ export const gifts: XmasPart = {
   grows: ['xmasGifts', (s) => s.xmasTrain > 0],
   // Widths of a car in a second
   rate: (s) => s.xmasTrain && .7 + 5 * s.xmasTrain,
-  look: (s, _time, beat) => [...cloths[s.xmasTheme], ...themeColors[s.xmasTheme].flatMap((color) => [...color, 0]), beat % lap, +(s.xmasTrain > 0)],
+  look: (s, _time, beat) => [...cloths[s.xmasTheme], ...themeColors[s.xmasTheme].flatMap((color) => [...color, 0]), beat % lap, ...(s.xmasTheme === 'Red and gold' ? pine : themeColors[s.xmasTheme][2])],
   create() {
     const feet = new WeakMap<ChristmasTree, Foot>()
-    let grown = new Map<ChristmasTree, { foot: Foot; track: Track | undefined; laid: readonly { gift: Gift; wrap: Wrap; bow: Ribbon[] }[]; cloth: number[][] }>()
+    let grown = new Map<ChristmasTree, { foot: Foot; track: Track | undefined; laid: readonly { gift: Gift; wrap: Wrap; bow: Ribbon[] }[]; cloth: number[][]; bed: number[][]; toy: number[][] }>()
     return {
       grow(trees, s) {
         grown = new Map(trees.map((tree) => {
@@ -160,11 +177,11 @@ export const gifts: XmasPart = {
           const many = Math.round(s.xmasGifts), { gifts, track } = heapOf(tree, foot, many, s.xmasTrain > 0), some = gifts.slice(0, many), first = Math.floor(tree.seed * wraps.length)
           const laid = some.map((gift, i) => ({ ...gift, loaded: some.some(({ on, rest }) => on === 'gift' && rest === i) }))
             .map((gift, i) => { const paper = wraps[(first + i) % wraps.length]!, wrap = gift.shape === 'round' ? hatBox(paper) : paper; return { gift, wrap, bow: bowOf(gift, wrap) } })
-          return [tree, { foot, track, laid, cloth: foot.skirt ? skirtTiles(press(foot.skirt, some, track)) : [] }]
+          return [tree, { foot, track, laid, cloth: foot.skirt ? skirtTiles(press(foot.skirt, some, track)) : [], bed: track ? bedRows(track, foot.floor) : [], toy: track ? trainRows(track) : [] }]
         }))
       },
       aim(tree, id, { view, pixels }, draw) {
-        const { foot, track, laid, cloth } = grown.get(tree)!, unit = giftUnit(tree.height), columns = view === 'sun' || view === 'around' || pixels * unit < 60 ? 16 : 32
+        const { foot, track, laid, cloth, bed, toy } = grown.get(tree)!, unit = giftUnit(tree.height), columns = view === 'sun' || view === 'around' || pixels * unit < 60 ? 16 : 32
         const seen = view === 'camera' || view === 'mirror'
         for (const { gift, wrap, bow } of laid) {
           const row = giftRow(gift, id, wrap, columns), { at, up, side, wide, deep, tall, on } = gift
@@ -182,10 +199,10 @@ export const gifts: XmasPart = {
         }
         if (track && view !== 'around') {
           const size = pixels * track.wide, fine = view === 'sun' || size < 24 ? 16 : 32
-          const add = (pass: 'bed' | 'toy', columns: number, row: readonly number[]) => draw(pass, { grid: [columns, columns > 16 ? 11 : 7] }, [...row.slice(0, 11), columns, ...row.slice(12)])
-          for (const row of bedRows(track, foot.floor, id)) add('bed', 8, row)
+          const add = (pass: 'bed' | 'toy', columns: number, row: readonly number[]) => draw(pass, { grid: [columns, columns > 16 ? 11 : 7] }, [...row.slice(0, 10), id, columns, ...row.slice(12)])
+          for (const row of bed) add('bed', 8, row)
           if (seen) {
-            for (const row of trainRows(track, id)) add('toy', fine, row)
+            for (const row of toy) add('toy', fine, row)
             for (const row of railRows(track, id)) draw('rail', { grid: [6, 3] }, row)
             for (const [behind, half] of cars) draw('under', { quads: 1 }, airRow(track, id, 0, behind, half))
           }
@@ -195,7 +212,7 @@ export const gifts: XmasPart = {
           }
         }
         if (view === 'sun') return
-        for (const tile of cloth) draw('skirt', { grid: [4, 4] }, [...tile.slice(0, 34), id, foot.skirt!.size, ...tile.slice(36)])
+        for (const tile of cloth) draw('skirt', { grid: [4, 4] }, [...tile.slice(0, 34), id, (track ? -1 : 1) * foot.skirt!.size, ...tile.slice(36)])
         if (!seen) return
         for (const row of standRows(tree, foot, id)) draw('stand', { grid: [8, 8] }, row)
         for (const [x, z, step, , ...heights] of foot.tiles) draw('ground', { grid: [tileCells, tileCells] }, [x!, z!, step!, id, ...heights])

@@ -10,21 +10,21 @@ struct XmasToyIn {
 struct XmasToyOut {
   @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) q:vec3f, @location(3) n:vec3f,
   @location(4) face:f32, @location(5) @interpolate(flat) stuff:f32, @location(6) @interpolate(flat) id:u32,
+  @location(7) @interpolate(flat) half:vec4f, // half sizes of a box, and the width of a car in meters
 }
 /** A place on the track, and which way it goes there. */
 struct XmasTrackSpot { at:vec3f, ahead:vec3f, up:vec3f, side:vec3f }
-/** `a` begins with the radius and the mean height; then come five waves of the height. */
+/** `a` begins with the radius and the mean height; then come four waves of the height, and the middle of the circle. */
 fn xmasTrackAt(a:vec4f,b:vec4f,c:vec4f,turn:f32)->XmasTrackSpot{
   let k=vec2f(cos(turn),sin(turn));
   let k2=vec2f(k.x*k.x-k.y*k.y,2.*k.x*k.y);
   let k3=vec2f(k2.x*k.x-k2.y*k.y,k2.x*k.y+k2.y*k.x);
   let k4=vec2f(k2.x*k2.x-k2.y*k2.y,2.*k2.x*k2.y);
-  let k5=vec2f(k3.x*k2.x-k3.y*k2.y,k3.x*k2.y+k3.y*k2.x);
-  let high=a.y+dot(a.zw,k)+dot(b.xy,k2)+dot(b.zw,k3)+dot(c.xy,k4)+dot(c.zw,k5);
-  let rise=a.w*k.x-a.z*k.y+2.*(b.y*k2.x-b.x*k2.y)+3.*(b.w*k3.x-b.z*k3.y)+4.*(c.y*k4.x-c.x*k4.y)+5.*(c.w*k5.x-c.z*k5.y);
+  let high=a.y+dot(a.zw,k)+dot(b.xy,k2)+dot(b.zw,k3)+dot(c.xy,k4);
+  let rise=a.w*k.x-a.z*k.y+2.*(b.y*k2.x-b.x*k2.y)+3.*(b.w*k3.x-b.z*k3.y)+4.*(c.y*k4.x-c.x*k4.y);
   let ahead=normalize(vec3f(-k.y,rise/a.x,k.x));
   let side=vec3f(-k.x,0.,-k.y);
-  return XmasTrackSpot(vec3f(a.x*k.x,high,a.x*k.y),ahead,cross(side,ahead),side);
+  return XmasTrackSpot(vec3f(c.z+a.x*k.x,high,c.w+a.x*k.y),ahead,cross(side,ahead),side);
 }
 /** Its bearing after `far` widths of a car. A track is a whole number of them long. */
 fn xmasTrackTurn(far:f32,radius:f32,wide:f32)->f32{return 6.283185*fract(far/round(6.283185*radius/wide));}
@@ -58,13 +58,13 @@ fn xmasToyPoint(v:XmasToyIn)->array<vec3f,3>{
     q=vec3f(q.x*c+q.z*s,q.z*c-q.x*s,q.y-half.z);
     n=vec3f(n.x*c+n.z*s,n.z*c-n.x*s,n.y);
   }else if(pose>6.5){
-    q=vec3f(q.x,-q.y,q.z+half.z*q.y);
+    // It hangs from its head, and leans to the side or along the track.
+    q=vec3f(q.x,-q.y,q.z)+half.z*q.y*select(vec3f(0.,0.,1.),vec3f(1.,0.,0.),pose>7.5);
     n=vec3f(n.x,-n.y,n.z);
   }else{q.y-=half.y;}
   if(pose==4.){
     // The rod goes around with the pins of the large wheels.
-    let crank=.52*half.y/.032*.27;
-    q+=vec3f(sin(far/.27),cos(far/.27),0.)*min(crank,.14);
+    q+=vec3f(sin(far/.27),cos(far/.27),0.)*.14;
   }
   let paint=select(face[0],vec3f(face[0].x/half.x,face[0].y,face[0].z/half.x),pose==3.);
   return array<vec3f,3>(spot.at+axes*(v.at.xyz+q)*wide,axes*n,paint);
@@ -74,13 +74,16 @@ fn xmasToyPoint(v:XmasToyIn)->array<vec3f,3>{
   let q=xmasToyPoint(v);
   let p=xmasLie(q[0],id);
   let flat=abs(xmasGiftFace(v.index,vec3f(1.,1.,1.),1.,u32(v.more.w),.05)[1].y);
-  return XmasToyOut(xmasLain(p),p,q[0],q[2],q[1],flat,v.half.w,id);
+  return XmasToyOut(xmasLain(p),p,q[0],q[2],q[1],flat,v.half.w,id,vec4f(v.half.xyz,v.more.y));
 }
 @vertex fn xmasToySun(v:XmasToyIn)->@builtin(position) vec4f{return xmasSunPlace(xmasToyPoint(v)[0],u32(v.more.z));}
 @fragment fn xmasToyFS(v:XmasToyOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
   let stuff=v.stuff;
   let px=xmasPixelSize(v.p);
+  // How far a point on the long side of a box is from its edge
+  let inner=min(v.half.x-abs(v.q.x),v.half.y-abs(v.q.y-v.half.y))+select(9.,0.,abs(v.q.z)>v.half.z-.01);
+  let fine=px/v.half.w;
   // Enamelled tin
   var m=xmasPlain(xmasGiftPaint(min(stuff,5.)),normalize(v.n));
   m.rough=.24;
@@ -105,15 +108,21 @@ fn xmasToyPoint(v:XmasToyIn)->array<vec3f,3>{
     m.metal=.9*rim*solid;
     m.open=mix(.3,1.,solid);
   }else if(stuff>9.5&&stuff<10.5){ // sleepers and trestles
-    m.paint=vec3f(.17,.095,.047)*(.5+.9*noise(vec2f(v.q.x+v.q.y,v.q.z*.12)*160.+v.local.xz*40.));
+    m.paint=vec3f(.115,.079,.05)*(.5+.9*noise(vec2f(v.q.x+v.q.y,v.q.z*.12)*160.+v.local.xz*40.));
     m.rough=.85;
     m.coat=.1;
-  }else if(stuff>10.5&&stuff<11.5){m.glow=vec3f(1.,.5,.15)*.8;
-  }else if(stuff>11.5){ // coal
+  }else if(stuff>10.5&&stuff<11.5){m.glow=vec3f(1.,.5,.15)*.8*(1.-xmasGiftInk(min(inner,abs(v.q.x))-.022,fine));
+  }else if(stuff>11.5&&stuff<12.5){ // coal
     let lump=xmasGiftCrease(v.q.xz*46.+3.);
     m.paint=vec3f(.02);
     m.n=normalize(m.n+3.*vec3f(lump.x,0.,lump.y));
     m.rough=.35;
+  }else if(stuff<.5||stuff>12.5){
+    if(stuff>12.5){m.paint=xmasOwn(XMAS_GIFTS,5u).yzw;}
+    // A line of gold paint around the sides of the cab and the cars
+    let line=xmasGiftInk(abs(inner-.055)-.011,fine)*(1.-xmasGiftFar(fine,.05));
+    m.paint=mix(m.paint,vec3f(.8,.5,.17),line);
+    m.metal=.8*line;
   }
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
