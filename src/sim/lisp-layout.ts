@@ -1,6 +1,6 @@
 import { isList, isName, Name, Pair, show, type Value } from './lisp'
 
-/** Lines this long fit beside the prompt, and on most phones. */
+/** Lines this long fit beside the prompt in its usual window, and in an answer on a phone. */
 export const narrow = 36
 /** However deep a form goes, its lines keep some room. */
 const deepest = 24
