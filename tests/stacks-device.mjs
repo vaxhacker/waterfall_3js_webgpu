@@ -234,6 +234,13 @@ export async function checkStacks(page) {
     assert.ok(await base('surgeTail') > calmTail, 'and it comes back')
     await patch({ surgeKind: 'Tongues', surgeSize: 1, surgeTail: 1 })
 
+    // Enter on a bar types its number.
+    await role('slider', 'Surge size').press('Enter')
+    await page.keyboard.type('1.3')
+    await page.keyboard.press('Enter')
+    assert.equal(await base('surgeSize'), 1.3)
+    await patch({ surgeSize: 1 })
+
     // Fall time reads and takes seconds.
     const time = role('slider', 'True fall time')
     assert.match(await time.getAttribute('aria-valuetext'), /^3\.\d s$/)
