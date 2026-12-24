@@ -446,6 +446,5 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   cedar: [36, ['Clear water', 'rinse the brown out of the water'], ['Cedar tea', 'steep the water until it turns amber']],
   rootbeer: [37, ['Cream soda', 'shake the falls until they come down pale'], ['Root beer', 'stain the falls dark and let the bubbles out']],
   stairs: [38, ['Dry ledges', 'let the stone show between the threads'], ['Every step wet', 'send the river over the whole stair']],
-  tea: [36, ['Green tea', 'turn the pool to green and gold'], ['Black tea', 'steep the pool until it is nearly black']],
-  mossy: [35, ['Bare sandstone', 'clear the moss off the walls'], ['Deep moss', 'let the moss take the walls']],
+  tea: [36, ['Weak tea', 'let the light down to the stones'], ['Black tea', 'steep the pool until it is nearly black']],
 }
