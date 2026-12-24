@@ -135,6 +135,7 @@ test('the buffers of what hangs are as long as the shader takes them to be', () 
   const lengths = (name) => strandShader.match(new RegExp(`const ${name}=array<u32,3>\\(([^)]*)\\)`))[1].split(',').map(parseFloat)
   assert.deepEqual(lengths('siteRoom'), [...siteRoom])
   assert.deepEqual(lengths('itemRoom'), strandLists.map(([, room]) => room))
+  assert.equal(+strandShader.match(/kept:array<u32,(\d+)>/)[1], strandLists.reduce((sum, [, room]) => sum + room, 0))
 })
 
 test('nothing is stored, computed or drawn for the flat kinds, and leaving a new one frees it all', async () => {
@@ -162,7 +163,7 @@ test('nothing is stored, computed or drawn for the flat kinds, and leaving a new
   await renderer.looks.pending
   const grown = settled(wild)
   assert.ok(['mossBankVS', 'lichenBankVS', 'strandVS'].every((name) => grown.draws.has(name)), [...grown.draws].join())
-  const picking = ['mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace']
+  const picking = ['mossPick', 'mossCut', 'mossCount', 'mossSum', 'mossPlace', 'mossShape']
   assert.deepEqual([...grown.steps], ['mossMeasure', 'mossSurvey', ...picking])
   assert.deepEqual([...frame(wild).steps], picking, 'the stone is searched once')
   assert.equal(frame({ ...wild, mossStalks: 0, mossHang: 0, lichenKind: 'Map' }).steps.size, 0)

@@ -2,7 +2,7 @@
 // red-capped cups. When the stone changes, mossMeasure counts the places on it
 // for each of them and mossSurvey writes down as many as there is room for. For
 // each view mossPick marks those that have grown and are near enough to see, and
-// the four small passes after it write them down. The same view always gets the
+// the small passes after it write them down. The same view always gets the
 // same list in the same order, since soft edges blend.
 const HANGS=0u; const STALKS=1u; const CUPS=2u;
 const siteRoom=array<u32,3>(131072u,262144u,131072u);
@@ -43,13 +43,17 @@ struct Survey {
 const allRanks=65536u;
 const rankSteps=256u;
 // Places that one invocation counts and writes down, and how many of these runs there are.
-const runLength=512u;
-const runs=1024u;
+const runLength=128u;
+const runs=4096u;
 struct Crowd {
   ranked:array<atomic<u32>,768>, // of each list, how many have a rank in each step
   cut:array<u32,3>,              // ranks from here on do not fit
   runs:array<vec4u,runs>,        // where each run starts in the three lists, and how many it has
+  kept:array<u32,34816>,         // the places in all three lists, and above keptBits how much of each shows
 }
+const keptBits=19u;
+const keptShare=8191.;
+var<workgroup> held:array<vec3u,256>;
 
 fn siteStart(what:u32)->u32{
   return select(select(0u,siteRoom[0],what>0u),siteRoom[0]+siteRoom[1],what>1u);
@@ -202,21 +206,22 @@ fn mossFind(at:u32)->Found{
   marks[id.x]=list|(rank<<2u);
   atomicAdd(&crowd.ranked[(list-1u)*rankSteps+rank*rankSteps/allRanks],1u);
 }
-@compute @workgroup_size(1) fn mossCut(){
-  for(var list=0u;list<3u;list++){
-    let room=f32(itemRoom[list])*.98;
-    var before=0.;
-    var cut=allRanks;
-    for(var i=0u;i<rankSteps;i++){
-      let here=f32(atomicLoad(&crowd.ranked[list*rankSteps+i]));
-      if(before+here>room){
-        cut=u32((f32(i)+(room-before)/here)*f32(allRanks/rankSteps));
-        break;
-      }
-      before+=here;
+@compute @workgroup_size(256) fn mossCut(@builtin(local_invocation_index) i:u32){
+  for(var list=0u;list<3u;list++){held[i][list]=atomicLoad(&crowd.ranked[list*rankSteps+i]);}
+  workgroupBarrier();
+  if(i>2u){return;}
+  let room=f32(itemRoom[i])*.98;
+  var before=0.;
+  var cut=allRanks;
+  for(var step=0u;step<rankSteps;step++){
+    let here=f32(held[step][i]);
+    if(before+here>room){
+      cut=u32((f32(step)+(room-before)/here)*f32(allRanks/rankSteps));
+      break;
     }
-    crowd.cut[list]=cut;
+    before+=here;
   }
+  crowd.cut[i]=cut;
 }
 @compute @workgroup_size(64) fn mossCount(@builtin(global_invocation_id) id:vec3u){
   let cut=vec3u(crowd.cut[0],crowd.cut[1],crowd.cut[2]);
@@ -227,14 +232,31 @@ fn mossFind(at:u32)->Found{
   }
   crowd.runs[id.x]=vec4u(found,found.x+found.y+found.z);
 }
-@compute @workgroup_size(1) fn mossSum(){
-  var before=vec3u(0u);
-  for(var i=0u;i<runs;i++){
-    let run=crowd.runs[i];
-    crowd.runs[i]=vec4u(before,run.w);
+@compute @workgroup_size(256) fn mossSum(@builtin(local_invocation_index) i:u32){
+  let each=runs/256u;
+  var found=vec3u(0u);
+  for(var k=0u;k<each;k++){found+=crowd.runs[i*each+k].xyz;}
+  held[i]=found;
+  workgroupBarrier();
+  if(i==0u){
+    var before=vec3u(0u);
+    for(var k=0u;k<256u;k++){
+      let here=held[k];
+      held[k]=before;
+      before+=here;
+    }
+    for(var list=0u;list<3u;list++){order[4u*list+1u]=min(before[list],itemRoom[list]);}
+  }
+  workgroupBarrier();
+  var before=held[i];
+  for(var k=0u;k<each;k++){
+    let run=crowd.runs[i*each+k];
+    crowd.runs[i*each+k]=vec4u(before,run.w);
     before+=run.xyz;
   }
-  for(var list=0u;list<3u;list++){order[4u*list+1u]=min(before[list],itemRoom[list]);}
+}
+fn itemStart(list:u32)->u32{
+  return select(select(0u,itemRoom[0],list>0u),itemRoom[0]+itemRoom[1],list>1u);
 }
 @compute @workgroup_size(64) fn mossPlace(@builtin(global_invocation_id) id:vec3u){
   let run=crowd.runs[id.x];
@@ -251,15 +273,24 @@ fn mossFind(at:u32)->Found{
     let slot=next[list];
     next[list]+=1u;
     if(slot>=itemRoom[list]){continue;}
-    var item=mossFind(at).item;
     // The next to give way are already drawing themselves in.
     let leaving=min(.15*f32(cut),2.*f32(allRanks-cut));
-    item.root.w*=sat(f32(cut-rank)/max(1.,leaving));
-    switch list {
-      case 0u:{strandList[slot]=item;}
-      case 1u:{farList[slot]=item;}
-      default:{cupList[slot]=item;}
-    }
+    let share=sat(f32(cut-rank)/max(1.,leaving));
+    crowd.kept[itemStart(list)+slot]=at|(u32(share*keptShare+.5)<<keptBits);
+  }
+}
+@compute @workgroup_size(64) fn mossShape(@builtin(global_invocation_id) id:vec3u){
+  var list=0u;
+  if(id.x>=itemStart(2u)){list=2u;}else if(id.x>=itemStart(1u)){list=1u;}
+  let slot=id.x-itemStart(list);
+  if(slot>=order[4u*list+1u]){return;}
+  let kept=crowd.kept[id.x];
+  var item=mossFind(kept&((1u<<keptBits)-1u)).item;
+  item.root.w*=f32(kept>>keptBits)/keptShare;
+  switch list {
+    case 0u:{strandList[slot]=item;}
+    case 1u:{farList[slot]=item;}
+    default:{cupList[slot]=item;}
   }
 }
 
