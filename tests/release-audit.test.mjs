@@ -147,7 +147,7 @@ function controller() {
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
   lab.beforeRender = shell.advanceTour
-  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, syncTerrain() {} }
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compileScene() {}, compileAhead() {}, matches: () => true, carries: () => false, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
   lab.pacer.allow = () => true
@@ -1247,17 +1247,16 @@ function shelf(t, ...saved) {
   save(...saved)
   return { kept, save }
 }
-const leading = (tour, name, more) => ({ ...tour, loop: false, after: { tour: name, saved: true, ...more } })
+/** A follow action of version 1.5, which could name the tour that follows. */
+const leading = (tour, name) => ({ ...tour, loop: false, after: { tour: name, saved: true } })
 
-test('a tour stops, loops, leads to a tour picked by name or to a random one', (t) => {
-  shelf(t, briefly('Long', 4, 7, false))
+test('a tour stops, loops or leads to a random one', () => {
   const ends = (follow) => {
     const made = watching({ ...short, ...follow })
     return [made.run(12), made.now[0], made.shell.message]
   }
   assert.deepEqual(ends({ loop: false }), ['0 1', undefined, 'Short'])
   assert.deepEqual(ends({ loop: true }).slice(0, 2), ['0 1 0 1 0 1 0', 'Short'])
-  assert.deepEqual(ends(leading(short, 'Long')).slice(0, 2), ['0 1 4 5 6', undefined], 'then the follow action of that tour counts')
   const { shell, lab, run } = watching({ ...short, loop: false, after: {} })
   run(4.5)
   assert.ok(m.tours.some(({ name }) => name === shell.tour.tour.name))
@@ -1265,45 +1264,18 @@ test('a tour stops, loops, leads to a tour picked by name or to a random one', (
   assert.equal(m.presets[lab.index].name, shell.tour.tour.cues[0].scene)
 })
 
-test('two tours that lead to each other run on and on', (t) => {
-  const there = leading(long, 'Short')
-  shelf(t, leading(short, 'Long'), there)
-  const { shell, run } = watching(leading(short, 'Long'))
-  let rounds = 0
-  for (let i = 0, last = 'Short'; i < 400; i++) {
-    assert.notEqual(run(1), 'cut')
-    if (shell.tour.tour.name !== last && last === 'Long') rounds++
-    last = shell.tour.tour.name
-  }
-  assert.equal(rounds, 40)
-})
-
-test('a tour rests on its last scene and says so when the picked one is gone', (t) => {
-  const { save } = shelf(t, leading(long, 'Short'), leading(short, 'Long'))
-  const { shell, lab, run } = watching(leading(short, 'Long'))
-  save(leading(long, 'Short'))
-  assert.equal(run(11), '0 1 4 5 6')
-  assert.deepEqual([shell.tour, lab.index], [null, 6])
-  assert.equal(shell.message, 'The tour ends here. “Short” is not among your tours.')
-  // A scene that this version does not have.
-  save({ ...long, cues: [{ ...long.cues[0], scene: 'Not a scene', settings: undefined }] })
-  const broken = watching(leading(short, 'Long'))
-  assert.equal(broken.run(6), '0 1')
-  assert.match(broken.shell.message, /“Long” is not among/)
-})
-
 test('a tour keeps its follow action where it is kept itself', (t) => {
   const { kept } = shelf(t, short)
   const own = () => m.tourShelf(kept.get('cascade.tours.v1')).tours.find(({ name }) => name === 'Short')
-  const [first, second] = m.tours
+  const [first] = m.tours
   const { shell } = watching(short)
-  shell.followTour({ ...short, loop: false, after: { tour: first.name } })
-  assert.deepEqual([shell.tour.tour.after, own().after, own().loop], [{ tour: first.name }, { tour: first.name }, false])
+  const morph = { mode: 'Fade', out: 2, in: 2 }
+  shell.followTour({ ...short, loop: false, after: { morph } })
+  assert.deepEqual([shell.tour.tour.after.morph.mode, own().after.morph.mode, own().loop], ['Fade', 'Fade', false])
   // A built-in one, not on screen.
-  shell.followTour({ ...first, loop: false, after: { tour: second.name } })
+  shell.followTour({ ...first, loop: false })
   assert.deepEqual([shell.tour.tour.name, first.loop], ['Short', true], 'the library stays')
-  shell.advanceTour(0)
-  assert.deepEqual([shell.tour.follow.tour.name, shell.tour.follow.tour.after], [first.name, { tour: second.name }])
+  assert.deepEqual(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name], { loop: false })
   // Someone else's, only opened here.
   const now = () => ['cascade.tours.v1', 'cascade.tour-follow.v1'].map((key) => kept.get(key))
   const before = now()
@@ -1317,21 +1289,6 @@ test('a tour keeps its follow action where it is kept itself', (t) => {
   assert.deepEqual([m.followAction(random.shell.tour.tour), now()], ['Stop', before])
   random.shell.advanceTour(0)
   assert.equal(random.shell.tour.follow, undefined)
-})
-
-test('a target saved while the tour plays counts at once', (t) => {
-  const { save } = shelf(t, long)
-  const { shell } = watching(leading(short, 'Long'))
-  const next = () => { shell.advanceTour(0); return shell.tour.follow?.tour }
-  assert.equal(m.followAction(next()), 'Loop')
-  save(leading(long, 'Short'))
-  shell.tourSaved(leading(long, 'Short'))
-  assert.equal(next().after.tour, 'Short')
-  shell.followTour(leading(shell.tour.tour, 'Later'))
-  assert.equal(next(), undefined)
-  save(briefly('Later', 8, 10))
-  shell.tourSaved(briefly('Later', 8, 10))
-  assert.equal(next().name, 'Later')
 })
 
 test('a built-in tour started from another window keeps the follow action chosen for it', (t) => {
@@ -1401,8 +1358,8 @@ test('the title belongs to the start of a tour, and goes from one tour to the ne
 
 test('a built-in tour with another title keeps the follow action chosen for it', (t) => {
   const [first] = m.tours
-  const { kept } = shelf(t, m.withIntro(first, undefined))
-  const { shell } = watching(m.withIntro(first, { ...first.intro, text: 'Another' }))
+  const { kept } = shelf(t, first)
+  const { shell } = watching(m.withIntro(first, { ...m.plainLook, text: 'Another' }))
   shell.followTour({ ...shell.tour.tour, loop: false })
   assert.deepEqual([shell.tour.tour.loop, shell.tour.tour.intro.text], [false, 'Another'])
   assert.equal(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name].loop, false)
@@ -1411,7 +1368,7 @@ test('a built-in tour with another title keeps the follow action chosen for it',
 })
 
 test('a built-in tour saved with another title has a row of its own in Tours', (t) => {
-  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const [first] = library, own = m.withIntro(first, { ...m.plainLook, text: 'Mine' })
   const { kept } = shelf(t, own)
   const [saved] = m.tourShelf(kept.get('cascade.tours.v1')).tours
   assert.equal(findTour(own).intro.text, 'Mine')
@@ -1419,16 +1376,16 @@ test('a built-in tour saved with another title has a row of its own in Tours', (
   // With a follow action or title that nobody saved, it is still found.
   assert.equal(findTour({ ...own, loop: false }, [saved]).name, first.name)
   const list = new TourLibrary(), picked = []
-  list.dispatchEvent = ({ type, detail }) => picked.push([type, detail.intro.text])
+  list.dispatchEvent = ({ type, detail }) => picked.push([type, detail.intro?.text])
   list.activeTour = saved
   list.willUpdate(new Map([['activeTour', undefined]]))
   assert.ok(list.saved.includes(list.source), 'the row of the saved one is marked')
   list.select({ detail: first })
-  assert.deepEqual([list.source, picked], [first, [['cue-tour', first.intro.text]]], 'and the other one can be picked')
+  assert.deepEqual([list.source, picked], [first, [['cue-tour', undefined]]], 'and the other one can be picked')
 })
 
 test('another title is work of your own until it is saved, and another follow action is not', (t) => {
-  const [first] = library, own = m.withIntro(first, { ...first.intro, text: 'Mine' })
+  const [first] = library, own = m.withIntro(first, { ...m.plainLook, text: 'Mine' })
   const { save } = shelf(t)
   const { shell } = watching()
   const worked = (tour) => {
@@ -1441,7 +1398,8 @@ test('another title is work of your own until it is saved, and another follow ac
 })
 
 test('choosing the title or follow action that is there already is no step', () => {
-  const [first] = library, editor = new TourEditor()
+  const first = m.withIntro(library[0], { ...m.plainLook, text: 'First' }), editor = new TourEditor()
+  editor.source = first
   editor.willUpdate(new Map())
   editor.replace(m.withIntro(first, undefined), true)
   editor.follow({ loop: !first.loop })
@@ -1500,17 +1458,6 @@ test('a built-in tour saved under its own name keeps one follow action for both'
   assert.deepEqual(JSON.parse(kept.get('cascade.tour-follow.v1'))[first.name], { loop: false, after: {} })
 })
 
-test('shared tours that lead to each other still do when their names are taken', () => {
-  const mine = m.saveTour(null, briefly('Long', 8, 10))
-  const pair = [leading(short, 'Long'), leading(long, 'Short')]
-  const once = m.addTours(mine, pair)
-  assert.deepEqual(once.added.map(({ name, after }) => [name, after.tour]), [['Short', 'Long (2)'], ['Long (2)', 'Short']])
-  assert.equal(m.addTours(once.text, pair).added.length, 0, 'nothing new the second time')
-  assert.deepEqual(m.addTours(once.text, [leading(short, 'Elsewhere')]).added.map(({ name }) => name), ['Short (2)'], 'another tour follows')
-  const builtIn = { ...short, loop: false, after: { tour: 'Moonfall' } }
-  assert.equal(m.addTours(m.saveTour(null, briefly('Moonfall', 8, 10)), [builtIn, briefly('Moonfall', 0, 2)]).added[0].after.tour, 'Moonfall', 'the built-in one')
-})
-
 test('the change into the next tour is what someone set, unless it would flash', () => {
   const morph = { mode: 'Cascade morph', out: 2, in: 3, warp: 11 }
   const join = (set, calm = false, pair = [calmly(0), calmly(1)]) => m.joinTours(...pair, calm, { ...short, loop: false, after: { morph: { ...morph, ...set } } })
@@ -1547,7 +1494,7 @@ test('sixty random tours in a row: none twice within twenty, none that flashes, 
 })
 
 test('a follow action travels in links and files, and older ones open as before', async () => {
-  const after = { tour: 'Another one', saved: true, morph: { mode: 'Soft morph', out: 2, in: 1, warp: 12 } }
+  const after = { morph: { mode: 'Soft morph', out: 2, in: 1, warp: 12 } }
   const open = async (tour) => m.readTour(new URL(await m.tourURL(tour, 'https://example.com/')).hash)
   for (const follow of [{ loop: true }, { loop: false }, { loop: false, after: {} }, { loop: false, after }]) {
     const tour = { ...short, ...follow }
@@ -1561,15 +1508,10 @@ test('a follow action travels in links and files, and older ones open as before'
   const [library] = m.tours
   assert.equal((await open(library)).after, undefined)
   assert.deepEqual((await open({ ...library, loop: false, after: {} })).after, {}, 'a built-in tour with a choice of its own')
-  // Whoever opens it hears of flashes in the tour that follows.
-  const stormy = m.tours.find(m.tourFlashes), calm = m.tours.find((tour) => !m.tourFlashes(tour))
-  assert.deepEqual([stormy, calm].map(({ name }) => m.tourFlashes({ ...short, loop: false, after: { tour: name } })), [true, false])
-  // The person who opens it has no such tour.
-  const { shell, run } = watching()
-  shell.sharingHost.openTour(await open(leading(short, 'Another one')))
-  assert.equal(run(6), '0 1')
-  assert.deepEqual([shell.tour, shell.message], [null, 'The tour ends here. “Another one” is not among your tours.'])
-  for (const wrong of ['x', null, { tour: 3 }, { tour: ' ' }, { morph: null }, { morph: { mode: 'None', out: 1, in: 1 } },
+  // Version 1.5 could name the tour that follows. Such a tour stops at its end.
+  for (const read of [await open(leading(short, 'Long')), m.parseTour(JSON.stringify(leading(short, 'Long')))])
+    assert.deepEqual([m.followAction(read), 'after' in read], ['Stop', false])
+  for (const wrong of ['x', null, { morph: null }, { morph: { mode: 'None', out: 1, in: 1 } },
     { morph: { mode: 'Fade', out: 11, in: 1 } }, { morph: { mode: 'Soft morph', out: 1, in: 1, warp: 1e9 } }])
     assert.throws(() => m.parseTour(JSON.stringify({ ...short, loop: false, after: wrong })), JSON.stringify(wrong))
 })
@@ -1628,7 +1570,7 @@ test('a random tour is any built-in one that never flashes, apart from the ones 
   assert.ok([...found].every((name) => calm.includes(name) && name !== 'Moonfall' && name !== 'One Heat'))
 })
 
-test('achievements count a chosen tour that comes in, and the end of the one before it', () => {
+test('achievements count the end of a tour, and none that comes at random', () => {
   const earned = (loop, wait) => {
     const { shell, run } = watching(briefly('First', 0, 1, loop))
     const found = []
@@ -1638,18 +1580,17 @@ test('achievements count a chosen tour that comes in, and the end of the one bef
     run(1.5)
     return found
   }
-  const chosen = (shell) => shell.playNext(long)
-  assert.deepEqual(earned(false, chosen), ['Long', 'tour-end'])
-  assert.deepEqual(earned(true, chosen), ['Long'])
-  assert.deepEqual(earned(false, (shell) => { chosen(shell); shell.stepCue(1) }), ['Long'], 'Next is not the end')
+  const waits = (shell) => shell.playNext(long)
+  assert.deepEqual(earned(false, waits), ['tour-end'])
+  assert.deepEqual(earned(false, (shell) => { waits(shell); shell.stepCue(1) }), [], 'Next is not the end')
   assert.deepEqual(earned(true, (shell) => shell.followTour({ ...shell.tour.tour, loop: false, after: {} })), ['tour-end'])
 })
 
-test('an update from 1.4 keeps the tour that waited', () => {
-  for (const [next, after] of [[true, {}], [{ ...long }, { tour: 'Long', saved: true }], [{ name: m.tours[2].name, loop: true, cues: m.tours[2].cues }, { tour: m.tours[2].name }]]) {
+test('an update from 1.4 keeps the random tour that waited', () => {
+  for (const [next, follow] of [[true, [false, {}]], [{ ...long }, [true, undefined]]]) {
     const { shell } = watching()
     shell.restoreSession(JSON.stringify({ ...JSON.parse(watching(short).shell.session()), next }))
-    assert.deepEqual([shell.tour.tour.loop, shell.tour.tour.after], [false, after])
+    assert.deepEqual([shell.tour.tour.loop, shell.tour.tour.after], follow)
   }
 })
 
@@ -1679,11 +1620,7 @@ const returns = {
 }
 
 for (const [way, restored] of Object.entries(returns)) {
-  test(`${way} keeps the follow action and the last random tours`, (t) => {
-    shelf(t, long)
-    const chosen = restored(watching(leading(short, 'Long')))
-    chosen.shell.jumpToCue(1)
-    assert.equal(chosen.run(2.1), '1 4')
+  test(`${way} keeps the follow action and the last random tours`, () => {
     const made = watching({ ...short, loop: false, after: {} })
     made.shell.randomTours = m.tours.map(({ name }) => name).filter((name) => name !== 'Moonfall')
     const { shell } = restored(made)
@@ -1691,14 +1628,13 @@ for (const [way, restored] of Object.entries(returns)) {
     assert.equal(shell.tour.follow.tour.name, 'Moonfall', 'the only one left')
   })
 
-  test(`${way} goes on with the tour that another one flowed into`, (t) => {
-    shelf(t, short)
-    const inside = watching(short, leading(long, 'Short'))
+  test(`${way} goes on with the tour that another one flowed into`, () => {
+    const inside = watching(short, long)
     inside.run(6.4)
     const { elapsedHold } = inside.shell.tour
     const again = restored(inside)
     assert.deepEqual([again.lab.index, again.now, again.shell.tour.elapsedHold], [5, ['Long', 1, undefined], elapsedHold])
-    assert.equal(again.run(5), '5 6 0')
+    assert.equal(again.run(5), '5 6 4')
     // On the way in, the scene before it is still on screen, or it is a stop
     // that the presses of Next began at. The way in starts over.
     const morphing = watching(short, long)

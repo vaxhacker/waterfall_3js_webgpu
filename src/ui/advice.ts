@@ -1,4 +1,5 @@
 import { altarDials } from '../sim/altar'
+import { lakeCliff } from '../sim/lake-cliff'
 import { ingredientDials, lava, lavaFire } from '../sim/lava'
 import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
@@ -31,6 +32,7 @@ import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
 import { treeRoots } from '../sim/tree-roots'
+import { iceCone } from '../sim/ice-cone'
 import { poppies } from '../sim/poppies'
 import { palmDials } from '../sim/palms'
 import { mossDials } from '../sim/moss'
@@ -54,7 +56,9 @@ import { nappe } from '../sim/nappe'
 import { realFalls } from '../sim/real-falls'
 import { surgeAdvice } from '../sim/surge-kinds'
 import { repeatAdvice } from '../sim/surge-pattern'
+import { rockSlide } from '../sim/rock-slide'
 import { rockSpray } from '../sim/rock-spray'
+import { waterStain } from '../sim/water-stain'
 import { placedAdvice } from '../sim/placed-rocks'
 import { scriptureWordsAdvice } from '../sim/scripture-words'
 import { whitewater } from '../sim/whitewater'
@@ -137,6 +141,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   altarStone: 'Finish the altar alone. Basalt uses the original scene stone.',
   ...lava.advice,
   ...lavaFire.advice,
+  ...lakeCliff.advice,
   ...ingredientDials.advice,
   ...beadShape.advice,
   ...terminal.advice,
@@ -160,6 +165,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...syrup.advice,
   ...evergreen.advice,
   ...treeRoots.advice,
+  ...iceCone.advice,
   ...poppies.advice,
   poppyKind: 'Choose the poppy that grows on the banks.',
   poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
@@ -191,8 +197,10 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...realFalls.advice,
   ...surgeAdvice,
   ...repeatAdvice,
+  ...waterStain.advice,
   ...placedAdvice,
   ...scriptureWordsAdvice,
+  ...rockSlide.advice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,

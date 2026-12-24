@@ -141,6 +141,7 @@ export const bank02 = {
     audioResponse: 47,
   },
   'Niagara · Horseshoe Falls': {
+    realHeight: 54, realPace: 1, realSurges: 1, surgeSize: 1.2, surgeEdge: 0.8, surgeBetween: 0.5,
     frameYaw: 12,
     frameY: 3.35,
     crestRoll: 0.86,
@@ -165,6 +166,7 @@ export const bank02 = {
     audioMixFallsMidHz: 330,
   },
   'Victoria Falls': {
+    realHeight: 108, realPace: 1, realSurges: 1, surgeBetween: 0.5,
     skyPower: 0.55,
     sunHalo: 0.68,
     shafts: 31,
@@ -427,6 +429,8 @@ export const bank02 = {
     audioMixFallsMidHz: 255,
   },
   'Dettifoss': {
+    realHeight: 44, realPace: 1, realSurges: 1, surgeKind: 'Billows', surgeSize: 0.8,
+    surgeRate: 1.2, surgeEdge: 1.3, surgeTail: 0.95,
     strata: 0.52,
     fallIrregularity: 85,
     fallNotch: 42,
@@ -517,6 +521,7 @@ export const bank02 = {
     audioMixGrainsTapeB: -3.5,
   },
   'Plitvice Lakes': {
+    realHeight: 62, realPace: 1, realSurges: 0.9, surgeSize: 0.8,
     fallIrregularity: 96,
     fallNotch: 127,
     fallFray: 72,
@@ -577,6 +582,7 @@ export const bank02 = {
     audioCrickets: 14,
   },
   'Bản Giốc–Detian Falls': {
+    realHeight: 30, realPace: 1, realSurges: 1,
     skyPower: 0.48,
     sunHalo: 0.67,
     fallIrregularity: 57,
@@ -602,6 +608,7 @@ export const bank02 = {
   },
   // Eight beats at 96 BPM match the five-second water swell.
   'Jog Falls': {
+    realHeight: 253, realPace: 1, realSurges: 1,
     fallIrregularity: 48,
     fallNotch: 49,
     fallFray: 44,
@@ -679,6 +686,8 @@ export const bank02 = {
     audioCutoff: 6350,
   },
   'Sutherland Falls': {
+    realHeight: 248, realPace: 1, realSurges: 0.9, surgeKind: 'Rolls', surgeSize: 0.8,
+    surgeRate: 0.8, surgeBetween: 2,
     skyPower: 0.42,
     shadowFloor: 0.09,
     groundFog: 37,
@@ -726,6 +735,7 @@ export const bank02 = {
     audioPredelay: 36,
   },
   'Shoshone Falls': {
+    realHeight: 65, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1, surgeBetween: 0.6,
     skyPower: 0.82,
     sunHalo: 0.77,
     fallIrregularity: 86,
@@ -750,6 +760,7 @@ export const bank02 = {
     audioCycle: 13,
   },
   'Grand Canyon · The Lost Spillway': {
+    realHeight: 60, realPace: 1, realSurges: 1, surgeSize: 1.1,
     frameYaw: 22,
     frameX: -1.81,
     tintStoneHue: 19,
@@ -997,6 +1008,7 @@ export const bank02 = {
     audioWidth: 109,
   },
   'The Last Bend': {
+    realHeight: 30, realPace: 1, realSurges: 0.9,
     frameY: 3.06,
     fov: 50,
     riverFoam: 76,
@@ -1074,6 +1086,7 @@ export const bank02 = {
     audioTapeBLevel: -3.8,
   },
   'The Downstream Side': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
     reflection: 112,
     ripple: 62,
     shafts: 29,
@@ -1093,6 +1106,7 @@ export const bank02 = {
   },
   // Seven beats at 84 BPM give the rainmaker a five-second sway.
   'Rain at the Narrows': {
+    realHeight: 35, realPace: 1, realSurges: 0.9, surgeRate: 0.9,
     strata: 0.44,
     mistOpacity: 0.28,
     rain: 34,

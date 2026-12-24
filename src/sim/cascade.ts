@@ -1,6 +1,8 @@
 import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
+import { clockBlock, inBlocks } from './long-clock'
 import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
+import { slideSlow } from './slide-flow'
 
 export const cascadeDefaults = {
   fallDirection: 1,
@@ -39,10 +41,18 @@ export function envelope(time: number, s: Settings) {
   return (1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))) * sputterValve(time, s)
 }
 
+/** What the whole blocks in these seconds add to the rounds of the pulse and of the
+ * valve, and to the two angles that make the valve uneven. See riverPulse in common.wgsl. */
+export function pulsePlaces(s: Settings, seconds: number) {
+  const gone = clockBlock * inBlocks(seconds)[1], valve = gone * s.sputterHz, turn = 2 * Math.PI
+  return [gone / (s.attack + s.hold + s.decay) % 1, valve % 1, 1.17 * valve % turn, 3.09 * valve % turn]
+}
+
 /** Falls that suggest a greater height can take the time that goes with it. The
  * sheet keeps its curve, so only the clock of the falling water runs slower:
- * this many times. The lip here is 6.4 m high, as in nappe.ts. */
-export const tallTime = (s: Settings) => (s.realHeight / 6.4) ** (.5 * s.realPace)
+ * this many times. The lip here is 6.4 m high, as in nappe.ts. Water that runs
+ * down rock takes longer too. */
+export const tallTime = (s: Settings) => (s.realHeight / 6.4) ** (.5 * s.realPace) * slideSlow(s)
 
 /** Pace is there only for water that falls, or has fallen, slower than drawn:
  * the lead of the splash in seconds and flights, stretch and last slowness. */

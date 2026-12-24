@@ -3,6 +3,7 @@ import { instrumentFor, instruments } from './instrument-catalog'
 import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { assignable, editMapping } from '../sim/modulation'
+import { slideHolds, slideIdles } from '../sim/rock-slide'
 import { scoreSource, sceneSensors, sensorIndex, isTrigger } from '../sim/scene-signals'
 import { controls, type ChainLane, type Parameter, type RouteRange, type Settings } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
@@ -127,6 +128,8 @@ export class InputTargets extends SettingsPanel {
     const { lane, amount, range } = this.connection(key)
     const score = scoreSource(lane), scene = sensorIndex(lane) >= 0
     if (this.paused) return 'Paused'
+    if (slideHolds(key, this.base)) return 'Width held by the rock'
+    if (slideIdles(key, this.base)) return 'The rock leads the water'
     if (!score && !scene && !this.chain?.mode) return range ? 'Waiting · range can hold endpoint' : 'Waiting for input'
     if (!amount) return 'Amount zero'
     if (!depthFor(this.settings, lane)) return 'Depth zero'

@@ -108,7 +108,7 @@ const collections: Readonly<Record<string, Place>> = {
 /** For a collection that is newer than the list above. */
 const regions: Partial<Record<Settings['region'], Place>> = {
   'Lunar surface': 'sky', 'Frozen moon': 'sky', 'Outer space': 'sky',
-  Pyramids: 'stone', 'Ancient ruins': 'stone', 'Redwall canyon': 'stone', 'Sea arch': 'pool',
+  Pyramids: 'stone', 'Ancient ruins': 'stone', 'Redwall canyon': 'stone', 'Sea arch': 'pool', 'Lake cliff': 'pool',
 }
 
 /** Places with a look of their own, in any colours. */

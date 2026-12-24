@@ -1,5 +1,7 @@
 import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../sim/moss'
+import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
+import { hasTreeRoots } from '../sim/tree-roots'
 import { MossStrands, type StrandPlan, type Support } from './moss-strands'
 import { MossTiles } from './moss-tiles'
 
@@ -11,9 +13,16 @@ const lichenLayers: Record<LichenKind, readonly number[]> = {
   Stain: [], Map: [5], Rosettes: [6], Beards: [6, 8], 'Red cups': [6], Sunburst: [7], 'Wild mix': [5, 6, 7, 8],
 }
 export type CoatPlant = 'lichen' | 'moss'
+/** What a coat lies on: the banks, scanned stones, tree roots, the rock of a
+ * slide, and the banks beside one, which its water may run over. */
+export type CoatSupport = 'Bank' | 'Scan' | 'Root' | 'Slide' | 'Beside'
 /** The new kinds in a scene, in the order they are drawn: moss lies over lichen. */
 export function coatPlants(s: Settings): readonly CoatPlant[] {
   return [...(lichenGrows(s) ? ['lichen'] as const : []), ...(mossGrows(s) ? ['moss'] as const : [])]
+}
+/** What there is for them to lie on. Each has a pass of its own. */
+export function coatSupports(s: Settings): readonly CoatSupport[] {
+  return ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : []), ...(slides(s) ? ['Slide', 'Beside'] as const : [])]
 }
 /** The sheets of close detail that the kinds in a scene are made of. */
 function coatLayers(s: Settings): readonly number[] {
@@ -72,6 +81,7 @@ export class MossCoat {
   private readonly tiles: MossTiles
   private strands: MossStrands | undefined
   private cameras: readonly GPUBuffer[] = []
+  private rock: GPUBuffer | undefined
   private scenes: readonly GPUBindGroup[] = []
   private readonly views: readonly CoatView[]
   /** A window gives the coat of the scene, and shares its sheet of close detail. */
@@ -108,14 +118,16 @@ export class MossCoat {
     return !this.growing && coatPlants(s).every((plant) => this.plants.includes(plant))
   }
   /** Place what stands off the coat. `key` names the stone, `views` are the
-   * camera's own buffers and then the mirror's, when it is drawn. */
+   * camera's own buffers and then the mirror's, when it is drawn. `rock` is
+   * what the falls touch, which tells the shape of a slide. */
   stand(cmd: GPUCommandEncoder, plan: StrandPlan, drawing: GPUBindGroupLayout, key: string, supports: () => readonly Support[],
-    views: readonly GPUBuffer[], noise: GPUBindingResource, linear: GPUBindingResource) {
+    views: readonly GPUBuffer[], noise: GPUBindingResource, linear: GPUBindingResource, rock: GPUBuffer) {
     this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
-    if (views.some((buffer, i) => buffer !== this.cameras[i])) {
+    if (rock !== this.rock || views.some((buffer, i) => buffer !== this.cameras[i])) {
+      this.rock = rock
       this.cameras = views
       this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [
-        { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear },
+        { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear }, { binding: 13, resource: { buffer: rock } },
       ] }))
     }
     this.strands.survey(cmd, key, supports, this.scenes[0]!)

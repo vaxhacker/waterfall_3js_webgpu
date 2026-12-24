@@ -1,3 +1,4 @@
+import { iceBlocked, iceCone } from '../sim/ice-cone'
 import type { Settings } from '../sim/settings'
 import { IceBrush, mix, type Surface } from './ice-brush'
 import { warmth } from './ice-chest'
@@ -99,7 +100,12 @@ export function paintGrips(ctx: Surface, layout: Chest, set: Settings, live: Set
   const brush = new IceBrush(ctx), { falls, glass, parts, phone } = layout, r = phone ? 10 : 12.5
   scale(brush, layout, set, live)
   badge(brush, layout, live)
-  for (const key of panelKeys) control(brush, parts[key], fraction(key, set[key]), set[key])
+  for (const key of panelKeys) {
+    // A knob that rests is pale.
+    ctx.globalAlpha = key in iceCone.defaults && iceBlocked(set) ? .4 : 1
+    control(brush, parts[key], fraction(key, set[key]), set[key])
+  }
+  ctx.globalAlpha = 1
   ctx.save()
   ctx.beginPath()
   ctx.rect(glass.x, glass.y, glass.width, glass.height)

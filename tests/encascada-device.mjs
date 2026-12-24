@@ -104,7 +104,8 @@ export async function checkEncascada(page) {
     assert.ok(count > 80, `${count} articles`)
 
     assert.equal(await articles.count(), count)
-    assert.equal(await list.getByRole('heading').count(), 10)
+    // One heading for each subject of topics and one for each region.
+    assert.equal(await list.getByRole('heading').count(), await page.evaluate(() => new Set(window.model.entries.map(e => e.region ?? e.subject)).size))
     await browse.getByRole('button', { name: 'South America' }).click()
     await byId('kaieteur').click()
     await heading('Kaieteur Falls').waitFor()

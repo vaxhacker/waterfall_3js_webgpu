@@ -82,7 +82,7 @@ fn deerOpen(shade:f32,n:vec3f)->f32{return shade*mix(.72,1.,smoothstep(-.95,.25,
 fn deerCoat(s:DeerSpot)->DeerPaint{
   let look=herd.looks[s.id];
   let long=look.coat.w;
-  let wet=deerWet(s.id);
+  let wet=deerSoaked(s.id,s.p.y);
   // Hairs, tufts and the cloudy patches of a coat, each only while the picture can hold it.
   let mm=1000.*s.pixel;
   let hair=1.-smoothstep(.35,1.1,mm);

@@ -81,7 +81,7 @@ export class TourPreview extends LitElement {
         )}
       </div>
       <footer>
-        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${this.tour.loop ? ' · Loops' : after ? ` · Then ${after.tour ?? 'random'}` : ''}</span>
+        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${this.tour.loop ? ' · Loops' : after ? ' · Then random' : ''}</span>
         <span class="timing" aria-hidden="true">
           ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
         </span>

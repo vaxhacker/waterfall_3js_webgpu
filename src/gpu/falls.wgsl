@@ -180,10 +180,10 @@ fn slitCoverage(d:f32,w:f32,s:f32,p:f32)->f32{
 // Normalized distance across a strand, round face and travelling neck.
 // The same cross section controls silhouettes, depth and the optical path.
 fn syrupCord(x:f32,t:f32)->vec3f{
-  let travel=t-g.cascadePhase.y;
+  let travel=fallFlight(t);
   let pitch=x*g.syrup.z;
   let lane=syrupLane(pitch,travel);
-  let bead=g.coiling.z*(.215*sin(13.7*travel-2.4*pitch)+.118*sin(23.4*travel+1.67*pitch));
+  let bead=g.coiling.z*(.215*sin(clockAngle(travel,13.7,-2.4*pitch))+.118*sin(clockAngle(travel,23.4,1.67*pitch)));
   let spread=1.+.41*smoothstep(.953,1.,t)*g.coiling.x;
   let radius=mix(.51,.293,smoothstep(.06,.75,t))*(1.+bead)*spread;
   let side=lane/radius;
@@ -271,7 +271,7 @@ struct SheetPoint {
 fn clearJetAt(t:f32)->f32 {
   return g.clearJet.x*(1.-smoothstep(g.clearJet.y,g.clearJet.y+.17,t*t))*(1.-g.ice.x);
 }
-fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
+fn sheetPoint(instance:u32,x:f32,t:f32,history:f32,lag:f32)->SheetPoint{
   let upstream=g.channel.x>0.;
   let slot=instance%5u;
   let s=stream(slot);
@@ -288,14 +288,14 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   // Sample a travelling parcel at an earlier epoch. Advance the phase
   // back by the same duration as its motion so a released fold persists.
   laneTime+=history;
-  let clock=laneTime*g.fallPace.z-g.cascadePhase.x;
+  let clock=releaseSeconds(laneTime);
   // Keep the number of beads constant along the fall even when the
   // viscosity changes. Their phase is the integrated displacement.
   // Beads of liquid metal can be slower than the falls, and the curtain sways
-  // with them. For a part that left earlier, count back at their speed.
-  let beadTime=laneTime-history*g.metalClock.y;
-  let advected=mix(beadTime*g.physics.z-g.metalClock.z,1.61*(laneTime-g.cascadePhase.y),g.sugar.w);
-  let feed=arrivalFlow(fall+history)*flowPulse(-clock);
+  // with them. A part that left earlier is less far behind the water, by lag.
+  let beadTime=laneTime-lag;
+  let advected=sheetClock(beadSeconds(beadTime*g.physics.z),fallFlight(laneTime),MESH);
+  let feed=arrivalFlow(fall+history)*releasePulse(clock);
   let flow=sqrt(feed/10.5);
   let channel=noise(vec2f(x*11.+s.x*5.,13.));
   let overhang=(channel-0.5)*g.cascade.w;
@@ -307,13 +307,13 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   let draw=mix(1.,inverseSqrt(sqrt(1.+speedRatio*speedRatio)),g.syrup.y*g.sugar.w);
   let width=draw*s.y*g.cascade.y*mix(0.13+0.87*flow,1.,frozen)*(0.94+fall*fall*g.cascadePhase.w)*neck;
   let visc=1./(1.+g.fluid.y*0.64);
-  let u=vec2f(x*s.y*8.+instanceOffset(select(instance,0u,back)),advected*1.67);
+  let u=FallCells(x*s.y*8.+instanceOffset(select(instance,0u,back)),clockPaced(advected,1.67));
   let clearJet=clearJetAt(fall);
   let rough=1.-.964*clearJet;
-  let turbulence=rough*g.fallMotion.y*(fbm(u)-0.5)*visc*g.cascade.w*(1.-.88*sqrt(frozen))*g.hydraulic.x;
+  let turbulence=rough*g.fallMotion.y*(fallFbm(u)-0.5)*visc*g.cascade.w*(1.-.88*sqrt(frozen))*g.hydraulic.x;
   let ledge=overhang*(0.32+0.36*t);
   let ribs=fbm(vec2f((s.x+s.y*x)*3.1,3.9));
-  let pulses=fbm(u*vec2f(.54,1.76)+ribs*1.9)-.5;
+  let pulses=fallFbm(fallMoved(fallScaled(u,vec2f(.54,1.76)),vec2f(ribs*1.9)))-.5;
 
   let jet=rough*(noise(vec2f(u.x*.36,13.8+layer*1.3))-.5);
   var p=vec3f(s.x+width*x,s.z-fall*fall*s.z,s.w+ledge+t*(1.48+flow*0.75)*g.cascade.z*mix(1.,.52,sqrt(frozen)));
@@ -322,7 +322,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   p.z+=jet*(0.58+fall*0.86)+turbulence*(0.26+fall*0.48)+layer*0.17+min(0.,t)*7.;
   let disintegrate=rough*g.fallMotion.y*g.cascade.w*visc*(1.-frozen);
   if(clearJet>0.){
-    let wave=sin(advected*(7.+4.*visc)+2.*x)*.025*g.clearJet.z;
+    let wave=sin(clockAngle(clockScaled(advected,7.+4.*visc,MESH_WAVE),1.,2.*x))*.025*g.clearJet.z;
     p.z+=wave*clearJet*smoothstep(.0,.48,fall);
   }
   p.x+=disintegrate*(t*t*pulses*.79+(ribs-.5)*.26);
@@ -349,9 +349,9 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   if(ingredientShare(0.)>0.&&fall>0.){
     // Displace the sheet with resolved bends. Keep the sub-mesh filaments
     // in shading so neighboring paths cannot cross dozens of times per row.
-    let smoothTravel=vec2f((s.x+x*s.y)*.89+layer*5.7,advected*1.68/max(.49,g.breakupFlow.w));
-    let longWave=noise(smoothTravel)-.5;
-    let knots=noise(smoothTravel*vec2f(1.57,2.14)+longWave*.42)-.5;
+    let smoothTravel=FallCells((s.x+x*s.y)*.89+layer*5.7,clockScaled(clockPaced(advected,1.68),1./max(.49,g.breakupFlow.w),MESH_BENDS));
+    let longWave=fallNoise(smoothTravel)-.5;
+    let knots=fallNoise(fallMoved(fallScaled(smoothTravel,vec2f(1.57,2.14)),vec2f(longWave*.42)))-.5;
     let choppy=visc*g.cascade.w*g.fallMotion.y*(1.-frozen);
     let splay=(.08+.26*fall)*longWave*g.breakup.y+(.038+.073*abs(x))*fall*knots*g.breakup.z;
     let ctr=s.x+width*x+.19*fall*fall+.38*g.jetFlight.x*fall*fall;
@@ -391,7 +391,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   if(resolved && fall>0.){
     let delta=crestPath(stripe,fall,laneTime,layer,s.x);
     p+=delta*(1.-frozen)*ingredientShare(0.)*(.35+.65*g.cascade.w)*g.fallMotion.y;
-    let ridge=waterRidge(s.x+stripe,laneTime-g.cascadePhase.y);
+    let ridge=waterRidge(s.x+stripe,laneTime);
     let choppy=openWater()*sat(g.fallMotion.y*g.cascade.w)*visc;
     let released=smoothstep(.026,.34,fall)*(1.-smoothstep(.84,1.,fall));
     let edge=smoothstep(.24,.5,abs(x));
@@ -412,7 +412,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     // one value per vertex so the fan, spray and sheet follow the same
     // lobes without two more texture reads per transparent fragment.
     if(fall>.79 || slot==0u){
-      let released=fall+history-g.cascadePhase.y;
+      let released=fallFlight(fall+history);
       tongue=impactTongue(stripe,released,flow);
       if(fall>.79){
         p+=water*impactFan(x,stripe,released,fall,layer,flow,tongue)*select(.56,1.,slot==0u);
@@ -422,7 +422,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
   if(ingredientShare(2.)>0.&&t>0.){
     // Resolve the rounded front in geometry. The projected mask uses
     // the same travelled phase and cross-section at fragment frequency.
-    let section=silverSection(x,fall,1.18*(beadTime-g.metalClock.x));
+    let section=silverSection(x,fall,clockPaced(beadFlight(beadTime),1.18));
     let band=1.-smoothstep(.18,.47,g.bowTrim.z/g.detail.y);
     // The base of a high-tension free jet converges on the same
     // arrival span used to apply pressure to the pool. Keep the
@@ -541,12 +541,12 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
     let lane=inletTravel(d);
     let track=BRINK.x+3.9*x*g.cascade.y;
     let water=warp(channelSurface(x,d)+sillCurrent(track,x,d,lane,0.));
-    return Ribbon(clip(water),water,vec3f(x,lane*g.fallPace.z-g.cascadePhase.x,0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
+    return Ribbon(clip(water),water,vec3f(x,releaseSeconds(lane),0.),0.,d,vec2f(0.,track),vec2f(0.),.5);
   }
   let distance=f32(row)-f32(lipRow);
   let uFree=select(.34*distance/max(1.,f32(lipRow)),1.07*distance/f32(m-lipRow),row>=lipRow);
   let t=mix(uFree,mix(uFree,sqrt(max(0.,uFree)),.52),ingredientShare(0.)*smoothstep(.002,.28,uFree));
-  let sheet=sheetPoint(instance,x,t,0.);
+  let sheet=sheetPoint(instance,x,t,0.,0.);
   let p=warp(sheet.p);
   let fall=max(0.,t);
   // The primary draw alone owns the surface through the turn.
@@ -606,6 +606,12 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let tint=phaseTint(phases.weights);
   let sediment=mix(tint*.47,vec3f(.228,.14,.065),g.streamBed.w*.87);
   var body=mix(sediment,gravel*gravel*.68,transmit)*(.68+.32*s);
+  if(stained()){
+    // The water runs thin and fast over the last two metres.
+    let path=depth*mix(1.,mix(.4,1.,smoothstep(0.,2.,d)),g.stainForm.z)*(1.+1./max(.34,abs(dot(n,v))));
+    let clean=stainWater(gravel*gravel*.68*transmit,sediment*(1.-transmit),path,s);
+    body=clean.bed*(.68+.32*s)+clean.body;
+  }
   if(g.reveal.x==1.){
     let zone=select(Z_SHEET,Z_POOL,r.feed>=0.);
     let strength=zoneStrength(zone,r.world.y,1.,abs(g.inlet.z));
@@ -615,17 +621,31 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
       body=mix(body,mix(sediment,partnerLight(windowUV(r.pos.xy),hit),pathGain(vec3f(transmit))),strength);
     }
   }
-  let reflection=min(vec3f(2.47),sky(reflect(-v,n)));
+  var reflection=min(vec3f(2.47),sky(reflect(-v,n)));
+  // The far hills would lie on dark water as thin yellow lines.
+  if(stained()){reflection=mix(reflection,min(vec3f(2.),stainMirror(reflect(-v,n),.42)),g.stainForm.z);}
   let water=mix(body,reflection,min(.4,.062+fres*.64))+
     min(vec3f(.91),ggx(n,v,.27,.021)*s*lightColor());
   let shore=smoothstep(.22,.48,abs(r.coords.x));
   let boil=smoothstep(.49,.88,froth+detail*.52+broad*.34);
   let crest=1.-smoothstep(-.04,1.6,d+.47*detail+.37*broad);
   let rapid=g.channel.y*(wake*1.22+sill*.69)*(.14+1.72*boil);
-  let foam=sat(g.upstream.z*current*(
+  var foam=sat(g.upstream.z*current*(
     (shore*(.36+drag*.5)+turbulence*.36)*boil+rapid+crest*(.074+boil*.36+detail*.32)));
-  let milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
+  var milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
+  if(stained()){
+    milk=stainMilk(milk,1.6*froth-.2);
+    foam*=1.-.7*g.stainForm.y*g.stainForm.z*sat(crest);
+  }
   var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
+  if(stained()){
+    let shoal=stainShoal();
+    if(shoal>0.){
+      let clear=stainShallows(r.world,d,lateral,track,slope,v,depth,s);
+      foam=mix(foam,clear.a,shoal);
+      liquid=mix(mix(water,clear.rgb,shoal),milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
+    }
+  }
   let sand=phaseShare(12.,phases.weights);
   if(sand>0.){
     let dune=noise(track*1.4);
@@ -668,6 +688,8 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
 fn flowNoise(uv:vec2f)->f32{
   return .59*noise(uv)+.29*noise(uv*2.11)+.12*noise(uv*4.28);
 }
+// How far a picture along the falls moves on from pixel to pixel.
+fn fallWidth(uv:vec2f,by:vec2f)->f32{return length(fwidth(uv*by));}
 fn thread(uv:vec2f,footprint:f32)->f32{
   let fade=1.-smoothstep(.31,1.7,footprint);
   let base=mix(.5,noise(uv),fade);
@@ -682,14 +704,14 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let t=r.coords.z;
   let cover=(1.-smoothstep(.012,.15,t))*(1.-smoothstep(.04,1.24,r.feed))*openWater()*smoothstep(0.,.35,g.fluid.x);
   if(cover<=0. || !photoSheet()){return base;}
-  let lane=(r.coords.y+g.cascadePhase.x)/g.fallPace.z-g.cascadePhase.y;
+  let lane=fallFlight(releaseLane(r.coords.y));
   let x=select(r.source.y,BRINK.x+3.9*r.coords.x*g.cascade.y,r.source.x<.5);
   let cut=sillGroove(x);
-  let wave=noise(vec2f(2.7*x+.47*cut,lane*5.12))-.5;
-  let uv=vec2f(6.2*x+.69*cut,lane*12.88)+wave*vec2f(1.37,1.83);
-  let ripple=noise(uv)-.5;
-  let cells=thread(uv*vec2f(4.7,1.93)+2.6*ripple,footprint*5.3)-.5;
-  let frost=thread(uv*vec2f(11.5,6.7)+vec2f(2.73*cells,2.8*ripple),footprint*11.9)-.5;
+  let wave=noise(vec2f(2.7*x+.47*cut,clockCells(lane,5.12,0.)))-.5;
+  let uv=fallMoved(FallCells(6.2*x+.69*cut,clockPaced(lane,12.88)),wave*vec2f(1.37,1.83));
+  let ripple=fallNoise(uv)-.5;
+  let cells=thread(fallAtOctaves(fallMoved(fallScaled(uv,vec2f(4.7,1.93)),vec2f(2.6*ripple))),footprint*5.3)-.5;
+  let frost=thread(fallAtOctaves(fallMoved(fallScaled(uv,vec2f(11.5,6.7)),vec2f(2.73*cells,2.8*ripple))),footprint*11.9)-.5;
   let reach=g.cascade.z*(1.48+.75*sqrt(g.fluid.x/10.5));
   let normal=normalize(vec3f(0.,reach,2.*g.jetSection.y*t));
   let geom=face*inverseSqrt(max(1e-16,dot(face,face)));
@@ -702,11 +724,15 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let skyLight=environment(reflect(-view,n),rough);
   let spec=visibility*lightColor()*ggx(n,view,rough,f0);
   let foam=smoothstep(.12,.46,wave*.33+ripple*.68+cells*.41+frost*.22+.081*cut);
-  let white=sat(g.fx.y*foam*(.53+g.jetAir.y*.56));
+  var white=sat(g.fx.y*foam*(.53+g.jetAir.y*.56));
   let glint=g.brinkLight.w*min(vec3f(1.4),spec);
   let streak=base*max(.12,.77+.38*wave+.48*ripple+.47*cells+.22*frost);
   let film=mix(streak,min(vec3f(2.1),skyLight),sat(g.brinkLight.w*fres*.78));
-  let milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
+  var milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
+  if(stained()){
+    milk=stainMilk(milk,frost+.6);
+    white*=(1.-.7*g.stainForm.y*g.stainForm.z)*(1.-.85*stainShoal());
+  }
   return mix(base,mix(film+glint,milk,white),cover);
 }
 // What the falling sheet, or the river on its way to it, hands to the finish.
@@ -738,25 +764,36 @@ fn skinLeft(r:Ribbon,across:vec3f)->f32 {
   let gap=.17*r.layer*abs(face.z)/max(.5,abs(dot(face,view)));
   return smoothstep(.35,.85,(stone-here)/max(.001,gap*dot(view,ahead)));
 }
+// The time since the water left the lip, with its clock, for the materials that few
+// pixels draw. Call it only in their branches: for every pixel it costs a tenth of
+// a millisecond.
+fn sheetTime(release:f32,syrupLane:f32,threads:bool)->Fallen{
+  var folds=clockPaced(beadFlight(releaseLane(release)),1.18);
+  if(!threads){folds=foldClock(release);}
+  return sheetClock(folds,fallFlight(syrupLane),SHEET);
+}
+fn withClock(uv:vec2f,phaseTime:Fallen,still:f32)->FallCells{
+  return FallCells(uv.x,clockLater(clockPaced(phaseTime,1.74),uv.y-still));
+}
 @fragment fn fallsFS(r:Ribbon)->ZonePixel {
   // Carry the streaks with the sheet so a twisted jet remains legible
   // through its crossing, even when seen nearly edge-on.
   let materialFlow=photoSheet()&&ingredientShare(0.)+ingredientShare(2.)+ingredientShare(3.)>0.;
   let track=mix(r.world.x,r.source.y,select(g.fallShape.x,1.,materialFlow));
-  let lane=(r.coords.y+g.cascadePhase.x)/g.fallPace.z;
-  let integrated=1.18*(lane-g.metalClock.x);
+  let lane=releaseLane(r.coords.y);
+  // The place in the sheet counts from the lip. What the clock adds to it comes in
+  // with each pattern, see carried. sheetTime has both in one.
   // The viscous film still moves across the shelf where drop height is zero.
-  let syrupTime=select(lane,r.coords.z,r.coords.z>0.)-g.cascadePhase.y;
-  let phaseTime=mix(select(foldClock(r.coords.y),integrated,materialFlow),1.61*syrupTime,g.sugar.w);
+  let syrupLane=select(lane,r.coords.z,r.coords.z>0.);
+  let phaseTime=mix(lane*select(g.physics.z,1.18,materialFlow),1.61*syrupLane,g.sugar.w);
   let faceNormal=rockNormal(r,cross(dpdx(r.world),dpdy(r.world)));
   let waterPixel=max(length(dpdx(r.world)),length(dpdy(r.world)))*g.sampling.x;
   let uv=vec2f(track*5.+r.layer*36.,phaseTime*1.74);
-  let footprint=g.sampling.x*g.striae.z*length(fwidth(uv*vec2f(g.striae.x,.58)));
+  let footprint=g.sampling.x*g.striae.z*fallWidth(uv,vec2f(g.striae.x,.58));
   let cordPixel=min(.3,1.6*g.sampling.x*fwidth(r.coords.x)*g.syrup.z);
   let silverPixel=min(.76,1.55*g.sampling.x*fwidth(r.coords.x)*g.bowTrim.z);
   let bubblePitch=.27/max(.0003,g.syrupCells.x);
-  let trapped=vec2f(r.coords.x*g.jetSection.x,phaseTime*4.04)*bubblePitch;
-  let airPixel=length(fwidth(trapped))*g.sampling.x;
+  let airPixel=fallWidth(vec2f(r.coords.x*g.jetSection.x,phaseTime*4.04),vec2f(bubblePitch))*g.sampling.x;
   let neonPixel=vec2f(fwidth(r.coords.x),fwidth(lane))*g.sampling.x;
   // A graphics driver pastes a function in at every call. One copy of the
   // river, its glints and the dye for both parts saves a third of the time
@@ -766,7 +803,7 @@ fn skinLeft(r:Ribbon,across:vec3f)->f32 {
   if(feeder){
     body=FallsBody(vec3f(0.),1.,1.,true,0.,shadow(r.world),abs(g.inlet.z),1.);
   }else{
-    body=fallingSheet(r,track,lane,integrated,phaseTime,faceNormal,uv,trapped,
+    body=fallingSheet(r,track,lane,faceNormal,uv,syrupLane,materialFlow,
       waterPixel,footprint,cordPixel,silverPixel,airPixel,neonPixel);
   }
   var color=body.color;
@@ -774,7 +811,7 @@ fn skinLeft(r:Ribbon,across:vec3f)->f32 {
   if(body.turn){color=turnLight(r,faceNormal,footprint,body.visibility,color);}
   var painted=mix(waterPaint(color),color,body.unpainted);
   if(g.neon.z>0.){
-    painted=neonFalls(painted,r.coords.x,lane-g.metalClock.x,select(r.coords.z,0.,feeder),r.layer,neonPixel);
+    painted=neonFalls(painted,r.coords.x,beadFlight(lane),select(r.coords.z,0.,feeder),r.layer,neonPixel);
   }
   var across=r.coords.x;
   if(g.dyeC.w>0.&&r.source.x>.5&&!feeder){
@@ -787,28 +824,29 @@ fn skinLeft(r:Ribbon,across:vec3f)->f32 {
   if(!feeder&&r.layer>.5){body.alpha*=skinLeft(r,faceNormal);}
   return zonePixel(vec4f(stained,body.alpha),zone);
 }
-fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNormal:vec3f,uv:vec2f,trapped:vec2f,
+fn fallingSheet(r:Ribbon,track:f32,lane:f32,faceNormal:vec3f,uv:vec2f,syrupLane:f32,threads:bool,
   waterPixel:f32,footprint:f32,cordPixel:f32,silverPixel:f32,airPixel:f32,neonPixel:vec2f)->FallsBody {
   if(g.ice.x>.999){discard;}
-  let discharge=runoffFlow(min(1.,r.coords.z)+r.ledge.x)*flowPulse(-r.coords.y);
+  let pulse=releasePulse(r.coords.y);
+  let discharge=runoffFlow(min(1.,r.coords.z)+r.ledge.x)*pulse;
   if ((discharge<=0.01 && g.ice.x<0.01) || r.world.y< -.22*(ingredientShare(0.)+g.sugar.w)-.44*ingredientShare(2.)) {discard;}
   let t=r.coords.z;
   let p=r.world;
   let visc=1./(1.+g.fluid.y*0.64);
   let curl=g.striae.w*visc;
-  let packet=vec2f(uv.x*.53,uv.y*4.62+3.*r.layer)/g.entrain.z;
-  let front=flowNoise(packet+vec2f(.42*t,t));
-  let swirl=flowNoise(uv*vec2f(.92,1.94)+vec2f(t,t*3.+.73*front));
+  let packet=(uv*vec2f(.53,4.62)+vec2f(0.,3.*r.layer))/g.entrain.z;
+  let front=flowNoise(carried(packet+vec2f(.42*t,t),FRONT));
+  let swirl=flowNoise(carried(uv*vec2f(.92,1.94)+vec2f(t,t*3.+.73*front),SWIRL));
   let bend=(swirl-.5)*(.84+.67*t)+curl*(front-.5)*(.36+1.38*t);
   let warpUV=uv+vec2f(bend*visc,curl*.13*(front-.5));
-  var strands=thread(warpUV*vec2f(4.86*g.striae.x,2.54),footprint*4.86);
-  var fine=thread(warpUV*vec2f(13.*g.striae.x,7.75),footprint*13.);
-  var clump=flowNoise(warpUV*vec2f(1.07,1.04)+front*.73);
+  var strands=thread(carried(warpUV*vec2f(4.86*g.striae.x,2.54),STRANDS),footprint*4.86);
+  var fine=thread(carried(warpUV*vec2f(13.*g.striae.x,7.75),FINE),footprint*13.);
+  var clump=flowNoise(carried(warpUV*vec2f(1.07,1.04)+front*.73,LUMPS));
   let form=realForm();
   let shaped=photoSheet()&&r.feed<0.&&any(form>vec3f(0.));
   var water:RealWater;
   if(shaped){
-    water=realWater(track,t+r.ledge.x-g.cascadePhase.y,t,vec2f(waterPixel,realShutter()),form,vec2f(g.realLand.y,g.realClump.z));
+    water=realWater(track,t+r.ledge.x,t,vec2f(waterPixel,realShutter()),form,vec2f(g.realLand.y,g.realClump.z));
     let marks=realMarks(vec3f(strands,fine,clump),water,form,t);
     strands=marks.x; fine=marks.y; clump=marks.z;
   }
@@ -828,7 +866,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
     let thawLine=.59+.29*(1.-bank)+.38*(seam-.5)+.24*(gaps-.5);
     open=smoothstep(ice-.2,ice+.21,thawLine)*(1.-smoothstep(.83,1.,ice));
   }
-  var alpha=liquidAlpha*min(1.,flowPulse(-r.coords.y)*3.)*open;
+  var alpha=liquidAlpha*min(1.,pulse*3.)*open;
   let phases=stirred(vec2f(track,6.48-p.y));
   let resin=phaseShare(3.,phases.weights)+phaseShare(6.,phases.weights);
   let waterPart=phaseShare(0.,phases.weights);
@@ -836,8 +874,8 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
   let metal=phaseShare(2.,phases.weights);
   var capillary=vec3f(0.);
   if(metal>0.){
-    capillary=silverCord(r,integrated,silverPixel);
-    let cover=(1.-smoothstep(.469,.498,abs(r.coords.x)))*capillary.z*open*min(1.,flowPulse(-r.coords.y)*3.);
+    capillary=silverCord(r,clockPaced(beadFlight(lane),1.18),silverPixel);
+    let cover=(1.-smoothstep(.469,.498,abs(r.coords.x)))*capillary.z*open*min(1.,pulse*3.);
     alpha=mix(alpha,cover,metal);
   }
   if(resin>0.){
@@ -847,7 +885,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
     let oilPhase=phaseShare(3.,phases.weights);
     let closure=(1.-smoothstep(.18,.84,t))*.76+.14+.12*(front-.5);
     let seal=oilPhase*sat(closure)*select(.26,1.,r.layer<.5);
-    alpha=mix(alpha,edge*open*mix(strand,1.,seal)*flowPulse(-r.coords.y)*(.79+.21*strands),resin);
+    alpha=mix(alpha,edge*open*mix(strand,1.,seal)*pulse*(.79+.21*strands),resin);
   }
   let treacle=syrupWeight(phases.weights);
   var cord=vec3f(0.);
@@ -857,7 +895,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
     let rope=mix(1.,face,smoothstep(.05,.54,t)*sat(1.19*g.syrup.y));
     let taper=1.-smoothstep(.463,.5,abs(r.coords.x));
     // A thin film at the lip draws out into separate cords.
-    alpha=mix(alpha,taper*open*rope*flowPulse(-r.coords.y)*(.94+.06*cord.y),treacle);
+    alpha=mix(alpha,taper*open*rope*pulse*(.94+.06*cord.y),treacle);
   }
   let photoWater=waterPart>0.&&photoSheet();
   let airy=select(0.,whiteLight(),photoWater);
@@ -880,12 +918,12 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
   let opacity=1.-exp(-opticalDepth);
   if(waterPart>0.){
     let prior=alpha;
-    let striation=flowNoise(vec2f(r.coords.x*23.+.43*swirl+.32*front,r.layer+4.*t+.8*uv.y));
+    let striation=flowNoise(carried(vec2f(r.coords.x*23.+.43*swirl+.32*front,uv.y*.8+r.layer+4.*t),STRIAE));
     let pores=smoothstep(.28,.52,striation+.21*(strands-.47)+.085*(1.-t));
     alpha*=.12+.88*pores;
     if(photoWater){
       let mass=smoothstep(.19,.62,clump*.58+strands*.25+.17*front-.05*r.layer);
-      let sheet=edge*open*min(1.,flowPulse(-r.coords.y)*3.)*mass;
+      let sheet=edge*open*min(1.,pulse*3.)*mass;
       alpha=mix(alpha,sheet,.27+.42*entrained)*(.51+.63*opacity);
       if(inSheet){
         // The solid core still transmits the scenery through refraction.
@@ -895,7 +933,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
           (.019*(swirl-.5)+.042*(strands-.5))*t*g.jetEdge.z);
         let core=sat(.85+.39*mass-.17*entrained+.145*g.scatterBody.x*volume);
         let continuous=volume*core*seam*(1.-bank*entrained*.49);
-        alpha=max(alpha,continuous*open*min(1.,flowPulse(-r.coords.y)*3.));
+        alpha=max(alpha,continuous*open*min(1.,pulse*3.));
       }else{
         // The outermost veil shouldn't form a second lip. Its coverage
         // comes from carried filaments and varies along the lower edge.
@@ -907,7 +945,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
   if(gritWeight>0.){
     let streamers=fbm(vec2f(track*5.1+.18*swirl,r.layer+swirl*.33));
     let mass=mix(.55*strands+.45*clump,clump,g.sand.y)+.65*(streamers-.52);
-    alpha=mix(alpha,open*edge*min(1.,flowPulse(-r.coords.y)*3.)*smoothstep(.29,.58,mass-.042*r.layer),gritWeight);
+    alpha=mix(alpha,open*edge*min(1.,pulse*3.)*smoothstep(.29,.58,mass-.042*r.layer),gritWeight);
   }
   let neck=select(0.,1.-smoothstep(.03,.33,-r.feed),g.channel.x>0.);
   if(g.channel.x>0.){
@@ -924,9 +962,9 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
     if(r.source.x>.5){
       alpha*=1.-smoothstep(.32,.87,gather);
     }else if(select(g.scene.w==0.,waterPart>0.,dosed())){
-      alpha=max(alpha,gather*edge*open*flowPulse(-r.coords.y)*(.18+.51*strands));
+      alpha=max(alpha,gather*edge*open*pulse*(.18+.51*strands));
       if(g.fallSite.x>0. || g.fallSite.y>0.){
-        alpha=max(alpha,gather*open*flowPulse(-r.coords.y)*(.53+.43*strands)*(1.-smoothstep(.45,.5,abs(r.coords.x))));
+        alpha=max(alpha,gather*open*pulse*(.53+.43*strands)*(1.-smoothstep(.45,.5,abs(r.coords.x))));
         // Leave the shared river row visible while extra sheets separate
         // from the brink. Their denser opacity would otherwise hide it.
         if(g.channel.x>0. && r.layer>.5){
@@ -997,7 +1035,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
   if(alpha<.024){discard;}
   var n=normalize(vec3f((fine-.5)*1.28+(strands-.5)*.74+.34*bend,1.-smoothstep(0.,.28,t)+.36*(front-.5),.25+smoothstep(0.,.2,t)));
   if(clearJet>0.){
-    let curl=sin(foldClock(r.coords.y)*26.+r.coords.x*8.)*g.clearJet.z*.12;
+    let curl=sin(clockAngle(foldClock(r.coords.y),26.,r.coords.x*8.))*g.clearJet.z*.12;
     let smoothNormal=normalize(vec3f(r.coords.x*.66,1.-smoothstep(0.,.28,t)+curl,.24+smoothstep(0.,.2,t)));
     n=normalize(mix(n,smoothNormal,clearJet*.97));
   }
@@ -1012,12 +1050,13 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
     // Light scatters repeatedly through the aerated volume. A thick
     // cataract receives diffuse skylight even in the wall's hard shadow.
     // Keep the direct highlight tied to the actual shadow map.
-    let depth=arrivalFlow(r.coords.z)*flowPulse(-r.coords.y)*smoothstep(.02,.44,t)*(.09+.1*foam);
+    let depth=arrivalFlow(r.coords.z)*pulse*smoothstep(.02,.44,t)*(.09+.1*foam);
     let scatter=g.fallShape.x*(1.-exp(-depth));
     s=mix(s,.55+.32*foam+.16*(swirl-.5),scatter);
   }
   let light=0.88+0.48*s+0.26*dot(n,g.sun.xyz);
-  let milk=skyTint()*vec3f(0.92,1.,1.04)+lightColor()*s*0.09;
+  var milk=skyTint()*vec3f(0.92,1.,1.04)+lightColor()*s*0.09;
+  if(stained()){milk*=stainFoam(.8);}
   // The sheet traps more air as it breaks up. Vary the transition with
   // the same moving clumps that shape its strands.
   let aeration=select(1.,mix(.33,1.,entrained),photoWater);
@@ -1053,15 +1092,15 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
     if(materialID==4.||materialID==5.){color+=pigment*(1.+fine*2.);}
     if(materialID==6.){color=vec3f(0.96,0.95,0.85)*(0.48+0.64*strands+pow(fine,4.));}
     if(g.style.x>=2.){
-      let wisps=flowNoise(uv*vec2f(2.14,3.2)+vec2f(t*t*3.5,swirl*4.));
+      let wisps=flowNoise(carried(uv*vec2f(2.14,3.2)+vec2f(t*t*3.5,swirl*4.),WISPS));
       color*=0.67+0.66*wisps;
       color+=smoothstep(0.39,0.79,wisps)*t*t*skyTint()*0.4;
     }
     if(g.style.x>=3. && materialID==0.){
-      let turbulence=flowNoise(packet*1.82+vec2f(swirl,clump)*1.67);
-      let bubble=thread(packet*vec2f(5.42,3.11)+vec2f(turbulence,swirl)*3.48,footprint*3.61);
+      let turbulence=flowNoise(carried(packet*1.82+vec2f(swirl,clump)*1.67,TURBULENCE));
+      let bubble=thread(carried(packet*vec2f(5.42,3.11)+vec2f(turbulence,swirl)*3.48,BUBBLES),footprint*3.61);
       let deep=smoothstep(.21,.6,.76*streak+.23*turbulence);
-      color*=mix(vec3f(.34,.51,.58),vec3f(1.),deep)*(.53+.85*turbulence);
+      color*=mix(hollowTint(vec3f(.34,.51,.58)),vec3f(1.),deep)*(.53+.85*turbulence);
       let froth=skyTint()*vec3f(.94,1.,1.05)*(.28+.59*bubble+.54*turbulence+smoothstep(.61,1.,t)*.54);
       let frothWeight=sat((.05+.74*t*t+.23*bubble)*g.fx.y*g.whitewater.z)*aeration;
       color=mix(color,froth*select(1.,.54+.46*s,photoWater),frothWeight);
@@ -1069,7 +1108,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
         let bulk=mix(pigment*(.46+.36*s),milk,sat(.18*entrained*g.whitewater.z+air));
         let scatterCell=.63+.31*turbulence+.21*bubble+airField*.48;
         let density=sat(.26+opacity*.43+air*.32);
-        let dark=mix(vec3f(.17,.37,.4),pigment,.53)*(.48+.28*s);
+        let dark=mix(hollowTint(vec3f(.17,.37,.4)),pigment,.53)*(.48+.28*s);
         let frothColor=mix(dark,bulk,density);
         color=mix(color,frothColor*scatterCell,.51*opacity);
         color*=clamp(.94+airField*(.48+.31*t)+.18*(clump-.5),.49,1.32);
@@ -1081,6 +1120,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
         let sheet=cataract(r,v,color,warpUV,footprint,visibility,s,clump,air,entrained,
                            section,faceNormal,speed,thickness,discharge,select(g.tint.rgb,pigment,dosed()));
         color=sheet.color;
+        if(stained()){if(airy<1.){color=mix(stainPlain(color,r.source.y,fallFlight(t+r.ledge.x),t,thickness),color,airy);}}
         // The spray of a landing takes the light of the water it comes from.
         var burstLight=milk;
         if(airy>0.){burstLight=mix(milk,.83*whiteFoam,airy);}
@@ -1102,7 +1142,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
           let mixture=struck.z*surge*sat(2.13*g.fx.y*g.whitewater.z);
           let skin=g.bubbleSkin.x*sat(g.bubbleSkin.y);
           let seam=smoothstep(.13,.86,.6*cloud.x+.4*cloud.y+.35*(clump-.5));
-          let recess=mix(vec3f(.27,.49,.51),vec3f(1.),.18+.82*seam);
+          let recess=mix(hollowTint(vec3f(.27,.49,.51)),vec3f(1.),.18+.82*seam);
           let wall=mix(vec3f(1.),recess,skin*(.33+.64*surge));
           let bare=color;
           var froth=spray*wall;
@@ -1117,7 +1157,7 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
         // Only the continuous skin has a glossy coverage floor. Applying
         // it to the first surviving spray fragment produces a hard seam.
         let crestOpacity=g.brinkLight.y*edge*(1.-smoothstep(.0,.43,t))*select(0.,1.,r.source.x<.5&&!extra);
-        alpha=max(alpha,crestOpacity*waterPart*open*min(1.,flowPulse(-r.coords.y)*2.3));
+        alpha=max(alpha,crestOpacity*waterPart*open*min(1.,pulse*2.3));
         if(shaped){
           let thick=pow(water.density,1.-airy);
           alpha=1.-pow(max(.012,1.-alpha),thick);
@@ -1136,7 +1176,12 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
             let surge=surgeWater(track,t+r.ledge.x,t,waterPixel,surging);
             var cover=surge.cover*edge;
             if(surgeKinds){cover*=parted;}
-            let pale=mix(.9*milk,1.05*whiteFoam,airy);
+            var pale=mix(.9*milk,1.05*whiteFoam,airy);
+            if(stained()){
+              let soft=mix(surge.shade,1.,.4*g.stainForm.z);
+              pale=stainFront(pale,color,alpha,cover,surge.light,soft);
+              color*=soft/max(.05,surge.shade);
+            }
             color=mix(color*surge.shade,pale*pow(surge.light,1.5),cover);
             whiteAir=mix(whiteAir,.55,cover); // like a thick column
             if(surgeKinds){alpha*=surge.body;}
@@ -1207,21 +1252,23 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
         let bead=.48*color+.085*hue+g.syrupCells.w*tint*scatter;
         color=mix(color,bead,air);
         if(airPixel<.66){
-          color=trappedGas(color,v,candy,hue,trapped,airPixel,1.);
+          let pitch=.27/max(.0003,g.syrupCells.x);
+          let trapped=layerScaled(FallCells(r.coords.x*g.jetSection.x,clockPaced(sheetTime(r.coords.y,syrupLane,threads),4.04)),pitch,GAS);
+          color=trappedGas(color,v,candy,hue,fallAt(trapped),airPixel,1.);
           if(g.syrupCells.z>0.&&airPixel<.193){
-            color=trappedGas(color,v,candy,hue,trapped*3.43+vec2f(3.8,18.25),airPixel*3.43,g.syrupCells.z);
+            color=trappedGas(color,v,candy,hue,fallAt(fallMoved(fallScaled(trapped,vec2f(3.43)),vec2f(3.8,18.25))),airPixel*3.43,g.syrupCells.z);
           }
         }
       }
     }
     if(materialID==5.){
       let travel=sat(t);
-      let body=lavaSkin(warpUV*vec2f(.9,2.48),travel,waterPixel*1.71);
+      let body=fallingSkin(fallScaled(withClock(warpUV,sheetTime(r.coords.y,syrupLane,threads),uv.y),vec2f(.9,2.48)),travel,waterPixel*1.71);
       color=body*(.82+.24*strands+.13*fine)+light*(.015+.043*clump);
     }
     if(materialID==7.){color=mix(color,vec3f(.67,.005,.021)*(.64+.83*fine),.86);}
     if(materialID==12.){
-      let grit=noise(warpUV*vec2f(37.,81.)/g.sand.x);
+      let grit=fallNoise(layerScaled(fallScaled(withClock(warpUV,sheetTime(r.coords.y,syrupLane,threads),uv.y),vec2f(37.,81.)),1./g.sand.x,GRIT));
       let ochre=mix(pigment,vec3f(.38,.162,.039),g.sand.y);
       color=ochre*(.24+.62*clump+.33*strands+.37*grit)*(.42+.64*s);
       color+=lightColor()*g.sand.z*pow(sat(grit*1.08),15.)*.106*visibility;
@@ -1273,6 +1320,8 @@ fn fallingSheet(r:Ribbon,track:f32,lane:f32,integrated:f32,phaseTime:f32,faceNor
        color+=translucent*backlitCurtain(p,v,air,thickness,clump,strands,footprint,pigment);
     }
   }
+  // Milky ice around the falls lets little light in, and none of the sky's blue.
+  if(g.lavaFire.w>0.){color=mix(color,vec3f(.3,.31,.29)*dot(color,vec3f(.3,.5,.2)),g.lavaFire.w);}
   if(g.style.w==12.){
     color+=sluiceLight(p,n,v,color,.15,true);
     // Backlight from the active bays catches the aerated lip. The deck
@@ -1359,8 +1408,10 @@ fn beadDrag(radius:f32)->f32 {
 // Sampling the visible billboard would bake the camera into the physics.
 fn detach(lane:u32,x:f32,depart:f32,history:f32)->DetachedBead {
   let step=.002;
-  let at=sheetPoint(lane,x,depart,history).p;
-  let prior=sheetPoint(lane,x,depart-step,history+step).p;
+  // One part of the water at two moments, so both hang on the same beads.
+  let lag=history*g.metalClock.y;
+  let at=sheetPoint(lane,x,depart,history,lag).p;
+  let prior=sheetPoint(lane,x,depart-step,history+step,lag).p;
   return DetachedBead(at,(at-prior)/(step*g.physics.z));
 }
 
@@ -1408,11 +1459,12 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   let shift=select(0.,(g.trail.w-g.eye.w)*g.cascadePhase.z,second);
   // Drops torn off the sheet fall with it. The splash keeps the drawn time.
   let share=g.fallPace.w;
-  let water=g.cascadePhase.y+shift*share/g.physics.z;
-  let cycles=select(g.fallPace.y+shift/g.physics.z,water,falling&&!nozzle);
+  let ahead=shift*share/g.physics.z;
+  var cycles=splashClock(shift/g.physics.z);
+  if(falling&&!nozzle){cycles=clockPaced(fallFlight(-ahead),-1.);}
   let restitution=select(.098+.284*seed.y*seed.y,.094+.131*seed.y,tuft);
   var period=select(select(select(2.*restitution,1.,falling),.91+.89*seed.y,haze),1.1+seed.w*.57,nozzle);
-  var t=fract(hash(family+66.)+.102*r.y+cycles/period);
+  var t=fract(hash(family+66.)+.102*r.y+clockRounds(cycles,period));
   let x=clamp(seed.x-.5+.035*(r.x-.5),-.5,.5);
   var travel=select(select(1.,t,falling),g.nozzle.x,nozzle);
   var impact=vec3f(0.);
@@ -1433,8 +1485,8 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   }
   if(falling&&!nozzle&&lane==0u){capture=rockCatch(x,t);}
   let delay=select(t*period,0.,falling&&!nozzle);
-  let released=travel+delay*share-water;
-  let pulse=flowPulse(g.cascadePhase.x+shift-(travel+delay*share)*g.fallPace.z);
+  let released=clockLater(fallFlight(-ahead),travel+delay*share);
+  let pulse=flowPulse(shift-(travel+delay*share)*g.fallPace.z);
   let flow=sqrt(runoffFlow(travel)*pulse/10.5);
   let stripe=x*s.y*g.cascade.y;
   let h=travel*travel;
@@ -1476,7 +1528,8 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     // Detach from the actual sculpted sheet at the instant of release.
     // Free travel then uses the pool spray's gravity, drag and wind.
     let age=delay*g.physics.z;
-    let start=sheetPoint(0u,.15*x,travel,(delay-shift/g.physics.z)*share).p;
+    let history=(delay-shift/g.physics.z)*share;
+    let start=sheetPoint(0u,.15*x,travel,history,history*g.metalClock.y).p;
     let launch=g.nozzle.y*jetDirection(6.2831853*r.y,r.z);
     let air=vec3f(g.physics.y,0.,0.)+fanVelocity(start);
     let bead=flyBead(DetachedBead(start,launch),age,air,beadDrag(radius));
@@ -1517,8 +1570,8 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
       // Birth records use the earlier impact phase. Do not drag a bead
       // already in the air across the water with a moving ligament.
       // The beads it left have moved less than the water since.
-      let left=released+(g.cascadePhase.y-g.metalClock.x)-g.metalClock.y*share*(delay-shift/g.physics.z);
-      let section=silverAt(x,1.,1.18*left);
+      let left=clockLater(beadFlight(-ahead),travel+delay*share-g.metalClock.y*share*(delay-shift/g.physics.z));
+      let section=silverAt(x,1.,clockPaced(left,1.18));
       let wet=1.-smoothstep(section.y-.13,section.y+.06,abs(section.x));
       let flare=ingredientShare(2.);
       alpha*=mix(1.,wet*(.26+.74*smoothstep(.42,.79,r.y)),flare);
@@ -1558,7 +1611,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
       size=extent*vec2f(.77+.24*spread,.71+.41*seed.y);
       spin=2.*PI*seed.z+1.23*t*curl;
       let outside=smoothstep(.16,.5,abs(x));
-      let billow=noise(vec2f(dot(p.xz,tangent)*1.54-.46*delay*g.jetFlight.x,1.9*p.y-1.3*cycles));
+      let billow=noise(vec2f(dot(p.xz,tangent)*1.54-.46*delay*g.jetFlight.x,clockCells(cycles,-1.3,1.9*p.y)));
       // Dense spray rises in bursts from the strongest fingers. Open
       // windows between the bursts so the rolling water remains visible.
       let wake=smoothstep(.13,.87,.59*tongue.x+.41*billow);
@@ -1656,9 +1709,9 @@ fn fangDrip(id:u32,i:u32)->SprayParticle {
   let flight=sqrt(height/g.jetSection.y);
   let fill=.51+.37*seed;
   let period=fill+flight+.096;
-  let age=period*fract(seed+g.fallPace.y/period)-fill-select(0.,.067,trailing);
+  let age=period*fract(seed+clockRounds(splashClock(0.),period))-fill-select(0.,.067,trailing);
   let t=max(0.,age);
-  let flow=arrivalFlow(t)*flowPulse(g.cascadePhase.x-t*g.physics.z);
+  let flow=arrivalFlow(t)*flowPulse(-t*g.physics.z);
   let fall=sqrt(sat(1.-tip.y/BRINK.y));
   let gap=sprayDistance(tip.xyz,fall,flow);
   let reach=(1.-smoothstep(.13,.56,tip.y-BRINK.y))*(1.-smoothstep(1.46,2.54,gap));
@@ -1697,29 +1750,29 @@ fn materialSpray(id:u32,i:u32)->Particle {
   let k=f32(i%32768u)*13.18;
   let r=vec4f(hash(k),hash(k+8.),hash(k+4.),hash(k+12.));
   let shift=select(0.,(g.trail.w-g.eye.w)*g.cascadePhase.z,i>=32768u);
-  let clock=g.cascadePhase.x+shift;
+  let clock=fallSeconds(shift);
   let visc=1./(1.+g.fluid.y*0.34);
   let mist=(i%32768u)%10u==0u;
   let curtain=(i%32768u)%3u==0u;
   let lane=select(0u,(i%32768u)%5u,r.w<.37*g.entrain.w && g.plunging.z==0.);
   let s=stream(lane);
-  let cycles=select(g.fallPace.y+shift/g.physics.z,g.cascadePhase.y+shift*g.fallPace.w/g.physics.z,curtain&&!mist);
+  var cycles=splashClock(shift/g.physics.z);
+  if(curtain&&!mist){cycles=clockPaced(fallFlight(-shift*g.fallPace.w/g.physics.z),-1.);}
   let scatter=hash(k+23.);
   let fraction=ingredientShare(0.);
   let returnJet=!mist&&!curtain && fraction>0.;
   let restitution=.08+.31*r.y*r.y;
   // Use the signed integral of the fall rate. Speed modulation must not
   // reset an entire plume by multiplying the current rate by elapsed time.
-  var t=fract(scatter+cycles*(.5+r.z)*select(1.32,.66,mist));
-  if(returnJet){t=fract(scatter+cycles/(2.*restitution));}
-  if(curtain&&!mist&&fraction>0.){t=fract(scatter+cycles);}
+  var t=fract(scatter+clockWithin(clockPaced(clockPaced(cycles,.5+r.z),select(1.32,.66,mist)),1.));
+  if(returnJet){t=fract(scatter+clockRounds(cycles,2.*restitution));}
+  if(curtain&&!mist&&fraction>0.){t=fract(scatter+clockWithin(cycles,1.));}
   let distance=select(1.,t,curtain&&!mist);
-  let release=clock-distance*g.fallPace.z;
-  let pulse=flowPulse(release);
+  let pulse=flowPulse(shift-distance*g.fallPace.z);
   let flow=sqrt(arrivalFlow(distance)*pulse/10.5);
   let x=s.x+(r.x-0.5)*s.y*flow*g.cascade.y;
   let strength=visc*flow*g.cascade.w;
-  let group=noise(vec2f(x*1.36,clock*1.84));
+  let group=noise(vec2f(x*1.36,clockCells(clock,1.84,0.)));
   let burst=.63+.83*group;
   let velocity=vec2f((r.z-0.5)*2.73,r.y*1.64)*strength*burst*g.plunging.y;
   var p=vec3f(x+velocity.x*t,4.*t*(1.-t)*r.w*r.w*strength*1.21*burst,s.w+(1.48+.75*flow)*g.cascade.z+velocity.y*t);
@@ -1744,7 +1797,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
     p.y=.043+(1.-(1.-t)*(1.-t))*r.z*burst*g.plunging.x;
     p.x+=sin(k+t*3.)*.87*t*g.pattern.z*g.plunging.y;
     p.z+=(r.y-.36)*1.31*g.plunging.y;
-    let eddy=2.*PI*noise(vec2f(.63*x-.08*clock,t*.64-clock*.61))+t*2.8;
+    let eddy=2.*PI*noise(vec2f(clockCells(clock,-.08,.63*x),clockCells(clock,-.61,t*.64)))+t*2.8;
     let lift=g.jetSpray.x*t*g.plunging.y;
     p+=vec3f(.47*cos(eddy),.21*(1.+sin(eddy)),.29*sin(eddy)) * lift;
     a=.165*sin(t*PI)*g.optics.w*burst/(1.+1.23*g.post.w*g.post.w);
@@ -1909,7 +1962,8 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     let beam=lightColor()*g.whitewater.x*g.jetSpray.w*visibility;
     let rim=.63+.55*r2+.52*fleck;
     let scatter=sprayGlow(dot(-view,g.sun.xyz));
-    let color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
+    var color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
+    if(stained()){color=stainSpray(color,p.y-poolStage());}
     let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
     return SprayTone(vec4f(color,sat(cover*v.attrs.y)),Z_SPRAY,p.y,1.);
   }
@@ -1922,7 +1976,7 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
   let sparkle=.037+1.94*pow(seed,11.)+.69*phase.x+.74*phase.y;
   let scatter=mix(1.,.24+.28*seed*seed,select(openWater(),0.,drip));
   var n=view;
-  var c=skyTint()*(.8-.48*(1.-scatter))+finishTint()*.11+sun*sparkle*scatter;
+  var c=skyTint()*(.8-.48*(1.-scatter))+beadTint(finishTint())*.11+sun*sparkle*scatter;
   var cover=(1.-r2)*(1.-r2);
   if(resolved>0.){
     // Shift the secondary caustic to the far side of an elongated bead.
@@ -1947,7 +2001,7 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     let rough=.105+.31*footprint;
     let mirrorSky=min(vec3f(2.6),environment(reflected,rough));
     let clearSky=min(vec3f(1.86),environment(through,rough+.087));
-    let fill=skyTint()*(.31+.35*sat(.52+.48*through.y))+finishTint()*.14;
+    let fill=skyTint()*(.31+.35*sat(.52+.48*through.y))+beadTint(finishTint())*.14;
     var light=mix(fill,.49*fill+.56*clearSky,smoothstep(-.31,.16,through.y));
     if(g.reveal.x==1.){
       let amount=zoneStrength(Z_SPRAY,v.world.y,1.,v.speed);
@@ -1968,7 +2022,7 @@ fn sprayTone(v:SprayParticle,footprint:f32)->SprayTone {
     let lip=sat(.41+.31*cut.x-.61*cut.y);
     let rim=r2*r2*(.17+1.12*lip*lip);
     let edge=smoothstep(0.,clamp(1.31*footprint,.06,.89),1.-r2);
-    c=c*.61+(skyTint()+finishTint()*.42)*mix(.31,rim+2.46*glint,resolved);
+    c=c*.61+(skyTint()+beadTint(finishTint())*.42)*mix(.31,rim+2.46*glint,resolved);
     cover=max(cover,.89*edge);
   }
   if(!drip && g.jetFlight.w>0.){
@@ -2017,7 +2071,7 @@ fn particleColor(v:Particle)->vec4f {
       return vec4f(bubbles*scatter,sat(v.attrs.y*ball*weight));
     }
     let dust=finishShare(12.);
-    let veil=flowNoise(vec2f(v.uv.x*2.44+v.world.x,v.uv.y+v.world.y)*2.6+vec2f(d,-.23*g.cascadePhase.x));
+    let veil=flowNoise(fallAtOctaves(FallCells((v.uv.x*2.44+v.world.x)*2.6+d,clockLater(clockPaced(fallSeconds(0.),-.23),(v.uv.y+v.world.y)*2.6))));
     let cotton=mix(d,smoothstep(.04,.91,veil*.64+d*.59),sat(g.jetSpray.x));
     let coverage=(1.-r2)*(1.-r2)*cotton*(1.14+.23*g.jetSpray.x);
     return vec4f(mix(lit,pouredTint()*.91,dust),v.attrs.y*coverage*(1.-g.sand.y*dust));
@@ -2028,7 +2082,7 @@ fn particleColor(v:Particle)->vec4f {
   if(v.attrs.x==0. && g.dropWave.z>0.){n=normalize(n);}
   let h=sat(dot(n,normalize(vec3f(-0.42,0.56,0.73))));
   let gloss=pow(h,46.);
-  var c=pouredTint()*0.78+skyTint()*(0.19+0.76*r2+0.65*sat(n.y))+gloss*4.;
+  var c=beadTint(pouredTint())*0.78+skyTint()*(0.19+0.76*r2+0.65*sat(n.y))+gloss*4.;
   if(kind==0.&&ingredientShare(0.)+ingredientShare(2.)>0.){
     let view=normalize(scenePoint(g.eye.xyz)-v.world);
     let bx=normalize(vec3f(g.vp[0].x,g.vp[1].x,g.vp[2].x));
@@ -2043,7 +2097,7 @@ fn particleColor(v:Particle)->vec4f {
     let skyFill=skyTint()*(.19+.57*sat(.47+.53*reflected.y)+.39*fresnel);
     let visibility=sprayLight(v.world);
     let sun=lightColor()*g.jetSpray.w*visibility*(.013+.63*flash+.41*rim);
-    c=mix(c,skyFill+sun+finishTint()*.18,ingredientShare(0.))+spraySpectrum(view,visibility);
+    c=mix(c,skyFill+sun+beadTint(finishTint())*.18,ingredientShare(0.))+spraySpectrum(view,visibility);
     if(ingredientShare(2.)>0.){c=mix(c,silverBead(surf,view,visibility),ingredientShare(2.));}
   }
   if(kind==0.){
@@ -2118,7 +2172,7 @@ fn lensSample(p:vec3f,d:vec3f)->vec3f{
     }
   }
   let reflected=lensSample(p,reflection);
-  var c=mix(transmitted,pouredTint(),clamp(g.tint.w*0.24,0.,0.89));
+  var c=mix(transmitted,beadTint(pouredTint()),clamp(g.tint.w*0.24,0.,0.89));
   c*=0.32+0.64*mu;
   c=mix(c,reflected,fresnel);
   let oil=finishShare(3.);
@@ -2321,7 +2375,7 @@ struct Solid {
   let l=shadow(v.p+n*.01);
   let spec=ggx(n,view,rough,.042);
   let r=reflect(-view,n);
-  let env=mix(sky(r),pouredTint()*.47,smoothstep(.02,.42,-r.y));
+  let env=mix(sky(r),poolTint(poolPigment(pouredTint()))*.47,smoothstep(.02,.42,-r.y));
   var color=base*(skyTint()*(.26+.18*n.y)+lightColor()*sat(dot(n,g.sun.xyz))*l*.29);
   color+=lightColor()*l*spec*.53+env*select(schlick(.04,dot(n,view)),.88,v.kind==4.);
   color+=fireLight(v.p,n,view,base,rough);
@@ -2355,7 +2409,7 @@ struct Solid {
   let froth=fbm(v.uv*vec2f(12.,5.));
   let rim=smoothstep(.77,1.,v.uv.y);
   if(froth<.29 && rim<.35){discard;}
-  let lit=mix(pouredTint()*.41,skyTint()*1.65,sat(froth*.77+rim*.89));
+  let lit=mix(beadTint(pouredTint())*.41,skyTint()*1.65,sat(froth*.77+rim*.89));
   if(g.sugar.w>0.){
     let syrup=syrupTint(batchShares());
     let skin=syrup*(.21+.36*froth)+.21*g.coiling.w*rim*skyTint();
