@@ -2,7 +2,7 @@
 
 Where every source file belongs, and where a new one goes.
 
-> **Not yet.** The files move once, right after release 1.7.0. Until then the simulation is in `src/sim`, the renderer in `src/gpu` and the interface in `src/ui`, each in one flat folder.
+> **Not yet.** The files move once, right after release 1.7.0. Until then the simulation is in `src/sim`, the renderer in `src/gpu` and the interface in `src/ui`, each in one flat folder. [How the move works](#the-move)
 
 ## Where does a new file go?
 
@@ -241,3 +241,30 @@ agents/             Tools that an AI agent in the browser can use (WebMCP)
 ```text
 core/               What every other folder in the layer uses
 ```
+
+## The move
+
+[build/move-files.mjs](../../build/move-files.mjs) reads the table and does all of it: it moves the files with `git mv` and rewrites imports, links, shader, worker and image paths, and the paths in tests and build scripts.
+
+```sh
+node build/move-files.mjs           # says what would move, and changes nothing
+node build/move-files.mjs --write   # moves
+```
+
+It stops when no rule covers a file, and names it: add a word to the table. At the end it lists the paths it could not follow. Correct those in a commit of their own, before the move or after it.
+
+The script prints two commits to make, first the files and then the paths in them. Git then recognizes every file, and `git log --follow` shows its whole history.
+
+### A branch from before the move
+
+Bring the branch up to the last commit before the move, and let the script do there what it did on main. `BEFORE` is that commit, `MOVE` is the second commit of the move.
+
+```sh
+git merge BEFORE                      # an ordinary merge
+node build/move-files.mjs --write     # also places the new files of the branch
+git commit -am 'Put the files into their folders'
+git merge -s ours MOVE                # main has made the same move already
+git merge main                        # what came after
+```
+
+The move causes no conflicts this way. Merging main in one step leaves one wherever the branch changed an import. If you did that, resolve them and run the script afterwards: it places the files that arrived in the old folders, and corrects old paths wherever it finds them.

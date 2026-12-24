@@ -1,5 +1,5 @@
 /**
- * Where every source file belongs, by its name alone.
+ * Where every source file belongs, by its name alone. Used by build/move-files.mjs.
  *
  * Three questions lead to a folder: which layer, which topic, which thing.
  * The same thing has the same path in every layer: plants/poppies.

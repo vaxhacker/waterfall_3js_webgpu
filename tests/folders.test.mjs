@@ -1,9 +1,10 @@
-// Where files belong.
+// Where files belong, and the script that puts them there.
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path/posix'
 import { test } from 'node:test'
 import { layers, place, topics } from '../build/folders.mjs'
+import { plan } from '../build/moved-paths.mjs'
 
 const files = (await readdir('src', { recursive: true, withFileTypes: true }))
   .filter((entry) => entry.isFile())
@@ -51,4 +52,97 @@ test('the page shows the folders as they are in the table', async () => {
     ),
   )
   assert.deepEqual(shown, tree)
+})
+
+// A small app with one file of each kind.
+const before = {
+  'src/main.ts': "import { sow } from './sim/poppies'\nimport './ui/opium-app'",
+  'src/sim/poppies.ts': "import type { Settings } from './settings'\n// See gpu/poppy-bed.ts.",
+  'src/sim/settings.ts': '',
+  'src/gpu/poppy-bed.ts': "import shader from './poppy.wgsl'\nimport { sow } from '../sim/poppies'",
+  'src/gpu/poppy.wgsl': '',
+  'src/ui/opium-app.ts': `import css from './styles/opium.css'
+    new Worker(new URL('../gpu/prepare-worker.ts', import.meta.url))`,
+  'src/ui/styles/opium.css': "@import './toolbar.css';",
+  'src/ui/styles/toolbar.css': '',
+  'src/gpu/prepare-worker.ts': '',
+  'tests/poppies.test.mjs': `
+    ['poppies', 'settings'].map((name) => \`export * from './src/sim/\${name}'\`)
+    for (const shader of ['poppy']) read('src/gpu/' + shader + '.wgsl')
+    b.onLoad({ filter: /[/]gpu[/]poppy-bed[.]ts$/ })
+    readFile('src/gpu/poppy.wgsl')`,
+  'src/achievements/ink.css': '',
+  'src/ui/styles/README.md': '[Ink](../../achievements/ink.css), [OPIUM](opium.css)',
+  'docs/GROUND.md': '[Poppies](../src/sim/poppies.ts#L1) in `src/sim`',
+}
+const after = {
+  'src/main.ts':
+    "import { sow } from './simulation/plants/poppies/poppies'\nimport './interface/plants/poppies/opium-app'",
+  'src/simulation/plants/poppies/poppies.ts':
+    "import type { Settings } from '../../settings/settings'\n// See renderer/plants/poppies/poppy-bed.ts.",
+  'src/simulation/settings/settings.ts': '',
+  'src/renderer/plants/poppies/poppy-bed.ts':
+    "import shader from './poppy.wgsl'\nimport { sow } from '../../../simulation/plants/poppies/poppies'",
+  'src/renderer/plants/poppies/poppy.wgsl': '',
+  'src/interface/plants/poppies/opium-app.ts': `import css from './opium.css'
+    new Worker(new URL('../../../renderer/land/terrain/prepare-worker.ts', import.meta.url))`,
+  'src/interface/plants/poppies/opium.css': "@import '../../shell/toolbar.css';",
+  'src/interface/shell/toolbar.css': '',
+  'src/renderer/land/terrain/prepare-worker.ts': '',
+  'tests/poppies.test.mjs': `
+    ['plants/poppies/poppies', 'settings/settings'].map((name) => \`export * from './src/simulation/\${name}'\`)
+    for (const shader of ['plants/poppies/poppy']) read('src/renderer/' + shader + '.wgsl')
+    b.onLoad({ filter: /[/]renderer[/]plants[/]poppies[/]poppy-bed[.]ts$/ })
+    readFile('src/renderer/plants/poppies/poppy.wgsl')`,
+  'src/interface/achievements/ink.css': '',
+  'src/interface/README.md': '[Ink](achievements/ink.css), [OPIUM](plants/poppies/opium.css)',
+  'docs/GROUND.md': '[Poppies](../src/simulation/plants/poppies/poppies.ts#L1) in `src/simulation`',
+}
+
+/** The files after a move, and what the script could not follow. */
+function move(app) {
+  const { moves, homeless, rewrite } = plan(Object.keys(app))
+  const texts = Object.entries(app).map(([file, text]) => [file, rewrite(file, text)])
+  return {
+    app: Object.fromEntries(texts.map(([file, { text }]) => [moves.get(file) ?? file, text])),
+    unknown: [...homeless, ...texts.flatMap(([, { unknown }]) => unknown)],
+  }
+}
+
+test('imports, links, lists of names and patterns follow the files', () => {
+  assert.deepEqual(move(before), { app: after, unknown: [] })
+})
+
+test('a second run changes nothing', () => {
+  assert.deepEqual(move(after), { app: after, unknown: [] })
+})
+
+test('files and lines from a branch before the move find their place later', () => {
+  const merged = move({
+    ...after,
+    'src/gpu/poppy-seed.ts': "import { sow } from '../sim/poppies'\nimport './poppy-bed'",
+    'src/simulation/settings/settings.ts': "export * from './poppies'",
+  })
+  assert.deepEqual(merged, {
+    app: {
+      ...after,
+      'src/renderer/plants/poppies/poppy-seed.ts':
+        "import { sow } from '../../../simulation/plants/poppies/poppies'\nimport './poppy-bed'",
+      'src/simulation/settings/settings.ts': "export * from '../plants/poppies/poppies'",
+    },
+    unknown: [],
+  })
+})
+
+test('what the script cannot follow, it names', () => {
+  const { unknown } = move({
+    ...before,
+    'src/sim/zeppelin-of-lead.ts': '',
+    'tests/odd.mjs': "readFile(`src/gpu/${file}.wgsl`)\nreaddir('src/gpu')",
+  })
+  assert.deepEqual(unknown, [
+    'src/sim/zeppelin-of-lead.ts',
+    'tests/odd.mjs:1 src/gpu/',
+    "tests/odd.mjs:2 readdir('src/gpu')",
+  ])
 })
