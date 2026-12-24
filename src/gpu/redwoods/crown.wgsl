@@ -103,7 +103,7 @@ fn redInCrown(l:RedLimb,a:f32)->vec2f{
   return vec2f(open,mix(.10,1.,sun));
 }
 
-struct RedLimbSkin { p:vec3f, n:vec3f, at:vec4f, light:vec2f } // at: along, dead, turn, metres along
+struct RedLimbSkin { p:vec3f, n:vec3f, at:vec4f, light:vec2f } // at: along, dead, metres around and along
 fn redCell(c:u32)->vec2f{return vec2f(f32(c==1u||c==2u),f32(c>1u));}
 fn redTube(middle:vec3f,ahead:vec3f,turn:f32)->vec3f{
   let side=normalize(cross(ahead,vec3f(.01,1.,.02)));
@@ -120,8 +120,8 @@ fn redLimbSkin(s:RedStorey,id:u32,sun:bool)->RedLimbSkin{
   let n=redTube(middle,redLimbAhead(l,a),2.*PI*uv.x);
   // Knots and old scars, so that no limb is a pipe.
   let knot=1.+.16*sin(31.*a+l.seed*50.)*sin(12.*a+l.seed*90.)+.10*sin(4.*PI*uv.x+17.*a+l.seed*30.);
-  let r=max(redLimbRadius(l,a)*knot,.45*redPixelSize(middle,sun));
-  return RedLimbSkin(middle+n*r,n,vec4f(a,f32(l.kind==RED_DEAD),uv.x,a*l.long),redInCrown(l,a));
+  let r=max(redLimbRadius(l,a)*knot,.62*redPixelSize(middle,sun));
+  return RedLimbSkin(middle+n*r,n,vec4f(a,f32(l.kind==RED_DEAD),abs(2.*uv.x-1.)*PI*l.thick,a*l.long),redInCrown(l,a));
 }
 struct RedLimbOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) n:vec3f, @location(2) at:vec4f, @location(3) light:vec2f }
 fn redLimbOut(s:RedLimbSkin)->RedLimbOut{let p=warp(s.p); return RedLimbOut(clip(p),p,s.n,s.at,s.light);}
@@ -151,9 +151,9 @@ fn redElderSkin(e:RedElder,id:u32)->RedLimbSkin{
   let n=redTube(middle,ahead,2.*PI*uv.x);
   let lump=1.+.09*sin(6.*PI*uv.x+9.*a+e.form.z*20.)+.10*sin(8.*a+e.form.z*60.)+.05*sin(10.*PI*uv.x-15.*a);
   // Wide where it leaves the tree, and wide again where the new trunk stands on it.
-  let collar=1.+.9*exp(-max(0.,a-.2)*5.)+.34*exp(-pow((a-.98)/.20,2.));
+  let collar=1.+.55*exp(-max(0.,a-.2)*5.)+.16*exp(-pow((a-.98)/.20,2.));
   let r=e.grow.z*mix(1.,.16,smoothstep(.96,1.75,a))*mix(1.,.62,smoothstep(1.,1.25,a))*collar*lump;
-  return RedLimbSkin(middle+n*r,n,vec4f(0.,0.,uv.x,a*e.root.w),vec2f(.62,.7));
+  return RedLimbSkin(middle+n*r,n,vec4f(0.,0.,abs(2.*uv.x-1.)*PI*e.grow.z,a*e.root.w),vec2f(.62,.7));
 }
 @vertex fn redElderVS(e:RedElder,@builtin(vertex_index) id:u32)->RedLimbOut{return redLimbOut(redElderSkin(e,id));}
 @vertex fn redElderSun(e:RedElder,@builtin(vertex_index) id:u32)->@builtin(position) vec4f{return redSunPlace(warp(redElderSkin(e,id).p));}
@@ -161,10 +161,13 @@ fn redElderSkin(e:RedElder,id:u32)->RedLimbSkin{
 @fragment fn redLimbFS(v:RedLimbOut)->ZonePixel{
   let face=normalize(v.n);
   let dead=v.at.y;
-  let bark=textureSample(redBark,redSampler,vec2f(v.at.z*.42,v.at.w*.21),0);
+  let uv=v.at.zw*vec2f(.42,.21);
+  let bark=textureSample(redBark,redSampler,uv,0);
   let slope=(bark.yz-.5)*2.4;
-  let along=normalize(cross(face,vec3f(.31,.12,.94)));
-  let n=normalize(face-cross(face,along)*slope.x-along*slope.y);
+  // Ridges run along the limb, whichever way it turns.
+  let u=cross(face,dpdy(v.p))*dpdx(uv.x)+cross(dpdx(v.p),face)*dpdy(uv.x);
+  let w=cross(face,dpdy(v.p))*dpdx(uv.y)+cross(dpdx(v.p),face)*dpdy(uv.y);
+  let n=normalize(face-u/max(1e-9,length(u))*slope.x-w/max(1e-9,length(w))*slope.y);
   let old=mix(vec3f(.185,.110,.075),vec3f(.150,.120,.095),smoothstep(.1,.6,v.at.x));
   var paint=mix(old,vec3f(.255,.232,.205),dead)*(.45+.95*bark.w)*mix(.55,1.,bark.x);
   // Moss and lichen lie on top of the wood.
@@ -271,6 +274,13 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
     sag=.30*(1.-.6*l.crown);
     let pick=hash(key+6.7);
     layer=select(3.+f32(pick>.5),floor(2.99*pick),near);
+  }else if(j>0u){
+    // Far away a second bough fills the other side of the branch.
+    root=redBranchLine(l,b,.22);
+    let ahead=redLimbAhead(l,b.along);
+    dir=normalize(b.dir*.75+ahead*.9*(dice.x-.2)+l.side*(dice.y-.5)*1.3-vec3f(0.,.18+.35*dice.z,0.));
+    wide=normalize(cross(dir,vec3f(0.,1.,.01))+vec3f(0.,1.4*(dice.x-.5),0.));
+    size*=.82;
   }
   size*=grown;
   let v=uv.y;
@@ -359,7 +369,7 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let ahead=normalize(redBranchLine(l,b,a+.05)-redBranchLine(l,b,a-.05));
   let view=redView(p);
   let side=normalize(cross(ahead,view)+vec3f(1e-4));
-  let r=max(mix(.0045,.0013,a)*b.long*mix(1.,2.2,redSequoia())+.002,.40*redPixelSize(p,false))*saturate(s.form.z-f32(rest/3u));
+  let r=max(mix(.0045,.0013,a)*b.long*mix(1.,2.2,redSequoia())+.002,.55*redPixelSize(p,false))*saturate(s.form.z-f32(rest/3u));
   let x=2.*cell.x-1.;
   return redLimbOut(RedLimbSkin(p+side*x*r,normalize(side*x*.9+view),vec4f(.7,0.,.5*cell.x,a*b.long),redInCrown(l,b.along)));
 }

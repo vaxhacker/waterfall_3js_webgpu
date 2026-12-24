@@ -103,13 +103,13 @@ export const crown: RedwoodPart = {
           const old = second ? 0 : Math.min(1, Math.max(0, (radius / (.5 * s.redwoodGirth) - .3) / .45))
           const low = second ? .02 : first * (.40 + .60 * old)
           // The General Sherman is 84 m tall, and its longest limbs reach about 16 m out.
-          const long = second ? .7 + .095 * height : sequoia ? 1.2 + .13 * height * (.35 + .65 * old) : .6 + .078 * height
+          const long = second ? .7 + .095 * height : sequoia ? 1.2 + .13 * height * (.35 + .65 * old) : .8 + .085 * height
           // Some old tops have died back.
           const bare = !second && !tree.broken && old > .5 && tree.seed * 7 % 1 < .4 ? .90 + .05 * tree.seed : 1
           const top = Math.min(length - .15, height * bare)
           const metres = top - low * height
           return [
-            ...storeys(tree, i, living, low * height, top, metres * (second ? 2.2 : sequoia ? 1.15 : 1.7 + 1.1 * old), long, low, 0),
+            ...storeys(tree, i, living, low * height, top, metres * (second ? 2.2 : sequoia ? 1.15 : 2 + 1.4 * old), long, low, 0),
             ...second ? [] : storeys(tree, i, dead, height * low * .42, Math.min(top, height * (low + .16)), 10 + 16 * old, long, low, 400),
             ...bare < 1 ? storeys(tree, i, dead, height * bare, length - .1, 8, long * .5, low, 500) : [],
             ...second || sequoia ? [] : storeys(tree, i, shoot, height * low * .55, Math.min(top, height * (low + .22)), 8 + 16 * old, long, low, 600),
@@ -151,7 +151,7 @@ export const crown: RedwoodPart = {
           const most = (kind === shoot ? 4 : round ? 10 : 9) * Math.min(1.5, density), share = Math.min(1, Math.max(.36, (fine / 13) ** .8))
           const branches = Math.max(1, most * share), size = Math.min(1.45, share ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
-          leaves(round ? near ? 13 : 5 : near ? 13 : middle ? 5 : 1, mesh, branches, size)
+          leaves(round ? near ? 13 : 5 : near ? 13 : middle ? 7 : 2, mesh, branches, size)
           if (sun || around || !(near || middle && fine > 18 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind, 1])
         }

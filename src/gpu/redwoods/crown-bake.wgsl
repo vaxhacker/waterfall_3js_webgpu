@@ -151,9 +151,9 @@ fn bakeBough(p:vec2f,long:f32,spray:f32,salt:u32)->BakeLeaf{
   let wave=.06*long*sin(2.4*p.y/long+own)*p.y/long+.012*long*sin(9.*p.y/long+2.*own);
   let q=vec2f(p.x-wave,p.y);
   var best=BakeLeaf(bakeStem(q,vec2f(0.),vec2f(0.,1.),long,.0045*long).near,.42,.05,1.);
-  let sprays=BakeShoots(.30*spray,spray,vec2f(1.12,.50),.05,.16);
-  let twigs=BakeShoots(.036,.125,vec2f(1.05,.55),.06,.24);
-  for(var k=-5;k<=1;k++){
+  let sprays=BakeShoots(.205*spray,spray,vec2f(1.12,.50),.05,.10);
+  let twigs=BakeShoots(.030,.140,vec2f(1.05,.55),.04,.15);
+  for(var k=-6;k<=1;k++){
     let s=bakeShoot(sprays,q,long,k,salt);
     if(s.long<=.04){continue;}
     let stem=bakeStem(q,s.at,s.dir,s.long,.0040);
@@ -170,7 +170,7 @@ fn bakeBough(p:vec2f,long:f32,spray:f32,salt:u32)->BakeLeaf{
       let side=vec2f(-t.dir.y,t.dir.x);
       let y=dot(u-t.at,t.dir);
       let v=u-side*(t.dice.z-.5)*4.*y*max(0.,y);
-      best=bakeJoin(best,bakeFeather(v,t.at,t.dir,t.long,.0135,tone+.22*(t.dice.x-.5),.45*smoothstep(.45,.95,t.dice.y),max(brown,step(.97,t.dice.z))));
+      best=bakeJoin(best,bakeFeather(v,t.at,t.dir,t.long,.0150,tone+.22*(t.dice.x-.5),.45*smoothstep(.45,.95,t.dice.y),max(brown,step(.97,t.dice.z))));
     }
   }
   return best;
