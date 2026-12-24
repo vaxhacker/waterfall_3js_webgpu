@@ -480,7 +480,7 @@ export const gestures = {
   fibers: ['Draw the fibers', ['whirlFoam', 0.62, 0.96], ['whirlSpeed', 2.4, 1.08], ['whirlDraw', 1.03, 1.18]],
   swap: ['Swap the colors', ['zonePoolShift', 132, 0.96], ['tintWaterSaturation', -32, 1.08]],
   lightup: ['Make it light up', ['zonePoolBrightness', 0.85, 0.96], ['zonePoolSaturation', 34, 1.08]],
-  noon: ['Move the sun', ['keyX', 3.1, 0.96], ['keyZ', 1.1, 1.08]],
+  noon: ['Slide the sunbeam', ['keyX', 3.1, 0.96], ['keyZ', 1.1, 1.08]],
   canyon: ['Repaint the canyon', ['zoneStoneShift', 30, 0.96], ['zoneStoneSaturation', 26, 1.08]],
   overtime: ['One more minute', ['lampMist', 1.6, 0.96], ['keyCone', 4, 1.04], ['sunlight', 0.1, 1.18]],
   snuff: ['Blow it out', ['shardPower', -8.8, 0.96], ['shardGlow', -1.3, 1.08], ['rimPower', -46, 1.18]],
@@ -489,6 +489,27 @@ export const gestures = {
   stump: ['Burn it down', ['iceCone', 0.1, 0.96], ['iceConeWidth', 0.42, 1.08]],
   freezeover: ['Freeze the lake', ['iceGlaze', 0.5, 0.96], ['iceVeins', 0.42, 1.08], ['iceScatter', -0.6, 1.18]],
   drip: ['Let it drip', ['icicles', 1.1, 0.96], ['iceRidge', 0.8, 1.08], ['iceDrip', 0.7, 1.18]],
+
+  // The falls near Grand Marais. None of these moves the lip or the reach,
+  // because the cliff is built for both.
+  riverrise: ['Raise the river', ['flow', 6.6, 0.92], ['fallFlare', 0.42, 1.08], ['jetAir', 23, 1.18]],
+  stripes: ['Stripe the cliff', ['cliffSeeps', 72, 0.96], ['zoneStoneSaturation', 34, 1.08], ['surfaceContrast', 0.22, 1.18]],
+  lowsun: ['Move the sun', ['elevation', 9, 0.95], ['sunHalo', 0.5, 1.08], ['skySaturation', -0.5, 1.02], ['skyPower', 0.18, 1.14]],
+  lantern: ['Turn up the lamp', ['rimPower', 34, 0.96], ['fillPower', 1.4, 1.08], ['rimSoftness', -0.4, 1.14]],
+  lampdye: ['Cool the lamp', ['rimKelvin', 4300, 0.95], ['fillKelvin', 4300, 1.04], ['rimColor', -0.3, 1.08], ['fillColor', -0.3, 1.14]],
+  coldsnap: ['Cold snap', ['freeze', 36, 0.95], ['icicles', 0.9, 1.08], ['iceConeWidth', 0.22, 1.18]],
+  cedar: ['Cedar water', ['stainTannin', 0.42, 0.94], ['stainStreaks', 0.44, 1.08], ['zoneSheetSaturation', 18, 1.18]],
+  sunhour: ['Walk the sun', ['sun', 17, 0.94], ['elevation', 7, 1.04], ['sunHalo', 0.24, 1.12], ['skyPower', 0.24, 1.18]],
+  thinveil: ['Thin the veil', ['realAir', -0.9, 0.94], ['realGaps', 0.3, 1.06], ['realCoarsen', 0.62, 1.14]],
+  overhang: ['Light the overhang', ['fillPower', 26, 0.95], ['rimPower', 22, 1.02], ['ambient', 0.44, 1.14]],
+  muddy: ['Muddy the river', ['stainTannin', 0.8, 0.95], ['stainSilt', 0.5, 1.06], ['zoneSheetCrayon', 28, 1.16], ['zoneSprayCrayon', 42, 1.1]],
+  boulder: ['Break on the boulder', ['rockSpray', 0.9, 0.95], ['spray', 36, 1.06], ['toeReach', 0.7, 1.16]],
+  clearing: ['Clear the sky', ['cloudCover', -0.6, 0.95], ['skyPower', 0.3, 1.1], ['skySaturation', 0.5, 1.04]],
+  meltwater: ['Melt the snow', ['flow', 6, 0.95], ['zoneSheetBrightness', 1.3, 1.06], ['spray', 50, 1.14]],
+  sundown: ['Let the sun go down', ['elevation', -8, 0.95], ['sunlight', -0.8, 1.06], ['moonLight', 5, 1.14]],
+  dusksky: ['Color the evening', ['zoneSkyShift', 25, 0.95], ['tintSkyAmount', 15, 1.08], ['zoneSkySaturation', 30, 1.14]],
+  glasslake: ['Break the mirror', ['normal', 78, 0.95], ['chop', 1.3, 1.08], ['swell', 0.7, 1.16]],
+  moonlift: ['Raise the moon', ['moonY', 4.6, 0.95], ['moonCorona', 0.9, 1.08], ['moonWarmth', -0.6, 1.14]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

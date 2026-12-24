@@ -2,12 +2,12 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-543 scenes across 81 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+548 scenes across 82 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
 | [01 · Water and weather](#group-01) | 43 | 43 |
-| [02 · Landmarks and expeditions](#group-02) | 47 | 47 |
+| [02 · Landmarks and expeditions](#group-02) | 52 | 52 |
 | [03 · Material studies](#group-03) | 39 | 39 |
 | [04 · Space and planetary light](#group-04) | 51 | 51 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
@@ -153,6 +153,14 @@
 - [x] 493 · [Too Big to Notice Us](https://thewaterfall.co/#p=151s3f4) — Basalt deep · Midnight. Checked from rendered stills and a measured mix, not by ear.
 - [x] 494 · [The Oldest Jellyfish](https://thewaterfall.co/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
 - [x] 495 · [Air, With Morning in It](https://thewaterfall.co/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
+
+### Grand Marais · The Cliff
+
+- [x] 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) — Lake cliff · Evening sun behind the spray. Checked from rendered stills and a measured mix, not by ear.
+- [x] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) — Lake cliff · A lamp behind the ice column. Checked from rendered stills and a measured mix, not by ear.
+- [x] 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) — Lake cliff · A thin fall before the morning sun. Checked from rendered stills and a measured mix, not by ear.
+- [x] 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) — Lake cliff · A river the color of the road. Checked from rendered stills and a measured mix, not by ear.
+- [x] 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) — Lake cliff · A white fan and its mirror image. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-03"></a>
 

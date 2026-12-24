@@ -193,4 +193,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Cream, No Sugar': 'Champagne',
   'Nine Minutes of Sun': 'Ruins',
   'Make a Wish': 'Ice',
+
+  // Grand Marais · the cliff
+  'Munising Falls · Winter': 'Ice',
 }

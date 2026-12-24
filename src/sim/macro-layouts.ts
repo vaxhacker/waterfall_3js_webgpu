@@ -2241,4 +2241,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['snuff', 'flamehue', 'wax', 'drip', 'stump', 'freezeover', 'snow', 'longlight'],
     'breath', { snuff: 'fire', wax: 'hall', drip: 'bubbles', snow: 'scatter' },
   ),
+
+  // Grand Marais · the cliff
+  'Spray Falls': cast(
+    ['riverrise', 'stripes', 'lowsun', 'kick', 'longlight', 'mist', 'autumn', 'glow'],
+    'breath', { riverrise: 'surge', lowsun: 'hall', kick: 'bubbles', mist: 'balance' },
+  ),
+  'Munising Falls · Winter': cast(
+    ['lantern', 'lampdye', 'coldsnap', 'cedar', 'ice', 'snow', 'moon', 'glow'],
+    'nocturne', { lantern: 'drone', lampdye: 'bells', coldsnap: 'hall', snow: 'scatter' },
+  ),
+  'Munising Falls': cast(
+    ['sunhour', 'thinveil', 'riverrise', 'overhang', 'polish', 'wind', 'mist', 'glow'],
+    'duet', { sunhour: 'choir', riverrise: 'surge', wind: 'weave', mist: 'hall' },
+  ),
+  'Miners Falls': cast(
+    ['muddy', 'surges', 'riverrise', 'boulder', 'clearing', 'whiteair', 'mist', 'film'],
+    'surge', { muddy: 'distance', surges: 'surge', boulder: 'balance', whiteair: 'bubbles' },
+  ),
+  'Bridalveil Falls': cast(
+    ['meltwater', 'dusksky', 'glasslake', 'stripes', 'sundown', 'moonlift', 'autumn', 'glow'],
+    'orbit', { meltwater: 'surge', dusksky: 'vowels', glasslake: 'hall', moonlift: 'drone' },
+  ),
 }
