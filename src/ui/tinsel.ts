@@ -28,6 +28,9 @@ const [least, most] = treeHeights
 /** Every height that a saved scene can hold. */
 const heights = [...new Set(Array.from({ length: 400 }, (_, i) => treeHeight(least * (most / least) ** (i / 399))))]
 
+/** The trees as this window put them up. Once somebody moves one, a look leaves them all where they are. */
+let arranged = ''
+
 /** Up to seven Christmas trees, put on the banks by hand and dressed. The big
  * picture is an example of the chosen one, and the map below it holds all of them. */
 export class TinselStudio extends InstrumentPanel {
@@ -51,8 +54,6 @@ export class TinselStudio extends InstrumentPanel {
   declare private refused: Planting | undefined
   private readonly ring = new ChosenTree(this)
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  /** The trees as this window put them up. Once somebody moves one, a look leaves them all where they are. */
-  private arranged = ''
 
   constructor() {
     super()
@@ -79,14 +80,18 @@ export class TinselStudio extends InstrumentPanel {
   private write(xmasTrees: string | undefined) {
     if (xmasTrees !== undefined && xmasTrees !== this.settings.xmasTrees) this.tune({ xmasTrees })
   }
-  private arrange(patch: Partial<Settings>) {
-    if (!this.land) return
-    this.arranged = treesInView({ ...this.settings, ...patch }, this.land)
+  /** Brings trees to where the picture shows them. The old ones stay if no ground carries any. */
+  private bring(patch: Partial<Settings>, land: Terrain) {
+    const dressed = { ...this.settings, ...patch }, trees = treesInView(dressed, land), found = plantingOf({ ...dressed, xmasTrees: trees }, land).count > 0
+    this.refused = found ? undefined : this.planting
+    if (!found) return this.settings.xmasTrees
     this.ring.slot = 0
-    this.tune({ ...patch, xmasTrees: this.arranged })
+    arranged = trees
+    return trees
   }
-  /** The first tree goes where the picture shows it. */
-  private begin() { this.arrange({ xmasTrees: writeTrees([{ ...firstPlace, height: this.height, turn: 0 }]) }) }
+  private begin() {
+    if (this.land) this.write(this.bring({ xmasTrees: writeTrees([{ ...firstPlace, height: this.height, turn: 0 }]) }, this.land))
+  }
   private add(place?: Place) {
     const { planting } = this, slot = planting?.chosen(this.ring.slot) ?? -1
     if (slot < 0 && !place) return this.begin()
@@ -96,20 +101,20 @@ export class TinselStudio extends InstrumentPanel {
     this.ring.slot = added.slot
     this.write(added.trees)
   }
-  /** The trees of a look come to where the picture shows them. */
+  /** A look comes with its own trees, unless somebody has placed some. */
   private dress(e: CustomEvent<Partial<Settings>>) {
-    const { xmasTrees } = this.settings
-    if (!this.land || xmasTrees && xmasTrees !== this.arranged) return
+    const { land, settings: { xmasTrees } } = this, look = lookLike(e.detail)
+    if (!land || xmasTrees && xmasTrees !== arranged) return
     e.stopPropagation()
-    this.arrange(lookLike(e.detail))
+    this.tune({ ...look, xmasTrees: this.bring(look, land) })
   }
 
   private levels(dials: Partial<Record<Parameter, string>>) {
     return (Object.entries(dials) as [Parameter, string][]).map(([key, name]) => this.liveLevel(key, { name, live: this.live, idle: tinselIdle(key, this.settings), inPlace: true }))
   }
   private choice<K extends Field>(key: K, label: string, options: readonly PictureOption[]) {
-    return html`<picture-choice class=${key} label=${label} setting=${key} .hint=${advice[key]} .value=${this.settings[key]} .options=${options}
-      @choose=${(e: CustomEvent) => this.tune({ [key]: e.detail })}></picture-choice>`
+    return html`<div class="pick"><picture-choice class=${key} label=${label} setting=${key} .hint=${advice[key]} .value=${this.settings[key]} .options=${options}
+      @choose=${(e: CustomEvent) => this.tune({ [key]: e.detail })}></picture-choice>${this.pin(key, label)}</div>`
   }
 
   protected override render() {
@@ -136,17 +141,17 @@ export class TinselStudio extends InstrumentPanel {
         </div>
       </section>
       <div class="column">
-        <section class="tree" aria-label="Tree"><h3><span>Tree</span>${this.pin('xmasKind', 'Kind of tree')}</h3>
+        <section class="tree" aria-label="Tree"><h3>Tree</h3>
           ${this.choice('xmasKind', 'Kind of tree', kindOptions)}${this.levels(treeDials)}</section>
-        <section class="top" aria-label="Garland and topper"><h3><span>Garland and topper</span>${this.pin('xmasGarland', 'Garland')}${this.pin('xmasTopper', 'Topper')}</h3>
+        <section class="top" aria-label="Garland and topper"><h3>Garland and topper</h3>
           ${this.choice('xmasGarland', 'Garland', garlandOptions)}${this.levels(garlandDials)}
           ${this.choice('xmasTopper', 'Topper', topperOptions)}${this.levels(topperDials)}</section>
-        <section class="under" aria-label="Under the tree"><h3><span>Under the tree</span></h3>${this.levels(footDials)}</section>
+        <section class="under" aria-label="Under the tree"><h3>Under the tree</h3>${this.levels(footDials)}</section>
       </div>
       <div class="column">
-        <section class="lights" aria-label="Lights"><h3><span>Lights</span>${this.pin('xmasLightColor', 'Color of the lights')}${this.pin('xmasLightShow', 'Movement of the lights')}</h3>
+        <section class="lights" aria-label="Lights"><h3>Lights</h3>
           ${this.choice('xmasLightColor', 'Color of the lights', colorOptions)}${this.choice('xmasLightShow', 'Movement of the lights', showOptions)}${this.levels(lightDials)}</section>
-        <section class="baubles" aria-label="Baubles"><h3><span>Baubles</span>${this.pin('xmasTheme', 'Colors of the decorations')}</h3>
+        <section class="baubles" aria-label="Baubles"><h3>Baubles</h3>
           ${this.choice('xmasTheme', 'Colors of the decorations', themeOptions)}${this.levels(baubleDials)}</section>
         <maker-mark></maker-mark>
       </div>

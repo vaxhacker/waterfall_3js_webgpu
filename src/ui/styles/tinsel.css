@@ -24,7 +24,7 @@ article {
   --print: C059, 'Century Schoolbook', 'Bodoni 72', Georgia, serif;
   /* From the roomiest window down to a low screen. */
   --row: 33px;
-  --gap: clamp(8px, var(--window-height, 100dvh) / 22 - 18px, 20px);
+  --gap: clamp(8px, (var(--window-height, 100dvh) - 590px) / 6, 44px);
   --shrink: clamp(-10px, (var(--window-height, 100dvh) - 760px) / 14, 0px);
   position: relative;
   box-sizing: border-box;
@@ -73,12 +73,12 @@ look-pill {
   --pill-height: 34px;
   --pill-ink: #33070b;
   --pill-paper: none;
-  --pill-size: 16px;
+  --pill-font: italic 600 17px/1.2 var(--print);
+  --pill-align: center;
   border-radius: 2px;
   background: var(--plate);
   box-shadow: inset 0 1px #fff3cf, inset 0 -1px #8a5c1d, 0 5px 14px #000a;
 }
-look-pill::part(name) { font: italic 600 16px/1.2 var(--print); }
 
 .land { position: relative; grid-area: 2 / 1; margin-top: 13px; }
 tree-map {
@@ -148,15 +148,14 @@ h3 {
   white-space: nowrap;
 }
 /* A double hairline runs from the name to the end. */
-h3 span { display: contents; }
-h3 span::after { content: ''; flex: 1; min-width: 12px; height: 1px; border: solid var(--line); border-width: 1px 0; }
-.level { flex: 1 0 var(--row); min-height: 0; max-height: 46px; }
+h3::after { content: ''; flex: 1; min-width: 12px; height: 1px; border: solid var(--line); border-width: 1px 0; }
+.level { flex: 1 0 var(--row); min-height: 0; }
 [data-idle] { opacity: .55; }
 
-/* Choices: the chosen one lies on gold paper. */
+/* Choices end with their pin, as every slider does. The chosen one lies on gold paper. */
+.pick { flex: none; display: flex; align-items: center; margin: 0 0 7px -3px; }
 picture-choice {
-  flex: none;
-  margin: 0 -3px 7px;
+  flex: 1;
   --choice-on: var(--ink);
   --choice-off: var(--soft);
   --choice-size: 11px;
@@ -212,8 +211,7 @@ flow-slider, step-slider { color: var(--ink); }
   tree-glass { inset: 11px 0 8px; }
   .tin { left: 22px; }
   .sel { right: 28px; }
-  look-pill { inset: auto 30px 17px; --pill-height: 42px; --pill-size: 18px; }
-  look-pill::part(name) { font-size: 18px; }
+  look-pill { inset: auto 30px 17px; --pill-height: 42px; --pill-font: italic 600 19px/1.2 var(--print); }
   .land { margin: 15px -2px 0; }
   tree-map { height: clamp(250px, 70cqi, 400px); }
   .gold { height: 48px; font-size: 20px; }
@@ -232,7 +230,8 @@ flow-slider, step-slider { color: var(--ink); }
   .level { flex: none; height: var(--row); }
   :is(flow-slider, step-slider)::part(label) { font-size: 14px; }
   :is(flow-slider, step-slider)::part(track) { --at: calc(var(--fill) * .95 + 8px); height: 22px; }
-  picture-choice { --choice-size: 13px; --choice-pad: 6px 0 5px; margin-bottom: 10px; }
+  .pick { margin-bottom: 10px; }
+  picture-choice { --choice-size: 13px; --choice-pad: 6px 0 5px; }
   .xmasKind { --picture-height: 62px; }
   .xmasGarland, .xmasLightColor { --picture-height: 34px; }
   .xmasTopper { --picture-height: 42px; }

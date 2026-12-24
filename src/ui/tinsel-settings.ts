@@ -2,7 +2,6 @@ import { xmas, xmasChoices } from '../sim/christmas'
 import { writeTrees, type PlacedTree } from '../sim/placed-trees'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
-import { matchesRecipe } from './preset-picker'
 
 /** The sliders of each group, with the short names they have below its heading. */
 export const treeDials = { xmasWidth: 'Width', xmasFull: 'Fullness', xmasSnow: 'Snow', xmasSway: 'Sway' } as const
@@ -61,14 +60,10 @@ export const tinselLooks = {
     xmasKind: 'Slender fir', xmasWidth: .9, xmasFull: .85, xmasSnow: .55, xmasSway: .2, xmasLightColor: 'Candle gold', xmasLightShow: 'Breathe', xmasLights: 300, xmasGlow: 1.5, xmasBulb: 1.2, xmasTempo: .12,
     xmasBaubles: 34, xmasBaubleSize: 1.5, xmasShine: .3, xmasFigures: 0, xmasGarland: 'None', xmasGarlands: 0, xmasTopper: 'Angel', xmasTopperGlow: 2.4, xmasTopperSize: 1.4, xmasGifts: 0,
   }),
-  'Forest cabin': look([tree(-3.9, 1.2, 2.2), tree(-5.4, 2.6, 1.4, 80), tree(-5.7, .6, 3, 30)], {
-    xmasKind: 'Norway spruce', xmasWidth: 1.1, xmasFull: .45, xmasSnow: .65, xmasSway: .5, xmasLights: 220, xmasGlow: .9, xmasBulb: .8, xmasTempo: .25,
-    xmasTheme: 'Woodland', xmasBaubles: 40, xmasBaubleSize: .9, xmasShine: .25, xmasFigures: 66, xmasGarland: 'Ribbon', xmasGarlands: 3, xmasTopper: 'None', xmasTopperGlow: 0, xmasGifts: 7,
-  }),
 } satisfies Record<string, Partial<Settings>>
 /** The look with these settings, with the trees it came with. */
 export const lookLike = (patch: Partial<Settings>) =>
-  Object.values(tinselLooks).find((look) => matchesRecipe({ ...patch, xmasTrees: look.xmasTrees }, look)) ?? patch
+  Object.values<Partial<Settings>>(tinselLooks).find((look) => tinselKeys.every((key) => key === 'xmasTrees' || look[key] === patch[key])) ?? patch
 /** The looks as a scene knows them: the trees that stand there make no difference. */
 export const looksAround = ({ xmasTrees }: Settings) =>
   xmasTrees ? Object.fromEntries(Object.entries(tinselLooks).map(([name, look]) => [name, { ...look, xmasTrees }])) : tinselLooks
