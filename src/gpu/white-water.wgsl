@@ -56,11 +56,19 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   // Strands are finer against the depth of a tall fall, so more of them blend.
   let cliff=realTallness(g.realLand.y);
   let even=mean*exp2(level);
-  let fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
-  var tongue=0.;
+  var fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
   let roll=1.-smoothstep(.02,.3,t);
-  if(stained()){tongue=g.stainForm.z*stainTongue(v.source.y,release,t,fine);}
-  let depth=even*exp2(.6*fine)*select(1.,.5,veil)*(1.-mix(.45,.9,roll)*tongue);
+  var body=even; // the broad thickness that a stain takes its color from
+  var tongue=0.;
+  var side=vec2f(1.);
+  if(stained()){
+    // Stained water is one clear body with threads on it, smooth at the lip.
+    side=stainSide(v.coords.x,t,fine);
+    fine*=mix(1.,mix(.55,.12,roll),g.stainForm.z);
+    tongue=g.stainForm.z*stainTongue(v.source.y,release,t);
+    body*=(1.-mix(.45,.9,roll)*tongue)*side.x;
+  }
+  let depth=body*exp2(.6*fine)*select(1.,.5,veil);
   let share=depth/(2.+depth);       // comes back out of the front
   let straight=exp(-3.*depth);      // passes without being turned aside
   let through=1.-share-straight;    // leaks out of the far side
@@ -83,14 +91,16 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   whiteFoam=FOAM*front;
   if(stained()){
     whiteFoam*=stainFoam(.8);
-    let sheet=stainSheet(depth,water*exp2(.5*level),tongue,roll,FOAM*front,FOAM*rear);
-    if(veil){return WhiteBody(sheet.body/max(.02,sheet.share),sheet.share);}
-    let lit=sheet.body+straight*gloss;
+    // Thin outer skins are full of air and hold too little water to show color.
+    // They tear off below the lip, and not where the water still runs clear.
+    if(veil){return WhiteBody(whiteFoam,share*side.y*(1.-.9*max(roll*g.stainForm.z,tongue)));}
+    let sheet=stainSheet(body,depth,water*side.x*exp2(.5*level),tongue,roll,t,FOAM*front,FOAM*rear,stainGlow(light));
+    let lit=sheet.body+mix(straight,1.,.8*g.stainForm.z*max(roll,.4*tongue))*side.x*gloss;
     if(g.brinkLight.z<=0.||g.detail.z>0.){
       let cover=1.-dot(sheet.clear,vec3f(.3,.6,.1))*smoothstep(.05,.3,t);
-      return WhiteBody((lit+behind*max(vec3f(0.),sheet.clear-1.+cover))/max(.05,cover),cover);
+      return WhiteBody((lit+behind*max(vec3f(0.),sheet.clear-1.+cover))/max(.05,cover),cover*side.y);
     }
-    return WhiteBody(lit+sheet.clear*behind*(1.-.5*smoothstep(.08,.5,t)),1.);
+    return WhiteBody(lit+sheet.clear*behind*(1.-.5*smoothstep(.08,.5,t)),side.y);
   }
   // A veil lets the water behind it glow through. The main sheet carries
   // its own picture of the rock behind, or fades on screens without one.

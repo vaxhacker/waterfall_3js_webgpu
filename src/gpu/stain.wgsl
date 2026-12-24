@@ -61,6 +61,9 @@ fn stainPale(c:vec3f)->vec3f{return mix(c,paleLight(c),.7*g.stainForm.z);}
 fn stainMilk(milk:vec3f,close:f32)->vec3f{return stainPale(milk)*stainFoam(close);}
 // Light on a level surface that scatters all of it, as white water sees it.
 fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(lightColor());}
+// The same inside a falling sheet. Light wanders in the water, so the edge of a
+// shadow that is sharp on foam is wide in here.
+fn stainGlow(sun:f32)->vec3f{return stainLight(mix(sun,.5,.7*g.stainForm.z));}
 
 // The river and the pool. bed: share of the light from the bottom that clean
 // water lets through. body: what clean water adds. Return both for this water.
@@ -71,36 +74,53 @@ fn stainWater(bed:vec3f,body:vec3f,path:f32,sun:f32)->StainWater{
 }
 
 // Tongues of water that keep clear of air from the lip on. Each has its place
-// on the lip, where the bed is smooth, and air eats into it on the way down.
-fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
-  let a=realGrain(vec2f(1.7*x+37.,.31*release+11.))-.5;
-  let b=realGrain(vec2f(4.3*x+.6*a.y+.35*a.z*t+83.,.9*release+47.))-.5;
-  let c=realGrain(vec2f(11.*x+.8*b.y+.6*b.z*t+9.,2.1*release+71.)).x-.5;
-  let lane=.55*a.x+.42*b.x+.16*c+.03*fine;
-  let worn=mix(-.42,.30-.42*g.stainForm.y,smoothstep(0.,1.,pow(t,.6)));
-  return smoothstep(-.07,.13,lane-worn);
+// on the lip, where the bed is smooth. They are broad, and air eats into them
+// from the sides until all but the heaviest have turned to cream.
+fn stainTongue(x:f32,release:f32,t:f32)->f32{
+  let a=realGrain(vec2f(.83*x+37.,.23*release+11.))-.5;
+  let b=realGrain(vec2f(2.1*x+.5*a.y+.3*a.z*t+83.,.55*release+47.))-.5;
+  let c=realGrain(vec2f(5.7*x+.7*b.y+.5*b.z*t+9.,1.3*release+71.)).x-.5;
+  let lane=.5*a.x+.5*b.x+.2*c;
+  let worn=mix(-.55,.42-.42*g.stainForm.y,smoothstep(0.,.95,pow(t,.65)));
+  return smoothstep(-.12,.2,lane-worn);
+}
+// Color shows where a sheet stops, so let it thin to nothing at its sides and
+// end in threads. Return the share of its water that is left, and its cover.
+// The water goes first, so that no edge is left to see.
+fn stainSide(x:f32,t:f32,fine:f32)->vec2f{
+  let at=abs(x)+.022*clamp(fine,-2.,2.);
+  let free=g.stainForm.z*smoothstep(0.,.06,t);
+  return 1.-free*smoothstep(vec2f(.31,.40),vec2f(.445,.485),vec2f(at));
 }
 // The falls as a white solid with a stain, in place of the last step of
-// whiteWater. gas: its thickness of trapped air. thick: metres of it here.
-// clear: from stainTongue. roll: 1 at the lip, where the water still lies on
-// the rock and holds few bubbles. front, rear: light on its faces. Return the
-// light it sends out, the share of the view behind that comes through and the
-// share of the light on the front that a clean sheet would return.
-struct StainSheet {body:vec3f,clear:vec3f,share:f32}
-fn stainSheet(gas:f32,thick:f32,clear:f32,roll:f32,front:vec3f,rear:vec3f)->StainSheet{
+// whiteWater. gas: its broad thickness of trapped air. strands: the same with
+// the threads, which only shade the color. thick: metres of water here. clear:
+// from stainTongue. roll: 1 at the lip, where the water still lies on the rock
+// and holds few bubbles. t: flight. front, rear: light on its faces. open:
+// light from stainLight. Return the light it sends out and the share of the
+// view behind that comes through.
+struct StainSheet {body:vec3f,clear:vec3f}
+fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f,rear:vec3f,open:vec3f)->StainSheet{
+  let turn=roll*g.stainForm.z;
   // It turns the corner at the speed of the river, so it is thickest there.
-  let water=thick*(1.+1.2*roll*g.stainForm.z);
+  let water=thick*(1.+1.2*turn);
   // Bubbles return light over a far shorter way than the softened thickness of
-  // the white light says, so its color comes from more of them.
+  // the white light says, so its color comes from more of them. They get finer
+  // and closer on the way down.
   let loose=(mix(.8,.3,roll)*g.stainForm.z+g.stain.w)*water;
   let body=.5*gas+loose;
-  let fine=.5*gas*mix(8.,.8,clear)+loose;
-  let taken=2.*water*g.stain.rgb;
-  let layer=stainLayer(fine,taken);
-  let straight=exp(-3.*gas-loose);
-  let share=body/(1.+body);
+  let fine=.5*gas*mix(mix(7.,20.,t),.8,clear)+loose;
+  let layer=stainLayer(fine,2.*water*g.stain.rgb);
+  let airy=.5*strands+loose;
+  let share=airy/(1.+airy);
+  let straight=exp(-3.*mix(gas,strands,mix(1.,.4,g.stainForm.z))-loose);
   let back=share*layer.back*(1.+fine)/max(.0001,fine);
-  let leak=max(0.,1./(1.+body)-straight)*layer.through*(1.+fine);
-  // Light reaches the rock under the lip through the same water.
-  return StainSheet(back*front+leak*rear,straight*exp(-water*(1.+roll)*g.stain.rgb),share);
+  let leak=max(0.,1./(1.+airy)-straight)*layer.through*(1.+fine);
+  // Below the lip the surface is too rough to look through. It scrambles what
+  // lies behind and shines with the light that went into the water, as the
+  // bend does with the light that enters it from above. Under the lip light
+  // reaches the rock through the same water.
+  let rough=.8*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-8.*water));
+  let glow=max(.3*turn,.42*rough*straight)*exp(-(.9+1.3*rough)*water*g.stain.rgb)*open;
+  return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
 }
