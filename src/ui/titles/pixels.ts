@@ -1,6 +1,6 @@
 import { centreLines, type Lines } from '../lettering/pen'
 import { follow, sheet, type Paper } from './brushes'
-import { standIn } from './drawn'
+import { standIn, type DrawnLine } from './drawn'
 import { fontOf } from './type'
 
 export interface PixelPen {
@@ -44,10 +44,10 @@ export class Bitmap {
 
 /** Draw letters small and keep only whole pixels, as an old machine had them.
  * `margin` leaves room for outlines, accents and tails. */
-export function pixelText(text: string, pen: PixelPen, margin = 6): Bitmap {
-  const lines = pixelLines(text, pen), scale = (pen.capital - pen.stroke) / 100
+export function pixelText({ text, lines, width: wide }: DrawnLine, pen: PixelPen, margin = 6): Bitmap {
+  const scale = (pen.capital - pen.stroke) / 100
   const type = fontOf(standIn, pen.capital * 1.38)
-  const width = Math.ceil(lines ? lines.width * scale + pen.stroke : pen.capital * text.length) + 2 * margin
+  const width = Math.ceil(lines ? lines.width * scale + pen.stroke : wide * pen.capital) + 2 * margin
   const height = pen.capital + 2 * margin
   const paper = sheet(width, height, paper => {
     if (lines) {
