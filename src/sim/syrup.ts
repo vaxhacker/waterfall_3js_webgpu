@@ -200,6 +200,19 @@ export function syrupDraw(s: Settings, reach: number, t = 1) {
   return weight ? 1 + weight * ((1 + ((2 * 6.48 * t) / reach) ** 2) ** -0.25 - 1) : 1
 }
 
+/** Where a swinging cord meets the pool, from the middle of its landing. syrupBend() at the foot. */
+export function syrupFoot(s: Settings, u: number, cycles: number) {
+  const seed = -0.72 + 0.63 * u * s.syrupWidth
+  const wave = s.syrupCreep * Math.sin((1 - cycles) * 8.21 + seed)
+  const coil = 2 * Math.PI * s.syrupCoils * cycles + seed
+  const radius = s.syrupFold * (0.064 + 0.19 * (1 - 1 / syrupDrag(s)))
+  const share = syrupShare(s)
+  return {
+    x: share * (0.21 * wave + radius * Math.cos(coil)),
+    z: share * (0.12 * wave + radius * Math.sin(coil)),
+  }
+}
+
 export function syrupUniforms(s: Settings) {
   return [
     1 / syrupDrag(s),

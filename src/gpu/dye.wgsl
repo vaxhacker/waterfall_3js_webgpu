@@ -3,11 +3,11 @@
 // The left third is the unrolled river and jet. Flight time has the same
 // interpolation as the mesh, even at the shared release row. The remaining
 // square covers the pool in world XZ. Keep the bilinear taps inside each.
-// Two more rows of texels below them list the landing eddies.
+// Twenty more rows of texels below them list and map the landing eddies.
 fn dyeSample(uv:vec2f,pool:bool)->vec4f {
   let size = vec2f(textureDimensions(dyeMap));
   let pixel = .5 / size;
-  let foot = 1. - 2. / size.y;
+  let foot = 1. - 20. / size.y;
   let start = select(0., 1./3., pool);
   let end = select(1./3., 1., pool);
   let p = vec2f(mix(start,end,uv.x),uv.y*foot);
@@ -31,19 +31,43 @@ fn dyeEddy(p:vec2f,detail:f32)->vec4f {
 
 // Unwind each landing eddy in turn. Its center turns furthest and its rim
 // stays put. A round one rolls the edge of a filament into a spiral. A long
-// one with less turn lays it in a fold. The last component is the pixel
-// width there, carried through every twist along two directions.
-fn dyeCurl(p:vec2f,span:f32)->vec3f {
-  let row = i32(textureDimensions(dyeMap).y)-2;
+// one with less turn lays it in a fold. Carry the pixel's footprint through
+// every twist along two directions, to soften what a winding squeezes.
+// A map of 16 by 16 cells names the eddies near each place, in their order.
+// Each twist moves the point, so go on from there in the cell it lands in.
+struct DyeRoll { q:vec2f, across:vec2f, along:vec2f }
+fn dyeBank(start:DyeRoll,row:i32)->DyeRoll {
+  var roll = start;
   let area = textureLoad(dyeMap,vec2i(0,row),0);
-  if(any(p<=area.xy)||any(p>=area.zw)){return vec3f(p,span);}
-  var q = p;
-  var across = vec2f(span,0.);
-  var along = vec2f(0.,span);
-  for(var i=1;i<=240;i++){
+  let scale = 16./max(area.zw-area.xy,vec2f(1e-4));
+  var cell = -1;
+  var place = 0;
+  var last = 0;
+  var names = vec4f(0.);
+  var full = false;
+  for(var step=0;step<900;step++){
+    if(place==0){
+      if(any(roll.q<=area.xy)||any(roll.q>=area.zw)){break;}
+      let c = clamp(vec2i((roll.q-area.xy)*scale),vec2i(0),vec2i(15));
+      cell = c.y*16+c.x;
+    }
+    var i = last+1;
+    if(!full){
+      if(place>=32){break;}
+      if((place&3)==0){names = textureLoad(dyeMap,vec2i(cell,row+2+(place>>2u)),0);}
+      let name = i32(names[place&3]);
+      place++;
+      if(name==0){break;}
+      if(name<0){full = true;}else{
+        if(name<=last){continue;}
+        i = name;
+      }
+    }
+    if(i>240){break;}
+    last = i;
     let eddy = textureLoad(dyeMap,vec2i(i,row),0);
     if(eddy.z<=0.){break;}
-    let far = q-eddy.xy;
+    let far = roll.q-eddy.xy;
     if(dot(far,far)>=eddy.z*eddy.z){continue;}
     let shape = textureLoad(dyeMap,vec2i(i,row+1),0); // stretch, axis, rest of xz
     let center = eddy.xy+shape.zw;
@@ -51,7 +75,7 @@ fn dyeCurl(p:vec2f,span:f32)->vec3f {
     let long = vec2f(1./shape.x,shape.x);
     let frame = mat2x2f(u.x*long.x,-u.y*long.y,u.y*long.x,u.x*long.y);
     let back = mat2x2f(u.x*long.y,u.y*long.y,-u.y*long.x,u.x*long.x);
-    let e = frame*(q-center);
+    let e = frame*(roll.q-center);
     let radius = eddy.z/shape.x;
     let rim = 1.-dot(e,e)/(radius*radius);
     if(rim<=0.){continue;}
@@ -60,18 +84,26 @@ fn dyeCurl(p:vec2f,span:f32)->vec3f {
     let s = sin(turn);
     let spin = mat2x2f(c,s,-s,c);
     let shear = -4.*eddy.w*rim/(radius*radius)*vec2f(-e.y,e.x);
-    let a = frame*across;
-    let b = frame*along;
-    across = back*(spin*(a+dot(e,a)*shear));
-    along = back*(spin*(b+dot(e,b)*shear));
-    q = center+back*(spin*e);
+    let a = frame*roll.across;
+    let b = frame*roll.along;
+    roll.across = back*(spin*(a+dot(e,a)*shear));
+    roll.along = back*(spin*(b+dot(e,b)*shear));
+    roll.q = center+back*(spin*e);
+    place = 0;
+    full = false;
   }
-  return vec3f(q,sqrt(max(dot(across,across),dot(along,along))));
+  return roll;
+}
+// The pool's eddies first, then the smaller ones at the splash.
+fn dyeCurl(p:vec2f,span:f32)->vec3f {
+  let row = i32(textureDimensions(dyeMap).y)-20;
+  let roll = dyeBank(dyeBank(DyeRoll(p,vec2f(span,0.),vec2f(0.,span)),row),row+10);
+  return vec3f(roll.q,sqrt(max(dot(roll.across,roll.across),dot(roll.along,roll.along))));
 }
 
-// How strongly the landing rolls the dye. Thick colors keep crisp borders.
+// Thick colors keep crisp borders.
 fn dyeCrisp()->f32 {
-  return textureLoad(dyeMap,vec2i(0,i32(textureDimensions(dyeMap).y)-1),0).x;
+  return textureLoad(dyeMap,vec2i(0,i32(textureDimensions(dyeMap).y)-19),0).x;
 }
 
 // The material lines carry the path, concentration and large folds.

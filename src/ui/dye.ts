@@ -22,11 +22,17 @@ const recipes = [
 const keepMask = ['dyeMask'] as const
 const tabs = [
   { id: 'Flow', help: 'Set dye concentration, dispersion and print finish.' },
+  { id: 'Eddies', help: 'Shape the small curls and folds where the falls land and across the pool.' },
   { id: 'Source', help: 'Place the outlets and adjust sweep, pulse timing and lead-in.' },
   { id: 'Pigments', help: 'Adjust hue, saturation and lightness across all three pigments.' },
 ] as const
 type View = typeof tabs[number]['id']
 const sources = ['dyeStation', 'dyeAcross', 'dyeSweep', 'dyePeriod', 'dyeSplit', 'dyeLead', 'dyeInterval', 'dyeDuration'] as const
+const eddies = [
+  ['Overall', ['dyeCurls', 'dyeCurlTurns', 'dyeCurlStart', 'dyeCrisp']],
+  ['At the splash', ['dyeSplash', 'dyeSplashSize', 'dyeThrow', 'dyeSplashReach', 'dyePairs']],
+  ['Across the pool', ['dyeCurlCount', 'dyeCurlSize', 'dyeCurlReach', 'dyeFolds', 'dyeFoot']],
+] as const
 const depends = [...chromaKeys, 'riverEnabled', 'riverLength', 'riverWidth', 'riverLinked', 'riverVelocity',
   'riverSpeed', 'fallDirection', 'flow', 'freeze', 'gravity'] as const
 const changed = (a?: Settings, b?: Settings) => depends.some(key => a?.[key] !== b?.[key])
@@ -67,7 +73,7 @@ export class ChromaFlow extends SettingsPanel {
   async reveal(key: Field) {
     if (!chromaKeys.some(k => k === key)) return false
     if (!['dyeEnabled', 'dyeHold', 'dyeFeed'].includes(key)) {
-      this.page = sources.some(k => k === key) ? 'Source' :
+      this.page = sources.some(k => k === key) ? 'Source' : eddies.some(([, keys]) => keys.some(k => k === key)) ? 'Eddies' :
         /(?:Hue|Saturation|Lightness)$/.test(key) ? 'Pigments' : 'Flow'
     }
     await this.updateComplete
@@ -90,6 +96,10 @@ export class ChromaFlow extends SettingsPanel {
             aria-description="Use the dye lead-in to replace the trace with a continuous or pulsed feed. Undo clear restores the previous print.">Fill now</button>
         </div></section>`
     }
+    if (this.page === 'Eddies') return html`<section class="eddies">
+      ${eddies.map(([title, keys]) => html`<div role="group" aria-label=${title}
+        ?data-idle=${!s.dyeCurls && title !== 'Overall'}><h2>${title}</h2>${this.sliders(...keys)}</div>`)}
+    </section>`
     if (this.page === 'Pigments') return html`<section class="hsl">
       ${pigments.map(id => {
         const hue = `dye${id}Hue` as const
@@ -104,7 +114,7 @@ export class ChromaFlow extends SettingsPanel {
     return html`<section class="mix">
       <div class="rotors">${this.dial('dyeDose', 'Dose')}${this.dial('dyeWidth', 'Width')}
         ${this.dial('dyeMix', 'Mixing')}${this.dial('dyeStir', 'Eddies')}${this.dial('dyeDecay', 'Half-life')}</div>
-      <div>${this.sliders('dyeCurls', 'dyeVeins', 'dyeOpacity', 'dyePaper')}</div>
+      <div>${this.sliders('dyeVeins', 'dyeOpacity', 'dyePaper')}</div>
     </section>`
   }
   protected override render() {

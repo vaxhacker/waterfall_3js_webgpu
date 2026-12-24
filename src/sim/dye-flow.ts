@@ -236,7 +236,7 @@ export class DyeFlow {
             const next = p.z + left * rate
             if (next >= 1 && rate > 0) {
               left = (next - 1) / rate
-              const foot = water.land(p.x)
+              const foot = water.touch(p.x)
               p.x = f(foot.x)
               p.z = f(foot.z)
               p.stage = 1

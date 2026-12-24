@@ -5,11 +5,12 @@ import { designerUniforms } from './designer'
 import { riverFlow } from './discharge'
 import { fallTime } from './nappe'
 import type { Settings } from './settings'
-import { syrupDrag } from './syrup'
+import { syrupDrag, syrupFoot, syrupShare } from './syrup'
 import { whirlField } from './whirlpool'
 import { landingShape } from './whitewater'
 
 const tau = 2 * Math.PI
+const still = { x: 0, z: 0 }
 const signed = (x: number) => Math.max(-1, Math.min(1, x))
 
 /** Invert landing() at the center of pressure and apply the designer's
@@ -31,8 +32,20 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
   const roll = Math.sqrt(flow * thaw * Math.min(1.5, Math.abs(s.fallDirection)))
   const scale = s.foamDrift * thaw / syrupDrag(s)
   const { foamCurl, current } = s
+  const swing = syrupShare(s) ? s.dyeFoot / 100 : 0
   return {
     scale,
+    /** The swing of the cord at u, away from the middle of its landing. */
+    swing(u: number) {
+      if (!swing) return still
+      const foot = syrupFoot(s, u, transit.cycles)
+      return { x: swing * foot.x, z: swing * foot.z }
+    },
+    /** Where new dye at u meets the pool, following the cord that carries it. */
+    touch(u: number) {
+      const at = this.land(u), away = this.swing(u)
+      return { x: at.x + away.x, z: at.z + away.z }
+    },
     land(u: number) {
       const phase = tau * (u + .5) * shape[4]
       const across = (span - .11) * (2 * u + 2 * shape[0] * shape[5] * Math.sin(phase) / (tau * shape[4]))
