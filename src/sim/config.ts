@@ -1,3 +1,8 @@
+/**
+ * Scene files: settings, camera and the running simulation as JSON, and back.
+ * A file is checked as a whole before anything changes. Links, tours and A/B
+ * slots use the same checks for their settings.
+ */
 import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
 import { ingredientDials, lava } from './lava'
@@ -39,8 +44,8 @@ import { readWords } from './scripture-words'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
-import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
+import { capped, count, flag, number, record, within, xyz } from './checks'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
 import { draftFrame } from './frames'
 import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
@@ -109,27 +114,6 @@ export function presetIndex(title: unknown) {
   return presets.findIndex((p) => p.name === name)
 }
 
-function number(x: unknown, min = -1e6, max = 1e6) {
-  if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max)
-    throw Error('Scene contains an invalid number')
-  return x
-}
-function flag(x: unknown) {
-  if (typeof x !== 'boolean') throw Error('Expected a boolean')
-  return x
-}
-function count(x: unknown) {
-  if (!Number.isInteger(x)) throw Error('Expected an integer')
-  return number(x, 0, 16)
-}
-function record(x: unknown): Record<string, unknown> {
-  if (!x || typeof x !== 'object' || Array.isArray(x)) throw Error('Invalid scene structure')
-  return x as Record<string, unknown>
-}
-function vec(x: unknown) {
-  if (!Array.isArray(x) || x.length !== 3) throw Error('Expected xyz coordinates')
-  return new Vector3(number(x[0]), number(x[1]), number(x[2]))
-}
 function readStone(value: unknown, settings: Settings): Stone {
   if (value === undefined) return stoneAtRelease(settings)
   const rock = record(value)
@@ -396,11 +380,7 @@ function keepFlood(settings: Settings, sim: Simulation) {
   return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
 }
 
-// A clock can run past what a file may hold, and the scene could then
-// not be opened again. Save it at the limit.
-const capped = (time: number) => Math.min(time, 1e6)
 const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
-const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
 /** Whole turns look the same. A random LFO reads their count, so they stay until they no longer fit. */
 const wound = (cycles: number) => cycles > 2e7 ? cycles % 1e6 : cycles
 /** A scene left running for weeks still has to open again. */
@@ -511,8 +491,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     if (drive) hasChecker = true
     return {
       kind: b.kind as Body['kind'],
-      p: vec(b.p),
-      v: vec(b.v),
+      p: xyz(b.p),
+      v: xyz(b.v),
       age: number(b.age, 0, drive ? 1e6 : 30),
       radius: drive
         ? number(b.radius, Number.MIN_VALUE, controls.checkerBall[2])
@@ -549,7 +529,7 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     yaw: number(c.yaw),
     pitch: number(c.pitch, -0.55, 1.54),
     radius: number(c.radius, 0.45, 37),
-    target: vec(c.target),
+    target: xyz(c.target),
     auto: flag(c.auto),
     clock: number(c.clock, 0),
     arrival: number(c.arrival ?? 20, 0),
@@ -568,15 +548,15 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
     !['Fire', 'Pool'].includes(h.destination)
   )
     throw Error('Invalid stick state')
-  const tip = vec(h.tip)
-  const velocity = vec(h.velocity)
+  const tip = xyz(h.tip)
+  const velocity = xyz(h.velocity)
   const age = number(h.age ?? 0, 0)
   const overBrink = h.overBrink !== undefined ? flag(h.overBrink) : undefined
   const hearth = {
     state: h.state,
     destination: h.destination,
     remaining: number(h.remaining, 0, 12),
-    steamAt: vec(h.steamAt),
+    steamAt: xyz(h.steamAt),
     heat: number(h.heat, 0, 1),
     steam: number(h.steam, 0, 1),
     steamAge: number(h.steamAge === undefined ? 0 : h.steamAge, 0),
