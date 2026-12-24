@@ -31,11 +31,11 @@ export function cliffEdges(s: Settings): RockEdge[] {
     let cap = Math.round((capFoot + .1) / step)
     while (cap > lowest && outs[cap - 1]! > outs[cap]! - .12) cap--
     if (form.notch(along) < .02) hang(i, cap * step, outs[cap]!, free(cap), wet)
-    // One bed below the cap at most, the one that stands out farthest.
-    let bed = 0, most = .035
+    // One bed below the cap at most, and only where anyone can see it stand out.
+    let bed = 0, most = 0
     for (let k = lowest; k < (capFoot - .5) / step; k++) {
-      const stands = (outs[k]! - outs[k - 2]!) * (.6 + .8 * chance(Math.floor(k / 3), 17))
-      if (stands > most) { most = stands; bed = k }
+      const out = outs[k]! - outs[k - 2]!, stands = out * (.6 + .8 * chance(Math.floor(k / 3), 17))
+      if (out > .13 && stands > most) { most = stands; bed = k }
     }
     if (bed) hang(1000 + i, bed * step, outs[bed]!, free(bed), damp)
   }

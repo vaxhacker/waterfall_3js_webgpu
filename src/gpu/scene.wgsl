@@ -1129,7 +1129,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
   // The cliff and its trees take their colors last, and snow lies on them.
   if(atLake()&&g.ice.z>0.&&g.scene.x==0.){
-    if(cliff){snow=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine);}
+    if(cliff){let lying=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine,footprint);snow=lying.amount;n=normalize(mix(n,lying.normal,snow));}
     if(kind==1||kind==2){snow=max(snow,g.ice.z*smoothstep(.1,.6,n.y+.5*(fine-.5))*select(.8,.95,kind==1));}
     color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);
   }
@@ -1272,7 +1272,6 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
     if(atLake()&&cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
-    if(atLake()&&cliff&&g.ice.z>0.){lit+=color*snowFill(n);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
@@ -1280,6 +1279,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
       if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
     }
+    if(atLake()&&cliff&&g.ice.z>0.){lit=mix(lit+color*snowFill(n),iceSnow(skyOn(n),lightColor()*l,dot(n,g.sun.xyz)),snow);}
   }
   if(plant&&!bark){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
