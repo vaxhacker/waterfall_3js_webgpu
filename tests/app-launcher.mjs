@@ -118,6 +118,7 @@ export async function checkLauncher(root, page, apps) {
   assert.deepEqual(fit,{fits:true,fills:true,bare:true})
   assert.equal(await search.evaluate(e => e.matches(':focus')), true)
   assert.equal(await preview.locator('instrument-view').count(), 1)
+  await checkPreviewPane(root, page)
   const education = dialog.getByRole('group', { name: 'Educational', exact: true })
   assert.equal(await education.locator('[data-app="encascada"]').count(), 1)
   assert.equal(await dialog.locator('[data-app="encascada"]').count(), 1)
@@ -217,6 +218,77 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await state(),before)
   assert.equal(await root.evaluate(e => !!e.tour),false)
   console.log('Apps search, aliases, open marker, focus, wrap, Escape, keyboard launch and detached tour draft passed')
+}
+
+/** The caption, the face and the marked row belong together. */
+async function checkPreviewPane(root, page) {
+  const { dialog, search, trigger } = launcher(root)
+  const preview = dialog.locator('app-preview')
+  const marked = () => dialog.locator('[data-peek]').evaluateAll((rows) => rows.map((el) => el.dataset.app))
+  const box = (target) => target.evaluate((el) => {
+    const { left, top, bottom, width, height } = el.getBoundingClientRect()
+    return { left, top, bottom, width, height }
+  })
+  assert.deepEqual(await marked(), ['agate'])
+  const caption = await box(dialog.locator('app-caption'))
+  const hit = await box(preview.locator('.hit'))
+  const face = await box(preview.locator('.device'))
+  assert.ok(hit.top >= caption.bottom && hit.top - caption.bottom < 16, JSON.stringify({ caption, hit }))
+  for (const side of ['left', 'top', 'width', 'height'])
+    assert.ok(Math.abs(hit[side] - face[side]) < 1, JSON.stringify({ hit, face }))
+  // The search field explains itself in place, so nothing covers the list.
+  assert.equal(await search.evaluate((el) => !!el.closest('[data-no-tips]')), true)
+  // Every app is in reach on a laptop, without scrolling.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  assert.ok(await dialog.locator('.directory').evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  // Left and right go to the same height in the next column, and stop at the edges.
+  const active = () => search.getAttribute('aria-activedescendant')
+  const at = async () => box(dialog.locator('#' + await active()))
+  await search.press('ArrowRight')
+  assert.equal(await active(), 'app-designer')
+  for (let i = 0; i < 4; i++) await search.press('ArrowDown')
+  const start = await at()
+  for (let column = 1; column < 4; column++) {
+    const before = await at()
+    await search.press('ArrowRight')
+    const after = await at()
+    assert.ok(after.left > before.left && Math.abs(after.top - before.top) < 30, JSON.stringify({ before, after }))
+  }
+  const last = await active()
+  await search.press('ArrowRight')
+  assert.equal(await active(), last)
+  for (let column = 1; column < 4; column++) await search.press('ArrowLeft')
+  assert.equal((await at()).left, start.left)
+  // Typed text keeps its own cursor keys.
+  await search.fill('agate')
+  await search.press('ArrowLeft')
+  assert.equal(await search.evaluate((el) => el.selectionStart), 4)
+  await search.fill('')
+  await page.setViewportSize({ width: 1420, height: 810 })
+  // The picture opens its app. The empty space beside it does not.
+  await dialog.locator('[data-app="speed"]').hover()
+  await preview.locator('speed-controls').waitFor({ state: 'visible' })
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const opened = () => root.evaluate((el) => {
+    el.openedFromPicture = []
+    const menu = el.renderRoot.querySelector('.utilities instrument-menu')
+    menu.addEventListener('open-instrument', (event) => {
+      event.stopImmediatePropagation()
+      el.openedFromPicture.push(event.detail)
+    }, { capture: true, once: true })
+  })
+  await opened()
+  const small = await box(preview.locator('.hit'))
+  await page.mouse.click(small.left + small.width / 2, small.bottom + 40)
+  assert.equal(await dialog.isVisible(), true)
+  await page.mouse.click(small.left + small.width / 2, small.top + small.height / 2)
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(await root.evaluate((el) => el.openedFromPicture), ['speed'])
+  await trigger.click()
+  await dialog.locator('[data-app="agate"]').hover()
+  await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
+  console.log('Apps preview pane: marked row, caption, picture, columns and arrow keys passed')
 }
 
 async function checkAppFavorites(root, page) {

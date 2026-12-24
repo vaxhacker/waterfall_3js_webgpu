@@ -268,13 +268,42 @@ export class InstrumentMenu extends LitElement {
       if (id) this.choose(id)
       return
     }
+    // Left and right still move through typed text.
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !this.query && this.view !== 'list') {
+      e.preventDefault()
+      this.select(this.beside(e.key === 'ArrowRight' ? 1 : -1))
+      return
+    }
     const up = e.key === 'ArrowUp'
     if (!up && e.key !== 'ArrowDown') return
     e.preventDefault()
-    this.current =
-      this.current < 0 ? (up ? ids.length - 1 : 0) : (this.current + (up ? -1 : 1) + ids.length) % ids.length
-    this.peek(ids[this.current])
-    this.renderRoot.querySelector(`#app-${ids[this.current]}`)?.scrollIntoView({ block: 'nearest' })
+    this.select(this.current < 0 ? (up ? ids.length - 1 : 0) : (this.current + (up ? -1 : 1) + ids.length) % ids.length)
+  }
+  private select(position: number) {
+    const id = this.results.ids[position]
+    if (!id) return
+    this.current = position
+    this.peek(id)
+    this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' })
+  }
+  /** The app at the same height in the next column, however many columns fit. */
+  private beside(direction: 1 | -1) {
+    const place = (id: AppId | undefined) => this.renderRoot.querySelector(`#app-${id}`)?.getBoundingClientRect()
+    const from = place(this.results.ids[this.current])
+    if (!from) return 0
+    let next = this.current
+    let nearest = [Infinity, Infinity] as const
+    for (const [i, id] of this.results.ids.entries()) {
+      const box = place(id)
+      if (!box) continue
+      const across = Math.round((box.left - from.left) * direction)
+      const down = Math.abs(box.top - from.top)
+      if (across > 0 && (across < nearest[0] || (across === nearest[0] && down < nearest[1]))) {
+        next = i
+        nearest = [across, down]
+      }
+    }
+    return next
   }
   private row(id: AppId) {
     const active = this.results.ids[this.current] === id
@@ -293,7 +322,7 @@ export class InstrumentMenu extends LitElement {
         if (e.pointerType !== 'touch') this.peek(id)
       }}>
       <div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
-      ?data-on=${enabled} ?data-shown=${shown}
+      ?data-on=${enabled} ?data-shown=${shown} ?data-peek=${this.shown === id}
       aria-description=${[hint, appNotes[id].use, this.stars.has(id) ? 'Saved in favorites.' : ''].join(' ')}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
       ${appIcon(id)}
@@ -312,14 +341,15 @@ export class InstrumentMenu extends LitElement {
     const id = ids[this.current]
     return html`
       <div class="find">
-      <label>
+      <label data-no-tips>
         ${icon('search', 18)}
         <input type="search" role="combobox" aria-label="Find an app" placeholder="Search apps"
           autocomplete="off" spellcheck="false" .value=${this.query}
           aria-autocomplete="list" aria-expanded="true" aria-controls="choices"
-          aria-description="Search by name or keyword. Arrows preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"
+          aria-description="Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"
           aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
+        ${this.query ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
         <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>
       </label>
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
@@ -347,8 +377,10 @@ export class InstrumentMenu extends LitElement {
             if (this.shown && ids.includes(this.shown)) clearTimeout(this.previewDelay)
           }}>
         ${this.shown && ids.includes(this.shown) ? html`
-          <app-preview aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}></app-preview>
           <app-caption .app=${this.shown} .query=${this.query} @keyword=${this.keyword}></app-caption>
+          <app-preview opens aria-hidden="true" .passive=${this.shown === 'timeline'} .app=${this.shown} .preview=${this.preview}
+            @mousedown=${(event: MouseEvent) => event.preventDefault()}
+            @click=${() => this.shown && this.choose(this.shown)}></app-preview>
         ` : falls}
       </div>`
           : nothing
