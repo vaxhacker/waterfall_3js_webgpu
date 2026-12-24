@@ -12,8 +12,13 @@ import { bookTools } from './book-tools'
 import { sceneActions, tourActions, type AgentHost, type AgentTool, type Args, type View } from './host'
 import { describe, editable, limit, named, number, object, oneOf, page, query, reads, readsShared, readPatch, searchScenes, text } from './input'
 import { logTools } from './log-tools'
+import { macroTools } from './macro-tools'
 import { mixTools } from './mix-tools'
+import { musicTools } from './music-tools'
+import { sceneTools } from './scene-tools'
 import { tourTools } from './tour-tools'
+import { viewTools } from './view-tools'
+import { waterTools } from './water-tools'
 
 export const agentTools: readonly AgentTool[] = [
   {
@@ -234,6 +239,11 @@ export const agentTools: readonly AgentTool[] = [
   ...automationTools,
   ...tourTools,
   ...mixTools,
+  ...sceneTools,
+  ...waterTools,
+  ...macroTools,
+  ...musicTools,
+  ...viewTools,
   ...bookTools,
   ...logTools,
 ]

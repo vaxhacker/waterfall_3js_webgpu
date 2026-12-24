@@ -399,6 +399,75 @@ export class CascadeLab extends LitElement implements HistoryShell {
     openScene: json => shell.applyShared(json),
     // A new tour keeps its own follow action, even if a saved one has its name.
     playTour: tour => tours.includes(tour) ? shell.startTour(new CustomEvent('play-tour', { detail: tour })) : shell.playTour(tour),
+    followTour(follow) {
+      // For this time only. The person's own choice for the tour stays.
+      shell.tour?.setFollow(follow)
+      shell.lookAgain()
+    },
+    morphTo: (index, options) => shell.morphTo(index, options),
+    browse(to) {
+      if (to === 'random') shell.randomScene()
+      else shell.stepScene(to === 'next' ? 1 : -1)
+    },
+    shuffle: options => shell.shuffle(new CustomEvent('shuffle', { detail: { ...options, currentIndex: shell.index } })),
+    restart(what) {
+      if (what === 'patterns') shell.resetPatterns()
+      else shell.restartRecipe()
+    },
+    tapPool(x, z) {
+      const { sim, live } = shell.lab
+      const ring = sim.touchPool(x, z, live)
+      if (ring) shell.lab.invalidate()
+      return ring
+    },
+    surge: (across, size) => shell.sendSurge(new CustomEvent('send-surge', { detail: { across, size } })),
+    dye: action => shell.dyeAction(new CustomEvent('dye-action', { detail: action })),
+    stick(action) {
+      shell.stick(action)
+      return shell.lab.sim.hearth.state
+    },
+    screen(action) {
+      if (action === 'hide_controls' || action === 'show_controls') {
+        if (shell.hiddenUI !== (action === 'hide_controls')) shell.hide()
+      } else if (action === 'open_math' || action === 'close_math') {
+        if (shell.math !== (action === 'open_math')) void shell.showMath()
+      } else if (action === 'river_view') shell.goUpstream()
+      else if (action === 'wide_view') shell.home(true)
+      else shell.exitPresentation()
+    },
+    get tool() { return shell.lab.tool },
+    set tool(tool: Tool) { shell.tool(tool) },
+    get loupe() { return shell.magnifying ? shell.loupeSettings : undefined },
+    async setLoupe(options, x, y) {
+      if (!options) return shell.stopLoupe()
+      if (!shell.magnifying) shell.toggleLoupe()
+      if (!shell.magnifying) return
+      shell.changeLoupe(new CustomEvent('loupe-change', { detail: options }))
+      await shell.updateComplete
+      if (x !== undefined && y !== undefined) shell.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.aimAt(x, y)
+    },
+    look(x, y) {
+      if (shell.probing) return Promise.reject(Error('The person is using Probe. Try again when it is closed.'))
+      shell.looked?.()
+      return new Promise((resolve) => {
+        const late = setTimeout(() => shell.looked?.(), 8000)
+        shell.looked = (reading) => {
+          clearTimeout(late)
+          shell.looked = undefined
+          shell.lab.probe = undefined
+          resolve(reading)
+        }
+        shell.lab.probe = { x, y, commit: true }
+        shell.lab.invalidate()
+      })
+    },
+    get clock() {
+      const { sim, audio, camera } = shell.lab
+      return {
+        time: sim.time, signalTime: sim.signalTime, particles: sim.bodies.length, skips: sim.skips,
+        audioTick: audio.readTick(), targetDistance: camera.targetDistance,
+      }
+    },
     controlTour(action, scene) {
       if (action === 'stop') shell.stopTour()
       else if (action === 'go_to') shell.jumpToCue(scene ?? 0)
@@ -450,6 +519,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     },
   }))(this)
   private agentTools: AbortController | undefined
+  /** Answers an agent that asked what is at a point of the picture. */
+  private looked: ((reading?: Reading) => void) | undefined
   private get view(): View {
     const { yaw, pitch, radius, target } = this.lab.camera
     const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
@@ -592,6 +663,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     })
   }
   private dyeAction = (event: CustomEvent<DyeAction>) => {
+    let done = true
     const { lab } = this
     if (event.detail === 'pick' || typeof event.detail === 'object') {
       if (this.probing) this.unpin()
@@ -601,23 +673,29 @@ export class CascadeLab extends LitElement implements HistoryShell {
         ? 'Dye · tap the upper river or aim with arrows and press Enter'
         : `Dye · tap for pigment ${event.detail.pigment} or drag to sample A, B and C`
       this.requestUpdate()
-      return
+      return done
     }
     if (event.detail === 'fill') {
       const live = modulate(this.editable, lab.sim.signalTime, lab.chain)
-      this.hint(lab.sim.dye.prime(live,lab.sim.time,lab.sim.terrain,true)
+      done = lab.sim.dye.prime(live,lab.sim.time,lab.sim.terrain,true)
+      this.hint(done
         ? 'Dye filled · Undo clear restores the previous trace'
         : 'Choose a continuous or pulsed feed and a dye lead-in')
     } else if (event.detail === 'clear') {
       lab.sim.dye.wash()
       this.hint('Dye cleared · Undo clear restores the last trace')
     } else if (event.detail === 'undo') {
-      this.hint(lab.sim.dye.undoWash() ? 'Dye restored' : 'No cleared dye in this scene')
+      done = lab.sim.dye.undoWash()
+      this.hint(done ? 'Dye restored' : 'No cleared dye in this scene')
     } else if (lab.sim.dye.dispense(modulate(this.editable, lab.sim.signalTime, lab.chain))) {
       this.hint(lab.sim.paused ? 'Dye placed · Space resumes' : 'Dye released')
-    } else this.hint('No dye released · check the live dose and frozen fraction')
+    } else {
+      done = false
+      this.hint('No dye released · check the live dose and frozen fraction')
+    }
     lab.invalidate()
     this.requestUpdate()
+    return done
   }
   private placeDye(point: Reading['dye']) {
     if (!point) {
@@ -1617,6 +1695,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.beforeRender = this.advanceTour
     this.lab.isTour = () => !!this.tour
     this.lab.onProbeReset = (reason) => {
+      this.looked?.()
       if (!this.probing) return
       const point = this.probe?.reset()
       if (reason === 'scene' && this.pinned) this.lab.probe = point
@@ -1625,6 +1704,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.requestUpdate()
     }
     this.lab.onReading = (r) => {
+      if (this.looked) return this.looked(r)
       if (this.pinned) return
       const box = this.probe
       if (this.pinning) {

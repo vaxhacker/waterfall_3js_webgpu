@@ -1,9 +1,14 @@
+import type { Reading } from '../gpu/probe'
 import type { EditHistory } from '../sim/edit-history'
 import type { LoggedEvent } from '../sim/event-log'
+import type { Shuffle } from '../sim/random'
+import type { Tool } from '../sim/setting-options'
 import type { Settings } from '../sim/settings'
-import type { Tour } from '../sim/tours'
+import type { SlideOptions } from '../sim/slides'
+import type { Follow, Tour } from '../sim/tours'
 import type { AppId } from '../ui/app-directory'
 import type { MixAction } from '../ui/crossfader'
+import type { LoupeSettings } from '../ui/loupe'
 import type { Glides } from '../ui/setting-glides'
 
 export const sceneActions = [
@@ -11,6 +16,10 @@ export const sceneActions = [
   'orbit_on', 'orbit_off',
 ] as const
 export const tourActions = ['next', 'previous', 'hold', 'resume', 'stop', 'go_to'] as const
+export const screenActions = [
+  'hide_controls', 'show_controls', 'open_math', 'close_math', 'river_view', 'wide_view', 'leave_presentation',
+] as const
+export type ScreenAction = (typeof screenActions)[number]
 export type SceneAction = (typeof sceneActions)[number]
 export type TourAction = (typeof tourActions)[number]
 /** Degrees and metres. */
@@ -58,6 +67,30 @@ export interface AgentHost {
   playTour(tour: Tour): void
   /** Scenes of a tour count from 0 here, and from 1 for the agent. */
   controlTour(action: TourAction, scene?: number): void
+  /** What happens at the end of the tour that is playing, this time. */
+  followTour(follow: Follow): void
+  morphTo(index: number, options: SlideOptions): void
+  browse(to: 'next' | 'previous' | 'random'): void
+  shuffle(options: Shuffle): void
+  /** Start LFOs and other automation, or the floating patterns, from the beginning. */
+  restart(what: 'automation' | 'patterns'): void
+  /** Touch the pool. False where there is no water. */
+  tapPool(x: number, z: number): boolean
+  /** Across goes from -1 to 1 along the lip, and size from .5 to 2. */
+  surge(across: number, size: number): void
+  /** False if nothing happened. */
+  dye(action: 'dose' | 'fill' | 'clear' | 'undo'): boolean
+  /** Returns where the stick is now. */
+  stick(action: 'Fire' | 'Pool' | 'Lift'): string
+  screen(action: ScreenAction): void
+  /** What a drag on the picture does. */
+  tool: Tool
+  readonly loupe: LoupeSettings | undefined
+  /** Without options it closes. The point is a part of the picture, from 0 to 1. */
+  setLoupe(options: Partial<LoupeSettings> | undefined, x?: number, y?: number): Promise<void> | void
+  /** What is at this part of the picture. Nothing if the scene changed meanwhile. */
+  look(x: number, y: number): Promise<Reading | undefined>
+  readonly clock: { time: number; signalTime: number; particles: number; skips: number; audioTick?: number | undefined; targetDistance?: number | undefined }
   /** Open the A/B mix with this scene on the other side. */
   startMix(index: number): void
   /** 0 is all A and 1 is all B. */

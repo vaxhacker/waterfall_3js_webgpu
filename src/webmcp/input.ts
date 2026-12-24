@@ -1,7 +1,7 @@
 import { readTourPatch } from '../sim/config'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
-import { choices, isChoice, isField, settingLabel } from '../ui/catalog'
+import { choices, isChoice, isField, settingLabel, textSettings } from '../ui/catalog'
 import { automationOf, hears } from './automation'
 import type { AgentHost, AgentTool, Args } from './host'
 
@@ -28,13 +28,16 @@ export function named<T extends { name: string }>(list: readonly T[], name: stri
   const item = list.find((item) => item.name.toLowerCase() === name.trim().toLowerCase())
   if (item) return item
   const near = name.trim() ? search(name).slice(0, 5).map((item) => item.name) : []
-  throw Error(`There is no ${kind} called “${name}”. ${near.length ? `Is it one of these: ${near.join(', ')}?` : `Search with find_${kind}s.`}`)
+  throw Error(`There is no ${kind.replace('_', ' ')} called “${name}”. ${near.length ? `Is it one of these: ${near.join(', ')}?` : `Search with find_${kind}s.`}`)
 }
 export const searchScenes = (query: string) => query.trim() ? sceneCatalog().filter(sceneFilter(query)) : sceneCatalog()
 
 export const editable = (key: string): key is keyof Settings =>
   Object.hasOwn(defaults, key) && typeof defaults[key as keyof Settings] !== 'object' && defaults[key as keyof Settings] !== undefined
+/** Settings that hold more than one value, and the tool that writes them. */
+const writers: Record<keyof typeof textSettings, string> = { rocks: 'place_boulders', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse' }
 export function allowed(key: string) {
+  if (Object.hasOwn(writers, key)) return { changeWith: writers[key as keyof typeof writers] }
   if (Object.hasOwn(controls, key)) {
     const [, min, max, , unit] = controls[key as Parameter] as readonly [string, number, number, number, string?]
     return { min, max, ...(unit ? { unit } : {}) }
@@ -72,6 +75,31 @@ export function readPatch(value: unknown) {
   if (problems.length) throw Error(`${problems.join(' ')} Nothing was changed.`)
   if (!Object.keys(patch).length) throw Error('settings is empty.')
   return patch as Partial<Settings>
+}
+
+/** A list of objects with these keys, each read with its place in any error. */
+export function list<T>(value: unknown, name: string, most: number, keys: readonly string[], read: (item: Args) => T): T[] {
+  if (!Array.isArray(value) || value.length > most) throw Error(`${name} must be a list of up to ${most}.`)
+  return value.map((item: unknown, i) => {
+    try {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw Error(`It must be an object with ${keys.join(', ')}.`)
+      const unknown = Object.keys(item).filter((key) => !keys.includes(key))
+      if (unknown.length) throw Error(`There is no ${unknown.join(', ')}. It takes ${keys.join(', ')}.`)
+      return read(item as Args)
+    } catch (error) {
+      throw Error(`${name} ${i + 1}: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  })
+}
+export const whole = (args: Args, key: string, min: number, max: number) => {
+  const value = number(args, key, min, max)
+  if (value !== undefined && !Number.isInteger(value)) throw Error(`${key} must be a whole number.`)
+  return value
+}
+export const flag = (args: Args, key: string, other: boolean) => {
+  const value = args[key] ?? other
+  if (typeof value !== 'boolean') throw Error(`${key} must be true or false.`)
+  return value
 }
 
 export const object = (properties: Record<string, object> = {}, required: readonly string[] = []): AgentTool['inputSchema'] =>

@@ -18,6 +18,12 @@ const { outputFiles } = await build({
       export { entries } from './src/encyclopedia/index'
       export { preset, presets } from './src/sim/settings'
       export { applyPatch } from './src/sim/recipe'
+      export { macros } from './src/sim/macros'
+      export { macroPresets } from './src/sim/macro-presets'
+      export { readRocks } from './src/sim/placed-rocks'
+      export { effectOrder } from './src/sim/effect-chains'
+      export { responses } from './src/ui/music-choices'
+      export { randomScene } from './src/sim/config'
     `,
     resolveDir: process.cwd(),
   },
@@ -28,7 +34,7 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const { agentTools, runTool, offerTools, defaults, tours, EditHistory, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch } =
+const { agentTools, runTool, offerTools, defaults, tours, EditHistory, EventLog, logger, modulate, readTourPatch, entries, preset, presets, applyPatch, macros, macroPresets, readRocks, effectOrder, responses, randomScene } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 function shell(more = {}) {
@@ -46,6 +52,15 @@ function shell(more = {}) {
     change(patch) { calls.push(['change', patch]); this.settings = { ...this.settings, ...patch } },
     json: () => '{"version":1}',
     loadScene: note('loadScene'), openScene: note('openScene'), playTour: note('playTour'),
+    ...Object.fromEntries(['morphTo', 'browse', 'shuffle', 'restart', 'surge', 'screen'].map((name) => [name, note(name)])),
+    followTour(follow) { calls.push(['followTour', follow]); this.playing = { ...this.playing, after: undefined, ...follow } },
+    tapPool(x, z) { calls.push(['tapPool', x, z]); return z > 0 },
+    dye(action) { calls.push(['dye', action]); return this.settings.riverEnabled && this.settings.dyeEnabled },
+    stick(action) { calls.push(['stick', action]); return 'Held' },
+    tool: 'Orbit', loupe: undefined,
+    setLoupe(options, x, y) { calls.push(['setLoupe', options, x, y]); this.loupe = options && { zoom: 3, mode: 'Live', ...options } },
+    look: async () => ({ hex: '#336699', label: 'Fern', detail: 'Wind', zone: 'Plants', position: '3 m', world: [1.2345, 0, 2] }),
+    clock: { time: 3, signalTime: 3, particles: 0, skips: 0 },
     controlTour: note('controlTour'), setApp: note('setApp'), act: note('act'), ...more,
   }
   const use = (name, input) => runTool(agentTools.find((tool) => tool.name === name), host, input)
@@ -393,4 +408,175 @@ test('events come newest first and never run on', async () => {
   assert.equal((await use('read_events', { source: 'Sound' })).found, 1)
   assert.equal((await use('read_events', { query: 'error' })).found, 1)
   assert.match((await use('read_events', { source: 'Kitchen' })).error, /source must be one of/)
+})
+
+/** A page that applies changes as the real one does. */
+const real = (more) => {
+  const page = shell(more)
+  page.host.change = function (patch) { page.calls.push(['change', patch]); this.settings = this.live = applyPatch(this.settings, patch) }
+  return page
+}
+
+test('a macro moves the settings it was given, from one end to the other', async () => {
+  const { calls, host, use } = real({ settings: preset(0) })
+  const before = macros(host.settings).length
+  const made = await use('edit_macro', { number: 1, label: 'Storm', position: 50, targets: [{ key: 'flow', from: 4, to: 24 }, { key: 'rain', from: 60, to: 0, scale: 'Linear' }] })
+  assert.equal(made.label, 'Storm')
+  assert.deepEqual([host.settings.macro1, host.settings.rain], [50, 30])
+  for (const [position, flow, rain] of [[0, 4, 60], [100, 24, 0], [50, undefined, 30]]) {
+    await use('change_settings', { settings: { macro1: position } })
+    if (flow !== undefined) assert.equal(host.settings.flow, flow, `flow at ${position}`)
+    assert.equal(host.settings.rain, rain, `rain at ${position}`)
+  }
+  // It belongs to one macro at a time.
+  await use('edit_macro', { number: 2, targets: [{ key: 'flow', from: 1, to: 9 }] })
+  const { macros: list } = await use('read_macros')
+  assert.deepEqual(list[0].targets.map(({ key }) => key), ['rain'])
+  assert.deepEqual(list[1].targets.map(({ key }) => key), ['flow'])
+  assert.equal(list.length, before)
+  if (before < 12) assert.equal((await use('edit_macro', { number: before + 1, label: 'New', targets: [{ key: 'bloom', from: 0, to: 9 }] })).key, `macro${before + 1}`)
+  const count = calls.length
+  for (const [input, problem] of [
+    [{ number: 13 }, /number must be/], [{ number: 1, targets: [{ key: 'macro2', from: 0, to: 1 }] }, /can’t move “macro2”/],
+    [{ number: 1, targets: [{ key: 'flow', from: 3, to: 3 }] }, /two different numbers/], [{ number: 1, label: 'x'.repeat(29) }, /label/],
+    [{ number: 1, targets: [{ key: 'flow', from: 3, to: 4 }, { key: 'flow', from: 3, to: 5 }] }, /twice/],
+    [{ number: 1, targets: [{ key: 'flow', low: 3, high: 4 }] }, /There is no low, high/],
+  ]) assert.match((await use('edit_macro', input)).error, problem)
+  assert.equal(calls.length, count)
+})
+
+test('macro presets are used, saved and deleted, and the panel is dressed', async () => {
+  const { calls, host, use } = real({ settings: preset(0) })
+  const { presets: [first] } = await use('read_macros')
+  const { positions } = await use('use_macro_preset', { action: 'use', name: first.name.toUpperCase() })
+  for (const [key, value] of Object.entries(positions)) assert.equal(host.settings[key], value)
+  assert.deepEqual((await use('use_macro_preset', { action: 'save', name: 'Mine' })).savedPresets, ['Mine'])
+  await use('use_macro_preset', { action: 'use', name: 'mine', seconds: 5 })
+  assert.equal(calls.at(-1)[0], 'glide')
+  assert.deepEqual((await use('use_macro_preset', { action: 'delete', name: 'Mine' })).savedPresets, [])
+  assert.match((await use('use_macro_preset', { action: 'use', name: 'Mine' })).error, /no preset/)
+  assert.deepEqual((await use('style_macros', { wallpaper: 'Lava' })).look, { wallpaper: 'Lava', control: 'Slider', label: 'Plain' })
+  assert.equal((await use('style_macros', { label: 'Engraved' })).look.wallpaper, 'Lava')
+  await use('style_macros', { automatic: true })
+  assert.equal(host.settings.macroLook, undefined)
+  assert.ok((await use('style_macros', {})).error)
+})
+
+test('boulders stand where they are put', async () => {
+  const { host, use } = real({ settings: { ...defaults, rocks: '', rockSpray: 0 } })
+  const placed = await use('place_boulders', { boulders: [{ place: 5, shape: 'Dome', material: 'Jade', turn: 90 }, { place: 1, shape: 'Tooth', material: 'Slate' }] })
+  assert.deepEqual(placed, { boulders: [{ place: 1, shape: 'Tooth', material: 'Slate', turn: 0 }, { place: 5, shape: 'Dome', material: 'Jade', turn: 90 }] })
+  assert.deepEqual(readRocks(host.settings.rocks)[4], { shape: 'Dome', material: 'Jade', turn: 1 })
+  assert.equal(host.settings.rockSpray, 1)
+  for (const [boulders, problem] of [
+    [[{ place: 9, shape: 'Dome', material: 'Jade' }], /boulders 1: place/], [[{ place: 1, shape: 'Cube', material: 'Jade' }], /shape must be one of/],
+    [[{ place: 2, shape: 'Dome', material: 'Jade' }, { place: 2, shape: 'Dome', material: 'Jade' }], /boulders 2: Place 2 is taken/], ['all', /list/],
+  ]) assert.match((await use('place_boulders', { boulders })).error, problem)
+  host.settings = { ...host.settings, riverEnabled: true }
+  assert.match((await use('place_boulders', { boulders: [{ place: 1, shape: 'Dome', material: 'Jade' }] })).error, /Upstream river/)
+  assert.deepEqual((await use('place_boulders', { boulders: [] })).boulders, [])
+  assert.deepEqual((await use('get_settings', { keys: ['rocks'] }))[0].changeWith, 'place_boulders')
+})
+
+test('surges, dye, the pool and the stick say when nothing can happen', async () => {
+  const { calls, host, use } = real()
+  host.settings = { ...host.settings, realSurges: 0, riverEnabled: false, dyeEnabled: false, fire: false }
+  assert.match((await use('send_surge', { across: -50 })).note, /realSurges is 0/)
+  assert.deepEqual(calls.at(-1), ['surge', -0.5, 1])
+  const { pushes } = await use('repeat_surges', { pushes: [{ across: 20, moment: 50 }, { across: -40, moment: 0 }], round_seconds: 8 })
+  assert.deepEqual(pushes, [{ across: -40, moment: 0 }, { across: 20, moment: 50 }])
+  assert.equal(host.settings.surgeRound, 8)
+  assert.ok((await use('repeat_surges', { pushes: [{ across: 0.5, moment: 0 }] })).error)
+  assert.match((await use('use_dye', { action: 'release' })).error, /riverEnabled must be true, dyeEnabled must be true/)
+  host.settings = { ...host.settings, riverEnabled: true, dyeEnabled: true }
+  assert.deepEqual(await use('use_dye', { action: 'restore' }), { done: 'restore' })
+  assert.deepEqual(calls.at(-1), ['dye', 'undo'])
+  assert.match((await use('tap_pool', { x: 0, z: -2 })).error, /no open water/)
+  assert.deepEqual(await use('tap_pool', { x: 0, z: 2 }), { tapped: { x: 0, z: 2 } })
+  assert.match((await use('use_stick', { action: 'into_fire' })).error, /no campfire/)
+  assert.deepEqual(await use('use_stick', { action: 'pick_up' }), { done: 'pick_up', stick: 'Held' })
+})
+
+test('every music response can be applied, and the next one replaces the last', async () => {
+  const { host, use } = real()
+  for (const { name } of responses) {
+    const answer = await use('respond_to_music', { response: name })
+    assert.ok(!answer.error, `${name}: ${answer.error}`)
+    assert.match(answer.note, /No audio is connected/)
+  }
+  host.settings = { ...defaults }
+  host.input = 'Tab'
+  const { results: [bass] } = await use('find_music_responses', { query: 'bass hits' })
+  assert.deepEqual((await use('respond_to_music', { response: bass.name })).nowFollowing.sort(), [...bass.moves].sort())
+  await use('respond_to_music', { response: 'Cymbals' })
+  assert.ok(!host.settings.routes.foam, 'the bass look is gone')
+  assert.ok(host.settings.routes.rippleGlint)
+  assert.match((await use('respond_to_music', { response: 'Bass hits', parts: 'Include picture' })).error, /no picture of its own/)
+})
+
+test('sound effects change their order, and a verse its words', async () => {
+  const { host, use } = real()
+  const tracks = await use('read_effects')
+  assert.equal(tracks[0].track, 'Master')
+  const [, { track, canTake }] = tracks
+  assert.deepEqual((await use('order_effects', { track, effects: [canTake[2], canTake[0]] })).effects, [canTake[2], canTake[0]])
+  assert.deepEqual((await use('order_effects', { track, effects: [] })).effects, [])
+  assert.deepEqual(effectOrder(host.settings, 'Master'), tracks[0].effects)
+  assert.match((await use('order_effects', { track, effects: ['EQ', 'EQ'] })).error, /at most once/)
+  const { verse, words } = await use('read_verse')
+  const edited = await use('edit_verse', { verse, repeat: [1], rest: [2], landing_word: words.length })
+  assert.deepEqual(edited.words.slice(0, 2).map(({ plays }) => plays), ['Repeat', 'Rest'])
+  assert.equal(edited.landingWord, words.length)
+  assert.deepEqual((await use('edit_verse', { verse, repeat: [2] })).words.slice(0, 2).map(({ plays }) => plays), ['Play', 'Repeat'])
+  for (const input of [{ verse }, { verse, rest: [words.length + 1] }, { verse, rest: [1], repeat: [1] }, { verse: 'Nothing', rest: [1] }]) assert.ok((await use('edit_verse', input)).error)
+})
+
+test('scenes morph, step and are made up', async () => {
+  const { calls, use } = shell()
+  await use('morph_scene', { scene: presets[3].name, seconds: 6 })
+  assert.deepEqual(calls.at(-1), ['morphTo', 3, { mode: 'Soft morph', hold: 0, out: 3, in: 3 }])
+  assert.ok((await use('morph_scene', { scene: presets[3].name, transition: 'Cut' })).error)
+  await use('step_scene', { to: 'previous' })
+  assert.deepEqual(calls.at(-1), ['browse', 'previous'])
+  const { inputSchema: { properties } } = agentTools.find(({ name }) => name === 'randomize_scene')
+  for (const style of properties.style.enum) for (const amount of properties.amount.enum) {
+    await use('randomize_scene', { style, amount, seed: 'same', keep: ['Camera'] })
+    const [name, options] = calls.at(-1)
+    assert.deepEqual([name, options.recipe, options.wild, options.remix], ['shuffle', style, amount === 'wild', amount === 'remix'])
+    if (style !== properties.style.enum[1]) continue
+    const make = () => JSON.stringify(randomScene(preset(0), { ...options, currentIndex: 0 }).settings)
+    assert.equal(make(), make(), 'the same words make the same scene')
+  }
+  assert.ok((await use('randomize_scene', { keep: ['Everything'] })).error)
+  await use('restart_motion', { what: 'automation' })
+  assert.deepEqual(calls.at(-1), ['restart', 'automation'])
+})
+
+test('an agent chooses what follows the tour', async () => {
+  const { host, use } = shell({ playing: tours[0] })
+  for (const at_the_end of ['Stop', 'Loop', 'Random']) assert.equal((await use('follow_tour', { at_the_end })).atTheEnd, at_the_end)
+  assert.deepEqual(await use('follow_tour', { at_the_end: 'Another tour', tour: tours[1].name }), { atTheEnd: 'Another tour', tour: tours[1].name })
+  assert.ok((await use('follow_tour', { at_the_end: 'Another tour' })).error)
+  assert.ok((await use('follow_tour', { at_the_end: 'Loop', tour: tours[1].name })).error)
+  host.playing = undefined
+  assert.match((await use('follow_tour', { at_the_end: 'Loop' })).error, /No tour is playing/)
+})
+
+test('an agent can look closely, but not listen through the numbers', async () => {
+  const { calls, host, use } = shell({ settings: { ...defaults, gravity: 9.81 }, live: { ...defaults, gravity: 3 } })
+  assert.deepEqual(await use('read_picture_at', { x: 50, y: 50 }), { colour: '#336699', is: 'Fern', detail: 'Wind', zone: 'Plants', position: '3 m', metres: [1.23, 0, 2] })
+  host.look = async () => undefined
+  assert.match((await use('read_picture_at', { x: 50, y: 50 })).error, /Try again/)
+  const { inputSchema: { properties } } = agentTools.find(({ name }) => name === 'read_math')
+  for (const topic of properties.topic.enum) assert.ok(Array.isArray(await use('read_math', { topic })), topic)
+  const moving = await use('read_math', { topic: 'Waves' })
+  host.input = 'Mic'
+  await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'bass' })
+  assert.notDeepEqual(await use('read_math', { topic: 'Waves' }), moving, 'the microphone stays out')
+  await use('use_loupe', { x: 25, y: 50, zoom: 6 })
+  assert.deepEqual(calls.at(-1), ['setLoupe', { zoom: 6, pinned: true }, 0.25, 0.5])
+  assert.deepEqual(await use('use_loupe', { open: false }), { open: false })
+  assert.ok((await use('use_loupe', { x: 5 })).error)
+  assert.deepEqual(await use('pick_tool', { tool: 'Pour' }), { tool: 'Pour' })
+  assert.match((await use('set_screen', { action: 'river_view' })).error, /upstream river/)
 })

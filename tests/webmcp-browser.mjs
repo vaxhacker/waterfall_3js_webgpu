@@ -69,7 +69,7 @@ try {
   await page.goto(site)
   assert.ok(await page.evaluate(() => 'modelContext' in document), 'this Chrome has WebMCP')
   const count = () => page.evaluate(async () => (await document.modelContext.getTools()).length)
-  await page.waitForFunction(async () => (await document.modelContext.getTools()).length >= 26)
+  await page.waitForFunction(async () => (await document.modelContext.getTools()).length >= 53)
 
   const ask = (name, input = {}) => page.evaluate(async ([name, input]) => {
     const tool = (await document.modelContext.getTools()).find((tool) => tool.name === name)
@@ -272,6 +272,88 @@ try {
   await use('do_action', { action: 'orbit_off' })
   await use('do_action', { action: 'resume' })
   assert.deepEqual([(await use('get_status')).frozenOrbit, (await use('get_status')).paused], [false, false])
+
+  // Everything below goes through the real page.
+  await use('load_scene', { name: found.name })
+  await settled()
+  const value = async (key) => (await use('get_settings', { keys: [key] }))[0].value
+  await use('change_settings', { settings: { riverEnabled: false } })
+  const { boulders, problem } = await use('place_boulders', { boulders: [{ place: 1, shape: 'Tooth', material: 'Jade' }, { place: 7, shape: 'Block', material: 'Copper', turn: 180 }] })
+  assert.deepEqual([boulders.length, problem], [2, undefined])
+  await use('edit_macro', { number: 1, label: 'Storm', position: 0, targets: [{ key: 'flow', from: 6, to: 26 }, { key: 'rain', from: 0, to: 60 }] })
+  await use('change_settings', { settings: { macro1: 100 } })
+  assert.deepEqual([await value('flow'), await value('rain')], [26, 60])
+  await use('style_macros', { wallpaper: 'Lava', control: 'Gloss knob' })
+  await page.evaluate(() => { const shell = document.querySelector('cascade-lab'); if (!shell.macrosOpen) shell.toggleMacros() })
+  await shot('6-boulders-macros')
+  await page.evaluate(() => { const shell = document.querySelector('cascade-lab'); if (shell.macrosOpen) shell.toggleMacros() })
+  await use('use_macro_preset', { action: 'use', name: (await use('read_macros')).presets[0].name })
+  await use('do_action', { action: 'undo' })
+  assert.equal(await value('flow'), 26)
+
+  await use('send_surge', { across: 30, size: 1.5 })
+  assert.equal((await use('repeat_surges', { pushes: [{ across: -40, moment: 0 }, { across: 40, moment: 50 }], round_seconds: 6 })).pushes.length, 2)
+  await use('repeat_surges', { pushes: [] })
+  await use('tap_pool', { x: 0, z: 4 })
+  assert.match((await ask('use_dye', { action: 'release' })).error, /riverEnabled must be true/)
+  await use('change_settings', { settings: { riverEnabled: true, dyeEnabled: true, dyeHold: false } })
+  await use('use_dye', { action: 'release' })
+  await use('use_dye', { action: 'clear' })
+  await use('use_dye', { action: 'restore' })
+  await use('set_screen', { action: 'river_view' })
+  await use('set_screen', { action: 'wide_view' })
+  await use('change_settings', { settings: { riverEnabled: false, fire: true } })
+  assert.equal(typeof (await use('use_stick', { action: 'into_pool' })).stick, 'string')
+  assert.equal((await use('use_stick', { action: 'pick_up' })).stick, 'Held')
+
+  await use('respond_to_music', { response: 'Bass hits' })
+  assert.ok((await use('get_settings', { keys: ['flow'] }))[0].automation.length)
+  await use('do_action', { action: 'undo' })
+  assert.deepEqual((await use('order_effects', { track: 'Master', effects: ['EQ', 'Tape'] })).effects, ['EQ', 'Tape'])
+  const { verse } = await use('read_verse')
+  assert.equal((await use('edit_verse', { verse, repeat: [1] })).words[0].plays, 'Repeat')
+
+  const shown = (selector) => page.locator(`cascade-lab ${selector}`).count()
+  await use('set_screen', { action: 'open_math' })
+  await page.locator('cascade-lab live-math').waitFor()
+  await use('set_screen', { action: 'close_math' })
+  await page.locator('cascade-lab live-math').waitFor({ state: 'detached' })
+  assert.ok((await use('read_math', { topic: 'Waterfall' })).length > 3)
+  assert.equal((await use('pick_tool', { tool: 'Pour' })).tool, 'Pour')
+  await use('pick_tool', { tool: 'Orbit' })
+  assert.equal((await use('use_loupe', { x: 50, y: 40, zoom: 5 })).zoom, 5)
+  assert.equal(await shown('scene-loupe'), 1)
+  if (card) {
+    const { colour, is } = await use('read_picture_at', { x: 50, y: 45 })
+    assert.match(colour, /^#[0-9a-f]{6}$/)
+    assert.ok(is)
+    // Both of two questions at once get an answer.
+    assert.equal((await Promise.all([ask('read_picture_at', { x: 20, y: 20 }), ask('read_picture_at', { x: 80, y: 80 })])).filter((answer) => answer.colour).length >= 1, true)
+  }
+  await use('use_loupe', { open: false })
+  await use('set_screen', { action: 'hide_controls' })
+  assert.equal(await page.evaluate(() => document.querySelector('cascade-lab').hiddenUI), true)
+  await use('set_screen', { action: 'show_controls' })
+  await use('restart_motion', { what: 'automation' })
+  await use('restart_motion', { what: 'patterns' })
+
+  const here = (await use('get_status')).scene
+  assert.notEqual((await use('step_scene', { to: 'next' })).scene, here)
+  await use('step_scene', { to: 'previous' })
+  await use('randomize_scene', { amount: 'remix', seed: 'storm' })
+  const [made, seeded] = [await value('flow'), await value('mist')]
+  await use('do_action', { action: 'undo' })
+  assert.equal((await use('get_status')).scene, here)
+  assert.ok(made !== undefined && seeded !== undefined)
+  await use('morph_scene', { scene: one.name, seconds: 1 })
+  if (card) await page.waitForFunction((name) => document.querySelector('cascade-lab').agentHost.scene === name, one.name, { timeout: 20_000 })
+  await use('play_tour', { name: tour.name })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').tour)
+  const kept = await page.evaluate(() => JSON.stringify(localStorage))
+  assert.equal((await use('follow_tour', { at_the_end: 'Random' })).atTheEnd, 'Random')
+  assert.equal((await use('read_tour')).atTheEnd, 'Random')
+  assert.equal(await page.evaluate(() => JSON.stringify(localStorage)), kept, 'the choice of the person stays')
+  await use('control_tour', { action: 'stop' })
 
   // The book comes in a file of its own, on the first question.
   const [article] = (await use('find_articles', { query: 'Skógafoss' })).results

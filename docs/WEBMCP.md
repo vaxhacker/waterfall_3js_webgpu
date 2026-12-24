@@ -20,21 +20,35 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 | `get_status` | See the scene, tour, mix, camera, sound and open apps |
 | `find_settings` `get_settings` `change_settings` | Search, read and change settings, at once or over up to ten minutes |
 | `automate_setting` `stop_automation` | Let a setting go back and forth by itself, or follow the water or music |
-| `find_scenes` `load_scene` | Search the library and load a scene |
+| `find_scenes` `load_scene` `step_scene` | Search the library, load a scene, or go to the next, previous or a random one |
+| `morph_scene` | Turn one scene gradually into another |
+| `randomize_scene` | Make up a scene, with a mood and with parts that stay |
 | `read_scene` `open_scene` | Copy the scene as JSON and open it again |
 | `find_tours` `read_tour` `play_tour` `control_tour` | Play a tour, hold it, move through it or jump to a scene |
 | `make_tour` | Put scenes in a row and play them as a new tour |
+| `follow_tour` | Choose what comes after the tour, this time |
 | `mix_scenes` `finish_mix` | Blend two scenes with the A/B mix |
+| `read_macros` `edit_macro` `use_macro_preset` `style_macros` | Name macros, choose what they move, use or save presets, and dress the panel |
+| `find_music_responses` `respond_to_music` | Let the scene follow music in one of the ready-made ways |
+| `read_effects` `order_effects` | Choose the sound effects on a Mixer track and their order |
+| `read_verse` `edit_verse` | Let words of a SCRIPTURE reading repeat, rest or land on the beat |
+| `read_boulders` `place_boulders` | Put boulders under the falls |
+| `send_surge` `repeat_surges` `tap_pool` | Send heavy pushes over the lip, once or in a round, and touch the pool |
+| `use_dye` `use_stick` | Release, fill, clear or restore dye. Throw the stick or pick it up. |
+| `restart_motion` | Start the LFOs or the moving patterns from the beginning |
 | `find_apps` `set_app` | Open and close app windows |
 | `do_action` | Splash, skip a stone, drop an object, pause, step, sound, fire, frozen orbit, reset the view, undo and redo |
 | `move_camera` | Point the camera |
+| `read_picture_at` `use_loupe` | See what is at a point, as Probe does, and magnify it |
+| `read_math` | Read the numbers of Live math |
+| `set_screen` `pick_tool` | Hide or show the controls and Live math, go to the river or the wide view, and choose what a drag does |
 | `find_articles` `read_article` | Look things up in [Encascada](ENCASCADA.md) |
 | `read_history` `go_to_step` | See the changes of this session and go back to any of them |
 | `read_events` | Read the [Event Viewer](EVENTS.md) to find out what went wrong |
 
 `automate_setting` takes one of the four LFOs that nothing else uses. If all are in use, it says what each one moves, and the agent can share one. To follow music, you have to connect a microphone, tab or file in **Input** first. An agent can open the window but not choose for you.
 
-A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
+A saved macro preset belongs to the scene on screen, not to your browser. A new tour plays at once and isn't saved. Open **Tour Editor** to change or save it.
 
 Every tool uses the same code as the matching button. An agent's changes are steps in [History](HISTORY.md), so you can undo them. A slow change is one step, and ends a tour that is playing. A wrong name or value changes nothing, and the answer says what is accepted.
 
