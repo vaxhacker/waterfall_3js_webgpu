@@ -200,19 +200,23 @@ const oscillator = (s, id) => {
     .map((key) => [key, s.routeAmounts[key]?.[bit] ?? 1, s.routeRanges[key]?.[bit] ?? null])
   return JSON.stringify([parts, wires.map(([key, amount, range]) => [key, amount, range && [range.min, range.max, range.scale, range.curve]])])
 }
+// Every scene and tour stop takes over a minute, so that is for LISP_ALL=1,
+// after changes to connections or scenes. Otherwise one in twelve.
+const everything = !!process.env.LISP_ALL
 test('a copy is the same LFO, with its waveform and its connections', () => {
   const lisp = new m.SceneLisp()
   let copied = 0
   const scenes = [...m.presets.map((_, i) => () => m.preset(i)), ...m.tours.flatMap(({ cues }) => cues.map((cue) => () => m.cueSettings(cue, m.defaults)))]
   const seen = new Set()
-  for (const make of scenes) {
+  for (const [i, make] of scenes.entries()) {
+    if (!everything && i % 12) continue
     const s = make()
     const from = ['A', 'B', 'C', 'D'].find((id) => Object.values(s.routes).some((mask) => mask & (1 << 'ABCD'.indexOf(id))))
     if (!from || seen.has(oscillator(s, from))) continue
     seen.add(oscillator(s, from))
     const to = 'ABCD'['ABCD'.indexOf(from) ^ 1]
     const [a, b] = [from, to].map((id) => id.toLowerCase())
-    const ways = seen.size % 20 ? [`(lfo '${b} (lfo '${a}))`] : [`(apply 'lfo '${b} (lfo '${a}))`, `(lfo '${b} (lfo '${a}))`, lisp.run(`(lfo '${a})`, s).lines[0].fill.replace(`'${a}`, `'${b}`)]
+    const ways = seen.size % (everything ? 20 : 5) ? [`(lfo '${b} (lfo '${a}))`] : [`(apply 'lfo '${b} (lfo '${a}))`, `(lfo '${b} (lfo '${a}))`, lisp.run(`(lfo '${a})`, s).lines[0].fill.replace(`'${a}`, `'${b}`)]
     for (const line of ways) {
       const { patch, lines } = lisp.run(line, s)
       assert.ok(!lines[0]?.wrong, `${line}: ${lines[0]?.text}`)
@@ -230,7 +234,7 @@ test('a copy is the same LFO, with its waveform and its connections', () => {
     }
     copied++
   }
-  assert.ok(copied > 100, `${copied} different LFOs`)
+  assert.ok(copied > (everything ? 100 : 10), `${copied} different LFOs`)
 })
 test('a copy puts right what the other one had before', () => {
   const at = {
