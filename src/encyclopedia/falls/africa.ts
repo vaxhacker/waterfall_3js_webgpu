@@ -41,31 +41,22 @@ const victoria: Fall = {
     {
       title: 'Rain that falls up',
       text: [
-        'The chasm is narrow, so the air that the water drags down has to come up again. It brings the [spray](spray) with it. The cloud can rise 500 m and shows from more than 20 km away. Livingstone, in a canoe five or six miles off, thought of the smoke when large tracts of grass burn. Close by, he watched little streams run back over the opposite edge and never arrive: the wind from below licked them off the wall.',
-        'What comes down again keeps a strip of forest alive on dry land that gets about 730 mm of rain a year. Ebony, figs, wild date palms and ferns grow in it, with some 150 kinds of herbs. The Leya called it the place where the rain was born. It stands on sandy soil and does not mend well where it is trampled.',
+        'The chasm is narrow, so the air that the water drags down has to come up again. It brings the [spray](spray) with it. The cloud can rise 500 m and shows from more than 20 km away. Little streams run back over the opposite edge and never arrive: the wind from below licks them off the wall.',
+        'What comes down again keeps a strip of forest alive on dry land that gets about 730 mm of rain a year.',
         'In the months of high water, around full moon, the spray shows a [moonbow](spray-bow). The park opens in the evening for it.',
       ],
     },
     {
-      title: 'The drum under the water',
+      title: 'Smoke that thunders',
       text: [
-        'Mosi-oa-Tunya, “the smoke that thunders”, is the name given by the Kololo, who came in the 19th century. The Leya were there before them and ran the ferries. Their name, Syuungwe na mutitima, means the heavy mist that resounds, and syuungwe hints at rain and rainbows. There is no smoke in it.',
-        'Chief Mukuni of the Leya told the historian JoAnn McGregor in 2001 where the sound comes from. Two chiefs, Sekute and Mukuni, fought, and Sekute’s drum went over the edge. It lies at the foot, and the water beats it.',
-        'For Mukuni’s people the falls are holy. Offerings were carried down to the Boiling Pot, where one could hear drumming, children at play and women stamping grain. Water from the falls is used when rain is asked of Leza, God, at the yearly Lwiindi ceremony.',
+        'Mosi-oa-Tunya, “the smoke that thunders”, is the name given by the Kololo, who came in the 19th century. The Leya were there before them. Their name, Syuungwe na mutitima, means the heavy mist that resounds.',
+        'David Livingstone named the falls for Queen Victoria in November 1855 and guessed the drop at 100 feet. In 1860 he came back and let down a weighted line. It stopped on a ledge at 310 feet, perhaps 50 above the water. That is close to the [figure](measuring) used now.',
       ],
     },
     {
-      title: 'A foot of white cotton',
+      title: 'Power',
       text: [
-        'David Livingstone came down by canoe on 16 November 1855 and was put ashore on an island at the very lip. He guessed the drop at 100 feet and the width of the river at 1,000 yards, and wrote that he was a poor judge of distance over water. Both were far too small. He named the falls for Queen Victoria, planted a hundred peach and apricot stones, cut his initials in a tree and worried about hippopotamuses.',
-        'He came back in 1860 with a line. He tied a few bullets and a foot of white cotton cloth to it and lay with others at the edge while it ran out. It stopped on a ledge at 310 feet, perhaps 50 feet above the water. That is close to the [figure](measuring) used now. The river measured a little over 1,860 yards. The party settled on 1,860, to match the year.',
-      ],
-    },
-    {
-      title: 'Bridge, park and power',
-      text: [
-        'The bridge over the gorge was finished in 1905 and is now protected itself. [Power](hydropower) was first made on the Zambian side in 1938, and the station now has 108 MW. Another dam has long been planned in the Batoka Gorge downstream. Its lake would reach back into the gorges below the falls.',
-        'Those gorges are full of birds of prey, some 35 kinds. Ten pairs of the small and rare Taita falcon were counted there. The falls themselves are a border for fish: 84 kinds above, 39 below.',
+        '[Power](hydropower) was first made on the Zambian side in 1938, and the station now has 108 MW. Another dam has long been planned in the Batoka Gorge downstream. Its lake would reach back into the gorges below the falls.',
       ],
     },
     {
@@ -105,7 +96,6 @@ const victoria: Fall = {
     { title: 'River Flows', publisher: 'Zambezi River Authority', url: 'https://www.zambezira.org/hydrology/river-flows' },
     { title: 'Vic Falls records highest flows in a decade (2020)', publisher: 'Sunday Times (TimesLIVE)', url: 'https://www.timeslive.co.za/sunday-times/lifestyle/travel/2020-04-22-vic-falls-records-highest-flows-in-a-decade-but-covid-19-lockdown-means-tourists-cant-see-it-first-hand/' },
     { title: 'J. McGregor, The Victoria Falls 1900-1940: landscape, tourism and the geographical imagination (2003)', publisher: 'Journal of Southern African Studies', url: 'https://keepvictoriafallswild.com/downloads/McGregor(2003)VictoriaFalls1900-1940.pdf' },
-    { title: 'Batoka Gorge scheme, Annex M: Cultural Heritage Report (Zambia)', publisher: 'ERM', url: 'https://www.erm.com/contentassets/6bdbb76b347f4e9fb9b9c14054806210/annexes/annex-m---zam-cultural-heritage-report.pdf' },
     { title: 'Missionary Travels and Researches in South Africa (1857), Project Gutenberg eBook 1039', publisher: 'David Livingstone (primary account)', url: 'https://www.gutenberg.org/cache/epub/1039/pg1039.txt' },
     { title: 'A Popular Account of Dr. Livingstone’s Expedition to the Zambesi and Its Tributaries, Project Gutenberg eBook 2519', publisher: 'David Livingstone (primary account)', url: 'https://www.gutenberg.org/cache/epub/2519/pg2519.txt' },
     { title: 'David Livingstone reaches the Victoria Falls', publisher: 'South African History Online', url: 'https://sahistory.org.za/dated-event/david-livingstone-reaches-victoria-falls' },
@@ -153,15 +143,7 @@ const tugela: Fall = {
     {
       title: 'Summer water, winter white',
       text: [
-        'The heights get between 1,000 and 2,000 mm a year, much of it in thunderstorms. Seven tenths falls from November to March, less than a tenth in winter. July and August are dry, cold and clear, with frost and snow on top. A stream with so small a basin has nothing in store. It lives from one storm to the next. See [A year at a waterfall](seasons).',
-      ],
-    },
-    {
-      title: 'The mountain of the eland',
-      text: [
-        'Thomas Arbousset and François Daumas, missionaries from France, came to this mountain from the Lesotho side in 1836. They wrote that its people called it Pofung, for the eland that were hunted there. They saw how many rivers start on it and put Mont-aux-Sources on their map.',
-        'The San had lived in these mountains for more than 4,000 years. Some 600 sites with their paintings are known in the park. The province made the land below the falls a park in 1916. It became Royal in 1947, after a visit by the British royal family.',
-        'Bearded vultures nest on the cliffs, and Cape vultures come to feed. On foot there are two ways: up the gorge to look at the falls from below, or around the back and up chain ladders to stand where they start.',
+        'The heights get between 1,000 and 2,000 mm a year, much of it in thunderstorms. Seven tenths falls from November to March, less than a tenth in winter. July and August are dry, cold and clear, with frost and snow on top. A stream with so small a basin has nothing in store. It lives from one storm to the next. See [A year at a waterfall](seasons). On foot there are two ways: up the gorge to look at the falls from below, or around the back and up chain ladders to stand where they start.',
       ],
     },
     {
@@ -196,7 +178,6 @@ const tugela: Fall = {
     { title: 'Tugela Falls, South Africa', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Tugela-Falls-2' },
     { title: 'Canaima National Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'http://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'Maloti-Drakensberg Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/maloti-drakensberg-park/' },
-    { title: 'Relation d’un voyage d’exploration au nord-est de la colonie du Cap de Bonne-Espérance (1842)', publisher: 'Arbousset and Daumas, via the Five Hundred Year Archive, University of Cape Town', url: 'https://emandulo.cs.uct.ac.za/collection/FHYA%20Depot/Arbousset_Relation_d_un_voyage_d_exploration_au_no.pdf' },
     { title: 'Denudation rates for the southern Drakensberg escarpment (Fleming et al., 1999)', publisher: 'Geological Society of London, via the Australian National University', url: 'https://openresearch-repository.anu.edu.au/items/f0e0b5de-aac9-49b7-a89e-ef367ae5539f' },
     { title: 'Drakensberg Pumped Storage Scheme', publisher: 'Eskom', url: 'https://www.eskom.co.za/wp-content/uploads/2021/08/HY-0007-Drakensberg-Pumped-Storage-Scheme-Rev-6.pdf' },
   ],
@@ -238,19 +219,6 @@ const augrabies: Fall = {
         'The park knows the steps by heart. At 1,900 m³/s waves wash over the lookout where the river enters the gorge. At 2,500 the path to the walkways is under water. Above 3,000 the river runs between the second and third decks, and the fourth is too slippery to stand on. In January 2022 the spray could be seen 15 km away, and the wind from the gorge was so strong that people could not look down with their eyes open. A row of extra falls came down the northern bank. It is one of the places where [discharge](discharge) can be read off the furniture.',
       ],
     },
-    {
-      title: 'The snake with a diamond',
-      text: [
-        'In stories told by Khoi and San people along the river a great snake lives at the foot of the falls. It has a flawless diamond on its head and eyes that hold you. Whoever outwits it is happy for life. Nobody has. Older people along the rivers of the Karoo still speak of the Watersnake with care, and some have told of meeting it.',
-      ],
-    },
-    {
-      title: 'Lizard for lunch',
-      text: [
-        'The rocks by the falls have a lizard of their own, the Augrabies flat lizard. Kestrels, eagles and sand snakes hunt it. On an August afternoon in 2018 researchers saw a hamerkop, a bird that lives on frogs, insects and fish, hunt along a shelf halfway down the cliff and swallow one. As far as they knew, nobody had recorded a hamerkop eating a reptile before.',
-        'The falls have been a national park since 1966.',
-      ],
-    },
   ],
   technical: [
     {
@@ -269,8 +237,6 @@ const augrabies: Fall = {
     { title: 'Seismicity and neotectonic uplift in the Augrabies Falls National Park, Namaqualand, Northern Cape, South Africa (Earthq Sci 29(5), 2016)', publisher: 'Earthquake Science (open access; Kakaba Madi, University of Fort Hare)', url: 'https://d-nb.info/1119895715/34' },
     { title: 'Lower Orange\'s spectacular summer show draws attention to the plight of SA rivers (The Water Wheel, March/April 2022)', publisher: 'Water Research Commission', url: 'https://www.wrc.org.za/wp-content/uploads/mdocs/WW%20March2022_SOUTH%20AFRICAN%20RIVERS.pdf' },
     { title: 'A Spectacular Show (SANParks Honorary Rangers Newsletter, Edition 1, 2023)', publisher: 'SANParks Honorary Rangers', url: 'https://www.sanparksvolunteers.org/newsletter-vol1-2023/62-63/' },
-    { title: 'Water Stories of the Karoo (5 March 2025)', publisher: 'Daily Maverick', url: 'https://www.dailymaverick.co.za/article/2025-03-05-water-stories-of-the-karoo.md' },
-    { title: 'Hamerkop (Scopus umbretta) predation on an Augrabies flat lizard (Platysaurus broadleyi)', publisher: 'Stellenbosch University (SUNScholar)', url: 'https://scholar.sun.ac.za/items/529394d4-d9a5-40c5-aeb9-292e0cd83984' },
   ],
 }
 
@@ -278,7 +244,7 @@ const blueNile: Fall = {
   id: 'blue-nile',
   title: 'Blue Nile Falls',
   subject: 'falls',
-  summary: 'Tis Issat, “smoking water”: a Jesuit, a Scot and two power stations have disagreed over it.',
+  summary: 'Tis Issat, “smoking water”: a wide curtain on basalt that two power stations have thinned.',
   place: 'Near Bahir Dar, Amhara, Ethiopia',
   region: 'africa',
   at: [11.491, 37.588],
@@ -299,24 +265,9 @@ const blueNile: Fall = {
       ],
     },
     {
-      title: 'Lobo went under it',
+      title: 'Three times too low',
       text: [
-        'Jerónimo Lobo, a Jesuit from Lisbon, spent nine years in Ethiopia from the mid-1620s. “I passed under it without being wet,” he wrote, and he rested there in the cool and looked out at “a thousand delightful rainbows”. He noted that the noise carried a long way and that the neighbors were not deaf: “I conversed with several, and was as easily heard by them as I heard them.”',
-        'His book came out in English in 1735. The translator was Samuel Johnson, in his mid-twenties and short of prospects. He praised Lobo for a traveler whose “cataracts fall from the rock without deafening the neighbouring inhabitants”.',
-      ],
-    },
-    {
-      title: 'Bruce called him a liar',
-      text: [
-        'James Bruce came in May 1770, with the river swollen by rain. He called the fall “the most magnificent sight that ever I beheld”, and it left him dizzy. Then he remembered Lobo. The seat behind the water was “a downright falsehood” and the priest a “groveling, fanatic peasant”. A deep pool reached to the foot of the rock, he said, and no swimmer could have crossed it. Neither man says what the other would have found in a dry month. See [Behind the fall](behind-the-fall).',
-        'Bruce also measured. He stood poles of different lengths against the rock and made the drop “nearer forty feet than any other measure”, and he thought the missionaries’ 50 feet a little high. The real figure is above 130. At [Rjukanfossen](rjukanfossen) and [Vøringsfossen](voringsfossen) the first figures were more than twice too high. Here they were three times too low. See [Measuring a waterfall](measuring).',
-      ],
-    },
-    {
-      title: 'The first bridge over the Nile here',
-      text: [
-        'Just below, the whole river squeezes between rocks. Lobo saw an army cross there on beams. Then the emperor Susenyos sent for masons from India and had it bridged in stone, in 1626 according to another Jesuit. Tradition in Ethiopia gives the bridge to his son Fasilides.',
-        'It stands on the way to the falls, eight arches and 64 m long, and has been restored.',
+        'James Bruce came in May 1770, with the river swollen by rain, and called the fall “the most magnificent sight that ever I beheld”. He stood poles of different lengths against the rock and made the drop “nearer forty feet than any other measure”. The real figure is above 130. At [Rjukanfossen](rjukanfossen) and [Vøringsfossen](voringsfossen) the first figures were more than twice too high. Here they were three times too low. See [Measuring a waterfall](measuring).',
       ],
     },
     {
@@ -324,14 +275,7 @@ const blueNile: Fall = {
       text: [
         'A [power station](hydropower) of 11 MW opened beside the falls in 1964 and made little difference. The second, of 72 MW, followed in 2001. A gated weir now held back the lake, and most of the river went through pipes. The mean over the edge fell from about 128 m³/s to 41. In 2004 it was less than 5.',
         'The engineers who worked that out also asked what the river needs to stay alive. Their answer was 22 percent of its natural flow. In May 2010 the water found another way out altogether. A tunnel on the far side of the lake now takes 77 or 92 m³/s on average, depending on the account, to a plant of 460 MW on the Beles River.',
-        'The falls are fullest from about June to January, and better at weekends, when less water is taken. From 2014 to 2019 more than 43,000 people came in a year, most of them in November and the fewest from March to May.',
-      ],
-    },
-    {
-      title: 'A wall for fish',
-      text: [
-        'No fish climbs 40 m. The falls have shut the lake off from the rest of the Nile, and that is thought to be why around 20 kinds of its fish live nowhere else.',
-        'The spray feeds a small rainforest at the foot. Yellow-fronted parrots, black-winged lovebirds, white-cheeked turacos and vervet monkeys live in it. A forest like that needs the smoke.',
+        'The falls are fullest from about June to January, and better at weekends, when less water is taken. The spray feeds a small rainforest at the foot, and a forest like that needs the smoke.',
       ],
     },
   ],
@@ -353,7 +297,6 @@ const blueNile: Fall = {
   ],
   see: ['hydropower', 'behind-the-fall', 'murchison', 'measuring'],
   sources: [
-    { title: 'A Voyage to Abyssinia, translated by Samuel Johnson (1735), Project Gutenberg eBook 1436', publisher: 'Jerónimo Lobo (primary account)', url: 'https://www.gutenberg.org/cache/epub/1436/pg1436.txt' },
     { title: 'Travels to Discover the Source of the Nile, Volume III (1790), Project Gutenberg eBook 54531', publisher: 'James Bruce (primary account)', url: 'https://www.gutenberg.org/files/54531/54531-h/54531-h.htm' },
     { title: 'Evaluation of Current and Future Water Resources Development in the Lake Tana Basin, Ethiopia (IWMI Research Report 134)', publisher: 'International Water Management Institute', url: 'https://assets.publishing.service.gov.uk/media/57a08b3340f0b64974000a20/RR134.pdf' },
     { title: 'Long-term effects of Abay River flow regulation at Lake Tana on the downstream river channels (2024; open copy at PubMed Central)', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11585872/' },
@@ -361,7 +304,6 @@ const blueNile: Fall = {
     { title: 'Geology and geochronology of the Tana Basin, Ethiopia: LIP volcanism, super eruptions and Eocene–Oligocene environmental change (Prave et al., 2016)', publisher: 'Earth and Planetary Science Letters, via the NERC Open Research Archive', url: 'https://nora.nerc.ac.uk/id/eprint/514082/' },
     { title: 'Water Resources Studies in Headwaters of the Blue Nile Basin: A Review (2021)', publisher: 'Water (MDPI)', url: 'https://www.mdpi.com/2073-4441/13/11/1469' },
     { title: 'Den blå Nilen', publisher: 'Store norske leksikon', url: 'https://snl.no/Den_bl%C3%A5_Nilen' },
-    { title: 'The old bridge over the Abbay river (The Indigenous and the Foreign in the Jesuit Ethiopian Heritage)', publisher: 'ISCTE, University Institute of Lisbon', url: 'https://home.iscte-iul.pt/~mjsr/html/expo_jesuits/architecture/tis_abbay_bridge.htm' },
     { title: 'Tis Issat Falls', publisher: 'Lake Tana Biosphere Reserve', url: 'https://www.laketana-biosphere.com/visit/tis-issat-falls/' },
     { title: 'A Synthesis Report on Socio-Economic Profile of Abbay-Blue Nile, Baro-Akobo-Sobat-White Nile, Tekeze-Setit-Atbara and Main Nile Basins (draft, April 2007)', publisher: 'Eastern Nile Technical Regional Office (Nile Basin Initiative)', url: 'https://nilebasin.org/sites/default/files/2023-09/OSI_SocioEconomic_EN_Synthesis.pdf' },
   ],
@@ -391,23 +333,10 @@ const boyoma: Fall = {
       ],
     },
     {
-      title: 'Twenty-two days',
+      title: 'The last cataract',
       text: [
-        'Henry Morton Stanley found out by going down it. His party reached the first cataract on 6 January 1877 and needed 22 days for the seven. Where the water could not be used they cut roads through the forest and dragged the canoes along them, fighting much of the way with the people who lived there. At the last cataract he put the drop at 10 feet, about 3 m. The falls were named for him, and no longer are. Some days later he asked a chief downstream what this river was called. “Ikutu ya Kongo,” said the chief, and that settled which river he was on.',
-      ],
-    },
-    {
-      title: 'Baskets in the rapids',
-      text: [
-        'At the seventh cataract Stanley saw a line of tall poles standing in white water. The fishermen had set them 100 yards out from each bank, wherever a rock gave hold, and tied enormous baskets to them with ropes of rattan. He guessed at sixty or seventy baskets a side. His boatmen lifted half a dozen and found 28 big fish in them.',
-        'He noted that the Arab traders called these people Wagenya and that they called themselves Wenya. Enya is the usual form now. Farther up the river the anthropologist Yuji Ankei found in 1978 that anyone who lived by fishing could be called Wagenia. “The market is our field,” the fishermen told him.',
-        'They still fish from wooden tripods over the rapids at Kisangani. The baskets come up emptier. A man of the community told a reporter that he used to take ten fish a day and is now lucky to take one. Officials blame the fishing. The fishermen point at a city of over a million that eats from the same water. Part of the living comes from visitors, and carved models of the scaffolds are sold for ten dollars.',
-      ],
-    },
-    {
-      title: 'A wall for fish, less so for snails',
-      text: [
-        'The last cataract, named for the Wagenia, is the strongest on this stretch, and it is a border. Several studies hold that fish from below do not get past it. Biologists from Kisangani and Giessen tested the idea on snails and mussels at 51 places. Only four of 19 kinds kept to one side. Going down is easy, and most of the traffic is in that direction.',
+        'Henry Morton Stanley went down the river in January 1877 and needed 22 days for the seven. At the last cataract he put the drop at 10 feet, about 3 m. The falls were named for him, and no longer are.',
+        'The last cataract, at Kisangani, is the strongest on this stretch. The Wagenia fish it from wooden scaffolds set in the rocks of the rapids.',
       ],
     },
   ],
@@ -426,9 +355,6 @@ const boyoma: Fall = {
     { title: 'Mollusk communities of the central Congo River shaped by combined effects of barriers, environmental gradients, and species dispersal (J. Limnol. 76(3), 2017)', publisher: 'Journal of Limnology', url: 'https://pdfs.semanticscholar.org/5bb7/23e26a1113bacb49c36669483fec6b13595d.pdf' },
     { title: 'Through the Dark Continent, Volume 2 (1878), Project Gutenberg eBook 76825', publisher: 'Henry M. Stanley (primary account)', url: 'https://www.gutenberg.org/files/76825/76825-h/76825-h.htm' },
     { title: 'The Main Road Through the Heart of Africa Is the Congo River—For Those Who Dare to Take It', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/magazine/article/congo-river-central-africas-water-highway' },
-    { title: 'Fish as "Primitive Money": Barter Markets of the Songola (Yuji Ankei, Senri Ethnological Studies)', publisher: 'National Museum of Ethnology, Japan', url: 'https://minpaku.repo.nii.ac.jp/record/3324/files/SES15_002.pdf' },
-    { title: 'Net Loss: DRC’s Artisanal Fishing Methods Come Up Short', publisher: 'Global Press Journal', url: 'https://globalpressjournal.com/africa/democratic-republic-of-congo/net-loss-drcs-artisanal-fishing-methods-come-short/' },
-    { title: 'Photos: DRC fishing community turns to tourism as stocks dwindle (15 September 2022)', publisher: 'Al Jazeera, AFP', url: 'https://www.aljazeera.com/gallery/2022/9/15/photos-dr-congo-fishing-community-turns-to-tourism-as-stocks-dwindle' },
   ],
 }
 
@@ -455,23 +381,16 @@ const inga: Fall = {
       ],
     },
     {
-      title: 'Names on a rock',
+      title: 'Holes in the bed',
       text: [
-        'Not far below, at the Yellala rapids, Portuguese sailors gave up. They had come about 160 km from the sea in or after 1485, on the orders of King John II, and hoped to go on. They cut his arms, a cross and the names of their captains into an overhanging rock. Next to those, in another hand, are the names of other men, probably the ones who made the climb. Beside one is a cross with the words “of sickness”. Portuguese chronicles say nothing of the trip.',
-      ],
-    },
-    {
-      title: 'The fish that gets the bends',
-      text: [
-        'In this lowest part of the river the bed has canyons more than 220 m deep right next to shallow rapids. Around Bulu and Luozi people sometimes find a small pale fish at the surface, dead or dying. It has no working eyes and no color, like a fish from a cave. Some have bubbles of gas under the skin.',
-        'Biologists think that Lamprologus lethops lives in the dark at the bottom of those holes, and that these were caught in a current going up. They died the way divers do who come up too fast. Nobody has seen one at home.',
+        'In this lowest part of the river the bed has canyons more than 220 m deep right next to shallow rapids. Pale fish without eyes, which seem to live at the bottom of those holes, are sometimes found dying at the surface, brought up too fast by the current.',
       ],
     },
     {
       title: 'Power in waiting',
       text: [
         'Two plants stand here: Inga 1 of 1972, at 351 MW, and Inga 2 of 1982, at 1,424 MW. They take less than a tenth of the river. The site could give about 40,000 MW or more, and plans for that have been drawn and redrawn for decades.',
-        'The next step is called Inga 3 and would make 3,000 to 11,000 MW. The World Bank put money into it in 2014, withdrew in 2016 over “strategic differences”, and came back. In June 2025 it approved 250 million dollars. None of that is for concrete. It goes to studies and to some 100 communities near the site, in a country where one person in five has electricity. Opponents say the lake could displace over 30,000 people. Some of them lost their land to the first two dams and are still waiting to be paid.',
+        'The next step is called Inga 3 and would make 3,000 to 11,000 MW. In June 2025 the World Bank approved 250 million dollars for studies and for the communities near the site. None of that is for concrete.',
       ],
     },
   ],
@@ -491,10 +410,7 @@ const inga: Fall = {
     { title: 'Project Information Document P144712 (2013)', publisher: 'World Bank', url: 'https://documents1.worldbank.org/curated/en/771081468230086348/pdf/PID-Print-P144712-07-31-2013-1375288541313.pdf' },
     { title: 'Salumu Zahera et al. (2025), multi-input modelling of climate impacts at Inga', publisher: 'Polytechnique Montréal (PolyPublie repository)', url: 'https://publications.polymtl.ca/64453/1/2025_Salumu-Zahera_Multi-input_Modeling_Approach_Assess_Impacts.pdf' },
     { title: 'New Inga 3 Development Program to Start With Investments in Local Congolese Communities (3 June 2025)', publisher: 'World Bank', url: 'https://www.worldbank.org/en/news/press-release/2025/06/03/new-inga-3-development-program-to-start-with-investments-in-local-afe-congolese-communities' },
-    { title: 'World Bank Approves Controversial Inga 3 Dam in DRC (2025)', publisher: 'International Rivers', url: 'https://www.internationalrivers.org/news/world-bank-approves-controversial-inga-3-dam-in-drc-despite-steep-human-and-environmental-cost/' },
     { title: 'Genomic Analysis of the Only Blind Cichlid Reveals Extensive Inactivation in Eye and Pigment Formation Genes (2020)', publisher: 'Genome Biology and Evolution, via the NSF Public Access Repository', url: 'https://par.nsf.gov/servlets/purl/10327575' },
-    { title: 'Scratchings on a rock (Diogo Cão at Yellala)', publisher: 'Roger Crowley, historian', url: 'https://rogercrowley.blogspot.com/2013/02/scratchings-on-rock.html' },
-    { title: 'E. G. Ravenstein on the voyages of Diogo Cão', publisher: 'University Library Freiburg', url: 'https://dl.ub.uni-freiburg.de/diglit/ravenstein1908/0033/ocr' },
   ],
 }
 
@@ -528,30 +444,15 @@ const murchison: Fall = {
       ],
     },
     {
-      title: 'Baker counts crocodiles',
+      title: 'The name',
       text: [
-        'Samuel and Florence Baker came up from Lake Albert by canoe in 1864. Samuel Baker woke that morning to a roar and took it for thunder. On one sandbank he counted 27 large crocodiles, lying “like logs of timber”. Round the last bend he saw the river leap out of the rock, “snow white” against dark cliffs. He named it for the president of the Royal Geographical Society, Roderick Murchison, who was never there.',
-        'Then he shot a crocodile from the canoe. The boatmen threw themselves flat and lost a paddle, the current took the boat into the reeds, and a hippopotamus came up underneath. Baker put the gap at 50 yards. That is some six times too wide.',
-      ],
-    },
-    {
-      title: 'Named twice',
-      text: [
-        'Under Idi Amin it was called Kabalega Falls, for the king of Bunyoro who fought colonial rule. One account ties the change to a proclamation of December 1972. Another says it was never made official. After Amin fell in 1979 the old name came back.',
-      ],
-    },
-    {
-      title: 'Hemingway and the telephone wire',
-      text: [
-        'In January 1954 Ernest and Mary Hemingway flew over the falls to see them from the air. The tail wheel of their small plane caught an abandoned telephone line that ran across the falls, and they came down in the bush. A park warden walked to the wreck and found the doors shut and nobody in it. They had spent the night there with elephants for company, and a launch on its trip to the falls had taken them off in the morning.',
-        'The plane sent to fetch them hit an anthill as it took off, nosed over and burned. That crash hurt Hemingway badly. It also, the warden adds, seriously depleted the gin at the hotel in Masindi. Newspapers printed Hemingway’s obituary, and he read them.',
+        'Samuel and Florence Baker came up from Lake Albert by canoe in 1864. Samuel Baker saw the river leap out of the rock, “snow white” against dark cliffs, and put the gap at 50 yards. That is some six times too wide. He named the falls for the president of the Royal Geographical Society, Roderick Murchison. In the 1970s they were called Kabalega Falls, for a king of Bunyoro, and after 1979 the old name came back.',
       ],
     },
     {
       title: 'The dam that went away and came back',
       text: [
-        'In June 2019 a South African company asked for a license to build a dam of 360 MW at Uhuru Falls. Tour operators, conservation groups and people who live nearby objected. In August the cabinet said there would be no dam in the park. In December it let a study go ahead after all. The company had no dam to its name.',
-        'The park around the falls has been protected since 1926 and a national park since 1952. The river below still has hippos, crocodiles, elephants on the banks and Nile perch in the deep water.',
+        'In June 2019 a South African company asked for a license to build a dam of 360 MW at Uhuru Falls. In August the cabinet said there would be no dam in the park. In December it let a study go ahead after all.',
       ],
     },
   ],
@@ -575,8 +476,6 @@ const murchison: Fall = {
     { title: 'Report of the Sub-Committee for the Development and Management of the Fisheries of Lake Victoria (annex)', publisher: 'Food and Agriculture Organization of the United Nations', url: 'https://www.fao.org/fishery/docs/CDrom/aquaculture/a0844t/docrep/008/AD864E/AD864E07.htm' },
     { title: 'Origin of Uhuru Falls', publisher: 'New Vision', url: 'https://www.newvision.co.ug/category/travel/origin-of-uhuru-falls-102987' },
     { title: 'In a flip-flop, Uganda says it’ll allow a study for a dam at Murchison Falls (December 2019)', publisher: 'Mongabay', url: 'https://news.mongabay.com/2019/12/in-a-flip-flop-uganda-says-itll-allow-a-study-for-a-dam-at-murchison-falls/' },
-    { title: 'Hemingway Lost in Uganda (account by a park warden)', publisher: 'British Empire', url: 'https://britishempire.co.uk/article/hemingwaylostinuganda.htm' },
-    { title: 'Michael Palin’s Hemingway Adventure: The crash', publisher: 'PBS', url: 'https://www.pbs.org/hemingwayadventure/crash.html' },
     { title: 'Uganda: geography and climate (after Welcomme, 1979)', publisher: 'FAO', url: 'https://www.fao.org/3/t0473e/T0473E11.htm' },
   ],
 }
@@ -585,7 +484,7 @@ const ouzoud: Fall = {
   id: 'ouzoud',
   title: 'Ouzoud Falls',
   subject: 'falls',
-  summary: 'Three steps over limestone cliffs, with mills at the top and macaques around it.',
+  summary: 'Three steps over limestone cliffs, 110 m in all, with old stone mills at the top.',
   place: 'Azilal Province, Morocco',
   region: 'africa',
   at: [32.015, -6.719],
@@ -607,14 +506,12 @@ const ouzoud: Fall = {
       title: 'Named for a mill',
       text: [
         'At the top the stream runs through a row of small stone mills before it falls. In Amazigh ouzoud is the word for these mills, says one source, and for the grinding of grain, says another. Some still turn. It is about the oldest way to use a waterfall: take a little of the water from the side, a few meters before the edge, and send it back when it is done. See [Hydropower](hydropower).',
-        'Around the falls grow olives, and in the trees and rocks live Barbary macaques. They wait for the people, who wait for the monkeys.',
       ],
     },
     {
       title: 'The small twin',
       text: [
-        'Downstream the river makes a second fall that looks like the first and is 15 m high. Most visitors never see it. They stay in the tea houses that face the big one. Geologists who scored the sites of the region gave Ouzoud the most points for science. They also put it among the most vulnerable, because of the crowds in summer.',
-        'It is part of the M’Goun geopark, which has been on UNESCO’s list since 2015. The same park has the footprints of dinosaurs.',
+        'Downstream the river makes a second fall that looks like the first and is 15 m high. Geologists who scored the sites of the region gave Ouzoud the most points for science.',
       ],
     },
   ],
@@ -641,7 +538,7 @@ const kalambo: Fall = {
   id: 'kalambo',
   title: 'Kalambo Falls',
   subject: 'falls',
-  summary: 'One thin leap of more than 200 m, just below the oldest wooden structure known.',
+  summary: 'One thin leap of more than 200 m from a rim of quartzite into the side of the Rift.',
   place: 'On the border of Zambia and Tanzania',
   region: 'africa',
   at: [-8.597, 31.24],
@@ -652,17 +549,15 @@ const kalambo: Fall = {
   rock: 'Quartzite',
   text: [
     {
-      title: 'The people before people',
+      title: 'Why the river waits above',
       text: [
-        'A short walk above the lip, somebody cut a notch across a log and laid it over a tree trunk, so that the two would not slip. This was at least 476,000 years ago. Our own species did not exist yet. The upper log is a bushwillow, 1.4 m long. Larry Barham of the University of Liverpool, who led the dig in 2019, thought of the toy log cabins of his childhood. It may have been a platform, a walkway or the floor of something, on ground that was often wet. Nothing older that was built from two pieces of wood is known anywhere.',
-        'Wood rots. Here it did not, because the river has kept the ground soaked from then until now. Carbon dating does not reach back that far, so the age comes from grains of sand. They hold a faint glow that tells how long ago they last saw the sun.',
-        'The archaeologist J. Desmond Clark came upon the place in 1953 and dug here from 1956 to 1966. He had found a log with a groove too, and had suspected a building. He could not date it. His books on Kalambo fill three volumes, the last of them printed in 2001.',
+        'Above the falls the Kalambo wanders over a small flat basin. The only way out is a short tight gorge that leads to the edge. When that was blocked, the basin turned into a marsh or a lake and laid down sand and clay, layer on layer, 9 m of it. When it opened again the river cut down through its own mud and showed the layers.',
+        'Wood lasts in ground that wet. In 2019 archaeologists found a log here, notched to lie across another, that was worked at least 476,000 years ago. It is the oldest wooden structure known.',
       ],
     },
     {
-      title: 'Why the river waits',
+      title: 'A gorge that gets deeper toward the lake',
       text: [
-        'Both things, the camp and the cliff, have to do with the same narrow place. Above the falls the Kalambo wanders over a small flat basin. The only way out is a short tight gorge that leads to the edge. When that was blocked, the basin turned into a marsh or a lake and laid down sand and clay, layer on layer, 9 m of it at the dig. When it opened again the river cut down through its own mud and showed the layers.',
         'Then it goes over a rim of quartzite, one of the hardest rocks there are, in a single leap. Below lies a gorge up to 300 m deep and about 5 km long, and after it the plain of Lake Tanganyika. The lake fills a crack in the continent that is still opening, and its shoulders are still going up. So the walls of the gorge get higher toward the lake, not lower. The river did not climb over them. It was there first and sawed down while they rose.',
       ],
     },
@@ -671,13 +566,6 @@ const kalambo: Fall = {
       text: [
         'The first Europeans to see it said more than 300 m. Measurements in the 1920s brought that down to a little over 200. In 1956 a government surveyor, J. W. Clayphan, made it 221 m, and Zambia still uses his figure. A Norwegian encyclopedia has 212, the archaeologists have 235.',
         'It is often called the second highest single leap in Africa. That is a claim about our lists more than about Africa. The Jinbar in Ethiopia is said to fall 500 m in one go, and few people have heard of it. See [Measuring a waterfall](measuring) and [Tugela](tugela).',
-      ],
-    },
-    {
-      title: 'Storks on the cliff',
-      text: [
-        'Marabou storks nest on the ledges beside the fall, where nothing without wings can reach them. The marabou is a large, bald and patient bird. Around the falls the wind goes up the walls, and it uses that.',
-        'The falls are a national monument in Zambia, and the country has put them forward for the World Heritage List. The diggers work with Zambia’s heritage commission and its museums in Livingstone, Mbala and Lusaka.',
       ],
     },
   ],
@@ -706,7 +594,7 @@ const epupa: Fall = {
   id: 'epupa',
   title: 'Epupa Falls',
   subject: 'falls',
-  summary: 'A desert river comes apart into dozens of falls, and a people has kept a dam away.',
+  summary: 'A desert river half a kilometer wide comes apart into dozens of falls.',
   place: 'On the border of Namibia and Angola',
   region: 'africa',
   at: [-17.0003, 13.2436],
@@ -726,23 +614,21 @@ const epupa: Fall = {
       ],
     },
     {
-      title: 'The end of the line for fish',
+      title: 'Green banks in a desert',
       text: [
-        'Ruacana Falls, 120 m high, are some 140 km upstream. No fish climbs either fall. Those in between have been left to themselves long enough to become something of their own. The Kunene stonebasher is one of the fish that find their way with weak electric pulses. In 2010 two scientists showed that its pulse has a shape no relative shares, and gave it a name. It lives between the two falls and nowhere else.',
-        'The banks are thick with fan palms, and the birds count on them. A survey found 132 birds in 10 km of river with palms and 34 where there were none. The rufous-tailed palm thrush and the Cinderella waxbill live here and nowhere else in southern Africa. A few hundred meters from the water it is stony hills, and the summer is over 40 °C.',
+        'The banks are thick with fan palms. A few hundred meters from the water it is stony hills, and the summer is over 40 °C. Ruacana Falls, 120 m high, are some 140 km upstream. No fish climbs either fall, and some of those in between live nowhere else.',
       ],
     },
     {
       title: 'The dam that was not built',
       text: [
-        'The Himba, cattle herders on both sides of the river, bury their dead near it and return to the graves. In the 1990s the two governments planned a dam just above the falls. The feasibility study of 1997 worked out what it would cover: 380 km² of land, the gardens and dry-season grass of thousands, and 160 graves. The wall itself would have stood right above the falls.',
-        'Of 32 Himba chiefs 26 signed against it. The best known was Hikuminue Kapika. “They will have to shoot all the Himba before they build the dam,” he said. He also explained what for. The cows drink from the river and get fat, the grass beside it always grows, and people eat from its gardens. “This is the work of the river.” The plan was shelved. There were other reasons, among them the price and the lake, which would have lost far more water to the sun than the country drank.',
+        'In the 1990s the two governments planned a dam just above the falls. The feasibility study of 1997 put 380 km² of land under its lake, with 160 graves of the Himba, the cattle herders on both banks. Of 32 Himba chiefs 26 signed against it, and the plan was shelved. The lake would also have lost far more water to the sun than the country drank.',
       ],
     },
     {
       title: 'The dam that may be',
       text: [
-        'The other site in the study was in the Baynes Mountains, 48 km downstream. It would drown 57 km² and leave the falls alone, because the top of its lake is drawn at the height of the pool below them. In November 2024 Namibia and Angola signed for it. In October 2026 leaders of the Himba and the Tjimba brought 2,011 signatures to Windhoek. They ask for the work to stop until they have been properly heard. The officials say that they have been consulting for years.',
+        'The other site in the study was in the Baynes Mountains, 48 km downstream. It would drown 57 km² and leave the falls alone, because the top of its lake is drawn at the height of the pool below them. In November 2024 Namibia and Angola signed for it.',
       ],
     },
   ],
@@ -751,7 +637,7 @@ const epupa: Fall = {
       title: 'What the engineers saw',
       formula: 'power',
       text: [
-        'An average of 160 m³/s falling 37 m gives 58 MW. That is not why anyone wanted to dam Epupa. A wall 150 m high would have used four times the height. Baynes was planned at 600 MW and has grown on paper to 878. That needs a deep lake and a river let out in bursts, when the towns want power. The birds and fish below the wall would live by that clock too.',
+        'An average of 160 m³/s falling 37 m gives 58 MW. That is not why anyone wanted to dam Epupa. A wall 150 m high would have used four times the height. Baynes was planned at 600 MW and has grown on paper to 878. That needs a deep lake and a river let out in bursts, when the towns want power.',
       ],
     },
   ],
@@ -760,13 +646,10 @@ const epupa: Fall = {
     { title: 'The Himba and the dam (background sheet, 1998)', publisher: 'Survival International', url: 'https://assets.survivalinternational.org/static/files/related_material/28_13_74_himbabg.pdf' },
     { title: 'Baynes Hydropower Project: non-technical summary', publisher: 'Environmental Resources Management, for the governments of Angola and Namibia', url: 'https://www.erm.com/contentassets/decaeb470695428ea96b9fc4651cd49f/non-technical-summary-annotated.pdf' },
     { title: 'The struggle against large dams (1999)', publisher: 'Cultural Survival', url: 'https://www.culturalsurvival.org/index%2ephp/node/3332' },
-    { title: 'Ovahimba, Ovatjimba demand Baynes dam suspension (26 October 2026)', publisher: 'The Namibian, via allAfrica', url: 'https://allafrica.com/stories/202610260409.html' },
-    { title: 'Baynes hydropower goes ahead despite pushback', publisher: 'The Namibian', url: 'https://www.namibian.com.na/baynes-hydropower-goes-ahead-despite-pushback/' },
     { title: 'N$56.3 million proposed for Baynes power station (2025)', publisher: 'New Era', url: 'https://neweralive.na/?p=344068' },
     { title: 'Kunene', publisher: 'International Rivers', url: 'https://www.internationalrivers.org/where-we-work/africa/kunene/' },
     { title: 'Epupa – Ruacana', publisher: 'World Database of Key Biodiversity Areas', url: 'https://www.keybiodiversityareas.org/site/factsheet/6700' },
     { title: 'Epupa Falls', publisher: 'Wondermondo', url: 'https://wondermondo.com/epupa-falls' },
-    { title: 'A new species of slender stonebasher from the Cunene River (Kramer and Swartz, 2010)', publisher: 'University of Regensburg (Journal of Natural History)', url: 'https://epub.uni-regensburg.de/16143/' },
     { title: 'Baynes campaign', publisher: 'International Rivers', url: 'https://www.internationalrivers.org/where-we-work/africa/kunene/baynes-campaign/' },
   ],
 }
@@ -793,17 +676,10 @@ const lobe: Fall = {
       ],
     },
     {
-      title: 'The village under the water',
+      title: 'A door in the water',
       text: [
-        'Three peoples live along the lower Lobé: the Batanga and the Mabi on the coast, and the Bakola of the forest, who are said to have been here first. The heritage scholar Suzanne Nnomo Ela, who helped to write the management plan for the place, asked them about it. They believe in a world under the water, where their ancestors live with friendly spirits. For the Batanga and the Mabi the falls are one of the doors to that village, and some of them are said to go in and out still.',
-        'At the mouth, they told her, a ritual jar stands on the back of a grouper at the bottom of the sea, and it guards everyone who was born here. Chiefs are initiated in this water. The beaches beside it were the place for courts, weddings and long talks. A Batanga guide put it more simply to a reporter in 2023. Their mermaids feel at home here, he said, so visitors had better take someone from the village along.',
-      ],
-    },
-    {
-      title: 'Turtles and a harbor',
-      text: [
-        'Five kinds of sea turtle swim off this coast. The largest, the leatherback, comes back to lay its eggs on the beaches farther south. An area of 1,260 km² of sea was set aside in 2007 with a marine park in mind.',
-        'Cameroon put the falls on its list for World Heritage in 2006, as a landscape that people and belief had shaped. Since 2011 the bid has been on hold. In its place came a deepwater port on the same stretch of coast, finished in 2015, with a new town planned for 100,000 people. The falls are still there. Young people from the village will take you up to them in a dugout.',
+        'The Batanga and the Mabi, who live on this coast, hold the falls to be one of the doors to a village under the water, where their ancestors live.',
+        'In 2015 a deepwater port was finished on the same stretch of coast, with a new town planned for 100,000 people. The falls are still there. A dugout takes you up to them.',
       ],
     },
   ],
