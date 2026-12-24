@@ -76,6 +76,14 @@ export class HistoryStore {
     return { store, kept }
   }
 
+  /** Save under a new name from here on, and leave what is stored as it is. */
+  async renew() {
+    const id = crypto.randomUUID()
+    await claim(id)
+    sessionStorage.setItem(key, id)
+    return new HistoryStore(this.db, id)
+  }
+
   /** Save what is new. `whole` replaces everything there was. */
   save(session: Omit<Session, 'id' | 'used'>, put: readonly SavedStep[], drop: readonly number[], whole = false) {
     return new Promise<void>((resolve, reject) => {

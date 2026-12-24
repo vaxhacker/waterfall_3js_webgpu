@@ -191,6 +191,9 @@ const help = [
   ['Keyboard shortcuts', '?'],
 ]
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
+/** The page was reloaded or reached with Back or Forward, so its link has been followed before. */
+const cameBack = () => performance.getEntriesByType('navigation').some((entry) =>
+  entry instanceof PerformanceNavigationTiming && (entry.type === 'reload' || entry.type === 'back_forward'))
 type Popup = 'tours' | 'presets' | 'help' | null
 
 export class CascadeLab extends LitElement implements HistoryShell {
@@ -1019,6 +1022,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       heldVolume: lab.audio.ceiling,
     }
   }
+  /** Nobody has opened or changed anything since. */
+  private untouched({ index, settings, owner }: EditedScene) {
+    const now = this.edited
+    return now.index === index && now.owner === owner && !now.mix && !now.moving && !difference(settings, now.settings).size
+  }
   halt() {
     this.resetTrack()
     this.updateLayout()
@@ -1029,8 +1037,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
   /** Put a state from the history on screen. */
   arrive({ index, settings, loaded, shared, edited }: Arrival) {
     const { lab } = this
-    const base = this.editable
     if (!loaded) {
+      // An applied mix can add something shared to a scene, or take it away.
+      this.sceneOwner.shared = shared
+      this.limitVolume()
+      const base = this.editable
       const next = { ...settings, lfoClock: base.lfoClock }
       this.applyEdit(base, next, difference(base, next).after as Partial<Settings>)
       return
@@ -1494,15 +1505,19 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
     window.addEventListener('hashchange', this.readLink)
     const startup = async () => {
-      // A slow disk must not hold up the falls.
-      const kept = await Promise.race([
-        this.edits.recover(this.lab.settings), new Promise<undefined>((done) => setTimeout(done, 4000)),
-      ])
-      if (kept && !resumed && kept.link === location.hash) {
+      if (!resumed) await this.readLink()
+      const { hash } = location
+      // A link that was followed again wins over the scene this tab had. So does a tour, which starts over.
+      const goesOn = !resumed && !/^#(?:t|tour)=/.test(hash) && (!/^#(?:p|scene)=/.test(hash) || cameBack())
+      const opened = this.edited
+      // A slow disk must not hold up the falls, or take back what someone did in the meantime.
+      // With the sound already on, another scene could be louder all at once.
+      void this.edits.recover((kept) => {
+        if (!goesOn || kept.link !== hash || location.hash !== hash || this.lab.audio.enabled || !this.untouched(opened)) return
         this.lab.audio.ceiling = kept.ceiling
         this.arrive(kept)
         this.edits.recovered()
-      } else if (!resumed) await this.readLink()
+      })
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error), error))
