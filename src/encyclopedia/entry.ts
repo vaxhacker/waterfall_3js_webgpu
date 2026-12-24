@@ -5,6 +5,8 @@ export const subjects = {
   falls: { title: 'Falls of the world', note: 'Famous falls, place by place' },
   water: { title: 'How falls work', note: 'Falling water, pools, spray, light and power' },
   rock: { title: 'How falls form', note: 'Rock, ice and the way a fall moves' },
+  life: { title: 'Life in the spray', note: 'Moss, ferns, birds, fish and insects at the water’s edge' },
+  people: { title: 'People and falls', note: 'Names, pictures, stunts, mills, dams and rescues' },
 } as const
 export type Subject = keyof typeof subjects
 
