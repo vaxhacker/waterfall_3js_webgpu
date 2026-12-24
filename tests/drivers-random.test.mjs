@@ -123,7 +123,7 @@ function play(steps) {
   let slider, mirrored = false, lastEdit
   /** The tour as it was opened, with a sum of its numbers. */
   let written
-  /** The scene in which the watcher's own quality or volume changed, and the blend in which anything did. */
+  /** The scene in which the watcher's own quality or volume changed, and the one in which anything did. */
   let owned, stirred
   const clone = (settings) => ({ ...settings })
   const modulated = (app) => app.m.modulate(app.base, app.lab.sim.signalTime, app.lab.chain)
@@ -139,6 +139,8 @@ function play(steps) {
       for (const it of gliding.values()) if (it.tour === stage.tour) Object.assign(it, { tour, owner, active: false })
     stage = { tour, owner }
   }
+  /** The bank of a scene, without what it says about settings that were taken. A bank left to the scene follows them. */
+  const bank = (s) => [...taken.keys()].some(isMacro) || macros(s).map(({ label, targets }) => [label, targets.filter(({ key }) => !taken.has(key))])
   const glides = () => [...gliding].filter(([, glide]) => belongs(glide)).map(([key]) => key)
 
   function invariants(where, full = true) {
@@ -166,6 +168,7 @@ function play(steps) {
         if (base[key] === theirs[key] || aside.has(key) || taken.has(key) || alike(base[key], theirs[key])) continue
         // It goes with the look.
         if (key === 'lettering' && taken.has('look')) continue
+        if (key === 'macroMap' && alike(bank(base), bank(theirs))) continue
         check('only what was taken', false, `${key} is ${JSON.stringify(base[key])?.slice(0, 90)}, untouched ${JSON.stringify(theirs[key])?.slice(0, 90)}, after ${at()}`)
       }
       // A changed scene restarts the clock of its LFOs where they are. In a blend their rates move, and then that shows.
@@ -191,12 +194,14 @@ function play(steps) {
     const { edits } = a.shell, { history } = edits
     if (!a.tour && !a.lab.crossfader && !a.track.active && a.shell.destination === null && !edits.gesture.held && !edits.adrift) {
       const state = history.state(history.line.at, base)
+      // Undo writes out a bank that the step leaves to the scene. It did before there were drivers.
+      if (!state.macroMap.length) state.macroMap = base.macroMap
       for (const key of every) if (state[key] !== base[key] && !aside.has(key) && differ(key, state, base)) check('history', false, `the step says ${key} ${JSON.stringify(state[key])?.slice(0, 80)}, the screen ${JSON.stringify(base[key])?.slice(0, 80)} after ${at()}`)
     }
   }
   function took(before, after) {
     const pass = a.track.passage
-    if (pass) stirred = a.shell.inputScene
+    stirred = a.shell.inputScene
     for (const key of every) {
       if (Object.is(before[key], after[key]) || aside.has(key)) continue
       const until = pass?.blend && !pass.swapped && lasts(key) ? 'after' : 'next'
@@ -248,6 +253,8 @@ function play(steps) {
   }
   /** The tour came to its end, or the die that was thrown meanwhile took over. */
   function ended(tour, hand) {
+    // The die also waits for a transition to land, so the last scene can be a new one.
+    stage = { tour, owner: a.shell.sceneOwner }
     check('tour goes on', !mirrored || !b.tour, () => `the tour is over and an untouched one is at ${b.tour.position}`)
     const free = ![...taken.keys()].some((key) => isMacro(key) || ['routes', 'macroMap'].includes(key)) || !tour.tour.openMacros
     if (mirrored && free && a.shell.destination === null) for (const key of every)
@@ -356,7 +363,8 @@ function play(steps) {
       if (action === 'hold' || action === 'resume') both(tool)
       else jump(() => both(tool))
     },
-    loop() { if (a.tour) both((app) => app.shell.followTour({ ...app.tour.tour, loop: !app.tour.tour.loop })) },
+    // A tour that flows in can still wait for the die in one of the two.
+    loop() { both((app) => { if (app.tour) app.shell.followTour({ ...app.tour.tour, loop: !app.tour.tour.loop }) }) },
     step({ by }) { if (a.tour) jump(() => both((app) => app.shell.stepCue(by))) },
     seek({ to }) { if (a.tour) jump(() => both((app) => app.shell.jumpToCue(Math.min(to, app.tour?.tour.cues.length - 1)))) },
     follow(step) { if (a.tour) both((app) => app.shell.playNext(tourOf(app.m, step, 'Next'))) },
