@@ -13,7 +13,7 @@ export class PreciseValue extends LitElement {
     value: { type: Number },
     text: {},
     count: { type: Number },
-    editing: { state: true },
+    editing: { type: Boolean, reflect: true },
   }
   static override styles = [focus, styles]
   declare param: Parameter
