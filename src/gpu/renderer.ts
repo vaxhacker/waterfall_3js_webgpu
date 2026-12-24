@@ -93,7 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
-import { RedwoodGrove } from './redwood-grove'
+import { RedwoodGrove } from './redwoods/grove'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -630,7 +630,7 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.redwoods > 0) p.warmRedwoods(!edit && s.shadows, shaped)
+    if (s.redwoods > 0) p.warmRedwoods(s.redwoodKind === 'Giant sequoia', !edit && s.shadows, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1424,15 +1424,16 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
-    const wooded = shows('redwoods', s.redwoods > 0 && s.space === 'Gorge', `${s.shadows}`)
-    const fineBark = q > 0 && !this.miniature
-    if (this.redwoods && (this.redwoods.fine !== fineBark || (!s.redwoods && !s.routes.redwoods))) {
+    const sequoia = s.redwoodKind === 'Giant sequoia', fineBark = q > 0 && !this.miniature
+    const wooded = shows('redwoods', s.redwoods > 0 && s.space === 'Gorge', `${sequoia} ${s.shadows}`)
+    if (this.redwoods && (this.redwoods.fine !== fineBark || this.redwoods.sequoia !== sequoia || (!s.redwoods && !s.routes.redwoods))) {
       this.redwoods.destroy()
       delete this.redwoods
     }
-    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodFrame, p.redwoodBark, fineBark)
+    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodFrame, p.redwoodBark, fineBark, sequoia)
     const redwoods = wooded ? this.redwoods : undefined
     redwoods?.plant(s, this.land, this.area)
+    const grain = this.miniature ? 0 : q + 1
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2185,9 +2186,9 @@ export class Renderer {
       }
       if (redwoods) {
         this.plainSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
-        pass.setPipeline(p.redwoodShadow)
         pass.setBindGroup(0, this.plainSun)
-        redwoods.draw(pass, 'all', (n) => this.assets.grid(n))
+        redwoods.shine(light, grain)
+        redwoods.draw(pass, 'sun', (key, { sun }) => sun ? p.redwoodSun(key) : undefined)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2401,6 +2402,7 @@ export class Renderer {
       if (this.banks.length > 2) this.banks.length = 2
     } else {
       const m = subdivisions[1]!
+      redwoods?.surround()
       local.capture(cmd, bindView, this.frameData, uniformLength, photoOffset, m, (pass, vp, face) => {
         pass.setVertexBuffer(0, this.stone)
         // Leave the two camera caches intact while the probe rotates.
@@ -2416,8 +2418,7 @@ export class Renderer {
           poppies.draw(pass, 'all', false, 0)
         }
         if (redwoods) {
-          pass.setPipeline(p.redwoods)
-          redwoods.draw(pass, 'all', (n) => this.assets.grid(n))
+          redwoods.draw(pass, 'around', (key) => p.redwood(key))
         }
         pass.setPipeline(p.sky)
         pass.draw(3)
@@ -2508,11 +2509,9 @@ export class Renderer {
         poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
       }
       if (redwoods) {
-        const finest = this.miniature ? 1 : i ? 2 : [2, 4, 4][q]!
         const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
-        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, finest)
-        pass.setPipeline(variant(p.redwoods))
-        redwoods.draw(pass, i ? 'mirror' : 'camera', (n) => this.assets.grid(n))
+        redwoods.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels, i ? Math.min(1, grain) : grain)
+        redwoods.draw(pass, i ? 'mirror' : 'camera', (key) => variant(p.redwood(key)))
       }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.

@@ -1,6 +1,8 @@
-import type { Settings } from '../sim/settings'
-import type { Terrain } from '../sim/terrain'
-import { hillHeights } from './foothills'
+import type { Settings } from '../../sim/settings'
+import type { Terrain } from '../../sim/terrain'
+import { hillHeights } from '../foothills'
+import { crownWood, redwoodTop } from './crown'
+import { fallenWood } from './floor'
 
 export type Wood = 'tree' | 'stump' | 'log' | 'leader'
 /** One trunk, stump or log as it stands. */
@@ -12,8 +14,10 @@ export interface Redwood {
   axis: readonly [number, number, number]
   /** Radius above the root flare, and the length of wood that is there. */
   radius: number; length: number
-  /** Height the taper is drawn for. A broken top is shorter than this. */
+  /** Height the taper is drawn for. Broken wood is shorter than this. */
   height: number
+  /** The far end is broken off. */
+  broken: boolean
   seed: number
   /** Folds around the foot. */
   folds: number
@@ -44,7 +48,8 @@ const framing: readonly Spot[] = [
 ]
 const golden = Math.PI * (3 - Math.sqrt(5))
 
-function dice(seed: number) {
+/** Numbers from 0 to 1, the same for the same seed. */
+export function dice(seed: number) {
   let state = seed >>> 0
   return () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -88,7 +93,8 @@ function spots(s: Settings) {
 }
 
 /** The height of the land at any place, near the pool or out on the hills. */
-export function landHeight(s: Settings, terrain: Terrain) {
+export type Land = (x: number, z: number) => number
+export function landHeight(s: Settings, terrain: Terrain): Land {
   const hill = hillHeights(s)
   return (x: number, z: number) => {
     const near = terrain.at(x, z)
@@ -128,10 +134,10 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const burnt = !young && (order < 2 ? true : random() < .4)
     // The hollow of the first giants opens toward the pool, where it is seen.
     const scar = Math.atan2(6 - z, -.7 - x) + (order < 2 ? .25 : 2.4 * (random() - .5))
-    const broken = !young && order > 1 && random() < .28
+    const top = redwoodTop(random(), young || order < 2)
     return {
       wood: 'tree', x, y: level, z, axis: [dx / norm, 1 / norm, dz / norm], radius, height,
-      length: height * (broken ? .62 + .2 * random() : .985), seed: random(),
+      length: height * top.share, broken: top.broken, seed: random(),
       folds: Math.max(3, Math.min(9, Math.round(3.4 + 1.5 * radius + 2 * random()))),
       scar, hollow: burnt ? s.redwoodHollow * (order === 1 ? 1 : .55 + .45 * random()) : 0,
       bend: s.redwoodLean * (young ? .9 : .55) * (.3 + random()),
@@ -145,5 +151,19 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
     const tree = stand(spot, i, i >= most)
     if (tree) wood.push(tree)
   }
-  return wood
+  return [...wood, ...crownWood(s, wood, land), ...fallenWood(s, wood, land)]
+}
+
+/** The middle of a trunk and its radius above the flare, at rest. The same
+ * line as redAxis in shape.wgsl. */
+export function trunkAt({ x, y, z, axis: [ax, ay, az], bend, height, seed, radius }: Redwood, h: number) {
+  const norm = Math.hypot(1 - ax * ax, ax * ay, ax * az) || 1
+  const side = [(1 - ax * ax) / norm, -ax * ay / norm, -ax * az / norm] as const
+  const other = [side[1] * az - side[2] * ay, side[2] * ax - side[0] * az, side[0] * ay - side[1] * ax] as const
+  const s = Math.max(0, h) / height
+  const u = bend * (Math.sin(2.4 * s + seed * 5) - Math.sin(seed * 5)), v = bend * (Math.sin(1.7 * s + seed * 11) - Math.sin(seed * 11))
+  return {
+    x: x + ax * h + side[0] * u + other[0] * v, y: y + ay * h + side[1] * u + other[1] * v, z: z + az * h + side[2] * u + other[2] * v,
+    radius: radius * Math.max(.02, 1 - s) ** .75,
+  }
 }
