@@ -213,7 +213,7 @@ export async function checkExplorerWindow(page) {
   await edit({ wind: 3.5 })
   const sides = () => app.evaluate((el) => ['A', 'B'].map((side) => {
     const slot = el.lab.crossfader.slot(side)
-    const { flow, wind } = el.loadedScenes.of(slot, slot.settings)
+    const { flow, wind } = el.owners.loaded.of(slot, slot.settings)
     return [flow, wind]
   }))
   const reference = await sides()

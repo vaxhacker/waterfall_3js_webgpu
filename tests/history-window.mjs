@@ -78,7 +78,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.deepEqual([step.size, step.kind], [branch.size + 1, 'browse'])
   await page.keyboard.press('Control+z')
   assert.deepEqual([(await now()).scene, await value('mist')], [start.scene, 71])
-  assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset still knows the scene as it was loaded')
+  assert.equal(await app.evaluate((el) => el.owners.loaded.known(el.owners.current).mist !== 71), true, 'Reset still knows the scene as it was loaded')
 
   // A tour or morph that is running is over, then undone, in one press.
   await app.evaluate((el) => el.morphTo(el.lab.index + 3))
@@ -188,7 +188,7 @@ export async function checkHistory(page, picture = async () => {}) {
     assert.deepEqual([(await now()).at, (await now()).size], [id, total])
     const [a, b] = [await plain(), goal].map((text) => JSON.parse(text))
     assert.deepEqual(Object.keys(b).filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key])), [], `morph to step ${id}`)
-    assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset knows the scene as it was loaded')
+    assert.equal(await app.evaluate((el) => el.owners.loaded.known(el.owners.current).mist !== 71), true, 'Reset knows the scene as it was loaded')
   }
   // Dragging along the timeline selects. A double-click goes.
   const track = w.locator('step-timeline .lanes')
@@ -294,7 +294,7 @@ export async function checkHistory(page, picture = async () => {}) {
   // it, or blending into it, must not play it at the level it was saved with.
   const shared = await app.evaluate(async (el) => {
     const { audio } = el.lab, was = audio.ceiling, out = []
-    const mark = (name) => { el.edits.look(); out.push([name, !!el.sceneOwner.shared, audio.ceiling]) }
+    const mark = (name) => { el.edits.look(); out.push([name, !!el.owners.current.shared, audio.ceiling]) }
     const own = (index) => { el.edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }) }
     own(2); mark('own')
     const loud = JSON.parse(el.lab.json()); loud.settings.audioLevel = 95; loud.settings.flow = 7
@@ -482,7 +482,7 @@ export async function checkHistoryStart(browser, url) {
     await ready()
     const levels = await page.evaluate(async () => {
       const el = document.querySelector('cascade-lab'), { lab, edits } = el, out = []
-      const mark = (name) => { edits.look(); out.push([name, !!el.sceneOwner.shared, lab.audio.ceiling]) }
+      const mark = (name) => { edits.look(); out.push([name, !!el.owners.current.shared, lab.audio.ceiling]) }
       const own = (index) => { edits.gesture.serial++; el.load(index); el.change({ detail: { audioLevel: 20 } }); edits.look() }
       own(2)
       const loud = JSON.parse(lab.json())
