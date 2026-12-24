@@ -2,6 +2,7 @@ import type { Quench } from '../sim/steam'
 import { MoteAir } from '../sim/mote-air'
 import { moteSources, sinceDousing } from '../sim/motes'
 import { type LayerReading, readLayers } from '../sim/mote-layers'
+import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import { designSurface, type DesignTransit } from '../sim/designer-flow'
 
@@ -22,8 +23,11 @@ export const mistTravel = (life: number) => Math.log(1 + 1.2 * life) / 1.2
 /** The age in seconds at which a handle marks its layer. It is fixed, so that
  * a longer lifetime does not move a handle that sets something else. */
 export const markedAge = 2
-/** Meters the mean billow climbs by then for each m/s of lift. */
-export const mistClimb = (s: Settings) => mistTravel(markedAge) * 0.93 * Math.sqrt(s.gravity / 9.81)
+/** Mist off a rock slope is lower, smaller and fainter. The same in moteVS. */
+export const mistOff = (s: Settings) => slides(s) ? { way: 0.4, size: 0.6, glow: 0.35 } : { way: 1, size: 1, glow: 1 }
+/** Meters the mean billow spreads by the marked age for each m/s, and climbs. */
+export const mistReach = (s: Settings) => mistTravel(markedAge) * mistOff(s).way
+export const mistClimb = (s: Settings) => mistReach(s) * 0.93 * Math.sqrt(s.gravity / 9.81)
 
 /** One reading of the scene's air, shared by the picture, the tubes and the console.
  * Repeated calls at one scene time with the same settings cost nothing. */
@@ -93,7 +97,7 @@ export class ChamberAir {
   /** Reach of the mean billow at the marked age. */
   plume(s = this.live) {
     return {
-      width: 2 * (this.site.half + s.mistFan * mistTravel(markedAge)),
+      width: 2 * (this.site.half + s.mistFan * mistReach(s)),
       height: 0.08 + s.mistRise * mistClimb(s),
     }
   }

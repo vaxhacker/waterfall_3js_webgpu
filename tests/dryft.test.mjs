@@ -171,6 +171,22 @@ test('fog stays inside its bank and mist starts at the landing', () => {
   assert.ok(Math.abs(width - 2 * half) < 1e-9 && height > .08)
 })
 
+test('mist off a rock slope is as low and small in the glass as in the scene', () => {
+  const mean = (list) => list.reduce((sum, n) => sum + n, 0) / list.length
+  for (const slideRun of [0, 3]) {
+    const b = bench(applyPatch(quiet, { impactMist: 200, slideRun }))
+    b.advance(5)
+    b.read()
+    const all = Array.from({ length: 200 }, (_, i) => i), glass = all.map(i => m.mote('mist', i, b.settings, b.sim.time, b.air))
+    const scene = all.map(i => ({ ...b.air.motes.place('mist', i) }))
+    const high = [glass, scene].map(list => mean(list.map(({ y }) => y))), wide = [mean(glass.map(({ wide }) => wide)), mean(scene.map(({ w }) => w))]
+    assert.ok(Math.abs(high[0] / high[1] - 1) < .15, `slope ${slideRun}: ${high} m high`)
+    assert.ok(Math.abs(wide[0] / wide[1] - 1) < .15, `slope ${slideRun}: ${wide} m wide`)
+    // Without a slope it stands far higher.
+    assert.equal(high[0] > .7, !slideRun)
+  }
+})
+
 /** The handles over the picture of a real camera, in a window of this size. */
 function glass(b, { width = 1072, height = 469, aspect = 1.6, yaw = 0, view = { at: 'mix' }, phone = false } = {}) {
   const rig = new m.CameraRig()
@@ -204,8 +220,8 @@ test('a place in the picture and the scene point under it lead back to each othe
 })
 
 test('a handle on the picture lands under the pointer from every side', () => {
-  for (const options of [{}, { yaw: .7 }, { yaw: -.6 }, { width: 374, height: 408, aspect: 390 / 844, phone: true }]) {
-    const b = bench(applyPatch(quiet, { groundFog: 60, impactMist: 100, cinders: 200, fire: true, flow: 20, fogX: 0, fogZ: 4, fogRadius: 3, surge: 0, flutter: 0 }))
+  for (const options of [{}, { yaw: .7 }, { yaw: -.6 }, { slope: 3 }, { width: 374, height: 408, aspect: 390 / 844, phone: true }]) {
+    const b = bench(applyPatch(quiet, { groundFog: 60, impactMist: 100, cinders: 200, fire: true, flow: 20, fogX: 0, fogZ: 4, fogRadius: 3, surge: 0, flutter: 0, slideRun: options.slope ?? 0 }))
     b.advance(4)
     const pane = glass(b, options)
     for (const [id, dx, dy, keys] of [['bank', 40, 18, ['fogX', 'fogZ']], ['right', 30, 0, ['fogRadius']], ['left', -22, 0, ['fogRadius']],

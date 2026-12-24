@@ -1,7 +1,7 @@
 import { PIT } from '../sim/hearth'
 import type { Family } from '../sim/mote-air'
 import type { Settings } from '../sim/settings'
-import { type ChamberAir, mistTravel } from './dryft-air'
+import { type ChamberAir, mistOff, mistTravel } from './dryft-air'
 import { desk } from './dryft-desk'
 
 const turn = 2 * Math.PI
@@ -60,10 +60,12 @@ export function mote(id: Family, i: number, s: Settings, t: number, air: Pick<Ch
   if (id === 'mist') {
     const life = s.mistLife * (.68 + .62 * r[3]), u = fract(r[0] + t / life), age = u * life, travel = mistTravel(age)
     const fan = s.mistFan * travel, heading = (r[2] - .5) * 3.5 + s.mistTwist * travel
-    const x = air.site.x + 2 * (r[1] - .5) * air.site.half + fan * Math.sin(heading) + wind * (age - travel)
+    const from = air.site.x + 2 * (r[1] - .5) * air.site.half, off = mistOff(s)
+    const x = from + fan * Math.sin(heading) + wind * (age - travel)
     const y = .08 + s.mistRise * travel * (.52 + .82 * r[3]) * g, z = air.site.z + fan * Math.cos(heading)
-    const [a, b, c] = eddy(x, y, z, t), size = s.mistSize * (.31 + 1.48 * u) * (.69 + .67 * r[2])
-    return { x: x + .18 * travel * a, y: y + .18 * travel * b, z: z + .18 * travel * c, wide: size, tall: size * s.mistAspect, spin: .42 * s.mistTwist * travel, glow: s.mistOpacity * .6 * Math.sin(Math.PI * u), soft: s.mistSoftness }
+    const [a, b, c] = eddy(x, y, z, t), size = s.mistSize * (.31 + 1.48 * u) * (.69 + .67 * r[2]) * off.size
+    return { x: from + (x + .18 * travel * a - from) * off.way, y: .08 + (y + .18 * travel * b - .08) * off.way, z: air.site.z + (z + .18 * travel * c - air.site.z) * off.way,
+      wide: size, tall: size * s.mistAspect, spin: .42 * s.mistTwist * travel, glow: s.mistOpacity * .6 * Math.sin(Math.PI * u) * off.glow, soft: s.mistSoftness }
   }
   if (id === 'ash' || id === 'pollen') {
     const ash = id === 'ash', settle = (ash ? s.ashFall : s.pollenFall) * g, u = fract(r[1] + t * settle * (.61 + .8 * r[3]) / 9)
