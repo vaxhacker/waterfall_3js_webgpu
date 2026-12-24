@@ -45,11 +45,11 @@ fn redSky(p:vec3f,n:vec3f)->vec3f{
   let cold=skyTint()*mix(vec3f(1.),vec3f(.90,.98,1.10),shut)*mix(.42+.20*n.y,.060+.036*n.y+mouth,shut);
   // Light that has come down through leaves, and off the brown floor.
   let warm=vec3f(.150,.128,.085)*(.75-.35*n.y)*mix(1.,.36,shut);
-  // The eye opens at night, so that the trunks do not sink into black.
   // Near the ground the fog and the lit moss shine from all sides, under a log too.
-  let low=shut*(1.-smoothstep(2.,15.,p.y-poolStage()));
-  let rest=low*(skyTint()*vec3f(.170,.200,.160)+vec3f(.092,.088,.040));
-  return (cold+warm+rest)*(.33+.67*g.ambient.x)*select(1.,1.+.7*shut,g.scene.y==2.);
+  let low=shut*(1.-smoothstep(1.5,11.,p.y-poolStage()));
+  let rest=low*(skyTint()*vec3f(.118,.140,.112)+vec3f(.064,.061,.028));
+  // The eye opens at dusk and at night, so that the trunks do not sink into black.
+  return (cold+warm+rest)*(.33+.67*g.ambient.x)*(1.+shut*select(select(0.,.15,g.scene.y==1.),.7,g.scene.y==2.));
 }
 fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
@@ -58,7 +58,7 @@ fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let day=lightColor()*shadow(p+face*.05)*redFarShade(p+face*.4)*m.sun;
   // What is half hidden from the sky is darker still where little of it shows.
   // Down on the floor light creeps in from the sides, and little is black.
-  let low=g.redwoods.x*(1.-smoothstep(2.,15.,p.y-poolStage()));
+  let low=g.redwoods.x*(1.-smoothstep(1.5,11.,p.y-poolStage()));
   let open=mix(m.open*mix(1.,m.open,.45*g.redwoods.x),.24+.76*m.open,low);
   let nl=dot(n,g.sun.xyz);
   var lit=m.paint*(redSky(p,n)*open+day*.38*saturate((nl+.10)/1.10));
