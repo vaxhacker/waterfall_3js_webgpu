@@ -2,7 +2,7 @@ import { LitElement, html } from 'lit'
 import { exactValue } from '../sim/recipe'
 import { displayValue } from './parameter-help'
 import { controls, type Parameter } from '../sim/settings'
-import { shareOf, timeAt, type TimeSpan } from './time-span'
+import { endsOf, shareOf, timeAt, type TimeSpan } from './time-span'
 import focus from './styles/focus.css'
 import styles from './styles/precise-value.css'
 
@@ -48,7 +48,7 @@ export class PreciseValue extends LitElement {
       if (value === undefined) {
         if (focus) {
           const [, lo, hi, step] = controls[this.param]
-          const per = this.count ?? 1, ends = this.span?.map(end => end.toFixed(1)) ?? [lo * per, hi * per]
+          const per = this.count ?? 1, ends = this.span ? endsOf(this.span).map(end => end.toFixed(1)) : [lo * per, hi * per]
           input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${ends.join(' to ')}.`)
           input.reportValidity()
           return
@@ -67,7 +67,7 @@ export class PreciseValue extends LitElement {
   }
   protected override render() {
     const [, min, max] = controls[this.param]
-    const range = this.span ? `${this.span.map(end => end.toFixed(1)).join(' to ')} s`
+    const range = this.span ? `${endsOf(this.span).map(end => end.toFixed(1)).join(' to ')} s`
       : this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
     if (!this.editing) {
       return html`<button

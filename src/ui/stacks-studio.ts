@@ -15,7 +15,7 @@ import { layPattern, type PatternName } from './push-pattern'
 import './stacks-picture'
 import styles from './styles/stacks-studio.css'
 import './surge-bar'
-import { surgeKeys } from './surge-drawings'
+import { leastFallTime, surgeKeys } from './surge-drawings'
 import { calmPatch, fallPatch, type HeldPace, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
@@ -155,7 +155,7 @@ export class StacksStudio extends SettingsPanel {
       <div class="bars">
         ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${s.surgeRate}></surge-bar>`
           : html`<surge-bar .param=${key} .value=${s[key]}></surge-bar>`)}
-        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 })]}></surge-bar>
+        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 }), leastFallTime]}></surge-bar>
       </div>
       <div class="deeds">
         <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live, this.lip))}></ink-button>

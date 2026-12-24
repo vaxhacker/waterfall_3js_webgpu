@@ -11,6 +11,8 @@ export interface SurgeDrawing {
   label: string
   /** Every doubling takes the same room. */
   log?: boolean
+  /** The lowest value on offer, if that is not the lowest there is. */
+  from?: number
   /** Shown is the number beside it, which can differ from the setting. For a
    * time it is the seconds. */
   draw(value: number, position: number, shown: number): TemplateResult | TemplateResult[]
@@ -25,6 +27,10 @@ const line = (y: number) => svg`<path class="line" d="M0 ${y}h${wide}"/>`
 const block = (x: number, width: number, height = tall, look = '') =>
   svg`<rect class=${look} x=${x.toFixed(2)} width=${Math.max(0, width).toFixed(2)} height=${height}/>`
 const many = <T>(count: number, make: (i: number) => T) => Array.from({ length: count }, (_, i) => make(i))
+
+/** The shortest fall time on offer. In faster water the falls flicker even
+ * without surges, so that no pace is calm. */
+export const leastFallTime = .6
 
 /** The smallest surge takes this much of the line. */
 const least = .3
@@ -98,12 +104,13 @@ export const surgeDrawings: Record<DrawnKey, SurgeDrawing> = {
       return svg`<path class="stream" d="M0 10${`q10 -${bend} 20 0q10 ${bend} 20 0`.repeat(4)}"/>`
     },
   },
-  /** Where one drop is at every beat of its fall. */
+  /** Where one drop is at every beat of its fall, and where it lands. */
   realPace: {
     label: 'Fall time',
+    from: leastFallTime,
     draw: (_, __, seconds) => {
-      const beats = Math.round(Math.max(4, Math.min(24, 2 + 2.8 * seconds)))
-      return [line(tall - 1), ...many(beats + 1, i => block((i / beats) ** 2 * (wide - 5), 5))]
+      const beats = Math.max(4, Math.min(24, 2 + 2.8 * seconds))
+      return [line(tall - 1), ...many(Math.ceil(beats), i => block((i / beats) ** 2 * (wide - 5), 5)), block(wide - 5, 5)]
     },
     text: seconds => `${seconds.toFixed(1)} s`,
   },

@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { placeNames } from './src/ui/falls-names'
       export { calmPatch, fallPatch, kindPatch, likeWhich, namedFalls, roundPatch, surprisePatch } from './src/ui/surge-patches'
       export { surgeDrawings, surgeKeys } from './src/ui/surge-drawings'
-      export { shareOf, timeAt } from './src/ui/time-span'
+      export { endsOf, shareOf, timeAt } from './src/ui/time-span'
       export { freeMoment, layPattern, patterns, respace } from './src/ui/push-pattern'
       export { patternLimit, readPattern, writePattern } from './src/sim/surge-pattern'
       export { word, wordWidth } from './src/ui/stacks-letters'
@@ -252,6 +252,11 @@ test('a time is shown and typed in seconds', () => {
   assert.ok(Math.abs(m.timeAt(span, m.shareOf(span, '2.5')) - 2.5) < .01)
   for (const typed of ['', 'x', '1.1', '3.8', '-2']) assert.equal(m.shareOf(span, typed), undefined, typed)
   assert.equal(m.shareOf([1.2, 1.2], '1.2'), 0, 'a fall as low as it is drawn')
+  const calm = [...span, .4], [first, last] = m.endsOf(calm)
+  assert.deepEqual([first.toFixed(1), last], ['1.9', 3.67], 'it can start later')
+  assert.ok(Math.abs(m.timeAt(calm, m.shareOf(calm, '1.9')) - 1.9) < .01)
+  assert.equal(m.shareOf(calm, '1.8'), undefined, 'too fast to be calm')
+  assert.equal(m.shareOf(calm, '2.5'), m.shareOf(span, '2.5'), 'the same seconds are the same setting')
 })
 
 /** The seconds between every two moments that differ, the short way round. */
@@ -298,9 +303,9 @@ test('a shorter round moves the pushes apart, and a longer one brings them back'
 test('every slider draws its whole range', () => {
   const words = part => Array.isArray(part) ? part.map(words).join('') : part?.values ? part.strings.map((text, i) => text + words(part.values[i] ?? '')).join('') : String(part ?? '')
   for (const key of [...m.surgeKeys, 'realPace', 'surgeRound']) {
-    const [, low, high] = m.controls[key], { draw, at, label } = m.surgeDrawings[key], looks = new Set()
+    const [, lowest, high] = m.controls[key], { draw, at, label, from: low = lowest } = m.surgeDrawings[key], looks = new Set()
     for (let i = 0; i <= 8; i++) {
-      const value = low + (high - low) * i / 8, drawn = words(draw(value, i / 8, key === 'realPace' ? 1.2 + 9 * value : value))
+      const value = low + (high - low) * i / 8, drawn = words(draw(value, i / 8, key === 'realPace' ? m.timeAt([1.2, 3.67], value) : value))
       assert.doesNotMatch(drawn, /NaN|undefined|Infinity/, `${key} at ${i / 8}`)
       looks.add(drawn)
     }

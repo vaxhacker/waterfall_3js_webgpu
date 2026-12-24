@@ -9,8 +9,8 @@ import { timeAt, type TimeSpan } from './time-span'
 
 const scales = new Map<DrawnKey, ValueScale>()
 function scaleOf(key: DrawnKey) {
-  const [, min, max, step] = controls[key], known = scales.get(key)
-  const scale = known ?? valueScale(min, max, step, surgeDrawings[key].log ? 'log' : 'linear')
+  const [, min, max, step] = controls[key], { log, from = min } = surgeDrawings[key]
+  const scale = scales.get(key) ?? valueScale(from, max, step, log ? 'log' : 'linear')
   scales.set(key, scale)
   return scale
 }
