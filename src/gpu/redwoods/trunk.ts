@@ -58,8 +58,10 @@ export const trunk: RedwoodPart = {
             const x = middle.x + nx * r, y = middle.y + ny * r, z = middle.z + nz * r
             const dx = eye.x - x, dy = eye.y - y, dz = eye.z - z, away = Math.hypot(dx, dy, dz)
             let seen = sees(x, y, z, reach)
+            // Inside the burnt hollow the walls face every way.
+            const burnt = tree.hollow > 0 && h0 < 1.9 * radius && Math.cos(a - tree.scar) > Math.cos(Math.min(Math.PI, half + .75))
             // The far side of the trunk. Ridges and folds may show a little past its edge.
-            if (seen && !fixed && half < 1) {
+            if (seen && !fixed && half < 1 && !burnt) {
               const slack = Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 : .42)))
               seen = nx * dx + ny * dy + nz * dz > -slack * away - r * (1 - Math.cos(half))
             }

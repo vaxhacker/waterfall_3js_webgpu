@@ -115,7 +115,8 @@ fn redCorner(part:RedPart,id:u32,sunk:f32)->RedCorner{
   let t=red.trees[u32(part.span.x)];
   let n=u32(part.turn.z);
   let ij=vec2f(f32(id%(n+3u)),f32(id/(n+3u)))-1.;
-  let uv=clamp(ij/f32(n),vec2f(0.),vec2f(1.));
+  // The skirt also reaches under the patches beside it, so no crack looks through the trunk.
+  let uv=clamp(ij,vec2f(-.7),vec2f(f32(n)+.7))/f32(n);
   let a=mix(part.turn.x,part.turn.y,uv.x);
   let h=mix(part.span.y,part.span.z,uv.y);
   let s=redSurface(t,a,h);
@@ -126,7 +127,7 @@ fn redCorner(part:RedPart,id:u32,sunk:f32)->RedCorner{
   let bark=mix(redBarkHeight(t,a,h,s.shape.r,cell)-RED_LEVEL,-.9,sunk);
   let m=redFrame(t);
   let out=m[0]*cos(a)+m[2]*sin(a);
-  let hang=select(0.,1.5*cell,any(ij!=clamp(ij,vec2f(0.),vec2f(f32(n)))));
+  let hang=select(0.,1.2*cell,any(ij!=clamp(ij,vec2f(0.),vec2f(f32(n)))));
   return RedCorner(s,s.p+out*((1.-.8*s.shape.burnt)*redRelief(t,h)*bark-hang),a,h);
 }
 @vertex fn redTrunkVS(part:RedPart,@builtin(vertex_index) id:u32)->RedWood{
@@ -229,7 +230,7 @@ fn redBarkMatter(q:RedPoint)->RedMatter{
   // Moss keeps to the side of the falls and climbs from the ground. Lichen has
   // the dry ridges.
   let pixel=.7*max(length(dpdx(q.p)),length(dpdy(q.p)));
-  let low=exp(-max(0.,q.above)/(1.5*t.foot.w));
+  let low=select(exp(-max(0.,q.above)/(1.5*t.foot.w)),.15+1.1*smoothstep(-.15,.75,q.n.y),redLying(t));
   let damp=redDamp(q.p,q.n,q.above,1.1*t.foot.w);
   let shaded=saturate(.55-.6*dot(q.n,g.sun.xyz));
   let amount=red.bark.z*mix(.12,.75,low)*mix(1.,.45,sequoia);
