@@ -391,6 +391,8 @@ export const bank05 = {
     audioDrops: 11,
   },
   'The Gorge Breathes': {
+    realHeight: 45, realPace: 1, realSurges: 0.7, surgeKind: 'Smoke', surgeSize: 1.2,
+    surgeRate: 0.6, surgeBetween: 1.5,
     frameY: 3.9,
     frameRadius: 14.8,
     zoneStoneSaturation: -23,
@@ -649,6 +651,8 @@ export const bank05 = {
 
   // In the Light
   'The Two Operators': {
+    realHeight: 30, realPace: 1, realSurges: 0.8, surgeKind: 'Smoke', surgeSize: 1.1,
+    surgeRate: 0.7, surgeBetween: 1.5,
     zoneStoneBrightness: 0.61,
     zonePlantsBrightness: 0.37,
     fillPower: 5.8,

@@ -80,6 +80,8 @@ export const bank01 = {
     audioMixBirdsMidHz: 610, audioMixBirdsMidQ: 1.3,
   },
   'Blue Hour at the Spill': {
+    realHeight: 40, realPace: 1, realSurges: 0.7, surgeKind: 'Smoke', surgeRate: 0.7,
+    surgeBetween: 1.5,
     frameX: 0.08, frameY: 0.95, rollArc: 0.09, breath: 0.14, breathPeriod: 13, spray: 118,
     sprayGrain: 0.38, toeLift: 1.44, toeReach: 1.29, fallLace: 1.34, mist: 17, plumeDensity: 0.58,
     shadowFloor: 0.19,
@@ -309,6 +311,7 @@ export const bank01 = {
     audioField: 23,
   },
   'Inside the Plume': {
+    realHeight: 30, realPace: 1, realSurges: 0.8, surgeSize: 1.2, surgeRate: 0.8,
     frameX: 0.71, frameY: 0.96, fallLace: 1.54, fallBells: 1.32, fallShear: 1.27, toeLift: 1.59,
     toeReach: 1.52, sprayGrain: 0.28, sprayLight: 1.51, plumeDensity: 0.61, foamVeins: 1.18,
     foamDrift: 1.23, foamCell: 24,

@@ -59,6 +59,10 @@ const surging = [
   'After Midnight', 'The Choir below the Dam', 'Rain at Lock 92', 'Half the Windows in Ancoats',
   'Moss on the Spillway', 'Four Stacks', 'Turbine House', 'The Grid Came Back Green',
   'Sodium Over the Cut', 'Flood Control Room', 'Parallax at Dam Seven',
+  // Soft water and close views
+  'A Bow by Moonlight', 'Moon Crossing the Spray', 'Blue Hour at the Spill', 'The Gorge Breathes',
+  'The Two Operators', 'The Field Leans In', 'One Step from the Edge', 'Clear Over the Lip',
+  'Inside the Plume',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.

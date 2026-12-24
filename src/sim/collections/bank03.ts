@@ -182,6 +182,7 @@ export const bank03 = {
 
   // Inside the Drop
   'One Step from the Edge': {
+    realHeight: 30, realPace: 1, realSurges: 0.7, surgeKind: 'Tears', surgeRate: 0.8,
     frameY: 5.61, framePitch: 14, frameYaw: 47, frameX: -0.41, frameZ: -2.91,
     audioRoar: 63, audioGrains: 25, audioGrainSize: 218, audioResonance: 39, audioGrainRise: 62,
     audioField: 29, audioBirdsong: 24, audioSongGap: 7.5, audioCycle: 5.5, audioSwell: 26,
@@ -239,6 +240,8 @@ export const bank03 = {
     audioSongGap: 7.9,
   },
   'A Bow by Moonlight': {
+    realHeight: 30, realPace: 1, realSurges: 0.7, surgeKind: 'Smoke', surgeRate: 0.7,
+    surgeBetween: 1.5,
     bowGain: 1.53, bowWidth: 0.43, bowMoon: 5.3, bowSaturation: 0.86, moonY: 51, stars: 0.51,
     audioRoot: 73, audioTempo: 67, audioBells: 19, audioBellWidth: 41, audioTapeBLevel: -1.4, audioSpray: 22,
     audioField: 31, audioCrickets: 33, audioCricketWidth: 79, audioCycle: 13.4, audioSwell: 39,
@@ -283,6 +286,8 @@ export const bank03 = {
     audioPulse: 35, audioEcho: 27, audioGrains: 31, audioBells: 25, audioRoar: 30, audioSpray: 21,
   },
   'Moon Crossing the Spray': {
+    realHeight: 40, realPace: 1, realSurges: 0.7, surgeKind: 'Smoke', surgeRate: 0.7,
+    surgeBetween: 1.5,
     fillPower: 6, fillHue: 217, fillColor: 0.61, ambient: 1.17, shadowFloor: 0.17, stars: 0.57,
     bowEcho: 0.18, bowGain: 1.12, fillY: 3.9, bowSaturation: 0.77,
     audioGrains: 24, audioGrainRise: 68, audioReverse: 71, audioResonance: 48, audioCricketHz: 2720,

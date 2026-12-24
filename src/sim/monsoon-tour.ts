@@ -73,6 +73,8 @@ export const scenes: ReelScene[] = [
     {
       // Storm light: the sun is still out behind the camera, and the front
       // has already covered the sky in front of it.
+      realHeight: 30, realPace: 1, realSurges: 0.8, surgeKind: 'Smoke', surgeBetween: 1.5,
+      surgeSway: 0.5,
       region: 'Open highlands', bed: 'Slate', backdrop: 'Sunset clouds', sky: 'Sunlight',
       skyYaw: 180, skyDrift: 0.5, skyPower: 0.17, skyContrast: 2, skySaturation: 0.5, sun: 150, elevation: 16, sunlight: 2.5, ambient: 0.5,
       haze: 0.5, aerialHaze: 0.8, hazeHue: 34, hazeAltitude: 9, hazeClouds: 1.7,

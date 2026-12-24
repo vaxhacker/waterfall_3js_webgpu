@@ -1053,6 +1053,7 @@ export const bank02 = {
     audioMixBirdsDry: 3.7,
   },
   'Clear Over the Lip': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeKind: 'Tears', surgeRate: 0.7,
     crestRefract: 1.46,
     crestRoll: 0.93,
     fallThickness: 0.157,
