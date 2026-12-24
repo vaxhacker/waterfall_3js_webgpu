@@ -11,10 +11,10 @@ export async function checkExplorerMorph(page) {
   const [index, paused, pins] = await app.evaluate((el, pinned) => {
     const was = localStorage['cascade.pins.v1']
     localStorage['cascade.pins.v1'] = JSON.stringify(pinned)
+    el.resizeExplorer({ detail: true })
     return [el.lab.index, el.lab.sim.paused, was]
   }, pinned)
   await launcher.click()
-  await x.getByRole('button', { name: 'Make Explorer narrow' }).click()
   await x.locator('.panes[data-shape=one]').waitFor()
   const branch = x.locator('[role=treeitem][data-id="~favorites"]')
   if ((await branch.getAttribute('aria-expanded')) !== 'true') await branch.locator('> .row').click()
