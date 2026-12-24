@@ -1,5 +1,6 @@
-import type { DeerKind } from './deer'
+import { deer as deerDials, deerKinds, type DeerKind } from './deer'
 import { readLetters, writeLetters } from './letters'
+import { settingGroup } from './setting-group'
 
 export const deerRoles = ['male', 'female', 'fawn'] as const
 export type DeerRole = (typeof deerRoles)[number]
@@ -70,7 +71,16 @@ export const deerGroups = {
   ],
 } satisfies Record<string, PlacedHerd>
 
-export const placedDeerDefaults = { deer: '' }
-export const placedDeerAdvice = {
-  deer: 'Up to nine deer. Each has its own spot, direction and pose, and always stands on firm ground or in shallow water.',
-}
+export const deerSettings = settingGroup({
+  lock: 'Wildlife',
+  texts: {
+    deer: ['', 'Up to nine deer. Each has its own spot, direction and pose, and always stands on firm ground or in shallow water.', readDeer],
+  },
+  dials: deerDials,
+  choices: {
+    deerKind: ['White-tailed deer', 'Kind of deer', deerKinds,
+      'Choose white-tailed deer, red deer with their heavy stags, or spotted fallow deer.'],
+  },
+  words: 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
+})
+export const deerChoices = deerSettings.starts

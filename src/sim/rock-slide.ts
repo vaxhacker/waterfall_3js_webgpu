@@ -1,6 +1,7 @@
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
 import { rockLedges, rockNoise, type RockProfile, type RockStep } from './rock-profile'
+import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
 /** Rock slope at zero leaves the falls free, so every scene keeps its look. */
@@ -23,6 +24,7 @@ export const rockSlide = defineDials({
     'Roughen smooth stone with thin layers. The water turns white where it trips over them.'],
 })
 export const slideKeys = Object.keys(rockSlide.defaults) as (keyof typeof rockSlide.defaults)[]
+export const slideSettings = settingGroup({ lock: 'Falls & river', dials: rockSlide, ground: slideKeys })
 
 export type SlideWorld = Pick<Settings, 'slideRun' | 'space' | 'pattern' | 'region' | 'riverEnabled' | 'hardFloor' | 'waterfallShape'>
 /** Why the main falls can't run down rock here, or nothing when they can. */

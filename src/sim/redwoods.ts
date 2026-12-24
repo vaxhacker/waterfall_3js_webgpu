@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 
 export const redwoodKinds = ['Coast redwood', 'Giant sequoia'] as const
 export const redwoodPlaces = ['Framing the falls', 'Along the banks', 'Far in the fog'] as const
@@ -6,12 +7,6 @@ export const redwoodLogs = ['None', 'In the pool', 'Bridge'] as const
 export type RedwoodKind = (typeof redwoodKinds)[number]
 export type RedwoodPlace = (typeof redwoodPlaces)[number]
 export type RedwoodLog = (typeof redwoodLogs)[number]
-
-export const redwoodChoices = {
-  redwoodKind: 'Coast redwood' as RedwoodKind,
-  redwoodPlace: 'Framing the falls' as RedwoodPlace,
-  redwoodLog: 'In the pool' as RedwoodLog,
-}
 
 /** Redwoods start at zero, so every scene keeps its present picture until they are raised. */
 export const redwoods = defineDials({
@@ -54,9 +49,25 @@ export const redwoodsGrow = (s: { redwoods: number; space: string }) => s.redwoo
 export const redwoodTerrain = [
   'redwoods', 'redwoodSeed', 'redwoodGirth', 'redwoodHeight', 'redwoodLean', 'redwoodFlare', 'redwoodHollow', 'redwoodLimbs', 'redwoodCrown', 'redwoodFerns',
 ] as const satisfies readonly (keyof typeof redwoods.controls)[]
+export const redwoodSettings = settingGroup({
+  lock: 'Plants',
+  dials: redwoods,
+  choices: {
+    redwoodKind: ['Coast redwood', 'Kind of redwood', redwoodKinds,
+      'Choose coast redwoods, tall and slender in the fog, or giant sequoias, broad cinnamon columns with rounded crowns.'],
+    redwoodPlace: ['Framing the falls', 'Where they stand', redwoodPlaces,
+      'Choose where the trees stand: around the picture, in rows down both banks, or fading into the fog behind the falls.'],
+    redwoodLog: ['In the pool', 'Fallen log', redwoodLogs, 'Lay a fallen giant in the pool, or across the gorge above the falls.'],
+  },
+  ground: redwoodTerrain,
+  words: 'giant redwood sequoia trees forest grove trunk bark',
+})
+export const redwoodChoices = redwoodSettings.starts
+type Redwoods = typeof redwoodSettings.defaults
+
 /** What decides the ground that the trunks cover. Empty without them. */
-export const redwoodGround = (s: { space: string } & typeof redwoods.defaults & typeof redwoodChoices) => redwoodsGrow(s)
+export const redwoodGround = (s: { space: string } & Redwoods) => redwoodsGrow(s)
   ? [s.redwoodKind, s.redwoodPlace, s.redwoods, s.redwoodSeed, s.redwoodGirth, s.redwoodFlare].join() : ''
 /** The same for two settings that grow the same trees in one place, but for their kind. */
-export const redwoodKey = (s: typeof redwoods.defaults & typeof redwoodChoices) =>
+export const redwoodKey = (s: Redwoods) =>
   [s.redwoodPlace, s.redwoodLog, ...redwoodTerrain.map((key) => s[key])].join()

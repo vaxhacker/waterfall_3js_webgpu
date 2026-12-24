@@ -1,5 +1,6 @@
 import { defineDials } from './dials'
 import { shareOf } from './liquid-mix'
+import { settingGroup } from './setting-group'
 import type { Parameter, Settings } from './settings'
 
 /** A fall in deep winter. All four start off, and how far the ice has come is
@@ -14,6 +15,7 @@ export const iceCone = defineDials({
   iceSeeps: [0, 'Rock icicles', 0, 1, .01, '×',
     'Hang rows of thick icicles where water seeps out of the rock beside the falls.'],
 })
+export const iceSettings = settingGroup({ lock: 'Liquid', dials: iceCone })
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n))
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
@@ -21,6 +23,7 @@ const ease = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
 
 /** Lava and liquid metal don't freeze. A quarter of either keeps all ice away. */
 const heat = (s: Settings) => clamp(4 * (shareOf(s, 'Magma') + shareOf(s, 'Liquid metal')))
+
 export const iceBlocked = (s: Settings) => heat(s) < 1 ? undefined : 'Lava and liquid metal don’t freeze.'
 export const hasIceCone = (s: Settings) => (s.iceColumn > 0 || s.iceCone > 0 || s.iceSeeps > 0) && heat(s) < 1
 

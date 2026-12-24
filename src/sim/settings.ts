@@ -34,9 +34,6 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
-import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
-import { deer, deerChoices, type DeerKind } from './deer'
-import { redwoodChoices, redwoods, type RedwoodKind, type RedwoodLog, type RedwoodPlace } from './redwoods'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -60,12 +57,7 @@ import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { rockSettings } from './placed-rocks'
-import { waterStain } from './water-stain'
-import { placedDeerDefaults } from './placed-deer'
-import { placedTreesDefaults } from './placed-trees'
-import { xmas, xmasChoices, type XmasGarland, type XmasKind, type XmasLightColor, type XmasLightShow, type XmasTheme, type XmasTopper } from './christmas'
 import { scriptureWordsDefaults } from './scripture-words'
-import { rockSlide } from './rock-slide'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -74,7 +66,6 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
-import { lakeCliff } from './lake-cliff'
 import { landParts } from './land-parts'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
@@ -91,7 +82,6 @@ import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
 import { draftFrame, knownNames } from './frames'
-import { iceCone } from './ice-cone'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1066,14 +1056,6 @@ export const controls = {
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...groupControls,
-  ...mossDials.controls,
-  ...deer.controls,
-  ...rockSlide.controls,
-  ...lakeCliff.controls,
-  ...waterStain.controls,
-  ...iceCone.controls,
-  ...redwoods.controls,
-  ...xmas.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1128,18 +1110,6 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     horizonStyle: (typeof horizonStyles)[number]
     plantLayout: (typeof plantLayouts)[number]
     hempForm: (typeof hempForms)[number]
-    mossKind: MossKind
-    lichenKind: LichenKind
-    deerKind: DeerKind
-    redwoodKind: RedwoodKind
-    redwoodPlace: RedwoodPlace
-    redwoodLog: RedwoodLog
-    xmasKind: XmasKind
-    xmasLightColor: XmasLightColor
-    xmasLightShow: XmasLightShow
-    xmasTheme: XmasTheme
-    xmasTopper: XmasTopper
-    xmasGarland: XmasGarland
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1147,10 +1117,6 @@ export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Pa
     worksEnabled: boolean
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
-    /** Placed deer as one short text, see placed-deer.ts. */
-    deer: string
-    /** Placed Christmas trees as one short text, see placed-trees.ts. */
-    xmasTrees: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1306,19 +1272,6 @@ export const defaults: Settings = {
   ...repeatDefaults,
   ...groupDefaults,
   // Links and saved work count on the order of settings. New ones go last.
-  ...mossDefaults,
-  ...placedDeerDefaults,
-  ...deer.defaults,
-  ...deerChoices,
-  ...rockSlide.defaults,
-  ...lakeCliff.defaults,
-  ...waterStain.defaults,
-  ...iceCone.defaults,
-  ...redwoods.defaults,
-  ...redwoodChoices,
-  ...placedTreesDefaults,
-  ...xmas.defaults,
-  ...xmasChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

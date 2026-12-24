@@ -2,9 +2,6 @@ import { defineDials } from './dials'
 
 export const deerKinds = ['White-tailed deer', 'Red deer', 'Fallow deer'] as const
 export type DeerKind = (typeof deerKinds)[number]
-export const deerChoices = {
-  deerKind: 'White-tailed deer' as DeerKind,
-}
 
 /** How all deer of a scene look and live. Which ones there are, and where, is
  * one text of its own: see placed-deer.ts. */

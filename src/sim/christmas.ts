@@ -14,15 +14,6 @@ export const xmasGarlands = ['Tinsel', 'Beads', 'Ribbon', 'None'] as const
 export type XmasGarland = (typeof xmasGarlands)[number]
 
 /** A tree comes fully dressed. None of this shows before one is placed. */
-export const xmasChoices = {
-  xmasKind: 'Nordmann fir' as XmasKind,
-  xmasLightColor: 'Warm white' as XmasLightColor,
-  xmasLightShow: 'Twinkle' as XmasLightShow,
-  xmasTheme: 'Red and gold' as XmasTheme,
-  xmasTopper: 'Star' as XmasTopper,
-  xmasGarland: 'Beads' as XmasGarland,
-}
-
 /** How all Christmas trees of a scene look. Which ones there are, and where, is
  * one text of its own: see placed-trees.ts. */
 export const xmas = defineDials({

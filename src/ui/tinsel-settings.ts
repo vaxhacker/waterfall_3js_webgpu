@@ -1,5 +1,5 @@
-import { xmas, xmasChoices } from '../sim/christmas'
-import { writeTrees, type PlacedTree } from '../sim/placed-trees'
+import { xmas } from '../sim/christmas'
+import { writeTrees, xmasChoices, type PlacedTree } from '../sim/placed-trees'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 
