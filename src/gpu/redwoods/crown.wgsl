@@ -379,7 +379,7 @@ fn redDrawn()->bool{return g.style.x==8.||(g.style.x>=CARTOON&&g.style.x<=ANIME)
 // Far boughs have no soft edges any more. They are read more blurred instead, so
 // that no hole of a single pixel is left to sparkle. `size` is a pixel in metres.
 fn redLeafBias(layer:f32,size:f32)->f32{
-  return select(select(0.,.60+1.1*smoothstep(.045,.070,size),layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
+  return select(select(0.,.45+1.25*smoothstep(.045,.070,size),layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
 }
 fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
@@ -389,8 +389,9 @@ fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   if(layer==6.){return mix(.52,.20,saturate((mip-1.)*.17));}
   if(redDrawn()){return select(.13,.22,layer==5.);}
   let near=layer<3.;
-  // Narrow sprays blur with distance. The cut sinks with them and keeps their share.
-  let coast=select(.53-.25*saturate((mip-2.5)*.20),.51-.09*saturate((mip-3.)*.33),near);
+  // Narrow sprays blur with distance. Where they would fade to haze, the cut sinks
+  // and keeps their share. Nearer it stays high, or they would grow fat like leaves.
+  let coast=select(.52-.17*saturate((mip-5.1)*.75),.51-.09*saturate((mip-3.)*.33),near);
   let sequoia=select(.54,.50+.11*saturate(mip*.5),near);
   return mix(coast,sequoia,redSequoia());
 }
@@ -463,7 +464,7 @@ fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
   let m=redLeafMatter(v,leaf);
   var pixel=redPixel(m,v.p,redLeafFace(v,m.n),v.pos);
   // The fog lies on the picture already, so an edge brings its own share.
-  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*facing*pow(min(1.,leaf.a/cut),.8));
+  pixel.color=vec4f(redHazed(pixel.color.rgb,v.p,v.pos),v.look.w*facing*pow(min(1.,leaf.a/cut),1.2));
   return pixel;
 }
 
