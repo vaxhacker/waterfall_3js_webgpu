@@ -63,7 +63,7 @@ fn stainMilk(milk:vec3f,close:f32)->vec3f{return stainPale(milk)*stainFoam(close
 fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(lightColor());}
 // The same inside a falling sheet. Light wanders in the water, so the edge of a
 // shadow that is sharp on foam is wide in here.
-fn stainGlow(sun:f32)->vec3f{return stainLight(mix(sun,.5,.7*g.stainForm.z));}
+fn stainGlow(sun:f32)->vec3f{return stainLight(mix(sun,.5,.9*g.stainForm.z));}
 
 // The river and the pool. bed: share of the light from the bottom that clean
 // water lets through. body: what clean water adds. Return both for this water.
@@ -77,12 +77,13 @@ fn stainWater(bed:vec3f,body:vec3f,path:f32,sun:f32)->StainWater{
 // on the lip, where the bed is smooth. They are broad, and air eats into them
 // from the sides until all but the heaviest have turned to cream.
 fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
-  let a=realGrain(vec2f(.83*x+37.,.23*release+11.))-.5;
-  let b=realGrain(vec2f(2.1*x+.5*a.y+.3*a.z*t+83.,.55*release+47.))-.5;
-  let c=realGrain(vec2f(5.7*x+.7*b.y+.5*b.z*t+9.,1.3*release+71.)).x-.5;
+  let a=realGrain(vec2f(1.5*x+37.,.23*release+11.))-.5;
+  let b=realGrain(vec2f(3.9*x+.5*a.y+.3*a.z*t+83.,.55*release+47.))-.5;
+  let c=realGrain(vec2f(9.1*x+.7*b.y+.5*b.z*t+9.,2.7*release+71.)).x-.5;
   // Smooth at the lip, and torn into threads where the air gets in.
-  let lane=.5*a.x+.5*b.x+.2*c-.16*clamp(fine,-1.5,1.5)*smoothstep(.06,.45,t);
-  let worn=mix(-.55,.52-.4*g.stainForm.y,smoothstep(0.,.8,pow(t,.65)));
+  let torn=smoothstep(.06,.45,t);
+  let lane=.5*a.x+.5*b.x+(.15+.5*torn)*c-.16*clamp(fine,-1.5,1.5)*torn;
+  let worn=mix(-.55,.62-.45*g.stainForm.y,smoothstep(0.,.7,pow(t,.65)));
   return smoothstep(-.16,.24,lane-worn);
 }
 // Color shows where a sheet stops, so let it thin to nothing at its sides and
@@ -122,7 +123,7 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   // bend does with the light that enters it from above. Under the lip light
   // reaches the rock through the same water.
   let rough=.8*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-8.*water));
-  let glow=max(.36*turn,.42*rough*straight)*exp(-(1.5+1.5*rough)*water*g.stain.rgb)*open;
+  let glow=max(.36*turn,.4*rough*(1.-share)*(1.-share)*gas/max(.001,strands))*exp(-(1.5+3.*rough)*water*g.stain.rgb)*open;
   return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
 }
 
