@@ -313,8 +313,8 @@ fn redGnarl(burl:RedBurl,off:vec2f,pixel:f32)->vec2f{
   let split=smoothstep(.0,.05,abs(noise(place*vec2f(2.7,2.1)+b.seed*5.)-.5)); // cracks across it
   let high=cell*(.16*small.high-.06*pinch*exp(-large.crease/.10)-.022*(1.-split))+wave*.16*shown*(wrinkle-.6);
   let hole=1.-(1.-smoothstep(.10,.20,large.far))*step(.80,large.own);
-  let open=mix(1.,smoothstep(-.06,.26,large.crease),.85*pinch)*mix(.70,1.,smoothstep(0.,.22,small.crease))*mix(.62,1.,split)*mix(1.,mix(.55,1.,smoothstep(0.,.5,wrinkle)),shown)*mix(.04,1.,hole);
-  return vec2f(high-.12*cell*(1.-hole),open);
+  let open=mix(1.,smoothstep(-.06,.26,large.crease),.85*pinch)*mix(.70,1.,smoothstep(0.,.22,small.crease))*mix(.62,1.,split)*mix(1.,mix(.55,1.,smoothstep(0.,.5,wrinkle)),shown)*mix(.72,1.,hole);
+  return vec2f(high-.05*cell*(1.-hole),open);
 }
 // The gray outer face of a strap has dried and split into plates, two or three
 // fingers wide and up to an arm long. Their ends are torn along the grain, and
@@ -639,9 +639,9 @@ struct RedLooseOut {
   let eye=scenePoint(g.eye.xyz);
   let m=redFrame(t);
   let out=m[0]*cos(a)+m[2]*sin(a);
-  // Thinner than a pixel, fewer are left and those are drawn a pixel wide.
+  // Fibres thinner than a pixel are fewer, and those are drawn a pixel wide. Strips and slabs that thin are left out.
   let pixel=patch_.size.z*distance(redAxis(t,m,h)+out*t.foot.w*redTaper(t,h),eye);
-  if(real<pixel*(.25+.75*c5)){return gone;}
+  if(real<pixel*mix(1.1,.25+.75*c5,fibre)){return gone;}
   // Slabs come loose in groups, and long stretches of a trunk have none.
   if(slab>.5&&fract(c5*13.)>1.15*smoothstep(.40,.62,redPatches(t,a,h,1.3,1.6))){return gone;}
   let grain=redGrain(t,a,h);
@@ -673,8 +673,8 @@ struct RedLooseOut {
   let dir=normalize(s.up*up+s.around*slant);
   // The trunk widens in a curve toward the ground: a long one bends out with it.
   let bend=slab*max(0.,2.*t.foot.w*(redTaper(t,h)+redTaper(t,h+up*long)-2.*redTaper(t,h+.5*up*long)));
-  let lift=long*mix(mix(mix(.02,.22,c2*c2),mix(.10,.38,c2*c2),slab),mix(.15,.9,c1),fibre)+slab*size*(.012+.026*c2)+bend;
-  let curl=long*(hash(dice+53.)-.5)*mix(.15,1.4,fibre);
+  let lift=long*mix(mix(mix(.02,.22,c2*c2),mix(.07,.28,c2*c2),slab),mix(.15,.9,c1),fibre)+slab*size*(.012+.026*c2)+bend;
+  let curl=long*(hash(dice+53.)-.5)*mix(mix(.15,.45,slab),1.4,fibre);
   let cord=redCords(t,winding,h,.07);
   let root=s.p+out*(relief*(bark-RED_LEVEL+redCorded(t)*(cord-.75))-.0015+.004*slab);
   let side=normalize(cross(dir,s.n));
@@ -695,7 +695,7 @@ struct RedLooseOut {
   n*=1.-2.*back;
   // It has the colour of the bark it hangs on, and rust behind. A fibre is fresh wood.
   let here=textureSampleLevel(redBark,redSampler,grain.wraps[1].uv,1,3.).w;
-  let fresh=saturate(mix(here,.75,fibre)+.35*back*(1.-fibre)+.2*(hash(dice+77.)-.5)+1.1*(red.bark.y-.6));
+  let fresh=saturate(mix(here,.75,fibre)+.12*back*(1.-fibre)+.2*(hash(dice+77.)-.5)+1.1*(red.bark.y-.6));
   let skin=grain.wraps[1].uv+vec2f(x*wide,u*long*up)/(RED_TILE*red.bark.w);
   let tone=mix(1.,.62,back*(1.-fibre));
   return RedLooseOut(clip(p),p,normalize(mix(n,s.n,.35)),vec4f(x*wide+dice,u*long,u,x),skin,vec4f(fresh,(.74+.4*c4)*tone,moss,fibre));
@@ -703,8 +703,10 @@ struct RedLooseOut {
 @fragment fn redLooseFS(v:RedLooseOut)->ZonePixel{
   let fine=textureSample(redBark,redSampler,v.uv.xy/RED_FIBER,2);
   let bark=textureSample(redBark,redSampler,v.skin,1);
-  // The end frays into its fibres, and the sides are torn.
-  if(v.look.w<.5&&fine.x<.75*max(smoothstep(.50,1.,v.uv.z),smoothstep(.62,1.,2.*abs(v.uv.w)))-.02){discard;}
+  // The end frays into its fibres, and the sides are torn, as far as a pixel can
+  // show it. On a narrower one that would leave single dots.
+  let few=smoothstep(.12,.40,fwidth(v.uv.w));
+  if(v.look.w<.5&&fine.x<.75*(1.-few)*max(smoothstep(.50,1.,v.uv.z),smoothstep(.62,1.,2.*abs(v.uv.w)))-.02){discard;}
   var paint=redBarkPaint(saturate(v.look.x+.6*(bark.w-.5)));
   paint*=v.look.y*mix(mix(.55,1.,smoothstep(0.,.3,v.uv.z))*(.45+.9*fine.x)*(.55+.7*bark.x),1.,v.look.w);
   paint=mix(paint,vec3f(.075,.105,.022),smoothstep(.08,.30,v.look.z)*(1.-.4*v.look.w));
