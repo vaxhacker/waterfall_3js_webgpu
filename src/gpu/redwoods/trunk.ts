@@ -113,7 +113,8 @@ class Patches {
     if (known) return known
     const data = new Float64Array(around * SIZE), da = 2 * Math.PI / around
     for (let x = 0; x < around; x++) this.fill(data, x * SIZE, x * da, (x + 1) * da, y * wide, (y + 1) * wide)
-    return this.rows[kind]![y] = data
+    this.rows[kind]![y] = data
+    return data
   }
 }
 
