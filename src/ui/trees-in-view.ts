@@ -28,27 +28,31 @@ const free = -.06
 const places = Array.from({ length: 31 * 31 }, (_, i) => ({ x: -6.7 + .4 * (i % 31), z: -3.6 + .4 * Math.floor(i / 31) }))
 
 /** The trees of these settings, brought to where the opening picture of the
- * scene shows them whole, on a phone and on a computer. They leave the falls and
- * each other in sight. One that is too tall for the picture gets smaller. */
-export function treesInView(s: Settings, terrain: Terrain) {
-  const land = landOf(s, terrain), cover = coverOf(s, terrain, land), shots = openingShots(s, terrain), water = openFalls(s)
+ * scene shows them whole, on a phone and on a computer. The one in use, `upright`
+ * or not, comes first. They leave the falls and each other in sight, and
+ * the first one stands clear of the window. One that is too tall gets smaller. */
+export function treesInView(s: Settings, terrain: Terrain, upright: boolean) {
+  const land = landOf(s, terrain), cover = coverOf(s, terrain, land), water = openFalls(s)
+  const [phone, wide] = openingShots(s, terrain) as [Shot, Shot], views = [{ shot: phone, weight: upright ? 3 : 1, beside: false }, { shot: wide, weight: upright ? 1 : 3, beside: true }]
   const falls = [.6, 2, 3.4, 4.8, 6.1].flatMap((y) => water(y).filter((_, i) => i % 8 === 4).map(({ x, z }): Point => [x, y, z]))
   const trees: ChristmasTree[] = []
   const slots = readTrees(s.xmasTrees).map((wish, slot) => {
     if (!wish) return null
+    const most = slot ? 10 : 10 + (upright ? 1 : 3)
     let best: { placed: PlacedTree, tree: ChristmasTree } | undefined, count = 0
-    for (const scale of [1, .8, .64, .5]) {
+    for (const scale of [1, .8, .64, .5, .4]) {
       const height = treeHeight(Math.max(treeHeights[0], wish.height * scale)), body = growTree(s, slot, { height, turn: wish.turn }, 0, 0, 0, () => 0)
       for (const { x, z } of around(wish, land)) {
-        const seen = worth(shots, { ...body, x, y: land.ground(x, z), z }, land, cover, falls, trees)
-        if (seen <= count) continue
+        const seen = worth(views, { ...body, x, y: land.ground(x, z), z }, land, cover, falls, trees, !slot)
+        // It gets smaller only where the picture in use gains by it.
+        if (seen <= count + (best && best.tree.height > height ? 2.5 : 0)) continue
         const spot = treeSpot(land, { ...wish, height, x, z }, trees, .3)
         if (!spot) continue
         count = seen
         best = { placed: { ...wish, height, ...spot }, tree: { ...body, ...spot, y: land.ground(spot.x, spot.z) } }
-        if (count >= full) break
+        if (count >= most) break
       }
-      if (count >= full) break
+      if (count >= most) break
     }
     if (best) trees.push(best.tree)
     return best?.placed ?? wish
@@ -65,16 +69,16 @@ function around({ x, z }: PlacedTree, { ground }: Land) {
   }
   return places.filter((place) => ground(place.x, place.z) < highest).map((place) => ({ ...place, away: away(place) })).sort((a, b) => a.away - b.away)
 }
-/** The most that a tree can be worth: all of it in both pictures, and clear of the window. */
-const full = 7
-function worth(shots: readonly Shot[], tree: Body, land: Land, cover: ReturnType<typeof coverOf>, falls: readonly Point[], others: readonly ChristmasTree[]) {
-  const points = outline(tree)
+/** What the pictures show of a tree: all of it, nothing solid in front of it,
+ * and few leaves and little spray. */
+function worth(views: readonly { shot: Shot, weight: number, beside: boolean }[], tree: Body, land: Land, cover: ReturnType<typeof coverOf>, falls: readonly Point[], others: readonly ChristmasTree[], first: boolean) {
+  const points = outline(tree), [foot, tip] = points as [Point, Point]
   if (others.some((other) => Math.hypot(other.x - tree.x, other.z - tree.z) < .85 * (other.radius + tree.radius))) return 0
-  return shots.reduce((sum, shot, i) => {
+  return views.reduce((sum, { shot, weight, beside }) => {
     if (!points.every((point) => inside(shot, point)) || share(shot, tree, falls) > .1) return sum
     if (others.some((other) => share(shot, tree, outline(other)) > .3 || share(shot, other, points) > .3)) return sum
-    const [foot, tip] = points, clear = i ? points.every((point) => left(shot, point) < free) ? 1 : 0 : 0
-    return sum + 1 + clear + (points.every((point) => open(shot, point, land)) ? 1 : 0) + ([foot!, tip!].every((point) => bare(shot, point, cover)) ? 1 : 0)
+    const clear = first && beside && points.every((point) => left(shot, point) < free)
+    return sum + weight * (1 + (clear ? 1 : 0) + (points.every((point) => open(shot, point, land)) ? 1 : 0) + ([foot, tip].every((point) => bare(shot, point, cover)) ? .5 : 0))
   }, 0)
 }
 /** Where a point is across the picture, from -1 at the left to 1. */
