@@ -103,6 +103,23 @@ function masterRoute(order: readonly RackEffect[], crossed = false) {
   return { order, crossed, deck, shared }
 }
 
+/** Send the crossfader from its last target to a new one. */
+export function moveFader(position: AudioParam, now: number, last: number, target: number, duration: number) {
+  // A blend sends a new target with every drawn frame. Glide toward each one
+  // from wherever the fader is now. Holding and restarting a ramp made Chrome
+  // jump to the far scene for an instant, which clicked. The closing move is
+  // given more time constants, so the old deck is silent on release.
+  if (duration < 0.1) {
+    position.setTargetAtTime(target, now, duration / (duration > 0.05 ? 7 : 4))
+    return
+  }
+  // A cut starts from rest and keeps its exact ramp. Without an anchor some
+  // engines interpolate across the whole hold before it.
+  position.cancelScheduledValues(now)
+  position.setValueAtTime(last, now)
+  position.linearRampToValueAtTime(target, now + duration)
+}
+
 function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   // Shape one sample-accurate position into complementary gains. Even
   // reversals between display frames retain equal power at the crossover.
@@ -135,22 +152,10 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
   }
   const ports = [side(true), side(false)] as const
   position.start()
-  let last = 0,
-    end = 0
+  let last = 0
   function move(target: number, duration: number) {
     if (target === last) return
-    const now = ctx.currentTime
-    const param = position.offset
-    // A finished ramp needs an explicit anchor. Without it, some engines
-    // interpolate back to the previous endpoint across an entire hold.
-    if (now < end && param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(now)
-    else {
-      const current = now >= end ? last : param.value
-      param.cancelScheduledValues(now)
-      param.setValueAtTime(current, now)
-    }
-    end = now + duration
-    param.linearRampToValueAtTime(target, end)
+    moveFader(position.offset, ctx.currentTime, last, target, duration)
     last = target
   }
   function close() {

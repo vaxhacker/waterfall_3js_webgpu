@@ -25,7 +25,7 @@ const { outputFiles } = await build({
       export { processorSource } from './src/sim/glue-processor'
       export { watchMeter } from './src/sim/worklet-meter'
       export { PulseClock } from './src/sim/pulse-clock'
-      export { SoundMixer } from './src/sim/sound-morph'
+      export { moveFader, SoundMixer } from './src/sim/sound-morph'
       export { createRainmaker } from './src/sim/rainmaker'
       export * from './src/sim/audio-nodes'
       export * from './src/sim/analog'
@@ -463,6 +463,22 @@ test('the long-tail network conserves energy in its scattering matrix and loses 
   }
   assert.equal(reverbPresets['Endless observatory'].audioTail, 60)
   assert.equal(reverbPresets['Ice cathedral'].audioTail, 36.8)
+})
+
+test('a blend glides its crossfader and only a cut restarts it', () => {
+  const calls = []
+  const position = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) })
+  for (let i = 1; i <= 60; i++) model.moveFader(position, i / 60, (i - 1) / 60, i / 60, 0.045)
+  model.moveFader(position, 1.02, 59 / 60, 1, 0.055)
+  assert.equal(calls.length, 61)
+  assert.ok(calls.every(([name]) => name === 'setTargetAtTime'))
+  // The closing deck must be 60 dB down when it is released 12 ms after.
+  assert.ok(Math.exp(-0.067 / calls.at(-1)[3]) < 0.001)
+  calls.length = 0
+  model.moveFader(position, 2, 1, 0, 0.22)
+  assert.deepEqual(calls, [
+    ['cancelScheduledValues', 2], ['setValueAtTime', 1, 2], ['linearRampToValueAtTime', 0, 2.22],
+  ])
 })
 
 test('synthetic stereo spaces have bounded energy and distinct plate, outdoor and nonlinear envelopes', async () => {
