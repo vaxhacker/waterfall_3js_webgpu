@@ -177,6 +177,8 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
   let count=u32(floorField[2].y);
   let foot=id%3u==0u||count==0u;
+  // Not r.w, which says where along the falls a drop starts.
+  let big=hash(k+round*.53+23.);
   let hit=floorField[SLIDE_LANDINGS+min(count-1u,u32(r.w*f32(count)))];
   // The foot has a landing of its own: every lane, where it meets the pool.
   let row=select(u32(hit.x),u32(floorField[0].w),foot);
@@ -212,14 +214,14 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   var half_=vec2f(0.);
   var alpha=sqrt(sat(much))*g.fx.z;
   if(mist){
-    half_=vec2f((.08+.30*sqrt(t))*(.5+.6*r.w)*min(1.4,force));
+    half_=vec2f((.08+.30*sqrt(t))*(.5+.6*big)*min(1.4,force));
     alpha*=.30*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
   }else if(kind==TORN){
-    let wide=(.022+.055*r.w)*(.6+.9*t)*force;
+    let wide=(.022+.055*big)*(.6+.9*t)*force;
     half_=vec2f(wide,wide*(1.1+1.2*r.x));
     alpha*=.8*smoothstep(0.,.07,t)*(1.-smoothstep(.3,.95,t));
   }else{
-    half_=vec2f(.0022+.0055*r.w*r.w*r.w);
+    half_=vec2f(.0022+.0055*big*big*big);
     alpha*=.95*smoothstep(0.,.03,t)*(1.-smoothstep(.75,1.,t));
   }
   half_*=scale;
