@@ -168,9 +168,25 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let body=1.-exp(-.8*amount);
   // Thick streams stand out from the thin ones between them.
   let shade=.27+.28*body+.36*sat(.5+.19*strands+.12*fine)+.34*(thread-.5)-.22*round_*sign(g.sun.x)*(.4+.6*light)+.10*sat(face.y);
-  let milk=breaking(light)*shade;
+  var milk=breaking(light)*shade;
+  if(stained()){
+    // Thick streams hold more water between their bubbles than thin ones, and
+    // the water that churns on a ledge less than the one that runs.
+    milk*=stainFroth(mix(9.,46.,sat(.75*boil+.35*flight+.5*trip))/(1.+.5*min(3.,amount)));
+  }
   var alpha=sat(white+clear*sat(fresnel+veil));
   var body_=milk*white+skin*clear;
+  if(stained()){
+    // The clear skin lets the stone through in its own color. A pass can only
+    // cover, so lay down what is left of the light from wet stone. Light
+    // crosses the skin twice, and most of it at a slant.
+    let layer=stainLayer(.2*amount*g.stain.w,.2*amount*g.stain.rgb);
+    let least=min(layer.through.r,min(layer.through.g,layer.through.b));
+    let open=(1.-alpha)*cover;
+    let stone=.22*(skyTint()*.55+lightColor()*light*.3*sat(dot(face,g.sun.xyz)));
+    body_+=open*((layer.through-least)*stone+layer.back*stainLight(light)*shade);
+    alpha+=open*(1.-least);
+  }
   let other=1.-ingredientShare(0.);
   if(other>0.){
     // Any other liquid hides the stone and has the color of the falls.
