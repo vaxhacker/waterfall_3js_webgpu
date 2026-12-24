@@ -37,31 +37,30 @@ const site = 'https://example.org/'
 const surging = [
   // Real falls
   'Niagara · Horseshoe Falls', 'Victoria Falls', 'Multnomah Falls', 'Latourell Falls',
-  'Iguazú Falls', 'Yosemite Falls', 'Kaieteur Falls', 'Dettifoss', 'Seljalandsfoss',
-  'Gullfoss', 'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls',
-  'Sutherland Falls', 'Rhine Falls', 'Shoshone Falls',
+  'Iguazú Falls', 'Yosemite Falls', 'Kaieteur Falls', 'Dettifoss', 'Seljalandsfoss', 'Gullfoss',
+  'Plitvice Lakes', 'Bản Giốc–Detian Falls', 'Jog Falls', 'Tugela Falls', 'Sutherland Falls',
+  'Rhine Falls', 'Shoshone Falls',
   // Forest and gorge
-  'Jade Monsoon', 'Jade Cathedral',
-  'The Emerald Window',
-  'Macaw Crossing', 'Through the Ferns',
+  'Fernwater Falls', 'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'Jade Cathedral',
+  'Rainforest A.M.', 'The Emerald Window', 'The Last Bend', 'The Sun at Your Back',
+  'Double Rainbow All the Way', 'Rain Returning to the Sea', 'Macaw Crossing', 'Through the Ferns',
   'Wind Through Reeds', 'Red Maple Pass', 'At Grass Height', 'October Narrows',
-  'The Birds Answer First', 'Before the Plunge', 'Upland Switchback',
+  'The Birds Answer First', 'The Downstream Side', 'Before the Plunge', 'Upland Switchback',
   // Canyon and desert
   'Grand Canyon · The Lost Spillway', 'Valles Marineris · First Rain', 'Valles Marineris',
-  'Weathering Yard', 'Radio at the Narrows', 'Off Air at Dawn',
-  'Last Flight Out', 'The Glass Is Falling', 'Golden Hour',
+  'Weathering Yard', 'Radio at the Narrows', 'Off Air at Dawn', 'Rain at the Narrows',
+  'Fields of Perihelion', 'Last Flight Out', 'The Glass Is Falling', 'Golden Hour',
   'Pocketful of Sun', 'Two Signals West', 'Death Valley · Badwater Break',
   // Flood, storm and night
-  'Hailstone', 'Flood Stage', 'The Drowned Forge', 'Two Dawns at Longdendale',
-  'Thunderhead', 'The Pale Flood', 'The Levee Burns', 'The Drowned Moor', 'Ultraviolet Orchard',
+  'Hailstone', 'Flood Stage', 'The Drowned Forge', 'Two Dawns at Longdendale', 'Thunderhead',
+  'The Pale Flood', 'The Levee Burns', 'The Drowned Moor', 'Ultraviolet Orchard',
   // Dams and gates
   'After Midnight', 'The Choir below the Dam', 'Rain at Lock 92', 'Half the Windows in Ancoats',
   'Moss on the Spillway', 'Four Stacks', 'Turbine House', 'The Grid Came Back Green',
   'Sodium Over the Cut', 'Flood Control Room', 'Parallax at Dam Seven',
   // Soft water and close views
-  'Moon Crossing the Spray', 'The Gorge Breathes',
-  'The Two Operators', 'The Field Leans In',
-  'Inside the Plume',
+  'A Bow by Moonlight', 'Moon Crossing the Spray', 'The Gorge Breathes', 'The Two Operators',
+  'The Field Leans In', 'Clear Over the Lip', 'Inside the Plume',
 ]
 
 // Scenes made for this water. Every other one keeps the look it had before.

@@ -1028,6 +1028,7 @@ export const bank02 = {
     audioWidth: 109,
   },
   'The Last Bend': {
+    realHeight: 30, realPace: 1, realSurges: 0.9,
     frameY: 3.06,
     fov: 50,
     riverFoam: 76,
@@ -1051,6 +1052,7 @@ export const bank02 = {
     audioMixBirdsDry: 3.7,
   },
   'Clear Over the Lip': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeKind: 'Tears', surgeRate: 0.7,
     crestRefract: 1.46,
     crestRoll: 0.93,
     fallThickness: 0.157,
@@ -1105,6 +1107,7 @@ export const bank02 = {
     audioTapeBLevel: -3.8,
   },
   'The Downstream Side': {
+    realHeight: 25, realPace: 1, realSurges: 0.7, surgeRate: 0.8,
     reflection: 112,
     ripple: 62,
     shafts: 29,
@@ -1124,6 +1127,7 @@ export const bank02 = {
   },
   // Seven beats at 84 BPM give the rainmaker a five-second sway.
   'Rain at the Narrows': {
+    realHeight: 35, realPace: 1, realSurges: 0.9, surgeRate: 0.9,
     strata: 0.44,
     mistOpacity: 0.28,
     rain: 34,

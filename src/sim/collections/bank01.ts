@@ -2,6 +2,7 @@ import type { Settings } from '../settings'
 
 export const bank01 = {
   'Fernwater Falls': {
+    realHeight: 30, realPace: 1, realSurges: 0.9, surgeSize: 0.9,
     frameYaw: -23.5, framePitch: 20, frameX: 1.12, frameY: 2.42, fov: 46, mistOpacity: 0.39,
     leafTransmission: 1.74, shafts: 48, ambient: 1.63, fallBend: -0.26, fallShear: 1.21,
     threadScale: 1.43,
@@ -32,6 +33,7 @@ export const bank01 = {
     audioSongWidth: 57, audioMixSteelDry: 1.7, audioMixSteelPan: 12, audioCrickets: 14,
   },
   'Bamboo Downpour': {
+    realHeight: 40, realPace: 1, realSurges: 1, surgeSize: 1.1, surgeRate: 1.1,
     fallGap: -17, fallLace: 1.4, fallChunks: 1.35, fallBells: 1.31, fallShear: 1.44,
     airPockets: 1.58, plumeDensity: 1.19, plumeSpread: 1.34, toeLift: 1.45, fallIrregularity: 79,
     fallNotch: 108, fallFray: 73, fallTrickle: 66,
@@ -53,6 +55,7 @@ export const bank01 = {
     audioMixFieldMidHz: 1180,
   },
   'Under the Overhang': {
+    realHeight: 30, realPace: 1, realSurges: 0.8, surgeRate: 0.8,
     skyPower: 0.32, keyPower: 35, fillPower: 11, shafts: 24, crestClarity: 0.9, airPath: 1.58,
     fallBells: 1.04, fallRoll: 1.03, fallScatter: 1.16, frameYaw: 21, frameX: -1.2, frameY: 2.32,
     framePitch: 2.7, fov: 48, waterfallFoam: 0.58, zoneSkyBrightness: -0.75,
@@ -269,6 +272,7 @@ export const bank01 = {
     audioMixRingsTapeB: -1, audioSpray: 16, audioRoar: 71, audioMixRingsDry: 3.4, audioRing3Pitch: 5,
   },
   'Rainforest A.M.': {
+    realHeight: 35, realPace: 1, realSurges: 0.8, surgeSize: 0.9, surgeRate: 0.9,
     mistRise: 1.05, leafTransmission: 1.58, fallChunks: 1.28, fallShear: 1.13, shafts: 65,
     sprayLight: 1.34, sprayGrain: 0.74,
     audioSongWidth: 86, audioSongPitch: 1.4, audioSongGap: 5.3, audioSongPace: 1.09,

@@ -233,11 +233,14 @@ export const bank03 = {
     audioPlayhead: 62,
   },
   'The Sun at Your Back': {
+    realHeight: 30, realPace: 1, realSurges: 0.8, surgeRate: 0.9,
     audioBells: 22, audioRoot: 147, audioTempo: 67, audioBellWidth: 68, audioGrainRise: 32,
     audioGrainSize: 132, audioSongReply: 72, audioField: 27, audioSpray: 28, audioCycle: 8.9,
     audioSongGap: 7.9,
   },
   'A Bow by Moonlight': {
+    realHeight: 30, realPace: 1, realSurges: 0.7, surgeKind: 'Smoke', surgeRate: 0.7,
+    surgeBetween: 1.5,
     bowGain: 1.53, bowWidth: 0.43, bowMoon: 5.3, bowSaturation: 0.86, moonY: 51, stars: 0.51,
     audioRoot: 73, audioTempo: 67, audioBells: 19, audioBellWidth: 41, audioTapeBLevel: -1.4, audioSpray: 22,
     audioField: 31, audioCrickets: 33, audioCricketWidth: 79, audioCycle: 13.4, audioSwell: 39,
@@ -247,6 +250,7 @@ export const bank03 = {
   // After Rain
   // Keep the six bows on the same 64 BPM clock.
   'Double Rainbow All the Way': {
+    realHeight: 50, realPace: 1, realSurges: 1, surgeSize: 1.3, surgeRate: 0.9,
     audioEuclid: 43, audioRing1Voice: 7, audioRing1Pulses: 1, audioRing1Rotation: 2, audioRing2Voice: 7,
     audioRing2Pulses: 1, audioRing2Rotation: 8, audioRing2Pitch: 7, audioRing2Level: 58,
     audioRing3Level: 0, audioRhythmDecay: 2, audioPanMotion: 76, audioSwell: 47, audioCallGap: 9.4,
@@ -258,6 +262,7 @@ export const bank03 = {
     audioResonance: 83, audioPulse: 24, audioBellWidth: 59, audioSpray: 22, audioRoar: 34,
   },
   'Rain Returning to the Sea': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 1.1,
     rain: 53, slant: 3.6, bowEcho: 0.54, bowGain: 1.91, bowChroma: 1.22, ambient: 1.39, shadowFloor: 0.23,
     framePitch: 11,
     audioRainmaker: 61, audioRainmakerCycle: 10, audioRainmakerRock: 91, audioRainmakerFlow: 74,
