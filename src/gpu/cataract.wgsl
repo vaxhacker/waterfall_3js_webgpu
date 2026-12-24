@@ -219,7 +219,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let relief=.98*ridge.x+.31*ridge.z+.32*(filament-.5)+.26*(clump-.5);
  let recess=g.breakupFlow.y*(1.-smoothstep(-.44,.04,relief));
  let edgeLight=smoothstep(.04,.42,relief)*(.79+.38*scattered+.47*g.sun.x*ridge.y);
- let veilShade=mix(vec3f(1.),vec3f(.25,.46,.52),sat(.78*recess));
+ let veilShade=mix(vec3f(1.),hollowTint(vec3f(.25,.46,.52)),sat(.78*recess));
  color*=mix(vec3f(1.),veilShade*(.93+.47*edgeLight+.36*ridge.z),weight);
  color+=weight*edgeLight*g.jetAir.y*(.22+.76*silver)*(.27*skyTint()+scattered*.04*lightColor());
  // On the near side of a roll, fine entrained air rides just under

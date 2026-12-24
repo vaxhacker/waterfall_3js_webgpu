@@ -101,6 +101,14 @@ test('only water takes the stain, and other liquids thin it', () => {
   half.absorb.forEach((value, i) => { assert.ok(Math.abs(value - half.water * whole.absorb[i]) < 1e-9) })
 })
 
+test('Random leaves the stain as it is, so that a seed gives the scene it gave before', () => {
+  for (const wild of [false, true]) for (const stainTannin of [0, .7]) {
+    let q = 7
+    const { settings } = m.randomScene({ ...m.preset(3), stainTannin }, { ...m.shuffleDefaults, seed: 7, wild }, () => (q = q * 48271 % 2147483647) / 2147483647)
+    for (const key of keys) assert.equal(settings[key], key === 'stainTannin' ? stainTannin : waterStain.defaults[key], `${key} ${wild}`)
+  }
+})
+
 test('the shaders get the stain last, and nothing else changes but the pigment of water', async () => {
   const text = (await readFile('src/gpu/common.wgsl', 'utf8')).split('struct Globals {')[1].split('\n}')[0].replace(/\/\/[^\n]*/g, '')
   const fields = Array.from(text.matchAll(/(\w+):\s*(?:mat4x4f|vec4f|array)/g), ([, name]) => name)
@@ -135,7 +143,7 @@ test('every shader asks for the stain before it uses one', async () => {
       rest = rest.slice(0, at) + rest.slice(end + 1)
     }
     if (file === 'common.wgsl') continue
-    assert.doesNotMatch(rest, /\bstain(?!ed\b)[A-Z]\w*\(|g\.stain/, file)
+    assert.doesNotMatch(rest, /\bstain[A-Z]\w*\(|g\.stain/, file)
   }
   assert.ok(uses >= 10)
 })

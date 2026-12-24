@@ -58,8 +58,9 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   let even=mean*exp2(level);
   let fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
   var tongue=0.;
+  let roll=1.-smoothstep(.02,.3,t);
   if(stained()){tongue=stainTongue(v.source.y,release,t,fine);}
-  let depth=even*exp2(.6*fine)*select(1.,.5,veil)*(1.-.45*tongue);
+  let depth=even*exp2(.6*fine)*select(1.,.5,veil)*(1.-mix(.45,.9,roll)*tongue);
   let share=depth/(2.+depth);       // comes back out of the front
   let straight=exp(-3.*depth);      // passes without being turned aside
   let through=1.-share-straight;    // leaks out of the far side
@@ -81,8 +82,8 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   const FOAM=vec3f(.9,.92,.93);
   whiteFoam=FOAM*front;
   if(stained()){
-    whiteFoam*=stainFroth(260.);
-    let sheet=stainSheet(depth,water*exp2(.5*level),tongue,FOAM*front,FOAM*rear);
+    whiteFoam*=stainFoam(.8);
+    let sheet=stainSheet(depth,water*exp2(.5*level),tongue,roll,FOAM*front,FOAM*rear);
     if(veil){return WhiteBody(sheet.body/(1.-straight+.001),share);}
     let lit=sheet.body+straight*gloss;
     if(g.brinkLight.z<=0.||g.detail.z>0.){

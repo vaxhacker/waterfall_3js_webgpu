@@ -18,9 +18,9 @@ export const waterStain = defineDials({
 type Rgb = readonly [red: number, green: number, blue: number]
 const map = (f: (channel: 0 | 1 | 2) => number): Rgb => [f(0), f(1), f(2)]
 
-// Dissolved plant matter takes out light by exp(−.016 λ) with λ in nm. Averaged
-// over the three bands of a display, against the blue one.
-const tannin: Rgb = [.06, .23, 1]
+// Dissolved plant matter takes out light by exp(−.013 λ) with λ in nm: here at
+// 625, 540 and 450 nm, against the blue band. Bog rivers have .012 to .018.
+const tannin: Rgb = [.1, .31, 1]
 /** Blue light taken out per metre with Tannin at 1. Strong tea has about 30. */
 const strongest = 26
 /** Light that clay turns back per metre with Silt at 1. */

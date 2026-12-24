@@ -929,6 +929,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
+  ...keys(waterStain.defaults),
   ...input,
   ...audio,
   ...lockGroups.Interface,

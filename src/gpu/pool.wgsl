@@ -833,7 +833,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Foam takes the same pale light as the falls that feed it.
   let pale=whiteLight()*water;
   if(pale>0.){white=mix(white,paleLight(white),pale);}
-  if(stained()){white*=stainFroth(mix(70.,420.,sat(.55*turbulence+.6*cells)));}
+  if(stained()){white*=stainFoam(.55*turbulence+.7*cells);}
   let line=footLine();
   if(line>0.){
     let foot=footPool(white,foam,line,delta*vec2f(1.,g.impactAxis.z),v.roller.xy,lane.y,churn,.62*turbulence+.38*grainFoam,n,l);
@@ -1181,8 +1181,7 @@ fn sampleBeam(p:vec2f,unit:f32)->vec3f{
   let glint=reflect(-view,n);
   let visibility=shadow(v.world);
   let metal=ingredientShare(2.);
-  var water=pouredTint();
-  if(stained()){water=stainDeep();}
+  let water=poolTint(pouredTint());
   let spec=mix(schlick(.021,mu),.82,metal);
   let sky=environment(glint,.17);
   let direct=lightColor()*visibility;
