@@ -111,6 +111,7 @@ const { outputFiles } = await build({
       export { InstrumentMenu } from './src/ui/instrument-menu'
       export { soundPrograms } from './src/ui/mix-programs'
       export { renderSettings } from './src/sim/modulation'
+      export { AudioFader } from './src/ui/audio-fader'
       export { PanFordStudio } from './src/ui/pan-ford'
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
@@ -139,12 +140,13 @@ const { outputFiles } = await build({
         unobserve(target) { delete target.intersect }
       }
       class ResizeObserver { observe() {} disconnect() {} }
+      const addEventListener = window.addEventListener.bind(window)
       const customElements = {define() {}}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -3169,6 +3171,30 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
   studio.addEventListener('tune', ({ detail }) => sent.push(detail))
   studio.press(1)
   assert.deepEqual([sent.length, sent[0].audioWf2080Sound, sent[0].audioWf2080], [1, 1, undefined])
+})
+
+/** What a template binds to a name, such as '.value' or '@input'. */
+const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
+test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
+  const strip = { id: 'Falls' }
+  for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
+    const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
+    fader.addEventListener('tune', ({ detail }) => tuned.push(detail[fader.key]))
+    const input = (key) => bound(fader.render(), key), held = () => Number(input('.value'))
+    input('@pointerdown')?.({ button: 0, pointerId: 7 })
+    fader.value = -11
+    assert.equal(held(), -20, `${name} runs away`)
+    input('@input')({ currentTarget: { valueAsNumber: -18 } })
+    fader.value = -9
+    assert.deepEqual([held(), tuned], [-18, [-18]], name)
+    labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
+    assert.equal(held(), -9, `${name} follows again`)
+    input('@keydown')({ key: 'ArrowUp' })
+    fader.value = -3
+    assert.equal(held(), -9, `${name} with a key down`)
+    fader.willUpdate(new Map([['mode', 'Pan']]))
+    assert.equal(held(), -3, `${name} on another strip`)
+  }
 })
 
 test('the glass of PAN•FORD marks long Spring repeats where they are heard', () => {
