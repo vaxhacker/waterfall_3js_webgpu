@@ -786,6 +786,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(bankDepthOnly!=0u){return zonePixel(vec4f(0.),Z_STONE);}
   let kind=i32(v.kind.x+0.5);
   if(atLake()&&kind==1&&lakeLeafGap(v.tri,v.local,footprint)){discard;}
+  if(atLake()&&kind==1&&g.ice.z>0.&&leafDown(v.kind.y,v.local)){discard;}
   let glacier=kind==0 && glacialBed();
   let terrace=kind==6 && v.kind.x>6.011 && v.kind.x<6.106;
   let relief=terrace && abs(v.kind.x-RELIEF)<.001;
@@ -1127,10 +1128,10 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(atLake()&&(kind==1||kind==2)){color=lakeTree(p,kind,v.kind.y,fine,blotch);n=normalize(mix(n,normalize(v.normal),.6));}
   // The cliff and its trees take their colors last, and snow lies on them.
-  if(atLake()&&snow>0.&&g.scene.x==0.){
-    // It slides off the wall and stays on the ledges and on top.
-    if(cliff){snow*=smoothstep(.62,.88,normalize(v.normal).y+.4*(blotch-.5)+.25*(fine-.5));}
-    color=mix(color,vec3f(.79,.89,1.),snow);rough=mix(rough,.9,snow);
+  if(atLake()&&g.ice.z>0.&&g.scene.x==0.){
+    if(cliff){snow=cliffSnow(p,v.kind,normalize(v.normal),blotch,fine);}
+    if(kind==1||kind==2){snow=max(snow,g.ice.z*smoothstep(.1,.6,n.y+.5*(fine-.5))*select(.8,.95,kind==1));}
+    color=mix(color,vec3f(.92,.9,.87),snow);rough=mix(rough,.9,snow);
   }
   var film=0.;
   var flooded=vec3f(0.);
@@ -1271,6 +1272,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let warmth=pow(sat(fbm(p.xz*0.6+p.y*0.12)+0.21),4.);
     lit=color*lightColor()*reflectedLight*warmth*0.38+rim*skyTint()*0.026+color*(ambient+lightColor()*(light*l*0.34))+lightColor()*l*spec*0.74;
     if(cliff){lit+=color*lakeSun(light,l,reflectedLight*warmth,n.y);}
+    if(cliff&&g.ice.z>0.){lit+=color*snowFill(n);}
     if(!plant&&(!atStation||finish!=4)){
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
