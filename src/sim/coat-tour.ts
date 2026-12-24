@@ -1,5 +1,5 @@
 import type { ReelCue } from './reels'
-import { cascade, dissolve } from './shoot'
+import { dissolve } from './shoot'
 import { type ShotMove, shots } from './shot'
 import { fadeRecipes } from './transition'
 
@@ -9,7 +9,8 @@ import { fadeRecipes } from './transition'
 const move = (push: number, yaw = 0, tilt = 0): ShotMove => ({ ...shots['Slow push'], push, yaw, tilt, ease: 80 })
 
 const cues: ReelCue[] = [
-  { scene: 'The Mountain Clears Its Throat', ...cascade(14, 4, 12), shot: move(20) },
+  // The lava goes under first. Blended with red rock it would flicker.
+  { scene: 'The Mountain Clears Its Throat', mode: 'Wipe', hold: 14, out: 1.8, in: 2, wipeAngle: -90, wipeEdge: 60, shot: move(20) },
   { scene: 'Nine Minutes of Sun', ...dissolve(12, 4), shot: move(-10) },
   // The last of the sun goes out. Two woods in one dissolve would flicker.
   { scene: 'Sable Falls', mode: 'Fade', hold: 13, out: 1.6, in: 1.8, ...fadeRecipes.Darkroom, shot: move(12, 5) },
