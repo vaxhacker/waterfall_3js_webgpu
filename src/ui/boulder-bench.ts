@@ -148,11 +148,12 @@ export class BoulderBench {
     return goals
   }
   private seen({ x, y }: Point): Point { return { x: this.view.across + x * this.view.scale, y: this.view.foot - y * this.view.scale } }
-  /** The point the hand has to be at to put a boulder in a place: the middle
-   * of what can be seen of it there. It is that of the boulder in the hand,
-   * or else of the one that stands there. */
+  /** The middle of what can be seen of the boulder in a place, and with one
+   * in the hand, the point the hand has to be at to put it there. */
   aim(place: number) {
-    const piece = this.hand?.piece ?? this.pile.at[place] ?? new MovingBoulder({ shape: 'Round', material: 'Slate', turn: 0 }, this.shelfAt('Round'), this.still)
+    const stands = laid(this.pile.at).sights[place]
+    if (stands && !this.hand) return this.seen(stands)
+    const piece = this.hand?.piece ?? new MovingBoulder({ shape: 'Round', material: 'Slate', turn: 0 }, this.shelfAt('Round'), this.still)
     return this.seen(this.goals(piece)[place]!.aim)
   }
   /** The boulder that is seen at a point, or else the nearest one at most `pad` pixels away. */
@@ -209,7 +210,7 @@ export class BoulderBench {
   }
   /** A press that slipped a little is still a tap, and moves nothing yet. */
   private slipped(hand: Hand) { return hand.travel < (hand.touch ? 20 : 14) }
-  /** Looks for places to go to, a few in each frame, from when the pointer goes down. */
+  /** Looks for places to go to, one in each frame, from when the pointer goes down. */
   private scout(hand: Hand, count: number) {
     const { piece } = hand
     if (!piece || hand.goals) return
@@ -325,7 +326,8 @@ export class BoulderBench {
     this.hooks.changed()
   }
   private sendBack(piece: MovingBoulder) {
-    if (piece.going !== 'shelf' && !piece.rising) piece.hop(1.6)
+    // In a jump over whatever stands before it.
+    if (piece.going !== 'shelf' && !piece.jumping) piece.leap(this.shelfAt(piece.shape), 0)
     piece.going = 'shelf'
     if (this.calm) this.leaving.delete(piece)
     else this.leaving.add(piece)
@@ -345,13 +347,14 @@ export class BoulderBench {
     const [place = null] = this.pile.open
     if (place === null) return false
     const piece = this.cut(shape)
-    this.drop(piece, place)
+    this.pile.at[place] = piece
+    this.fall(piece, place)
     this.choose(piece)
     this.hooks.changed()
     return true
   }
-  private drop(piece: MovingBoulder, place: number) {
-    this.pile.at[place] = piece
+  /** From the shelf to its place, where it lands hard. */
+  private fall(piece: MovingBoulder, place: number) {
     piece.bound = place
     piece.leap(this.seat(piece, place), 0)
     piece.thump = true
@@ -415,7 +418,8 @@ export class BoulderBench {
   /** A whole pile again, from the shelf. */
   bringBack(text: string) {
     if (this.hand) return
-    for (const [i, b] of readRocks(text).entries()) if (b) this.drop(new MovingBoulder(b, this.shelfAt(b.shape), this.still), i)
+    this.pile.at = readRocks(text).map(b => b && new MovingBoulder(b, this.shelfAt(b.shape), this.still))
+    for (const { boulder, place } of this.standing) this.fall(boulder, place)
     this.hooks.changed()
   }
 
@@ -438,11 +442,10 @@ export class BoulderBench {
       return { to: { ...p, at: [x + dx * give, y + .13 + Math.max(-.02, dy * give * .55), z + .05] }, pull: 620, damp: .85, lean }
     }
     if (place < 0) {
-      const to = this.shelfAt(b.shape)
-      if (b.going === 'shelf') return { to, pull: 210, damp: .95 }
-      // Pushed out by a full pile: it waits above the ledge.
-      to.at[1] += .25
-      return { to, pull: 210, damp: .9 }
+      const to = this.shelfAt(b.shape), [up] = b.bow(dt)
+      // Pushed out by a full pile, it waits above the ledge.
+      to.at[1] += up + (b.going === 'shelf' ? 0 : .25)
+      return { to, pull: 210, damp: .95 }
     }
     const to = this.seat(b, place), [up, back] = b.bow(dt), [x, y, z] = to.at
     to.at = [x, y + up + (b.pressed ? .05 : 0), z + back]
@@ -455,7 +458,7 @@ export class BoulderBench {
     b.hit = 0
     for (let i = 0; i < n; i++) b.step(to, dt / n, pull)
     if (this.leaving.has(b)) {
-      if (b.going === 'shelf' && Math.hypot(b.at[0] - to.at[0], b.at[1] - to.at[1]) < .16 && b.rising <= .2) b.fade -= dt * 9
+      if (b.going === 'shelf' && !b.jumping && Math.hypot(b.at[0] - to.at[0], b.at[1] - to.at[1]) < .16 && b.rising <= .2) b.fade -= dt * 9
       if (b.fade <= 0) this.leaving.delete(b)
       return
     }
@@ -483,7 +486,7 @@ export class BoulderBench {
     const { hand } = this
     if (hand) {
       hand.age += dt
-      this.scout(hand, 2)
+      this.scout(hand, 1)
       if (dt > 0) hand.speed += (hand.moved / dt - hand.speed) * (1 - Math.exp(-dt * 42))
       hand.moved = 0
       if (hand.carries) this.steer(hand, dt)

@@ -72,6 +72,6 @@ export function sights(poses: readonly (Pose | null)[]): (Sight | null)[] {
     const x = own.reduce((sum, c) => sum + c.x, 0) / own.length, y = own.reduce((sum, c) => sum + c.y, 0) / own.length
     // Its middle may be behind another one. Then the nearest part of it that shows.
     const far = (c: { x: number; y: number }) => Math.hypot(c.x - x, c.y - y), least = own.reduce((a, b) => far(b) < far(a) ? b : a)
-    return { ...far(least) < step ? { x, y } : least, area }
+    return { ...far(least) < .71 * step ? { x, y } : least, area }
   })
 }

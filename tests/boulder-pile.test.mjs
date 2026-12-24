@@ -140,23 +140,23 @@ const roller = (seed) => () => {
 }
 const pileOf = (kit, dice, share) => kit.writeRocks(Array.from({ length: 8 }, () => dice() < share ? { shape: kit.boulderShapes[dice() * 5 | 0], material: 'Slate', turn: dice() * 4 | 0 } : null))
 const screens = { desktop: [640, 1200, 900], phone: [378, 390, 844], side: [360, 844, 390] }
-function open(kit, text = '', { screen = 'desktop', touch = false, calm = false } = {}) {
+function open(kit, text = '', { screen = 'desktop', touch = false, calm = false, rate = 60 } = {}) {
   const layout = kit.boulderLayout(...screens[screen]), sent = [text]
   const bench = new kit.BoulderBench(layout, { changed: () => sent.push(bench.text), said() {}, buzz() {} })
   bench.calm = calm
   bench.load(text)
   const run = (seconds, each) => {
-    for (let n = Math.round(seconds * 60); n > 0; n--) {
-      bench.frame(1 / 60)
+    for (let n = Math.round(seconds * rate); n > 0; n--) {
+      bench.frame(1 / rate)
       each?.()
     }
   }
   /** Moves the pointer steadily, `shake` pixels off to any side in each frame. */
   const glide = (a, b, seconds, shake = 0, dice = Math.random) => {
-    const n = Math.max(1, Math.round(seconds * 60)), off = () => 2 * shake * (dice() - .5)
+    const n = Math.max(1, Math.round(seconds * rate)), off = () => 2 * shake * (dice() - .5)
     for (let i = 1; i <= n; i++) {
       bench.move({ x: a.x + (b.x - a.x) * i / n + off(), y: a.y + (b.y - a.y) * i / n + off() })
-      bench.frame(1 / 60)
+      bench.frame(1 / rate)
     }
   }
   const shelf = (shape) => ({ x: layout.first + layout.step * kit.boulderShapes.indexOf(shape), y: layout.ground - 20 })
@@ -431,7 +431,7 @@ both('thousands of moves lose nothing, double nothing and come to rest', (kit) =
   const dice = roller(77)
   let moves = 0
   for (let round = 0; round < 12; round++) {
-    const touch = dice() < .4, screen = Object.keys(screens)[round % 3], t = open(kit, pileOf(kit, dice, dice()), { touch, screen, calm: round === 11 }), { bench, layout: { w, falls, ground } } = t
+    const touch = dice() < .4, screen = Object.keys(screens)[round % 3], t = open(kit, pileOf(kit, dice, dice()), { touch, screen, rate: [60, 30, 144][round % 5 % 3], calm: round === 11 }), { bench, layout: { w, falls, ground } } = t
     const point = () => ({ x: dice() * w, y: dice() < .15 ? ground - 60 * dice() : falls.brink + dice() * (falls.floor - falls.brink) }), check = (what) => {
       const pieces = bench.standing.map((q) => q.boulder), { rocks } = bench.picture(true)
       assert.equal(new Set(pieces).size, pieces.length, what)
