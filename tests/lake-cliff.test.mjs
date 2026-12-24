@@ -156,6 +156,8 @@ test('people find all eight settings in one place', () => {
 test('older scenes write the same link, and a lake cliff comes back from one', async () => {
   const keys = Object.keys(m.lakeCliff.defaults), rig = new m.CameraRig()
   for (let i = 0; i < m.presets.length; i += 9) {
+    // Scenes that stand on the cliff do write it.
+    if (m.preset(i).region === 'Lake cliff') continue
     rig.frame(m.preset(i))
     const { settings } = JSON.parse(m.sceneJSON(m.preset(i), rig, new m.Simulation(), i))
     for (const key of keys) assert.ok(!(key in settings), `${m.presets[i].name} writes ${key}`)

@@ -71,7 +71,7 @@ type Spot = { x: number, z: number, nx: number, nz: number }
 /** The shape of the whole shore. `along` counts metres of shoreline from the
  * falls, positive to the right as seen from the lake. */
 export function cliffForm(s: Settings) {
-  const front = lakeCliffProfile(s), { seed } = front
+  const front = lakeCliffProfile(s), plain = { ...front, beds: 0 }, { seed } = front
   const noise = (x: number, id: number, y = 0) => rockNoise(x, y + 100 * id, seed)
   const chance = (i: number, id: number) => rockNoise(i, 100 * id, seed)
   const shore = s.cliffShore / 100, slope = Math.max(0, s.cliffBelly / 100), sea = s.cliffCaves / 100
@@ -146,11 +146,29 @@ export function cliffForm(s: Settings) {
     const floor = s.riverEnabled ? mix(6.44, brinkY - 1.05, river) : 6.44 + 0.3 * smooth(1.9, 3.4, back)
     return mix(rise, floor, cut * (s.riverEnabled ? 1 : 1 - smooth(4, 7, back)))
   }
+  /** How far a bed has grown together with the one below it, 0 to 1. It changes
+   * along the shore, so thin beds run out into thick ones. lakeBed in
+   * lake-cliff.wgsl colors the stone by the same rule. */
+  const closed = (bed: number, along: number) => smooth(0.36, 0.5, rockNoise(0.13 * along, 6000.5 + 3.7 * bed, seed))
+  /** What thick and thin beds, hard and soft ones, add to a plain face. */
+  function courses(along: number, y: number) {
+    const k = y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed), at = Math.floor(k), step = smooth(0.72, 1, k - at)
+    const own = (bed: number) => {
+      const hard = chance(bed, 61)
+      // One bed in six is hard and stands far out, for as long as it lasts.
+      return 1.5 * (chance(bed, 60) - 0.5) + (hard > 0.8 ? 2 * smooth(0.4, 0.75, rockNoise(0.16 * along, 6200.5 + 2.9 * bed, seed)) : 0)
+    }
+    const depth = (bed: number) => mix(own(bed), mix(own(bed - 1), mix(own(bed - 2), own(bed - 3), closed(bed - 2, along)), closed(bed - 1, along)), closed(bed, along))
+    const out = step > 0 ? mix(depth(at), depth(at + 1), step) : depth(at)
+    // Right under the cap the rain never reaches the stone, and it stays smoother.
+    return front.beds * out * mix(1, 0.35, smooth(capFoot - 1.3, capFoot - 0.5, y)) * (0.2 + 1.5 * rockNoise(0.9 * along, 0.7 * at + 6400, seed))
+  }
   /** The cliff before the waves have worked on it: how far its face lies in
    * front of the shoreline, toward the lake. */
   function face(along: number, y: number) {
     const clear = notch(along), open = free(along)
-    let d = rockOut(front, outletX + along, y) - brinkZ
+    let d = rockOut(open < 1 ? front : plain, outletX + along, y) - brinkZ
+    if (open > 0) d = open < 1 ? mix(d, rockOut(plain, outletX + along, y) - brinkZ + courses(along, y), open) : d + courses(along, y)
     if (y > capFoot - 0.25 && clear < 1) {
       // Beside the stream the cap stands higher than the lip, and breaks
       // along upright joints into blocks.
