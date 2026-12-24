@@ -11,7 +11,7 @@ const viscosity: Entry = {
       text: [
         'Honey has a viscosity of about 10 pascal-seconds, ten thousand times that of water. Peanut butter has 250 and Silly Putty 8,000. Pitch, which shatters under a hammer, has some 230 million and still flows. A funnel of it at the University of Queensland has let go of nine drops since 1930.',
         'Melted rock covers all of that and goes on in both directions. The runniest natural melts are near 0.1 and the stiffest near 100 trillion.',
-        'One eruption can show a good part of the range. In 2018 fissure 8 on Kīlauea poured out basalt at 64 Pa·s, about six times as thick as honey, and it ran to the sea. Fissure 17, a little to one side, brought up cooler magma that had sat in the ground for a long time, and it came out at nearly 11,000. It made half a percent of the lava and did not get far.',
+        'One eruption can show a good part of the range. In 2018 fissure 8 on Kīlauea poured out basalt at 64 Pa·s, about six times as thick as honey, and it ran to the sea. Fissure 17, a little to one side, brought up cooler magma that had sat in the ground for a long time, and it came out at nearly 11,000. It made half a percent of the lava and did not get far. Such numbers come [from samples and from films](studying-lava).',
       ],
     },
     {
@@ -124,7 +124,7 @@ const lavaFalls: Entry = {
       title: 'What stays on the wall',
       text: [
         'A waterfall that stops leaves a wet cliff. A lava fall leaves itself. Inside one tube the crust of a dead fall stood free as a row of pillars 3 m tall, like the folds of a curtain with the wall gone from behind it.',
-        'The largest are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. The rapid called Lava Falls has nothing to do with them. It runs over boulders that floods washed out of a side canyon.',
+        'The largest are in the Grand Canyon. Between about 200,000 and 100,000 years ago lava came over the north rim between Lava Falls and Whitmore Wash and ran down to the Colorado. The black cascades are still on the wall. So are [others on Mars](lava-worlds), where a flow broke through the rim of a crater in four places. The rapid called Lava Falls has nothing to do with them. It runs over boulders that floods washed out of a side canyon.',
       ],
     },
     {
@@ -1101,7 +1101,7 @@ const floods: Entry = {
       title: 'Where the years come from',
       formula: 'crust',
       text: [
-        'The upper crust of a swelling flow thickens with the root of the time it is fed. For 25 m the rule gives (25 / 0.078)² = 103,000 hours, close to 12 years. The figures of 8 to 19 years above were found in this way. They are minimums.',
+        'The upper crust of a swelling flow thickens with the root of the time it is fed. For 25 m the rule gives (25 / 0.078)² = 103,000 hours, close to 12 years. The figures of 8 to 19 years above are of the same order, and they are minimums.',
       ],
     },
   ],
@@ -1180,7 +1180,7 @@ const strange: Entry = {
     },
   ],
   scenes: ['The Blue Part of the Flame', 'Venus · Sulfur Sky'],
-  see: ['runny-or-stiff', 'lava-rivers', 'other-lava-worlds', 'near-lava'],
+  see: ['runny-or-stiff', 'lava-rivers', 'lava-worlds', 'near-lava'],
   sources: [
     { title: 'Plume from Ol Doinyo Lengai, Tanzania', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/plume-from-ol-doinyo-lengai-tanzania-8053/' },
     { title: 'Ol Doinyo Lengai: where the earth’s coolest lava defies volcanic logic', publisher: 'The Citizen, Tanzania', url: 'https://www.thecitizen.co.tz/tanzania/magazines/sound-living/ol-doinyo-lengai-where-the-earth-s-coolest-lava-defies-volcanic-logic-5214666' },
@@ -1195,6 +1195,319 @@ const strange: Entry = {
   ],
 }
 
+const worlds: Entry = {
+  id: 'lava-worlds',
+  title: 'Lava on other worlds',
+  subject: 'lava',
+  summary: 'Io’s burning lakes, a river bed on Venus longer than the Nile, and lava falls on Mars.',
+  text: [
+    {
+      title: 'Io',
+      text: [
+        'Jupiter’s moon Io is about as large as our Moon and has more going on than any other place we know. Jupiter and the neighboring moons pull and squeeze it all the time, and the kneading melts it from within.',
+        'The Juno spacecraft flew past at 1,500 km in December 2023 and February 2024 and looked into its lava lakes. Many seem to wear a lid of crust, with a thin glowing ring where it breaks against the walls. The [lava lakes](lava-lakes) of Hawaiʻi have the same ring, but Loki Patera on Io is 200 km long. A year later Juno found a hot patch of 100,000 km², larger than Lake Superior, that gave off more than 80 trillion watts. NASA put that at six times all the world’s power stations. The longest lava flow known to be running anywhere is here too. It comes from a vent called Amirani and was over 250 km long in 1999.',
+      ],
+    },
+    {
+      title: 'Venus',
+      text: [
+        'In 1991 radar pictures from the Magellan spacecraft showed a channel that crosses the plains of Venus for 6,800 km. That is longer than the Nile, and it is hardly ever more or less than 1.8 km wide. Water cannot have cut it, because the surface is at 460 °C. Steve Saunders of the project doubted ordinary lava too, since lava would set long before the end. The liquid may have been something that is close to its melting point at the temperature of the air there. Some now think of carbonatite, a cousin of the [black lava of Lengai](strange-lavas). The channel is called Baltis Vallis, and nobody knows for certain.',
+        'Venus may be erupting now. In 2023 Robert Herrick, going through the old Magellan pictures, found a vent on the volcano Maat Mons that had doubled in size between February and October 1991 and seemed to be full of lava.',
+      ],
+    },
+    {
+      title: 'The Moon',
+      text: [
+        'The dark patches that make the face in the Moon are lava. It flooded the great impact basins between 4.2 and 1.2 billion years ago. In 1971 the crew of Apollo 15 landed beside Hadley Rille, a winding valley more than 120 km long and 300 to 400 m deep. It is thought to be a lava channel, though the details are still argued over.',
+        'In 1972 Harrison Schmitt of Apollo 17 noticed a patch of orange ground near the landing site. It was glass, in beads less than a tenth of a millimeter across, the spray of a [fire fountain](fire-fountains) 3.64 billion years old.',
+        'The orbiter that maps the Moon has found more than 200 pits. About 16 are probably holes in the roofs of [lava tubes](lava-rivers). In the shade of such pits it is always about 17 °C, so people have begun to think of moving in.',
+      ],
+    },
+    {
+      title: 'Mars',
+      text: [
+        'Olympus Mons, the highest volcano known, is 22 km high and has a crater 3 km deep at the top. The youngest great flood of lava on Mars came out elsewhere, at a run. In Athabasca Valles 5,000 to 7,500 km³ came out in one eruption and covered 250,000 km². In places the flow was more than 100 m deep. Windy Jaeger and colleagues worked out that it was over in a few weeks and that it tumbled as it went, as water does.',
+        'Mars also has [lava falls](lava-falls). In the west of the Tharsis region a flow came up against a crater 30 km wide, rose around the rim, broke through at four places and fell down the terraces of the wall. NASA published the picture under the title “The Niagara Falls of Mars”. The falls set as they were and are still hanging there.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Venus · Sulfur Sky](scene:Venus · Sulfur Sky) has the right [gravity](control:gravity), 8.87. [Black Transit](scene:Black Transit) is set to 2.46, somewhere between Io and Mars, and the lava takes twice as long to come down. Try 1.8 for Io and 3.7 for Mars. Under low gravity the fall leans out farther and lands softer. The sky, the air and the cold are up to you.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Fountains in low gravity',
+      formula: 'free-fall',
+      text: [
+        'Lava that leaves the vent at the same speed rises higher where gravity is weaker, in exact proportion. The 580 m of [Kīlauea Iki](fire-fountains) would become 1.5 km on Mars, 3.2 km on Io and 3.5 km on the Moon, where there is no air in the way either. Down a slope it is the other way round. There lava of the same depth runs at 38 percent of its speed on Earth if it is on Mars, and at 17 percent on the Moon.',
+      ],
+    },
+    {
+      title: 'Athabasca by the second',
+      text: [
+        'If 6,000 km³ came out in four weeks, that is 2.5 million m³ every second. The [Laki](flood-basalts) eruption had an average of 700.',
+      ],
+    },
+    {
+      title: 'How hot is a hot patch?',
+      formula: 'glow',
+      text: [
+        '80 trillion watts from 100,000 km² are 800 W for each square meter. A black surface gives that off at 345 K, or 72 °C. So the patch cannot be a sea of fresh lava. Lava at 1,130 °C gives off 207,000 W per square meter, and four thousandths of the area would do for the whole amount. The rest is dark crust.',
+      ],
+    },
+  ],
+  scenes: ['Venus · Sulfur Sky', 'Black Transit'],
+  see: ['lava-lakes', 'fire-fountains', 'lava-falls', 'strange-lavas', 'flood-basalts'],
+  sources: [
+    { title: 'NASA’s Juno gets a close-up look at lava lakes on Jupiter’s moon Io', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/news/nasas-juno-gets-a-close-up-look-at-lava-lakes-on-jupiters-moon-io/' },
+    { title: 'NASA’s Juno gives aerial views of mountain, lava lake on Io', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/news/nasas-juno-gives-aerial-views-of-mountain-lava-lake-on-io/' },
+    { title: 'NASA Juno mission spots most powerful volcanic activity on Io to date', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/news/nasa-juno-mission-spots-most-powerful-volcanic-activity-on-io-to-date/' },
+    { title: 'Amirani-Maui: longest known active lava flow in the solar system', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/images/pia02506-amirani-maui-longest-known-active-lava-flow-in-the-solar-system/' },
+    { title: 'Longest channel in the solar system discovered', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/news/longest-channel-in-the-solar-system-discovered/' },
+    { title: 'Formation of lava channels on Venus', publisher: 'Europlanet Science Congress', url: 'https://meetingorganizer.copernicus.org/EPSC-DPS2025/EPSC-DPS2025-1203.html' },
+    { title: 'NASA’s Magellan data reveals volcanic activity on Venus', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/news/nasas-magellan-data-reveals-volcanic-activity-on-venus/' },
+    { title: 'Planetary fact sheet', publisher: 'NASA Space Science Data Coordinated Archive', url: 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/' },
+    { title: 'Moon composition', publisher: 'NASA', url: 'https://science.nasa.gov/moon/composition/' },
+    { title: 'Hadley Rille on the Moon, seen by SMART-1', publisher: 'European Space Agency', url: 'https://www.esa.int/media/hadley-rille-on-the-moon-seen-by-smart-1' },
+    { title: 'Hadley Rille on the Moon', publisher: 'German Aerospace Center', url: 'https://www.dlr.de/en/images/moon-special/hadley-rille-on-the-moon' },
+    { title: 'Strange orange soil on the Moon', publisher: 'NASA', url: 'https://science.nasa.gov/image-article/apod-2001-may-23-strange-orange-soil-on-the-moon/' },
+    { title: 'NASA’s LRO finds lunar pits harbor comfortable temperatures', publisher: 'NASA', url: 'https://www.nasa.gov/solar-system/nasas-lro-finds-lunar-pits-harbor-comfortable-temperatures/' },
+    { title: 'Olympus Mons, the caldera in close-up', publisher: 'European Space Agency', url: 'https://www.esa.int/Science_Exploration/Space_Science/Mars_Express/Olympus_Mons_-_the_caldera_in_close-up' },
+    { title: 'Emplacement of the youngest flood lava on Mars: a short, turbulent story', publisher: 'Icarus', url: 'https://pubs.usgs.gov/publication/70034217' },
+    { title: 'Turbulent lava flow in Mars’ Athabasca Valles', publisher: 'NASA Jet Propulsion Laboratory', url: 'https://www.jpl.nasa.gov/images/pia12488-turbulent-lava-flow-in-mars-athabasca-valles/' },
+    { title: 'The Niagara Falls of Mars', publisher: 'HiRISE, University of Arizona', url: 'https://hirise.lpl.arizona.edu/ESP_050406_1585' },
+  ],
+}
+
+const pele: Entry = {
+  id: 'pelehonuamea',
+  title: 'Pelehonuamea',
+  subject: 'lava',
+  summary: 'The Hawaiian deity of the volcano, her laws, and chants that remember eruptions.',
+  text: [
+    {
+      title: 'The name',
+      text: [
+        'Hawaiians know the volcano as Pelehonuamea, or Pele. Pualani Kanakaʻole Kanahele, whose family has kept the chants and dances of Pele for generations, took the name apart in a talk in 2013. Pele is magma and lava. Honua is the earth. Mea is a red thing. So in this way of speaking lava does not belong to Pele or come from Pele. It is Pele.',
+        'The story of Pele, Kanahele told an audience with many geologists in it, “is not just a cute story for us Hawaiians”. The chants are shortened records of what happened, made by people who watched eruptions for generations and had names for what they saw. Most of what follows comes from that talk.',
+      ],
+    },
+    {
+      title: 'Birth and voyage',
+      text: [
+        'One genealogy has Pele born to Haumea, one of fourteen brothers and sisters, each from a different part of the body. Others come from the chest, the knees or the fingers. Pele comes from the usual place, from the inside out, as lava does. In another genealogy the parents are Kaikahinaliʻi, the tsunami, and Kānehoʻālani, the sun.',
+        'The family came by canoe from Kahiki, far to the south. Pele looked for a home from island to island, from the northwest to the southeast, pursued by an older sister, Nāmakaokahaʻi, who is the sea. Each island is older and more worn than the next. [Geologists arrived at the same order](where-magma-comes-from) a good deal later.',
+      ],
+    },
+    {
+      title: 'The laws',
+      text: [
+        'The people who watched the eruptions stated what they had learned as laws, kānāwai. Hoʻokikī is the law of continuous flow. Volcanoes must erupt, since they build the islands and islanders need islands. Kua ʻā is the law of the burning back. Where there is steam or a smell of sulfur the land is hot and lava will come again. Kanahele put it in modern terms. Don’t build a subdivision there, “because the subdivision will be very temporary”. Kai ʻokia, the law of the sea that separates, is about boundaries. Kīhoʻihoʻi is the law of quick restoration. As soon as the ground cools, things grow.',
+        'That growth has a name too. Hiʻiaka, the youngest sister, heals the land that Pele has covered. First come lichens, then ferns and ʻōhiʻa trees, and in the end a forest.',
+      ],
+    },
+    {
+      title: 'Records',
+      text: [
+        'Hulihia is the name for a family of chants about upheaval. They go through an eruption step by step, with the glow, the thunder, the flying rocks and the lava. Kūlia chants are their opposite and are sung for healing.',
+        'Some can be checked against the ground. In one long story Hiʻiaka is sent to Kauaʻi to fetch Lohiʻau, and Pele promises to spare Hiʻiaka’s forest in Puna meanwhile. It takes too long, and the forest burns. Back at Kīlauea, Pele kills Lohiʻau and throws the body into the crater. Hiʻiaka digs for it, so deep that there are warnings of water coming in. In the 15th century there was an eruption that lasted some 60 years and buried the forests of Puna, and right after it, around 1500, the summit of Kīlauea [fell in](under-the-volcano). In 2006, when geologists had just worked that out, the observatory admitted that it could have been known a hundred years earlier if they had been willing to believe the chants.',
+        'In 2024 Bobby Camara, Kanahele and Swanson went a step further. A chant that begins “Kua loloa” gives the places which the great flow passed. They match the map, and so the three suggest calling the flow Kualoloa.',
+      ],
+    },
+    {
+      title: 'Visitors',
+      text: [
+        'The first missionaries were brought to Kīlauea in 1823 by Hawaiian travelers, who told them how to behave there. The visitors dismissed that as superstition and set about stamping it out. In 1824 the chiefess Kapiʻolani renounced Pele at the edge of the crater and ate ʻōhelo berries there without offering any first. It is still held proper to offer them. The berries are among the first plants to grow on new lava.',
+      ],
+    },
+    {
+      title: 'Hilo, 1881',
+      text: [
+        'In November 1880 Mauna Loa opened, and by the following summer the lava was at the edge of Hilo. People turned to Ruth Keʻelikōlani, a descendant of Kamehameha I who had kept many of the old rites and owned more than 1,400 km² of the kingdom. In August 1881 she went to the front of the flow, chanted, and gave Pele red silk handkerchiefs, brandy and a lock of her own hair. She spent the night beside the lava. It stopped. By one account that was at dawn, a yard from where she slept. The National Park Service writes only that it “soon ceased”. In 2026 a hula hālau in Hilo danced for her 200th birthday with red handkerchiefs.',
+      ],
+    },
+    {
+      title: 'Words that traveled',
+      text: [
+        'Geologists all over the world write [pāhoehoe and ʻaʻā](pahoehoe-and-aa), and speak of [Pele’s hair and Pele’s tears](fire-fountains). The haze of an eruption is uahi a Pele, the smoke of Pele. The vent of 2018 that was fissure 8 on the scientists’ list now has a Hawaiian name, Ahuʻailāʻau.',
+        'Asked whether people in former times had tried to turn the lava away from their villages, Kanahele said no. Pele could go wherever Pele wanted to go. But there are stories of homes that the lava went around, because someone there had shared breadfruit with an old woman nobody knew. [Others have tried walls](turning-lava).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The lava scenes in the simulator are invented places, and there are no chants in them. To hear those, look for people who know them.',
+      ],
+    },
+  ],
+  scenes: ['Caldera'],
+  see: ['under-the-volcano', 'pahoehoe-and-aa', 'turning-lava', 'fire-fountains'],
+  sources: [
+    { title: 'Conversing with Pelehonuamea: a workshop combining 1,000+ years of traditional Hawaiian knowledge with 200 years of scientific thought on Kīlauea volcanism', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/of/2017/1043/ofr20171043.pdf' },
+    { title: 'ʻAilāʻau or Kualoloa? Hawaiian chants suggest lava flow name change', publisher: 'Hawaiian Volcano Observatory (Bobby Camara, Pualani Kanakaʻole Kanahele, Donald Swanson)', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-ailaau-or-kualoloa-hawaiian-chants-suggest-lava-flow-name' },
+    { title: 'Hawaiian oral tradition describes formation of Kīlauea’s caldera', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-hawaiian-oral-tradition-describes-formation-kilaueas-caldera' },
+    { title: 'Princess Luka (Ruth) Keʻelikōlani', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/000/princess-luka-ruth-ke-elikolani.htm' },
+    { title: 'Hālau honors 200th birthday of Ruth Keʻelikōlani', publisher: 'University of Hawaiʻi at Hilo', url: 'https://hilo.hawaii.edu/chancellor/stories/2026/03/06/halau-honors-200th-birthday-of-ruth-keelikolani/' },
+    { title: 'Shrubs and bushes', publisher: 'National Park Service, Hawaiʻi Volcanoes', url: 'https://www.nps.gov/havo/learn/nature/shrubs-and-bushes.htm' },
+    { title: 'Dynamics and evolution of the Kīlauea lower East Rift Zone 2018 fissure 8 lava flow', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/dynamics-and-evolution-kilauea-lower-east-rift-zone-2018-fissure-8-lava-flow-and' },
+  ],
+}
+
+const dangers: Entry = {
+  id: 'near-lava',
+  title: 'What kills near lava',
+  subject: 'lava',
+  summary: 'Seldom the lava itself. Gas in hollows, blasts, steam at the shore, and curiosity.',
+  text: [
+    {
+      title: 'The slow part',
+      text: [
+        'Volcanoes have killed about 280,000 people since 1500. Avalanches of hot ash and gas, mudflows, tsunamis and falling ash did most of it. Lava did very little, because one can usually walk away from it. [Nyiragongo](lava-rivers) is the exception everybody quotes.',
+        'Even there it was often something else. When the lava went through Goma in 2002, most of the 140 to 160 dead counted in one study had choked on carbon dioxide or were caught when a petrol station blew up. Other counts for that eruption run from about 50 to 250.',
+      ],
+    },
+    {
+      title: 'Heavy air',
+      text: [
+        'Magma gives off carbon dioxide, and so does the ground around it, sometimes for years. The gas is half as heavy again as air. It runs downhill and collects in cellars and hollows, where it has no color and no warning smell. Around Goma such places are called mazuku, evil winds. During the eruption of 2002 some of them held 90 percent.',
+        'At 10 percent a person passes out within a quarter of an hour. At more than 25 it takes a few breaths. A gas mask does not help, since there is not enough oxygen left to filter. In Indonesia in 1979 a cloud from the Dieng Plateau caught at least 142 villagers on the path while they were fleeing from an eruption, and then some who came to fetch them. The only person killed by the [Heimaey](turning-lava) eruption in 1973 died of the gas.',
+      ],
+    },
+    {
+      title: 'Ground that goes off',
+      text: [
+        'When lava covers a forest, the plants under it are roasted without air. They give off methane, hydrogen and carbon monoxide, as wood does in a charcoal kiln. The gas creeps through cracks and old tubes. Mixed with air at 5 to 15 percent it explodes, sometimes tens of meters ahead of the lava, and has thrown blocks up to a meter across. Where it leaks out quietly it burns with [a blue flame](strange-lavas).',
+      ],
+    },
+    {
+      title: 'The shore',
+      text: [
+        'Where [lava enters the sea](lava-into-water) the steam is full of hydrochloric acid and splinters of glass. In 2000 two hikers were found dead near such a place on Kīlauea, in an area that had been closed. They had breathed the steam. The new land there can also break off without notice, and the wave it makes is scalding.',
+      ],
+    },
+    {
+      title: 'Those who come to look',
+      text: [
+        'Sarah Brown and colleagues at Bristol sorted the victims of five centuries by what they were doing there. Most lived near the volcano. But 561 were tourists, and most of those died in small eruptions or none at all, close to the crater. 67 were scientists, or people helping them, and more than 70 percent of those died within a kilometer of the summit. That is the price of the numbers in these articles.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The camera in the simulator can go closer to a lava fall than anybody has been to a real one. [Kiln Run](scene:Kiln Run) and [Hotline 2400](scene:Hotline 2400) are good for it. None of the things in this article will happen to you there.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How close is too close?',
+      formula: 'glow',
+      text: [
+        'Firefighters reckon with pain in seconds when the heat on the skin reaches 3 to 5 kW per square meter. A sunny day gives about 1. Take a long flow front 2 m high. If all of it were at 1,000 °C it would give off 141 kW per square meter, and at 35 m from it one would still get 4. With a crust at 500 °C it gives off only 19, and one can stand 4.5 m away. This is why people can walk up to a slow, crusted [toe](pahoehoe-and-aa) with a hammer, and not to an open channel.',
+      ],
+    },
+    {
+      title: 'Why carbon dioxide sinks',
+      text: [
+        'At the same temperature and pressure equal volumes of gas hold equal numbers of molecules. One of carbon dioxide weighs 44 units and air 29 on average, so the gas is 44 / 29 = 1.52 times as heavy. If it is hot it can rise at first. It has to be above some 170 °C to be lighter than air at 20.',
+      ],
+    },
+  ],
+  scenes: ['Kiln Run', 'Hotline 2400'],
+  see: ['lava-into-water', 'lava-rivers', 'studying-lava', 'waterfall-safety'],
+  sources: [
+    { title: 'New study analyses volcanic fatalities in more detail than ever before', publisher: 'University of Bristol', url: 'https://www.bristol.ac.uk/news/2017/october/volcanic-fatalities.html' },
+    { title: 'An introduction to global volcanic hazard and risk', publisher: 'Cambridge University Press (copy at the University of East Anglia)', url: 'https://ueaeprints.uea.ac.uk/70192/1/Published_Version.pdf' },
+    { title: 'Carbon dioxide', publisher: 'International Volcanic Health Hazard Network', url: 'https://www.ivhhn.org/information/information-different-volcanic-gases/carbon-dioxide' },
+    { title: 'Molten lava plus vegetation can create hazardous explosions', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-molten-lava-plus-vegetation-can-create-hazardous-explosions' },
+    { title: 'Death happens: respect coastal entry hazards and stay alive', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-death-happens-respect-coastal-entry-hazards-and-stay-alive' },
+    { title: 'Lava flows destroy everything in their path', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/programs/VHP/lava-flows-destroy-everything-their-path' },
+    { title: 'Fire dynamics', publisher: 'National Institute of Standards and Technology', url: 'https://www.nist.gov/el/fire-research-division-73300/firegov-fire-service/fire-dynamics' },
+  ],
+}
+
+const study: Entry = {
+  id: 'studying-lava',
+  title: 'How lava is studied',
+  subject: 'lava',
+  summary: 'A cable over a crater, a hammer and a bucket, and lava poured to order in Syracuse.',
+  text: [
+    {
+      title: 'The first temperature',
+      text: [
+        'In 1911 Frank Perret and E. S. Shepherd wanted to know how hot lava is. In the middle of the lake in Halemaʻumaʻu on Kīlauea was a fountain that had gone off once or twice a minute for years, and people called it Old Faithful. They stretched a cable right across the crater and let an instrument down into the fountain. After several failures one came back with 1,010 °C.',
+        'It is a good number and probably a bit low. Probes pushed into vents since then say 1,110 to 1,150.',
+      ],
+    },
+    {
+      title: 'The gas that Jaggar did not believe',
+      text: [
+        'Thomas Jaggar founded the observatory at Kīlauea. In December 1912 Shepherd, H. O. Wood and the guide Alex Lancaster climbed down rope ladders to the crater floor, in masks, to fill glass tubes with gas at a burning vent, while Jaggar saw to the ropes. There was water in the gas. Shepherd concluded that it belonged to the lava as much as the sulfur did. This was one of the first results of the new observatory, and its founder never accepted it. Shepherd was right.',
+      ],
+    },
+    {
+      title: 'Hammer and bucket',
+      text: [
+        'The main tools are still a rock hammer and a bucket of water. The geologist walks up in thick gloves and a balaclava, takes a lump out of a glowing toe and drops it in the water. The sudden cold stops the crystals from growing. What was liquid becomes glass, and the glass can be read later. The more magnesium it has, the hotter it was, so a laboratory can tell the temperature of a lava that has long been cold. Kīlauea came up at 1,159 to 1,165 °C in the spring of 2018 in this way of counting.',
+        'The silver suits of the photographs are for the days when that is not enough. Katia Krafft stood in one before a curtain of fire at Krafla in 1984. Katia and Maurice Krafft filmed eruptions from close by, at first mostly the quiet kind, with lava. An explosive one in Japan killed them and 41 others in 1991.',
+      ],
+    },
+    {
+      title: 'From a distance',
+      text: [
+        'Most of it can now be done from farther off. Satellites see the heat of a flow, some of them every quarter of an hour, and from that one can estimate how much lava is coming out. Heat cameras show how fast a new skin cools. In 2018 the speed of the river from fissure 8 was read from more than 200 films taken from the air. The height of a fountain is counted in the pixels of cameras that take a picture every minute.',
+      ],
+    },
+    {
+      title: 'Making it at home',
+      text: [
+        'At Syracuse University in New York State the sculptor Bob Wysocki and the geologist Jeff Karson have been melting old basalt in a furnace since 2010 and pouring it out of doors, in a part of the world that has no volcano of its own. They have done it nearly a thousand times. They change one thing at a time and see what shape the flow takes. Once they poured it on a block of ice, and it blew thin bubbles of glass just as lava had done on a glacier in Iceland in 2010. School classes and the public can come and watch.',
+        'For some questions the kitchen is enough. How crystals grow in lava has been taught with fudge.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator is a model of this kind too. It keeps the weight of lava, 2,650 kg/m³, a stiffness of 18 Pa·s, free fall under any [gravity](control:gravity), a skin that breaks into [plates](control:magmaPlate), and the order of the colors. It leaves out most of the rest. Its lava builds no banks, grows no crystals and never stops. If you want to find something out about lava, take the bucket.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Viscosity from a film',
+      formula: 'lava-slope',
+      text: [
+        'If the speed, the depth and the slope of a stream are known, the rule for [flow on a slope](lava-rivers) can be turned round to give the viscosity. A stream 2 m deep, 1,500 kg/m³, on a slope of 2 degrees and running at 2 m/s has 1,500 × 9.81 × 4 × 0.035 / (3 × 2) = 340 Pa·s.',
+        'The first people who tried this in Hawaiʻi used the rule for rivers instead. That assumes tumbling water, and it made lava only 10 to 60 times as thick as water. It is tens of thousands of times.',
+      ],
+    },
+    {
+      title: 'Why the instruments read low',
+      formula: 'glow',
+      text: [
+        'A thermometer that works from the glow takes the surface for perfectly black. Lava gives off about 95 percent of that. The temperature goes with the fourth root, so 1,168 °C is read as 1,441 × 0.95^¼ = 1,423 K, or 1,150 °C. That is 18 degrees too low, before counting any skin or fume in the way. Hawaiian geologists had a rule of thumb that the readings were 20 to 30 too low.',
+      ],
+    },
+  ],
+  scenes: ['Kiln Run', 'The Bell Foundry'],
+  see: ['runny-or-stiff', 'lava-cooling', 'measuring', 'near-lava'],
+  sources: [
+    { title: 'Kīlauea Volcano’s “Old Faithful”, a thing of the past', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/news/volcano-watch-kilauea-volcanos-old-faithful-a-thing-past' },
+    { title: 'Jaggar achieves significant science in HVO’s first year', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-jaggar-achieves-significant-science-hvos-first-year-great' },
+    { title: 'A century of studying effusive eruptions in Hawaiʻi (Professional Paper 1801, chapter 9)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/1801/downloads/pp1801_Chap9_Cashman.pdf' },
+    { title: 'Taking Kīlauea’s temperature', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-taking-kilaueas-temperature' },
+    { title: 'Such great heights: measuring Kīlauea’s lava fountains', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-such-great-heights-measuring-kilaueas-lava-fountains' },
+    { title: 'Geologist collecting a sample in balaclava and gloves', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/media/images/geologist-wearing-a-balaclava-and-thick-gloves-guard-against' },
+    { title: 'She fell in love with the majesty of volcanoes, and changed how science sees them', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/premium/article/fire-of-love-documentary-volcano-volcanologist-katia-krafft' },
+    { title: 'Dynamics and evolution of the Kīlauea lower East Rift Zone 2018 fissure 8 lava flow', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/dynamics-and-evolution-kilauea-lower-east-rift-zone-2018-fissure-8-lava-flow-and' },
+    { title: 'The Syracuse University Lava Project', publisher: 'Syracuse University', url: 'https://lavaproject.syr.edu/' },
+    { title: 'Homemade lava flows fuse science with art', publisher: 'Eos, American Geophysical Union', url: 'https://eos.org/articles/homemade-lava-flows-fuse-science-with-art-on-video' },
+  ],
+}
+
 export const lava: readonly Entry[] = [
-  magma, viscosity, under, pahoehoe, rivers, lavaFalls, lakes, fountains, intoWater, underIce, dams, cooling, floods, strange, turning,
+  magma, viscosity, under, pahoehoe, rivers, lavaFalls, lakes, fountains, intoWater, underIce, dams, cooling, floods, strange, worlds, pele, dangers, turning, study,
 ]
