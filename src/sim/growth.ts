@@ -109,7 +109,7 @@ export const growth = defineDials({
   moldFuzz: [0.54, 'Mold fuzz', 0, 2, 0.01, '×', 'Raise the soft veil around damp clusters.'],
   growthWet: [
     0.52,
-    'Dampness bias',
+    'Prefer damp spots',
     0,
     1,
     0.01,
@@ -130,7 +130,7 @@ export const growth = defineDials({
   fungusHue: [158, 'Foxfire hue', 0, 360, 1, '°', 'Set the hue of luminous fungal filaments.'],
   propGrowth: [
     0,
-    'Overgrown structures',
+    'Growth on buildings',
     0,
     1,
     0.01,
