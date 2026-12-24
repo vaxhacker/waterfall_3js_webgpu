@@ -11,6 +11,7 @@ import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
+import { stationWalk } from './station-walk'
 import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
@@ -705,6 +706,7 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
       ...exit,
     })),
   })),
+  stationWalk,
   environments,
   dubTour,
 ]

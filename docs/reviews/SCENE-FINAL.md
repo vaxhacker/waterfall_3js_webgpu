@@ -208,7 +208,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 113 · [The Great Red Spot](https://thewaterfall.co/#p=3libpa) · 2 tours — Pending
 - [ ] 114 · [Valles Marineris](https://thewaterfall.co/#p=1azs0d4) · 3 tours — Pending
-- [ ] 115 · [Four Stacks](https://thewaterfall.co/#p=1fip7om) · 1 tour — Pending
+- [ ] 115 · [Four Stacks](https://thewaterfall.co/#p=1fip7om) · 2 tours — Pending
 - [ ] 116 · [Shift Change](https://thewaterfall.co/#p=1u6hzdp) · 1 tour — Pending
 - [ ] 117 · [Dune Builder](https://thewaterfall.co/#p=1e6qfjw) · 1 tour — Pending
 - [ ] 118 · [Trouble in Paradise](https://thewaterfall.co/#p=11y4je0) · 2 tours — Pending
@@ -224,7 +224,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 125 · [Three Lanterns](https://thewaterfall.co/#p=sdaua8) — Pending
 - [ ] 126 · [Firefly Garden](https://thewaterfall.co/#p=1fecy9r) · 2 tours — Pending
 - [ ] 127 · [Altar of Ice](https://thewaterfall.co/#p=eanznb) · 1 tour — Pending
-- [ ] 128 · [After Midnight](https://thewaterfall.co/#p=g0eqkn) · 2 tours — Pending
+- [ ] 128 · [After Midnight](https://thewaterfall.co/#p=g0eqkn) · 3 tours — Pending
 - [ ] 170 · [The Red Sacrament](https://thewaterfall.co/#p=lkzutr) · 1 tour — Pending
 - [ ] 171 · [Cathedral of Ash](https://thewaterfall.co/#p=wkrdyg) · 1 tour — Pending
 
@@ -269,7 +269,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 152 · [300% Electronica](https://thewaterfall.co/#p=z3asz8) · 2 tours — Pending
 - [ ] 153 · [Dial-Up Paradise](https://thewaterfall.co/#p=1k1a08) · 1 tour — Pending
-- [ ] 154 · [Turbine House](https://thewaterfall.co/#p=1231a74) · 1 tour — Pending
+- [ ] 154 · [Turbine House](https://thewaterfall.co/#p=1231a74) · 2 tours — Pending
 - [ ] 155 · [Mint Condition](https://thewaterfall.co/#p=xu2ccs) · 1 tour — Pending
 - [ ] 156 · [Static Bloom](https://thewaterfall.co/#p=1lojmuo) · 1 tour — Pending
 - [ ] 157 · [Sunset in Misprint](https://thewaterfall.co/#p=54ko14) · 1 tour — Pending
@@ -378,7 +378,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 253 · [Through the Other Side](https://thewaterfall.co/#p=1o5dfru) · 1 tour — Pending
 - [ ] 254 · [The Spores Have Clocks](https://thewaterfall.co/#p=1cn5b3v) · 1 tour — Pending
 - [ ] 255 · [Shallow End, 3:17 AM](https://thewaterfall.co/#p=bhpwkn) · 1 tour — Pending
-- [ ] 256 · [Garden on the Switchboard](https://thewaterfall.co/#p=okgzce) · 1 tour — Pending
+- [ ] 256 · [Garden on the Switchboard](https://thewaterfall.co/#p=okgzce) · 2 tours — Pending
 - [ ] 257 · [Canticle for an Empty Roof](https://thewaterfall.co/#p=18884iz) · 1 tour — Pending
 - [ ] 258 · [The Choir below the Dam](https://thewaterfall.co/#p=l83wnf) · 1 tour — Pending
 - [ ] 259 · [Lanterns after Rain](https://thewaterfall.co/#p=hojvsg) · 1 tour — Pending
@@ -567,7 +567,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 377 · [Signal Check](https://thewaterfall.co/#p=10nt399) · 1 tour — Pending
 - [ ] 378 · [A Voice in the Ferns](https://thewaterfall.co/#p=17db5xc) · 1 tour — Pending
-- [ ] 379 · [Below the Kick](https://thewaterfall.co/#p=7n5zv9) · 1 tour — Pending
+- [ ] 379 · [Below the Kick](https://thewaterfall.co/#p=7n5zv9) · 2 tours — Pending
 - [ ] 380 · [Pinprick Rain](https://thewaterfall.co/#p=trgicr) · 1 tour — Pending
 - [ ] 381 · [The Colour of a Chord](https://thewaterfall.co/#p=16x477g) · 1 tour — Pending
 - [ ] 382 · [Hot Master](https://thewaterfall.co/#p=1xqr6i) · 1 tour — Pending
@@ -668,7 +668,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 ### Future Sound of Manchester
 
 - [ ] 449 · [Rain at Lock 92](https://thewaterfall.co/#p=kv2tva) · 1 tour — Pending
-- [ ] 450 · [Half the Windows in Ancoats](https://thewaterfall.co/#p=10j8qx8) · 1 tour — Pending
+- [ ] 450 · [Half the Windows in Ancoats](https://thewaterfall.co/#p=10j8qx8) · 2 tours — Pending
 - [ ] 451 · [The Irwell Runs Red](https://thewaterfall.co/#p=1hlddtc) · 1 tour — Pending
 - [ ] 452 · [Voices Under Deansgate](https://thewaterfall.co/#p=q3ev0q) · 1 tour — Pending
 - [ ] 453 · [Moss on the Spillway](https://thewaterfall.co/#p=1gqe32c) · 1 tour — Pending
@@ -716,7 +716,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 477 · [A Quorum of Frogs](https://thewaterfall.co/#p=1s85vh) · 1 tour — Pending
 - [ ] 478 · [Macaws Hold Court](https://thewaterfall.co/#p=1g3lmfp) · 1 tour — Pending
 - [ ] 479 · [Autumn Takes the Floor](https://thewaterfall.co/#p=1waxngm) · 1 tour — Pending
-- [ ] 480 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) · 1 tour — Pending
+- [ ] 480 · [The Grid Came Back Green](https://thewaterfall.co/#p=zuu2e6) · 2 tours — Pending
 
 ### Between Two Seconds
 
@@ -756,7 +756,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 502 · [Swimming Lessons for Stones](https://thewaterfall.co/#p=7y93tk) · 1 tour — Pending
 - [ ] 503 · [The Wheel Strikes Twelve](https://thewaterfall.co/#p=19z080t) · 1 tour — Pending
 - [ ] 504 · [Each Skip a Lantern](https://thewaterfall.co/#p=11pyzqs) · 1 tour — Pending
-- [ ] 505 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) · 1 tour — Pending
+- [ ] 505 · [Overtime at the Outfall](https://thewaterfall.co/#p=s9pszt) · 2 tours — Pending
 
 ### Colourfast
 
