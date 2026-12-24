@@ -2,6 +2,22 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0 · OPIUM, History and ten more instruments
+
+- Eleven new instruments in Apps: Icicle, Spheres, RiPPLEZ, WHITEWATER, WRLDS.WRL, Foam, Boulder, Flood Memory, PAN•FORD, WF-2080 and OPIUM.
+- OPIUM grows poppies on the banks, from nodding bud to dry pod, in eight kinds.
+- Real falls makes falling water white, thick and lumpy. Soft mist rises from the pool, and small falls get a bright landing line. All of it starts off.
+- Undo and redo any change, on branches too. The History app goes back to any earlier version of a scene.
+- WaterfallLISP changes the running scene from a prompt. Event Viewer lists errors, freezes and what the app did. ON AIR streams to Twitch from the browser.
+- Explorer has the A/B controls, and apps open beside it.
+- Surprise me plays one tour after another. Play after this one lines up the next.
+- Boulders can stand under the falls, and lava can burn.
+- Macros has six new looks: Tropical, Space, Ice, Lava, Ruins and Neon.
+- Better palms, macaws, basalt, ruins and bank grass, and many scenes and tours improved.
+- The scene keeps running while a new effect gets ready, and while windows are open. An hourglass shows when something takes longer.
+- The Apps menu shows every app, with its preview beside its name. The scene library opens faster.
+- Controls no longer get a yellow border.
+
 ## 1.4.0-preview.37 · Orrery, Moonbeamz, DRYFT and Upstream River
 
 - Four new instruments in Apps: Orrery, an astronomical clock around the live waterfall. Moonbeamz, for moonlight. DRYFT, for fog, mist and particles. Upstream River, a cutaway of the river above the falls.

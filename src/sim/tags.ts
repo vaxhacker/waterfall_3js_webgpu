@@ -184,7 +184,7 @@ export const sceneTags: Readonly<Record<string, readonly string[]>> = {
   'Angel Falls': ['venezuela', 'tepui', 'angel'],
   'Yosemite Falls': ['california', 'granite', 'spring melt'],
   'Kaieteur Falls': ['guyana', 'potaro', 'plateau'],
-  Skógafoss: ['iceland', 'skogafoss', 'silver curtain'],
+  Skógafoss: ['iceland', 'skogafoss', 'rainbow'],
   Dettifoss: ['iceland', 'glacial flood', 'basalt'],
   Seljalandsfoss: ['iceland', 'behind the falls', 'veil'],
   Gullfoss: ['iceland', 'golden circle', 'rapids'],

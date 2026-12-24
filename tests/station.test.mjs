@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -313,8 +312,7 @@ test('the shift follows simulation time, leaves long gaps and reuses both meshes
 
 if (process.env.CASCADE_DAWN)
   test('both sizes keep a boot planted through heel strike, flat support and toe-off', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     const B = globals.GPUBufferUsage
     const size = 2 * 1001 * 16

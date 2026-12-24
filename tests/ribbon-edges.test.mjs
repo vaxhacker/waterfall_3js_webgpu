@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { m } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 test('ribbon recipes stay editable and even spacing preserves the fall profile', () => {
   const start = m.preset(3)
@@ -43,9 +42,8 @@ test('ribbon recipes stay editable and even spacing preserves the fall profile',
 // the impact solver cannot pass by agreeing only with its JS equivalent.
 if (process.env.CASCADE_DAWN)
   test('actual ribbon alpha, fold, spray mask and pressure agree on the same streams', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: M } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const columns = 2048,

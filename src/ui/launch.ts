@@ -21,6 +21,7 @@ export class LaunchStatus extends LitElement {
   declare label: string
   declare step: number
   declare private phase: 'loading' | 'ready' | 'hidden'
+  retry = () => location.reload()
   constructor() {
     super()
     this.phase = 'loading'
@@ -61,7 +62,7 @@ export class LaunchStatus extends LitElement {
         ? html`<div role="alert">
             <strong>${icon('droplet', 18)}${this.phase === 'loading' ? `${this.step}/6 · ${this.label}` : 'Graphics stopped'}</strong>
             <p>${this.failure.replace(/^Error: /, '')}</p>
-            <button @click=${() => location.reload()}>Try again</button>
+            <button @click=${() => this.retry()}>Try again</button>
           </div>`
         : html`<div class="progress">
             <div role="status" aria-atomic="true">

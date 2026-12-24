@@ -224,12 +224,11 @@ test('the optional scan loads once, shares its mips and casts a cutout shadow on
   const decoded = [], uploads = []
   const browser = {
     window: { setTimeout },
-    Image: class {
-      async decode() {
-        decoded.push(this.src)
-      }
+    fetch: async (src) => {
+      decoded.push(src)
+      return { blob: async () => ({}) }
     },
-    createImageBitmap: async (_image, options) => {
+    createImageBitmap: async (_file, options) => {
       assert.equal(options.premultiplyAlpha, 'none')
       return { width: options.resizeWidth ?? 1024, height: options.resizeHeight ?? 512, close() {} }
     },

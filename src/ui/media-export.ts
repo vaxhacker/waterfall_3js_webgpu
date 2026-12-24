@@ -2,9 +2,12 @@ import './file-transfer'
 import './progress'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { type AnimationOptions, loopRates, loopWidths, maxLoopSeconds, latestLoopStart } from '../sim/animated'
+import { logger } from '../sim/event-log'
 import { foundation } from './foundation'
 import exportStyles from './styles/media-export.css'
 import { animationFromVideo } from './video-frames'
+
+const log = logger('Capture')
 
 /** The owner of a file keeps its URL alive for both preview and download. */
 export class MediaFile {
@@ -88,8 +91,12 @@ export class MediaExport extends LitElement {
       const name = source.name.replace(/\.[^.]+$/, '')
       this.result = new MediaFile(file, `${name}-loop.${format === 'gif' ? 'gif' : 'png'}`, seconds)
       this.notice = `${width} × ${height} · ${seconds.toFixed(2)} s · ${(file.size / 1e6).toFixed(2)} MB`
+      log.info('Animation made', this.notice)
     } catch (error) {
-      if (!job.signal.aborted) this.notice = error instanceof Error ? error.message : 'Animation failed.'
+      if (!job.signal.aborted) {
+        this.notice = error instanceof Error ? error.message : 'Animation failed.'
+        log.error('The animation could not be made', error)
+      }
     } finally {
       if (this.job === job) {
         this.job = undefined

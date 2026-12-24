@@ -710,6 +710,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
+| Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
@@ -800,6 +801,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | WASD, Q / E, Shift | Fly, descend / ascend, boost |
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
+| Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |
 | Space / period | Play or pause / one physics tick |
 | B / R | Freeze and orbit / recenter |
 | [ / ] | Previous / next preset |
@@ -916,6 +918,8 @@ npm run catalog -- --check
 npm run build
 npm run test:browser
 ```
+
+`npm test` runs three groups in turn and divides each over up to eight Node processes. To run one test in a single process, name it: `node --test-name-pattern='every step of a density slider' tests/studio-suites.mjs`. The processes and the order of long tests are set in [the test plan](../tests/test-plan.mjs).
 
 Run `npm run play -- --test --tab-audio` to exercise the browser picker with simulated streams, including a quiet sine wave, switching sources, missing audio and cancellation. It never opens a real sharing prompt.
 

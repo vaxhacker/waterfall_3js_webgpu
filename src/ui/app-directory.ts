@@ -42,7 +42,10 @@ const entries = {
     'achievements trophies trophy medals awards badges unlock progress goals secrets lore collection',
     'M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3q0 5 4 6M17 5h4q0 5-4 6M12 15v4M7 21h10M9.5 19h5',
   ],
+  history: ['history undo redo steps versions branches back commands changes log timeline revert', 'M3 4v5h5M3.6 8.6a9 9 0 1 1-.5 4.6M12 7v5l4 2'],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
+  lisp: ['waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands', 'M9 3C4 7 4 17 9 21M15 3c5 4 5 14 0 18M12 8v8'],
+  events: ['event viewer log console errors warnings messages events debug diagnostics crash', 'M4 2h16v20H4zM8 7h.1M11 7h6M8 12h.1M11 12h6M8 17h.1M11 17h6'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
@@ -155,6 +158,10 @@ const entries = {
   growroom: [
     'vegetation greenhouse foliage plants hemp fan leaf leaves grass shrubs forest garden cannabis bank',
     'M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z',
+  ],
+  opium: [
+    'opium poppy poppies papaver flowers blossom bloom petals buds seed pods capsules meconopsis garden bank',
+    'M12 22v-3M12 19C3 19 4 9 12 9S21 19 12 19ZM9 9V7h6v2M5 3.5 9 7M19 3.5 15 7M9.5 2 11 7M14.5 2 13 7M8.5 12q-1 2 .5 4',
   ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning',
@@ -272,28 +279,29 @@ const entries = {
   ],
 } satisfies Record<AppId, [string, string]>
 
+/** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['boulder', 'growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Tools', toolAppIds],
+    ['Timekeeping', ['orbita']],
   ],
   [
+    ['Scene', ['boulder', 'growroom', 'opium', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
     ['Video', ['bash', 'demo', 'julia', 'saver']],
-    ['Editors', ['timeline']],
-    ['Tools', toolAppIds],
   ],
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
+    ['Editors', ['timeline']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['Educational', ['encascada']],
-    ['Timekeeping', ['orbita']],
-    ['System', ['onair', 'widget', 'achievements', 'ditto', 'interface']],
+    ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

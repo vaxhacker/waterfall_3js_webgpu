@@ -3,6 +3,7 @@ import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
 import { placedDefaults } from './placed-rocks'
+import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { treeRoots } from './tree-roots'
@@ -24,6 +25,8 @@ export const laterDefaults = {
   ...lavaFire.defaults,
   ...treeRoots.defaults,
   ...realFalls.defaults,
+  ...poppies.defaults,
+  ...poppyChoices,
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),

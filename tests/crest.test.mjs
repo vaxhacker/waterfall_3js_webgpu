@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 test('both projecting cap stones are rooted in the moving sill at preview and full resolution', () => {
   const settings = { ...m.preset(0), foliage: false, riverEnabled: false }
@@ -34,9 +33,8 @@ test('both projecting cap stones are rooted in the moving sill at preview and fu
 // dependency. CASCADE_DAWN=.cache/dawn.node node tests/crest.test.mjs
 if (process.env.CASCADE_DAWN) {
   test('the rendered crest joins the bank and the inner skin without a dropped first row', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const { renderer, output, rig, device: audit, maps, s, sim } = setup({ foliage: false })
@@ -44,10 +42,13 @@ if (process.env.CASCADE_DAWN) {
       // Invoke the actual vertex entry as a regular function. Use the
       // renderer's assembled shader and packed globals, including all
       // shape, discharge, timing and layer-compaction decisions.
-      const shader = renderer.p.curtain.vertex.module.code
+      // Each pipeline holds only the code it uses, so join the three measured here.
+      const { curtain, ice, spray } = renderer.p
+      const falls = curtain.vertex.module.code
         .replace(/@vertex fn fallsVS[^{]+\{/, 'fn sampleCrest(id:u32,sourceIndex:u32)->Ribbon{')
+      const icicles = ice.vertex.module.code
         .replace(/@vertex fn iceVS[^{]+\{/, 'fn sampleIce(id:u32,i:u32)->Flora{')
-      const code = `${shader}
+      const code = `
         @group(0) @binding(10) var<storage,read_write> points:array<vec4f>;
         @compute @workgroup_size(32) fn checkCrest(@builtin(global_invocation_id) id:vec3u){
           let n=u32(g.detail.y);
@@ -108,7 +109,12 @@ if (process.env.CASCADE_DAWN) {
         }`
       const pipeline = await device.createComputePipelineAsync({
         layout: 'auto',
-        compute: { module: device.createShaderModule({ code }), entryPoint: 'checkCrest' },
+        compute: {
+          module: new m.ShaderSource(
+            device, 'Crest check', icicles, spray.vertex.module.code, falls, code,
+          ).module('checkCrest'),
+          entryPoint: 'checkCrest',
+        },
       })
       const bytes = 16 * 5 * 153
       const globalsBuffer = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
@@ -205,9 +211,8 @@ if (process.env.CASCADE_DAWN) {
 
   for (const [name, ledge] of [['The Big Drip', 0], ['Water for Bones', 0.71]]) {
     test(`${name} beads fall to the bed, pause and retrace the same arc on reversal`, async () => {
-      const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+      const { gpu, globals } = nativeGpu()
       const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
-      const gpu = create([])
       const adapter = await gpu.requestAdapter()
       const device = await adapter.requestDevice()
       const scene = m.preset(m.presets.findIndex((p) => p.name === name))

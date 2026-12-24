@@ -68,6 +68,10 @@ export class SceneSharing extends LitElement {
   get showing() {
     return !!this.renderRoot?.querySelector('dialog')?.open
   }
+  /** Whether there is a way back, which a reload would lose. */
+  get holding() {
+    return this.opened !== undefined
+  }
   private async show(view: View, tour?: Tour) {
     this.scene = this.host.scene()
     this.tour = tour

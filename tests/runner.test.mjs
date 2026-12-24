@@ -3,6 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { checkTestSelection } from '../build/test-selection.mjs'
+import { testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -45,6 +46,26 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
     const owners = entries.filter((_, i) => groups[i].has(file))
     assert.equal(owners.length, 1, `${file} registered by ${owners.join(', ') || 'no npm test entry'}`)
   }
+  // An entry hands its files to several processes. Together they must run
+  // every suite it registers, and every test of a divided file, only once.
+  for (const [i, entry] of entries.entries()) {
+    const { together, alone } = await testPlan(entry, 8)
+    const jobs = [...together, ...alone]
+    const planned = Array.from(new Set(jobs.flatMap((job) => job.files)), (file) => [file, reachable([file], false)])
+    for (const file of suites.filter((file) => groups[i].has(file))) {
+      const owners = planned.filter(([, modules]) => modules.has(file)).map(([owner]) => owner)
+      assert.equal(owners.length, 1, `${entry} runs ${file} through ${owners.join(', ') || 'no process'}`)
+    }
+    for (const [file, modules] of planned) {
+      const parts = jobs.filter((job) => job.files.includes(file))
+      const sources = await Promise.all([...modules].map((module) => readFile(module, 'utf8')))
+      const titles = sources.flatMap((source) => Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title))
+      for (const title of titles) {
+        const runs = parts.filter(({ pattern = '' }) => new RegExp(pattern).test(title))
+        assert.equal(runs.length, 1, `${file} runs “${title}” ${runs.length} times`)
+      }
+    }
+  }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
   const helpers = reachable([...entries, browser, ...studies], true)
@@ -60,7 +81,7 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
     '--background --window-performance --source-windows', '--background --two-cores --window-performance --tool-windows',
-    '', '--tools', '--background --tools', '--background --loupe', '--smoke-only --first-visit', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
+    '', '--tools', '--background --tools', '--background --loupe', '--smoke-only --first-visit', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --history', '--smoke-only --photo --sessions',
     '--background --audio --environmental', '--audio-soak', '--audio-soak --steady=Hydrogen', '--audio-soak --reported-cpus=8 --seconds=25', '--audio-soak --reported-cpus=2', '--background --audio-soak --seconds=15', '--background --two-cores --switch --opening',
     '--artwork --cover=custom.webp', '--balance --sound-patches --voices', '--balance --sound-tours --tour=A --tour=B',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',

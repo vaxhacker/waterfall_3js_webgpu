@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const waterline = {
   quality: 'High', diveEnabled: true, diveEase: 0, diveHeight: -.88, diveBubbles: 80,
@@ -86,8 +85,7 @@ async function pureShader(file, name) {
 }
 
 if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the critical cone and bounds the submerged distance', async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-  const gpu = create([])
+  const { gpu, globals } = nativeGpu()
   const adapter = await gpu.requestAdapter()
   const device = await adapter.requestDevice()
   const B = globals.GPUBufferUsage
@@ -136,6 +134,64 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
       assert.equal(data[i*4+3], 0)
     }
     assert.equal(await device.popErrorScope(), null)
+  } finally {
+    if (read.mapState === 'mapped') read.unmap()
+    read.destroy()
+    output.destroy()
+    await device.queue.onSubmittedWorkDone()
+    const lost = device.lost
+    device.destroy()
+    await lost
+  }
+})
+
+if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool only on the side of the eye', async () => {
+  const { gpu, globals } = nativeGpu()
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  const B = globals.GPUBufferUsage
+  // Eye height, then the leaf, then whether the water lies beyond it. The
+  // eye is at z 10, the level at 1.4 and the local water .2 above it.
+  const cases = [
+    [3, 0, 2, 0, 1],      // over the water
+    [3, 0, 1.5, 0, 0],    // above the level but under the local water
+    [3, 0, .5, 0, 0],     // under water
+    [3, 0, 3.5, 0, 0],    // higher than the eye, against the bank or sky
+    [3, 0, 2.9, 0, 0],    // the line meets the water past the far shore
+    [.5, 0, 1, 0, 1],     // both under water, looking up
+    [.5, 0, 3, 0, 0],     // seen from below through the surface
+  ]
+  const size = cases.length * 16
+  const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+  const read = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST })
+  try {
+    const code = `
+      struct Frame{eye:vec4f,pool:vec4f}
+      var<private> g:Frame;
+      fn poolStage()->f32{return 1.4;}
+      fn isleWater(p:vec2f)->f32{return 1.6;}
+      ${await pureShader('scene.wgsl', 'poolBehind')}
+      @group(0) @binding(0) var<storage, read_write> out:array<vec4f>;
+      @compute @workgroup_size(1)
+      fn test(@builtin(global_invocation_id) id:vec3u){
+        let row=array<vec4f,${cases.length}>(${cases.map((c) => `vec4f(${c.slice(0, 4)})`)})[id.x];
+        g.eye=vec4f(0.,row.x,10.,0.);
+        g.pool=vec4f(24.,2.,0.,0.);
+        out[id.x]=vec4f(f32(poolBehind(row.yzw)));
+      }`
+    const module = device.createShaderModule({ code })
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'test' } })
+    const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: output } }] })
+    const cmd = device.createCommandEncoder()
+    const pass = cmd.beginComputePass()
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, group)
+    pass.dispatchWorkgroups(cases.length)
+    pass.end()
+    cmd.copyBufferToBuffer(output, 0, read, 0, size)
+    device.queue.submit([cmd.finish()])
+    await read.mapAsync(globals.GPUMapMode.READ)
+    const data = new Float32Array(read.getMappedRange())
+    for (const [i, c] of cases.entries()) assert.equal(data[i * 4], c[4], 'case ' + i)
   } finally {
     if (read.mapState === 'mapped') read.unmap()
     read.destroy()

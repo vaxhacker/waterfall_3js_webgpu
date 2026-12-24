@@ -233,19 +233,27 @@ export async function checkHall(page) {
       await host.evaluate((el) => {
         el.style.display = 'none'
       })
-      await page.waitForFunction(
-        () =>
-          document
-            .querySelector('#hall-test')
-            .shadowRoot.querySelector('hall-screen')
-            .shadowRoot.querySelector('.room').width === 1,
-      )
+      await page.waitForTimeout(420)
       const asleep = await host.evaluate((el) => el.ticks)
       await page.waitForTimeout(420)
       assert.equal(await host.evaluate((el) => el.ticks), asleep)
+      // Coming back draws with the programs it already has.
+      const kept = await room.evaluate((el) => {
+        const gl = el.getContext('webgl2')
+        const link = gl.linkProgram
+        gl.links = 0
+        gl.linkProgram = (id) => {
+          gl.links++
+          link.call(gl, id)
+        }
+        return el.width
+      })
+      assert.ok(kept > 300, 'the hidden preview keeps its picture')
       await host.evaluate((el) => {
         el.style.display = 'block'
       })
+      await page.waitForFunction((n) => document.querySelector('#hall-test').ticks > n + 1, asleep)
+      assert.equal(await room.evaluate((el) => el.getContext('webgl2').links), 0, 'showing it again builds shaders')
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.waitForTimeout(120)
       const ticks = await host.evaluate((el) => el.ticks)
@@ -270,6 +278,13 @@ export async function checkHall(page) {
     assert.deepEqual(await events(), ['start', 'stop', 'start', 'stop'])
     assert.equal(await count(), writes)
     await checkLayout(host)
+    if (await room.isVisible()) {
+      const left = await room.evaluate((el) => {
+        document.querySelector('#hall-test').remove()
+        return el.width
+      })
+      assert.equal(left, 1, 'closing releases the preview')
+    }
     console.log(
       'Liminal Spaces walkthrough, power, 42 controls, scoped presets, scene feed and 245–940 px layouts passed',
     )
