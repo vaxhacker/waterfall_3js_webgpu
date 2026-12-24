@@ -22,17 +22,17 @@ fn luminous(base:vec3f,ink:vec3f,line:f32,cover:f32)->vec3f{
   return mix(base,dark+(ink+core)*g.neonInk.x*line,cover);
 }
 
-fn neonFalls(base:vec3f,x:f32,travel:f32,t:f32,layer:f32,pixel:vec2f)->vec3f{
+fn neonFalls(base:vec3f,x:f32,travel:Fallen,t:f32,layer:f32,pixel:vec2f)->vec3f{
   let lane=(x+.5)*g.neonFlow.x;
   let id=floor(lane+.5);
   let seed=fract(id*.61803399+.13);
   let thickness=mix(.66,1.29,seed);
   let long=wireStroke(lane,pixel.x*g.neonFlow.x,thickness);
-  let phase=travel*3.75;
-  let crest=fract(-phase*.72+seed*7.);
+  let phase=clockPaced(travel,3.75);
+  let crest=fract(clockWithin(clockLater(clockPaced(phase,-.72),seed*7.),1.));
   let tail=pow(1.-crest,3.)*smoothstep(0.,max(.028,pixel.y*3.6),crest);
   let pulse=mix(.98,.22+tail*3.96,g.neonFlow.y);
-  let cross=wireStroke(phase,pixel.y*3.75,.73);
+  let cross=wireStroke(clockWithin(phase,1.),pixel.y*3.75,.73);
   let ink=mix(phosphor(g.neonHue.z),phosphor(g.neonHue.w),smoothstep(.1,.99,t));
   // Rear volume skins remain dark so they don't duplicate the front lines.
   let trace=(long*pulse+cross*g.neonFlow.z*(1.-.68*sat(long)))*select(1.,.16,layer>.1);

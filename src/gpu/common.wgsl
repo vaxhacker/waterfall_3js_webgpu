@@ -95,7 +95,7 @@ struct Globals {
   ingredient:vec4f, // second tint and material id
   blend:vec4f, // ratio, marbling, width, curl
   marbling:vec4f, // stretch, travel, boundary, bubbles
-  cascadePhase:vec4f, // integrated seconds, cycles, signed speed, lower spread
+  cascadePhase:vec4f, // integrated seconds and cycles over whole blocks, signed speed, lower spread
   fallMotion:vec4f, // discharge delay and flutter
   discharge:array<vec4f,4>,
   striae:vec4f,entrain:vec4f,plunging:vec4f,impactSpan:vec4f,impactAxis:vec4f,
@@ -175,6 +175,12 @@ struct Globals {
   prismColor:vec4f, // saturation, hue, polarization and filter angle
   metalFoot:vec4f, // terminal flare, meniscus height, collar width, wave transfer
   metalClock:vec4f, // flights of the beads, what is missing from the speed of the water, their seconds
+  metalBlocks:vec4f, // whole blocks of 512 in those flights and in those seconds, the time of the scene over its blocks, and they
+  layerShifts:array<vec4f,7>, // two layers in each, see layer-clocks.ts
+  patterns:array<vec4f,8>, // how far each pattern of the sheet has come, and the size of the clumps
+  poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
+  swellTurns:vec4f, // of the four long waves in the pool, without whole turns
+  pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
   sphereCenters:array<vec4f,4>, // center and resting radius
@@ -275,6 +281,7 @@ struct Globals {
   realMist:vec4f, // puffs, drop glow, two words of the feed over the last 12 s
   // The slower fall. Physics.z shapes the falls as drawn, this times the water in them.
   fallPace:vec4f, // the falling water's own seconds, the splash's flights, seconds in the air, their share of drawn ones
+  fallBlocks:vec4f, // whole blocks of 512 in the seconds, the cycles, the water's own seconds and the splash's flights
   realBody:vec4f, // white water, trapped air, fold shading, strand growth
   realClump:vec4f, // open columns, falling clumps, clump size, surges
   surgeForm:vec4f, // surge size, surge pace, the water's clock in flights modulo 512
@@ -361,15 +368,15 @@ fn syrupPigment(id:f32,pigment:vec3f)->vec3f{
   let light=g.fallMotion.z;
   return vec3f(.045+light*1.14,.005+.54*light*light,.001+.043*light*light*light);
 }
-fn syrupLane(pitch:f32,travel:f32)->f32{
-  let drift=g.syrup.w*(.142*sin(7.2*travel+1.9*pitch)+.061*sin(16.1*travel-2.7*pitch));
+fn syrupLane(pitch:f32,travel:Fallen)->f32{
+  let drift=g.syrup.w*(.142*sin(clockAngle(travel,7.2,1.9*pitch))+.061*sin(clockAngle(travel,16.1,-2.7*pitch)));
   return fract(.5+pitch+drift+.25*(1.+cos(PI*g.syrup.z)))-.5;
 }
 // Orbit grows near contact. Use the signed integrated flight phase for
 // both the strand and the pool, avoiding a jump as temperature changes.
 fn syrupBend(t:f32,seed:f32)->vec2f{
-  let wave=sin((t-g.cascadePhase.y)*8.21+seed);
-  let coil=2.*PI*g.coiling.y*g.cascadePhase.y+seed+31.*(1.-t);
+  let wave=sin(clockAngle(fallFlight(t),8.21,seed));
+  let coil=clockAngle(clockScaled(fallFlight(0.),g.coiling.y,COILS),-2.*PI,seed)+31.*(1.-t);
   let radius=g.coiling.x*(.064+.19*(1.-g.syrup.x))*smoothstep(.86,.99,t);
   return g.sugar.w*(vec2f(.21,.12)*g.syrup.w*wave*t+radius*vec2f(cos(coil),sin(coil)));
 }
@@ -389,11 +396,11 @@ fn lensMask(uv:vec2f)->f32{
 fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
 // Share the long waves with the wet stone shader. The first component
 // is displacement, so the compiler can drop the slopes on the rock pass.
-fn swell(p:vec2f,d:vec2f,f:f32,s:f32)->vec3f {
+fn swell(p:vec2f,d:vec2f,f:f32,turn:f32)->vec3f {
   let modulation=dot(p,d.yx)*1.8+g.eye.w*0.72;
-  let angle=f*dot(p,d)-g.eye.w*g.waves.y*g.cascade.x*s*sqrt(g.physics.x*f)+g.math.y+g.math.w*sin(modulation);
+  let angle=(f*dot(p,d)+g.math.y+g.math.w*sin(modulation))*g.cycle.x-turn;
   let derivative=f*d+g.math.w*1.8*cos(modulation)*d.yx;
-  return vec3f(sin(angle*g.cycle.x),cos(angle*g.cycle.x)*derivative*g.cycle.x);
+  return vec3f(sin(angle),cos(angle)*derivative*g.cycle.x);
 }
 // Free surface and its analytic world-space slopes. The same surface is
 // used at the wet line on stone, through the caustic pass and at contacts.
@@ -414,10 +421,10 @@ fn whirlSurface(p:vec2f)->vec3f{
   return vec3f(poolStage()-h,2.*h*q/g.whirl.z);
 }
 fn poolSwell(p:vec2f)->vec3f {
-  let a=0.043*swell(p,vec2f(0.48,0.88),g.math.x,0.74)
-        +0.022*swell(p,vec2f(-0.87,0.49),3.65,0.95)
-        +0.018*g.math.z*swell(p,vec2f(0.48,0.88),2.*g.math.x,1.04)
-        +0.012*swell(p,vec2f(-0.36,0.93),7.8,0.78);
+  let a=0.043*swell(p,vec2f(0.48,0.88),g.math.x,g.swellTurns.x)
+        +0.022*swell(p,vec2f(-0.87,0.49),3.65,g.swellTurns.y)
+        +0.018*g.math.z*swell(p,vec2f(0.48,0.88),2.*g.math.x,g.swellTurns.z)
+        +0.012*swell(p,vec2f(-0.36,0.93),7.8,g.swellTurns.w);
   return a*g.surface.z/(1.+g.fluid.y*.61);
 }
 fn openWater()->f32 {
@@ -593,22 +600,90 @@ fn sheetSpeed(travel:f32,height:f32)->f32{
   return length(vec2f(span,2.*height*travel))*abs(g.cascadePhase.z)/g.physics.z;
 }
 
+// The clocks of the falls, see fall-clock.wgsl. Only the functions from here to
+// splashFlight may read them.
+// A layer whose pace a setting can change. The setting times a clock that has
+// run for days is another place in the pattern at the smallest move of the
+// setting, so layer-clocks.ts adds up how far each layer has come. What it hands
+// over goes on top of this product, and is nothing while the setting rests.
+const MESH=0u; const MESH_FOLDS=1u; const MESH_BENDS=2u; const MESH_WAVE=3u;
+const SHEET=4u; const GAS=5u; const CRUST=6u; const GRIT=7u; const COILS=8u;
+const MELT_CLUMPS=9u; const MELT_CRUST=10u;
+const RINGS=11u; const LAVA_CRAWL=12u; const LAKE=13u;
+fn clockScaled(f:Fallen,rate:f32,layer:u32)->Fallen{
+  let pair=g.layerShifts[layer/2u];
+  let shift=select(pair.xy,pair.zw,(layer&1u)==1u);
+  return Fallen(f.over*rate+f.marks*shift.x,f.marks,shift.y);
+}
+// How far the crust on a pool of lava has come.
+fn lavaDrift(by:f32)->vec2f{return vec2f(.032,.16)*clockWhole(clockScaled(sceneSeconds(by),g.cascade.x,LAVA_CRAWL));}
+// The patterns that every pixel of the sheet looks up. The processor hands over how
+// far each has come, in cells of its noise and with whole rounds left out, so that
+// a pixel only adds it to a place that counts from the lip. See layer-clocks.ts.
+const SWIRL=0u; const STRANDS=1u; const FINE=2u; const LUMPS=3u; const STRIAE=4u; const WISPS=5u;
+const FRONT=6u; const TURBULENCE=7u; const BUBBLES=8u;
+const FACE=9u; const POCKETS=10u; const FILAMENTS=11u; const GRANULES=12u; const AIR_CELLS=13u; const NEEDLES=14u;
+const EDDIES=15u; const COMB=16u; const RIDGE=17u; const RIDGE_CURL=18u; const BEADING=19u; const BRAIDS=20u;
+const DRIFTS=21u; const COLUMN=22u; const COLUMN_EDGES=23u; const LANES=24u; const LANE_THREADS=25u; const FRAYS=26u; const BUNDLES=27u;
+const LARGE_CLUMPS=28u; const SMALL_CLUMPS=29u;
+fn carried(p:vec2f,pattern:u32)->vec2f{return vec2f(p.x,p.y+g.patterns[pattern/4u][pattern%4u]);}
+fn layerScaled(p:FallCells,by:f32,layer:u32)->FallCells{return FallCells(p.x*by,clockScaled(p.y,by,layer));}
+// The clock of the streaks in the sheet, from that of water and that of syrup.
+fn sheetClock(water:Fallen,syrup:Fallen,layer:u32)->Fallen{return clockScaled(clockMixed(water,syrup),1.,layer);}
+fn clockMixed(water:Fallen,syrup:Fallen)->Fallen{return Fallen(mix(water.over,1.61*syrup.over,g.sugar.w),1.,0.);}
+
+// When the water left the lip that is this many flights from it now.
+fn fallFlight(lane:f32)->Fallen{return Fallen(lane-g.cascadePhase.y,1.,-g.fallBlocks.y);}
+// The same for a bead of liquid metal, which can be behind the water.
+fn beadFlight(lane:f32)->Fallen{return Fallen(lane-g.metalClock.x,1.,-g.metalBlocks.x);}
+fn beadSeconds(by:f32)->Fallen{return Fallen(by-g.metalClock.z,1.,-g.metalBlocks.y);}
+// The seconds of the falls, for the pulses at the lip.
+fn fallSeconds(by:f32)->Fallen{return Fallen(g.cascadePhase.x+by,1.,g.fallBlocks.x);}
+// The same without whole rounds of ten blocks, for a slide. All its patterns
+// have paces with one decimal, so they come round again with every ten.
+fn slideSeconds()->f32{return g.cascadePhase.x+512.*(g.fallBlocks.x-10.*round(g.fallBlocks.x*.1));}
+// The falling sheet carries seconds since the release, less those over whole
+// blocks. From them its flights from the lip.
+fn releaseSeconds(lane:f32)->f32{return lane*g.fallPace.z-g.cascadePhase.x;}
+fn releaseLane(release:f32)->f32{return (release+g.cascadePhase.x)/g.fallPace.z;}
 // The clock that the folds in the sheet count in, from the time to release
 // that the pulses use. They stay as long as drawn when the fall takes longer.
-fn foldClock(release:f32)->f32{
-  let lane=(release+g.cascadePhase.x)/g.fallPace.z;
-  return release+lane*(g.physics.z-g.fallPace.z)+(g.cascadePhase.x-g.metalClock.z);
+fn foldClock(release:f32)->Fallen{
+  let lane=releaseLane(release);
+  return Fallen(release+lane*(g.physics.z-g.fallPace.z)+(g.cascadePhase.x-g.metalClock.z),1.,-g.metalBlocks.y);
 }
-fn flowPulse(t:f32)->f32{
+// The seconds of the falling water on its own, which takes longer when it is tall.
+fn waterSeconds(by:f32)->Fallen{return Fallen(by-g.fallPace.x,1.,-g.fallBlocks.z);}
+// The flights of the splash, which keeps its speed.
+fn splashClock(by:f32)->Fallen{return Fallen(g.fallPace.y+by,1.,g.fallBlocks.w);}
+fn splashFlight(lane:f32)->Fallen{return Fallen(lane-g.fallPace.y,1.,-g.fallBlocks.w);}
+// The time of the scene, which nothing slows or turns back.
+fn sceneSeconds(by:f32)->Fallen{return Fallen(g.metalBlocks.z+by,1.,g.metalBlocks.w);}
+fn fallNoise(p:FallCells)->f32{return noise(fallAt(p));}
+fn fallFbm(p:FallCells)->f32{
+  return 0.51*fallNoise(p)+0.26*fallNoise(fallScaled(p,vec2f(2.07)))+0.14*fallNoise(fallScaled(p,vec2f(4.19)))
+    +0.065*fallNoise(fallScaled(p,vec2f(8.32)))+0.025*fallNoise(fallScaled(p,vec2f(16.4)));
+}
+
+fn driftNoise(p:DriftCells)->f32{return noise(driftAt(p));}
+
+// What the river sends this many seconds from now, and what it sent when this
+// water left the lip. Any pixel may ask, so the processor takes the whole blocks of
+// these seconds in rounds of the pulse and of the valve, see pulsePlaces in cascade.ts.
+fn flowPulse(later:f32)->f32{return riverPulse(g.cascadePhase.x+later);}
+fn releasePulse(release:f32)->f32{return riverPulse(-release);}
+// Seconds of the scene, which run on when the falls stand still.
+fn sceneAhead()->f32{return g.metalBlocks.z-g.cascadePhase.x+512.*(g.metalBlocks.w-g.fallBlocks.x);}
+fn riverPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;
-  let u=fract(t/length)*length;
+  let u=fract(t/length+g.pulsePlaces.x)*length;
   let k=min(u/g.timing.x,(length-u)/g.timing.z);
   let pulse=mix(1.,smoothstep(0.,1.,k),g.timing.w);
   if(g.valve.x<=0.){return pulse;}
   // Symmetric about zero. Delay a cohort at its departure time, including
   // the negative time convention used by the falling sheet.
   let x=t*g.valve.y;
-  let a=x+g.valve.w*(.183*sin(1.17*x)+.136*sin(3.09*x));
+  let a=x+g.pulsePlaces.y+g.valve.w*(.183*sin(1.17*x+g.pulsePlaces.z)+.136*sin(3.09*x+g.pulsePlaces.w));
   let duty=g.valve.z;
   let edge=min(.046,.48*min(duty,1.-duty));
   return pulse*(1.-g.valve.x*smoothstep(-edge,edge,abs(a-floor(a+.5))-.5*duty));
@@ -768,13 +843,13 @@ fn material(uv:vec2f,id:i32,lod:f32)->vec4f{
 }
 fn ridges(pos:vec2f)->f32{
   if(g.fractal.x<.001){return .5;}
-  var p=pos*g.fractal.y+g.eye.w*g.fractal.z;
+  var p=pos*g.fractal.y+vec2f(g.eye.w*g.fractal.z);
   var amp=.54;
   var sum=0.;
   for(var i=0;i<i32(g.fractal.w);i++){
     let r=1.-abs(2.*noise(p)-1.);
     sum+=amp*r*r;
-    p=mat2x2f(1.65,1.25,-1.25,1.65)*p+vec2f(r*1.1,8.1);
+    p=vec2f(1.65*p.x-1.25*p.y,1.25*p.x+1.65*p.y)+vec2f(r*1.1,8.1);
     amp*=.49;
   }
   return sum;
@@ -805,6 +880,23 @@ fn lavaCrust(p:vec2f,run:f32,aa:f32)->LavaCrust{
   let curl=vec2f(fbm(p*1.11),fbm(p*.89+5.33))-.5;
   let flow=vec2f(noise(p*.53+7.4),noise(p*.41-32.1))-.5;
   let q=p+1.41*curl+.87*flow;
+  let fine=mix(fbm(p*12.+curl*2.),.5,smoothstep(.008,.14,aa));
+  return crustOf(q,211.*(floor(q.y)+vec3f(-1.,0.,1.)),curl,flow,fine,noise(q*4.14+curl*1.24),run,aa);
+}
+// The same crust on the falls, where a clock moves it. The rows of plates come
+// round with the noise, or all plates would change with every block. They are
+// ready before the loop: worked out in it, they make the whole shader of the pool
+// half as slow again, lava or not.
+fn fallingCrust(p:FallCells,run:f32,aa:f32)->LavaCrust{
+  let curl=vec2f(fallFbm(fallScaled(p,vec2f(1.11))),fallFbm(fallMoved(fallScaled(p,vec2f(.89)),vec2f(5.33))))-.5;
+  let flow=vec2f(fallNoise(fallMoved(fallScaled(p,vec2f(.53)),vec2f(7.4))),fallNoise(fallMoved(fallScaled(p,vec2f(.41)),vec2f(-32.1))))-.5;
+  let q=fallMoved(fallMoved(p,1.41*curl),.87*flow);
+  let fine=mix(fallFbm(fallMoved(fallScaled(p,vec2f(12.)),curl*2.)),.5,smoothstep(.008,.14,aa));
+  let at=fallAt(q);
+  let rows=floor(at.y)+vec3f(-1.,0.,1.);
+  return crustOf(at,211.*(rows-512.*floor(rows/512.+.5)),curl,flow,fine,fallNoise(fallMoved(fallScaled(q,vec2f(4.14)),curl*1.24)),run,aa);
+}
+fn crustOf(q:vec2f,rows:vec3f,curl:vec2f,flow:vec2f,fine:f32,grain:f32,run:f32,aa:f32)->LavaCrust{
   let cell=floor(q);
   let at=fract(q);
   // The nearest two cells define a moving raft and the incandescent
@@ -814,7 +906,7 @@ fn lavaCrust(p:vec2f,run:f32,aa:f32)->LavaCrust{
   for(var j=-1;j<=1;j++){
     for(var i=-1;i<=1;i++){
       let offset=vec2f(f32(i),f32(j));
-      let id=dot(cell+offset,vec2f(1.,211.));
+      let id=cell.x+f32(i)+rows[j+1];
       let site=offset+.15+.7*vec2f(hash(id),hash(id+85.75));
       let d=dot(site-at,site-at);
       if(d<nearPair.x){
@@ -826,8 +918,6 @@ fn lavaCrust(p:vec2f,run:f32,aa:f32)->LavaCrust{
     }
   }
   let dist=sqrt(nearPair.y)-sqrt(nearPair.x);
-  let fine=mix(fbm(p*12.+curl*2.),.5,smoothstep(.008,.14,aa));
-  let grain=noise(q*4.14+curl*1.24);
   let pulse=meltPulse(run);
   // Older plates turn into basalt while younger skins still transmit
   // light. Cooling proceeds unevenly across the surface of each raft.
@@ -848,12 +938,18 @@ fn lavaCrust(p:vec2f,run:f32,aa:f32)->LavaCrust{
 }
 fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
   let scale=g.caldera.z;
-  let c=lavaCrust(material*scale,run,clamp(pixel*scale,.008,.25));
+  return crustLight(lavaCrust(material*scale,run,clamp(pixel*scale,.008,.25)),pixel*scale);
+}
+fn fallingSkin(material:FallCells,run:f32,pixel:f32)->vec3f{
+  let scale=g.caldera.z;
+  return crustLight(fallingCrust(layerScaled(material,scale,CRUST),run,clamp(pixel*scale,.008,.25)),pixel*scale);
+}
+fn crustLight(c:LavaCrust,pixel:f32)->vec3f{
   let stone=vec3f(.043,.035,.038)*(.14+c.fine*1.26)*(.48+.95*c.raft)*c.skin;
   let resolved=stone+meltRadiance(c.heat);
   // Integrate tiny joints into their local glow in a distant shot.
   let average=mix(meltRadiance(c.liquid),vec3f(.031,.024,.022)+meltRadiance(.52)*(.16+.78*g.caldera.y),c.skin);
-  return mix(resolved,average,smoothstep(.125,.4,pixel*scale));
+  return mix(resolved,average,smoothstep(.125,.4,pixel));
 }
 // The sky planet's molten ground has its own coordinate system.
 fn magma(p:vec2f)->vec3f{

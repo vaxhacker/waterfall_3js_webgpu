@@ -169,3 +169,57 @@ test('a rock rises under a hand at once, and the worker brings its land later', 
     w.end()
   }
 })
+
+/** Which share of the slide's stone two pictures show differently, that far from the water in metres. */
+function stoneChanged(w, a, b, from, to) {
+  const changed = new Set(differs(a, b)), seen = new Set(), p = w.camera.camera.position.clone(), { mesh: { vertices } } = w.renderer.slide
+  for (let k = 0; k < vertices.length; k += 8) {
+    if (vertices[k + 7] < from || vertices[k + 7] > to || vertices[k + 1] < .3 || vertices[k + 5] < .5) continue
+    p.set(...vertices.subarray(k, k + 3)).project(w.camera.camera)
+    if (Math.abs(p.x) < 1 && Math.abs(p.y) < 1) seen.add(Math.floor((1 - p.y) / 2 * height) * width + Math.floor((p.x + 1) / 2 * width))
+  }
+  assert.ok(seen.size > 300, `${seen.size} pixels`)
+  return [...seen].filter((i) => changed.has(i)).length / seen.size
+}
+for (const [land, patch] of [['a gorge', {}], ['a lake cliff, whose own stone lies just behind it', { region: 'Lake cliff' }]])
+  test(`moss covers the rock of a slide up to the water, in ${land}`, when, async () => {
+    const w = await studio('Through the Ferns', { ...steps, ...patch, sun: 140, elevation: 42, foliage: false, mossCover: 2, mossHang: .5, mossStalks: 1 })
+    try {
+      const grown = async (change) => {
+        let last
+        do last = await w.draw({ mossKind: 'Wild mix', ...change })
+        while (w.renderer.moss.growing)
+        return last
+      }
+      // Dry moss leaves out the flat paint and the wet skin, so all that differs is what has a body.
+      const bare = await w.draw({ mossCover: 0 }), dry = await grown({ mossDry: 1 })
+      const wet = stoneChanged(w, dry, bare, 0, 0), beside = stoneChanged(w, dry, bare, .5, 1.2)
+      assert.ok(wet < .03 && beside > .6, `${wet.toFixed(3)} of the water and ${beside.toFixed(3)} of the stone beside it changed`)
+    } finally { w.end() }
+  })
+
+test('the color controls of the zones reach the water of a slide and its spray', when, async () => {
+  // Real spray and no stain: only the zones change between the pictures.
+  const w = await studio('Through the Ferns', { ...steps, spray: 100, leafFall: 0 })
+  const mean = (picture, among) => [0, 1, 2].map((c) => among.reduce((sum, i) => sum + picture[4 * i + c], 0) / among.length)
+  const spread = (color) => Math.max(...color) - Math.min(...color)
+  try {
+    const plain = await w.draw(), dry = await w.draw({ flow: 0 }), noSpray = await w.draw({ spray: 0 })
+    const milk = differs(plain, dry, 60)
+    assert.ok(milk.length > 2000, `${milk.length} pixels of water`)
+    const blue = await w.draw({ zoneSheetCrayon: 100, zoneSheetCrayonHue: 240, zoneSheetCrayonSaturation: 90, zoneSheetCrayonLightness: 50 })
+    const [r, , b] = mean(blue, milk)
+    assert.ok(b > r + 40, `blue wax gives ${r.toFixed()} red and ${b.toFixed()} blue`)
+    const gray = await w.draw({ zoneSheetCrayon: 100, zoneSheetCrayonHue: 240, zoneSheetCrayonSaturation: 90, zoneSheetCrayonLightness: 50, zoneSheetSaturation: -100 })
+    assert.ok(spread(mean(gray, milk)) < .3 * spread(mean(blue, milk)), 'without saturation the wax is gray')
+    const dark = await w.draw({ zoneSheetBrightness: -2 })
+    assert.ok(mean(dark, milk)[1] < .75 * mean(plain, milk)[1], 'two stops darker')
+    // Its spray belongs to the zone of all spray, and the stone stays as it is.
+    const drops = differs(plain, noSpray, 30), green = await w.draw({ zoneSprayCrayon: 100, zoneSprayCrayonHue: 120, zoneSprayCrayonSaturation: 100, zoneSprayCrayonLightness: 40 })
+    assert.ok(drops.length > 60, `${drops.length} pixels of spray`)
+    assert.ok(mean(green, drops)[1] - mean(green, drops)[0] > mean(plain, drops)[1] - mean(plain, drops)[0] + 10, 'green spray')
+    const water = new Set(differs(plain, dry, 0))
+    // Here and there water has the very color of the stone below it.
+    assert.ok(differs(dark, plain, 1).filter((i) => !water.has(i)).length < 5, 'nothing but water darkens')
+  } finally { w.end() }
+})

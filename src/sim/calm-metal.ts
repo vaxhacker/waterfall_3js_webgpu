@@ -1,4 +1,5 @@
 import { shareOf } from './liquid-mix'
+import { inBlocks } from './long-clock'
 import { airTime } from './nappe'
 import { uprightness, type PictureCamera } from './scene-crop'
 import type { Settings } from './settings'
@@ -33,5 +34,7 @@ export const freeMetal: MetalTrail = { behind: 0, late: 0, held: 0 }
  * the seconds of the beads, for the shader. The curtain that they hang in sways
  * with them. Subtracted here, where numbers are exact for years. The beads have
  * then never flown further than the water, and are as exact as it is. */
-export const metalUniforms = (cycles: number, seconds: number, { behind, late, held }: MetalTrail) =>
-  [cycles - behind, held, seconds - late, 0]
+export function metalUniforms(cycles: number, seconds: number, { behind, late, held }: MetalTrail) {
+  const [flights, whole] = inBlocks(cycles - behind), [over, blocks] = inBlocks(seconds - late)
+  return [flights, held, over, 0, whole, blocks]
+}

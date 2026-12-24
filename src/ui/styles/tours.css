@@ -160,6 +160,11 @@ header { gap: 8px; }
   --panel: clamp(235px, 100dvh - 460px, 357px);
   grid-auto-rows: var(--panel);
 }
+/* On a laptop the usual height would lay the window over the Pause button.
+   This is the least that every panel fits into. */
+@media (height < 921px) {
+  .cue { --panel: clamp(235px, 100dvh - 460px, 338px); }
+}
 section {
   min-width: 0;
   min-height: 0;

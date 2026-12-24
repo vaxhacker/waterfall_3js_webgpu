@@ -35,7 +35,7 @@ const entries = {
   speed: ['simulation speed slow motion time rate faster slower', toolGlyphs.step],
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation animation story intro text title card', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
-    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study niagara wiki',
+    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls lava magma volcanoes facts atlas world map timeline diagrams physics geology history learn education study niagara wiki',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
   ],
   achievements: [
@@ -175,6 +175,10 @@ const entries = {
     'moss mosses lichen lichens cushion fern sphagnum peat beard crust colony spores overgrowth green stone bark bryophyte',
     'M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 21.5V9M12 13q-4-.5-4.5-4.5 4 .3 4.5 4.5q.3-4.3 4.5-4.5-.4 4-4.5 4.5M12 17.5q-3-.3-3.5-3.3 3 .2 3.5 3.3 .3-3 3.5-3.3-.4 3-3.5 3.3',
   ],
+  hush: [
+    'deer buck stag hart doe hind fawn calf antlers velvet herd whitetail white-tailed red fallow roe animals wildlife watchfulness bank',
+    'M9 12.5Q9 10 12 10t3 2.5l-1.3 7Q12 21 10.3 19.5ZM9 12.5 4.5 11Q5.5 14 9.2 14M15 12.5l4.5-1.5q-1 3-4.7 3M10.5 10Q6 8.5 6.5 3M8 7.3 9.5 4M13.5 10Q18 8.5 17.5 3M16 7.3 14.5 4',
+  ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning thunderstorm wind windy clouds winter',
     'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
@@ -312,7 +316,7 @@ export const appFolders = [
     ['River & pool', ['river', 'headworks', 'flood', 'ripplez', 'foam', 'resort']],
     ['Other liquids', ['liquid', 'gallium', 'caldera', 'walker', 'chroma']]),
   folder('Throw & pour', 'splash', '#6fe3d4', ['', ['pour', 'splash', 'skip', 'drop']]),
-  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'frondz', 'campfire', 'altar', 'wrlds', 'hall']]),
+  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'hush', 'frondz', 'campfire', 'altar', 'wrlds', 'hall']]),
   folder('Sky & light', 'suno', '#ffd479', ['', ['skybox', 'forecast', 'suno', 'moonbeamz', 'orrery', 'beamz', 'dryft']]),
   folder('Camera & tours', 'lens', '#ffb27a', ['', ['orbit', 'grip', 'lens', 'loupe', 'speed', 'timeline']]),
   folder('Filters & effects', 'color', '#ffb27a', ['', ['color', 'textures', 'darkroom', 'philter', 'bash', 'demo', 'julia', 'saver']]),

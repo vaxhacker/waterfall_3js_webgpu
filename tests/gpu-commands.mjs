@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       'gpu/photo',
       'sim/slide-levels',
       'lab',
+      'sim/placed-rocks',
       'sim/rock-slide',
       'sim/slide-drag',
       'sim/photo',
@@ -315,7 +316,9 @@ export function deviceForAudit() {
     queue: {
       writeTexture: noop,
       submit: noop,
-      writeBuffer(buf, start, data, off = 0, count = data.length - off) {
+      writeBuffer(buf, start, source, off = 0, count) {
+        const data = ArrayBuffer.isView(source) ? source : new Uint8Array(source)
+        count ??= data.length - off
         buf.use()
         assert.ok(start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')
         if (buf.usage & GPUBufferUsage.UNIFORM) {

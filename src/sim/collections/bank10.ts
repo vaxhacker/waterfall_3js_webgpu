@@ -249,6 +249,7 @@ export const bank10 = {
     audioMixDrumsPan: -13, audioMixBellsPan: 21, audioSwell: 55, audioCycle: 6.7,
   },
   'The Birds Answer First': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeSize: 0.9,
     skyPower: 0.51, sunHalo: 0.38, shafts: 32, mist: 46, mistOpacity: 0.36, impactMist: 33,
     palmRibs: 26, palmSplits: 0.68, altitude: 4.9, spacing: 1.15, flight: 0.92, birdGlow: 1.23,
     fallLace: 0.93, fallIrregularity: 29, fallFray: 27,

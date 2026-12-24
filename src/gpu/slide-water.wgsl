@@ -1,8 +1,6 @@
 // Water running down the rock of rock-profile.wgsl, drawn from the lanes that
 // slide-flow.ts solves. Smooth stone shows through a clear skin. The water is
 // white where it trips, falls or lands. A scene without a slide never compiles this.
-// The one place that reads the running clock.
-fn slideSeconds()->f32{return g.cascadePhase.x;}
 const SLIDE_LANES=49u;
 const SLIDE_ROWS=168u;
 const LAVA=5.;
@@ -42,7 +40,7 @@ fn slideSpot(row:u32,u:f32)->SlideSpot {
 }
 // What comes down now, as a share of the flow the lanes were solved for.
 fn slideFeed(t:f32,ago:f32)->f32 {
-  return max(0.,arrivalFlow(t)*flowPulse(slideSeconds()-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
+  return max(0.,arrivalFlow(t)*flowPulse(-ago-t*g.fallPace.z))/max(.01,floorField[2].x);
 }
 // Extra water of the surges sent by hand, 0 without one. Each has a steep
 // front and a long tail, see surgeSent in surge.wgsl.
@@ -184,9 +182,9 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let shade=.27+.28*body+.36*sat(.5+.19*strands+.12*fine)+.34*(thread-.5)-.22*round_*sign(g.sun.x)*(.4+.6*light)+.10*sat(face.y);
   var milk=breaking(light)*shade;
   if(stained()){
-    // Thick streams hold more water between their bubbles than thin ones, and
-    // the water that churns on a ledge less than the one that runs.
-    milk*=stainFroth(mix(9.,46.,sat(.75*boil+.35*flight+.5*trip))/(1.+.5*min(3.,amount)));
+    // The water that churns on a ledge holds more bubbles than the one that runs.
+    let film=min(3.,amount);
+    milk*=stainThin(film*mix(1.2,4.,sat(.75*boil+.35*flight+.5*trip)),.045*film);
   }
   var alpha=sat(white+clear*sat(fresnel+veil));
   var body_=milk*white+skin*clear;
@@ -212,7 +210,7 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
     let m=normalize(face+vec3f(-.55*round_,.16*swell,.08*swell));
     let shine=mix(vec3f(schlick(.05,sat(dot(m,view)))),tint,ingredientShare(2.));
     var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(m,g.sun.xyz)))*(.4+1.05*shade)+environment(reflect(-view,m),.24)*shine;
-    if(lava>0.){thick=mix(thick,magma(vec2f(a*2.6,.55*v.lane.y-.55*slideSeconds())),lava);}
+    if(lava>0.){thick=mix(thick,magma(fallAtOctaves(FallCells(a*2.6,clockPaced(fallSeconds(-v.lane.y),-.55)))),lava);}
     body_=mix(body_,thick*cover,other);
     alpha=mix(alpha,cover,other);
   }
@@ -231,7 +229,8 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   if(alpha<.006){discard;}
   let color=body_/alpha;
   let above=smoothstep(ends.x,ends.y,p.y-poolStage()+.05*(grain-.5));
-  return zonePixel(vec4f(atmospheric(p,color),alpha*above),Z_SHEET);
+  let speed=abs(g.cascadePhase.z)*v.state.x*(1.-ice);
+  return gradeSample(vec4f(atmospheric(p,color),alpha*above),Z_SHEET,p.y,1.,speed,v.pos.xy);
 }
 @fragment fn slideFS(v:SlideWater)->ZonePixel {return slideLook(v,vec2f(-.10,.0));}
 // The pool paints over water that hangs in front of it, because a clear sheet
@@ -260,9 +259,11 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let k=f32(id%8192u)*1.37+f32(id/8192u)*.61;
   let kind=select(select(TORN,MIST,id%9u==0u),BEAD,id%9u>4u);
   let period=select(select(.50,.42,kind==BEAD),1.1,kind==MIST)*(.7+.6*hash(k+3.1));
-  let clock=g.eye.w/period+hash(k+8.7);
-  let round=floor(clock);
-  let t=clock-round;
+  let start=hash(k+8.7);
+  let t=fract(clockRounds(sceneSeconds(0.),period)+start);
+  // Which of its flights this is. The hashes below only tell so many apart.
+  let flown=floor(g.eye.w/period+start-t+.5);
+  let round=flown-4096.*floor(flown/4096.);
   let r=vec4f(hash(k+round*.73),hash(k+round*1.19+4.),hash(k+round*.37+9.),hash(k+round*.91+17.));
   let count=u32(floorField[2].y);
   let foot=id%3u==0u||count==0u;
@@ -324,3 +325,7 @@ fn slideLook(v:SlideWater,ends:vec2f)->ZonePixel {
   let pos=vec4f(center.xy+offset/vec2f(aspect,1.)*center.w,nearer.z/max(.05,nearer.w)*center.w,center.w);
   return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t);
 }
+fn slideSplash(v:Splash)->ZonePixel {return gradeSample(splashLook(v),Z_SPRAY,v.world.y,1.,1.,v.pos.xy);}
+@fragment fn slideSplashFS(v:Splash)->ZonePixel {return slideSplash(v);}
+// The same with the mist that hangs in front of it, from mist.wgsl.
+@fragment fn mistSlideSplashFS(v:Splash)->ZonePixel {return mistOver(slideSplash(v),v.pos,v.world.y);}

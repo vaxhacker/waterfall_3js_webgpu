@@ -351,6 +351,27 @@ small {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
+/* The deer in the scene stay in view on the left. On a phone the window
+   leaves the top bar and the falls above it. */
+:host(#hush) {
+  --window-width: 940px;
+  --hush-top: clamp(8px, 100dvh - 980px, 20px);
+  --window-height: min(973px, 100dvh - var(--hush-top) - 8px);
+  left: max(8px, 100vw - var(--window-width) - 22px);
+  top: var(--hush-top);
+}
+@media (width < 1580px) and (height >= 710px), (710px <= height < 926px) { :host(#hush) { --hush-top: 76px; } }
+/* The map takes the height that the controls leave. */
+:host(#hush) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#hush) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
+:host(#hush) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#hush) {
+    --window-width: 100vw;
+    --hush-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    left: 8px;
+  }
+}
 /* Keep the falls in view beside the flood, or above it on a phone. */
 :host(#flood) {
   --window-width: min(50vw, 640px);
