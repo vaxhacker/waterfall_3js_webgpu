@@ -221,17 +221,44 @@ const plungePool: Entry = {
       ],
     },
     {
+      title: 'The hole at Kariba',
+      text: [
+        'For a pool with a birthday, go to the Zambezi below [Victoria Falls](victoria). When Lake Kariba is too full, six gates in the dam let the flood out in free jets, which fall some 90 m. The long spills of the first decades made a hole with steep sides, its floor 70 m below the old river bed. The rock is hard, sound gneiss.',
+        'The hole was also eating its way back toward the dam. So the pool was made larger on purpose, mostly downstream, to give the water more room to tire itself out. The excavation was finished in 2024. The European Union, which paid a part of it, calls it the first work of its kind in the world.',
+      ],
+    },
+    {
       title: 'Down, along and up again',
       text: [
         'The sheet dives in, drags the pool water along with it and slows. It turns along the bed and rises away from the cliff in a boil. Some of the water runs back along the surface toward the fall and goes round again.',
-        'The rising water is thick with [bubbles](white-water). It looks solid and white and is lighter than the calm water beyond.',
+        'The rising water is thick with bubbles. It looks solid and white and is lighter than the calm water beyond. A swimmer [floats lower in it](waterfall-safety) and is carried back to the fall by the return current.',
+      ],
+    },
+    {
+      title: 'A waterfall over plastic foam',
+      text: [
+        'Rock is too slow for a laboratory. So three people at Caltech let a small waterfall with gravel in it drop onto a block of hard foam and stopped the pump now and then to measure the hole. It went down about ten times as fast as it went sideways. Then it was so deep that the jet could no longer lift the gravel out. A layer of stones settled on the floor and shielded it.',
+        'Gilbert had taught everybody that a fall undercuts the wall behind it until the top breaks off. In this uniform “rock” the back wall was not undercut at all. The authors think that many falls without a [hard cap on soft layers](retreat) move upstream in another way: they drill a pool, abandon it, and start the next one a little higher.',
+      ],
+    },
+    {
+      title: 'Full one year, empty the next',
+      text: [
+        'A pool is not always deep. Two of the same people drew up a rule from 75 falls they had surveyed. After a wildfire the slopes let go of their sand, and the pools can fill to the brim with it. A modest flood brings in more than the jet can throw out. Only a big one, of a kind that comes less than once in ten years, sweeps the floor clean, and only then is the rock hit again.',
+        'So a fall that wears its bed does it in fits and starts. Between two big floods the pool is a refuge. When the river above gets shallow and warm in summer, the [fish](fish-that-climb) move down to where it is deep and cold.',
       ],
     },
     {
       title: 'The deeper, the gentler',
       text: [
         'The jet loses speed as it goes down. A pool can dig only until the flow at the bottom is too weak to shift the stones that lie there. After that the bed is safe until the next big flood.',
-        'A fall that lands on a heap of its own boulders has no pool to speak of. The American Falls beside the Horseshoe is one. The heap takes the blow, and the cliff behind it wears [more slowly](retreat).',
+        'A fall that lands on a heap of its own boulders has no pool to speak of. The American Falls beside the Horseshoe is one. The heap takes the blow, and the cliff behind it wears more slowly.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'In [The Downstream Side](scene:The Downstream Side) you can watch the boil and the white water sliding back. The diagram under this article lets you change the fall and the depth, and shows which stones stay put.',
       ],
     },
   ],
@@ -255,19 +282,24 @@ const plungePool: Entry = {
       title: 'Left out',
       text: [
         'Real falls arrive broken and full of air, and they slow sooner than a clean jet. The speeds here are upper limits. The laboratory jets were followed to about 100 thicknesses, and these sums go deeper. The diagram begins with a pool 14 m deep under the Horseshoe. That is an assumption and not a sounding.',
+        'Nor do the sums know anything about cracks. At Kariba the water did not grind the gneiss away grain by grain. Pressure got into the joints and lifted blocks out.',
       ],
     },
   ],
   diagram: 'pool',
   scenes: ['In the White Room', 'The Downstream Side'],
-  see: ['falling', 'white-water', 'retreat', 'behind-the-fall', 'sound'],
+  see: ['retreat', 'torrent-life', 'fish-that-climb', 'waterfall-safety', 'behind-the-fall', 'falling'],
   sources: [
+    { title: 'Self-formed waterfall plunge pools in homogeneous rock (2017)', publisher: 'Geophysical Research Letters, copy at Caltech', url: 'https://lamb.caltech.edu/documents/19674/Scheingross_et_al-2017-GRL.pdf' },
+    { title: 'What causes pools below waterfalls to periodically fill with sediment? (2021)', publisher: 'Geological Society of America, on ScienceDaily', url: 'https://sciencedaily.com/releases/2021/05/210519163612.htm' },
+    { title: 'Hydraulic modelling of the Kariba Dam plunge pool', publisher: 'EPFL Lausanne', url: 'https://www.epfl.ch/labs/lch/wp-content/uploads/2018/11/Hydraulic-Modelling-of-the-Kariba-Dam-Plunge.-Determination-of-the-optimum-pool-profile.pdf' },
+    { title: 'Kariba Dam rehabilitation project', publisher: 'European Union, delegation to Zambia', url: 'https://eeas.europa.eu/delegations/zambia/kariba-dam-rehabilitation-project-kdrp_en' },
+    { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
     { title: 'Impinging jets, REC-ERC-80-8', publisher: 'United States Bureau of Reclamation', url: 'https://www.usbr.gov/tsc/techreferences/rec/REC-ERC-80-08.pdf' },
     { title: 'Stone sizing criteria, Technical Supplement 14C', publisher: 'United States Department of Agriculture', url: 'https://directives.nrcs.usda.gov/sites/default/files2/1712931137/7360.pdf' },
     { title: 'Stability analysis of waterfall cliff face at Niagara Falls', publisher: 'University of Tsukuba', url: 'https://tsukuba.repo.nii.ac.jp/record/21252/files/EG_116-1.pdf' },
     { title: 'Rate of recession of Niagara Falls, Bulletin 306', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
     { title: 'Nachi Waterfall and Hiro-jinja Shrine', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R2-00210.html' },
-    { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
     { title: 'Preservation and Enhancement of the American Falls at Niagara (IJC report)', publisher: 'International Joint Commission', url: 'https://legacyfiles.ijc.org/publications/N7.pdf' },
   ],
 }
@@ -357,15 +389,39 @@ const spray: Entry = {
       ],
     },
     {
-      title: 'A charge in the air',
+      title: 'A lamp, a bathtub and ten waterfalls',
       text: [
-        'When water breaks up, the finest droplets carry off a small negative charge. A study of five falls in the Austrian Alps, one of them man-made, counted up to 60,000 negative ions in a cubic centimeter of air at the Gartl fall. That was 120 times the level away from the water.',
+        'The air near a waterfall is charged with negative electricity. That had long been known when two observers on a mountain in Austria reported in 1890 that they could pick it up 500 m above the falls below them. They thought the electric field of the Earth was doing it.',
+        'Philipp Lenard, a young physicist in Bonn, was about to travel through the Alps and took an electroscope along, with a small oil lamp on an ebonite stick to collect the charge. He went to ten big falls and many small ones. At the noisy ones he could leave out the lamp. A bit of wire was enough, and the leaves of the instrument flew apart until they hit the case. Smooth water did nothing.',
+        'Then he went into gorges such as the Liechtensteinklamm, 200 m deep, with walls that nearly touch overhead, where the field of the Earth cannot reach. The effect was just as strong. So the water was doing it by itself, and in that case it had to work indoors. Back in Heidelberg he turned on a shower over a zinc bathtub, and it did.',
+        'His paper of 1892 fills 53 pages and says where it happens. Falling through the air does nothing. Rubbing on the rock does next to nothing. The charge appears at the foot, where drops hit water or wet stone. The water keeps the positive part and carries it into the ground, and the air goes off with the negative.',
+      ],
+    },
+    {
+      title: 'Is it good for you?',
+      text: [
+        'People have been told so for more than eighty years, and machines are sold on the strength of it. A study of five falls in the Austrian Alps, one of them man-made, counted up to 60,000 negative ions in a cubic centimeter of air at the Gartl fall. That was 120 times the level away from the water.',
+        'In 2017 the results of a careful trial came out. Stressed people went hiking in the mountains for a week. Half of them also spent an hour a day in the spray of a fall. Lungs and pulse got better in both groups. The spray group answered a vaccine a little more strongly and felt less stressed. It was a small group, though, and nobody can be given a dummy waterfall without noticing.',
+        'A review of 33 experiments with ions in rooms, up to 2012, found no steady effect on mood, sleep or anxiety. For depression there was something, at doses far above those beside any waterfall. So go for the walk.',
+      ],
+    },
+    {
+      title: 'The mystery of the Niagara mist',
+      text: [
+        'Around 2004 visitors to [Niagara](niagara) complained that they paid to see a waterfall and saw fog. The blame fell on the new hotel towers on the Canadian side, and a test in a wind tunnel seemed to prove it.',
+        'Marcus Bursik in Buffalo could see the plume from his building, 20 miles off, and had wondered why it was tall on some days and short on others. He studies volcanoes. He treated the mist as he would an eruption: warm, wet air that rises as long as it is lighter than the air around it. His students measured it against a lookout tower on different days. What counted was how much warmer the river was than the air. In late autumn, with water at 15 °C and air near freezing, it goes up highest. The hotels were probably innocent.',
       ],
     },
     {
       title: 'What it does to the ground',
       text: [
-        'Spray waters a strip of land that may be far wetter than the country around it. At [Victoria Falls](victoria) it keeps a narrow rainforest alive. In frost it builds [cones of ice](freezing).',
+        'Spray waters a strip of land that may be far wetter than the country around it. At Victoria Falls it keeps a [narrow rainforest](spray-garden) alive. In Norway the wind and the frozen drops keep the forest out and leave a meadow. [Moss](moss-and-lichen) takes the rock, and in one gorge in Tanzania a [toad](spray-toad) had nothing else to live on. In frost the same drops build [cones of ice](freezing).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Inside the Plume](scene:Inside the Plume) puts you in it. Turn the [crosswind](control:wind) and look at which part of the fall moves first: the edges and the thin places, never the core. In [Seljalandsfoss](scene:Seljalandsfoss) the wind has the whole fall in its hands.',
       ],
     },
   ],
@@ -377,11 +433,22 @@ const spray: Entry = {
         'A 1 mm drop falls at 4.0 m/s in still air. A breeze that rises faster than that carries it upward. A 5 mm drop needs 9.1 m/s. The formula was fitted to drops timed in a laboratory. It should not be used for mist finer than about 0.3 mm, and near 0.1 mm it gives nonsense.',
       ],
     },
+    {
+      title: 'How far it drifts',
+      text: [
+        'Throw drops 30 m up in a steady wind of 5 m/s and let them come down. The 5 mm drop lands 30 / 9.1 × 5 = 16 m away, the 1 mm drop 37 m, and one of 0.3 mm, which falls at 1.05 m/s, 143 m. That is why the plants around a fall stand in belts: the wind sorts the drops by size.',
+        'The real belt is wider for the fine drops, because the air near a big fall rises and swirls, and narrower on a dry day, when they evaporate on the way.',
+      ],
+    },
   ],
   scenes: ['Inside the Plume', 'Yosemite Falls', 'Seljalandsfoss'],
-  see: ['spray-bow', 'krimml', 'falling', 'bridalveil', 'freezing'],
+  see: ['spray-garden', 'moss-and-lichen', 'spray-toad', 'spray-bow', 'krimml', 'freezing'],
   sources: [
+    { title: 'P. Lenard, Ueber die Electricität der Wasserfälle (1892)', publisher: 'Annalen der Physik, copy at Zenodo', url: 'https://zenodo.org/records/1587780' },
     { title: 'Characterization of ions at Alpine waterfalls', publisher: 'Atmospheric Chemistry and Physics', url: 'https://acp.copernicus.org/articles/12/3687/2012/acp-12-3687-2012.pdf' },
+    { title: 'Does waterfall aerosol influence mucosal immunity and chronic stress? (2017)', publisher: 'Journal of Physiological Anthropology', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC5237191/' },
+    { title: 'Air ions and mood outcomes: a review and meta-analysis (2013)', publisher: 'BMC Psychiatry', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3598548/' },
+    { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist (2006)', publisher: 'University at Buffalo, on ScienceDaily', url: 'https://www.sciencedaily.com/releases/2006/04/060415110854.htm' },
     { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
     { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
