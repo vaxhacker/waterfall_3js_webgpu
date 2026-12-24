@@ -72,6 +72,7 @@ import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
+import { scriptureWordsDefaults } from './scripture-words'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -101,7 +102,7 @@ const keys = <T extends object>(o: T) => Object.keys(o) as (keyof T)[]
 const settings = keys(defaults)
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
-const audio = [...keys(audioDefaults), ...keys(insertDefaults)]
+const audio = [...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>

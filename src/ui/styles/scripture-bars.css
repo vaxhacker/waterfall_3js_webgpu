@@ -1,0 +1,87 @@
+:host { display:block; min-width:0; container-type:inline-size; color:var(--gold) }
+button { appearance:none; border:0; margin:0; padding:0; background:none; color:inherit; font:inherit; cursor:pointer; outline:none }
+.bars { --row:22px }
+.count,.sheet { position:relative; margin:0 var(--margin) }
+.count {
+  display:grid;
+  grid-template-columns:repeat(var(--beats),1fr);
+  font:600 10px/14px Arial,sans-serif;
+  color:#cdb387;
+}
+.count span:nth-child(4n+1) { color:var(--gold) }
+.sheet {
+  height:calc(var(--rows) * var(--row));
+  background:
+    repeating-linear-gradient(90deg,#e1b26b66 0 1px,transparent 1px calc(100% / (var(--beats) / 4))),
+    repeating-linear-gradient(90deg,#94c9aa30 0 1px,transparent 1px calc(100% / var(--beats))),
+    repeating-linear-gradient(0deg,#94c9aa26 0 1px,transparent 1px var(--row)),
+    radial-gradient(ellipse at center,#123931,#061712);
+}
+.word,.rule { position:absolute; height:var(--row); text-align:left }
+.word {
+  overflow:hidden;
+  z-index:1;
+  height:calc(var(--row) - 3px);
+  padding:0 2px 0 1px;
+  box-sizing:border-box;
+  font:14px/calc(var(--row) - 3px) var(--serif);
+  color:#f3ead0;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.word:hover { color:#fff; background:#3c5a45 }
+.landing { color:#ffc15f }
+.quiet { color:#a9bfa9 }
+.rest { color:#9b9c84; text-decoration:line-through }
+.chosen { color:#23190a; background:#ffd46f }
+.word:focus-visible { background:#ffd46f; color:#23190a; text-decoration:underline; text-underline-offset:2px }
+.rest:focus-visible { text-decoration:line-through underline }
+.rule::after {
+  content:'';
+  position:absolute;
+  inset:auto 1px 1px 0;
+  height:2px;
+  background:#8fbfa0;
+}
+.rule.on::after { background:var(--gold); height:3px }
+.rule[data-quiet]::after { opacity:.55 }
+.playhead {
+  position:absolute;
+  z-index:2;
+  width:2px;
+  height:var(--row);
+  background:#fff9db;
+  box-shadow:0 0 0 1px #0d0f0a;
+  pointer-events:none;
+}
+.edit {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-height:30px;
+  padding:4px var(--margin);
+  font-size:12px;
+  color:#e0d4bb;
+  overflow:hidden;
+}
+.edit p { margin:0 }
+.edit strong { font:400 16px/1 var(--serif); color:var(--gold); min-width:74px }
+.edit button { min-height:24px; padding:0 9px; background:#2b2a1c; color:#eadfc3; white-space:nowrap }
+.edit button:hover { background:#46412a }
+.edit button[aria-pressed=true] { background:var(--gold); color:var(--desk-pick-text) }
+.edit button:focus-visible { text-decoration:underline; text-underline-offset:2px }
+.edit .reset { margin-left:auto; background:none; color:var(--ui-muted) }
+.states { display:flex; gap:1px }
+[data-idle] .count,[data-idle] .sheet { opacity:.52 }
+[data-idle] .word { cursor:default; background:none; color:#f3ead0 }
+@container (width < 400px) { .edit { flex-wrap:wrap; gap:5px 9px; min-height:61px } }
+@media (pointer:coarse) {
+  .bars { --row:30px }
+  .edit { min-height:44px }
+  .edit button { min-height:34px }
+  @container (width < 400px) { .edit { min-height:83px } }
+}
+@media (forced-colors:active) {
+  .chosen { background:Highlight; color:HighlightText }
+  .playhead,.rule::after { background:CanvasText }
+}

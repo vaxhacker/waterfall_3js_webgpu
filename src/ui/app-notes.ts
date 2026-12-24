@@ -230,7 +230,7 @@ export const appNotes = {
     'Scatter real mission recordings, radio calls and telemetry through the mix.',
     'A patch cord from Mission Control reaches the pump house.'),
   scripture: note(['audio', 'samples', 'voice'],
-    'Space spoken passages through the mix and shape their stereo echoes.',
+    'Space spoken passages through the mix, or read them on its beat.',
     'Someone slipped a punched card between the pages of Amos.'),
   spectra: note(['audio', 'visualizer', 'analysis'],
     'Choose a signal and inspect its spectrum, waveform and movement.',

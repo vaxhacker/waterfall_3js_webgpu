@@ -9,6 +9,8 @@ import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { surgeChoices, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
+import { scriptureRhythm } from './scripture-design'
+import { scriptureWordsDefaults } from './scripture-words'
 import { treeRoots } from './tree-roots'
 import { wf2080 } from './wf2080-design'
 
@@ -37,4 +39,6 @@ export const laterDefaults = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
+  ...scriptureRhythm.defaults,
+  ...scriptureWordsDefaults,
 }

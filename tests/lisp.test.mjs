@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { Lisp, read, show, words } from './src/sim/lisp'
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
       export { known } from './src/ui/setting-finder'
+      export { isText } from './src/ui/catalog'
       export { defaults, preset, presets } from './src/sim/settings'
       export { applyPatch } from './src/sim/recipe'
       export { waterfall } from './src/ui/falls-text'
@@ -58,7 +59,7 @@ test('mistakes end with an explanation', () => {
   ]) assert.throws(() => value(text), message, text)
 })
 test('every setting has a name of its own', () => {
-  const keys = Object.keys(m.defaults).filter((key) => m.known(key) && !['rocks', 'surgePattern'].includes(key))
+  const keys = Object.keys(m.defaults).filter((key) => m.known(key) && !m.isText(key))
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
   for (const key of keys) {
     assert.equal(m.fieldNamed(m.lispName(key)), key)

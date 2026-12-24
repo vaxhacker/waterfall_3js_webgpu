@@ -23,7 +23,7 @@ export interface Answer {
 export const lispName = (key: string) => key.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()
 const plain = (name: string) => name.replaceAll('-', '').toLowerCase()
 let named: ReadonlyMap<string, Field> | undefined
-/** Boulders and repeating pushes are placed in windows of their own. */
+/** Boulders, repeating pushes and the words of a reading are set in their own windows. */
 const usable = (key: string): key is Field => known(key) && !isText(key)
 const fields = () => named ??= new Map(Object.keys(preset(0)).filter(usable).map((key) => [plain(key), key]))
 let spelled: readonly string[] | undefined

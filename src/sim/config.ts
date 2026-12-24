@@ -35,6 +35,7 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
+import { readWords } from './scripture-words'
 import { poppyKinds } from './poppies'
 import { surgeKinds } from './surge-kinds'
 import { readPattern } from './surge-pattern'
@@ -299,6 +300,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
     if (key === 'rocks' || key === 'surgePattern') {
       if (key === 'rocks') readRocks(value)
       else readPattern(value)
+      result[key] = value
+    } else if (key === 'scriptureWords') {
+      readWords(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
