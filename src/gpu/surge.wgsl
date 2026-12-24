@@ -297,7 +297,8 @@ fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
 // how close the edge of a hole is and how much it glints, all 0 to 1.
 fn surgeNet(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec3f{
   let lanes=k.small.y/g.surgeForm.x;
-  let rows=1./(k.small.x*k.tail.x);
+  // A whole number, or the net would jump when the clock starts again.
+  let rows=round(1./(k.small.x*k.tail.x));
   let bend=realGrain(vec2f(1.9*track+2.,4.*release+6.)).xy-.5;
   let p=vec2f((track+.14*bend.x*age)*lanes,rows*release);
   let curl=realGrain(vec2f(.6*p.x+1.,.5*p.y+4.)).xy-.5;
