@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -15,6 +17,8 @@ const { outputFiles } = await build({
       export { cliffForm } from './src/sim/lake-cliff'
       export { prepare } from './src/gpu/preparation'
       export { RockSlide } from './src/gpu/rock-slide'
+      export { PondLayout } from './src/gpu/pond'
+      export { filmGrain } from './src/sim/optics'
       export { slideFront } from './src/sim/rock-slide'
       export { rockOut } from './src/sim/rock-profile'`,
     resolveDir: process.cwd(),
@@ -44,6 +48,8 @@ function drawn(land = {}) {
     ice.draw(pass, () => 1, () => 2, () => 3)
     return now
   }
+  now.thin = (pond) => ice.thin(pond)
+  now.ground = () => ice.ground
   /** Center and depth of the falls at the foot, and what has not melted. */
   now.foot = () => now.frame.slice(32 + 12 * 8, 32 + 12 * 8 + 5)
   now.left = () => now.frame[28]
@@ -327,5 +333,96 @@ test('a slide keeps the icicles beside its rock, and only those', () => {
       if (Math.abs(x - rock.x) >= rock.half || length < 0) continue
       for (let d = 0; d < length; d += .1) assert.ok(m.rockOut(rock, x, y - d) < z + .16, `${region}: the icicle at ${x} ${y} is in the rock at ${d}`)
     }
+  }
+})
+
+test('no plant of the pond sticks out of the snow on it', () => {
+  const s = { ...cold, freeze: 85, iceCone: .6, lilyPads: 48, lilyBlooms: 10, frogs: 6, frogHops: 2 }
+  const { terrain } = m.prepare(s), pond = new m.PondLayout(), now = drawn()
+  const plants = (bed) => Array.from({ length: 58 }, (_, i) => [...bed.slice(24 + 4 * i, 27 + 4 * i)])
+  const bed = pond.uniforms(s, terrain, 9), before = [...bed], whole = plants(bed)
+  assert.ok(whole.filter(([, , r]) => r > 0).length > 30)
+  now.show({ ...s, iceColumn: 0, iceCone: 0 })
+  assert.equal(now.thin(bed), bed, 'rock icicles alone leave the pond as it is')
+  now.show(s)
+  const thin = now.thin(bed), ground = now.ground()
+  assert.deepEqual([...bed], before, 'the bed itself comes back in spring')
+  for (const freeze of [55, 60, 65, 70, 85]) {
+    now.show({ ...s, freeze })
+    const ice = now.ground()
+    for (const [x, z, r] of whole) for (let k = 1, open = r * m.openShare(ice, x, z, r); open && k <= 3; k++) for (let a = 0; a < 6.28; a += .2)
+      assert.ok(m.iceGap(ice, x + open * k / 3 * Math.cos(a), z + open * k / 3 * Math.sin(a)) > 0, `the plant at ${x} ${z} is in the ice at ${freeze}`)
+  }
+  // A frog never jumps to a leaf that is gone, and never sits on the last scrap of one.
+  for (let i = 0; i < 12; i++) assert.ok(!plants(thin)[i][2] || plants(thin)[i][2] >= .6 * whole[i][2])
+  for (let i = 0; i < 6; i++) if (!plants(thin)[6 + i][2]) assert.deepEqual([thin[256 + 4 * i], thin[258 + 4 * i]], [0, 0])
+  // Leaves shrink as the ice closes, and none is gone at a stroke.
+  let last = whole.map(() => 1)
+  for (let cover = 0; cover <= 1; cover += .0002) {
+    const share = whole.map(([x, z, r]) => (r ? m.openShare({ ...ground, cover }, x, z, r) : 0))
+    for (const [i, n] of share.entries()) assert.ok(cover === 0 || (n <= last[i] + 1e-9 && last[i] - n < .1), `plant ${i} jumps at ${cover}`)
+    last = share
+  }
+})
+
+test('the pool knows the ice that floats on it by its mark', async () => {
+  const [pool, floe] = await Promise.all(['pool', 'ice-cone'].map((name) => readFile(`src/gpu/${name}.wgsl`, 'utf8')))
+  const mark = pool.match(/const FLOE=(\d+\.);/)?.[1]
+  assert.ok(mark && floe.slice(floe.indexOf('fn iceGroundFS')).includes(`atmospheric(p,color),${mark})`))
+})
+
+test('plants and ice agree on where the banks are', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const text = await readFile('src/gpu/ice-cone.wgsl', 'utf8'), common = await readFile('src/gpu/common.wgsl', 'utf8')
+  const part = (from, to, source = text) => source.slice(source.indexOf(from), source.indexOf(to))
+  const { gpu, globals } = nativeGpu(), many = 64 * 90
+  Object.assign(globalThis, globals)
+  const device = await (await gpu.requestAdapter()).requestDevice(), errors = []
+  device.addEventListener('uncapturederror', (e) => errors.push(e.error.message))
+  try {
+    // Only the shape of the ground, on a pool whose shore is far away.
+    const code = `struct Globals{pool:vec4f} const g=Globals(vec4f(90.,0.,0.,0.));
+      @group(0) @binding(1) var grain:texture_2d<f32>; @group(0) @binding(2) var linear:sampler;
+      @group(0) @binding(3) var<storage,read_write> edges:array<f32>;
+      fn sat(x:f32)->f32{return clamp(x,0.,1.);}
+      ${part('fn hash(', 'fn fbm(', common)} ${part('struct IceFrame', 'struct IcicleShape')} ${part('fn iceKnobs(', '// The knobs stand out')}
+      @compute @workgroup_size(64) fn check(@builtin(global_invocation_id) id:vec3u){
+        edges[id.x]=frozenGround(vec2f(f32(id.x%90u)*.13-6.,f32(id.x/90u)*.17)).edge;
+      }`
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'check' } })
+    const grain = device.createTexture({ size: [512, 512], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
+    device.queue.writeTexture({ texture: grain }, m.filmGrain(), { bytesPerRow: 2048 }, [512, 512])
+    const edges = device.createBuffer({ size: 4 * many, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
+    const back = device.createBuffer({ size: 4 * many, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })
+    for (const change of [{ freeze: 50 }, { freeze: 60, iceCone: .6 }, { freeze: 70, iceColumn: 0 }, { freeze: 70, iceCone: 0 }, { freeze: 95 }]) {
+      const shown = drawn(), data = new Float32Array(shown.show({ ...cold, ...change }).frame), ground = shown.ground()
+      const frame = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+      device.queue.writeBuffer(frame, 0, data)
+      const work = device.createCommandEncoder(), pass = work.beginComputePass()
+      pass.setPipeline(pipeline)
+      pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+        { binding: 1, resource: grain.createView() }, { binding: 3, resource: { buffer: edges } },
+        { binding: 2, resource: device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', minFilter: 'linear', magFilter: 'linear' }) },
+      ] }))
+      pass.setBindGroup(1, device.createBindGroup({ layout: pipeline.getBindGroupLayout(1), entries: [{ binding: 0, resource: { buffer: frame } }] }))
+      pass.dispatchWorkgroups(many / 64)
+      pass.end()
+      work.copyBufferToBuffer(edges, 0, back, 0, 4 * many)
+      device.queue.submit([work.finish()])
+      await back.mapAsync(GPUMapMode.READ)
+      const drawnEdges = new Float32Array(back.getMappedRange()).slice()
+      back.unmap()
+      let iced = 0, open = 0
+      for (const [i, edge] of drawnEdges.entries()) {
+        const x = i % 90 * .13 - 6, z = Math.floor(i / 90) * .17, gap = m.iceGap(ground, x, z)
+        if (Math.abs(gap) < .025) continue
+        assert.equal(gap > 0, edge < -1, `${JSON.stringify(change)} at ${x} ${z}: ${gap} and ${edge}`)
+        if (gap > 0) open++
+        else iced++
+      }
+      assert.ok(iced > 50 && open > 50, `${JSON.stringify(change)}: ${iced} in the ice, ${open} in the water`)
+    }
+    assert.deepEqual(errors, [])
+  } finally {
+    device.destroy()
   }
 })

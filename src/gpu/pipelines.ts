@@ -120,6 +120,7 @@ import illumination from './illumination.wgsl'
 import post from './post.wgsl'
 import videoFilters from './video-filters.wgsl'
 import type { FallsLook } from '../sim/real-falls'
+import type { CoatPlant, CoatSupport } from './moss-coat'
 
 const blend: GPUBlendState = {
   color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
@@ -329,14 +330,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let mosses: ShaderSource | undefined
   function mossModule() {
-    mosses ??= shader('Moss and lichen', ...landscape, mossSkin, mossShader, lichenShader, strandShader)
+    mosses ??= shader('Moss and lichen', ...landscape, slideWaterShader, mossSkin, mossShader, lichenShader, strandShader)
     return mosses
   }
   let strands: StrandPlan | undefined
   const strandSteps = () => (strands ??= strandPlan(device, mossModule()))
-  function mossCoat(plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') {
+  function mossCoat(plant: CoatPlant, support: CoatSupport) {
     const scanned = support === 'Scan'
-    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
+    return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { without: support === 'Slide' ? [] : ['slide'], geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
   let deer: ShaderSource | undefined
   function deerModule() {
@@ -583,9 +584,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
+    mossSlide: () => mossCoat('moss', 'Slide'),
+    mossBeside: () => mossCoat('moss', 'Beside'),
     lichenBank: () => mossCoat('lichen', 'Bank'),
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
+    lichenSlide: () => mossCoat('lichen', 'Slide'),
+    lichenBeside: () => mossCoat('lichen', 'Beside'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
     deer: () => descriptor(deerModule(), 'deerVS', 'deerFS', { vertices: deerLayout, depth: 'write', extra: deerFrame }),
     deerHead: () => descriptor(deerModule(), 'deerHeadVS', 'deerHeadFS', { vertices: skinLayout, depth: 'write', extra: deerFrame }),
@@ -807,7 +812,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('mossStrands')
     },
     /** One plant over one kind of support. */
-    coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
+    coat: (plant: CoatPlant, support: CoatSupport) => effect(`${plant}${support}`),
     deerFrame,
     get deer() {
       return effect('deer')
