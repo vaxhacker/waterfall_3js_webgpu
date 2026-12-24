@@ -396,6 +396,8 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   let slide=surgeSlide(k,age);
   var along=flight;
   let dust=surgeDust(k,track,flight+slide.x-g.surgeForm.z,age);
+  // Puffs of dust hang at different heights, or a gap would run level across.
+  if(surgeKinds&&k.kind.x==SMOKE){along+=.1*sin(1.2*track+1.)+.045*sin(2.9*track+4.);}
   var step=pixel/(9.*max(.1,age)); // a pixel in release phase
   var soft=max(step,.0015);
   if(surgeKinds){along+=slide.x; step*=slide.y; soft=max(step,.0015)+.06*dust+k.tail.z;}
