@@ -53,6 +53,7 @@ import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
+import { iceCone } from './ice-cone'
 import { poppies, poppyChoices } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
@@ -236,6 +237,7 @@ export const lockGroups = {
     'iceRidge',
     'iceVeins',
     'iceDrip',
+    ...keys(iceCone.defaults),
     'freeze',
     'icicles',
     'frost',
@@ -905,6 +907,7 @@ function compose(s: Settings, recipe: Recipe, pick: Pick) {
 // Keep exposure paired with film speed and preserve quiet moments, dormant
 // effects, mathematical constants and programmed oscillator relationships.
 const fixed = new Set<keyof Settings>([
+  ...keys(iceCone.defaults),
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),

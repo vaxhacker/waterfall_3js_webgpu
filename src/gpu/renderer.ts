@@ -92,6 +92,8 @@ import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
+import { IceConeDraw } from './ice-cone'
+import { hasIceCone } from '../sim/ice-cone'
 import { PoppyBed } from './poppy-bed'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
@@ -353,6 +355,7 @@ export class Renderer {
   private rockSpray?: RockSpray
   private fireMap?: FireMap
   private treeRoots?: TreeRootDraw
+  private iceCone?: IceConeDraw
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
   private branches?: BranchDraw
@@ -634,6 +637,10 @@ export class Renderer {
       LocalReflection.warm(this.device, p.inTurn)
     }
     if (s.freeze > 0) p.warm('ice', shaped)
+    if (hasIceCone(s)) {
+      for (const key of ['icicles', 'iceGround'] as const) p.warm(key, shaped)
+      if (!edit && s.shadows) for (const key of ['icicleShadow', 'iceGroundShadow'] as const) p.warm(key)
+    }
     if (s.barrelCount > 0) p.warm('barrels', shaped)
     if (s.outfallCount > 0) p.warm('outfalls', shaped)
     if (s.shardCount > 0) {
@@ -959,6 +966,7 @@ export class Renderer {
     this.fireMap?.destroy()
     this.mist?.destroy()
     this.treeRoots?.destroy()
+    this.iceCone?.destroy()
     this.poppies?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
@@ -1411,6 +1419,9 @@ export class Renderer {
     this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
+    if (hasIceCone(s)) this.iceCone ??= new IceConeDraw(device, p.poppyFrame)
+    this.iceCone?.update(s, poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime), this.miniature ? 0 : q, fallTime(s))
+    const iceCone = this.iceCone?.active ? this.iceCone : undefined
     // Automation can cross zero often, so a mapped bed waits for its return.
     if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
     else if (this.poppies && !s.routes.poppies) {
@@ -2046,6 +2057,7 @@ export class Renderer {
         branches?.revision,
         treeRoots?.revision,
         poppies?.revision,
+        iceCone?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2169,6 +2181,10 @@ export class Renderer {
         pass.setPipeline(p.poppyShadow)
         pass.setBindGroup(0, this.poppySun)
         poppies.draw(pass, 'all', false, 1)
+      }
+      if (iceCone) {
+        pass.setBindGroup(0, this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!]))
+        iceCone.draw(pass, () => p.icicleShadow, () => p.iceGroundShadow)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2341,6 +2357,7 @@ export class Renderer {
         if (parted) this.stones.draw(pass, p.rockWater)
       }
       treeRoots?.draw(pass, () => p.prop(treeRootProp))
+      iceCone?.draw(pass, () => p.icicles, () => p.iceGround)
       // Stone costs the most. Shade only what the plants and nearer stones leave open.
       const hidden = this.windowBank.project(this.architecture.bounds, s, vp)
       pass.setVertexBuffer(0, this.stone)
@@ -2392,6 +2409,7 @@ export class Renderer {
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         if (this.stones?.any) this.stones.draw(pass, stone())
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
+        iceCone?.draw(pass, () => p.icicles, () => p.iceGround)
         if (poppies) {
           pass.setPipeline(p.poppies)
           poppies.draw(pass, 'all', false, 0)
@@ -2477,6 +2495,7 @@ export class Renderer {
         if (parted) this.stones.draw(pass, variant(p.rockWater))
       }
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+      iceCone?.draw(pass, () => variant(p.icicles), () => variant(p.iceGround))
       if (poppies) {
         const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
         const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))

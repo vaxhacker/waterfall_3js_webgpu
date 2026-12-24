@@ -7,6 +7,7 @@ import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
 import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
+import { hasIceCone } from './ice-cone'
 import { firstSceneLane, scoreSource } from './scene-signals'
 import {
   channels,
@@ -361,7 +362,7 @@ export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 
 }
 
 function frameAir(source: Settings, sim: Clock) {
-  const live = source.iceHours || source.iceGrowth || hasMixture(source) || weatherActive(source, sim.airMotion)
+  const live = source.iceHours || source.iceGrowth || hasIceCone(source) || hasMixture(source) || weatherActive(source, sim.airMotion)
     ? applyAir(draftFrame(source), sim.time, sim.airMotion) : source
   return sim.works && worksRunning(live) ? bindWorks(live === source ? draftFrame(source) : live, sim.works) : live
 }

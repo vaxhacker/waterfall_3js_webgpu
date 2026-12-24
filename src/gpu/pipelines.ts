@@ -34,6 +34,7 @@ import growthShader from './growth.wgsl'
 import hempShader from './hemp.wgsl'
 import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
+import iceConeShader from './ice-cone.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import whiteWater from './white-water.wgsl'
@@ -252,6 +253,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
     return poppies
   }
+  let frozen: ShaderSource | undefined
+  function frozenModule() {
+    frozen ??= shader('Ice column', iceConeShader)
+    return frozen
+  }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
@@ -281,6 +287,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
+      placed?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -295,7 +302,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.stems ? [poppyLayout, instanceLayout] : opts.placed ? [instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -447,6 +454,20 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
+    icicles: () => descriptor(frozenModule(), 'icicleVS', 'icicleFS', { placed: true, depth: 'write', extra: poppyFrame }),
+    iceGround: () => descriptor(frozenModule(), 'iceGroundVS', 'iceGroundFS', { depth: 'write', extra: poppyFrame }),
+    icicleShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Icicle sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: frozenModule().module('icicleSun'), entryPoint: 'icicleSun', buffers: [instanceLayout] },
+    }),
+    iceGroundShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Frozen spray sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: frozenModule().module('iceGroundSun'), entryPoint: 'iceGroundSun', buffers: [] },
+    }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -586,6 +607,18 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     sunFrame,
     get poppies() {
       return effect('poppies')
+    },
+    get icicles() {
+      return effect('icicles')
+    },
+    get iceGround() {
+      return effect('iceGround')
+    },
+    get icicleShadow() {
+      return effect('icicleShadow')
+    },
+    get iceGroundShadow() {
+      return effect('iceGroundShadow')
     },
     get poppyShadow() {
       return effect('poppyShadow')

@@ -1,0 +1,149 @@
+import { hasIceCone, iceAge } from '../sim/ice-cone'
+import { columnIcicles, frozenGround, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
+import { designerUniforms } from '../sim/designer'
+import { jetReach } from '../sim/nappe'
+import { riverFlow } from '../sim/discharge'
+import { authoredSettings, type Settings } from '../sim/settings'
+
+/** One closed icicle for every size: a point at either end and rings between.
+ * The shader gives each point its place, so growing never touches the mesh. */
+export function icicleIndices(sides: number, rings: number) {
+  const list: number[] = [], at = (ring: number, side: number) => 2 + ring * sides + side % sides
+  for (let i = 0; i < sides; i++) {
+    list.push(0, at(0, i), at(0, i + 1), 1, at(rings - 1, i + 1), at(rings - 1, i))
+    for (let j = 0; j < rings - 1; j++)
+      list.push(at(j, i), at(j + 1, i), at(j + 1, i + 1), at(j, i), at(j + 1, i + 1), at(j, i + 1))
+  }
+  return new Uint16Array(list)
+}
+function groundIndices(n: number) {
+  const list = new Uint32Array(n * n * 6)
+  for (let j = 0, k = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const a = i + j * (n + 1), b = a + n + 1
+      list.set([a, b, b + 1, a, b + 1, a + 1], k)
+      k += 6
+    }
+  return list
+}
+
+const floats = 16
+export function packIcicles(icicles: readonly Icicle[]) {
+  const data = new Float32Array(icicles.length * floats)
+  icicles.forEach((i, k) => data.set([
+    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth,
+  ], k * floats))
+  return data
+}
+
+const levels = [
+  { sides: 7, rings: 14, cells: 96, detail: .45 },
+  { sides: 11, rings: 28, cells: 176, detail: 1 },
+  { sides: 14, rings: 40, cells: 232, detail: 1 },
+] as const
+
+/** The ice of one scene. The buffers exist only while a scene uses it. */
+export class IceConeDraw {
+  readonly group: GPUBindGroup
+  private readonly frame: GPUBuffer
+  private meshes: { level: number; icicle: GPUBuffer; count: number; ground: GPUBuffer; cells: number } | undefined
+  private instances: GPUBuffer | undefined
+  private room = 0
+  private count = 0
+  private spread = false
+  private place = ''
+  private path: WaterPath | undefined
+  private grown = ''
+  /** Changes with the ice, so the sun redraws its shadow. */
+  revision = 0
+  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
+    this.frame = device.createBuffer({ label: 'Ice', size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+    this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frame } }] })
+  }
+  /** `level` is how far the pool stands above its normal height. */
+  update(s: Settings, level: number, quality: number, fall: number) {
+    if (!hasIceCone(s)) {
+      this.count = 0
+      this.spread = false
+      return
+    }
+    // The ice keeps to the scene's own water, so it stands still while an LFO
+    // moves the falls.
+    const own = authoredSettings(s)
+    const place = [own.lip, own.fallSpread, own.fallFlare, own.wind, jetReach(own), riverFlow(own), own.riverEnabled, own.region,
+      ...designerUniforms(own), Math.round(level * 50) / 50].join()
+    if (place !== this.place || !this.path) {
+      this.place = place
+      this.path = waterPath(own, level)
+    }
+    const size = levels[quality] ?? levels[1], age = iceAge(s), path = this.path
+    if (this.meshes?.level !== quality) this.build(quality)
+    const ground = frozenGround(s, path, age)
+    this.spread = ground.height > .02 || ground.cover > .02
+    this.device.queue.writeBuffer(this.frame, 0, new Float32Array([
+      ground.x, ground.z, ground.height, ground.radius,
+      ground.along[0], ground.along[1], ground.half, ground.crater,
+      ground.cover, ground.lead, level, age,
+      ground.hole.x, ground.hole.z, ground.hole.radius, s.frost / 100,
+      Math.min(1, Math.max(0, s.airTemp / 6)), .3, fall, s.iceDrip,
+      size.sides, size.rings, size.cells, 0,
+    ]))
+    const grown = [place, quality, Math.round(age * 2000), s.iceColumn, s.iceCone, s.iceConeWidth, s.iceSeeps, s.iceRidge, s.icicles,
+      s.iceGlaze, s.frost].join()
+    if (grown === this.grown) return
+    this.grown = grown
+    this.revision++
+    const icicles = columnIcicles(s, path, age, size.detail)
+    this.count = icicles.length
+    if (!this.count) return
+    if (this.count > this.room) {
+      this.instances?.destroy()
+      this.room = Math.ceil(this.count * 1.25)
+      this.instances = this.device.createBuffer({
+        label: 'Icicles', size: 4 * floats * this.room, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+      })
+    }
+    this.device.queue.writeBuffer(this.instances!, 0, packIcicles(icicles))
+  }
+  private build(level: number) {
+    const { sides, rings, cells } = levels[level] ?? levels[1]
+    this.release()
+    const upload = (label: string, data: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>) => {
+      const buffer = this.device.createBuffer({ label, size: Math.ceil(data.byteLength / 4) * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST })
+      this.device.queue.writeBuffer(buffer, 0, data)
+      return buffer
+    }
+    const icicle = icicleIndices(sides, rings)
+    this.meshes = { level, icicle: upload('Icicle faces', icicle), count: icicle.length, ground: upload('Frozen ground', groundIndices(cells)), cells }
+  }
+  get active() {
+    return this.count > 0 || this.spread
+  }
+  draw(pass: GPURenderPassEncoder, icicles: () => GPURenderPipeline, ground: () => GPURenderPipeline) {
+    if (!this.active || !this.meshes) return
+    if (this.count) {
+      pass.setPipeline(icicles())
+      pass.setBindGroup(1, this.group)
+      pass.setVertexBuffer(0, this.instances!)
+      pass.setIndexBuffer(this.meshes.icicle, 'uint16')
+      pass.drawIndexed(this.meshes.count, this.count)
+    }
+    if (!this.spread) return
+    pass.setPipeline(ground())
+    pass.setBindGroup(1, this.group)
+    pass.setIndexBuffer(this.meshes.ground, 'uint32')
+    pass.drawIndexed(this.meshes.cells ** 2 * 6)
+  }
+  private release() {
+    this.meshes?.icicle.destroy()
+    this.meshes?.ground.destroy()
+    this.meshes = undefined
+  }
+  destroy() {
+    this.release()
+    this.instances?.destroy()
+    this.instances = undefined
+    this.room = 0
+    this.frame.destroy()
+  }
+}

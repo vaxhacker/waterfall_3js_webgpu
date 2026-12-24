@@ -77,6 +77,7 @@ import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
 import { carryWorks } from './headworks'
+import { carryIce, iceCone } from './ice-cone'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1048,6 +1049,7 @@ export const controls = {
   warp: ['Space curvature', 0, 2, 0.01, ''],
   fov: ['Field of view', 25, 95, 1, '°'],
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
+  ...iceCone.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1259,6 +1261,7 @@ export const defaults: Settings = {
   ao: true,
   shadows: true,
   foliage: true,
+  ...iceCone.defaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -1276,6 +1279,7 @@ export function draftFrame(source: Settings): Settings {
   frames.add(frame)
   carryForecast(source, frame)
   carryWorks(source, frame)
+  carryIce(source, frame)
   return frame
 }
 
@@ -1304,6 +1308,7 @@ export function copySettings(source: Settings) {
   for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
+  carryIce(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }
