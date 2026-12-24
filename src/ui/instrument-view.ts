@@ -101,7 +101,7 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     broadcast: { attribute: false },
     readOpenApps: { attribute: false },
     noHdr: { attribute: false },
-  }
+  } satisfies PropertyDeclarations & Record<keyof ShellFeeds, unknown> // none may be missing
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
   declare app: InstrumentId
