@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Matrix4 } from 'three'
 import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 function dispose({ renderer, maps, output, device }) {
   renderer.destroy()
@@ -482,10 +483,7 @@ async function checkWaterReveal(t, device, width, height, renderer, capture, rea
 // this uses a locally provided Dawn binary and installs nothing.
 if (process.env.CASCADE_DAWN)
   test('WebGPU bank depth, scan culling, fan selection and a reused sky match full shading', async (t) => {
-    const { createRequire } = await import('node:module')
-    const { resolve } = await import('node:path')
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
+    const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     // Retain the native instance and adapter through the final readback.

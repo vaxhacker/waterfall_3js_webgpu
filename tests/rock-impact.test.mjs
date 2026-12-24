@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { Triangle, Vector3 } from 'three'
 import { ledgeDistances } from './ledge-distances.mjs'
 import { globalsLength, globalSpan, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const trickle = { flow: 1.4, reach: 1.1, pulse: 0, quality: 'Ultra', reflection: 100 }
 const draw = (ctx, settings, steps = 1) => {
@@ -315,9 +314,8 @@ async function checkContactMotion(measure) {
 // A separate geometric check on the actual emitted vertices. No production
 // readback. The indicated two contacts are on untransformed bank triangles.
 if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and releases them into water', async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
-  const gpu = create([])
   const adapter = await gpu.requestAdapter()
   assert.ok(adapter)
   const device = await adapter.requestDevice()

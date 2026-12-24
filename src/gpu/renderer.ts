@@ -101,7 +101,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
-import { localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
+import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
 import { foundryUniforms, skyService } from '../sim/foundry'
 import { effluentUniforms } from '../sim/effluent'
@@ -127,7 +127,7 @@ import { webWorldUniforms } from '../sim/vr-world'
 import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
-import { flightUniforms } from '../sim/decompression'
+import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { realFallsUniforms, reshapesFalls } from '../sim/real-falls'
 import { MistVolume, mistActive } from './mist'
@@ -677,7 +677,7 @@ export class Renderer {
       }
       if (misty) p.warmMist(rock, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
-        p.warm('leafEdges', shaped)
+        for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
     }
     if (edit) return
     if (s.rayFocus) {
@@ -2070,6 +2070,8 @@ export class Renderer {
         // windSample only displaces foliage. A crosswind animating the
         // fire and spray can't change the depth of the bare landscape.
         s.foliage || poppies ? s.wind : 0,
+        // Plants shrink away from falling water, as clearOfFalls in scene.wgsl.
+        s.foliage ? [discharge, s.freeze, sheetWind(s), s.sideJets > 0.05, ...landingShape(s, shape)].join() : '',
         s.sway,
         s.gust,
         s.gustPeriod,
@@ -2413,6 +2415,7 @@ export class Renderer {
         pass.drawIndexed(grid.n*grid.n*6)
       }, mirrorScans === 'reflection')
     }
+    let seenLeaves: ReturnType<Field['project']>
     const mistPlan = misty ? p.mist(rock) : undefined
     // Runs after the reflection, so the time of that pass stays comparable with mist off.
     const stepMist = () => {
@@ -2504,7 +2507,10 @@ export class Renderer {
       }
       // Composite fractional coverage over the actual cascade and sky.
       // The opaque leaf interiors already own their depth and probe IDs.
-      if (!i && leafEdges) this.field.draw(pass, variant(p.leafEdges), true, projected, 'leaves')
+      if (!i && leafEdges) {
+        this.field.draw(pass, variant(p.leafEdges), true, projected, 'leaves')
+        seenLeaves = projected
+      }
       if (s.shardCount > 0 && s.shardGlow > 0) {
         pass.setPipeline(variant(p.shardGlow))
         pass.draw(6, Math.round(s.shardCount))
@@ -2572,8 +2578,27 @@ export class Renderer {
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
     // Mist lies over the pool and reads the depth of everything behind it.
-    if (mistPlan) this.mist!.draw(water, mistPlan, primary(p.mistLayer), this.view(rt.depth))
+    const layMist = (pass: GPURenderPassEncoder) => {
+      if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
+    }
+    if (!leafEdges) layMist(water)
     water.end()
+    if (leafEdges) {
+      const pass = cmd.beginRenderPass({
+        colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
+      })
+      pass.setBindGroup(0, globals[0]!)
+      this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
+      pass.end()
+      // Mist can hang in front of the leaves, so it goes over their edges too.
+      if (mistPlan) {
+        const mist = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+        mist.setBindGroup(0, globals[0]!)
+        layMist(mist)
+        mist.end()
+      }
+    }
     // At full quality, the rear interface also sees the pool. The
     // cheaper path samples the opaque world with the waterfall intact.
     if (spheres && q && !this.miniature) {
