@@ -28,5 +28,5 @@ button:focus-visible { background: color-mix(in srgb, var(--command-accent, curr
 @media (forced-colors: active) {
   button:focus-visible { outline: 2px solid Highlight; }
 }
-.note { color: var(--command-soft, currentcolor); }
+.note, .added { color: var(--command-soft, currentcolor); }
 .wrong { color: var(--command-wrong, currentcolor); }

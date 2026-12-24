@@ -14,6 +14,16 @@ interface Menu {
 const touch = () => matchMedia('(pointer: coarse)').matches
 /** A row for fingers holds this many matches. */
 const few = 8
+/** The text, with the letters at these places in a color of their own. */
+function colored(text: string, places: readonly number[]) {
+  let from = 0
+  const parts = places.filter((at) => at >= 0 && at < text.length).sort((a, b) => a - b).map((at) => {
+    const before = text.slice(from, at)
+    from = at + 1
+    return html`${before}<span class="pair">${text[at]}</span>`
+  })
+  return [...parts, text.slice(from)]
+}
 
 /** A place to type a command, for any language. It grows with the text, so
  * several pasted lines stay several lines. Shift+Enter starts a new one. The
@@ -23,6 +33,10 @@ const few = 8
  * step through the list, Enter keeps the current one and Escape goes back.
  * Where nothing fits, and at an empty prompt, Tab leaves it.
  *
+ * After the text it shows, faintly and in this order: the rest of the word that
+ * Tab would take, what the text needs to be complete, and the hint. The first
+ * two stand where they would be typed. None of it is in the text.
+ *
  * @fires prompt-change the text after each edit
  * @fires prompt-enter a line, when Enter sends it
  * @fires prompt-stop Ctrl+C with nothing selected
@@ -30,19 +44,26 @@ const few = 8
 export class CommandPrompt extends LitElement {
   static override styles = styles
   static override properties = {
-    prompt: {}, label: {}, value: {}, complete: { attribute: false }, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean }, menu: { state: true },
+    prompt: {}, label: {}, value: {}, complete: { attribute: false }, closers: { attribute: false }, pair: { attribute: false }, hint: {}, earlier: { attribute: false }, readonly: { type: Boolean }, menu: { state: true }, caret: { state: true },
   }
   declare prompt: string
   declare label: string
   declare value: string
   /** What can come next at the caret. */
   declare complete: (line: string, caret: number) => Completion
+  /** What the text still needs at its end, such as closing parentheses. */
+  declare closers: (text: string) => string
+  /** Two letters that belong together, one of them beside the caret. A place
+   * after the text is in its closers. */
+  declare pair: (text: string, caret: number) => readonly number[]
   /** What fits here, shown after the text. */
   declare hint: string
   /** Lines the up and down arrows bring back, oldest first. */
   declare earlier: readonly string[]
   declare readonly: boolean
   private declare menu: Menu | undefined
+  /** -1 while something is selected. */
+  private declare caret: number
   /** How many lines back the prompt is, and the text it left to go there. */
   private back = 0
   private draft = ''
@@ -52,7 +73,10 @@ export class CommandPrompt extends LitElement {
     this.prompt = '>'
     this.label = 'Command'
     this.value = this.hint = ''
+    this.caret = 0
     this.complete = () => nothingNext
+    this.closers = () => ''
+    this.pair = () => []
     this.earlier = []
     this.readonly = false
   }
@@ -72,6 +96,7 @@ export class CommandPrompt extends LitElement {
   }
   private change(text: string, caret: number) {
     this.value = text
+    this.caret = caret
     this.menu = this.menu || touch() ? this.look(text, caret) : undefined
     emit(this, 'prompt-change', text)
   }
@@ -102,6 +127,10 @@ export class CommandPrompt extends LitElement {
   private readonly type = (event: InputEvent) => {
     const { value, selectionEnd } = event.currentTarget as HTMLTextAreaElement
     this.change(value, selectionEnd)
+  }
+  private readonly follow = (event: Event) => {
+    const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
+    this.caret = selectionStart === selectionEnd ? selectionEnd : -1
   }
   private enter() {
     const text = this.value
@@ -138,14 +167,21 @@ export class CommandPrompt extends LitElement {
     event.preventDefault()
   }
   protected override render() {
-    const { hint, value, menu } = this
-    const { agreed, typed } = value && !menu ? this.complete(value, value.length) : nothingNext
+    const { hint, value, menu, caret } = this
+    const { agreed, typed } = value && !menu && caret === value.length ? this.complete(value, caret) : nothingNext
     const rest = agreed.toLowerCase().startsWith(typed.toLowerCase()) ? agreed.slice(typed.length) : ''
+    const whole = value + rest
+    const needed = this.closers(whole)
+    // What needs a line of its own waits until there is one.
+    const closers = needed.startsWith('\n') ? '' : needed
+    const pair = this.pair(whole, caret)
+    // The copy breaks its lines where the field does only if the text ends by
+    // itself. That takes the <wbr>, and something after a last empty line.
     return html`<label><b>${this.prompt}</b><span class="field">
-      <textarea rows="1" aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
+      <textarea rows="1" class=${pair.length ? 'paired' : ''} aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
-        @input=${this.type} @keydown=${this.key}></textarea>
-      <span class="ghost" aria-hidden="true"><i>${value}</i>${rest || (hint ? ` ${hint}` : '\u200b')}</span>
+        @input=${this.type} @keydown=${this.key} @selectionchange=${this.follow}></textarea>
+      <span class="ghost" aria-hidden="true"><i>${colored(value, pair)}</i><wbr><span class="after">${rest}${colored(closers, pair.map((at) => at - whole.length))}${hint && !rest ? ` ${hint}` : ''}\u200b</span></span>
     </span></label>
     <match-list .items=${menu?.found.options ?? nothingNext.options} .at=${menu?.at ?? -1} .heading=${menu?.found.loose ? `Nothing starts with “${menu.found.typed}”. Close:` : ''}
       @match-pick=${(e: CustomEvent<number>) => menu && this.choose(menu, e.detail, false)}></match-list>`

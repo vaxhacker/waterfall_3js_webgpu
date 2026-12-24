@@ -4,7 +4,8 @@ label { display: flex; gap: 1ch; }
 /* A finger covers what is under it. */
 @media (pointer: coarse) { match-list { order: -1; } }
 b { flex: none; color: var(--command-accent, currentcolor); }
-/* The ghost holds the same text, so it makes the field as tall as it needs. */
+/* The ghost holds the same text, so it makes the field as tall as it needs.
+ * Every letter of it stands exactly on its own in the field. */
 .field { display: grid; flex: 1; min-width: 0; }
 textarea, .ghost {
   grid-area: 1 / 1;
@@ -15,8 +16,14 @@ textarea, .ghost {
   border: 0;
   background: none;
   font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  text-indent: 0;
+  text-transform: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  /* Safari on phones breaks the lines of a field in its own way. */
+  line-break: auto;
 }
 textarea {
   display: block;
@@ -28,5 +35,13 @@ textarea {
   caret-shape: block;
   outline: 0;
 }
-.ghost { color: var(--command-soft, currentcolor); pointer-events: none; }
+.ghost { pointer-events: none; }
+.after { color: var(--command-soft, currentcolor); }
 .ghost i { visibility: hidden; font-style: normal; }
+/* A field can't color one letter. With the caret beside a parenthesis its text
+ * gives way to the copy, which can. High contrast mode has no such colors. */
+@media (forced-colors: none) {
+  textarea.paired:focus { color: transparent; }
+  textarea.paired:focus + .ghost i { visibility: visible; }
+  textarea.paired:focus + .ghost .pair { color: var(--command-accent, currentcolor); }
+}

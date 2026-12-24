@@ -1,3 +1,5 @@
+import { token, tooMany } from './lisp-parens'
+
 /** A small Lisp. It knows numbers, text, lists and functions, and nothing about
  * waterfalls. A `World` supplies every other name. */
 export class Name {
@@ -90,7 +92,6 @@ function written(value: Value, show: (value: Value) => string): string {
   return `(lambda ${code(value, show)})`
 }
 
-const token = /\s+|;[^\n]*|"((?:\\[\s\S]|[^"\\])*)"?|([()]|#?')|([^\s()'";]+)/g
 /** A list still being read, with the quote marks before it. */
 interface Open {
   readonly list: Value[]
@@ -118,7 +119,7 @@ export function read(text: string): Value[] {
       open = { list: [], marks, outer: open }
       marks = []
     } else if (mark === ')') {
-      if (!open.outer) throw Error('There is one ) too many.')
+      if (!open.outer) throw Error(tooMany(text))
       close(open.outer)
     } else if (string !== undefined) add(string.replace(/\\([\s\S])/g, '$1'), marks)
     else if (word !== undefined) add(atom(word), marks)

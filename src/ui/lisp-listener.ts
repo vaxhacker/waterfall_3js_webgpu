@@ -2,6 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import type { EditHistory } from '../sim/edit-history'
 import { eventLog } from '../sim/event-log'
+import { closers, pairAt } from '../sim/lisp-parens'
 import { controls, type Settings } from '../sim/settings'
 import type { AppId } from './app-directory'
 import './ascii-picture'
@@ -121,7 +122,7 @@ class LispListener extends LitElement {
     const running = language()
     const before = running.sources
     const answer = running.run(input, this.settings, this.app)
-    entries = [...entries, { input, lines: answer.lines }].slice(-kept)
+    entries = [...entries, { input, closers: closers(input), lines: answer.lines }].slice(-kept)
     store(before, running.sources)
     this.requestUpdate()
     this.carryOut(answer)
@@ -158,7 +159,7 @@ class LispListener extends LitElement {
       <ascii-picture .art=${waterfall} ?still=${this.preview}></ascii-picture>
       <p>WaterfallLISP ${releases[0]?.version}. ${Object.keys(controls).length.toLocaleString('en')} settings.<br>Type (help) for help, (bye) to quit.</p>
       <command-log .entries=${this.preview ? [] : entries} .prompt=${prompt} @pick-line=${(e: CustomEvent<string>) => this.prompt?.put(e.detail)}></command-log>
-      <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
+      <command-prompt .prompt=${prompt} label="Lisp" .complete=${this.complete} .closers=${closers} .pair=${pairAt} .hint=${this.preview ? '' : language().hint(this.text, this.settings)} .earlier=${typed} ?readonly=${this.preview}
         @prompt-change=${(e: CustomEvent<string>) => { this.text = e.detail }}
         @prompt-enter=${(e: CustomEvent<string>) => this.enter(e.detail)}
         @prompt-stop=${() => emit(this, 'stop-glides', null)}></command-prompt>
