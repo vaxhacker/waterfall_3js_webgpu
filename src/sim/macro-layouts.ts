@@ -2145,4 +2145,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['stance', 'closeflow', 'falltime', 'twist', 'channels', 'wave', 'mono', 'glow'],
     'nocturne', { stance: 'choir', closeflow: 'surge', falltime: 'accent', twist: 'hall' },
   ),
+  'One Wing, Folded': cast(
+    ['gaps', 'fan', 'falltime', 'twist', 'dusk', 'wave', 'stars', 'glow'],
+    'orbit', { gaps: 'choir', fan: 'surge', twist: 'hall' },
+  ),
 }

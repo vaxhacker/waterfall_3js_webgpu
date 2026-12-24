@@ -198,6 +198,28 @@ export const scenes = [
     dissolve(13, 4),
     ['cave', 'legs', 'black and white', 'columns'],
   ),
+  act(
+    'One Wing, Folded',
+    'Open highlands · Dusk on white water',
+    'Every wave lies over the next one like a feather. If you see the other wing, step back.',
+    'Ambient drift',
+    {
+      theme: 'Orchid',
+      audioField: 14,
+      audioRoar: 26,
+      audioSpray: 22,
+      audioDrops: 0,
+      audioChoir: 38,
+      audioVowel: 62,
+      audioBrin: 72,
+      audioBrinBows: 82,
+      audioBrinFelt: 38,
+      audioBrinGlass: 54,
+      audioBrinSeed: 64,
+    },
+    dissolve(13, 4),
+    ['dusk', 'feathers', 'white water', 'surges'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
