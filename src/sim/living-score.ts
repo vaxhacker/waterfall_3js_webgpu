@@ -421,6 +421,10 @@ export const livingScore: ReelScene[] = [
       ...frame(3.41, 6.33, -2.58, -20, 5, 3.5, 45),
       theme: 'Graphite',
       region: 'Power station',
+      // Weaker streaks than its relatives. So close up they flickered.
+      fallChunks: 1.06,
+      fallGrain: 0.8,
+      fallBells: 0.85,
       terrainSeed: 91,
       rockWidth: 0.67,
       opening: 2.67,
