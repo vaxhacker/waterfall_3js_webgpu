@@ -20,8 +20,10 @@ const lost = shoot(
   },
   ['Opus 5.6', 'Lost Property'],
 )
-/** Stay for whole bars and leave over one more. */
-const stay = (bpm: number, bars: number) => dissolve((bars * 240) / bpm, 240 / bpm)
+/** Stay for whole bars and leave over one more. The world turns upside down
+ * after the snow, and that takes two. */
+const stay = (bpm: number, bars: number, out = 1) =>
+  dissolve((bars * 240) / bpm, (out * 240) / bpm)
 /** The same bars, then down to black and up again. In a morph from or to
  * faster water the lava would speed up and flash. */
 const dark = (bpm: number, bars: number): SlideOptions => ({
@@ -181,6 +183,31 @@ export const scenes: ReelScene[] = [
     },
     stay(60, 5),
     ['palm', 'sunset', 'giant sun', 'rain', 'silhouette', 'red'],
+  ),
+  lost(
+    'Nobody Told the Poppies',
+    'Open highlands · Red poppies by a frozen fall',
+    'The river stopped in the night. One poppy opened anyway.',
+    'Falls',
+    {
+      audioTempo: 60,
+      tempo: 60,
+      audioRoom: 2,
+      audioField: 12,
+      audioRoar: 4,
+      audioSpray: 4,
+      audioDrops: 16,
+      audioBrin: 100,
+      audioMixBrinDry: 3,
+      audioBrinBows: 76,
+      audioBrinFelt: 100,
+      audioBrinGlass: 20,
+      audioBrinFeltCycle: 29,
+      audioBrinTail: 26,
+      audioBrinLight: 44,
+    },
+    stay(60, 5, 2),
+    ['poppies', 'snow', 'ice', 'icicles', 'red', 'white', 'felt piano'],
   ),
 ]
 

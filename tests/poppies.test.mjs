@@ -27,8 +27,12 @@ const { poppies, poppyChoices, poppyKinds, poppyLife, stemStage, PoppyBed, poppy
 const off = { ...poppies.defaults, ...poppyChoices }
 const keys = Object.keys(off)
 
-test('every scene starts without poppies', () => {
+// Scenes that were made with them. Every other one starts without.
+const planted = new Set(['bank13', 'bank14'].flatMap((bank) => Object.keys(m.collections[bank] ?? {})))
+
+test('every other scene starts without poppies', () => {
   for (let i = 0; i < m.presets.length; i++) {
+    if (planted.has(m.presets[i].name)) continue
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], off[key], m.presets[i].name + ' ' + key)
   }

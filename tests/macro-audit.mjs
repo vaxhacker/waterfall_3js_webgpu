@@ -70,6 +70,8 @@ function checkSubjects(s, keys) {
   requires('lilyDiameter', s.lilyPads)
   requires('diveBubbles', s.diveEnabled)
   requires('pondSpread', s.lilyPads)
+  requires('poppyStage', s.poppies)
+  requires('poppySway', s.poppies)
   for (const lamp of ['key', 'fill', 'rim']) requires(`${lamp}Hue`, s[`${lamp}Power`])
 }
 
