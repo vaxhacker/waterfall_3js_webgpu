@@ -315,6 +315,8 @@ export const scenes = [
       realClumps: 0.6,
       realSurges: 1,
       surgeSize: 1.2,
+      // As fast as surges stay calm in a fall this short.
+      surgeRate: 0.82,
       // Clay in the water, from the river down into the brook.
       stainTannin: 0.85,
       stainSilt: 0.28,

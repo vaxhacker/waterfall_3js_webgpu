@@ -9,7 +9,7 @@ test('each preset has one numbered review row with its live title and a unique p
   const seen = new Set()
   const links = new Set()
   const groups = file.split(/^## \d\d · /m).slice(1)
-  assert.equal(groups.length, 12)
+  assert.equal(groups.length, 13)
   const summary = [...file.matchAll(/^\| \[\d\d .+?\]\(#group-(\d\d)\) \| (\d+) \| (\d+) \|$/gm)]
   assert.equal(summary.length, groups.length, 'Every group needs a row in the summary')
   assert.equal(Object.keys(m.collections).length, groups.length, 'Every review group is part of this build')
