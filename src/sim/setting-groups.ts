@@ -1,3 +1,8 @@
+/**
+ * The list of all setting groups, and the tables that the rest of the app
+ * reads from it. Add a new group at the end, because the order is part of
+ * every link.
+ */
 import { lavaFireSettings } from './lava'
 import { palmSettings } from './palms'
 import { rockSettings } from './placed-rocks'
@@ -24,8 +29,12 @@ export const settingGroups = [
 ] as const
 
 type Groups = typeof settingGroups
-type All<Part extends keyof Groups[number], List extends readonly unknown[] = Groups> =
-  List extends readonly [infer First extends Groups[number], ...infer Rest] ? First[Part] & All<Part, Rest> : unknown
+type All<
+  Part extends keyof Groups[number],
+  List extends readonly unknown[] = Groups,
+> = List extends readonly [infer First extends Groups[number], ...infer Rest]
+  ? First[Part] & All<Part, Rest>
+  : unknown
 const all = <Part extends 'defaults' | 'controls' | 'advice' | 'choices'>(part: Part) =>
   Object.assign({}, ...settingGroups.map((group) => group[part])) as All<Part>
 
@@ -39,13 +48,22 @@ type Choice = keyof typeof groupChoices
 const names = (o: object) => Object.keys(o) as Key[]
 
 /** The values each choice can take. */
-export const groupOptions = Object.fromEntries(Object.entries(groupChoices).map(([key, [, options]]) => [key, options])) as
-  { [K in Choice]: (typeof groupChoices)[K][1] }
+export const groupOptions = Object.fromEntries(
+  Object.entries(groupChoices).map(([key, [, options]]) => [key, options]),
+) as { [K in Choice]: (typeof groupChoices)[K][1] }
 /** How to read the settings that are a text. */
 export const groupReaders = new Map(settingGroups.flatMap((group) => Object.entries(group.readers)))
-export const lockedBy = (lock: Lock) => settingGroups.flatMap((group) => group.lock === lock ? names(group.defaults) : [])
+export const lockedBy = (lock: Lock) =>
+  settingGroups.flatMap((group) => (group.lock === lock ? names(group.defaults) : []))
 /** What shuffling leaves as the scene has it, so that old seeds keep their scenes. */
-export const unshuffled: ReadonlySet<string> = new Set(settingGroups.flatMap((group) => group.rolls ? [] : names(group.defaults)))
-export const groupGround = settingGroups.flatMap((group) => group.ground ?? []) as (keyof typeof groupControls)[]
-export const groupWords = Object.fromEntries(settingGroups.flatMap(({ words, defaults }) =>
-  words ? names(defaults).map((key) => [key, words]) : [])) as Partial<Record<Key, string>>
+export const unshuffled: ReadonlySet<string> = new Set(
+  settingGroups.flatMap((group) => (group.rolls ? [] : names(group.defaults))),
+)
+export const groupGround = settingGroups.flatMap(
+  (group) => group.ground ?? [],
+) as (keyof typeof groupControls)[]
+export const groupWords = Object.fromEntries(
+  settingGroups.flatMap(({ words, defaults }) =>
+    words ? names(defaults).map((key) => [key, words]) : [],
+  ),
+) as Partial<Record<Key, string>>

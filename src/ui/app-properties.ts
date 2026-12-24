@@ -1,3 +1,7 @@
+/**
+ * Lets a template set properties on an element when their names are only known
+ * while the app runs.
+ */
 import { noChange } from 'lit'
 import { Directive, directive, type ElementPart, type PartInfo, PartType } from 'lit/directive.js'
 
@@ -8,7 +12,9 @@ class Properties extends Directive {
     super(part)
     if (part.type !== PartType.ELEMENT) throw Error('properties() belongs on an element')
   }
-  override render(_values: Record<string, unknown>) { return noChange }
+  override render(_values: Record<string, unknown>) {
+    return noChange
+  }
   override update({ element }: ElementPart, [values]: [Record<string, unknown>]) {
     Object.assign(element, values)
     return noChange

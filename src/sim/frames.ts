@@ -1,3 +1,9 @@
+/**
+ * Copies of a scene's settings, full ones and light ones that store only what
+ * changed. The renderer, the physics and the monitors use these without
+ * loading the scenes themselves, so nothing here may import from settings.ts
+ * except types.
+ */
 import { carryForecast } from './forecast-cycle'
 import { carryWorks } from './headworks'
 import type { Settings } from './settings'
@@ -23,7 +29,7 @@ export function draftFrame(source: Settings): Settings {
 const authored = new WeakMap<Settings, Settings>()
 export function authoredSettings(s: Settings): Settings {
   for (;;) {
-    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
+    const from = authored.get(s) ?? (Object.getPrototypeOf(s) as Settings | null)
     if (!from || from.lip === undefined) return s
     s = from
   }
@@ -37,13 +43,16 @@ export function keepBlend(s: Settings) {
 const listed = new WeakMap<Settings, readonly (keyof Settings)[]>()
 /** Listing thousands of names takes about as long as copying their values, so
  * remember those of settings that are copied often. */
-export const knownNames = (s: Settings, names: readonly (keyof Settings)[]) => { listed.set(s, names) }
+export const knownNames = (s: Settings, names: readonly (keyof Settings)[]) => {
+  listed.set(s, names)
+}
 
 export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
   while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of listed.get(base) ?? Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
+  for (const key of listed.get(base) ?? (Object.keys(base) as (keyof Settings)[]))
+    result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))
