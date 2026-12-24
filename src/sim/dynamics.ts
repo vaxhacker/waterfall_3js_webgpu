@@ -1,18 +1,25 @@
+/**
+ * One running scene: the water, everything that moves in it, and its clocks,
+ * in fixed steps of 1/120 s. It knows nothing of the screen or the sound, so
+ * it also runs in plain Node. The renderer and the detector read it.
+ */
+import { MAX_BODIES, solidDensity, type Body } from './bodies'
 import { dropletRadius } from './drop-profile'
 import { stationRoof } from './station'
 import { insideResort } from './resort'
+export { MAX_BODIES, solidDensity, type Body } from './bodies'
 export { dropletRadius } from './drop-profile'
 import { FLOOR_RIM, HardFloor } from './hard-floor'
 import { PatternPickup } from './wet-patterns'
 import { SphereContacts } from './sphere-contacts'
 import { ForgeDrive } from './forge'
 import { AirMotion } from './air-motion'
-import { checkerScale, launchChecker, reboundChecker, steerChecker, type CheckerDrive } from './checker'
+import { checkerScale, launchChecker, reboundChecker, steerChecker } from './checker'
 import { fanField, fanSpeed } from './airjet'
 import { airLoad, dragTravel } from './decompression'
 import { airTime, clockSpeed, jetReach, fallTime } from './nappe'
 export { LIP, fallTime } from './nappe'
-import { duckDensity, duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
+import { duckDraft, rockDuck, settleDuck, trimDuck } from './duck'
 import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
@@ -40,10 +47,9 @@ import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
 import { Quench } from './steam'
 import { SkipSchedule } from './skipping'
-import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles, type Stone } from './stone'
+import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles } from './stone'
 
 export const STEP = 1 / 120
-export const MAX_BODIES = 4096
 export const MAX_IMPACTS = 32
 
 export function fresnel(ior: number) {
@@ -85,40 +91,6 @@ export const surfaceResponse: Record<Settings['bed'], readonly [number, number]>
   'Glazed tile': [0.65, 0.96],
   'Safety enamel': [0.61, 0.82],
   'Cast iron': [0.53, 0.74],
-}
-export const solidDensity = {
-  stone: 2650,
-  Cork: 410,
-  Rubber: 940,
-  Steel: 7850,
-  'Beach ball': 85,
-  Wood: 670,
-  Door: 530,
-  Crate: 345,
-  'Tennis ball': 380,
-  Basketball: 92,
-  Checkerball: 92,
-  Ball: 750,
-  'Oil drum': 425,
-  'Rubber duck': duckDensity,
-}
-type Kind = 'drop' | keyof typeof solidDensity
-export interface Body {
-  kind: Kind
-  p: Vector3
-  v: Vector3
-  radius: number
-  age: number
-  skips: number
-  angle: number
-  pitch?: number
-  pitchRate?: number
-  heat?: number
-  overBrink?: boolean
-  /** Originating suspended material hue offset for airborne droplets. */
-  suspended?: number
-  stone?: Stone
-  drive?: CheckerDrive
 }
 
 // The bottom of the rendered shape contacts both the solid bed and the
@@ -556,7 +528,7 @@ export class Simulation {
     return b
   }
 
-  private emit(kind: Kind, p: Vector3, v: Vector3, radius: number) {
+  private emit(kind: Body['kind'], p: Vector3, v: Vector3, radius: number) {
     if (this.bodies.length >= MAX_BODIES) return
     this.bodies.push({ kind, p, v, radius, angle: 0, age: 0, skips: 0 })
   }
