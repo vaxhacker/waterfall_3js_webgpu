@@ -2650,7 +2650,7 @@ export class Renderer {
       const pass = cmd.beginRenderPass({ label: 'Redwood edges', colorAttachments: sceneColors(rt.color),
         depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' } })
       pass.setBindGroup(0, globals[0]!)
-      redwoods.draw(pass, 'camera', (key) => primary(p.redwood(key)), true)
+      redwoods.blend(pass, (key) => primary(p.redwood(key)), forest?.haze)
       pass.end()
     }
     // At full quality, the rear interface also sees the pool. The
