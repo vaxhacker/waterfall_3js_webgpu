@@ -1,4 +1,4 @@
-import type { Fall } from '../entry'
+import { feet, type Fall } from '../entry'
 
 const banGiocDetian: Fall = {
   id: 'ban-gioc-detian',
@@ -148,7 +148,7 @@ const jog: Fall = {
     },
   ],
   scenes: ['Jog Falls'],
-  see: ['seasons', 'hydropower', 'dudhsagar', 'nohkalikai'],
+  see: ['seasons', 'hydropower', 'dudhsagar', 'nohkalikai', 'athirappilly'],
   sources: [
     { title: 'Study area: Sharavathi river basin', publisher: 'Indian Institute of Science, Centre for Ecological Sciences', url: 'https://wgbis.ces.iisc.ac.in/energy/water/paper/Cumulative/studyarea.htm' },
     { title: 'Conservation of endangered fauna in the Sharavathi river basin (ETR 22)', publisher: 'Indian Institute of Science, Centre for Ecological Sciences', url: 'https://wgbis.ces.iisc.ac.in/biodiversity/pubs/ETR/ETR22/ETR22.pdf' },
@@ -350,7 +350,7 @@ const huangguoshu: Fall = {
       ],
     },
   ],
-  see: ['behind-the-fall', 'ban-gioc-detian', 'travertine', 'hukou', 'plunge-pool'],
+  see: ['behind-the-fall', 'ban-gioc-detian', 'travertine', 'hukou', 'plunge-pool', 'nuorilang'],
   sources: [
     { title: 'Huangguoshu National Park, Anshun', publisher: 'eGuizhou (Guizhou provincial government English portal)', url: 'https://www.eguizhou.gov.cn/2021-04/06/c_331644.htm' },
     { title: '文化和旅游部数据服务栏目: 安顺市黄果树大瀑布景区', publisher: 'Ministry of Culture and Tourism of China', url: 'https://sjfw.mct.gov.cn/site/dataservice/culdetails?id=35064&curId=10' },
@@ -485,7 +485,7 @@ const kegon: Fall = {
       ],
     },
   ],
-  see: ['nachi', 'freezing', 'retreat'],
+  see: ['nachi', 'freezing', 'retreat', 'shomyo'],
   sources: [
     { title: '自然「滝・渓谷」華厳滝', publisher: 'Tochigi Prefecture', url: 'https://www.pref.tochigi.lg.jp/c05/intro/tochigiken/hakken/shizen4_02.html' },
     { title: '華厳滝: 日本大百科全書(ニッポニカ), via Kotobank', publisher: 'Shogakukan (Encyclopedia Nipponica)', url: 'https://kotobank.jp/word/%E8%8F%AF%E5%8E%B3%E6%BB%9D-59347' },
@@ -547,7 +547,7 @@ const nachi: Fall = {
       ],
     },
   ],
-  see: ['kegon', 'plunge-pool', 'nohkalikai'],
+  see: ['kegon', 'plunge-pool', 'nohkalikai', 'lobe'],
   sources: [
     { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
     { title: 'Nachi Waterfall', publisher: 'Nanki Kumano Geopark Promotion Council', url: 'https://nankikumanogeo.jp/eng/geosite/nachi-otaki/' },
@@ -683,4 +683,272 @@ const kuangSi: Fall = {
   ],
 }
 
-export const asia: readonly Fall[] = [banGiocDetian, jog, dudhsagar, nohkalikai, huangguoshu, hukou, kegon, nachi, khone, kuangSi]
+const nuorilang: Fall = {
+  id: 'nuorilang',
+  title: 'Nuorilang Falls',
+  subject: 'falls',
+  summary: 'A dam of living stone, 270 m wide, that an earthquake broke and people patched.',
+  place: 'Jiuzhaigou, Sichuan, China',
+  region: 'asia',
+  at: [33.1656, 103.9054],
+  river: 'The stream of the Rize valley',
+  height: [20, 24.5],
+  width: 270,
+  notes: { height: 'The park’s usual figure is 24.5 m. Another account gives 20.' },
+  kind: 'Block, over travertine',
+  rock: 'Travertine',
+  names: 'Tibetan, “tall and grand”. Chinese 诺日朗瀑布.',
+  text: [
+    {
+      title: 'Stone that grows',
+      text: [
+        'The water of this valley comes out of limestone and is full of it. Where it gets thin and quick it lets the lime go, on twigs, on moss, on its own bed. The rim of a pool gets a little higher that way every year and dams the pool a little more. [Travertine](travertine) is the word for the stone. In Jiuzhaigou it has helped to make a chain of lakes, one above the other like steps, with five big waterfalls between them.',
+        'Nuorilang is the widest. It took some ten thousand years. Trees stand along the rim, and the water goes around them and comes down in hundreds of strands, 270 m from end to end. The valley has nine Tibetan villages, which gave it its Chinese name, and in Tibetan Nuorilang means something like tall and grand. Some translate it as the male god. In winter the strands freeze one after another, until the falls are a wall of ice.',
+      ],
+    },
+    {
+      title: '8 August 2017, 21:19',
+      text: [
+        'The quake had a magnitude of 7.0, and the center was about 5 km from the park. It set off 1,883 landslides. At Nuorilang a piece of the wall some 20 m long broke off and fell. Along the rim a crack opened, 17 m by one count and 19 by another, half a meter wide. The river found it at once. What had been the widest waterfall of its kind in China was a trickle. Down the valley Sparkling Lake lost its dam and ran out.',
+        'It was the first time a strong earthquake had hit a natural World Heritage site in China, and nobody had a rule for it. Should people mend nature? The park settled on a sentence: nature mostly, people a little.',
+      ],
+    },
+    {
+      title: 'A filling for a tooth',
+      text: [
+        'The little went like this. A team from the Southwest University of Science and Technology came in October and mapped the crack. Left alone it would have grown until the wall gave way. They filled it with the pieces that had fallen down, the same stone put back in the same place, and wetted it with microbes that make lime grow. The water spread out along the rim again. By the summer of 2018 the fall looked like its old self, and in September 2019 the valley was opened again.',
+        'At Sparkling Lake they built the dam anew with rubble, bamboo and a mortar with sticky rice in it, a recipe from old Chinese walls. The rest is up to the water. It has to cover the patches with stone of its own, and the crews planned to measure for five to ten years how that goes.',
+      ],
+    },
+    {
+      title: 'What comes next',
+      text: [
+        'A wall that builds itself can also grow in the wrong place, or stop. It needs clean water full of lime and not much else. Nitrogen and phosphorus, from the soil or from the rain, feed algae, and both the algae and the crumbling of the stone were a worry before the quake. After it the park counted 182 places where rock might come down, up from 78. Since 2019 moss has been planted on the bare scars, once people had found out which kinds would hold on.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How little it takes',
+      formula: 'travertine',
+      text: [
+        'The crack was about 17 m long and half a meter wide. That is 8 m² of opening, less than a garage door. The rim is 270 m long, so water 3 cm deep all the way along it has the same cross-section. A fall this wide and thin hangs on being level to within a few centimeters. Lime takes care of that, because it settles fastest where the water runs fastest and so mends the low spots first. It cannot keep up with an earthquake.',
+      ],
+    },
+  ],
+  see: ['plitvice', 'travertine', 'havasu', 'kuang-si', 'huangguoshu', 'freezing'],
+  sources: [
+    { title: 'Conserving the unique aquatic ecosystem of the Jiuzhai National Heritage Site after the 2017 earthquake (2022)', publisher: 'Frontiers in Environmental Science', url: 'https://www.frontiersin.org/journals/environmental-science/articles/10.3389/fenvs.2022.990185/full' },
+    { title: '九寨沟恢复开园: “补钙”一年 (27 September 2019)', publisher: 'The Paper (澎湃新闻)', url: 'https://www.thepaper.cn/newsDetail_forward_4541242' },
+    { title: '九寨沟地震两周年探访 (August 2019)', publisher: 'Sichuan Daily, via The Paper', url: 'https://www.thepaper.cn/newsDetail_forward_4120381' },
+    { title: 'Restoring Jiuzhaigou: a natural process (24 November 2022)', publisher: 'China Daily', url: 'https://global.chinadaily.com.cn/a/202211/24/WS637ebd88a31049175432b87d_5.html' },
+    { title: 'Jiuzhaigou nine years after the earthquake (in Chinese, June 2026)', publisher: 'Cover News (Sichuan Daily)', url: 'https://cbgc.scol.com.cn/news/7650008' },
+    { title: '媒体探访震后九寨沟 (November 2017)', publisher: 'Huanqiu', url: 'https://m.huanqiu.com/article/9CaKrnK5IuH' },
+    { title: '诺日朗瀑布 (Nuorilang Falls, in Chinese)', publisher: 'Maigoo', url: 'https://www.maigoo.com/citiao/171366.html' },
+  ],
+}
+
+const darbat: Fall = {
+  id: 'darbat',
+  title: 'Darbat Falls',
+  subject: 'falls',
+  summary: 'A stone curtain in the desert that gets its water back every few years.',
+  place: 'Wadi Darbat, Dhofar, Oman',
+  region: 'asia',
+  at: [17.0761, 54.4359],
+  river: 'Wadi Darbat',
+  height: [100, 140],
+  width: [700, 800],
+  notes: { height: 'The geologists’ map gives about 130 m, other accounts anything from over 100 to 140. One guidebook says 300.', width: 'The whole wall. The water rarely covers it.' },
+  kind: 'Curtain, over travertine',
+  rock: 'Travertine, here called tufa',
+  text: [
+    {
+      title: 'The green end of Arabia',
+      text: [
+        'Three months a year it is damp in Dhofar. From July to September the edge of the Indian monsoon touches this one corner of Arabia. Fog comes in from the sea and gets stuck on the mountains behind Salalah, and it drizzles. The people call the season the khareef. The hills turn green, camels stand in wet grass, and people from all over the Gulf come to look at the mist.',
+        'Most years that is enough for springs and small falls in the upper valley. It is not enough for the great cliff at its mouth. That needs a storm.',
+      ],
+    },
+    {
+      title: 'A dam nobody built',
+      text: [
+        'The hills are limestone, and the springs come out loaded with it. Where the stream went over a step it lost carbon dioxide and dropped its lime. In wetter ages that went on for so long that the step grew into a wall across the whole valley, some 130 m high and 700 m long. Behind it the valley filled up with mud and is flat. See [Travertine](travertine). In 2026 an international list of geological heritage named the mountains of Dhofar, and its authors said that a barrage like this one has no equal on earth.',
+        'It is hung all over with stone bulbs and stone fringes, the shapes of water that ran here long ago. For most of the year they are dry. The river sinks into the ground or dries up in the sun. A guidebook reckons on a good stream over the edge every few years and on a wall of water once in ten. Moss keeps the rim green for months after each.',
+      ],
+    },
+    {
+      title: 'May 2018',
+      text: [
+        'Cyclone Mekunu came ashore on 25 May 2018 with winds of 200 km/h. Salalah usually gets 70 to 90 mm of rain a year. Now it got 278 mm in one storm, or 617, depending on whose gauge you believe. The road along the coast was washed away in places, and the first count was eleven dead.',
+        'Falls came back that nobody had seen since 2011, and within days the whole cliff at Darbat was at it. When the khareef set in a few weeks later the ground was already full, and the water kept going. By 8 August 586,718 visitors had been counted in Salalah, over a third more than the year before. A newspaper warned them about the traffic, much of it camels.',
+        'In May 2020 it took two days of rain from a storm that never even got a name.',
+      ],
+    },
+    {
+      title: 'The jinn and the water',
+      text: [
+        'People grew bananas, papayas, lemons and sweet potatoes in the valley above, and traded them for grain. A woman of 85 who told a reporter about it in 2025 remembers it as a food basket. She also tells a story from the late 1940s. A man of the Shahri, one of the oldest tribes here, said that the valley was his, and the farmers would not share their harvest with him. So he turned to the jinn who live there. If it is really mine, he said, let them take its water. In the morning the falls had stopped.',
+        'A geologist would think of the limestone, where a stream can find a new hole in one night. The story does not rule that out.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What it takes to wet a wall',
+      formula: 'discharge',
+      text: [
+        'Say the water comes over 700 m of edge 5 cm deep and runs at 1 m/s. That is 35 m³/s. The upper valley’s springs give nothing like it. But rain does. If 278 mm falls on a square kilometer, that is 278,000 m³, enough to keep such a curtain going for more than two hours. A wadi with a hundred of those square kilometers behind it can do it for days, if the ground does not drink it first.',
+      ],
+    },
+  ],
+  see: ['travertine', 'seasons', 'nuorilang', 'kuang-si', 'ouzoud', 'dry-falls'],
+  sources: [
+    { title: 'Geomorphology of the Jebel Qara and coastal plain of Salalah (Zerboni et al., 2020)', publisher: 'Journal of Maps, via the University of Milan', url: 'https://air.unimi.it/retrieve/dfa8b9a0-dac3-748b-e053-3a05fe0a3a96/Geomorphology%20of%20the%20Jebel%20Qara%20and%20coastal%20plain%20of%20Salalah%20Dhofar%20southern%20Sultanate%20of%20Oman.pdf' },
+    { title: 'Dhofar mountains named among world’s top 100 geological heritage sites (2026)', publisher: 'Oman Observer', url: 'https://www.omanobserver.om/article/1199603/oman/dhofar-mountains-named-among-worlds-top-100-geological' },
+    { title: 'Wadi Darbat: where waterfalls, heritage meet (10 August 2025)', publisher: 'Oman Observer', url: 'https://www.omanobserver.om/article/1174843/oman/wadi-darbat-where-waterfalls-heritage-meet' },
+    { title: '5 things they don’t tell you about Darbat (11 August 2018)', publisher: 'Oman Observer', url: 'https://www.omanobserver.om/article/50588/Features/5-things-they-dont-tell-you-about-darbat' },
+    { title: 'Wadi Darbat Falls', publisher: 'Showcaves of the World', url: 'https://showcaves.com/english/om/karst/Darbat.html' },
+    { title: 'Wadi Darbat Waterfall', publisher: 'Lonely Planet', url: 'https://www.lonelyplanet.com/points-of-interest/wadi-darbat-waterfall/1609710' },
+    { title: 'Why this summer’s khareef in Oman is the best for years (2018)', publisher: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2018/8/6/this-summers-khareef-in-oman-is-the-best-for-years' },
+    { title: 'Two days of rain have revived the roar of waterfalls in Salalah (2020)', publisher: 'Al Jazeera', url: 'https://www.aljazeera.com/news/2020/5/30/two-days-of-rain-have-revived-the-roar-of-waterfalls-in-salalah' },
+    { title: 'Salalah’s dramatic post-cyclone landscape (10 June 2018)', publisher: 'The National', url: 'https://thenationalnews.com/world/gcc/roads-to-nowhere-early-khareef-and-riverbed-highways-salalah-s-dramatic-post-cyclone-landscape-1.738447' },
+  ],
+}
+
+const shomyo: Fall = {
+  id: 'shomyo',
+  title: 'Shōmyō Falls',
+  subject: 'falls',
+  summary: 'Japan’s highest fall that runs all year, and the higher one beside it that does not.',
+  place: 'Tateyama, Toyama Prefecture, Japan',
+  region: 'asia',
+  at: [36.5753, 137.5233],
+  river: 'Shōmyō',
+  height: 350,
+  drop: [96, 126],
+  notes: { drop: 'The lowest of the four steps is the highest, 126 m. The third has 92 or 96 m.' },
+  kind: 'Tiered, four steps',
+  rock: 'Welded tuff',
+  names: '称名滝, from the calling of a holy name',
+  text: [
+    {
+      title: 'The higher one is a visitor',
+      text: [
+        'For most of the year there is one fall here, 350 m in four steps, and it is the highest in Japan. Then the snow begins to melt on Tateyama, and a second one shows up on the right. It is called Hannoki and it is 500 m high. The two come down in a V and land in the same pool. From April to July the highest waterfall of Japan is therefore the one that is not counted, because it goes away again.',
+        'If it rains hard on the melting snow there is a third, thin and white, which people call Sōmen after the noodles. On a very wet day more come out that have no names at all.',
+      ],
+    },
+    {
+      title: 'Down through the ash',
+      text: [
+        'The plateau above came out of the volcano. Its rock is welded tuff, ash so hot when it settled that it baked together. It stands up in steep walls, and the river has sawed a trench through it, V-shaped and 150 m deep, that leads up to the lip. People call it a corridor.',
+        'The prefecture’s heritage page says that the fall stood about 15 km farther down the valley 100,000 years ago and moves some 10 cm a year. The two numbers do not quite go together. At 10 cm a year it makes 10 km in that time. For 15 it has to be 15 cm. Either way that is 10 m or more in a century. It does not go evenly. A lip like this waits for years and then drops a block. See [Retreat](retreat).',
+        'Below the falls the river has left a wall 500 m high and 2 km long, known as the Wall of the Evil Castle.',
+      ],
+    },
+    {
+      title: 'A fall that prays',
+      text: [
+        'People climbed Tateyama to train as monks and, some say to this day, to come down reborn. In the roar of the water they heard a prayer to Amida Buddha, said over and over. That is where the name comes from. The tourism agency hears a choir of monks at their sutras. What it is made of, a deep even roar with no beat in it, you can read in [Sound](sound).',
+        'It has been a protected natural monument since 1973.',
+      ],
+    },
+    {
+      title: 'Going there',
+      text: [
+        'The pool is 60 m across and 6 m deep. The path along the river takes half an hour, under the cliffs all the way. The spray often reaches the lookout. In the middle of the afternoon, with some luck, there is a [bow](spray-bow) in it. The leaves turn in late October, and by the middle of November the bus stops and the way is shut. Then it snows, and next year’s Hannoki piles up on the mountain.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Adding up the steps',
+      formula: 'free-fall',
+      text: [
+        'A magazine lists the steps as 70, 58, 96 and 126 m. That makes 350. The heritage page of the prefecture has 40, 58, 92 and 126, which makes 316, and says 350 all the same. The magazine seems to have looked closer.',
+        'The last step alone would take 5.1 s without air and end at 179 km/h. Hannoki hugs the rock and slides more than it falls. If it did fall free, 500 m would take 10.1 s.',
+      ],
+    },
+  ],
+  see: ['kegon', 'nachi', 'seasons', 'retreat', 'sound', 'sutherland'],
+  sources: [
+    { title: 'Shomyo Falls (sightseeing database)', publisher: 'Japan Tourism Agency', url: 'https://www.mlit.go.jp/tagengo-db/en/R5-00495.html' },
+    { title: 'Shomyodaki Falls', publisher: 'Toyama Prefecture, cultural heritage', url: 'https://toyama-bunkaisan.jp/en/search/2645/' },
+    { title: 'Shomyodaki Falls and its basin', publisher: 'Toyama Prefecture, cultural heritage', url: 'https://toyama-bunkaisan.jp/en/search/3854/' },
+    { title: '落差日本一の巨大な滝「称名滝」を訪ねてみた (2017)', publisher: 'Serai (Shogakukan)', url: 'https://serai.jp/tour/166718' },
+    { title: 'Post-volcanic erosion rates of Shomyo Falls in Tateyama (Hayakawa et al., 2008), record', publisher: 'Geological Survey of Japan, literature database', url: 'https://gbank.gsj.jp/geolis/geolis_link/200820873/en' },
+  ],
+}
+
+const athirappilly: Fall = {
+  id: 'athirappilly',
+  title: 'Athirappilly Falls',
+  subject: 'falls',
+  summary: 'A fall in Kerala with a dam project above it that will not die.',
+  place: 'Thrissur district, Kerala, India',
+  region: 'asia',
+  at: [10.2847, 76.5686],
+  river: 'Chalakudy',
+  height: feet(80),
+  kind: 'Block',
+  text: [
+    {
+      title: 'What is left between six dams and the plain',
+      text: [
+        'The Chalakudy is 145 km long and has six dams. Below the last of them it runs free for a while, through low forest, down the rapids of Vazhachal and then over an edge of 24 m. That is Athirappilly. Some 600,000 people a year come to look. How much they see depends on the monsoon and on the power stations upstream, and in a dry summer it can be next to nothing.',
+      ],
+    },
+    {
+      title: 'The seventh dam',
+      text: [
+        'In 1979 the electricity board of Kerala proposed one more dam, 23 m high, about 5 km above the falls. A tunnel 4.7 km long would take the water around them to a power station of 163 MW. It has been argued about ever since.',
+        'The government in Delhi cleared the project in 1998. In 2001 the High Court stopped it, because nobody had held a public hearing. It was cleared again in 2005, quashed again, and cleared a third time in 2007. A panel led by the ecologist Madhav Gadgil called it undesirable and doubted that the river had the water for it. In June 2020 the state gave the board another seven years. On 7 October 2021 a magazine reported that the board had asked for its deposits back and that the thing was dead. Before the month was out the minister told the assembly that it was not.',
+        'In 2025 the board came back once more, this time with a tourism plan. The falls run dry in summer as it is, it said, and with a small turbine at the foot of the dam that never stops they would always have some water. That is a new argument for a dam: it saves the waterfall. The first design, by the account of a defender of the project, would have dried it up by the start of summer.',
+      ],
+    },
+    {
+      title: 'People who had moved before',
+      text: [
+        'The Kadar have always lived from these forests. Some 1,850 of them are left in Kerala. In 1905 the British built a tramway into the hills to get the teak out, and the family of V. K. Geetha had to go. They moved two more times, for two dams. Geetha now leads the settlement of Vazhachal, the first woman in Kerala to be the chief of a tribal community, and she does not intend to move for a third. One of the nine settlements lies 400 m from the site.',
+        'Since 2014 the nine have held rights over 400 km² of forest, under a law of 2006 that asks for their consent. Their first act was a resolution against the dam. In May 2025 they began to pass it again, village by village.',
+      ],
+    },
+    {
+      title: 'Four hornbills',
+      text: [
+        'This low forest along the river is the only place where all four hornbills of southern India live side by side: the great hornbill, the Malabar pied, the Malabar grey and the Indian grey. The great one flies with a rush that visitors take for a jet. They nest in hollows high up in old trees, and there are not many trees like that.',
+        'Kadar used to hunt them. One of them, Senthil Kumar, says so himself: for the meat, and the eggs went into medicine. Now 72 young Kadar guard the nests for the forest department, first 57 of them, by 2019 already 114. The floods of 2018 and 2019 took seven.',
+      ],
+    },
+    {
+      title: 'The flood of 2018',
+      text: [
+        'In the floods of 2018 the dams of Kerala had to open their gates. The most water did not come out of the giants, says one of the people who fight for the forest, but out of Peringalkuthu, just above here: a million liters a second, against 750,000 from the great reservoir at Idukki. That is 1,000 m³/s. It all came down over these falls, eight times what the new power station could swallow.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the tunnel is for',
+      formula: 'power',
+      text: [
+        'To run at full load, 160 MW, the plant would need 125 m³/s. Turn that around and you get the drop: at least 130 m, and more like 145 m with real turbines. The falls are 24 m. So the falls were never the prize. The tunnel would skip them along with everything else on the way down. Left in the river, 6 to 8 m³/s, would be a twentieth of what the turbines take.',
+      ],
+    },
+  ],
+  see: ['jog', 'dudhsagar', 'hydropower', 'mardalsfossen', 'epupa', 'celilo'],
+  sources: [
+    { title: 'Kerala government abandons controversial Athirappilly hydroelectric project (7 October 2021)', publisher: 'Down To Earth', url: 'https://www.downtoearth.org.in/amp/story/governance/kerala-government-abandons-controversial-athirappilly-hydroelectric-project-amid-widespread-protests-79564' },
+    { title: 'Kerala to proceed with Athirappilly power project despite environmental concerns (31 October 2021)', publisher: 'Onmanorama', url: 'https://onmanorama.com/news/kerala/2021/10/30/kerala-proceed-athirappilly-power-project-despite-environmental-concerns.html' },
+    { title: 'Kerala government gives go-ahead to Athirappally hydel power project (10 June 2020)', publisher: 'Down To Earth', url: 'https://www.downtoearth.org.in/amp/story/environment/kerala-government-gives-go-ahead-to-athirappally-hydel-power-project-71683' },
+    { title: 'KSEB revives controversial dam plan with a “green tourism” spin (3 May 2025)', publisher: 'The South First', url: 'https://thesouthfirst.com/kerala/athirappilly-project-resurfaces-kseb-revives-controversial-dam-plan-with-a-green-tourism-spin' },
+    { title: 'Athirappilly tribes rise again, vow to block dam revival (19 May 2025)', publisher: 'Metro Vaartha', url: 'https://english.metrovaartha.com/amp/story/news/kerala/athirappilly-tribes-rise-again-vow-to-block-dam-revival' },
+    { title: 'Controversy returns to Athirappilly (June 2020)', publisher: 'Mongabay India', url: 'https://india.mongabay.com/2020/06/controversy-returns-to-athirappilly-as-kerala-government-reactivates-the-hydel-project-proposal/' },
+    { title: 'A community rallies around hornbill habitat to aid conservation (December 2019)', publisher: 'Mongabay India', url: 'https://india.mongabay.com/2019/12/a-community-rallies-around-hornbill-habitat-to-aid-conservation/' },
+    { title: 'Athirappilly is the need of the hour (June 2016)', publisher: 'Deccan Chronicle', url: 'https://www.deccanchronicle.com/nation/in-other-news/010616/athirappilly-is-the-need-of-the-hour.html' },
+    { title: 'What is special about waterfalls like Athirappilly Falls and Vazhachal Falls?', publisher: 'Kerala Tourism', url: 'https://www.keralatourism.org/faq/what-is-special-about-athirappilly-and-vazhachal-waterfalls' },
+  ],
+}
+
+export const asia: readonly Fall[] = [banGiocDetian, jog, dudhsagar, nohkalikai, huangguoshu, hukou, kegon, nachi, khone, kuangSi, nuorilang, darbat, shomyo, athirappilly]

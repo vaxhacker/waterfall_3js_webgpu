@@ -188,7 +188,7 @@ const tugela: Fall = {
     },
   ],
   scenes: ['Tugela Falls'],
-  see: ['measuring', 'angel', 'falling', 'seasons'],
+  see: ['measuring', 'angel', 'falling', 'seasons', 'kalambo'],
   sources: [
     { title: 'Tugela River, KwaZulu-Natal', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/tugela-river-kwazulu-natal' },
     { title: 'Tugela River and Waterfalls, in the Drakensberg', publisher: 'South African History Online', url: 'https://sahistory.org.za/place/tugela-river-and-waterfalls-drakensberg' },
@@ -260,7 +260,7 @@ const augrabies: Fall = {
       ],
     },
   ],
-  see: ['seasons', 'retreat', 'victoria'],
+  see: ['seasons', 'retreat', 'victoria', 'epupa'],
   sources: [
     { title: 'Experience Green Kalahari: Your Green Kalahari Travel Guide', publisher: 'Z F Mgcawu District Municipality', url: 'https://www.zfm-dm.gov.za/wp-content/uploads/2024/05/Green-Kalahari-Tourism-brochure.pdf' },
     { title: 'Augrabies Falls - Experience the raw power of nature', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/experience-the-raw-power-of-nature-at-the-augrabies-falls' },
@@ -627,7 +627,7 @@ const ouzoud: Fall = {
       ],
     },
   ],
-  see: ['travertine', 'hydropower', 'plitvice', 'kuang-si'],
+  see: ['travertine', 'hydropower', 'plitvice', 'kuang-si', 'darbat'],
   sources: [
     { title: 'Géoparc Mondial UNESCO du M\'Goun (site text for Ouzoud Waterfalls, read from the site\'s script file)', publisher: 'M\'Goun UNESCO Global Geopark', url: 'https://www.geoparcmgoun.ma/discover' },
     { title: 'Inventory and Enhancement of Geological Heritage in the Ouzoud Syncline (M\'Goun UNESCO Geopark, Central High Atlas, Morocco)', publisher: 'MDPI Proceedings', url: 'https://www.mdpi.com/2504-3900/87/1/12' },
@@ -637,4 +637,194 @@ const ouzoud: Fall = {
   ],
 }
 
-export const africa: readonly Fall[] = [victoria, tugela, augrabies, blueNile, boyoma, inga, murchison, ouzoud]
+const kalambo: Fall = {
+  id: 'kalambo',
+  title: 'Kalambo Falls',
+  subject: 'falls',
+  summary: 'One thin leap of more than 200 m, below the oldest known woodwork on earth.',
+  place: 'On the border of Zambia and Tanzania',
+  region: 'africa',
+  at: [-8.597, 31.24],
+  river: 'Kalambo',
+  height: [212, 235],
+  notes: { height: 'A survey of 1956 gave 221 m, and that figure is still the usual one. Others range from 212 to 235.' },
+  kind: 'Plunge',
+  rock: 'Quartzite',
+  text: [
+    {
+      title: 'The people before people',
+      text: [
+        'A short walk above the lip, somebody cut a notch across a log and laid it over a tree trunk, so that the two would not slip. This was at least 476,000 years ago. Our own species did not exist yet. The upper log is a bushwillow, 1.4 m long. Larry Barham of the University of Liverpool, who led the dig in 2019, thought of the toy log cabins of his childhood. It may have been a platform, a walkway or the floor of something, on ground that was often wet. Nothing older that was built from two pieces of wood is known anywhere.',
+        'Wood rots. Here it did not, because the river has kept the ground soaked from then until now. Carbon dating does not reach back that far, so the age comes from grains of sand. They hold a faint glow that tells how long ago they last saw the sun.',
+        'The archaeologist J. Desmond Clark came upon the place in 1953 and dug here from 1956 to 1966. He had found a log with a groove too, and had suspected a building. He could not date it. His books on Kalambo fill three volumes, the last of them printed in 2001.',
+      ],
+    },
+    {
+      title: 'Why the river waits',
+      text: [
+        'Both things, the camp and the cliff, have to do with the same narrow place. Above the falls the Kalambo wanders over a small flat basin. The only way out is a short tight gorge that leads to the edge. When that was blocked, the basin turned into a marsh or a lake and laid down sand and clay, layer on layer, 9 m of it at the dig. When it opened again the river cut down through its own mud and showed the layers.',
+        'Then it goes over a rim of quartzite, one of the hardest rocks there are, in a single leap. Below lies a gorge up to 300 m deep and about 5 km long, and after it the plain of Lake Tanganyika. The lake fills a crack in the continent that is still opening, and its shoulders are still going up. So the walls of the gorge get higher toward the lake, not lower. The river did not climb over them. It was there first and sawed down while they rose.',
+      ],
+    },
+    {
+      title: 'How high, again?',
+      text: [
+        'The first Europeans to see it said more than 300 m. Measurements in the 1920s brought that down to a little over 200. In 1956 a government surveyor, J. W. Clayphan, made it 221 m, and Zambia still uses his figure. A Norwegian encyclopedia has 212, the archaeologists have 235.',
+        'It is often called the second highest single leap in Africa. That is a claim about our lists more than about Africa. The Jinbar in Ethiopia is said to fall 500 m in one go, and few people have heard of it. See [Measuring a waterfall](measuring) and [Tugela](tugela).',
+      ],
+    },
+    {
+      title: 'Storks on the cliff',
+      text: [
+        'Marabou storks nest on the ledges beside the fall, where nothing without wings can reach them. The marabou is a large, bald and patient bird. Around the falls the wind goes up the walls, and it uses that.',
+        'The falls are a national monument in Zambia, and the country has put them forward for the World Heritage List. The diggers work with Zambia’s heritage commission and its museums in Livingstone, Mbala and Lusaka.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A river turned to rain',
+      formula: 'drag',
+      text: [
+        'With no air the water would need 6.7 s for 221 m and arrive at 237 km/h. The Kalambo is a small river in the dry season, and a thin jet does not hold together for that long. A 3 mm drop falls at about 8 m/s and takes nearly half a minute. A wind of 3 m/s moves it some 80 m to the side on the way. So at low water much of the river lands beside its own pool.',
+      ],
+    },
+  ],
+  see: ['tugela', 'victoria', 'measuring', 'falling', 'retreat'],
+  sources: [
+    { title: 'Evidence for the earliest structural use of wood at least 476,000 years ago (Barham et al., 2023)', publisher: 'Nature', url: 'https://www.nature.com/articles/s41586-023-06557-9.pdf' },
+    { title: 'World’s oldest wooden structure defies Stone-Age stereotypes', publisher: 'NPR', url: 'https://www.npr.org/sections/goatsandsoda/2023/09/22/1200975292/worlds-oldest-wooden-structure-defies-stone-age-stereotypes' },
+    { title: 'Archaeologists discover world’s oldest wooden structure', publisher: 'Aberystwyth University', url: 'https://aber.ac.uk/en/news/archive/2023/09/title-266728-en.html' },
+    { title: 'Recent excavations at Kalambo Falls, Zambia (Barham et al., 2009)', publisher: 'Antiquity (Cambridge University Press)', url: 'https://www.cambridge.org/core/product/7395F4D17DB49E1584B4342EE6E155A0/core-reader' },
+    { title: 'Kalambo Falls', publisher: 'Zambia Tourism', url: 'https://www.zambiatourism.com/destinations/waterfalls/kalambo-falls/' },
+    { title: 'Kalambo Falls', publisher: 'Wondermondo', url: 'https://www.wondermondo.com/kalambo-falls/' },
+    { title: 'Kalambo Falls', publisher: 'Store norske leksikon', url: 'https://snl.no/Kalambo_Falls' },
+  ],
+}
+
+const epupa: Fall = {
+  id: 'epupa',
+  title: 'Epupa Falls',
+  subject: 'falls',
+  summary: 'A desert river comes apart into dozens of falls, and a people has kept a dam away.',
+  place: 'On the border of Namibia and Angola',
+  region: 'africa',
+  at: [-17.0003, 13.2436],
+  river: 'Kunene',
+  height: [32, 37],
+  width: 490,
+  flow: 160,
+  notes: { height: 'The highest of many drops', flow: 'A yearly average for the river farther up, near Ruacana. April can bring eleven times as much as October.' },
+  kind: 'Segmented, in many clefts',
+  names: 'Monte Negro on the Angolan side. Epupa is said to be the Herero word for the foam.',
+  text: [
+    {
+      title: 'A river with an oasis on each bank',
+      text: [
+        'Dry Namibia has five rivers that run all year. The Kunene is the one that draws its border with Angola. It brings rain from the Angolan highlands through 1,000 km of country that gets less and less of its own. At Epupa it is half a kilometer wide, finds cracks in the rock and goes down them, each arm its own way. Some drop into slots so narrow that you see the smoke and not the fall. Baobabs and fig trees grow along the rim.',
+        'High water comes in April and low water in October. In a normal year the one is about eleven times the other, and a good year can bring 14 times as much as a bad one. It never quite stops.',
+      ],
+    },
+    {
+      title: 'The end of the line for fish',
+      text: [
+        'Ruacana Falls, 120 m high, are some 140 km upstream. No fish climbs either fall. Those in between have been left to themselves long enough to become something of their own. The Kunene stonebasher is one of the fish that find their way with weak electric pulses. In 2010 two scientists showed that its pulse has a shape no relative shares, and gave it a name. It lives between the two falls and nowhere else.',
+        'The banks are thick with fan palms, and the birds count on them. A survey found 132 birds in 10 km of river with palms and 34 where there were none. The rufous-tailed palm thrush and the Cinderella waxbill live here and nowhere else in southern Africa. A few hundred meters from the water it is stony hills, and the summer is over 40 °C.',
+      ],
+    },
+    {
+      title: 'The dam that was not built',
+      text: [
+        'The Himba, cattle herders on both sides of the river, bury their dead near it and return to the graves. In the 1990s the two governments planned a dam just above the falls. The feasibility study of 1997 worked out what it would cover: 380 km² of land, the gardens and dry-season grass of thousands, and 160 graves. The wall itself would have stood right above the falls.',
+        'Of 32 Himba chiefs 26 signed against it. The best known was Hikuminue Kapika. “They will have to shoot all the Himba before they build the dam,” he said. He also explained what for. The cows drink from the river and get fat, the grass beside it always grows, and people eat from its gardens. “This is the work of the river.” The plan was shelved. There were other reasons, among them the price and the lake, which would have lost far more water to the sun than the country drank.',
+      ],
+    },
+    {
+      title: 'The dam that may be',
+      text: [
+        'The other site in the study was in the Baynes Mountains, 48 km downstream. It would drown 57 km² and leave the falls alone, because the top of its lake is drawn at the height of the pool below them. In November 2024 Namibia and Angola signed for it. In October 2026 leaders of the Himba and the Tjimba brought 2,011 signatures to Windhoek. They ask for the work to stop until they have been properly heard. The officials say that they have been consulting for years.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What the engineers saw',
+      formula: 'power',
+      text: [
+        'An average of 160 m³/s falling 37 m gives 58 MW. That is not why anyone wanted to dam Epupa. A wall 150 m high would have used four times the height. Baynes was planned at 600 MW and has grown on paper to 878. That needs a deep lake and a river let out in bursts, when the towns want power. The birds and fish below the wall would live by that clock too.',
+      ],
+    },
+  ],
+  see: ['victoria', 'augrabies', 'guaira', 'celilo', 'hydropower', 'seasons'],
+  sources: [
+    { title: 'The Himba and the dam (background sheet, 1998)', publisher: 'Survival International', url: 'https://assets.survivalinternational.org/static/files/related_material/28_13_74_himbabg.pdf' },
+    { title: 'Baynes Hydropower Project: non-technical summary', publisher: 'Environmental Resources Management, for the governments of Angola and Namibia', url: 'https://www.erm.com/contentassets/decaeb470695428ea96b9fc4651cd49f/non-technical-summary-annotated.pdf' },
+    { title: 'The struggle against large dams (1999)', publisher: 'Cultural Survival', url: 'https://www.culturalsurvival.org/index%2ephp/node/3332' },
+    { title: 'Ovahimba, Ovatjimba demand Baynes dam suspension (26 October 2026)', publisher: 'The Namibian, via allAfrica', url: 'https://allafrica.com/stories/202610260409.html' },
+    { title: 'Baynes hydropower goes ahead despite pushback', publisher: 'The Namibian', url: 'https://www.namibian.com.na/baynes-hydropower-goes-ahead-despite-pushback/' },
+    { title: 'N$56.3 million proposed for Baynes power station (2025)', publisher: 'New Era', url: 'https://neweralive.na/?p=344068' },
+    { title: 'Kunene', publisher: 'International Rivers', url: 'https://www.internationalrivers.org/where-we-work/africa/kunene/' },
+    { title: 'Epupa – Ruacana', publisher: 'World Database of Key Biodiversity Areas', url: 'https://www.keybiodiversityareas.org/site/factsheet/6700' },
+    { title: 'Epupa Falls', publisher: 'Wondermondo', url: 'https://wondermondo.com/epupa-falls' },
+    { title: 'A new species of slender stonebasher from the Cunene River (Kramer and Swartz, 2010)', publisher: 'University of Regensburg (Journal of Natural History)', url: 'https://epub.uni-regensburg.de/16143/' },
+    { title: 'Baynes campaign', publisher: 'International Rivers', url: 'https://www.internationalrivers.org/where-we-work/africa/kunene/baynes-campaign/' },
+  ],
+}
+
+const lobe: Fall = {
+  id: 'lobe',
+  title: 'Lobé Falls',
+  subject: 'falls',
+  summary: 'A river of Cameroon ends in the Atlantic by falling into it.',
+  place: 'Near Kribi, Cameroon',
+  region: 'africa',
+  at: [2.8826, 9.8976],
+  river: 'Lobé',
+  height: 20,
+  notes: { height: 'The highest step. The river comes down in several.' },
+  kind: 'Segmented, into the sea',
+  text: [
+    {
+      title: 'No mouth, only a lip',
+      text: [
+        'Most rivers get slower and wider toward the end and lose themselves in mud. The Lobé comes through the forest, reaches the coast 7 km south of Kribi and falls into the Atlantic. It has split into many arms by then, and they come down side by side over the last rocks, 20 m at the most. In front of them the water is salt.',
+        'For a river that is a rare way to go. If the sea stands still, waves cut the coast back, streams dig in and valleys fill, and the step is soon gone. A fall like this says that the sea has not been here long, or that the rock is hard, or both.',
+        'It is often called the only one in the world, even in a report to the United Nations. One geographer has counted 31, among them Alamere Falls in California, 12 m high, which lands on a beach, and two in South Africa. But most of those are streams. This is a river.',
+      ],
+    },
+    {
+      title: 'The village under the water',
+      text: [
+        'Three peoples live along the lower Lobé: the Batanga and the Mabi on the coast, and the Bakola of the forest, who are said to have been here first. The heritage scholar Suzanne Nnomo Ela, who helped to write the management plan for the place, asked them about it. They believe in a world under the water, where their ancestors live with friendly spirits. For the Batanga and the Mabi the falls are one of the doors to that village, and some of them are said to go in and out still.',
+        'At the mouth, they told her, a ritual jar stands on the back of a grouper at the bottom of the sea, and it guards everyone who was born here. Chiefs are initiated in this water. The beaches beside it were the place for courts, weddings and long talks. A Batanga guide put it more simply to a reporter in 2023. Their mermaids feel at home here, he said, so visitors had better take someone from the village along.',
+      ],
+    },
+    {
+      title: 'Turtles and a harbor',
+      text: [
+        'Five kinds of sea turtle swim off this coast. The largest, the leatherback, comes back to lay its eggs on the beaches farther south. An area of 1,260 km² of sea was set aside in 2007 with a marine park in mind.',
+        'Cameroon put the falls on its list for World Heritage in 2006, as a landscape that people and belief had shaped. Since 2011 the bid has been on hold. In its place came a deepwater port on the same stretch of coast, finished in 2015, with a new town planned for 100,000 people. The falls are still there. Young people from the village will take you up to them in a dugout.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A plunge pool that breathes',
+      formula: 'drop-speed',
+      text: [
+        'After 20 m the water arrives at 71 km/h and beats a [pool](plunge-pool) into the bed. But this pool is the sea. At high tide the water is deeper and takes the blow, at low tide the rock takes more of it. Fresh water is about 2.5 percent lighter than salt, so it does not stay down. It comes up again and spreads out on top of the sea.',
+      ],
+    },
+  ],
+  see: ['kinds', 'plunge-pool', 'nachi', 'kalambo', 'epupa'],
+  sources: [
+    { title: 'Le port de Kribi: force ou menace pour les chutes de la Lobé (S. P. Nnomo Ela, 2016), landscape and beliefs', publisher: 'Université Paris 1 Panthéon-Sorbonne, via Memoire Online', url: 'https://www.memoireonline.com/12/21/12599/m_Le-port-de-Kribi-Force-ou-menace-pour-la-proposition-dinscription-des-chutes-de-la-lobe-sur13.html' },
+    { title: 'The same thesis, sites of belief', publisher: 'Université Paris 1 Panthéon-Sorbonne, via Memoire Online', url: 'https://www.memoireonline.com/12/21/12599/m_Le-port-de-Kribi-Force-ou-menace-pour-la-proposition-dinscription-des-chutes-de-la-lobe-sur15.html' },
+    { title: 'Cameroun: à la découverte des chutes de la Lobé (2023)', publisher: 'Le360 Afrique', url: 'https://afrique.le360.ma/societe/cameroun-a-la-decouverte-des-chutes-de-la-lobe_BPYAZUSAYJATVNTTZ3X6CPYMQQ/' },
+    { title: 'Kribi-Campo (description of an area of ecological importance, 2018)', publisher: 'Convention on Biological Diversity', url: 'https://www.cbd.int/doc/c/89a1/623d/e9435381f795418316b9bc88/soiws-2018-01-kribi-campo-ebsa-fr.pdf' },
+    { title: 'Alamere Falls at Point Reyes National Seashore', publisher: 'United States National Park Service', url: 'https://www.nps.gov/places/point-reyes-alamere-falls.htm' },
+    { title: 'Waterfalls that flow into the open ocean', publisher: 'Geography Realm', url: 'https://www.geographyrealm.com/waterfalls-that-flow-into-the-ocean/' },
+  ],
+}
+
+export const africa: readonly Fall[] = [victoria, tugela, augrabies, blueNile, boyoma, inga, murchison, ouzoud, kalambo, epupa, lobe]

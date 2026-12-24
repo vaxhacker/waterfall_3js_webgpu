@@ -412,7 +412,7 @@ const plitvice: Fall = {
     },
   ],
   scenes: ['Plitvice Lakes'],
-  see: ['travertine', 'havasu', 'kuang-si', 'freezing'],
+  see: ['travertine', 'havasu', 'kuang-si', 'freezing', 'nuorilang'],
   sources: [
     { title: 'Plitvička jezera', publisher: 'Croatian Encyclopedia (Miroslav Krleža Institute of Lexicography)', url: 'https://www.enciklopedija.hr/clanak/plitvicka-jezera' },
     { title: 'Nacionalni park Plitvička jezera (Proleksis enciklopedija)', publisher: 'Croatian Encyclopedia (Miroslav Krleža Institute of Lexicography)', url: 'https://proleksis.lzmk.hr/41999/' },
