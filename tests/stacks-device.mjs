@@ -341,6 +341,34 @@ export async function checkStacks(page) {
     })
     assert.deepEqual(narrow, [true, true], 'nothing hangs over at phone width')
 
+    // A jump from search or Explorer shows the control, whatever is folded away,
+    // and gives it the keyboard. It changes nothing in the scene.
+    const jumps = ['surgeSway', 'realSurges', 'realPace', 'surgeRound', 'surgeSize', 'surgePattern', 'surgeRate', 'realHeight', 'surgeKind', 'surgeWidth']
+    const land = key => view.evaluate(async (el, key) => {
+      const landed = await window.model.revealSetting(el, key)
+      await el.updateComplete
+      let on = document.activeElement
+      while (on?.shadowRoot?.activeElement) on = on.shadowRoot.activeElement
+      const { width, height, left, top } = on.getBoundingClientRect(), room = el.getBoundingClientRect()
+      const inside = left + width / 2 > room.left && left + width / 2 < room.right && top + height / 2 > room.top && top + height / 2 < room.bottom
+      return [landed, width > 8 && height > 8 && inside && on.checkVisibility({ visibilityProperty: true })]
+    }, key)
+    const jumpTo = async (key) => {
+      await edits()
+      assert.deepEqual(await land(key), [true, true], key)
+      assert.equal((await edits()).length, 0, `${key}: a jump changes nothing`)
+      if (key === 'surgePattern' || key === 'surgeKind') return
+      const before = await base(key)
+      await page.keyboard.press('ArrowRight')
+      assert.notEqual(await base(key), before, `${key} takes the arrow keys`)
+    }
+    await patch({ realSurges: .5, realHeight: 60, realPace: .8 })
+    for (const key of jumps) await jumpTo(key)
+    await role('button', 'Falls').click().catch(() => {})
+    for (const key of jumps.toReversed()) await jumpTo(key)
+    await again.click()
+    assert.equal(await board.count(), 0)
+
     // With room for all of it nothing is folded away, and nothing overlaps.
     await page.setViewportSize({ width: 1300, height: 860 })
     await view.evaluate(el => { el.style.cssText += ';width:1262px;height:757px' })
@@ -374,5 +402,5 @@ export async function checkStacks(page) {
     await page.evaluate(() => document.querySelector('#stacks-test')?.remove())
     await page.setViewportSize(viewport)
   }
-  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, pushes that come round, reasons and sizes passed')
+  console.log('Stacks taps, letters, bars, scale, kinds, real falls, folds, pushes that come round, reasons, jumps and sizes passed')
 }
