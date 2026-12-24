@@ -1,4 +1,4 @@
-import { html, LitElement, type TemplateResult } from 'lit'
+import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { AppId } from './app-directory'
 import { isToolApp } from './tool-catalog'
@@ -11,10 +11,12 @@ export type AppPreviewRenderer<T extends string = AppId> = (id: T) => TemplateRe
  * element so focus, scroll position and keyboard navigation stay untouched. */
 export class AppPreview<T extends string = AppId> extends LitElement {
   static override styles = [previewStyles]
-  static override properties = { app: {}, preview: { attribute: false }, passive: { type: Boolean } }
+  static override properties = { app: {}, preview: { attribute: false }, passive: { type: Boolean }, opens: { type: Boolean } }
   declare app: T
   declare preview: AppPreviewRenderer<T>
   declare passive?: boolean
+  /** Clicks on the drawn face, and not beside it, reach the owner. */
+  declare opens?: boolean
   private readonly fit = new ResizeObserver(() => this.resize())
   constructor() {
     super()
@@ -52,11 +54,13 @@ export class AppPreview<T extends string = AppId> extends LitElement {
     // controls can change its height when the patch or font is ready.
     const scale = Math.min(screen.clientWidth / device.offsetWidth, screen.clientHeight / device.offsetHeight)
     device.style.setProperty('--fit', String(scale))
+    this.style.setProperty('--face-width', `${device.offsetWidth * scale}px`)
+    this.style.setProperty('--face-height', `${device.offsetHeight * scale}px`)
   }
   protected override render() {
     return html`<div class="screen" inert>
       <div class="device" ?compact=${isToolApp(this.app)}>${keyed(this.app, this.preview(this.app))}</div>
-    </div>`
+    </div>${this.opens ? html`<div class="hit"></div>` : nothing}`
   }
 }
 customElements.define('app-preview', AppPreview)

@@ -506,7 +506,8 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
 test('long tours compare quickly, also when one stop differs', () => {
   // As heavy as 8 MB allows: every stop changes some eighty settings.
   const names = m.presets.slice(3, 5).map(({ name }) => name)
-  const many = Object.fromEntries(Object.entries(m.preset(9)).filter(([key, value]) => typeof value === 'number' && value !== m.preset(3)[key] && value !== m.preset(4)[key]).slice(0, 80))
+  const plain = [m.preset(3), m.preset(4)]
+  const many = Object.fromEntries(Object.entries(m.preset(9)).filter(([key, value]) => typeof value === 'number' && plain.every(s => value !== s[key])).slice(0, 80))
   const text = change => JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({
     scene: names[i % 2], hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, ...many, flow: 1 + i / 1000, ...(i === 1999 && change) } })) })
   const [a, b, last] = [{}, {}, { flow: 9 }].map(change => m.readDocument(text(change)).tours[0])

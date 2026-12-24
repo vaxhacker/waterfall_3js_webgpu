@@ -1,6 +1,6 @@
 :host {
   display: grid;
-  align-content: center;
+  align-content: start;
   gap: 5px;
   min-inline-size: 0;
   min-block-size: 0;

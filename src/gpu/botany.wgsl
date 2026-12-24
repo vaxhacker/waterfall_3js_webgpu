@@ -1,5 +1,5 @@
 // Parameter patches use terrain samples gathered after the scan collision pass.
-// Stalks, fronds and caps share the same tessellation and lighting pass.
+// Stalks and caps share the same tessellation and lighting pass.
 struct Flora {
  @builtin(position) pos:vec4f,
  @location(0) p:vec3f,
@@ -13,43 +13,17 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  let t=uv.y;
  let a=2.*PI*uv.x;
  let ring=vec3f(cos(a),0.,sin(a));
- let pieces=1u+u32(g.crown.x);
- let palmCount=u32(g.wild.x)*pieces;
- let stem=idx%pieces;
- let palm=idx<palmCount;
- let j=select(idx-palmCount,idx/pieces,palm);
+ let j=idx;
  let seed=13.71*f32(j)+.7;
  let r=hash(seed);
- let root=g.roots[select(16u+j%16u,j,palm)];
- let time=g.eye.w*select(1.,g.frond.w,palm);
+ let root=g.roots[16u+j%16u];
+ let time=g.eye.w;
  var p=root.xyz;
- var kind=0.;
- let gust=(sin(time*1.85+seed)+.47*sin(4.3*time+p.z))*g.forest.w*g.frond.z;
- if(palm){
-  let h=(2.8+1.7*r)*g.wild.y;
-  let v=select(1.,t,stem==0u);
-  p+=vec3f(-root.w*h*g.wild.z*(v-.65*g.trunk.z*v*(1.-v))+.07*gust*v*v,h*v,.31*sin(4.*v+seed)*v);
-  if(stem==0u){
-   p+=ring*g.trunk.x*(.146*(1.-g.trunk.y*t)+.084*exp(-12.*t))*(1.+.054*g.trunk.w*sin(t*105.));
-  }else{
-   kind=1.;
-   let angle=seed+f32(stem)*2.39996+g.leafColor.w;
-   let axis=vec3f(cos(angle),0.,sin(angle));
-   let side=vec3f(-axis.z,0.,axis.x);
-   let arch=f32(stem)/g.crown.x;
-   let u=uv.x*2.-1.;
-   let reach=g.crown.y*g.wild.y*(1.18+.43*hash(angle)+.83*arch);
-   let leaf=g.crown.z*sin(PI*t)*(.32+.14*arch);
-   p+=axis*t*reach+side*u*leaf;
-   p.y+=g.wild.y*(t*(1.95-.67*arch)-g.crown.w*t*t*(.96+1.48*arch))-.48*abs(u)*leaf;
-   p+=vec3f(.14*gust,.1*sin(angle+time*3.)*g.forest.w*g.frond.z,.084*gust)*t*t;
-  }
- }else{
+ var kind=2.;
   let scale=(.52+.84*r)*g.alien.y;
   let offset=hash(seed+7.)*6.28;
   p+=.064*floor(f32(j)/16.)*vec3f(cos(offset),0.,sin(offset));
   if(f32(j)<g.alien.x){
-   kind=2.;
    let v=sat((t-.55)/.45);
    let cap=smoothstep(.55,.70,t);
    let typeId=species(r);
@@ -77,8 +51,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
    let bulb=smoothstep(.76,.94,t)*(1.-smoothstep(.94,1.,t));
    p+=scale*(ring*(.046-.027*t+.111*bulb)+vec3f(.39*t*sin(phase),t*(1.32+r),.42*t*cos(phase)));
   }
- }
- p+=fanVelocity(p)*.028*t*select(.38,1.,kind==1.);
+ p+=fanVelocity(p)*.028*t*.38;
  p=warp(root.xyz+(p-root.xyz)*plantProgress(root.xyz,seed));
  return Flora(clip(p),p,uv,vec3f(kind,r,seed));
 }
@@ -88,27 +61,12 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  let normal=normalize(geom+vec3f(1e-10));
  let n=normal*select(-1.,1.,dot(normal,view)>0.);
  let t=v.uv.y;
- let x=abs(v.uv.x*2.-1.);
- let phase=(t-.094*x)*g.frond.y+x*.11*sin(t*63.);
- let ribPitch=fwidth(phase)*g.sampling.x;
- let bladePitch=max(.0001,fwidth(v.uv.x)*2.*g.sampling.x);
- let ribVisibility=1.-smoothstep(.13,.76,ribPitch);
  let kind=v.info.x;
  let fine=noise(v.uv*vec2f(57.,143.));
  let grain=fract(t*36.+fine*.11+.095*sin(v.uv.x*16.));
  var albedo=vec3f(.23,.14,.064)*max(.16,.98+g.trunk.w*(fine*.41+.63*grain-.54));
  var glow=vec3f(0.);
- if(kind==1.){
-   let rib=fract(phase);
-   if(x>.042 && (rib<(.025+.24*x*x)*ribVisibility*g.frond.x || t<.035)){discard;}
-   albedo=mix(vec3f(.016,.094,.008),vec3f(.18,.37,.026),sat(.28*sqrt(t)+.32*v.info.y+.22*fine+.13*ribVisibility*cos(rib*6.28)));
-   albedo*=.65+.42*abs(n.y)+.65*exp(-x*64.);
-   let tint=g.leafColor.x;
-   albedo*=vec3f(1.-.63*tint,1.,max(.1,1.+1.69*tint));
-   let dry=smoothstep(1.07-g.leafColor.y*.91,1.18-g.leafColor.y*.63,t+.12*(fine-.5));
-   albedo=mix(albedo,vec3f(.38,.174,.023)*(.46+.76*fine),dry);
-   glow=albedo*lightColor()*.22*g.leafColor.z*sat(dot(-n,g.sun.xyz));
- }else if(kind>=2.){
+ if(kind>=2.){
    let hue=g.alien.z+.64*(v.info.y-.5)+t*.84;
    let gill=pow(abs(cos(v.uv.x*PI*g.caps.w)),5.);
    let pulse=.79+.21*sin(g.eye.w*1.84*g.mycelium.z+v.info.z);
@@ -135,20 +93,7 @@ fn species(r:f32)->u32{return select(u32(g.caps.x),1u+u32(floor(6.*r)),g.caps.x=
  }
  let light=shadow(v.p+n*.02);
  let lit=albedo*(skyTint()*(.24+.16*n.y)+lightColor()*light*(.34*sat(dot(g.sun.xyz,n))+leafGlint(n,view)))+lightColor()*light*ggx(n,view,.37,.036);
- var surface=lit+glow;
- if(kind<2. && g.neonPalm.x>0.){
-   // Blade edges live in leaf UVs. Bark rings live on the trunk, which
-   // has a periodic UV seam and needs a view-dependent silhouette instead.
-   let width=g.neonPalm.w;
-   let edge=exp(-max(0.,(1.-x)/bladePitch-.24*width)/(.57*width));
-   let spine=exp(-x/(.72*bladePitch*width));
-   let thread=wireStroke(phase,ribPitch,.5*width)*g.neonPalm.z;
-   let bark=sat(1.4-3.9*abs(dot(n,view))/width);
-   let line=select(bark+.32*thread,edge+.61*spine+.48*thread,kind==1.);
-   let ink=mix(phosphor(g.neonPalm.y),phosphor(g.neonHue.y),sat(edge));
-   surface=luminous(surface,ink,.62*sat(line),g.neonPalm.x);
- }
- return gradeSample(vec4f(atmospheric(v.p,gradeTarget(surface,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind),
+ return gradeSample(vec4f(atmospheric(v.p,gradeTarget(lit+glow,g.plantGrade)+rig(v.p,n,view,albedo,.42)+fireLight(v.p,n,view,albedo,.42)),34.+kind),
    Z_PLANTS,v.p.y,gradeRain(v.p.y),0.,v.pos.xy);
 }
 @vertex fn sporeVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{

@@ -12,7 +12,10 @@ import motes from './motes.wgsl'
 import mistShader from './mist.wgsl'
 import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
+import poppyShader from './poppy.wgsl'
+import { vertexLayout as poppyLayout } from './poppy-mesh'
 import frogShader from './frog.wgsl'
+import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
 import floatingSurface from './floating-surface.wgsl'
 import pondFilm from './pond-film.wgsl'
@@ -75,6 +78,7 @@ import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
+import palmShader from './palms.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import lavaFire from './lava-fire.wgsl'
@@ -99,10 +103,10 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'weather' | 'rayLight'
+type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight'
 /** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
 export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
-export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'rayLight']
+export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight']
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects) {
@@ -181,15 +185,19 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   ])
   const bright = layoutFor(device, [texture(0), texture(1, true), texture(5), texture(6), texture(7)])
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
+  // One bed of poppies: its settings and the look of each kind.
+  const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, treeRootShader, shiftShader,
+      birdShader,
     ],
     env = shader('Landscape', ...landscape),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -237,6 +245,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
+  let poppies: ShaderSource | undefined
+  function poppyModule() {
+    poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
+    return poppies
+  }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
@@ -265,6 +278,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       plainFalls?: boolean
       geometry?: boolean
       scanned?: boolean
+      stems?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
       extra?: GPUBindGroupLayout
@@ -279,7 +293,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: {
         module,
         entryPoint: vs,
-        buffers: opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
+        buffers: opts.stems ? [poppyLayout, instanceLayout] : opts.scanned ? [geo, instanceLayout] : opts.geometry ? [geo] : [],
       },
       fragment: {
         module,
@@ -378,7 +392,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       )
       compiling.set(key, pending)
     }
-    if (shaped !== undefined) variants.queue(pending.then((p) => { if (p) variants.warm(p, shaped) }))
+    variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
   }
   let globeModule: ShaderSource | undefined
   function sphereDescriptor() {
@@ -409,7 +423,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     compute: { module: surface.module('prepareRays'), entryPoint: 'prepareRays' },
   }
   let rayGrid: GPUComputePipeline | undefined
-  let preparingRays = false
+  let preparingRays: Promise<void> | undefined
   const effects = {
     shadow: () => shadowDescriptor(false),
     scanShadow: () => shadowDescriptor(true),
@@ -424,12 +438,21 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       label: 'Tree root sun shadow',
       vertex: { module: env.module('treeSun'), entryPoint: 'treeSun', buffers: [geo] },
     }),
+    poppies: () => descriptor(poppyModule(), 'poppyVS', 'poppyFS', { stems: true, depth: 'write', extra: poppyFrame }),
+    poppyShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Poppy sun shadow',
+      layout: layout(sunFrame, poppyFrame),
+      vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
+    }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
     leafEdges: () =>
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
+    poolLeaves: () =>
+      descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -517,6 +540,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
+    gather: (hints: () => void) => variants.gather(hints),
     inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
@@ -531,12 +555,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return rayGrid
     },
     warmRayGrid() {
-      if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
-      preparingRays = true
-      variants.queue(variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
+      if (rayGrid || !device.createComputePipelineAsync) return
+      preparingRays ??= variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
-        () => { preparingRays = false },
-      ))
+        () => { preparingRays = undefined },
+      )
+      variants.queue(preparingRays)
     },
     get rayLight() {
       return effect('rayLight')
@@ -550,11 +574,22 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get treeShadow() {
       return effect('treeShadow')
     },
+    poppyFrame,
+    sunFrame,
+    get poppies() {
+      return effect('poppies')
+    },
+    get poppyShadow() {
+      return effect('poppyShadow')
+    },
     get scanShadow() {
       return effect('scanShadow')
     },
     get leafEdges() {
       return effect('leafEdges')
+    },
+    get poolLeaves() {
+      return effect('poolLeaves')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
     async warmFlood(built: boolean, stones: boolean, shaped?: boolean) {

@@ -1,9 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { inflateSync, crc32 } from 'node:zlib'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { deviceForAudit, m, readGlobal, globalsLength, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const settings = { edge: 0, samples: 4, budget: 'Normal' }
 const active = () => new AbortController().signal
@@ -425,8 +424,7 @@ test('A/B exposures retain the poses, wave grids, motion history and both simula
 
 if (process.env.CASCADE_DAWN)
   test('WebGPU averages linear light at full precision before exporting the photo', async (t) => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     // The Node binding can collect its native instance between shutter passes.

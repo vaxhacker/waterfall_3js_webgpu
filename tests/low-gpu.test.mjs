@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { m, setup } from './gpu-commands.mjs'
 
@@ -248,4 +251,51 @@ test('Low trims flight detail on moving pictures only and preserves the selected
     assert.equal(draw('Low','Ultra hi-fi',rig.exposure(plan,m.photoSample(plan,0,0))),full)
     assert.equal(s.birdDetail,'Ultra hi-fi')
   }finally{release(state)}
+})
+
+test('the edge of a small pool reflection never shows the opposite edge', { skip: !process.env.CASCADE_DAWN }, async () => {
+  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
+  const gpu = create([])
+  const device = await (await gpu.requestAdapter()).requestDevice()
+  try {
+    const pool = await readFile('src/gpu/pool.wgsl', 'utf8')
+    const module = device.createShaderModule({ code: `
+      @group(0) @binding(0) var mirror:texture_2d<f32>;
+      @group(0) @binding(1) var linear:sampler;
+      @group(0) @binding(2) var<storage,read_write> out:array<vec4f>;
+      ${pool.match(/fn mirrorAt[\s\S]*?\n}/)[0]}
+      @compute @workgroup_size(1) fn look() {
+        out[0]=vec4f(mirrorAt(vec2f(.5,.002)),1.);
+        out[1]=vec4f(mirrorAt(vec2f(.5,.998)),1.);
+        out[2]=vec4f(mirrorAt(vec2f(.5)),1.);
+      }` })
+    // A red first row, a blue last row and green between.
+    const size = 8
+    const mirror = device.createTexture({ size: [size, size], format: 'rgba8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST })
+    const texels = Uint8Array.from({ length: size * size * 4 }, (_, i) => {
+      const row = Math.floor(i / 4 / size), hue = row === 0 ? 0 : row === size - 1 ? 2 : 1
+      return i % 4 === hue || i % 4 === 3 ? 255 : 0
+    })
+    device.queue.writeTexture({ texture: mirror }, texels, { bytesPerRow: size * 4 }, [size, size])
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'look' } })
+    const out = device.createBuffer({ size: 48, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size: 48, usage: B.MAP_READ | B.COPY_DST })
+    const linear = device.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear' })
+    const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+      { binding: 0, resource: mirror.createView() }, { binding: 1, resource: linear }, { binding: 2, resource: { buffer: out } },
+    ] })
+    const cmd = device.createCommandEncoder(), pass = cmd.beginComputePass()
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, group)
+    pass.dispatchWorkgroups(1)
+    pass.end()
+    cmd.copyBufferToBuffer(out, 0, read, 0, 48)
+    device.queue.submit([cmd.finish()])
+    await read.mapAsync(GPUMapMode.READ)
+    const seen = [...new Float32Array(read.getMappedRange())]
+    assert.deepEqual(seen, [1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1])
+  } finally {
+    device.destroy()
+  }
 })

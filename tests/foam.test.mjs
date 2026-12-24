@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 test('surface pressure, gravity, inertia and drag use SI units and a single radius', () => {
   const s = { ...m.defaults, tension: 72, density: 1000, gravity: 10, viscosity: 1, fluidity: 1 }
@@ -86,8 +85,7 @@ test('all foam controls map independently to the primary and mirror shaders', ()
 // small pool. The CPU only injects an impulse and measures the result.
 if (process.env.CASCADE_DAWN)
   test('GPU carries wet foam across a stopped inlet, decays with two clocks and respects rock cells', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     const previous = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUShaderStage: globalThis.GPUShaderStage }
     Object.assign(globalThis, {
@@ -197,9 +195,8 @@ if (process.env.CASCADE_DAWN)
 // The signal is measured before grading, display conversion or denoising.
 if (process.env.CASCADE_DAWN)
   test('GPU foam resolves two cell scales, fades at distance and preserves the submerged light path', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: mode } = globals
-    const gpu = create([])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const { renderer, output, rig, device: audit, maps, s, sim } = setup({ foliage: false })
     try {

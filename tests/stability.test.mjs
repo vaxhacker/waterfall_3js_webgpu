@@ -20,7 +20,7 @@ test('Motion detail recipes are public, reversible numeric settings in the saved
   }
 })
 
-test('Only the primary photographic pass blends fern edges and retains the underlying material and depth', () => {
+test('Only the primary photographic pass blends fern edges and retains the underlying material and depth', async () => {
   const { s, device, maps, output, rig, sim, renderer } = setup({
     foliage: true,
     reflection: 100,
@@ -42,13 +42,23 @@ test('Only the primary photographic pass blends fern edges and retains the under
       ['Photorealistic', 'High', 1, false, false],
       ['Retro', 'Ultra', 1, true, false],
     ]) {
-      device.log.draws.length = device.log.uniforms.length = 0
       const state = { ...s, look, quality, foliage, foliageFilter: filter }
+      // A running scene waits for the pass that blends them.
+      renderer.render(output, rig, sim, state, 0)
+      await renderer.looks.pending
+      device.log.draws.length = device.log.uniforms.length = 0
       renderer.render(output, rig, sim, state, 0)
       const calls = device.log.draws.filter(([, fs]) => fs === 'leafEdgesFS')
       const count = renderer.field.draws.filter((d) => d.plant).length
       if (enabled) assert.ok(count > 0)
       assert.equal(calls.length, enabled ? count : 0)
+      // The pool must cover the edges under it, and must not cover those in front.
+      const order = device.log.draws.map(([, fs]) => fs)
+      assert.equal(order.filter((fs) => fs === 'poolLeavesFS').length, calls.length)
+      if (enabled) {
+        assert.ok(order.lastIndexOf('leafEdgesFS') < order.indexOf('poolFS'))
+        assert.ok(order.indexOf('poolLeavesFS') > order.lastIndexOf('poolFS'))
+      }
       for (const u of device.log.uniforms.filter((a) => a.length === globalsLength)) {
         assert.deepEqual(readGlobal(u, 'sampling'), [1, 1, +enabled, 0])
         assert.deepEqual(

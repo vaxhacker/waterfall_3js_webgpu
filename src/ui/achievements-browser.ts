@@ -45,7 +45,7 @@ export class AchievementsBrowser extends LitElement {
 
   constructor() {
     super()
-    new PointerLight(this)
+    new PointerLight(this, 'header')
     this.preview = this.leaving = false
     this.selected = achievements[0]?.id ?? ''
     this.query = ''

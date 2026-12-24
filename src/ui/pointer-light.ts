@@ -1,15 +1,19 @@
 import type { LitElement, ReactiveController } from 'lit'
 
-/** Tells an element where the pointer is, as --light-x and --light-y in
- * percent, so that its styles can move a highlight. Each has a fallback for
- * when there is no pointer or less motion is wanted. */
+/** Tells one part of an element how far across the pointer is, as --light-x in
+ * percent, so that its styles can move a highlight. They have a fallback for
+ * when there is no pointer or less motion is wanted. On the element itself
+ * the value would reach everything inside, and restyle it on every move. */
 export class PointerLight implements ReactiveController {
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)')
   private frame = 0
-  private at: { x: number; y: number } | undefined
+  private at: number | undefined
 
-  constructor(private readonly host: LitElement) {
+  constructor(private readonly host: LitElement, private readonly part: string) {
     host.addController(this)
+  }
+  private get lit() {
+    return this.host.renderRoot?.querySelector<HTMLElement>(this.part)
   }
   hostConnected() {
     this.host.addEventListener('pointermove', this.move, { passive: true })
@@ -20,23 +24,21 @@ export class PointerLight implements ReactiveController {
     this.host.removeEventListener('pointerleave', this.leave)
     this.leave()
   }
-  private readonly move = ({ clientX, clientY, pointerType }: PointerEvent) => {
+  private readonly move = ({ clientX, pointerType }: PointerEvent) => {
     if (pointerType === 'touch' || this.still.matches) return
-    this.at = { x: clientX, y: clientY }
+    this.at = clientX
     // One measurement a frame, however fast the mouse reports.
     this.frame ||= requestAnimationFrame(() => {
       this.frame = 0
-      const { left, top, width, height } = this.host.getBoundingClientRect()
-      if (!this.at || !width || !height) return
-      this.host.style.setProperty('--light-x', `${((this.at.x - left) / width * 100).toFixed(1)}%`)
-      this.host.style.setProperty('--light-y', `${((this.at.y - top) / height * 100).toFixed(1)}%`)
+      const { left, width } = this.host.getBoundingClientRect()
+      if (this.at === undefined || !width) return
+      this.lit?.style.setProperty('--light-x', `${((this.at - left) / width * 100).toFixed(1)}%`)
     })
   }
   private readonly leave = () => {
     cancelAnimationFrame(this.frame)
     this.frame = 0
     this.at = undefined
-    this.host.style.removeProperty('--light-x')
-    this.host.style.removeProperty('--light-y')
+    this.lit?.style.removeProperty('--light-x')
   }
 }

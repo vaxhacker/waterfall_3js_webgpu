@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Matrix4 } from 'three'
 import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 function dispose({ renderer, maps, output, device }) {
   renderer.destroy()
@@ -123,7 +124,7 @@ test('offscreen scans leave the full light pass and the visible leaf edge list i
   }
 })
 
-test('each depth fill keeps the solid ranges and pipelines, with one draw in previews, tiny Low targets and Low reflections', () => {
+test('each depth fill keeps the solid ranges and pipelines, with one draw in previews and tiny Low targets', () => {
   const state = setup({ ...m.preset(m.sceneIndex('Reservoir of Air')), model: 'Physical', reflection: 100 })
   const { renderer, s, output, rig, sim, device } = state
   const phases = []
@@ -167,8 +168,7 @@ test('each depth fill keeps the solid ranges and pipelines, with one draw in pre
     assert.deepEqual(render(preview, 'High'), [0, 0])
     assert.deepEqual(render(renderer, 'Low', tiny), [0, 0])
     for (const quality of ['Low', 'High', 'Ultra']) {
-      const reflection = quality === 'Low' ? [0] : [1, 0]
-      assert.deepEqual(render(renderer, quality), [...reflection, 1, 0])
+      assert.deepEqual(render(renderer, quality), [1, 0, 1, 0])
       for (let i = phases.length - 2; i >= 0; i -= 2) {
         const depth = phases[i], shaded = phases[i + 1]
         assert.ok(depth.calls.some(([p]) => p.fragment.entryPoint === 'builtFS'))
@@ -482,10 +482,7 @@ async function checkWaterReveal(t, device, width, height, renderer, capture, rea
 // this uses a locally provided Dawn binary and installs nothing.
 if (process.env.CASCADE_DAWN)
   test('WebGPU bank depth, scan culling, fan selection and a reused sky match full shading', async (t) => {
-    const { createRequire } = await import('node:module')
-    const { resolve } = await import('node:path')
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
+    const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     // Retain the native instance and adapter through the final readback.

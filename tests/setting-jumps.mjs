@@ -7,10 +7,11 @@ import { writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
+import { noShaderPictures } from './shader-pictures.mjs'
 
 let bundled
 const bundle = async () => bundled ??= (await build({
-  plugins: [litStyles],
+  plugins: [litStyles, noShaderPictures],
   stdin: {
     resolveDir: process.cwd(),
     contents: `
@@ -142,7 +143,7 @@ const sample = [
 /** Scenes where another choice hides or replaces the control, and what the
  * ring belongs around. `mix` opens an A/B mix with that blend. An `idle`
  * control cannot take the keyboard. */
-const cases = [
+export const cases = [
   { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
   // The Add effect list a jump opens must not stay over the next one.
   { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
@@ -180,10 +181,9 @@ const cases = [
   { key: 'revealLevel', mix: 'through', size: [390, 844], found: 'revealLevel' },
 ]
 
-export async function checkJumpCases(browser, only) {
+export async function checkJumpCases(browser, some) {
   const wrong = []
-  const selected = only ? cases.filter(({ key }) => only.includes(key)) : cases
-  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, idle, hint, name } of selected) {
+  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, idle, hint, name } of some) {
     const { page, errors } = await openWindows(browser, { viewport: { width, height } })
     const say = (why) => wrong.push(`${key} ${JSON.stringify(scene ?? mix ?? width)}: ${why}`)
     try {
@@ -237,10 +237,13 @@ export async function checkJumpCases(browser, only) {
     } catch (error) { say(error.message.split('\n')[0]) }
     await page.close()
   }
+  assert.deepEqual(wrong, [])
+}
 
-  // A jump that waits for its window must not take over from a later one.
+/** A jump that waits for its window must not take over from a later one. */
+export async function checkJumpOrder(browser) {
   const { page } = await openWindows(browser)
-  wrong.push(...await page.evaluate(async () => {
+  const wrong = await page.evaluate(async () => {
     const app = document.querySelector('window-fixture')
     const press = async (key) => { jump.field = key; await jump.updateComplete; pressJump() }
     const wait = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -286,10 +289,9 @@ export async function checkJumpCases(browser, only) {
     if (document.querySelector('setting-spotlight')) wrong.push('a jump from outside Explorer drew a ring')
     if (app.foreground === 'designer') wrong.push('a jump from outside Explorer went nowhere')
     return wrong
-  }))
+  })
   await page.close()
   assert.deepEqual(wrong, [])
-  return selected.length
 }
 
 export async function checkSettingJumps(browser, only = sample, report, scene, shuffle, phone) {
@@ -340,7 +342,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const value = (name) => { const at = process.argv.indexOf(name); return at < 0 ? undefined : process.argv[at + 1] }
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    if (process.argv.length < 3 || process.argv.includes('--cases')) console.log(await checkJumpCases(browser, value('--only')?.split(',')), 'cases passed')
+    if (process.argv.length < 3 || process.argv.includes('--cases')) {
+      const only = value('--only')?.split(',')
+      const some = only ? cases.filter(({ key }) => only.includes(key)) : cases
+      await checkJumpCases(browser, some)
+      await checkJumpOrder(browser)
+      console.log(some.length, 'cases passed')
+    }
     const results = await checkSettingJumps(browser, value('--only')?.split(',') ?? (process.argv.includes('--all') || process.argv.includes('--shuffle') ? 'all' : undefined), value('--report'), value('--scene'), Number(value('--shuffle') ?? 0), process.argv.includes('--phone'))
     const own = results.filter(({ key, found }) => key === found).length
     console.log(`${results.length} jumps: ${own} on the setting's own control, ${results.length - own} on the choice that brings it back`)

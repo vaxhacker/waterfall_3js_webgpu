@@ -70,6 +70,10 @@ export class HempBank extends LivePicture {
   private get layers() {
     return [...this.renderRoot.querySelectorAll('canvas')]
   }
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    this.sway.stop()
+  }
   protected override refresh() {
     const s = this.settings
     if (!this.hasUpdated) return

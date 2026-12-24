@@ -1,6 +1,6 @@
 import { once } from './once'
-import { sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
-import { cueView, tours, type Tour } from './tours'
+import { indexNextScene, sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
+import { cueView, tours, type Cue, type Tour } from './tours'
 
 const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, scene])))
 
@@ -72,22 +72,38 @@ const inspirations = new Map([
   ['Environments', ['FSOL', 'The Future Sound of London', 'Future Sound of London', 'ambient music']],
 ])
 
-function indexTour(tour: Tour) {
+function indexShot(cue: Cue) {
+  const settings = cueView(cue)
+  const source = byName().get(cue.scene)
+  if (!source) return searchEntry(cue.scene, [])
+  return settings ? sceneEntry(source, settings) : source
+}
+
+function indexTour(tour: Tour, shots = tour.cues.map(indexShot)) {
   const aliases = tours.includes(tour) ? inspirations.get(tour.name) : undefined
   const heading = searchEntry(tour.name, aliases ?? [])
-  const shots = tour.cues.map(cue => {
-    const { scene } = cue
-    const settings = cueView(cue)
-    const source = byName().get(scene)
-    if (!source) return searchEntry(scene, [])
-    return settings ? sceneEntry(source, settings) : source
-  })
   return { heading, shots }
 }
 
 // Picker entries are immutable snapshots. Saving a new draft replaces the
 // entry, so the old search index can be collected with it.
 const cache = new WeakMap<Tour, ReturnType<typeof indexTour>>()
+
+function* shotByShot() {
+  for (const tour of tours) {
+    const shots: ReturnType<typeof indexShot>[] = []
+    for (const cue of tour.cues) {
+      // A search has indexed the rest.
+      if (cache.has(tour)) break
+      shots.push(indexShot(cue))
+      yield
+    }
+    if (!cache.has(tour)) cache.set(tour, indexTour(tour, shots))
+  }
+}
+const builtIn = shotByShot()
+/** Index one more shot of the built-in tours, until none are left. */
+export const indexNextShot = () => indexNextScene() || !builtIn.next().done
 
 export function searchTours(candidates: readonly Tour[], query: string) {
   const { words, hashes, matches } = searchQuery(query)

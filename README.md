@@ -18,6 +18,8 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**WaterfallSim 1.4**](docs/release/CHANGES.md) · Eleven new instruments, among them **OPIUM**, **Boulder** and **PAN•FORD**. Undo any change and go back to earlier versions in **History**. Play the scene from a prompt in **WaterfallLISP**. **Real falls** makes the water white, thick and lumpy.
+
 [**Preview 36**](docs/PERFORMANCE.md#touch-screens) · Lighter iPhone and iPad startup, faster tour scrubbing and a setting details pane in Explorer. Choosing a tool in Apps selects it and opens the editor. In Apps, look under **Educational** for Encascada, **Editors** for Tour Editor and **Timekeeping** for the Орбита clock.
 
 [**Inside Encascada · Preview 35**](docs/ENCASCADA.md) · Open **Apps → Encascada**. Pick a region in **Contents** or type a local name like **Mosi-oa-Tunya**. To try a working model, open **Diagrams → The bow in the spray**. Lower the sun, load **The Sun at Your Back**, then press **Y** to find the same control in [Explorer](docs/PARAMETERS.md#explorer).

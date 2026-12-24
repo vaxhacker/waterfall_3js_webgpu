@@ -9,6 +9,10 @@ export class ResolutionGovernor {
   private goal: FrameTarget = 0
   private secondary = 1
   private recovery = 0
+  private scene = -1
+  // Good samples to wait for before a raise, and samples since the last one.
+  private patience = 8
+  private sinceRaise = Infinity
 
   get target() {
     return this.goal
@@ -25,8 +29,19 @@ export class ResolutionGovernor {
     this.target = target
     this.cap = cap
     this.scale = 1
+    this.forget()
     this.streak = this.recovery = 0
     this.secondary = target ? Math.SQRT1_2 : 1
+  }
+  /** Another scene may fit at a size the last one could not hold. */
+  enter(scene: number) {
+    if (this.scene === scene) return
+    this.scene = scene
+    this.forget()
+  }
+  private forget() {
+    this.patience = 8
+    this.sinceRaise = Infinity
   }
   get incomingScale() {
     return this.secondary
@@ -34,10 +49,10 @@ export class ResolutionGovernor {
 
   // Input is a 400 ms sample of completed animation frames. During a morph
   // budget the next secondary target without resizing the active textures.
-  sample(fps: number, blending = false, auto = true) {
+  sample(fps: number, blending = false, auto = true, idle = false) {
     if (!Number.isFinite(fps) || fps < 0) return this.scale
     const target = Math.min(this.goal || 60, this.cap || Infinity)
-    const low = fps < target * (this.goal ? 0.91 : 0.8)
+    const low = !idle && fps < target * (this.goal ? 0.91 : 0.8)
     const high = fps > target * 0.97
     if (blending && this.goal) {
       if (low) {
@@ -51,15 +66,23 @@ export class ResolutionGovernor {
       return this.scale
     }
     if (!auto) return this.scale
+    if (++this.sinceRaise === 10) this.patience = 8
     if (low) this.streak = Math.min(-1, this.streak - 1)
     else if (high) this.streak = Math.max(1, this.streak + 1)
     else this.streak = 0
-    if (this.streak <= (this.goal ? -2 : -3) || this.streak >= 8) {
+    if (this.streak <= (this.goal ? -2 : -3) || this.streak >= this.patience) {
+      const before = this.scale
       this.scale = Math.min(
         1,
         Math.max(0.6, Math.round((this.scale + Math.sign(this.streak) * 0.1) * 10) / 10),
       )
       this.streak = 0
+      if (this.scale > before) this.sinceRaise = 0
+      else if (this.scale < before) {
+        // Taking a raise straight back is visible. Wait twice as long to retry.
+        if (this.sinceRaise < 10) this.patience = Math.min(128, this.patience * 2)
+        this.sinceRaise = Infinity
+      }
     }
     return this.scale
   }

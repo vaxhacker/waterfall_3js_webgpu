@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import { copySettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, treeRoots } from '../sim/tree-roots'
 import type { SceneProp } from './props'
@@ -40,7 +40,7 @@ export class TreeRootDraw {
     if (key !== this.key && !(live && this.growth)) {
       this.key = key
       this.place = place
-      this.growth = key ? growTrees({ ...s }, terrain, palms.slice(), level) : undefined
+      this.growth = key ? growTrees(copySettings(s), terrain, palms.slice(), level) : undefined
       if (!key) this.replace(undefined)
     }
     if (!this.growth) {

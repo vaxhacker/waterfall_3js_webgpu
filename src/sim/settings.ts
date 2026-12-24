@@ -33,6 +33,7 @@ import { neon } from './neon'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
+import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -176,6 +177,8 @@ export const motionDefaults = {
   ...syrup.defaults,
   ...evergreen.defaults,
   ...treeRoots.defaults,
+  ...poppies.defaults,
+  ...poppyChoices,
   ...airjet.defaults,
   ...orbits.defaults,
   ...checker.defaults,
@@ -630,6 +633,7 @@ export const controls = {
   ...syrup.controls,
   ...evergreen.controls,
   ...treeRoots.controls,
+  ...poppies.controls,
   ...airjet.controls,
   ...orbits.controls,
   ...checker.controls,
@@ -1098,6 +1102,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     horizonStyle: (typeof horizonStyles)[number]
     plantLayout: (typeof plantLayouts)[number]
     hempForm: (typeof hempForms)[number]
+    poppyKind: PoppyKind
+    poppyOther: PoppyKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1255,10 +1261,15 @@ export const defaults: Settings = {
   foliage: true,
 }
 
+/** Every setting, in order. Listing the thousands of names again takes about
+ * as long as copying their values. */
+export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) as (keyof Settings)[]
+
 // The simulation and renderer read a few hundred out of thousands of
 // settings. On the hot path, store only the changes to an immutable scene.
 // A frame stays internal. Flatten it before spreading or sending to a worker.
 const frames = new WeakSet<Settings>()
+export const isFrame = (s: Settings) => frames.has(s)
 export function draftFrame(source: Settings): Settings {
   if (Object.isFrozen(source)) return copySettings(source)
   const frame = Object.create(source) as Settings
@@ -1290,7 +1301,7 @@ export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
   while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
-  for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
+  for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))

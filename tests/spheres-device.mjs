@@ -46,6 +46,27 @@ export async function checkSpheres(page) {
     await studio.locator('.empty').waitFor()
     assert.equal(await view.evaluate(el => el.edits.length), 0)
     assert.equal(await studio.locator('orb-stop').count(), 0)
+
+    // An LFO, a macro or a tour can bring spheres into an empty scene. The
+    // picture reads other live values itself, without a redraw of the controls.
+    await role('slider', 'Sphere radius').focus()
+    const live = values => studio.evaluate(async (el, values) => {
+      const view = el.getRootNode().host
+      view.settings = { ...view.base, ...values }
+      await view.updateComplete
+      await el.updateComplete
+      return [!!el.renderRoot.querySelector('.empty'), el.renderRoot.querySelectorAll('orb-stop').length, el.renders]
+    }, values)
+    await studio.evaluate(el => {
+      const render = el.render
+      el.renders = 0
+      el.render = () => { el.renders++; return render.call(el) }
+    })
+    assert.deepEqual(await live({ orbCount: 3 }), [false, 3, 1])
+    assert.deepEqual(await live({ orbCount: 4, orbHue: 200 }), [false, 3, 1])
+    assert.deepEqual(await live({ orbCount: 0, orbHue: 200 }), [true, 0, 2])
+    assert.equal(await view.evaluate(el => el.edits.length), 0)
+
     await role('button', 'Add the first sphere').click()
     assert.deepEqual(await view.evaluate(el => el.edits), [{ orbCount: 1 }])
     await studio.locator('orb-stop.centre .stop').waitFor()
