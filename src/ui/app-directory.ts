@@ -279,21 +279,22 @@ const entries = {
   ],
 } satisfies Record<AppId, [string, string]>
 
+/** Four columns of about the same height, so the wide menu shows every app at once. */
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['boulder', 'growroom', 'opium', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Tools', toolAppIds],
   ],
   [
+    ['Scene', ['boulder', 'growroom', 'opium', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
     ['Video', ['bash', 'demo', 'julia', 'saver']],
-    ['Editors', ['timeline']],
-    ['Tools', toolAppIds],
   ],
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
+    ['Editors', ['timeline']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
