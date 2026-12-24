@@ -8,12 +8,12 @@ import { emit, SettingsPanel, type Field } from './fields'
 import type { FloodMonitor } from './flood'
 import { GrowingList } from './growing-list'
 import { icon } from './icons'
-import { revealSetting } from './reveal'
+import { drawsSetting, revealSetting } from './reveal'
 import type { SettingFolderView } from './setting-folder'
 import type { SettingRow, SettingChange } from './setting-row'
 import './setting-folder'
 import './setting-row'
-import { inspectorPath } from './paths'
+import { inspectorPath, sharedWater } from './paths'
 import styles from './styles/settings-folders.css'
 
 /** The folder itself and those inside it, each with controls of its own.
@@ -56,6 +56,8 @@ export class SettingsFolders extends SettingsPanel {
   declare selected?: Field | undefined
   /** A setting someone asked for that its folder leaves out for now. */
   declare private stray: Field | undefined
+  /** Its own control was just used. The edit arrives with the next `base`. */
+  private strayMoved = false
   private sections: readonly Folder[] = []
   private readonly growing = new GrowingList(this, 1)
 
@@ -74,16 +76,39 @@ export class SettingsFolders extends SettingsPanel {
     this.sections = sectionsOf(this.folder)
   }
 
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    if (!changed.has('base')) return
+    const { stray, strayMoved } = this
+    this.strayMoved = false
+    // Not while it is moved itself, which may be a drag.
+    if (stray && !strayMoved) void this.recheck(stray)
+  }
+  /** Another choice or scene can bring the control back to its folder. Then
+   * the copy above it goes, and the folder's own has the keyboard if it had. */
+  private async recheck(field: Field) {
+    const body = this.bodyAt(this.sectionOf(field))
+    if (!body || !(await drawsSetting(body, field)) || this.stray !== field) return
+    const held = this.renderRoot.querySelector('.stray:focus-within')
+    this.stray = undefined
+    if (held) await body.reveal(field)
+  }
+  private sectionOf(field: Field) {
+    return this.sections.findIndex(({ named, id }) => named.includes(field) && (id === this.folder.id || !this.folder.named.includes(field)))
+  }
+  private bodyAt(index: number) {
+    return this.renderRoot.querySelectorAll<SettingFolderView>('setting-folder')[index]
+  }
+
   /** Focus the control of a setting in this folder. If the folder leaves it
    * out in this scene, show it above the rest. */
   async reveal(field: Field) {
     this.stray = undefined
-    const at = this.sections.findIndex(({ named, id }) => named.includes(field) && (id === this.folder.id || !this.folder.named.includes(field)))
+    const at = this.sectionOf(field)
     if (at >= 0) {
       this.growing.reach(at)
       await this.updateComplete
-      const body = this.renderRoot.querySelectorAll<SettingFolderView>('setting-folder')[at]
-      if (await body?.reveal(field)) return true
+      if (await this.bodyAt(at)?.reveal(field)) return true
     }
     this.stray = field
     await this.updateComplete
@@ -93,8 +118,9 @@ export class SettingsFolders extends SettingsPanel {
 
   private lost(field: Field) {
     const { base, settings, pins } = this
-    return html`<div class="stray"><small>This scene does not use it right now.</small>
-      <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked)} .settings=${settings} .pins=${pins}
+    // The falls use some of them without the river. Their row says where.
+    return html`<div class="stray" @tune=${() => { this.strayMoved = true }}>${sharedWater.includes(field) ? nothing : html`<small>This scene does not use it right now.</small>`}
+      <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked, base.riverEnabled)} .settings=${settings} .pins=${pins}
         .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)} .selected=${field === this.selected}></setting-row></div>`
   }
   private heading(section: Folder) {

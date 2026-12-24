@@ -50,7 +50,7 @@ test('the language reads, computes and prints', () => {
     ['(cond ((< 2 1) "a") ((< 1 2) "b") (t "c"))', '"b"'], ['(and 1 2)', '2'], ['(and 1 nil 2)', 'nil'], ['(or nil 3 (nope))', '3'], ['(when nil 1)', 'nil'], ['(unless nil 1 2)', '2'],
     ['(let* ((a 2) (b (* a 3))) b)', '6'], ["(setq s 0) (dolist (x '(1 2 3)) (setq s (+ s x))) s", '6'],
     ["(defun len (l) (if l (1+ (len (cdr l))) 0)) (setq l nil) (dotimes (i 150) (setq l (cons i l))) (len l)", '150'], ["(nth 1 '(a b))", 'b'], ['(+ 1 (* 2 3', '7'], ['; nothing', 'nil'], ['(equal (list 1 2) (list 1 2))', 't'],
-    ['(let ((n 5)) (setq f (lambda () n))) (let ((n 9)) (f))', '5'],
+    ['(let ((n 5)) (setq f (lambda () n))) (let ((n 9)) (f))', '5'], ['(setq a 1 b (+ a 1)) (list a b)', '(1 2)'],
   ]) assert.equal(value(text), result, text)
 })
 test('mistakes end with an explanation', () => {
@@ -59,6 +59,7 @@ test('mistakes end with an explanation', () => {
     ['(defun deep () (1+ (deep))) (deep)', /too many times/], ['(defun loop () (loop)) (loop)', /300,000 steps/], ['(dotimes (i 1000000) i)', /300,000 steps/], ['(defun if () 1)', /already means/],
     ['(defun f (a) a) (f)', /takes 1 value, not 0/], ['(car 3)', /needs a list/], ['(1 2)', /not a function/],
     ["(cadr '(1 . 2))", /needs a list/], ["(length '(1 . 2))", /needs a list/], ["'(1 . )", /dot goes before/], ["(funcall 'if 1)", /passed along/], ["(mapcar 'nope '(1))", /There is no nope/],
+    ['(floor 7 2)', /\(floor\) takes 1 value, not 2/], ['(mod 7 4 2)', /takes 2 values, not 3/], ["(cadr '(1 2) 3)", /takes 1 value/], ['(if t 1 2 3)', /looks like/], ['(setq a 1 2 3)', /looks like/], ['(setq a 1 b)', /looks like/],
     ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /300,000 steps/], ['(lambda)', /looks like/],
   ]) assert.throws(() => value(text), message, text)
 })
@@ -232,6 +233,22 @@ test('a function remembers the (let) around it, also after a reload', () => {
   assert.match(run('(let ((me nil)) (setq me (lambda (n) (me n))) (defun around () (me 1)))'), /can’t be saved/)
   assert.ok(!lisp.sources.has('defun around'))
 })
+test('a line that fails puts back what functions in a list or in another function remember', () => {
+  const lisp = new m.SceneLisp()
+  const run = (line) => first(lisp.run(line, m.defaults))
+  run('(defvar tools (let ((n 0)) (list (lambda () (setq n (1+ n))) (lambda () n))))')
+  run('(defvar both (cons 1 (let ((n 5)) (lambda () (setq n (1+ n))))))')
+  assert.match(run('(progn (funcall (car tools)) (funcall (cdr both)) (flow 99))'), /flow takes/)
+  assert.deepEqual([run('(funcall (cadr tools))'), run('(funcall (cdr both))')], ['0', '6'])
+  // One that has grown too long to save must not stop the lines after it.
+  run("(let ((grow (let ((l '(1))) (lambda () (setq l (list l l)))))) (defun g () (funcall grow) 1))")
+  assert.match(run('(dotimes (i 20) (g))'), /too long to write out/)
+  assert.ok(lisp.sources.has('defun g'))
+  assert.equal(run('(g)'), '1')
+  // However deep the lists go, the next line is heard.
+  run('(setq deep nil) (dotimes (i 60000) (setq deep (list deep)))')
+  assert.equal(run('(+ 1 2)'), '3')
+})
 test('functions from one (let) share it, also after a reload', () => {
   const run = (line, on) => first(on.run(line, m.defaults))
   let lisp = new m.SceneLisp()
@@ -396,6 +413,27 @@ test('the history is a list to go back and forth in', () => {
   }
   assert.match(first(lisp.run('(history)', start)), /starts with the scene/)
 })
+test('undo during a tour or a morph goes back to the scene before it, and redo refuses', () => {
+  const lisp = new m.SceneLisp()
+  const start = { ...m.preset(0), flow: 8 }
+  const history = new m.EditHistory(0, start)
+  const run = (line, moving) => lisp.run(line, start, { history, moving })
+  const back = { event: 'history-move', detail: -1 }
+  for (const moving of ['tour', 'morph']) {
+    const answer = run('(undo)', moving)
+    assert.deepEqual([answer.travel, answer.lines], [back, [{ text: `Undo the ${moving}`, note: `back to ${m.presets[0].name}` }]])
+  }
+  history.edit(history.line, { ...start, flow: 12 })
+  assert.equal(first(run('(undo)')), 'Undo Flow rate')
+  assert.deepEqual([run('(undo)', 'tour').travel, first(run('(undo)', 'tour'))], [back, 'Undo the tour'], 'the change before it stays')
+  history.go(history.line, 0, start)
+  assert.equal(first(run('(redo)')), 'Redo Flow rate')
+  for (const [line, moving, what] of [['(redo)', 'tour', 'tour'], ['(redo)', 'morph', 'morph'], ['(undo)', 'score', 'scored test']]) {
+    const { travel, lines: [said] } = run(line, moving)
+    assert.deepEqual([travel, said.wrong], [undefined, true])
+    assert.match(said.text, new RegExp(`while a ${what} is running`))
+  }
+})
 test('scenes are found and loaded by name', () => {
   const lisp = new m.SceneLisp()
   const index = m.presets.findIndex(({ name }) => name === 'The Pier Keeps Time')
@@ -456,6 +494,8 @@ test('what can come next, at the caret', () => {
   assert.ok(at('(height|').names.some((name) => name === 'rock-height') && at('(height|').loose)
   assert.equal(at('(open "eve|').tab, '(open "Event Viewer"')
   assert.equal(at('(events "ach|').tab, '(events "Achievements"')
+  // In quotes a name can begin with a digit.
+  for (const [line, after] of [['(open "28|', '(open "2815"'], ['(scene "300|', '(scene "300% Electronica"'], ['(size "4k|', '(size "4K"']]) assert.equal(at(line).tab, after, line)
   assert.deepEqual(at('(close "|', { openApps: new Set(['history']) }).names, ['History'])
   // Every setting is listed with its value, and every scene can be taken.
   assert.ok(at('(scene |').options.every(({ insert }) => !lisp.run(`(scene ${insert})`, m.defaults).lines[0].wrong))

@@ -1,4 +1,8 @@
+/**
+ * The kinds of moss and lichen, and the settings of how they grow.
+ */
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import type { Settings } from './settings'
 
 /** Carpet and Stain are the flat growth every scene had before these kinds. */
@@ -6,7 +10,6 @@ export const mossKinds = ['Carpet', 'Cushion', 'Feather', 'Peat', 'Curtain', 'St
 export type MossKind = (typeof mossKinds)[number]
 export const lichenKinds = ['Stain', 'Map', 'Rosettes', 'Beards', 'Red cups', 'Sunburst', 'Wild mix'] as const
 export type LichenKind = (typeof lichenKinds)[number]
-export const mossChoices = { mossKind: 'Carpet' as MossKind, lichenKind: 'Stain' as LichenKind }
 
 export const mossDials = defineDials({
   mossDepth: [1, 'Moss depth', 0, 3, .01, '×',
@@ -34,7 +37,17 @@ export const mossDials = defineDials({
   lichenCurl: [1, 'Lichen relief', 0, 3, .01, '×',
     'Raise the crusts and curled edges of lichen from the stone.'],
 })
-export const mossDefaults = { ...mossDials.defaults, ...mossChoices }
+export const mossSettings = settingGroup({
+  lock: 'Plants',
+  dials: mossDials,
+  choices: {
+    mossKind: ['Carpet', 'Kind of moss', mossKinds, 'Choose the moss that grows here.'],
+    lichenKind: ['Stain', 'Kind of lichen', lichenKinds, 'Choose the lichen that grows here. Raise Lichen cover to see it.'],
+  },
+  words: 'moss lichen peat feather cushion old man beard crust green damp stone growth',
+})
+export const mossDefaults = mossSettings.defaults
+export const mossChoices = mossSettings.starts
 
 export const mossGrows = (s: Pick<Settings, 'mossKind' | 'mossCover'>) => s.mossKind !== 'Carpet' && s.mossCover > 0
 export const lichenGrows = (s: Pick<Settings, 'lichenKind' | 'lichen'>) => s.lichenKind !== 'Stain' && s.lichen > 0

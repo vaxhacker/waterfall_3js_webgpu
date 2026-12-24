@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import { palmGrove } from './palms'
 import type { Settings } from './settings'
 
@@ -58,6 +59,7 @@ export const treeRoots = defineDials({
     'Set how far mangroves stand out from the bank and how far palm roots run past the edge of the water.',
   ],
 })
+export const treeRootSettings = settingGroup({ lock: 'Plants', dials: treeRoots })
 
 export const hasMangroves = (s: Settings) => s.mangroves >= 0.5 && !s.hardFloor
 /** Palms that get roots of their own. The grove draws its own feet. */

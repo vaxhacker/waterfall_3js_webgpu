@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { emit } from './fields'
+import { emit } from './events'
 import { foundation } from './foundation'
 import styles from './styles/performance-pad.css'
 

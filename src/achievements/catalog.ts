@@ -243,7 +243,7 @@ export const achievements: readonly Achievement[] = [
     lore: 'The slate says take one. Nobody can find the slate for take two.' },
   { id: 'postcards', title: 'The Whole Rack', category: 'Pictures', level: 'Expert', tags: ['camera', 'collector'], art: 'darkroom',
     goal: all('postcard', regions), task: 'Take a picture in every region.',
-    lore: 'Fourteen postcards, one for each pocket on the rack. It has stopped squeaking.' },
+    lore: 'One postcard for each pocket on the rack. It has stopped squeaking.' },
   { id: 'looks', title: 'House Styles', category: 'Pictures', level: 'Expert', tags: ['camera', 'textures', 'collector'], art: 'textures',
     goal: { collect: 'style', goal: 12 }, task: 'Take pictures in 12 different texture modes.',
     lore: 'Twelve painters were given the same river. Eleven complained that it would not sit still.' },

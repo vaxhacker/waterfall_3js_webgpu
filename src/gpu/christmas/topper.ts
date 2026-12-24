@@ -1,10 +1,10 @@
 import type { XmasTheme } from '../../sim/christmas'
 import type { Settings } from '../../sim/settings'
 import { themeColors, type Color } from './baubles'
-import { cutLine, lengthOf, pieceRow, pieceRows, ribbonMesh, type Cut, type Mark } from './garlands'
+import { cutLine, lengthOf, pieceRow, ribbonMesh, type Cut, type Mark } from './garlands'
 import type { XmasPart } from './parts'
 import { dice, skinAt, type ChristmasTree, type Point3 } from './shape'
-import shader from './topper.wgsl'
+import { drawings } from './passes'
 
 const gold: Color = [.92, .56, .15]
 /** The metal of the star, and of the trim on the angel and the spire. */
@@ -118,13 +118,7 @@ export function bowLines(tree: ChristmasTree, size: number) {
 }
 
 export const topper: XmasPart = {
-  shader,
-  passes: {
-    star: { vertex: 'xmasStarVS', fragment: 'xmasStarFS', sun: 'xmasStarSun', rows: 1 },
-    form: { vertex: 'xmasFormVS', fragment: 'xmasFormFS', sun: 'xmasFormSun', rows: 4 },
-    bow: { vertex: 'xmasRibbonVS', fragment: 'xmasRibbonFS', sun: 'xmasRibbonSun', rows: pieceRows },
-    halo: { vertex: 'xmasGloryVS', fragment: 'xmasGloryFS', rows: 1, blend: 'glow' },
-  },
+  ...drawings.topper,
   grows: ['xmasTopper', 'xmasTopperSize'],
   look(s) {
     const [first, second, third] = themeColors[s.xmasTheme], light: Color = s.xmasTheme === 'Silver and blue' ? [1, .72, .42] : [1, .58, .2]

@@ -1,5 +1,9 @@
-import { xmas, xmasChoices } from '../sim/christmas'
-import { writeTrees, type PlacedTree } from '../sim/placed-trees'
+/**
+ * The settings of the TINSEL window by topic, its ready looks, and what it says
+ * when a setting does nothing in this scene.
+ */
+import { xmas } from '../sim/christmas'
+import { writeTrees, xmasChoices, type PlacedTree } from '../sim/placed-trees'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 

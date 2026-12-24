@@ -239,21 +239,22 @@ export class EditHistory extends EventTarget {
     line.floor = this.push(line, { at, kind: 'open', visit: this.visit(index, now, shared), before: {}, after: {}, origin }).id
     return line
   }
-  /** The scene was edited. Edits that `join` belong to the step before.
+  /** The scene was edited. Edits that `join` belong to the step before if they
+   * change one of its settings again, or in any case with 'all'.
    * False if nothing that counts has changed. */
   edit(line: Line, now: Settings, { kind = 'edit', origin = {}, at = Date.now(), join = false, skip, shared = false }: {
-    kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean; skip?: keyof Settings | undefined; shared?: boolean
+    kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean | 'all'; skip?: keyof Settings | undefined; shared?: boolean
   } = {}) {
     const change = difference(line.seen, now, skip)
     line.seen = now
     if (!change.size) return false
     const last = this.steps.get(line.at)
-    if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after)) {
+    if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
       const before = { ...change.before, ...last.before }
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
       const pick = (values: Values) => Object.fromEntries(left.map((key) => [key, values[key]])) as Values
-      if (left.length) this.keep({ ...last, at, before: pick(before), after: pick(after) })
+      if (left.length) this.keep({ ...last, at, origin: { ...last.origin, ...origin }, before: pick(before), after: pick(after) })
       else {
         // It is back where it started, so nothing happened.
         this.drop(last.id)
@@ -270,8 +271,8 @@ export class EditHistory extends EventTarget {
     })
     return true
   }
-  private joins(last: Step, after: Values) {
-    return Object.keys(after).some((key) => Object.hasOwn(last.after, key)) && !this.leads(last.id)
+  private joins(last: Step, after: Values, all: boolean) {
+    return (all || Object.keys(after).some((key) => Object.hasOwn(last.after, key))) && !this.leads(last.id)
   }
   /** Whether another step was made from this one, which must stay as it is then. */
   private leads(id: number) {

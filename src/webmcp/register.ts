@@ -1,4 +1,5 @@
-import { agentTools, runTool, type AgentHost, type AgentTool } from './tools'
+import type { AgentHost, AgentTool } from './host'
+import { agentTools, runTool } from './tools'
 
 /** WebMCP, as Chrome has it: https://developer.chrome.com/docs/ai/webmcp */
 interface ModelContext {

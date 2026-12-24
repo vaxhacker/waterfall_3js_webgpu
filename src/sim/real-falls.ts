@@ -1,5 +1,6 @@
 import { fallsParted } from './designer'
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import { LIP } from './nappe'
 import type { Settings } from './settings'
 import { surgesArePlain } from './surge-kinds'
@@ -41,6 +42,7 @@ export const realFalls = defineDials({
   realPace: [0, 'True fall time', 0, 1, .01, '×',
     'Let the water take as long as it would from the height to suggest. A fall of 60 m takes three times as long as one of 6. Spray and floating things keep their speed. Heavy white water never falls so fast that it flickers.'],
 })
+export const realFallsSettings = settingGroup({ lock: 'Falls & river', dials: realFalls, rolls: true })
 
 /** The falls shader a scene needs. Each leaves out the settings it does not
  * carry, so that they cost nothing. Falls that come down as separate jets take

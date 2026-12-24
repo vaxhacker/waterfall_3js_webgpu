@@ -1,0 +1,32 @@
+:host { display: block; flex: none; }
+[role='group'] {
+  display: flex;
+  overflow: hidden;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+}
+button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--ui-label);
+  white-space: nowrap;
+}
+button[aria-pressed='true'] {
+  color: var(--desk-pick-text, #dffcff);
+  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 20%, transparent));
+}
+i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--desk-text, var(--tint));
+}
+button[aria-pressed='true'] i { background: var(--desk-pick-text, var(--tint)); }
+@media (hover: none) {
+  button { min-height: 44px; }
+}

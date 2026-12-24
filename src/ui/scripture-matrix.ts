@@ -1,6 +1,6 @@
 import { html, LitElement, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { emit } from './fields'
+import { emit } from './events'
 import { columns, phrasePlate, skip, spokenWord, type PhrasePlate } from './scripture-code'
 import { filigree, press, register, ribbon } from './scripture-illumination'
 import styles from './styles/scripture-matrix.css'

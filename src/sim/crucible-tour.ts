@@ -376,7 +376,8 @@ export const scenes = [
       forgeBlast: 1.3,
       forgeTap: 1,
       forgeFlue: 1.2,
-      forgeRace: 1.14,
+      // Fewer drops off the buckets, which flashed against the white fall on a phone.
+      forgeRace: 0.4,
       forgeSparks: 78,
       forgeThrow: 1.4,
       forgeStrike: 1.4,
@@ -427,10 +428,11 @@ export const scenes = [
       mist: 30,
       vibrance: 100,
       contrast: 1.06,
-      frameRadius: 8,
+      // Far enough left to keep the whole hammer on an upright phone.
+      frameRadius: 8.3,
       frameYaw: 10,
       framePitch: 1,
-      frameX: 0.3,
+      frameX: 0,
       frameY: 2.1,
       frameZ: 2.6,
       // The lamps and the furnace jump on each blow and fall away before the next.

@@ -1,3 +1,4 @@
+import { settingGroup } from './setting-group'
 import { boulderShapes, type BoulderShape } from './boulder-shapes'
 import { readLetters, writeLetters } from './letters'
 import type { RockShape } from './rock-shapes'
@@ -48,10 +49,10 @@ export function readRocks(text: unknown): (Boulder | null)[] {
   return rocks
 }
 
-export const placedDefaults = { rocks: '' }
-export const placedAdvice = {
-  rocks: 'Boulders at the foot of the falls, up to eight. The water breaks on them when Rock spray is on.',
-}
+export const rockSettings = settingGroup({
+  lock: 'Falls & river',
+  texts: { rocks: ['', 'Boulders at the foot of the falls, up to eight. The water breaks on them when Rock spray is on.', readRocks] },
+})
 
 const shapes = ['Horseshoe', 'Victoria', 'Multnomah', 'Latourell']
 /** Why the main falls can't break on rock here, or nothing when they can.

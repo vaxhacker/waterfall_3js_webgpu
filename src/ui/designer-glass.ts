@@ -1,6 +1,7 @@
 import { riverFlow } from '../sim/discharge'
 import { airTime, LIP } from '../sim/nappe'
-import { copySettings, type Settings } from '../sim/settings'
+import { copySettings } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { transportWeight } from '../sim/transit-tube'
 import { designSurface, fract, type DesignTransit } from '../sim/designer-flow'
 import { filaments } from './designer-filaments'

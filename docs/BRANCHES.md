@@ -17,7 +17,7 @@ Set **Growth duration** above zero to use **Growth head start**. At 50% the firs
 
 ## Hear each new fork
 
-Choose **Rain bells**, then **Link growth accents**. In **Mixer**, choose **Enable audio**. Return to the branch controls and restart the scene. Each qualifying fork plucks the next bass note of **Firefly keys**. Lower **Scene threshold** in **Sound → Audio input & sidechain → Scene followers & triggers** to hear smaller shoots. Increase **Retrigger delay** for a sparser rhythm.
+Choose **Rain bells**, then **Link growth accents**. In **Mixer**, choose **Enable audio**. Return to the branch controls and restart the scene. Each qualifying fork plucks the next bass note of **Firefly keys**. Lower **Scene threshold** in **Apps → Sens0R** to hear smaller shoots. Increase **Retrigger delay** for a sparser rhythm.
 
 The link sets a short synth voice. It uses spare pink routes for **Filter peak** and **Flower glow** and leaves an occupied **Synth level** route alone. For a first scene connection it spaces notes by at least 260 ms if the delay still has its default value. **Undo growth accents** restores the previous settings while the link is unchanged.
 

@@ -2,7 +2,8 @@ import { poolHall } from '../gpu/liminal'
 import { galleryData } from '../sim/ballast'
 import { hallTerrain } from '../sim/liminal'
 import { OpticalClock } from '../sim/optics'
-import { draftFrame, type Settings } from '../sim/settings'
+import { draftFrame } from '../sim/frames'
+import type { Settings } from '../sim/settings'
 import { roomVertex, roomFragment, screenVertex, screenFragment } from './hall-shaders'
 
 type Context = WebGL2RenderingContext

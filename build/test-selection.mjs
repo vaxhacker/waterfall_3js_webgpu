@@ -14,10 +14,9 @@ const balance = ['--inputs', '--studio-controls', '--sound-patches', '--sound-to
 const ui = ['--write-paths', '--color-performance', '--ui-performance']
 
 export function checkTestSelection(args) {
-  // The quality, listening and artwork runners read the first occurrence.
-  // Repeating these would silently lose a scene list or a requested cover.
-  for (const prefix of ['--scenes=', '--cover='])
-    if (args.filter(flag => flag.startsWith(prefix)).length > 1) throw Error(`Choose one ${prefix} value`)
+  // The quality and listening runners read the first occurrence.
+  // Repeating it would silently lose a scene list.
+  if (args.filter(flag => flag.startsWith('--scenes=')).length > 1) throw Error('Choose one --scenes= value')
   const flags = new Set(args)
   const has = (flag) => flags.has(flag)
   const exclusive = (selectors) => {
@@ -78,7 +77,6 @@ export function checkTestSelection(args) {
   }
   for (const flag of flags) {
     if (allowed.has(flag)) continue
-    if (suite === '--artwork' && /^--cover=.+/.test(flag)) continue
     if (isBalance && journey === '--sound-tours' && /^--tour=.+/.test(flag)) continue
     if ((suite === '--quality' || (isBalance && journey === '--library')) && /^--scenes=\d+(,\d+)*$/.test(flag))
       continue

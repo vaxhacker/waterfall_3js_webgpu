@@ -180,6 +180,7 @@ struct Globals {
   patterns:array<vec4f,8>, // how far each pattern of the sheet has come, and the size of the clumps
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
+  moteShifts:array<vec4f,4>, // see mote-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR

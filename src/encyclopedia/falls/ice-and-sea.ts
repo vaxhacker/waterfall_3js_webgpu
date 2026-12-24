@@ -15,7 +15,8 @@ const bloodFalls: Fall = {
     {
       title: 'Not blood, and not algae',
       text: [
-        'The geologist Griffith Taylor saw it first, in 1911, at the end of Taylor Glacier. He put the red down to algae. Fifty years later chemists went to look and found iron. A study of 1979 added the odd part. The brine comes out of the ice without color. It is full of dissolved iron, and only in the air does the iron rust and turn the ice below it red.',
+        'The geologist Griffith Taylor saw it first, in 1911, at the end of Taylor Glacier. He put the red down to algae. Fifty years later chemists went to look and found iron. A study of 1979 added the odd part. The brine comes out of the ice without color. It is full of dissolved iron, and only in the air does the iron rust and turn the ice below it red. The stain seems to deepen over the summer, though nobody has followed that closely.',
+        'Even the rust was not what people thought. In 2022 a team put the red under an electron microscope and found tiny beads, rich in iron and chlorine, and too disorderly inside to be crystals. An instrument that knows minerals by their crystals, like the one on a Mars rover, can say little about such beads.',
       ],
     },
     {
@@ -57,6 +58,7 @@ const bloodFalls: Fall = {
   see: ['freezing', 'denmark-strait', 'kinds', 'krimml', 'nansen'],
   sources: [
     { title: 'Researchers solve the century-old mystery of Blood Falls', publisher: 'University of Alaska Fairbanks', url: 'https://www.uaf.edu/news/archives/news-archives-2010-2021/researchers-solve-the-100-year-old-mystery-of-blood-falls.php' },
+    { title: 'A Multi-Technique Analysis of Surface Materials From Blood Falls, Antarctica (2022)', publisher: 'Frontiers in Astronomy and Space Sciences', url: 'https://www.frontiersin.org/journals/astronomy-and-space-sciences/articles/10.3389/fspas.2022.843174/full' },
     { title: 'Life at Blood Falls', publisher: 'NASA Astrobiology', url: 'https://astrobiology.nasa.gov/news/life-at-blood-falls/' },
     { title: 'The Geochemistry of Englacial Brine From Taylor Glacier, Antarctica (2019)', publisher: 'American Geophysical Union (JGR Biogeosciences), via NSF Public Access', url: 'https://par.nsf.gov/servlets/purl/10163383' },
     { title: 'Geomicrobiology of Blood Falls (Mikucki et al., 2004)', publisher: 'Aquatic Geochemistry, via Montana State University', url: 'https://www.montana.edu/priscu/documents/Publications/MikuckiEtAl2004SalineDischarge.pdf' },

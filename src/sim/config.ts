@@ -1,3 +1,8 @@
+/**
+ * Scene files: settings, camera and the running simulation as JSON, and back.
+ * A file is checked as a whole before anything changes. Links, tours and A/B
+ * slots use the same checks for their settings.
+ */
 import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
 import { ingredientDials, lava } from './lava'
@@ -35,62 +40,16 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { earlierScenes } from './earlier-scenes'
 import { laterDefaults } from './later-settings'
-import { readDeer } from './placed-deer'
-import { readRocks } from './placed-rocks'
+import { groupOptions, groupReaders } from './setting-groups'
 import { readWords } from './scripture-words'
-import { poppyKinds } from './poppies'
-import { surgeKinds } from './surge-kinds'
-import { readPattern } from './surge-pattern'
-import { palmKinds, palmPlaces } from './palms'
-import { lichenKinds, mossKinds } from './moss'
-import { deerKinds } from './deer'
-import { redwoodKinds, redwoodLogs, redwoodPlaces } from './redwoods'
-import { xmasGarlands, xmasKinds, xmasLightColors, xmasLightShows, xmasThemes, xmasToppers } from './christmas'
-import { readTrees } from './placed-trees'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
-import { assignable, snapshotLfo } from './modulation'
+import { assignable, liveSettings, snapshotLfo } from './modulation'
 import { Vector3 } from 'three'
 import type { CameraRig } from './camera'
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from './dynamics'
-import {
-  shapes,
-  channels,
-  themes,
-  planetTypes,
-  moonTypes,
-  boltTypes,
-  stocks,
-  dropObjects,
-  filters,
-  distortions,
-  motionDefaults,
-  beds,
-  controls,
-  defaults,
-  detail,
-  draftFrame,
-  liquids,
-  shelters,
-  horizons,
-  looks,
-  demos,
-  plumageLevels,
-  lettering,
-  models,
-  paths,
-  presets,
-  preset,
-  presetView,
-  regions,
-  settingNames,
-  sizes,
-  skies,
-  spaces,
-  weatherTypes,
-  type Parameter,
-  type Settings,
-} from './settings'
+import { draftFrame } from './frames'
+import { shapes, channels, themes, planetTypes, moonTypes, boltTypes, stocks, dropObjects, filters, distortions, motionDefaults, beds, controls, defaults, detail, liquids, shelters, horizons, looks, demos, plumageLevels, lettering, models, paths, presets, preset, presetView, regions, settingNames, sizes, skies, spaces, weatherTypes, type Parameter, type Settings } from './settings'
 
 const choices = {
   lensProfile: lensProfiles,
@@ -126,23 +85,7 @@ const choices = {
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
   hempForm: hempForms,
-  poppyKind: poppyKinds,
-  poppyOther: poppyKinds,
-  palmKind: palmKinds,
-  palmOther: palmKinds,
-  palmPlace: palmPlaces,
-  mossKind: mossKinds,
-  lichenKind: lichenKinds,
-  deerKind: deerKinds,
-  redwoodKind: redwoodKinds,
-  redwoodPlace: redwoodPlaces,
-  redwoodLog: redwoodLogs,
-  xmasKind: xmasKinds,
-  xmasLightColor: xmasLightColors,
-  xmasLightShow: xmasLightShows,
-  xmasTheme: xmasThemes,
-  xmasTopper: xmasToppers,
-  xmasGarland: xmasGarlands,
+  ...groupOptions,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -158,7 +101,6 @@ const choices = {
   sky: skies,
   space: spaces,
   weather: weatherTypes,
-  surgeKind: surgeKinds,
 }
 type Choice = keyof typeof choices
 
@@ -336,11 +278,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks' || key === 'deer' || key === 'xmasTrees' || key === 'surgePattern') {
-      if (key === 'rocks') readRocks(value)
-      else if (key === 'deer') readDeer(value)
-      else if (key === 'xmasTrees') readTrees(value)
-      else readPattern(value)
+    const read = groupReaders.get(key)
+    if (read) {
+      read(value)
       result[key] = value
     } else if (key === 'scriptureWords') {
       readWords(value)
@@ -745,6 +685,13 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.spheres.restore(spheres,dripPhase)
   sim.drumFires.restore(drums)
   Object.assign(sim, state)
+  // The first step tells the waves and the particles how fast they go, so that
+  // they go on from there when a speed moves. A paused scene waits for that step.
+  if (sim.paused) {
+    const live = liveSettings(settings, sim)
+    sim.swell.follow(live, sim.time)
+    sim.motes.follow(live, sim.time)
+  }
   sim.restoreBodies(bodies)
   if (rings) sim.restoreWakes(cursor, rings)
   Object.assign(sim.hearth, hearth)

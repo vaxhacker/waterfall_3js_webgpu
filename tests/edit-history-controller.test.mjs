@@ -38,6 +38,11 @@ const { outputFiles } = await build({
       export { EditHistoryController } from './src/ui/edit-history-controller'
       export { applyPatch } from './src/sim/recipe'
       export { validateSettings } from './src/sim/config'
+      export { AchievementWatch } from './src/achievements/watch'
+      export { AchievementProgress } from './src/achievements/progress'
+      export { achievementById } from './src/achievements/catalog'
+      export { soundPrograms } from './src/ui/mix-programs'
+      export { LoadedScenes } from './src/ui/loaded-scenes'
       export { preset, presets } from './src/sim/settings'
     `,
     resolveDir: process.cwd(),
@@ -45,7 +50,7 @@ const { outputFiles } = await build({
   define: { window: 'historyPage', location: 'historyPage.location' },
   loader: { '.webp': 'dataurl' }, platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
 })
-const { EditHistoryController, applyPatch, preset, presets, validateSettings } =
+const { EditHistoryController, applyPatch, preset, presets, validateSettings, ...m } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 /** Holds the volume as main.ts and lab.ts do. */
@@ -57,6 +62,7 @@ class Shell {
   addController() {}
   requestUpdate() {}
   halt() {}
+  given() {}
   say(message) { this.said.push(message) }
   get edited() { return this.scene }
   get level() { return this.scene.settings.audioLevel }
@@ -269,4 +275,100 @@ test('checking a step changes nothing in it', () => {
     const scene = preset(index)
     assert.ok(JSON.stringify(validateSettings(scene)) === JSON.stringify(scene), presets[index].name)
   })
+})
+
+/** A shell with the achievements, which looks at them after every edit as the app does each second. */
+class Studio extends Shell {
+  loaded = new m.LoadedScenes(() => true)
+  earned = new Map()
+  progress = new m.AchievementProgress(() => ({ getItem: (key) => this.earned.get(key) ?? null, setItem: (key, text) => this.earned.set(key, text) }))
+  watch = new m.AchievementWatch({ addController() {} }, () => true, () => ({
+    now: this.scene.settings, loaded: this.loaded.of(this.scene.owner, this.scene.settings),
+    live: { time: 0, input: false, sound: true, works: { active: false } },
+  }), this.progress)
+  given(owner) {
+    const loaded = this.loaded?.known(owner)
+    return loaded && this.watch.givenTo(loaded)
+  }
+  arrive(arrival) {
+    const { settings: base } = this.scene
+    super.arrive(arrival)
+    const { owner, settings } = this.scene
+    if (arrival.loaded) this.loaded.set(owner, arrival.loaded)
+    const patch = Object.fromEntries(Object.entries(settings).filter(([key, value]) => value !== base[key]))
+    this.watch.returned(this.loaded.known(owner), arrival.given, arrival.loaded ? undefined : patch)
+    this.watch.measure()
+  }
+  tune(patch) {
+    const { settings: base, owner } = this.scene
+    this.watch.tuned(patch, base, this.loaded.known(owner), applyPatch(base, patch))
+    const step = super.tune(patch)
+    this.watch.measure()
+    return step
+  }
+  get got() { return ['changes-50', 'strips'].filter((id) => this.progress.unlockedAt(m.achievementById.get(id))) }
+}
+test('going back and forth past a sound preset earns nothing, and work by hand still does', async () => {
+  globalThis.document = { hidden: false }
+  try {
+    const at = presets.findIndex(({ name }) => name === 'Hidden Sanctuary')
+    // One that sets the sounds, and one that sets the channels of the mixer.
+    const programs = [m.soundPrograms.find(({ name }) => name === 'Sunken orchard'), m.soundPrograms.find(({ group }) => group === 'Channel balances only')]
+    for (const { name, patch: recipe } of programs) {
+      const shell = new Studio()
+      shell.edits.look()
+      shell.open(at)
+      shell.watch.measure()
+      shell.tune({ flow: 4 })
+      const given = shell.tune(recipe)
+      shell.edits.undo()
+      assert.deepEqual(shell.got, [], `${name}, undone`)
+      shell.edits.redo()
+      assert.deepEqual(shell.got, [], `${name}, redone`)
+      shell.open(at + 1)
+      shell.edits.undo()
+      assert.deepEqual(shell.got, [], `${name}, found again behind another scene`)
+      shell.edits.go(0)
+      shell.edits.go(given)
+      assert.deepEqual(shell.got, [], `${name}, from the history`)
+    }
+    const shell = new Studio()
+    shell.edits.look()
+    shell.open(at)
+    shell.watch.measure()
+    const { settings } = shell.scene
+    const keys = Object.keys(settings).filter((key) => /^(eq\d|zone)\w*(Shift|Brightness|Saturation|Vibrance)$/.test(key) && settings[key] === 0)
+    assert.ok(keys.length >= 50, `${keys.length} settings to change`)
+    // More than four at once would be a recipe.
+    for (let i = 0; i < 48; i += 4) shell.tune(Object.fromEntries(keys.slice(i, i + 4).map((key) => [key, 1])))
+    shell.tune({ [keys[48]]: 1 })
+    shell.tune(programs[0].patch)
+    shell.edits.undo()
+    assert.deepEqual(shell.got, [])
+    shell.tune({ [keys[49]]: 1 })
+    assert.deepEqual(shell.got, ['changes-50'])
+  } finally {
+    delete globalThis.document
+  }
+})
+
+test('Undo stops a tour that has yet to show its first scene, and keeps the edit before it', () => {
+  const shell = new Shell()
+  const { edits } = shell
+  // As in main.ts, what a tour leaves on screen is recorded when it ends.
+  shell.halt = () => { shell.put({ moving: undefined }); edits.look() }
+  const edit = (change) => { shell.put({ settings: applyPatch(shell.scene.settings, change) }); edits.look() }
+  const start = () => { shell.put({ moving: 'tour' }); edits.look() }
+  edits.look()
+  edit({ mist: 71 })
+  const { at } = edits.history.line
+  start()
+  assert.equal(edits.undo(), 'Stopped the tour')
+  assert.deepEqual([edits.history.line.at, shell.scene.settings.mist, shell.scene.moving], [at, 71, undefined])
+
+  // Once a scene of the tour is there, Undo goes back to the one before.
+  start()
+  shell.put({ index: 3, settings: preset(3), owner: {} })
+  edits.undo()
+  assert.deepEqual([edits.history.line.at, shell.scene.index, shell.scene.settings.mist], [at, 0, 71])
 })

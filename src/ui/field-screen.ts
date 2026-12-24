@@ -1,7 +1,7 @@
 import { LitElement, html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { fieldRecordings, type FieldRegion } from '../sim/field-design'
-import { emit } from './fields'
+import { emit } from './events'
 import { recordingTrace, waveform } from './recording-trace'
 import type { FieldReader, FieldReading } from '../sim/field-monitor'
 import type { MeterReader } from '../sim/mixer'

@@ -1,4 +1,5 @@
 import { defineDials } from './dials'
+import { settingGroup } from './setting-group'
 import { liquids } from './liquids'
 
 export const lava = defineDials({
@@ -30,3 +31,4 @@ export const lavaFire = defineDials({
   magmaSparks: [35, 'Fire sparks', 0, 100, 1, '%',
     'Throw embers from the flames and spatter from the landing. Needs lava fire.'],
 })
+export const lavaFireSettings = settingGroup({ lock: 'Liquid', dials: lavaFire })

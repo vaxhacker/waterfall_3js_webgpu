@@ -1,0 +1,51 @@
+:host {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  color: var(--desk-face, #f3fbfb);
+}
+h3 {
+  flex: none;
+  margin: 0;
+  font: 650 13px/28px var(--desk-font, system-ui);
+}
+p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 28px;
+}
+/* Two lines at most, so a long list never pushes the picture away. */
+[role='group'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  max-height: 60px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+button {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: var(--desk-round, 6px);
+  color: var(--desk-face, #eaf6f3);
+  background: var(--desk-panel, #ffffff14);
+  font-size: 13px;
+}
+button:hover {
+  background: var(--desk-list, #ffffff2e);
+  color: var(--desk-list-ink, white);
+}
+svg { color: var(--desk-text, var(--family)); }
+button:hover svg { color: var(--desk-list-ink, var(--family)); }
+/* One line to swipe through where there is no picture beside the names. */
+@media (hover: none), (max-height: 410px) {
+  h3 { display: none; }
+  [role='group'] { flex-wrap: nowrap; scrollbar-width: none; }
+  button { min-height: 44px; }
+}

@@ -33,7 +33,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'Signal Check',
     'I · Very quiet audio',
-    'Open Sound → Audio input & sidechain and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet.',
+    'Open Apps → Input and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet.',
     'Rain glass',
     {
       ...response(signalCheck),

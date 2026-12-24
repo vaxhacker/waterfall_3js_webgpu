@@ -291,6 +291,7 @@ export const regrowthScenes: ReelScene[] = [
       terrainSeed: 445,
       waterfallShape: 'Veil',
       flow: 8.5,
+      fallDirection: 0.6,
       lip: 0.85,
       fallFlare: 0.8,
       sideJets: 0,
@@ -334,7 +335,9 @@ export const regrowthScenes: ReelScene[] = [
       framePitch: 11,
       frameRadius: 2.6,
       fov: 40,
-      aperture: 17,
+      // Occlusion draws the stones' edges sharp over the blurred pool.
+      ao: false,
+      aperture: 10,
       focus: 2.2,
       roundIris: 1,
       bokeh: 0.35,

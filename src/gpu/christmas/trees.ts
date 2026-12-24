@@ -1,6 +1,10 @@
+/**
+ * The Christmas trees of a scene: grows each kind once, places it on its spots
+ * and draws boughs, lights and ornaments for every camera and the sun.
+ */
 import { Frustum, Sphere, WebGPUCoordinateSystem, type Matrix4, type Vector3 } from 'three'
-import { treeLimit } from '../../sim/placed-trees'
-import { xmas, xmasChoices } from '../../sim/christmas'
+import { treeLimit, xmasChoices } from '../../sim/placed-trees'
+import { xmas } from '../../sim/christmas'
 import { authoredSettings, type Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { landKey } from '../deer-sites'
@@ -14,22 +18,9 @@ import { ownRows, waveRound, xmasViews, type GrownPart, type Mesh, type Sight, t
 import type { ChristmasTree } from './shape'
 import { growTree, standsOf, type Stand } from './sites'
 import { topper, topperReach } from './topper'
-import shapeShader from './shape.wgsl'
-import lightShader from './light.wgsl'
+import { drawings, xmasPasses } from './passes'
 
-/** In the order of the XMAS_ numbers in shape.wgsl. */
-const parts: Readonly<Record<string, XmasPart>> = { fir, lights, baubles, garlands, topper, gifts }
-/** Every file that draws a Christmas tree, for one family of shaders. */
-export const xmasShaders = [shapeShader, lightShader, ...Object.values(parts).map((part) => part.shader)]
-/** Every pass, named "part pass". */
-export const xmasPasses = new Map<string, XmasPass>(Object.entries(parts).flatMap(([name, part]) =>
-  Object.entries(part.passes).map(([pass, spec]): [string, XmasPass] => [`${name} ${pass}`, spec])))
-export const xmasLayout = (rows: number): GPUVertexBufferLayout => ({
-  arrayStride: 16 * rows,
-  stepMode: 'instance',
-  attributes: Array.from({ length: rows }, (_, i) => ({ shaderLocation: i, format: 'float32x4', offset: 16 * i })),
-})
-
+const parts: Readonly<Record<keyof typeof drawings, XmasPart>> = { fir, lights, baubles, garlands, topper, gifts }
 const partList = Object.entries(parts), treesFrom = 4 + 4 * ownRows * partList.length, floats = treesFrom + 8 * treeLimit
 
 function meshIndices(mesh: Mesh) {

@@ -1,10 +1,14 @@
-import { html, literal } from 'lit/static-html.js'
+import { html, literal, unsafeStatic } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
+import type { AppDefinition, AppNeed } from './app-definition'
 import type { AppId } from './app-directory'
+import { properties } from './app-properties'
+import { type DefinedApp, definitionOf } from './apps'
 import type { Preview } from './browser'
 import type { Broadcast } from './broadcast'
+import type { EditedScene } from './edit-history-controller'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { PoolFeed } from '../gpu/pool-monitor'
@@ -20,6 +24,7 @@ import type { Terrain } from '../sim/terrain'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
+import type { MoteClocks } from '../sim/mote-clocks'
 import type { EditHistory } from '../sim/edit-history'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
@@ -98,8 +103,6 @@ const elements = {
   droplets: literal`droplet-studio`,
   sensor: literal`sensor-studio`,
   growroom: literal`growroom-studio`,
-  opium: literal`opium-studio`,
-  frondz: literal`frondz-studio`,
   pelt: literal`pelt-studio`,
   hush: literal`hush-studio`,
   oldgrowth: literal`old-growth-studio`,
@@ -119,14 +122,14 @@ const elements = {
   spirit: literal`spirit-studio`,
   didgeridoo: literal`wind-drone`,
   panford: literal`pan-ford-studio`,
-} satisfies Record<InstrumentId, ReturnType<typeof literal>>
+} satisfies Record<Exclude<InstrumentId, DefinedApp>, ReturnType<typeof literal>>
 
 /** This is an editor of the selected scene's state. Generators stay on the
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
-    history: { attribute: false },
+    history: { attribute: false }, moving: {},
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
@@ -147,6 +150,7 @@ export class InstrumentView extends AudioPanel {
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
     readQuench: { attribute: false },
+    readMotes: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
     watchVideo: { attribute: false },
@@ -168,6 +172,8 @@ export class InstrumentView extends AudioPanel {
   declare audible: boolean
   declare loupe?: LoupeSettings
   declare history?: EditHistory
+  /** What is changing the scene by itself, for the prompt. */
+  declare moving?: EditedScene['moving']
   declare rig?: CameraRig
   declare terrain?: Terrain | undefined
   declare dye?: DyeFlow
@@ -184,6 +190,7 @@ export class InstrumentView extends AudioPanel {
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
   declare readQuench?: () => Quench
+  declare readMotes?: () => MoteClocks
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
@@ -246,8 +253,19 @@ export class InstrumentView extends AudioPanel {
       ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.audio?.meterLevels)}
     </section>`
   }
+  private defined({ element, needs }: AppDefinition) {
+    const all: Record<AppNeed, unknown> = {
+      live: this.settings, running: this.playing, preview: !this.standalone, readTime: this.readTime, readTransit: this.readTransit,
+      readTerrain: this.readTerrain, rig: this.rig, scene: this.owner, sceneName: this.sceneName, watchVideo: this.watchVideo,
+    }
+    const tag = unsafeStatic(element)
+    return html`<${tag} .settings=${this.base ?? this.settings} .pins=${this.pins}
+      ${properties(Object.fromEntries(needs.map((need) => [need, all[need]])))}></${tag}>`
+  }
   private instrument() {
-    const tag = elements[this.app]
+    const definition = definitionOf(this.app)
+    if (definition) return this.defined(definition)
+    const tag = elements[this.app as Exclude<InstrumentId, DefinedApp>]
     if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
     if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -255,7 +273,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'opium' || this.app === 'frondz' || this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'pelt' || this.app === 'oldgrowth') return html`<${tag} .scene=${this.owner} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .watchVideo=${this.watchVideo}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'hush' || this.app === 'tinsel') return html`<${tag} .settings=${this.base ?? this.settings}
@@ -274,7 +292,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
     if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
-      .readQuench=${this.readQuench} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
+      .readQuench=${this.readQuench} .readMotes=${this.readMotes} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
@@ -297,7 +315,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.owner} .history=${this.history} .moving=${this.moving} .readOpenApps=${this.readOpenApps} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
