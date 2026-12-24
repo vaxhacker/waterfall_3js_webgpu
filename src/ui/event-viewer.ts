@@ -81,7 +81,7 @@ export class EventViewer extends LitElement {
   }
   private nothing() {
     const { log, source, query } = this
-    if (query || (source && this.events.some((event) => event.source === source))) return 'No events match.'
+    if (query || this.events.some((event) => !source || event.source === source)) return 'No events match.'
     if (source === 'Achievements') return 'No achievements unlocked yet.'
     return log.events.length ? `No events from ${source} yet.` : 'Nothing has happened yet.'
   }

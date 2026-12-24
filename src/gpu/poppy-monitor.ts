@@ -50,7 +50,7 @@ const fastest = 24
 const widest = 4096
 const backdrop = [.0075, .0052, .0085, 1]
 // Where the shaders keep each number that a second picture changes.
-const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, blendAt = 299
+const eyeAt = 48, sunAt = 52, skyAt = 69, bendAt = 70, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154, patternAt = 180, blendAt = 299
 /** How far a young bud hangs below the top of its stem. */
 const hang = ({ stage, scale }: Stem) => .06 * scale * Math.min(1, Math.max(0, (24 - stage) / 8))
 /** Far above the scene, clear of its shadows and its air. */
@@ -94,7 +94,7 @@ export class PoppyMonitor {
   paint(device: GPUDevice, frame: PoppyFrame, force: boolean) {
     if (this.stopped) return
     const example = this.shot.poppies === 'example', { across, down, density, inset } = this.shot.size()
-    const key = [across, down, inset, (example ? exampleKey : rowKey)(frame.s)].join(), same = key === this.bedKey
+    const key = [across, down, density, inset, (example ? exampleKey : rowKey)(frame.s)].join(), same = key === this.bedKey
     this.waited++
     // Nothing moves in the row of ages. It is drawn again when a setting or its size changes.
     const early = performance.now() - this.last < (!example && same ? 1000 : 1000 / fastest) || (example && this.waited < 3)
@@ -120,6 +120,9 @@ export class PoppyMonitor {
       // Plain daylight from the left, so the poppies read the same in every scene.
       values.set([-.48, .62, .62], sunAt)
       values[skyAt] = 0
+      // The space of the scene can be bent or folded. The poppies stand in a straight one.
+      values[bendAt] = 0
+      values[patternAt] = 0
       values[dayAt] = .72
       values[detailAt + 1] = frame.mesh
       values[detailAt + 2] = 0
