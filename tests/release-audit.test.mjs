@@ -1390,8 +1390,9 @@ test('a random tour is any built-in one that never flashes, apart from the ones 
     found.add(name)
   }
   const calm = m.tours.filter((tour) => !m.tourFlashes(tour)).map(({ name }) => name)
-  assert.ok(calm.length < m.tours.length - flashing.length && found.size > 60)
-  assert.ok([...found].every((name) => calm.includes(name) && name !== 'Moonfall' && name !== 'One Heat'))
+  assert.ok(calm.length < m.tours.length - flashing.length && calm.length > m.tours.length / 2)
+  // All of the calm ones come up, and nothing else does.
+  assert.deepEqual([...found].sort(), calm.filter((name) => name !== 'Moonfall' && name !== 'One Heat').sort())
 })
 
 test('achievements count a chosen tour that comes in, and the end of the one before it', () => {
