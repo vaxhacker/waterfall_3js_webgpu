@@ -44,11 +44,13 @@ const mix = (a: number, b: number, f: number) => a + (b - a) * f
 export function slideFront(s: Settings): RockProfile {
   const seed = Math.round(s.terrainSeed) + 11, count = Math.round(s.slideSteps)
   const vary = (i: number, what: number) => rockNoise(5.5 * i + .5, 3.5 * what + .5, seed)
-  const share = (what: number, least: number) => {
-    const parts = Array.from({ length: count }, (_, i) => least + vary(i, what)), sum = parts.reduce((a, b) => a + b, 0)
+  const share = (what: number, least: number, uneven: number) => {
+    const parts = Array.from({ length: count }, (_, i) => (least + vary(i, what)) ** uneven), sum = parts.reduce((a, b) => a + b, 0)
     return parts.map((v) => v / sum)
   }
-  const drops = share(1, .55), depths = share(2, .5)
+  // No two ledges are alike.
+  const drops = share(1, .3, 2.2), depths = share(2, .4, 1.4)
+  const least = Math.min(...drops) * slideTop
   const level = count > 1 ? s.slideRun * s.slideLedge : 0, lip = 1.95 * s.lip, gather = s.slideGather
   // The first ledge is the bed above the lip, so the others take its share.
   const rest = 1 - depths[0]!
@@ -63,7 +65,7 @@ export function slideFront(s: Settings): RockProfile {
     // The pool takes the falls straight below the lip, see landing.wgsl.
     if (i === count - 1) middle = .19
     const narrow = gather > 0 ? mix(1, 1 - .78 * gather, along ** 1.3) : mix(1, 1 - 1.5 * gather, along)
-    const half = (gather < 0 && count === 1 ? lip : lip * narrow * (i ? .82 + .36 * vary(i, 4) : 1)) + .06
+    const half = (gather < 0 && count === 1 ? lip : lip * narrow * (i ? .68 + .62 * vary(i, 4) : 1)) + .06
     return {
       y: back, middle, half,
       nose: Math.min(.72 * height, .07 + s.slideRound * (i ? .5 : .32)),
@@ -73,13 +75,18 @@ export function slideFront(s: Settings): RockProfile {
       flare: count > 1 ? 1 : gather < 0 ? 1 - gather * (.5 + 1.8 / Math.max(.3, s.lip)) : 1 - .7 * gather,
     }
   })
+  // A stone stands in the tallest step that has room for one and splits the water.
+  const wide = steps.map((v, i) => ({ v, height: drops[i]! * slideTop })).filter(({ v, height }, i) => i && height > 1 && v.half > .8)
+    .sort((a, b) => b.height - a.height)[0]?.v
+  const size = wide ? Math.min(.38, .14 + .1 * wide.half) : 0
+  const boss = wide && { across: wide.middle + (vary(0, 6) > .5 ? 1 : -1) * (.2 + .4 * vary(1, 6)) * wide.half, y: wide.y - wide.nose - .3 * size, size }
   const widest = Math.max(...steps.map((v) => Math.abs(v.middle) + v.half * Math.max(1, v.flare)))
   return {
     x: -.72, top: slideTop, z: over - 3.24, foot: -s.depth,
     half: Math.max(2.6, widest + .9), fade: 1.7, back: 1.7,
     run: s.slideRun - level, bulge: s.slideBulge, notch: .16 + .5 * Math.max(0, gather),
     beds: .02 + .22 * s.slideBeds, bed: .17 + .16 * vary(0, 5), lumps: .1 + .08 * s.slideBeds,
-    wander: count > 1 ? .09 : 0, bow: .22, seed, steps,
+    wander: count > 1 ? Math.min(.26, .3 * least) : 0, bow: .22, seed, steps, ...(boss && { boss }),
   }
 }
 /** Changes whenever the rock has to be built again. */

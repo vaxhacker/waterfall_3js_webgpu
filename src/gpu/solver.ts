@@ -19,6 +19,7 @@ import silver from './silver.wgsl'
 import landingShader from './landing.wgsl'
 import { landingShape } from '../sim/whitewater'
 import { slides } from '../sim/rock-slide'
+import { slideBlow } from '../sim/slide-flow'
 const code = landingShader + foamState + silver + waveShader
 
 const STRIDE = 256
@@ -142,7 +143,7 @@ export class WaveGrid {
       s.basin,
       (s.basin - 24) * 0.5,
       s.current,
-      s.plunge,
+      s.plunge * slideBlow(s),
       s.foamLife,
       (s.foamDrift * thaw) / syrupDrag(s),
       s.foamCurl,

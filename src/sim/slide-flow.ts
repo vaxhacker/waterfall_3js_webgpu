@@ -8,6 +8,8 @@ export const slideLanes = 49
 export const maxRows = 168
 const heads = 4, profileAt = 4 * heads, laneAt = profileAt + 4 * rockVectors
 const fallsAt = laneAt + 8 * slideLanes * maxRows
+/** Lanes that may leave the others. */
+const strays = 6
 /** Places where water lands on stone and throws spray: up to four a lane. */
 const maxLandings = 4 * slideLanes
 export const slideFloats = fallsAt + 4 * maxLandings
@@ -36,7 +38,12 @@ interface Bed {
   half: Float32Array
   /** 1 on a ledge, 0 on a face. */
   level: Float32Array
+  /** Half the width that the stone in the front keeps free of water. */
+  dry: Float32Array
 }
+
+/** The ledge above the stone in the front, or -1. */
+const bossLedge = (p: RockProfile) => p.boss ? p.steps.findLastIndex((s) => s.y > p.boss!.y) : -1
 
 let sampled: { key: string; bed: Bed } | undefined
 /** The renderer and the clock ask for the same stone one after the other. */
@@ -64,42 +71,32 @@ function measureBed(p: RockProfile): Bed {
     y[r * columns + c] = rows.height(r, x)
     z[r * columns + c] = rockOut(p, x, y[r * columns + c]!)
   }
-  const middle = new Float32Array(count), half = new Float32Array(count), level = new Float32Array(count)
+  const middle = new Float32Array(count), half = new Float32Array(count), level = new Float32Array(count), dry = new Float32Array(count)
+  const parted = bossLedge(p), stone = p.boss
   for (let r = 0; r < count; r++) {
-    let m = p.steps[0]!.middle, h = p.steps[0]!.half
-    const at = rows.height(r, p.x)
-    p.steps.forEach((s, i) => {
-      const back = i ? rows.height(rowOf(i), p.x) : s.y, drop = back - at
-      if (drop <= 0) return
-      const next = p.steps[i + 1]?.y ?? p.foot, below = Math.min(1, Math.max(0, (drop - s.nose) / Math.max(.05, s.y - s.nose - next)))
-      // The water heads for the notch as soon as it reaches the ledge.
-      const share = Math.min(1, 1.6 * (1 - (1 - Math.min(1, drop / s.nose)) ** s.curve))
-      m = mix(m, s.middle, share)
-      h = mix(h, s.half * mix(1, s.flare, below), share)
-    })
-    middle[r] = p.x + m
-    half[r] = h
-    const next = Math.min(count - 1, r + 1), here = Math.max(0, next - 1), c = columns >> 1
+    const { step: i, out, below } = rows.place(r), s = p.steps[i]!, above = p.steps[Math.max(0, i - 1)]!
+    // The water heads for the notch as soon as it reaches the ledge.
+    const share = Math.min(1, 1.6 * out)
+    middle[r] = p.x + mix(above.middle, s.middle, share)
+    half[r] = mix(above.half * (i ? above.flare : 1), s.half * mix(1, s.flare, below), share)
+    // It parts before the stone and closes again below it, never quite.
+    if (stone && i === parted) dry[r] = .68 * stone.size * smooth(.1, .8, out) * mix(1, .1, below)
+    else if (stone && i === parted + 1) dry[r] = .068 * stone.size * (1 - smooth(0, .5, out))
+    const c = columns >> 1, next = Math.min(count - 1, r + 1), here = Math.max(0, next - 1)
     const dy = y[here * columns + c]! - y[next * columns + c]!, dz = z[next * columns + c]! - z[here * columns + c]!
     level[r] = smooth(.55, .9, dz / Math.max(1e-4, Math.hypot(dy, dz)))
   }
-  function rowOf(step: number) {
-    // rockRows puts the back of each ledge first among its rows.
-    let r = 0
-    const want = p.steps[step]!.y
-    while (r < rows.count - 1 && rows.height(r, p.x) > want + p.wander) r++
-    let best = r
-    for (; r < rows.count && rows.height(r, p.x) > want - p.wander; r++)
-      if (Math.abs(rows.height(r, p.x) - want) < Math.abs(rows.height(best, p.x) - want)) best = r
-    return best
-  }
-  return { p, rows: count, columns, left, step, y, z, middle, half, level }
+  return { p, rows: count, columns, left, step, y, z, middle, half, level, dry }
 }
 
 /** One lane of water on its way down. */
 interface Lane {
   /** Place across the falls, -1 to 1, that the lane keeps in every notch. */
   share: number
+  /** 1 when it runs down beside the notch. */
+  beside: number
+  /** The side on which it passes the stone, -1 or 1. */
+  hand: number
   x: number
   /** Speed across. */
   w: number
@@ -144,15 +141,25 @@ function run(l: Lane, on: Stretch, dt: number, rough: number) {
   l.foam += (torn - l.foam) * (1 - Math.exp(-dt * (torn > l.foam ? 3.2 : 1.5)))
 }
 
+/** How far the water has parted over a width that belongs to nobody. The same
+ * numbers are in slide-water.wgsl. */
+const opened = (width: number) => smooth(.06, .26, width)
+
 /** Neighbouring lanes hold on to each other. Without this, one that leaves the
- * stone a row before the next one folds the sheet between them. */
-function knit(out: Float32Array, rows: number) {
-  const row = new Float32Array(slideLanes), last = slideLanes - 1
-  for (let r = 0; r < rows; r++) for (const [part, times] of [[0, 2], [2, 7], [3, 2], [6, 2], [7, 2]] as const) {
-    const at = laneAt + 8 * r * slideLanes + part
-    for (let n = 0; n < times; n++) {
-      for (let i = 0; i < slideLanes; i++) row[i] = out[at + 8 * i]!
-      for (let i = 1; i < last; i++) out[at + 8 * i] = (row[i - 1]! + 2 * row[i]! + row[i + 1]!) / 4
+ * stone a row before the next one folds the sheet between them. Lanes that have
+ * parted do not. The lane before a gap has its thickness below zero. */
+function knit(out: Float32Array, rows: number, gaps: readonly number[]) {
+  const row = new Float32Array(slideLanes), last = slideLanes - 1, apart = new Float32Array(slideLanes + 1)
+  for (let r = 0; r < rows; r++) {
+    const line = laneAt + 8 * r * slideLanes
+    for (const i of gaps) {
+      apart[i] = opened(out[line + 8 * i]! - out[line + 8 * (i - 1)]!)
+      out[line + 8 * (i - 1) + 5]! *= -1
+    }
+    for (const [part, times] of [[0, 2], [2, 7], [3, 2], [6, 2], [7, 2]] as const) for (let n = 0; n < times; n++) {
+      for (let i = 0; i < slideLanes; i++) row[i] = out[line + 8 * i + part]!
+      for (let i = 1; i < last; i++)
+        out[line + 8 * i + part] = row[i]! + ((row[i - 1]! - row[i]!) * (1 - apart[i]!) + (row[i + 1]! - row[i]!) * (1 - apart[i + 1]!)) / 4
     }
   }
   // Air comes into the water, and leaves it, over a hand's breadth.
@@ -167,26 +174,44 @@ function knit(out: Float32Array, rows: number) {
 }
 
 /** March every lane from the lip to the pool, row by row. Returns how often
- * one of them landed. */
+ * one of them landed, and the lanes that have a gap before them. */
 function march(bed: Bed, flow: number, out: Float32Array) {
   const { p, rows, columns, left, step, y, z } = bed, first = p.steps[0]!, last = slideLanes - 1
   const wide = 2 * first.half / last
   const feed = unit * Math.min(4, flow / usual) / Math.sqrt(Math.max(.3, first.half / 1.95))
+  // Which side the stray lanes take, and how far off they keep at each row.
+  const astray = p.steps.length > 1 && first.half > 1.2 ? rockNoise(.5, 31.5, p.seed) > .5 ? 1 : -1 : 0
+  const apart = (r: number) => .16 + .34 * rockNoise(.03 * r, 33.5, p.seed)
+  const parted = Math.max(0, bed.dry.findIndex((v) => v > 0)), parting = bed.middle[parted]!, widest = bed.half[parted]!
   const lanes = Array.from({ length: slideLanes }, (_, i): Lane => {
     // Deeper and shallower places in the bed above the lip, and thin sides.
     const share = 2 * i / last - 1
-    const bar = .5 * rockNoise(2.3 * share + 9, 2.5, p.seed) + .3 * rockNoise(6 * share, 7.5, p.seed) + .2 * rockNoise(15 * share, 4.5, p.seed)
+    const bar = .4 * rockNoise(2.3 * share + 9, 2.5, p.seed) + .35 * rockNoise(6 * share, 7.5, p.seed) + .25 * rockNoise(15 * share, 4.5, p.seed)
     const side = Math.abs(share) + .3 * (rockNoise(5 * share, 11.5, p.seed) - .5)
-    const q = feed * (.22 + 1.5 * smooth(.28, .72, bar)) * (1 - .9 * smooth(.62, 1, side))
-    return { share, x: p.x + first.middle + share * first.half, w: 0, v: 1.1, air: false, vy: 0, vz: 0, z: 0, q: Math.max(1e-4, q), time: 0, foam: 0 }
+    // A few lanes at one side miss the notch and run over the shoulder beside it.
+    const beside = astray && share * astray > 1 - 2 * strays / last ? 1 : 0
+    const q = feed * (beside ? .7 : (.06 + 1.75 * smooth(.3, .7, bar)) * (1 - .8 * smooth(.6, 1, side)))
+    return { share, beside, hand: parting + share * widest < p.x + (p.boss?.across ?? 0) ? -1 : 1, x: p.x + first.middle + share * first.half + beside * astray * apart(0), w: 0, v: 1.1, air: false, vy: 0, vz: 0, z: 0, q: Math.max(1e-4, q), time: 0, foam: 0 }
   })
   const at = (field: Float32Array, r: number, x: number) => {
     const u = Math.min(columns - 1.001, Math.max(0, (x - left) / step)), c = Math.floor(u), k = r * columns + c
     return mix(field[k]!, field[k + 1]!, u - c)
   }
+  const gaps = lanes.flatMap((l, i) => i && (l.beside !== lanes[i - 1]!.beside || p.boss && l.hand !== lanes[i - 1]!.hand) ? [i] : [])
+  const between = (i: number) => lanes[Math.min(last, Math.max(1, i))]!.x - lanes[Math.min(last, Math.max(1, i)) - 1]!.x
+  // The width a lane has to itself. A gap beside it is not its own.
   const spacing = (i: number) => {
-    const a = Math.max(0, i - 1), b = Math.min(last, i + 1)
-    return Math.max(.1 * wide, (lanes[b]!.x - lanes[a]!.x) / (b - a))
+    const a = gaps.includes(i) ? 0 : 1, b = gaps.includes(i + 1) ? 0 : 1
+    return Math.max(.1 * wide, (a * between(i) + b * between(i + 1)) / Math.max(1, a + b))
+  }
+  // Water thins out toward its sides and toward a gap, over a hand or two.
+  const sides = [0, ...gaps, slideLanes]
+  const rim = (i: number) => {
+    const k = sides.findIndex((g) => g > i), a = sides[k - 1]!, b = sides[k]! - 1, x = lanes[i]!.x
+    const over = Math.min(.26, .55 * (lanes[b]!.x - lanes[a]!.x)) + 1e-6
+    const thin = (g: number, away: number) =>
+      1 - (g > 0 && g < slideLanes ? opened(between(g)) : 1) * (1 - smooth(-.05, 1, away / over))
+    return thin(sides[k - 1]!, x - lanes[a]!.x) * thin(sides[k]!, lanes[b]!.x - x)
   }
   // How far a parcel would clear the stone one row on.
   const clears = (l: Lane, r: number, on: Stretch) => {
@@ -194,11 +219,18 @@ function march(bed: Bed, flow: number, out: Float32Array) {
     const t = (Math.sqrt(fall * fall + 2 * G * drop) - fall) / G, throw_ = l.v * on.out / on.length
     return on.next + (throw_ - .5 * cling(throw_, 0) * t) * t - at(z, r + 2, l.x)
   }
+  // Where a lane wants to be: its share of the notch, but beside the stone.
+  const target = (l: Lane, r: number) => {
+    const h = bed.half[r]!, m = bed.middle[r]!, x = m + l.share * h + l.beside * astray * apart(r), dry = bed.dry[r]!
+    if (!dry || l.beside) return x
+    const stone = p.x + p.boss!.across, room = Math.max(.05, h + l.hand * (m - stone))
+    return stone + l.hand * (dry + Math.max(0, l.hand * (x - stone)) * Math.max(.2, 1 - dry / room))
+  }
   const deep = new Float32Array(slideLanes), after = new Float32Array(slideLanes), before = new Float32Array(slideLanes), rough = p.beds / .24 + .18
   let landed = 0
   out.fill(0, fallsAt)
   for (let r = 0; r < rows; r++) {
-    lanes.forEach((l, i) => { deep[i] = l.q * wide / (spacing(i) * l.v) })
+    lanes.forEach((l, i) => { deep[i] = l.q * wide / (spacing(i) * l.v) * rim(i) })
     lanes.forEach((l, i) => {
       const top = at(y, r, l.x), stone = at(z, r, l.x)
       out.set([
@@ -225,8 +257,8 @@ function march(bed: Bed, flow: number, out: Float32Array) {
       }
       l.time += dt
       // The notch of the next face draws the water in, soonest on a ledge.
-      const goal = bed.middle[r + 1]! + l.share * bed.half[r + 1]!, drift = l.x + l.w * dt
-      const x = l.air ? drift : mix(drift, goal, 1 - Math.exp(-length / mix(.9, .38, on.level)))
+      const goal = target(l, r + 1), drift = l.x + l.w * dt
+      const x = l.air ? drift : mix(drift, goal, 1 - Math.exp(-length / mix(bed.dry[r + 1]! ? .6 : .9, bed.dry[r + 1]! ? .2 : .38, on.level)))
       if (!l.air) l.w = mix(l.w, Math.max(-2.5, Math.min(2.5, (x - l.x) / Math.max(1e-3, dt))), .5)
       l.x = x
     })
@@ -239,14 +271,14 @@ function march(bed: Bed, flow: number, out: Float32Array) {
     }
     lanes.forEach((l, i) => { l.x = (after[i]! + before[i]!) / 2 })
   }
-  return landed
+  return { landed, gaps }
 }
 
 /** The table for one scene, and what the pool and the clock need of it. */
 export class SlideFlow {
   readonly data = new Float32Array(slideFloats)
-  /** Middle, z and half width of the foot at the pool. */
-  readonly foot = { x: 0, z: 0, half: 1 }
+  /** Middle, z and half width of the foot at the pool, and the speed there. */
+  readonly foot = { x: 0, z: 0, half: 1, speed: 0 }
   /** From the lip to the pool, in seconds, for most of the water. */
   seconds = 0
   rows = 0
@@ -263,19 +295,20 @@ export class SlideFlow {
   }
   solve(flow: number) {
     const { data } = this, bed = this.bed!, { rows } = bed
-    const landed = march(bed, Math.max(.05, flow), data)
+    const { landed, gaps } = march(bed, Math.max(.05, flow), data)
     this.rows = rows
-    knit(data, rows)
+    knit(data, rows, gaps)
     // Every lane ends at its own time. The strip of discharge is as long as the
     // mean one, so times are shares of the lane's own.
     let time = 0, much = 0, end = rows - 1
     while (end > 1 && data[laneAt + 8 * (end * slideLanes + (slideLanes >> 1)) + 1]! < 0) end--
-    let x = 0, z = 0
+    let x = 0, z = 0, speed = 0
     const share = Array.from({ length: slideLanes }, (_, i) => {
-      const k = laneAt + 8 * (end * slideLanes + i), t = data[k + 3]!, q = data[k + 4]! * data[k + 5]!
+      const k = laneAt + 8 * (end * slideLanes + i), t = data[k + 3]!, q = data[k + 4]! * Math.abs(data[k + 5]!)
       time += t * q
       much += q
       x += data[k]! * q
+      speed += data[k + 4]! * q
       z += (rockOut(bed.p, data[k]!, data[k + 1]!) + data[k + 2]!) * q
       for (let r = 0; r < rows; r++) data[laneAt + 8 * (r * slideLanes + i) + 3]! /= t
       return { x: data[k]!, q }
@@ -284,7 +317,7 @@ export class SlideFlow {
     const inner = share.filter(({ q }) => q > .35 * much / slideLanes)
     const half = (inner.at(-1)!.x - inner[0]!.x) / 2
     this.seconds = time / much
-    Object.assign(this.foot, { x: x / much, z: z / much, half })
+    Object.assign(this.foot, { x: x / much, z: z / much, half, speed: speed / much })
     data[8] = flow
     data[9] = landed
     data.set([rows, slideLanes, this.seconds, end, this.foot.x, this.foot.z, this.foot.half, bed.p.steps.length], 0)
@@ -316,7 +349,7 @@ export class SlideFlow {
   }
 }
 
-const still = { slow: 1, x: 0, z: 0, half: 1 }
+const still = { slow: 1, x: 0, z: 0, half: 1, speed: Math.sqrt(2 * 6.4 * G) }
 let held: typeof still & { key: string; flow?: SlideFlow } = { key: '', ...still }
 /** The plain flow of this rock: how many times longer its water takes than
  * through the air, and where it enters the pool. Both follow the shape of the
@@ -350,6 +383,8 @@ export function slidePath(s: Settings) {
     return { x, y, z: rockOut(profile, x, y) + mix(at(a, 2), at(b, 2), f) }
   }
 }
+/** How hard the falls strike the pool next to a free fall from the same lip. */
+export const slideBlow = (s: Settings) => slides(s) ? Math.min(1, slideCourse(s).speed / still.speed) : 1
 export const slideSlow = (s: Settings) => slides(s) ? slideCourse(s).slow : 1
 /** Where the pool takes the water, in the terms of landingShape: the band that
  * landing.wgsl draws, with no throw beyond it. */

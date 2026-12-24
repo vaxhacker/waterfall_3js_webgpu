@@ -9,14 +9,21 @@ const SLIDE_COLUMNS=(SLIDE_LANES-1u)*SLIDE_FINE+1u;
 const SLIDE_LANDINGS=25u+2u*SLIDE_LANES*SLIDE_ROWS;
 fn rockPart(i:u32)->vec4f {return floorField[4u+i];}
 // A: x, height, distance off the stone, share of the time to the pool.
-// B: speed, thickness, air in the water, 1 in flight.
+// B: speed, thickness, air in the water, 1 in flight. Below zero, a thickness
+// says that the water may part between this lane and the next.
 fn slideLane(row:u32,lane:u32,part:u32)->vec4f {return floorField[25u+2u*(row*SLIDE_LANES+lane)+part];}
 struct SlideSpot {p:vec3f,t:f32,b:vec4f}
+// How far it has parted there, 0 to 1. The same numbers are in slide-flow.ts.
+fn slideGap(row:u32,lane:u32)->f32 {
+  if(slideLane(row,lane,1u).y>=0.){return 0.;}
+  return smoothstep(.06,.26,slideLane(row,lane+1u,0u).x-slideLane(row,lane,0u).x);
+}
 fn slideSpot(row:u32,u:f32)->SlideSpot {
   let i=min(u32(u),SLIDE_LANES-2u);
   let f=u-f32(i);
   let a=mix(slideLane(row,i,0u),slideLane(row,i+1u,0u),f);
-  let b=mix(slideLane(row,i,1u),slideLane(row,i+1u,1u),f);
+  var b=mix(slideLane(row,i,1u),slideLane(row,i+1u,1u),f);
+  b.y=mix(abs(slideLane(row,i,1u).y),abs(slideLane(row,i+1u,1u).y),f);
   return SlideSpot(vec3f(a.x,a.y,rockOut(a.x,a.y)+a.z),a.w,b);
 }
 // What comes down now, as a share of the flow the lanes were solved for.
@@ -43,7 +50,7 @@ struct SlideWater {
   @location(1) normal:vec3f,
   @location(2) lane:vec4f, // lane, seconds since the lip, share of the way, spread
   @location(3) state:vec4f,
-  @location(4) side:vec2f, // metres to the nearer side of the falls, and their width here
+  @location(4) whole:f32, // 0 in a gap between two lanes
 }
 @vertex fn slideVS(@builtin(vertex_index) id:u32)->SlideWater {
   let row=id/SLIDE_COLUMNS;
@@ -54,9 +61,9 @@ struct SlideWater {
   let i=min(u32(u),SLIDE_LANES-2u);
   // Octaves by which the lanes stand further apart here than at a plain lip.
   let apart=clamp(log2(max(.01,slideLane(row,i+1u,0u).x-slideLane(row,i,0u).x)/.075),-3.,3.);
-  let left=slideLane(row,0u,0u).x;
-  let right=slideLane(row,SLIDE_LANES-1u,0u).x;
-  return SlideWater(clip(warp(p)),p,n,vec4f(u,s.t*g.fallPace.z,s.t,apart),s.b,vec2f(min(p.x-left,right-p.x),right-left));
+  var gap=slideGap(row,i);
+  if(id%SLIDE_COLUMNS%SLIDE_FINE==0u&&i>0u){gap=max(gap,slideGap(row,i-1u));}
+  return SlideWater(clip(warp(p)),p,n,vec4f(u,s.t*g.fallPace.z,s.t,apart),s.b,1.-gap);
 }
 // Strands keep their width in metres: where the lanes part a strand splits,
 // and where they meet two join.
@@ -107,16 +114,13 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   // Standing patches: the stone below trips the same water again and again.
   let trip=noise(vec2f(p.x*2.7+9.,p.y*3.9-p.z*2.));
   let grain=noise(vec2f(p.x*13.,p.y*17.+p.z*9.-1.3*w));
-  // The sides are ragged by a hand or two, less where the falls are narrow.
-  let ragged=min(.30,.2*v.side.y);
-  let fringe=smoothstep(-.08,1.,v.side.x/ragged+1.3*(noise(vec2f(a*3.+p.y*.7,1.4*v.lane.y+.3*w))-.5));
-
-  let deep=v.state.y/.075*pow(much,.75)*fringe;
+  // Only trickles find their way into a gap.
+  let deep=mix(.11,v.state.y/.085,v.whole)*pow(much,.75);
   let amount=deep*exp2(strands+fine*(.35+.65*flight));
   // Little water keeps to threads. Much covers the stone.
   let cover=smoothstep(.08,.42,amount);
-  let air=sat(v.state.z*(.5+1.2*trip)+.3*flight+.5*boil+.35*min(1.,surge));
-  let white=1.-exp(-2.9*amount*air);
+  let air=sat(v.state.z*(.35+1.2*trip)+.25*flight+.5*boil+.35*min(1.,surge));
+  let white=.94*(1.-exp(-2.4*amount*air));
 
   let view=normalize(g.eye.xyz-p);
   // Strands are round: one side of each takes the sun.
@@ -134,7 +138,8 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let skin=mirror*fresnel+glint+tone*veil;
   let clear=cover*(1.-white);
   let body=1.-exp(-.8*amount);
-  let shade=.46+.42*body+.24*(thread-.5)-.16*round_*sign(g.sun.x)*(.4+.6*light)+.10*sat(face.y);
+  // Thick streams stand out from the thin ones between them.
+  let shade=.27+.28*body+.36*sat(.5+.19*strands+.12*fine)+.34*(thread-.5)-.22*round_*sign(g.sun.x)*(.4+.6*light)+.10*sat(face.y);
   let milk=breaking(light)*shade;
   var alpha=sat(white+clear*sat(fresnel+veil));
   var body_=milk*white+skin*clear;
@@ -214,8 +219,8 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   var half_=vec2f(0.);
   var alpha=sqrt(sat(much))*g.fx.z;
   if(mist){
-    half_=vec2f((.08+.30*sqrt(t))*(.5+.6*big)*min(1.4,force));
-    alpha*=.30*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
+    half_=vec2f((.10+.42*sqrt(t))*(.4+.7*big)*min(1.4,force));
+    alpha*=.055*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
   }else if(kind==TORN){
     let wide=(.022+.055*big)*(.6+.9*t)*force;
     half_=vec2f(wide,wide*(1.1+1.2*r.x));
