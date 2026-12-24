@@ -947,6 +947,7 @@ export const bank04 = {
     audioRoar: 12,
   },
   'Two Days on Cinder': {
+    fallDirection: 0.7,
     frameY: 6.42,
     frameX: -3.74,
     sunHalo: 0.32,
