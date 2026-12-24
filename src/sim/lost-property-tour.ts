@@ -211,8 +211,8 @@ export const scenes: ReelScene[] = [
   ),
   lost(
     'The Ceiling Needs Watering',
-    'Upside down · Himalayan blue poppies',
-    'The meadow went up the wrong way round. The river climbs, the poppies hang, and the sound of the falls runs backwards.',
+    'Upside down · Blue poppies and one stag',
+    'The meadow went up the wrong way round, stag and all. The river climbs, the poppies hang and the falls run backwards.',
     'Falls',
     {
       audioTempo: 72,
@@ -230,7 +230,7 @@ export const scenes: ReelScene[] = [
       audioWf2080Bloom: 180,
     },
     dark(72, 6),
-    ['poppies', 'blue', 'upside down', 'sunset', 'reversed sound', 'strings'],
+    ['poppies', 'blue', 'deer', 'upside down', 'sunset', 'reversed sound', 'strings'],
   ),
   lost(
     'On the Rocks',
