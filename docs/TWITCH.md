@@ -44,7 +44,7 @@ flowchart LR
 ```
 
 - [whip.ts](../src/ui/whip.ts) makes the call. Twitch’s WebRTC address takes the stream key as a bearer token and accepts pages from any site. Twitch does not advertise it, and could change it.
-- [stream-picture.ts](../src/ui/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture.
+- [stream-picture.ts](../src/ui/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture. Names from [LEGEND](LEGEND.md) are laid over the scene here. A shared tab has them already.
 - Browsers stop drawing hidden pages, and slow a covered window to about one frame a second without saying so. While a stream runs, a [worker’s timer](../src/ui/broadcast.ts) [notices](../src/page-rest.ts) and moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
 - [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. Once video has got through, it calls again after every drop until you press Stop: at once, then after longer and longer waits, then every 30 seconds all night. A stream that never got any video through, as with a wrong key, stops with its reason. So does one whose graphics stopped. An open connection is not enough: when no video at all leaves for ten seconds, or the other end stops reporting on it, it calls again. A choppy stream stays up, and the window says so. **Time** counts from the first connection, gaps included.
 - [on-air.ts](../src/ui/on-air.ts) is the window, [on-air-light.ts](../src/ui/on-air-light.ts) the light and [on-air-badge.ts](../src/ui/on-air-badge.ts) the sign.
@@ -53,7 +53,7 @@ WebRTC sends in real time. It repeats lost packets and lowers the bitrate on a w
 
 ## Test
 
-`node --test tests/on-air.test.mjs` checks the call and the picture. `npm run play -- --test --on-air` streams to a second peer in the same page and checks the decoded picture, stereo sound, pauses, a hidden tab, both views, a night of failed reconnects, a connection without video and stopping.
+`node --test tests/on-air.test.mjs` checks the call and the picture. `npm run play -- --test --on-air` streams to a second peer in the same page and checks the decoded picture, stereo sound, pauses, a hidden tab, names of scenes, both views, a night of failed reconnects, a connection without video and stopping.
 
 ## Limits
 

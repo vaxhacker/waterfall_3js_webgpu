@@ -1,6 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { FallsAudio } from '../sim/sound'
-import { StreamPicture } from './stream-picture'
+import { StreamPicture, type PictureLayer } from './stream-picture'
 import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
 
 /** Close to Twitch's advice. It tops out at 6 Mb/s with the sound included. */
@@ -138,9 +138,17 @@ export class Broadcast extends EventTarget {
 
   /** Made when ON AIR first opens. Most visits never need it. */
   get picture() {
-    this.frame ??= new StreamPicture()
+    if (!this.frame) {
+      this.frame = new StreamPicture()
+      this.frame.layer = this.layer
+    }
     return this.frame
   }
+  /** What viewers of the scene see over it. "With the UI" shows it already. */
+  layer: PictureLayer | undefined
+  /** It looks different now. A paused scene draws no picture by itself. Tells
+   * whether the picture is up to date. */
+  readonly layerMoved = () => this.view !== 'scene' || !this.active && !this.previewing || !this.frame || this.frame.hold()
   get service() { return this.address === undefined ? 'Twitch' : 'Your server' }
   /** A key belongs to one service. Never carry it to the next. */
   setAddress(address: string | undefined) {
@@ -245,7 +253,10 @@ export class Broadcast extends EventTarget {
     run.signal.addEventListener('abort', () => this.picture.release(video))
     this.timer = window.setInterval(this.tick, 500)
     // Always on: a covered window does not say that it is hidden.
-    if (this.picture.background) this.stopHidden = steadyTimer(1000 / streamSizes[this.size].fps, () => this.drawHidden())
+    if (this.picture.background) this.stopHidden = steadyTimer(1000 / streamSizes[this.size].fps, () => {
+      this.drawHidden()
+      this.picture.hold()
+    })
     addEventListener('beforeunload', this.warn)
     document.addEventListener('visibilitychange', this.follow)
     this.follow()

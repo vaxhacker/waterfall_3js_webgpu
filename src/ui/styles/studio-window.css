@@ -469,6 +469,9 @@ small {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
+:host(#legend) {
+  --window-width: 760px;
+}
 /* The falls and the dock stay in view beside the log. */
 :host(#events) {
   --window-width: min(760px, 100vw - 16px);

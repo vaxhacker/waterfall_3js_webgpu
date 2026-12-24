@@ -16,6 +16,9 @@ const fixture = await build({
       import './src/ui/on-air-light'
       import { Broadcast } from './src/ui/broadcast'
       import { twitchIngest } from './src/ui/whip'
+      import { SceneTitles } from './src/ui/titles/scene-titles'
+      import { streamTitles } from './src/ui/titles/stream-titles'
+      import './src/ui/title-overlay'
       const scene = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.
@@ -43,9 +46,15 @@ const fixture = await build({
         }
       }
       const frame = () => { if (!document.hidden) draw(); requestAnimationFrame(frame) }
+      // A hidden page gets no frames until it is seen again.
+      const next = window.requestAnimationFrame.bind(window), parked = []
+      window.requestAnimationFrame = step => document.hidden ? parked.push(step) : next(step)
       fake.hide = on => {
         if (on) Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-        else delete document.hidden
+        else {
+          delete document.hidden
+          for (const step of parked.splice(0)) next(step)
+        }
         document.dispatchEvent(new Event('visibilitychange'))
       }
       frame()
@@ -54,6 +63,24 @@ const fixture = await build({
       const light = document.createElement('on-air-light')
       app.broadcast = badge.broadcast = light.broadcast = broadcast
       document.body.append(app, badge, light)
+      const names = new SceneTitles({ addController() {} }, () => ({ ready: true, scene: 'Golden Hour', moving: false, calm: false }))
+      streamTitles(names, broadcast)
+      document.body.append(Object.assign(document.createElement('title-overlay'), { titles: names, bare: true }))
+      fake.names = names
+      // Where the yellow slab of a name is, in a frame of 1280 by 720.
+      fake.slab = (source, x = 0, y = 0, w = 1280, h = 720) => {
+        const probe = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }).getContext('2d')
+        if (source.videoWidth || source.width) probe.drawImage(source, x, y, w, h)
+        const { data } = probe.getImageData(0, 0, 1280, 720), box = { left: 1280, top: 720, right: 0, bottom: 0, count: 0 }
+        for (let i = 0; i < data.length; i += 4) if (data[i] > 215 && data[i + 1] > 200 && data[i + 2] < 90 && data[i + 3] > 200) {
+          const at = i / 4 % 1280, down = Math.floor(i / 5120)
+          box.left = Math.min(box.left, at); box.right = Math.max(box.right, at)
+          box.top = Math.min(box.top, down); box.bottom = Math.max(box.bottom, down)
+          box.count++
+        }
+        return box
+      }
+      fake.overlay = () => document.querySelector('title-overlay').shadowRoot.querySelector('canvas')
 
       const real = window.fetch
       window.fetch = async (address, init) => {
@@ -398,12 +425,65 @@ try {
   await page.evaluate(() => fake.hide(false))
   console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps, visible ${shown.toFixed(0)})`)
 
+  // The name of a scene is in the picture that viewers get.
+  // It looks by a timer, because a hidden page has no frames to look with.
+  const named = (wanted, message) => page.waitForFunction(on => fake.slab(fake.video).count > 8000 === on, wanted, { timeout: 8000, polling: 50 })
+    .catch(() => assert.fail(message))
+  await page.evaluate(() => fake.names.choose({ on: true, style: 'rotation', hold: 0 }))
+  await named(true, 'the name did not reach the viewers')
+  await color(green, 'the name covers the scene')
+  await page.locator('on-air .screen canvas').waitFor()
+  assert.equal(await page.evaluate(() => fake.slab(document.querySelector('on-air').shadowRoot.querySelector('.screen canvas')).count > 8000), true, 'the small picture in ON AIR shows it too')
+  // A paused scene is held. A name that comes and goes leaves no trace in it.
+  await page.evaluate(() => { fake.running = false })
+  await page.waitForTimeout(500)
+  await page.evaluate(() => fake.names.choose({ on: false }))
+  await named(false, 'the name stayed in the held picture')
+  await page.evaluate(() => {
+    fake.steps = new Set()
+    fake.look = setInterval(() => fake.steps.add(fake.slab(fake.broadcast.picture.canvas).right), 30)
+    fake.names.choose({ hold: 4 })
+    fake.names.showNow()
+  })
+  await named(true, 'a paused scene got no name')
+  await page.waitForTimeout(700)
+  assert.ok(await page.evaluate(() => fake.steps.size) > 4, 'the name comes in frame by frame over a paused scene')
+  await page.evaluate(() => {
+    clearInterval(fake.look)
+    fake.names.choose({ on: true })
+    fake.names.choose({ on: false })
+  })
+  await named(false, 'the name did not leave the paused scene')
+  await color(green, 'the held picture changed')
+  // Nobody paints a hidden page, and the name still comes and goes.
+  await page.evaluate(() => {
+    fake.hide(true)
+    fake.names.showNow()
+  })
+  await named(true, 'a hidden page sent no name')
+  await named(false, 'the name stayed while the page was hidden')
+  await page.evaluate(() => {
+    fake.hide(false)
+    fake.running = true
+  })
+  console.log('ON AIR · names over a running, a paused and a hidden scene passed')
+
   // The other mode shows the page itself, then goes back, on the same call.
   // The choice shows once the browser has shared the tab, which may take a while.
   await app.getByRole('radio', { name: /With the UI/ }).click()
   await page.waitForFunction(() => fake.broadcast.view === 'window')
   await color('(r, g, b) => !(g > 120 && r < 90 && b < 90)', 'the UI did not arrive')
-  await page.waitForTimeout(700)
+  // The page has the name already. The stream must not add its own.
+  await page.evaluate(() => fake.names.choose({ on: true, hold: 0 }))
+  await named(true, 'the shared tab shows no name')
+  await page.waitForTimeout(1800)
+  const [sent, onPage] = await page.evaluate(() => {
+    const overlay = fake.overlay(), scale = Math.min(1280 / innerWidth, 720 / innerHeight), width = innerWidth * scale, height = innerHeight * scale
+    return [fake.slab(fake.video), fake.slab(overlay, (1280 - width) / 2, (720 - height) / 2, width, height)]
+  })
+  for (const edge of ['left', 'top', 'right', 'bottom'])
+    assert.ok(Math.abs(sent[edge] - onPage[edge]) < 8, `the name is there once: ${JSON.stringify({ sent, onPage })}`)
+  assert.ok(Math.abs(sent.count / onPage.count - 1) < .15, `the name is there once: ${JSON.stringify({ sent, onPage })}`)
   await page.evaluate(() => {
     const { videoWidth: width, videoHeight: height } = fake.video
     const shot = Object.assign(document.createElement('canvas'), { width, height })
@@ -411,6 +491,7 @@ try {
     fake.shot = shot.toDataURL('image/png')
   })
   await (await import('node:fs/promises')).writeFile('.cache/on-air-window.png', Buffer.from((await page.evaluate(() => fake.shot)).split(',')[1], 'base64'))
+  await page.evaluate(() => fake.names.choose({ on: false }))
   await app.getByRole('radio', { name: /Scene only/ }).check()
   await color(green, 'the scene did not come back')
   assert.equal(await page.evaluate(() => fake.calls.length), 1)

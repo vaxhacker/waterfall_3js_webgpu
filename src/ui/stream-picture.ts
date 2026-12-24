@@ -19,6 +19,13 @@ export function fitPicture(source: PictureSize, frame: PictureSize, whole = fals
   }
 }
 
+/** Something laid over the scene in the outgoing picture only. */
+export interface PictureLayer {
+  /** Two equal stamps are the same picture. Undefined is nothing to lay over. */
+  readonly stamp: number | undefined
+  paint(paper: CanvasRenderingContext2D, frame: PictureSize): void
+}
+
 /** The fixed 16:9 frame that viewers receive. Its size never follows the
  * window, and it holds the last picture when the source rests. */
 export class StreamPicture {
@@ -26,6 +33,13 @@ export class StreamPicture {
   private readonly paper = this.canvas.getContext('2d', { alpha: false })!
   private due = 0
   private last = -Infinity
+  private held = -Infinity
+  /** What lies over the scene. A picture of the whole tab has it already. */
+  layer: PictureLayer | undefined
+  private layered = false
+  private stamp: number | undefined
+  /** The scene without its layer, kept only while there is one. */
+  private readonly clean = document.createElement('canvas')
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
   fps = 30
   /** Pictures offered to the call so far, taken or not. */
@@ -41,6 +55,7 @@ export class StreamPicture {
     this.canvas.width = width
     this.canvas.height = height
     this.paper.imageSmoothingQuality = 'medium'
+    this.stamp = undefined
   }
   /** The track to send. One at a time, until it is stopped. */
   track() {
@@ -71,14 +86,36 @@ export class StreamPicture {
     if (bars) this.paper.fillRect(0, 0, this.canvas.width, this.canvas.height)
     this.paper.drawImage(source, ...from, ...to)
     this.last = now
+    this.layered = !whole
+    this.stamp = whole ? undefined : this.layer?.stamp
+    if (this.stamp !== undefined) {
+      this.keep()
+      this.layer?.paint(this.paper, this.canvas)
+    }
     this.send()
+  }
+  private keep() {
+    Object.assign(this.clean, { width: this.canvas.width, height: this.canvas.height })
+    this.clean.getContext('2d', { alpha: false })?.drawImage(this.canvas, 0, 0)
   }
   /** Nothing has been drawn yet, as while the first scene loads. */
   get blank() { return this.last === -Infinity }
-  /** Send the held picture again, so a paused scene stays on the air. */
+  /** Send the held picture again, so a paused scene stays on the air. What
+   * lies over it goes on moving, and leaves nothing behind when it goes.
+   * Tells whether the picture is up to date. Ask again if it is not. */
   hold() {
-    if (performance.now() - this.last <= 400) return
-    this.paper.drawImage(this.canvas, 0, 0)
+    const now = performance.now(), step = 1000 / this.fps
+    const stamp = this.layered ? this.layer?.stamp : undefined, moved = stamp !== this.stamp
+    // A running scene draws the layer itself. Do not take its turn.
+    if (now - this.last <= (moved ? 2.5 * step : 400) || now - this.held < (moved ? step * .75 : 400)) return !moved
+    this.held = now
+    if (moved) {
+      if (this.stamp === undefined) this.keep()
+      else this.paper.drawImage(this.clean, 0, 0)
+      this.stamp = stamp
+      if (stamp !== undefined) this.layer?.paint(this.paper, this.canvas)
+    } else this.paper.drawImage(this.canvas, 0, 0)
     this.send()
+    return true
   }
 }
