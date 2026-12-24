@@ -353,7 +353,7 @@ const mills: Entry = {
 
 const returns: Entry = {
   id: 'dams-and-returns',
-  title: 'Falls switched off, falls given back',
+  title: 'Switched off and given back',
   subject: 'people',
   summary: 'Some are under a lake, some run by timetable, and a few have come home.',
   text: [

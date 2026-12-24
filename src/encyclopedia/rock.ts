@@ -557,7 +557,7 @@ const megafloods: Entry = {
 
 const outOfSight: Entry = {
   id: 'falls-out-of-sight',
-  title: 'Falls out of sight',
+  title: 'Waterfalls out of sight',
   subject: 'rock',
   summary: 'In caves, through ice sheets and on the sea floor, where nobody stands at the rail.',
   text: [
@@ -638,7 +638,7 @@ const outOfSight: Entry = {
 
 const otherWorlds: Entry = {
   id: 'other-worlds',
-  title: 'Falls on other worlds',
+  title: 'Waterfalls on other worlds',
   subject: 'rock',
   summary: 'Dry ones on Mars, likely ones on Titan, and a cliff with a fall of twelve minutes.',
   text: [

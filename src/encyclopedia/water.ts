@@ -785,7 +785,7 @@ const surges: Entry = {
 
 const warming: Entry = {
   id: 'warming-climate',
-  title: 'Falls in a warming climate',
+  title: 'Waterfalls in a warming climate',
   subject: 'water',
   summary: 'Same cliffs, other timetables: what has been measured, and what is only expected.',
   text: [
@@ -870,7 +870,7 @@ const warming: Entry = {
 
 const lightTricks: Entry = {
   id: 'fire-falls',
-  title: 'Fire falls and tricks of light',
+  title: 'Tricks of light, falls of fire',
   subject: 'water',
   summary: 'Embers over a cliff, water like lava, rocks that rise and a river dyed by nothing.',
   text: [
