@@ -99,13 +99,14 @@ small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 
 .top path { fill: none; stroke: #fff; stroke-width: 2; }
 .top:hover svg { fill: #5f200f; }
 
-/* Beside one column of sliders there is room for the tree alone. */
+/* Beside one column of sliders there is room for the tree alone. The numbers
+   stand before its leaves, each on a plate of its own. */
 @container (width < 180px) {
   .land { --axis: 54px; --rule: 67px; }
   .tree { left: 0; width: calc(100% + 36px); }
   canvas.ferns { left: 0; width: calc(100% - 18px); }
   .falls, small.person { display: none; }
-  .rule span { left: auto; right: 0; padding: 0 9px 0 0; }
+  .rule span { left: auto; right: 0; padding: 2px 9px 2px 4px; border-radius: 3px; background: var(--scale-plate, #dce3dfe0); }
   .rule span::before { left: auto; right: 0; width: 5px; }
 }
 @container (width < 120px) {
@@ -115,6 +116,7 @@ small.falls { left: calc(var(--axis) + var(--falls) * var(--m)); bottom: calc(6 
 @media (forced-colors: active) {
   .land { color: CanvasText; }
   .rule { background: CanvasText; }
+  .rule span { background: Canvas; }
   .top svg { fill: ButtonText; }
   .top path { stroke: ButtonFace; }
 }

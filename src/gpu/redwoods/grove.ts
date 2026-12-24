@@ -97,8 +97,9 @@ const nothingDrawn = (): Drawn => ({ buffer: undefined, known: new Map(Object.ke
 /** One number for each mesh. */
 const meshKey = (mesh: Mesh) => 'quads' in mesh ? mesh.quads : -(65536 * mesh.grid[0] + mesh.grid[1])
 
-/** Trees for a picture of their own, instead of the ones that stand in the scene. */
-export interface Clearing { wood: readonly Redwood[]; soil: number }
+/** Trees for a picture of their own, instead of the ones that stand in the scene. No limb grows past x at `wall`,
+ * and no wall is at 0. It moves without growing the trees again. */
+export interface Clearing { readonly wood: readonly Redwood[]; readonly soil: number; wall: number }
 /** Work for one frame: a share of it as the scene runs on, more where a scene opens, and all of it for a saved picture. */
 export const patience = { running: 1, opening: 8, picture: Infinity } as const
 
@@ -195,7 +196,7 @@ export class RedwoodGrove {
       s.redwoodBark, s.redwoodColor, s.redwoodMoss, sequoia ? 1.45 : 1,
       s.redwoodFlare, +sequoia, s.redwoodSway, s.redwoodCrown,
       -.7, -2.2, s.frost / 100, s.redwoodFog,
-      s.redwoodLimbs / 100, s.redwoodFerns, this.given ? 0 : floorBelow(s), 0,
+      s.redwoodLimbs / 100, s.redwoodFerns, this.given ? 0 : floorBelow(s), this.given?.wall ?? 0,
     ])
     this.device.queue.writeBuffer(this.look, 0, this.data, 0, headFloats + this.wood.length * treeFloats)
     return this.revision > 0

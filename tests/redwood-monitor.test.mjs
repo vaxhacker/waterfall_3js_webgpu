@@ -14,11 +14,11 @@ before(() => Object.defineProperty(globalThis, 'navigator', { configurable: true
 after(() => browser ? Object.defineProperty(globalThis, 'navigator', browser) : delete globalThis.navigator)
 
 /** A scene and one picture of the example redwood in the OLD GROWTH window beside it. */
-function window(redwood, patch) {
+function window(redwood, patch, size = {}) {
   const scene = setup({ redwoodSway: 0, ...patch }), { device, output, rig, sim, renderer } = scene, views = [], told = []
   const screen = { configure() {}, unconfigure() {}, getCurrentTexture: () => device.createTexture({ size: [280, 940], format: 'bgra8unorm' }) }
   const monitor = new RedwoodMonitor({ width: 0, height: 0, getContext: () => screen }, {
-    redwood, size: () => ({ across: 280, down: 940, density: 1, metres: 118, left: .3 }), shown: (metres) => told.push(metres),
+    redwood, size: () => ({ across: 280, down: 940, density: 1, metres: 118, left: .3, room: Infinity, ...size }), shown: (metres) => told.push(metres),
   })
   const { writeBuffer } = device.queue
   device.queue.writeBuffer = (buffer, ...rest) => {
@@ -90,6 +90,26 @@ test('only another shape makes the example grow again', async () => {
     assert.notEqual(w.monitor.tree, tree, JSON.stringify(change))
   }
   w.end()
+})
+
+test('the limbs keep clear of the scale beside the whole tree, and a new width grows no other tree', async () => {
+  const size = { room: 10 }, w = window('whole', { redwoodKind: 'Giant sequoia' }, size)
+  await first(w)
+  await w.pictures(4, true)
+  const { grove } = w.monitor, { revision } = grove, wall = () => grove.data[15]
+  assert.ok(wall() > 200 + 7 && wall() <= 200 + 9, `the limbs end at ${wall()}, and the leaves of a metre before 210`)
+  size.room = 7
+  assert.equal(await w.pictures(1), 1, 'another width is another picture')
+  assert.ok(wall() < 200 + 6)
+  size.room = 1e4
+  await w.pictures(1)
+  assert.equal(wall(), 0, 'with room enough every limb has its own length')
+  assert.equal(grove.revision, revision)
+  w.end()
+  const wood = setup({ redwoods: 5 })
+  wood.renderer.render(wood.output, wood.rig, wood.sim, wood.s, 0)
+  assert.equal(wood.renderer.redwoods?.data[15] ?? 0, 0, 'and so has every tree of a scene')
+  wood.renderer.destroy()
 })
 
 test('the example is one tree of its own, the same whatever grows in the scene', async () => {

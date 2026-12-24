@@ -12,7 +12,7 @@ struct RedGrove {
   bark:vec4f,   // Bark depth, Bark color, Bark moss, size of the bark tile
   form:vec4f,   // Root flare, 1 for sequoias, Redwood sway, Crown density
   place:vec4f,  // foot of the falls in x and z, frost 0 to 1, Forest fog
-  more:vec4f,   // First branches 0 to 1, Ferns and sorrel, metres from the pool down to the floor of the wood, 0
+  more:vec4f,   // First branches 0 to 1, Ferns and sorrel, metres from the pool down to the floor of the wood, x that no limb of a window's tree grows past or 0
   trees:array<RedTree,160>,
 }
 @group(1) @binding(0) var<uniform> red:RedGrove;

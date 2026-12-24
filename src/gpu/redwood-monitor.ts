@@ -15,9 +15,11 @@ interface RedwoodSize {
   down: number
   density: number
   /** For a whole tree: metres from the lower to the upper edge, and how much
-   * of the width lies left of the trunk. */
+   * of the width lies left of the trunk. On its right the limbs keep
+   * to `room` metres from the trunk's middle, clear of what stands there. */
   metres: number
   left: number
+  room: number
 }
 /** What a window asks for to show an example redwood: its foot up close, or
  * the whole tree to scale. */
@@ -128,10 +130,10 @@ export class RedwoodMonitor {
 
   paint(device: GPUDevice, frame: RedwoodFrame, force: boolean) {
     if (this.stopped) return
-    const { across, down, density, metres, left } = this.shot.size(), { s, sequoia, fine } = frame, foot = this.shot.redwood === 'foot'
+    const { across, down, density, metres, left, room } = this.shot.size(), { s, sequoia, fine } = frame, foot = this.shot.redwood === 'foot'
     this.deferred = false
     if (!(across > 0 && down > 0)) return
-    const key = [across, down, density, metres, left, fine, ...looks.map((name) => s[name])].join(), same = key === this.key
+    const key = [across, down, density, metres, left, room, fine, ...looks.map((name) => s[name])].join(), same = key === this.key
     this.waited++
     // The whole tree stands still. So does the foot, unless the wind reaches its ferns.
     if (same && !force && !(foot && s.redwoodSway > 0) && this.device === device) return
@@ -146,8 +148,10 @@ export class RedwoodMonitor {
       this.grove ??= frame.clear()
       const { grove } = this
       const grown = shape.map((name) => s[name]).join()
-      if (!this.tree || grown !== this.grown) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0 }
+      if (!this.tree || grown !== this.grown) this.tree = { wood: exampleTree(s, sequoia), soil: foot ? 70 : 0, wall: 0 }
       this.grown = grown
+      // The leaves stand out from the limbs by about a metre.
+      this.tree.wall = room < metres ? field.x + room - 1.2 : 0
       grove.plant(Object.assign(draftFrame(s), { redwoods: 1, redwoodSeed: 0, redwoodFog: 0, ...foot ? {} : { redwoodFerns: 0 } }), this.land, 'window', patience.picture, this.tree)
       const shown = foot ? this.stand(across / down, s.redwoodHeight) : this.stepBack(across / down, metres, left, s.redwoodHeight)
       camera.aspect = across / down
