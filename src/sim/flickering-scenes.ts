@@ -4,7 +4,7 @@
  * list with the change that calms it. */
 export const flickeringScenes: ReadonlySet<string> = new Set([
   'A Quorum of Frogs', 'After the Test Card', 'Black on Chrome', 'Carmine Returns', 'Chromium Test Chamber',
-  'Cold Flow', 'Evensong on Salt', 'Gold at the Outcrop', 'Green Counterpoint', 'Liquid Mandala',
+  'Cold Flow', 'Gold at the Outcrop', 'Green Counterpoint', 'Liquid Mandala',
   'Liquid Negative', 'Magnetic Coast', 'Milkweed at Noon', 'Mirror Test', 'Nickel Orchard',
   'Nine Tons on the One', 'One Step from the Edge', 'Porcelain Eddy', 'Silver Nitrate',
   'Static in the Fruit Bowl', 'Terminal Velocity', 'The Bell in the Leaf', 'The Mercurial Well',
