@@ -406,6 +406,27 @@ test('a file, a link and a photo keep the clocks of a slower fall', async () => 
   }
 })
 
+test('a fall down a rock slope opens again, however slow or fast its water is', async () => {
+  const slopes = {
+    'a tall fall down a slope': { realHeight: 248, realPace: 1, slideRun: 3 },
+    'the tallest down the longest': { realHeight: 500, realPace: 1, slideRun: 8, slideSteps: 7 },
+    'faster than through the air': { realHeight: LIP, slideRun: 8, slideSteps: 1, lip: .4, slideBulge: 2, slideBeds: 0, slideGather: .5 },
+  }
+  const paces = []
+  for (const [name, slope] of Object.entries(slopes)) {
+    const s = m.validateSettings({ ...m.preset(0), ...slowly, ...slope }), sim = new m.Simulation(), rig = new m.CameraRig()
+    rig.frame(s)
+    run(sim, 10, s)
+    paces.push(sim.transit.snapshot().pace[2])
+    const text = m.sceneJSON(s, rig, sim, 0), opened = new m.Simulation()
+    for (const file of [text, await m.readShare(new URL(await m.shareURL(text, site)).hash)]) {
+      m.restoreScene(file, new m.CameraRig(), opened)
+      assert.deepEqual(opened.transit.snapshot(), sim.transit.snapshot(), name)
+    }
+  }
+  assert(paces[0] > 9 && paces[1] > 30 && paces[2] < 1, 'outside the falls through the air: ' + paces)
+})
+
 test('behind the gate a change of pace makes no flash, and the water still adds up', () => {
   const s = m.validateSettings({ ...m.preset(0), worksEnabled: true, realHeight: 60, realPace: 1, fallDirection: 1 })
   const sim = new m.Simulation(), rig = new m.CameraRig()
