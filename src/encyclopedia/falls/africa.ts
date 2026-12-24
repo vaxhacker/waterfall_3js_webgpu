@@ -86,7 +86,7 @@ const victoria: Fall = {
   ],
   diagram: 'channel',
   scenes: ['Victoria Falls'],
-  see: ['retreat', 'discharge', 'spray-bow', 'augrabies', 'iguazu'],
+  see: ['retreat', 'discharge', 'spray-bow', 'augrabies', 'kalandula', 'iguazu'],
   sources: [
     { title: 'World Heritage List record 509, Mosi-oa-Tunya / Victoria Falls (open data)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D509&limit=1' },
     { title: 'Mosi-oa-Tunya / Victoria Falls datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/mosi-oa-tunya-victoria-falls/' },
@@ -703,4 +703,70 @@ const lobe: Fall = {
   ],
 }
 
-export const africa: readonly Fall[] = [victoria, tugela, augrabies, blueNile, boyoma, inga, murchison, ouzoud, kalambo, epupa, lobe]
+const kalandula: Fall = {
+  id: 'kalandula',
+  title: 'Kalandula Falls',
+  subject: 'falls',
+  summary: 'A horseshoe 400 m wide, where rocks on the rim comb the river into white strands.',
+  place: 'Kalandula, Malanje Province, Angola',
+  region: 'africa',
+  at: [-9.074, 16],
+  river: 'Lucala',
+  height: [30, 105],
+  width: [400, 580],
+  notes: {
+    height: 'In dispute. 105 m is the figure in print nearly everywhere, and a waterfall database doubts it. Two explorers wrote 30 m in 1879.',
+    width: 'About 400 m in most of the year, up to 580 in flood.',
+  },
+  kind: 'Horseshoe of many strands',
+  names: 'Also Calandula. Once the Duke of Bragança Falls',
+  text: [
+    {
+      title: 'Combed water',
+      text: [
+        'The Lucala is the chief tributary of the Kwanza, the largest river in Angola. In the north of the country it comes to the edge of a wide horseshoe and goes over it in pieces. Boulders and notches break up the rim. So there is no sheet, as at [Niagara](niagara), but strand beside strand, some thick and some thin, with dark rock showing between them. Now and then a boulder comes down with the water.',
+        'From February to April, late in the rains, the strands grow together. The front is then up to 580 m wide, and the mist is seen from far away. The spray keeps a patch of rainforest green at the foot. On a sunny day the [bow](spray-bow) in it hardly ever goes out.',
+      ],
+    },
+    {
+      title: '105 meters, or not',
+      text: [
+        'Newspapers give 105 m, or 100. A database of waterfalls prints 105 too, and adds that it is skeptical. Another list puts a question mark behind it, because in photographs the falls look lower.',
+        'There is an older figure. On 29 March 1879 the Portuguese explorers Hermenegildo Capelo and Roberto Ivens visited a great cataract on the Lucala, close to the house of a chief called Calandula and a day or so from the fort of Duque de Bragança. They write its name as Lianzundo. It can hardly be another. They describe a sheet of foam falling 30 m, steep slopes in spring green, and a wood of orange trees at the bottom. Perhaps they meant one part of the drop. No survey was found that would settle it. See [How falls are measured](measuring).',
+        'The falls are also called the second largest in Africa, after [Victoria Falls](victoria). The reports that say so do not say what was measured.',
+      ],
+    },
+    {
+      title: 'The duke and the chief',
+      text: [
+        'Under Portuguese rule the falls bore the name of the Duke of Bragança. Since independence in 1975 they have the local name back. The district’s director of tourism told a reporter what the elders say: the place was sacred, and people held rites here to ask for health and good fortune.',
+        'The guesthouse with a view of the water, built in the 1950s, stood empty for decades because of the civil war. It opened again in 2017. The path to the foot of the falls is steep and takes about half an hour.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A film would settle it',
+      formula: 'free-fall',
+      text: [
+        'Follow one clump of water from the rim to the foot and count the time. Without air, a fall of 30 m takes √(2 × 30 / 9.81) = 2.5 s, and one of 105 m takes 4.6 s. Air makes both longer, and the higher fall by more. So if a clump needs less than four seconds, it did not fall 105 m. Anyone with a telephone and a clear view of the whole drop could find out.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene shows Kalandula. Take the arc of [Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls), and pull the sheet into strands with [split](control:split). A little more [flow](control:flow) and it is April.',
+      ],
+    },
+  ],
+  see: ['victoria', 'measuring', 'boyoma', 'epupa'],
+  sources: [
+    { title: 'Quedas de Kalandula voltam a ter pousada após décadas de abandono (2017)', publisher: 'Lusa, in Diário de Notícias', url: 'https://www.dn.pt/lusa/quedas-de-kalandula-voltam-a-ter-pousada-apos-decadas-de-abandono-8926386.html' },
+    { title: 'Kalandula Falls: The incredible ‘sacred’ waterfall in Angola (2024)', publisher: 'CNN', url: 'https://www.cnn.com/travel/kalandula-falls-angola' },
+    { title: 'Kalandula Falls', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/453' },
+    { title: 'Kalandula Falls', publisher: 'Wondermondo', url: 'https://www.wondermondo.com/kalandula-falls/' },
+    { title: 'De Benguella ás terras de Iácca, vol. 2 (H. Capello and R. Ivens, 1881)', publisher: 'Imprensa Nacional, Lisbon, via Internet Archive', url: 'https://archive.org/stream/debenguellasterr02cape/debenguellasterr02cape_djvu.txt' },
+  ],
+}
+
+export const africa: readonly Fall[] = [victoria, tugela, augrabies, blueNile, boyoma, inga, murchison, ouzoud, kalambo, epupa, lobe, kalandula]

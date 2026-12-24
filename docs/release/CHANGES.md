@@ -2,6 +2,12 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.8.0 · Nearly every tool for AI agents
+
+- An AI agent in Chrome can now use nearly every tool of WaterfallSim, from slow changes and tours to macros, boulders and music.
+- A slow change is one step in History, however long it takes.
+- Encascada has 142 articles, with six more waterfalls and more on how water falls.
+
 ## 1.7.0 · Christmas trees, redwoods, deer and the falls of Lake Superior
 
 - Send a greeting card: under Share, pick a tour and type a message. The link opens with your words over the falls and nothing else on the screen.

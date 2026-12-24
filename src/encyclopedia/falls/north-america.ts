@@ -19,12 +19,12 @@ const niagara: Fall = {
   },
   kind: 'Curtain over a hard cap',
   rock: 'Lockport dolostone over Rochester Shale',
-  names: 'Also Onguiaahra',
+  names: 'Also Onguiaahra. The parts are Horseshoe Falls, American Falls and Bridal Veil Falls',
   text: [
     {
       title: 'Two falls, one river',
       text: [
-        'The Niagara River carries the water of Lake Erie north to Lake Ontario, 58 km in all. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest.',
+        'The Niagara River carries the water of Lake Erie north to Lake Ontario, 58 km in all. Goat Island splits it just above the drop. Horseshoe Falls, on the Canadian side, takes 80 to 90 percent of the water. The American Falls take the rest. Little Luna Island cuts a strip off their side, and that is a waterfall with a name of its own, Bridal Veil Falls.',
         'The American Falls stand 59 m high, but fallen blocks are piled at their foot, so the clear drop is only 21 to 34 m. At Horseshoe Falls the water lands in a [plunge pool](plunge-pool) at least as deep as the falls are high.',
         'The name is Indigenous, probably Iroquoian, and nobody is sure what it meant. “Thundering waters” and “neck” are the usual readings.',
       ],
@@ -108,6 +108,7 @@ const niagara: Fall = {
     { title: 'Temperatures, not hotels, likely alter Niagara Falls’ mist', publisher: 'University at Buffalo (EurekAlert)', url: 'https://www.eurekalert.org/news-releases/846512' },
     { title: 'Niagara Falls: a winter wonderland', publisher: 'Toronto Public Library', url: 'https://tpl.ca/blogs/post/niagara-falls-a-winter-wonderland/' },
     { title: 'Niagara Falls, Ontario, Canada', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Niagara-Falls-106' },
+    { title: 'American, Horseshoe and Bridal Veil Falls: A Primer', publisher: 'Destination Niagara USA', url: 'https://www.niagarafallsusa.com/the-source/american-horseshoe-and-bridal-veil-falls-a-primer/' },
     { title: 'History of Niagara Falls', publisher: 'City of Niagara Falls, Ontario', url: 'https://niagarafalls.ca/recreation-culture-and-community/history-and-heritage/history-of-niagara-falls/' },
     { title: 'Niagara Falls is rich with Indigenous history — a legacy these Haudenosaunee people want recognized', publisher: 'CBC Radio', url: 'https://www.cbc.ca/radio/unreserved/unmapped-niagara-falls-history-1.7175230' },
     { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
@@ -330,7 +331,7 @@ const havasu: Fall = {
       text: [
         'Rain and snow on the plateau above sink into limestone, travel south through the tilted rock and come out at Havasu Springs, the largest spring south of the Colorado in these parts. Upstream of it the canyon is a dry wash. Below it runs a creek of about 2 m³/s, winter and summer, loaded with calcium, magnesium and bicarbonate.',
         'Where the water is stirred it loses carbon dioxide and lays the stone down again as [travertine](travertine). Bacteria help. It does so on twigs and fallen leaves, on the small dams, and above all at the falls, where the stirring is best, so every fall on this creek stands on a thick plug that it made itself. In a section cut through old travertine here, geologists could count the years, fourteen bands, and in each year up to four thin lines of mud. Those were the floods of that summer.',
-        'The dissolved minerals and the pale floor together send back a strong blue-green.',
+        'The dissolved minerals and the pale floor together send back a strong blue-green. Red canyon walls make it look stronger still. They are red only on the outside. The Redwall Limestone is gray, and the color is clay, washed down over it from the red beds above.',
       ],
     },
     {
@@ -359,6 +360,7 @@ const havasu: Fall = {
   scenes: ['Havasu Falls'],
   see: ['travertine', 'hierve-el-agua', 'plitvice', 'kuang-si', 'seasons'],
   sources: [
+    { title: 'Phantom Ranch Tour: the Redwall Limestone', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/media/images/phantom-ranch-tour-redwall-limestone' },
     { title: 'Travels in Geology: Havasu Canyon: Land of blue-green water', publisher: 'EARTH Magazine (American Geosciences Institute)', url: 'https://www.earthmagazine.org/article/travels-geology-havasu-canyon-land-blue-green-water/' },
     { title: 'Havasupai Places (Indigenous Voices of the Colorado Plateau)', publisher: 'Northern Arizona University, Cline Library', url: 'https://library.nau.edu/speccoll/exhibits/indigenous_voices/havasupai/places.html' },
     { title: 'When the Blue-Green Waters Turn Red: Historical Flooding in Havasu Creek, Arizona (WRIR 96-4059)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/wri/1996/wri96-4059/pdf/WRIR96-4059.pdf' },
@@ -554,7 +556,7 @@ const horsetailYosemite: Fall = {
       text: [
         'For fifty weeks of the year nobody looks at it. Horsetail Fall slips over the east edge of El Capitan from December to April, a few meters wide, and is easy to miss. Then, for about two weeks in mid to late February, the setting sun lines up with that edge. The rest of the cliff is already in shadow. If the sky is clear and the water is running, light comes through the spray from the side and the fall glows orange, for a few minutes, as if something were burning up there.',
         'It fails more often than it works. A little haze in the west is enough to spoil it. So is a dry winter, since the stream is fed by a very small patch of snow. In some years it happens on one evening or two. Warmer winters bring less snow to that patch, and the park expects the sight to become rarer.',
-        'Many people call the glow a “firefall”. The park keeps that word for the bonfire that used to be pushed off Glacier Point, across the valley, for the guests below. That ended in 1968. This one needs nobody to light it.',
+        'Many people call the glow a “firefall”. The park keeps that word for the bonfire that used to be pushed off Glacier Point, across the valley, for the guests below. That ended in 1968. This one needs nobody to light it. For a waterfall with a real flame behind it go to [Eternal Flame Falls](eternal-flame).',
       ],
     },
     {
@@ -1357,7 +1359,7 @@ const rubyFalls: Fall = {
     },
   ],
   diagram: 'falling',
-  see: ['trummelbach', 'measuring', 'falling', 'spray'],
+  see: ['trummelbach', 'baatara', 'eternal-flame', 'measuring', 'falling', 'spray'],
   sources: [
     { title: 'Our story', publisher: 'Ruby Falls', url: 'https://www.rubyfalls.com/our-story/' },
     { title: 'Educational resource guide 2026–2027', publisher: 'Ruby Falls', url: 'https://www.rubyfalls.com/wp-content/uploads/2026/02/FINAL-2026-2027-Ruby-Falls-Educational-Resource-Guide-2.10.26.pdf' },
@@ -1658,7 +1660,7 @@ const burney: Fall = {
     },
   ],
   diagram: 'year',
-  see: ['seasons', 'freezing', 'basalt-columns', 'retreat', 'multnomah'],
+  see: ['asik-asik', 'seasons', 'freezing', 'basalt-columns', 'retreat', 'multnomah'],
   sources: [
     { title: 'Geological Gems of California State Parks, note 25: McArthur-Burney Falls', publisher: 'California Geological Survey and California State Parks', url: 'https://demo2.parks.ca.gov/pages/734/files/GeoGem%20Note%2025%20McArthru%20Burney%20Falls%20Memorial%20State%20Park.pdf' },
     { title: 'McArthur-Burney Falls Memorial State Park brochure (2016)', publisher: 'California State Parks', url: 'https://www.parks.ca.gov/pages/455/files/mcarthurburneyfallsmemorialspfinalweblayout120816.pdf' },
@@ -1728,7 +1730,73 @@ const hierveElAgua: Fall = {
   ],
 }
 
+const eternalFlame: Fall = {
+  id: 'eternal-flame',
+  title: 'Eternal Flame Falls',
+  subject: 'falls',
+  summary: 'A small fall over shale, with a gas flame burning in a hollow behind the water.',
+  place: 'Chestnut Ridge Park, Orchard Park, New York, United States',
+  region: 'north-america',
+  at: [42.702, -78.752],
+  river: 'Shale Creek',
+  height: [9, 11],
+  notes: { height: 'About 30 ft by laser survey. Others write 32 and 35.' },
+  kind: 'Cascade in two steps',
+  rock: 'Shale and siltstone',
+  text: [
+    {
+      title: 'A light behind the water',
+      text: [
+        'Shale Creek comes down some ten meters of thin gray and black layers in two steps, a short one and a long one. Behind the water is a hollow in the rock, and in the hollow burns a flame, 8 to 20 cm high. The water in front of it flickers and spreads the light like a lampshade. On a calm day you can smell the gas.',
+        'It is less eternal than its name. A good splash puts it out. A geologist who wanted clean gas for his bottles did so himself, more than once, and found it hard to light again without a soaking. The guide to a geologists’ field trip in 2021 promised that if the flame was out, the leaders would light it and tell nobody.',
+      ],
+    },
+    {
+      title: 'Gas from far below',
+      text: [
+        'There are probably fewer than fifty natural flames like it in the world, most of them near oil fields. In 2013 geologists compared this gas with gas from wells in the region. They traced it to the Rhinestreet Shale, a layer of the Devonian period about 400 m down, and to faults that let it rise. About 35 percent of it is ethane and propane, perhaps more than in any other natural seep known. Many smaller seeps lie around the flame, and those nobody sees.',
+        'Not everyone names the same layer. The field guide takes the black shale at the falls for the likely source, and others say the Hanover Shale. The deep one has a puzzle of its own. It is not very warm down there, and by the usual rule such rock should hardly make gas at all. The geologists who studied it think that something else is at work, and say that they do not know what.',
+        'People have put this gas to use for a long time. The first gas well in North America was drilled into Devonian shale near Fredonia, in the next county, in 1821. In Cook Forest State Park in Pennsylvania there is a larger flame that looked like a relative. It turned out to be a leak from an old well.',
+      ],
+    },
+    {
+      title: 'Early spring',
+      text: [
+        'The creek lives on rain and melting snow and is usually dry in summer and fall. The flame burns stronger in dry weather. The two are best together in early spring. The path is 900 m long, and it goes down into the ravine, so it is the way back that counts.',
+        'The hollow will not last. The fall is [wearing back](retreat), as others do, and one day the roof will be gone. The gas may go on coming then, but wind and water will put the flame out again and again.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'No scene has a fire behind the water. [Ember Grotto](scene:Ember Grotto) has firelight on the water and on the walls of a cave. In [The Blue Part of the Flame](scene:The Blue Part of the Flame) it is sulfur that burns.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The flame against the fall',
+      formula: 'power',
+      text: [
+        'The seep gives off about 1 kg of methane a day. Burning a kilogram of methane yields about 50 MJ, so the methane alone is worth 50,000,000 / 86,400 = 580 W, a small electric heater. The ethane and propane come on top.',
+        'Give the creek 10 liters a second, which is a guess, and 10 m to fall. That is 1,000 × 9.81 × 0.010 × 10 = 980 W. So on such a day the fall is the stronger of the two, and nobody has ever warmed their hands at it.',
+      ],
+    },
+  ],
+  see: ['behind-the-fall', 'ruby-falls', 'horsetail-yosemite', 'seasons'],
+  sources: [
+    { title: 'Geologists study mystery of ‘eternal flames’ (2013)', publisher: 'Indiana University, via EurekAlert', url: 'https://www.eurekalert.org/news-releases/842512' },
+    { title: 'The science of how eternal flames can naturally burn forever', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/science-of-eternal-flame' },
+    { title: 'Field trip guidebook, 92nd annual meeting (2021): Falls of the Eternal Flame', publisher: 'New York State Geological Association', url: 'https://dspace.sunyconnect.suny.edu/server/api/core/bitstreams/99f62bd3-f8aa-41c5-aa5e-376b160e79e9/content' },
+    { title: 'IU Scientists Search For Source Of New York’s Eternal Flame (2020)', publisher: 'Indiana Public Media', url: 'https://www.ipm.org/2020-07-06/iu-researchs-yorks-eternal-flame-49697' },
+    { title: 'Eternal Flame Falls: New York’s mini waterfall that hides a grotto filled with undying fire', publisher: 'Live Science', url: 'https://www.livescience.com/planet-earth/geology/eternal-flame-falls-new-yorks-mini-waterfall-that-hides-a-grotto-filled-with-undying-fire' },
+    { title: 'Eternal Flame Falls', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/index.php/waterfall/Eternal-Flame-Falls-8994' },
+    { title: 'New York’s Eternal Flame Falls is Lit', publisher: 'Discovery', url: 'https://www.discovery.com/exploration/how-does-this-flame-hidden-in-chestnut-ridge-falls-stay-lit-' },
+    { title: 'Eternal Flame trail map (2021)', publisher: 'Erie County Department of Parks', url: 'https://www3.erie.gov/parks/sites/www3.erie.gov.parks/files/2021-08/eternal-flametrail-map_11x17.pdf' },
+  ],
+}
+
 export const northAmerica: readonly Fall[] = [
   niagara, multnomah, latourell, yosemite, havasu, snoqualmie, dryFalls, palouse, horsetailYosemite, bridalveil,
-  akaka, cumberland, celilo, montmorency, churchill, takakkaw, helmcken, della, yellowstoneLower, shoshone, saintAnthony, rubyFalls, kettleFalls, willamette, passaic, greatFallsMissouri, burney, hierveElAgua,
+  akaka, cumberland, celilo, montmorency, churchill, takakkaw, helmcken, della, yellowstoneLower, shoshone, saintAnthony, rubyFalls, kettleFalls, willamette, passaic, greatFallsMissouri, burney, hierveElAgua, eternalFlame,
 ]
