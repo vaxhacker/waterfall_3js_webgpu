@@ -670,4 +670,117 @@ const hydropower: Entry = {
   ],
 }
 
-export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower]
+const surges: Entry = {
+  id: 'surges',
+  title: 'Surges, comets and arrowheads',
+  subject: 'water',
+  summary: 'Tall falls come down in heavy pieces with ragged tails, one above another.',
+  text: [
+    {
+      title: 'Pick one and follow it',
+      text: [
+        'Stand well back from a tall fall and let your eye drop with the water. The curtain turns out to be made of separate pieces. Each has a dense white front, often pointed, and trails a thinner tail. Another follows above it, and another above that.',
+        'No single name has stuck. People have called them comets, rockets, cones and arrowheads. This book calls them surges.',
+      ],
+    },
+    {
+      title: 'Livingstone’s comets',
+      text: [
+        'David Livingstone looked into the chasm at [Victoria Falls](victoria) in 1855. He wrote that the water broke into “pieces of water, all rushing on in the same direction”, each throwing off rays of foam like steel burning in oxygen. The white sheet looked to him like “myriads of small comets”. He added that he had never seen anyone else mention it.',
+        'John Muir did, in Yosemite. He put the change two or three hundred feet below the brow and described the heads as nearly solid water, white as pressed snow, with the tail worn off them by the air. One night he crept behind the [upper fall](yosemite) to see the moon through it. The wind let the water swing back, and what had looked thin and harmless from below hit his shoulders like gravel and big hailstones.',
+      ],
+    },
+    {
+      title: 'The man who watched waves',
+      text: [
+        'Vaughan Cornish was an English geographer who studied waves in water, sand and snow, and called his subject kumatology. In the summers of 1904 and 1905 he took his notebook to the falls of the Bernese Oberland. On the Tschingelbach he found the cones very perfect. A year later the same fall came down in bands right across, because the water above it was sliding over a steep rock face in waves.',
+        'At Isetwald, on the Lake of Brienz, he saw that the cones left the top close together and were far apart lower down. He saw the same cones in the snow of avalanches that jumped the cliffs of the Eiger. At Niagara they were plain in the thin American Falls, while the thick green water of the Horseshoe held together much better.',
+        'He also put his hand into a small cascade. It felt “a succession of sharp buffets”.',
+      ],
+    },
+    {
+      title: 'Why a sheet comes apart',
+      text: [
+        'Falling water speeds up, so what is ahead keeps running away from what is behind. The sheet has to stretch, and it gets thinner until it tears. Cornish thought this mattered more than the rubbing of the air. The air then does the trimming. It holds back the edges and the small drops and leaves the heavy middle in front, and that draws the point.',
+        'Laboratories have measured the tearing over weirs up to 2 m high. Once a sheet has fallen about 15 times the depth of the water behind the crest, air has worked its way right through it and the solid core is nearly gone. By 33 times, less than half of what comes down is water.',
+        'For the mean flow over the [Horseshoe](niagara) that first limit would lie about 26 m down, half the height. The weirs were far smaller than Niagara, so take it as a hint.',
+      ],
+    },
+    {
+      title: 'When the river is already beating',
+      text: [
+        'Some surges are made before the edge. Thin, fast water on a steep, smooth bed cannot stay level. It gathers into steps that run downhill, called roll waves. You can see them where a pavement is washed down with a hose.',
+        'Cornish timed them in a stone channel at Merligen, on Lake Thun. It was 415 m long and dropped at least 1 m in 14. The water went in with no regular beat, 5 to 8 cm deep. It came out in waves 20 m apart, 20 cm deep at the crest and 4 cm between. The bigger waves ran faster, caught the smaller ones and swallowed them.',
+        'Rough, slow rivers do not do this. A waterfall below a calm pool has to make its own surges.',
+      ],
+    },
+    {
+      title: 'Do they overtake?',
+      text: [
+        'Two equal lumps never do. They fall by the same rule, and the one that left first stays first. A heavy lump does pass what the air has slowed. It runs through the spray and the thin water of the surge before it, which is one reason the fronts look so crisp against what lies behind them.',
+        'The bottom of the fall gets the beat. John Tyndall, who had himself taken under Niagara in 1872, said that the water ends in “periodic gushes”. Basil Hall stood behind the Horseshoe in 1827 with a barometer, and the mercury shivered by about a millimeter all the time.',
+      ],
+    },
+    {
+      title: 'What nobody has measured',
+      text: [
+        'Roll waves have a large literature, and so do the sheets that fall from dams. For the comets of a natural fall, two searches made for this book found nothing newer than Cornish. How often they come, how large they grow and what sets the size still seem to be open questions.',
+        'So we counted. In a clip of [Skógafoss](skogafoss) lasting not quite six seconds, a clear front passes every 0.7 to 0.9 seconds and a heavy one about every 2. Few show in the first third of the drop. Below that there are four or five, one above another, down to the mist. One clip from one day proves little, but anyone with a phone can add to it.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'Take [Skógafoss](scene:Skógafoss), raise [Height to suggest](control:realHeight) to 60 m and turn up [Surges](control:realSurges). [Surge size](control:surgeSize) and [Surge pace](control:surgeRate) change what comes over the lip. Surges start at zero, and a fall of a few meters has none. Slow the scene down in [Time scale](app:speed) and follow one to the pool.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How the gap grows',
+      formula: 'gap',
+      text: [
+        'Two lumps leave the lip half a second apart and fall 60 m with nothing to slow them. When the first one lands it has been falling for 3.50 s. The second is then 9.81 × 3.50 × 0.5 − 9.81 × 0.5² / 2 = 15.9 m behind. At the start the gap was only 1.2 m.',
+        'The second still lands exactly half a second later. The distance between surges grows on the way down, and the beat stays the same.',
+      ],
+    },
+    {
+      title: 'What drag does to the order',
+      text: [
+        'On its own, a drop of 3 mm settles at 7.9 m/s. A lump of water 10 cm across, if it held together, would head for 38 m/s. Over the 436 m of the upper fall in Yosemite the lump needs 14 s and the drop 55 s. With no air both would take 9.4 s.',
+        'In a crowded curtain the drops are dragged down by the air around them, which is falling too. The difference is smaller there.',
+      ],
+    },
+    {
+      title: 'When roll waves start',
+      formula: 'froude',
+      text: [
+        'Theory for a wide channel says that a steady flow breaks into roll waves once F is above 2. For turbulent water in wide channels the United States Geological Survey gives about 1.6 as a guide. At Merligen the water ran at about 3 m/s and was 5 cm deep where it went in, so F = 3.05 / √(9.81 × 0.051) = 4.3.',
+        'The bed must also be long enough for the waves to grow. That is why they show on spillways and conduits more than on a ledge.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'The sums treat each lump as a ball that keeps its size. Real ones lose water all the way down. The limits of 15 and 33 come from even sheets over sharp weirs in still air, not from a rough river edge with wind.',
+      ],
+    },
+  ],
+  diagram: 'falling',
+  scenes: ['Skógafoss', 'Yosemite Falls', 'Victoria Falls'],
+  see: ['falling', 'skogafoss', 'yosemite', 'white-water', 'spray', 'behind-the-fall'],
+  sources: [
+    { title: 'Vaughan Cornish, Waves of the Sea and Other Water Waves (1910)', publisher: 'T. Fisher Unwin (scan at the Internet Archive)', url: 'https://archive.org/details/wavesofseaotherw00cornuoft' },
+    { title: 'David Livingstone, Missionary Travels and Researches in South Africa (1857)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/1039/pg1039.txt' },
+    { title: 'John Muir, The Yosemite (1912)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/7091/pg7091.txt' },
+    { title: 'John Tyndall, Niagara, in Fragments of Science', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/cache/epub/24527/pg24527.txt' },
+    { title: 'Basil Hall, Travels in North America, volume 1 (1829)', publisher: 'Internet Archive', url: 'https://archive.org/details/travelsinnortham01hall' },
+    { title: 'Air–Water Properties in Rectangular Free-Falling Jets (2021)', publisher: 'Water, MDPI', url: 'https://www.mdpi.com/2073-4441/13/11/1593' },
+    { title: 'Nonlinear evolution of small disturbances into roll waves in an inclined open channel (1992)', publisher: 'Journal of Fluid Mechanics', url: 'https://doi.org/10.1017/s0022112092002830' },
+    { title: 'Free-surface instability correlations, Water-Supply Paper 1592-C', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/wsp/1592c-d/report.pdf' },
+    { title: 'The Kumatologist: Vaughan Cornish’s Wave Studies', publisher: 'The Public Domain Review', url: 'https://publicdomainreview.org/collection/cornish-waves' },
+    { title: 'Skógafoss waterfall in Iceland, video by Alexander Grebenkov (CC BY 3.0)', publisher: 'Wikimedia Commons', url: 'https://commons.wikimedia.org/wiki/File:Sk%C3%B3gafoss_waterfall_in_Iceland.webm' },
+  ],
+}
+
+export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower, surges]

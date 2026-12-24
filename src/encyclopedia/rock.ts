@@ -13,17 +13,38 @@ const retreat: Entry = {
       ],
     },
     {
+      title: 'Who noticed',
+      text: [
+        'Louis Hennepin, a priest, saw Niagara in 1678, and the plate in his book shows three falls. The third was small and shot out sideways past a jutting rock. Pehr Kalm, a Swedish botanist, had a letter about the falls printed in 1751. He marked the same spot and wrote that a rock had stood there and turned the water. It was gone. In 73 years the edge had changed, and there were two pictures to prove it.',
+        'In 1827 Captain Basil Hall met a man who had lived there for 36 years and had seen the Horseshoe go back forty or fifty yards. Robert Bakewell worked out about a yard a year. Then came Charles Lyell, the most famous geologist of his day, who visited in 1841. He thought a foot a year “a much more probable conjecture” and arrived at 35,000 years for the gorge.',
+        'The yard was nearer. The map that settled it was begun in 1841 by James Hall, the state geologist, who had stone markers set so that later surveyors could start from the same points. G. K. Gilbert compared it with a map of 1905 and found 1.5 m a year, give or take 0.3. Over the whole gorge, 11 km in 12,000 years comes to 92 cm a year. That is Bakewell’s yard.',
+      ],
+    },
+    {
       title: 'Hard rock on soft',
       text: [
         'The schoolbook picture comes from Niagara. A thick cap of hard dolostone lies on soft shale. The shale wears back first and leaves the cap hanging over a notch, until the cap breaks and falls. [High Force](high-force) and [Hukou](hukou) work in the same way.',
         'The picture may be wrong about the breaking. Yuichi Hayakawa and Yukinori Matsukura worked out how far the cap at the Horseshoe could hang before its own weight snapped it. For rock with joints in it they got 20 to 44 m, and for weathered rock as little as 14. The notch there is no deeper than about 10. They think the face loses one block after another and hardly ever a great slab. The diagram lets you run it both ways.',
+        'Blocks can be large enough. In October 1986 a piece of the cliff about 30 m wide and 20 m high came away at [Kegon](kegon) in Japan, and the lip moved back several meters in one go. Before that the river dropped clear to the bottom. Since then it has struck a ledge halfway down.',
+      ],
+    },
+    {
+      title: 'Rock without a cap',
+      text: [
+        'Plenty of falls stand in rock that is the same from top to bottom. There is nothing soft to undercut, and still they move. Joel Scheingross and Michael Lamb let water and gravel fall on artificial rock in a laboratory. The gravel drilled a [pool](plunge-pool), fast at first and then ever slower as the pool grew deep and filled with stones. A river can climb by drilling one such pit after another, with no overhang at all.',
       ],
     },
     {
       title: 'Fast and slow',
       text: [
-        'Between 1842 and 1905 the middle of the Horseshoe’s crest went back about 1.5 m a year. Now that power stations take much of the water, the figure is nearer 10 cm.',
-        'It has changed pace before. Shells from the gorge suggest that the fall moved very slowly from about 10,500 to 5,500 years ago. In that time the upper Great Lakes drained to the sea by another way and the river was small.',
+        'Andrew Goudie gathered the measured rates in 2020. A few centimeters a year is usual. One fall in the Golan Heights manages 0.7 mm. In Taiwan, steps thrown up by the earthquake of 1999 ran back between 3 and 220 m a year.',
+        'One fall has changed pace as well. Shells from the Niagara gorge suggest that it moved very slowly from about 10,500 to 5,500 years ago. In that time the upper Great Lakes drained to the sea by another way and the river was small. Today power stations take much of the water, and the figure is down to about 10 cm a year.',
+      ],
+    },
+    {
+      title: 'A painter as a witness',
+      text: [
+        'In 1476 the ink painter Sesshū drew the Chinda falls on the island of Kyushu. A geographer used a copy of the picture, together with old maps and surveys, to follow the larger fall through 500 years. Up to 1799 it went back less than 70 cm a year. From then until 1952 it made 0.6 to 1.6 m. Over 90,000 years the mean was 36 cm. Nothing in the record of floods explained the change.',
       ],
     },
     {
@@ -31,6 +52,12 @@ const retreat: Entry = {
       text: [
         'Some falls do most of their moving in a few days. The canyon below [Dettifoss](dettifoss) was cut mainly by three great floods, which drove the falls back as much as 2 km at a time. [Dry Falls](dry-falls) went 32 km in the Ice Age floods.',
         'A few go the other way. Where water lays down [travertine](travertine), the step builds up.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Niagara · Horseshoe Falls](scene:Niagara · Horseshoe Falls) keeps the bend in the crest. In [Under the Overhang](scene:Under the Overhang) the camera stands where soft rock would have been.',
       ],
     },
   ],
@@ -50,6 +77,12 @@ const retreat: Entry = {
       ],
     },
     {
+      title: 'What a mean can hide',
+      text: [
+        'Lyell’s foot a year gives 11,000 / 0.305 = 36,000 years, and Gilbert’s 1.5 m gives 7,300. The gorge took about 12,000. Neither rate was wrong by much for its own century. Both were stretched over a time in which the river had been small for thousands of years.',
+      ],
+    },
+    {
       title: 'Left out',
       text: [
         'The cap is taken as one sound beam under its own weight. The curve of the crest, the load of the river and the open joints are not counted. The blocks in the diagram fall on a regular beat. Real ones do not.',
@@ -62,9 +95,13 @@ const retreat: Entry = {
   sources: [
     { title: 'Stability analysis of waterfall cliff face at Niagara Falls', publisher: 'University of Tsukuba', url: 'https://tsukuba.repo.nii.ac.jp/record/21252/files/EG_116-1.pdf' },
     { title: 'Rate of recession of Niagara Falls, Bulletin 306', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
+    { title: 'Charles Lyell, Travels in North America, 1841–2 (1845)', publisher: 'Wiley and Putnam (scan at the Internet Archive)', url: 'https://archive.org/details/cihm_36640' },
+    { title: 'Waterfalls: Forms, Distribution, Processes and Rates of Recession (Goudie, 2020)', publisher: 'Quaestiones Geographicae', url: 'https://sciendo.com/pdf/10.2478/quageo-2020-0005' },
     { title: 'Postglacial recession of Niagara Falls in relation to the Great Lakes', publisher: 'Quaternary Research', url: 'https://www.cambridge.org/core/journals/quaternary-research/article/postglacial-recession-of-niagara-falls-in-relation-to-the-great-lakes/FC56A16E640A0849212C198B9EAB4286' },
-    { title: 'Deglaciation and formation of a knickpoint: Niagara Falls', publisher: 'Carleton College', url: 'https://serc.carleton.edu/vignettes/collection/25474.html' },
-    { title: 'Preservation and Enhancement of the American Falls at Niagara (IJC report)', publisher: 'International Joint Commission', url: 'https://legacyfiles.ijc.org/publications/N7.pdf' },
+    { title: 'Niagara Falls is Moving', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/niagara-falls-moving' },
+    { title: 'Stability Analysis of Cliff Face around Kegon Falls in Nikko', publisher: 'International Journal of Geosciences', url: 'https://www.scirp.org/journal/PaperDownload.aspx?paperID=36028' },
+    { title: 'A Mechanistic Model of Waterfall Plunge Pool Erosion into Bedrock', publisher: 'Journal of Geophysical Research: Earth Surface', url: 'https://doi.org/10.1002/2017jf004195' },
+    { title: '沈堕滝（雄滝）の後退速度 (recession of Chinda Falls, 2021)', publisher: 'Geographical Review of Japan', url: 'https://www.jstage.jst.go.jp/article/grj/94/2/94_45/_pdf' },
     { title: 'The retrogressive erosion rate at Hukou waterfall, Yellow River and the relation to the Hancheng Fault', publisher: 'Seismology and Geology (journal), 2016', url: 'https://www.dzdz.ac.cn/EN/Y2016/V38/I4/911' },
     { title: 'High Force geosite', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-geosite/' },
     { title: 'Floods created home of Europe\'s biggest waterfall, study shows', publisher: 'University of Edinburgh release via ScienceDaily', url: 'https://www.sciencedaily.com/releases/2015/02/150209161429.htm' },

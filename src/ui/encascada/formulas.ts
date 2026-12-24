@@ -49,4 +49,8 @@ export const formulas: Record<FormulaName, TemplateResult> = {
     ['R', 'speed of retreat'], ['K', 'how easily the rock wears'], ['A', 'area the river drains above the fall'], ['m', 'a power found by fitting']),
   travertine: set(mathml`${up(mathml`<mi>Ca</mi>`, mathml`<mn>2</mn><mo>+</mo>`)}${o('+')}${n('2')}${up(mathml`<msub><mi>HCO</mi><mn>3</mn></msub>`, o('−'))}${o('→')}<msub><mi>CaCO</mi><mn>3</mn></msub>${o('+')}<msub><mi>CO</mi><mn>2</mn></msub>${o('+')}<msub><mi>H</mi><mn>2</mn></msub>${i('O')}`,
     ['CaCO₃', 'the new stone'], ['CO₂', 'the gas that leaves']),
+  froude: set(mathml`<mi>F</mi>${o('=')}${over(i('v'), root(mathml`${i('g')}${i('d')}`))}`,
+    ['F', 'the Froude number, which has no unit'], ['v', 'speed of the water in m/s'], g, ['d', 'depth in meters']),
+  gap: set(mathml`${i('s')}${o('=')}${i('g')}${i('t')}${i('T')}${o('−')}${over(mathml`${i('g')}${up(i('T'), n('2'))}`, n('2'))}`,
+    ['s', 'gap between two lumps in meters'], g, ['t', 'time the first has been falling in seconds'], ['T', 'head start in seconds']),
 }
