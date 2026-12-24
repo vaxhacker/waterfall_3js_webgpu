@@ -12,6 +12,7 @@ type Printed = { word: number; row: number; x: number; end: number; left: number
 /** Every setting that moves a word. */
 const shaping = ['audioTempo', 'audioSwing', 'audioScripturePitch', 'audioScriptureLand', 'audioScriptureCadence', 'audioScripturePull',
   'audioScriptureTurns', 'scriptureWords'] as const
+const stateHints = ['Say this word once.', 'Say this word again straight after itself.', 'Leave this word out and keep its place.']
 const picked = scriptureLandings.indexOf('Picked word')
 const bare = (word: string) => word.replace(/[^\p{L}’'-]+$/u, '')
 const lines = (width: number) => width < 420 ? 6 : 5
@@ -176,12 +177,12 @@ export class ScriptureBars extends LitElement {
     if (this.idle) return html`<p>Choose In time to read the line over these bars.</p>`
     const marks = wordMarks(scriptureWords, index)
     const reset = marks.land !== undefined || marks.states.some(Boolean)
-      ? html`<button class="reset" @click=${this.clear}>Reset words</button>` : nothing
+      ? html`<button class="reset" data-tip="Set every word of this reading back to Play" @click=${this.clear}>Reset words</button>` : nothing
     if (word < 0) return html`<p>Choose a word to repeat it, rest it or land it on the bar.</p>${reset}`
     const state = marks.states[word] ?? 0
     return html`<strong>${bare(scriptureLine(index).words[word]!)}</strong>
       <span class="states" role="group" aria-label="This word">${wordStates.map((name, i) =>
-        html`<button aria-pressed=${state === i} @click=${() => this.set(i)}>${name}</button>`)}</span>
+        html`<button aria-pressed=${state === i} data-tip=${stateHints[i]!} @click=${() => this.set(i)}>${name}</button>`)}</span>
       <button aria-pressed=${landing === word} data-tip="Put this word on the first beat of a bar"
         @click=${() => this.land(landing !== word)}>Land on the bar</button>${reset}`
   }
@@ -195,10 +196,11 @@ export class ScriptureBars extends LitElement {
     const { beats } = scriptureLine(this.index)
     const landed = landing ? beats.indexOf(landing.beat) : -1
     const seen = new Set<number>()
-    const hint = 'Words over the scene’s bars. A word stands where it is felt. Choose one, then choose it again to repeat it or rest it.'
+    const hint = idle ? 'Choose In time to use this.'
+      : 'Words over the scene’s bars. A word stands where it is felt. Choose one, then choose it again to repeat it or rest it.'
     return html`<div class="bars" ?data-idle=${idle} style=${`--rows:${rows};--beats:${bars * 4};--margin:${margin}px`}>
       <div class="count" aria-hidden="true">${Array.from({ length: bars * 4 }, (_, i) => html`<span>${i % 4 + 1}</span>`)}</div>
-      <div class="sheet" role="group" aria-label="Words over the bars" data-tip=${idle ? 'Choose In time to use this.' : hint}
+      <div class="sheet" role="group" aria-label="Words over the bars" data-tip=${hint}
         @click=${this.point} @keydown=${this.key}>
         ${this.print().map(({ word: i, row, x, end, left, room, kind, beat, quiet }) => {
           const place = `top:${100 * row / rows}%;`
@@ -212,7 +214,7 @@ export class ScriptureBars extends LitElement {
           const look = `word${i === landed ? ' landing' : ''}${kind === 'rest' ? ' rest' : ''}${quiet ? ' quiet' : ''}${i === word ? ' chosen' : ''}`
           return first ? html`${rule}<button class=${look} data-word=${i} style=${at} ?disabled=${idle}
               tabindex=${i === Math.max(0, word) ? 0 : -1} data-setting=${i === Math.max(0, word) ? 'scriptureWords' : nothing}
-              aria-pressed=${i === word} aria-label=${`${text}, ${wordStates[marks.states[i] ?? 0]}${i === landed ? ', on the first beat' : ''}`}>${text}</button>`
+              aria-pressed=${i === word} aria-description=${hint} aria-label=${`${text}, ${wordStates[marks.states[i] ?? 0]}${i === landed ? ', on the first beat' : ''}`}>${text}</button>`
             : html`${rule}<span class=${look} data-word=${i} style=${at} aria-hidden="true">${text}</span>`
         })}
         <i class="playhead" hidden></i>

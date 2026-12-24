@@ -43,7 +43,7 @@ export const scriptureRhythm = defineDials({
     'Move words from where they were spoken toward the cadence. Zero keeps the reader’s own timing around the landing word. At 100% every group is on the beat.'],
   audioScriptureTurns: [30, 'SCRIPTURE word changes', 0, 100, 1, '%',
     'Set how often a reading repeats a word or its closing words, stutters, waits a beat or answers itself. Each reading draws its own. Zero plays the line straight.'],
-  audioScriptureBars: [2, 'SCRIPTURE pause in bars', 0, 32, 1, 'bars',
+  audioScriptureBars: [2, 'SCRIPTURE pause in bars', 0, 32, 1, '',
     'Leave this many whole bars empty between readings. Pause variation changes it by whole bars.'],
   audioScriptureLeftNote: [4, 'SCRIPTURE left echo note', 0, scriptureNotes.length - 1, 1, '',
     'Set the left echo as a note at the scene tempo. In ms uses Left. A note too long for the echo plays at half its length.'],

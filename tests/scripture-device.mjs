@@ -94,6 +94,9 @@ export async function checkScripture(page) {
       const misses = []
       const hints = model.createHintReview()
       hints.inspect(roots)
+      const bars = roots.querySelector('scripture-bars').shadowRoot
+      hints.inspect(bars)
+      if ([...bars.querySelectorAll('button')].some(button => !hints.description(button))) misses.push('A word without a description')
       for (const key of model.instruments.scripture.keys) {
         if (key === 'scriptureWords') {
           if (!await model.revealSetting(el,key)) misses.push(key)
