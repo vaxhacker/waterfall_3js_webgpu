@@ -222,6 +222,51 @@ test('a second plant waits for its passes while the first stays', async () => {
   renderer.destroy()
 })
 
+test('the rock of a slide carries the coat, and no other scene compiles or draws it', async () => {
+  const { s, device, output, rig, sim, renderer } = setup(), late = new Set(), ahead = new Set()
+  for (const [name, seen] of [['createRenderPipeline', late], ['createRenderPipelineAsync', ahead]]) {
+    const make = device[name]
+    device[name] = (spec) => { seen.add(spec.vertex.entryPoint); return make(spec) }
+  }
+  const moss = { mossKind: 'Wild mix', mossCover: 1 }, lichen = { lichenKind: 'Wild mix', lichen: .5 }, slope = { slideRun: 3 }
+  const frame = (patch) => {
+    device.log.draws.length = device.log.dispatches.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return {
+      stone: device.log.draws.some(([vertex]) => vertex === 'slideStoneVS'),
+      coats: device.log.draws.filter(([vertex]) => /^(moss|lichen)SlideVS/.test(vertex)).map(([vertex, , , layers]) => `${vertex} ${layers}`),
+      searches: device.log.dispatches.some(([step]) => step === 'mossSurvey'),
+    }
+  }
+  /** The first frame, and one with all that it asked for. */
+  const both = async (patch) => {
+    const first = frame(patch)
+    await renderer.looks.pending
+    for (let i = 0; i < 9; i++) frame(patch)
+    return [first, frame(patch)]
+  }
+  await both({})
+  renderer.keepsLand = true // as under a hand, where no new scene opens
+  const [, bank] = await both(moss)
+  assert.deepEqual(bank, { stone: false, coats: [], searches: false })
+  const [, bare] = await both(slope)
+  assert.deepEqual(bare, { stone: true, coats: [], searches: false })
+  assert.ok(![...late, ...ahead].some((name) => /^(moss|lichen)Slide/.test(name)), 'neither compiles the pass for both')
+  // The slide has been seen without moss. With it, both wait for their new passes.
+  await both({ ...moss, ...lichen })
+  const [first, last] = await both({ ...moss, ...lichen, ...slope })
+  assert.deepEqual([first.stone, first.coats], [false, []])
+  assert.ok(last.stone)
+  assert.deepEqual([...new Set(last.coats)].sort(), ['lichenSlideVS 1', 'mossSlideVS 1', 'mossSlideVS 2'], 'the mirror needs no lining')
+  assert.ok(!late.has('mossSlideVS') && !late.has('lichenSlideVS'), 'nothing compiles inside a frame')
+  // Water that moves over the stone starts no new search. A new shape does.
+  assert.equal(frame({ ...moss, ...lichen, ...slope, flow: s.flow * 1.5 }).searches, false)
+  assert.equal(frame({ ...moss, ...lichen, slideRun: 3.5 }).searches, true)
+  assert.equal(frame({ ...moss, ...lichen, slideRun: 3.5 }).searches, false)
+  assert.deepEqual(frame({ ...moss, ...lichen }), { stone: false, coats: [], searches: true })
+  renderer.destroy()
+})
+
 test('a new kind waits for its sheets while the one before it stays', async () => {
   const { s, device, output, rig, sim, renderer } = setup()
   const write = device.queue.writeBuffer.bind(device.queue)
@@ -303,7 +348,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
     // The passes as they are. Only which places have grown is made up: all of them.
     const without = (code, name) => code.replace(new RegExp(`(@compute[^\\n]*)?fn ${name}\\([\\s\\S]*?\\n}\\n`), '')
-    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'strandPixel', 'stoneCorner', 'stonePoint', 'mossFind']
+    const passes = ['mossMeasure', 'mossSurvey', 'stonePiece', 'piecePoint', 'placeOpen', 'strandPixel', 'stoneCorner', 'stonePoint', 'siteSeat', 'mossFind']
       .reduce(without, strandShader.slice(0, strandShader.indexOf('// A ribbon that hangs')))
     const listOf = (sort) => strandShader.match(new RegExp(`what==${sort}\\)[\\s\\S]*?return Found\\((\\w+\\+1u),Item`))[1]
     const module = device.createShaderModule({ code: `${common.match(/fn hash\([\s\S]*?\n?}/)[0]}
@@ -330,6 +375,7 @@ test('a crowd is thinned by the places themselves, so a still view repeats and a
     const strands = new MossStrands(device, plan, drawing, [look], image.createView({ dimension: '2d-array' }))
     const scene = device.createBindGroup({ layout: plan.frame, entries: [
       { binding: 0, resource: { buffer: look } }, { binding: 1, resource: image.createView({ dimension: '2d', arrayLayerCount: 1 }) }, { binding: 2, resource: device.createSampler() },
+      { binding: 13, resource: { buffer: make({ size: 16, usage: B.STORAGE }) } },
     ] })
     const { room } = strandLists[2], places = new Float32Array(4 * 20000)
     for (let i = 0; i < places.length; i += 4) places.set([Math.sin(i) * 5, (i % 97) / 40, Math.cos(i * 1.7) * 5], i)
