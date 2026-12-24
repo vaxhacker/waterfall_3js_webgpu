@@ -189,7 +189,7 @@ function pelt(form: HeadForm, season: 0 | 1) {
     const d = new Vector3(x, p.y, p.z).sub(socket)
     const r = hypot(d.z * 0.8, d.y * 1.05, d.x * 0.5)
     const bright = 0.62 + 0.38 * smooth(4, 12, abs(d.y))
-    color = blend(color, c.eyeRing, bright * exp(-(((r - 18) / 5.5) ** 2)))
+    color = blend(color, c.eyeRing, 0.9 * bright * exp(-(((r - 17.5) / 4.6) ** 2)))
     color = blend(color, c.noseRing, 0.85 * smooth(14, 11, r))
     // The gland in front of the eye and the dark line that leaves it.
     const slit = clamp((p.z - tear.from.z) / (tear.to.z - tear.from.z)), line = tear.from.clone().lerp(tear.to, slit)
@@ -246,7 +246,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
   /** How bare the skin is: the nose pad and the edges of the lips. */
   function bare(p: Vector3, u: number, v: number) {
     const x = abs(p.x)
-    const pad = smooth(-2.5, 2.5, p.z - form.nose.back - 0.55 * max(0, x - 9) + 0.12 * (p.y + 8) - 9 * smooth(-19, -27, p.y))
+    const pad = smooth(-1.4, 1.4, curve(form.nose.pad, p.y) - x) * smooth(-4, 0, p.z - form.nose.back + 0.8 * p.y)
     const lip = (1 - smooth(form.mouth - 0.2, form.mouth + 0.25, u)) * (1 - smooth(0.12, 0.34, abs(v - lips)))
     return max(pad, lip)
   }
@@ -458,7 +458,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
     function sheet(inner: boolean) {
       const table: number[][] = []
       for (let i = 0; i <= rowsUp; i++) {
-        const s = inner && i === 0 ? -0.16 : 1 - (1 - i / rowsUp) ** 1.25
+        const s = inner && i === 0 ? -0.1 : 1 - (1 - i / rowsUp) ** 1.25
         table.push(columns.map((lane, k) => {
           if (!inner && i === 0) return foot[k % foot.length]!
           const a = k === 0 ? -1 : lane, edge = max(smooth(0.75, 1, abs(a)) * smooth(0.12, 0.3, s), smooth(0.9, 1, s))
@@ -469,7 +469,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
             : ahead.addScaledVector(across, 0.25 * a).normalize()
           return vertex({
             p, flow, part: part.ear, share: share(s), stuff: stuff.ear, uv: [s, a], cover: inner ? 0.999 : 1,
-            sky: inner ? mix(0.12, 0.95, smooth(0.02, 0.6, s) * (0.6 + 0.4 * abs(a))) * smooth(-0.16, 0.05, s) : 1,
+            sky: inner ? mix(0.2, 0.95, smooth(0.02, 0.55, s) * (0.6 + 0.4 * abs(a))) * smooth(-0.1, 0.03, s) : 1,
           })
         }))
       }
@@ -535,11 +535,12 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
       const spot = (spots[k] = settle(place, center, out, side, up, spots[k]!.u, spots[k]!.v)), here = skullSite(spot.u, spot.v)
       const rise = (0.7 + 1.3 * wing) * exp(-(((s - 0.8) / 0.24) ** 2))
       here.p.copy(center).add(place).addScaledVector(out, mix(spot.height, 0.8 * wing + 0.3, smooth(0.45, 1, s)) + rise)
-      return { ...here, flow: here.cover > 0.5 ? here.flow : pull, part: part.nostril, share: smooth(0.2, 1, s) }
+      const cover = here.cover * (1 - smooth(0.7, 0.92, s))
+      return { ...here, cover, stuff: cover < 0.5 ? stuff.leather : stuff.fur, flow: cover > 0.5 ? here.flow : pull, part: part.nostril, share: smooth(0.2, 1, s) }
     })
   }
 
-  const black = [[0.05, 0.04, 0.036], [0.05, 0.04, 0.036]] as const, roll = chances(907)
+  const black = [[0.09, 0.075, 0.07], [0.09, 0.075, 0.07]] as const, pale = [[0.3, 0.27, 0.24], [0.3, 0.27, 0.24]] as const, roll = chances(907)
   const bristles: Strand[] = []
   /** Long upper lashes that reach out and curve up, short lower ones. */
   function lashes(rim: readonly number[]) {
@@ -555,7 +556,7 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
         bristles.push({
           p: p.clone().lerp(next, roll()).addScaledVector(out, 0.15 * i), n: beside.clone().addScaledVector(out, 0.2).normalize(),
           flow: out.clone().addScaledVector(beside, top ? 0.25 : 0.7).addScaledVector(along, lean).normalize(),
-          curl: 0.3 * (roll() - 0.5), lift: top ? 0.75 : 0.2, joint, share, sky: 0.9, chance: roll(),
+          curl: 0.3 * (roll() - 0.5), lift: top ? 0.75 : 0.2, joint, share, sky: 0.9, chance: 0,
           length: max(1.5, (top ? 11 : 4.5) * reach * (0.8 + 0.35 * roll())), width: top ? 0.24 : 0.16, dyes: black,
         })
       }
@@ -564,9 +565,9 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
   /** Whiskers in loose rows on the lips and the chin, a few long ones around the eye. */
   function whiskers() {
     const patches = [
-      { u: [1.7, 4.2], v: [3.5, 4.75], rows: 4, each: 6, length: 34, fall: 0.35 },
+      { u: [1.8, 4.2], v: [3.5, 4.7], rows: 4, each: 5, length: 34, fall: 0.35 },
       { u: [1.2, 3.8], v: [5.5, 7.6], rows: 3, each: 5, length: 30, fall: 0.9 },
-      { u: [6.6, 7.5], v: [1.2, 2], rows: 2, each: 2, length: 38, fall: -0.7 },
+      { u: [7, 8], v: [1.6, 2], rows: 1, each: 3, length: 44, fall: -0.9 },
       { u: [7.2, 9.2], v: [4.5, 5.1], rows: 2, each: 3, length: 42, fall: 0.6 },
     ] as const
     for (const { u: [u0, u1], v: [v0, v1], rows, each, length, fall } of patches)
@@ -575,8 +576,8 @@ export function deerHead(form: HeadForm, level: 0 | 1 | 2 = 2, hairs = [0, 30000
         const here = skullSite(u, v), n = skin(u, v + e).sub(skin(u, v - e)).cross(skin(u + e, v).sub(skin(u - e, v))).normalize()
         bristles.push({
           p: here.p, n, flow: here.flow.clone().addScaledVector(n, 1.3).add(new Vector3(0, -fall, 0.2)).normalize(),
-          curl: 0.5 * (roll() - 0.5), lift: -0.15, joint: here.part, share: here.share, sky: 1, chance: roll(),
-          length: length * (0.6 + 0.6 * roll()), width: 0.2, dyes: black,
+          curl: 0.5 * (roll() - 0.5), lift: -0.15, joint: here.part, share: here.share, sky: 1, chance: 0.02 + 0.98 * roll(),
+          length: length * (0.6 + 0.6 * roll()), width: 0.17, dyes: roll() < 0.5 ? black : pale,
         })
       }
   }
@@ -682,6 +683,7 @@ interface Strand {
   joint: number
   share: number
   sky: number
+  /** 0, or for a whisker which ones go first when they are too fine to draw. */
   chance: number
   /** Millimetres. */
   length: number
@@ -750,7 +752,7 @@ function sow(form: HeadForm, sites: readonly Required<Site>[], normal: readonly 
     const tone = 0.86 + 0.28 * roll()
     const shaded = dye.map((x) => x * tone)
     put(first + ((i * stride) % count), {
-      p, n, flow, curl: roll() - 0.5, lift: lift * (0.7 + 0.6 * roll()), joint: sites[mixers[0][0]]!.part, share, sky, chance: roll(),
+      p, n, flow, curl: roll() - 0.5, lift: lift * (0.7 + 0.6 * roll()), joint: sites[mixers[0][0]]!.part, share, sky, chance: 0,
       length, width, dyes: [shaded.slice(0, 3), shaded.slice(3)],
     }, side)
   }

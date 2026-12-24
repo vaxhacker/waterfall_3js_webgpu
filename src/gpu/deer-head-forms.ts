@@ -34,7 +34,11 @@ export interface HeadForm {
   /** Row where the lips part. */
   mouth: number
   eye: { at: Point; axis: Point; tilt: number; radius: number; width: number; upper: number; lower: number }
-  nose: { at: Point; axis: Point; length: number; height: number; back: number }
+  nose: {
+    at: Point; axis: Point; length: number; height: number; back: number
+    /** Half width of the bare skin at heights from the lip to the bridge. */
+    pad: readonly (readonly [y: number, half: number])[]
+  }
   ear: { at: Point; axis: Point; face: Point; length: number; width: number; base: number }
   /** The dark line that runs from the front of the eye towards the mouth. */
   tear: readonly [Point, Point]
@@ -78,22 +82,23 @@ const whiteTailDoe: HeadForm = {
   ],
   mouth: 4.7,
   eye: { at: [36.5, 24, 107], axis: [0.87, 0.13, 0.47], tilt: 0.24, radius: 17.5, width: 16.6, upper: 10.8, lower: 8.4 },
-  nose: { at: [15, -7.5, 288], axis: [0.56, 0.02, 0.83], length: 8.2, height: 3.9, back: 270 },
+  nose: { at: [15, -7.5, 288], axis: [0.56, 0.02, 0.83], length: 8.2, height: 3.9, back: 270,
+    pad: [[-36, 9], [-30, 14], [-24, 13.5], [-16, 11.5], [-10, 12.5], [-4, 17], [1, 17.5], [5, 14.5], [9, 8], [12, 0]] },
   ear: { at: [38, 46, 12], axis: [0.7, 0.68, -0.2], face: [0.35, 0.05, 0.93], length: 160, width: 42, base: 19 },
   tear: [[45, 16, 129], [40, 6, 152]],
   jaw: [0, 14, 52],
   coat: {
-    cheek: [0xb09478, 0x93836f],
-    forehead: [0x9a6440, 0x6c5c4a],
-    bridge: [0x786a5f, 0x6d6158],
-    crown: [0x6a4c36, 0x54463a],
-    throat: [0xe8dfd0, 0xe4ddd2],
-    chin: [0xf0eae0, 0xece7de],
-    eyeRing: [0xdccbb0, 0xd4c8b8],
-    earBack: [0x8a6c52, 0x776a5e],
+    cheek: [0x927e69, 0x7a6d5e],
+    forehead: [0x80543a, 0x594c3f],
+    bridge: [0x625852, 0x5a524b],
+    crown: [0x563f30, 0x463b32],
+    throat: [0xc8c0b3, 0xc4bdb3],
+    chin: [0xcdc8bf, 0xcac5bd],
+    eyeRing: [0xbbae9b, 0xb4aa9d],
+    earBack: [0x725c49, 0x64594f],
     earRim: [0x2e2620, 0x2a2622],
-    earInside: [0xe9e0d2, 0xe6e0d6],
-    noseRing: [0x4a3e36, 0x453d38],
+    earInside: [0xc3bbaf, 0xc1bbb2],
+    noseRing: [0x4b413a, 0x463f39],
     band: 1,
     lipSpot: 1,
   },

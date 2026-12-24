@@ -35,7 +35,7 @@ struct DeerHair {
   @location(0) p:vec3f,
   @location(1) normal:vec4f, // curl in w
   @location(2) flow:vec4f, // lift in w
-  @location(3) kind:vec4u, // part, share of the joint, open sky, chance
+  @location(3) kind:vec4u, // part, share of the joint, open sky, turn of a whisker to go
   @location(4) summer:vec4f, // root of the length in w
   @location(5) winter:vec4f, // width in w
 }
@@ -204,7 +204,8 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   // The iris lies a little behind the dome.
   let plane=.86;
   let q=at+bent*max(0.,(at.z-plane)/max(.08,-bent.z));
-  let roll=deer.life.z*select(-1.,1.,left);
+  // Level with the ground, whatever the head and the slit of the lids do.
+  let roll=deer.eyeOut.w-deer.life.z;
   let c=cos(roll);
   let s=sin(roll);
   let iris=vec2f(c*q.x+s*q.y,c*q.y-s*q.x);
@@ -212,10 +213,10 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let soft=max(.03,pixel/deer.eye.w*2.);
   let dark=1.-smoothstep(.1,1.6,lightColor().g);
   // A wide pupil with blunt ends, almost round at dusk.
-  let reach=iris/vec2f(.43+.1*dark,mix(.2,.45,dark));
+  let reach=iris/vec2f(.5+.08*dark,mix(.27,.5,dark));
   let hole=1.-smoothstep(1.-2.2*soft,1.+2.2*soft,pow(pow(abs(reach.x),2.6)+pow(abs(reach.y),2.6),1./2.6));
   let spoke=noise(vec2f(atan2(iris.y,iris.x)*22.,r*5.));
-  let brown=mix(vec3f(.052,.021,.008),vec3f(.13,.058,.022),spoke)*(1.-.45*smoothstep(.42,.72,r));
+  let brown=mix(vec3f(.016,.0072,.0035),vec3f(.040,.018,.0082),spoke)*(1.-.45*smoothstep(.42,.72,r));
   var paint=mix(brown,vec3f(.002,.0024,.004),hole);
   // Beyond the iris a dark ring, then the white that shows when it looks aside.
   let edge=smoothstep(.66-soft,.74+soft,length(at.xy));
@@ -235,7 +236,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   var room=environment(mirror,.04)*mix(vec3f(.12,.13,.1),vec3f(1.),ground);
   room=mix(room,skyTint()*(.5+.5*g.droplet.w),.7*falls);
   let mask=smoothstep(.74,.36,at.y+.16*at.x*at.x);
-  var color=inside+room*schlick(.028,dot(n,view))*mask+lightColor()*ggx(n,view,.085,.028)*.8*mask;
+  var color=inside+room*schlick(.055,dot(n,view))*mask+lightColor()*ggx(n,view,.085,.028)*.8*mask;
   // At night the layer behind the pupil throws light back the way it came.
   let back=pow(sat(dot(n,view)),6.)*hole*deer.life.w;
   color+=mix(vec3f(.42,.78,.95),vec3f(.75,.95,.8),deer.life.y)*back;
@@ -266,7 +267,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       let branch=abs(a)*4.2-s*1.3+.35*(noise(vec2f(s*13.,a*9.))-.5);
       let vein=(1.-smoothstep(.0,.14,abs(fract(branch)-.5)))*smoothstep(.1,.25,s)*(1.-smoothstep(.75,.95,s));
       let rib=1.-smoothstep(.02,.09,abs(a));
-      thin=vec3f(.52,.115,.05)*(1.-.62*vein)*(1.-.6*rib)*smoothstep(.12,.5,s);
+      thin=vec3f(.30,.105,.058)*(1.-.5*vein)*(1.-.6*rib)*smoothstep(.12,.5,s);
       thin*=mix(1.,.35,smoothstep(.8,1.,abs(a)));
       if(v.sky.y<.9999){paint=mix(paint,vec3f(.42,.24,.2),.45*(1.-smoothstep(.55,.95,abs(a))));}
     }
@@ -282,7 +283,7 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
       let frame=mat3x3f(deerTurn(vec3f(1.,0.,0.)),deerTurn(vec3f(0.,1.,0.)),deerTurn(vec3f(0.,0.,1.)));
       let bump=frame*vec3f(pebble.xy,0.);
       let wet=normalize(n-(bump-n*dot(n,bump))*fine*.42);
-      let bare=deerLight(v.p,wet,view,skin,.4,open,.1,vec3f(0.))+deerShine(wet,view,mix(.42,.2,nose),.04,open*(1.-.6*pebble.z*fine));
+      let bare=deerLight(v.p,wet,view,skin,.4,open,.1,vec3f(0.))+deerShine(wet,view,mix(.42,mix(.34,.2,fine),nose),.04,open*(1.-.6*pebble.z*fine));
       color=mix(bare,color,fur);
     }
   }
@@ -304,12 +305,14 @@ fn deerEye(v:DeerPoint,view:vec3f,pixel:f32)->vec3f{
   let rise=v.flow.w*(t-.62*t*t);
   let reach=joint.t*t+joint.n*rise+side*v.normal.w*.5*t*t;
   let scale=length(deer.frame[0].xyz);
-  let p=deerWorld(joint.p+look.w*reach-joint.n*.0002);
+  let root=length(scenePoint(g.eye.xyz)-deerWorld(joint.p));
+  let grain=2.*root/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)))*g.sampling.x;
+  // Whiskers finer than a pixel would be too dark together, so they go one by one.
+  let stay=select(1.,smoothstep(0.,.12,v.winter.w*.0016*scale/grain-f32(v.kind.w)/255.),v.kind.w>0u);
+  let p=deerWorld(joint.p+look.w*stay*reach-joint.n*.0002);
   let tangent=deerTurn(joint.t+joint.n*v.flow.w*(1.-1.24*t)+side*v.normal.w*t);
   let toEye=scenePoint(g.eye.xyz)-p;
-  let away=length(toEye);
-  let pixel=2.*away/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)))*g.sampling.x;
-  let width=max(.5*v.winter.w*.001*scale*(1.-.35*t),.45*pixel);
+  let width=max(.5*v.winter.w*.001*scale*(1.-.35*t),.55*grain);
   let blade=normalize(cross(tangent,toEye));
   let at=warp(p+blade*edge*width);
   return DeerStrand(clip(at),at,deerTurn(joint.n),tangent,look.rgb,vec2f(t,f32(v.kind.z)/255.));
