@@ -37,7 +37,14 @@ export const isList = (value: Value): value is readonly Value[] => Array.isArray
 export const isName = (value: Value | undefined): value is Name => value instanceof Name
 export const isLambda = (value: Value | undefined): value is Lambda => !!value && typeof value === 'object' && 'params' in value
 /** A function as people type it, after (defun name or (lambda. */
-export const asTyped = ({ params, body }: Lambda): readonly [readonly Value[], ...Value[]] => [params.map((name) => new Name(name)), ...body]
+export function asTyped({ params, defaults, body }: Lambda): readonly [readonly Value[], ...Value[]] {
+  const needed = params.length - defaults.length
+  const names = params.map((text, i): Value => {
+    const otherwise = defaults[i - needed] ?? null
+    return otherwise === null ? new Name(text) : [new Name(text), otherwise]
+  })
+  return [defaults.length ? [...names.slice(0, needed), new Name('&optional'), ...names.slice(needed)] : names, ...body]
+}
 /** A list can hold itself many times over, so each is looked into once. */
 export function holdsLambda(value: Value, seen = new Set<Value>()): boolean {
   if (isLambda(value)) return true
@@ -62,15 +69,10 @@ export function show(value: Value): string {
   }
   return text(value)
 }
-/** What a function takes and does, as it stands after its name. */
-function code({ params, defaults, body }: Lambda, show: (value: Value) => string): string {
-  const needed = params.length - defaults.length
-  const names = params.map((name, i) => {
-    const otherwise = defaults[i - needed] ?? null
-    return otherwise === null ? name : `(${name} ${show(otherwise)})`
-  })
-  if (defaults.length) names.splice(needed, 0, '&optional')
-  return `(${names.join(' ')}) ${body.map(show).join(' ')}`
+/** The text of a function after (defun name or (lambda. */
+function code(made: Lambda, show: (value: Value) => string): string {
+  const [params, ...body] = asTyped(made)
+  return `(${params.map(show).join(' ')}) ${body.map(show).join(' ')}`
 }
 function written(value: Value, show: (value: Value) => string): string {
   if (value === null || (isList(value) && !value.length)) return 'nil'
