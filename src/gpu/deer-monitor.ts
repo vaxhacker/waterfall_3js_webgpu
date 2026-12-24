@@ -18,6 +18,8 @@ export interface DeerShot {
   camera(shape: number): PerspectiveCamera | OrthographicCamera
   /** From 0, the finest skin, to 3. */
   readonly level: number
+  /** With a pale edge and a small shadow, to stand out from a map. */
+  readonly outlined?: boolean
   /** The canvas in device pixels, and how many of them make a CSS pixel.
    * Nothing is drawn without a size. */
   size(): { across: number, down: number, density: number }
@@ -32,15 +34,37 @@ export interface DeerFrame extends WindowFrame {
 }
 
 // Every fragment of a deer leaves the number of its material in alpha.
-const shader = `${samplePrint}
-@fragment fn fragment(p:Point)->@location(0) vec4f {
+const animals = `${samplePrint}
+fn animals(uv:vec2f)->vec4f {
   var sum=vec4f(0.);
   for(var i=0u;i<4u;i++){
-    let c=sampled(p.uv,i);
+    let c=sampled(uv,i);
     let cover=min(c.a/41.,1.);
     sum+=vec4f(printed(c.rgb/max(cover,.001))*cover,cover);
   }
   return sum*.25;
+}
+`
+const plain = `${animals}
+@fragment fn fragment(p:Point)->@location(0) vec4f { return animals(p.uv); }
+`
+// The picture has two pixels for each of the page. A filter of the page would
+// do the same, but it halves the frame rate over a canvas that keeps moving.
+const outlined = `${animals}
+fn covered(uv:vec2f)->f32 { return min(textureSampleLevel(picture,linear,uv,0.).a/41.,1.); }
+@fragment fn fragment(p:Point)->@location(0) vec4f {
+  let pixel=2./vec2f(textureDimensions(picture));
+  let own=animals(p.uv);
+  var edge=0.;
+  var shade=0.;
+  for(var i=0u;i<8u;i++){
+    let a=.785398*f32(i);
+    let way=vec2f(cos(a),sin(a))*pixel;
+    edge=max(edge,covered(p.uv+1.2*way));
+    shade+=.0375*(covered(p.uv+1.5*way-vec2f(1.,3.)*pixel)+covered(p.uv+3.5*way-vec2f(1.,3.)*pixel));
+  }
+  let under=mix(vec4f(vec3f(.10,.07,.05)*shade,shade),vec4f(1.,.98,.95,1.),edge);
+  return own+under*(1.-own.a);
 }
 `
 const lifted = (deer: Deer): Deer => ({ ...deer, y: aloft, ground: (x, z) => aloft + deer.ground(x, z) - deer.y })
@@ -65,7 +89,7 @@ export class DeerMonitor {
   deferred = false
 
   constructor(canvas: HTMLCanvasElement, private readonly shot: DeerShot) {
-    this.display = new InstrumentDisplay(canvas, 'Deer', shader, true)
+    this.display = new InstrumentDisplay(canvas, 'Deer', shot.outlined ? outlined : plain, true)
   }
 
   paint(device: GPUDevice, frame: DeerFrame, force: boolean) {

@@ -101,11 +101,9 @@ export class DeerGrip extends LitElement {
   }
 
   private readonly mark = (deer: Deer, chosen: boolean) => {
-    const { animal, size, x, y, z, heading, ground } = deer, tall = size * rigOf(animal).at.bladeL[1], wide = .85 * tall
-    const at = (angle: number) => {
-      const gx = x + wide * Math.sin(angle), gz = z + wide * Math.cos(angle)
-      return this.show(gx, Math.max(y - .3, Math.min(y + .3, ground(gx, gz))) + .02, gz)
-    }
+    const { animal, size, x, y, z, heading } = deer, tall = size * rigOf(animal).at.bladeL[1], wide = .85 * tall
+    // Level with the hooves, whatever the stones around them do.
+    const at = (angle: number) => this.show(x + wide * Math.sin(angle), y + .02, z + wide * Math.cos(angle))
     const turns = chosen ? 48 : 12, rim = Array.from({ length: turns }, (_, i) => at(heading + 2 * Math.PI * i / turns)), back = this.show(x, y + 1.2 * tall, z)
     if (!back || !rim.every((spot) => spot !== undefined)) return
     const xs = rim.map((spot) => spot.x), left = Math.min(...xs), right = Math.max(...xs), foot = Math.max(...rim.map((spot) => spot.y))

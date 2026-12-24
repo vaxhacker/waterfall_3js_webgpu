@@ -7,11 +7,13 @@ import styles from './styles/deer-glass.css'
  * element shows around them. */
 export class DeerGlass extends SceneGlass {
   static override styles = [SceneGlass.styles, styles]
-  static override properties = { herd: { attribute: false }, camera: { attribute: false }, follow: { attribute: false }, level: { type: Number } }
+  static override properties = { herd: { attribute: false }, camera: { attribute: false }, follow: { attribute: false }, level: { type: Number }, outlined: { type: Boolean } }
   declare herd: readonly Deer[]
   /** See DeerShot. */
   declare camera: DeerShot['camera']
   declare level: number
+  /** Set it before the element is connected. */
+  declare outlined?: boolean
   /** Told after every picture where the deer are in it. */
   declare follow?: ((find: DeerFinder) => void) | undefined
 
@@ -26,6 +28,7 @@ export class DeerGlass extends SceneGlass {
       herd: () => host.herd,
       camera: (shape) => host.camera(shape),
       get level() { return host.level },
+      get outlined() { return !!host.outlined },
       size: () => ({ ...host.size, density: Math.min(2, devicePixelRatio) }),
       drawn: (find) => { host.follow?.(find) },
       failed: () => { host.failed = true },
