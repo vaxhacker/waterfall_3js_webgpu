@@ -20,6 +20,7 @@ const { outputFiles } = await build({
       export { shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
       export { keepGrown } from './src/sim/moss-growth'
+      export { positionShot } from './src/sim/tour-scrub'
     `,
     resolveDir: process.cwd(),
   },
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, pyramids, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
-  assignable, shuffleDefaults, randomScene, keepGrown } =
+  assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
 
@@ -139,6 +140,62 @@ test('a file, a link and a photo open as far grown as the scene was', async () =
   // A preview and a jump in a tour have only the clock.
   near(new m.Simulation().mossGrowth.cover(young, 10), .42)
   assert.ok(!m.sceneJSON({ ...young, mossSpeed: 0 }, rig, sim, 0).includes('mossGrowth'))
+})
+
+/** Settings in a scene that has run, was saved and is opened again, still paused. */
+function reopened(s, time) {
+  const { sim } = running(s, time), rig = new m.CameraRig()
+  rig.frame(s)
+  sim.paused = true
+  const copy = new m.Simulation()
+  const { settings } = m.restoreScene(m.sceneJSON(s, rig, sim, 0), new m.CameraRig(), copy)
+  assert.ok(copy.paused)
+  const opens = (now) => {
+    const again = new m.Simulation()
+    m.restoreScene(m.sceneJSON(now, rig, copy, 0), new m.CameraRig(), again)
+    near(again.mossGrowth.cover(now, again.time), copy.mossGrowth.cover(now, copy.time), 1e-9)
+  }
+  const cover = (now, seconds = 0) => {
+    for (let i = 0; i < seconds * 120; i++) copy.tick(now)
+    return copy.mossGrowth.cover(now, copy.time)
+  }
+  const edit = (now, patch) => ({ ...now, ...keepGrown(now, patch, cover(now)) })
+  return { settings, cover, edit, opens }
+}
+
+test('moss set in a scene that was opened paused grows from then on, and the scene can be saved', () => {
+  // A scene without moss gets a kind and a speed, in either order or both at once.
+  const bare = { ...plain, mossSpread: 20 }
+  for (const patches of [[{ mossKind: 'Cushion' }, { mossSpeed: 1 }], [{ mossSpeed: 1 }, { mossKind: 'Cushion' }], [{ mossKind: 'Cushion', mossSpeed: 1 }]]) {
+    const { settings, cover, edit, opens } = reopened(bare, 600), s = patches.reduce(edit, settings)
+    near(cover(s), .2)
+    opens(s)
+    near(cover(s, 5), .25)
+  }
+  // Moss that stood still starts to grow, and moss that grew goes on at another speed.
+  const still = reopened({ ...young, mossSpeed: 0 }, 600), growing = still.edit(still.settings, { mossSpeed: 1 })
+  near(still.cover(growing), .22)
+  still.opens(growing)
+  near(still.cover(growing, 5), .27)
+  const grown = reopened({ ...young, mossSpeed: .1 }, 300)
+  near(grown.cover(grown.settings), .52, .003)
+  const faster = grown.edit(grown.settings, { mossSpeed: 1 })
+  near(grown.cover(faster), .52, .003)
+  near(grown.cover({ ...faster, mossSpread: 30 }), .3)
+})
+
+test('moss after a long jump in a tour can be saved, grown full or gone', () => {
+  for (const [mossSpeed, full] of [[5, 1], [-5, 0]]) {
+    const s = { ...young, mossSpeed }, sim = new m.Simulation(), rig = new m.CameraRig(), cue = { scene: 'x', hold: 60, mode: 'Cut', out: 0 }
+    positionShot({ camera: rig, sim, arriving: null }, {}, cue, s, 30)
+    sim.paused = true
+    near(sim.mossGrowth.cover(s, sim.time), full)
+    const copy = new m.Simulation()
+    m.restoreScene(m.sceneJSON(s, rig, sim, 0), new m.CameraRig(), copy)
+    near(copy.mossGrowth.cover(s, copy.time), full)
+    // What is set during that pause counts from then.
+    near(sim.mossGrowth.cover({ ...s, mossSpread: 40 }, sim.time), .4)
+  }
 })
 
 test('a new kind takes the place of the flat growth, and leaves the other alone', () => {
