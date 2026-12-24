@@ -81,7 +81,7 @@ const julia: MathFigure = {
       at = orbitStep(s, ...at, s.juliaX, s.juliaY)
       trail.push(plane.to(pen, { x: at[0], y: at[1] }))
     }
-    pen.line(trail, '#ffffffb0', 1)
+    pen.line(trail, '#ffffff70', 1)
     for (const p of trail) pen.disc(p, 2, '#fff')
     pen.dot(trail[0]!, plotInk.series[1], 4)
     pen.text(pen.pointer ? 'path of this point' : 'path of zero. Point to try another.', { x: 8, y: pen.height - 10 }, plotInk.text)

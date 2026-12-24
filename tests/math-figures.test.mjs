@@ -62,11 +62,17 @@ test('A dropped cork comes to rest at the surface, and steel goes under', () => 
   assert.ok(m.dropPath({ ...m.defaults, ball: 'Steel' }, 6).at(-1) < -1)
 })
 test('Escape counts use the same step as the drawn path', () => {
-  const shape = { orbitFold: 0.3, orbitCubic: 0.4, orbitConjugate: 0.2 }
-  let at = [1.4, 0.9], count = 0
-  while (Math.hypot(...at) <= 8 && count < 60) { at = m.orbitStep(shape, ...at, 1.5, 1.1); count++ }
-  const smooth = m.escapeCount(shape, 1.4, 0.9, 1.5, 1.1, 60)
-  close(smooth, count - Math.log2(Math.log2(Math.hypot(...at))), 1e-6)
+  const shape = { orbitFold: 0.1, orbitCubic: 0.2, orbitConjugate: 0.1 }
+  let checked = 0
+  for (const cx of [-1.9, -1.4, 0.5, 0.8, 1.2, 1.5]) for (const cy of [0.4, 0.7, 1]) {
+    let at = [0, 0], count = 0
+    while (Math.hypot(...at) <= 8 && count < 60) { at = m.orbitStep(shape, ...at, cx, cy); count++ }
+    const smooth = m.escapeCount(shape, 0, 0, cx, cy, 60)
+    if (Math.hypot(...at) <= 8) { assert.equal(smooth, -1); continue }
+    close(smooth, count - Math.log2(Math.log2(Math.hypot(...at))), 1e-6)
+    checked++
+  }
+  assert.ok(checked > 5)
   assert.equal(m.escapeCount({ orbitFold: 0, orbitCubic: 0, orbitConjugate: 0 }, 0, 0, 0, 0, 60), -1)
 })
 test('Every topic has figures, and they draw finite marks in scenes of every kind', () => {

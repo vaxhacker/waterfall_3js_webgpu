@@ -69,6 +69,9 @@ const skips: MathFigure = {
 }
 export const objects = [bob, floats, skips]
 
+/** An even but irregular spread from 0 to 1. The same number gives the same place. */
+const scatter = (seed: number) => mod(Math.sin(12.9898 * seed + 78.233) * 43758.5453, 1)
+
 const flashes: MathFigure = {
   id: 'flashes', name: 'Lightning', lead: true, height: 150,
   note: ({ s, t }) => s.lightning ? `Next strike in ${show(s.boltRate - flash(s, t).age, 1)} s` : 'Lightning is at 0. Dashed is a full strike.',
@@ -93,7 +96,7 @@ const strikes: MathFigure = {
       if (time < 0) continue
       const { id, x, power } = flash(s, time), foot = chart.at(x, 0)
       const bolt = steps(9).map((j): Point => ({
-        x: foot.x + (j < 8 ? 9 * Math.sin(12.9 * j + 4.1 * id) : 0) * (1 - j / 9), y: 6 + ((foot.y - 6) * j) / 8,
+        x: foot.x + (j < 8 ? 22 * (scatter(j + 11 * id) - 0.5) : 0) * (1 - j / 9), y: 6 + ((foot.y - 6) * j) / 8,
       }))
       pen.c.globalAlpha = i ? 0.45 / i : 0.55 + 0.45 * Math.min(1, power)
       pen.line(bolt, i ? plotInk.quiet : '#fff3c4', i ? 1.2 : 2.4)
@@ -109,8 +112,8 @@ const rain: MathFigure = {
   draw(pen, { s, t }) {
     const speed = precipitationSpeed(s), scale = pen.height / 4
     for (const i of steps(60)) {
-      const x = mod(i * 0.618034, 1) * pen.width, y = mod(t * speed + 4 * mod(i * 0.754878, 1), 4) * scale
-      pen.line([{ x, y }, { x, y: y - Math.max(1.5, speed * 0.02 * scale) }], i % 3 ? plotInk.quiet : pen.accent, 1.5)
+      const x = scatter(i) * pen.width, y = mod(t * speed + 4 * scatter(i + 200), 4) * scale
+      pen.line([{ x, y }, { x, y: y - Math.max(2, speed * 0.05 * scale) }], i % 3 ? plotInk.quiet : pen.accent, 1.5)
     }
   },
 }

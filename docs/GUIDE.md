@@ -344,7 +344,19 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
 - Of the 2,701 numeric sliders, 2,566 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
-**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. Choose **Waves → Tune waves** to change π and the wave terms. The plot evaluates the four directional swells along the pool's center line. The GPU adds the simulated waves, foam and impact rings separately.
+**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. A small trace beside a reading shows its last ten seconds or so.
+
+Every topic opens with live figures drawn from the same formulas as the scene: the pool as a wave surface, the falls from the side, a ray bending in the water, the glow of the fire, the sky as a map, the four LFOs and more. Point at a chart to read a value. A figure with nothing to show in this scene stays away. The square button in the title widens the panel so figures sit side by side, and the choice is kept.
+
+Three figures change the scene when you drag them:
+
+| Figure | Dragging sets |
+| --- | --- |
+| Waves → **The pool** | Phase offset |
+| Combustion → **Glow by temperature** | Flame temperature |
+| Space → **Map of every Julia set** | The Julia constant. It shows in the lens once **Julia mix** is above 0. |
+
+The same settings have sliders under **Tune waves**, **Tune the glow** and **Tune the Julia set**. The wave figures evaluate the four directional swells. The GPU adds the simulated waves, foam and impact rings separately.
 
 ## Score a scene
 
