@@ -553,21 +553,26 @@ export const bank05 = {
 
   // Dual LFO
   // The 0.16 and 0.24 Hz oscillators meet every 12.5 seconds.
-  // At 96 BPM four turns of the 20-step pattern take exactly that long.
+  // At 144 BPM four turns of the rings take exactly that long, and 30 steps
+  // split evenly into both three and two. A faster fall direction flickers.
+  // Ambient occlusion would draw the ground's creases on the metal pool.
   'Three Against Two': {
     frameX: -0.29,
+    fallDirection: 0.4,
+    ao: false,
     fillHue: 190,
     fillPower: 5.9,
+    fillY: 3.6,
     keyHue: 35,
     keyColor: 0.54,
     zoneStoneBrightness: 0.32,
     metalRough: 0.159,
     zonePoolBrightness: -0.33,
-    audioTempo: 96,
-    audioRing1Steps: 20,
+    audioTempo: 144,
+    audioRing1Steps: 30,
     audioRing1Voice: 1,
     audioRing1Level: 91,
-    audioRing2Steps: 20,
+    audioRing2Steps: 30,
     audioRing2Voice: 7,
     audioRing2Pitch: 7,
     audioRing2Level: 86,
