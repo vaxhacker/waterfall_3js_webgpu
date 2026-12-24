@@ -55,6 +55,8 @@ export class SceneGlass extends LitElement {
       failed: () => { host.failed = true },
     }
   }
+  /** A scene at rest draws this picture once more. */
+  protected refresh() { this.view.refresh?.() }
   override connectedCallback() {
     super.connectedCallback()
     this.resize.observe(this)
