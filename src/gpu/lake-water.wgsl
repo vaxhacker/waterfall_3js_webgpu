@@ -24,7 +24,7 @@ fn lakeWaves(p:vec2f,pixel:f32)->vec3f{
   for(var i=0;i<4;i++){
     let k=array(.62,1.7,4.3,10.7)[i];
     let turn=array(.52,.16,.83,.41)[i];
-    let steep=array(.07,.13,.15,.12)[i];
+    let steep=array(.1,.19,.22,.17)[i];
     let wind=vec2f(cos(turn),sin(turn));
     let q=vec2f(dot(p,wind),dot(p,vec2f(-wind.y,wind.x)));
     let at=vec2f(q.x*k-t*1.25*sqrt(k)-.8*sin(q.y*k*.13+f32(i)),q.y*k*.34+f32(i)*17.);
@@ -43,12 +43,17 @@ struct LakeBody { through:vec3f, glow:vec3f }
 // Clear water over sand is green and turquoise. Where the floor drops away
 // only a deep blue comes back.
 fn lakeBody(dist:f32,depth:f32,l:f32,tint:vec3f,far:f32)->LakeBody{
-  let murk=g.tint.w/g.surface.y;
-  let through=exp(-murk*dist*vec3f(1.05,.3,.33));
+  let murk=.45+g.tint.w/g.surface.y;
+  // The floor is lost to sight before it ends, so the pool blends into open water.
+  let through=exp(-murk*dist*vec3f(2.3,.62,.56))*(1.-smoothstep(1.5,2.6,depth))*(1.-far);
   let own=tint/max(.05,dot(tint,vec3f(.3,.5,.2)));
 
   let light=dot(skyTint(),vec3f(.2,.5,.3))*g.ambient.x*.72+dot(lightColor(),vec3f(.2,.5,.3))*.05*(.35+.65*l);
   let shallow=1.-smoothstep(.15,2.1,depth);
-  let glow=mix(vec3f(.005,.032,.085),vec3f(.02,.15,.135),shallow*(1.-far))*mix(vec3f(1.),own,.2);
+  let glow=mix(vec3f(.004,.024,.052),vec3f(.008,.058,.062),shallow*(1.-far))*mix(vec3f(1.),own,.2);
   return LakeBody(through,glow*light);
 }
+
+// Waves show the viewer their near sides, so a rough lake mirrors less at a
+// low angle than a calm one: the slope spreads the angle at which it is met.
+fn lakeSheen(mu:f32,open:vec3f)->f32{return min(1.,sqrt(mu*mu+.03+2.*open.z));}

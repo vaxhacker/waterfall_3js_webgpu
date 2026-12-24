@@ -9,7 +9,7 @@ export const lakeCliff = defineDials({
     'Turn the face from an undercut bowl into a bulging slope. Zero stands it upright.'],
   cliffShore: [-62, 'Shoreline', -100, 100, 1, '%',
     'Bend the cliff around the falls. Low values make a headland with open lake beside it. High values close it into a cove.'],
-  cliffCap: [0.55, 'Cap overhang', 0, 1.5, 0.01, 'm',
+  cliffCap: [0.8, 'Cap overhang', 0, 1.5, 0.01, 'm',
     'Let the hard gray beds at the top reach out over the softer stone below them.'],
   cliffLedges: [50, 'Ledges', 0, 100, 1, '%',
     'Wear the soft beds back so that the hard ones stand out as ledges. Zero leaves the face smooth.'],
@@ -57,7 +57,7 @@ export function lakeCliffProfile(s: Settings): RockProfile {
     half: 400, fade: 1, back: 0,
     // A slope grows flatter toward the lake, a bowl is deepest halfway down.
     run: 0.55 + 5.4 * slope - 0.2 * bowl, bulge: -1.15 * slope - 1.75 * bowl,
-    notch: 0, beds: 0.03 + 0.085 * wear, bed: bedHeight, lumps: 0.1 + 0.05 * slope, wander: 0.06, bow: 0,
+    notch: 0, beds: 0.03 + (0.085 - 0.04 * slope) * wear, bed: bedHeight, lumps: 0.1 + 0.05 * slope, wander: 0.06, bow: 0,
     seed: rockSeed(s),
     steps: [
       { y: 6.44, nose: 0.14, depth: 2.4, curve: 5, middle: 0, half: 400, cut: 0.2 + 0.5 * Math.min(1, s.cliffCap), flare: 1 },
@@ -159,6 +159,12 @@ export function cliffForm(s: Settings) {
       const cap = over + mix(block(bed), block(bed + 1), step) - 0.25 * smooth(6.9, 7.7, y) ** 2
       d = mix(d, cap, smooth(capFoot - 0.16, capFoot + 0.02, y) * (1 - clear))
     }
+    if (open > 0 && y < 2.1 && slope > 0) {
+      // Hard beds stand out again near the water, in broken ledges.
+      const level = y / 0.31 + 0.8 * rockNoise(0.35 * along, 41.5, seed), bed = Math.floor(level), step = smooth(0.66, 1, level - bed)
+      const ledge = mix(chance(bed, 17), chance(bed + 1, 17), step) * (0.35 + noise(along * 0.8 + 5 * bed, 18))
+      d += open * 0.42 * (s.cliffLedges / 50) * slope * smooth(2.1, 1.1, y) * (ledge - 0.3)
+    }
     if (open > 0 && y < capFoot) {
       // Broad ribs and hollows, more of them where the slope is long.
       const down = clamp((capFoot - y) / capFoot, 0, 1), swell = noise(along * 0.13, 11) - 0.45
@@ -187,7 +193,7 @@ export function cliffForm(s: Settings) {
       if (Math.abs(u) >= 1) continue
       // A flat floor just under the waves and an arched roof.
       const v = y > 0 ? y / (c.high * (0.5 + 0.8 * sea)) : 0, e = u * u + v * v
-      if (e < 1) hollow = Math.max(hollow, c.deep * sea * Math.sqrt(1 - e))
+      if (e < 1) hollow = Math.max(hollow, c.deep * sea * smooth(0, 0.5, 1 - e))
     }
     d -= open * (cut + hollow)
     return d

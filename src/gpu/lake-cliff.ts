@@ -38,7 +38,11 @@ function columns(form: CliffForm, preview: boolean) {
 function heights(form: CliffForm, along: number, depth: number, preview: boolean) {
   const list = [-depth - 0.3, -1.3, -0.62, -0.28, -0.08, 0.02]
   for (const y of preview ? [6.3, 6.42] : [6.3, 6.34, 6.375, 6.4, 6.42, 6.434, 6.44]) list.push(y)
-  if (!preview) for (let i = -4; i < 3; i++) list.push(shelfTop + 0.03 * i)
+  if (!preview) {
+    for (let i = -4; i < 3; i++) list.push(shelfTop + 0.03 * i)
+    // The roofs of the caves.
+    for (let y = 0.07; y < 1.35; y += 0.055) list.push(y)
+  }
   const last = Math.ceil(9.4 / bedHeight)
   for (let bed = 1; bed < last; bed++) {
     const y = form.bedLine(along, bed)
@@ -152,7 +156,9 @@ export function lakeFloor(s: Settings, d: number, x: number, z: number) {
   const wide = Math.max(0.2, s.cliffShallows), far = Math.max(0, d) / wide
   const swell = 0.12 * sin(0.9 * x + 0.5 * z) + 0.09 * cos(1.3 * z - 0.7 * x)
   const plunge = 1.15 * Math.exp(-(((x + 0.72) / 2.6) ** 2) - ((z + 0.9) / 1.7) ** 2)
-  return Math.max(-s.depth, -0.42 - swell * Math.min(1, far + 0.4) - 0.95 * far ** 1.4 - 0.5 * Math.max(0, d - wide) - plunge)
+  // It ends before the pool does. Beyond that the lake is only deep.
+  const edge = Math.min(1, Math.max(0, (Math.abs(x) - 0.5 * s.basin + 7) / 6)) ** 2
+  return Math.max(-s.depth, -2.6 * edge - 0.42 - swell * Math.min(1, far + 0.4) - 0.95 * far ** 1.4 - 0.5 * Math.max(0, d - wide) - plunge)
 }
 
 function shelf(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
@@ -185,7 +191,7 @@ function blocks(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
     const { x, z, nx, nz } = form.spot(along), foot = form.face(along, 0), d = foot + 0.1 + 2.3 * r(2) ** 1.7
     const cx = x + nx * d, cz = z + nz * d
     if (Math.abs(cx + 0.72) < 2.3 && cz < 4) continue
-    const size = 0.13 + 0.62 * r(3) ** 2.6, w = size * (0.8 + 0.7 * r(4)), h = size * (0.35 + 0.45 * r(5)), t = size * (0.7 + 0.5 * r(6))
+    const size = 0.12 + 0.46 * r(3) ** 2.6, w = size * (0.8 + 0.7 * r(4)), h = size * (0.35 + 0.45 * r(5)), t = size * (0.7 + 0.5 * r(6))
     const y = lakeFloor(s, d - foot, cx, cz) + h * 0.55, yaw = r(7) * PI, pitch = (r(8) - 0.5) * 0.7, roll = (r(9) - 0.5) * 0.7
     const cy = cos(yaw), sy = sin(yaw)
     const place = (u: number, v: number, q: number): Point => {
@@ -200,11 +206,13 @@ function blocks(s: Settings, form: CliffForm, tri: Triangle, preview: boolean) {
       (a, b) => place(a, b, 1), (a, b) => place(-a, b, -1), (a, b) => place(1, b, -a), (a, b) => place(-1, b, a),
       (a, b) => place(a, 1, -b), (a, b) => place(a, -1, b),
     ]
+    // Its own stretch of the pattern in the stone, not that of the cliff behind it.
+    const grain = (p: Point) => code(along + 2 * (r(10) - 0.5) + p[0] - cx + 0.7 * (p[2] - cz))
     const f = (m: number) => (2 * m) / n - 1
     for (const at of sides) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const a = at(f(i), f(j)), b = at(f(i + 1), f(j)), c = at(f(i + 1), f(j + 1)), e = at(f(i), f(j + 1)), normal = facing(a, b, c, e)
-      tri(a, b, c, 0, code(along), normal)
-      tri(a, c, e, 0, code(along), normal)
+      tri(a, b, c, 0, [grain(a), grain(b), grain(c)], normal)
+      tri(a, c, e, 0, [grain(a), grain(c), grain(e)], normal)
     }
   }
 }
