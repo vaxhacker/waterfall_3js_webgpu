@@ -23,7 +23,7 @@ export async function checkNextTour(browser, script) {
     const inTours = app.locator('tour-library follow-action')
     const choice = (name, within = inTours) => within.getByRole('button', { name, exact: true })
     const pressed = (within = inTours) => within.locator('[aria-pressed=true]').innerText()
-    const settings = inTours.locator('summary')
+    const settings = inTours.getByText('Morph settings', { exact: true })
     await app.evaluate(async (shell) => {
       shell.full = true
       shell.panel = false
@@ -62,7 +62,6 @@ export async function checkNextTour(browser, script) {
     assert.ok(!await inTours.locator('morph-controls').isVisible())
     await settings.click()
     const kind = inTours.getByLabel('Change into the next tour')
-    assert.equal(await inTours.getByRole('button', { name: 'Use the usual morph' }).count(), 0)
     await kind.selectOption('Cascade morph')
     await inTours.getByRole('slider', { name: 'Out', exact: true }).fill('3')
     await inTours.getByRole('slider', { name: 'Warp', exact: true }).fill('9')
@@ -90,8 +89,6 @@ export async function checkNextTour(browser, script) {
         if (count < 10 || ratio < 4.5) faint.push(`${theme}: ${name} ${ratio}`)
     }
     assert.deepEqual(faint, [])
-    await inTours.getByRole('button', { name: 'Use the usual morph' }).click()
-    assert.deepEqual(await follows(), { loop: false, after: { tour: 'Moonfall' } })
     await button('Close tours').click()
 
     // The toolbar opens the same list, and closes it again.

@@ -251,7 +251,7 @@ export class TourEditor extends LitElement {
   }
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!this.draft) {
-      const first = this.player?.tour ?? firstTour()
+      const first = this.player?.tour ?? withKeptFollow(firstTour())
       this.source = this.draft = this.player ? structuredClone(first) : first
       if (this.player) {
         this.activeCue = this.player.position

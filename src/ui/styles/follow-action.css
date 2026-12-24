@@ -20,8 +20,8 @@
 }
 .tour span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 details[open] { flex-basis: 100%; }
+morph-controls { --tour-reset: var(--desk-text, #c6dbdf); }
 summary { color: var(--aqua); cursor: pointer; padding: 6px 0; }
-.usual { min-height: 34px; padding-inline: 10px; background: var(--desk-control, #ffffff12); }
 
 /* The toolbar has room for a sign. */
 :host([compact]) { position: relative; display: inline-flex; border-radius: var(--ui-radius); }

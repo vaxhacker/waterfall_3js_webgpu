@@ -72,10 +72,6 @@ export class FollowActionChoice extends LitElement {
         <summary>Morph settings</summary>
         <transition-fields label="Change into the next tour" .options=${options} @transition-change=${this.shape}></transition-fields>
         <morph-controls expanded .options=${options} @shape-change=${this.shape}></morph-controls>
-        ${after.morph ? html`<button type="button" class="usual" @click=${() => {
-          const { morph, ...rest } = after
-          this.change({ loop: false, after: rest })
-        }}>Use the usual morph</button>` : nothing}
       </details>`
   }
   protected override render() {

@@ -81,7 +81,7 @@ export class TourLibrary extends LitElement {
         </header>
         <tour-picker .renderer=${this.renderer} .source=${this.source}
           .saved=${this.saved} .draft=${this.selected} @select-tour=${this.select}>
-          ${before ? html`<button class="edit" @click=${() => { this.leading = undefined }}>${icon('left', 16)}Cancel</button>`
+          ${before ? html`<button class="edit" @click=${() => { this.leading = undefined }}>Cancel</button>`
           : html`${tourActions(this.selected, mode => emit(this, mode, structuredClone(this.selected)))}
           <follow-action .tour=${this.selected} @follow-change=${({ detail }: CustomEvent<Follow>) => this.follow(detail)}
             @pick-next=${() => { this.leading = this.selected }}></follow-action>
