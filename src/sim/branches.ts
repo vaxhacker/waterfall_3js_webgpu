@@ -1,3 +1,7 @@
+/**
+ * How far the shrubs on the banks have grown and how much water they hold, for
+ * each plant and from weather, mist and time. Drawing is in gpu/branch-draw.ts.
+ */
 import { gustAtOrigin, liquidFraction, rainStrikes } from './weather-input'
 import { riverFlow } from './discharge'
 import { forecastSample } from './forecast-cycle'
@@ -7,7 +11,7 @@ import type { Simulation } from './dynamics'
 import type { Settings } from './settings'
 
 // The first plants in the batch are also a representative low-detail stand.
-// Each site occupies a pair of floats in Globals.shoots. The terrain worker
+// Each site occupies a pair of floats in `g.shoots`. The terrain worker
 // only shares immutable descriptions, never the current envelope or clock.
 export const branchLimit = 128
 export const lowBranchLimit = 48

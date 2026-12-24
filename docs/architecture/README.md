@@ -43,7 +43,7 @@ Press **4** and drag across the pool. [`Lab.up`](../../src/lab.ts) launches a st
 
 4. At lower [render scales](../../src/sim/device-budget.ts), a single [spatial display pass](../../src/gpu/reconstruction.ts) follows the final blend. The [shader](../../src/gpu/reconstruction.wgsl) gathers twelve samples per output pixel. Native frames skip the pass.
 
-`Globals` in [common.wgsl](../../src/gpu/common.wgsl) is the one block of numbers that nearly every shader reads: more than 500 fields. `Renderer.render` packs them in the same order, and only the total length is checked. See [adding a shader number](EXTENDING.md#a-number-for-a-shader). [Render tests](../../tests/rendering.test.mjs) show how to inspect uploads and draw calls.
+[globals.ts](../../src/gpu/globals.ts) lists the numbers that nearly every shader reads as `g`: more than 500 fields, in named blocks. The struct in WGSL follows from that table, and [globals-writers.ts](../../src/gpu/globals-writers.ts) has one function that fills each block. See [adding a shader number](EXTENDING.md#a-number-for-a-shader). [Render tests](../../tests/rendering.test.mjs) show how to inspect uploads and draw calls.
 
 ### Which clock
 

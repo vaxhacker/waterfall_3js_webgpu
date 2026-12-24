@@ -38,7 +38,7 @@ Still by name: hues and very wide ranges in [slides.ts](../../src/sim/slides.ts)
 
 ### 3. One table for the shader numbers
 
-A list of named blocks in TypeScript, from which the `Globals` text, the positions and the packed array all follow. A block can move at a time, and the bytes stay the same, which the present tests can prove.
+Done. [globals.ts](../../src/gpu/globals.ts) lists named blocks, and the struct, the positions and the packed array all follow from it. [How to add a number](EXTENDING.md#a-number-for-a-shader).
 
 **Saves:** swapped fields, fixed positions, and a conflict for any two branches that each add a number. It also lets a shader package bring its own block.
 

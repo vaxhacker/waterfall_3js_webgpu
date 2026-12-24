@@ -100,11 +100,31 @@ Every one needs its own **material number**, which the shader writes for the Pro
 
 ## A number for a shader
 
-1. Add the field at the end of `Globals` in [common.wgsl](../../src/gpu/common.wgsl).
-2. Add the value at the same place in the array in `Renderer.render`. Three pieces follow the array: phase, real falls and surges.
-3. Look for fixed positions. [poppy-monitor.ts](../../src/gpu/poppy-monitor.ts) and [local-reflection.ts](../../src/gpu/local-reflection.ts) read some fields by number, and a field inserted before them moves those **quietly**.
+1. Name it in its block in [globals.ts](../../src/gpu/globals.ts), with a note for each of the four numbers. A new block goes at the end.
+2. Fill it in [globals-writers.ts](../../src/gpu/globals-writers.ts), in the function of that block.
+3. Read it in a shader as `g.trunk.x`.
 
-Tests check the total length only. Two swapped fields of the same size pass.
+```ts
+// globals.ts
+palms: {
+  trunk: 'vec4f', // girth, taper, curve, bark
+},
+
+// globals-writers.ts
+palms({ s }, to) {
+  to.trunk.set(s.palmGirth, s.palmTaper, s.palmCurve, s.palmBark)
+},
+```
+
+The struct in WGSL, its length and all positions follow from the table. A block without a function and a misspelled field do not compile. A field that nothing fills fails [globals.test.mjs](../../tests/globals.test.mjs), which names it.
+
+- Look for a `spare` in the block first. The whole table is sent for every camera.
+- Some blocks take a ready list: `to.all.copy(oilUniforms(s))`. Keep that list in the order of the table. For these blocks the test also names a setting for each field, so that swapped fields fail.
+- Something the renderer has worked out for the frame goes into [globals-frame.ts](../../src/gpu/globals-frame.ts).
+- To change a number for a second camera, take its place by name: `numbers[at.eye]`.
+- The functions run for every frame. Make no lists in them.
+
+To see that nothing else moved, compare with another checkout: `node build/compare-shader-numbers.mjs ../other-checkout`.
 
 If the number can move a shadow, change the sky or switch on a pipeline, it also belongs in `shadowKey`, in `staticSkyKey` in [static-sky.ts](../../src/gpu/static-sky.ts), or in `hint`. Without it the picture is stale, or freezes once. Both are **quiet**.
 
