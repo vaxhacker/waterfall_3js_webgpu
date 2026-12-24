@@ -177,7 +177,7 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
     let tint=pouredTint();
     let lava=ingredientShare(LAVA);
     let shine=mix(vec3f(schlick(.05,sat(dot(n,view)))),tint,ingredientShare(2.));
-    var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(n,g.sun.xyz)))*(.7+.5*shade)+environment(ray,.14)*shine;
+    var thick=tint*(skyTint()*.55+lightColor()*light*.3*sat(dot(n,g.sun.xyz)))*(.4+1.05*shade)+environment(ray,.14)*shine;
     if(lava>0.){thick=mix(thick,magma(vec2f(a*2.6,.55*v.lane.y-.55*g.cascadePhase.x)),lava);}
     body_=mix(body_,thick*cover,other);
     alpha=mix(alpha,cover,other);
