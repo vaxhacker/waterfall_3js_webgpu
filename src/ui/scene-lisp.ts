@@ -15,7 +15,7 @@ import type { Field } from './fields'
 import { describeMade, yours } from './lisp-describe'
 import { hint } from './lisp-hints'
 import { accepts, allFields, fieldNamed, isNumber, lispName, reading, usable } from './lisp-names'
-import { completeThing, hintThing, things, useThing, type Bench, type Called } from './lisp-things'
+import { completeThing, hintThing, things, useThing, type Alias, type Bench } from './lisp-things'
 import { displayValue } from './parameter-help'
 import { pathFor } from './paths'
 import type { Glide } from './setting-glides'
@@ -124,7 +124,7 @@ export class SceneLisp {
   private readonly altered = new Set<keyof Settings>()
   private readonly told = new Map<string, (scene: Settings) => Line>()
   /** Settings that were changed under a thing's name for them. */
-  private readonly called = new Map<Field, Called>()
+  private readonly aliases = new Map<Field, Alias>()
   private glides = new Map<Parameter, Glide>()
   private visit: number | undefined
   private windows = new Map<AppId, boolean>()
@@ -203,8 +203,8 @@ export class SceneLisp {
       // A copy of a whole LFO or channel sets a lot that was so already.
       const other = every.length > most ? every.filter((key) => this.now(key) !== this.base[key]) : []
       const changed = (other.length ? other : every).map((key): Line => {
-        const glide = isNumber(key) ? glides.get(key) : undefined, called = this.called.get(key), now = this.now(key)
-        return { text: called ? `${called.name} ${called.words(now)}` : reading(key, now), ...(glide && { note: `in ${glide.seconds} s` }) }
+        const glide = isNumber(key) ? glides.get(key) : undefined, alias = this.aliases.get(key), now = this.now(key)
+        return { text: alias ? `${alias.name} ${alias.words(now)}` : reading(key, now), ...(glide && { note: `in ${glide.seconds} s` }) }
       })
       for (const line of this.told.values()) this.lines.push(line(this.work))
       this.lines.push(...changed.slice(0, most))
@@ -221,7 +221,7 @@ export class SceneLisp {
   private startAfresh() {
     this.asked.clear()
     this.altered.clear()
-    this.called.clear()
+    this.aliases.clear()
     this.told.clear()
   }
   /** One change for the whole line. A liquid brings its own viscosity, so when
@@ -284,8 +284,8 @@ export class SceneLisp {
     const now = this.now(key)
     return typeof now === 'number' || typeof now === 'string' || now === true ? now : null
   }
-  private set(key: Field, value: Value, seconds: number, called?: Called) {
-    const name = called?.name ?? lispName(key)
+  private set(key: Field, value: Value, seconds: number, alias?: Alias) {
+    const name = alias?.name ?? lispName(key)
     const wrong = () => Error(`${name} takes ${accepts(key)}. Nothing changed.`)
     let next: unknown = value
     if (isNumber(key)) {
@@ -307,8 +307,8 @@ export class SceneLisp {
     const to = read[key]
     if (to === undefined) throw wrong()
     if (isNumber(key)) this.glides.delete(key)
-    if (called) this.called.set(key, called)
-    else this.called.delete(key)
+    if (alias) this.aliases.set(key, alias)
+    else this.aliases.delete(key)
     this.changes++
     if (seconds) {
       if (!isNumber(key) || typeof to !== 'number') throw Error(`${name} can’t move gradually. Leave out :over.`)
@@ -328,9 +328,9 @@ export class SceneLisp {
       spend,
       scene: () => this.work,
       read: (key) => this.setting(key, [], spend),
-      write: (key, value, seconds, called) => {
+      write: (key, value, seconds, alias) => {
         spend(costly)
-        this.set(key, value, seconds, called)
+        this.set(key, value, seconds, alias)
       },
       alter: (patch) => {
         this.work = { ...this.work, ...patch }

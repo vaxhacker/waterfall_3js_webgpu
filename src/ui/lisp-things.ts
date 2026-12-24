@@ -15,7 +15,7 @@ import { depthFor } from './input-routing'
 import { accepts, allFields, fieldNamed, isNumber, lispName, valueWords } from './lisp-names'
 
 /** What a thing calls one of its settings in an answer, such as "drone :mute t". */
-export interface Called {
+export interface Alias {
   readonly name: string
   words(value: unknown): string
 }
@@ -28,7 +28,7 @@ export interface Bench {
   /** What a setting is, or is on its way to. */
   read(key: Field): Value
   /** Without another name, the answer uses the setting's own. */
-  write(key: Field, value: Value, seconds: number, called?: Called): void
+  write(key: Field, value: Value, seconds: number, alias?: Alias): void
   /** Changes what has no setting of its own, such as connections. */
   alter(patch: Partial<Settings>): void
   /** A line of the answer, about the scene as the whole line leaves it. The
