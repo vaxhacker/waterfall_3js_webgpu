@@ -2196,6 +2196,7 @@ const sources: Preset[] = [
       warp: 1.25,
       sky: 'Nebula',
       waveK: 6,
+      shadowFloor: 0.6,
     },
   },
   {
