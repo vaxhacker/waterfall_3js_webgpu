@@ -94,7 +94,26 @@ Take the first that fits:
 
 1. **A prop.** One entry in `propCatalog` in [props.ts](../../src/gpu/props.ts), a mesh and two shader functions. Compiling, drawing, the mirror and cleaning up come with it. It has no shadow.
 2. **Part of the ground.** A call in [landscape.ts](../../src/gpu/landscape.ts) and a list of its keys, so the ground is rebuilt when they change.
-3. **An object with its own buffers**, such as [poppies](../../src/gpu/poppy-bed.ts). By hand in [renderer.ts](../../src/gpu/renderer.ts): create, `destroy`, `hint`, `shadowKey`, the shadow pass, the main pass and the reflection. By hand in [pipelines.ts](../../src/gpu/pipelines.ts): import, module, entry and getter.
+3. **An object with its own buffers**, such as [poppies](../../src/gpu/poppy-object.ts). One definition and one line in each of the two orders in [scene-objects.ts](../../src/gpu/scene-objects.ts). In short:
+
+```ts
+export const poppyObject = {
+  id: 'poppies',
+  look: 'poppies',
+  passes: { label: 'Poppies', files: [airjetShader, scene, poppyShader], vertex: 'poppyVS', … },
+  grows: (s) => s.poppies > 0,
+  moves: poppiesMove,
+  create: ({ device, p }) => new PoppyBed(device, p.objectFrame),
+  …
+} satisfies SceneObject<PoppyBed>
+```
+
+Creating, letting go, compiling ahead, the shadow, the mirror, reflections in drops and masks follow from it. [scene-object.ts](../../src/gpu/scene-object.ts) explains every field. [scene-objects.test.mjs](../../tests/scene-objects.test.mjs) needs the settings that bring the object into a scene, and fails without them.
+
+Two things of such an object have no error if they are forgotten:
+
+- `revision` of what `create` returns has to change whenever the shadow does, also when only wind bends it. **Quiet**: the shadow stays behind.
+- `moves` says that the shadow moves by itself. **Quiet**: the shadow stands still.
 
 Every one needs its own **material number**, which the shader writes for the Probe. Take the next free one and name it in `identify` and `zoneForTag` in [probe.ts](../../src/gpu/probe.ts). A test refuses a number that two shaders share.
 
