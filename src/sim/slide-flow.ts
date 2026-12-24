@@ -354,7 +354,8 @@ export class SlideFlow {
     const { p, rows, columns, left, step, y } = this.bed!
     for (let r = 0, k = laneAt; r < rows; r++) for (let i = 0; i < slideLanes; i++, k += 8) {
       const u = Math.min(columns - 1.001, Math.max(0, (data[k]! - left) / step)), c = Math.floor(u), at = r * columns + c
-      const height = data[k + 1] = mix(y[at]!, y[at + 1]!, u - c), off = data[k + 2]!, aloft = smooth(0, .04, off)
+      const height = mix(y[at]!, y[at + 1]!, u - c), off = data[k + 2]!, aloft = smooth(0, .04, off)
+      data[k + 1] = height
       if (aloft) data[k + 2] = Math.max(0, mix(off, depth[r * slideLanes + i]! - rockOut(p, data[k]!, height), aloft))
     }
   }
