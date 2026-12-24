@@ -359,7 +359,8 @@ export function growthUniforms(s: Settings, time: number, coats = { moss: mossGr
     s.vineGlow,
     s.vineWall,
     s.vineRock,
-    0,
+    // Jetties, towers and machines wear none of the new kinds, so their stain stays.
+    s.lichen,
     0,
   ]
 }

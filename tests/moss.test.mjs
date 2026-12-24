@@ -16,6 +16,7 @@ const { outputFiles } = await build({
       export { pyramids } from './src/gpu/pyramids'
       export { default as strandShader } from './src/gpu/moss-strands.wgsl'
       export { default as common } from './src/gpu/common.wgsl'
+      export { default as scene } from './src/gpu/scene.wgsl'
       export { assignable } from './src/sim/destinations'
       export { shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, pyramids, common, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
+const { MossStrands, siteRoom, strandLists, strandPlan, strandStarts, strandShader, warmMossTiles, pyramids, common, scene, mossDials, mossDefaults, mossGrows, lichenGrows, growthUniforms, mossUniforms, strandsGrow,
   assignable, shuffleDefaults, randomScene, keepGrown, positionShot } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(mossDefaults)
@@ -222,6 +223,10 @@ test('a new kind takes the place of the flat growth, and leaves the other alone'
   assert.equal(mossy[stain], plain[stain])
   const crusted = growthUniforms({ ...s, lichenKind: 'Map' }, 0)
   assert.equal(crusted[stain], 0)
+  // The coat covers stone alone, so what is built keeps its stain.
+  const built = 30
+  for (const packed of [plain, crusted]) assert.equal(packed[built], .6)
+  assert.match(scene, /colonize\([^;]*,true,g\.support\.z,surface\.base/)
   assert.equal(crusted[cover], plain[cover])
   const waiting = growthUniforms({ ...s, mossKind: 'Cushion', lichenKind: 'Map' }, 0, { moss: false, lichen: false })
   assert.deepEqual(waiting, plain, 'the flat growth stays until the new kinds are ready')
