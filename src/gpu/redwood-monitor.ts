@@ -79,7 +79,7 @@ function exampleTree(s: Settings, sequoia: boolean): Redwood[] {
   const norm = Math.hypot(tilt, 1)
   const tree: Redwood = { wood: 'tree', ...field, axis: [tilt / norm, 1 / norm, 0], radius, height, length: height * top.share, broken: top.broken,
     column: sequoia, seed: .42, folds: Math.max(4, Math.min(9, Math.round(4.4 + 1.5 * radius))), scar: facing - .45, hollow: s.redwoodHollow,
-    bend: .45 * s.redwoodLean, ground: Array(8).fill(0) }
+    bend: .45 * s.redwoodLean, ground: Array(8).fill(0), deep: 1.9 }
   return [tree, ...crownWood(s, [tree], () => field.y)]
 }
 

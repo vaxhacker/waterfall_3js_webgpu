@@ -2,7 +2,7 @@ import shader from './crown.wgsl'
 import bake from './crown-bake.wgsl'
 import type { Settings } from '../../sim/settings'
 import type { Grove, RedwoodImage, RedwoodPart, Sight } from './parts'
-import { buried, dice, trunkAt, type Land, type Redwood } from './sites'
+import { dice, trunkAt, type Land, type Redwood } from './sites'
 
 export const leaves: RedwoodImage = {
   label: 'Redwood sprays', shader: bake, size: [[256, 512], [512, 1024]], layers: 7, draw: 'bakeSprays', halve: 'bakeCut',
@@ -34,8 +34,8 @@ export function crownWood(s: Settings, standing: readonly Redwood[], _land: Land
   const first = s.redwoodLimbs / 100, tops: Redwood[] = []
   // The lowest wood of the new trunk is at y, so its foot is a little above.
   const rise = (x: number, y: number, z: number, turn: number, lean: number, radius: number, height: number, seed: number) => {
-    const norm = Math.hypot(lean, 1)
-    tops.push({ wood: 'leader', x, y: y + buried({ wood: 'leader', radius }), z, axis: [Math.cos(turn) * lean / norm, 1 / norm, Math.sin(turn) * lean / norm],
+    const norm = Math.hypot(lean, 1), deep = Math.min(.6, radius)
+    tops.push({ wood: 'leader', x, y: y + deep, z, deep, axis: [Math.cos(turn) * lean / norm, 1 / norm, Math.sin(turn) * lean / norm],
       radius, height, length: .985 * height, broken: false, seed, folds: 3, scar: 0, hollow: 0, bend: .12 + .2 * seed, ground: Array(8).fill(0) })
   }
   for (const tree of standing) {

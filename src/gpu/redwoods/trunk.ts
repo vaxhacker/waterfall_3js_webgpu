@@ -1,7 +1,7 @@
 import shader from './trunk.wgsl'
 import bake from './trunk-bake.wgsl'
 import type { Draw, Mesh, RedwoodImage, RedwoodPart, Sight } from './parts'
-import { buried, inWood, trunkAt, type Redwood } from './sites'
+import { inWood, trunkAt, type Redwood } from './sites'
 
 export const bark: RedwoodImage = {
   label: 'Redwood bark', shader: bake, size: [[768, 1536], [1536, 3072]], layers: 3,
@@ -50,7 +50,7 @@ class Patches {
     const x = (upright ? 1 : 0) - ax * dot, y = (upright ? 0 : 1) - ay * dot, z = -az * dot, norm = Math.hypot(x, y, z)
     const ux = x / norm, uy = y / norm, uz = z / norm
     this.frame = [ux, uy, uz, uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax]
-    const start = -buried(tree), middle = trunkAt(tree, (start + length) / 2)
+    const start = -tree.deep, middle = trunkAt(tree, (start + length) / 2)
     this.ball = [middle.x, middle.y, middle.z, (length - start) / 2 + (1.4 + 1.05 * this.flare) * radius + 2 * Math.abs(bend)]
     const { hollow, ground } = tree
     this.mouth = [1.36 * radius * (.62 + 1.23 * hollow) + Math.max(0, ...ground) + .1, 2 * (.15 + .28 * hollow) + .32 * hollow + .04]
@@ -60,7 +60,7 @@ class Patches {
   restart() {
     const { tree } = this
     this.count = 0
-    for (let quarter = 0; quarter < 4; quarter++) this.add(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -buried(tree), tree.length, 0)
+    for (let quarter = 0; quarter < 4; quarter++) this.add(quarter * Math.PI / 2, (quarter + 1) * Math.PI / 2, -tree.deep, tree.length, 0)
   }
   get full() { return this.count > most }
 
