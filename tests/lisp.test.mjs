@@ -51,11 +51,24 @@ test('the language reads, computes and prints', () => {
 test('mistakes end with an explanation', () => {
   for (const [text, message] of [
     ['(+ 1 "a")', /works on numbers/], ['(/ 1 0)', /divides by zero/], [')', /too many/], ['x', /no value/], ['(nope)', /There is no nope/],
-    ['(defun loop () (loop)) (loop)', /too many times/], ['(dotimes (i 1000000) i)', /100,000 steps/], ['(defun if () 1)', /already means/],
+    ['(defun deep () (1+ (deep))) (deep)', /too many times/], ['(defun loop () (loop)) (loop)', /300,000 steps/], ['(dotimes (i 1000000) i)', /300,000 steps/], ['(defun if () 1)', /already means/],
     ['(defun f (a) a) (f)', /takes 1 value, not 0/], ['(car 3)', /needs a list/], ['(1 2)', /not a function/],
     ["(cadr '(1 . 2))", /needs a list/], ["(length '(1 . 2))", /needs a list/], ["'(1 . )", /dot goes before/], ["(funcall 'if 1)", /passed along/], ["(mapcar 'nope '(1))", /There is no nope/],
-    ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /100,000 steps/], ['(lambda)', /looks like/],
+    ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /300,000 steps/], ['(lambda)', /looks like/],
   ]) assert.throws(() => value(text), message, text)
+})
+test('a call at the end of a function goes on for as long as it likes', () => {
+  for (const [text, result] of [
+    ['(defun down (n) (if (= n 0) 0 (down (- n 1)))) (down 30000)', '0'],
+    ['(defun even (n) (if (= n 0) t (odd (- n 1)))) (defun odd (n) (if (= n 0) nil (even (- n 1)))) (list (even 9001) (odd 9001))', '(nil t)'],
+    ['(defun sum (n all) (let ((m (- n 1)) (more (+ all n))) (cond ((= m 0) more) (t (sum m more))))) (sum 9000 0)', '40504500'],
+    ['(defun f (n) (let* ((m (- n 1))) (when t (unless nil (progn (and t (or nil (if (< m 1) (list n m) (f m))))))))) (f 9000)', '(1 0)'],
+    ["(defun f (n) (if (= n 0) 0 (funcall 'f (- n 1)))) (f 9000)", '0'], ["(defun f (n) (if (= n 0) 0 (apply (lambda (m) (f m)) (list (- n 1))))) (f 9000)", '0'],
+    // Each call keeps its own n, also in a function made on the way.
+    ['(defun f (n made) (if (= n 0) (mapcar (lambda (each) (funcall each)) made) (f (- n 1) (cons (lambda () n) made)))) (f 3 nil)', '(1 2 3)'],
+    ['(list (and) (or) (and 1 nil) (or nil nil) (progn))', '(t nil nil nil nil)'],
+  ]) assert.equal(value(text), result, text)
+  assert.throws(() => value('(defun sum (n) (if (= n 0) 0 (+ n (sum (- n 1))))) (sum 5000)'), /too many times/)
 })
 test('every setting has a name of its own', () => {
   const keys = Object.keys(m.defaults).filter((key) => m.known(key) && key !== 'rocks')
@@ -148,7 +161,7 @@ test('no short line holds the page for long', () => {
   lisp.run('(setq long l) (dotimes (i 3) (setq long (append long long)))', m.defaults)
   for (const line of ['(dolist (a l) (dolist (b l) (dolist (c l))))', '(dotimes (i 300) (equal long (append long nil)))', '(dotimes (i 9999) (member -1 long))', '(dotimes (i 99999) (find "fog"))', '(dotimes (i 99999) (flow 3))', '(dotimes (i 99999) (reverse long))']) {
     const start = performance.now()
-    assert.match(first(lisp.run(line, m.defaults)), /100,000 steps/, line)
+    assert.match(first(lisp.run(line, m.defaults)), /300,000 steps/, line)
     assert.ok(performance.now() - start < 6000, `${line} took ${performance.now() - start} ms`)
   }
 })

@@ -1,5 +1,5 @@
 import { readTourPatch } from '../sim/config'
-import { isList, isName, Lisp, read, show, UnknownName, words, type Spend, type Value } from '../sim/lisp'
+import { isList, isName, Lisp, read, show, steps, UnknownName, words, type Spend, type Value } from '../sim/lisp'
 import { applyPatch } from '../sim/recipe'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
@@ -77,8 +77,9 @@ function snapshot<T>(map: Map<string, T>) {
     for (const [name, value] of was) map.set(name, value)
   }
 }
-/** Loading, looking up and changing cost more than adding two numbers. */
-const costly = 100
+/** Loading, looking up and changing cost more than adding two numbers. One line
+ * can do a thousand of them. */
+const costly = steps / 1000
 const identical = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
 
 /** Settings, scenes and your own functions in one Lisp. Running a line changes

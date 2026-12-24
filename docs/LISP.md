@@ -59,7 +59,7 @@ A setting that moves with `:over` keeps moving when you hide or close the window
 | Numbers | `+ - * / 1+ 1- min max abs mod floor round random` |
 | Comparing | `< > <= >= = eq equal not null atom listp consp numberp stringp` |
 
-A line stops by itself after 100,000 steps. For a surprise:
+A function can end by calling itself as often as it likes (tail calls). A line stops by itself after 300,000 steps. For a surprise:
 
 ```lisp
 (let ((found (scenes "rain"))) (scene (nth (random (length found)) found)))

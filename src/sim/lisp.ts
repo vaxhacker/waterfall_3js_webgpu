@@ -13,6 +13,12 @@ export interface Lambda {
   readonly scope: Scope | undefined
 }
 export type Value = number | string | true | null | Name | Pair | Lambda | readonly Value[]
+/** The last thing a function has to do. It is handed back instead of worked
+ * out inside, so a function that ends by calling itself can go on for as long
+ * as it likes. */
+class Rest {
+  constructor(readonly form: Value, readonly scope: Scope) {}
+}
 /** Counts work against the limit of a line. */
 export type Spend = (steps: number) => void
 type Work = (args: readonly Value[], spend: Spend) => Value
@@ -204,7 +210,7 @@ const builtins: Record<string, Work> = {
   rest: ([list]) => cdr('rest', list),
   last: ([list]) => listOf('last', list).slice(-1),
   cons: ([first = null, rest = null]) => cons(first, rest),
-  append: (args) => grown(args.flatMap((list) => listOf('append', list))),
+  append: (args) => grown(([] as Value[]).concat(...args.map((list) => listOf('append', list)))),
   reverse: ([list]) => [...listOf('reverse', list)].reverse(),
   member: ([item = null, list], spend) => {
     const all = listOf('member', list)
@@ -222,8 +228,9 @@ type Form = typeof forms[number]
 /** The names that belong to the language. */
 export const words: readonly string[] = [...forms, ...callers, ...Object.keys(builtins)]
 
-const steps = 100_000
-const tooLong = 'That was still going after 100,000 steps, so I stopped it.'
+/** What one line may do: about 30 ms of plain work. */
+export const steps = 300_000
+const tooLong = `That was still going after ${steps.toLocaleString('en')} steps, so I stopped it.`
 const depth = 1000
 
 export class Lisp {
@@ -278,10 +285,14 @@ export class Lisp {
     this.functions.set(name, made)
   }
 
-  private each(body: readonly Value[], scope: Scope): Value {
-    let last: Value = null
-    for (const form of body) last = this.value(form, scope)
-    return last
+  /** Every form in turn. The last one is left to do. */
+  private body(forms: readonly Value[], scope: Scope): Value | Rest {
+    if (!forms.length) return null
+    for (const form of forms.slice(0, -1)) this.value(form, scope)
+    return new Rest(forms.at(-1) ?? null, scope)
+  }
+  private finish(step: Value | Rest): Value {
+    return step instanceof Rest ? this.value(step.form, step.scope) : step
   }
   private lambda(params: Value | undefined, body: readonly Value[], scope: Scope | undefined): Lambda {
     const names = listOf('defun', params)
@@ -291,7 +302,17 @@ export class Lisp {
   private find(name: string, scope: Scope | undefined): Scope | undefined {
     for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
   }
-  private value(form: Value, scope: Scope): Value {
+  private value(start: Value, home: Scope): Value {
+    if (++this.deep > depth) throw Error('That calls itself too many times.')
+    try {
+      let step = this.step(start, home)
+      while (step instanceof Rest) step = this.step(step.form, step.scope)
+      return step
+    } finally {
+      this.deep--
+    }
+  }
+  private step(form: Value, scope: Scope): Value | Rest {
     this.spend(1)
     if (isName(form)) {
       if (form.text.startsWith(':')) return form
@@ -300,22 +321,17 @@ export class Lisp {
       throw Error(this.has(form.text) ? `${form.text} goes in parentheses: (${form.text})` : `${form.text} has no value.`)
     }
     if (!isList(form) || !form.length) return form
-    if (++this.deep > depth) throw Error('That calls itself too many times.')
-    try {
-      const [head = null, ...rest] = form
-      if (isName(head) && among(forms, head.text)) return this.special(head.text, rest, scope)
-      const args = () => rest.map((item) => this.value(item, scope))
-      if (!isName(head)) return this.apply(this.value(head, scope), args(), 'It')
-      const { text } = head
-      const local = this.find(text, scope)?.values.get(text)
-      if (local && typeof local === 'object' && 'params' in local) return this.apply(local, args(), `(${text})`)
-      if (!this.has(text)) throw new UnknownName(text)
-      return this.call(text, args())
-    } finally {
-      this.deep--
-    }
+    const [head = null, ...rest] = form
+    if (isName(head) && among(forms, head.text)) return this.special(head.text, rest, scope)
+    const args = () => rest.map((item) => this.value(item, scope))
+    if (!isName(head)) return this.apply(this.value(head, scope), args(), 'It')
+    const { text } = head
+    const local = this.find(text, scope)?.values.get(text)
+    if (local && typeof local === 'object' && 'params' in local) return this.apply(local, args(), `(${text})`)
+    if (!this.has(text)) throw new UnknownName(text)
+    return this.call(text, args())
   }
-  private call(name: string, args: readonly Value[]): Value {
+  private call(name: string, args: readonly Value[]): Value | Rest {
     const made = this.functions.get(name)
     if (made) return this.apply(made, args, `(${name})`)
     if (among(callers, name)) return this.pass(name, args)
@@ -323,18 +339,18 @@ export class Lisp {
     if (work) {
       const value = work(args, this.spend)
       // Copying a long list is work too.
-      if (isList(value)) this.spend(value.length >> 8)
+      if (isList(value)) this.spend(value.length >> 6)
       return value
     }
     throw among(forms, name) ? Error(`${name} can’t be passed along like a function.`) : new UnknownName(name)
   }
-  private pass(name: Caller, [fn = null, ...rest]: readonly Value[]): Value {
+  private pass(name: Caller, [fn = null, ...rest]: readonly Value[]): Value | Rest {
+    if (name === 'funcall') return this.apply(fn, rest, 'It')
+    if (name === 'apply') return this.apply(fn, [...rest.slice(0, -1), ...listOf(name, rest.at(-1))], 'It')
     const run = (...args: readonly Value[]) => {
       this.spend(1)
-      return this.apply(fn, args, 'It')
+      return this.finish(this.apply(fn, args, 'It'))
     }
-    if (name === 'funcall') return run(...rest)
-    if (name === 'apply') return run(...rest.slice(0, -1), ...listOf(name, rest.at(-1)))
     const [list = [], ...others] = rest.map((item) => listOf(name, item))
     switch (name) {
       case 'mapcar': return list.slice(0, Math.min(list.length, ...others.map((other) => other.length))).map((item, i) => run(item, ...others.map((other) => other[i] ?? null)))
@@ -342,35 +358,35 @@ export class Lisp {
       default: return list.filter((item) => truth(run(item)) === (name === 'remove-if-not'))
     }
   }
-  private apply(fn: Value, args: readonly Value[], title: string): Value {
+  private apply(fn: Value, args: readonly Value[], title: string): Value | Rest {
     if (isName(fn)) return this.call(fn.text, args)
     if (!fn || typeof fn !== 'object' || !('params' in fn)) throw Error(`${show(fn)} is not a function.`)
     const { params, body, scope } = fn
     if (args.length !== params.length) throw Error(`${title} takes ${params.length || 'no'} value${params.length === 1 ? '' : 's'}, not ${args.length}.`)
-    return this.each(body, { values: new Map(params.map((name, i) => [name, args[i] ?? null])), above: scope ?? this.globals })
+    return this.body(body, { values: new Map(params.map((name, i) => [name, args[i] ?? null])), above: scope ?? this.globals })
   }
-  private special(form: Form, rest: readonly Value[], scope: Scope): Value {
+  private special(form: Form, rest: readonly Value[], scope: Scope): Value | Rest {
     const [first = null, second = null, ...more] = rest
     switch (form) {
       case 'quote': return first
-      case 'progn': return this.each(rest, scope)
-      case 'if': return this.value(truth(this.value(first, scope)) ? second : more[0] ?? null, scope)
+      case 'progn': return this.body(rest, scope)
+      case 'if': return new Rest(truth(this.value(first, scope)) ? second : more[0] ?? null, scope)
       case 'function': return isName(first) ? first : this.value(first, scope)
-      case 'when': return truth(this.value(first, scope)) ? this.each(rest.slice(1), scope) : null
-      case 'unless': return truth(this.value(first, scope)) ? null : this.each(rest.slice(1), scope)
+      case 'when': return truth(this.value(first, scope)) ? this.body(rest.slice(1), scope) : null
+      case 'unless': return truth(this.value(first, scope)) ? null : this.body(rest.slice(1), scope)
       case 'and': case 'or': {
-        let last: Value = form === 'and' ? true : null
-        for (const item of rest) {
-          last = this.value(item, scope)
-          if (truth(last) === (form === 'or')) break
+        if (!rest.length) return form === 'and' || null
+        for (const item of rest.slice(0, -1)) {
+          const value = this.value(item, scope)
+          if (truth(value) === (form === 'or')) return value
         }
-        return last
+        return new Rest(rest.at(-1) ?? null, scope)
       }
       case 'cond': {
         for (const clause of rest) {
           const [test = null, ...body] = listOf('cond', clause)
           const found = this.value(test, scope)
-          if (truth(found)) return body.length ? this.each(body, scope) : found
+          if (truth(found)) return body.length ? this.body(body, scope) : found
         }
         return null
       }
@@ -388,14 +404,14 @@ export class Lisp {
           return [name.text, found]
         })
         for (const [name, value] of values) inner.values.set(name, value)
-        return this.each(rest.slice(1), inner)
+        return this.body(rest.slice(1), inner)
       }
       case 'dolist': {
         const [name, list = null] = listOf('dolist', first)
         if (!isName(name)) throw Error('(dolist) looks like (dolist (x (list 1 2 3)) …).')
         for (const item of listOf('dolist', this.value(list, scope))) {
           this.spend(1)
-          this.each(rest.slice(1), { values: new Map([[name.text, item]]), above: scope })
+          this.finish(this.body(rest.slice(1), { values: new Map([[name.text, item]]), above: scope }))
         }
         return null
       }
@@ -405,7 +421,7 @@ export class Lisp {
         const times = number('dotimes', this.value(count, scope))
         for (let i = 0; i < times; i++) {
           this.spend(1)
-          this.each(rest.slice(1), { values: new Map([[name.text, i]]), above: scope })
+          this.finish(this.body(rest.slice(1), { values: new Map([[name.text, i]]), above: scope }))
         }
         return null
       }
