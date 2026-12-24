@@ -7,7 +7,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
-import { InstrumentPanel, lastVolume } from './instrument-panel'
+import { InstrumentPanel } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
 import { monitorStatus } from './monitor-status'
 import { applies, groups, nameOf, type Cell } from './pan-ford-console'
@@ -30,7 +30,6 @@ const audible = 80
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
   matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
-  resolve: (s: Settings) => s.audioPanFord > 0 ? patch : { ...patch, audioPanFord: lastVolume('audioPanFord', audible) },
 }))
 const presetKeys = recipes.map(({ name, description }) => ({ id: name, label: name, hint: description }))
 const paint = latheKnob()
@@ -81,7 +80,7 @@ export class PanFordStudio extends InstrumentPanel {
 
   private readonly load = ({ detail }: CustomEvent<string>) => {
     const recipe = recipes.find(({ name }) => name === detail)!
-    this.tune(recipe.resolve(this.stored))
+    this.tune({ ...recipe.patch, ...this.bringBack('audioPanFord', 'audioMixPanFordMute', audible) })
     // The note that a new pitch plays in a gap would be a second one here.
     clearTimeout(this.waiting)
     this.waiting = 0
@@ -99,7 +98,7 @@ export class PanFordStudio extends InstrumentPanel {
       return
     }
     this.tune({
-      audioPanFord: s.audioPanFord || lastVolume('audioPanFord', audible),
+      ...this.bringBack('audioPanFord', 'audioMixPanFordMute', audible),
       audioMixPanFordMute: 0,
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),

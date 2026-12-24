@@ -11,8 +11,6 @@ import './preset-picker'
 const left: Partial<Record<Parameter, number>> = {}
 /** The instruments whose switch had to mute their strip as well. */
 const silenced = new Set<Parameter>()
-/** The volume its switch turned off, or the usual one if a drag did. */
-export const lastVolume = (key: Parameter, usual: number) => left[key] || usual
 
 /** An LFO or another signal moves this setting, by itself or through a macro. */
 const mapped = (s: Settings, key: Parameter) => !!s.routes[key] ||
@@ -49,6 +47,14 @@ export abstract class InstrumentPanel extends SettingsPanel {
     if (!mapped(own, key)) return { [key]: 0 }
     silenced.add(key)
     return { [key]: 0, [mute]: 1 }
+  }
+  /** What brings a volume of zero back: the one its switch turned off, or the
+   * usual one if a drag did. A zero that an LFO lifts is a volume too, and stays. */
+  protected bringBack(key: Parameter, mute: Parameter, usual: number): Partial<Settings> {
+    const { own, settings: s } = this
+    if (own[key] || (mapped(own, key) && !s[mute] && s[key])) return {}
+    if (mapped(own, key) && s[mute] && left[key] === 0) return { [mute]: 0 }
+    return { [key]: left[key] || usual }
   }
   /** Raising the volume here turns it on again, whichever control does it. */
   protected switchOn(patch: Partial<Settings>, key: Parameter, mute: Parameter) {

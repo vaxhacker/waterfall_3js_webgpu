@@ -3173,6 +3173,49 @@ test('the off switch of PAN•FORD and WF-2080 holds while an LFO moves the volu
   assert.deepEqual([sent.length, sent[0].audioWf2080Sound, sent[0].audioWf2080], [1, 1, undefined])
 })
 
+test('a volume of zero that an LFO lifts stays zero in PAN•FORD and WF-2080', () => {
+  const presses = {
+    Wf2080: { flip: (studio) => { studio.startedAt = -Infinity; studio.press(studio.settings.audioWf2080Sound) }, pick: (studio) => studio.press(1) },
+    PanFord: { flip: (studio) => studio.power(), pick: (studio) => studio.load({ detail: 'Long wait' }) },
+  }
+  for (const [Studio, id] of [[Wf2080Studio, 'Wf2080'], [PanFordStudio, 'PanFord']]) for (const routes of [{ [`audio${id}`]: 1 }, { macro1: 1 }]) {
+    const volume = `audio${id}`, mute = `audioMix${id}Mute`, { flip, pick } = presses[id], name = `${id} ${JSON.stringify(routes)}`
+    const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: `Control ${i + 1}`, targets: i ? [] : [m.makeTarget(m.preset(0), 'macro1', volume)] }))
+    const scene = { ...m.preset(0), audioLevel: 60, audioWf2080Sound: 0, [volume]: 0, routes, macroMap }
+    const times = Array.from({ length: 400 }, (_, i) => i / 20)
+    const high = times.find((t) => m.modulate(scene, t)[volume] > 5), low = times.find((t) => !m.modulate(scene, t)[volume])
+    assert.ok(high !== undefined && low !== undefined, `${name} swells from zero`)
+    const open = (running = true) => {
+      const studio = new Studio()
+      let base = scene, at = high
+      const show = () => {
+        Object.assign(studio, { running, base, settings: m.modulate(base, at) })
+        studio.willUpdate(new Map())
+      }
+      studio.addEventListener('tune', ({ detail }) => { base = { ...base, ...detail }; show() })
+      show()
+      return { studio, state: () => [base[volume], base[mute]], go: (time) => { at = time; show() } }
+    }
+    const playing = open()
+    pick(playing.studio)
+    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound`)
+    for (const back of [high, low]) {
+      flip(playing.studio)
+      assert.deepEqual(playing.state(), [0, 1], `${name} off`)
+      playing.go(back)
+      flip(playing.studio)
+      assert.deepEqual(playing.state(), [0, 0], `${name} on again at ${back} s`)
+      playing.go(high)
+    }
+    flip(playing.studio)
+    pick(playing.studio)
+    assert.deepEqual(playing.state(), [0, 0], `${name}: another sound while it is off`)
+    const silent = open(false)
+    flip(silent.studio)
+    assert.deepEqual(silent.state(), [0, 0], `${name}: begun with the sound off`)
+  }
+})
+
 /** What a template binds to a name, such as '.value' or '@input'. */
 const bound = ({ strings, values }, name) => values[strings.findIndex((text) => text.endsWith(`${name}=`))]
 test('a fader of the Mixer stays under the hand while an LFO moves it', () => {
