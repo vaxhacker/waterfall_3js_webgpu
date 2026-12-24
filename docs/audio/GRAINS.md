@@ -44,7 +44,7 @@ Open **Window & bursts**. **Grain plateau** holds the middle at full strength. *
 
 Use the pink control on any assignable slider and choose a source under **Granular synth**. **Grain burst** follows the strongest overlapping envelope of the programmed figure, including the smaller attacks in each roll. **Grain pitch** maps its intervals from −12 to +12 semitones onto the slider range. Rests return pitch to zero. A previous window may still be fading.
 
-Both sources follow the written figure, independent of cloud jitter, pad improvisations, volume and burst mix. They use the sounding clock when available and simulation time in silence. In **Live math → Modulation**, inspect playback speed, live window, burst interval and both signals. Try routing **Grain burst** to mist, then change **Grain attack** and watch each puff change shape. Each grain dial also accepts the usual LFO, macro and sidechain assignments.
+Both sources follow the written figure, independent of cloud jitter, pad improvisations, volume and burst mix. They use the sounding clock when available and simulation time in silence. In **MATHS → Modulation**, inspect playback speed, live window, burst interval and both signals. Try routing **Grain burst** to mist, then change **Grain attack** and watch each puff change shape. Each grain dial also accepts the usual LFO, macro and sidechain assignments.
 
 ## What survives a scene change
 

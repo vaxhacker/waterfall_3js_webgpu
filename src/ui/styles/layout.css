@@ -14,9 +14,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .info {
     bottom: calc(var(--edge) + 86px);
   }
-  live-math {
-    max-height: calc(100dvh - 284px);
-  }
 }
 @media (max-width: 1160px) {
   :host {
@@ -151,9 +148,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
   }
   .preset {
     z-index: 4;
-  }
-  live-math {
-    max-height: calc(100dvh - 211px);
   }
   .dock {
     padding: 6px;
@@ -300,8 +294,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
     height: 34px;
     padding: 0;
   }
-  .math-button span,
-  .math-button svg:last-child {
+  .math-button span {
     display: none;
   }
 }
@@ -317,9 +310,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
     .info:has(~ scene-crossfader) {
       bottom: var(--mix-space);
     }
-    .info:has(~ scene-crossfader) live-math {
-      max-height: calc(100dvh - var(--mix-space) - 202px);
-    }
   }
   @media (max-width: 1160px) {
     scene-crossfader ~ .corner {
@@ -333,9 +323,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
 @media (max-width: 810px), (max-height: 550px) {
   flow-inspector:has(~ scene-crossfader) {
     max-height: max(44px, calc(100dvh - var(--mix-space) - 66px));
-  }
-  .info:has(~ scene-crossfader) live-math {
-    max-height: max(40px, calc(100dvh - var(--mix-space) - 122px));
   }
 }
 .disconnect:has(~ scene-crossfader) {

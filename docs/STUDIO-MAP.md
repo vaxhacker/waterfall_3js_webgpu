@@ -99,6 +99,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → [Encascada](ENCASCADA.md) | Search Contents, choose a topic or region, or open a model in Diagrams. Select a title to read the article. Reading leaves the scene alone. |
+| Apps → MATHS | Every formula behind the scene, live. Drag the pool, the glow or the Julia map, or tune waves, glow and Julia set with sliders. |
 | Apps → [History](HISTORY.md) | Every step of the session, with what it changed. Click one to go to it. |
 | Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → [Event Viewer](EVENTS.md) | What the app did and what went wrong, with search and copy. Nothing here changes the scene. |

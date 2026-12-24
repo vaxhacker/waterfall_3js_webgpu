@@ -306,7 +306,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 | Hidden Sanctuary | Look for light catching the spray between the two banks. Drag to move around the foreground leaves. |
 | Black Mass | Blood pours behind an obsidian altar as bats cross the firelight. Change the sigil and colony under **World → Altar & bats**. Change the liquid independently under **Fluid**. |
 | The River Stops | Follow the shrinking channels between the ice columns. Try warming the air. |
-| Before the Plunge | Look down the river feeding the falls. Double the feed velocity and check the discharge in Live math. |
+| Before the Plunge | Look down the river feeding the falls. Double the feed velocity and check the discharge in MATHS. |
 | Four Stacks | An original four-chimney power station inspired by Battersea at dusk. Try the ink version in **Shift Change**. |
 | The Great Red Spot | A mapped Jupiter rises over a methane waterfall. Switch to **Valles Marineris** for Mars. |
 | Three Lanterns | Watch colored reflections move over wet stone. Change one lamp’s aim while the other two stay put. |
@@ -344,9 +344,11 @@ Click the waveform beside a slider to reveal **four low-frequency oscillators** 
 - Start with a small depth for self-modulation. Each 120 Hz control step reads the previous sample of all four oscillators before advancing their phases. This permits feedback without recursive evaluation. The clock remains independent of simulation speed. Pause freezes it.
 - Of the 2,701 numeric sliders, 2,566 support modulation. The others include geometry and framing controls that rebuild a landscape or reset the starting view. The speed control in the bottom dock accepts all four LFOs.
 
-**Live math** opens on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. A small trace beside a reading shows its last ten seconds or so.
+### Watch the maths
 
-Every topic opens with live figures drawn from the same formulas as the scene: the pool as a wave surface, the falls from the side, a ray bending in the water, the glow of the fire, the sky as a map, the four LFOs and more. Point at a chart to read a value. A figure with nothing to show in this scene stays away. The square button in the title widens the panel so figures sit side by side, and the choice is kept.
+**Apps → MATHS**, the button at the bottom left or **M** opens the formulas behind the scene in a window of their own. It starts on a six-reading overview. The 13 topic tabs show 202 readings at the default settings. The count changes with the active effects. Switch with the arrow keys or jump with Home and End. Values use fixed decimal precision and refresh up to eight times per second. Pausing, stepping and manual edits update them immediately. A small trace beside a reading shows its last ten seconds or so.
+
+Every topic opens with live figures drawn from the same formulas as the scene: the pool as a wave surface, the falls from the side, a ray bending in the water, the glow of the fire, the sky as a map, the four LFOs and more. Point at a chart to read a value. A figure with nothing to show in this scene stays away. Drag the bottom right corner to resize the window. The size is kept.
 
 Three figures change the scene when you drag them:
 
@@ -499,7 +501,7 @@ Try [Afterglow with automatic stone skips](https://thewaterfall.co/#scene=1.eJxF
 
 **G** opens the [Color window](COLOR.md). Shape eight overlapping hue bands, pick a color from the image or build a gradient with two to five stops. In **Zones**, mix the EQ and palette separately for the sky, stone, vegetation, water, spray and props. **Mask** selects height, wetness and motion. Hold **Original** to compare.
 
-**P** or the eyedropper beside Live math toggles a small **Probe**. Move over the image for the output color, a position estimate and a local reading. A compute invocation reads the depth and a wave cell. The pool reports vertical velocity and foam. A tilde marks inferred surfaces. Transparent overlays, a distorted lens, screen filters and a morph can move color away from its underlying depth. HDR hex values are clamped to display range.
+**P** or the eyedropper beside MATHS toggles a small **Probe**. Move over the image for the output color, a position estimate and a local reading. A compute invocation reads the depth and a wave cell. The pool reports vertical velocity and foam. A tilde marks inferred surfaces. Transparent overlays, a distorted lens, screen filters and a morph can move color away from its underlying depth. HDR hex values are clamped to display range.
 
 Click to pin the sample and open its color editor. GPU tags identify plants, macaws, bats, marine life and thrown objects. Use the hex value, adjust HSL or build a harmony. **Render → Color studio** grades water, stone, plants, sky and fire separately, with further controls for shadows, midtones and highlights.
 
@@ -625,7 +627,7 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 1. Select **Splash**, flick upward across the pool, and press **B** while the droplets are airborne. The camera centers on the highest droplet and begins a slow orbit. Scroll to fly closer.
 2. Select **Orbit** and drag to take over the camera. Press **.** to advance 1/120 second at a time. **R** returns to the wide shot and **Space** resumes the simulation.
-3. Select **Skip** and drag from the near edge toward the falls. Open **Live math** to watch the bounce count. Increase stone spin or switch to honey and repeat.
+3. Select **Skip** and drag from the near edge toward the falls. Open **MATHS** to watch the bounce count. Increase stone spin or switch to honey and repeat.
 4. In **Fluid → Stones & balls**, select a rubber ball. Use **Drop** to release or flick it. Skip a stone toward the ball, then change gravity and try again. The same gravity drives both objects.
 5. Select **Ember Grotto**, choose **Drop → Stick** and click **Toss into fire**. Let the heat rise, click **Pull out**, then **Quench**. You can also drag a hot stick over the water and release it. Resume time if paused. **World → Campfire & steam** controls the flame, its light and the steam.
 6. In **Render**, choose **4K** and **Ultra**. Press **C** to save a clean PNG. **H** hides the interface. A minimum of 3840 pixels on the longest axis requires a device that supports a texture that large.
@@ -725,11 +727,11 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
-| World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
+| World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use MATHS to tune the spatial modulation. |
 | Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
-| Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
+| Apps → MATHS → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
 | Motion → Plant movement | Set the bearing, wind response and flutter of the plants. Change crosswind and gust period in **Apps → Local Forecast**. |
 | Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. Turn on [Hard floor](HARD-FLOOR.md) to pour onto a solid surface, deepen the low spots or close the drains and let the water rise. |
 | Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
@@ -825,7 +827,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | Shift + C or Ctrl/⌘ + C | Copy the current picture for chat |
 | F / U / V | Tours / instant replay / video recorder |
 | T / Page Up / Page Down | Hold or resume a tour / previous cue / next cue |
-| M / H / C | Live math / toggle controls / save a PNG |
+| M / H / C | MATHS / toggle controls / save a PNG |
 | ? / Escape | Open / close shortcuts |
 
 Hover or keyboard-focus an inspector control for a short explanation. On narrow screens, tap the WaterfallSim symbol for randomization, scene files, inversion, camera, sound, fullscreen and visibility controls. Tap **Simulation** to open the inspector. To change material properties independently, select a liquid first and then adjust the sliders.

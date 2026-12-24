@@ -10,7 +10,7 @@ import './live-plot'
 import { mathFigures, type MathFrame } from './math-figures'
 import { ReadingHistory } from './reading-trace'
 import { emit } from './fields'
-import { icon } from './icons'
+import './size-grip'
 
 const tabs = ['Overview', ...topics] as const
 type Tab = (typeof tabs)[number]
@@ -39,13 +39,14 @@ const tunings: Partial<Record<Tab, Tuning>> = {
     about: ['Julia mix above 0 shows it in the lens.'],
   },
 }
-const storageKey = 'cascade.math.wide'
-function readWide() {
-  try {
-    return localStorage.getItem(storageKey) === '1'
-  } catch {
-    return false
-  }
+/** Where the scene is in time, and what is loose in it. */
+export interface MathMoment {
+  readonly time: number
+  readonly signalTime?: number
+  readonly targetDistance?: number
+  readonly audioTick?: number | undefined
+  readonly particles: number
+  readonly skips: number
 }
 
 function formatReading({ label, formula, value }: Reading) {
@@ -55,37 +56,30 @@ function formatReading({ label, formula, value }: Reading) {
   return Number(text) === 0 ? (0).toFixed(digits) : text
 }
 
+/** MATHS: the formulas behind the scene, as figures and readings. It works out
+ * nothing for the scene, and changes it only by a drag or a slider. */
 export class LiveMath extends LitElement {
   static override properties = {
     topic: { state: true },
     settings: { attribute: false },
     base: { attribute: false },
     paused: { type: Boolean },
-    time: {},
-    signalTime: {},
-    targetDistance: {},
-    audioTick: { attribute: false },
-    particles: {},
-    skips: {},
-    wide: { type: Boolean, reflect: true },
+    moment: { attribute: false },
+    preview: { type: Boolean, reflect: true },
   }
   declare topic: Tab
-  /** Room for two figures side by side. Kept for the next visit. */
-  declare wide: boolean
+  /** A picture for the Apps menu. */
+  declare preview: boolean
   constructor() {
     super()
     this.topic = 'Overview'
-    this.wide = readWide()
+    this.preview = this.paused = false
+    this.moment = { time: 0, particles: 0, skips: 0 }
   }
   declare settings: Settings
   declare base?: Settings
   declare paused: boolean
-  declare time: number
-  declare signalTime?: number
-  declare targetDistance?: number
-  declare audioTick?: number
-  declare particles: number
-  declare skips: number
+  declare moment: MathMoment
   private sampledAt = -Infinity
   private seconds = 0
   private table!: ReturnType<typeof equations>
@@ -96,42 +90,37 @@ export class LiveMath extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     // Sample the instruments on wall time. The plot still follows every simulation update.
     const now = performance.now()
+    const { time, signalTime, targetDistance, audioTick, particles, skips } = this.moment
     if (
       this.paused ||
       changes.has('topic') ||
       changes.has('base') ||
-      this.time < this.seconds ||
+      time < this.seconds ||
       now - this.sampledAt >= 125
     ) {
       this.sampledAt = now
-      this.seconds = this.time
-      this.table = equations(this.settings, this.time, this.particles, this.skips, this.signalTime, this.audioTick, this.targetDistance)
-      this.history.add(this.time, topics.flatMap((topic) =>
+      this.seconds = time
+      this.table = equations(this.settings, time, particles, skips, signalTime, audioTick, targetDistance)
+      this.history.add(time, topics.flatMap((topic) =>
         this.table[topic].map((row) => [topic + row.label, row.value] as const)))
     }
-    this.frame = { s: this.settings, base: this.base ?? this.settings, t: this.time, signal: this.signalTime ?? this.time }
-  }
-  private toggleWide() {
-    this.wide = !this.wide
-    try {
-      localStorage.setItem(storageKey, this.wide ? '1' : '0')
-    } catch {
-      // Private windows refuse. The panel still changes until it closes.
-    }
+    this.frame = { s: this.settings, base: this.base ?? this.settings, t: time, signal: signalTime ?? time }
   }
 
   private activate(topic: Tab) {
     if (topic === this.topic) return
     this.topic = topic
     this.renderRoot.querySelector('[role=tabpanel]')?.scrollTo(0, 0)
-    this.renderRoot.querySelector('section')?.scrollTo(0, 0)
     const button = this.renderRoot.querySelectorAll('nav button')[tabs.indexOf(topic)] as HTMLButtonElement
     button.focus({ preventScroll: true })
     button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
   private navigate(e: KeyboardEvent) {
     const i = tabs.indexOf(this.topic)
-    const step = matchMedia('(max-height:690px)').matches ? 1 : this.wide ? 7 : 3
+    // Up and down follow the rows, however many tabs fit in one.
+    const buttons = [...this.renderRoot.querySelectorAll<HTMLElement>('nav button')]
+    const across = buttons.filter((button) => button.offsetTop === buttons[0]!.offsetTop).length
+    const step = across === tabs.length ? 1 : across
     const targets: Record<string, number> = {
       Home: 0,
       End: tabs.length - 1,
@@ -186,15 +175,7 @@ export class LiveMath extends LitElement {
     const rows = (this.topic === 'Overview' ? topics : [this.topic]).flatMap((topic) =>
       this.table[topic].filter((row) => !overview || highlights.has(row.label)).map((row) => [topic, row] as const))
     const tuning = tunings[this.topic]
-    return html`<section class="glass">
-      <header>
-        <h2>${icon('math', 18)}Live equations</h2>
-        <b>${this.seconds.toFixed(3)} s</b>
-        <button class="square wide" title=${this.wide ? 'Narrow view' : 'Wide view'} aria-label="Wide view" aria-pressed=${this.wide} @click=${this.toggleWide}>
-          ${icon(this.wide ? 'collapse' : 'expand', 16)}
-        </button>
-      </header>
-      <nav role="tablist" aria-label="Equation topics" @keydown=${this.navigate}>
+    return html`<nav role="tablist" aria-label="Equation topics" @keydown=${this.navigate}>
         ${tabs.map(
           (tab, i) =>
             html`<button
@@ -216,7 +197,7 @@ export class LiveMath extends LitElement {
         ${overview ? this.figures(1) : nothing}
         ${overview ? html`<p>Open Waves to tune π, phase and damping.</p>` : nothing}
       </div>
-    </section>`
+      <footer><span>Scene time <b>${this.seconds.toFixed(3)} s</b></span>${this.preview ? nothing : html`<size-grip></size-grip>`}</footer>`
   }
 }
 customElements.define('live-math', LiveMath)

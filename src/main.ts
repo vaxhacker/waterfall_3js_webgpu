@@ -132,11 +132,11 @@ import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
 import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
-import './ui/math'
 import './ui/browser'
 import { randomScene, type Shuffle } from './sim/config'
 import './ui/studio'
 import './ui/scene-sharing'
+import type { MathMoment } from './ui/math'
 import type { SceneSharing, SharingHost } from './ui/scene-sharing'
 import './ui/image-preview'
 import type { ImagePreview } from './ui/image-preview'
@@ -353,7 +353,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private helpSection: 'Controls' | 'Changes' | 'Credits' = 'Controls'
   private panel = !small()
   private panelFront = false
-  private math = false
   private macrosOpen = false
   private mixerOpen = false
   private inputOpen = false
@@ -1488,7 +1487,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
     this.lab.onPicture = (live) => this.achievements.pictured(live)
-    this.lab.needsLiveReadout = () => this.math
+    this.lab.needsLiveReadout = () => this.apps.has('maths')
     this.lab.onNotice = (message, problem) => this.hint(message, problem === undefined ? 'Information' : 'Warning', problem)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onError = (message, cause) => {
@@ -1610,7 +1609,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.panelFront = this.panel
     if (this.panel) {
       this.hiddenUI = false
-      if (small()) this.math = false
       if (this.probing && (small() || this.colorPicking)) this.toggleProbe()
       this.menu(null)
     }
@@ -1649,6 +1647,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
+      .moment=${id === 'maths' ? this.mathMoment() : undefined}
       .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readTerrain=${this.readTerrain} .readQuench=${this.readQuench}
@@ -1959,18 +1958,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const rack = panel?.querySelector<LitElement>('scene-macros')
     return rack ? await revealSetting(rack, field) || (unassignedMacro(this.editable, field) && `This scene does not use ${settingLabel(field)}.`) : false
   })
-  private async showMath(e?: MouseEvent) {
-    this.math = !this.math
-    if (this.math && small()) this.panel = false
-    this.updateLayout()
-    if (e?.detail) return
-    await this.updateComplete
-    const button = this.math
-      ? this.renderRoot
-          .querySelector('live-math')
-          ?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')
-      : this.renderRoot.querySelector<HTMLButtonElement>('.math-button')
-    button?.focus({ preventScroll: true })
+  private toggleMaths = () => {
+    if (this.apps.has('maths')) this.toggleStudio('maths')
+    else void this.openInstrument('maths')
+  }
+  private mathMoment(): MathMoment {
+    const { sim, audio, camera } = this.lab
+    return { time: sim.time, signalTime: sim.signalTime, targetDistance: camera.targetDistance,
+      audioTick: audio.readTick(), particles: sim.bodies.length, skips: sim.skips }
   }
   private testSkip = () => {
     const s = this.lab.live
@@ -2363,8 +2358,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       else if (!this.popup && (this.inputOpen || this.macrosOpen || this.mixerOpen || this.colorOpen || this.timelineOpen || this.explorerOpen || this.apps.size)) this.toggleStudio(this.foreground)
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
-      } else if (!this.popup && this.math) void this.showMath()
-      else this.menu(null)
+      } else this.menu(null)
       return
     }
     if (this.popup === 'help' && e.key !== '?') return
@@ -2451,7 +2445,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         if (!e.repeat && !this.presenting) this.toggleMacros()
         break
       case 'm':
-        if (!e.repeat) this.showMath()
+        if (!e.repeat) this.toggleMaths()
         break
       case 'c':
         if (!e.repeat && !e.shiftKey) void this.lab.snapshot()
@@ -3120,6 +3114,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' ? this.edits.history : undefined}
+                      .moment=${id === 'maths' ? this.mathMoment() : undefined}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
                       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
                       @history-clear=${() => this.edits.clear()}
@@ -3140,21 +3135,20 @@ export class CascadeLab extends LitElement implements HistoryShell {
                         detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
                       }))}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate && id === 'icicle' ? airState(editFrame(), sim.time, sim.airMotion) : separate || id === 'liquid' || id === 'walker' ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
+                      .settings=${separate && id === 'icicle' ? airState(editFrame(), sim.time, sim.airMotion) : id !== 'maths' && (separate || id === 'liquid' || id === 'walker') ? editFrame() : live} .base=${id === 'maths' && this.track.active ? undefined : this.editable} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>
                   </studio-window>`)}
                 <aside class="info">
-                  ${this.math ? html`<live-math .targetDistance=${lab.camera.targetDistance} .audioTick=${lab.audio.readTick()} .signalTime=${sim.signalTime} .paused=${sim.paused} .base=${this.track.active ? undefined : lab.settings} @tune=${this.change} .settings=${live} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount} .time=${sim.time} .particles=${sim.bodies.length} .skips=${sim.skips}></live-math>` : nothing}
                   <div class="readouts">
                     <button
                       class="glass math-button"
-                      aria-label="Live math"
-                      aria-expanded=${this.math}
-                      @click=${this.showMath}
+                      aria-label="MATHS" aria-keyshortcuts="M"
+                      aria-pressed=${this.apps.has('maths')}
+                      @click=${this.toggleMaths}
                     >
-                      ${icon('math')} <span>Live math</span> ${icon(this.math ? 'down' : 'up', 14)}
+                      ${icon('math')} <span>MATHS</span>
                     </button>
                     <button
                       class="glass square"

@@ -87,6 +87,7 @@ export interface InstrumentSpec {
 export const instruments = {
   ...toolApps,
   encascada: { title: 'Encascada', group: 'Educational', keys: [] },
+  maths: { title: 'MATHS', group: 'Educational', keys: [] },
   achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
   history: { title: 'History', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},

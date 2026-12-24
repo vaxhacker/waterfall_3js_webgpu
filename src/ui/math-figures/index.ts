@@ -11,7 +11,7 @@ import { waves } from './waves'
 
 export type { MathFigure, MathFrame } from './frame'
 
-/** The pictures for each tab of Live math, in reading order. */
+/** The pictures for each tab of MATHS, in reading order. */
 export const mathFigures: Record<Topic | 'Overview', readonly MathFigure[]> = {
   Overview: [waves[0]!, fall, waves[2]!],
   Waves: waves,

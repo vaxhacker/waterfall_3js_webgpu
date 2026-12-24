@@ -1279,7 +1279,7 @@ const equations = bench(async (page) => {
   const bg = (await readFile('public/preview.webp')).toString('base64')
   await page.addStyleTag({
     content: `body{margin:0;--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123 url(data:image/webp;base64,${bg}) center/cover fixed}
-      live-math{display:block;margin:12px;width:min(354px,100vw - 24px);height:min(640px,100dvh - 210px)}`,
+      live-math{margin:12px;width:min(354px,100vw - 24px);height:min(640px,100dvh - 210px)}`,
   })
   await page.evaluate(() => {
     const panel = document.createElement('live-math')
@@ -1292,7 +1292,7 @@ const equations = bench(async (page) => {
       phaseA: 0,
       depthA: 100,
     }
-    Object.assign(panel, { settings: base, base, paused: true, time: 9.999, particles: 10, skips: 1 })
+    Object.assign(panel, { settings: base, base, paused: true, moment: { time: 9.999, particles: 10, skips: 1 } })
     document.body.replaceChildren(panel)
   })
   const chooser = (label) => page.getByLabel(label, { exact: true })
@@ -1304,7 +1304,7 @@ const equations = bench(async (page) => {
   const sampled = await math.evaluate(async (panel) => {
     const root = panel.shadowRoot
     const sample = () => [
-      root.querySelector('header b').textContent,
+      root.querySelector('footer b').textContent,
       root.querySelector('live-plot').shadowRoot.querySelector('canvas').toDataURL(),
     ]
     // A figure draws once it is known to be in sight.
@@ -1316,10 +1316,10 @@ const equations = bench(async (page) => {
     const initial = sample()
     panel.paused = false
     panel.base = { ...panel.base }
-    panel.time = 10
+    panel.moment = { ...panel.moment, time: 10 }
     await drawn()
     const edited = sample()
-    panel.time = 10.01
+    panel.moment = { ...panel.moment, time: 10.01 }
     await drawn()
     const playing = sample()
     panel.paused = true
@@ -1354,12 +1354,12 @@ const equations = bench(async (page) => {
         readings = []
       for (const time of [9.75, 9.999, 10, 10.001, 10.25, 10.5, 10.75]) {
         panel.settings = window.model.modulate(panel.base, time)
-        panel.time = time
+        panel.moment = { ...panel.moment, time }
         await panel.updateComplete
         readings.push(root.querySelector('dl').textContent)
         positions.push([
           pane.scrollTop,
-          ...Array.from(root.querySelectorAll('dt,.formula,header b,.reading span'), (node) => {
+          ...Array.from(root.querySelectorAll('dt,.formula,footer b,.reading span'), (node) => {
             const { x, y, width, height } = node.getBoundingClientRect()
             return [x, y, width, height]
           }),

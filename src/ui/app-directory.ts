@@ -38,6 +38,10 @@ const entries = {
     'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
   ],
+  maths: [
+    'maths math live equations formulas physics numbers readings charts graphs plots figures waves pi julia mandelbrot learn education',
+    'M3 12h3q3-13 6 0t6 0h3M3 3v18M3 21h18',
+  ],
   achievements: [
     'achievements trophies trophy medals awards badges unlock progress goals secrets lore collection',
     'M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3q0 5 4 6M17 5h4q0 5-4 6M12 15v4M7 21h10M9.5 19h5',
@@ -300,7 +304,7 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
-    ['Educational', ['encascada']],
+    ['Educational', ['encascada', 'maths']],
     ['System', ['history', 'onair', 'widget', 'events', 'achievements', 'ditto', 'lisp', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]

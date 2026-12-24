@@ -19,6 +19,7 @@ import type { Terrain } from '../sim/terrain'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
+import type { MathMoment } from './math'
 import type { EditHistory } from '../sim/edit-history'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
@@ -35,6 +36,7 @@ const elements = {
   speed: literal`speed-controls`,
   lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
+  maths: literal`live-math`,
   achievements: literal`achievements-browser`,
   history: literal`history-browser`,
   ditto: literal`ditto-editor`,
@@ -120,6 +122,7 @@ export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
     history: { attribute: false },
+    moment: { attribute: false },
     owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
@@ -158,6 +161,8 @@ export class InstrumentView extends AudioPanel {
   declare audible: boolean
   declare loupe?: LoupeSettings
   declare history?: EditHistory
+  /** What MATHS reads this frame. A new one draws the next. */
+  declare moment?: MathMoment | undefined
   declare rig?: CameraRig
   declare terrain?: Terrain | undefined
   declare dye?: DyeFlow
@@ -277,6 +282,8 @@ export class InstrumentView extends AudioPanel {
         html`<p role="status">Opening Encascada…</p>`,
       ))
     }
+    if (this.app === 'maths') return html`<live-math .settings=${this.settings} .base=${this.base} .moment=${this.moment}
+      .paused=${!this.playing} ?preview=${!this.standalone}></live-math>`
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`

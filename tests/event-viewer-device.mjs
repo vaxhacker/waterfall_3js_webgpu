@@ -75,7 +75,7 @@ export async function checkEventViewer(page) {
   console.log('Event Viewer · capture, keys, filters, sorting and 340 px width passed')
 }
 
-/** The corner of its window. No other window has one. */
+/** The corner of its window. MATHS has the same one. */
 export async function checkWindowSize(page) {
   const view = page.viewportSize()
   await page.setViewportSize({ width: 1280, height: 800 })

@@ -660,9 +660,9 @@ export async function smokeTest(url) {
         await button('Apply').click()
         console.log('GPU probe, object and pour panels, and URL round trip passed')
       }
-      await button('Live math').click()
-      await page.getByText('Live equations').waitFor()
-      const time = page.locator('live-math header b')
+      await button('MATHS').click()
+      await page.locator('live-math').waitFor()
+      const time = page.locator('live-math footer b')
       const frozen = await time.textContent()
       assert.equal(await page.locator('live-math dt').count(), 6)
       await page.getByRole('tab', { name: 'Heat & ice', exact: true }).click()
@@ -739,7 +739,7 @@ export async function smokeTest(url) {
       await studio.locator('textarea').fill(JSON.stringify(embedded))
       await button('Apply').click()
       console.log('PNG, scene editing and randomization passed')
-      await button('Live math').click()
+      await button('MATHS').click()
     }
     console.log('Testing splash and orbit')
     await button('Splash').click()

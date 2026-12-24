@@ -13,6 +13,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
 | WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
+| MATHS | [Window](math.css) and its [figures](live-plot.css) |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
@@ -106,7 +107,7 @@ An illustration that follows the settings is drawn in code. Nothing pre-rendered
 
 ## Plot live values
 
-[LivePlot](../live-plot.ts) draws one figure on a canvas while it is in sight, and knows nothing about water. Give it a `figure` and a `frame`. A figure is a plain object with a name, a `note`, and a `draw` that gets a [PlotPen](../plot-pen.ts) with axes, curves, a pointer readout and the checked inks. Add a `drag` that returns a patch, and the plot reports `figure-drag`. The figures of Live math are in [math-figures](../math-figures/index.ts), and the sums behind them in [sim/math-figures.ts](../../sim/math-figures.ts). [ReadingTrace](../reading-trace.ts) is the small line of recent values beside a number.
+[LivePlot](../live-plot.ts) draws one figure on a canvas while it is in sight, and knows nothing about water. Give it a `figure` and a `frame`. A figure is a plain object with a name, a `note`, and a `draw` that gets a [PlotPen](../plot-pen.ts) with axes, curves, a pointer readout and the checked inks. Add a `drag` that returns a patch, and the plot reports `figure-drag`. The figures of MATHS are in [math-figures](../math-figures/index.ts), and the sums behind them in [sim/math-figures.ts](../../sim/math-figures.ts). [ReadingTrace](../reading-trace.ts) is the small line of recent values beside a number.
 
 ## Theme and motion
 

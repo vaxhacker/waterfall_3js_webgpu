@@ -17,6 +17,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Undo with versions](HISTORY.md). Take back any change in any window, load a scene without losing your edits, and return to what you undid in **Apps → History**.
 
 - [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
+- [x] [MATHS](GUIDE.md#watch-the-maths). The formulas behind the scene as live figures over 13 topics. Drag the pool, the glow of the fire or the Julia map to change the scene.
 - [x] [Event Viewer](EVENTS.md). Errors, warnings, stalls, scenes, tours and console messages in one list that survives a reload.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
@@ -155,7 +156,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Optional upstream river** with an elevated view, length, meander, rapids and a width × depth × velocity term normalized to the reference flow. Turning it off restores independent discharge.
 - [x] **Hydrodynamics** add turbulence, plunge, chop and foam lifetime. The droplet sampler uses a power law between adjustable fine and coarse radii. Oil uses thickness-dependent iridescence. Oil and glue have necking and bubble controls.
 - [x] **Freezing and thawing** use signed exposure, air temperature and a one-phase Stefan approximation. A rigid shell and separately animated tip drips keep frozen channels still. Ridge width, veins and dripping have their own controls.
-- [x] **Fire** offers an open bank, rock shelter or deep cave. The flame and smoke use gravity-scaled convection with adjustable curl, lift, speed, density and width. Spark launch and drag, glowing coals, steam and firelight have individual controls. Live math exposes the calculations.
+- [x] **Fire** offers an open bank, rock shelter or deep cave. The flame and smoke use gravity-scaled convection with adjustable curl, lift, speed, density and width. Spark launch and drag, glowing coals, steam and firelight have individual controls. MATHS exposes the calculations.
 - [x] **Lens and bokeh** include sensor width, f-number, focus sweep and rate, blade count, iris rotation and roundness, anamorphic stretch and focal-plane tilt.
 - [x] **Demoscene and Glitch lab** include original tunnel, kaleidoscope, copper bar, liquid glass and image corruption scenes. The DOS and VGA filters add palette and raster constraints.
 - [x] **Frame budget** uses indexed water meshes, a lower detail preview with reusable vertex storage, a suspended main view behind the library and a bounded Auto resolution controller. Explicit output sizes and captures skip the adaptive reduction.
@@ -182,7 +183,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Surfaces and wetness** — mossy basalt, ice, sandstone, obsidian, chrome, sand, opal, copper, marble, jade, ametrine, lava rock, clay and slate. Surface response sets rebound and tangential slip. A raster of the rock mesh supplies shoreline barriers, collision heights and slopes. Spray impacts leave wet marks that fade.
 - [x] **GPU waves** — WGSL compute updates height, velocity, foam and moisture. A damped finite-difference wave equation, directional swell and a surface-tension term respond to gravity, viscosity, ripples and travel speed.
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
-- [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
+- [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. MATHS reports the count.
 - [x] **[Morpheus](reviews/MORPHEUS-31.md#shape-one-transition)**. Edit a Soft or Cascade morph in the Tour Editor. Scrub the clock and see how the water, light and camera move through the join.
 - [x] **[Bottom toolbar](reviews/MORPHEUS-31.md#play-the-water)**. Tap to select, hold to select and edit, or use Apps to edit without changing tools. Time scale opens its editor directly. The trajectory displays use gravity and launch settings.
 - [x] **[Drop objects](GUIDE.md#drop-a-rubber-duck)**. Click Drop to choose a stick, cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door, a crate, an oil drum or a rubber duck with a self-righting hull. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.

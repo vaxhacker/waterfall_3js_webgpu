@@ -9,6 +9,7 @@ export const apps = {
   events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
+  maths: 'live-math',
   orbita:'clock-studio',
   textures:'texture-studio',
   designer:'waterfall-designer',

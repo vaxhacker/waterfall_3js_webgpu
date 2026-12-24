@@ -474,6 +474,22 @@ small {
   --window-width: min(760px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
+/* Two figures side by side, the falls in view beside them and the button that
+   opened it below. On a phone the falls are above. */
+:host(#maths) {
+  --window-width: clamp(640px, 47vw, 780px);
+  left: clamp(8px, 1vw, 18px);
+}
+:host(#maths) section:has(#content:not([hidden])) {
+  height: min(max(440px, 100dvh - 290px), 860px, var(--window-height));
+}
+@media (width < 780px) and (orientation: portrait) {
+  :host(#maths) {
+    --window-height: min(560px, 60dvh);
+    top: calc(100dvh - min(560px, 60dvh) - 90px);
+    left: 8px;
+  }
+}
 :host(#events) section:has(#content:not([hidden])) {
   height: min(520px, var(--window-height));
 }
@@ -483,13 +499,13 @@ small {
 :host(#history) section:has(#content:not([hidden])) {
   height: min(660px, var(--window-height));
 }
-:is(:host(#encascada), :host(#achievements), :host(#lisp), :host(#history), :host(#events)) #content:not([hidden]) {
+:is(:host(#encascada), :host(#achievements), :host(#lisp), :host(#history), :host(#events), :host(#maths)) #content:not([hidden]) {
   display: flex;
   flex: 1;
   overflow: hidden;
   padding: 0;
 }
-:is(:host(#encascada), :host(#achievements), :host(#lisp), :host(#history), :host(#events)) ::slotted(instrument-view) {
+:is(:host(#encascada), :host(#achievements), :host(#lisp), :host(#history), :host(#events), :host(#maths)) ::slotted(instrument-view) {
   flex: 1;
   min-width: 0;
   min-height: 0;

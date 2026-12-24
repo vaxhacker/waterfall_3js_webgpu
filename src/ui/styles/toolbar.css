@@ -211,6 +211,9 @@ flow-inspector {
   font-size: var(--ui-label);
   font-weight: 550;
 }
+.math-button[aria-pressed='true'] {
+  color: var(--aqua);
+}
 .readouts {
   display: flex;
   gap: 6px;
@@ -223,13 +226,9 @@ flow-inspector {
 canvas.probing {
   cursor: crosshair;
 }
-.math-button svg:first-child,
+.math-button svg,
 .reopen svg {
   color: var(--aqua);
-}
-.math-button svg:last-child {
-  margin-left: 3px;
-  color: var(--silver-ink, #c0cece);
 }
 /* Written on the scene, below the toolbar. The shadow keeps it readable
    over snow and white water. */
