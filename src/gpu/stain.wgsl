@@ -183,7 +183,7 @@ fn stainShallows(p:vec3f,d:f32,x:f32,track:vec2f,wave:vec2f,v:vec3f,depth:f32,su
   let coarser=realGrain(vec2f(13.*(x+sway),2.1*track.y+31.)).x;
   let threads=mix(coarser,fine,.45*near);
   let some=smoothstep(.34,.72,clumps);
-  let line=exp(-pow(past/max(.014+.03*some*coarser,1.1*pixel),2.))*(.12+.88*some)*(.35+.65*threads);
+  let line=exp(-pow(past/max(.014+.03*some*coarser,1.1*pixel),2.))*(.4+.6*some)*(.45+.55*threads);
   let tail=exp(-past/(.04+.22*some*coarser))*smoothstep(.4,.95,threads)*some;
   // Bubbles ride down from the ledges, a few in each patch.
   let speck=realGrain(vec2f(23.*x+2.*ripples.x,23.*track.y));
