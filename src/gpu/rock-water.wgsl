@@ -111,14 +111,14 @@ fn breaking(sun:f32)->vec3f {
   let bubble=noise(vec2f(p.x*31.,clockCells(seconds,-11.,p.z*29.-p.y*23.)));
   // It lands in gusts, and is dragged outward with the water it falls on. Holes
   // open in the white, or it would lie there like snow.
-  let gust=noise(vec2(p.x*2.6+7.*top.x,clockCells(seconds,2.3,0.)));
-  let roll=noise(vec2(u*2.7+3.,clockCells(down,1.7,0.)));
-  let crash=noise(vec2(u*9.1+.6*roll,clockCells(down,.9,0.)));
-  let beside_=noise(vec2(u*9.1+.6*roll+.35,clockCells(down,.9,.12)));
-  let web=1.-abs(2.*noise(vec2(u*23.+.9*roll,clockCells(down,1.1,.8*crash)))-1.);
+  let gust=noise(vec2f(p.x*2.6+7.*top.x,clockCells(seconds,2.3,0.)));
+  let roll=noise(vec2f(u*2.7+3.,clockCells(down,1.7,0.)));
+  let crash=noise(vec2f(u*9.1+.6*roll,clockCells(down,.9,0.)));
+  let beside_=noise(vec2f(u*9.1+.6*roll+.35,clockCells(down,.9,.12)));
+  let web=1.-abs(2.*noise(vec2f(u*23.+.9*roll,clockCells(down,1.1,.8*crash)))-1.);
   let lace=mix(smoothstep(.62,.96,web),.3,smoothstep(.02,.06,pixel));
   // Foam is bubbles, not paint: up close its edges crumble.
-  let grit=mix(noise(vec2(u*71.+11.,clockCells(down,2.7,0.))),.5,smoothstep(.005,.016,pixel));
+  let grit=mix(noise(vec2f(u*71.+11.,clockCells(down,2.7,0.))),.5,smoothstep(.005,.016,pixel));
   let boil=struck*smoothstep(.40,.84,.30*crash+.16*lace+.26*grit+.20*strand+.12*bubble+.32*struck*(.35+gust));
 
   let id=i32(floor(v.data.x+.5));
@@ -187,9 +187,9 @@ fn breaking(sun:f32)->vec3f {
 
 // What the rock throws. Falling water arrives in lumps, so half of it leaves in
 // bursts, which start together and fly the same way. The rest is a steady
-// spray, each particle on its own. A torn skin
-// opens into strings, and the strings pinch into drops. Every particle is a
-// function of time, so a scene stays the same.
+// spray, each particle on its own. A torn skin opens into strings, and the
+// strings pinch into drops. Every particle is a function of time, so a scene
+// stays the same.
 const MIST=0.;
 const SKIN=1.;
 const BEAD=2.;
@@ -224,7 +224,8 @@ fn thrown(k:f32,round:f32)->vec4f {
   let place=burst%5u;
   let foot=place>3u;
   let shoulder=place==1u||place==3u;
-  let k=f32(id)*1.37;
+  // Told apart by rock, so one more boulder leaves the drops of the others alone.
+  let k=f32(of_*8u+at)*1.37;
   let b=select(f32(burst*8u+at)*2.17+.41,k*1.31+5.3,loose);
   let period=.75+.5*hash(b+3.1);
   let start=hash(b+8.7);
@@ -279,7 +280,10 @@ fn thrown(k:f32,round:f32)->vec4f {
     let across=sin(around)*cos(rise);
     velocity=fast*vec3f(across,sin(rise)+.5*clamp(slope*across,-1.2,0.),cos(around)*cos(rise));
   }
-  if(hash(b+round*1.7+29.)>share||power<=0.){return none;}
+  // A burst fades in with the water that feeds it, or all of it would blink
+  // when a setting moves.
+  let fed=smoothstep(0.,.12,share-hash(b+round*1.7+29.));
+  if(fed<=0.||power<=0.){return none;}
   velocity*=mix(1.,sqrt(rockAmount()),step(1.,rockAmount()));
   velocity*=select(1.,.55,mist);
   let drag=select(select(1.1,.5,kind==SKIN||kind==STRING),2.6,mist);
@@ -301,7 +305,7 @@ fn thrown(k:f32,round:f32)->vec4f {
   let shown=min(1.,trail/max(1e-6,.02*length(now)*scale));
   along=select(vec2f(0.,1.),along/max(1e-6,trail),trail>1e-6&&!mist);
   var half_=vec2f(0.);
-  var alpha=min(1.,rockAmount())*sqrt(power)*g.fx.z;
+  var alpha=fed*min(1.,rockAmount())*sqrt(power)*g.fx.z;
   if(mist){
     half_=vec2f((.14+.6*sqrt(t))*(.55+.6*r.w)*size);
     alpha*=.2*smoothstep(0.,.1,t)*(1.-t)*(1.-t);
@@ -319,8 +323,9 @@ fn thrown(k:f32,round:f32)->vec4f {
     alpha*=.95*smoothstep(0.,.03,t)*(1.-smoothstep(.75,1.,t));
   }
   half_*=scale;
-  // Never thinner than a pixel, only fainter.
-  let thin=select(1.1,4.4,kind==STRING)/g.screen.y;
+  // Never thinner than a pixel, only fainter. A string narrows inside its quad,
+  // so it needs more, or it would break into dots far away.
+  let thin=select(1.1,6.5,kind==STRING)/g.screen.y;
   alpha*=min(1.,half_.x/thin);
   half_=max(half_,vec2f(thin))+vec2f(0.,select(.5,.2,kind==STRING||kind==SKIN)*trail);
   let offset=along*quad.y*half_.y+vec2f(-along.y,along.x)*quad.x*half_.x;
@@ -369,11 +374,12 @@ fn splashLook(v:Splash)->vec4f {
     let two=hash(cell*2.9+v.seed*1.3+7.);
     let size=.35+.8*one*one;
     let away=vec2f(x+.9*(one-.5),.55*(s-6.*(cell+.5)-2.6*(two-.5)));
-    let drop=(1.-smoothstep(.45,1.1,length(away)/size))*step(.38,fract(7.3*two+3.1*one))*smoothstep(0.,.5,pinch);
+    let drop=(1.-smoothstep(.45,1.1,length(away)/size))*step(.38,fract(7.3*two+3.1*one))*smoothstep(0.,.5,pinch)
+      *smoothstep(0.,3.,4.*v.long-abs(s));
     let wide=.85*(1.-pinch)*(1.-ends);
     let thread=(1.-smoothstep(.45*wide,wide+.12,abs(x)))*smoothstep(.02,.2,wide);
     alpha*=max(thread,.9*drop);
-    tone=.88+.24*two;
+    tone=mix(1.,.88+.24*two,drop);
   }else{
     alpha*=1.-smoothstep(.35,1.,d);
     tone=1.12;
