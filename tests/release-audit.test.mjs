@@ -2021,6 +2021,24 @@ test('a slow change is one step, however long it takes and whatever is typed mea
   assert.equal(made.lab.settings.flow, flow)
 })
 
+/** The kinds of elements that key handlers ask about. */
+function elements(t) {
+  const names = ['HTMLElement', 'HTMLTextAreaElement', 'HTMLInputElement', 'HTMLSelectElement', 'MutationObserver'].filter((name) => !globalThis[name])
+  for (const name of names) globalThis[name] = class {}
+  t.after(() => { for (const name of names) delete globalThis[name] })
+}
+const undoKey = (target, more = {}) => ({ key: 'z', ctrlKey: true, composedPath: () => [target], preventDefault() {}, stopPropagation() {}, ...more })
+test('Ctrl+Z works on a color swatch, and is left to a field that takes text', (t) => {
+  elements(t)
+  const made = recorded()
+  for (const [type, undone] of [['text', false], ['number', false], ['color', true], ['range', true]]) {
+    made.tune({ mist: 77 })
+    const field = Object.assign(new HTMLInputElement(), { type })
+    made.press((shell) => shell.historyKey(undoKey(field), field))
+    assert.equal(made.lab.settings.mist, undone ? m.preset(20).mist : 77, type)
+  }
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.

@@ -3048,7 +3048,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const key = e.key.toLowerCase()
     if (key !== 'z' && (key !== 'y' || e.shiftKey)) return
     // A text field has its own undo while someone types. A dialog covers the scene.
-    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio'].includes(target.type)) ||
+    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio', 'color'].includes(target.type)) ||
         (target instanceof HTMLElement && target.isContentEditable) || this.popup || this.dialogOpen || this.replay.reviewing) return
     e.preventDefault()
     if (key === 'y' || e.shiftKey) this.edits.redo(e.repeat)
