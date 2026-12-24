@@ -1,14 +1,14 @@
 import { analog } from '../sim/analog-design'
 import { type Bus, mixerOwners } from '../sim/mixer'
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import { type TrackId, insertOwners, isReturn, trackName } from '../sim/insert-design'
+import { type TrackId, type Processor, insertOwners, isReturn, trackName } from '../sim/insert-design'
 import { instruments, instrumentFor, type InstrumentSpec } from './instrument-catalog'
 import type { Field } from './fields'
 import { reverbDefaults } from '../sim/reverb-design'
 import { areaReverb } from '../sim/environmental-design'
 import { tapeLane } from '../sim/tape-design'
+import { availableEffects } from '../sim/effect-chains'
 
-export type Editor = RackEffect | 'Source' | 'ReturnReverb' | 'Echo' | 'Limiter' | 'Sound'
+export type Editor = Processor | 'Source' | 'ReturnReverb' | 'Echo' | 'Converter' | 'Limiter' | 'Sound'
 export interface MixerAddress {
   track:TrackId
   device?:Editor
