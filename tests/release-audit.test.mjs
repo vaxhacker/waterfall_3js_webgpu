@@ -657,7 +657,8 @@ test('an update waits while there is a way back to your own scene', () => {
   assert.equal(busy(), false)
 })
 
-test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+/** What a tab keeps over a reload. */
+function keepSession(t) {
   const kept = new Map()
   globalThis.sessionStorage = {
     getItem: (key) => kept.get(key) ?? null,
@@ -665,6 +666,10 @@ test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
     removeItem: (key) => kept.delete(key),
   }
   t.after(() => delete globalThis.sessionStorage)
+}
+
+test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+  keepSession(t)
   const open = (preview = false) => {
     const editor = new TourEditor()
     Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
@@ -2760,6 +2765,18 @@ test('a shared tour in the Tour Editor stays someone else’s until it is saved'
   importText(desk.editor)
   assert.equal(desk.editor.draft.name, 'Typed')
   assert.equal((await desk.start('play-tour'))[1], undefined)
+  // The page reloads for an update, and the edited copy comes back.
+  keepSession(t)
+  const before = listening({ scene: false })
+  before.shell.sharingHost.openTour(loud('Theirs', 0))
+  const unsaved = editing(before, t).editor
+  unsaved.edit({ hold: 1.5 })
+  unsaved.keepDraft()
+  const reloaded = editing(listening({ scene: false }), t)
+  assert.equal(reloaded.editor.message, 'Restored your unsaved tour.')
+  assert.equal(reloaded.editor.draft.cues[0].hold, 1.5)
+  reloaded.editor.message = ''
+  assert.deepEqual(await reloaded.start('play-tour'), [false, ...limited])
 })
 
 test('Scene JSON limits a file and what is shared on screen, never what the person typed', async () => {
