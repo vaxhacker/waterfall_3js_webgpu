@@ -6,6 +6,7 @@ export const apps = {
   history: 'history-browser',
   ditto: 'ditto-editor',
   lisp: 'lisp-listener',
+  events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
   orbita:'clock-studio',

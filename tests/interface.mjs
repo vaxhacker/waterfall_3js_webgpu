@@ -30,6 +30,7 @@ const { outputFiles } = await build({
    import './src/ui/color-console'
    import './src/ui/studio-window'
    import './src/ui/scene-glass'
+   import './src/ui/event-capture'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
@@ -374,6 +375,7 @@ try {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./lisp-device.mjs')).checkLisp(page)
+  await (await import('./event-viewer-device.mjs')).checkEventViewer(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)
   await (await import('./designer-device.mjs')).checkDesigner(page)

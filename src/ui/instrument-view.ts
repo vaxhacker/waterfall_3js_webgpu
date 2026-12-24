@@ -39,6 +39,7 @@ const elements = {
   history: literal`history-browser`,
   ditto: literal`ditto-editor`,
   lisp: literal`lisp-listener`,
+  events: literal`event-viewer`,
   onair: literal`on-air`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
@@ -279,6 +280,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

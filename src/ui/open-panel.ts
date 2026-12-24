@@ -1,5 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { logger } from '../sim/event-log'
 import { gistURL, readGist, type GistRef } from '../sim/gist'
 import { openFile, openText, recognise } from '../sim/incoming'
 import { savedSceneNames, sceneStarsKey } from '../sim/scene-finder'
@@ -84,6 +85,7 @@ export class OpenPanel extends LitElement {
     } catch (error) {
       if (this.request !== request) return
       this.notice = problemText(error, 'This could not be opened.')
+      logger('Sharing').warn('Something shared could not be opened', error)
     }
     this.busy = ''
     await this.updateComplete

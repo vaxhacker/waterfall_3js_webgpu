@@ -1,3 +1,4 @@
+import { logger } from '../sim/event-log'
 import { InstrumentDisplay } from './instrument-display'
 
 /** A view of the reflection source, before terrain, camera and film.
@@ -63,7 +64,8 @@ export class SkyMonitor {
       this.revision = frame.revision
       this.heading = frame.heading
       this.last = performance.now()
-    } catch {
+    } catch (error) {
+      logger('Graphics').warn('The sky view stopped', error)
       // Losing a secondary canvas must not stop the waterfall.
       this.close()
       this.failed = true

@@ -16,6 +16,7 @@
 | Undo, or go back to an earlier version | [History](HISTORY.md) |
 | See what you have unlocked | [Achievements](ACHIEVEMENTS.md) |
 | Read about waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |
+| See what went wrong | [Event Viewer](EVENTS.md) |
 | Share a result | [URLs, images and video](GUIDE.md#save-and-remix) · [All controls](GUIDE.md#controls) |
 
 ## Look under the hood

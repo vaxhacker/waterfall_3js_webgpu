@@ -1,3 +1,5 @@
+import { logger } from '../sim/event-log'
+
 let ready = false
 let loading: Promise<unknown> | undefined
 
@@ -10,6 +12,7 @@ export function studiosArrived() {
 export function loadStudios() {
   loading ??= import('./instrument-studios').catch((error: unknown) => {
     loading = undefined
+    logger('App').error('The apps did not load', error)
     throw error
   })
   return loading

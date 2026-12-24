@@ -91,6 +91,7 @@ export const instruments = {
   history: { title: 'History', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   lisp: { title: 'WaterfallLISP', group: 'Interface', keys: [] },
+  events: { title: 'Event Viewer', group: 'Interface', keys: [] },
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },

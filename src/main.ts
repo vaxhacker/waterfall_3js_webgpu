@@ -1,3 +1,4 @@
+import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
@@ -51,6 +52,8 @@ import { settingLabel } from './ui/catalog'
 import { LoadedScenes, type SceneOwner } from './ui/loaded-scenes'
 import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell } from './ui/edit-history-controller'
 import { difference } from './sim/edit-history'
+import { eventLog, type Level } from './sim/event-log'
+import { EventWatch } from './ui/event-watch'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
@@ -268,8 +271,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return () => {
         try {
           this.restoreSession(state)
-        } catch {
-          this.hint('This scene could not be restored')
+        } catch (error) {
+          this.hint('This scene could not be restored', 'Warning', error)
           return false
         }
         this.hint('Back to what you had')
@@ -351,6 +354,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
   private readonly edits = new EditHistoryController(this)
+  private readonly events = new EventWatch(this, () => {
+    const { lab } = this
+    return {
+      ready: lab.ready, adapter: lab.adapterLabel, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: this.tour?.tour.name,
+      mix: !!lab.crossfader, sound: lab.audio.state, fit: lab.fit?.level, stream: this.broadcast.state,
+      streamNote: this.broadcast.message,
+    }
+  })
   private colorOpen = false
   private timelineOpen = false
   private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
@@ -624,7 +635,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.menu(null)
     this.updateLayout()
     this.canvas.focus({ preventScroll: true })
-    if (!presenting) this.hint(tour.name)
+    if (!presenting) this.hint(tour.name, null)
   }
   /** Let a tour wait for the one on screen to end. Only one waits. */
   private playNext(tour: Tour, surprise = false) {
@@ -834,8 +845,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
         this.loadedScenes.usePresetIfMissing(original, lab.index, lab.settings)
-      } catch {
-        this.hint('The original scene could not be restored. Your mix is still open.')
+      } catch (error) {
+        this.hint('The original scene could not be restored. Your mix is still open.', 'Warning', error)
         return
       } finally {
         this.edits.paused = false
@@ -1234,8 +1245,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (location.hash !== hash || !this.isConnected) return
       if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
-    } catch {
-      if (location.hash === hash) this.hint('This link is invalid or out of date.')
+    } catch (error) {
+      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
   private session = () => JSON.stringify({ ...this.snapshot(), loaded: undefined })
@@ -1307,10 +1318,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.surprises = state.surprises ?? []
         if (state.next === true) this.surprise()
         else if (state.next) this.playNext(readTourEntry(state.next))
-      } catch {
+      } catch (error) {
         // An unavailable cue must not discard the restored scene in favour
         // of a stale URL.
-        this.hint('Updated · Scene restored. The previous tour is unavailable.')
+        this.hint('Updated · Scene restored. The previous tour is unavailable.', 'Warning', error)
         return
       }
     }
@@ -1350,13 +1361,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
         this.restoreSession(snapshot)
         resumed = true
       }
-    } catch {
-      this.hint('Updated · Unable to restore the previous scene')
+    } catch (error) {
+      this.hint('Updated · Unable to restore the previous scene', 'Warning', error)
     }
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
     this.broadcast.drawHidden = this.lab.drawHidden
-    this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail))
+    this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail, 'Warning'))
     // Viewers cannot see the library, so the falls keep running behind it.
     this.lab.obscured = () => this.replay.reviewing ||
       !this.broadcast.showingScene && (this.popup === 'presets' || this.popup === 'tours')
@@ -1433,6 +1444,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
+      this.events.starting(label)
       if (launch) {
         launch.step = step
         launch.label = label
@@ -1441,9 +1453,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
     this.lab.onPicture = (live) => this.achievements.pictured(live)
     this.lab.needsLiveReadout = () => this.math
-    this.lab.onNotice = (message) => this.hint(message)
+    this.lab.onNotice = (message, problem) => this.hint(message, problem === undefined ? 'Information' : 'Warning', problem)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
-    this.lab.onError = (message) => {
+    this.lab.onError = (message, cause) => {
+      this.events.failed(message, cause)
       console.error(message)
       this.broadcast.sceneLost()
       this.error = message
@@ -1465,7 +1478,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       } else if (!resumed) await this.readLink()
       if (this.isConnected) await this.lab.start(this.canvas)
     }
-    void startup().catch((error) => this.lab.onError(String(error)))
+    void startup().catch((error) => this.lab.onError(String(error), error))
     if (!handheldScreen()) prepareBehindOpening()
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', this.release)
@@ -1488,7 +1501,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     window.removeEventListener('resize', this.updateLayout)
     document.removeEventListener('fullscreenchange', this.updateLayout)
   }
-  private hint(message: string) {
+  /** A line over the picture for a moment. The log keeps it, unless its level is null. */
+  private hint(message: string, level: Level | null = 'Information', problem?: unknown) {
+    if (level) eventLog.add({ level, source: 'Message', message, detail: problem })
     this.message = message
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
@@ -2111,7 +2126,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (gesture === 'tap' || this.lab.live.pourLocked || (tool === 'Drop' && this.lab.live.ball === 'Stick')) {
       this.message = ''
       this.requestUpdate()
-    } else this.hint(hints[tool])
+    } else this.hint(hints[tool], null)
   }
   private hearthAction(event: CustomEvent<'douse' | 'relight'>) {
     const { sim, live } = this.lab
@@ -2145,8 +2160,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await this.requestFullscreen()
-    } catch {
-      this.hint('Fullscreen is unavailable in this browser.')
+    } catch (error) {
+      this.hint('Fullscreen is unavailable in this browser.', 'Warning', error)
     }
   }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
@@ -2176,8 +2191,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
-    } catch {
-      this.hint('Audio is unavailable in this browser.')
+    } catch (error) {
+      this.hint('Audio is unavailable in this browser.', 'Warning', error)
     }
   }
   /** An instrument's own switch. It may turn the sound on, unlike its settings. */
@@ -2822,7 +2837,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
-        @loupe-error=${() => { this.stopLoupe(); this.hint('Magnifying glass unavailable on this display') }}
+        @loupe-error=${() => { this.stopLoupe(); this.hint('Magnifying glass unavailable on this display', 'Warning') }}
       ></scene-loupe>` : nothing}
       ${this.probing && !this.hiddenUI ? html`<scene-probe
         ?sampling=${!!this.colorPicking} ?dosing=${this.colorPicking === 'dye' || (typeof this.colorPicking === 'object' && 'pigment' in this.colorPicking)}
