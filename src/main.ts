@@ -1162,6 +1162,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (!lab.ready) return
     if (!lab.crossfader || target !== undefined) {
       this.keepMix()
+      // A slider can still be held. Its edit belongs to the scene before the mix.
+      this.edits.look()
       this.originalScene = lab.json()
       this.originalGiven = this.given(this.inputScene)
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)

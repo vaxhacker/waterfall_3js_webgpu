@@ -1874,6 +1874,23 @@ test('an edit that ends a second morph to a step is what Undo takes back', () =>
   assert.deepEqual(made.at('flow', 'mist'), [20, 20, 9, 77], 'and then the morph')
 })
 
+test('an edit made while a slider is held stays in History when a mix is opened and cancelled', () => {
+  const made = recorded()
+  const { edits } = made.shell
+  made.tune({ mist: 77 })
+  // The page does not look while a button is down.
+  edits.gesture.pointers.add(1)
+  made.shell.change({ detail: { flow: 9 } })
+  made.shell.openMix(12)
+  edits.gesture.pointers.clear()
+  edits.look()
+  made.press((shell) => shell.finishMix('cancel'))
+  const { history } = edits
+  assert.deepEqual([history.line.at, history.step(2).kind, history.step(2).after, ...made.at('flow', 'mist')], [2, 'edit', { flow: 9 }, 20, 20, 9, 77])
+  made.undo()
+  assert.deepEqual(made.at('flow', 'mist'), [20, 20, m.preset(20).flow, 77])
+})
+
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
   // No scene in these has lightning. A cut, a quick white fade and the way back
   // to the first scene flash.
