@@ -86,7 +86,7 @@ export async function checkTourEditing(page) {
       await lane.focus()
       await page.keyboard.press('Tab')
       assert.equal(await el.evaluate(e => !!e.gesture), false)
-      for (const value of [1, 2]) await el.locator('match-controls select').last().selectOption({ index: value })
+      for (const value of [1, 2]) await el.getByLabel('Arriving landmark').selectOption({ index: value })
       assert.equal((await read()).steps, steps + 2)
     })
     await check('Escape cancels a held slider and the rest is one step', async () => {
