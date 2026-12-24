@@ -2244,8 +2244,8 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...fallPace)
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked))
-      real.push(...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs)
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!),
+        ...deer?.legsInWater(poolStage(s, sim.time + exposureStep)) ?? noLegs, ...lakeCliffUniforms(s), ...stainUniforms(inked))
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)

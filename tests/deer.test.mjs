@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { skinLayout } from './src/gpu/deer-head'
       export { solidCells } from './src/sim/solid-cells'
       export { PIT } from './src/sim/hearth'
-      export { groundUnder, herdOf } from './src/gpu/deer-sites'
+      export { groundUnder, landOf, herdOf } from './src/gpu/deer-sites'
       export { treeTrunks } from './src/gpu/tree-trunks'
       export { openFalls } from './src/sim/rock-seat'
       export { deerBank } from './src/ui/deer'
