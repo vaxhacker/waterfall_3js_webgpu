@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import releases from '../releases.json' with { type: 'json' }
 import { controls, type Settings } from '../sim/settings'
 import './ascii-picture'
@@ -41,6 +41,10 @@ function store(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, s
 let lisp: SceneLisp | undefined
 let entries: readonly Entry[] = []
 let typed: readonly string[] = []
+/** The scene the local names belong to. A line that loads one has already
+ * changed them, so the next scene to arrive is its own. */
+let scene: object | undefined
+let arriving = false
 function language() {
   if (lisp) return lisp
   lisp = new SceneLisp()
@@ -56,10 +60,12 @@ function language() {
 class LispListener extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
+    settings: { attribute: false }, scene: { attribute: false }, noHdr: { attribute: false }, preview: { type: Boolean }, text: { state: true },
   }
   /** The saved values of the scene being edited. */
   declare settings: Settings
+  /** Stands for that scene. Another one takes its place when it loads. */
+  declare scene: object | undefined
   /** Why HDR can't be turned on here, when it can't. */
   declare noHdr: string | undefined
   declare preview: boolean
@@ -87,6 +93,13 @@ class LispListener extends LitElement {
     })
   }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (this.preview || !changed.has('scene') || !this.scene || this.scene === scene) return
+    if (scene && !arriving) language().leave()
+    scene = this.scene
+    arriving = false
+  }
+
   private async enter(input: string) {
     if (typed.at(-1) !== input) typed = [...typed, input]
     const running = language()
@@ -101,7 +114,10 @@ class LispListener extends LitElement {
     this.sight.show()
   }
   private carryOut({ visit, patch, glides, bye }: Answer) {
-    if (visit !== undefined) emit<SceneVisit>(this, 'visit-scene', { index: visit })
+    if (visit !== undefined) {
+      arriving = true
+      emit<SceneVisit>(this, 'visit-scene', { index: visit })
+    }
     const keys = Object.keys(patch)
     if (keys.length) {
       emit(this, 'stop-glides', keys)

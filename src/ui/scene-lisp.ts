@@ -70,7 +70,7 @@ class Choice extends Error {
   }
 }
 /** Remembers a map, and puts it back when called. */
-function snapshot<T>(map: Map<string, T>) {
+function snapshot(map: Map<string, unknown>) {
   const was = [...map]
   return () => {
     map.clear()
@@ -105,12 +105,17 @@ export class SceneLisp {
     return key && ((args, spend) => this.setting(key, args, spend))
   })
 
-  /** Functions and variables people made, as text that makes them again. */
+  /** Functions and globals people made, as text that makes them again. */
   get sources() {
     return this.lisp.sources
   }
   restore(sources: Iterable<string>) {
-    for (const source of sources) try { this.lisp.run(read(source)) } catch { /* An older name may now be a setting. */ }
+    // Before there was (defvar), what people made with (setq) was global.
+    for (const source of sources) try { this.lisp.run(read(source.replace(/^\(setq /, '(defvar '))) } catch { /* An older name may now be a setting. */ }
+  }
+  /** Another scene is on the screen, so the names of the last one go. */
+  leave() {
+    this.lisp.leave()
   }
 
   /** `noHdr` says why HDR can't be turned on, when it can't. */
@@ -123,8 +128,7 @@ export class SceneLisp {
     this.lines = []
     this.listing = []
     this.leaving = false
-    const { functions, variables } = this.lisp
-    const undo = [snapshot(functions), snapshot(variables)]
+    const undo = this.lisp.state.map(snapshot)
     try {
       let result: string | undefined
       let { changes } = this
@@ -242,9 +246,11 @@ export class SceneLisp {
     }
     switch (name) {
       case 'help': {
-        const own = [...this.lisp.functions.keys()]
+        const { functions, globalNames, localNames } = this.lisp
+        const everywhere = [...[...functions.keys()].map((item) => `(${item})`), ...globalNames]
         this.listing.push(...help)
-        if (own.length) this.listing.push({ text: `Yours: ${own.map((item) => `(${item})`).join(' ')}` })
+        if (everywhere.length) this.listing.push({ text: `Yours in every scene: ${everywhere.join(' ')}` })
+        if (localNames.length) this.listing.push({ text: `Only in this scene: ${localNames.join(' ')}` })
         return null
       }
       case 'bye':
@@ -263,7 +269,7 @@ export class SceneLisp {
       case 'scene': return this.scene(first === undefined ? undefined : words())
       default: {
         const own = isName(first) || typeof first === 'string' ? (isName(first) ? first.text : first.toLowerCase()) : ''
-        if (![this.lisp.functions.delete(own), this.lisp.variables.delete(own)].includes(true)) throw Error(`You have nothing by that name to forget. It looks like ${commands[name]}`)
+        if (!this.lisp.forget(own)) throw Error(`You have nothing by that name to forget. It looks like ${commands[name]}`)
         this.lines.push({ text: `Forgot ${own}.` })
         return null
       }
@@ -293,6 +299,7 @@ export class SceneLisp {
     this.base = this.work = preset(only.index, this.base)
     this.asked.clear()
     this.glides.clear()
+    this.leave()
     this.changes++
     this.lines.push({ text: only.name, note: only.description })
     return only.name

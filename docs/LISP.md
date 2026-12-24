@@ -31,7 +31,22 @@ Drag the window’s bottom right corner to resize it, or double-click the corner
 (defun rush (n) (flow (min 24 (* n (flow)))))
 ```
 
-Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links, and so do variables you make with `setq`. `(forget 'storm)` removes one.
+Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one.
+
+| Level | Made with | Lasts |
+| --- | --- | --- |
+| Global | `(defvar mist-top 80)`, `(defun …)` | Through scenes, tours and a reload |
+| Local | `(setq calm 4)` | Until the scene changes |
+
+```lisp
+(defvar calm 4)                  ; everywhere
+(setq x 2)                       ; this scene
+(defun rush (n) (flow (* n calm)))
+(scene "lamp street")
+calm                             ; 4
+x                                ; x belonged to the last scene
+(rush 3)                         ; works
+```
 
 A line happens all at once. If any part of it fails, no setting, scene or function changes.
 
