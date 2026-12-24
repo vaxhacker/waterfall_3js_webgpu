@@ -1,6 +1,6 @@
 import { audioModule } from './audio-module'
 import type { LimiterDesign } from './limiter-design'
-import { limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
+import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
 
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 
@@ -89,6 +89,8 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
     update,
     get ready() { return opening },
     get meter() { return active ? reading : undefined },
+    /** How late the limited sound plays. */
+    get seconds() { return active && node ? limiterAhead : 0 },
     retire,
     close() {
       if (closed) return

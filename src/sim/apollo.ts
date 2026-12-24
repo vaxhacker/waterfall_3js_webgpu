@@ -1,6 +1,7 @@
 import { apolloReels, apolloTapes, genesisReel, startingReel, type ApolloDesign } from './apollo-design'
 import { apolloChannel } from './apollo-channel'
 import { apolloShelf } from './apollo-library'
+import { fadeOut } from './audio-nodes'
 import type { VoiceBuilder, VoiceReading } from './voice'
 
 type Selection = { reel: number; call: number; scan: boolean }
@@ -57,15 +58,8 @@ export function nudge(at: number, ms: number, beat: number, period: number) {
 
 function stop(run: Transmission | undefined, now: number) {
   if (!run || run.until <= now) return
-  const gain = run.envelope.gain
-  if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now)
-  else {
-    const value = gain.value
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(value, now)
-  }
-  gain.linearRampToValueAtTime(0, now + .018)
-  run.source.stop(run.at >= now ? now : now + .02)
+  const silent = fadeOut(run.envelope.gain, now)
+  run.source.stop(run.at >= now ? now : silent)
 }
 
 export function apolloRadio(): VoiceBuilder {

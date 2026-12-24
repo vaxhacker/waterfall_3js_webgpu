@@ -3,12 +3,106 @@ import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 export function playbackTests({
-  audioDefaults, audioNodes, createMixer, mixerBuses, playbackLatency, playbackStats,
+  audioDefaults, audioNodes, createMixer, hadDropouts, mixerBuses, playbackLatency, playbackStats, watchBlends, watchDropouts,
   PulseClock, scheduleAhead, processorSource, tapeSource, watchMeter,
 }) {
   test('only a small reported CPU budget requests extra playback headroom', () => {
     for (const count of [1, 2, 3, 4]) assert.equal(playbackLatency(count), 0.048)
     for (const count of [undefined, 0, NaN, -1, 2.5, 5, 8, 24, Infinity]) assert.equal(playbackLatency(count), 0.024)
+  })
+
+  test('a computer that drops sound opens its next session with a longer buffer, for a month', () => {
+    const saved = new Map(), before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+    const storage = { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }
+    Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true })
+    try {
+      const stats = { totalDuration: 5, underrunEvents: 9, underrunDuration: 0.4 }
+      const check = watchDropouts({ playbackStats: stats })
+      let clock = Date.now()
+      const wait = (seconds, lost = 0) => {
+        clock += seconds * 1000
+        stats.underrunDuration += lost
+        check(clock)
+      }
+      // Starting up can miss a buffer. So can one busy moment an hour.
+      for (let i = 0; i < 900; i++) wait(2, i % 100 === 50 ? 0.048 : 0)
+      assert.equal(hadDropouts(clock), false)
+      // Nothing is checked in a hidden tab or while the computer sleeps.
+      wait(7200, 0.5)
+      for (let i = 0; i < 30; i++) wait(2)
+      assert.equal(hadDropouts(clock), false)
+      wait(2, 0.06)
+      wait(2, 0.06)
+      assert.equal(hadDropouts(clock), true)
+      const day = 86400_000, now = clock
+      assert.equal(hadDropouts(now + 29 * day), true)
+      assert.equal(hadDropouts(now + 31 * day), false)
+      assert.equal(hadDropouts(now - day), false)
+      watchDropouts({})()
+      storage.getItem = storage.setItem = () => { throw Error('blocked') }
+      assert.equal(hadDropouts(clock), false)
+      wait(2, 1)
+    } finally {
+      if (before) Object.defineProperty(globalThis, 'localStorage', before)
+      else delete globalThis.localStorage
+    }
+    for (const count of [undefined, 2, 24]) assert.equal(playbackLatency(count, true), 0.08)
+  })
+
+  test('only a blend that loses sound calls for a brief one, and full blends get another chance', () => {
+    const minute = 60_000
+    for (const counted of [true, false]) {
+      const ctx = { currentTime: 0 }
+      if (counted) ctx.playbackStats = { totalDuration: 5, underrunEvents: 9, underrunDuration: 3 }
+      const check = watchBlends(ctx)
+      let now = 0
+      const play = (seconds, both, share = 0) => {
+        let brief = false
+        for (let i = 0; i < seconds * 50; i++) {
+          now += 20
+          ctx.currentTime += counted ? 0.02 : 0.02 * (1 - share)
+          if (counted) ctx.playbackStats.underrunDuration += 0.02 * share
+          brief ||= check(both, now)
+        }
+        return brief
+      }
+      // Good blends, a scene that loses sound alone, and a page that hangs.
+      assert.equal(play(5, true) || play(20, false, 0.5) || play(5, true, 0.03), false)
+      now += 9000
+      assert.equal(play(5, true), false)
+      assert.equal(play(5, true, 0.3), true)
+      assert.equal(check(false, now + 4 * minute), true)
+      now += 6 * minute
+      assert.equal(play(5, true) || play(1, false), false)
+      assert.equal(play(5, true, 0.3), true)
+      // Twenty minutes now, halved by the good blend.
+      assert.equal(check(false, now + 9 * minute), true)
+      assert.equal(check(false, now + 11 * minute), false)
+      // The next wait would be 40 minutes. Four good blends bring it to five.
+      now += 11 * minute
+      for (let i = 0; i < 4; i++) assert.equal(play(3, true) || play(1, false), false)
+      assert.equal(play(5, true, 0.3), true)
+      assert.equal(check(false, now + 4 * minute), true)
+      assert.equal(check(false, now + 5 * minute), false)
+    }
+    // Chrome counts whole buffers, here of 80 ms.
+    const ctx = { currentTime: 0, playbackStats: { totalDuration: 5, underrunEvents: 1, underrunDuration: 1 } }
+    const check = watchBlends(ctx)
+    assert.deepEqual([0, 0.08, 0.16, 0.24].map((lost, i) => {
+      ctx.playbackStats.underrunDuration = 1 + lost
+      return check(true, i * 20)
+    }), [false, false, false, true])
+    // A tab that comes back in the middle of a blend, and a loss from before
+    // the browser had anything to count.
+    const away = watchBlends(ctx)
+    assert.equal(away(true, 0), false)
+    ctx.playbackStats.underrunDuration += 0.4
+    assert.equal(away(true, 60_000), false)
+    const early = watchBlends(ctx), stats = ctx.playbackStats
+    ctx.playbackStats = undefined
+    assert.equal(early(true, 0), false)
+    ctx.playbackStats = stats
+    assert.equal(early(true, 20), false)
   })
 
   test('output underruns come only from observed browser playback', () => {
