@@ -18,11 +18,17 @@ export const groundOf = (tree: ChristmasTree) => {
   return fieldOf(reach, Math.max(.05, reach / 40), tree.ground)
 }
 
+/** The highest of the ground close around each place. Between its samples a ledge is higher than it seems. */
+function crests({ side, heights, ...field }: Field): Field {
+  const along = (list: Float32Array, step: number) => list.map((y, k) => Math.max(y, list[k - step] ?? y, list[k + step] ?? y))
+  return { ...field, side, heights: along(along(heights, 1), side) }
+}
 /** Lay the cloth from the trunk outward: flat over hollows, down over an edge, and
  * no farther than the foot of a rock. Without a decent rest there is none. */
 export function laySkirt(tree: ChristmasTree, ground: Field, air: number): Skirt | undefined {
+  const crest = crests(ground)
   for (const share of [.84, .66, .5]) {
-    const skirt = spread(tree, Math.min(1.7, share * tree.radius), ground, air)
+    const skirt = spread(tree, Math.min(1.7, share * tree.radius), crest, air)
     if (skirt) return skirt
   }
 }

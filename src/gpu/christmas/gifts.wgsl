@@ -1,5 +1,18 @@
 /** What lies on the ground stays there. Only the tree above it sways. */
 fn xmasLie(p:vec3f,id:u32)->vec3f{return warp(xmas.trees[id].place.xyz+p);}
+/** Nearer to the eye than the stones it lies on. */
+fn xmasNudge(p:vec3f,most:f32)->vec3f{
+  let toEye=scenePoint(g.eye.xyz)-p;
+  let away=length(toEye);
+  return p+toEye/away*min(most,.1*away);
+}
+/** Clip space of what lies there. Stones and moss are rougher than the ground
+ * that carries it, so its depth is a little nearer than its place. */
+fn xmasLain(p:vec3f)->vec4f{
+  let q=clip(p);
+  let near=clip(xmasNudge(p,.045));
+  return vec4f(q.xy,near.z/near.w*q.w,q.w);
+}
 fn xmasStill(p:vec3f,id:u32)->f32{return xmasPixelSize(xmas.trees[id].place.xyz+p);}
 /** 0 to 3 are the colors of the theme, 4 is kraft paper, 5 is white. */
 fn xmasGiftPaint(which:f32)->vec3f{
@@ -55,7 +68,7 @@ fn xmasGiftEdge(size:vec3f)->f32{return clamp(.035*min(size.y,2.*min(size.x,size
   let q=xmasGiftFace(v.index,v.size.xyz,v.up.w,u32(v.more.x),xmasGiftEdge(v.size.xyz));
   let local=v.at.xyz+mat3x3f(v.side.xyz,v.up.xyz,cross(v.side.xyz,v.up.xyz))*q[0];
   let p=xmasLie(local,id);
-  return XmasGiftOut(clip(p),p,local,q[0],q[1],v.up,v.side,v.size,v.paint,vec4f(v.more.yzw,v.at.w));
+  return XmasGiftOut(xmasLain(p),p,local,q[0],q[1],v.up,v.side,v.size,v.paint,vec4f(v.more.yzw,v.at.w));
 }
 @vertex fn xmasGiftSun(v:XmasGiftIn)->@builtin(position) vec4f{
   let q=xmasGiftFace(v.index,v.size.xyz,v.up.w,u32(v.more.x),xmasGiftEdge(v.size.xyz));
@@ -123,8 +136,8 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
   let snow=xmas.more.x;
   if(snow<=0.){return 0.;}
   let out=smoothstep(.35,1.05,length(local.xz)/xmas.trees[id].form.x);
-  let grain=.6*noise(local.xz*21.+7.)+.4*noise(local.xz*67.);
-  return smoothstep(.0,.16,smoothstep(.45,.95,up)*snow*(.62+.5*out)+grain*.62-.68)*smoothstep(.3,.7,up);
+  let grain=.5*noise(local.xz*9.+7.)+.3*noise(local.xz*31.)+.2*noise(local.xz*90.);
+  return smoothstep(.0,.26,smoothstep(.45,.95,up)*snow*(.62+.5*out)+grain*.7-.72)*smoothstep(.3,.7,up);
 }
 @fragment fn xmasGiftFS(v:XmasGiftOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -236,7 +249,7 @@ fn xmasDusting(local:vec3f,up:f32,id:u32)->f32{
   let bulge=vec3f(way.x,0.,way.y)*(.014*wave-.003)+vec3f(0.,select(0.,.5*wave*size.y,q[0].y>.6*size.y),0.);
   let local=v.at.xyz+mat3x3f(v.side.xyz,v.up.xyz,cross(v.side.xyz,v.up.xyz))*(q[0]+bulge);
   let p=xmasLie(local,id);
-  return XmasGiftOut(select(clip(p),vec4f(0.,0.,-1.,1.),deep<.002),p,local,q[0],q[1],v.up,v.side,vec4f(size,v.size.w),v.paint,vec4f(v.more.yzw,v.at.w));
+  return XmasGiftOut(select(xmasLain(p),vec4f(0.,0.,-1.,1.),deep<.002),p,local,q[0],q[1],v.up,v.side,vec4f(size,v.size.w),v.paint,vec4f(v.more.yzw,v.at.w));
 }
 fn xmasSnowMatter(local:vec3f,n:vec3f,px:f32)->XmasMatter{
   let soft=xmasCrease(local.xz*19.)*.9+xmasCrease(local.xz*90.)*.35*(1.-smoothstep(.002,.008,px));
@@ -315,7 +328,7 @@ fn xmasRibbonLine(t:f32,kind:f32,form:vec4f,more:vec4f)->vec4f{
   let axes=mat3x3f(v.side.xyz,v.up.xyz,cross(v.side.xyz,v.up.xyz));
   let local=v.at.xyz+axes*q;
   let p=xmasLie(local,id);
-  return XmasBowOut(clip(p),p,local,axes*(n+wide*across*.28),vec2f(t,across),vec4f(kind,v.paint.x,v.paint.zw),id);
+  return XmasBowOut(xmasLain(p),p,local,axes*(n+wide*across*.28),vec2f(t,across),vec4f(kind,v.paint.x,v.paint.zw),id);
 }
 @fragment fn xmasBowFS(v:XmasBowOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -383,7 +396,7 @@ fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec3f{
   let local=xmasSkirtPoint(v,t);
   let n=normalize(cross(xmasSkirtPoint(v,t+vec2f(0.,.08))-local,local-xmasSkirtPoint(v,t+vec2f(.08,0.))));
   let p=xmasLie(local,id);
-  return XmasSkirtOut(clip(p),p,local,n,vec4f((v.place.xy+t)/XMAS_SKIRT,v.place.w,0.),id);
+  return XmasSkirtOut(xmasLain(p),p,local,n,vec4f((v.place.xy+t)/XMAS_SKIRT,v.place.w,0.),id);
 }
 @fragment fn xmasSkirtFS(v:XmasSkirtOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -454,7 +467,7 @@ struct XmasStandOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locat
     n=across*round.x+vec3f(0.,round.y,0.);
   }
   let p=xmasLie(local,id);
-  return XmasStandOut(clip(p),p,local,n,vec4f(what.xyw,0.));
+  return XmasStandOut(xmasLain(p),p,local,n,vec4f(what.xyw,0.));
 }
 @fragment fn xmasStandFS(v:XmasStandOut)->ZonePixel{
   if(xmasSunk(v.p)){discard;}
@@ -473,12 +486,6 @@ struct XmasGroundIn {
   @location(6) f:vec4f, @location(7) h:vec4f, @location(8) i:vec4f, @location(9) j:vec4f, @builtin(vertex_index) index:u32,
 }
 struct XmasGroundOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @location(1) local:vec3f, @location(2) n:vec3f, @location(3) cover:f32, @location(4) @interpolate(flat) id:u32 }
-/** Closer to the eye than the stones it lies on. */
-fn xmasNudge(p:vec3f,most:f32)->vec3f{
-  let toEye=scenePoint(g.eye.xyz)-p;
-  let away=length(toEye);
-  return p+toEye/away*min(most,.1*away);
-}
 @vertex fn xmasGroundVS(v:XmasGroundIn)->XmasGroundOut{
   let id=u32(v.place.w);
   var all=array<vec4f,9>(v.a,v.b,v.c,v.d,v.e,v.f,v.h,v.i,v.j);
@@ -491,7 +498,7 @@ fn xmasNudge(p:vec3f,most:f32)->vec3f{
   let deep=.03*smoothstep(.4,1.,xmas.more.x)*fract(here);
   let local=vec3f(v.place.x+f32(x)*v.place.z,y+deep,v.place.y+f32(z)*v.place.z);
   let p=xmas.trees[id].place.xyz+local;
-  return XmasGroundOut(clip(warp(xmasNudge(p,.035))),p,local,normalize(vec3f(-slope.x,1.,-slope.y)),fract(here)/.9,id);
+  return XmasGroundOut(clip(warp(xmasNudge(p,.065))),p,local,normalize(vec3f(-slope.x,1.,-slope.y)),fract(here)/.9,id);
 }
 /** Fallen needles in cells of a hand's breadth: how much of one covers this place, and its shade. */
 fn xmasFallen(p:vec2f,px:f32)->vec2f{
@@ -511,10 +518,10 @@ fn xmasFallen(p:vec2f,px:f32)->vec2f{
   let r=length(v.local.xz)/tree.form.x;
   let px=max(xmasPixelSize(v.p),1e-4);
   let cover=sat(v.cover);
-  // Snow comes in from the edge of the tree and closes the ground at last.
-  let much=smoothstep(.38,.95,xmas.more.x);
-  let patchy=.55*noise(v.local.xz*5.+11.)+.3*noise(v.local.xz*17.)+.15*noise(v.local.xz*53.);
-  let snow=cover*smoothstep(.0,.2,much*1.25+.35*patchy*step(.001,much)+.12*smoothstep(.3,1.,r)*much-.5-.35*smoothstep(1.,1.5,r));
+  // The patch of snow around the foot grows outward. It ends in lobes and crumbs, not in a mist.
+  let patchy=.5*noise(v.local.xz*4.+11.)+.27*noise(v.local.xz*13.)+.15*noise(v.local.xz*41.)+.08*noise(v.local.xz*130.);
+  let deep=1.1*(mix(.55,1.7,smoothstep(.45,1.,xmas.more.x))-r)+1.5*(patchy-.5)-1.6*(1.-cover)-1.6*(1.-smoothstep(.36,.56,xmas.more.x));
+  let snow=smoothstep(0.,max(.07,3.*px),deep);
   var needles=0.;
   var tone=0.;
   let thick=cover*(1.-snow)*smoothstep(1.35,.5,r);
@@ -525,11 +532,12 @@ fn xmasFallen(p:vec2f,px:f32)->vec2f{
     tone=select(two.y,one.y,one.x>two.x);
   }
   needles*=1.-smoothstep(.003,.006,px);
-  let dark=.42*cover*smoothstep(1.2,.25,r)*(1.-.45*snow);
+  let dark=.42*cover*smoothstep(1.2,.25,r)*(1.-.55*snow);
   let laid=snow+(1.-snow)*needles;
   let a=1.-(1.-laid)*(1.-dark);
   if(a<.004){discard;}
   var m=xmasSnowMatter(v.local,v.n,px);
+  m.paint*=mix(.72,1.,smoothstep(0.,.22,deep));
   m.paint=mix(m.paint,mix(vec3f(.035,.07,.02),vec3f(.2,.1,.035),tone),needles*(1.-snow)/max(laid,.001));
   m.open=mix(.6,1.,smoothstep(.2,1.,r));
   let lit=select(vec3f(0.),atmospheric(v.p,xmasLit(m,v.p,v.local,v.id,xmasView(v.p))),laid>.002);

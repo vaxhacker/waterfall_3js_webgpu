@@ -74,7 +74,7 @@ const plan: readonly (readonly [shape: GiftShape, wide: number, tall: number, de
 ]
 export const mostGifts = plan.length
 /** Edge of a middling present, in meters. Presents grow slower than trees. */
-export const giftUnit = (height: number) => Math.min(.5, .07 + .055 * height)
+export const giftUnit = (height: number) => Math.min(.55, .075 + .062 * height)
 /** How far the stand reaches from the trunk. No present goes there. */
 export const standReach = ({ height, trunk }: ChristmasTree) => 2.2 * trunk + .03 * height + .05
 
@@ -186,11 +186,13 @@ export function layGifts(tree: ChristmasTree, floor: Field, air: number): Gift[]
     const { wide: w, deep: d } = base, bulk = Math.sqrt(w * d) / size, want = inner + .5 * d + (radius * 1.12 - inner) * Math.max(.06, .74 - .42 * bulk + .12 * i / plan.length)
     let best: Gift | undefined, least = Infinity
     for (let t = 0; t < 46; t++) {
-      const spread = roll(), azimuth = Math.PI / 2 + Math.PI * (roll() < .5 ? -1 : 1) * spread ** 1.35 * (i < 5 && t < 24 ? .55 : 1), out = Math.min(reach - .6 * Math.hypot(w, d), want * (.8 + .55 * roll() * roll() + (t > 24 ? .5 * roll() : 0)))
+      const spread = roll(), hand = (i + +(t > 24)) % 2 ? -1 : 1, azimuth = Math.PI / 2 + Math.PI * hand * spread ** 1.35 * (i < 5 && t < 24 ? .55 : 1), out = Math.min(reach - .6 * Math.hypot(w, d), want * (.8 + .55 * roll() * roll() + (t > 24 ? .5 * roll() : 0)))
       const x = out * Math.cos(azimuth), z = out * Math.sin(azimuth), gift = settle(base, x, z, azimuth - Math.PI / 2 + (roll() - .5) * 1.1)
       if (!gift || !fits(gift)) continue
       let near = gifts.length ? Infinity : 0
       for (const other of gifts) near = Math.min(near, Math.hypot(other.at[0] - x, other.at[2] - z) - .45 * (Math.min(w, d) + Math.min(other.wide, other.deep)))
+      // It stays a heap: none lies by itself.
+      if (near > .8 * size) continue
       const worth = Math.max(0, near) * 1.6 + Math.abs(out - want) + .5 * spread * radius + .25 * Math.abs(gift.at[1]) + 2 * (1 - gift.up[1])
       if (worth < least && free(gift)) { best = gift; least = worth }
     }

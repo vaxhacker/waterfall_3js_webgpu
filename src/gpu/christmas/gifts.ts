@@ -26,6 +26,11 @@ const wraps: readonly Wrap[] = [
   { paper: 5, ink: 0, ribbon: 2, foil: 0, print: 'trees', tie: 'cross', bow: 'loops' },
   { paper: 1, ink: 5, ribbon: 5, foil: 1, print: 'dots', tie: 'band', bow: 'loops' },
 ]
+/** A hat box has stripes on its wall, and the color of those on its lid. */
+const hatBox = ({ paper, ...wrap }: Wrap): Wrap => {
+  const ink = paper > 3 ? 0 : paper
+  return { ...wrap, paper: 5, ink, ribbon: ink === 1 ? 0 : 1, foil: 0, print: 'stripes', tie: 'cross' }
+}
 const ties = ['cross', 'band', 'aside', 'twine'] as const
 /** Cloth, trim and needlework of the skirt, and whether the stand is of wood. */
 const cloths: Readonly<Record<XmasTheme, readonly [Paint, Paint, Paint, 0 | 1]>> = {
@@ -132,7 +137,7 @@ export const gifts: XmasPart = {
           // A present that carries a later one keeps its bow until that one comes.
           const many = Math.round(s.xmasGifts), some = foot.gifts.slice(0, many), first = Math.floor(tree.seed * wraps.length)
           const laid = some.map((gift, i) => ({ ...gift, loaded: some.some(({ on, rest }) => on === 'gift' && rest === i) }))
-            .map((gift, i) => { const wrap = wraps[(first + i) % wraps.length]!; return { gift, wrap, bow: bowOf(gift, wrap) } })
+            .map((gift, i) => { const paper = wraps[(first + i) % wraps.length]!, wrap = gift.shape === 'round' ? hatBox(paper) : paper; return { gift, wrap, bow: bowOf(gift, wrap) } })
           return [tree, { foot, laid, cloth: foot.skirt ? skirtTiles(press(foot.skirt, some)) : [] }]
         }))
       },
@@ -151,15 +156,18 @@ export const gifts: XmasPart = {
             draw('cap', { grid: [16, 7] }, [...along(at, up, tall), ...row.slice(3, 12), wide / 2, .02 + .06 * unit, ...row.slice(14, 20), 16, ...row.slice(21)])
           const flat: Point3 = on === 'lean' ? [0, 1, 0] : up, foreshort = on === 'lean' ? up[1] : 1, low: Point3 = on === 'lean' ? along(at, cross(side, up), deep / 2) : at
           const middle: Point3 = on === 'lean' ? [at[0], low[1], at[2]] : low
-          draw('shade', { quads: 1 }, [...middle, id, ...flat, on === 'gift' ? .003 : .03, ...side, on === 'gift' ? .6 : .82, wide / 2, foreshort * deep / 2, on === 'gift' ? .028 : .035 + .16 * Math.min(tall, .4), 0])
+          draw('shade', { quads: 1 }, [...middle, id, ...flat, on === 'gift' ? .05 : .065, ...side, on === 'gift' ? .6 : .82, wide / 2, foreshort * deep / 2, on === 'gift' ? .028 : .035 + .16 * Math.min(tall, .4), 0])
         }
         if (view === 'sun') return
         for (const tile of cloth) draw('skirt', { grid: [4, 4] }, [...tile.slice(0, 34), id, foot.skirt!.size, ...tile.slice(36)])
         if (!seen) return
         for (const row of standRows(tree, foot, id)) draw('stand', { grid: [8, 8] }, row)
         for (const [x, z, step, , ...heights] of foot.tiles) draw('ground', { grid: [tileCells, tileCells] }, [x!, z!, step!, id, ...heights])
-        const ring = 1.2 * tree.trunk
-        draw('shade', { quads: 1 }, [0, 0, 0, id, 0, 1, 0, .03, 1, 0, 0, .7, ring, ring, .5 * standReach(tree), 0])
+        if (foot.skirt) return
+        // The shade of the stand lies on the slope.
+        const ring = 1.2 * tree.trunk, far = standReach(tree), [rise, fall] = [heightIn(foot.ground, far, 0) - heightIn(foot.ground, -far, 0), heightIn(foot.ground, 0, far) - heightIn(foot.ground, 0, -far)].map((y) => y / (2 * far)) as [number, number]
+        const l = Math.hypot(1, rise), side: Point3 = [1 / l, rise / l, 0], up = cross([0, fall, 1], side), high = Math.hypot(...up)
+        draw('shade', { quads: 1 }, [0, 0, 0, id, up[0] / high, up[1] / high, up[2] / high, .05, ...side, .7, ring, ring, .5 * far, 0])
       },
     }
   },
