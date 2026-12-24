@@ -12,7 +12,7 @@ export const sceneTags: Readonly<Record<string, readonly string[]>> = {
   'Silver Meadow': ['meadow', 'wild hemp', 'seed heads'],
   Hailstone: ['hailstorm', 'black pillars', 'flash'],
   'Sunken Keep': ['etching', 'old stone', 'fantasy'],
-  'Emerald Falls': ['classic', 'low resolution', 'forest'],
+  'Emerald Falls': ['classic', 'low poly', 'forest'],
   'Last Light': ['widescreen', 'film grain', 'bamboo'],
   'White Ribbon': ['thick glue', 'porcelain', 'threads'],
   'Infinite Fold': ['twisted space', 'rhythmic pulses', 'curved pool'],

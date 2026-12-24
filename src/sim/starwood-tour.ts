@@ -662,6 +662,7 @@ export const starwood: ReelScene[] = [
       leafFall: 6,
       leafGold: 0.77,
       skiff: 0.89,
+      skiffLamp: 0.7,
       jettyX: -3.1,
       jettyZ: 7.7,
       jettyYaw: 66,

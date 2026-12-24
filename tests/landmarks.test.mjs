@@ -205,8 +205,8 @@ test('the mask bank restores each sculpture, with live material routes and stati
     assert.deepEqual(maskUniforms(applyPatch(bright, { macro1: base.macro1 })), maskUniforms(base))
   }
   assert.equal(macros(s)[0].label, 'Mineral light')
-  assert.match(identify(94, s).detail, /18 teeth · 6 ribs/)
-  assert.match(identify(94, { ...s, maskJaw: 0 }).detail, /12 teeth · 6 ribs/)
+  assert.match(identify(94, s).detail, /12 teeth · 6 ribs/)
+  assert.match(identify(94, { ...s, maskJaw: 1.16, maskTusks: 0.66 }).detail, /18 teeth · 6 ribs/)
   const old = { ...s }
   const keys = ['maskDrips', 'maskTusks', 'maskRibs', 'maskRibSpan', 'maskPhosphor', 'maskSutures']
   for (const key of keys) delete old[key]
@@ -232,7 +232,9 @@ test('the mask bank restores each sculpture, with live material routes and stati
 
 test('each spillway carving has closed surfaces, recessed sockets and rooted teeth', () => {
   gargoyle(scene('Hidden Sanctuary'), () => assert.fail('mask is off'))
-  for (const [name, recipe] of Object.entries(maskRecipes)) {
+  // No built-in skull has a lower jaw. The settings for one still work.
+  const jaws = { ...maskRecipes['Old bone'], maskJaw: 1.16, maskTusks: 0.66 }
+  for (const [name, recipe] of [...Object.entries(maskRecipes), ['Old bone with a jaw', jaws]]) {
     if (!recipe.maskScale) continue
     const s = { ...scene('Hidden Sanctuary'), ...mask.defaults, ...recipe }
     for (const preview of [true, false]) {

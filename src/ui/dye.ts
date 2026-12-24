@@ -1,7 +1,7 @@
 import { html } from 'lit'
 import { dyePatch, dyeRamp, dyeRecipes, loadPigments, pigments, type Pigment } from '../sim/dye'
 import { riverVelocity } from '../sim/discharge'
-import { fallTime } from '../sim/nappe'
+import { airTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import type { DyeFlow } from '../sim/dye-flow'
 import { chromaKeys } from './motion-layout'
@@ -47,7 +47,7 @@ function reading(s: Settings) {
   const v = riverVelocity(s)
   if (!s.flow || !s.fallDirection || !v) return 'Still water'
   if (!s.dyeDose) return 'Dose at zero'
-  const trip = s.dyeStation * s.riverLength / (100 * v) + fallTime(s) / s.fallDirection
+  const trip = s.dyeStation * s.riverLength / (100 * v) + airTime(s) / s.fallDirection
   return `Arrival ≈ ${trip.toFixed(1)} s`
 }
 

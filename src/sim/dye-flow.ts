@@ -2,7 +2,7 @@ import { CascadeTransit } from './cascade'
 import { riverAt, riverReach, stationVelocity, stationWidth } from './channel'
 import { riverFlow, riverVelocity } from './discharge'
 import { dyeCurrent, type DyeCurrent, type DyeLanding } from './dye-current'
-import { fallTime, LIP } from './nappe'
+import { airTime, fallTime, LIP } from './nappe'
 import { draftFrame, type Settings } from './settings'
 import type { Terrain } from './terrain'
 
@@ -147,7 +147,7 @@ export class DyeFlow {
     // Leave space in a slow current for even the first section to reach
     // the pool. Short pulses still get an immediate leading section.
     const speed = Math.abs(stationVelocity(s, d, u).advance)
-    const trip = d / Math.max(0.001, speed) + fallTime(s) / Math.max(0.001, Math.abs(s.fallDirection))
+    const trip = d / Math.max(0.001, speed) + airTime(s) / Math.max(0.001, Math.abs(s.fallDirection))
     this.wait = Math.min(1, Math.max(1 / 24, trip / (dyeLimit * 0.65)))
     this.feeding = true
   }
@@ -204,7 +204,7 @@ export class DyeFlow {
 
     const water = dyeCurrent(s, transit, time)
     this.landing = s.dyeCurls ? water.landing() : undefined
-    const rate = s.fallDirection / fallTime(s)
+    const rate = s.fallDirection / airTime(s)
     const speed = riverVelocity(s)
     this.travel = (this.travel + dt * speed) % 512
     this.flight = (this.flight + dt * rate * LIP) % 512
