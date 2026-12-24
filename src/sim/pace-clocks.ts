@@ -43,4 +43,6 @@ export const patternPace = (s: Settings) => {
     drips: s.iceDrip,
   }
 }
-export type PatternShifts = Shifts<keyof ReturnType<typeof patternPace>>
+type Pattern = keyof ReturnType<typeof patternPace>
+export type PatternShifts = Shifts<Pattern>
+export type PatternClocks = PaceClocks<Pattern>
