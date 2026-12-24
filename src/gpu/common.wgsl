@@ -668,7 +668,7 @@ fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
     let up=(p.y+ray.y*along-foot.y)/foot.w;
     let miss=distance(d.xz,ray.xz*along)/(lamp.w*max(.3,1.3-up)+.5*rough*far);
     let image=exp(-2.5*miss*miss)*smoothstep(-.35,.05,up)*smoothstep(1.3,.7,up);
-    sum+=lamp.rgb*(paint*near*(.1+.9*sat(.25+.75*dot(n,d)/max(.001,far)))+mirror*image/foot.w);
+    sum+=lamp.rgb*(paint*near*(.1+.9*sat(.25+.75*dot(n,d)/max(.001,far)))+mirror*image*2.4/foot.w);
   }
   return sum;
 }
