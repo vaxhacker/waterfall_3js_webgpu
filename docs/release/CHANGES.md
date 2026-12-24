@@ -13,6 +13,7 @@
 - Nine falls along Lake Superior as scenes: Bridalveil, Miners, Munising in summer and in winter, Spray, Tahquamenon, Sable, Mosquito and Chapel. The tour The Long Way to Grand Marais takes you past all nine in one year.
 - Twelve new scenes and their tour, The Water Does Impressions: a candle, a leopard, a zebra, a theater curtain and eight more.
 - Twelve more scenes and their tour, Lost Property: things that have turned up in the wrong place.
+- Three more tours: Once Around the Power Station, The Deer Were Here First, and Bring a Coat, from running lava to a fall frozen into a cone.
 - Encascada has 136 articles: a new chapter on magma and lava, and 92 waterfalls from seven continents and the sea floor.
 - Stacked surges run in 44 more scenes.
 - The rowboat, the jetty and their lamps are rebuilt.
