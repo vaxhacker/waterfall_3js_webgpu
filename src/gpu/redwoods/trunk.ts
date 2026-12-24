@@ -8,12 +8,12 @@ export const bark: RedwoodImage = {
   scratch: 'bakeBarkRough', draw: 'bakeBark', halve: 'bakePlain',
 }
 
-/** Cells along one side of a patch of bark, without its skirt, for small and for ordinary patches. */
-const small = 8, cells = 20
+/** Cells that a patch of bark may have along one side, without its skirt. */
+const sides = [5, 8, 12, 16, 20] as const, cells = 20
 /** Bark runs upright, so cells are taller than wide, the more so from afar. The same as redTall in trunk.wgsl. */
 const tallness = (far: number) => Math.min(10, Math.max(2, .25 * far))
 /** Pixels between two corners for previews, Low, High and Ultra. */
-const apart = [12, 10, 5.5, 4.5] as const
+const apart = [14, 13, 5.5, 4.5] as const
 /** Metres between two corners in the sun's depth map and in the small pictures all around. */
 const still = { sun: .4, around: .9 } as const
 /** Corners stand closer along the outline of a trunk, by the cosine at which it is seen. The same as redEdge in trunk.wgsl. */
@@ -24,7 +24,7 @@ const loose = [{ reach: 26, wide: 2.4, count: 24 }, { reach: 12, wide: .6, count
 /** One patch of a trunk as it lies in `Patches.data`: its middle, the direction it
  * faces, how far it bulges and reaches, and its span. No setting of a look is in it. */
 const X = 0, Y = 1, Z = 2, NX = 3, NY = 4, NZ = 5, BULGE = 6, REACH = 7, HALF = 8, SLACK = 9, A0 = 10, A1 = 11, H0 = 12, H1 = 13,
-  WIDE = 14, TALL = 15, BY_BEARING = 16, BY_HEIGHT = 17, DEPTH = 18, SIZE = 19
+  WIDE = 14, TALL = 15, BY_BEARING = 16, BY_HEIGHT = 17, DEPTH = 18, MOUTH = 19, LEAN = 20, SIZE = 21
 /** Patches that are kept before the list starts over. */
 const most = 40000
 
@@ -38,6 +38,9 @@ class Patches {
   /** Bearings and rows of the lattice that each kind of loose bark lies on. */
   private readonly rows: (Float64Array | undefined)[][] = loose.map(() => [])
   private readonly frame: readonly [number, number, number, number, number, number]
+  /** How high the mouth of the burnt hollow reaches along the axis, and how far to either side in radians:
+   * the limits of redFootGone in foot.wgsl, and a little more. */
+  private readonly mouth: readonly [tall: number, wide: number]
 
   constructor(readonly tree: Redwood, private readonly flare: number) {
     // Where bearings 0 and 90 degrees point, as redFrame in shape.wgsl.
@@ -47,6 +50,8 @@ class Patches {
     this.frame = [ux, uy, uz, uy * az - uz * ay, uz * ax - ux * az, ux * ay - uy * ax]
     const start = -buried(tree), middle = trunkAt(tree, (start + length) / 2)
     this.ball = [middle.x, middle.y, middle.z, (length - start) / 2 + (1.4 + 1.05 * this.flare) * radius + 2 * Math.abs(bend)]
+    const { hollow, ground } = tree
+    this.mouth = [1.36 * radius * (.62 + 1.23 * hollow) + Math.max(0, ...ground) + .1, 2 * (.15 + .28 * hollow) + .32 * hollow + .04]
     this.restart()
   }
   /** Forget all but the quarters. */
@@ -96,9 +101,15 @@ class Patches {
     data[at + BULGE] = r * (1 - Math.cos(half))
     data[at + REACH] = Math.hypot(Math.min(half, 1.6) * (r + more), (h1 - h0) / 2) + more
     data[at + HALF] = half
+    // The skirt of a patch reaches up to a tenth of its size past its span.
+    const [tall, wide] = this.mouth
+    const burnt = tree.hollow > 0 && tree.wood !== 'log' && tree.wood !== 'leader' && h0 - .1 * (h1 - h0) < tall &&
+      Math.cos(a - tree.scar) > Math.cos(Math.min(Math.PI, 1.2 * half + wide))
+    data[at + MOUTH] = +burnt
+    // The flare leans out further than the trunk above it.
+    data[at + LEAN] = h0 < 3 * radius ? .15 : .06
     // Inside the burnt hollow the walls face every way, and a wide patch does too.
     // Elsewhere ridges and folds may show a little past the edge of the trunk.
-    const burnt = tree.hollow > 0 && h0 < 1.9 * radius && Math.cos(a - tree.scar) > Math.cos(Math.min(Math.PI, half + .75))
     data[at + SLACK] = half >= 1 || burnt ? 2 : Math.sin(Math.min(1.5, half + (h0 < 1.5 * radius ? .75 * flare : .42)))
     data[at + A0] = a0
     data[at + A1] = a1
@@ -142,23 +153,30 @@ class Queue {
   }
 }
 
-const meshes = { [small]: { grid: [small + 2, small + 2] }, [cells]: { grid: [cells + 2, cells + 2] } } as const
+/** One grid for every pair of sides, by the numbers of cells that fit across and along. */
+const grids = Array.from({ length: cells + 1 }, (_, across) => Array.from({ length: cells + 1 }, (_, along) => {
+  const columns = sides.find((n) => n >= across) ?? cells, rows = sides.find((n) => n >= along) ?? cells
+  return { mesh: { grid: [columns + 2, rows + 2] } as const, count: columns + 32 * rows }
+}))
 const tatters = loose.map(({ count }) => ({ quads: 3 * count }))
 
 export const trunk: RedwoodPart = {
   shader,
   passes: {
     bark: { vertex: 'redTrunkVS', fragment: 'redTrunkFS', sun: 'redTrunkSun', rows: 2 },
+    // The few patches that a burnt hollow cuts a hole into.
+    mouth: { vertex: 'redTrunkVS', fragment: 'redMouthFS', sun: 'redTrunkSun', rows: 2, cut: true },
     loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
   },
   create() {
     let trunks: Patches[] = []
-    const bark = new Queue(), torn = new Queue()
+    const bark = new Queue(), mouth = new Queue(), torn = new Queue()
     return {
       grow({ wood, s }) { trunks = wood.map((tree) => new Patches(tree, Math.max(1, s.redwoodFlare))) },
       aim({ view, eye: { x: ex, y: ey, z: ez }, pixels, level, sees }: Sight, draw) {
         const fixed = view === 'sun' || view === 'around' ? still[view] : 0
-        const each = fixed ? 0 : apart[level]! / pixels
+        // Low and the mirror make do with fewer corners and with plain bark, which the sign tells the shader.
+        const plain = level < 2 || view !== 'camera', each = fixed ? 0 : apart[plain ? Math.min(1, level) : level]! / pixels
         for (const [i, patches] of trunks.entries()) {
           const { tree, ball } = patches
           if (!sees(...ball)) continue
@@ -172,8 +190,8 @@ export const trunk: RedwoodPart = {
             if (!fixed && slack <= 1 && toward <= -slack * away - data[patch + BULGE]!) return
             if (!sees(x, y, z, reach)) return
             const far = Math.max(.3, away - reach)
-            // The least cosine at which any of it can be seen: the flare leans up to .15 more.
-            const facing = Math.max(0, Math.abs(toward) / Math.max(.01, away) - data[patch + HALF]! - .15)
+            // The least cosine at which any of it can be seen.
+            const facing = Math.max(0, Math.abs(toward) / Math.max(.01, away) - data[patch + HALF]! - data[patch + LEAN]!)
             const cell = fixed || each * far * edging(facing)
             const wide = data[patch + WIDE]!, tall = data[patch + TALL]! / (fixed ? 4 : tallness(far)), size = Math.max(wide, tall)
             if (size > cells * cell && data[patch + DEPTH]! < 16) {
@@ -182,8 +200,9 @@ export const trunk: RedwoodPart = {
               visit(first + SIZE)
               return
             }
-            const n = size > small * cell ? cells : small
-            bark.add(far, meshes[n], [i, data[patch + H0]!, data[patch + H1]!, fixed, data[patch + A0]!, data[patch + A1]!, n, each])
+            const { mesh, count } = grids[Math.min(cells, Math.ceil(wide / cell))]![Math.min(cells, Math.ceil(tall / cell))]!
+            const queue = data[patch + MOUTH] ? mouth : bark
+            queue.add(far, mesh, [i, data[patch + H0]!, data[patch + H1]!, fixed, data[patch + A0]!, data[patch + A1]!, count, plain ? -each : each])
           }
           for (let quarter = 0; quarter < 4; quarter++) visit(quarter * SIZE)
           if (view !== 'camera' || level < 2 || tree.wood !== 'tree') continue
@@ -210,6 +229,7 @@ export const trunk: RedwoodPart = {
           }
         }
         bark.draw('bark', draw)
+        mouth.draw('mouth', draw)
         torn.draw('loose', draw)
       },
     }
