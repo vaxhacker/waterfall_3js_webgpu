@@ -379,6 +379,14 @@ test('no deer stands in a tree', () => {
   }
 })
 
+test('no deer stands in the water that runs down a slide', () => {
+  const s = { ...m.preset(at), slideRun: 6, slideGather: -1, lip: 1.4 }, { terrain } = m.landscapes.read(s), { splash } = r.landOf(s, terrain), free = r.landOf({ ...s, slideRun: 0 }, terrain).splash
+  assert.ok(splash.front > free.front + 2, `the water reaches ${splash.front.toFixed(1)} m out`)
+  for (const x of [-2, -.7, .8]) for (const z of [0, 1.5, 3]) for (const deer of r.herdOf({ ...s, deer: r.writeDeer([{ role: 'female', stance: 'Standing', x, z, heading: 90 }]) }, terrain)) {
+    assert.ok(deer.x < splash.left || deer.x > splash.right || deer.z > splash.front, `a doe stands at ${deer.x.toFixed(1)}, ${deer.z.toFixed(1)}`)
+  }
+})
+
 test('the pool knows the legs of whoever wades, and nothing of the others', async () => {
   const golden = m.presets.findIndex((p) => p.name === 'Golden Hour'), stand = async (herd) => {
     const { s, renderer, device, output, rig, sim, maps } = setup({ ...m.preset(golden), deer: r.writeDeer(herd) })

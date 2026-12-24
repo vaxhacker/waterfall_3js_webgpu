@@ -3,6 +3,7 @@ import { readDeer, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
 import { outlet } from '../sim/rock-contact'
 import { openFalls } from '../sim/rock-seat'
 import type { Liquid } from '../sim/liquids'
+import { slides } from '../sim/rock-slide'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { holdAt, settleOver, squareOf } from './deer-footing'
@@ -40,10 +41,12 @@ export function groundUnder(terrain: Terrain) {
   }
 }
 
-/** Where the falls come down on the pool: from side to side, and how far out. */
+/** Where the falls come down on the pool: from side to side, and how far out.
+ * On a slide the water covers the rock, and is wider on some ledges than below. */
 interface Splash { left: number; right: number; front: number }
 function splashOf(s: Settings): Splash {
-  const foot = openFalls(s)(0), x = foot.map((strand) => strand.x), left = Math.min(...x), right = Math.max(...x), front = Math.max(...foot.map((strand) => strand.z))
+  const falls = openFalls(s), foot = falls(0), x = (slides(s) ? [0, 1.5, 3, 4.5, 6].flatMap(falls) : foot).map((strand) => strand.x)
+  const left = Math.min(...x), right = Math.max(...x), front = Math.max(...foot.map((strand) => strand.z))
   const { freeze, lip } = authoredSettings(s)
   if (!freeze) return { left, right, front }
   // The ice hangs down on both sides of the water as well, and grows out from the wall.

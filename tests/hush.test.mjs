@@ -94,12 +94,23 @@ test('on an upright phone the first deer shows its head and shoulders where the 
 
 test('a place against the water beats a larger deer against rock, and nobody stands before the middle of the falls', () => {
   const { computer } = h.screens
-  for (const at of ['Jade Monsoon', 'Hidden Sanctuary', 'First Snow', 'Caldera']) {
+  for (const at of ['Jade Monsoon', 'Hidden Sanctuary', 'First Snow', 'Golden Hour']) {
     const { there, land, shot, first } = shown(at, h.hushLooks['Buck in the mist'], computer), tone = h.contrastOf(shot, first, there, land, h.lightOf(there, land))
     assert.ok(tone > .65, `${at}: the buck stands out by ${tone.toFixed(2)}`)
     const { left, right, front } = land.splash, box = h.frameOf(shot, first), foot = { ...first, x: (left + right) / 2, z: front, y: 0 }, middle = h.frameOf(shot, foot)
     assert.ok(box.right < (middle.left + middle.right) / 2 || box.left > (middle.left + middle.right) / 2, `${at}: the buck stands before the falls`)
   }
+})
+
+test('where the banks have no good place, the first deer stands on the edge above, against the sky', () => {
+  for (const at of ['Milkweed at Noon', 'Paper Canyon', 'Lunar Falls']) {
+    const { first, high, share } = shown(at, h.hushLooks['Buck in the mist'], h.screens.phone)
+    assert.ok(first.y > 5 && share > .8 && high > .1, `${at}: at ${first.y.toFixed(1)} m, ${share.toFixed(2)} of it shows, ${high.toFixed(3)} of the height`)
+  }
+  // A closed cave has neither on a phone, and the buck stands where the other screen shows it.
+  const cave = shown('Ice Cathedral', h.hushLooks['Buck in the mist'], h.screens.phone), { computer } = h.screens
+  assert.equal(cave.share, 0)
+  assert.ok(h.seenIn(h.openingShot(cave.there, scene('Ice Cathedral').terrain, computer.aspect), cave.first, cave.land) > .5)
 })
 
 test('a look looks for the part of the picture that no window covers', () => {
