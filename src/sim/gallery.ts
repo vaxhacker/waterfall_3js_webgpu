@@ -3828,7 +3828,10 @@ const prior: (Preset & Caption)[] = [
       altitude: 3.2,
       macawSize: 1.35,
       flight: 0.72,
-      wingbeat: 0.83,
+      // On a phone the flock crosses a fall that fills the screen. Faster wings
+      // and water flicker over the flash limit.
+      wingbeat: 0.65,
+      fallDirection: 0.75,
       plumage: 1.23,
       birdGlow: 1.37,
       flow: 11.9,
