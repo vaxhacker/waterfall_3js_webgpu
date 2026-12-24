@@ -1,4 +1,5 @@
 section {
+  container-type: inline-size;
   height: 100%;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -14,8 +15,7 @@ h2 {
   font-size: 16px;
 }
 b,
-.reading,
-.scale {
+.reading {
   font:
     500 12px/1.4 ui-monospace,
     monospace;
@@ -26,6 +26,11 @@ b,
 header b {
   width: 12ch;
   text-align: right;
+}
+.wide {
+  margin: -6px -6px -6px 8px;
+  width: 30px;
+  height: 30px;
 }
 nav {
   display: grid;
@@ -64,7 +69,7 @@ dd {
 dl > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 134px;
-  gap: 4px;
+  gap: 4px 10px;
   padding: 11px 0;
   align-items: baseline;
   border-bottom: 1px solid #ffffff18;
@@ -74,12 +79,18 @@ dt {
   font-weight: 500;
 }
 .formula {
-  grid-column: 1/-1;
   color: var(--silver-ink, #bccfd1);
   font:
-    12px/1.5 ui-monospace,
-    monospace;
+    14px/1.45 'STIX Two Math',
+    'STIX Two Text',
+    'Cambria Math',
+    Cambria,
+    Georgia,
+    serif;
   overflow-wrap: anywhere;
+}
+.past {
+  align-self: center;
 }
 .reading {
   text-align: right;
@@ -119,27 +130,14 @@ dt {
   text-align: right;
   font-size: inherit;
 }
-figure {
-  margin: 12px 0;
+.figures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px 16px;
+  margin: 12px 0 16px;
 }
-figcaption {
-  display: flex;
-  justify-content: space-between;
-  font-size: var(--ui-detail);
-  margin-bottom: 8px;
-}
-.scale {
-  font-size: 11px;
-  color: var(--silver-ink, #b9cccc);
-}
-figure svg {
-  display: block;
-  height: 78px;
-  width: 100%;
-  background:
-    repeating-linear-gradient(90deg, #ffffff0c 0 1px, transparent 1px 5%),
-    repeating-linear-gradient(0deg, #ffffff0c 0 1px, transparent 1px 25%), #00151e47;
-  border-radius: 7px;
+.summary .past {
+  margin-top: 6px;
 }
 p {
   font-size: var(--ui-detail);
@@ -164,6 +162,34 @@ details button {
   color: var(--aqua);
   padding: 4px 8px;
   background: #ffffff0d;
+}
+/* Two columns, with whole rows for the figures marked as leads. */
+@container (min-width: 600px) {
+  .figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .figures [data-lead] {
+    grid-column: 1/-1;
+  }
+  dl:not(.summary) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
+  }
+  .summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-height: 691px) {
+  :host([wide]) nav {
+    grid-template-columns: repeat(7, 1fr);
+  }
+}
+/* A phone has no room to widen into. */
+@media (max-width: 810px) {
+  .wide {
+    display: none;
+  }
 }
 @media (max-height: 690px) {
   header {

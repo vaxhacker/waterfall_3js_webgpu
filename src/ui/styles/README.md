@@ -104,6 +104,10 @@ An illustration that follows the settings is drawn in code. Nothing pre-rendered
 - [HempMark](../hemp-mark.ts) is the mark of Waterfall Co. Hemp. Set `--mark-size`. Fine lines drop out below 40 pixels. `plain` prints it in the current color. [HempSign](../hemp-sign.ts) puts it on a painted board with the letters of [signLetters](../sign-letters.ts).
 - [ClayPot](../clay-pot.ts), [GrowLamp](../grow-lamp.ts), [GrowerTag](../grower-tag.ts), [HashJar](../hash-jar.ts), [HempSack](../hemp-sack.ts) and [StencilCrate](../stencil-crate.ts) take the width of their place. [ToneStrip](../tone-strip.ts) shows a row of colors.
 
+## Plot live values
+
+[LivePlot](../live-plot.ts) draws one figure on a canvas while it is in sight, and knows nothing about water. Give it a `figure` and a `frame`. A figure is a plain object with a name, a `note`, and a `draw` that gets a [PlotPen](../plot-pen.ts) with axes, curves, a pointer readout and the checked inks. Add a `drag` that returns a patch, and the plot reports `figure-drag`. The figures of Live math are in [math-figures](../math-figures/index.ts), and the sums behind them in [sim/math-figures.ts](../../sim/math-figures.ts). [ReadingTrace](../reading-trace.ts) is the small line of recent values beside a number.
+
 ## Theme and motion
 
 - The app host sets `--aqua`, `--tint`, `--opacity`, `--blur`, `--sheen`, `--rim` and `--radius` from the live scene. Use inherited properties for values that change at runtime. Keep preset data out of stylesheet source.
