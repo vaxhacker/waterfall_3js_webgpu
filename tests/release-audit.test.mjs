@@ -109,6 +109,7 @@ const { outputFiles } = await build({
       export { fieldKey } from './src/gpu/field'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
       export { InstrumentMenu } from './src/ui/instrument-menu'
+      export { soundPrograms } from './src/ui/mix-programs'
       export const labDocument = document
       export const labWindow = window
     `,
@@ -137,7 +138,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu } = await import(
+const { CascadeLab, landscapes, findTour, TourEditor, TourIntro, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -1572,6 +1573,29 @@ test('the die opens another scene each time, and Undo brings back the one before
   const night = [next]
   for (let i = 0; i < 2000; i++) night.push(picks.take(night.at(-1)))
   assert.ok(night.every((index, i) => !night.slice(Math.max(0, i - 20), i).includes(index)))
+})
+
+test('Undo, Redo and a morph through the history do not count what a sound preset set', () => {
+  const { shell, run } = watching()
+  const { patch } = soundPrograms.find(({ name }) => name === 'Sunken orchard')
+  const most = { changes: 0, strips: 0 }
+  shell.achievements.progress.reach = (feat, value) => { if (feat in most) most[feat] = Math.max(most[feat], value) }
+  const settle = () => { shell.edits.look(); shell.achievements.measure() }
+  const press = () => shell.edits.gesture.serial++
+  settle()
+  shell.change({ detail: { flow: 5.5 } })
+  settle()
+  press()
+  shell.change({ detail: patch })
+  settle()
+  shell.edits.undo(); settle()
+  shell.edits.redo(); settle()
+  shell.randomScene()
+  run(1.6)
+  settle()
+  shell.edits.undo(); settle()
+  shell.edits.undo(); settle()
+  assert.deepEqual(most, { changes: 1, strips: 0 }, 'only the flow was set by hand')
 })
 
 test('a random tour is any built-in one that never flashes, apart from the ones left out', (t) => {
