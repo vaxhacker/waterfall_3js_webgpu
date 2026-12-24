@@ -75,8 +75,12 @@ test('Escape counts use the same step as the drawn path', () => {
   assert.ok(checked > 5)
   assert.equal(m.escapeCount({ orbitFold: 0, orbitCubic: 0, orbitConjugate: 0 }, 0, 0, 0, 0, 60), -1)
 })
-test('Every topic has figures, and they draw finite marks in scenes of every kind', () => {
+test('Every topic has figures, and they draw finite marks in scenes of every kind', (t) => {
+  // Gone again before anything else runs: Lit, loaded later by another test in
+  // this process, would take it for a page.
+  const page = globalThis.document
   globalThis.document = { createElement: () => ({ getContext: () => sheet([]) }) }
+  t.after(() => { if (page) globalThis.document = page; else delete globalThis.document })
   for (const topic of ['Overview', ...m.topics]) assert.ok(m.mathFigures[topic].length >= 2, topic)
   const figures = [...new Set(Object.values(m.mathFigures).flat())]
   assert.equal(new Set(figures.map((f) => f.id)).size, figures.length)
