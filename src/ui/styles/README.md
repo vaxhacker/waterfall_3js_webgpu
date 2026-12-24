@@ -14,6 +14,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | WaterfallLISP | [Window](lisp-listener.css), [prompt](command-prompt.css), [answers](command-log.css) and [ASCII picture](ascii-picture.css) |
 | Event Viewer | [Window](event-viewer.css) and the [table](row-table.css) it shares with any list of records |
 | Ratings in the scene library | [Rows of a scene](scene-rating.css), [stars](star-rating.css) and [export](ratings-export.css) |
+| Apps menu | [Button and shell](instrument-menu.css), [finder](app-finder.css), [showcase](app-showcase.css), [folder sheet](app-sheet.css), [caption](app-caption.css), and [the look of each desktop](app-menu-looks.css) |
 | LEGEND | [Window](legend-studio.css), [samples](title-sample.css) and the [canvas over the scene](title-overlay.css). The styles are [drawn](../titles/styles.ts), not styled |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | OPIUM | [Panel](opium.css), [picture](opium-picture.css) and [life strip](poppy-life.css) |

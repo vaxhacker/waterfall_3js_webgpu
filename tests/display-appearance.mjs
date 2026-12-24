@@ -128,7 +128,6 @@ export async function checkDisplay(fixture, page, proof = false) {
   await menu.trigger.click()
   await menu.search.fill('Display properties')
   await menu.dialog.locator('[data-app=interface]').waitFor()
-  await menu.search.clear()
   await menu.dialog.locator('[data-app=interface]').hover()
   const tile = menu.dialog.locator('interface-studio')
   await tile.waitFor()

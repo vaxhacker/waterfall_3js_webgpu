@@ -580,6 +580,7 @@ export async function checkColorWindow(page) {
   // A software adapter can spend tens of seconds compiling the first
   // optional probe and grade shaders. Later samples use the normal cache.
   await launch.click()
+  await app.locator('.utilities').getByRole('combobox', { name: 'Find an app' }).fill('K0LORS')
   await app.locator('.utilities [data-app=color]').click()
   await desk.locator('color-plot').waitFor()
   assert.equal(await pageButton('Color EQ').getAttribute('aria-selected'), 'true')
