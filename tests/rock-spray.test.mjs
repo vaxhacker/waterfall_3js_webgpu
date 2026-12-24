@@ -26,6 +26,7 @@ const { contactLanes, placeRocks, RockContact, RockSpray, readDocument, seatRock
 
 // Every scene that strikes rock: its highest hit in meters and how many lanes land.
 const scenes = [
+  ['Miners Falls', 1.3, 15],
   ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
   ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
   ['The Five-Second Rule', 1.2, 26],
@@ -51,7 +52,7 @@ const landings = ({ lanes }) => Array.from({ length: contactLanes }, (_, i) => i
   .filter((i) => lanes[4 * i + 1] > .05)
   .map((lane) => ({ lane, y: height(lanes[4 * lane]), cover: lanes[4 * lane + 1] }))
 
-test('the eight scenes strike the rocks that stand under their falls', () => {
+test('the scenes strike the rocks that stand under their falls', () => {
   assert.deepEqual(m.presets.filter((_, i) => m.preset(i).rockSpray > 0).map((p) => p.name).sort(),
     scenes.map(([name]) => name).sort())
   for (const [name, top, count] of scenes) {
