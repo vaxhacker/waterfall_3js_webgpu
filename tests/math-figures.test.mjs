@@ -129,3 +129,11 @@ test('A reading keeps its recent past until the clock jumps back', () => {
   assert.deepEqual(past.of('a'), [9])
   assert.deepEqual(past.of('b'), [])
 })
+test('Falls that suggest a greater height take their real time in the figures', () => {
+  const s = { ...m.defaults, realHeight: 64, realPace: 1 }
+  const [fall] = m.mathFigures.Waterfall
+  const real = m.equations(s, 0).Waterfall.find(({ label }) => label === 'True fall time').value
+  assert.ok(real > m.equations(s, 0).Waterfall.find(({ label }) => label === 'Flight time').value)
+  const note = fall.note({ s, base: s, t: 0, signal: 0 })
+  assert.ok(note.includes(`in ${real.toFixed(2)} s`), note)
+})

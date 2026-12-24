@@ -1,6 +1,6 @@
 import { envelope, LIP } from '../../sim/dynamics'
 import { riverFlow } from '../../sim/environment'
-import { fallTime, jetSection } from '../../sim/nappe'
+import { airTime, fallTime, jetSection } from '../../sim/nappe'
 import { dropShare } from '../../sim/math-figures'
 import { plotInk } from '../plot-pen'
 import { forces } from './waves'
@@ -12,9 +12,10 @@ const returnSpeed = ({ s }: MathFrame) => Math.min(
 )
 const fall: MathFigure = {
   id: 'fall', name: 'The falls from the side', lead: true, height: 210,
-  note: ({ s }) => `${show(LIP, 1)} m down in ${show(fallTime(s), 2)} s, throwing water ${show(jetSection(s, 0).distance, 2)} m out`,
+  note: ({ s }) => `${show(LIP, 1)} m down in ${show(airTime(s), 2)} s, throwing water ${show(jetSection(s, 0).distance, 2)} m out`,
   draw(pen, frame) {
-    const { s, t } = frame, time = fallTime(s), throwOut = jetSection(s, 0).distance
+    // Water that suggests a greater height takes longer over the same curve.
+    const { s, t } = frame, time = airTime(s), throwOut = jetSection(s, 0).distance
     const up = returnSpeed(frame), apex = (up * up) / (2 * s.gravity)
     // One scale for both directions, so the curve has its real shape.
     const high = Math.max(LIP * 1.12, apex * 1.1), room = pen.height - 30
@@ -60,7 +61,7 @@ const speeds: MathFigure = {
     const speed = (y: number) => jetSection(s, Math.sqrt(Math.max(0, y / LIP))).speed
     const chart = pen.chart({ from: 0, to: LIP }, { from: 0, to: speed(LIP) * 1.1 }, { x: 'm below the lip', y: 'm/s' })
     chart.curve(speed, pen.accent, { fill: true })
-    const y = LIP * mod((t * s.fallDirection) / fallTime(s), 1) ** 2
+    const y = LIP * mod((t * s.fallDirection) / airTime(s), 1) ** 2
     chart.spot(y, speed(y), plotInk.text)
     chart.read([[pen.accent, speed, (v) => show(v, 2, 'm/s')]], (x) => show(x, 2, 'm down'))
   },
