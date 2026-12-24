@@ -266,11 +266,13 @@ struct RedBark {
   slope:vec2f, // around and up
 }
 // How much of the sun comes past the ridges beside a point. plain, from 0 to 1,
-// is how much of the mean over many furrows takes its place.
-fn redFurrowSun(w:RedWrap,layer:i32,height:f32,toward:vec3f,relief:f32,around:f32,lod:f32,plain:f32)->f32{
+// is how much of a guess from the depth of the furrow takes its place.
+fn redFurrowSun(w:RedWrap,layer:i32,bark:RedBark,toward:vec3f,relief:f32,around:f32,lod:f32,plain:f32)->f32{
   if(toward.z<=.02){return 1.;}
   let lean=toward.xy/max(.12,toward.z)*relief;
-  let mean=1./(1.+3.*abs(lean.x)+.8*abs(lean.y));
+  let share=1./(1.+3.*abs(lean.x)+.8*abs(lean.y));
+  let mean=saturate(share+(1.-share)*clamp(6.*bark.hollow,-1.,1.));
+  let height=bark.height;
   if(plain>=1.){return mean;}
   let run=vec2f(lean.x*w.tiles*around+lean.y*w.along.x,lean.y*w.along.y);
   let top=max(.05,1.02-height);
@@ -388,7 +390,15 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   var fine=vec4f(.5,.5,.5,0.);
   if(seen>0.){fine=textureSampleGrad(redBark,redSampler,fuv,2,fx,fy);}
   let grain=mix(.5,fine.x,seen);
-  slope+=seen*(fine.yz-.5)*RED_SLOPE*vec2f(1.,1.);
+  slope+=seen*(fine.yz-.5)*RED_SLOPE;
+  // Further off the same strands at three and a half times their size: torn edges and hair as wide as a finger.
+  let bold=select((1.-smoothstep(1.6,4.6,log2(texels*max(max(abs(fx.x),abs(fy.x)),.2*max(abs(fx.y),abs(fy.y))))-1.8))*(1.-.6*seen),0.,plain);
+  var strand=vec4f(.5,.5,.5,0.);
+  if(bold>.02){
+    let less=vec2f(max(1.,round(turns.x*main.tiles/3.5))/main.tiles,turns.y/3.5);
+    strand=textureSampleGrad(redBark,redSampler,main.uv*less+vec2f(.37,.61),2,dx[k]*less,dy[k]*less);
+    slope+=.55*bold*(strand.yz-.5)*RED_SLOPE;
+  }
 
   // The cords, and the folds between them.
   let winding=redWinding(wraps[0]);
@@ -429,7 +439,8 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   let fresh=saturate(one*read[0].fresh+two*read[1].fresh+1.1*(red.bark.y-.6)+.36*(own-.5)+.30*(blotch-.5)+.50*(broad-.5)+.34*(streak-.5)+.14*(grain-.5)*seen+.42*(.62-fold));
   var paint=redBarkPaint(fresh)*mix(.80,1.18,fract(own*7.))*mix(.74,1.22,streak);
   // It is dark between the fibres and under the torn edge of a sheet.
-  paint*=mix(1.,mix(.42,1.30,smoothstep(.22,.74,fine.x)),seen)*mix(.70,1.12,smoothstep(-.045,.030,crease*strong));
+  paint*=mix(1.,mix(.42,1.30,smoothstep(.22,.74,fine.x)),seen)
+    *mix(1.,mix(.60,1.24,smoothstep(.26,.72,strand.x)),bold)*mix(.74,1.16,smoothstep(-.045,.030,crease*strong));
   // Old furrows hold dust and soot. Their shade is a matter of light, further down.
   paint*=mix(vec3f(.80,.62,.50),vec3f(1.),smoothstep(-.24,.02,hollow*strong));
 
@@ -494,7 +505,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
     }
     paint=mix(paint,skin.rgb,skin.a*mix(crust,1.,near)*(1.-moss));
   }
-  let hair=fine.w*seen*(1.-moss)*laid*smoothstep(.35,.60,fresh+.4*(blotch-.5));
+  let hair=max(fine.w*seen,.45*strand.w*bold)*(1.-moss)*laid*smoothstep(.35,.60,fresh+.4*(blotch-.5));
   paint=mix(paint,vec3f(.46,.27,.13),.85*hair);
   // Snow lies on ledges a hand wide, not on every fibre, and the wind packs some
   // of it into the furrows of one side.
@@ -508,13 +519,14 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
   // Where a trunk throws its shade there is no sun to hold out of the furrows.
   var dim=select(smoothstep(.018,.040,slim),1.,plain);
   if(toward.z>.02&&dim<1.&&redFarShade(q.p+q.n*.4)<=0.){dim=1.;}
-  let furrow=mix(mix(1.,redFurrowSun(main,k,read[k].height,toward,relief,around,lod[k],dim),laid),1.,.6*moss);
+  let furrow=mix(mix(1.,redFurrowSun(main,k,read[k],toward,relief,around,lod[k],dim),laid),1.,.6*moss);
   // Even the bottom of a furrow has a little light from the walls beside it.
-  let sunken=mix(.18,1.,smoothstep(-.30,.08,hollow))*mix(.40,1.,smoothstep(-.055,.012,crease))*mix(.60,1.,smoothstep(.0,.45,height));
-  let bark_open=mix(1.,sunken,strong)*mix(.30,1.,smoothstep(.02,.55,fold))*mix(1.,gnarl.y,bald);
+  let sunken=mix(.16,1.,smoothstep(-.36,.02,hollow))*mix(.58,1.,smoothstep(-.055,.012,crease));
+  let bark_open=mix(1.,sunken,strong)*mix(.34,1.,smoothstep(.0,.45,fold))*mix(1.,gnarl.y,bald);
   // Little of the sun gets past the edges of a furrow, wherever it stands.
   let entry=mix(1.,mix(.16,1.,smoothstep(.12,.80,bark_open)),laid*(1.-.6*moss));
-  let open=max(.17,mix(bark_open,mix(.30,1.,smoothstep(0.,.09,scar.x)),stripped));
+  // An eye this near sees into them, as the light goes back and forth between their red walls.
+  let open=max(mix(.27,.16,smoothstep(.0015,.006,slim)),mix(bark_open,mix(.30,1.,smoothstep(0.,.09,scar.x)),stripped));
   return RedMatter(paint,n,mix(.86,.34,shore),mix(.25,1.,shore)*(1.-.7*moss),max(mix(open,.75,.45*moss),.5*hair),max(furrow*entry,.5*hair),thin);
 }
 fn redTrunkPoint(v:RedWood)->RedPoint{
