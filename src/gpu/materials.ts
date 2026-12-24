@@ -97,6 +97,8 @@ export class MaterialStream {
   private readonly pending = new Set<number>()
   private readonly requested = new Set<number>()
   private readonly failed = new Set<number>()
+  /** Textures that failed for good. A fallback shows in their place. */
+  readonly missing = new Set<number | 'galaxy'>()
   private running = 0
   private stopped = false
   private lastSky = ''
@@ -227,6 +229,7 @@ export class MaterialStream {
         image.close()
       }
     } catch (error) {
+      this.missing.add('galaxy')
       console.warn('Keeping procedural stars. Panorama unavailable.', error)
     } finally {
       this.loadingGalaxy = false
@@ -380,7 +383,9 @@ export class MaterialStream {
           this.failed.add(index)
           this.pending.add(index)
           return
-        } else if (index >= terrainLayers && index < layers.length) this.requested.delete(index)
+        }
+        this.missing.add(index)
+        if (index >= terrainLayers && index < layers.length) this.requested.delete(index)
       }
     }
     if (this.stopped) return

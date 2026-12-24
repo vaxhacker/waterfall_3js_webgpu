@@ -322,17 +322,17 @@ The [desktop test](../tests/performance-trace.mjs) measures from clicking **Live
 
 ### Library pictures
 
-The pictures of the scene and tour libraries [come with the app](../src/sim/shipped-pictures.ts), 6.4 MB for 513 scenes. A tour shows its first scene. Before, each visitor's graphics card drew them one at a time, and again after every update. A card downloads its picture when it scrolls into view and stops if it leaves. Start downloads none of them.
+The pictures of the scene and tour libraries [come with the app](../src/sim/shipped-pictures.ts), 6.4 MB for 513 scenes. A tour shows its first scene. Before, each visitor's graphics card drew them one at a time, and again after every update. A card downloads its picture when it scrolls into view and stops if it leaves. After 8 seconds without an answer the page draws the scene. Start downloads none of them.
 
-[`npm run pictures`](../build/scene-pictures.mjs) builds the app and draws what is outdated: new and edited scenes, or all of them after a change to [what draws a scene](../build/picture-source.mjs). A picture that still looks the same keeps its file. The [list](../src/sim/shipped-pictures.json) names, for each picture, the drawing code that made it, so a merge of two branches can't hide an old one. A [test](../tests/pictures.test.mjs) fails while a scene or tour has no current picture. If one is missing anyway, and in the offline edition, the page draws it.
+[`npm run pictures`](../build/scene-pictures.mjs) builds the app and draws what is outdated: the scenes whose [finished settings](../build/picture-source.mjs) changed, or all of them after a change to the code or textures that draw them. Sound doesn't count. A picture that still looks the same keeps its file. The [list](../src/sim/shipped-pictures.json) names, for each picture, the look it was drawn from, so a merge of two branches can't hide an old one. A [test](../tests/pictures.test.mjs) fails while a scene or tour has no current picture. If one is missing anyway, and in the offline edition, the page draws it.
 
 The scene library builds the cards around the current scene first and [the others between frames](../src/ui/browser.ts). Later collections hold their place, so the list keeps its length. Scrolling further than the cards reach builds the ones in view at once.
 
-Chrome with an RTX 4090 at 1440 × 900 on a busy computer (load 28 to 51), first visits, three or four runs each. From the click until every picture in view is there:
+Chrome with an RTX 4090 at 1440 × 900 on a busy computer (load 28 to 55), first visits, three to five runs each. From the click until every picture in view is there:
 
 | | 1.4.0 | With pictures |
 | --- | ---: | ---: |
-| Scene library, 10 pictures | 2.4 to 4.0 s | 0.30 to 0.43 s |
+| Scene library, 10 pictures | 2.4 to 4.0 s | 0.30 to 0.64 s |
 | Tour library, 11 pictures | 2.4 to 5.3 s | 0.24 to 0.61 s |
 
 On a 1.6 Mbit/s line, scrolling through the whole scene library finished 9 to 110 of 513 downloads. The last cards had their pictures 0.6 to 1.0 s after the scroll ended in four runs, and 2.6 s in a fifth.

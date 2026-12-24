@@ -349,7 +349,9 @@ export class Lab {
    * shows what it has. These wait for every texture of the scene. */
   readonly drawFinishedPicture = async (index: number, signal: AbortSignal) => {
     this.renderer?.prefetch(this.budget.render(preset(index)))
-    if (this.maps) await streamedMaps(this.maps)?.settle(signal)
+    const maps = this.maps && streamedMaps(this.maps)
+    await maps?.settle(signal)
+    if (maps?.missing.size) throw Error('Some textures did not load. Run this again.')
     return this.drawPicture(index, signal)
   }
   /** The preview the stage is drawing. */

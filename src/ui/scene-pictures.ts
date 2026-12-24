@@ -20,15 +20,30 @@ export class PictureCache {
     /** The address of a picture that came with the app, if it still shows
      * the scene as it is. */
     private readonly shipped: (index: number) => Promise<string | undefined> | undefined = () => undefined,
+    private readonly patience = 8000,
   ) {}
-  private async published(index: number, signal?: AbortSignal) {
-    if (!/^https?:$/.test(location.protocol)) return
+  private async published(index: number, signal: AbortSignal) {
     const path = await this.shipped(index)
-    if (!path || signal?.aborted) return
-    const answer = await fetch(new URL(path, document.baseURI), signal ? { signal } : {})
+    if (!path || signal.aborted) return
+    const answer = await fetch(new URL(path, document.baseURI), { signal })
     if (!answer.ok) return
     const blob = await answer.blob()
     if (blob.size && blob.type.startsWith('image/')) return blob
+  }
+  /** Gives up on a stalled connection, so the page draws the scene. */
+  private async download(index: number, signal?: AbortSignal) {
+    if (!/^https?:$/.test(location.protocol)) return
+    const limit = new AbortController()
+    const stop = () => limit.abort()
+    const timer = setTimeout(stop, this.patience)
+    signal?.addEventListener('abort', stop, { once: true })
+    const stopped = new Promise<undefined>((resolve) => limit.signal.addEventListener('abort', () => resolve(undefined), { once: true }))
+    try {
+      return await Promise.race([this.published(index, limit.signal), stopped])
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', stop)
+    }
   }
   private storage() {
     if (!this.version || !/^https?:$/.test(location.protocol)) return
@@ -45,7 +60,7 @@ export class PictureCache {
   /** Stops a download when the signal aborts. */
   async load(index: number, signal?: AbortSignal) {
     // Without a connection, look for one drawn here before.
-    const published = await this.published(index, signal).catch(() => undefined)
+    const published = await this.download(index, signal).catch(() => undefined)
     if (published || signal?.aborted) return published
     const storage = await this.storage()
     if (!storage) return

@@ -3,7 +3,7 @@
 // visitor's graphics card doesn't have to. A tour shows its first scene.
 //
 // It builds the app, then draws what is outdated: a new or edited scene, or
-// every scene after a change to how they are drawn. A picture that comes out
+// every scene after a change to the code that draws them. A picture that comes out
 // looking the same keeps its file. If it stops early, the next run goes on.
 //   -- --seconds=60  stop drawing after a minute
 import { spawnSync } from 'node:child_process'
@@ -12,27 +12,26 @@ import { createServer } from 'node:http'
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { extname, join, normalize } from 'node:path'
 import { chromium } from 'playwright-core'
-import { drawingDigest, folder, list, readScenes } from './picture-source.mjs'
+import { folder, list, readScenes } from './picture-source.mjs'
 
 const seconds = Number(process.argv.find((flag) => flag.startsWith('--seconds='))?.split('=')[1] ?? Infinity)
 
-const { scenes, shared } = await readScenes()
-const { digest } = await drawingDigest(shared)
+const { scenes } = await readScenes()
 if (new Set(scenes.map(({ key }) => key)).size !== scenes.length) throw Error('Two scenes have the same key')
 await mkdir(folder, { recursive: true })
 
-// Each scene has its file and the digest of the code that drew it, so a
+// Each scene has its file and the look it was drawn from, so a
 // merge or an unfinished run can't pass an old picture off as a new one.
 const before = await readFile(list, 'utf8').then(JSON.parse, () => ({}))
 const files = new Set(await readdir(folder))
 const pictures = new Map(scenes.flatMap(({ key }) => {
-  const [file, by] = before[key]?.split(' ') ?? []
-  return files.has(file + '.webp') ? [[key, { file, by }]] : []
+  const [file, look] = before[key]?.split(' ') ?? []
+  return files.has(file + '.webp') ? [[key, { file, look }]] : []
 }))
-const current = ({ key }) => pictures.get(key)?.by === digest
+const current = ({ key, look }) => pictures.get(key)?.look === look
 const wanted = scenes.flatMap((scene, index) => (current(scene) ? [] : [{ ...scene, index }]))
 const save = () => {
-  const lines = scenes.flatMap(({ key }) => (pictures.has(key) ? [[key, `${pictures.get(key).file} ${pictures.get(key).by}`]] : []))
+  const lines = scenes.flatMap(({ key }) => (pictures.has(key) ? [[key, `${pictures.get(key).file} ${pictures.get(key).look}`]] : []))
   return writeFile(list, JSON.stringify(Object.fromEntries(lines), null, 1) + '\n')
 }
 
@@ -42,8 +41,7 @@ if (wanted.length) {
   console.log(`Drawing ${wanted.length} of ${scenes.length} scenes.`)
   // The pixels must come from the same source as the keys.
   if (spawnSync(process.execPath, ['build.mjs'], { stdio: 'inherit' }).status) throw Error('The build failed')
-  const built = await readScenes()
-  if (JSON.stringify(built.scenes) !== JSON.stringify(scenes) || (await drawingDigest(built.shared)).digest !== digest)
+  if (JSON.stringify((await readScenes()).scenes) !== JSON.stringify(scenes))
     throw Error('The source changed during the build. Run this again.')
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' }
   const server = createServer(async (request, response) => {
@@ -80,7 +78,7 @@ if (wanted.length) {
     await page.evaluate(() => { document.querySelector('cascade-lab').lab.sim.paused = true })
     if (await page.evaluate(() => document.querySelector('cascade-lab').lab.pacer.software)) throw Error('This needs a graphics card. Chrome draws in software here.')
     const until = performance.now() + seconds * 1000
-    for (const { index, key, name } of wanted) {
+    for (const { index, key, name, look } of wanted) {
       const old = pictures.get(key)?.file
       if (performance.now() > until) break
       const { data, same } = await page.evaluate(async ([index, old]) => {
@@ -111,7 +109,7 @@ if (wanted.length) {
         await writeFile(`${folder}/${file}.webp`, image)
         changed++
       }
-      pictures.set(key, { file, by: digest })
+      pictures.set(key, { file, look })
       drew++
       await save()
     }
