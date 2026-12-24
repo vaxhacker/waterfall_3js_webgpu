@@ -54,7 +54,7 @@ For a future automatic adjustment, test fitting projected lip and impact landmar
 
 ## Why keep this scene?
 
-The [original review](001–050.md#scene-1) scored this composition 9.0 for picture and singled out the glints, the moss frame and the hard foam edge. A [later pass](ART-PASS.md#001-to-050) called out the narrow left fall. I checked four alternatives in the working renderer. Each strip below shows the sixth rendered frame at 0.6 seconds. The comparison covered the first six frames of each at 10 Hz.
+The [original review](JURY.md) scored this composition 9.0 for picture and singled out the glints, the moss frame and the hard foam edge. A later pass called out the narrow left fall. I checked four alternatives in the working renderer. Each strip below shows the sixth rendered frame at 0.6 seconds. The comparison covered the first six frames of each at 10 Hz.
 
 ![From left, a high view of a winding river, a waterfall through a bridge, a boat below a sunset and a close view over the crest.](first-impression/alternatives.webp)
 

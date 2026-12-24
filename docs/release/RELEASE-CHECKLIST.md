@@ -162,10 +162,10 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 - [x] [Independent audit](../TEST-AUDIT.md) passed the original 18 checks. Add permanent regression tests for legacy effect settings, stale reads from Probe, release during a fade, fractional timing, controller steps, collision terrain and reverse drainage.
 - [x] Check the [407 scenes and 55 tours](../CATALOG.md). Inspect 105 [paired views](../reviews/SCENES.md) and 29 Chrome renders from the [original review](../reviews/JURY.md), including every new shot. The gallery contains renders taken in different phases of development.
 - [x] Confirm 1,985 settings appear in the Lit control audit. All 1,839 mappable sliders expose a route. Test search, macro assignments, banks, animated previews, multiple themes, PNG import, stick, landing point and camera controls.
-- [x] [Measure the audio](../audio/REVIEW.md) from 407 scenes. Check [55 tours and 379 exits](../audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
+- [x] Measure the audio from 407 scenes. Check [55 tours and 379 exits](../audio/TOURS.md), stereo peaks, a 15-strip mixer and the channel EQ. Browser checks include simulated capture, permission failures and muted inputs.
 - [x] [Compare native rendering](../PERFORMANCE.md#spatial-reconstruction-in-12) at three lower scales on ten views. Test a 4K probe against a smaller stage. Exercise Auto fit, temporary startup, a manually saved 640-pixel limit and a 16K scene request. Check open, search, cancellation and repeat preview latency.
 - [x] [Document scene state, rendering and audio](../architecture/README.md). Validate links to the diagrams, pictures and catalog. Verify the AGPL-3.0-only metadata in the public source.
-- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests. [Sound and music](../audio/QA.md) explains the measurement method.
+- [x] 446 automated checks passed in the 1.2 candidate, along with 39 browser audio tests.
 - [x] Publish [1.2.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/4ab55c6) and [Pages build](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50581470949). Cold start, update deferral and reload recovery passed in Chrome. The release matched all 43 files and both entry URLs, including the lightweight start.
 
 ## Maintenance updates

@@ -1,6 +1,6 @@
 # WaterfallSim 1.2 · Tour transitions
 
-[Sound review](QA.md) · [Sound archive](REVIEW.md) · [36 mixes](MIXES.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
+[Check the sound](../GUIDE.md#check-the-sound) · [36 mixes](MIXES.md) · [Catalog](../CATALOG.md) · [Guide](../GUIDE.md#build-the-soundtrack)
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
