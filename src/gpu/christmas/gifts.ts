@@ -92,7 +92,7 @@ interface Foot { ground: Field; skirt: Skirt | undefined; floor: Field; tiles: n
 const dry = .04
 function footOf(tree: ChristmasTree): Foot {
   const air = dry - tree.y, ground = groundOf(tree), skirt = laySkirt(tree, ground, air), floor = floorOf(ground, skirt)
-  return { ground, skirt, floor, tiles: groundTiles(tree, floor, air), gifts: layGifts(tree, floor, air) }
+  return { ground, skirt, floor, tiles: groundTiles(tree, floor, air), gifts: layGifts(tree, { floor, air, stand: standReach(tree) * (skirt ? .6 : 1) }) }
 }
 
 /** The stand: what, and its measures. */
