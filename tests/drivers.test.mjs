@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { macroTour } from './src/sim/macro-sessions'
       export { modulate } from './src/sim/modulation'
       export { preset, presets } from './src/sim/settings'
+      export { tours } from './src/sim/tours'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -163,11 +164,12 @@ test('a setting changed while a scene holds stays until the tour moves on, with 
   assert.ok(step < 5, `the largest step is ${step}`)
 })
 
-test('the first scene of a tour that follows takes a setting back too', () => {
+test('the first scene of a tour that follows takes a setting back too', (t) => {
   const { cues } = stops('Soft morph')
+  m.tours.push({ name: 'Next', loop: true, cues: [cues[2], cues[1]] })
+  t.after(() => m.tours.pop())
   const tours = () => {
-    const app = start({ name: 'First', loop: false, cues: cues.slice(0, 1) })
-    app.shell.playNext({ name: 'Next', loop: true, cues: [cues[2], cues[1]] })
+    const app = start({ name: 'First', loop: false, after: { tour: 'Next' }, cues: cues.slice(0, 1) })
     app.run(3)
     return app
   }
@@ -184,6 +186,31 @@ test('the first scene of a tour that follows takes a setting back too', () => {
   hand.release()
   held.run(8)
   assert.deepEqual(at(held), ['Next', 1, 80, 6])
+
+  // A glide goes on into the next tour as well.
+  const gliding = tours(), { glides } = gliding.shell, from = performance.now()
+  glides.start(new Map([['mist', { to: 60, seconds: 6 }]]))
+  for (let t = 0.05; t < 7; t += 0.05) {
+    glides.step(from + t * 1000)
+    gliding.run(0.05)
+  }
+  assert.deepEqual(at(gliding), ['Next', 0, 60, 4])
+  gliding.run(8)
+  assert.deepEqual(at(gliding), ['Next', 1, 80, 6])
+})
+
+test('the die ends the tour, and the scene it opens has its own values', () => {
+  for (const act of [(app) => app.grab('mist').move(33), ({ shell }) => shell.glides.start(new Map([['mist', { to: 60, seconds: 60 }]])), () => {}]) {
+    const app = start(stops('Soft morph')), { shell, lab } = app
+    app.run(1)
+    act(app)
+    shell.randomScene()
+    assert.equal(shell.tour, null)
+    app.run(3)
+    shell.glides.step(performance.now() + 30000)
+    assert.deepEqual([shell.track.active, app.base.mist], [false, m.preset(lab.index).mist])
+    assert.ok(!shell.sceneOwner.edited)
+  }
 })
 
 test('in a fade the scene on screen keeps the change, and the scene after it starts fresh', () => {
