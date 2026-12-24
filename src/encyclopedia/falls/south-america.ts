@@ -423,7 +423,7 @@ const pauloAfonso: Fall = {
     {
       title: 'King of the rapids',
       text: [
-        'The São Francisco crosses a dry country of cactus and thorn, and here it used to fall into a crack. Richard Burton, who came in November 1867 after months in a canoe, thought that [Niagara](niagara) was the monarch of cataracts and this the king of rapids. There was not one fall but a string of them, tangled and steep, and at the end the whole river was jammed into a gorge 260 feet deep. At its narrowest the gorge was 51 feet across.',
+        'The São Francisco crosses a dry country of cactus and thorn, and here it used to fall into a crack. Richard Burton, who came in November 1867 after months in a canoe, thought that [Niagara](niagara) was the monarch of cataracts and this the king of rapids. There was not one fall but a string of them, tangled and steep, and at the end the whole river was jammed into a gorge 79 m deep. At its narrowest the gorge was 15.5 m across.',
         'Burton told visitors to go first to the place called the Mother of the Rapids, where all the water came together, and to look down. What he saw, he wrote, did not seem to be water but a froth of milk.',
       ],
     },

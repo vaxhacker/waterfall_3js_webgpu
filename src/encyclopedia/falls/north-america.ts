@@ -132,7 +132,7 @@ const multnomah: Fall = {
     {
       title: 'Two steps',
       text: [
-        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m. Benson Bridge, a concrete arch of 1914, crosses the creek between the two. Old photographs were sold with a height of over 800 ft printed on them. In 1916 the U.S. Geological Survey measured 620 ft in all.',
+        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m. Benson Bridge, a concrete arch of 1914, crosses the creek between the two. Old photographs were sold with a height of over 800 ft, or 244 m, printed on them. In 1916 the U.S. Geological Survey measured 620 ft in all, which is 189 m.',
         'Most falls in this book live on snow or storms. This one has springs on Larch Mountain behind it, so it never stops. It is fullest in winter and spring.',
         'Multnomah is the name of a Chinookan people who lived on Sauvie Island, down the river.',
       ],
@@ -193,7 +193,7 @@ const latourell: Fall = {
       title: 'Clear of the wall',
       text: [
         'Latourell drops 68 m without touching the rock. The lava behind it is cut back into a deep recess, so there is open air [behind the water](behind-the-fall).',
-        'It was long said to be 249 ft high, and the National Park Service’s papers on the highway say so too. In 2009 the Northwest Waterfall Survey stood below it with a rangefinder and read 224 ft. An early survey had given the same figure.',
+        'It was long said to be 249 ft high, or 76 m, and the National Park Service’s papers on the highway say so too. In 2009 the Northwest Waterfall Survey stood below it with a rangefinder and read 224 ft, or 68 m. An early survey had given the same figure.',
         'Coming from Portland on the old Columbia River Highway, it is the first of the gorge’s high falls. The creek is small. What makes it a sight is a thin stream in front of a very large wall.',
       ],
     },
@@ -896,8 +896,8 @@ const churchill: Fall = {
       title: 'Place of clouds',
       text: [
         'The Innu have two names for it. Mishta-Paushtikᵘ means big falls. Patshishetshuanau means the place where the current makes clouds. The falls could be heard 16 km away.',
-        'In 1839 John McLean of the Hudson’s Bay Company came down the river by canoe. He found it 400 to 600 yards wide above the falls and squeezed to 50 at the lip. The solid rock shook under his feet, 200 ft above the gulf. The cloud could be seen from far off, and the fall itself hardly at all, because the canyon turns a corner right below it.',
-        'McLean also looked at the canyon, 30 miles of it, and wondered whether the fall had dug it by [moving back](retreat). In rock that hard, the book says, it might have taken millions of years, and the mind shrinks from the thought.',
+        'In 1839 John McLean of the Hudson’s Bay Company came down the river by canoe. He found it 370 to 550 m wide above the falls and squeezed to 46 at the lip. The solid rock shook under his feet, 60 m above the gulf. The cloud could be seen from far off, and the fall itself hardly at all, because the canyon turns a corner right below it.',
+        'McLean also looked at the canyon, 48 km of it, and wondered whether the fall had dug it by [moving back](retreat). In rock that hard, the book says, it might have taken millions of years, and the mind shrinks from the thought.',
       ],
     },
     {
@@ -1244,7 +1244,7 @@ const saintAnthony: Fall = {
   river: 'Mississippi River',
   height: [5, 15],
   flow: 248,
-  notes: { height: 'Before 1869. Zebulon Pike made the drop itself 16½ ft. The 50 ft often given probably counts the rapids too.', flow: 'The yearly mean of 93 years at the gauge of Brooklyn Park, just upstream.' },
+  notes: { height: 'Before 1869. Zebulon Pike made the drop itself 16½ ft, or 5 m. The 50 ft (15 m) often given probably counts the rapids too.', flow: 'The yearly mean of 93 years at the gauge of Brooklyn Park, just upstream.' },
   kind: 'Limestone ledge, now a chute of concrete',
   rock: 'Limestone on soft sandstone',
   names: 'Owámniyomni in Dakota',
@@ -1288,7 +1288,7 @@ const saintAnthony: Fall = {
     {
       title: 'Heard from how far?',
       text: [
-        'Carver said that he heard the falls from 15 miles away, and a British geologist in 1835 from nearly 30. Spread out evenly, sound loses 6 dB with each doubling of the distance. From 100 m to 24 km is almost eight doublings, or 48 dB. A fall that makes 85 dB at 100 m is down to 37 at 24 km, before the air and the trees take their share. On a still night without a city it is not absurd. See [The sound of a fall](sound).',
+        'Carver said that he heard the falls from 24 km away, and a British geologist in 1835 from nearly 48. Spread out evenly, sound loses 6 dB with each doubling of the distance. From 100 m to 24 km is almost eight doublings, or 48 dB. A fall that makes 85 dB at 100 m is down to 37 at 24 km, before the air and the trees take their share. On a still night without a city it is not absurd. See [The sound of a fall](sound).',
       ],
     },
     {
