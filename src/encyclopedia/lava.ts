@@ -184,7 +184,7 @@ const turning: Entry = {
     {
       title: 'Wet cowhides',
       text: [
-        'On 11 March 1669 Etna opened near Nicolosi, only 800 m above the sea, and the lava made for Catania. A citizen named Diego Pappalardo went out to meet it with about fifty men in cowhides soaked in water. With iron bars and picks they broke through the hardened bank of the flow, and lava began to run out to the west.',
+        'On 11 March 1669 Etna opened near Nicolosi, only 800 m above the sea, and the lava made for Catania. Diego Pappalardo, a priest by one account, went out to meet it with a troop of men, fifty by another, in cowhides soaked in water. With iron bars and picks they broke through the hardened bank of the flow, and lava began to run out to the west.',
         'West was Paternò. The people of Paternò had been watching, came out in greater numbers and fought them off. The gap healed over. In the middle of April the lava came to Catania, went through a large part of it and ran on into the sea. It is the first attempt to turn a flow that anyone has a record of, and it met the main difficulty at once. Lava that spares one town has to go somewhere.',
       ],
     },
@@ -192,21 +192,21 @@ const turning: Entry = {
       title: 'Bombs on Mauna Loa',
       text: [
         'In December 1935 a flow from Mauna Loa was coming down at about 1.6 km a day toward the river that gave Hilo its water. Thomas Jaggar, who had founded the volcano observatory, asked the Army to bomb it near the source. On the 27th biplanes dropped twenty bombs of 600 pounds each, along with twenty small ones to mark the aim.',
-        'Six days later the flow was dead, and Jaggar told the radio and everyone else that the Army had killed it. Harold Stearns, a geologist who had flown along on the last plane, wrote that he was sure it was a coincidence. People who went to look in the 1970s agreed with him. The eruption had been running down already. One of the marker bombs is still lying up there.',
+        'Six days later the flow was dead, and Jaggar gave the Army the credit. Harold Stearns, a geologist who had flown along on the last plane, wrote that he was sure it was a coincidence. People who went to look in the 1970s agreed with him. The eruption had been running down already. One of the marker bombs is still lying up there.',
       ],
     },
     {
       title: 'Sea water on Heimaey',
       text: [
         'On 23 January 1973 the ground split open beside the only town on the Icelandic island of Heimaey. Within weeks the lava was at the mouth of the harbor, and without its harbor the island was finished. The physicist Þorbjörn Sigurgeirsson thought that cold water could build a wall out of the lava itself. The fire brigade started with its hoses, and it helped a little.',
-        'By the end of March 32 more pumps had come by air from the United States. They had been made to push fuel ashore in an invasion and were long out of date, and they could throw water 100 m up. Bulldozers dragged plastic pipe out over the moving lava. An empty pipe melted, a full one did not. By July the crews had put on 6 million m³ of sea water, by their own reckoning enough to turn 4 million m³ of lava to stone. Where they pumped, it cooled 50 to 100 times as fast as it would have by itself.',
-        'A fifth of the town was gone. The lava had stopped about 100 m short of closing the harbor, and now it kept the storms out. Whether the water stopped it or the end of the eruption did is still argued about.',
+        'Around the end of March dozens of bigger pumps came by air from the United States. They had been made to push fuel ashore in an invasion and were long out of date, and they could throw water 100 m up. Bulldozers dragged plastic pipe out over the moving lava. An empty pipe melted, a full one did not. By July the crews had put on 6 million m³ of sea water, by their own reckoning enough to turn 4 million m³ of lava to stone. Where they pumped, it cooled 50 to 100 times as fast as it would have by itself.',
+        'A fifth of the town lay under lava, and by an American count a third was destroyed. The lava had stopped about 100 m short of closing the harbor, and now it kept the storms out. Whether the water stopped it or the end of the eruption did is still argued about.',
       ],
     },
     {
       title: 'Etna again',
       text: [
-        'By 1983 Sicily had pumps, dynamite and doubts. Engineers tried to blast open the bank of a flow so that it would run beside itself. The heat ruined the holes they had drilled for the charges. The channel broke before the blast, and the new opening soon closed. Boris Behncke of Italy’s volcano institute calls it a failure. J. P. Lockwood and R. Romano wrote two years later that it had gone fairly well. Everyone agrees that it was good practice.',
+        'By 1983 Sicily had pumps, dynamite and doubts. Engineers tried to blast open the bank of a flow so that it would run beside itself. The heat ruined the holes they had drilled for the charges. The channel broke before the blast, and the new opening soon closed. Boris Behncke of Italy’s volcano institute calls it a failure. J. P. Lockwood and R. Romano wrote two years later that it had gone fairly well. Behncke allows that it taught them something.',
         'In 1992 lava was coming down on Zafferana. A wall 21 m high held it for a month and was then overrun, and so were three smaller ones. Helicopters dropped blocks of concrete through a hole in the roof of the tube that fed the flow, without effect. Then, high on the mountain, men thinned the side of that tube and set off seven tonnes of explosives. Most of the lava went into a ditch dug for it. The front above the town starved and stopped. A few weeks later the eruption lost half its strength, which did no harm either.',
       ],
     },
@@ -214,7 +214,7 @@ const turning: Entry = {
       title: 'The walls of Grindavík',
       text: [
         'Iceland practiced on a harmless eruption in 2021, with dams of whatever lay about. One of them held the lava back for 16 days. In November 2023, when the ground began to rise beside the town of Grindavík and a power station, the diggers were sent in before there was any lava to see.',
-        'Those barriers are now 13 km long and up to 25 m high. They are not meant to stop anything. They stand at a slant and lead the lava past. Nine eruptions came between December 2023 and July 2025. The power station has come through so far. In January 2024 one crack opened straight through a barrier and another inside it, at the edge of the town, and houses burned. No wall helps against lava from below.',
+        'By 2025 the barriers were 13 km long and up to 25 m high. They are not meant to stop the lava but to lead it past. Nine eruptions came between December 2023 and July 2025. The power station has come through so far. In January 2024 one crack opened straight through a barrier and another inside it, at the edge of the town, and houses burned. No wall helps against lava from below.',
       ],
     },
     {
@@ -244,6 +244,7 @@ const turning: Entry = {
   see: ['lava-falls', 'runny-or-stiff', 'hydropower', 'niagara'],
   sources: [
     { title: 'Diversion of lava during the 1983 eruption of Mount Etna', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/diversion-lava-during-1983-eruption-mount-etna' },
+    { title: 'The devastating power of Mount Etna', publisher: 'Apollo', url: 'https://apollo-magazine.com/sicily-fresco-mount-etna-eruption/' },
     { title: 'Mount Etna erupts, 11 March 1669', publisher: 'History.com', url: 'https://www.history.com/this-day-in-history/March-11/mount-etna-erupts' },
     { title: 'The largest eruption of Etna occurred in 1669', publisher: 'Protezione Civile, Italy', url: 'https://www.protezionecivile.gov.it/en/approfondimento/the-largest-eruption-of-etna-occurred-in-1669/' },
     { title: 'A troublemaker in heaven and on earth', publisher: 'The Irish Times', url: 'https://www.irishtimes.com/news/a-troublemaker-in-heaven-and-on-earth-1.262838' },
