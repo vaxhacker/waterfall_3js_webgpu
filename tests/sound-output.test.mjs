@@ -57,6 +57,7 @@ test('whole scenes play without a hole or a bad sample, at their level, and stop
     for (const [i, [name, level]] of pair.entries())
       assert.ok(Math.abs(result.levels[i] - level) < 1, `${name} plays at ${result.levels[i]} dBFS, not ${level}. ${info}`)
     assert.ok(result.started > 20, info)
+    assert.equal(result.endless, 0, `Firefox and Safari ignore the start of a loop without an end. ${info}`)
     assert.equal(result.running, 0, `Sources that never stop in ${info}`)
     t.diagnostic(info)
   }
@@ -157,13 +158,14 @@ async function renderPair({ source, names, rate, half }) {
   const ctx = new OfflineAudioContext(2, 2 * half * rate, rate)
   // Notes end by themselves. What plays on until it is told to stop has to be told.
   const running = new Set()
-  let started = 0
+  let started = 0, endless = 0
   for (const make of ['createOscillator', 'createConstantSource', 'createBufferSource']) {
     const native = ctx[make].bind(ctx)
     ctx[make] = () => {
       const node = native(), { start, stop } = node
       node.start = (...when) => {
         started++
+        if (node.loop && node.loopStart && !node.loopEnd) endless++
         if (make !== 'createBufferSource' || node.loop) running.add(node)
         return start.apply(node, when)
       }
@@ -216,5 +218,5 @@ async function renderPair({ source, names, rate, half }) {
     const side = Math.min(Math.max(...power.slice(i - 4, i)), Math.max(...power.slice(i + 1, i + 5)))
     return side > 1e-7 && level < side * 1e-4 ? [i / 200] : []
   })
-  return { levels, bad, holes: holes.slice(0, 5), started, running: running.size }
+  return { levels, bad, holes: holes.slice(0, 5), started, endless, running: running.size }
 }

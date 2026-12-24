@@ -260,6 +260,8 @@ export function createStudio(
   const deep = loop(noise, 0.78)
   const wind = loop(noise, 1.16)
   deep.loopStart = wind.loopStart = library.start
+  // Without an end, Firefox and Safari ignore the start and replay the seam.
+  deep.loopEnd = wind.loopEnd = noise.duration
   deep.start(0, deep.loopStart)
   wind.start(0, 1.1)
   const cascade = whitewater(nodes, deep, wind, water)
