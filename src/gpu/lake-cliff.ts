@@ -97,7 +97,7 @@ export function lakeCliffMesh(scene: Settings, tri: Triangle, preview = false) {
   })
   // The meadow starts behind the deepest bowl and cave, or its end would stand
   // in front of the wall. The strip along the edge reaches back as much farther.
-  const start = Math.max(0.7, 0.4 - deepest), behind = start - 0.7, last = 7 + behind
+  const start = Math.max(0.7, 0.3 - deepest), behind = start - 0.7, last = 7 + behind
   const back = [0.08, 0.3, 0.7, 1.4, 2.5, 4.2, ...(behind ? [4.2 + behind] : []), last]
   // One column of the visible face, then the ground on top of it.
   const face = walls.map((column, i) => {
