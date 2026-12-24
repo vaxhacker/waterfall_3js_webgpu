@@ -112,7 +112,7 @@ export class ArcSlider extends LitElement {
     // Names stand under their marks, or over them on an upper arc, as far away on a small ring as on a large one.
     const beside = (degrees: number) => {
       const [across, down] = arcPoint(degrees, 1)
-      return `${spot(...arcPoint(degrees, 100))};translate:calc(${(6 * across).toFixed(1)}px - 50%) calc(${(34 * down).toFixed(1)}px - 50%)`
+      return `${spot(...arcPoint(degrees, 100))};translate:calc(${(12 * across).toFixed(1)}px - 50%) calc(${(34 * down).toFixed(1)}px - 50%)`
     }
     const fine = Array.from({ length: this.ticks && this.ticks + 1 }, (_, i) => line(along(arc, i / this.ticks), rim, short)).join('')
     const main = this.marks.map(mark => line(along(arc, mark.at), rim, long)).join('')

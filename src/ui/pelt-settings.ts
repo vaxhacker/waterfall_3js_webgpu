@@ -63,16 +63,16 @@ export const peltLooks: Readonly<Record<string, Partial<Settings>>> = {
     lichenKind: 'Map', lichen: .85, lichenSize: .5, lichenCurl: 1.2, mossHabitat: .3,
   }),
   'Peat red': look({
-    mossKind: 'Peat', mossCover: 1.6, mossDepth: 1.9, mossBlush: 1, mossDrops: .6, mossScale: 1.6, mossStalks: .15,
-    lichenKind: 'Red cups', lichen: .3,
+    mossKind: 'Peat', mossCover: 1.3, mossDepth: 1.4, mossBlush: 1, mossDrops: .6, mossScale: 1.6, mossStalks: .15,
+    lichenKind: 'Red cups', lichen: .6, mossHabitat: .5,
   }),
   'First green after a flood': look({
     mossKind: 'Star', mossCover: 1.2, mossDepth: .6, mossShoots: .7, mossScale: .3, mossStalks: 0, mossDrops: .8, mossGlow: 2,
     mossHue: 98, mossSpread: 22, mossSpeed: .5, mossHabitat: .9,
   }),
   'A thousand years': look({
-    mossKind: 'Wild mix', mossCover: 1.9, mossDepth: 2.4, mossScale: 2, mossPile: 1.3, mossHang: .8, mossStalks: .5, mossHabitat: .25,
-    lichenKind: 'Wild mix', lichen: .85, lichenSize: .7, lichenCurl: 1.8,
+    mossKind: 'Wild mix', mossCover: 1.4, mossDepth: 1.7, mossScale: 2, mossPile: 1.3, mossHang: .8, mossStalks: .6, mossHabitat: .4,
+    lichenKind: 'Wild mix', lichen: .95, lichenSize: .7, lichenCurl: 1.8,
   }),
 }
 
