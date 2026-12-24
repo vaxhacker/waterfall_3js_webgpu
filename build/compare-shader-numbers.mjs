@@ -12,8 +12,6 @@ const [, , other, slice = '0/1'] = process.argv
 if (!other) throw Error('Pass the path of the checkout to compare with')
 const [part, parts] = slice.split('/').map(Number)
 
-/** Bytes in every buffer that holds the numbers. */
-const room = 16384
 const canvasFormat = 'bgra8unorm'
 
 // Both checkouts run in this process, so both have to see the same constants,
@@ -78,7 +76,11 @@ async function open(dir) {
   })
   const code = Buffer.from(outputFiles[0].contents).toString('base64')
   const extra = await import(`data:text/javascript;base64,${code}`)
-  return { ...harness, extra, ...fieldsOf(harness.m) }
+  // Bytes in each buffer that holds the numbers. Older checkouts call the room
+  // frameRoom, or give it no name.
+  const { globalsRoom, frameRoom } = harness.m
+  const room = 4 * (globalsRoom ?? frameRoom ?? 4096)
+  return { ...harness, extra, room, ...fieldsOf(harness.m) }
 }
 
 /** Lets passes that are being compiled arrive. */
@@ -87,7 +89,7 @@ async function settle() {
 }
 
 /** One scene on a stage, in a checkout, with a list of all it sends. */
-function perform({ m, extra, setup, length }, scene) {
+function perform({ m, extra, setup, length, room }, scene) {
   const { s, device, maps, output, rig, sim, renderer } = setup(scene)
   const sent = []
   const { queue, createCommandEncoder } = device
