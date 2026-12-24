@@ -134,7 +134,7 @@ const discharge: Entry = {
       title: 'What the edge does',
       text: [
         'A river that is about to go over an edge speeds up and gets thinner. There is nothing downstream to hold it. At the lip it runs at about seven tenths of the depth it had a little way back.',
-        'That is why the brink of a great fall is so much less deep than people think. The Horseshoe is less than a meter deep on average, with much more in the bend and much less at the sides. In the 1950s there was so little left over at the sides, after the power stations had taken their part, that the two countries filled in the ends and made the crest 355 feet shorter.',
+        'That is why the brink of a great fall is so much less deep than people think. The Horseshoe is less than a meter deep on average, with much more in the bend and much less at the sides. In the 1950s there was so little left over at the sides, after the power stations had taken their part, that the two countries filled in the ends and made the crest 108 m (355 feet) shorter.',
         'Where the banks squeeze a river it must run deeper or faster, or both. The Nile goes through a gap 6 to 8 m wide at [Murchison Falls](murchison).',
       ],
     },
@@ -674,7 +674,7 @@ const whiteWater: Entry = {
       title: 'An instrument for the right green',
       text: [
         'That green nearly became a matter of state. In the 1920s power companies wanted more of the Niagara, and a board of both countries had to find out how much water could go before the fall looked wrong. The physicist A. B. Clark built them a telecolorimeter, a sort of surveyor’s telescope for comparing the color of the curtain from point to point.',
-        'The result was a number. At least 5 feet of water at the edge, going no faster than 15 feet a second, would keep the greenish blue. With less it goes white too soon. The treaty of 1950 let most of the river go, and [the edge was rebuilt](discharge) so that what remained would still pass for Niagara.',
+        'The result was a number. At least 1.5 m (5 feet) of water at the edge, going no faster than 4.6 m (15 feet) a second, would keep the greenish blue. With less it goes white too soon. The treaty of 1950 let most of the river go, and [the edge was rebuilt](discharge) so that what remained would still pass for Niagara.',
       ],
     },
     {

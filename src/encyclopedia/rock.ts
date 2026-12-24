@@ -761,7 +761,7 @@ const outOfSight: Entry = {
       title: 'The Devil’s Kettle',
       text: [
         'On the Brule River in Minnesota a rock splits the stream. One half goes over a normal fall of 15 m. The other half drops into a pothole and is not seen again. For decades visitors threw sticks into the hole and watched for them downstream, in vain. People talked of a secret tunnel to Lake Superior.',
-        'In the fall of 2016 two hydrologists measured the river above the fall and again 100 or 200 m below. They got 123 cubic feet a second and 121, which is the same number within the error of the instrument. The water comes back up in the bed of the river. The sticks are probably held down and ground up in the pothole. What the devil had was half a river for a very short time.',
+        'In the fall of 2016 two hydrologists measured the river above the fall and again 100 or 200 m below. They got 3.48 m³/s and 3.43 (123 and 121 cubic feet a second), which is the same number within the error of the instrument. The water comes back up in the bed of the river. The sticks are probably held down and ground up in the pothole. What the devil had was half a river for a very short time.',
       ],
     },
     {
