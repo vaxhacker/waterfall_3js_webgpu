@@ -93,6 +93,14 @@ test('from far away a limb shows fewer branches, and each of them is larger', ()
   for (const { row, mesh } of far) assert.ok(mesh.quads >= 8 * row[5] * row[6])
 })
 
+test('all the wood of a view is drawn before its leaves', () => {
+  for (const redwoodKind of ['Coast redwood', 'Giant sequoia']) for (const view of ['camera', 'mirror', 'sun', 'around']) {
+    const passes = grown({ redwoodKind }).look({ view, eye: { x: 0, y: 45, z: 9 } }).map(({ pass }) => pass.startsWith('spray'))
+    assert.ok(passes.includes(true) && passes.includes(false))
+    assert.ok(passes.lastIndexOf(false) < passes.indexOf(true), `wood after leaves for ${view}`)
+  }
+})
+
 test('no view draws more than 4000 instances of the densest crowns', () => {
   const { look } = grown({ redwoodCrown: 1.5 }), ball = new Sphere()
   // The sun and the small pictures around see every tree at once.

@@ -248,7 +248,7 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
   let level=s.form.x;
   let near=level>1.;
   // Only near sprays show that they bend.
-  let halves=select(1u,2u,near);
+  let halves=select(1u,2u,near&&redSequoia()==0.);
   let half=(quad/RED_LIMBS)%halves;
   let card=quad/(halves*RED_LIMBS);
   let uv=vec2f(cell.x,(f32(half)+cell.y)/f32(halves));
@@ -274,25 +274,31 @@ fn redSprayCorner(s:RedStorey,id:u32)->RedSpray{
     size=vec2f(.5,1.)*(.35+.42*l.long);
     brown=1.;
   }else if(sequoia){
-    // A round tuft at the end of a branch, of cards that share one foot.
-    let foot=redBranchLine(l,b,.62);
-    let axis=normalize(b.dir*.55+l.out*.25+vec3f(0.,.62,0.));
+    // A rounded puff at the end of a branch. Near, it is made of small brushes
+    // that grow outward and up from inside it, far away of a few large tufts.
+    let whole=clamp(.45+.50*b.long,.55,1.75);
+    let axis=normalize(b.dir*.50+l.out*.25+vec3f(0.,.68,0.));
     let e1=normalize(cross(axis,vec3f(.3,.2,.9)));
     let e2=cross(axis,e1);
     let turn=2.39996*f32(j)+l.seed*40.;
-    let lean=select(1.15*sqrt((f32(j)+.35)/f32(cards)),0.,j==0u);
-    dir=normalize(axis*cos(lean)+(e1*cos(turn)+e2*sin(turn))*sin(lean));
-    // They lie around the tuft like shingles, each rolled a little.
+    let lean=select(1.25*sqrt((f32(j)+.35)/f32(cards)),0.,j==0u)*select(1.,1.32,near);
+    let radial=axis*cos(lean)+(e1*cos(turn)+e2*sin(turn))*sin(lean);
     let across=e1*sin(turn)-e2*cos(turn);
     let roll=1.9*(dice.x-.5);
-    wide=across*cos(roll)+cross(dir,across)*sin(roll);
-    let whole=clamp(.45+.56*b.long,.55,2.1);
-    root=foot-axis*.10*whole;
-    size=vec2f(1.05,.98)*whole*(.82+.30*dice.y);
-    layer=3.+floor(2.99*dice.z);
-    if(near){size=vec2f(.46,.92)*whole*(.80+.35*dice.y); layer=floor(2.99*dice.z);}
-    sag=.10;
-    puff=dir;
+    dir=radial;
+    if(near){
+      dir=normalize(radial+vec3f(0.,.30,0.)+.5*(dice-.5));
+      root=redBranchLine(l,b,.50+.34*dice.x)+radial*whole*(.10+.22*dice.y);
+      size=vec2f(.5,1.)*clamp(.20+.34*whole,.36,.70)*(.78+.44*dice.z);
+      layer=floor(2.99*fract(7.3*dice.y));
+    }else{
+      root=redBranchLine(l,b,.62)-axis*.10*whole;
+      size=vec2f(1.22,1.14)*whole*(.82+.30*dice.y);
+      layer=3.+floor(2.99*dice.z);
+    }
+    wide=normalize(across*cos(roll)+cross(dir,across)*sin(roll));
+    sag=.08;
+    puff=radial;
   }else if(level>0.){
     // Sprays on both sides of the branch and one at its end. Each hangs and
     // turns its own way, so that some of them face every eye.
@@ -374,15 +380,15 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let n=select(face,-face,below);
   // Sprays near the tips are young and light, those inside the crown dark.
   let tone=leaf.r+.22*(v.look.z-.5)+.10*(v.light.x-.7);
-  var paint=mix(mix(vec3f(.019,.034,.014),vec3f(.026,.046,.022),sequoia),mix(vec3f(.052,.082,.030),vec3f(.060,.096,.040),sequoia),smoothstep(.12,.62,tone));
-  paint=mix(paint,mix(vec3f(.125,.190,.048),vec3f(.135,.180,.065),sequoia),smoothstep(.60,.98,tone));
+  var paint=mix(mix(vec3f(.019,.034,.014),vec3f(.026,.040,.015),sequoia),mix(vec3f(.052,.082,.030),vec3f(.070,.094,.031),sequoia),smoothstep(.12,.62,tone));
+  paint=mix(paint,mix(vec3f(.125,.190,.048),vec3f(.160,.190,.062),sequoia),smoothstep(.60,.98,tone));
   // Two pale bands under every needle.
-  if(below){paint=mix(paint,vec3f(.080,.112,.076),.42*leaf.g*(1.-.6*sequoia));}
+  if(below){paint=mix(paint,vec3f(.080,.112,.076),.42*leaf.g*(1.-.85*sequoia));}
   let brown=max(leaf.b,v.look.y*(1.-.4*leaf.r));
   let bark=mix(vec3f(.105,.060,.034),vec3f(.190,.170,.145),step(5.5,v.look.x));
   paint=mix(paint,bark*(.55+.9*leaf.r),brown);
   paint=mix(paint,vec3f(.76,.85,.92),redSnow(face,leaf.r)*f32(!below));
-  return RedMatter(paint,n,.56,.30,v.light.x*(.62+.60*leaf.r),v.light.y,leaf.g*(1.-brown)*.85);
+  return RedMatter(paint,n,mix(.56,.70,sequoia),mix(.30,.12,sequoia),v.light.x*(.62+.60*leaf.r),v.light.y,leaf.g*(1.-brown)*mix(.85,.60,sequoia));
 }
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
   let bias=redLeafBias(v.look.x);

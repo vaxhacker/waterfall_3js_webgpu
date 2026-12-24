@@ -78,8 +78,8 @@ export const crown: RedwoodPart = {
     limb: { vertex: 'redLimbVS', fragment: 'redLimbFS', sun: 'redLimbSun', rows: 3 },
     elder: { vertex: 'redElderVS', fragment: 'redLimbFS', sun: 'redElderSun', rows: 3 },
     twig: { vertex: 'redTwigVS', fragment: 'redLimbFS', rows: 3 },
-    spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3 },
-    sprayEdge: { vertex: 'redSprayVS', fragment: 'redSprayEdgeFS', rows: 3, blend: true },
+    spray: { vertex: 'redSprayVS', fragment: 'redSprayFS', sun: 'redSpraySun', sunCut: 'redSprayCut', rows: 3, cut: true },
+    sprayEdge: { vertex: 'redSprayVS', fragment: 'redSprayEdgeFS', rows: 3, cut: true, blend: true },
   },
   create() {
     let all: Storey[] = []
@@ -128,6 +128,9 @@ export const crown: RedwoodPart = {
           .map((storey) => ({ storey, far: Math.max(1.5, Math.hypot(storey.x - eye.x, storey.y - eye.y, storey.z - eye.z) - .6 * storey.long) }))
           .sort((a, b) => a.far - b.far)
         const soft = view === 'camera' && level > 1
+        // Leaves are cut out of their cards, wood is solid. Going back and forth
+        // between the two can stall a graphics card, so all the wood comes first.
+        const leafy: Parameters<typeof draw>[] = []
         for (const { storey: { kind, long, part, crown: base }, far } of shown) {
           // Pixels that a metre of branch covers.
           const fine = sun ? 14 : pixels / far * [.45, .6, 1, 1.3][level]!
@@ -137,9 +140,9 @@ export const crown: RedwoodPart = {
             draw('limb', { quads: together * columns! * rows! }, [...part, columns!, rows!, 0, 0, long, base, kind, 1])
           } else if (fine < 7) continue
           const leaves = (cards: number, mesh: number, branches: number, size: number) => {
-            const quads = { quads: together * (near ? 2 : 1) * cards * mesh }, row = [...part, near ? 2 : middle ? 1 : 0, cards, branches, Math.min(1, (fine - 24) / 8), long, base, kind, size]
-            draw('spray', quads, row)
-            if (soft && fine > 24) draw('sprayEdge', quads, row)
+            const quads = { quads: together * (near && !round ? 2 : 1) * cards * mesh }, row = [...part, near ? 2 : middle ? 1 : 0, cards, branches, Math.min(1, (fine - 24) / 8), long, base, kind, size]
+            leafy.push(['spray', quads, row])
+            if (soft && fine > 24) leafy.push(['sprayEdge', quads, row])
           }
           if (kind === dead) {
             if (fine > 16) leaves(1, 2, 2, 1)
@@ -152,10 +155,11 @@ export const crown: RedwoodPart = {
           const most = (kind === shoot ? 4 : round ? 10 : 9) * lean * Math.min(1.5, density), share = Math.min(1, Math.max(.45, (fine / 13) ** .8))
           const branches = Math.max(1, most * share), size = Math.min(1.45, (share * lean) ** -.42)
           const mesh = Math.min(Math.ceil(most), Math.ceil(branches / 2) * 2)
-          leaves(round ? near ? level > 1 ? 13 : 9 : 5 : near ? level > 1 ? 13 : 9 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size)
+          leaves(round ? near ? level > 1 ? 22 : 13 : 5 : near ? level > 1 ? 13 : 9 : middle ? level > 1 ? 7 : 5 : 2, mesh, branches, size)
           if (sun || around || !(near || middle && fine > 22 || round && fine > 9)) continue
           draw('twig', { quads: together * 3 * mesh }, [...part, 0, 0, branches, 0, long, base, kind, 1])
         }
+        for (const each of leafy) draw(...each)
       },
     }
   },

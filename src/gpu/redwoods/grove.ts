@@ -223,7 +223,8 @@ export class RedwoodGrove {
         total += row.length
       })
     }
-    target.batches = batches
+    const last = ({ pass }: Batch) => +!!redwoodPasses.get(pass)!.cut
+    target.batches = batches.sort((a, b) => last(a) - last(b))
     if (!total) return
     if (!target.buffer || target.buffer.size < 4 * total) {
       target.buffer?.destroy()

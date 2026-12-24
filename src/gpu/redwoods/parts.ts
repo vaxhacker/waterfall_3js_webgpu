@@ -21,6 +21,8 @@ export interface RedwoodPass {
   sun?: string
   /** Fragment stage of that, to discard the gaps between leaves. */
   sunCut?: string
+  /** Its fragment stage discards, so it is drawn after all that is solid. Taking turns between the two costs far more. */
+  cut?: boolean
   /** Rows of four numbers in one instance, at @location(0) and on. */
   rows: number
   /** Blend over the finished picture and leave its depth alone. Pool and fog are down
