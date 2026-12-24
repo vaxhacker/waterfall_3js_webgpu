@@ -51,6 +51,22 @@ export async function checkEventViewer(page) {
     assert.equal(await rows.count(), 3)
     await viewer.getByRole('combobox', { name: 'Source' }).selectOption('Sound')
     assert.equal(await rows.count(), 1)
+    // Every category is there before anything was logged in it, and Achievements knows earlier visits.
+    const choices = await viewer.getByRole('combobox', { name: 'Source' }).locator('option').allInnerTexts()
+    assert.ok(['Achievements', 'Capture', 'ON AIR', 'Tour'].every((name) => choices.includes(name)), choices.join())
+    await viewer.getByRole('combobox', { name: 'Source' }).selectOption('Achievements')
+    await viewer.getByRole('button', { name: /^Information/ }).click()
+    const known = await viewer.evaluate((el) => el.achieved.progress.events().length)
+    if (!known) assert.equal(await viewer.getByRole('status').innerText(), 'No achievements unlocked yet.')
+    await viewer.evaluate((el) => {
+      const { progress } = el.achieved
+      progress.events = () => [{ id: -1, level: 'Information', source: 'Achievements', message: 'Unlocked First light', detail: 'Open a scene', at: 1e12, since: 1e12, count: 1 }]
+      el.requestUpdate()
+    })
+    assert.match(await first(), /Achievements[\s\S]*Unlocked First light/)
+    assert.equal(await rows.count(), 1)
+    await viewer.evaluate((el) => { delete el.achieved.progress.events })
+    await viewer.getByRole('button', { name: /^Information/ }).click()
     await viewer.getByRole('combobox', { name: 'Source' }).selectOption('')
     await viewer.getByRole('searchbox').fill('console')
     assert.equal(await rows.count(), 1)

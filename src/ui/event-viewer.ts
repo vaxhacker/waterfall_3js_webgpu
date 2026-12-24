@@ -1,7 +1,8 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
-import { eventLog, levels, type EventLog, type Level, type LoggedEvent } from '../sim/event-log'
+import { ProgressController } from '../achievements/progress'
+import { eventLog, levels, sources, type EventLog, type Level, type LoggedEvent } from '../sim/event-log'
 import { eventMark } from './event-mark'
-import { clockTime, eventText, findEvents } from './event-words'
+import { clockTime, eventText, findEvents, fullTime, shortTime } from './event-words'
 import { foundation } from './foundation'
 import './link-button'
 import './row-table'
@@ -17,7 +18,7 @@ const plural = { Error: 'Errors', Warning: 'Warnings', Information: 'Information
 
 const columns: readonly TableColumn<Line>[] = [
   { id: 'level', name: 'Level', value: ({ level }) => levels.indexOf(level), cell: ({ level }) => html`${eventMark(level)}<span part="word"> ${level}</span>` },
-  { id: 'time', name: 'Time', value: ({ at }) => at, cell: ({ at }) => html`<time datetime=${new Date(at).toISOString()}>${clockTime(at)}</time>`, down: true },
+  { id: 'time', name: 'Time', value: ({ at }) => at, cell: ({ at }) => html`<time datetime=${new Date(at).toISOString()}>${shortTime(at)}</time>`, down: true },
   { id: 'source', name: 'Source', value: ({ source }) => source },
   { id: 'message', name: 'Event', value: ({ message }) => message, wide: true,
     cell: ({ message, count }) => html`${message}${count > 1 ? html` <small>× ${count}</small>` : nothing}` },
@@ -45,6 +46,7 @@ export class EventViewer extends LitElement {
   declare private query: string
   declare private selected: string
   private watched: EventLog | undefined
+  private readonly achieved = new ProgressController(this)
 
   constructor() {
     super()
@@ -70,6 +72,19 @@ export class EventViewer extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('log') && this.isConnected) this.watch(this.log)
   }
+  /** The log of this tab. Achievements also lists what was unlocked on earlier visits. */
+  private get events(): readonly LoggedEvent[] {
+    const { events } = this.log
+    if (this.source !== 'Achievements') return events
+    const logged = new Set(events.filter(({ source }) => source === this.source).map(({ message }) => message))
+    return [...this.achieved.progress.events().filter(({ message }) => !logged.has(message)), ...events]
+  }
+  private nothing() {
+    const { log, source, query } = this
+    if (query || (source && this.events.some((event) => event.source === source))) return 'No events match.'
+    if (source === 'Achievements') return 'No achievements unlocked yet.'
+    return log.events.length ? `No events from ${source} yet.` : 'Nothing has happened yet.'
+  }
   private toggle(level: Level) {
     const off = new Set(this.off)
     if (!off.delete(level)) off.add(level)
@@ -79,7 +94,7 @@ export class EventViewer extends LitElement {
     const { level, source, message, detail, at, since, count } = event
     return html`<article aria-label="Selected event">
       <dl>
-        <div><dt>Time:</dt><dd>${count > 1 ? `${clockTime(since)} to ${clockTime(at)}, ${count} times` : clockTime(at)}</dd></div>
+        <div><dt>Time:</dt><dd>${count > 1 ? `${clockTime(since)} to ${clockTime(at)}, ${count} times` : fullTime(at)}</dd></div>
         <div><dt>Source:</dt><dd>${source}</dd></div>
         <div><dt>Type:</dt><dd>${level}</dd></div>
       </dl>
@@ -88,17 +103,18 @@ export class EventViewer extends LitElement {
       <div class="field" tabindex="0" role="group" aria-label="Description"><p>${message}</p>${detail ? html`<pre>${detail}</pre>` : nothing}</div></article>`
   }
   protected override render() {
-    const { log, off, source, query, preview } = this
-    const found = findEvents(log.events, { source, query })
+    const { log, events, off, source, query, preview } = this
+    const found = findEvents(events, { source, query })
     const shown = found.filter(({ level }) => !off.has(level))
     const selected = shown.find(({ id }) => String(id) === this.selected)
-    const sources = [...new Set(log.events.map((event) => event.source))].sort()
+    // Every category, and any that an earlier version of the app logged.
+    const names = [...new Set<string>([...sources, ...log.events.map((event) => event.source)])].sort()
     return html`<header>
         <div class="levels" role="group" aria-label="Levels">${levels.map((level) => html`<button type="button" aria-pressed=${!off.has(level)}
           aria-label=${`${plural[level]}, ${found.filter((event) => event.level === level).length}`} data-tip=${plural[level]} @click=${() => this.toggle(level)}>
           ${eventMark(level)}${found.filter((event) => event.level === level).length}</button>`)}</div>
         <select aria-label="Source" .value=${source} @change=${(e: Event) => { this.source = (e.currentTarget as HTMLSelectElement).value }}>
-          <option value="">All sources</option>${sources.map((name) => html`<option value=${name} ?selected=${name === source}>${name}</option>`)}</select>
+          <option value="">All sources</option>${names.map((name) => html`<option value=${name} ?selected=${name === source}>${name}</option>`)}</select>
         <search-field label="Search events" .value=${query} @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}></search-field>
         ${preview || !shown.length ? nothing : html`<copy-value label="Copy the events shown" .item=${shown.map(eventText).join('\n')}></copy-value>`}
         ${preview || !log.events.length ? nothing : html`<button type="button" class="clear" @click=${() => log.clear()}>Clear</button>`}
@@ -106,9 +122,9 @@ export class EventViewer extends LitElement {
       <div class="table">${shown.length ? html`<row-table label="Events" sort="time" down .columns=${columns} .selected=${this.selected}
           .rows=${shown.map((event): Line => ({ ...event, id: String(event.id) })).reverse()}
           @select-row=${(e: CustomEvent<string>) => { this.selected = e.detail }}></row-table>`
-        : html`<p role="status">${log.events.length ? 'No events match.' : 'Nothing has happened yet.'}</p>`}</div>
+        : html`<p role="status">${this.nothing()}</p>`}</div>
       ${selected && !preview ? this.details(selected) : nothing}
-      <footer><span>${shown.length === log.events.length ? `${shown.length} events` : `${shown.length} of ${log.events.length} events`}</span>${preview ? nothing : html`<size-grip></size-grip>`}</footer>`
+      <footer><span>${shown.length === events.length ? `${shown.length} events` : `${shown.length} of ${events.length} events`}</span>${preview ? nothing : html`<size-grip></size-grip>`}</footer>`
   }
 }
 customElements.define('event-viewer', EventViewer)
