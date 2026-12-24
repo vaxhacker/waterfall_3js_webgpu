@@ -65,12 +65,14 @@ const [, shortest, longest] = controls.surgeTail
 /** The nearest tail that does not flicker. Long tails of billows lie over each
  * other, and tears with a short one come and go all at once. Where no tail of
  * billows is short enough, their size stops too. Fitted to 55 and 26 measured
- * scenes on the phone shape. The other kinds are calm with every tail. */
+ * scenes on the phone shape. Pushes among billows flicker sooner where the
+ * falls between them are bare, so there the tail is shorter. The other kinds
+ * are calm with every tail. */
 export function calmShape(s: Settings): Shape {
   const { surgeSize, surgeTail } = s, size = log(surgeSize), low = log(s.realHeight / 60)
   if (s.surgeKind === 'Billows') {
-    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - .304 * low
-    const most = exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
+    const rest = 2.678 + .221 * (s.surgeEdge - 1) + .207 * abs(log(s.surgeWidth)) - (low < 0 ? .39 : .304) * low
+    const most = (.6 + .4 * min(1, s.surgeBetween)) * exp((calm.Billows - rest - .529 * size) / (.684 - .41 * size))
     if (most >= shortest) return { surgeTail: min(surgeTail, floor(100 * most) / 100), surgeSize }
     const largest = exp((calm.Billows - rest - .684 * log(shortest)) / (.529 - .41 * log(shortest)))
     return { surgeTail: shortest, surgeSize: min(surgeSize, floor(100 * largest) / 100) }
@@ -82,7 +84,7 @@ export function calmShape(s: Settings): Shape {
   return { surgeTail, surgeSize }
 }
 /** What sets how long a tail may be. */
-const shaped = ['surgeKind', 'surgeTail', 'surgeSize', 'surgeEdge', 'surgeWidth', 'realHeight'] as const satisfies (keyof Settings)[]
+const shaped = ['surgeKind', 'surgeTail', 'surgeSize', 'surgeEdge', 'surgeWidth', 'surgeBetween', 'realHeight'] as const satisfies (keyof Settings)[]
 /** The tail and the size that were asked for, and those that the falls keep. */
 export interface HeldShape { asked: Shape, kept: Shape }
 
