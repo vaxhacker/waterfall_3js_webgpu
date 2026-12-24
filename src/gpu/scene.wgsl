@@ -176,10 +176,11 @@ fn triplanar(p:vec3f,w:vec3f,layer:i32,lod:f32)->vec3f{
 // and travel along the stem. This keeps speed uniform at pause and
 // independent of the display refresh rate. The fan adds steady bend.
 fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
-  let t=g.eye.w*g.breeze.x*g.cycle.x;
+  let t=paceCome(g.breeze.x*g.cycle.x,PACE_SWAY);
   let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
   let offset=dot(p.xz,axis)*4.6/g.flex.y;
-  let gust=1.+g.breeze.z*sin(2.*PI*t/g.breeze.w-offset*.43);
+  let front=2.*PI*paceCome(g.breeze.x*g.cycle.x/g.breeze.w,PACE_GUSTS)-offset*.43;
+  let gust=1.+g.breeze.z*sin(front);
   let motion=sin(t*1.67-offset+phase*.21)+.31*sin(t*2.71+p.z+phase);
   let flutter=.32*g.flex.x*sin(t*7.3+p.x*4.35+phase*2.);
   let bendScale=g.forest.w*bend*(.032+abs(g.physics.y)*.033);
@@ -190,7 +191,7 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
   if((g.gradeMaster.x>0. && g.gradeMode.z==4.) ||
      ((range.x>0.||range.y<30.) && (g.gradeMaster.x>0.||g.coverage.y>0.||g.revealOptics.y>0.))){
     let freq=2.*PI/g.breeze.w;
-    let swell=g.breeze.z*freq*cos(freq*t-offset*.43);
+    let swell=g.breeze.z*freq*cos(front);
     let flex=1.67*cos(t*1.67-offset+phase*.21)+.31*2.71*cos(t*2.71+p.z+phase);
     let tip=.32*7.3*g.flex.x*cos(t*7.3+p.x*4.35+phase*2.);
     let v=axis*(flex*gust+motion*swell+tip);
@@ -305,7 +306,7 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       if(code<8388608u && side!=3u){
         let u=f32(code>>18u)/24.;
         let rate=g.breeze.x*g.cycle.x*9.7;
-        let phase=g.eye.w*rate+f32((code>>10u)&63u)*.612+2.1*u;
+        let phase=9.7*paceCome(g.breeze.x*g.cycle.x,PACE_SWAY)+f32((code>>10u)&63u)*.612+2.1*u;
         let wave=.007*g.flex.x*g.forest.w*amount*bend*u*u*(.77+.23*f32(side));
         p.y+=wave*sin(phase);
         *speed+=abs(rate*wave*cos(phase));

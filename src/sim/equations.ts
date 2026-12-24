@@ -23,6 +23,7 @@ import { blendFractions, blendVolume, contactFactor, fraction, hasMixture, share
 import { activeFilter, activeProfile, angleOfView, lensExposure } from './lens'
 import { whirlField } from './whirlpool'
 import { grainRestitution } from './sand'
+import type { PatternShifts } from './pace-clocks'
 import { pourRate } from './pour'
 import { skipLift, skipTurn, skipSpin, stoneProfiles } from './stone'
 import { fixtures, orbitalIrradiance } from './lighting'
@@ -91,6 +92,7 @@ export function equations(
   audioTick?: number,
   targetDistance?: number,
   swell?: readonly number[],
+  paces?: PatternShifts,
 ) {
   const data = Object.fromEntries(topics.map((topic) => [topic, [] as Reading[]])) as Record<Topic, Reading[]>
   const section =
@@ -650,8 +652,8 @@ export function equations(
     'm',
   )
   wind('Cycle factor', 'κ = π′ / π', s.pi / Math.PI)
-  wind('Breeze clock', 'τ = t · breeze · κ', (t * s.breeze * s.pi) / Math.PI, 's')
-  wind('Gust at origin', '1 + G sin(2π τ / P)', gustAtOrigin(s, t))
+  wind('Breeze clock', 'τ = t · breeze · κ', (t * s.breeze * s.pi) / Math.PI + (paces?.sway ?? 0), 's')
+  wind('Gust at origin', '1 + G sin(2π τ / P)', gustAtOrigin(s, t, paces?.gusts))
   wind(
     'Leaf descent scale',
     '.87 · speed · fall · √(g / 9.81)',
@@ -665,7 +667,7 @@ export function equations(
     wind('Growth progress', 'age × growth(t)', 100 * growthAt(s, t), '%')
     wind('Branching site limit', 'N', branchBudget(s), 'sites')
     wind('Spray reaching the bank', 'min(1, flow × spray / 820) × thawed fraction', 100 * branchMist(s), '%')
-    wind('Air drying', '9% × wind fraction + 7% × warmth', 100 * branchDrying(s, t), '%')
+    wind('Air drying', '9% × wind fraction + 7% × warmth', 100 * branchDrying(s, t, paces?.gusts), '%')
     wind('Rain contribution', 'response × min(1, liquid strikes / 96)', 100 * rainSoak(s), '%')
     wind('Dry side shoots', 'forks × (1 − thirst)', 100 * s.branchForks * (1 - s.branchThirst), '%')
   }

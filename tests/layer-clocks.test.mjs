@@ -11,13 +11,16 @@ const { outputFiles } = await build({
       export { LayerClocks, patternRound, poolPatterns, sheetPatterns, waterLayers } from './src/sim/layer-clocks'
       export { envelope, pulsePlaces } from './src/sim/cascade'
       export { SwellClock, swellTurns } from './src/sim/ripples'
+      export { PaceClocks, patternPace } from './src/sim/pace-clocks'
+      export { gustAtOrigin } from './src/sim/weather-input'
+      export { modulate } from './src/sim/modulation'
     `,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
   loader: { '.bin': 'binary', '.wgsl': 'text' },
 })
-const { envelope, inBlocks, LayerClocks, patternRound, poolPatterns, pulsePlaces, sheetPatterns, SwellClock, swellTurns, waterLayers } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const { envelope, gustAtOrigin, inBlocks, LayerClocks, modulate, PaceClocks, patternPace, patternRound, poolPatterns, pulsePlaces, sheetPatterns, SwellClock, swellTurns, waterLayers } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const folder = 'src/gpu/'
 const shaders = Object.fromEntries(await Promise.all((await readdir(folder)).filter((name) => name.endsWith('.wgsl'))
@@ -419,6 +422,87 @@ test('the pool in the picture and the pool that things float on have the same wa
     const wanted = sim.swell.turns(s, sim.time + sim.remainder)
     assert.ok(readGlobal(data, 'swellTurns').every((turn, i) => Math.abs(turn - wanted[i]) < 1e-6))
     assert.notDeepEqual(wanted, swellTurns(s, sim.time + sim.remainder))
+  } finally {
+    renderer.destroy(); maps.destroy(); output.destroy()
+  }
+})
+
+/** What sets the pace of each pattern in pace-clocks.ts, and how far it moves here. */
+const paced = { sway: { breeze: .4, pi: .5 }, gusts: { breeze: .4, pi: .5, gustPeriod: 3 } }
+
+test('a pattern goes on at its new pace from where it is, whatever the age of the scene', () => {
+  assert.deepEqual(Object.keys(patternPace(plain)), Object.keys(paced))
+  for (const [name, by] of Object.entries(paced)) for (const [key, far] of Object.entries(by)) for (const age of [0, 30, 7 * day]) {
+    const clock = new PaceClocks(patternPace), dt = 1 / 120
+    let time = age, before
+    for (let k = 0; k <= 90; k++, time += dt) {
+      const s = { ...plain, [key]: plain[key] + far * Math.min(1, Math.max(0, k - 20) / 40) }, pace = patternPace(s)[name]
+      if (k <= 20) assert.equal(clock.apart(s, time)[name], 0, 'nothing is added while no setting moves')
+      clock.follow(s, time)
+      const now = pace * time + clock.apart(s, time)[name]
+      if (before !== undefined) assert.ok(Math.abs(now - before - pace * dt) < 1e-3 * dt * Math.max(1, Math.abs(pace)) + 2e-9 * Math.abs(now) + Math.abs(far) * dt / 20,
+        `${name} with ${key} after ${age} s, step ${k}: ${now - before}, not ${pace * dt}`)
+      before = now
+    }
+    assert.equal(clock.apart(plain, time + 9)[name], 0, 'another time starts them anew')
+  }
+})
+
+/** How fast a pattern goes in ten seconds of a scene, from this age on, against its slowest and its fastest pace. */
+const pacesFrom = (s, name, age) => {
+  const clock = new PaceClocks(patternPace), dt = 1 / 120, own = [], seen = []
+  let before
+  for (let k = 0; k < 1200; k++) {
+    const time = age + k * dt, live = modulate(s, time), pace = patternPace(live)[name]
+    clock.follow(live, time)
+    const now = pace * time + clock.apart(live, time)[name]
+    if (before !== undefined) seen.push((now - before) / dt)
+    own.push(pace)
+    before = now
+  }
+  return { own: [Math.min(...own), Math.max(...own)], seen: [Math.min(...seen), Math.max(...seen)] }
+}
+const steady = (name, pattern) => {
+  const s = scene(name)
+  for (const age of [5, 600, 3600]) {
+    const { own, seen } = pacesFrom(s, pattern, age)
+    assert.ok(own[1] > own[0] * 1.01, `${name} has nothing that moves the pace of ${pattern}`)
+    assert.ok(seen[0] > own[0] - 1e-3 && seen[1] < own[1] + 1e-3, `${name}, ${pattern} after ${age} s: ${seen}, not ${own}`)
+  }
+}
+
+test('plants in a scene with an oscillator on Sway speed sway after an hour as they did at first', () => {
+  for (const name of ['Macaws Hold Court', 'A Quorum of Frogs', 'The Grid Came Back Green', 'A Thousand Green Tomorrows', 'Parhelion Survey, 1973', 'The Field Without Us', 'The Kingfisher Road'])
+    for (const pattern of ['sway', 'gusts']) steady(name, pattern)
+})
+
+test('the picture, the wind sensor and a scene that opens paused have the same gusts', () => {
+  const { renderer, device, output, maps, rig, sim, s } = setup({ quality: 'Low', foliage: true, wind: 3, gust: .8 })
+  try {
+    sim.time = 3600
+    const winds = []
+    for (let k = 0; k < 40; k++) {
+      sim.tick(s)
+      if (k >= 10 && k < 30) s.breeze += .01
+      winds.push(gustAtOrigin(s, sim.time, sim.paces.apart(s, sim.time).gusts))
+    }
+    const jump = Math.max(...winds.slice(1).map((wind, i) => Math.abs(wind - winds[i])))
+    assert.ok(jump < .01, `the wind jumps by ${jump}`)
+    renderer.render(output, rig, sim, s, 0)
+    const wanted = sim.paces.apart(s, sim.time + sim.remainder), data = device.log.uniforms.find((u) => u.length === globalsLength)
+    assert.ok(wanted.sway < -500)
+    readGlobal(data, 'paceShifts').forEach((shift, i) => assert.equal(shift, Math.fround(Object.values(wanted)[i] ?? 0)))
+    // A photo goes on from the same place, and a new scene starts anew.
+    assert.deepEqual(sim.forkForPhoto().paces.apart(s, sim.time), sim.paces.apart(s, sim.time))
+    const old = new m.Simulation()
+    old.time = 600.3
+    old.paused = true
+    const opened = new m.Simulation(), { settings } = m.restoreScene(m.sceneJSON(s, rig, old, 0), new m.CameraRig(), opened)
+    const at = (breeze) => { const now = { ...settings, breeze }; return patternPace(now).sway * opened.time + opened.paces.apart(now, opened.time).sway }
+    assert.equal(opened.paces.apart(settings, opened.time).sway, 0, 'it opens as it was saved')
+    assert.ok(Math.abs(at(settings.breeze + .01) - at(settings.breeze)) < 1e-9, 'a slider moved in the pause leaves the plants where they are')
+    sim.clear()
+    assert.equal(sim.paces.apart(s, 0).sway, 0)
   } finally {
     renderer.destroy(); maps.destroy(); output.destroy()
   }

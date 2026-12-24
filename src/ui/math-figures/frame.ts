@@ -1,3 +1,4 @@
+import type { PatternShifts } from '../../sim/pace-clocks'
 import type { Settings } from '../../sim/settings'
 import { fireChroma } from '../../sim/fire'
 import type { Figure } from '../live-plot'
@@ -11,6 +12,8 @@ export interface MathFrame {
   readonly t: number
   /** How far settings that moved have put the long waves apart, see SwellClock. */
   readonly swell?: readonly number[] | undefined
+  /** The same for the gusts and other patterns, see PaceClocks. */
+  readonly paces?: PatternShifts | undefined
   /** The clock of the LFOs. */
   readonly signal: number
 }

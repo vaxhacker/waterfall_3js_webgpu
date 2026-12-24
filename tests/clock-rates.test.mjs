@@ -31,7 +31,7 @@ const scene = {
   'dive-bubbles.wgsl': 'bubbleCell.x bubbleCell.y fluid.y physics.x pool.z',
   'drawing.wgsl': 'celFilm.x',
   'drop-profile.wgsl': 'dropWave.y',
-  'elements.wgsl': 'breeze.w breeze.x cycle.x leaves.z',
+  'elements.wgsl': 'leaves.z',
   'falls.wgsl': 'cascadePhase.z frost.z physics.x rings spray.z',
   'forge.wgsl': 'forgeGear.w',
   'foundry.wgsl': 'cityCloud.z cityGlow.w ice.x physics.x',
@@ -53,7 +53,6 @@ const scene = {
   'post.wgsl': 'airLens.y demo.z emulsion.x enamel.w fractal.z signal.x',
   'printmaking.wgsl': 'engraved.y offsetInk.x',
   'rainbow.wgsl': 'prismExtent.w',
-  'scene.wgsl': 'breeze.x cycle.x',
   'skycity.wgsl': 'cityCloud.z ice.x',
   'traces.wgsl': 'enamel.w oscillo.z',
   'tree-roots.wgsl': 'frond.w',
@@ -72,7 +71,8 @@ test('no setting is multiplied into a clock of the falls, save for these', () =>
 })
 
 // These were there before that rule. A new one needs a sum of its own on the
-// processor, as src/sim/layer-clocks.ts and the clocks in src/sim/optics.ts have.
+// processor, as src/sim/pace-clocks.ts, src/sim/layer-clocks.ts and the clocks in
+// src/sim/optics.ts have.
 test('no further setting is multiplied into the time of the scene', () => {
   assert.deepEqual(found('scene'), scene)
 })

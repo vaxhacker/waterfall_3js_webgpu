@@ -181,6 +181,7 @@ struct Globals {
   poolPlaces:array<vec4f,4>, // how far the current has carried each pattern of the pool, two in each, see layer-clocks.ts
   swellTurns:vec4f, // of the four long waves in the pool, without whole turns
   moteShifts:array<vec4f,4>, // see mote-clocks.ts
+  paceShifts:array<vec4f,2>, // see pace-clocks.ts
   pulsePlaces:vec4f, // what whole blocks of the seconds add to the pulses of the river and to its valve
   closeFocus:vec4f, // active, sharp half-depth, pupil clipping, reserved
   sphereCast:vec4f, // gain, mirrored fraction, caster count, IOR
@@ -349,6 +350,11 @@ const CARTOON = 13.;
 const ANIME = 14.;
 const OILS = 15.;
 const VRML = 16.;
+// How far a pattern has come, at so much a second of the scene. A pace that moves
+// would send all of the past to another place, so pace-clocks.ts hands over what
+// has to go on top, which is nothing while the setting rests.
+const PACE_SWAY=0u; const PACE_GUSTS=1u;
+fn paceCome(pace:f32,clock:u32)->f32{return g.eye.w*pace+g.paceShifts[clock/4u][clock%4u];}
 // Radius-based Bond and Weber numbers compare gravity and relative
 // motion to surface pressure. Viscous resistance opposes the deformation.
 // Saturating the fourth root keeps the display stable across six orders

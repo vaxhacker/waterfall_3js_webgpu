@@ -130,6 +130,7 @@ import { sandUniforms } from '../sim/sand'
 import { metalPace, metalUniforms } from '../sim/calm-metal'
 import { inBlocks } from '../sim/long-clock'
 import { pulsePlaces } from '../sim/cascade'
+import { paceUniforms } from '../sim/pace-clocks'
 import { streaksKept } from '../sim/calm-streaks'
 import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
@@ -2297,6 +2298,7 @@ export class Renderer {
         ...pool,
         ...sim.swell.turns(s, camera.pictureTime),
         ...sim.motes.uniforms(s, camera.pictureTime),
+        ...paceUniforms(sim.paces.apart(s, camera.pictureTime)),
         ...pulsePlaces(s, transit[0]!),
         macroAmount(s),
         s.macroStack / 2000,
