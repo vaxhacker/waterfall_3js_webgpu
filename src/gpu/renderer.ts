@@ -93,6 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
+import { MossCoat } from './moss-coat'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -135,6 +136,7 @@ import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
 import { growthUniforms } from '../sim/growth'
+import { lichenGrows, mossGrows } from '../sim/moss'
 import { sceneryUniforms } from '../sim/scenery'
 import {shapeUniforms} from '../sim/drop-profile'
 import { fireUniforms } from '../sim/fire'
@@ -355,6 +357,7 @@ export class Renderer {
   private treeRoots?: TreeRootDraw
   /** The poppies on the banks, while a scene grows any. */
   poppies?: PoppyBed
+  private moss?: MossCoat
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -628,6 +631,12 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
+    if (mossGrows(s) || lichenGrows(s)) {
+      p.warmMossTiles()
+      p.warm('mossBank', shaped)
+      p.warm('mossScan', shaped)
+      if (hasTreeRoots(s)) p.warm('mossRoot', shaped)
+    }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -960,6 +969,7 @@ export class Renderer {
     this.mist?.destroy()
     this.treeRoots?.destroy()
     this.poppies?.destroy()
+    this.moss?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1420,6 +1430,13 @@ export class Renderer {
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
     const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
+    const mossy = shows('moss', mossGrows(s) || lichenGrows(s), `${hasTreeRoots(s)}`)
+    if (this.moss && (!mossy || this.moss.quality !== q)) {
+      this.moss.destroy()
+      delete this.moss
+    }
+    if (mossy) this.moss ??= new MossCoat(device, p.mossFrame, q)
+    this.moss?.update(cmd, s, sim.time, !!film || this.assets.finishTrees)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2487,6 +2504,17 @@ export class Renderer {
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
+      // Soft edges of moss blend over the stone and the sky behind it.
+      if (this.moss) {
+        pass.setBindGroup(1, this.moss.groups[i]!)
+        pass.setVertexBuffer(0, this.stone)
+        pass.setPipeline(variant(p.mossBank))
+        const first = this.drawGaps(pass, hidden)
+        if (first < this.counts[0]!) pass.draw(this.counts[0]! - first, 1, first)
+        this.field.draw(pass, variant(p.mossScan), false, projected, i ? mirrorScans : 'all')
+        this.stones?.draw(pass, variant(p.mossScan))
+        treeRoots?.draw(pass, () => variant(p.mossRoot))
+      }
       this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
       if (s.shardCount > 0) {
         pass.setPipeline(variant(p.shards))

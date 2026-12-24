@@ -14,6 +14,8 @@ import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
+import mossShader from './moss.wgsl'
+import { warmMossTiles } from './moss-tiles'
 import frogShader from './frog.wgsl'
 import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
@@ -189,6 +191,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const finish = layoutFor(device, [texture(0), texture(1, true), texture(2), texture(3), texture(4), texture(5), texture(6), texture(7)])
   // One bed of poppies: its settings and the look of each kind.
   const poppyFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  const mossFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
@@ -251,6 +254,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function poppyModule() {
     poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
     return poppies
+  }
+  let mosses: ShaderSource | undefined
+  function mossCoat(vertex: string, scanned = false) {
+    mosses ??= shader('Moss and lichen', ...landscape, mossShader)
+    return descriptor(mosses, vertex, 'mossFS', { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
@@ -447,6 +455,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       layout: layout(sunFrame, poppyFrame),
       vertex: { module: poppyModule().module('poppySun'), entryPoint: 'poppySun', buffers: [poppyLayout, instanceLayout] },
     }),
+    mossBank: () => mossCoat('mossBankVS'),
+    mossScan: () => mossCoat('mossScanVS', true),
+    mossRoot: () => mossCoat('mossRootVS'),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -589,6 +600,17 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get poppyShadow() {
       return effect('poppyShadow')
+    },
+    mossFrame,
+    warmMossTiles: () => { variants.queue(warmMossTiles(device, (start) => variants.inTurn(start))) },
+    get mossBank() {
+      return effect('mossBank')
+    },
+    get mossScan() {
+      return effect('mossScan')
+    },
+    get mossRoot() {
+      return effect('mossRoot')
     },
     get scanShadow() {
       return effect('scanShadow')
