@@ -91,7 +91,7 @@ fn bakeSpray(p:vec2f,old:f32,salt:u32)->BakeLeaf{
   let wave=.030*sin(7.*p.y+f32(salt))+.012*sin(17.*p.y+2.*f32(salt));
   let q=vec2f(p.x-wave*smoothstep(0.,.3,p.y),p.y);
   var best=BakeLeaf(bakeStem(q,vec2f(0.),vec2f(0.,1.),long,.0030).near,.40,.05,1.);
-  best=bakeJoin(best,bakeTwig(q,vec2f(0.,.60),vec2f(0.,1.),.155,.0150,salt,0.));
+  best=bakeJoin(best,bakeTwig(q,vec2f(0.,.60),vec2f(0.,1.),.155,.0130,salt,0.));
   let shoots=BakeShoots(.037,.165,vec2f(1.10,.58),.03,.10+.16*old);
   for(var k=-6;k<=1;k++){
     let s=bakeShoot(shoots,q,long,k,salt);
@@ -101,7 +101,7 @@ fn bakeSpray(p:vec2f,old:f32,salt:u32)->BakeLeaf{
     let side=vec2f(-s.dir.y,s.dir.x);
     let y=dot(q-s.at,s.dir);
     let u=q-side*(s.dice.z-.5)*3.2*y*max(0.,y);
-    best=bakeJoin(best,bakeTwig(u,s.at,s.dir,s.long,mix(.0175,.0130,s.share),s.salt,brown));
+    best=bakeJoin(best,bakeTwig(u,s.at,s.dir,s.long,mix(.0150,.0115,s.share),s.salt,brown));
     if(s.long>.075){
       let turn=select(-.75,.75,s.dice.y>.5);
       for(var j=0u;j<2u;j++){
@@ -109,7 +109,7 @@ fn bakeSpray(p:vec2f,old:f32,salt:u32)->BakeLeaf{
         let a=select(turn,-turn,j==1u);
         let fork=s.at+s.dir*s.long*select(.34,.60,j==1u);
         let way=vec2f(s.dir.x*cos(a)+s.dir.y*sin(a),s.dir.y*cos(a)-s.dir.x*sin(a));
-        best=bakeJoin(best,bakeTwig(u,fork,way,s.long*select(.50,.36,j==1u),.0135,s.salt+900u+j,brown));
+        best=bakeJoin(best,bakeTwig(u,fork,way,s.long*select(.50,.36,j==1u),.0120,s.salt+900u+j,brown));
       }
     }
   }

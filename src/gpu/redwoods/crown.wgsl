@@ -300,14 +300,18 @@ struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   let p=warp(c.p);
   return RedSprayOut(clip(p),p,c.n,c.uv,c.look,c.light);
 }
-// Leaves average to less than half a pixel far away. The edge to cut at sinks
-// with them, so that a crown stays as dense as it is.
+// The edge to cut at. Smaller copies of an image average thin leaves away and
+// fill thick ones up. This is the edge that keeps each as dense as it is.
 fn redLeafEdge(uv:vec2f,layer:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
   let dx=dpdx(uv)*size;
   let dy=dpdy(uv)*size;
   let mip=max(0.,.5*log2(max(1e-6,min(dot(dx,dx),dot(dy,dy)))));
-  return select(mix(.50,.42,saturate(mip*.2)),mix(.45,.12,saturate(mip*.3)),layer==6.);
+  if(layer==6.){return mix(.52,.20,saturate((mip-1.)*.17));}
+  let near=layer<3.;
+  let coast=select(.50+.07*saturate(mip*.5),.51-.09*saturate((mip-3.)*.33),near);
+  let sequoia=select(.54,.50+.11*saturate(mip*.5),near);
+  return mix(coast,sequoia,redSequoia());
 }
 struct RedSprayDark { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @location(1) @interpolate(flat) layer:f32 }
 @vertex fn redSpraySun(s:RedStorey,@builtin(vertex_index) id:u32)->RedSprayDark{
@@ -325,7 +329,7 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let n=select(face,-face,below);
   // Sprays near the tips are young and light, those inside the crown dark.
   let tone=leaf.r+.22*(v.look.z-.5)+.10*(v.light.x-.7);
-  var paint=mix(mix(vec3f(.017,.036,.012),vec3f(.026,.046,.022),sequoia),mix(vec3f(.047,.086,.026),vec3f(.060,.096,.040),sequoia),smoothstep(.12,.62,tone));
+  var paint=mix(mix(vec3f(.019,.034,.014),vec3f(.026,.046,.022),sequoia),mix(vec3f(.052,.082,.030),vec3f(.060,.096,.040),sequoia),smoothstep(.12,.62,tone));
   paint=mix(paint,mix(vec3f(.125,.190,.048),vec3f(.135,.180,.065),sequoia),smoothstep(.60,.98,tone));
   // Two pale bands under every needle.
   if(below){paint=mix(paint,vec3f(.080,.112,.076),.42*leaf.g*(1.-.6*sequoia));}
@@ -341,19 +345,32 @@ fn redLeafMatter(v:RedSprayOut,leaf:vec4f)->RedMatter{
   let m=redLeafMatter(v,leaf);
   return redPixel(m,v.p,m.n,v.pos);
 }
+// What comes through the fog from a place, without the shape of its banks: an
+// estimate of redAirMarch in air.wgsl.
+fn redThroughFog(p:vec3f)->f32{
+  let eye=scenePoint(g.eye.xyz);
+  let metres=distance(p,eye);
+  var fog=0.;
+  for(var i=0;i<4;i++){
+    let s=(f32(i)+.5)/4.;
+    let y=max(0.,mix(eye.y,p.y,s)-poolStage());
+    let crowns=smoothstep(14.,46.,y)*(1.-smoothstep(78.,118.,y));
+    fog+=(.95+.94*crowns+.5*exp(-y/2.4))*mix(.22,1.,smoothstep(3.,30.,metres*s));
+  }
+  return exp(-g.redwoods.y*metres*fog*.25);
+}
 // What the hard cut leaves out: pixels that a leaf covers in part. They blend
 // over the finished picture, so gaps finer than a pixel turn into soft shade.
 @fragment fn redSprayEdgeFS(v:RedSprayOut)->ZonePixel{
   let leaf=textureSample(redLeaves,redSampler,v.uv,u32(v.look.x));
   let cut=redLeafEdge(v.uv,v.look.x);
-  let low=.10*cut;
-  if(leaf.a>=cut||leaf.a<=low){discard;}
+  let clear=redThroughFog(v.p);
+  if(leaf.a>=cut||leaf.a<.04||clear<.81){discard;}
   let m=redLeafMatter(v,leaf);
   var pixel=redPixel(m,v.p,m.n,v.pos);
-  // The fog lies on the picture already. What it hides of a leaf stays hidden.
-  let metres=distance(v.p,scenePoint(g.eye.xyz));
-  let clear=exp(-1.2*g.redwoods.y*(metres-.78*min(metres,16.)));
-  pixel.color.a=smoothstep(low,cut*1.05,leaf.a)*clear;
+  // The fog lies on the picture already. Behind much of it, many edges on top
+  // of each other would add up to a leaf without fog, so those stay hard.
+  pixel.color.a=pow(leaf.a/cut,1.5)*clear*smoothstep(.80,.93,clear);
   return pixel;
 }
 
