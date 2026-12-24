@@ -74,7 +74,7 @@ export const surgeLooks: Record<SurgeKind, Look> = {
     life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2, steady: 25, fronts: 5.2,
   },
   Billows: {
-    small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .32, .04], tail: [3, .2],
+    small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .32, .04], tail: [2, .2],
     life: [-.2, 9, .04, .22], between: 1, soft: .02, seconds: 3.6, fronts: 15.4,
   },
   Rolls: {
@@ -83,7 +83,7 @@ export const surgeLooks: Record<SurgeKind, Look> = {
   },
   Tears: { ...tongues, small: [1 / 24, 11, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .55, spread: .5, seconds: 3.6, fronts: 24 },
   Smoke: {
-    soft: .035, small: [.12, 2.2, 7, .9], large: [.24, 1.1, 5, 1], least: [-.05, -.15], front: [.3, .4, .15], tail: [2.6, 1.6],
+    soft: .035, small: [.12, 2.2, 7, .9], large: [.24, 1.1, 5, 1], least: [-.05, -.15], front: [.3, .4, .15], tail: [2, 1.2],
     life: [.1, 1.05, .08, .35], between: .3, slide: .35, dust: .7, seconds: 4.6, fronts: 3.5,
   },
   Beads: { ...tongues, small: [.035, 8, 3, .4], large: [.07, 1.3, 3, .4], tail: [1, 0], life: [.05, 9, .02, .14], between: .12, spread: .5, seconds: 3.6, fronts: 28.6 },

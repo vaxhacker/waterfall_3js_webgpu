@@ -205,7 +205,8 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   s.shade*=dark;
   s.light=mix(s.light*dark,light,cover);
   s.cover+=cover*(1.-s.cover);
-  if(surgeKinds&&k.kind.x==BILLOWS&&cover>.5){s.at=vec2f(p.x+7.*b.own.x,(b.tip*b.unit-b.local)*p.metres+9.*b.own.y);}
+  // The foam of the next one starts at a ragged line.
+  if(surgeKinds&&k.kind.x==BILLOWS&&cover>.5+.8*(p.streak.x-.5)+.7*p.relief){s.at=vec2f(p.x+7.*b.own.x,(b.tip*b.unit-b.local)*p.metres+9.*b.own.y);}
   return s;
 }
 // Lay the river's own surges of one size over the water, oldest first. Size is
