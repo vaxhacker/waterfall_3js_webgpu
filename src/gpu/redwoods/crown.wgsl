@@ -22,6 +22,29 @@ struct RedLimb {
   kind:f32,
   buried:f32, // metres of it inside the trunk
 }
+// Where the middle of a trunk stands when no wind blows.
+fn redStill(t:RedTree,h:f32)->vec3f{
+  let m=redFrame(t);
+  let s=max(0.,h)/t.rise.w;
+  let turn=t.own.x*vec2f(5.,11.);
+  let bend=t.wood.z*(sin(vec2f(2.4,1.7)*s+turn)-sin(turn));
+  return t.foot.xyz+m[1]*h+m[0]*bend.x+m[2]*bend.y;
+}
+// Metres a limb can grow before it meets one other trunk. n counts from 1, and
+// 0 is no trunk. Without the wind, so that no limb changes its length.
+fn redFree(own:RedTree,h:f32,bearing:f32,s:RedStorey,n:u32)->f32{
+  if(n==0u){return 1e3;}
+  let t=red.trees[n-1u];
+  let foot=redStill(own,h);
+  let up=foot.y-t.foot.y;
+  let away=(redStill(t,up)-foot).xz;
+  let out=vec2f(cos(bearing),sin(bearing));
+  let ahead=dot(away,out);
+  let beside=dot(away,vec2f(-out.y,out.x));
+  let wide=t.foot.w*redTaper(t,up)+.30+.03*s.size.x;
+  if(ahead<=0.||abs(beside)>=wide||up<0.||up>t.wood.w){return 1e3;}
+  return max(.25,ahead-sqrt(wide*wide-beside*beside)-own.foot.w*redTaper(own,h));
+}
 fn redLimb(s:RedStorey,i:u32)->RedLimb{
   let t=red.trees[u32(s.part.x)];
   let number=s.part.w+f32(i);
@@ -43,7 +66,9 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   l.side=side;
   l.seed=own;
   l.crown=crown;
-  l.kind=s.size.z;
+  l.kind=s.size.z%4.;
+  // It never grows through the trunk of a neighbour.
+  let free=min(redFree(t,h,bearing,s,u32(s.size.z/4.)%256u),redFree(t,h,bearing,s,u32(s.size.z/1024.)));
   l.buried=.07*bare;
   l.bend=vec2f(.16+.30*hash(key+61.3),.52+.26*hash(key+71.9));
   // Coast redwoods are slim and thin out to the top. Sequoias are round.
@@ -53,6 +78,7 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   // One in eight is old, thick and crooked.
   let aged=smoothstep(.84,.90,wild);
   l.long=.35+s.size.x*mix(slim,round,sequoia)*(.48+.62*own+.30*aged);
+  l.long=min(l.long,free);
   // They hang near the ground and reach up near the top.
   l.rise=mix(mix(-.12,.95,crown*sqrt(crown)),mix(-.30,.62,crown),sequoia)+.50*(tilt-.5);
   l.sag=mix((.20+.34*hash(key+83.))*(1.-.6*crown),.10,sequoia);
@@ -63,7 +89,7 @@ fn redLimb(s:RedStorey,i:u32)->RedLimb{
   l.thick=min(mix((.0052*l.long+.009)*(.8+.5*wild)*(1.+1.7*aged),(.010*l.long+.012)*(.75+.9*wild)*(2.1+2.*aged),sequoia),.45*bare);
   if(l.kind==RED_DEAD){
     // Short spikes, nearly straight, that broke off where they were still thick.
-    l.long=(.22+s.size.x*(.05+.34*own*own*own))*mix(1.,.8,sequoia);
+    l.long=min(free,(.22+s.size.x*(.05+.34*own*own*own))*mix(1.,.8,sequoia));
     l.rise=.60*(tilt-.66);
     l.sag=.04;
     l.kink=l.kink*mix(.45,.9,own);

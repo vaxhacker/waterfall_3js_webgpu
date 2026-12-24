@@ -77,20 +77,40 @@ test('every row of a crown is finite and fits its pass', () => {
         const corners = 'quads' in mesh ? 4 * mesh.quads : (mesh.grid[0] + 1) * (mesh.grid[1] + 1)
         assert.ok(Number.isInteger(corners) && corners > 0 && corners <= 65536, `${pass} has ${corners} corners`)
       }
-      if (!redwoodCrown) assert.ok(draws.every(({ pass, row }) => pass !== 'spray' || row[10] === 1), 'no living leaves at a density of 0')
+      if (!redwoodCrown) assert.ok(draws.every(({ pass, row }) => pass !== 'spray' || row[10] % 4 === 1), 'no living leaves at a density of 0')
     }
   }
 })
 
 test('from far away a limb shows fewer branches, and each of them is larger', () => {
   const { look } = grown({})
-  const leaves = (z) => look({ eye: { x: 0, y: 40, z } }).filter(({ pass, row }) => pass === 'spray' && row[10] === 0)
+  const leaves = (z) => look({ eye: { x: 0, y: 40, z } }).filter(({ pass, row }) => pass === 'spray' && row[10] % 4 === 0)
   const mean = (list, i) => list.reduce((sum, { row }) => sum + row[i], 0) / list.length
   const near = leaves(70), far = leaves(220)
   assert.equal(near.length, far.length, 'no storey loses its leaves')
   assert.ok(mean(far, 6) < mean(near, 6))
   assert.ok(mean(far, 11) > mean(near, 11))
   for (const { row, mesh } of far) assert.ok(mesh.quads >= 8 * row[5] * row[6])
+})
+
+test('a storey knows the standing trunks nearest to it, and never its own', () => {
+  for (const redwoodKind of ['Coast redwood', 'Giant sequoia']) {
+    const { look, wood } = grown({ redwoodKind })
+    let met = 0
+    for (const { pass, row } of look({ eye: { x: 0, y: 45, z: 9 } })) {
+      if (pass !== 'limb') continue
+      const code = Math.floor(row[10] / 4), near = [code % 256, Math.floor(code / 256)].filter(Boolean).map((n) => n - 1)
+      met += near.length
+      assert.equal(new Set(near).size, near.length)
+      for (const n of near) {
+        assert.notEqual(n, row[0])
+        assert.ok(['tree', 'leader'].includes(wood[n]?.wood), `trunk ${n} stands`)
+      }
+      // A vertex row holds 32-bit floats.
+      assert.equal(Math.fround(row[10]), row[10])
+    }
+    assert.ok(met > 20)
+  }
 })
 
 test('all the wood of a view is drawn before its leaves', () => {
