@@ -2115,4 +2115,54 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
+
+  // Twelve Reels Home
+  'Everyone You Know, in Frame': cast(
+    ['earth', 'planet', 'limb', 'flow', 'pinch', 'longlight', 'stars', 'glow'],
+    'breath', { earth: 'choir', planet: 'drone', flow: 'surge' },
+  ),
+  'Too Close to Call It a Moon': cast(
+    ['lunar', 'disc', 'flow', 'pinch', 'stone', 'stars', 'shade', 'glow'],
+    'nocturne', { lunar: 'drone', disc: 'choir', flow: 'surge', stone: 'hall' },
+  ),
+  'Somebody Down There Has a Light': cast(
+    ['key', 'mist', 'flow', 'pinch', 'stone', 'stars', 'night', 'glow'],
+    'negative', { key: 'bells', mist: 'distance', flow: 'surge' },
+  ),
+  'Mind Your Head on the Hatch': cast(
+    ['iris', 'flow', 'fan', 'mist', 'stone', 'longlight', 'shade', 'glow'],
+    'breath', { iris: 'choir', flow: 'surge', mist: 'hall' },
+  ),
+  'Check the Loop for Leaks': cast(
+    ['gloworb', 'flow', 'pinch', 'twist', 'splinter', 'mist', 'shade', 'glow'],
+    'orbit', { gloworb: 'keys', flow: 'surge', twist: 'trails', mist: 'hall' },
+  ),
+  'Five by Five': cast(
+    ['gloworb', 'flow', 'fan', 'longlight', 'mist', 'stars', 'shade', 'glow'],
+    'negative', { gloworb: 'bells', flow: 'surge', mist: 'distance' },
+  ),
+  'Altitude, Then Altitude Rate': cast(
+    ['stone', 'flow', 'fan', 'splinter', 'see', 'sun', 'shade', 'glow'],
+    'nocturne', { stone: 'hall', flow: 'surge', see: 'bubbles' },
+  ),
+  'Water Supply, Oxygen, One Gold Visor': cast(
+    ['gloworb', 'flow', 'fan', 'stone', 'sun', 'stars', 'shade', 'glow'],
+    'duet', { gloworb: 'bells', flow: 'surge', stone: 'hall' },
+  ),
+  'Turn It Before It Burns': cast(
+    ['key', 'fill', 'flow', 'pinch', 'twist', 'stars', 'night', 'glow'],
+    'orbit', { key: 'drone', fill: 'choir', flow: 'surge', twist: 'trails' },
+  ),
+  'Photographs of the Sunlit Side': cast(
+    ['film', 'grain', 'stone', 'flow', 'fan', 'sun', 'shade', 'glow'],
+    'negative', { grain: 'crickets', stone: 'hall', flow: 'surge' },
+  ),
+  'The Soup Gets a Rating': cast(
+    ['honey', 'coil', 'syrup', 'flow', 'fan', 'sun', 'longlight', 'glow'],
+    'duet', { honey: 'hall', coil: 'bubbles', syrup: 'ebb', flow: 'surge' },
+  ),
+  'Blue Sky, Moon Still Up': cast(
+    ['moon', 'flow', 'fan', 'wind', 'mist', 'see', 'sun', 'glow'],
+    'breath', { moon: 'choir', flow: 'surge', wind: 'birds' },
+  ),
 }

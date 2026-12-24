@@ -545,4 +545,18 @@ export const scores: Readonly<Record<string, Score>> = {
   'Sodium Over the Cut': ['Behind three walls', 1, 4, -6, 2, 3, 5, -7, 8],
   'No Clocks Downstairs': ['Hands off the lights', 1, 5, -4, 2, 3, 6, -7, 8],
   'The Pier Keeps Time': ['One turn a bar', 1, 3, -4, 2, 6, 5, -8, 7],
+
+  // Twelve Reels Home
+  'Everyone You Know, in Frame': ['Hold it steady', 1, 4, -6, 5, 2, 7, -3, 8],
+  'Too Close to Call It a Moon': ['The wall goes by', 1, 3, -4, 5, 2, 6, -7, 8],
+  'Somebody Down There Has a Light': ['Say when you see it', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Mind Your Head on the Hatch': ['Light in the next room', 1, 2, -3, 5, 6, 4, -7, 8],
+  'Check the Loop for Leaks': ['Round again', 1, 2, -3, 4, 5, 6, -7, 8],
+  'Five by Five': ['Wait for the yes', 1, 2, -3, 4, 5, 6, -7, 8],
+  'Altitude, Then Altitude Rate': ['Coming down', 1, 2, -3, 4, 5, 6, -7, 8],
+  'Water Supply, Oxygen, One Gold Visor': ['Look for the river', 1, 2, -3, 4, 6, 5, -7, 8],
+  'Turn It Before It Burns': ['Same again, other side', 1, 2, -4, 3, 5, 6, -7, 8],
+  'Photographs of the Sunlit Side': ['Bracket the exposure', 1, 4, -5, 3, 2, 6, -7, 8],
+  'The Soup Gets a Rating': ['Seconds', 1, 4, -5, 2, 3, 7, -6, 8],
+  'Blue Sky, Moon Still Up': ['Weather at last', 1, 2, -3, 5, 6, 4, -7, 8],
 }
