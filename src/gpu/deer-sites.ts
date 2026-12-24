@@ -2,11 +2,14 @@ import { PIT } from '../sim/hearth'
 import { readDeer, type DeerStance, type PlacedDeer } from '../sim/placed-deer'
 import { outlet } from '../sim/rock-contact'
 import { openFalls } from '../sim/rock-seat'
+import type { Liquid } from '../sim/liquids'
+import { slides } from '../sim/rock-slide'
 import { authoredSettings, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { holdAt, settleOver, squareOf } from './deer-footing'
 import { walk, type Path } from './deer-gait'
 import { rigOf, type Animal } from './deer-rig'
+import { treeTrunks } from './tree-trunks'
 
 /** One animal and the place it keeps to. */
 export interface Deer {
@@ -38,10 +41,12 @@ export function groundUnder(terrain: Terrain) {
   }
 }
 
-/** Where the falls come down on the pool: from side to side, and how far out. */
+/** Where the falls come down on the pool: from side to side, and how far out.
+ * On a slide the water covers the rock, and is wider on some ledges than below. */
 interface Splash { left: number; right: number; front: number }
 function splashOf(s: Settings): Splash {
-  const foot = openFalls(s)(0), x = foot.map((strand) => strand.x), left = Math.min(...x), right = Math.max(...x), front = Math.max(...foot.map((strand) => strand.z))
+  const falls = openFalls(s), foot = falls(0), x = (slides(s) ? [0, 1.5, 3, 4.5, 6].flatMap(falls) : foot).map((strand) => strand.x)
+  const left = Math.min(...x), right = Math.max(...x), front = Math.max(...foot.map((strand) => strand.z))
   const { freeze, lip } = authoredSettings(s)
   if (!freeze) return { left, right, front }
   // The ice hangs down on both sides of the water as well, and grows out from the wall.
@@ -49,18 +54,29 @@ function splashOf(s: Settings): Splash {
   return { left: Math.min(left, middle - wide), right: Math.max(right, middle + wide), front: Math.max(front, z + 2) }
 }
 
+/** Where the belly begins, in heights at the withers. No deer goes in deeper. */
+const belly = .46
+/** Lava, metal, acid and whatever sticks are no place for a deer. */
+const waters: ReadonlySet<Liquid> = new Set<Liquid>(['Water', 'Kool-Aid', 'Mud'])
+/** Nor is hot water, or a pool with a skin of ice on it. */
+const wadesIn = ({ liquid, liquidMix, temperature, freeze, iceGlaze }: Settings) => waters.has(liquid) && !liquidMix && temperature < 45 && (freeze <= 35 || !iceGlaze)
+
 /** The ground of a scene, and whatever on it leaves no room for a deer. */
 export interface Land {
   ground: Deer['ground']
   splash: Splash
-  /** Nothing solid, and no fire, is this near to a place. */
+  /** How deep a deer goes into the pool, in heights at the withers. Nothing
+   * where it is no water, or freezes over. */
+  wades: number
+  /** Nothing solid, no tree and no fire is this near to a place. */
   clear: (x: number, z: number, near: number) => boolean
 }
 export function landOf(s: Settings, terrain: Terrain): Land {
-  const { solid, spacing } = terrain, { fire } = s
+  const { solid, spacing } = terrain, { fire } = s, trunks = treeTrunks(s, terrain)
   return {
-    ground: groundUnder(terrain), splash: splashOf(s),
+    ground: groundUnder(terrain), splash: splashOf(s), wades: wadesIn(authoredSettings(s)) ? belly : 0,
     clear(x, z, near) {
+      if (trunks.some((trunk) => Math.hypot(x - trunk.x, z - trunk.z) < trunk.near + near)) return false
       if (fire && Math.hypot(x - PIT.x, z - PIT.z) < 1.5 + near) return false
       if (solid) for (let i = -near; i <= near; i += spacing) for (let j = -near; j <= near; j += spacing) {
         if (i * i + j * j <= near * near && solid[terrain.cell(x + i, z + j)]) return false
@@ -114,8 +130,8 @@ function hasRoom({ splash, clear }: Land, tall: number, spot: Spot, others: read
  * shallow water, with a firm hold for every hoof that its legs can reach. A
  * walk keeps to easier slopes, but there a hoof may come down beside an edge. */
 function carries(land: Land, body: Body, spot: Spot, stance: DeerStance, others: readonly Deer[], passing = false) {
-  const { ground } = land, tall = girth(body.animal, body.size) * .865, lying = stance === 'Lying down', back = backOf(spot, tall)
-  const deep = lying ? .03 : -.36 * tall, under = squareOf(body).map(([side, fore]) => ahead(spot, fore, side)), rough = under.map(([x, z]) => ground(x, z))
+  const { ground, wades } = land, tall = girth(body.animal, body.size) * .865, lying = stance === 'Lying down', back = backOf(spot, tall)
+  const deep = lying || !wades ? .03 : (passing ? -.36 : -wades) * tall, under = squareOf(body).map(([side, fore]) => ahead(spot, fore, side)), rough = under.map(([x, z]) => ground(x, z))
   // Most places are out of the question at a glance, whatever hold a hoof finds beside them.
   if (Math.min(...rough) < deep - .2 * tall || Math.max(...rough) - Math.min(...rough) > tall) return false
   if (!hasRoom(land, tall, spot, others)) return false
@@ -129,7 +145,7 @@ function carries(land: Land, body: Body, spot: Spot, stance: DeerStance, others:
   if (stance !== 'Drinking') return true
   const [wx, wz] = ahead(spot, .95 * tall), [fx, fz] = ahead(spot, .35 * tall)
   // The mouth comes down to the water only from a low bank.
-  return ground(wx, wz) < -.04 && ground(fx, fz) > -.14 * tall && Math.max(heights[0]!, heights[1]!) < .24 * tall
+  return ground(wx, wz) < -.04 && ground(fx, fz) > (wades ? -wades : -.14) * tall && Math.max(heights[0]!, heights[1]!) < .24 * tall
 }
 
 /** The place itself if it carries the animal as it faces now, or else the
@@ -152,13 +168,16 @@ function nearestSpot(land: Land, body: Body, spot: Spot, stance: DeerStance, oth
 /** Walks a way once from end to end: there is room all along, and no hoof
  * finds a hole or a ledge, so the trunk stays nearly level and never jolts. */
 function isEasy(land: Land, body: Body, way: Path, others: readonly Deer[]) {
-  const deer: Deer = { ...body, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground: land.ground, route: [] }, tall = girth(body.animal, body.size) * .865
+  const deer: Deer = { ...body, slot: 0, stance: 'Walking', x: 0, y: 0, z: 0, heading: 0, ground: land.ground, route: [] }, tall = girth(body.animal, body.size) * .865, square = squareOf(body)
   for (let gone = 0; gone <= way.length; gone += room * tall) if (!hasRoom(land, tall, way.at(gone), others)) return false
   let before: number | undefined
   for (let gone = 0; gone <= way.length; gone += .06 * tall) {
     const { x, y, z, heading, pitch, roll, feet } = walk(deer, way, gone), sin = Math.sin(heading), cos = Math.cos(heading)
-    // No leg has to reach far below the others.
-    if (feet.some((foot) => !foot.fold && y + ((foot.x - x) * sin + (foot.z - z) * cos) * pitch + ((foot.x - x) * cos - (foot.z - z) * sin) * roll - foot.y > .07 * tall)) return false
+    // No leg has to reach far below the others, nor much farther from its shoulder or hip than the 1.05 of level ground.
+    if (feet.some((foot, i) => {
+      const fore = (foot.x - x) * sin + (foot.z - z) * cos, side = (foot.x - x) * cos - (foot.z - z) * sin, joint = square[i]![1], down = y + side * roll - foot.y
+      return !foot.fold && (down + fore * pitch > .07 * tall || Math.hypot(tall + down + joint * pitch, fore - joint) > (i < 2 ? 1.08 : 1.13) * tall)
+    })) return false
     if (Math.abs(pitch) > .38 || Math.abs(roll) > .22 || (before !== undefined && Math.abs(y - before) > .036 * tall)) return false
     before = y
   }

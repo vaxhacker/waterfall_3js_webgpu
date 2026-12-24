@@ -47,16 +47,16 @@ test('a title is saved with its tour and travels in links, files and packs', asy
     json: tour => m.parseTour(JSON.stringify(tour)),
     'added pack': tour => m.tourShelf(m.addTours(null, [tour]).text).tours[0],
   }
-  const [builtIn] = m.tours, copy = { ...builtIn, name: 'My copy' }
-  for (const [way, there] of Object.entries(ways)) for (const tour of [titled, copy, m.withIntro(copy, { ...builtIn.intro, text: 'Mine' }), { ...titled, loop: false, after: {} }]) {
+  const [builtIn] = m.tours, copy = { ...m.withIntro(builtIn, intro), name: 'My copy' }
+  for (const [way, there] of Object.entries(ways)) for (const tour of [titled, copy, m.withIntro(copy, { ...intro, text: 'Mine' }), { ...titled, loop: false, after: {} }]) {
     const read = await there(tour)
     assert.deepEqual(read.intro, tour.intro, way)
     assert.ok(m.sameTour(read, tour), way)
   }
-  // A built-in tour keeps its short link, and one with another title gets a full one.
+  // A built-in tour keeps its short link, and one with a title gets a full one.
   assert.match(await m.tourURL(builtIn, site), /#t=/)
-  assert.match(await m.tourURL(m.withIntro(builtIn, undefined), site), /#tour=/)
-  assert.equal((await byLink(m.withIntro(builtIn, undefined))).intro, undefined, 'a title that was taken away stays away')
+  assert.match(await m.tourURL(m.withIntro(builtIn, intro), site), /#tour=/)
+  assert.deepEqual((await byLink(m.withIntro(builtIn, intro))).intro, intro)
 })
 
 test('another title makes an edited tour, but still the same one in the list', () => {
@@ -416,21 +416,15 @@ test('a stream keeps a second picture only while a title is over it', () => {
   }
 })
 
-test('every built-in tour has a title of its own, in all eight styles', () => {
-  const titles = m.tours.map(({ intro }) => intro)
-  assert.deepEqual(m.tours.filter(({ intro }) => !intro).map(({ name }) => name), [], 'tours without a line in tour-intros.ts')
-  for (const { name, intro } of m.tours) assert.deepEqual(m.readIntro(intro), intro, name)
-  assert.equal(new Set(titles.map(({ text }) => text)).size, m.tours.length)
-  for (const id of m.styleIds) {
-    const count = titles.filter(({ style }) => style === id).length
-    assert.ok(count >= 5 && count <= m.tours.length / 4, `${id} ${count}`)
-  }
+test('no built-in tour has a title, so nothing appears that nobody wrote', () => {
+  assert.ok(m.tours.length > 70)
+  assert.deepEqual(m.tours.filter((tour) => 'intro' in tour).map(({ name }) => name), [], 'the owner wants no titles on built-in tours')
 })
 
 const longest = (names, count) => [...names].sort((a, b) => b.length - a.length).slice(0, count)
 
-test('the two alphabets can write every built-in name and title', () => {
-  for (const text of [...scenes, ...m.tours.flatMap(({ name, intro }) => [name, intro.text])]) {
+test('the two alphabets can write every built-in name', () => {
+  for (const text of [...scenes, ...m.tours.map(({ name }) => name)]) {
     assert.ok(m.scriptLines(text), text)
     assert.ok(m.centreLines(text), text)
   }
@@ -458,7 +452,6 @@ test('every title fits, inside the safe edges and large enough to read', () => {
   const some = new Set([...longest(names, 40), ...names.filter(name => /[^ -~·’–]|\S{11}/.test(name)), 'Brïn Éo'])
   const hard = [...longest(names, 5), 'Seljalandsfoss', 'Brïn Éo']
   for (const frame of frames) for (const ruler of rulers) {
-    for (const { intro } of m.tours) check(intro, frame, ruler)
     for (const style of m.styleIds) {
       for (const text of some) check({ text, style, size: 'Medium' }, frame, ruler)
       for (const text of hard) for (const place of m.places) for (const size of m.sizeNames) check({ text, style, place, size }, frame, ruler)

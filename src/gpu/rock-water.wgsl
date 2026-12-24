@@ -65,7 +65,7 @@ fn breaking(sun:f32)->vec3f {
   let size=rock.w;
   let bed=floor(v.data.y+.5);
   let amount=min(1.,rockAmount());
-  let discharge=arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.fallPace.z);
+  let discharge=arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z);
   let power=sat(sqrt(discharge/10.5));
   let coarse=noise(p.xy*3.1+p.z*2.3)-.5;
   let grain=noise(p.xy*11.+p.z*9.)-.5;
@@ -205,7 +205,7 @@ struct Splash {
   let size=rock.w;
   let age=t*period;
   // More water and a longer drop both hit harder.
-  let flow=sqrt(arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.fallPace.z-age)/10.5);
+  let flow=sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z-age)/10.5);
   let power=sat(flow);
   let force=min(1.6,sqrt(flow)*sqrt(max(.1,side_.w)/4.6))*(.8+.2*size);
   let side=select(-1.,1.,r.x>.5);
@@ -278,7 +278,8 @@ struct Splash {
 @fragment fn rockSplashFS(v:Splash)->ZonePixel {return splashPixel(v);}
 // The same with the mist that hangs in front of it, from mist.wgsl.
 @fragment fn mistRockSplashFS(v:Splash)->ZonePixel {return mistOver(splashPixel(v),v.pos,v.world.y);}
-fn splashPixel(v:Splash)->ZonePixel {
+fn splashPixel(v:Splash)->ZonePixel {return zonePixel(splashLook(v),Z_SPRAY);}
+fn splashLook(v:Splash)->vec4f {
   let d=dot(v.at,v.at);
   if(d>=1.){discard;}
   var alpha=v.alpha;
@@ -300,7 +301,7 @@ fn splashPixel(v:Splash)->ZonePixel {
     tone=1.12;
   }
   if(alpha<.004){discard;}
-  return zonePixel(vec4f(atmospheric(v.world,breaking(shadow(v.world))*tone),alpha),Z_SPRAY);
+  return vec4f(atmospheric(v.world,breaking(shadow(v.world))*tone),alpha);
 }
 
 // What runs off a rock falls on as a loose sheet, to the next rock or the pool.
@@ -333,7 +334,7 @@ struct Sheet {
   return Sheet(clip(warp(p)),p,vec2f(x,down*length_),select(0.,begin.z,length_>.06),vec2f(down,min(x-side.x,side.y-x)+.16));
 }
 @fragment fn rockSheetFS(v:Sheet)->ZonePixel {
-  let power=sat(sqrt(arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.fallPace.z)/10.5));
+  let power=sat(sqrt(arrivalFlow(.8)*flowPulse(-.8*g.fallPace.z)/10.5));
   let much=v.amount*power*min(1.,rockAmount());
   if(much<.01){discard;}
   let pixel=length(vec2f(dpdx(v.at.x),dpdy(v.at.x)))*g.sampling.x;

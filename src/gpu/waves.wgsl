@@ -20,7 +20,8 @@ struct Step {
 @group(0) @binding(4) var<storage,read> bed:array<f32>;
 struct FrameForcing {
   section:vec4f, // number of cords, roll, neck, footprint
-  transfer:vec4f, // liquid share, pressure gain, flight phase intercept and rate
+  transfer:vec4f, // liquid share, pressure gain, flights of the beads after the last step and their rate
+  beads:vec4f, // whole blocks of those flights, the time after the last step
   world:vec4f, // topology and whether a placed rock is struck, unchanged during all substeps of this frame
   strikes:array<vec4f,8>,
 }
@@ -116,8 +117,8 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
     // Merge neighbouring footprints when the grid cannot resolve the gap.
     var contact=0.;
     if(abs(q.x)<1.14 && abs(q.y)*u.axis.z<2.6){
-      let dtau=frame.transfer.w;
-      let phase=1.18*(1.-(frame.transfer.z+t*dtau));
+      let flights=frame.transfer.z+(t-frame.beads.y)*frame.transfer.w;
+      let phase=clockPaced(Fallen(1.-flights,1.,-frame.beads.x),1.18);
       let tension=sqrt(clamp(u.forcing.z*(12500./485.),0.,1.));
       let pack=vec4f(frame.section.xy,frame.section.z*tension,frame.section.w);
       let offset=landing(coord+vec2f(0.,.12),u.input.y,u.input.z,u.input.w,u.span,u.axis);

@@ -29,7 +29,7 @@ const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[
 const cold = { ...m.defaults, freeze: 40, airTemp: -10, frost: 80, iceGlaze: .9, sideJets: 0, iceColumn: 1, iceCone: .8, iceSeeps: .7 }
 const path = m.waterPath(cold, 0)
 /** The ice as the graphics card gets it. */
-globalThis.GPUBufferUsage ??= { UNIFORM: 1, COPY_DST: 2, VERTEX: 4, INDEX: 8, STORAGE: 16 }
+globalThis.GPUBufferUsage ??= { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 }
 function drawn(land = {}) {
   const now = { frame: [], icicles: [], built: 0 }
   const device = {

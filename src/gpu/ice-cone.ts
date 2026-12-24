@@ -90,7 +90,7 @@ export class IceConeDraw {
     this.group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: this.frame } }] })
   }
   /** `level` is how far the pool stands above its normal height. */
-  update(s: Settings, terrain: Terrain, level: number, quality: number, fall: number) {
+  update(s: Settings, terrain: Terrain, level: number, quality: number) {
     // In a morph this is the scene the ice grew in, not the blend.
     const { ice, full, left } = iceNow(s)
     this.left = left
@@ -123,7 +123,7 @@ export class IceConeDraw {
       ground.along[0], ground.along[1], ground.half, ground.crater,
       ground.cover, ground.lead, level, age,
       ground.hole.x, ground.hole.z, ground.hole.radius, s.frost / 100,
-      Math.min(1, Math.max(0, s.airTemp / 6)), carried(s), fall, s.iceDrip,
+      Math.min(1, Math.max(0, s.airTemp / 6)), carried(s), 0, s.iceDrip,
       size.sides, size.rings, size.cells, 0,
       around, pillars.length, size.around, size.down,
       left, brow, 0, 0,

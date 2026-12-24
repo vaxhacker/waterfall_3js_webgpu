@@ -1,0 +1,114 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+    export {Crossfader} from './src/sim/crossfader'
+    export {frequency, liveSettings, retune, snapshotLfo} from './src/sim/modulation'
+    export {channels, preset, presets} from './src/sim/settings'
+    export {keepBlend} from './src/sim/settings'
+    export {SlideTrack} from './src/sim/slides'
+    export {cueSettings, tours} from './src/sim/tours'
+  `,
+  },
+  bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022', loader: { '.bin': 'binary' },
+})
+const { Crossfader, frequency, liveSettings, retune, snapshotLfo, channels, preset, presets, keepBlend, SlideTrack, cueSettings, tours } =
+  await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+const day = 86400, dt = 1 / 60
+const away = presets.findIndex((p) => p.name === 'Lunar Falls')
+/** A scene with a wave on the wind, and a second one on the height of the bow. */
+const scene = (index, rateA, rateB = .4) => ({ ...preset(index), routes: { wind: 1, bowLift: 2 }, routeAmounts: {}, routeRanges: {}, chainLanes: {}, macroMap: [],
+  shapeA: 'Sine', shapeB: 'Triangle', syncA: false, syncB: false, depthA: 30, depthB: 30, rateA, rateB })
+const rounds = (s, t) => liveSettings(s, { signalTime: t, time: t }).lfoClock.cycles
+/** The phases in every picture of a change, in rounds. */
+const change = (from, to, start, seconds = 3, pictures = seconds * 60 - 1) => {
+  const track = new SlideTrack(), options = { mode: 'Soft morph', hold: 0, out: seconds / 2, in: seconds / 2 }
+  const path = [{ t: start, frame: from, cycles: rounds(from, start) }]
+  for (let k = 1; k <= pictures; k++) {
+    const t = start + k * dt, { settings: frame } = track.advance(dt, 0, from, options, away, to)
+    path.push({ t, frame, cycles: rounds(frame, t) })
+  }
+  return path
+}
+const near = (a, b) => assert.ok(a.every((cycle, i) => Math.abs(cycle - b[i]) < 1e-6), `${a} rounds, not ${b}`)
+const even = (path, most = 1e-6) => {
+  for (let k = 1; k < path.length; k++) channels.forEach((id, i) => {
+    const moved = path[k].cycles[i] - path[k - 1].cycles[i], speeds = [path[k - 1], path[k]].map(({ frame }) => frequency(frame, id) * dt)
+    assert.ok(moved > Math.min(...speeds) - most && moved < Math.max(...speeds) + most, `${id}, picture ${k}: ${moved} rounds, not ${speeds[1]}`)
+  })
+}
+
+test('a change of scene moves the speed of an LFO and never throws it ahead, whatever the age', () => {
+  for (const start of [4, 3600, 7 * day]) {
+    const path = change(scene(0, .05), scene(away, .25), start)
+    assert.ok(Math.abs(path.at(-1).frame.rateA - .25) < .001)
+    even(path)
+  }
+})
+
+test('an LFO whose speed never moves gives the numbers it always gave', () => {
+  for (const start of [4, 7 * day]) for (const { t, frame, cycles } of change(scene(0, .05), scene(away, .05), start)) {
+    assert.deepEqual(cycles, channels.map((id, i) => frame.lfoClock.cycles[i] + (t - frame.lfoClock.time) * frequency(frame, id)))
+    assert.equal(snapshotLfo(frame, t), frame)
+  }
+})
+
+test('a scene that opens in the middle of a mix starts at the phase it always had', () => {
+  const mix = new Crossfader({ index: 0, settings: scene(0, .05) }, away)
+  mix.seek(1)
+  mix.edit(scene(away, .25))
+  mix.seek(.4)
+  const { settings } = mix.frame(), t = 5000
+  assert.ok(settings.rateA > .06)
+  assert.deepEqual(rounds(settings, t), channels.map((id) => t * frequency(settings, id)))
+})
+
+test('the fader of a mix can go back and forth in an old scene, and a saved mix goes on from there', () => {
+  const mix = new Crossfader({ index: 0, settings: scene(0, .05) }, away)
+  mix.seek(1)
+  mix.edit(scene(away, .25))
+  mix.seek(0)
+  for (const side of ['settings', 'target']) {
+    const path = []
+    for (let k = 0; k <= 240; k++) {
+      mix.seek(.45 * Math.sin(k / 40) ** 2)
+      const t = 2 * day + k * dt, frame = mix.frame()[side]
+      path.push({ t, frame, cycles: rounds(frame, t) })
+    }
+    even(path)
+    if (side === 'target') continue
+    const { t, cycles } = path.at(-1), restored = Crossfader.restore(JSON.parse(JSON.stringify(mix.serialize(t))))
+    near(rounds(restored.frame().settings, t), cycles)
+  }
+})
+
+test('a change that is stopped on its way goes on from the same phase', () => {
+  const { t, frame, cycles } = change(scene(0, .05), scene(away, .25), 7 * day, 3, 90).at(-1), kept = keepBlend(frame)
+  assert.deepEqual(rounds(kept, t), cycles)
+  for (const next of [retune(kept, { ...kept, rateA: 1.3 }, t), snapshotLfo(kept, t)])
+    near(rounds(next, t), cycles)
+})
+
+test('moving the speed of an LFO by hand in an old scene does not throw it ahead either', () => {
+  let s = scene(0, .05)
+  const path = [{ t: 7 * day, frame: s, cycles: rounds(s, 7 * day) }]
+  for (let k = 1; k <= 60; k++) {
+    const t = 7 * day + k * dt
+    // A drag gives a new speed before the picture is drawn.
+    s = retune(s, { ...s, rateA: .05 + .02 * k }, t)
+    path.push({ t, frame: s, cycles: rounds(s, t) })
+  }
+  even(path)
+})
+
+test('the rainbow no longer spins between Prism Motor and Moon Crossing the Spray', () => {
+  const tour = tours.find(({ name }) => name === 'After Rain'), base = preset(0)
+  const [from, to] = [4, 5].map((i) => cueSettings(tour.cues[i], base))
+  assert.ok(from.routes.bowTurn && Math.abs(to.rateB - from.rateB) > .05)
+  even(change(from, to, tour.cues[4].hold))
+})
